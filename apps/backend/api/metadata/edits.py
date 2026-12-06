@@ -91,6 +91,7 @@ from api.models.photo import LocationSource, Photo, photo_town
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_metadata import (
     IMPORTED_DESCRIPTION_KEY,
+    INTEGER_COLUMN,
     REVERT_ALL,
     MetadataEdit,
     PhotoMetadata,
@@ -564,9 +565,43 @@ def set_rating(photos: QuerySet[Photo], value: int, user: User) -> int:
     ids and old ratings are read first: a caller's filter on the old rating
     no longer matches afterwards.
     """
+    photo_ids = _store_rating(photos, value, user)
+    if photo_ids:
+        queue_rating_write(user, photo_ids)
+    return len(photo_ids)
+
+
+def restore_ratings(
+    photos: QuerySet[Photo],
+    ratings: Mapping[uuid.UUID, int],
+    user: User,
+    *,
+    rated_as: int,
+) -> set[uuid.UUID]:
+    with transaction.atomic():
+        still_rated = (
+            photos.filter(pk__in=ratings, rating=rated_as)
+            .order_by("pk")
+            .select_for_update(no_key=True)
+        )
+        ids_by_rating: dict[int, list[uuid.UUID]] = {}
+        for photo_id in still_rated.values_list("pk", flat=True):
+            ids_by_rating.setdefault(ratings[photo_id], []).append(photo_id)
+        restored = [
+            photo_id
+            for rating, photo_ids in ids_by_rating.items()
+            for photo_id in _store_rating(
+                Photo.objects.filter(pk__in=photo_ids), rating, user
+            )
+        ]
+    queue_rating_write(user, restored)
+    return set(restored)
+
+
+def _store_rating(photos: QuerySet[Photo], value: int, user: User) -> list[uuid.UUID]:
     before = list(photos.values_list("id", "rating"))
     if not before:
-        return 0
+        return []
     photo_ids = [photo_id for photo_id, _ in before]
     next_edit = F("rating_edits") + 1
     writes_back = write_target(user) is not None
@@ -578,7 +613,7 @@ def set_rating(photos: QuerySet[Photo], value: int, user: User) -> int:
     with transaction.atomic():
         if not writes_back:
             forget_unwritten_file_ratings(photo_ids)
-        count = Photo.objects.filter(id__in=photo_ids).update(
+        Photo.objects.filter(id__in=photo_ids).update(
             rating=value,
             rating_edits=next_edit,
             rating_write_failures=0,
@@ -590,8 +625,7 @@ def set_rating(photos: QuerySet[Photo], value: int, user: User) -> int:
         RATING,
         [Change(photo_id, old, value) for photo_id, old in before if old != value],
     )
-    queue_rating_write(user, photo_ids)
-    return count
+    return photo_ids
 
 
 # --------------------------------------------------------------------- caption
@@ -976,9 +1010,9 @@ def _as_rating(value: object) -> int:
     if value is None:
         return 0
     if isinstance(value, int) and not isinstance(value, bool):
-        if 0 <= value <= MAX_RATING:
+        if value in INTEGER_COLUMN:
             return value
-    raise InvalidEditValueError("not a rating from 0 to 5")
+    raise InvalidEditValueError("not a rating")
 
 
 def _as_text(value: object) -> str | None:

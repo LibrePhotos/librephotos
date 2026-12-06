@@ -16,6 +16,7 @@ import * as MediaLibrary from "expo-media-library/legacy";
 import * as Sharing from "expo-sharing";
 import { mediaHeaders, photoUrl } from "@librephotos/api-client";
 import { extensionForMime } from "@/features/selection/saveToDevice";
+import { contentType } from "@/lib/download";
 
 export type ShareTarget =
   /** On this phone: `uri` is the asset's `file://`, `ph://` or `content://` uri. */
@@ -38,13 +39,6 @@ async function localFileUri(target: Extract<ShareTarget, { kind: "local" }>): Pr
   if (!target.localId) return null;
   const info = await MediaLibrary.getAssetInfoAsync(target.localId, { shouldDownloadFromNetwork: true });
   return info.localUri ?? null;
-}
-
-/** The response's Content-Type, whatever case the platform gave the header. */
-function contentType(result: FileSystem.FileSystemDownloadResult): string | null {
-  if (result.mimeType) return result.mimeType;
-  const key = Object.keys(result.headers).find((k) => k.toLowerCase() === "content-type");
-  return key ? (result.headers[key] ?? null) : null;
 }
 
 /** `IMG_0001.JPG` → `{ stem: "IMG_0001", extension: "JPG" }`, made safe for a file name. */

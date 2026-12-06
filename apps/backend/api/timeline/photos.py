@@ -17,9 +17,10 @@ from django.contrib.auth.models import AnonymousUser
 from django.db.models import Exists, OuterRef, Q, QuerySet
 
 from api.albums.timeline_filter import timeline_filter_q
-from api.models import Face, LibraryShare, Photo, PhotoStack, User
+from api.models import Face, Photo, PhotoStack, User
 from api.models.user import public_sharing_settings
 from api.photos.paths import folder_path_q
+from api.sharing.grants import GrantLookup, LibraryViewLookup
 from api.sharing.library_photos import library_photos_q, library_share, timeline_shares
 
 
@@ -38,6 +39,7 @@ class TimelineView:
     order: str
     undated_only: bool = False
     place_owners: frozenset[int] = frozenset()
+    grants: GrantLookup | None = None
 
 
 def shown_in_stack_q() -> Q:
@@ -99,14 +101,19 @@ def public_view(owner: User, params: Mapping[str, Any]) -> TimelineView:
 def library_view(user: User, params: Mapping[str, Any]) -> TimelineView:
     """The library another user shares with ``user`` (``params["library"]``)."""
     share = library_share(user, params["library"])
-    q = library_photos_q(user, params, LibraryShare.objects.filter(pk=share.pk))
+    q = library_photos_q(user, params, [share.owner_id])
     photos = (
         Photo.objects.filter(q, main_file__isnull=False)
         if q is not None
         else Photo.objects.none()
     )
     places = frozenset({share.owner_id}) if share.share_location else frozenset()
-    return TimelineView(photos, params["order"], place_owners=places)
+    return TimelineView(
+        photos,
+        params["order"],
+        place_owners=places,
+        grants=LibraryViewLookup.of_shares(user, [share]),
+    )
 
 
 def own_view(user: User, params: Mapping[str, Any]) -> TimelineView:
@@ -114,14 +121,15 @@ def own_view(user: User, params: Mapping[str, Any]) -> TimelineView:
     when ``params["libraries"]`` asks for them."""
     match = Photo.objects.owner_q(user) & _view_filters(user, params)
     places = {user.pk}
-    if params["libraries"]:
-        shares = list(timeline_shares(user))
-        shared = library_photos_q(
-            user, params, LibraryShare.objects.filter(pk__in=[s.pk for s in shares])
-        )
-        if shares and shared is not None:
+    shares = list(timeline_shares(user)) if params["libraries"] else []
+    if shares:
+        shared = library_photos_q(user, params, [share.owner_id for share in shares])
+        if shared is not None:
             match |= shared & Q(main_file__isnull=False)
             places |= {share.owner_id for share in shares if share.share_location}
     return TimelineView(
-        Photo.objects.filter(match), params["order"], place_owners=frozenset(places)
+        Photo.objects.filter(match),
+        params["order"],
+        place_owners=frozenset(places),
+        grants=LibraryViewLookup.of_shares(user, shares),
     )

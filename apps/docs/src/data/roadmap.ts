@@ -35,6 +35,8 @@ export type RoadmapPlan = {
   planned: PlannedItem[];
 };
 
+export type RoadmapText = Partial<Record<string, { title: string; body: string }>>;
+
 export const STATUS_ORDER: readonly Status[] = ["in-progress", "beta", "planned"];
 
 export const ROADMAP: readonly RoadmapItem[] = [
@@ -396,6 +398,10 @@ export const ROADMAP: readonly RoadmapItem[] = [
     link: "/blog/2022w45",
   },
 ];
+
+export function localizeRoadmap(items: readonly RoadmapItem[], text: RoadmapText): RoadmapItem[] {
+  return items.map((item) => ({ ...item, ...text[item.id] }));
+}
 
 export function isPlanned(item: RoadmapItem): item is PlannedItem {
   return "status" in item;

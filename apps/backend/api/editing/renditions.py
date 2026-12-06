@@ -33,12 +33,12 @@ from functools import partial
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
 from api.editing import files
-from api.editing.faces import Placement, geometry_frame, place_face_boxes
+from api.editing.faces import Placement, geometry_frame, place_on_new_thumbnail
 from api.editing.geometry import (
     Frame,
     default_crop_scale,
@@ -65,6 +65,8 @@ from api.jobs.queue import enqueue_task_at, has_open_tasks, open_dedupe_keys
 from api.models import Photo, PhotoEdit
 from api.models.photo_edit import default_recipe_json
 from api.models.thumbnail import thumbnail_file_paths
+from api.photos.file_removal import lock_shown_edits, remove_files_named_after
+from api.photos.right_drive import on_wrong_drive
 from api.sharing.copies import delete_copies
 from api.thumbnails import render as thumbnails
 
@@ -146,7 +148,11 @@ def editable_file(photo: Photo) -> str:
     if photo.video:
         raise NotEditableError(photo.image_hash)
     main_file = photo.main_file
-    if main_file is None or not os.path.isfile(main_file.path):
+    if (
+        main_file is None
+        or not os.path.isfile(main_file.path)
+        or on_wrong_drive(photo.owner_id, main_file.path)
+    ):
         raise FileMissingError(photo.image_hash)
     return main_file.path
 
@@ -273,11 +279,10 @@ def _show(
     # The placeholder colour is kept once set; an edit changes the colours.
     thumbnails.refresh_dominant_color(thumbnail)
     size_after = thumbnails.big_thumbnail_size(photo.image_hash)
-    if size_before is None or size_after is None:
-        return
-    place_face_boxes(
-        photo, edit, Placement(before, size_before), Placement(after, size_after)
-    )
+    if size_after is not None:
+        place_on_new_thumbnail(
+            photo, edit, before, size_before, Placement(after, size_after)
+        )
 
 
 def _touch(photo: Photo) -> None:
@@ -313,10 +318,9 @@ class _Replaced(NamedTuple):
 
 def _after_store(replaced: _Replaced) -> None:
     with transaction.atomic():
-        edit = (
-            PhotoEdit.objects.select_for_update().filter(pk=replaced.photo_id).first()
-        )
-        if edit is not None:
+        shown = lock_shown_edits(replaced.image_hash)
+        edit = PhotoEdit.objects.filter(pk=replaced.photo_id).first()
+        if edit is not None and not shown.exclude(pk=edit.pk).exists():
             if replaced.rendition and edit.rendition != PhotoEdit.Rendition.READY:
                 files.remove(files.rendition_path(replaced.image_hash))
             if replaced.preview and edit.version == replaced.version:
@@ -345,9 +349,9 @@ def _store(
         with transaction.atomic():
             transaction.on_commit(partial(committed.append, True))
             edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
-            if base_version is not None and (
-                edit is None or edit.version != base_version
-            ):
+            Photo.objects.select_for_update().filter(pk=photo.pk).first()
+            current = edit.version if edit is not None else 0
+            if base_version is not None and current != base_version:
                 return None
             if edit is None:
                 if not create:
@@ -389,16 +393,36 @@ def _store(
 
 
 def save_edit(
-    photo: Photo, recipe: Recipe, history: list[HistoryStep], history_cursor: int
+    photo: Photo,
+    recipe: Recipe,
+    history: list[HistoryStep],
+    history_cursor: int,
+    base_version: int | None = None,
 ) -> PhotoEdit:
     """Store ``photo``'s edit and show it; the full-size rendition is queued.
 
     Raises ``NotEditableError`` for a video and ``FileMissingError`` without a
     file on disk, before anything is stored.
     """
-    edit = _save_on(photo, None, recipe, history, history_cursor)
-    assert edit is not None
+    try:
+        edit = _save_on(photo, base_version, recipe, history, history_cursor)
+    except IntegrityError as error:
+        if base_version != 0 or not _lost_row_insert(error):
+            raise
+        raise EditMovedOnError(photo.image_hash) from error
+    if edit is None:
+        raise EditMovedOnError(photo.image_hash)
     return edit
+
+
+UNIQUE_VIOLATION: Final = "23505"
+
+
+def _lost_row_insert(error: IntegrityError) -> bool:
+    if getattr(error.__cause__, "sqlstate", None) == UNIQUE_VIOLATION:
+        return True
+    message = str(error)
+    return "UNIQUE constraint failed" in message and "photoedit" in message.lower()
 
 
 def _save_on(
@@ -484,15 +508,7 @@ def _mark_unrenderable(photo: Photo, base_version: int) -> bool:
     return True
 
 
-def forget_edit(photo: Photo, old_hash: str) -> None:
-    """Reset the edit of a photo whose file is now another picture.
-
-    In the caller's transaction, before the photo takes the new picture's
-    hash: a crop made for the old picture must not be applied to the new one.
-    The files under ``old_hash`` go once it commits; the caller makes the
-    thumbnails again (from the original, the edit changing nothing now) and
-    drops the faces.
-    """
+def forget_edit(photo: Photo) -> None:
     edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
     if edit is None:
         return
@@ -503,7 +519,6 @@ def forget_edit(photo: Photo, old_hash: str) -> None:
     edit.source_width = edit.source_height = None
     edit.face_boxes = {}
     edit.save()
-    transaction.on_commit(partial(files.remove_edit_files, old_hash))
 
 
 def follow_main_file(photo: Photo) -> None:
@@ -515,7 +530,8 @@ def follow_main_file(photo: Photo) -> None:
             return
     else:
         with transaction.atomic():
-            forget_edit(photo, photo.image_hash)
+            forget_edit(photo)
+            remove_files_named_after(photo.image_hash)
         if not edit.shown:
             return
     thumbnail = getattr(photo, "thumbnail", None)

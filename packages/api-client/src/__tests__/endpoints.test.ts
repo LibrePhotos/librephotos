@@ -257,6 +257,17 @@ describe("photo rating endpoint", () => {
     await endpoints.setPhotosRating(client, ["h1", "h2"], 4);
     expect(JSON.parse(String(defined(defined(calls[0]).init).body))).toEqual({ image_hashes: ["h1", "h2"], rating: 4 });
   });
+
+  it("puts ratings back as they were, for the photos that still have the new one", async () => {
+    const { client, calls } = harness({ status: true, count: 1, updated_hashes: ["h1"], not_updated_hashes: ["h2"] });
+    const res = await endpoints.restorePhotoRatings(client, { h1: -1, h2: 3 }, 4);
+    expect(defined(calls[0]).url).toBe("https://demo.example.com/api/photosedit/restore-ratings/");
+    expect(JSON.parse(String(defined(defined(calls[0]).init).body))).toEqual({
+      ratings: { h1: -1, h2: 3 },
+      rated_as: 4,
+    });
+    expect(res.not_updated_hashes).toEqual(["h2"]);
+  });
 });
 
 describe("faces endpoints", () => {

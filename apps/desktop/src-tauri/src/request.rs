@@ -27,8 +27,7 @@ pub enum Priority {
 
 pub fn priority(query: Option<&str>) -> Priority {
     match query_param(query.unwrap_or(""), "p").as_deref() {
-        Some("low") => Priority::Low,
-        Some("idle") => Priority::Idle,
+        Some("low" | "idle") => Priority::Low,
         _ => Priority::High,
     }
 }
@@ -118,7 +117,7 @@ mod tests {
     #[test]
     fn priorities() {
         assert_eq!(priority(Some("path=a.jpg&p=low")), Priority::Low);
-        assert_eq!(priority(Some("p=idle&path=a.jpg")), Priority::Idle);
+        assert_eq!(priority(Some("p=idle&path=a.jpg")), Priority::Low);
         assert_eq!(priority(Some("path=a.jpg")), Priority::High);
         assert_eq!(priority(None), Priority::High);
     }

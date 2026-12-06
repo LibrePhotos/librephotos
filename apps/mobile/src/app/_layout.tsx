@@ -1,16 +1,15 @@
 import "@/global.css";
 import "@/i18n";
-import { useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { ActivityIndicator, LogBox, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
 import { Stack } from "expo-router";
 import { AppProviders } from "@/providers/AppProviders";
 import { DatabaseGate } from "@/db/DatabaseGate";
-import { useLiveQueryClient } from "@/db/provider";
 import { SeedOnLogin } from "@/sync/SeedOnLogin";
 import { AppChrome } from "@/components/AppChrome";
+import { ForgetSignedOutUser } from "@/features/auth/ForgetSignedOutUser";
+import { useSessionBootstrap } from "@/features/auth/useSessionBootstrap";
 import { NotificationRouter } from "@/features/memories/NotificationRouter";
 import { noteInteraction } from "@/sync/activity";
 import { useAuthStore } from "@/stores/auth";
@@ -47,16 +46,6 @@ export default function RootLayout() {
   );
 }
 
-function ForgetSignedOutQueries() {
-  const mirror = useLiveQueryClient();
-  const server = useQueryClient();
-  useEffect(() => {
-    mirror.clear();
-    server.removeQueries();
-  }, [mirror, server]);
-  return null;
-}
-
 /**
  * Auth-gated navigator. `Stack.Protected` guards mount the tabs only when
  * authenticated and the login screen only when not — expo-router handles the
@@ -64,13 +53,10 @@ function ForgetSignedOutQueries() {
  */
 function RootNavigator() {
   const status = useAuthStore((s) => s.status);
-  const bootstrap = useAuthStore((s) => s.bootstrap);
   const scheme = useResolvedScheme();
   const theme = useTheme();
 
-  useEffect(() => {
-    void bootstrap();
-  }, [bootstrap]);
+  useSessionBootstrap();
 
   if (status === "unknown") {
     return (
@@ -88,7 +74,7 @@ function RootNavigator() {
   return (
     <DatabaseGate>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-      {isAuthed ? <SeedOnLogin /> : <ForgetSignedOutQueries />}
+      {isAuthed ? <SeedOnLogin /> : <ForgetSignedOutUser />}
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={isAuthed}>
           <Stack.Screen name="(tabs)" />

@@ -1,4 +1,5 @@
 import { Tooltip } from "@mantine/core";
+import type { FloatingPosition } from "@mantine/core";
 import { getRouteApi } from "@tanstack/react-router";
 import { t } from "i18next";
 import { DateTime } from "luxon";
@@ -7,18 +8,34 @@ import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { parsePhotoTimestamp } from "../../util/dateUtils";
 import { formatPercent } from "../../util/formatCount";
 import type { FacesTab } from "./facesTab";
+import classes from "./FaceTooltip.module.css";
 
 type Props = Readonly<{
-  tooltipOpened: boolean;
+  tooltipOpened?: boolean;
   probability: number;
   timestamp?: string | null;
   children?: React.ReactNode;
   tab?: FacesTab;
+  position?: FloatingPosition;
 }>;
 
 const routeApi = getRouteApi("/_protected/faces");
+const tooltipClassNames = { tooltip: classes.tooltip };
 
-export function FaceTooltip({ tooltipOpened, probability, timestamp, tab, children = null }: Props) {
+export function faceTooltipLabel(
+  tab: FacesTab | undefined,
+  probability: number,
+  timestamp: string | null | undefined,
+  locale: string
+): string {
+  const confidencePercentageLabel =
+    tab === "inferred" ? t("settings.confidencepercent", { percent: formatPercent(probability, locale) }) : null;
+  const photoTime = timestamp ? parsePhotoTimestamp(timestamp) : null;
+  const dateLabel = photoTime?.isValid ? photoTime.toLocaleString(DateTime.DATE_MED) : null;
+  return [confidencePercentageLabel, dateLabel].filter(part => part !== null).join(" · ");
+}
+
+export function FaceTooltip({ tooltipOpened, probability, timestamp, tab, position = "top", children = null }: Props) {
   const locale = useFormatLocale();
   let activeTab: FacesTab | undefined;
   try {
@@ -30,28 +47,17 @@ export function FaceTooltip({ tooltipOpened, probability, timestamp, tab, childr
     activeTab = tab;
   }
 
-  const confidencePercentageLabel =
-    activeTab === "inferred" ? t("settings.confidencepercent", { percent: formatPercent(probability, locale) }) : null;
-
-  // The face's timestamp is its photo's exif_timestamp: a wall clock, not an instant
-  const photoTime = timestamp ? parsePhotoTimestamp(timestamp) : null;
-  const dateTimeLabel = photoTime?.isValid ? photoTime.toLocaleString(DateTime.DATETIME_MED) : null;
-
-  const tooltipIsEmpty = confidencePercentageLabel === null && dateTimeLabel === null;
-  const tooltipLabel = () => {
-    if (tooltipIsEmpty) {
-      return null;
-    }
-    return (
-      <div>
-        {confidencePercentageLabel}
-        <div>{dateTimeLabel}</div>
-      </div>
-    );
-  };
+  const label = faceTooltipLabel(activeTab, probability, timestamp, locale);
 
   return (
-    <Tooltip opened={tooltipOpened && !tooltipIsEmpty} label={tooltipLabel()} position="bottom" withArrow>
+    <Tooltip
+      opened={tooltipOpened === undefined ? undefined : tooltipOpened && label !== ""}
+      disabled={label === ""}
+      label={label}
+      position={position}
+      offset={8}
+      classNames={tooltipClassNames}
+    >
       {children}
     </Tooltip>
   );

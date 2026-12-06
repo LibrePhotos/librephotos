@@ -28,6 +28,7 @@ from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken, Token
 
+from api.accounts.asking import is_still_here
 from api.models import User
 
 REMEMBER_UNTIL_CLAIM = "remember_until"
@@ -136,7 +137,11 @@ def session_still_valid(token: Token) -> bool:
         .only("pk", "password")
         .first()
     )
-    return user is not None and fingerprint_matches(token, user)
+    return (
+        user is not None
+        and fingerprint_matches(token, user)
+        and is_still_here(user, sign_in_of(token))
+    )
 
 
 @extend_schema_serializer(component_name="TokenRefresh")

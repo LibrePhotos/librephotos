@@ -46,6 +46,10 @@ export function signedInUser(): number | null {
   return session.refresh ? session.userId : null;
 }
 
+export function accessToken(): string | null {
+  return session.access;
+}
+
 export function isSignedIn(): boolean {
   return session.refresh !== null && session.userId !== null && session.url !== null;
 }

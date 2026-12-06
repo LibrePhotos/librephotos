@@ -15,9 +15,10 @@ constance's ``config_updated`` signal; other processes, the django-q workers
 among them, see it within ``CACHE_SECONDS``.
 """
 
+import threading
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, get_args
 
 from django.conf import settings
@@ -47,6 +48,24 @@ CACHE_SECONDS = 60.0
 class _SiteSwitches:
     values: dict[str, bool] | None = None
     read_at: float = 0.0
+    changes: int = 0
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def fresh(self, now: float) -> tuple[dict[str, bool] | None, int]:
+        with self.lock:
+            if now - self.read_at >= CACHE_SECONDS:
+                self.values = None
+            return self.values, self.changes
+
+    def keep(self, values: dict[str, bool], now: float, changes_seen: int) -> None:
+        with self.lock:
+            if self.changes == changes_seen:
+                self.values, self.read_at = values, now
+
+    def drop(self) -> None:
+        with self.lock:
+            self.values = None
+            self.changes += 1
 
 
 _cache = _SiteSwitches()
@@ -86,7 +105,7 @@ def forget_site_switches(**kwargs: object) -> None:
     at its end: it calls this in a cleanup, or uses ``override_config``, which
     writes the old value back.
     """
-    _cache.values = None
+    _cache.drop()
 
 
 def register() -> None:
@@ -107,13 +126,14 @@ def _site_switches() -> dict[str, bool]:
     and the next call tries again. Only a database error fails open.
     """
     now = time.monotonic()
-    if _cache.values is not None and now - _cache.read_at < CACHE_SECONDS:
-        return _cache.values
+    kept, changes = _cache.fresh(now)
+    if kept is not None:
+        return kept
     try:
         values = _read_site_switches()
     except DatabaseError:
         return {}
-    _cache.values, _cache.read_at = values, now
+    _cache.keep(values, now, changes)
     return values
 
 

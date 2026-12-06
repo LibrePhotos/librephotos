@@ -1,82 +1,13 @@
-import { Anchor, Button, PasswordInput, Stack } from "@mantine/core";
-import { schemaResolver, useForm } from "@mantine/form";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import React from "react";
-import { useTranslation } from "react-i18next";
-import { useConfirmPasswordResetMutation } from "../api_client/auth";
-import { passwordResetError } from "../api_client/auth/passwordResetErrors";
-import { AuthCard } from "../components/auth/AuthCard";
-import { notification } from "../service/notifications";
-import { makeNewPasswordSchema } from "./-passwordReset.schema";
+import { NewPassword, useToSignInPage } from "./-NewPassword";
 
 export const Route = createFileRoute("/password-reset/confirm/$uid/$token")({
   component: PasswordResetConfirmPage,
 });
 
 function PasswordResetConfirmPage(): React.JSX.Element {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
   const { uid, token } = Route.useParams();
-  const { mutate: confirmReset, isPending } = useConfirmPasswordResetMutation({ reportsErrors: true });
-
-  const form = useForm({
-    initialValues: { password: "", passwordConfirm: "" },
-    validate: schemaResolver(makeNewPasswordSchema(t), { sync: true }),
-  });
-
-  function onSubmit({ password }: typeof form.values): void {
-    confirmReset(
-      { uid, token, new_password: password },
-      {
-        onSuccess: () => {
-          notification.success(t("passwordreset.success"));
-          navigate({ to: "/login" });
-        },
-        onError: error => {
-          const reason = passwordResetError(error);
-          // A password the validators refuse leaves the link usable: say what
-          // is wrong at the field instead of sending the user for a new link.
-          if (reason.kind === "weakPassword") {
-            form.setFieldError("password", reason.message);
-            return;
-          }
-          if (reason.kind === "reported") {
-            return;
-          }
-          notification.error(
-            t(reason.kind === "invalidLink" ? "passwordreset.errorinvalidlink" : "passwordreset.errorgeneric")
-          );
-        },
-      }
-    );
-  }
-
-  return (
-    <AuthCard
-      title={t("passwordreset.choosetitle")}
-      links={<Anchor href="/login">{t("passwordreset.backtologin")}</Anchor>}
-    >
-      <form onSubmit={form.onSubmit(onSubmit)}>
-        <Stack>
-          <PasswordInput
-            required
-            label={t("passwordreset.newpasswordplaceholder")}
-            name="password"
-            autoComplete="new-password"
-            {...form.getInputProps("password")}
-          />
-          <PasswordInput
-            required
-            label={t("passwordreset.confirmpasswordplaceholder")}
-            name="passwordConfirm"
-            autoComplete="new-password"
-            {...form.getInputProps("passwordConfirm")}
-          />
-          <Button loading={isPending} type="submit" fullWidth>
-            {t("passwordreset.setpassword")}
-          </Button>
-        </Stack>
-      </form>
-    </AuthCard>
-  );
+  const toSignInPage = useToSignInPage();
+  return <NewPassword uid={uid} token={token} onReset={toSignInPage} />;
 }

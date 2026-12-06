@@ -23,6 +23,9 @@ const GB = 1000 ** 3;
 
 const stubs = vi.hoisted(() => ({
   settings: { support_prompts_enabled: true, rewind_enabled: true },
+  scan: "idle",
+  isFetching: false,
+  countsAreFresh: true,
   status: undefined as ProcessingStatus | undefined,
   rewind: undefined as Rewind | undefined,
   uploads: [] as unknown[],
@@ -35,12 +38,18 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
     useQuery<User>({ queryKey: userKeys.selfDetail("7"), queryFn: () => new Promise<User>(() => {}) }),
 }));
 vi.mock("../../api_client/settings/hooks", () => ({ useGetSettingsQuery: () => ({ data: stubs.settings }) }));
-vi.mock("../../api_client/jobs/hooks/useProcessingStatus", () => ({
-  useProcessingStatusUntil: () => ({ data: stubs.status }),
+vi.mock("../../api_client/jobs/hooks/useLibraryPreparation", () => ({
+  useLibraryPreparationQuery: () => ({ data: { scan: { state: stubs.scan } } }),
 }));
-vi.mock("../../api_client/stats/hooks/useRewindQuery", () => ({ useRewindQuery: () => ({ data: stubs.rewind }) }));
+vi.mock("../../api_client/jobs/hooks/useProcessingStatus", () => ({
+  useProcessingStatusUntil: () => ({ data: stubs.status, isFetching: stubs.isFetching }),
+}));
+vi.mock("../../api_client/stats/hooks/useRewindQuery", () => ({
+  useRewindQuery: (year: number | null) => ({ data: year === null ? undefined : stubs.rewind }),
+}));
 vi.mock("../../api_client/stats/hooks/useFetchCountStatsQuery", () => ({
   useFetchCountStatsQuery: () => ({
+    isFetchedAfterMount: stubs.countsAreFresh,
     data: {
       num_photos: 52340,
       num_people: 214,
@@ -133,6 +142,9 @@ beforeEach(() => {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   stubs.settings = { support_prompts_enabled: true, rewind_enabled: true };
   stubs.status = READY;
+  stubs.scan = "idle";
+  stubs.isFetching = false;
+  stubs.countsAreFresh = true;
   stubs.rewind = testRewind();
   stubs.uploads = [];
   stubs.patch.mockReset();
@@ -186,6 +198,32 @@ describe("the thank-you dialog", () => {
     stubs.uploads = [{ id: "a" }];
     await render(admin());
     expect(dialog()).toBeNull();
+  });
+
+  it("waits for the running scan, and for a status read after it", async () => {
+    stubs.scan = "running";
+    await render(admin());
+    expect(dialog()).toBeNull();
+
+    stubs.scan = "idle";
+    stubs.isFetching = true;
+    await render(admin({ first_name: "A" }));
+    expect(dialog()).toBeNull();
+
+    stubs.isFetching = false;
+    await render(admin({ first_name: "B" }));
+    expect(dialog()?.textContent).toContain("Your library is ready");
+
+    stubs.isFetching = true;
+    await render(admin({ first_name: "C" }));
+    expect(dialog()?.textContent).toContain("Your library is ready");
+  });
+
+  it("shows no count from before the library was ready", async () => {
+    stubs.countsAreFresh = false;
+    await render(admin());
+    expect(dialog()?.textContent).toContain("LibrePhotos has read your photos.");
+    expect(dialog()?.textContent).not.toContain("52,340");
   });
 
   it("never shows to a user, a second time, or on a server that turned it off", async () => {

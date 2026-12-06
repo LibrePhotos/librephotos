@@ -8,7 +8,7 @@ const versions = new Map<string, number>();
 const versionListeners = new Set<() => void>();
 let versionTick = 0;
 
-const keyOf = (file: FileEntry) => `${file.path}|${file.modifiedMs}|${versions.get(file.path) ?? 0}`;
+const keyOf = (file: FileEntry) => `${file.path}|${file.modifiedMs}|${file.sidecarMs ?? 0}|${versions.get(file.path) ?? 0}`;
 
 export function forgetInfo(path: string): void {
   versions.set(path, (versions.get(path) ?? 0) + 1);

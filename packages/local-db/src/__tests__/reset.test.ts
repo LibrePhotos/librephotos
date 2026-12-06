@@ -1,7 +1,23 @@
 import { sql } from "drizzle-orm";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createDatabase } from "../database";
+import type { SqlExecutor, SqlValue } from "../executor";
 import { createTestDb, rawCount, type TestDb } from "../testing";
 import { insertLocalAlbum, insertLocalAsset, remotePhoto, seedRemotePhotos } from "../fixtures";
-import { localDataAccount, logoutPending, markLogoutPending, wipeLocalData } from "../reset";
+import {
+  clearEntity,
+  clearMirror,
+  localDataAccount,
+  logoutPending,
+  markLogoutPending,
+  recordSeenSql,
+  scheduleReseed,
+  sweepUnseen,
+  wipeLocalData,
+} from "../reset";
+import { runBatch } from "../batch";
 import { getMeta, setMeta } from "../queries/app-meta";
 import { wipeAndRebuild } from "../migrate";
 
@@ -68,5 +84,97 @@ describe("wipeLocalData for an account change", () => {
     expect(await logoutPending(t.db)).toBe(true);
     expect(await getMeta(t.db, "last_integrity")).toBeNull();
     expect(rawCount(t, "SELECT COUNT(*) AS c FROM outbox")).toBe(1);
+  });
+});
+
+describe("table-wide deletes reach the update hook", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+
+  function statementsOf(t: TestDb): { executor: SqlExecutor; deletes: { text: string; params: SqlValue[] }[] } {
+    const deletes: { text: string; params: SqlValue[] }[] = [];
+    const note = (text: string, params: SqlValue[]) => {
+      if (/^\s*DELETE FROM/i.test(text)) deletes.push({ text, params });
+    };
+    return {
+      deletes,
+      executor: {
+        exec: (text, params, method) => {
+          note(text, params);
+          return t.executor.exec(text, params, method);
+        },
+        batch: (statements) => {
+          statements.forEach((s) => note(s.sql, s.params));
+          return t.executor.batch(statements);
+        },
+      },
+    };
+  }
+
+  it("never lets SQLite take the truncate shortcut, which skips the update hook", async () => {
+    const t = createTestDb();
+    try {
+      const { executor, deletes } = statementsOf(t);
+      const db = createDatabase(executor);
+      await clearMirror(db);
+      await clearEntity(db, "photo");
+      await wipeLocalData(db);
+      expect(deletes.length).toBeGreaterThan(10);
+      for (const { text, params } of deletes) {
+        const opcodes = t.sqlite
+          .prepare(`EXPLAIN ${text}`)
+          .all(...params)
+          .map((row) => (typeof row === "object" && row !== null && "opcode" in row ? row.opcode : null));
+        expect({ text, truncates: opcodes.includes("Clear") }).toEqual({ text, truncates: false });
+      }
+    } finally {
+      t.close();
+    }
+  });
+
+  it("writes no table-wide DELETE without a WHERE anywhere in the package", () => {
+    const src = join(here, "..");
+    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
+      (f) => f.endsWith(".ts") && !f.includes("__tests__")
+    );
+    const bare: string[] = [];
+    for (const file of files) {
+      const text = readFileSync(join(src, file), "utf8");
+      for (const match of text.matchAll(/DELETE FROM\s+[^\s`]+([^`]*)`/g)) {
+        if (!/WHERE/i.test(match[1] ?? "")) bare.push(`${file}: ${match[0]}`);
+      }
+    }
+    expect(bare).toEqual([]);
+  });
+});
+
+describe("the sweep of an integrity reseed", () => {
+  let t: TestDb;
+  beforeEach(async () => {
+    t = createTestDb();
+    for (const id of [5, 6, -1]) {
+      await t.db.run(sql`INSERT INTO user_album (id, title, photo_count) VALUES (${id}, 'a', 1)`);
+      await t.db.run(sql`INSERT INTO user_album_photo (album_id, photo_id, ordering) VALUES (${id}, 'p1', 0)`);
+    }
+    await t.db.run(sql`INSERT INTO sync_state (entity, cursor_id, status) VALUES ('user_album', 'c', 'done')`);
+  });
+  afterEach(() => t.close());
+
+  it("removes the rows the reseed did not see and keeps albums made offline", async () => {
+    await scheduleReseed(t.db, "user_album");
+    await runBatch(t.db, recordSeenSql("user_album", [5]));
+    await sweepUnseen(t.db, "user_album");
+
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album WHERE id IN (5, -1)")).toBe(2);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album")).toBe(2);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album_photo WHERE album_id = 6")).toBe(0);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM sync_seen")).toBe(0);
+  });
+
+  it("deletes nothing at the end of an ordinary pass", async () => {
+    await runBatch(t.db, recordSeenSql("user_album", [5]));
+    await sweepUnseen(t.db, "user_album");
+
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album")).toBe(3);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM sync_seen")).toBe(0);
   });
 });

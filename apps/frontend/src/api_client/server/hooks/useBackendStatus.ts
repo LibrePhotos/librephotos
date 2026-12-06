@@ -5,13 +5,15 @@ import {
   serverKeys,
   type BackendNotReady,
   type BackendReadiness,
+  type DesktopApp,
   type ImageTag,
+  type UpdateStatus,
 } from "@librephotos/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { notification } from "../../../service/notifications";
 import { apiClient } from "../../api";
-import { backendTroubleSince, clearBackendTrouble, subscribeBackendTrouble } from "../backendTrouble";
+import { backendTroubleSince, clearBackendTrouble, subscribeBackendTrouble, wasClosedByUser } from "../backendTrouble";
 
 export type BackendStatus =
   | { kind: "serving" }
@@ -24,11 +26,26 @@ export type BackendStatus =
       checkedAt: number;
       /** The release that is starting, or the one this tab last talked to; null when neither is known. */
       version: string | null;
+      desktopApp: ClosableDesktopApp | null;
     };
+
+type ClosableDesktopApp = { opensWith: string | null; closedByUser: boolean };
 
 type Down = { readiness: BackendNotReady; checkedAt: number };
 
 const isReady = (readiness: BackendReadiness) => readiness.state === "ready";
+
+function closableDesktopApp(
+  app: DesktopApp | undefined,
+  updates: UpdateStatus | undefined,
+  closedByUser: boolean
+): ClosableDesktopApp | null {
+  const restartsItself = !closedByUser && updates?.install?.state === "restarting";
+  if (!app?.available || restartsItself) {
+    return null;
+  }
+  return { opensWith: app.opens_with, closedByUser };
+}
 
 /** One check at once, then one every POLL_BACKEND_STATUS_MS until the server serves again. */
 async function waitUntilReady(check: () => Promise<BackendReadiness>, signal: AbortSignal): Promise<void> {
@@ -71,10 +88,13 @@ export function useBackendStatus(): { status: BackendStatus; checkNow: () => voi
         return;
       }
       setDown(null);
+      const reopened = wasClosedByUser();
       clearBackendTrouble();
       if (wasDown.current) {
         wasDown.current = false;
-        notification.backendBack();
+        if (!reopened) {
+          notification.backendBack();
+        }
         void queryClient.invalidateQueries();
       }
     };
@@ -90,5 +110,10 @@ export function useBackendStatus(): { status: BackendStatus; checkNow: () => voi
   }
   const version =
     down.readiness.version ?? queryClient.getQueryData<ImageTag>(serverKeys.imageTag())?.image_tag ?? null;
-  return { status: { kind: "down", since, ...down, version }, checkNow };
+  const desktopApp = closableDesktopApp(
+    queryClient.getQueryData<DesktopApp>(serverKeys.desktopApp()),
+    queryClient.getQueryData<UpdateStatus>(serverKeys.updates()),
+    wasClosedByUser()
+  );
+  return { status: { kind: "down", since, ...down, version, desktopApp }, checkNow };
 }

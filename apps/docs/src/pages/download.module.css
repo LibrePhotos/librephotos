@@ -1,0 +1,20 @@
+.chooser {
+  padding-block: 2.5rem 3.5rem;
+}
+
+.title {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.875rem, 1.4rem + 1.8vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.sectionTitle {
+  margin-bottom: 1.5rem;
+}
+
+@media (max-width: 600px) {
+  .chooser {
+    padding-block: 1.5rem 2.5rem;
+  }
+}

@@ -48,7 +48,8 @@ function AlbumExplore() {
   const { data: userAlbums, isLoading: isLoadingUser } = userAlbumsQuery;
   const userAlbumsFailure = useListFailure(userAlbumsQuery);
   // Every page of them, so the card counts all top-level folders, not the first 100
-  const { subfolders: folders, isLoading: isLoadingFolders } = useAllFolderSubfolders();
+  const { subfolders: folders, isLoading: isLoadingFolders, query: foldersQuery } = useAllFolderSubfolders();
+  const foldersFailure = useListFailure(foldersQuery);
   const { data: autoAlbums, isLoading: isLoadingAuto } = useFetchAutoAlbumsQuery();
   const { data: tags, isLoading: isLoadingTags } = useFetchTagsQuery();
 
@@ -189,6 +190,7 @@ function AlbumExplore() {
                 albums={foldersPreview}
                 viewAllLink="/album/folder"
                 isLoading={isLoadingFolders}
+                error={foldersFailure}
                 count={folders.length}
                 countLabel={t("explore.folderCount", { count: folders.length })}
                 variant="card"

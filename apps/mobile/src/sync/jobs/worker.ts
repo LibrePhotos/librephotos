@@ -32,7 +32,6 @@ import type { AppDatabase, SyncLogEntry } from "@librephotos/local-db";
 import {
   claimNextJob,
   completeJob,
-  enqueueJobs,
   failJob,
   hasEligibleJob,
   pruneJobs,
@@ -78,6 +77,7 @@ export type JobOutcome = {
   deleted?: number;
   /** Short note for the sync log; omitted means "nothing worth saying". */
   note?: string;
+  quiet?: boolean;
 } | void;
 
 export type JobHandler = (ctx: JobContext) => Promise<JobOutcome>;
@@ -89,6 +89,7 @@ export type WorkerOptions = {
   signal?: AbortSignal;
   now?: () => number;
   log?: (entry: SyncLogEntry) => void;
+  takeRequests?: () => Promise<void>;
   /** Yield hook between jobs (defaults to a macrotask yield). */
   yield?: () => Promise<void>;
   /** Safety valve on jobs processed in one drain. */
@@ -174,6 +175,7 @@ export async function runWorker(db: AppDatabase, opts: WorkerOptions): Promise<W
         stats.stoppedReason = "budget";
         return;
       }
+      await opts.takeRequests?.();
       const job = await claimNextJob(db, now());
       if (!job) {
         // Nothing claimable. Another lane may still be producing work, but a
@@ -261,7 +263,7 @@ async function runOne(
       return;
     }
 
-    await completeJob(db, job.id, now());
+    await completeJob(db, job.id, now(), outcome?.enqueue ?? []);
     stats.succeeded += 1;
     stats.byKind[job.kind] = (stats.byKind[job.kind] ?? 0) + 1;
 
@@ -270,9 +272,6 @@ async function runOne(
     if (outcome) {
       stats.applied += outcome.applied ?? 0;
       stats.deleted += outcome.deleted ?? 0;
-      // Chained work is enqueued only after the outcome is recorded, so a job
-      // that re-enqueues *itself* is not blocked by its own dedupe key.
-      if (outcome.enqueue?.length) (await enqueueJobs(db, outcome.enqueue, now()));
     }
 
     // Every settled job is timed. A job over the budget is logged as a warning
@@ -281,7 +280,7 @@ async function runOne(
     // rows of durations — that is how the 400-asset scan chunk and the 50-photo
     // hash batch stayed invisible until a device report.
     const slow = durationMs >= JOB_SLOW_MS;
-    if (outcome?.note || slow) {
+    if (!outcome?.quiet && (outcome?.note || slow)) {
       const note = outcome?.note ?? "done";
       log({
         op: "job",

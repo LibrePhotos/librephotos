@@ -18,6 +18,7 @@ from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
+from api.directory_watcher.scan_jobs import scan_photos
 from api.directory_watcher.scan_schedule import (
     ALL_DAYS,
     CUSTOM,
@@ -33,10 +34,11 @@ from api.directory_watcher.scan_schedule import (
     scheduled_library_scans,
     sync_scan_schedule,
 )
-from api.jobs.queue import Task, remove_schedule, replace_schedule
+from api.jobs.queue import remove_schedule, replace_schedule
 from api.models import LongRunningJob
 from api.models.task_queue import TaskSchedule as Schedule
-from api.tests.queue_recorder import QueueRecorder
+from api.runtime.ml_models import download_models
+from api.tests.queue_recorder import QueueRecorder, queued_calls
 from api.tests.utils import (
     api_error,
     create_test_job,
@@ -232,8 +234,8 @@ class ReplaceScheduleTest(TestCase):
 
 
 @patch(
-    "api.directory_watcher.scan_schedule.missing_models_prerequisites",
-    return_value=[],
+    "api.runtime.ml_models.do_all_models_exist",
+    return_value=True,
 )
 @patch("api.jobs.store.add", new_callable=QueueRecorder)
 class ScheduledScansTest(TestCase):
@@ -306,7 +308,7 @@ class ScheduledScansTest(TestCase):
 
     @override_config(AUTO_SCAN=DAILY)
     def test_missing_models_download_once(self, async_task, models):
-        models.return_value = [Task(print)]
+        models.return_value = False
         create_test_user(scan_directory=self._library())
         create_test_user(scan_directory=self._library())
 
@@ -314,8 +316,8 @@ class ScheduledScansTest(TestCase):
 
         models.assert_called_once()
         funcs = [call.args[0] for call in async_task.call_args_list]
-        self.assertEqual(1, funcs.count(print))
-        self.assertEqual(3, len(funcs))
+        self.assertEqual([scan_photos, download_models, scan_photos], funcs)
+        self.assertEqual({"queued"}, {call.status for call in queued_calls()})
 
     @override_config(AUTO_SCAN=CUSTOM, AUTO_SCAN_DAYS="0")
     def test_custom_skips_a_day_that_is_not_picked(self, async_task, models):

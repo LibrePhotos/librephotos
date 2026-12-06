@@ -264,6 +264,7 @@ with `scripts/smoke_standalone.py` (server, sidecars, a scan, the shutdown; `--f
 build) and only then attaches it to the release and marks the release latest; its release path is guarded by
 `api/tests/infra/test_standalone_windows_workflow.py`. The per-user installer (`installer/librephotos.iss`, Inno Setup,
 `scripts/build_installer.py`) wraps the same build; `scripts/smoke_installer.py` installs, updates, uninstalls and
-migrates a published zip to it on the runner only (it writes to the user profile). Its `AppId`, the switches the app
+migrates a published zip to it on the runner only (it writes to the user profile). `scripts/smoke_setup_choices.py`
+(`.github/workflows/windows-installer.yml`, minutes, runner only) checks Setup's choices and photographs its pages. Its `AppId`, the switches the app
 passes and the `finish-move` arguments are pinned by `api/tests/infra/test_installation.py` and
 `test_move_to_installed.py`.

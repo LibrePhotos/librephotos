@@ -6,7 +6,7 @@
  * event is logged loudly.
  */
 import type { SyncCounts } from "@librephotos/api-client";
-import { localCounts, type AppDatabase, type LocalCounts, type SyncEntity } from "@librephotos/local-db";
+import { expectedServerAlbums, localCounts, type AppDatabase, type LocalCounts, type SyncEntity } from "@librephotos/local-db";
 
 /** Absolute per-entity count difference tolerated before a reseed is scheduled. */
 export const INTEGRITY_TOLERANCE = 0;
@@ -46,11 +46,13 @@ export async function checkIntegrity(
   tolerance = INTEGRITY_TOLERANCE
 ): Promise<IntegrityReport> {
   const local = await localCounts(db);
+  const albums = await expectedServerAlbums(db);
   const drifts: IntegrityDrift[] = [];
   for (const key of Object.keys(COUNT_KEY_TO_ENTITY).filter(isCountKey)) {
     const l = local[key];
     const s = server[key] ?? 0;
-    if (Math.abs(l - s) > tolerance) {
+    const { least, most } = key === "user_albums" ? albums : { least: l, most: l };
+    if (s < least - tolerance || s > most + tolerance) {
       drifts.push({ key, entity: COUNT_KEY_TO_ENTITY[key], local: l, server: s });
     }
   }

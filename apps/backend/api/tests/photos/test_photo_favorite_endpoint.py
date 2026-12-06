@@ -48,6 +48,26 @@ class FavoritePhotosTest(TestCase):
         self.assertEqual(1, len(data["updated_hashes"]))
         self.assertEqual(2, len(data["not_updated_hashes"]))
 
+    def test_the_answer_says_which_rating_each_changed_photo_had(self):
+        self.user1.favorite_min_rating = 4
+        self.user1.save()
+        [five] = create_test_photos(number_of_photos=1, owner=self.user1, rating=5)
+        [three] = create_test_photos(number_of_photos=1, owner=self.user1, rating=3)
+        payload = {"image_hashes": [str(five.pk), three.image_hash]}
+
+        removed = self.client.post(
+            "/api/photosedit/favorite/", {**payload, "favorite": False}, format="json"
+        ).json()
+        added = self.client.post(
+            "/api/photosedit/favorite/", {**payload, "favorite": True}, format="json"
+        ).json()
+
+        self.assertEqual({str(five.pk): 5}, removed["previous_ratings"])
+        self.assertEqual(
+            {str(five.pk): 0, three.image_hash: 3}, added["previous_ratings"]
+        )
+        self.assertEqual((0, 4), (removed["new_rating"], added["new_rating"]))
+
     def test_tag_photos_of_other_user_as_favorite(self):
         photos = create_test_photos(number_of_photos=2, owner=self.user2)
         image_hashes = [p.image_hash for p in photos]

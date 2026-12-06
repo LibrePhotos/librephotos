@@ -112,6 +112,10 @@ class ReleaseLayoutTest(SimpleTestCase):
             )
 
 
+class Killed(BaseException):
+    pass
+
+
 class MacStageTest(SimpleTestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -134,6 +138,46 @@ class MacStageTest(SimpleTestCase):
             sorted(path.name for path in self.parent.iterdir()),
             [APP, f"{APP}-1.7.0", f"{APP}-1.7.0.librephotos-update.json"],
         )
+
+    def test_a_kill_right_after_the_rename_leaves_a_ready_release(self):
+        real_rename = Path.rename
+
+        def rename_then_killed(source, target):
+            real_rename(source, target)
+            raise Killed
+
+        with (
+            patch.object(Path, "rename", rename_then_killed),
+            self.assertRaises(Killed),
+        ):
+            stage_release(
+                release_session("1.7.0", mac_release_files()), self.folder, "1.7.0"
+            )
+
+        staged = stage_release(
+            release_session("1.7.0", mac_release_files()), self.folder, "1.7.0"
+        )
+        self.assertTrue(is_staged(staged, "1.7.0", MACOS_ARM64))
+
+    def test_a_failed_rename_takes_its_marker_away(self):
+        def rename_refused(source, target):
+            raise PermissionError("in use")
+
+        with (
+            patch.object(Path, "rename", rename_refused),
+            self.assertRaises(PermissionError),
+        ):
+            stage_release(
+                release_session("1.7.0", mac_release_files()), self.folder, "1.7.0"
+            )
+
+        self.assertFalse(
+            (self.parent / f"{APP}-1.7.0.librephotos-update.json").exists()
+        )
+        staged = stage_release(
+            release_session("1.7.0", mac_release_files()), self.folder, "1.7.0"
+        )
+        self.assertTrue(is_staged(staged, "1.7.0", MACOS_ARM64))
 
     @skipIf(os.name == "nt", "file modes are a POSIX matter")
     def test_programs_stay_executable(self):

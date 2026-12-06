@@ -12,7 +12,8 @@ export const useManageUpdateUserMutation = (options: MutationErrorOptions = {}) 
     meta: mutationErrorMeta(options),
     mutationFn: (data: ManageUserPatch) => endpoints.manageUpdateUser(apiClient, data.id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: userKeys.list() });
+      void queryClient.invalidateQueries({ queryKey: userKeys.list() });
+      void queryClient.invalidateQueries({ queryKey: userKeys.selfDetails() });
     },
   });
 };

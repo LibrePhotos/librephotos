@@ -21,6 +21,7 @@ from api.runtime.capacity import (
     FAST,
     GENTLE,
     MB,
+    OCR_MB,
     Capacity,
     low_on_memory,
     plan_workers,
@@ -38,6 +39,15 @@ def machine(cores: int, total_gb: float, available_gb: float) -> Capacity:
         ram_available=int(available_gb * GB),
         ram_source="host",
     )
+
+
+class SidecarMemoryTest(TestCase):
+    def test_text_recognition_costs_what_its_model_needs(self):
+        for model, expected in OCR_MB.items():
+            with self.subTest(model), override_config(OCR_MODEL=model):
+                self.assertEqual(expected, parallel.sidecar_mb("ocr"))
+        with override_config(OCR_MODEL="none"):
+            self.assertEqual(OCR_MB["ppocrv6_small"], parallel.sidecar_mb("ocr"))
 
 
 class PlanTest(PlainTestCase):

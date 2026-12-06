@@ -1,14 +1,14 @@
 import { Button, Divider, PasswordInput, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { Navigate } from "@tanstack/react-router";
 import React from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { useIsAuthenticatedQuery, useLoginMutation, useSsoConfigQuery } from "../../api_client/auth";
+import { useLoginMutation, useSsoConfigQuery } from "../../api_client/auth";
 import { useGetSettingsQuery } from "../../api_client/settings";
 import { DemoSignIn } from "../demo/DemoSignIn";
 import { useDemoSite } from "../demo/useDemoSite";
 import { AuthCard } from "./AuthCard";
+import { ForgottenPassword, type ForgottenPasswordPlace } from "./ForgottenPassword";
 import { LoginLinks } from "./LoginLinks";
 import { RememberMeRow } from "./RememberMeRow";
 import { SsoErrorAlert } from "./SsoErrorAlert";
@@ -16,16 +16,15 @@ import { SsoErrorAlert } from "./SsoErrorAlert";
 type LoginFormProps = {
   /** Back to the page that sent the visitor here; already checked by the route's validateSearch. */
   redirect?: string;
+  forgotten: ForgottenPasswordPlace;
 };
 
-export function LoginForm({ redirect }: LoginFormProps): React.JSX.Element {
+export function LoginForm({ redirect, forgotten }: LoginFormProps): React.JSX.Element {
   const { t } = useTranslation();
-  const { data: isAuthenticated } = useIsAuthenticatedQuery();
   const { data: siteSettings } = useGetSettingsQuery();
   const { data: ssoConfig } = useSsoConfigQuery();
   const demo = useDemoSite();
-  const target = redirect ?? "/";
-  const { mutate: login, isPending: isLoading } = useLoginMutation({ redirectTo: target });
+  const { mutate: login, isPending: isLoading } = useLoginMutation({ redirectTo: redirect ?? "/" });
   const form = useForm({
     initialValues: {
       username: "",
@@ -38,22 +37,16 @@ export function LoginForm({ redirect }: LoginFormProps): React.JSX.Element {
   // "Forgot password?" only works when the server can send the mail.
   const forgotPassword = !!siteSettings?.email_configured;
   const signup = !!siteSettings?.allow_registration;
+  const showsForgotten = siteSettings !== undefined && !demo && (forgotten === "here" || !forgotPassword);
 
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     login({
-      username: form.values.username.toLowerCase(),
+      username: form.values.username,
       password: form.values.password,
       // Only where the server offers it, so the body stays as it was elsewhere.
       ...(rememberMeDays > 0 ? { remember_me: form.values.rememberMe } : {}),
     });
-  }
-
-  if (isAuthenticated) {
-    // href carries the target with its own query string and replaces `to` when
-    // the location is built; `to="."` is only there because Navigate's types
-    // require a `to`.
-    return <Navigate to="." href={target} replace />;
   }
 
   return (
@@ -77,7 +70,7 @@ export function LoginForm({ redirect }: LoginFormProps): React.JSX.Element {
                     browser is left guessing at a form the SPA mounted after load. */}
           <TextInput
             required
-            label={t("login.usernameplaceholder")}
+            label={t("login.nameorusername")}
             name="username"
             autoComplete="username"
             {...form.getInputProps("username")}
@@ -99,6 +92,7 @@ export function LoginForm({ redirect }: LoginFormProps): React.JSX.Element {
           </Button>
         </Stack>
       </form>
+      {showsForgotten ? <ForgottenPassword place={forgotten} /> : null}
 
       {ssoConfig?.enabled && (
         <>

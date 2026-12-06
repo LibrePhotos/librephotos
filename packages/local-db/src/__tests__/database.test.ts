@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import { createBetterSqliteExecutor } from "../better-sqlite3";
 import { trackChanges, writtenTables } from "../change-hub";
 import { createDatabase, runWrite } from "../database";
-import { createSerialQueue } from "../executor";
-import { MIGRATIONS, MIGRATIONS_TABLE, runMigrations } from "../migrate";
+import { createSerialQueue, type SqlExecutor } from "../executor";
+import { MIGRATIONS, MIGRATIONS_TABLE, runMigrations, wipeAndRebuild } from "../migrate";
 import { localAsset } from "../schema";
 import { buildMigrations, render } from "../../scripts/build-migrations.mjs";
 import { createTestDb } from "../testing";
@@ -154,6 +154,74 @@ describe("migrations", () => {
       expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name = '__drizzle_migrations'").get()).toBeUndefined();
       expect(sqlite.prepare("SELECT COUNT(*) AS c FROM local_asset_fts").get()).toEqual({ c: 0 });
       expect(await runMigrations(executor)).toEqual({ applied: [], wiped: false });
+    } finally {
+      sqlite.close();
+    }
+  });
+});
+
+describe("migrations at boot", () => {
+  async function oneMigrationBehind(): Promise<{ sqlite: Database.Database; executor: SqlExecutor }> {
+    const sqlite = new Database(":memory:");
+    const executor = createBetterSqliteExecutor(sqlite);
+    await runMigrations(executor, { migrations: MIGRATIONS.slice(0, -1) });
+    sqlite.exec(`INSERT INTO remote_photo_detail (photo_id, payload, fetched_at) VALUES ('p1', '{}', 1)`);
+    sqlite.exec(`INSERT INTO outbox (created_at, kind, payload, state, attempts) VALUES (1, 'favorite', '{}', 'pending', 0)`);
+    return { sqlite, executor };
+  }
+
+  it("lets two callers on one executor share one run instead of wiping a healthy database", async () => {
+    const { sqlite, executor } = await oneMigrationBehind();
+    try {
+      const wipes: unknown[] = [];
+      const results = await Promise.all([
+        runMigrations(executor, { onWipe: (e) => wipes.push(e) }),
+        runMigrations(executor, { onWipe: (e) => wipes.push(e) }),
+      ]);
+      expect(results.map((r) => r.wiped)).toEqual([false, false]);
+      expect(wipes).toEqual([]);
+      expect(sqlite.prepare("SELECT COUNT(*) AS c FROM remote_photo_detail").get()).toEqual({ c: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it("does not wipe when another connection applied the same migration first", async () => {
+    const { sqlite, executor } = await oneMigrationBehind();
+    try {
+      const last = MIGRATIONS[MIGRATIONS.length - 1];
+      const racing: SqlExecutor = {
+        exec: (text, params, method) => executor.exec(text, params, method),
+        batch: async (statements) => {
+          if (last && statements.some((s) => s.params.includes(last.tag))) {
+            await executor.batch(statements);
+            throw new Error("table already exists");
+          }
+          return executor.batch(statements);
+        },
+      };
+      const result = await runMigrations(racing);
+      expect(result).toEqual({ applied: [], wiped: false });
+      expect(sqlite.prepare("SELECT COUNT(*) AS c FROM remote_photo_detail").get()).toEqual({ c: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it("restores the outbox in the rebuild's own batch, so a kill cannot lose it", async () => {
+    const { sqlite, executor } = await oneMigrationBehind();
+    try {
+      let batches = 0;
+      const killedAfterOneBatch: SqlExecutor = {
+        exec: (text, params, method) => executor.exec(text, params, method),
+        batch: (statements) => {
+          batches += 1;
+          return batches === 1 ? executor.batch(statements) : Promise.reject(new Error("process killed"));
+        },
+      };
+      await wipeAndRebuild(killedAfterOneBatch).catch(() => undefined);
+      expect(batches).toBe(1);
+      expect(sqlite.prepare("SELECT kind, payload FROM outbox").all()).toEqual([{ kind: "favorite", payload: "{}" }]);
     } finally {
       sqlite.close();
     }

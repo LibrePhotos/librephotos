@@ -550,6 +550,7 @@ def _start_once(task: UpgradeTask, state: UpgradeTaskState, admin: User) -> bool
     failure to queue leaves the task unstarted for the next startup.
     """
     with transaction.atomic():
+        lock_all_starts()
         if not _record_start(state):
             return False
         _queue(task, admin)

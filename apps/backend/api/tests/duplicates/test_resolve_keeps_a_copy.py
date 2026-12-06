@@ -5,7 +5,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from api.duplicates import detection
-from api.models import Photo
+from api.models import Photo, PhotoStack
 from api.models.duplicate import Duplicate, KeptPhotoInTrashError
 from api.models.photo import trash_photos
 from api.tests.utils import create_test_duplicate, create_test_photo, create_test_user
@@ -108,7 +108,7 @@ class ResolveKeepsACopyTest(TestCase):
         with mock.patch.object(QuerySet, "select_for_update", record):
             self.exact.resolve(self.p)
 
-        self.assertEqual(locked, [Photo, Duplicate])
+        self.assertEqual(list(dict.fromkeys(locked)), [Photo, PhotoStack, Duplicate])
 
 
 class DuplicateDetailTrashTest(TestCase):

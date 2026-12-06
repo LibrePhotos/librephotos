@@ -15,6 +15,7 @@ type Props = Readonly<{
   timestamp?: string | null;
   /** The photo's place name (`search_location`). */
   place?: string | null;
+  group?: string;
   position?: LightboxPosition;
 }>;
 
@@ -24,7 +25,7 @@ type Props = Readonly<{
  * through a long list does not lose the reader; a phone has the same two lines, left-aligned. Nothing
  * when none of it is known.
  */
-export function LightboxTitle({ timestamp, place, position }: Props) {
+export function LightboxTitle({ timestamp, place, group, position }: Props) {
   const { t } = useTranslation();
   const locale = useFormatLocale();
   // A phone has the short date ("Oct 17, 2026"), left-aligned beside back, over the same dimmed line.
@@ -33,8 +34,7 @@ export function LightboxTitle({ timestamp, place, position }: Props) {
   const date = taken?.isValid
     ? taken.toLocaleString(compact ? DateTime.DATE_MED : DateTime.DATE_MED_WITH_WEEKDAY)
     : null;
-  // "Baixa, Lisbon, Portugal" as "Baixa, Lisbon": the neighbourhood and town say enough up here.
-  const where = place ? shortPlace(place) || null : null;
+  const where = group || (place ? shortPlace(place) || null : null);
   const which =
     position && position.total > 1
       ? t("lightbox.position", {
@@ -50,7 +50,7 @@ export function LightboxTitle({ timestamp, place, position }: Props) {
         // The place gives way on a narrow screen; the position always shows whole.
         <div className={classes.titleMeta}>
           {where && (
-            <span className={classes.titlePlace} title={place ?? undefined}>
+            <span className={classes.titlePlace} title={group || place || undefined}>
               {where}
             </span>
           )}

@@ -16,6 +16,9 @@ const stubs = vi.hoisted(() => ({
   query: { isError: false, isFetching: false, data: { pages: [] }, refetch: () => Promise.resolve() },
 }));
 
+vi.mock("../../../components/preparation/LibraryEmptyState", async () => ({
+  LibraryEmptyState: (await import("../../../components/common/EmptyState")).EmptyState,
+}));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options?: { component?: React.ComponentType }) => {
     stubs.component = options?.component;

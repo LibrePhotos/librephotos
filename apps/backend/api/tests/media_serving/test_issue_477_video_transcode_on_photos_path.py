@@ -99,6 +99,15 @@ class AlwaysTranscodeVideosIgnoredInPhotosTabTest(TestCase):
         )
         self.assertEqual(response["Content-Type"], "video/mp4")
 
+    def test_the_owner_downloads_the_original_by_asking_for_it(self):
+        with patch("api.views.media.VideoTranscoder") as transcoder:
+            response = self.client.get(
+                f"/media/photos/{self.photo.image_hash}?original=1"
+            )
+
+        self.assertEqual(response.status_code, 200)
+        transcoder.assert_not_called()
+
     def test_control_other_media_paths_do_honour_the_setting(self):
         """Control: the non-`photos` branch already transcodes correctly.
 

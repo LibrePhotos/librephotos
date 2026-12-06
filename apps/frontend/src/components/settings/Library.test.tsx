@@ -9,7 +9,7 @@
  * - A rejected save closed the "Save changes?" dialog without a word.
  * - "Regenerate event titles" ran Generate event albums instead.
  */
-import type { User, WorkerAvailabilityResponse } from "@librephotos/api-client";
+import type { LibraryPreparation, User, WorkerAvailabilityResponse } from "@librephotos/api-client";
 import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => {
     worker: { data: { queue_can_accept_job: true } } as { data?: Partial<WorkerAvailabilityResponse> },
     // useFetchNextcloudDirsQuery's state.
     nextcloud: { isFetching: false, isSuccess: false, isError: false },
+    preparation: undefined as Partial<LibraryPreparation> | undefined,
   };
 });
 
@@ -77,6 +78,7 @@ vi.mock("../../api_client/jobs/hooks", () => ({
   useRescanPhotosMutation: () => noopMutation,
   useScanNextcloudPhotosMutation: () => noopMutation,
   useScanPhotosMutation: () => noopMutation,
+  useLibraryPreparationQuery: () => ({ data: mocks.preparation }),
   useWorkerQuery: () => mocks.worker,
 }));
 vi.mock("../../api_client/photos/hooks", () => ({ useDeleteMissingPhotosMutation: () => noopMutation }));
@@ -104,7 +106,7 @@ vi.mock("../../service/notifications", () => ({
 }));
 vi.mock("../CountStats", () => ({ CountStats: () => null }));
 vi.mock("../modals/ModalNextcloudScanDirectoryEdit", () => ({ ModalNextcloudScanDirectoryEdit: () => null }));
-vi.mock("../modals/ModalUserEdit", () => ({ ModalUserEdit: () => null }));
+vi.mock("../setup/PhotoFolderModal", () => ({ PhotoFolderModal: () => null }));
 vi.mock("./ProcessingStatusCard", () => ({ ProcessingStatusCard: () => null }));
 vi.mock("../libraryfolders/LibraryFoldersCard", () => ({ LibraryFoldersCard: () => null }));
 // The dialog itself is covered in SaveChangesDialog.test.tsx; here only whether it is open.
@@ -149,6 +151,7 @@ beforeEach(async () => {
   mocks.regenerateEventTitles.mockReset();
   mocks.worker = { data: { queue_can_accept_job: true } };
   mocks.settings = { nextcloud_enabled: true, ocr_model: "none" };
+  mocks.preparation = undefined;
   mocks.user = {
     id: 1,
     username: "admin",
@@ -418,6 +421,23 @@ describe("Library actions", () => {
     expect(mocks.applyDateRules).toHaveBeenCalledTimes(1);
   });
 
+  it("says new photos appear by themselves while the folders are watched", async () => {
+    expect(container.textContent).toContain("Scan for new files on your library");
+
+    mocks.preparation = { watch: { on: true, network: false, limited: false, looked_at: null } };
+    await act(async () => {
+      root.render(
+        <MantineProvider>
+          <Library />
+        </MantineProvider>
+      );
+    });
+
+    expect(container.textContent).toContain("New and changed photos in your folders appear by themselves.");
+    expect(container.textContent).not.toContain("Scan for new files on your library");
+    expect(buttonByText("Look for new photos now")).toBeDefined();
+  });
+
   it("opens the scan help from the button itself", async () => {
     const help = found(
       container.querySelector<HTMLButtonElement>('button[aria-label="How scanning works"]'),
@@ -487,13 +507,13 @@ describe("Library captions (#2211)", () => {
 
 describe("Library link to the Admin area (#2037)", () => {
   const adminLink = () =>
-    [...container.querySelectorAll("a")].find(link => link.textContent === "Change scan directories in the Admin area");
+    [...container.querySelectorAll("a")].find(link => link.textContent === "Change photo folders in the Admin area");
 
   it("is not there for a user who cannot open the Admin area", () => {
     expect(adminLink()).toBeUndefined();
   });
 
-  it("takes a superuser to the users table, where the scan directories are set", async () => {
+  it("takes a superuser to the users table, where the photo folders are set", async () => {
     mocks.user = { ...mocks.user, is_superuser: true };
     await act(async () => {
       root.render(

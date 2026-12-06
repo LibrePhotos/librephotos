@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
-import { ApiError, endpoints } from "@librephotos/api-client";
+import { ApiError, endpoints, isNetworkFailure } from "@librephotos/api-client";
 import { apiClient, RENEWAL_TIMEOUT_MS, renewalApiClient } from "@/lib/apiClient";
+import { REQUEST_LIMIT_MS } from "@/lib/requests";
 import {
   holdSessionWhile,
   isSessionHeld,
@@ -187,6 +188,28 @@ describe("a password change whose request never answers", () => {
 
     expect(await settled).toBe("gave up");
     expect(isSessionRenewing()).toBe(false);
+  });
+});
+
+describe("a token refresh that never answers", () => {
+  it("gives up at the request limit, so later requests do not wait for it", async () => {
+    jest.useFakeTimers();
+    let silent = true;
+    serve(async (url) => {
+      if (url.endsWith("/auth/token/refresh/")) {
+        if (silent) return await new Promise<Response>(() => undefined);
+        return jsonResponse({ access: "newer-access" });
+      }
+      return silent ? jsonResponse({ errors: [{ code: "token_not_valid" }] }, 401) : jsonResponse({ ok: true });
+    });
+    const first = apiClient.get("/photos/").catch((error: unknown) => error);
+
+    await jest.advanceTimersByTimeAsync(REQUEST_LIMIT_MS);
+    silent = false;
+
+    expect(isNetworkFailure(await first)).toBe(true);
+    expect(await apiClient.get("/photos/")).toEqual({ ok: true });
+    expect(useAuthStore.getState().status).toBe("authenticated");
   });
 });
 

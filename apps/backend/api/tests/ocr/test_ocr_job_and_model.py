@@ -17,19 +17,20 @@ from constance.test import override_config
 from django.test import TestCase
 from django.utils import timezone
 
-from api.directory_watcher import processing_jobs
 from api.directory_watcher.processing_jobs import (
     generate_ocr,
     generate_ocr_job,
     ocr_image_source,
 )
 from api.models import LongRunningJob, PhotoOcr
+from api.tests.ocr.installed_models import every_ocr_model_installed
 from api.tests.utils import (
     ONE_PIXEL_PNG,
     create_test_file,
     create_test_job,
     create_test_photo,
     create_test_user,
+    queued_pieces,
 )
 
 ACTIVE_MODEL = "ppocrv6_small"
@@ -404,11 +405,12 @@ class GenerateOcrJobTest(TestCase):
     """Parent dispatcher: query selection, idempotency, cancellation."""
 
     def setUp(self):
+        every_ocr_model_installed(self)
         self.user = create_test_user()
 
     def _run(self, job_id=None, full_scan=False):
         job_id = job_id or uuid.uuid4()
-        with patch.object(processing_jobs, "enqueue_task", _run_now):
+        with queued_pieces(_run_now):
             generate_ocr(self.user, job_id, full_scan=full_scan)
         return job_id
 
@@ -590,7 +592,7 @@ class GenerateOcrJobTest(TestCase):
         job.cancel()
 
         dispatch = MagicMock(side_effect=_run_now)
-        with patch.object(processing_jobs, "enqueue_task", dispatch):
+        with queued_pieces(dispatch):
             generate_ocr(self.user, job_id)
 
         dispatch.assert_not_called()

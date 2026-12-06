@@ -2,8 +2,10 @@ import { endpoints, photoKeys } from "@librephotos/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { notification } from "../../../service/notifications";
 import { apiClient } from "../../api";
+import { inTurn } from "../../inTurn";
 import { invalidatePhotoLists } from "../invalidatePhotoLists";
 import { singlePhotoHash } from "../photoSelection";
+import { RATING_LINE } from "./ratingLine";
 
 /**
  * Photos to rate, by hash: the server refuses a select-all rating. `rating` is
@@ -17,7 +19,7 @@ export const useSetPhotosRatingMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ image_hashes: imageHashes, rating }: SetPhotosRatingRequest) => {
-      const data = await endpoints.setPhotosRating(apiClient, imageHashes, rating);
+      const data = await inTurn(RATING_LINE, () => endpoints.setPhotosRating(apiClient, imageHashes, rating));
       notification.setPhotosRating(imageHashes.length, rating);
       return data;
     },

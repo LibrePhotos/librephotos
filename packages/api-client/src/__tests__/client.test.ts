@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, createApiClient, runningJobId, serverFieldErrors } from "../transport";
+import {
+  ApiError,
+  createApiClient,
+  forUser,
+  isNetworkFailure,
+  retryAfterMs,
+  runningJobId,
+  serverFieldErrors,
+} from "../transport";
 import type { TokenSupplier } from "../transport";
 import { defined } from "./defined";
 
@@ -481,6 +489,115 @@ describe("createApiClient 401 and the end of the session", () => {
   });
 });
 
+describe("createApiClient requests that need no session", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const endpoints = [
+    "/auth/token/obtain/",
+    "/auth/password/reset/",
+    "/auth/password/reset/confirm/",
+    "/auth/sso/config/",
+    "/firsttimesetup/",
+  ];
+
+  it.each(endpoints)("sends %s without the stored token", async endpoint => {
+    const { tokens } = makeTokens();
+    const fetchMock = mockFetch(async () => jsonResponse({}));
+    const client = createApiClient({ baseUrl: "https://b.example", tokens, fetch: fetchMock });
+
+    await client.post(endpoint, {});
+
+    expect(new Headers(defined(fetchMock.mock.lastCall)[1]?.headers).has("Authorization")).toBe(false);
+  });
+
+  it.each(endpoints)("does not refresh a stored session for %s, before it or after its 401", async endpoint => {
+    const { tokens, store } = makeTokens();
+    store.access = EXPIRED_JWT;
+    const fetchMock = mockFetch(async () => jsonResponse({}, 401));
+    const client = createApiClient({ baseUrl: "https://b.example", tokens, fetch: fetchMock });
+
+    await expect(client.post(endpoint, {})).rejects.toMatchObject({ status: 401, sessionEnded: false });
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([`https://b.example/api${endpoint}`]);
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+  });
+});
+
+describe("createApiClient 401 after another request's refresh", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("retries with the access token a finished refresh stored, without refreshing the same token again", async () => {
+    const { tokens } = makeTokens();
+    const answers = new Map<string, (response: Response) => void>();
+    let refreshes = 0;
+    const fetchMock = mockFetch((url: string, init?: RequestInit) => {
+      if (url.endsWith("/auth/token/refresh/")) {
+        refreshes += 1;
+        return Promise.resolve(jsonResponse({ access: `fresh-${refreshes}` }));
+      }
+      if (new Headers(init?.headers).get("Authorization") !== `Bearer ${FUTURE_JWT}`) {
+        return Promise.resolve(jsonResponse({ ok: true }));
+      }
+      return new Promise<Response>(resolve => answers.set(url, resolve));
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    const first = client.get("/jobs/worker/");
+    const second = client.get("/photos/days/");
+    await vi.waitFor(() => expect(answers.size).toBe(2));
+    defined(answers.get("https://demo.example.com/api/jobs/worker/"))(jsonResponse({}, 401));
+    await expect(first).resolves.toEqual({ ok: true });
+    defined(answers.get("https://demo.example.com/api/photos/days/"))(jsonResponse({}, 401));
+
+    await expect(second).resolves.toEqual({ ok: true });
+    expect(refreshes).toBe(1);
+    const retry = defined(fetchMock.mock.calls[fetchMock.mock.calls.length - 1]);
+    expect(retry[0]).toBe("https://demo.example.com/api/photos/days/");
+    expect(new Headers(defined(retry[1]).headers).get("Authorization")).toBe("Bearer fresh-1");
+  });
+
+  it("does not retry with another session's access token stored between the session check and its read", async () => {
+    const { tokens, store } = makeTokens();
+    let accessReads = 0;
+    tokens.getAccessToken = vi.fn(() => {
+      accessReads += 1;
+      if (accessReads === 2) {
+        store.refresh = "refresh-of-the-next-account";
+        store.access = "access-of-the-next-account";
+      }
+      return store.access;
+    });
+    const onUnauthorized = vi.fn<(endpoint: string, response: Response, session: string | null) => void>();
+    const fetchMock = mockFetch(async () => jsonResponse({}, 401));
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onUnauthorized });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401, sessionEnded: true });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const authorizations = fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get("Authorization"));
+    expect(authorizations).toEqual([`Bearer ${FUTURE_JWT}`]);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("refreshes when the access token is still the one the refused request was sent with", async () => {
+    const { tokens } = makeTokens();
+    let refreshes = 0;
+    const fetchMock = mockFetch(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/auth/token/refresh/")) {
+        refreshes += 1;
+        return jsonResponse({ access: "fresh" });
+      }
+      return new Headers(init?.headers).get("Authorization") === "Bearer fresh"
+        ? jsonResponse({ ok: true })
+        : jsonResponse({}, 401);
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await expect(client.get("/photos/1/")).resolves.toEqual({ ok: true });
+    expect(refreshes).toBe(1);
+  });
+});
+
 describe("createApiClient refresh that cannot reach the server", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -646,6 +763,33 @@ describe("createApiClient errors", () => {
     expect(error.serverCode).toBe("job_start_failed");
   });
 
+  it("reads Retry-After as seconds or as a date, and leaves it null when absent or unreadable", async () => {
+    const after = (value: string) =>
+      rejection(client(new Response(null, { status: 503, headers: { "retry-after": value } })).get("/x/"));
+    expect((await after("120")).retryAfterMs).toBe(120_000);
+    expect((await after("soon")).retryAfterMs).toBeNull();
+    expect((await rejection(client(new Response(null, { status: 503 })).get("/x/"))).retryAfterMs).toBeNull();
+    expect(retryAfterMs("Wed, 21 Oct 2015 07:28:30 GMT", Date.parse("Wed, 21 Oct 2015 07:28:00 GMT"))).toBe(30_000);
+    expect(retryAfterMs("Wed, 21 Oct 2015 07:28:00 GMT", Date.parse("Wed, 21 Oct 2015 07:29:00 GMT"))).toBe(0);
+    expect(retryAfterMs("9".repeat(400))).toBeNull();
+    expect(retryAfterMs("Infinity")).toBeNull();
+  });
+
+  it("marks a request that got no answer as a network failure, and nothing else", async () => {
+    const offline = createApiClient({
+      baseUrl: "https://demo.example.com",
+      tokens: makeTokens().tokens,
+      fetch: mockFetch(async () => {
+        throw new TypeError("Network request failed");
+      }),
+    });
+    const failure: unknown = await offline.get("/x/").catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(TypeError);
+    expect(isNetworkFailure(failure)).toBe(true);
+    expect(isNetworkFailure(new TypeError("Network request failed"))).toBe(false);
+    expect(isNetworkFailure(await rejection(client(new Response(null, { status: 503 })).get("/x/")))).toBe(false);
+  });
+
   it("leaves serverCode null without an errors[] code", async () => {
     expect((await rejection(client(jsonResponse({ detail: "No permission." }, 403)).get("/x/"))).serverCode).toBeNull();
     expect(
@@ -736,6 +880,21 @@ describe("createApiClient errors", () => {
     expect(onAuthError).not.toHaveBeenCalled();
   });
 
+  it("hands onUnauthorized the refresh token the refused request was sent with", async () => {
+    const { tokens, store } = makeTokens();
+    const onUnauthorized = vi.fn<(endpoint: string, response: Response, session: string | null) => void>();
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) return jsonResponse({ detail: "blacklisted" }, 401);
+      store.refresh = null;
+      return jsonResponse({}, 401);
+    });
+    const api = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onUnauthorized });
+
+    await rejection(api.get("/photos/1/"));
+
+    expect(onUnauthorized).toHaveBeenCalledExactlyOnceWith("/photos/1/", expect.any(Response), "refresh-1");
+  });
+
   it("rejects with the error onUnauthorized throws", async () => {
     const boom = new Error("logged out");
     const api = client(jsonResponse({}, 401), {
@@ -805,5 +964,108 @@ describe("createApiClient bodies and response types", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+function jwtFor(claims: { exp: number; user_id: number | string }): string {
+  return "eyJhbGciOiJIUzI1NiJ9." + Buffer.from(JSON.stringify(claims)).toString("base64url") + ".sig";
+}
+
+describe("forUser", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const guarded = (tokens: TokenSupplier, fetchMock: typeof fetch) =>
+    forUser(createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock }), 1);
+
+  it("sends while the bearer token is the user's", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens } = makeTokens();
+
+    await guarded(tokens, fetchMock).post("/upload/complete/", { upload_id: "u1" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = defined(fetchMock.mock.calls[0]);
+    expect(defined(init).method).toBe("POST");
+    expect(new Headers(defined(init).headers).get("Authorization")).toBe(`Bearer ${FUTURE_JWT}`);
+    expect(Object.keys(defined(init))).not.toContain("onlyForUser");
+  });
+
+  it("keeps sending after the same user's session was renewed, with the new token", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens, store } = makeTokens();
+    const renewed = jwtFor({ exp: 9999999998, user_id: "1" });
+    store.refresh = "refresh-after-password-change";
+    store.access = renewed;
+
+    await guarded(tokens, fetchMock).request("/upload/", { method: "POST", body: "chunk" });
+
+    const [, init] = defined(fetchMock.mock.calls[0]);
+    expect(new Headers(defined(init).headers).get("Authorization")).toBe(`Bearer ${renewed}`);
+  });
+
+  it("sends nothing once another user's token is stored", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens, store } = makeTokens();
+    store.refresh = "refresh-bob";
+    store.access = jwtFor({ exp: 9999999999, user_id: 2 });
+
+    const error = await guarded(tokens, fetchMock)
+      .get("/exists/abc7")
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401, sessionEnded: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing once the user signed out", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens, store } = makeTokens();
+    store.refresh = null;
+    store.access = null;
+
+    await expect(guarded(tokens, fetchMock).get("/exists/abc7")).rejects.toMatchObject({ sessionEnded: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not send with a refreshed token of another user", async () => {
+    const { tokens, store } = makeTokens();
+    store.access = EXPIRED_JWT;
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/"))
+        return jsonResponse({ access: jwtFor({ exp: 9999999999, user_id: 2 }) });
+      return jsonResponse({ ok: true });
+    });
+
+    await expect(guarded(tokens, fetchMock).get("/exists/abc7")).rejects.toMatchObject({ sessionEnded: true });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://demo.example.com/api/auth/token/refresh/",
+    ]);
+  });
+
+  it("reads each token once per request, guarded or not", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens } = makeTokens();
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await client.get("/user/1/");
+    expect(tokens.getRefreshToken).toHaveBeenCalledTimes(1);
+    expect(tokens.getAccessToken).toHaveBeenCalledTimes(1);
+
+    await forUser(client, 1).get("/user/1/");
+    expect(tokens.getRefreshToken).toHaveBeenCalledTimes(2);
+    expect(tokens.getAccessToken).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves requests outside it unguarded", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens, store } = makeTokens();
+    store.access = jwtFor({ exp: 9999999999, user_id: 2 });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await client.get("/user/1/");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

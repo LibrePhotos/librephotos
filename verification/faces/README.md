@@ -1,6 +1,6 @@
 # faces
 
-TLA+ models of shared-album membership changes, duplicate resolving, person creation by name, and a person merge racing a face label.
+TLA+ models of shared-album membership changes, duplicate resolving, person creation by name, a person merge racing a face label, the lock order of people and faces, and face detection on a photo that changes meanwhile.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`).
+Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`); PersonLocks at a03479725 plus the lock order of 1.8.0 (`fix/race-people-locks`); PersonMerge, FaceScan, FaceRegions, FaceLabels, FaceCrops and FaceLockOrder at d01d7ec55 plus the fixes of 1.8.0 they describe.
 
 ## AlbumMembers
 
@@ -45,7 +45,7 @@ Promise: every resolve keeps a photo, so the photos two groups share keep at lea
 |---|---|
 | `View` | `POST /api/duplicates/<id>/resolve` -> `apps/backend/api/views/duplicates.py` `DuplicateResolveView` -> `_photo_to_keep`: by `keep_photo_id` that photo, in the trash or not; by `keep_photo_hash` the lowest-pk member with that hash out of the trash, else one in the trash (`p` and `q` share a hash) |
 | `Begin` | `transaction.atomic()` (SQLite: BEGIN IMMEDIATE takes the write lock) |
-| `Lock` | `apps/backend/api/models/duplicate.py` `Duplicate.resolve` -> `_lock`: with `Fix`, `select_for_update(no_key=True)` (FOR NO KEY UPDATE) of the group's photo rows in pk order, then of the group row; without it, the group row only |
+| `Lock` | `apps/backend/api/models/duplicate.py` `Duplicate.resolve` -> `_lock`: with `Fix`, `select_for_update(no_key=True)` (FOR NO KEY UPDATE) of the group's photos and the other photos of their stacks in pk order, then of those stacks (`lock_stacks`, see `organize/StackLocks`), then of the group row; without it, the group row only |
 | `Trash` | `Duplicate.resolve`: with `Fix`, `_is_live` refuses a kept photo in the trash (`KeptPhotoInTrashError`, 409 `kept_photo_in_trash`); then `_trash`: the group's other photos not in the trash yet -> `apps/backend/api/models/photo.py` `trash_photos` |
 | `Commit`, `Crash` | the commit, or a kill that rolls back |
 
@@ -95,33 +95,214 @@ Every config uses `Callers = {"w1", "w2", "w3"}` and checks `AtMostOnePerson`, `
 
 ## PersonMerge
 
-Promise: every person's `face_count` matches its faces once nobody is writing (also when only the label request's 200 is counted), a label the request reported as saved holds (a merge moves it along to the target), and a committed merge leaves every face of the source that nobody relabelled on the target. A merge of S into T (one transaction) races a face label from another tab (autocommit; the project has no `ATOMIC_REQUESTS`). Faces f1 and f2 start on S, f3 is unknown; the label request labels any face as any person.
+Promise: every person's `face_count` matches its faces once nobody is writing (also when only the label request's 200 is counted), a label the request reported as saved holds (a merge moves it along to the target), and a committed merge leaves every face of the source that nobody relabelled on the target. A merge of S into T (one transaction) races a face label from another tab. Faces f1 and f2 start on S, f3 is unknown; the label request labels any face as any person.
 
 | Action | Backend |
 |---|---|
-| `MBegin` | `apps/backend/api/faces/merge.py` `merge_people`, `transaction.atomic()`; with `Fix`, `Person.objects.select_for_update().get(pk=source)` first |
-| `MLoad` | `apps/backend/api/faces/labels.py` `relabel_faces`: `list(faces.owned_by(user).filter(person=source))` |
-| `MUpdate` | `relabel_faces`: `Face.objects.bulk_update(loaded, ["person", ...])` by pk; with `Fix`, `filter(pk__in=loaded, person=source).update(...)` |
-| `MCountS`, `MSaveS`, `MCountT`, `MSaveT` | `labels.py` `_refresh_people` -> `apps/backend/api/models/person.py` `Person._calculate_face_count`: COUNT, then `save()` |
-| `MDelete` | `source.delete()`: the collector's SET_NULL UPDATE on the faces still on S, then the DELETE; with `Fix`, those faces are moved to T first |
+| `MBegin` | `apps/backend/api/faces/merge.py` `merge_people`, `transaction.atomic()`; with `Fix`, `lock_for_update()` of S and T (FOR NO KEY UPDATE in pk order), held to the commit |
+| `MLoad`, `MUpdate` | `apps/backend/api/faces/labels.py` `relabel_faces`: the faces of S; with `Fix`, `select_for_update(no_key=True)` in pk order, so Postgres re-checks `person = S` on the latest committed row and only those move; without it a `list()` and a `bulk_update` by pk |
+| `MCountS`, `MSaveS`, `MCountT`, `MSaveT` | without `Fix`: `labels.py` `_refresh_people`, COUNT, then `save()` per person |
+| `MDelete` | the end of `merge_people`: with `Fix`, `lock_for_delete()` of S (FOR UPDATE, waits for every statement still referencing it), a second `relabel_faces` of the faces that got S meanwhile, then `source.delete()`; without it the collector's SET_NULL UPDATE on the faces still on S, then the DELETE |
+| `MRecountT` | `Fix` only: `apps/backend/api/models/person.py` `recount_people` counts and saves T once, inside the transaction and under its lock |
 | `MCommit` | the merge's commit |
-| `MRecountT` | `Fix` only: one recount statement for T after the commit |
 | `MCrash` | the request is killed or errors inside the transaction: everything rolls back |
-| `LLoad` | `apps/backend/api/views/faces.py` `SetFacePersonLabel` -> `get_or_create_person` finds P, `relabel_faces` loads the face |
-| `LUpdate` | `relabel_faces`: `Face.objects.bulk_update([X], ...)`; blocks on the merge's row lock (Postgres) or write lock (SQLite); the FK check fails once P is deleted (an `IntegrityError`, a 500) |
-| `LCount`, `LSave` | `_refresh_people` -> `_calculate_face_count` per person, `save(update_fields=["face_count", ...])`; a person deleted meanwhile makes the save fail |
-| `LRecount` | `Fix` only: one recount statement per person |
-| `LCrash` | the label request is killed between two autocommit statements |
+| `LLoad`, `LUpdate` | `apps/backend/api/views/faces.py` `SetFacePersonLabel` -> `relabel_faces`; with `Fix`, one transaction: `lock_for_update()` of P (waits for a merge holding it; a P gone meanwhile is a `PersonGoneError`, after which the view names a new person of that name), then X (`select_for_update`), then the update; without it the load and the `bulk_update` are separate autocommit statements; the FK check fails once P is deleted (an `IntegrityError`, a 500) |
+| `LCount`, `LSave` | without `Fix`: `_refresh_people`, COUNT and then `save(update_fields=["face_count", ...])`; a person deleted meanwhile makes the save fail |
+| `LRecount` | `Fix` only: `_refresh_people` -> `recount_people` after the commit; one transaction with `lock_for_update()`, then count and save per person |
+| `LCrash` | the label request is killed between two transactions |
 
-Constants: `DB` (`"pg"`: READ COMMITTED with row locks, `"sqlite"`: BEGIN IMMEDIATE, the merge holds the write lock from begin to commit), `Fix` (the proposed fix described in the actions above).
+Constants: `DB` (`"pg"`: READ COMMITTED with row locks, `"sqlite"`: BEGIN IMMEDIATE, the merge holds the write lock from begin to commit), `Fix` (the code since 1.8.0; FALSE is the code before it).
 
 Every config checks `CountsRight`, `CountsRightWhenOk`, `LabelKept` and `NoFaceLost`.
 
 | Config | DB | Fix | Kind | Expected | Finding |
 |---|---|---|---|---|---|
-| PersonMergePg | "pg" | FALSE | current code | LabelKept | #17 |
-| PersonMergeSqlite | "sqlite" | FALSE | current code | CountsRight | #17 |
-| PersonMergeFixedPg | "pg" | TRUE | fixed model | ok | |
-| PersonMergeFixedSqlite | "sqlite" | TRUE | fixed model | ok | |
+| PersonMergePg | "pg" | TRUE | current code | ok | |
+| PersonMergeSqlite | "sqlite" | TRUE | current code | ok | |
+| PersonMergeUnlockedPg | "pg" | FALSE | mutation: the code before 1.8.0 | LabelKept | #17 |
+| PersonMergeUnlockedSqlite | "sqlite" | FALSE | mutation: the code before 1.8.0 | CountsRight | #17 |
 
-- #17: a merge racing a label loses a `face_count` update, silently drops the label on Postgres, or answers 500. The checker reports the first property it finds broken: `LabelKept` on Postgres, `CountsRight` on SQLite.
+- #17 (fixed in 1.8.0): a merge racing a label lost a `face_count` update, silently dropped the label on Postgres, or answered 500. The checker reports the first property it finds broken: `LabelKept` on Postgres, `CountsRight` on SQLite.
+
+## PersonLocks
+
+Promise: no transaction fails on a person deleted under it, nothing committed references a deleted person, and the writers of people and faces never wait on each other in a circle (`CHECK_DEADLOCK TRUE`). It checks the lock order of `apps/docs/docs/development/contribution/backend/people.md` on Postgres: Person rows first, in pk order, then Face rows in pk order. One person A and two faces: the suggested face (`SuggestedFace`) is suggested as A and is a cluster person U's suggestion; the other is labelled A (`person`) and in one of the user's clusters. Up to three of these transactions:
+
+| Transaction | Backend |
+|---|---|
+| `T` (`TRead`, `TLockP`, `TLockF1`, `TLockF2`, `TWrite`, `TCommit`) | `apps/backend/api/faces/classify.py` `classify_face_page`: `predicted_persons()` before the page, then `store_predictions`: with `TrainLocks`, `lock_for_update()` of the predicted people (a person gone is left out), the faces in pk order, `bulk_update`. The page has `TrainPage` faces and predicts `TrainTarget` (A or another person) |
+| `D` (`DLockP`, `DNullA`, `DNullB`, `DDelete`, `DCommit`) | `apps/backend/api/faces/people.py` `delete_people` (`PersonViewSet.perform_destroy`, `classify.delete_clustered_people`): with `DeleteLocksFirst`, `lock_for_delete()`, then `lock_faces_of` (every face referencing A, in pk order); then Django's collector: the SET_NULL UPDATEs (the `person` column first, so face 2 before face 1), the fast delete of the rejection rows, the DELETE |
+| `L` (`LLockP`, `LLockF`, `LReject`, `LCommit`) | `apps/backend/api/faces/labels.py` `relabel_faces` sending face 1 to unknown: with `LabelLocksPeople`, `lock_for_update()` of the faces' people, then the faces, then `record_rejections(among=locked)`; without it the face first and the rejection insert with only its FK check |
+| `M` (`MLockP`, `MLockF1`, `MLockF2`, `MRelabel`, `MSuggest`, `MUpgrade`, `MCommit`) | `apps/backend/api/faces/merge.py` `merge_people` of A: `lock_for_update()` of source and target; with `MergeLocksFaces`, `lock_faces_of([source])`; `relabel_faces` moves the labelled face, the suggestion UPDATE moves the suggested face, then `lock_for_delete()` and `source.delete()` |
+| `C` (`CStart`, `CLockF2`, `CDeletePeople`, `CDeleteClusters`, `CCommit`) | `apps/backend/api/faces/classify.py` `create_all_clusters` under the clustering lock: with `ClusterLocksFaces`, `lock_rebuilt_rows` (the cluster people FOR UPDATE, then every face in the user's clusters, recognised, or referencing them, in pk order); then `delete_clustered_people` (the collector sets the suggested face's `cluster_person` to NULL), `delete_clusters` (the labelled face's `cluster`), `write_clusters` |
+
+Lock modes: `KS` (FOR KEY SHARE: an FK check or an insert referencing A), `NK` (FOR NO KEY UPDATE), `FU` (FOR UPDATE). `FU` conflicts with every mode, `NK` with `NK` and `FU`, `KS` only with `FU`. A face row lock is exclusive.
+
+Every config checks `TypeOK`, `NoForeignKeyError` and `NoDanglingReference`, and deadlocks.
+
+| Config | Txs | TrainLocks | DeleteLocksFirst | LabelLocksPeople | MergeLocksFaces | ClusterLocksFaces | TrainTarget | TrainPage | SuggestedFace | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PersonLocks | {T, D, L} | TRUE | TRUE | TRUE | TRUE | TRUE | A | 2 | 1 | current code | ok | |
+| PersonLocksMerge | {T, M, L} | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 1 | current code | ok | |
+| PersonLocksMergePredicted | {T, M, L} | TRUE | TRUE | TRUE | TRUE | TRUE | A | 2 | 1 | current code | ok | |
+| PersonLocksCluster | {T, M, C} | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 2 | current code | ok | |
+| PersonLocksClusterLabelledFirst | {L, M, C} | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 1 | current code | ok | |
+| PersonLocksTrainUnlocked | {T, D} | FALSE | FALSE | TRUE | TRUE | TRUE | A | 1 | 1 | mutation: the code before 1.8.0 | NoForeignKeyError | #23 |
+| PersonLocksDeleteUnlocked | {T, D} | TRUE | FALSE | TRUE | TRUE | TRUE | A | 2 | 1 | mutation: a plain `delete()` | deadlock | |
+| PersonLocksLabelUnlocked | {L, D} | TRUE | TRUE | FALSE | TRUE | TRUE | A | 2 | 1 | mutation: the face before its people | deadlock | |
+| PersonLocksMergeUnordered | {T, M} | TRUE | TRUE | TRUE | FALSE | TRUE | Z | 2 | 1 | mutation: the merge locking only the labelled faces | deadlock | |
+| PersonLocksClusterTwoBatches | {M, C} | TRUE | TRUE | TRUE | TRUE | FALSE | Z | 2 | 2 | mutation: the rebuild locking faces in its two deletes | deadlock | |
+
+- #23 (fixed in 1.8.0): a training page wrote a prediction of a person deleted after it read the people, and the job failed on the foreign key. With a page of two faces the code before 1.8.0 can also deadlock with the collector, which takes face 2 first; the one-face page shows the foreign-key failure.
+- The deadlock mutations show why every transaction that writes a person reference locks the people first and then every face it will write, in pk order: a training page against a plain delete, a label that takes the face first against a delete, a merge that took the labelled faces in `relabel_faces` and the suggested face only in its later UPDATE against a training page of both, and a cluster rebuild that took the suggested face in `delete_clustered_people` and the clustered face only in `delete_clusters` against a merge (both found on Postgres 17 in review). The rebuild's deadlock needs the labelled face to have the lower id (`SuggestedFace = 2`).
+- The transactions that also hold a photo (a re-key, a clean-up, a scan, a finished thumbnail, a cover) are in FaceLockOrder.
+
+## FaceScan
+
+Promise: a photo's faces are eventually those of its current picture (`EventuallyItsFaces`), and at every moment each face belongs to the picture the photo has (`FacesOfThePicture`), lies where the shown thumbnail has it (`BoxesOnThePicture`), is there once (`OneFacePerPerson`) and was encoded by the face model in use when it was saved (`CurrentModel`); a label the user gave stays while the picture is the same and is never on another picture (`LabelKept`). One photo with one person; up to two scans of it read its thumbnail for seconds while the file is replaced, the photo is turned, cropped or reverted, the user labels a face or draws one, a worker is killed, or the admin picks another face model. Making a thumbnail may fail for good, may be killed after the files are in place, and the thumbnail before it may be gone from the disk. A photo that cannot be rendered has the faces of the thumbnail it still shows.
+
+| Action | Backend |
+|---|---|
+| `Load` | `apps/backend/api/faces/photo_faces.py` `extract_faces` -> `apps/backend/api/faces/picture.py` `load_photo`, `picture_of`: the image hash, the main file, the thumbnail's versions and the face model; `None` while a newer thumbnail is being made (`render.py` `is_being_rendered`: its repair task is still in the queue) |
+| `Detect` | `_detect_and_save_faces`: the face service and the file's regions, outside any transaction, on the thumbnail that is on disk then |
+| `Store` | `_save_scan`, one `transaction.atomic()`: `lock_picture` (the Photo row, then the checks), the photo's boxes read under the lock, the new faces, `faces_scanned_at`. A stale answer is dropped; after `MAX_READS` the photo is left unscanned for the next Scan Faces |
+| `Kill` | the worker dies between `Load` and `Store`; the queue runs the chunk again |
+| `Draw` | the browser shows the thumbnail with the `thumbnail_revision` of the photo's details, in its address too from the moment a face is drawn (`useZoomOriginal.ts` and `useFaceDrawing.ts` in `apps/frontend/src/components/lightbox/`) |
+| `Post`, `DrawSave` | `apps/backend/api/views/faces.py` `AddFaceView`: the revision the box was drawn on against `picture_of`, then one transaction with `lock_picture` (409 `picture_changed` when either is stale) |
+| `Label` | `apps/backend/api/faces/labels.py` `relabel_faces` |
+| `Rekey` | `apps/backend/api/directory_watcher/file_handlers.py` `rekey_replaced_file` with another picture: the faces and the thumbnails deleted, `faces_scanned_at` emptied, new ones asked for |
+| `Turn` | `apps/backend/api/metadata/photo_writer.py` `_turn`: `render_version + 1` and, with `TurnsBoxes`, `Thumbnail.unrendered_turn` (`apps/backend/api/thumbnails/face_turns.py` `record_turn`) |
+| `Publish` | the thumbnails are put in place in one transaction under the Photo row lock (`apps/backend/api/thumbnails/render.py`), which turns the boxes by what was recorded (`turn_face_boxes`, through `apps/backend/api/editing/faces.py` `place_on_new_thumbnail`); a box on a lost thumbnail whose size was not recorded only moves when it is known where to (`SizeKnown`, `Moved`) |
+| `CutOff`, `GiveUp` | a kill between `_replace_all` and the commit of `publish_thumbnails`; the last try of `repair_thumbnails` failing, or a video no frame can be read of |
+| `Again` | Regenerate thumbnails (`regenerate_thumbnails`) |
+| `Lose`, `Build`, `Fill` | a file missing on the disk, and `generate_thumbnail`, which makes the missing ones during a scan: the big one, or only the small one |
+| `Edit` | `apps/backend/api/editing/renditions.py`: a crop saved or reverted with its thumbnails and boxes |
+| `Switch` | the face model in the site settings |
+| `Scan` | the next Scan Faces, which takes photos without `faces_scanned_at` |
+
+Constants: `Tasks` (scans of the photo), `Changes` (which of the above may happen, once each), `MaxTurns`; `Guard` (the picture is checked again), `WaitsForRender`, `StopsWaiting` (only while a repair is queued), `FreshBoxes` (the boxes to compare with are read under the lock), `AsksAgain`, `TurnsBoxes`, `ConsumesTurn` (new thumbnails turn the boxes also when the old one is gone), `OnlyNewBig` (and only a new big one does), `CountsFirstBuild` (a lost thumbnail made again after a turn gets a new revision), `ModelGuard`, `DrawGuard`, `SendsRevision` (the browser says which picture the box was drawn on), `LeavesUnknown` (the size of a lost thumbnail is not guessed): all TRUE since 1.8.0.
+
+| Config | Runs | Changed constant | Kind | Expected |
+|---|---|---|---|---|
+| FaceScanReplaced | two scans, a replaced file, a turn, a label, a drawn face, a kill | | current code | ok |
+| FaceScanTurned | two scans, two turns, a crop and its revert, a label, a kill | | current code | ok |
+| FaceScanModel | two scans, a replaced file, a model switch, a label, a kill | | current code | ok |
+| FaceScanRenderFails | a scan, two turns, a replaced file, a render that fails for good and one asked for later, a drawn face, a kill | | current code | ok |
+| FaceScanThumbnailLost | a scan, a turn, a lost thumbnail, only the small one made, a crop and its revert, a render asked for, a drawn face | | current code | ok |
+| FaceScanCutOff | a scan, two turns, a render killed before its commit, one that fails for good, one asked for later, a lost thumbnail, a crop, a drawn face | | current code | ok |
+| FaceScanReplacedUnchecked | a scan, a replaced file | Guard | mutation: the code before 1.8.0 | FacesOfThePicture |
+| FaceScanCutOffRead | a scan, a turn, a render killed before its commit | WaitsForRender | mutation | BoxesOnThePicture |
+| FaceScanWaitsForever | a scan, a turn, a render that fails for good | StopsWaiting | mutation | EventuallyItsFaces |
+| FaceScanNotAskedAgain | a scan, a replaced file | AsksAgain | mutation | EventuallyItsFaces |
+| FaceScanDrawnUnchecked | a drawn face, a replaced file | DrawGuard | mutation: the code before 1.8.0 | FacesOfThePicture |
+| FaceScanDrawnEarlier | a drawn face, a turn | SendsRevision | mutation: the code before 1.8.0 | BoxesOnThePicture |
+| FaceScanDrawnBeforeFirstBuild | a drawn face, a turn, a lost thumbnail | CountsFirstBuild | mutation | BoxesOnThePicture |
+| FaceScanTurnedUnchecked | a scan, a turn | Guard | mutation: the code before 1.8.0 | BoxesOnThePicture |
+| FaceScanCroppedUnchecked | a scan, a crop | Guard | mutation: the code before 1.8.0 | BoxesOnThePicture |
+| FaceScanBoxesNotTurned | a scan, a turn after it | TurnsBoxes | mutation: the code before 1.8.0 | BoxesOnThePicture |
+| FaceScanTurnKept | a scan, a turn, a lost thumbnail | ConsumesTurn | mutation | BoxesOnThePicture |
+| FaceScanTurnedBySquare | a scan, a turn, only the small thumbnail made | OnlyNewBig | mutation | BoxesOnThePicture |
+| FaceScanSizeGuessed | a scan, a lost thumbnail | LeavesUnknown | mutation | BoxesOnThePicture |
+| FaceScanModelUnchecked | a scan, a model switch | ModelGuard | mutation: the code before 1.8.0 | CurrentModel |
+| FaceScanBoxesReadBefore | two scans | FreshBoxes | mutation: the code before 1.8.0 | OneFacePerPerson |
+
+- Each mutation marked "the code before 1.8.0" was reproduced against that code (`api/tests/faces/test_face_scan_races.py`, `test_face_label_races.py`), by changing the photo from inside the face service's answer. The other mutations are what a check alone would let through, or what a first version of these fixes did; `StopsWaiting`, `ConsumesTurn`, `OnlyNewBig` and `CountsFirstBuild` have a test there too, and `LeavesUnknown` has `test_face_boxes_lost_thumbnail.py`.
+- Sizes: `odd` is a photo whose thumbnail is not as high as `BIG_THUMBNAIL_HEIGHT` says (chosen in the first state), `off` a box scaled by a wrong size, which `BoxesOnThePicture` never allows. `adrift` is a box left as it was because an edit was saved or reverted while the old thumbnail was missing and nothing says how big it was. The promises leave such a box out; `LeftAloneOnlyByAnEdit` says nothing else causes one. The box is then where it was before 1.8.0 too, and Rescan Faces finds the face again.
+- Assumed: the thumbnail made again is as big as the lost one. It is not when `BIG_THUMBNAIL_HEIGHT` was changed in between, or when a rotation asked for while the thumbnail was missing is written into the file of a picture higher than that: the boxes are then off, as they were before 1.8.0.
+- `BoxesOnThePicture` does not look at the moment between a render killed before its commit and its repair: the files are new and the boxes still old until the queue has made the thumbnails again.
+- `generate_face_encoding` and `cut_crop` store through the same check as `Store`, on the box they read. Their results are lost, not asked for again at once: Generate Face Embeddings and Scan Faces take every face that has none on their next run.
+- Assumed: the repair after such a kill gets through in the end (`GiveUp` needs `~ahead`). If every try of it fails, the photo keeps the new files with the old boxes until its thumbnails are made again.
+- Not modelled: a model switched to another and back while one picture is read (the answer of the middle one is kept as the first one's), and `min_face_size`, which applies to the next scan.
+
+## FaceRegions
+
+Promise: a face region read from the file lies on the face when it is saved (`RegionOnTheFace`), also while a rotation is being written into the file, and it is saved in the end (`EventuallyStored`). The file's orientation and `Photo.local_orientation` together are what the user sees; folding the rotation moves it from one to the other in two steps.
+
+| Action | Backend |
+|---|---|
+| `Rotate` | `apps/backend/api/metadata/photo_writer.py` `_turn` |
+| `Claim`, `WriteFile`, `Adopt` | `_fold_rotation_into_file` under the file claim (`apps/backend/api/metadata/file_claim.py`): the file, then `_adopt_written_orientation` (`local_orientation`, a render request) |
+| `Load`, `Read`, `Store` | `apps/backend/api/faces/photo_faces.py` `extract_faces`, `read_face_regions`, `_save_scan`: `lock_picture` and, with `ChecksClaim`, `_file_is_free` |
+
+| Config | MaxRotations | MaxFolds | ChecksClaim | Kind | Expected |
+|---|---|---|---|---|---|
+| FaceRegions | 2 | 2 | TRUE | current code | ok |
+| FaceRegionsClaimUnchecked | 2 | 2 | FALSE | mutation | RegionOnTheFace |
+
+- The mutation was reproduced with a real ExifTool (`api/tests/faces/test_face_regions_and_turns.py`): the region read between the two steps was saved a quarter turn off.
+
+## FaceLabels
+
+Promise: a job that looks at faces first and changes them later never deletes the face the user labelled meanwhile (`LabelledFaceStays`), never leaves a suggestion on a labelled face (`LabelledNotSuggested`) and never suggests a person the user said the face is not (`RejectedNotSuggested`). One face was saved twice; a clean-up and a training page run while the user labels and rejects.
+
+| Action | Backend |
+|---|---|
+| `CleanRead`, `CleanDelete` | `apps/backend/api/faces/deduplicate.py` `deduplicate_faces_of_photos`, `apps/backend/api/faces/turned_faces.py` `_repair_photo`: candidates without a lock, then `apps/backend/api/faces/people.py` `change_faces_of`, which with `CleanAgain` chooses again from the locked rows |
+| `TrainRead`, `TrainStore` | `apps/backend/api/faces/classify.py` `classify_face_page`, `store_predictions`: with `TrainAgain` the faces' labels and rejections are read again under the rows' locks |
+| `Label`, `Reject` | `apps/backend/api/faces/labels.py` `relabel_faces` with a person, or with `None` |
+
+| Config | CleanAgain | TrainAgain | Checks | Kind | Expected |
+|---|---|---|---|---|---|
+| FaceLabels | TRUE | TRUE | all three | current code | ok |
+| FaceLabelsCleanFirstChoice | FALSE | TRUE | LabelledFaceStays | mutation: the code before 1.8.0 | LabelledFaceStays |
+| FaceLabelsTrainFirstRead | TRUE | FALSE | LabelledNotSuggested | mutation: the code before 1.8.0 | LabelledNotSuggested |
+| FaceLabelsTrainRejected | TRUE | FALSE | RejectedNotSuggested | mutation: the code before 1.8.0 | RejectedNotSuggested |
+
+## FaceCrops
+
+Promise: every crop a face names is on disk (`NamedCropIsThere`), no crop stays without a face (`NoCropWithoutFace`), a face that has none gets one (`FaceGetsItsCrop`), and one face deleted meanwhile does not end the job for the others (`JobGoesOn`).
+
+| Action | Backend |
+|---|---|
+| `Write`, `Insert`, `Commit`, `Fail` | `apps/backend/api/faces/photo_faces.py` `save_detected_face` inside `_save_scan`: the crop file, the row, the commit, or an error that rolls the transaction back and, with `CleansUp`, removes the files it wrote |
+| `Cut`, `CutSave` | `cut_crop`: the file, then the row's `image` in one transaction, with `CutChecks` only while the face is there with the same box, else the file is removed |
+| `Delete` | the face goes; the `post_delete` receiver removes its crop on commit |
+
+| Config | CleansUp | CutChecks | Kind | Expected |
+|---|---|---|---|---|
+| FaceCrops | TRUE | TRUE | current code | ok |
+| FaceCropsKeptAfterRollback | FALSE | TRUE | mutation: the code before 1.8.0 | NoCropWithoutFace |
+| FaceCropsCutUnchecked | TRUE | FALSE | mutation: the code before 1.8.0 | JobGoesOn |
+
+- Not modelled: a worker killed between writing the crop and the commit leaves a crop no face names.
+
+## FaceLockOrder
+
+Promise: the transactions that change a photo's faces never wait on each other in a circle (`CHECK_DEADLOCK TRUE`) and all finish (`EventuallyFinished`), and one that deletes faces holds everyone it has to count again (`RecountsEveryone`). It is the lock order of PersonLocks with the Photo row in front: Photo, then people, then faces, each in pk order. One photo with two faces, one of them of A; the cover of A is another photo. PostgreSQL checks the foreign keys of a row again when a transaction updates it a second time, so a person written twice also takes a share lock on the cover photo.
+
+| Transaction | Backend |
+|---|---|
+| `R` | `apps/backend/api/directory_watcher/file_handlers.py` `rekey_replaced_file` -> `_discard_faces`: the Photo FOR UPDATE, then `apps/backend/api/faces/people.py` `lock_people_and_faces` |
+| `D` | `people.py` `change_faces_of` (Deduplicate Faces, the turned-face repair): the same with the Photo FOR NO KEY UPDATE |
+| `L1`, `L2` | `apps/backend/api/faces/labels.py` `relabel_faces` |
+| `T` | `apps/backend/api/faces/classify.py` `store_predictions` |
+| `S` | `apps/backend/api/faces/photo_faces.py` `_save_scan` of a file that names A twice, then `apps/backend/api/models/person.py` `recount_people` |
+| `M` | `apps/backend/api/faces/merge.py` `merge_people`, which keeps A |
+| `K` | `rekey_replaced_file` of the cover photo of A |
+| `P` | a finished thumbnail, `apps/backend/api/thumbnails/render.py` |
+| `C` | `person.py` `recount_people` -> `_choose_cover` in a transaction that holds the person, and `_choose_cover_later` after its commit |
+| `U` | `apps/backend/api/serializers/person.py` `PersonSerializer.update` with a cover |
+
+Constants (TRUE since 1.8.0): `RekeyPeopleFirst`, `GivesBack` (`lock_people_and_faces` rolls a savepoint back and starts again when a label was committed while it waited), `CoverSkips` (a default cover is picked among the photos nobody has locked), `ChosenPhotoFirst`, `WritesOnce` (one UPDATE per person, the count and the cover together, and one per face of a merge), `IndexesLater` (a merge adds missing search rows after its commit), `CoverLater` (a person all of whose photos are locked gets the cover after the commit, photo first; `HasACover`).
+
+| Config | Txs | Changed constant | Kind | Expected |
+|---|---|---|---|---|
+| FaceLockOrderLabels | {R, D, L1, L2} | | current code | ok |
+| FaceLockOrderTraining | {R, S, T, L1} | | current code | ok |
+| FaceLockOrderCovers | {R, C, U, P} | | current code | ok |
+| FaceLockOrderCoverPhotos | {K, S, M, C} | | current code | ok |
+| FaceLockOrderMerge | {R, K, M, L1} | | current code | ok |
+| FaceLockOrderRekeyFacesFirst | {R, T} | RekeyPeopleFirst | mutation: the code before 1.8.0 | deadlock |
+| FaceLockOrderKeepsLocks | {D, L1, L2} | GivesBack | mutation | deadlock |
+| FaceLockOrderCoverWaits | {R, C} | CoverSkips | mutation: the code before 1.8.0 | deadlock |
+| FaceLockOrderChosenPersonFirst | {R, U} | ChosenPhotoFirst | mutation: the code before 1.8.0 | deadlock |
+| FaceLockOrderNamedTwice | {K, S} | WritesOnce | mutation | deadlock |
+| FaceLockOrderMergeCountsTwice | {K, M} | WritesOnce | mutation: the code before 1.8.0 | deadlock |
+| FaceLockOrderMergeIndexes | {R, M} | IndexesLater | mutation: the code before 1.8.0 | deadlock |
+| FaceLockOrderMergeSuggestedTwice | {R, M} | WritesOnce | mutation: the code before 1.8.0 | deadlock |
+| FaceLockOrderNoCover | {P, C} | CoverLater | mutation | HasACover |
+
+- The mutations that are the code before 1.8.0 deadlocked on PostgreSQL 17 as well (`api/tests/faces/test_face_races_postgres.py`).
+- `index_missing_photos`, which runs after the commit of `M`, locks the photos still there and then writes their search rows; it holds no person, so it is not a transaction of this model. A photo deleted meanwhile is left out.
+- Setting the recipients of a person and deleting an account also lock accounts. They are the transactions `people` and `owner` of sharing/AccountLocks, with a replaced file, a person delete and a clustering.
+- Not modelled: a re-key of one file that two photos of the same owner hold, which takes the second photo's people after the first one's faces.

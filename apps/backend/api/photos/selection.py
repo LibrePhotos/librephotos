@@ -134,6 +134,7 @@ def build_photo_queryset(
     # Non-primary photos are hidden in the timeline but accessible via stack expansion
     if not params.get("show_all_stack_photos"):
         filters.append(Q(stacks__isnull=True) | Q(primary_in_stack__isnull=False))
+        filters.append(Q(main_file__isnull=False))
 
     return Photo.objects.owned_by(user).filter(*filters).distinct()
 

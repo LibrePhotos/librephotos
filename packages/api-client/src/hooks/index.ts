@@ -12,7 +12,6 @@ import { Photoset } from "../schemas";
 import type {
   IncompleteDatePhotosGroup,
   JobsResponse,
-  LoginPost,
   MetadataValueField,
   PigPhoto,
   SearchSort,
@@ -49,18 +48,6 @@ function missing(what: string): Error {
 }
 
 /* ---- auth -------------------------------------------------------------- */
-
-export function useLoginMutation(options?: { onSuccess?: () => void }) {
-  const client = useApiClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (credentials: LoginPost) => endpoints.login(client, credentials),
-    onSuccess: () => {
-      queryClient.invalidateQueries();
-      options?.onSuccess?.();
-    },
-  });
-}
 
 export function useLogoutMutation(options?: {
   getRefreshToken: () => Promise<string | null> | string | null;

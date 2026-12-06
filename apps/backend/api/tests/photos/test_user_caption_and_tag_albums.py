@@ -249,10 +249,11 @@ class UpdateTagAlbumThingsTest(TestCase):
 
     def test_counts_covers_and_sync_bumps_follow_a_retag(self):
         other = create_test_photo(owner=self.user)
-        PhotoCaption.objects.create(photo=other)._update_tag_album_things(
-            {"tags": ["beach"]}
-        )
-        self._update(["beach", "natural"])
+        with self.captureOnCommitCallbacks(execute=True):
+            PhotoCaption.objects.create(photo=other)._update_tag_album_things(
+                {"tags": ["beach"]}
+            )
+            self._update(["beach", "natural"])
         beach = AlbumThing.objects.get(title="beach", owner=self.user)
         natural = AlbumThing.objects.get(title="natural", owner=self.user)
         self.assertEqual(beach.photo_count, 2)

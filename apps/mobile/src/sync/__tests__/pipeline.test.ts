@@ -15,13 +15,12 @@
  *   1. hashing makes progress *while* the scan is still running;
  *   2. uploads begin while hashing is still in progress (not after it);
  *   3. hashes already computed survive a reload (no restart from zero);
- *   4. the second run takes the incremental fast path instead of re-reading the
- *      whole library;
  *   5. an interrupted run leaves durable work behind, not a discarded call stack.
  */
 import { sql } from "drizzle-orm";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
-import { syncAll, type SyncAllOptions } from "../orchestrator";
+import { requestMediaDiff } from "@librephotos/local-db";
+import { syncAll, syncDueJobs, type SyncAllOptions } from "../orchestrator";
 import { syncDeviceMedia } from "../device/media-sync";
 import { runHashPass } from "../device/hasher";
 import { resetBootReclaimForTests } from "../jobs/worker";
@@ -61,7 +60,7 @@ function steps(
         pageSize: extra.pageSize ?? 25,
         maxAssetsPerRun: budget,
       });
-      return { complete: r.complete, added: r.added, scanned: r.scanned };
+      return { complete: r.complete, added: r.added, scanned: r.scanned, diffDue: r.diffDue };
     },
     hashBatch: async (ctx, budget) => {
       const r = await runHashPass(ctx.db, hasher, {
@@ -77,6 +76,8 @@ function steps(
 }
 
 describe("sync pipeline: no step may starve the one behind it", () => {
+  jest.setTimeout(20_000);
+
   let t: TestDb;
   beforeEach(() => {
     t = createTestDb();
@@ -170,22 +171,75 @@ describe("sync pipeline: no step may starve the one behind it", () => {
     expect(await hashedCount(t)).toBe(40);
   });
 
-  it("takes the incremental fast path on the second run", async () => {
+  it("takes the incremental fast path on a second run the same day and re-hashes nothing", async () => {
     const media = new FakeMedia();
     media.setAlbum("cam", "Camera", library(150));
     await syncAll(t.db, new FakeSource(emptyStore()), steps(media, new FakeHasher()));
     expect(await assetCount(t)).toBe(150);
 
-    // Second run over an unchanged library: every asset query must be a
-    // watermark-scoped probe, never a full re-read of the album. (With iOS
-    // smart albums in the mix this used to fall into the full-diff fallback on
-    // every single run.)
     media.queries = [];
-    await syncAll(t.db, new FakeSource(emptyStore()), steps(media, new FakeHasher()));
+    const hasher = new FakeHasher();
+    await syncAll(t.db, new FakeSource(emptyStore()), steps(media, hasher));
 
     const assetQueries = media.queries.filter((q) => q.first > 1);
     expect(assetQueries.length).toBeGreaterThan(0);
     expect(assetQueries.every((q) => q.createdAfter != null)).toBe(true);
-    expect(await assetCount(t)).toBe(150);
+    expect(hasher.order).toEqual([]);
+    expect(await hashedCount(t)).toBe(150);
+  });
+
+  it("sees an edit that keeps the library size once a change is reported and hashes the new bytes", async () => {
+    const media = new FakeMedia();
+    media.setAlbum("cam", "Camera", library(120));
+    await syncAll(t.db, new FakeSource(emptyStore()), steps(media, new FakeHasher()));
+
+    const edited = library(120).map((a) => (a.id === "p0007" ? { ...a, modificationTime: 99_999 } : a));
+    media.setAlbum("cam", "Camera", edited);
+    const hasher = new FakeHasher();
+    hasher.map.set("p0007", "edited");
+    await requestMediaDiff(t.db, Date.now() + 1);
+    await syncAll(t.db, new FakeSource(emptyStore()), steps(media, hasher));
+
+    expect(hasher.order).toEqual(["p0007"]);
+    const row = await t.db.get<{ hash: string; modified_at: number }>(
+      sql`SELECT hash, modified_at FROM local_asset WHERE id = 'p0007'`
+    );
+    expect(row).toEqual({ hash: `edited${USER_ID}`, modified_at: 99_999 });
+  });
+
+  it("runs another diff when one was asked for while a pass was under way and its job had failed", async () => {
+    const media = new FakeMedia();
+    media.permission = { granted: true, canAskAgain: true, accessPrivileges: "limited" };
+    media.setAlbum("cam", "Camera", library(150));
+    await syncAll(t.db, new FakeSource(emptyStore()), steps(media, new FakeHasher()));
+    await requestMediaDiff(t.db);
+    const wired = steps(media, new FakeHasher());
+    const scanChunk = wired.scanChunk;
+    let chunks = 0;
+    await syncAll(t.db, new FakeSource(emptyStore()), {
+      ...wired,
+      scanChunk: async (ctx, budget) => {
+        chunks += 1;
+        if (chunks === 3) {
+          media.setAlbum(
+            "cam",
+            "Camera",
+            library(150).map((a) => (a.id === "p0001" ? { ...a, modificationTime: 99_999 } : a))
+          );
+          await requestMediaDiff(t.db);
+          throw new Error("photo library busy");
+        }
+        if (!scanChunk) throw new Error("no scan");
+        return await scanChunk(ctx, budget);
+      },
+    });
+    const modified = async () =>
+      (await t.db.get<{ m: number }>(sql`SELECT modified_at AS m FROM local_asset WHERE id = 'p0001'`)).m;
+    expect(await modified()).not.toBe(99_999);
+
+    await t.db.run(sql`UPDATE job_queue SET next_attempt_at = 0 WHERE kind = 'device_scan' AND state = 'pending'`);
+    await syncDueJobs(t.db, new FakeSource(emptyStore()), wired);
+
+    expect(await modified()).toBe(99_999);
   });
 });

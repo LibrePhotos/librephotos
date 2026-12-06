@@ -8,14 +8,15 @@ fixed values ever leave it, and how the standalone build starts and stops it.
 """
 
 import base64
-import errno
 import hashlib
+import html
 import http.client
 import json
 import os
 import re
 import socket
 import tempfile
+import threading
 from contextlib import redirect_stdout
 from io import StringIO
 from unittest import skipUnless
@@ -25,8 +26,17 @@ from django.test import SimpleTestCase
 
 from api.runtime.ports import bind_error
 from api.tests.infra.deploy_files import REPO_ROOT
-from librephotos import standalone, startup_page
-from librephotos.startup_page import FAILED, STARTING, UPDATING, answer, phase
+from librephotos import app_texts, startup_page
+from librephotos.app_texts import Text
+from librephotos.startup_page import (
+    FAILED,
+    STARTING,
+    UPDATING,
+    App,
+    PageOptions,
+    answer,
+    phase,
+)
 
 TRANSLATIONS = (
     REPO_ROOT / "apps" / "frontend" / "src" / "locales" / "en" / "translation.json"
@@ -143,7 +153,8 @@ class AnswerTest(SimpleTestCase):
     """What each path answers, per phase, with and without the web app."""
 
     def json_answer(self, path, current=None, serve_frontend=False, version=None):
-        result = answer(path, current or phase(UPDATING), serve_frontend, version)
+        options = PageOptions(serve_frontend, version)
+        result = answer(path, current or phase(UPDATING), options)
         self.assertEqual(result.content_type, "application/json")
         self.assertEqual(result.headers["Cache-Control"], "no-store")
         return result, json.loads(result.body)
@@ -185,7 +196,7 @@ class AnswerTest(SimpleTestCase):
     def test_with_the_web_app_other_paths_get_the_page(self):
         for path in ("/", "/login", "/photos/abc", "/static/x.js"):
             with self.subTest(path=path):
-                result = answer(path, phase(UPDATING), True, None)
+                result = answer(path, phase(UPDATING), PageOptions(True))
                 self.assertEqual(result.status, 503)
                 self.assertEqual(result.content_type, "text/html; charset=utf-8")
                 self.assertEqual(result.headers["Retry-After"], "10")
@@ -248,7 +259,7 @@ class PageTest(SimpleTestCase):
             "status.json",
             json.dumps({"status": FAILED, "reason_code": SECRET, "detail": SECRET}),
         )
-        result = answer("/", startup_page.read_phase_file(path), True, None)
+        result = answer("/", startup_page.read_phase_file(path), PageOptions(True))
         page = result.body.decode("utf-8")
         self.assertNotIn("secret", page)
         self.assertIn("The update could not finish", page)
@@ -273,31 +284,41 @@ class PageTest(SimpleTestCase):
         )
         assert texts is not None
         self.assertEqual(
-            json.loads(texts.group(1).replace("<\\/", "</")), startup_page.TEXTS
+            json.loads(texts.group(1).replace("<\\/", "</")),
+            startup_page.page_texts(None),
         )
+
+    def test_the_programs_page_speaks_the_computers_language(self):
+        with patch.object(app_texts._chosen, "language", "de"):
+            page = startup_page.render_page(phase("setup"), App("win32"))
+            docker = startup_page.render_page(phase(STARTING))
+        self.assertIn('<html lang="de">', page)
+        self.assertIn("LibrePhotos wird vorbereitet", page)
+        self.assertNotIn("Waiting for", page)
+        self.assertIn('<html lang="en">', docker)
+        self.assertIn("LibrePhotos is starting", docker)
 
     @skipUnless(TRANSLATIONS.is_file(), "needs the repository checkout (apps/frontend)")
     def test_the_texts_are_the_web_apps(self):
         """The gate and this page say the same (backendStatus.* in en)."""
         web = json.loads(TRANSLATIONS.read_text(encoding="utf-8"))["backendStatus"]
+        texts = startup_page.page_texts(None)
         for key in (UPDATING, STARTING):
             with self.subTest(key=key):
                 for field in ("title", "text", "tab"):
-                    self.assertEqual(startup_page.TEXTS[key][field], web[key][field])
+                    self.assertEqual(texts[key][field], web[key][field])
         for code in ("E001", "E002", "unknown"):
             with self.subTest(code=code):
                 for field in ("title", "text", "details"):
-                    self.assertEqual(
-                        startup_page.TEXTS[code][field], web["failed"][code][field]
-                    )
-                self.assertEqual(startup_page.TEXTS[code]["tab"], web["failed"]["tab"])
-        self.assertEqual(startup_page.SLOW_TEXT, web["slow"])
+                    self.assertEqual(texts[code][field], web["failed"][code][field])
+                self.assertEqual(texts[code]["tab"], web["failed"]["tab"])
+        self.assertEqual(str(Text("page.slow")), web["slow"])
 
     @skipUnless(UPGRADING_PAGE.is_file(), "needs the repository checkout (apps/docs)")
     def test_every_linked_section_exists(self):
         # Docusaurus checks links but not anchors.
         page = UPGRADING_PAGE.read_text(encoding="utf-8")
-        for texts in startup_page.TEXTS.values():
+        for texts in startup_page.page_texts(None).values():
             if "docs" in texts:
                 anchor = texts["docs"].split("#", 1)[1]
                 with self.subTest(anchor=anchor):
@@ -318,9 +339,18 @@ class ServerTest(SimpleTestCase):
     """The real server on a free loopback port."""
 
     def setUp(self):
+        self.read = threading.Event()
+        self.asked = threading.Event()
         self.holder = startup_page.PhaseHolder()
         self.server = startup_page.serve_in_thread(
-            "127.0.0.1", 0, self.holder, serve_frontend=True, version="1.4.0"
+            ("127.0.0.1", 0),
+            self.holder,
+            PageOptions(
+                True,
+                "1.4.0",
+                on_failure_read=self.read.set,
+                on_page_asked=self.asked.set,
+            ),
         )
         self.addCleanup(self.stop_server)
         self.port = self.server.server_address[1]
@@ -345,6 +375,32 @@ class ServerTest(SimpleTestCase):
         _, headers, body = request(self.port, "GET", "/")
         self.assertIn(b"This database belongs to a newer LibrePhotos", body)
         self.assertEqual(headers["Content-Length"], str(len(body)))
+
+    def test_a_failure_counts_as_read_once_a_visible_page_fetched_it(self):
+        request(self.port, "GET", "/api/healthz/ready/?page=visible")
+        self.holder.set(FAILED)
+        request(self.port, "GET", "/api/healthz/ready/")
+        request(self.port, "GET", "/api/healthz/ready/?page=hidden")
+        request(self.port, "GET", "/")
+        self.assertFalse(self.read.is_set())
+        request(self.port, "GET", "/api/healthz/ready/?page=visible")
+        self.assertTrue(self.read.wait(5))
+
+    def test_only_a_page_counts_as_an_open_page(self) -> None:
+        request(self.port, "GET", "/api/healthz")
+        request(self.port, "GET", "/api/healthz/ready/")
+        self.assertFalse(self.asked.is_set())
+        for path in ("/", "/api/healthz/ready/?page=hidden"):
+            with self.subTest(path=path):
+                self.asked.clear()
+                request(self.port, "GET", path)
+                self.assertTrue(self.asked.wait(5))
+
+    def test_a_failed_start_says_so_to_the_next_one(self):
+        self.assertNotIn(b"failed", request(self.port, "GET", "/api/healthz")[2])
+        self.holder.set(FAILED)
+        body = json.loads(request(self.port, "GET", "/api/healthz")[2])
+        self.assertIs(body["failed"], True)
 
     def test_head_has_no_body(self):
         status, headers, body = request(self.port, "HEAD", "/api/healthz/ready")
@@ -411,12 +467,12 @@ class CommandLineTest(SimpleTestCase):
         created = {}
 
         class FakeServer:
-            def __init__(self, address, current_phase, serve_frontend, version):
+            def __init__(self, address, current_phase, options):
                 created.update(
                     address=address,
                     phase=current_phase(),
-                    serve_frontend=serve_frontend,
-                    version=version,
+                    serve_frontend=options.serve_frontend,
+                    version=options.version,
                 )
 
             def __enter__(self):
@@ -447,65 +503,79 @@ class CommandLineTest(SimpleTestCase):
         )
 
 
-class StandaloneStartupPageTest(SimpleTestCase):
-    """The Windows app answers on its port from the first second (#2310)."""
+WINDOWS = App("win32")
+MAC = App("darwin")
+DOCS = REPO_ROOT / "apps" / "docs" / "docs" / "installation"
 
-    def test_show_page_serves_until_closed(self):
-        startup = standalone.Startup()
-        with socket.socket() as finder:
-            finder.bind(("127.0.0.1", 0))
-            port = finder.getsockname()[1]
-        startup.show_page("127.0.0.1", port)
-        self.addCleanup(startup.close_page)
-        startup.set_phase(UPDATING)
-        status, _, body = request(port, "GET", "/")
-        self.assertEqual(status, 503)
-        self.assertIn(b"LibrePhotos is updating", body)
-        startup.close_page()
-        self.assertIsNone(startup.page)
-        self.assertIsNone(bind_error("127.0.0.1", port))
 
-    def test_a_port_taken_meanwhile_is_the_port_message(self):
-        with (
-            patch.object(
-                startup_page,
-                "serve_in_thread",
-                side_effect=OSError(errno.EADDRINUSE, "in use"),
-            ),
-            patch("api.runtime.ports.port_owner", return_value=None),
-            self.assertRaises(standalone.StartupError) as raised,
-        ):
-            standalone.Startup().show_page("127.0.0.1", 8000)
-        self.assertIn("Port 8000", str(raised.exception))
+class AppPageTest(SimpleTestCase):
+    def page(self, *args: str, app: App = WINDOWS) -> str:
+        return startup_page.render_page(phase(*args), app)
 
-    def start_and_fail(self, error):
-        order = []
-        startup = standalone.Startup()
-        startup.page = MagicMock()
-        startup.page.stop.side_effect = lambda: order.append("page closed")
-        with (
-            patch.object(standalone, "prepare_environment"),
-            patch.object(standalone, "Startup", return_value=startup),
-            patch.object(standalone, "run_server", side_effect=error),
-            patch.object(
-                standalone,
-                "_report_failure",
-                side_effect=lambda message: order.append(startup.phase()),
-            ),
-            patch("traceback.print_exc"),
-            self.assertRaises(SystemExit),
-        ):
-            standalone.main(["run"])
-        return order
-
-    def test_the_failure_page_stays_until_the_message_box_is_closed(self):
-        order = self.start_and_fail(standalone.StartupError("refused", "E002"))
+    def test_a_first_start_gets_ready_and_never_updates(self) -> None:
         self.assertEqual(
-            order, [{"status": FAILED, "reason_code": "E002"}, "page closed"]
+            phase(startup_page.SETUP), {"status": STARTING, "step": "setup"}
         )
+        page = self.page(startup_page.SETUP)
+        self.assertIn('<h1 id="title">LibrePhotos is getting ready</h1>', page)
+        self.assertNotIn("updating", page.split("<script")[0])
 
-    def test_an_unexpected_error_is_an_unknown_failure(self):
-        order = self.start_and_fail(RuntimeError("boom"))
-        self.assertEqual(
-            order, [{"status": FAILED, "reason_code": "unknown"}, "page closed"]
+    def test_an_unexpected_failure_says_what_to_do(self) -> None:
+        page = html.unescape(self.page(FAILED))
+        self.assertIn('<h1 id="title">LibrePhotos could not start</h1>', page)
+        self.assertIn("Your photos are safe. Open LibrePhotos again", page)
+        self.assertIn("%LOCALAPPDATA%\\LibrePhotos\\logs", page.split("<script")[0])
+        self.assertNotIn("Docker", page.split("<script")[0])
+
+    def test_another_data_folder_is_never_named(self) -> None:
+        texts = startup_page.page_texts(App("win32", usual_logs=False))
+        self.assertIn(
+            "inside your LibrePhotos data folder", texts["unknown"]["details"]
         )
+        self.assertNotIn("%LOCALAPPDATA%", json.dumps(texts))
+
+    def test_each_system_names_its_own_log_folder(self) -> None:
+        for app, folder in ((MAC, "~/Library"), (WINDOWS, "%LOCALAPPDATA%")):
+            with self.subTest(app=app):
+                details = startup_page.page_texts(app)["unknown"]["details"]
+                self.assertIn(folder, details)
+
+    def test_a_full_disk_has_its_own_text(self) -> None:
+        for line in (
+            "CommandError: There is not enough free disk space to back up",
+            "sqlite3.OperationalError: database or disk is full",
+            "OSError: [Errno 28] No space left on device",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(startup_page.app_reason_code([line]), "disk_full")
+        self.assertIn("not enough free space", self.page(FAILED, "disk_full"))
+        self.assertEqual(
+            startup_page.app_reason_code(["(librephotos.E002) newer"]), "E002"
+        )
+        self.assertEqual(startup_page.app_reason_code(LEAKY_OUTPUT), "unknown")
+
+    def test_docker_shows_its_general_failure_for_the_apps_reasons(self) -> None:
+        page = startup_page.render_page(phase(FAILED, "ports"))
+        self.assertIn("The update could not finish", page)
+
+    def test_the_page_can_say_that_nothing_answers_any_more(self) -> None:
+        for app in (WINDOWS, MAC, None):
+            with self.subTest(app=app):
+                texts = startup_page.page_texts(app)["gone"]
+                self.assertTrue(texts["title"].startswith("LibrePhotos"))
+        self.assertIn('data-patience="3"', self.page(STARTING))
+
+    def test_every_text_has_what_the_script_shows(self) -> None:
+        for app in (WINDOWS, MAC):
+            for name, texts in startup_page.page_texts(app).items():
+                with self.subTest(app=app, name=name):
+                    self.assertLessEqual({"title", "text", "tab"}, set(texts))
+                    self.assertEqual("docs" in texts, "details" in texts)
+
+    @skipUnless(DOCS.is_dir(), "needs the repository checkout (apps/docs)")
+    def test_the_help_sections_exist(self) -> None:
+        for app in (WINDOWS, MAC):
+            page, anchor = app.help_page.split("/installation/")[1].split("#")
+            with self.subTest(page=page):
+                text = (DOCS / f"{page}.md").read_text(encoding="utf-8")
+                self.assertIn(f"{{#{anchor}}}", text)

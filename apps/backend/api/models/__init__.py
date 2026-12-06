@@ -14,15 +14,19 @@ from api.models.cluster import Cluster
 from api.models.copy_budget import CopyBudget
 from api.models.counted_job_item import CountedJobItem
 from api.models.deletion_log import DeletionLog
+from api.models.derived_file_removal import DerivedFileRemoval
 from api.models.duplicate import Duplicate
 from api.models.email_config import EmailConfig
 from api.models.error_report import ErrorReport
 from api.models.face import Face
 from api.models.file import File, FileCopy
+from api.models.library_drive import LibraryDrive
 from api.models.library_folder import LibraryFolder
+from api.models.library_look import LibraryLook
 from api.models.library_mount import LibraryMount
 from api.models.library_share import LibraryShare
 from api.models.long_running_job import LongRunningJob
+from api.models.nextcloud_folder import NextcloudFolder
 from api.models.pending_move import PendingMove, PendingMoveFile
 from api.models.person import Person
 from api.models.person_group import PersonGroup
@@ -50,6 +54,7 @@ from api.models.upgrade_task_state import UpgradeTaskState
 from api.models.upload_followup_state import UploadFollowupState
 from api.models.user import User
 from api.models.user_place import UserPlace
+from api.models.waiting_write import WaitingWrite
 
 __all__ = [
     "AlbumAuto",
@@ -67,11 +72,15 @@ __all__ = [
     "CopyBudget",
     "CountedJobItem",
     "DeletionLog",
+    "DerivedFileRemoval",
     "Duplicate",
     "EmailConfig",
     "ErrorReport",
     "Face",
+    "LibraryDrive",
     "LibraryFolder",
+    "LibraryLook",
+    "NextcloudFolder",
     "LibraryMount",
     "LibraryShare",
     "LongRunningJob",
@@ -101,6 +110,7 @@ __all__ = [
     "UpgradeTaskState",
     "UploadFollowupState",
     "User",
+    "WaitingWrite",
     "UserPlace",
     "WorkerProcess",
     "File",

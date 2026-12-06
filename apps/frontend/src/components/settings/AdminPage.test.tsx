@@ -50,7 +50,7 @@ const mocks = vi.hoisted(() => {
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => async () => {},
-  useLocation: ({ select }: { select: (location: { hash: string }) => string }) => select({ hash: "" }),
+  useRouter: () => ({ latestLocation: { hash: "" }, subscribe: () => () => {} }),
 }));
 vi.mock("../../api_client/albums/hooks", () => ({
   useDeleteAllAutoAlbumsMutation: () => ({ mutate: mocks.deleteAll, isPending: false }),
@@ -92,6 +92,7 @@ vi.mock("./ServerLogsCard", () => ({ ServerLogsCard: () => null }));
 vi.mock("./ServiceList", () => ({ ServiceList: () => null }));
 vi.mock("./SiteSettings", () => ({ SiteSettings: () => null }));
 vi.mock("./PublicGallerySetting", () => ({ PublicGallerySetting: () => null }));
+vi.mock("../devices/OtherDevicesCard", () => ({ OtherDevicesCard: () => null }));
 vi.mock("../errorReports/ErrorReportingCard", () => ({ ErrorReportingCard: () => null }));
 vi.mock("./StripThumbnailMetadataTool", () => ({ StripThumbnailMetadataTool: () => "strip-thumbnail-metadata-tool" }));
 vi.mock("./LookUpPlacesTool", () => ({ LookUpPlacesTool: () => "look-up-places-tool" }));
@@ -192,6 +193,7 @@ describe("AdminPage", () => {
 
     // admin-email is inside EmailSettings (mocked here); EmailSettings.test checks it.
     for (const id of [
+      "admin-devices",
       "admin-site",
       "admin-gallery",
       "admin-errors",
@@ -206,6 +208,7 @@ describe("AdminPage", () => {
     }
     const toc = defined(container.querySelector("nav"), "the section navigation");
     expect([...toc.querySelectorAll("a")].map(link => link.getAttribute("href"))).toEqual([
+      "#admin-devices",
       "#admin-site",
       "#admin-gallery",
       "#admin-errors",
