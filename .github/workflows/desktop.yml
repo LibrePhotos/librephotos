@@ -52,7 +52,7 @@ jobs:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: '24'
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
       - name: Install
@@ -139,7 +139,7 @@ jobs:
           fi
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: '24'
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
       - name: Install
@@ -244,7 +244,7 @@ jobs:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: '24'
       - name: Test the packaging script
         run: node --test "apps/desktop/scripts/msix/*.test.mjs"
       - uses: actions/download-artifact@v8
@@ -359,7 +359,7 @@ jobs:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: '24'
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
       - name: Test the packaging script
@@ -563,7 +563,7 @@ jobs:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: '24'
       - uses: actions/download-artifact@v8
         with:
           name: librephotos-desktop-macos-universal-adhoc
@@ -607,7 +607,7 @@ jobs:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: '24'
       - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.macos.outputs.developer-id == 'true' && 'librephotos-desktop-macos-universal-signed' || 'librephotos-desktop-macos-universal-adhoc' }}
