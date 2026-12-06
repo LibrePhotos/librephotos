@@ -1,8 +1,10 @@
 import datetime
+import errno
 import logging
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from typing import NamedTuple, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -190,6 +192,62 @@ def _bad_request(detail: str) -> ChunkedUploadError:
 
 def _conflict(detail: str) -> ChunkedUploadError:
     return ChunkedUploadError(status=http_status.HTTP_409_CONFLICT, detail=detail)
+
+
+WRITE_REFUSED = frozenset({errno.EACCES, errno.EPERM, errno.EROFS})
+
+
+def _write_problem(
+    user: User, folder: str, error: OSError
+) -> ChunkedUploadError | None:
+    another_folder = (
+        "choose another Upload folder for this user in the Admin area under Users."
+    )
+    if error.errno == errno.ENOSPC:
+        message = (
+            f"There is no space left in {folder}. Free some space, or {another_folder}"
+            if user.is_staff
+            else "There is no space left in the folder with your photos. Free some"
+            " space, or ask your administrator."
+        )
+        return _library_error(
+            http_status.HTTP_507_INSUFFICIENT_STORAGE, "insufficient_storage", message
+        )
+    if error.errno not in WRITE_REFUSED:
+        return None
+    message = (
+        f"LibrePhotos may not write to {folder}. Make it writable for LibrePhotos,"
+        f" or {another_folder}"
+        if user.is_staff
+        else "LibrePhotos may not write to the folder with your photos. Ask your"
+        " administrator to look at it."
+    )
+    return _library_error(
+        http_status.HTTP_503_SERVICE_UNAVAILABLE, "library_not_writable", message
+    )
+
+
+def _library_error(status_code: int, code: str, message: str) -> ChunkedUploadError:
+    return ChunkedUploadError(
+        status=status_code,
+        errors=[{"field": "non_field_errors", "message": message, "code": code}],
+    )
+
+
+@contextmanager
+def _writing_to_library(user: User, folder: str) -> Iterator[None]:
+    try:
+        yield
+    except OSError as error:
+        problem = _write_problem(user, folder, error)
+        if problem is None:
+            raise
+        logger.warning(
+            "Upload of user %s not written to the library: %s",
+            user.id,
+            errno.errorcode.get(error.errno or 0, error.errno),
+        )
+        raise problem from None
 
 
 def _album_error(message: str, code: str) -> ChunkedUploadError:
@@ -501,8 +559,10 @@ class UploadPhotosChunkedComplete(UploaderScopedMixin, ChunkedUploadCompleteView
 
         # To-Do: Get origin device
         device = UPLOAD_DEVICE
+        folder = os.path.join(user.upload_root(), device)
 
-        os.makedirs(os.path.join(user.upload_root(), device), exist_ok=True)
+        with _writing_to_library(user, folder):
+            os.makedirs(folder, exist_ok=True)
 
         # Hashed and copied from the staged file on disk: read into memory,
         # a large video cost the web worker its whole size in RAM.
@@ -518,14 +578,15 @@ class UploadPhotosChunkedComplete(UploaderScopedMixin, ChunkedUploadCompleteView
         device_time = device_capture_time(request.POST, user.default_timezone)
         upload = IncomingUpload(
             user=user,
-            folder=os.path.join(user.upload_root(), device),
+            folder=folder,
             filename=filename,
             image_hash=image_hash,
             device_time=device_time,
             album=album,
         )
         try:
-            imported = self.copy_and_import(upload, staged_path)
+            with _writing_to_library(user, folder):
+                imported = self.copy_and_import(upload, staged_path)
         except NoFreeNameError:
             self.delete_chunked_upload(request, uploaded_file)
             raise _conflict("Every name for this upload holds another file") from None

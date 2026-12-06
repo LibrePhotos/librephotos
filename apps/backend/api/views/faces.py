@@ -8,12 +8,14 @@ from django.db.models import (
     Case,
     CharField,
     Count,
+    F,
     IntegerField,
     Q,
     QuerySet,
     Value,
     When,
 )
+from django.db.models.expressions import OrderBy
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -22,6 +24,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.accounts.user_locks import lock_account
 from api.directory_watcher import generate_face_embeddings, scan_faces
 from api.drf.exceptions import Conflict
 from api.drf.pagination import DefaultPagination
@@ -43,6 +46,7 @@ from api.faces.labels import (
     restore_faces,
     restore_labels,
 )
+from api.faces.people import person_named
 from api.faces.photo_faces import (
     DetectedFace,
     overlaps_existing_face,
@@ -229,15 +233,18 @@ class FaceListView(ListViewSet):
         if not analysis_method:
             conditional_filter = Q(person=personid)
             order_by = ["-id"]
+        sort: list[str | OrderBy] = list(order_by)
         if params["order_by"].lower() == "date":
-            order_by = ["photo__exif_timestamp", *order_by]
+            sort = ["photo__exif_timestamp", *order_by]
+        if params["order_by"].lower() == "newest":
+            sort = [F("photo__exif_timestamp").desc(nulls_last=True), *order_by]
         return (
             Face.objects.owned_by(self.request.user)
             .on_shown_photos()
             .filter(Q(deleted=deleted), conditional_filter)
             .annotate(analysis_method=Value(analysis_method, output_field=CharField()))
             .prefetch_related("photo")
-            .order_by(*order_by)
+            .order_by(*sort)
         )
 
     @extend_schema(parameters=[FaceListQuery])
@@ -446,9 +453,7 @@ class SetFacePersonLabel(APIView):
                         )
                     }
                 )
-            person = get_or_create_person(
-                name=person_name, owner=user, kind=Person.KIND_USER
-            )
+            person = person_named(person_name, user, Person.KIND_USER)
 
         # Only the requester's own faces are relabelled (relabel_faces scopes
         # them again): a foreign face id must not come back serialized in
@@ -491,7 +496,7 @@ def _relabel_as(
         return person, relabel_faces(user, faces, person)
     except PersonGoneError:
         assert person is not None
-        again = get_or_create_person(name=person.name, owner=user, kind=person.kind)
+        again = person_named(person.name, user, person.kind)
         return again, relabel_faces(user, faces, again)
 
 
@@ -609,6 +614,7 @@ class AddFaceView(APIView):
                 found.encoding if found is not None else None,
             )
         with transaction.atomic():
+            lock_account(user)
             if picture is None or not lock_picture(picture):
                 raise _picture_changed()
             # A face from a later video frame is in another picture (#2761).

@@ -4,8 +4,10 @@ from collections.abc import Callable, Collection
 from django.db import transaction
 from django.db.models import Q
 
+from api.accounts.user_locks import lock_account
+from api.models import User
 from api.models.face import Face
-from api.models.person import Person, PersonQuerySet
+from api.models.person import Person, PersonQuerySet, get_or_create_person
 from api.photos.row_locks import lock_photos
 
 MAX_LOCK_TRIES = 3
@@ -78,3 +80,9 @@ def change_faces_of[T](
             return change(faces)
     except PeopleChangedError:
         return None
+
+
+def person_named(name: str, owner: User, kind: str) -> Person:
+    with transaction.atomic():
+        lock_account(owner)
+        return get_or_create_person(name=name, owner=owner, kind=kind)

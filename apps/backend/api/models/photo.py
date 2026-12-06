@@ -319,8 +319,8 @@ _PhotoManagerBase = models.Manager.from_queryset(PhotoQuerySet)
 
 
 class VisiblePhotoManager(_PhotoManagerBase["Photo"]):
-    def get_queryset(self) -> QuerySet[Photo]:
-        return super().get_queryset().filter(visible_photo_q())
+    def get_queryset(self) -> PhotoQuerySet:
+        return PhotoQuerySet(self.model, using=self._db).filter(visible_photo_q())
 
 
 class Photo(SyncedModel):

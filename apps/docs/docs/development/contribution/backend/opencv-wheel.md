@@ -68,6 +68,11 @@ serves every Python. It runs on a pull request that changes the build script, th
 - The editor, face and OCR tests run on our wheel.
 - On Windows, Nuitka compiles and runs a script that imports `cv2`, as the standalone build does.
 
+opencv-python 93 builds with scikit-build 0.x, so the script installs `scikit-build<1` next to the project's own
+build requirements: scikit-build 1.0 (December 2026) has no `skbuild.cmaker.CMaker`, and opencv-python's `setup.py`
+stops there. The Windows job stays on `windows-2022`: scikit-build 0.x knows Visual Studio generators up to 2022, and
+the `windows-2025` image only has Visual Studio 2026, so CMake finds no compiler.
+
 ## Publishing a new build
 
 The wheels are assets of a `windows-wheels-*` GitHub release, like the other prebuilt wheels:

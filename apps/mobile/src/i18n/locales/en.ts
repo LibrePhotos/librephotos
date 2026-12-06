@@ -293,6 +293,10 @@ export const en = {
     blockerAlbumUnknown_other:
       "{{count}} photos wait: the phone did not say which album they are in, and you excluded one. Tap “Back up now” to ask again.",
     blockerJobFailed: "Backup stopped: {{message}}. Tap “Retry failed” to try again.",
+    blockerTooLarge:
+      "The server refused {{count}} upload as too large (HTTP 413). Raise the limit of its reverse proxy (client_max_body_size in nginx), for example to 2m, then tap “Retry failed”.",
+    blockerTooLarge_other:
+      "The server refused {{count}} uploads as too large (HTTP 413). Raise the limit of its reverse proxy (client_max_body_size in nginx), for example to 2m, then tap “Retry failed”.",
     // Per-stage detail lines, each against its own denominator.
     scanProgress: "Found {{done}} of {{total}}",
     hashProgress: "Prepared {{done}} of {{total}}",
