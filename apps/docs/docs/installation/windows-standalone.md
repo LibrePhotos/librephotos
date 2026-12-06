@@ -795,7 +795,7 @@ from Task Manager leaves the window open.
 | Logs | `%LOCALAPPDATA%\LibrePhotos\logs` (tray: **More** > **Open logs**) |
 | <Since version="1.8.0" /> The port it uses when 8000 is taken | `%LOCALAPPDATA%\LibrePhotos\web-port.json` (see [Using another port](#using-another-port)) |
 | <Since version="1.8.0" /> What opens LibrePhotos in your browser without a password; new at every start | `%LOCALAPPDATA%\LibrePhotos\open.key` (see [Without a password](../user-guide/other-devices.md#without-a-password)) |
-| <Since version="1.8.0" /> The sign-in and settings of the [window](#app-window) | `%LOCALAPPDATA%\LibrePhotospp-window`, and `app-window.json` next to it while the window is open |
+| <Since version="1.8.0" /> The sign-in and settings of the [window](#app-window) | `%LOCALAPPDATA%\LibrePhotos\app-window`, and `app-window.json` next to it while the window is open |
 | Photos | Stay where they are, see [Choosing your photo folder](#photo-folder) (`--photos D:\Pictures` allows only that folder) |
 
 To open the data folder, choose **More** > **Open data folder** in the tray menu, or type

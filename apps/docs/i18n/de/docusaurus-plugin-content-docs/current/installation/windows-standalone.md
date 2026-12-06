@@ -116,8 +116,8 @@ schließen beendet LibrePhotos nicht: Klicke auf das Symbol im Infobereich der T
 du LibrePhotos beendest, schließt sich auch das Fenster.
 
 Um LibrePhotos einmal in einem Tab deines Browsers zu benutzen, wähle **Im Browser öffnen** im [Menü des Symbols im
-Infobereich der Taskleiste](#tray). Für immer einen Tab starte `librephotos.exe run --browser-tab` oder setze die
-Umgebungsvariable `LIBREPHOTOS_OPEN_IN` auf `browser`, siehe [Optionen](#options).
+Infobereich der Taskleiste](#tray). Damit sich LibrePhotos immer in einem Tab öffnet, starte `librephotos.exe run --browser-tab` oder
+setze die Umgebungsvariable `LIBREPHOTOS_OPEN_IN` auf `browser`, siehe [Optionen](#options).
 
 ## Wie beende ich LibrePhotos? {#quitting}
 
@@ -818,7 +818,7 @@ Fenster offen, wenn du LibrePhotos im Task-Manager beendest.
 | Protokolle | `%LOCALAPPDATA%\LibrePhotos\logs` (Infobereich der Taskleiste: **Mehr** > **Protokolle öffnen**) |
 | <Since version="1.8.0" /> Der Port, den es benutzt, wenn 8000 belegt ist | `%LOCALAPPDATA%\LibrePhotos\web-port.json` (siehe [Einen anderen Port benutzen](#using-another-port)) |
 | <Since version="1.8.0" /> Was LibrePhotos ohne Passwort in deinem Browser öffnet, bei jedem Start neu | `%LOCALAPPDATA%\LibrePhotos\open.key` (siehe [Ohne Passwort](../user-guide/other-devices.md#without-a-password)) |
-| <Since version="1.8.0" /> Die Anmeldung und die Einstellungen des [Fensters](#app-window) | `%LOCALAPPDATA%\LibrePhotospp-window`, und `app-window.json` daneben, solange das Fenster offen ist |
+| <Since version="1.8.0" /> Die Anmeldung und die Einstellungen des [Fensters](#app-window) | `%LOCALAPPDATA%\LibrePhotos\app-window`, und `app-window.json` daneben, solange das Fenster offen ist |
 | Fotos | Bleiben, wo sie sind, siehe [Deinen Fotoordner wählen](#photo-folder) (`--photos D:\Pictures` erlaubt nur diesen Ordner) |
 
 Um den Datenordner zu öffnen, wähle im Menü im Infobereich der Taskleiste **Mehr** > **Datenordner öffnen**, oder tippe

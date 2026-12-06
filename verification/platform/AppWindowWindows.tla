@@ -15,12 +15,16 @@
 (* answers. RecordAtLaunch: the process is written down when it starts, not   *)
 (* after the handover wait. Recheck: a second start ends its own window when  *)
 (* the program stopped meanwhile. FinalClose: Startup.close closes again.     *)
+(* opened: this program made its ChromiumWindow (an Open ran); a start with   *)
+(* --no-browser has none when a second start opens the window. NotedClose:   *)
+(* AppWindow.close then closes from app-window.json all the same; only the   *)
+(* program that holds the data folder's lock closes (Startup.owns_window).  *)
 EXTENDS Naturals
-CONSTANTS MaxOpens, MaxLaunch, RecordAtLaunch, Recheck, FinalClose
+CONSTANTS MaxOpens, MaxLaunch, RecordAtLaunch, Recheck, FinalClose, NotedClose
 VARIABLES proc, wins, recorded, unsettled, closed, requests, second, spid, next,
-          app, opens
+          app, opens, opened
 vars == <<proc, wins, recorded, unsettled, closed, requests, second, spid, next,
-          app, opens>>
+          app, opens, opened>>
 
 Ids == 1..MaxLaunch
 Alive == {i \in Ids : proc[i] = "alive"}
@@ -32,13 +36,20 @@ TypeOK == /\ proc \in [Ids -> {"none", "alive"}] /\ wins \in [Ids -> 0..MaxOpens
           /\ requests \in 0..MaxOpens /\ second \in {"idle", "checked", "launched", "done"}
           /\ spid \in 0..MaxLaunch /\ next \in 1..(MaxLaunch + 1)
           /\ app \in {"running", "quitting", "stopped", "gone"} /\ opens \in 0..MaxOpens
+          /\ opened \in BOOLEAN
 Init == /\ proc = [i \in Ids |-> "none"] /\ wins = [i \in Ids |-> 0]
         /\ recorded = {} /\ unsettled = {} /\ closed = FALSE /\ requests = 0
         /\ second = "idle" /\ spid = 0 /\ next = 1 /\ app = "running" /\ opens = 0
+        /\ opened = FALSE
 
 End(i) == /\ proc' = [proc EXCEPT ![i] = "none"] /\ wins' = [wins EXCEPT ![i] = 0]
 EndAll(set) == /\ proc' = [i \in Ids |-> IF i \in set THEN "none" ELSE proc[i]]
                /\ wins' = [i \in Ids |-> IF i \in set THEN 0 ELSE wins[i]]
+(* AppWindow.close: its own ChromiumWindow, or one read from the records.     *)
+CloseNoted == /\ closed' = TRUE
+              /\ IF opened \/ NotedClose
+                 THEN EndAll(recorded \cap Alive) /\ recorded' = {}
+                 ELSE UNCHANGED <<proc, wins, recorded>>
 (* start_detached with --app: into the running browser of the profile, or a   *)
 (* new one. own: the caller keeps running to note it after the wait.          *)
 Start(own) ==
@@ -55,59 +66,56 @@ NewId == IF Alive # {} THEN 0 ELSE next
 (* Startup.open: the tray's Open or the start's own arrive.                   *)
 TrayOpen == /\ app = "running" /\ opens < MaxOpens
             /\ opens' = opens + 1 /\ requests' = requests + 1
-            /\ UNCHANGED <<proc, wins, recorded, unsettled, closed, second, spid, next, app>>
+            /\ UNCHANGED <<proc, wins, recorded, unsettled, closed, second, spid, next, app, opened>>
 (* The open thread: ChromiumWindow.show, then load under the lock.            *)
 OpenRuns == /\ requests > 0 /\ app # "gone" /\ requests' = requests - 1
             /\ IF closed \/ Shown # {}
                THEN UNCHANGED <<proc, wins, recorded, unsettled, next>>
                ELSE Start(TRUE)
-            /\ UNCHANGED <<closed, second, spid, app, opens>>
+            /\ opened' = TRUE /\ UNCHANGED <<closed, second, spid, app, opens>>
 (* ChromiumWindow.settle after HANDOVER_SECONDS: keeps a browser that runs,   *)
 (* drops one that ended.                                                      *)
 Settle == /\ \E i \in unsettled :
                 /\ unsettled' = unsettled \ {i}
                 /\ recorded' = IF proc[i] = "alive" THEN recorded \cup {i}
                                 ELSE recorded \ {i}
-          /\ UNCHANGED <<proc, wins, closed, requests, second, spid, next, app, opens>>
+          /\ UNCHANGED <<proc, wins, closed, requests, second, spid, next, app, opens, opened>>
 (* A double-click while it runs: _wait_for_other_instance finds it answering. *)
 SecondCheck == /\ second = "idle" /\ ServerUp /\ opens < MaxOpens
                /\ second' = "checked" /\ opens' = opens + 1
-               /\ UNCHANGED <<proc, wins, recorded, unsettled, closed, requests, spid, next, app>>
+               /\ UNCHANGED <<proc, wins, recorded, unsettled, closed, requests, spid, next, app, opened>>
 (* show_for_other: its own ChromiumWindow shows or starts the window.         *)
 SecondLaunch == /\ second = "checked"
                 /\ IF Shown # {}
                    THEN second' = "done" /\ UNCHANGED <<proc, wins, recorded, unsettled, next, spid>>
                    ELSE second' = "launched" /\ spid' = NewId /\ Start(FALSE)
-                /\ UNCHANGED <<closed, requests, app, opens>>
+                /\ UNCHANGED <<closed, requests, app, opens, opened>>
 (* show_for_other asks _already_running again; end_launched if it stopped.   *)
 SecondRecheck == /\ second = "launched" /\ second' = "done" /\ spid' = 0
                  /\ IF Recheck /\ ~ServerUp /\ spid # 0
                     THEN End(spid) /\ recorded' = recorded \ {spid}
                     ELSE UNCHANGED <<proc, wins, recorded>>
-                 /\ UNCHANGED <<unsettled, closed, requests, next, app, opens>>
+                 /\ UNCHANGED <<unsettled, closed, requests, next, app, opens, opened>>
 (* The person closes a window; the browser ends with its last one, or stays  *)
 (* in the background (Edge's background mode).                                *)
 CloseWindow == /\ \E i \in Alive : wins[i] > 0 /\ wins' = [wins EXCEPT ![i] = @ - 1]
-               /\ UNCHANGED <<proc, recorded, unsettled, closed, requests, second, spid, next, app, opens>>
+               /\ UNCHANGED <<proc, recorded, unsettled, closed, requests, second, spid, next, app, opens, opened>>
 BrowserEnds == /\ \E i \in Alive : wins[i] = 0 /\ proc' = [proc EXCEPT ![i] = "none"]
-               /\ UNCHANGED <<wins, recorded, unsettled, closed, requests, second, spid, next, app, opens>>
+               /\ UNCHANGED <<wins, recorded, unsettled, closed, requests, second, spid, next, app, opens, opened>>
 (* Quit: Startup.quit starts the close thread.                                *)
 Quit == /\ app = "running" /\ app' = "quitting"
-        /\ UNCHANGED <<proc, wins, recorded, unsettled, closed, requests, second, spid, next, opens>>
-(* ChromiumWindow.close on that thread: closed, then every noted window.      *)
-QuitClose == /\ app \in {"quitting", "stopped"} /\ ~closed
-             /\ closed' = TRUE /\ EndAll(recorded \cap Alive) /\ recorded' = {}
-             /\ UNCHANGED <<unsettled, requests, second, spid, next, app, opens>>
+        /\ UNCHANGED <<proc, wins, recorded, unsettled, closed, requests, second, spid, next, opens, opened>>
+(* AppWindow.close on that thread: closed, then every noted window.          *)
+QuitClose == /\ app \in {"quitting", "stopped"} /\ ~closed /\ CloseNoted
+             /\ UNCHANGED <<unsettled, requests, second, spid, next, app, opens, opened>>
 (* uvicorn stops answering.                                                   *)
 ServerStops == /\ app = "quitting" /\ app' = "stopped"
-               /\ UNCHANGED <<proc, wins, recorded, unsettled, closed, requests, second, spid, next, opens>>
+               /\ UNCHANGED <<proc, wins, recorded, unsettled, closed, requests, second, spid, next, opens, opened>>
 (* run_app's finally: Startup.close, then the process ends.                   *)
 Exit == /\ app = "stopped"
         /\ app' = "gone" /\ requests' = 0 /\ unsettled' = {}
-        /\ IF FinalClose
-           THEN closed' = TRUE /\ EndAll(recorded \cap Alive) /\ recorded' = {}
-           ELSE UNCHANGED <<proc, wins, recorded, closed>>
-        /\ UNCHANGED <<second, spid, next, opens>>
+        /\ IF FinalClose THEN CloseNoted ELSE UNCHANGED <<proc, wins, recorded, closed>>
+        /\ UNCHANGED <<second, spid, next, opens, opened>>
 
 Next == TrayOpen \/ OpenRuns \/ Settle \/ SecondCheck \/ SecondLaunch \/ SecondRecheck
         \/ CloseWindow \/ BrowserEnds \/ Quit \/ QuitClose \/ ServerStops \/ Exit

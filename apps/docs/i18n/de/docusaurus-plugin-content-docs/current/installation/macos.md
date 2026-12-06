@@ -104,9 +104,9 @@ bleibt. Klicke darauf oder öffne **LibrePhotos Server** noch einmal, um das Fen
 LibrePhotos, während sein Fenster vorn ist.
 
 Um LibrePhotos einmal in einem Tab deines Browsers zu benutzen, wähle **Im Browser öffnen** im Menü in der Menüleiste.
-Für immer einen Tab starte die App mit `run --browser-tab` oder mit der Umgebungsvariable `LIBREPHOTOS_OPEN_IN` auf
+Damit sich LibrePhotos immer in einem Tab öffnet, starte die App mit `run --browser-tab` oder mit der Umgebungsvariable `LIBREPHOTOS_OPEN_IN` auf
 `browser`, siehe [Einen Befehl ausführen](#running-a-command). Wenn sich das Fenster nicht öffnen lässt, nimmt
-LibrePhotos ein App-Fenster von Google Chrome, Microsoft Edge oder Brave, und ohne alle drei einen Tab deines
+LibrePhotos ein App-Fenster von Microsoft Edge, Google Chrome oder Brave, und ohne alle drei einen Tab deines
 Webbrowsers.
 
 ## Wie beende ich LibrePhotos? {#quitting}

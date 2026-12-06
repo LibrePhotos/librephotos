@@ -6,6 +6,7 @@ import logging
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
@@ -249,7 +250,12 @@ class ChromiumWindow:
     fallback: Callable[[str], bool] = open_tab
     closed: bool = False
     launched: list[int] = field(default_factory=list)
+    settling: list[threading.Thread] = field(default_factory=list, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    @classmethod
+    def noted(cls, data_dir: Path) -> ChromiumWindow:
+        return cls(Path(), data_dir)
 
     @property
     def profile(self) -> Path:
@@ -291,10 +297,17 @@ class ChromiumWindow:
                 return self.fallback(url)
             self.remember(child.pid)
             self.launched.append(child.pid)
-        threading.Thread(
+        settling = threading.Thread(
             target=self.settle, args=(child, url), daemon=True, name="app-window"
-        ).start()
+        )
+        self.settling.append(settling)
+        settling.start()
         return True
+
+    def wait_settled(self, seconds: float) -> None:
+        deadline = time.monotonic() + seconds
+        for thread in list(self.settling):
+            thread.join(max(0.0, deadline - time.monotonic()))
 
     def remember(self, pid: int) -> None:
         try:
@@ -443,12 +456,22 @@ class AppWindow:
             return open_tab(url)
         opener = chromium_or_tab(self.choice(None))
         shown = opener.show(url)
-        if isinstance(opener, ChromiumWindow) and not running():
-            opener.end_launched()
+        if isinstance(opener, ChromiumWindow):
+            opener.wait_settled(HANDOVER_SECONDS + STARTED_SLACK_SECONDS)
+            if not running():
+                opener.end_launched()
         return shown
 
     def close(self) -> None:
         with self._lock:
+            if self._opener is None:
+                self._opener = self._closed_opener()
             opener = self._opener
-        if opener is not None:
-            opener.close()
+        opener.close()
+        if self.data_dir is not None and not isinstance(opener, ChromiumWindow):
+            ChromiumWindow.noted(self.data_dir).close()
+
+    def _closed_opener(self) -> Opener:
+        if self.data_dir is None:
+            return BrowserTab()
+        return ChromiumWindow.noted(self.data_dir)

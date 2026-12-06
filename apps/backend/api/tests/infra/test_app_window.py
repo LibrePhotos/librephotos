@@ -2,6 +2,7 @@ import os
 import subprocess
 import tempfile
 import threading
+import time
 import types
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -242,6 +243,12 @@ class FakeChild:
         return self.code
 
 
+class SlowChild(FakeChild):
+    def wait(self, timeout):
+        time.sleep(0.3)
+        return super().wait(timeout)
+
+
 class ChromiumWindowTest(SimpleTestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -417,6 +424,36 @@ class ChromiumWindowTest(SimpleTestCase):
             self.window.end_launched()
         self.assertEqual([call.args[0] for call in ask.call_args_list], [4321])
         self.assertEqual(self.records(), [Record(1111, 1000.0)])
+
+    def test_quit_ends_a_window_this_program_never_opened(self):
+        self.add_process(4321)
+        self.note(4321)
+        for browser_tab in (False, True):
+            program = AppWindow(self.data, browser_tab=browser_tab, platform="win32")
+            with (
+                self.subTest(browser_tab=browser_tab),
+                self.processes_patched(),
+                patch.object(app_window, "ask_to_close") as ask,
+                patch.object(app_window.sys, "platform", "win32"),
+            ):
+                program.close()
+            self.assertEqual([call.args[0] for call in ask.call_args_list], [4321])
+            self.assertEqual(self.records(), [])
+            self.note(4321)
+        with patch.object(app_window, "start_detached") as start:
+            self.assertFalse(program.load(KEY_URL))
+        start.assert_not_called()
+
+    def test_a_second_start_waits_for_its_window_before_it_exits(self):
+        self.add_process(4321)
+        program = AppWindow(self.data, browser_tab=False, platform="win32")
+        with (
+            patch.object(app_window, "chromium_or_tab", return_value=self.window),
+            patch.object(app_window, "start_detached", return_value=SlowChild(21)),
+            self.processes_patched(),
+        ):
+            program.show_for_other(KEY_URL, lambda: True)
+        self.fallback.assert_called_once_with(KEY_URL)
 
     def test_quit_without_a_window_does_nothing(self):
         (self.data / app_window.RECORD_NAME).write_text("not json")
@@ -634,7 +671,16 @@ class StartupWindowTest(SimpleTestCase):
         startup = standalone.Startup()
         startup.window = MagicMock()
         startup.url = APP_URL
+        startup.lock = MagicMock()
         return startup
+
+    def test_a_second_start_never_closes_the_window_it_opened(self):
+        startup = self.startup()
+        startup.lock = None
+        startup.stopped()
+        startup.close()
+        startup.quit()
+        startup.window.close.assert_not_called()
 
     def test_open_shows_the_window_and_open_in_browser_a_tab(self):
         startup = self.startup()
