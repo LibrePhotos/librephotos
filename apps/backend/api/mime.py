@@ -62,6 +62,25 @@ VIDEO_EXTENSIONS = frozenset(
         ".wmv",
     }
 )
+AUDIO_EXTENSIONS = frozenset(
+    {
+        ".aac",
+        ".aiff",
+        ".alac",
+        ".flac",
+        ".m4a",
+        ".m4b",
+        ".m4p",
+        ".m4r",
+        ".mka",
+        ".mp3",
+        ".oga",
+        ".ogg",
+        ".opus",
+        ".wav",
+        ".wma",
+    }
+)
 # Camera RAW formats: a File of type RAW_FILE, decoded by LibRaw.
 RAW_EXTENSIONS = frozenset(
     {

@@ -452,6 +452,8 @@ def log_media_failure(
 # 0 (an empty WebP, an mp4 with no frame) or fails (libwebp_anim flushed empty
 # reports "Cannot allocate memory").
 _NO_FRAME = "Output file is empty, nothing was encoded"
+_NO_PACKETS = "streams received no packets"
+_NO_VIDEO_STREAM = "Output file does not contain any stream"
 
 
 def _run_ffmpeg(args: list[str], output: str) -> None:
@@ -470,7 +472,7 @@ def _run_ffmpeg(args: list[str], output: str) -> None:
     if _wrote_a_frame(["-ignore_editlist", "1", *args], output, quiet=True):
         return
     _remove_partial(output)
-    raise VideoThumbnailError("ffmpeg decoded no frame of the video")
+    raise UnreadableVideoError("ffmpeg decoded no frame of the video")
 
 
 def _wrote_a_frame(args: list[str], output: str, quiet: bool = False) -> bool:
@@ -490,17 +492,20 @@ def _wrote_a_frame(args: list[str], output: str, quiet: bool = False) -> bool:
 
 
 def _video_error(error: binaries.ToolError) -> VideoThumbnailError:
-    returncode = error.returncode if isinstance(error, binaries.ToolFailedError) else 0
+    failed = isinstance(error, binaries.ToolFailedError)
+    returncode = error.returncode if failed else 0
     if returncode is None:
         return VideoThumbnailTimeoutError(str(error))
-    if returncode in INVALID_DATA_EXITS:
+    no_stream = failed and _NO_VIDEO_STREAM in error.stderr_tail
+    if returncode in INVALID_DATA_EXITS or no_stream:
         return UnreadableVideoError(str(error))
     return VideoThumbnailError(str(error))
 
 
 def _decoded_no_frame(error: binaries.ToolError) -> bool:
     return isinstance(error, binaries.ToolFailedError) and (
-        error.returncode is not None and _NO_FRAME in error.stderr_tail
+        error.returncode is not None
+        and (_NO_FRAME in error.stderr_tail or _NO_PACKETS in error.stderr_tail)
     )
 
 
