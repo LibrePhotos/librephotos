@@ -49,7 +49,7 @@ from api.serializers.site_settings import (
     TrashRetentionPreviewSerializer,
     feature_key,
 )
-from api.updates.check import check_for_updates
+from api.updates.check import check_for_updates, update_check_count_locked
 
 # The settings GET reads, in one query. The feature switches are read here,
 # not through feature_enabled, so the answer to a POST shows what it saved
@@ -73,6 +73,8 @@ SETTING_KEYS = (
     "OIDC_BUTTON_LABEL",
     "OIDC_ALLOW_SIGNUP",
     "UPDATE_CHECK",
+    "UPDATE_CHECK_COUNT",
+    "UPDATE_CHECK_COUNT_ASKED",
     "WHATS_NEW_ENABLED",
     "SUPPORT_PROMPTS_ENABLED",
     "REWIND_ENABLED",
@@ -232,6 +234,9 @@ class SiteSettingsView(APIView):
             out["library_watch_limited"] = too_many_folders_to_watch()
             out.update(_auto_scan(config))
             out["update_check"] = config["UPDATE_CHECK"]
+            out["update_check_count"] = config["UPDATE_CHECK_COUNT"]
+            out["update_check_count_asked"] = config["UPDATE_CHECK_COUNT_ASKED"]
+            out["update_check_count_locked"] = update_check_count_locked()
             # Error reporting (#2938): where new reports go, and which
             # servers this instance knows. The DSNs themselves stay here.
             out["error_reporting"] = config["ERROR_REPORTING"]
@@ -251,6 +256,8 @@ class SiteSettingsView(APIView):
             # Choosing, in the first-time setup, the one-time question or the
             # Admin page, answers the question for every admin (#2938).
             site_config.ERROR_REPORTING_ASKED = True
+        if "update_check_count" in data:
+            site_config.UPDATE_CHECK_COUNT_ASKED = True
         if any(key.upper() in SCHEDULE_KEYS for key in data):
             sync_scan_schedule()
         if data.get("update_check") is True:

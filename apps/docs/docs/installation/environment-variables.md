@@ -360,22 +360,26 @@ Once an hour, LibrePhotos marks a job failed when it has made no progress for a 
 
 <Since version="1.5.0" /> Once a day, and right after the first start, the backend asks which LibrePhotos release is the newest and tells admins when it is newer than the one they run: an **Update available** card in the Admin area, a dot next to the version in the sidebar, and on the [Windows app](windows-standalone.md#update-notifications) a tray menu item and one notification. Users who are not admins see nothing.
 
-What is sent: one plain `GET https://stats.librephotos.app/api/releases` request with three values, so the project can count how many servers run LibrePhotos:
+What is sent: one plain `GET https://api.github.com/repos/LibrePhotos/librephotos/releases` request with nothing about your server: no login, cookie, user, photo, setting or address. GitHub sees your server's IP address, as with any request. The answer is kept in the database, so the pages that show it never contact GitHub. Development builds (`dev`, a source checkout) have no release to compare and never ask.
 
-- `instance`: a random id your server makes for itself on its first check and keeps in the database. It is not derived from anything about the server.
+Admins can turn the check off in **Admin area > Site settings > Check for new releases**. To turn it off for good, for example on a server without internet access, set `UPDATE_CHECK` below; the switch is then locked off.
+
+#### Counting this server {#update-check-count}
+
+<Since version="1.8.0" /> LibrePhotos asks an admin once, after the update or on a new server, whether the project may count this server. Only after **Yes, count it** does the daily check ask `https://stats.librephotos.app/api/releases` instead of GitHub, with three values:
+
+- `instance`: a random id your server makes for itself on its first counted check and keeps in the database. It is not derived from anything about the server.
 - `version`: the release your server runs, for example `1.8.0`.
 - `install`: `docker`, `windows`, `macos` or `source`.
 
-Nothing else: no login, cookie, user, photo, setting or address of your server. stats.librephotos.app answers with GitHub's release list, stores only a hash of the id with the day, version and install type for 40 days, and publishes the totals on [stats.librephotos.app](https://stats.librephotos.app); see the [privacy policy](/datenschutz). When it cannot be reached, the backend asks `https://api.github.com/repos/LibrePhotos/librephotos/releases` instead, without the three values. Either site sees your server's IP address, as with any request. The answer is kept in the database, so the pages that show it never contact either site. Development builds (`dev`, a source checkout) have no release to compare and never ask.
+Nothing else. stats.librephotos.app answers with GitHub's release list, stores only a hash of the id with the day, version and install type for 40 days, and publishes the totals on [stats.librephotos.app](https://stats.librephotos.app); see the [privacy policy](/datenschutz). When it cannot be reached, the backend asks GitHub as above, without the three values.
 
-<Since version="1.8.0" /> Up to 1.7.0 the check asked GitHub directly and sent no id.
-
-Admins can turn the check off in **Admin area > Site settings > Check for new releases**. To turn it off for good, for example on a server without internet access, set `UPDATE_CHECK` below; the switch is then locked off. To keep the check but not be counted, set `UPDATE_CHECK_COUNT`.
+**No, thanks**, or closing the question, keeps the check on GitHub, and nobody is asked again. Admins change the answer at any time with **Admin area > Site settings > Count this server**, which works only while **Check for new releases** is on.
 
 | Variable | `.env` key | Default | What it does |
 | --- | --- | --- | --- |
 | `UPDATE_CHECK` | `updateCheck` | `true` | `false` sends no request at all and locks **Check for new releases** off. On the Windows app, set it in a small `.cmd` file that starts LibrePhotos, as [Using another port](windows-standalone.md#using-another-port) shows for the service ports. |
-| `UPDATE_CHECK_COUNT` | `updateCheckCount` | `true` | <Since version="1.8.0" /> `false` keeps the check but asks GitHub directly, without the id, version and install type, so your server is not counted. |
+| `UPDATE_CHECK_COUNT` | `updateCheckCount` | `true` | <Since version="1.8.0" /> `false` never counts this server: nobody is asked, and **Count this server** is locked off. |
 
 ### Error reporting {#error-reporting}
 

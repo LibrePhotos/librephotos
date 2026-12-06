@@ -128,6 +128,9 @@ export const SiteSettings = z.object({
   // The daily update check's switch (#2311), staff only; its state is GET /updates/. A 400
   // `update_check_locked` when UPDATE_CHECK=false in the server environment refuses to turn it on.
   update_check: z.boolean().optional(),
+  update_check_count: z.boolean().optional(),
+  update_check_count_asked: z.boolean().optional(),
+  update_check_count_locked: z.boolean().optional(),
   // Whether users see the What's new card once after an update (#2305). Sent to everyone; older
   // backends lack it, and have no place to remember that a user closed the card either.
   whats_new_enabled: z.boolean().optional(),
@@ -172,6 +175,7 @@ export type SiteSettingsUpdate = Partial<
     | "public_url_configured"
     | "error_reporting_own_server"
     | "error_reporting_maintainers"
+    | "update_check_count_locked"
   > & {
     [K in SiteFeatureName as `${K}_enabled`]: boolean;
   }
