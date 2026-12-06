@@ -114,6 +114,15 @@ describe("applyTrashToggleToGrids", () => {
     expect(client.getQueryState(list)?.isInvalidated).toBe(true);
   });
 
+  it.each([true, false])("refreshes the count Empty trash offers when photos are trashed (%s) or restored", deleted => {
+    const client = new QueryClient();
+    client.setQueryData(photoGridKeys.trashCount(), 3);
+
+    applyTrashToggleToGrids(client, { image_hashes: ["b"] }, deleted);
+
+    expect(client.getQueryState(photoGridKeys.trashCount())?.isInvalidated).toBe(true);
+  });
+
   it("reads a day list again when a fetch of it was running, so its older answer cannot bring the photo back", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const list = photoGridKeys.dateAlbumList(timeline);

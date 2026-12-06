@@ -46,6 +46,14 @@ function deleteAlbum(albumTitle: string) {
   toast.success(i18n.t("toasts.deletealbum", { albumTitle }), { title: i18n.t("toasts.deletealbumtitle") });
 }
 
+function mergeAlbums(count: number) {
+  toast.success(i18n.t("toasts.mergealbums", { count }), { title: i18n.t("toasts.mergealbumstitle") });
+}
+
+function deleteAlbumsBulk(count: number) {
+  toast.success(i18n.t("toasts.deletealbumsbulk", { count }), { title: i18n.t("toasts.deletealbumsbulktitle") });
+}
+
 function leaveAlbum(albumTitle: string) {
   toast.success(i18n.t("toasts.leavealbum", { albumTitle }), { title: i18n.t("toasts.leavealbumtitle") });
 }
@@ -88,6 +96,8 @@ export const albums = {
   deleteUserPlace,
   generateEventAlbums,
   leaveAlbum,
+  mergeAlbums,
+  deleteAlbumsBulk,
   regenerateEventAlbums,
   removePhotosFromAlbum,
   renameAlbum,

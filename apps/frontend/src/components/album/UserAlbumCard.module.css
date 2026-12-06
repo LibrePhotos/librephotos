@@ -11,3 +11,7 @@
     outline-offset: 1px;
   }
 }
+
+.selectionCheckbox {
+  z-index: 2;
+}

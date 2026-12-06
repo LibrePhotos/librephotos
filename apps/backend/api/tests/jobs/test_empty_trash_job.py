@@ -73,6 +73,16 @@ class EmptyTrashJobTest(TestCase):
         self.assertTrue(Photo.objects.get(pk=others_trash.pk).in_trashcan)
         self.assertFalse(_removed(own_kept))
 
+    def test_a_trash_of_only_fileless_photos_is_emptied(self):
+        user = create_test_user()
+        fileless = create_test_photo(owner=user, in_trashcan=True)
+        fileless.main_file.delete()
+
+        job = self.run_job(user)
+
+        self.assertTrue(_removed(fileless))
+        self.assertEqual(job.result["deleted"], 1)
+
     def test_an_empty_trash_completes_with_nothing_deleted(self):
         job = self.run_job(create_test_user())
 
@@ -182,6 +192,29 @@ class EmptyTrashViewTest(TestCase):
             response = self.client.post(URL)
 
         self.assertEqual(response.status_code, 200, response.content)
+
+    def test_count_includes_a_trashed_photo_whose_file_is_gone(self):
+        photo = create_test_photo(owner=self.user, in_trashcan=True)
+        photo.main_file.delete()
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(URL)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json(), {"count": 1})
+
+    def test_count_covers_fileless_and_listed_trashed_photos(self):
+        fileless = create_test_photo(owner=self.user, in_trashcan=True)
+        fileless.main_file.delete()
+        create_test_photo(owner=self.user, in_trashcan=True)
+        create_test_photo(owner=self.user)
+        create_test_photo(owner=create_test_user(), in_trashcan=True)
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(URL)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json(), {"count": 2})
 
     def test_an_anonymous_request_is_refused(self):
         response = self.client.post(URL)

@@ -47,7 +47,9 @@ vi.mock("../../../components/album/UserAlbumModals", () => ({
     stubs.create = props;
     return null;
   },
+  BulkDeleteUserAlbumsModal: () => null,
   DeleteUserAlbumModal: () => null,
+  MergeUserAlbumsModal: () => null,
   RenameUserAlbumModal: () => null,
 }));
 vi.mock("../../../components/sharing/ModalAlbumShare", () => ({ ModalAlbumShare: () => null }));
