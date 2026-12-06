@@ -82,6 +82,7 @@ export interface MediaProvider {
   getAlbums(): Promise<MediaAlbum[]>;
   getAssets(query: MediaQuery): Promise<MediaPage>;
   locate(assetId: string, albumIds: readonly string[]): Promise<MediaLocation | null>;
+  albumGone(albumId: string): Promise<boolean>;
   /** Fire-on-change subscription; returns an unsubscribe handle. */
   addChangeListener(listener: () => void): { remove: () => void };
 }

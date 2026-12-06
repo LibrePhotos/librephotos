@@ -31,6 +31,7 @@
 import {
   BACKOFF_BASE_MS,
   beginSelectedUpload,
+  HASH_STATE_ICLOUD,
   holdUploadForAlbum,
   isUploadSelected,
   markDone,
@@ -254,9 +255,11 @@ async function processItem(
         materialize({ id: assetId, uri, type: item.type === "video" ? "video" : "image" })
       );
       if (!fetched) {
-        await markFailed(db, assetId, "could not download the original from iCloud", now(), base);
+        const error =
+          item.hash_state === HASH_STATE_ICLOUD ? "could not download the original from iCloud" : "could not read the file";
+        await markFailed(db, assetId, error, now(), base);
         res.failed += 1;
-        res.lastError = "could not download the original from iCloud";
+        res.lastError = error;
         return;
       }
       readableUri = fetched.uri;

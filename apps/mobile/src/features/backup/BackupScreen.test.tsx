@@ -1,6 +1,7 @@
-import { fireEvent, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, waitFor } from "@testing-library/react-native";
+import { Alert, type AlertButton } from "react-native";
 import { sql } from "drizzle-orm";
-import { BackupScreen } from "./BackupScreen";
+import { BackupScreen, SELECTION_SETTLE_MS } from "./BackupScreen";
 import { renderWithDb, settleDb } from "@/test/test-utils";
 import { createTestDb, insertLocalAlbum, insertLocalAsset, type TestDb } from "@librephotos/local-db/testing";
 import {
@@ -17,6 +18,31 @@ import { MAX_JOB_ATTEMPTS } from "@/sync/jobs/types";
 import { useAuthStore } from "@/stores/auth";
 import { useSyncStore } from "@/stores/sync";
 import { defined } from "@/test/defined";
+
+const mockRunBackupNow = jest.fn(async () => undefined);
+jest.mock("@/sync/run", () => ({ runBackupNow: () => mockRunBackupNow() }));
+
+type AlertSpy = jest.SpyInstance<void, Parameters<typeof Alert.alert>>;
+
+async function selectionOf(t: TestDb, albumId: string): Promise<number> {
+  return (await t.db.get<{ s: number }>(sql`SELECT backup_selection AS s FROM local_album WHERE id = ${albumId}`)).s;
+}
+
+async function logSelections(t: TestDb): Promise<void> {
+  await t.db.run(sql`CREATE TEMP TABLE selection_log (s INTEGER)`);
+  await t.db.run(
+    sql`CREATE TEMP TRIGGER selection_logged AFTER UPDATE OF backup_selection ON local_album
+        BEGIN INSERT INTO selection_log VALUES (NEW.backup_selection); END`
+  );
+}
+
+async function selectionsSeen(t: TestDb): Promise<number[]> {
+  return (await t.db.all<{ s: number }>(sql`SELECT s FROM selection_log`)).map((r) => r.s);
+}
+
+async function queueStates(t: TestDb): Promise<string[]> {
+  return (await t.db.all<{ state: string }>(sql`SELECT state FROM upload_queue ORDER BY asset_id`)).map((r) => r.state);
+}
 
 /** Seed a couple of albums + a queued upload row for the fixture render. */
 async function seed(t: TestDb): Promise<void> {
@@ -36,6 +62,7 @@ describe("BackupScreen", () => {
     t = createTestDb();
     useAuthStore.setState({ userId: 1 });
     useSyncStore.setState({ running: false, progress: null, lastError: null });
+    mockRunBackupNow.mockClear();
   });
   afterEach(() => t.close());
 
@@ -62,32 +89,96 @@ describe("BackupScreen", () => {
     await waitFor(() => expect(getByTestId("backup-limited-note")).toBeTruthy());
   });
 
-  it("cycles an album's backup selection on tap (none → selected)", async () => {
+  it("excludes an album with one tap, without backing it up on the way", async () => {
     await insertLocalAsset(t.db, { id: "a1", hash: "h1" });
     await insertLocalAlbum(t.db, { id: "cam", backupSelection: 0, assetIds: ["a1"] });
+    await logSelections(t);
     const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
 
-    await waitFor(() => expect(getByTestId("backup-album-cam")).toBeTruthy());
-    fireEvent.press(getByTestId("backup-album-cam"));
+    await waitFor(() => expect(getByTestId("backup-album-cam-choice-2")).toBeTruthy());
+    fireEvent.press(getByTestId("backup-album-cam-choice-2"));
     await settleDb();
 
-    const row = await t.db.get<{ backup_selection: number; }>(sql`SELECT backup_selection FROM local_album WHERE id = 'cam'`);
-    expect(row.backup_selection).toBe(1); // none(0) → selected(1)
+    await waitFor(async () => expect(await selectionOf(t, "cam")).toBe(2));
+    expect(await selectionsSeen(t)).toEqual([2]);
+    expect((await getBackupConfig(t.db)).enabled).toBe(false);
   });
 
-  it("turns backup on when the first album is selected", async () => {
-    // Device-run report: "I can click on an album … but it will not upload
-    // anything". The master toggle defaults off, so the selection was inert.
+  it("leaves backup off and starts nothing while albums are chosen", async () => {
     await insertLocalAsset(t.db, { id: "a1", hash: "h1" });
     await insertLocalAlbum(t.db, { id: "cam", backupSelection: 0, assetIds: ["a1"] });
-    expect((await getBackupConfig(t.db)).enabled).toBe(false);
 
     const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
-    await waitFor(() => expect(getByTestId("backup-album-cam")).toBeTruthy());
-    fireEvent.press(getByTestId("backup-album-cam"));
+    await waitFor(() => expect(getByTestId("backup-album-cam-choice-1")).toBeTruthy());
+    fireEvent.press(getByTestId("backup-album-cam-choice-1"));
     await settleDb();
 
+    await waitFor(async () => expect(await selectionOf(t, "cam")).toBe(1));
+    expect((await getBackupConfig(t.db)).enabled).toBe(false);
+    expect(mockRunBackupNow).not.toHaveBeenCalled();
+  });
+
+  it("waits until the choices settle before backing up a newly chosen album", async () => {
+    await setBackupConfig(t.db, { enabled: true });
+    await insertLocalAlbum(t.db, { id: "cam", backupSelection: 0, assetIds: [] });
+    await insertLocalAlbum(t.db, { id: "private", backupSelection: 0, assetIds: [] });
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-album-cam-choice-1")).toBeTruthy());
+
+    fireEvent.press(getByTestId("backup-album-cam-choice-1"));
+    await waitFor(async () => expect(await selectionOf(t, "cam")).toBe(1));
+    fireEvent.press(getByTestId("backup-album-private-choice-2"));
+    await waitFor(async () => expect(await selectionOf(t, "private")).toBe(2));
+    expect(mockRunBackupNow).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(mockRunBackupNow).toHaveBeenCalledTimes(1), { timeout: SELECTION_SETTLE_MS + 2_000 });
+  }, SELECTION_SETTLE_MS + 10_000);
+
+  it("offers to exclude albums before backing up every album", async () => {
+    const alert: AlertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    await insertLocalAlbum(t.db, { id: "__library__", backupSelection: 1, assetIds: [] });
+    await insertLocalAlbum(t.db, { id: "private", backupSelection: 0, assetIds: [] });
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-album-private")).toBeTruthy());
+
+    fireEvent(getByTestId("backup-enabled-toggle"), "valueChange", true);
+    await settleDb();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect((await getBackupConfig(t.db)).enabled).toBe(false);
+
+    const start = (alert.mock.calls[0][2] ?? []).find((b: AlertButton) => b.style !== "cancel");
+    act(() => start?.onPress?.());
     await waitFor(async () => expect((await getBackupConfig(t.db)).enabled).toBe(true));
+    alert.mockRestore();
+  });
+
+  it("starts at once when an album is already excluded", async () => {
+    const alert: AlertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    await insertLocalAlbum(t.db, { id: "__library__", backupSelection: 1, assetIds: [] });
+    await insertLocalAlbum(t.db, { id: "private", backupSelection: 2, assetIds: [] });
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-album-private")).toBeTruthy());
+
+    fireEvent(getByTestId("backup-enabled-toggle"), "valueChange", true);
+
+    await waitFor(async () => expect((await getBackupConfig(t.db)).enabled).toBe(true));
+    expect(alert).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  it("checks every backed-up photo again once confirmed", async () => {
+    const alert: AlertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    await seed(t);
+    await setBackupConfig(t.db, { enabled: true });
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-check-again-button")).toBeTruthy());
+
+    fireEvent.press(getByTestId("backup-check-again-button"));
+    const check = (alert.mock.calls[0][2] ?? []).find((b: AlertButton) => b.style !== "cancel");
+    act(() => check?.onPress?.());
+
+    await waitFor(async () => expect(await queueStates(t)).toEqual(["uploading"]));
+    alert.mockRestore();
   });
 
   it("explains an idle queue instead of leaving it silent", async () => {
@@ -174,7 +265,7 @@ describe("BackupScreen", () => {
     const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
     await waitFor(() => expect(getByTestId("backup-album-private")).toBeTruthy());
 
-    fireEvent.press(getByTestId("backup-album-private"));
+    fireEvent.press(getByTestId("backup-album-private-choice-0"));
 
     await waitFor(async () => expect(await heldUploadCount(t.db)).toBe(0));
   });

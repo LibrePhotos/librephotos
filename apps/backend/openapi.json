@@ -33758,10 +33758,14 @@
           "server_time": {
             "type": "string",
             "format": "date-time"
+          },
+          "instance": {
+            "type": "string"
           }
         },
         "required": [
           "auto_albums",
+          "instance",
           "persons",
           "photos",
           "place_albums",

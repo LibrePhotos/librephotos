@@ -9,6 +9,7 @@ import {
 } from "@librephotos/local-db/testing";
 import {
   enqueueBackups,
+  forgetUploads,
   getBackupConfig,
   getMediaScanPass,
   isSharedUpload,
@@ -23,6 +24,7 @@ import { runUploadItem } from "@/sync/upload/worker";
 import { makeUploadGate, type DeviceProbe, type DeviceState } from "@/sync/upload/gate";
 import { enqueueSharedUploads } from "@/sync/upload/shared";
 import { createJobHandlers, enqueueUploadWindow } from "@/sync/jobs/handlers";
+import { syncAll } from "@/sync/orchestrator";
 import type { JobContext } from "@/sync/jobs/worker";
 import { FakeSource, emptyStore } from "@/sync/__tests__/fake-source";
 import type { UploadCompleteInput, UploadFileInput, UploadTransport } from "@/sync/upload/transport";
@@ -64,7 +66,14 @@ async function backupPass(t: TestDb, media: FakeMedia, hasher: FakeHasher, serve
   const ids = await t.db.all<{ asset_id: string }>(
     sql`SELECT asset_id FROM upload_queue WHERE state IN ('pending', 'failed') ORDER BY asset_id`
   );
-  for (const { asset_id } of ids) await runUploadItem(t.db, asset_id, { userId: USER, transport: server, now: () => now });
+  for (const { asset_id } of ids) {
+    await runUploadItem(t.db, asset_id, {
+      userId: USER,
+      transport: server,
+      materialize: (a) => hasher.materialize(a),
+      now: () => now,
+    });
+  }
 }
 
 function ctxFor(t: TestDb): JobContext {
@@ -342,6 +351,73 @@ describe("camera-roll backup sees every change", () => {
   });
 });
 
+describe("a video on the phone", () => {
+  let t: TestDb;
+  let media: FakeMedia;
+  let server: Server;
+  let hasher: FakeHasher;
+  beforeEach(() => {
+    t = createTestDb();
+    media = new FakeMedia();
+    server = new Server();
+    hasher = new FakeHasher();
+  });
+  afterEach(() => t.close());
+
+  const clip = (id: string) => asset(id, { type: "video", uri: `file:///${id}.mp4`, filename: `${id}.mp4`, creationTime: 200 });
+
+  it("is uploaded from a selected album, hashed by the upload", async () => {
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100 }), clip("v1")]);
+    await backupPass(t, media, hasher, server, 1_000);
+
+    expect(server.uploads.map((u) => u.assetId)).toEqual(["a1", "v1"]);
+    expect(server.uploads[1].type).toBe("video");
+    expect(hasher.order).toEqual(["a1"]);
+    expect(hasher.materialized).toEqual(["v1"]);
+    expect(await row(t, "v1")).toEqual({ hash: `md5:v1${USER}`, modified_at: 200, state: "done" });
+  });
+
+  it("stays on the phone when its album is excluded", async () => {
+    media.setAlbum("cam", "Camera", [clip("v1")]);
+    media.setAlbum("priv", "Private", [clip("v1")]);
+    await requestMediaDiff(t.db, 1_000);
+    await syncDeviceMedia(t.db, media, { now: 1_000, yield: noYield });
+    await t.db.run(sql`UPDATE local_album SET backup_selection = 2 WHERE id = 'priv'`);
+    await backupPass(t, media, hasher, server, 2_000);
+
+    expect(server.uploads).toEqual([]);
+    expect(hasher.materialized).toEqual([]);
+    expect((await row(t, "v1"))?.state).toBeNull();
+  });
+
+  it("is skipped without a transfer when the server already has it", async () => {
+    media.setAlbum("cam", "Camera", [clip("v1")]);
+    server.has.add(`md5:v1${USER}`);
+    await backupPass(t, media, hasher, server, 1_000);
+
+    expect(server.uploads).toEqual([]);
+    expect(hasher.materialized).toEqual(["v1"]);
+    expect((await row(t, "v1"))?.state).toBe("skipped_exists");
+  });
+
+  it("is sent again after it was edited, and not after its date alone changed", async () => {
+    media.setAlbum("cam", "Camera", [clip("v1")]);
+    await backupPass(t, media, hasher, server, 1_000);
+
+    media.setAlbum("cam", "Camera", [asset("v1", { type: "video", uri: "file:///v1.mp4", creationTime: 200, modificationTime: 300 })]);
+    await backupPass(t, media, hasher, server, 2_000);
+    expect(server.uploads).toHaveLength(1);
+    expect((await row(t, "v1"))?.state).toBe("done");
+
+    media.setAlbum("cam", "Camera", [asset("v1", { type: "video", uri: "file:///v1.mp4", creationTime: 200, modificationTime: 400 })]);
+    hasher.map.set("v1", "trimmed");
+    server.bytes.set("v1", "trimmed");
+    await backupPass(t, media, hasher, server, 3_000);
+    expect(server.uploads).toHaveLength(2);
+    expect(await row(t, "v1")).toEqual({ hash: `trimmed${USER}`, modified_at: 400, state: "done" });
+  });
+});
+
 describe("a photo deleted on the server", () => {
   let t: TestDb;
   let media: FakeMedia;
@@ -409,6 +485,55 @@ describe("a photo deleted on the server", () => {
     server.bytes.set("a1", "v2");
     await backupPass(t, media, edited, server, 2_000);
     expect(server.uploads).toHaveLength(2);
+  });
+});
+
+describe("a server that lost photos the phone backed up", () => {
+  let t: TestDb;
+  let media: FakeMedia;
+  let server: Server;
+  const hasher = new FakeHasher();
+  const syncWith = (instance: string) =>
+    syncAll(t.db, new FakeSource(emptyStore(), { counts: { instance } }));
+
+  beforeEach(async () => {
+    t = createTestDb();
+    media = new FakeMedia();
+    server = new Server();
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100 }), asset("a2", { creationTime: 200 })]);
+    await syncWith("db-1");
+    await backupPass(t, media, hasher, server, 1_000);
+    expect(server.uploads).toHaveLength(2);
+  });
+  afterEach(() => t.close());
+
+  it("gets the photos again after the server was installed anew at the same address", async () => {
+    server.has.clear();
+    server.has.add(`md5:a2${USER}`);
+    await syncWith("db-2");
+    await backupPass(t, media, hasher, server, 2_000);
+
+    expect(server.uploads.map((u) => u.assetId)).toEqual(["a1", "a2", "a1"]);
+    expect((await row(t, "a1"))?.state).toBe("done");
+    expect((await row(t, "a2"))?.state).toBe("skipped_exists");
+  });
+
+  it("keeps what it sent while the server stays the same", async () => {
+    server.has.clear();
+    await syncWith("db-1");
+    await backupPass(t, media, hasher, server, 2_000);
+
+    expect(server.uploads).toHaveLength(2);
+  });
+
+  it("sends the missing photos again when asked to check all photos after a restore", async () => {
+    server.has.clear();
+    server.has.add(`md5:a2${USER}`);
+    await syncWith("db-1");
+    await forgetUploads(t.db);
+    await backupPass(t, media, hasher, server, 2_000);
+
+    expect(server.uploads.map((u) => u.assetId)).toEqual(["a1", "a2", "a1"]);
   });
 });
 

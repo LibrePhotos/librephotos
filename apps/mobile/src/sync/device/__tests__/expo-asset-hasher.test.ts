@@ -27,6 +27,26 @@ jest.mock("expo-media-library/legacy", () => ({
 jest.mock("expo-file-system/legacy", () => ({
   getInfoAsync: (uri: string, options: { md5: boolean }) => mockGetInfoAsync(uri, options),
 }));
+const mockPlatform = { OS: "ios" };
+jest.mock("react-native", () => ({
+  Platform: {
+    get OS() {
+      return mockPlatform.OS;
+    },
+  },
+}));
+const mockStreamed = { opened: [] as string[], md5: "streamed" as string | null };
+jest.mock("expo-file-system", () => ({
+  File: class {
+    exists: boolean;
+    md5: string | null;
+    constructor(uri: string) {
+      mockStreamed.opened.push(uri);
+      this.exists = mockStreamed.md5 != null;
+      this.md5 = mockStreamed.md5;
+    }
+  },
+}));
 
 const photo = (id = "a1", uri = `ph://${id}`) => ({ id, uri, type: "image" as const });
 
@@ -36,6 +56,9 @@ const NO_NETWORK = { shouldDownloadFromNetwork: false };
 beforeEach(() => {
   mockGetAssetInfoAsync.mockReset();
   mockGetInfoAsync.mockReset();
+  mockPlatform.OS = "ios";
+  mockStreamed.opened = [];
+  mockStreamed.md5 = "streamed";
 });
 
 describe("createExpoAssetHasher().hash", () => {
@@ -111,5 +134,36 @@ describe("createExpoAssetHasher().materialize", () => {
     mockGetAssetInfoAsync.mockResolvedValue({});
     expect(await createExpoAssetHasher().materialize(photo())).toBeNull();
     expect(mockGetInfoAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("createExpoAssetHasher().materialize for a video", () => {
+  const video = { id: "v1", uri: "ph://v1", type: "video" as const };
+
+  it("checksums a video on iOS in a stream, never by loading the whole file", async () => {
+    mockGetAssetInfoAsync.mockResolvedValue({ localUri: "file:///DCIM/v1.mov" });
+
+    const result = await createExpoAssetHasher().materialize(video);
+
+    expect(mockStreamed.opened).toEqual(["file:///DCIM/v1.mov"]);
+    expect(mockGetInfoAsync).not.toHaveBeenCalled();
+    expect(result).toEqual({ uri: "file:///DCIM/v1.mov", md5: "streamed" });
+  });
+
+  it("returns null when the video is gone", async () => {
+    mockGetAssetInfoAsync.mockResolvedValue({ localUri: "file:///DCIM/v1.mov" });
+    mockStreamed.md5 = null;
+
+    expect(await createExpoAssetHasher().materialize(video)).toBeNull();
+  });
+
+  it("keeps the asynchronous checksum on Android, which already streams", async () => {
+    mockPlatform.OS = "android";
+    mockGetInfoAsync.mockResolvedValue({ exists: true, md5: "async" });
+
+    const result = await createExpoAssetHasher().materialize({ id: "v1", uri: "file:///v1.mp4", type: "video" });
+
+    expect(mockStreamed.opened).toEqual([]);
+    expect(result).toEqual({ uri: "file:///v1.mp4", md5: "async" });
   });
 });

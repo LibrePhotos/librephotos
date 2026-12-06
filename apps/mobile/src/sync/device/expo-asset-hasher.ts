@@ -26,6 +26,8 @@
  *
  * App-only: imported solely by sync/run.
  */
+import { Platform } from "react-native";
+import { File } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library/legacy";
 import type {
@@ -33,6 +35,7 @@ import type {
   AssetHashResult,
   AssetMaterializer,
   HashableAsset,
+  LocalMediaType,
   MaterializedAsset,
 } from "./types";
 
@@ -62,8 +65,14 @@ async function resolveLocal(id: string, uri: string): Promise<Resolved> {
   return info.isNetworkAsset === false ? { kind: "unavailable" } : { kind: "remote" };
 }
 
+function streamedMd5(uri: string): string | null {
+  const file = new File(uri);
+  return file.exists ? file.md5 : null;
+}
+
 /** md5 the file at `uri`, or null when it isn't there. */
-async function md5Of(uri: string): Promise<string | null> {
+async function md5Of(uri: string, type: LocalMediaType = "image"): Promise<string | null> {
+  if (type === "video" && Platform.OS === "ios") return streamedMd5(uri);
   const info = await FileSystem.getInfoAsync(uri, { md5: true });
   if (!info.exists) return null;
   return info.md5 ?? null;
@@ -93,7 +102,7 @@ export function createExpoAssetHasher(): AssetHasher & AssetMaterializer {
         if (!info.localUri) return null;
         uri = info.localUri;
       }
-      const md5 = await md5Of(uri);
+      const md5 = await md5Of(uri, asset.type);
       return md5 ? { uri, md5 } : null;
     },
   };

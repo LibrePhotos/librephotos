@@ -11,6 +11,8 @@ import datetime
 import uuid
 from unittest.mock import patch
 
+from django.db import connection
+from django.db.migrations.recorder import MigrationRecorder
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -489,6 +491,22 @@ class SyncCountsTest(TestCase):
         self.assertEqual(data["user_albums"], 1)
         self.assertEqual(data["tags"], 1)
         self.assertEqual(data["persons"], 1)
+
+    def test_counts_name_the_database_so_a_reinstall_is_noticed(self):
+        first = self.client.get("/api/sync/counts/").json()["instance"]
+        self.assertRegex(first, r"^[0-9a-f]{16}$")
+        self.assertEqual(self.client.get("/api/sync/counts/").json()["instance"], first)
+
+        recorder = MigrationRecorder(connection).migration_qs
+        oldest = recorder.order_by("id").first()
+        assert oldest is not None
+        recorder.filter(pk=oldest.pk).update(
+            applied=oldest.applied + datetime.timedelta(days=1)
+        )
+
+        self.assertNotEqual(
+            self.client.get("/api/sync/counts/").json()["instance"], first
+        )
 
 
 class SyncOtherFeedsTest(TestCase):

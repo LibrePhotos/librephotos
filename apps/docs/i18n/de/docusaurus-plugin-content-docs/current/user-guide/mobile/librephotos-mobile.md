@@ -149,6 +149,25 @@ LibrePhotos-Server sichern.
    Fotos oder auf eine begrenzte Auswahl erteilen: Die App sichert, was sie sehen darf.
 3. Wähle, **welche Alben** gesichert werden sollen (zum Beispiel nur deine Kamerarolle).
 4. Lege die Bedingungen mit **Wi-Fi only** (nur über WLAN) und/oder **Charging only** (nur beim Laden) fest.
+5. Schalte **Back up my photos** (Meine Fotos sichern) ein.
+
+<Since version="1.8.0" /> Jedes Album hat drei Möglichkeiten: **Off** (Aus),
+**Backed up** (Gesichert) und **Excluded** (Ausgeschlossen). Ein Tippen setzt die,
+die du willst. Ein Foto in einem ausgeschlossenen Album wird nie gesichert, auch
+wenn es in **All photos** (Alle Fotos) oder in einem anderen Album ist, das du
+sicherst. Alben zu wählen schaltet die Sicherung nie ein. Schaltest du sie ein,
+während **All photos** gesichert wird und kein Album ausgeschlossen ist, fragt die
+App zuerst, ob du Alben ausschließen willst, damit private Alben nicht gesendet
+werden, bevor du bei ihnen ankommst. Ist die Sicherung schon an, wartet die App
+fünf Sekunden, nachdem du für ein Album **Backed up** gewählt hast, bevor sie
+startet, und jede weitere Wahl in dieser Zeit startet das Warten neu. Der nächste
+Lauf im Hintergrund kann trotzdem früher starten, schließe Alben also aus, bevor du
+ein Album sicherst, in dem sie liegen.
+
+<Since version="1.8.0" /> Auf Android fragt die App zusammen mit dem Zugriff auf
+die Fotos nach dem Zugriff auf den Ort, der in deinen Fotos gespeichert ist. Ohne
+ihn entfernt Android den GPS-Ort aus jedem Foto, das die App liest, und gesicherte
+Fotos erschienen auf dem Server ohne Ort.
 
 Die Sicherung braucht zwei Dinge, die ein Admin auf dem Server einrichtet:
 
@@ -163,6 +182,11 @@ Die Sicherung braucht zwei Dinge, die ein Admin auf dem Server einrichtet:
   [Den Fotoordner einer Person ändern](../first-steps.md#how-to-change-your-scan-directory).
 
 Fehlt eines von beiden, lehnt der Server den Upload ab.
+
+<Since version="1.8.0" /> Videos werden wie Fotos gesichert. Die App liest ein
+Video erst direkt vor seinem Upload, wenn **Wi-Fi only** und **Charging only** es
+erlauben, um zu sehen, ob der Server es schon hat. So bremst ein langes Video den
+Scan deiner Kamerarolle nicht.
 
 Der Tab Backup zeigt den Fortschritt und eine Warteschlange pro Element. Fotos, die schon auf dem Server sind
 (nach Inhalt abgeglichen, sodass Duplikate nie noch einmal hochgeladen werden), werden übersprungen. Die Markierung eines gesicherten
@@ -201,10 +225,12 @@ hochgeladen.
 
 <Since version="1.8.0" /> Ein Foto, das die App gesichert hat und das du dann auf dem Server gelöscht hast,
 bleibt gelöscht: Die App lädt es erst wieder hoch, nachdem du das Foto
-selbst auf dem Handy bearbeitet oder es mit LibrePhotos geteilt hast. Wenn du den Server neu installiert oder
-aus einem alten Backup wiederhergestellt hast, melde dich in der App ab und wieder an, schalte dann
-die Sicherung ein und wähle deine Alben noch einmal: Das Handy prüft dann alle seine Fotos
-gegen den Server.
+selbst auf dem Handy bearbeitet oder es mit LibrePhotos geteilt hast. Bemerkt die App, dass der
+Server eine neue Datenbank hat, zum Beispiel weil du ihn neu installiert hast, prüft sie von selbst
+alle ihre Fotos noch einmal gegen den Server und sendet die, die der Server nicht hat. Nachdem du
+den Server aus einem älteren Backup wiederhergestellt hast, tippe im Tab Backup auf **Check all
+photos again** (Alle Fotos noch einmal prüfen): Die App prüft dann genauso. Beides sendet auch
+Fotos, die du auf dem Server gelöscht hast.
 
 <Since version="1.8.0" /> Direkt vor jedem Upload prüft die App deine Albumauswahl noch einmal und fragt das Handy, ob das Foto in einem Album ist, das du ausgeschlossen hast.
 Ein Foto, auf das das zutrifft oder das in keinem gewählten Album mehr ist, verlässt die Warteschlange,
@@ -216,6 +242,14 @@ nächsten Synchronisierung oder wenn du auf **Back up now** tippst. Ein Album au
 ein Foto nicht auf, das schon gesendet wird. Und solange die App auf iOS nur die
 Fotos sehen darf, die du für sie ausgewählt hast, kann sie nicht sehen, in welchen Alben ein Foto ist, sodass
 nur Ausschlüsse zählen, von denen sie vorher erfahren hat.
+
+<Since version="1.8.0" /> Verschwindet ein ausgeschlossenes Album vom Handy, zum
+Beispiel weil du es gelöscht oder seine Fotos woandershin verschoben hast, werden
+seine Fotos nicht mehr zurückgehalten: Sie werden gesichert, wenn sie in einem
+Album sind, das du sicherst. Die App vergisst die Fotos des Albums erst nach einem
+vollständigen Vergleich mit Zugriff auf alle Fotos und nur, wenn das Handy sagt,
+dass das Album weg ist. Kommt dasselbe Album zurück, zum Beispiel ein Ordner auf
+einer Speicherkarte, die du wieder einsteckst, ist es wieder ausgeschlossen.
 
 <Since version="1.8.0" /> **Wi-Fi only** gilt für den ganzen Upload: Die App
 prüft direkt vor dem Senden eines Fotos noch einmal und beendet den Upload, wenn das Handy
