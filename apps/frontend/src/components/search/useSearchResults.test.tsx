@@ -4,9 +4,18 @@
  * a search with words selects the listed photos, and a filter the server refuses is explained
  * with a way out instead of a failed list.
  */
-import { ApiError, type MediaType, type SearchFilters, type SearchSort } from "@librephotos/api-client";
+import {
+  ApiError,
+  type LibraryPreparation,
+  type MediaType,
+  type SearchFilters,
+  type SearchSort,
+} from "@librephotos/api-client";
+import { MantineProvider } from "@mantine/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
@@ -24,6 +33,9 @@ const stubs = vi.hoisted(() => ({
   count: undefined as number | undefined,
   error: null as Error | null,
   props: undefined as PhotoListViewProps | undefined,
+  preparation: undefined as LibraryPreparation | undefined,
+  startRecognition: vi.fn<() => void>(),
+  refetch: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -44,6 +56,10 @@ vi.mock("../../api_client/user/hooks", () => ({
 vi.mock("../../api_client/user/hooks/usePhotoOrder", () => ({
   usePhotoOrder: () => ({ order: "newest", ready: true }),
 }));
+vi.mock("../../api_client/jobs/hooks", () => ({
+  useLibraryPreparationQuery: () => ({ data: stubs.preparation }),
+  useStartRecognitionMutation: () => ({ mutate: stubs.startRecognition, isPending: false }),
+}));
 vi.mock("../../api_client/search/hooks", () => ({
   useSearchPhotosQuery: (
     term: string,
@@ -60,7 +76,7 @@ vi.mock("../../api_client/search/hooks", () => ({
       isError: stubs.error !== null,
       isFetching: false,
       error: stubs.error,
-      refetch: () => Promise.resolve(),
+      refetch: stubs.refetch,
     };
   },
 }));
@@ -78,6 +94,10 @@ afterEach(() => {
   stubs.error = null;
   localStorage.clear();
   stubs.props = undefined;
+  stubs.preparation = undefined;
+  stubs.startRecognition.mockReset();
+  stubs.refetch.mockReset();
+  stubs.refetch.mockResolvedValue();
   stubs.navigate.mockReset();
 });
 
@@ -175,6 +195,79 @@ describe("SearchResultsView", () => {
     const { props, unmount } = await renderView("");
 
     expect(props.error).toBeDefined();
+    await unmount();
+  });
+
+  it("says the photos are still being prepared instead of that there are none", async () => {
+    stubs.preparation = {
+      scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
+      folder_problem: null,
+      recognition: { state: "running", current: 40, target: 200 },
+      download: null,
+    };
+    const { props, unmount } = await renderView("beach");
+
+    expect(props.emptyStateConfig?.title).toBe("Your photos are still being prepared");
+    expect(props.emptyStateConfig?.description).toContain("40 of 200 photos");
+    expect(props.emptyStateConfig?.onAction).toBeUndefined();
+    await unmount();
+  });
+
+  it("keeps Clear filters and puts the preparation above it", async () => {
+    stubs.search = { camera: "X-T5" };
+    stubs.preparation = {
+      scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
+      folder_problem: null,
+      recognition: { state: "running", current: 40, target: 200 },
+      download: null,
+    };
+    const { props, unmount } = await renderView("");
+
+    expect(props.emptyStateConfig?.actionLabel).toBe(i18n.t("searchfilter.empty.action"));
+    const filterBar = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MantineProvider>{props.filterBar}</MantineProvider>
+      </QueryClientProvider>
+    );
+    expect(filterBar).toContain("40 of 200 photos");
+    await unmount();
+  });
+
+  it("asks again once the photos are prepared", async () => {
+    const ready: LibraryPreparation = {
+      scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
+      folder_problem: null,
+      recognition: { state: "ready", current: 0, target: 0 },
+      download: null,
+    };
+    stubs.preparation = { ...ready, recognition: { state: "running", current: 40, target: 200 } };
+    const root = createRoot(document.createElement("div"));
+    await act(async () => root.render(<SearchPage term="beach" />));
+    expect(stubs.refetch).not.toHaveBeenCalled();
+
+    let answer = () => {};
+    stubs.refetch.mockReturnValue(new Promise<void>(resolve => (answer = resolve)));
+    stubs.preparation = ready;
+    await act(async () => root.render(<SearchPage term="beach" />));
+    expect(stubs.refetch).toHaveBeenCalledTimes(1);
+    expect(stubs.props?.emptyStateConfig?.title).toBe("Your photos are still being prepared");
+
+    await act(async () => answer());
+    expect(stubs.props?.emptyStateConfig?.title).toBe(i18n.t("emptystate.search.title"));
+    await act(async () => root.unmount());
+  });
+
+  it("downloads and recognises again when that failed", async () => {
+    stubs.preparation = {
+      scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
+      folder_problem: null,
+      recognition: { state: "download_failed", current: 0, target: 0 },
+      download: null,
+    };
+    const { props, unmount } = await renderView("beach");
+    await act(async () => props.emptyStateConfig?.onAction?.());
+
+    expect(stubs.startRecognition).toHaveBeenCalledTimes(1);
     await unmount();
   });
 });

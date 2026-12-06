@@ -54,7 +54,7 @@ describe("contributorRemoveReason", () => {
       t,
       {
         selected: extra.selectAllMode
-          ? { kind: "all", query: { favorite: true }, excluded: [], total: 3 }
+          ? { kind: "all", query: { favorite: true }, excluded: [], leftOut: 0, total: 3 }
           : { kind: "some", items: selectedItems },
         albumLocked: extra.albumLocked ?? false,
       },

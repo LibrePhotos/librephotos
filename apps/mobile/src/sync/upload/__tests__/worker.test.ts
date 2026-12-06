@@ -299,3 +299,44 @@ describe("gate policy", () => {
       .toEqual({ allowed: true });
   });
 });
+
+describe("a stopped run", () => {
+  const never = () => new Promise<never>(() => undefined);
+
+  it.each([
+    ["the exists check", { exists: never }],
+    ["the file's transfer", { uploadFile: never }],
+    ["the completion", { complete: never }],
+  ])("does not wait for %s, and leaves the photo queued", async (_name, hung) => {
+    const t = createTestDb();
+    await seedQueued(t, "a1", "h1");
+    await enqueueBackups(t.db);
+    const stop = new AbortController();
+    const transport = Object.assign(new FakeTransport(), hung);
+
+    const run = runUploadItem(t.db, "a1", { userId: 5, transport, now: () => 1_000, signal: stop.signal });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    stop.abort();
+
+    await expect(run).rejects.toThrow("upload worker aborted");
+    expect(await stateOf(t, "a1")).toBe("pending");
+    t.close();
+  });
+
+  it("does not wait for an original that iCloud does not deliver", async () => {
+    const t = createTestDb();
+    await seedQueued(t, "a1", "h1");
+    await t.db.run(sql`UPDATE local_asset SET hash = NULL, hash_state = 'icloud' WHERE id = 'a1'`);
+    await enqueueBackups(t.db);
+    const stop = new AbortController();
+    const transport = new FakeTransport();
+
+    const run = runUploadItem(t.db, "a1", { userId: 5, transport, materialize: never, signal: stop.signal });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    stop.abort();
+
+    await expect(run).rejects.toThrow("upload worker aborted");
+    expect(transport.uploads).toEqual([]);
+    t.close();
+  });
+});

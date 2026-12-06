@@ -30,6 +30,7 @@ export async function enqueueBackups(db: AppDatabase, now = Date.now()): Promise
                       WHERE laa.asset_id = la.id AND l.backup_selection = 1)
           AND NOT EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
                       WHERE laa.asset_id = la.id AND l.backup_selection = 2)
+          AND (la.hash IS NULL OR la.uploaded_hash IS NOT la.hash)
           AND NOT EXISTS (SELECT 1 FROM remote_photo rp WHERE rp.image_hash = la.hash)
           AND NOT EXISTS (SELECT 1 FROM upload_queue uq WHERE uq.asset_id = la.id)`
   );
@@ -60,52 +61,61 @@ export async function nextEligible(db: AppDatabase, now = Date.now()): Promise<Q
   const row = await db.get<QueueItem | undefined>(
     sql`SELECT ${QUEUE_ITEM_COLUMNS}
         FROM upload_queue uq JOIN local_asset la ON la.id = uq.asset_id
-        WHERE (uq.state = 'pending'
-               OR (uq.state = 'failed' AND uq.attempts < ${MAX_ATTEMPTS}
-                   AND (uq.next_attempt_at IS NULL OR uq.next_attempt_at <= ${now})))
+        WHERE (uq.state = 'pending' OR (uq.state = 'failed' AND uq.attempts < ${MAX_ATTEMPTS}))
+          AND (uq.next_attempt_at IS NULL OR uq.next_attempt_at <= ${now})
         ORDER BY ${LOCAL_FIRST}, uq.enqueued_at ASC, uq.asset_id ASC
         LIMIT 1`
   );
   return row ?? null;
 }
 
-export async function setQueueState(db: AppDatabase, assetId: string, state: UploadState, progress?: number): Promise<void> {
+export type UploadClaim = { assetId: string; enqueuedAt: number | null; state: "checking" | "uploading" };
+
+export type QueueRow = string | UploadClaim;
+
+function rowOf(row: QueueRow): SQL {
+  if (typeof row === "string") return sql`asset_id = ${row}`;
+  return sql`asset_id = ${row.assetId} AND state = ${row.state} AND enqueued_at IS ${row.enqueuedAt}`;
+}
+
+export async function setQueueState(db: AppDatabase, row: QueueRow, state: UploadState, progress?: number): Promise<void> {
   if (progress === undefined) {
-    await db.run(sql`UPDATE upload_queue SET state = ${state} WHERE asset_id = ${assetId}`);
+    await db.run(sql`UPDATE upload_queue SET state = ${state} WHERE ${rowOf(row)}`);
   } else {
-    await db.run(sql`UPDATE upload_queue SET state = ${state}, progress = ${progress} WHERE asset_id = ${assetId}`);
+    await db.run(sql`UPDATE upload_queue SET state = ${state}, progress = ${progress} WHERE ${rowOf(row)}`);
   }
 }
 
-export async function markDone(db: AppDatabase, assetId: string, serverPhotoId: string | null): Promise<void> {
+export async function markDone(db: AppDatabase, row: QueueRow, serverPhotoId: string | null): Promise<void> {
   await db.run(
     sql`UPDATE upload_queue SET state = 'done', progress = 1, last_error = NULL, next_attempt_at = NULL,
                server_photo_id = ${serverPhotoId}, server_ready_at = NULL, upload_id = NULL, upload_offset = 0
-        WHERE asset_id = ${assetId}`
+        WHERE ${rowOf(row)}`
   );
 }
 
-export async function markSkipped(db: AppDatabase, assetId: string): Promise<void> {
+export async function markSkipped(db: AppDatabase, row: QueueRow): Promise<void> {
   await db.run(
     sql`UPDATE upload_queue SET state = 'skipped_exists', progress = 1, last_error = NULL, next_attempt_at = NULL
-        WHERE asset_id = ${assetId}`
+        WHERE ${rowOf(row)}`
   );
 }
 
 export async function markFailed(
   db: AppDatabase,
-  assetId: string,
+  row: QueueRow,
   error: string,
   now = Date.now(),
   base = BACKOFF_BASE_MS
 ): Promise<void> {
+  const assetId = typeof row === "string" ? row : row.assetId;
   const attempts =
     (((await db.get<{ attempts: number } | undefined>(sql`SELECT attempts FROM upload_queue WHERE asset_id = ${assetId}`)))?.attempts ?? 0) + 1;
   await db.run(
     sql`UPDATE upload_queue
         SET state = 'failed', attempts = ${attempts}, last_error = ${error},
             next_attempt_at = ${now + backoffDelay(attempts, base)}
-        WHERE asset_id = ${assetId}`
+        WHERE ${rowOf(row)}`
   );
 }
 
@@ -184,10 +194,19 @@ export async function queueList(db: AppDatabase, limit = 200): Promise<QueueList
   );
 }
 
-export type ClaimedUpload = QueueItem & { upload_id: string | null; upload_offset: number; size_bytes: number | null };
+export type ClaimedUpload = QueueItem & {
+  upload_id: string | null;
+  upload_offset: number;
+  size_bytes: number | null;
+  enqueued_at: number | null;
+};
 
 const CLAIMED_COLUMNS = sql`${QUEUE_ITEM_COLUMNS}, uq.upload_id AS upload_id, uq.upload_offset AS upload_offset,
-       la.size_bytes AS size_bytes`;
+       la.size_bytes AS size_bytes, uq.enqueued_at AS enqueued_at`;
+
+export function uploadClaim(job: ClaimedUpload): UploadClaim {
+  return { assetId: job.asset_id, enqueuedAt: job.enqueued_at, state: "uploading" };
+}
 
 function eligible(now: number): SQL {
   return sql`(uq.state = 'pending'
@@ -216,10 +235,13 @@ export async function claimNextUpload(db: AppDatabase, now = Date.now()): Promis
   return row ?? null;
 }
 
-export async function claimExistenceChecks(
-  db: AppDatabase,
-  limit: number
-): Promise<{ asset_id: string; hash: string }[]> {
+export type ClaimedCheck = { asset_id: string; hash: string; enqueued_at: number | null };
+
+export function checkClaim(item: ClaimedCheck): UploadClaim {
+  return { assetId: item.asset_id, enqueuedAt: item.enqueued_at, state: "checking" };
+}
+
+export async function claimExistenceChecks(db: AppDatabase, limit: number): Promise<ClaimedCheck[]> {
   const ids = await db.all<{ asset_id: string }>(
     sql`UPDATE upload_queue SET state = 'checking'
         WHERE asset_id IN (
@@ -229,8 +251,8 @@ export async function claimExistenceChecks(
         RETURNING asset_id`
   );
   if (ids.length === 0) return [];
-  return db.all<{ asset_id: string; hash: string }>(
-    sql`SELECT uq.asset_id AS asset_id, la.hash AS hash FROM upload_queue uq JOIN local_asset la ON la.id = uq.asset_id
+  return db.all<ClaimedCheck>(
+    sql`SELECT uq.asset_id AS asset_id, la.hash AS hash, uq.enqueued_at AS enqueued_at FROM upload_queue uq JOIN local_asset la ON la.id = uq.asset_id
         WHERE uq.asset_id IN (${sql.join(
           ids.map((r) => sql`${r.asset_id}`),
           sql`, `
@@ -238,10 +260,9 @@ export async function claimExistenceChecks(
   );
 }
 
-export async function markAbsent(db: AppDatabase, assetId: string): Promise<void> {
-  await db.run(
-    sql`UPDATE upload_queue SET state = 'pending', next_attempt_at = 0 WHERE asset_id = ${assetId} AND state = 'checking'`
-  );
+export async function markAbsent(db: AppDatabase, row: QueueRow): Promise<void> {
+  const where = typeof row === "string" ? sql`asset_id = ${row} AND state = 'checking'` : rowOf(row);
+  await db.run(sql`UPDATE upload_queue SET state = 'pending', next_attempt_at = 0 WHERE ${where}`);
 }
 
 export async function cancelFolderBackups(db: AppDatabase): Promise<number> {
@@ -278,19 +299,19 @@ export async function switchFolderAccount(db: AppDatabase, userId: number): Prom
       sql`UPDATE local_asset SET hash = substr(hash, 1, 32) || ${String(userId)}
           WHERE hash IS NOT NULL AND length(hash) > 32 AND uri IS NOT NULL`
     ),
-    db.run(sql`DELETE FROM upload_queue`),
+    db.run(sql`DELETE FROM upload_queue WHERE true`),
   ]);
 }
 
 export async function setUploadProgress(
   db: AppDatabase,
-  assetId: string,
+  row: QueueRow,
   progress: { uploadId: string; offset: number; fraction?: number }
 ): Promise<void> {
   await db.run(
     sql`UPDATE upload_queue SET upload_id = ${progress.uploadId}, upload_offset = ${progress.offset},
           progress = COALESCE(${progress.fraction ?? null}, progress)
-        WHERE asset_id = ${assetId}`
+        WHERE ${rowOf(row)}`
   );
 }
 

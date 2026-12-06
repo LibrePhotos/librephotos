@@ -4,13 +4,13 @@ import datetime
 import logging
 import uuid
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, TypedDict
 
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from api.dataviz.color_palettes import hex_palette
 from api.faces.birth_dates import (
@@ -23,13 +23,21 @@ from api.faces.cluster_manager import ClusterManager
 from api.faces.clustering_gate import (
     latest_face_id,
     lock_clustering,
+    newer_clustering_recorded,
     record_clustering,
 )
+from api.faces.people import delete_people, lock_faces, referencing
 from api.jobs.queue import enqueue_followup
 from api.lazy_import import LazyModule
 from api.models import Face, LongRunningJob, Person
-from api.models.cluster import UNKNOWN_CLUSTER_ID, Cluster, get_unknown_cluster
+from api.models.cluster import (
+    UNKNOWN_CLUSTER_ID,
+    Cluster,
+    get_unknown_cluster,
+    unit_length,
+)
 from api.models.long_running_job import JobCancelledError
+from api.models.person import PersonQuerySet
 from api.models.user import User
 from api.runtime.features import feature_enabled
 
@@ -54,6 +62,14 @@ class _FaceData(TypedDict):
 
     encoding: list[npt.NDArray[float64]]
     id: list[int]
+
+
+class _FaceMatrix(TypedDict):
+    encoding: npt.NDArray[float64]
+    id: list[int]
+
+
+ENCODING_PAGE = 2000
 
 
 # The numpy implementations load on first use: the API server imports this
@@ -210,29 +226,54 @@ def cluster_all_faces(user: User, job_id: uuid.UUID | str | None = None) -> bool
         return False
 
 
-def collect_face_encodings(user: User) -> _FaceData:
-    """The encoding of every face of the user's that clustering learns from
-    (``FaceQuerySet.for_recognition``), alongside its face id"""
-    encodings: list[npt.NDArray[float64]] = []
-    ids: list[int] = []
-    encoding_length: int | None = None
-    face: Face
-    for face in Face.objects.owned_by(user).for_recognition():
-        enc = face.get_encoding_array()
-        if encoding_length is None:
-            encoding_length = len(enc)
-        elif len(enc) != encoding_length:
+@dataclass
+class _EncodingRows:
+    capacity: int
+    ids: list[int] = field(default_factory=list)
+    matrix: npt.NDArray[float64] | None = None
+
+    def add(self, face_id: int, encoding: npt.NDArray[float64]) -> None:
+        if self.matrix is None:
+            self.matrix = np.empty((max(1, self.capacity), len(encoding)))
+        if len(encoding) != self.matrix.shape[1]:
             logger.warning(
                 "Skipping face %d: encoding length %d does not match expected %d "
                 "(face recognition model may have changed)",
-                face.id,
-                len(enc),
-                encoding_length,
+                face_id,
+                len(encoding),
+                self.matrix.shape[1],
             )
-            continue
-        encodings.append(enc)
-        ids.append(face.id)
-    return {"encoding": encodings, "id": ids}
+            return
+        if len(self.ids) == len(self.matrix):
+            self.matrix = np.concatenate([self.matrix, np.empty_like(self.matrix)])
+        self.matrix[len(self.ids)] = encoding
+        self.ids.append(face_id)
+
+    def data(self) -> _FaceMatrix:
+        if self.matrix is None:
+            return {"encoding": np.empty((0, 0)), "id": []}
+        return {"encoding": self.matrix[: len(self.ids)], "id": self.ids}
+
+
+def _encoding_pages(faces: QuerySet[Face]) -> Iterator[list[tuple[int, str]]]:
+    after = 0
+    while True:
+        page = list(
+            faces.filter(id__gt=after).values_list("id", "encoding")[:ENCODING_PAGE]
+        )
+        yield page
+        if len(page) < ENCODING_PAGE:
+            return
+        after = page[-1][0]
+
+
+def collect_face_encodings(user: User) -> _FaceMatrix:
+    faces = Face.objects.owned_by(user).for_recognition()
+    rows = _EncodingRows(faces.count())
+    for page in _encoding_pages(faces):
+        for face_id, encoding in page:
+            rows.add(face_id, unit_length(np.frombuffer(bytes.fromhex(encoding))))
+    return rows.data()
 
 
 def resolve_min_cluster_size(user: User, target_count: int) -> int:
@@ -285,7 +326,7 @@ def plan_clusters(user: User) -> ClusterPlan:
 
     clt = build_clusterer(user, target_count)
     logger.info("Before finding clusters")
-    clt.fit(np.array(data["encoding"]))
+    clt.fit(data["encoding"])
     logger.info("After finding clusters")
 
     sorted_indexes = group_indexes_by_label(clt.labels_)
@@ -349,6 +390,10 @@ def create_all_clusters(user: User, lrj: LongRunningJob | None = None) -> int:
         lrj.stop_if_cancelled()
     with transaction.atomic():
         lock_clustering(user)
+        if newer_clustering_recorded(user, watermark):
+            logger.info("A newer clustering of user %s ran meanwhile", user.id)
+            return plan.target_count
+        lock_rebuilt_rows(user)
         delete_clustered_people(user)
         delete_clusters(user)
         write_clusters(user, plan, lrj)
@@ -365,6 +410,22 @@ def create_all_clusters(user: User, lrj: LongRunningJob | None = None) -> int:
 # person: the rebuilt clusters are new people it says nothing about.
 
 
+def clustered_people(user: User) -> PersonQuerySet:
+    return Person.objects.owned_by(user).filter(
+        kind__in=(Person.KIND_CLUSTER, Person.KIND_UNKNOWN)
+    )
+
+
+def lock_rebuilt_rows(user: User) -> None:
+    doomed = clustered_people(user).lock_for_delete()
+    recognised = Face.objects.owned_by(user).for_recognition().order_by().values("pk")
+    lock_faces(
+        Q(cluster__in=Cluster.objects.owned_by(user).values("pk"))
+        | Q(pk__in=recognised)
+        | referencing(doomed)
+    )
+
+
 def delete_clusters(user: User) -> None:
     """Delete the user's clusters"""
     logger.info("Deleting the clusters of user %s", user.id)
@@ -374,9 +435,7 @@ def delete_clusters(user: User) -> None:
 def delete_clustered_people(user: User) -> None:
     """Delete the user's cluster people ("Unknown NNN" and "Unknown - Other")"""
     logger.info("Deleting the clustered people of user %s", user.id)
-    Person.objects.owned_by(user).filter(
-        kind__in=(Person.KIND_CLUSTER, Person.KIND_UNKNOWN)
-    ).delete()
+    delete_people(clustered_people(user))
 
 
 # Function to filter data based on a desired shape
@@ -633,10 +692,48 @@ def classify_face_page(
             lrj.update_progress(current=idx + 1, target=target_count)
             commit_time = datetime.datetime.now() + datetime.timedelta(seconds=5)
         if len(face_stack) > FACE_WRITE_BATCH:
-            Face.objects.bulk_update(face_stack, FACE_PREDICTION_COLUMNS)
+            store_predictions(face_stack)
             face_stack = []
 
-    Face.objects.bulk_update(face_stack, FACE_PREDICTION_COLUMNS)
+    store_predictions(face_stack)
+
+
+def store_predictions(faces: list[Face]) -> None:
+    referenced = {
+        person_id
+        for face in faces
+        for person_id in (face.cluster_person_id, face.classification_person_id)
+        if person_id is not None
+    }
+    with transaction.atomic():
+        alive = Person.objects.filter(pk__in=referenced).lock_for_update()
+        for face in faces:
+            if face.cluster_person_id not in alive | {None}:
+                face.cluster_person = None
+                face.cluster_probability = 0.0
+            if face.classification_person_id not in alive | {None}:
+                face.classification_person = None
+                face.classification_probability = 0.0
+        unlabelled = set(
+            Face.objects.filter(pk__in=[face.pk for face in faces])
+            .order_by("pk")
+            .select_for_update(no_key=True)
+            .values_list("pk", "person_id", "deleted")
+        ) & {(face.pk, None, False) for face in faces}
+        rejected = rejected_people_of([pk for pk, _, _ in unlabelled])
+        still_open = [face for face in faces if (face.pk, None, False) in unlabelled]
+        for face in still_open:
+            _drop_rejected(face, rejected.get(face.pk, set()))
+        Face.objects.bulk_update(still_open, FACE_PREDICTION_COLUMNS)
+
+
+def _drop_rejected(face: Face, rejected: Collection[int]) -> None:
+    if face.cluster_person_id in rejected:
+        face.cluster_person = None
+        face.cluster_probability = 0.0
+    if face.classification_person_id in rejected:
+        face.classification_person = None
+        face.classification_probability = 0.0
 
 
 def fit_person_classifier(data_known: _FaceData) -> MLPClassifier | None:

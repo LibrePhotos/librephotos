@@ -1,9 +1,10 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
 
 export const OUTBOX_MAX_ATTEMPTS = 8;
 export const OUTBOX_BACKOFF_MS = 15_000;
+export const OUTBOX_MAX_UNCOUNTED_DOUBLINGS = 6;
 
 export type OutboxEntry = {
   id: number;
@@ -55,13 +56,31 @@ export function outboxPayload(entry: Pick<OutboxEntry, "payload">): unknown {
   return value;
 }
 
-export async function claimOutboxEntry(db: AppDatabase, now = Date.now()): Promise<OutboxEntry | null> {
+export type OutboxScope = { kind: string; match: Readonly<Record<string, string | number>> };
+
+const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function inScope(scope: OutboxScope | undefined): SQL {
+  if (!scope) return sql`1 = 1`;
+  const fields = Object.entries(scope.match).map(([field, value]) => {
+    if (!FIELD_NAME.test(field)) throw new Error(`not an outbox payload field: ${field}`);
+    return sql`json_extract(payload, ${`$.payload.${field}`}) IS ${value}`;
+  });
+  return sql.join([sql`kind = ${scope.kind}`, sql`json_extract(payload, '$.key') IS NOT NULL`, ...fields], sql` AND `);
+}
+
+export async function claimOutboxEntry(
+  db: AppDatabase,
+  now = Date.now(),
+  scope?: OutboxScope
+): Promise<OutboxEntry | null> {
   const row = await db.get<OutboxEntry | undefined>(
     sql`UPDATE outbox SET state = 'inflight', inflight_at = ${now}
         WHERE id = (SELECT id FROM outbox
-                    WHERE state = 'pending'
-                       OR (state = 'failed' AND attempts < ${OUTBOX_MAX_ATTEMPTS}
-                           AND (next_attempt_at IS NULL OR next_attempt_at <= ${now}))
+                    WHERE (state = 'pending'
+                           OR (state = 'failed' AND attempts < ${OUTBOX_MAX_ATTEMPTS}
+                               AND (next_attempt_at IS NULL OR next_attempt_at <= ${now})))
+                      AND ${inScope(scope)}
                     ORDER BY id LIMIT 1)
         RETURNING ${ENTRY_COLUMNS}`
   );
@@ -82,12 +101,15 @@ export async function retryOutboxEntry(
   id: number,
   error: string,
   now = Date.now(),
-  backoffMs = OUTBOX_BACKOFF_MS
+  backoffMs = OUTBOX_BACKOFF_MS,
+  opts: { countAttempt?: boolean } = {}
 ): Promise<void> {
+  const counted = opts.countAttempt === false ? 0 : 1;
+  const doublings = counted ? sql`MIN(attempts, 10)` : sql`MIN(retries, ${OUTBOX_MAX_UNCOUNTED_DOUBLINGS})`;
   await runBatch(db, [
     dropSuperseded(id),
-    sql`UPDATE outbox SET state = 'failed', attempts = attempts + 1, last_error = ${error}, inflight_at = NULL,
-          next_attempt_at = ${now} + ${backoffMs} * (1 << MIN(attempts, 10))
+    sql`UPDATE outbox SET state = 'failed', attempts = attempts + ${counted}, last_error = ${error}, inflight_at = NULL,
+          next_attempt_at = ${now} + ${backoffMs} * (1 << ${doublings}), retries = retries + ${1 - counted}
         WHERE id = ${id}`,
   ]);
 }
@@ -102,6 +124,44 @@ export async function rejectOutboxEntry(db: AppDatabase, id: number, error: stri
     sql`UPDATE outbox SET state = 'rejected', attempts = attempts + 1, last_error = ${error}, inflight_at = NULL
         WHERE id = ${id}`,
   ]);
+}
+
+export async function rewriteOutboxEntry(db: AppDatabase, id: number, payload: unknown, key: string): Promise<boolean> {
+  const rows = await db.all<{ id: number }>(
+    sql`UPDATE outbox SET payload = ${JSON.stringify({ key, payload })}, state = 'pending', attempts = 0, retries = 0,
+          last_error = NULL, next_attempt_at = NULL, inflight_at = NULL
+        WHERE id = ${id} AND state <> 'inflight' RETURNING id`
+  );
+  return rows.length > 0;
+}
+
+const stuck = sql`(state = 'rejected' OR (state = 'failed' AND attempts >= ${OUTBOX_MAX_ATTEMPTS}))`;
+
+export async function countStuckOutbox(db: AppDatabase, kind: string): Promise<{ refused: number; gaveUp: number }> {
+  const row = await db.get<{ refused: number | null; gave_up: number | null } | undefined>(
+    sql`SELECT SUM(state = 'rejected') AS refused, SUM(state = 'failed') AS gave_up FROM outbox
+        WHERE kind = ${kind} AND ${stuck}`
+  );
+  return { refused: row?.refused ?? 0, gaveUp: row?.gave_up ?? 0 };
+}
+
+export async function discardStuckOutbox(db: AppDatabase, kind: string): Promise<number> {
+  const rows = await db.all<{ id: number }>(sql`DELETE FROM outbox WHERE kind = ${kind} AND ${stuck} RETURNING id`);
+  return rows.length;
+}
+
+export async function countOutboxWithError(db: AppDatabase, kind: string, error: string): Promise<number> {
+  const row = await db.get<{ n: number } | undefined>(
+    sql`SELECT COUNT(*) AS n FROM outbox WHERE kind = ${kind} AND state = 'rejected' AND last_error = ${error}`
+  );
+  return row?.n ?? 0;
+}
+
+export async function discardOutboxWithError(db: AppDatabase, kind: string, error: string): Promise<number> {
+  const rows = await db.all<{ id: number }>(
+    sql`DELETE FROM outbox WHERE kind = ${kind} AND state = 'rejected' AND last_error = ${error} RETURNING id`
+  );
+  return rows.length;
 }
 
 export async function resetInflightOutbox(db: AppDatabase): Promise<number> {

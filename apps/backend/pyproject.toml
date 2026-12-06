@@ -1,12 +1,3 @@
-# The Python versions the backend supports: the one place that says so. The
-# floor is the lowest Python a build runs. Every build runs 3.14 now: the backend
-# and unified images (ubuntu:resolute), the Windows standalone build and the
-# prebuilt wheels requirements.txt pins by URL. The ceiling is 3.15 because
-# onnxruntime ships no cp315 wheel yet. test-backend.yml runs the suite on every
-# image's Python, and api/tests/infra/test_python_versions.py keeps the images,
-# the workflows and the requirements markers inside this range. Nothing
-# installs the backend as a package; `name` and `version` are only here because
-# a [project] table needs them.
 [project]
 name = "librephotos-backend"
 version = "0"
@@ -108,6 +99,7 @@ allow-star-arg-any = true
 # Build and maintenance tools, run outside the server: they print to the
 # terminal and read the environment directly.
 "scripts/**" = ["T20", "TID251"]
+"scripts/{build_installer,smoke_installer,macos_bundle,smoke_macos}.py" = ["E402"]
 # Console entry points that print to the terminal on purpose; standalone.py
 # also builds the environment of the child processes it starts.
 "librephotos/standalone.py" = ["T20", "TID251"]
@@ -124,6 +116,10 @@ allow-star-arg-any = true
 # The update's folder swap: it starts the new release with the environment
 # the old one was started with (issue #2788).
 "librephotos/updater.py" = ["TID251"]
+"librephotos/move_to_installed.py" = ["TID251"]
+"librephotos/macos_app.py" = ["TID251"]
+"librephotos/login_item.py" = ["TID251"]
+"librephotos/root_watch.py" = ["TID251"]
 # They pick DJANGO_SETTINGS_MODULE from DEBUG before any settings exist.
 "manage.py" = ["TID251"]
 "librephotos/wsgi.py" = ["TID251"]
@@ -157,6 +153,7 @@ enable_error_code = ["ignore-without-code", "truthy-bool", "redundant-expr"]
 module = ["allauth.*", "constance.*",
           "geopy.*", "onnxruntime.*", "onnxruntime_ep_webgpu",
           "pyclipper.*", "pystray.*", "pyvips.*", "tokenizers.*",
+          "AppKit", "Foundation", "LocalAuthentication", "objc", "PyObjCTools.*",
           "lfm2_vl", "openclip.*", "ppocr.*", "retrieval_index", "utils", "vulture"]
 ignore_missing_imports = true
 

@@ -47,7 +47,7 @@ class Im2txtGuardTest(TestCase):
     @override_settings(FEATURE_IMAGE_CAPTIONING=False)
     @patch("api.classification.captioning.generate_caption")
     def test_feature_flag_disabled_returns_false(self, mock_generate_caption):
-        self.assertFalse(generate_photo_caption(self.caption, commit=False))
+        self.assertFalse(generate_photo_caption(self.caption))
         mock_generate_caption.assert_not_called()
         self.assertIsNone(self.caption.captions_json)
 
@@ -60,7 +60,7 @@ class Im2txtGuardTest(TestCase):
         self.photo.refresh_from_db()
 
         caption = PhotoCaption.objects.get(pk=self.caption.pk)
-        self.assertFalse(generate_photo_caption(caption, commit=False))
+        self.assertFalse(generate_photo_caption(caption))
         mock_generate_caption.assert_not_called()
 
     @override_config(CAPTIONING_MODEL="lfm2_vl_450m")
@@ -71,7 +71,7 @@ class Im2txtGuardTest(TestCase):
             new_callable=PropertyMock,
             side_effect=ValueError("no path"),
         ):
-            self.assertFalse(generate_photo_caption(self.caption, commit=False))
+            self.assertFalse(generate_photo_caption(self.caption))
         mock_generate_caption.assert_not_called()
 
     @override_config(CAPTIONING_MODEL="none")
@@ -80,7 +80,7 @@ class Im2txtGuardTest(TestCase):
         self, mock_generate_caption
     ):
         # "None" is checked with the feature switch, before anything else.
-        self.assertFalse(generate_photo_caption(self.caption, commit=False))
+        self.assertFalse(generate_photo_caption(self.caption))
         mock_generate_caption.assert_not_called()
         self.assertIsNone(self.caption.captions_json)
 
@@ -99,7 +99,7 @@ class Im2txtGenerationTest(TestCase):
     def test_sidecar_happy_path_strips_markers_and_saves(self, mock_generate_caption):
         mock_generate_caption.return_value = "  <start> a photo of a cat <end>  "
 
-        result = generate_photo_caption(self.caption, commit=True)
+        result = generate_photo_caption(self.caption)
 
         self.assertTrue(result)
         self.assertEqual(mock_generate_caption.call_count, 1)
@@ -119,19 +119,8 @@ class Im2txtGenerationTest(TestCase):
     def test_any_selected_model_uses_the_sidecar(self, mock_generate_caption):
         mock_generate_caption.return_value = "a caption"
 
-        self.assertTrue(generate_photo_caption(self.caption, commit=False))
+        self.assertTrue(generate_photo_caption(self.caption))
         self.assertEqual(self.caption.captions_json["im2txt"], "a caption")
-
-    @override_config(CAPTIONING_MODEL="lfm2_vl_450m")
-    @patch("api.classification.captioning.generate_caption")
-    def test_commit_false_does_not_persist_caption(self, mock_generate_caption):
-        mock_generate_caption.return_value = "not persisted"
-
-        self.assertTrue(generate_photo_caption(self.caption, commit=False))
-        self.assertEqual(self.caption.captions_json["im2txt"], "not persisted")
-
-        fresh = PhotoCaption.objects.get(pk=self.caption.pk)
-        self.assertIsNone(fresh.captions_json)
 
     @override_config(CAPTIONING_MODEL="lfm2_vl_450m")
     @patch("api.classification.captioning.generate_caption")
@@ -140,7 +129,7 @@ class Im2txtGenerationTest(TestCase):
         self.caption.save()
         mock_generate_caption.return_value = "new caption"
 
-        self.assertTrue(generate_photo_caption(self.caption, commit=True))
+        self.assertTrue(generate_photo_caption(self.caption))
         self.caption.refresh_from_db()
         self.assertEqual(self.caption.captions_json["user_caption"], "mine")
         self.assertEqual(self.caption.captions_json["im2txt"], "new caption")
@@ -150,7 +139,7 @@ class Im2txtGenerationTest(TestCase):
     def test_generate_caption_exception_returns_false(self, mock_generate_caption):
         mock_generate_caption.side_effect = RuntimeError("model exploded")
 
-        self.assertFalse(generate_photo_caption(self.caption, commit=True))
+        self.assertFalse(generate_photo_caption(self.caption))
         fresh = PhotoCaption.objects.get(pk=self.caption.pk)
         self.assertIsNone(fresh.captions_json)
 
@@ -160,14 +149,14 @@ class Im2txtGenerationTest(TestCase):
         # ``.replace`` on a non-str blows up inside the try -> swallowed.
         mock_generate_caption.return_value = None
 
-        self.assertFalse(generate_photo_caption(self.caption, commit=False))
+        self.assertFalse(generate_photo_caption(self.caption))
 
     @override_config(CAPTIONING_MODEL="lfm2_vl_450m")
     @patch("api.classification.captioning.generate_caption")
     def test_recreate_search_captions_is_invoked(self, mock_generate_caption):
         mock_generate_caption.return_value = "a photo of a cat"
 
-        self.assertTrue(generate_photo_caption(self.caption, commit=True))
+        self.assertTrue(generate_photo_caption(self.caption))
 
         from api.models.photo_search import PhotoSearch
 
@@ -203,7 +192,7 @@ class CaptionPromptTest(TestCase):
         """Names and places reach the captioner directly."""
         mock_caption.return_value = "Anna in Berlin"
 
-        self.assertTrue(generate_photo_caption(self.caption, commit=False))
+        self.assertTrue(generate_photo_caption(self.caption))
 
         prompt = mock_caption.call_args.kwargs["prompt"]
         self.assertTrue(prompt.startswith("Write a short, natural image caption."))
@@ -228,7 +217,7 @@ class CaptionPromptTest(TestCase):
         self.user.save()
         mock_caption.return_value = "caption"
 
-        self.assertTrue(generate_photo_caption(self.caption, commit=False))
+        self.assertTrue(generate_photo_caption(self.caption))
 
         prompt = mock_caption.call_args.kwargs["prompt"]
         self.assertNotIn("keywords", prompt)
@@ -242,7 +231,7 @@ class CaptionPromptTest(TestCase):
         self.user.save()
         mock_caption.return_value = "caption"
 
-        self.assertTrue(generate_photo_caption(self.caption, commit=False))
+        self.assertTrue(generate_photo_caption(self.caption))
         prompt = mock_caption.call_args.kwargs["prompt"]
         self.assertNotIn("Anna", prompt)
         self.assertIn("This photo was taken at Berlin.", prompt)
@@ -257,7 +246,7 @@ class CaptionPromptTest(TestCase):
         self.user.save()
         mock_caption.return_value = "caption"
 
-        self.assertTrue(generate_photo_caption(self.caption, commit=False))
+        self.assertTrue(generate_photo_caption(self.caption))
         self.assertEqual(
             mock_caption.call_args.kwargs["prompt"],
             "Write a short, natural image caption.",
@@ -270,7 +259,7 @@ class CaptionPromptTest(TestCase):
         self.user.save()
         mock_caption.return_value = "caption"
 
-        self.assertTrue(generate_photo_caption(self.caption, commit=False))
+        self.assertTrue(generate_photo_caption(self.caption))
         self.assertEqual(
             mock_caption.call_args.kwargs["prompt"],
             "Describe this image in a short, natural image caption.",
@@ -286,7 +275,7 @@ class CaptionPromptTest(TestCase):
         caption = PhotoCaption.objects.create(photo=photo)
         mock_caption.return_value = "caption"
 
-        self.assertTrue(generate_photo_caption(caption, commit=False))
+        self.assertTrue(generate_photo_caption(caption))
         prompt = mock_caption.call_args.kwargs["prompt"]
         self.assertIn("named Anna", prompt)
         self.assertNotIn("This photo was taken at", prompt)
@@ -301,13 +290,13 @@ class CaptionPromptTest(TestCase):
         create_test_face(photo=self.photo, person=None)
         mock_caption.return_value = "caption"
 
-        self.assertTrue(generate_photo_caption(self.caption, commit=False))
+        self.assertTrue(generate_photo_caption(self.caption))
         prompt = mock_caption.call_args.kwargs["prompt"]
         self.assertNotIn("named", prompt)
         self.assertIn("This photo was taken at Berlin.", prompt)
 
         create_test_face(photo=self.photo, person=create_test_person(name="Bo"))
-        self.assertTrue(generate_photo_caption(self.caption, commit=False))
+        self.assertTrue(generate_photo_caption(self.caption))
         self.assertIn("named Bo", mock_caption.call_args.kwargs["prompt"])
 
     @override_config(CAPTIONING_MODEL="lfm2_vl_450m")
@@ -318,7 +307,7 @@ class CaptionPromptTest(TestCase):
         User.objects.filter(pk=self.user.pk).update(username="renamed")
         mock_caption.return_value = "caption"
 
-        self.assertFalse(generate_photo_caption(self.caption, commit=False))
+        self.assertFalse(generate_photo_caption(self.caption))
         mock_caption.assert_not_called()
 
 
@@ -344,12 +333,12 @@ class MissingThumbnailRowTest(TestCase):
 
     @patch("api.classification.captioning.generate_caption")
     def test_generate_captions_returns_false(self, mock_generate_caption):
-        self.assertFalse(generate_photo_caption(self.caption, commit=False))
+        self.assertFalse(generate_photo_caption(self.caption))
         mock_generate_caption.assert_not_called()
 
     @patch("api.search.semantic.sidecars.post")
     def test_generate_tag_captions_skips_the_sidecar(self, mock_post):
-        generate_photo_tags(self.caption, commit=False)
+        generate_photo_tags(self.caption)
         mock_post.assert_not_called()
         self.assertIsNone(self.caption.captions_json)
 

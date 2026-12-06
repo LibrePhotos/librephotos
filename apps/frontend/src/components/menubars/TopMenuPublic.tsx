@@ -4,6 +4,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { useIsAuthenticatedQuery } from "../../api_client/auth";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
+import { DemoLegalLinks } from "../demo/DemoLegalLinks";
 import { ProfileButton } from "./ProfileButton";
 import { TopMenuLogo } from "./TopMenuLogo";
 
@@ -39,7 +40,10 @@ export function TopMenuPublic() {
   return (
     <Flex justify="space-between" align="center" h="100%" px="xs">
       <TopMenuLogo />
-      {actions}
+      <Group gap="md" wrap="nowrap">
+        <DemoLegalLinks />
+        {actions}
+      </Group>
     </Flex>
   );
 }

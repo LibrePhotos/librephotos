@@ -4,7 +4,7 @@ import { notification } from "../../../service/notifications";
 import { apiClient, queryClient } from "../../api";
 import { startJob } from "../startJob";
 
-export const useScanPhotosMutation = () =>
+export const useScanPhotosMutation = ({ announce = true }: { announce?: boolean } = {}) =>
   useMutation({
     mutationFn: async () => {
       // Already running: startJob says so and the page follows that job.
@@ -12,7 +12,7 @@ export const useScanPhotosMutation = () =>
       if (start.alreadyRunning) {
         return;
       }
-      notification.startPhotoScan();
+      if (announce) notification.startPhotoScan();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: albumKeys.autoAlbums() });

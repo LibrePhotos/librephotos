@@ -24,6 +24,7 @@ from api.faces import extractor
 from api.faces.photo_faces import extract_faces
 from api.metadata.datetime_rules import _extract_no_tz_datetime_from_str
 from api.photos.zip_downloads import delete_zip_file
+from api.tests.photos.static_thumbnails import create_static_thumbnails
 from api.tests.utils import create_test_photo, create_test_user
 from api.thumbnails import render
 
@@ -75,9 +76,7 @@ class ReRaisedErrorsAreLoggedOnceTest(TestCase):
             self.assertNoLogs("api.thumbnails.render", "ERROR"),
             self.assertRaises(OSError),
         ):
-            render.create_static_thumbnails(
-                "/data/photos/a.jpg", "abc", ["thumbnails_big"]
-            )
+            create_static_thumbnails("/data/photos/a.jpg", "abc", ["thumbnails_big"])
 
     def test_a_failed_video_thumbnail_is_left_to_its_caller(self) -> None:
         with (
@@ -89,3 +88,22 @@ class ReRaisedErrorsAreLoggedOnceTest(TestCase):
             render.create_thumbnail_for_video(
                 "/data/photos/a.mp4", "thumbnails_big", "abc", ".webp"
             )
+
+    def test_a_failed_animated_thumbnail_is_left_to_its_caller(self) -> None:
+        with (
+            patch.object(render, "_run_ffmpeg", side_effect=OSError("ffmpeg")),
+            patch.object(render.color, "h264_video_args", return_value=[]),
+            self.assertNoLogs("api.thumbnails.render", "ERROR"),
+            self.assertRaises(OSError),
+        ):
+            render.create_animated_thumbnail(
+                "/data/photos/a.mp4", 500, "square_thumbnails", "abc"
+            )
+
+    def test_a_failed_single_thumbnail_is_left_to_its_caller(self) -> None:
+        with (
+            patch.object(render, "_render_thumbnail", side_effect=OSError("bad")),
+            self.assertNoLogs("api.thumbnails.render", "ERROR"),
+            self.assertRaises(OSError),
+        ):
+            render.create_thumbnail("/data/photos/a.jpg", 500, "thumbnails_big", "abc")

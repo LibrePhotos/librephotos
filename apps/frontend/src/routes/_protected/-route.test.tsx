@@ -23,6 +23,7 @@ const stubs = vi.hoisted(() => ({
   painted: [] as string[],
   // The anonymous site settings: undefined while they load.
   settings: undefined as { public_gallery?: string } | undefined,
+  pendingStep: null as string | null,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -52,6 +53,11 @@ vi.mock("../../components/menubars/TopMenu", () => ({
 vi.mock("../../api_client/settings/hooks", () => ({
   useGetSettingsQuery: () => ({ data: stubs.settings, isPending: stubs.settings === undefined }),
 }));
+vi.mock("../../api_client/auth", async importOriginal => ({
+  ...(await importOriginal<typeof import("../../api_client/auth")>()),
+  usePendingSetup: () => ({ step: stubs.pendingStep, isChecking: false }),
+}));
+vi.mock("../../components/preparation/LibraryRefresher", () => ({ LibraryRefresher: () => null }));
 vi.mock("../../components/menubars/SideMenuNarrow", () => ({ SideMenuNarrow: () => null }));
 vi.mock("../../components/menubars/FooterMenu", () => ({ FooterMenu: () => null }));
 vi.mock("../../components/spotlight", () => ({ SpotlightProvider: () => null }));
@@ -94,6 +100,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   stubs.settings = { public_gallery: "off" };
+  stubs.pendingStep = null;
   stubs.painted = [];
   stubs.navigateProps.mockReset();
   clearAuthCookies();
@@ -131,12 +138,23 @@ async function renderLayout() {
 describe("protected layout", () => {
   it("paints the app shell first for a signed-in user, never a loader", async () => {
     setAuthCookie("access", "token");
+    setAuthCookie("refresh", "token");
     await renderLayout();
 
     expect(stubs.painted[0]).toBe("shell");
     expect(stubs.painted).not.toContain("loader");
     expect(container.querySelector("[data-testid=outlet]")).not.toBeNull();
     expect(stubs.navigateProps).not.toHaveBeenCalled();
+  });
+
+  it("takes the first admin back to a setup that is not finished", async () => {
+    setAuthCookie("access", "token");
+    setAuthCookie("refresh", "token");
+    stubs.pendingStep = "library";
+    await renderLayout();
+
+    expect(stubs.painted).not.toContain("shell");
+    expect(stubs.navigateProps).toHaveBeenCalledWith({ to: "/login", replace: true });
   });
 
   it("sends a signed-out visitor to /login with the page to return to", async () => {

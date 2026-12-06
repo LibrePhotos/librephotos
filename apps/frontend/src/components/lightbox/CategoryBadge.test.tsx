@@ -22,7 +22,8 @@ const stubs = vi.hoisted(() => {
   const user: UserStub = { id: 1, favorite_min_rating: 4, default_timeline_filter: { hide_screenshots: true } };
   const state: { userId: number | null; user: UserStub; pending: boolean } = { userId: 1, user, pending: false };
   return Object.assign(state, {
-    mutate: vi.fn<(request: SetPhotosCategoryRequest, options: { onSuccess: () => void }) => void>(),
+    mutate: vi.fn<(request: SetPhotosCategoryRequest) => Promise<void>>(),
+    answers: new Array<() => void>(),
     success: vi.fn<(message: React.ReactNode, options?: ToastOptions) => void>(),
     hide: vi.fn<(id: string) => void>(),
   });
@@ -30,7 +31,7 @@ const stubs = vi.hoisted(() => {
 
 vi.mock("../../api_client/photos/hooks/useSetPhotosCategoryMutation", async importOriginal => ({
   ...(await importOriginal<typeof import("../../api_client/photos/hooks/useSetPhotosCategoryMutation")>()),
-  useSetPhotosCategoryMutation: () => ({ mutate: stubs.mutate, isPending: stubs.pending }),
+  useSetPhotosCategoryMutation: () => ({ mutateAsync: stubs.mutate, isPending: stubs.pending }),
 }));
 vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: stubs.user }),
@@ -56,7 +57,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   document.body.innerHTML = "";
+  stubs.answers.length = 0;
   stubs.mutate.mockReset();
+  stubs.mutate.mockImplementation(() => new Promise(resolve => void stubs.answers.push(resolve)));
   stubs.success.mockReset();
   stubs.hide.mockReset();
   stubs.user = { id: 1, favorite_min_rating: 4, default_timeline_filter: { hide_screenshots: true } };
@@ -91,6 +94,8 @@ async function renderSection(photo: Photo = screenshot) {
   await rerender(photo);
   return Object.assign(container, { rerender });
 }
+
+const answerFirst = () => act(async () => defined(stubs.answers[0], "the request")());
 
 // Renders a toast's message the way Mantine would and clicks its Undo.
 async function clickUndo(call: number) {
@@ -155,7 +160,7 @@ describe("CategoryBadge", () => {
     const container = await renderSection();
     await pick(container, "Photo");
     expect(stubs.mutate).toHaveBeenCalledTimes(1);
-    const [request, callbacks] = defined(stubs.mutate.mock.calls[0], "the mutate call");
+    const [request] = defined(stubs.mutate.mock.calls[0], "the mutate call");
     expect(request).toEqual({ image_hashes: ["abc"], category: "photo", notify: false });
     // Shown at once, before the photo detail refetches.
     expect(badge(container)?.textContent).toBe("Photo");
@@ -163,17 +168,12 @@ describe("CategoryBadge", () => {
     expect(menu).toContain("Set by you");
     expect(menu).toContain("Shown in your timeline.");
 
-    await act(async () => {
-      callbacks.onSuccess();
-    });
+    await answerFirst();
     expect(stubs.success).toHaveBeenCalledTimes(1);
 
     // The category was detected: Undo hands the photo back to the detectors.
     await clickUndo(0);
-    expect(stubs.mutate).toHaveBeenLastCalledWith(
-      { image_hashes: ["abc"], category: "auto", notify: false },
-      expect.anything()
-    );
+    expect(stubs.mutate).toHaveBeenLastCalledWith({ image_hashes: ["abc"], category: "auto", notify: false });
     expect(badge(container)?.textContent).toBe("Screenshot");
     expect(await openMenu(container)).toContain("Detected automatically");
   });
@@ -181,14 +181,9 @@ describe("CategoryBadge", () => {
   it("undoes to the user's earlier choice when there was one", async () => {
     const container = await renderSection({ ...screenshot, category_source: "user" });
     await pick(container, "Document");
-    await act(async () => {
-      defined(stubs.mutate.mock.calls[0], "the mutate call")[1].onSuccess();
-    });
+    await answerFirst();
     await clickUndo(0);
-    expect(stubs.mutate).toHaveBeenLastCalledWith(
-      { image_hashes: ["abc"], category: "screenshot", notify: false },
-      expect.anything()
-    );
+    expect(stubs.mutate).toHaveBeenLastCalledWith({ image_hashes: ["abc"], category: "screenshot", notify: false });
   });
 
   it("keeps an Undo on the photo it came from after the lightbox moved on", async () => {
@@ -197,27 +192,20 @@ describe("CategoryBadge", () => {
     // showing its own category.
     const container = await renderSection();
     await pick(container, "Document");
-    await act(async () => {
-      defined(stubs.mutate.mock.calls[0], "the mutate call")[1].onSuccess();
-    });
+    await answerFirst();
     const photoB: Photo = { ...screenshot, image_hash: "def", is_screenshot: false, category_source: "user" };
     await container.rerender(photoB);
     expect(badge(container)?.textContent).toBe("Photo");
 
     await clickUndo(0);
-    expect(stubs.mutate).toHaveBeenLastCalledWith(
-      { image_hashes: ["abc"], category: "auto", notify: false },
-      expect.anything()
-    );
+    expect(stubs.mutate).toHaveBeenLastCalledWith({ image_hashes: ["abc"], category: "auto", notify: false });
     expect(badge(container)?.textContent).toBe("Photo");
     expect(await openMenu(container)).toContain("Set by you");
   });
 
   it("replaces the previous toast instead of stacking Undo buttons", async () => {
     await pick(await renderSection(), "Photo");
-    await act(async () => {
-      defined(stubs.mutate.mock.calls[0], "the mutate call")[1].onSuccess();
-    });
+    await answerFirst();
     expect(stubs.hide).toHaveBeenCalledWith("photo-category-undo");
     expect(defined(stubs.success.mock.calls[0], "the notification call")[1]).toMatchObject({
       id: "photo-category-undo",

@@ -13,19 +13,24 @@ Video thumbnails go through ExifTool. Only files that still carry metadata are
 rewritten, so a second run just reads.
 """
 
+import contextlib
 import json
 import logging
 import os
+import shutil
 import stat
 import tempfile
+import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 from django.conf import settings
+from django.db import transaction
 
-from api.models import LongRunningJob
+from api.models import LongRunningJob, Photo
 from api.models.long_running_job import JobCancelledError
 from api.models.user import User
+from api.photos.row_locks import lock_photos
 from api.runtime import binaries
 
 logger = logging.getLogger(__name__)
@@ -44,6 +49,8 @@ BATCH_SIZE = 500
 # that is a file ExifTool hangs on, which fails the batch instead of the
 # command waiting for ever.
 EXIFTOOL_BATCH_TIMEOUT = 600
+COPIES_PREFIX = "strip-metadata-"
+COPIES_ABANDONED_AFTER = 2 * EXIFTOOL_BATCH_TIMEOUT
 # What a video thumbnail can carry from its source, by ExifTool group. ffmpeg
 # itself writes ItemList:Encoder into every file it makes, which is harmless.
 MP4_METADATA_GROUPS = ["-UserData:all", "-ItemList:all", "-Keys:all", "-XMP:all"]
@@ -90,12 +97,40 @@ def webp_has_metadata(path: str) -> bool:
     return any(fourcc in METADATA_CHUNKS for fourcc, _ in chunks or ())
 
 
+def _still_as_read(path: str, read: os.stat_result) -> bool:
+    try:
+        now = os.stat(path)
+    except FileNotFoundError:
+        return False
+    return (read.st_ino, read.st_size, read.st_mtime_ns) == (
+        now.st_ino,
+        now.st_size,
+        now.st_mtime_ns,
+    )
+
+
+def _replace_if_unchanged(cleaned: str, path: str, read: os.stat_result) -> bool:
+    image_hash = os.path.splitext(os.path.basename(path))[0]
+    os.chmod(cleaned, stat.S_IMODE(read.st_mode))
+    if hasattr(os, "chown") and os.geteuid() == 0:
+        os.chown(cleaned, read.st_uid, read.st_gid)
+    with transaction.atomic():
+        lock_photos(
+            Photo.objects.filter(image_hash=image_hash).values_list("pk", flat=True)
+        )
+        if not _still_as_read(path, read):
+            return False
+        os.replace(cleaned, path)
+    return True
+
+
 def strip_webp_metadata(path: str) -> bool:
     """Drop the EXIF and XMP chunks of the WebP at ``path``; return whether it changed.
 
     The file is replaced atomically, so a reader never sees half of it.
     """
     with open(path, "rb") as handle:
+        read = os.fstat(handle.fileno())
         chunks = _webp_chunks(handle.read())
     if not chunks or not any(fourcc in METADATA_CHUNKS for fourcc, _ in chunks):
         return False
@@ -110,21 +145,14 @@ def strip_webp_metadata(path: str) -> bool:
         else:
             kept.append(chunk)
     body = b"WEBP" + b"".join(kept)
-    original = os.stat(path)
     fd, temporary = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as out:
             out.write(b"RIFF" + len(body).to_bytes(4, "little") + body)
-        # mkstemp makes the file private to this user; the proxy serving
-        # protected_media may run as another one.
-        os.chmod(temporary, stat.S_IMODE(original.st_mode))
-        if hasattr(os, "chown") and os.geteuid() == 0:
-            os.chown(temporary, original.st_uid, original.st_gid)
-        os.replace(temporary, path)
-    except BaseException:
-        os.remove(temporary)
-        raise
-    return True
+        return _replace_if_unchanged(temporary, path, read)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(temporary)
 
 
 def _exiftool(arguments: list[str], paths: list[str]) -> tuple[int, str, str]:
@@ -201,17 +229,56 @@ def mp4s_with_metadata(
     return found
 
 
+def _strip_mp4_batch(batch: list[str], folder: str, errors: list[str]) -> None:
+    copies: dict[str, tuple[str, os.stat_result]] = {}
+    for path in batch:
+        copy = os.path.join(folder, os.path.basename(path))
+        try:
+            read = os.stat(path)
+            shutil.copyfile(path, copy)
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            errors.append(f"{path}: {error}")
+        else:
+            copies[path] = (copy, read)
+    if not copies:
+        return
+    returncode, _, stderr = _exiftool(
+        ["-overwrite_original", "-q", "-q", "-all="],
+        [copy for copy, _ in copies.values()],
+    )
+    if returncode != 0:
+        errors.append(stderr.strip() or f"exiftool exit {returncode}")
+    for path, (copy, read) in copies.items():
+        try:
+            _replace_if_unchanged(copy, path, read)
+        except OSError as error:
+            errors.append(f"{path}: {error}")
+
+
 def _strip_mp4s(paths: list[str], errors: list[str]) -> None:
     for batch in _batches(paths):
         try:
-            returncode, _, stderr = _exiftool(
-                ["-overwrite_original", "-q", "-q", "-all="], batch
-            )
-        except binaries.ToolError as error:
+            with tempfile.TemporaryDirectory(
+                prefix=COPIES_PREFIX, dir=os.path.dirname(batch[0])
+            ) as folder:
+                _strip_mp4_batch(batch, folder, errors)
+        except (binaries.ToolError, OSError) as error:
             errors.append(str(error))
-            continue
-        if returncode != 0:
-            errors.append(stderr.strip() or f"exiftool exit {returncode}")
+
+
+def remove_abandoned_copies(media_root: str) -> None:
+    abandoned_before = time.time() - COPIES_ABANDONED_AFTER
+    for directory in THUMBNAIL_DIRS:
+        folder = os.path.join(media_root, directory)
+        for name in os.listdir(folder) if os.path.isdir(folder) else ():
+            path = os.path.join(folder, name)
+            if not name.startswith(COPIES_PREFIX):
+                continue
+            with contextlib.suppress(FileNotFoundError):
+                if os.stat(path).st_mtime < abandoned_before:
+                    shutil.rmtree(path, ignore_errors=True)
 
 
 def _thumbnail_files(media_root: str) -> tuple[list[str], list[str]]:
@@ -265,6 +332,8 @@ def strip_thumbnail_metadata(
     """
     media_root = media_root or settings.MEDIA_ROOT
     result = StripResult()
+    if not dry_run:
+        remove_abandoned_copies(media_root)
     webps, mp4s = _thumbnail_files(media_root)
     result.scanned = len(webps) + len(mp4s)
     counter = _ProgressCounter(result.scanned, progress, progress_every)

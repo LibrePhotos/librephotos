@@ -236,7 +236,9 @@ describe("a face that carries only a cluster's label", () => {
     const container = await renderRow(clusterFace);
     await openFaceMenu(container);
 
-    expect(container.textContent).toContain("Unknown 001");
+    expect(container.textContent).toContain("Unnamed person 1");
+    expect(container.textContent).not.toContain("Unknown 001");
+    expect(container.textContent).toContain('Move to "Not recognised yet"');
     expect(container.querySelector(".tabler-icon-user-check")).toBeNull();
   });
 

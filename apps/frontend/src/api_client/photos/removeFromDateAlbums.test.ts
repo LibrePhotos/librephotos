@@ -5,7 +5,7 @@
  */
 import { photoGridKeys, Photoset, type DateAlbumsListKey, type PigPhoto } from "@librephotos/api-client";
 import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { tempPigPhoto } from "../../util/util";
 import { applyTrashToggleToGrids, dayWithout } from "./removeFromDateAlbums";
 
@@ -112,6 +112,30 @@ describe("applyTrashToggleToGrids", () => {
 
     expect(client.getQueryData(trashList)).toEqual([]);
     expect(client.getQueryState(list)?.isInvalidated).toBe(true);
+  });
+
+  it("reads a day list again when a fetch of it was running, so its older answer cannot bring the photo back", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const list = photoGridKeys.dateAlbumList(timeline);
+    client.setQueryData(list, [day(1, [photo("a"), photo("b"), photo("c")])]);
+    const answers: ((days: ReturnType<typeof day>[]) => void)[] = [];
+    const queryFn = vi.fn(() => new Promise<ReturnType<typeof day>[]>(resolve => answers.push(resolve)));
+    void client.fetchQuery({ queryKey: list, queryFn, staleTime: 0 }).catch(() => undefined);
+
+    applyTrashToggleToGrids(client, { image_hashes: ["b"] }, true);
+    defined(answers[0])([day(1, [photo("a"), photo("b"), photo("c")])]);
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    expect(client.getQueryData<ReturnType<typeof day>[]>(list)?.[0]?.items.map(item => item.image_hash)).toEqual([
+      "a",
+      "c",
+    ]);
+
+    defined(answers[1])([day(1, [photo("a"), photo("c")])]);
+    await vi.waitFor(() => expect(client.getQueryState(list)?.fetchStatus).toBe("idle"));
+    expect(client.getQueryData<ReturnType<typeof day>[]>(list)?.[0]?.items.map(item => item.image_hash)).toEqual([
+      "a",
+      "c",
+    ]);
   });
 
   it("refreshes everything for a server-side select all, which names no photos", () => {

@@ -27,6 +27,7 @@ from api.runtime.capacity import (
     FAST,
     GPU,
     INTENTIONS,
+    OCR_MB,
     SIDECAR_MB,
     UNKNOWN,
     Capacity,
@@ -108,6 +109,13 @@ def face_model() -> str:
     return str(getattr(config, "FACE_RECOGNITION_MODEL", "buffalo_sc"))
 
 
+def sidecar_mb(service: str) -> int:
+    cost = SIDECAR_MB[service]
+    if service != "ocr":
+        return cost
+    return OCR_MB.get(str(getattr(config, "OCR_MODEL", "")), cost)
+
+
 @dataclass
 class _Cached:
     lock: threading.Lock = field(default_factory=threading.Lock)
@@ -130,9 +138,9 @@ def _gpu() -> Gpu | None:
 def held_mb() -> tuple[int, int]:
     sidecars = supervisor.sidecar_rss_mb()
     workers = sum(
-        WorkerProcess.objects.filter(host=supervisor.socket.gethostname()).values_list(
-            "rss_mb", flat=True
-        )
+        WorkerProcess.objects.filter(
+            host=supervisor.socket.gethostname(), active=True
+        ).values_list("rss_mb", flat=True)
     )
     total = sum(sum(sizes.values()) for sizes in sidecars.values())
     return total + workers, len(sidecars.get(FACE, {}))
@@ -144,8 +152,8 @@ def current_load(refresh: bool = False) -> Load:
         if not refresh and _cache.load and now - _cache.load_at < LOAD_CACHE_SECONDS:
             return _cache.load
         sidecars_mb = sum(
-            cost
-            for service, cost in SIDECAR_MB.items()
+            sidecar_mb(service)
+            for service in SIDECAR_MB
             if supervisor.is_service_enabled(service)
         )
         live = replicas.read_live(FACE, SERVICES[FACE])
@@ -234,6 +242,8 @@ class Sizer:
         width = min(self.ceiling, planned.workers)
         if capacity.low_on_memory(found):
             width = max(1, min(width, self.width - 1))
+        elif width > self.width and not capacity.room_for_another_worker(found):
+            width = self.width
         if width != self.width:
             logger.info(
                 "parallel workers: %s now (%s, %s MB available)",

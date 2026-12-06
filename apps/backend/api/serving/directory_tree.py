@@ -1,15 +1,22 @@
-"""The directory tree the folder picker browses (``/api/dirtree/``)."""
-
 import logging
 import os
-from collections.abc import Callable
-from typing import TypedDict
+from collections.abc import Callable, Iterable
+from typing import NotRequired, TypedDict
 
 from rest_framework.exceptions import ValidationError
 
 from api.directory_watcher.utils import is_hidden
 from api.drf.exceptions import Conflict
-from api.photos.paths import is_valid_path
+from api.photos.allowed_folders import (
+    FolderKind,
+    TopFolder,
+    folder_name,
+    place_problem,
+    top_folders,
+    top_holding,
+    unlisted_folders,
+)
+from api.photos.paths import is_valid_path, resolves_inside
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +25,7 @@ class PathNode(TypedDict):
     title: str
     absolute_path: str
     children: list[PathNode]
+    kind: NotRequired[FolderKind]
 
 
 def list_subdirectories(path: str) -> list[str]:
@@ -34,16 +42,85 @@ def list_subdirectories(path: str) -> list[str]:
 
 
 def path_to_dict(path: str, recurse: int = 2) -> PathNode:
-    d = PathNode(title=os.path.basename(path), absolute_path=path, children=[])
+    return _node(path, recurse, list_subdirectories)
+
+
+def _node(path: str, recurse: int, subfolders: Callable[[str], list[str]]) -> PathNode:
+    children = []
     if recurse > 0:
-        d["children"] = [
-            path_to_dict(x, recurse - 1) for x in list_subdirectories(path)
-        ]
-    else:
-        d["children"] = []
-    # sort children by title alphabetically (case insensitive)
-    d["children"] = sorted(d["children"], key=lambda k: k["title"].lower())
-    return d
+        children = [_node(x, recurse - 1, subfolders) for x in subfolders(path)]
+    children.sort(key=lambda child: child["title"].lower())
+    return PathNode(title=folder_name(path), absolute_path=path, children=children)
+
+
+class _Browser:
+    def __init__(self, tops: list[TopFolder]) -> None:
+        self.tops = tops
+        self.restricted = tops[0].kind == "folder"
+        self.depth = 2 if self.restricted else 1
+
+    def subfolders_in(self, top: TopFolder) -> Callable[[str], list[str]]:
+        if self.restricted:
+            return list_subdirectories
+        unlisted = {
+            os.path.normcase(folder)
+            for folder in (*unlisted_folders(top), *(each.path for each in self.tops))
+        }
+
+        def subfolders(path: str) -> list[str]:
+            return [
+                folder
+                for folder in list_subdirectories(path)
+                if os.path.normcase(folder) not in unlisted
+                and not self._leaves_its_place(folder)
+            ]
+
+        return subfolders
+
+    def _leaves_its_place(self, folder: str) -> bool:
+        if not (os.path.islink(folder) or os.path.isjunction(folder)):
+            return False
+        return not any(resolves_inside(folder, top.path) for top in self.tops)
+
+    def top_node(self, top: TopFolder) -> PathNode:
+        depth = self.depth if self.restricted else 0
+        node = _node(top.path, depth, list_subdirectories)
+        node["title"] = top.name
+        node["kind"] = top.kind
+        return node
+
+    def opened(self, path: str, depth: int | None = None) -> PathNode:
+        depth = self.depth if depth is None else depth
+        top = top_holding(path, self.tops)
+        if top is None:
+            return path_to_dict(path, depth)
+        node = _node(path, depth, self.subfolders_in(top))
+        if os.path.normcase(path) == os.path.normcase(top.path):
+            node["title"] = top.name
+            node["kind"] = top.kind
+        return node
+
+    def open_down_to(self, nodes: Iterable[PathNode], path: str) -> None:
+        for node in nodes:
+            if not is_valid_path(path, node["absolute_path"]):
+                continue
+            node["children"] = self.opened(node["absolute_path"])["children"]
+            if not is_valid_path(node["absolute_path"], path):
+                self.open_down_to(node["children"], path)
+
+
+def top_nodes(open_path: str = "") -> list[PathNode]:
+    browser = _Browser(top_folders())
+    nodes = [browser.top_node(top) for top in browser.tops]
+    if open_path and place_problem(open_path) is None:
+        top = top_holding(open_path, browser.tops)
+        holding = [node for node in nodes if top and node["absolute_path"] == top.path]
+        browser.open_down_to(holding, open_path)
+    return nodes
+
+
+def folder_node(path: str, depth: int | None = None) -> PathNode:
+    return _Browser(top_folders()).opened(path, depth)
 
 
 #: Names Windows keeps for devices, with or without an extension (``CON.txt``):
@@ -101,41 +178,14 @@ def folder_name_problem(name: str) -> str | None:
     return None
 
 
-def _real(path: str) -> str:
-    return os.path.normcase(os.path.realpath(path))
-
-
-def resolves_inside(path: str, root: str) -> bool:
-    """Whether ``path``, with every symlink followed, is ``root`` or inside it.
-
-    ``is_valid_path`` compares spellings; a link inside the data root that
-    points elsewhere passes it. This compares where both really are.
-    """
-    real_path, real_root = _real(path), _real(root)
-    if real_path == real_root:
-        return True
-    prefix = real_root if real_root.endswith(os.sep) else real_root + os.sep
-    return real_path.startswith(prefix)
-
-
-def create_folder(parent: str, name: str, data_root: str) -> str:
-    """Make the folder ``name`` in ``parent`` for the folder picker (#2035).
-
-    ``parent`` has to be an existing folder inside ``data_root``, as written
-    and with its symlinks followed, so a link cannot point the new folder
-    outside. Returns the new folder's path, spelled like ``parent`` (not
-    normalised: the picker's tree spells paths from the data root as
-    configured, and finds the new folder by that spelling). A 400 for a
-    bad name or parent or a folder the server may not write to, a 409 when
-    the name is taken.
-    """
+def create_folder(parent: str, name: str) -> str:
     problem = folder_name_problem(name)
     if problem is not None:
         raise ValidationError({"name": problem}, code="invalid_folder_name")
     inside = (
         os.path.isabs(parent)
-        and is_valid_path(parent, data_root)
-        and resolves_inside(parent, data_root)
+        and place_problem(parent) is None
+        and any(resolves_inside(parent, top.path) for top in top_folders())
     )
     if not inside or not os.path.isdir(parent):
         raise ValidationError(

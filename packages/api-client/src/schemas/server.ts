@@ -37,6 +37,10 @@ export const InstallState = z.object({
   error: z.string().nullable(),
   /** Whether the download's signature is checked too; until #2317 only its SHA-256 is. */
   signature_checked: z.boolean(),
+  kind: z.string().optional(),
+  layout: z.string().nullable().optional(),
+  move_supported: z.boolean().optional(),
+  move_reason: z.string().nullable().optional(),
 });
 export type InstallState = z.infer<typeof InstallState>;
 
@@ -134,6 +138,21 @@ export const StorageStats = z.object({
   free_storage: z.number(),
 });
 export type StorageStats = z.infer<typeof StorageStats>;
+
+export const OfferedDrive = z.object({
+  path: z.string(),
+  name: z.string(),
+  another_drive: z.boolean(),
+  photos_not_there: z.number(),
+});
+export type OfferedDrive = z.infer<typeof OfferedDrive>;
+
+export const PhotoDrive = z.object({
+  watching: z.boolean(),
+  switched_to: z.string(),
+  offers: z.array(OfferedDrive),
+});
+export type PhotoDrive = z.infer<typeof PhotoDrive>;
 
 /** `GET /serverlogs/view?lines=`: the last lines of the server log (admin). */
 export const ServerLogs = z.object({
@@ -276,6 +295,18 @@ export const StartupStatus = z.object({
   version: z.string().optional(),
 });
 export type StartupStatus = z.infer<typeof StartupStatus>;
+
+export const DesktopApp = z.object({
+  available: z.boolean(),
+  platform: z.string().nullable(),
+  opens_with: z.string().nullable(),
+  starts_with_computer: z.boolean().nullable(),
+  ask_to_start_with_computer: z.boolean(),
+});
+export type DesktopApp = z.infer<typeof DesktopApp>;
+
+export const ShownInFolder = z.object({ shown: z.boolean() });
+export type ShownInFolder = z.infer<typeof ShownInFolder>;
 
 /** Why the server is not serving yet; `unreachable` when nothing answered for it. */
 export type BackendNotReady = {

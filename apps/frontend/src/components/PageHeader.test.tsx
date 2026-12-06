@@ -1,8 +1,10 @@
 import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { useCompactToolbar } from "./common/useCompactToolbar";
 import { PageHeader } from "./PageHeader";
+import { MIN_TITLE_WIDTH, titleTooNarrow } from "./usePageHeaderCompact";
 
 let root: Root;
 let container: HTMLDivElement;
@@ -94,6 +96,61 @@ describe("PageHeader", () => {
     await render(<PageHeader title="Albums" />);
 
     expect(container.querySelector(".mantine-Loader-root")).toBeNull();
+  });
+});
+
+function ToolbarProbe() {
+  return <span data-probe>{useCompactToolbar() ? "icons" : "labels"}</span>;
+}
+
+function stubWidths(widths: Readonly<{ header: number; text: number; actions: number }>): () => void {
+  const widthOf = (element: HTMLElement): number => {
+    if (element.hasAttribute("data-page-header")) return widths.header;
+    if (element.firstElementChild?.tagName === "H1") return widths.text;
+    if (element.querySelector(":scope > [data-probe]")) return widths.actions;
+    return 0;
+  };
+  const offset = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return widthOf(this);
+  });
+  const client = vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(function (this: Element) {
+    return this instanceof HTMLElement ? widthOf(this) : 0;
+  });
+  return () => {
+    offset.mockRestore();
+    client.mockRestore();
+  };
+}
+
+describe("the toolbar beside a narrow title", () => {
+  it("keeps labelled buttons when the title has room", async () => {
+    const restore = stubWidths({ header: 1200, text: 600, actions: 560 });
+    await render(<PageHeader title="Results for “costume party”" actions={<ToolbarProbe />} />);
+    restore();
+
+    expect(container.querySelector("[data-probe]")?.textContent).toBe("labels");
+  });
+
+  it("switches to icons when labelled buttons would squeeze the title", async () => {
+    const restore = stubWidths({ header: 760, text: 140, actions: 560 });
+    await render(<PageHeader title="Results for “costume party”" actions={<ToolbarProbe />} />);
+    restore();
+
+    expect(container.querySelector("[data-probe]")?.textContent).toBe("icons");
+  });
+
+  it("keeps labelled buttons before the header is laid out", async () => {
+    await render(<PageHeader title="Albums" actions={<ToolbarProbe />} />);
+
+    expect(container.querySelector("[data-probe]")?.textContent).toBe("labels");
+  });
+
+  it("measures the title's room with the labelled buttons, also while showing icons", () => {
+    expect(titleTooNarrow({ header: 760, text: 140, actions: 560, labelledActions: 560 })).toBe(true);
+    expect(titleTooNarrow({ header: 760, text: 540, actions: 160, labelledActions: 560 })).toBe(true);
+    expect(titleTooNarrow({ header: 1100, text: 900, actions: 160, labelledActions: 560 })).toBe(false);
+    expect(titleTooNarrow({ header: 900, text: MIN_TITLE_WIDTH - 1, actions: 560, labelledActions: 560 })).toBe(true);
+    expect(titleTooNarrow({ header: 0, text: 0, actions: 0, labelledActions: 0 })).toBe(false);
   });
 });
 

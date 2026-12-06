@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { commentViolations, generatedReason, languageOf, lexComments } from "./conventions/comments.mjs";
 import { collectChanges, parseDiff } from "./conventions/diff.mjs";
 import { docsViolation, exemptReason, versionOnly } from "./conventions/docs-rule.mjs";
+import { deadGlobs, globToRegExp, readStatefulPaths, statefulMatcher, verificationViolation } from "./conventions/verification-rule.mjs";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const lines = (...rows) => `${rows.join("\n")}\n`;
 
@@ -194,6 +198,21 @@ describe("YAML", () => {
       "      # yaml comment",
     );
     assert.deepEqual(reported(".github/workflows/x.yml", text), [1, 10, 11, 12]);
+  });
+
+  it("allows the version comment of an action pinned by commit SHA, and nothing else after uses", () => {
+    const sha = "f87e5991a6d7451dcb8d9637bfbc97413f497069";
+    const text = lines(
+      "jobs:",
+      "  check:",
+      "    steps:",
+      `      - uses: docker/setup-buildx-action@${sha} # v4.4.1`,
+      `        uses: actions/cache/restore@${sha} # v5`,
+      `      - uses: docker/login-action@${sha} # the login`,
+      "      - uses: actions/checkout@v7 # v7",
+      "      - name: x # v1.2.3",
+    );
+    assert.deepEqual(reported(".github/workflows/x.yml", text), [6, 7, 8]);
   });
 
   it("leaves block scalars alone outside workflow run steps", () => {
@@ -386,6 +405,111 @@ describe("docs rule", () => {
       change("deploy/compose/docker-compose.yml", { removed: ["      - 8001:8001"], added: ["      - 8002:8001"] }),
     ];
     for (const other of changes) assert.equal(versionOnly(other), false, other.path);
+  });
+});
+
+describe("verification rule", () => {
+  const scope = readStatefulPaths(repoRoot);
+
+  it("reads globs with **, * and nested braces", () => {
+    const glob = globToRegExp("apps/x/{models,jobs}/**/*.py");
+    assert.ok(glob.test("apps/x/models/a.py"));
+    assert.ok(glob.test("apps/x/jobs/deep/er/a.py"));
+    assert.equal(glob.test("apps/x/views/a.py"), false);
+    assert.equal(glob.test("apps/x/models/a.pyc"), false);
+    assert.equal(globToRegExp("src/*.ts").test("src/a/b.ts"), false);
+    const nested = globToRegExp("src/{use*.ts,hooks/**,Sel.tsx}");
+    for (const path of ["src/useA.ts", "src/hooks/a/b.ts", "src/Sel.tsx"]) assert.ok(nested.test(path), path);
+    assert.equal(nested.test("src/a.ts"), false);
+    assert.ok(globToRegExp("**/tests/**").test("apps/backend/api/tests/a.py"));
+  });
+
+  it("fails an included stateful change without a verification change and names it", () => {
+    const changes = [change("apps/backend/api/jobs/store.py"), change("packages/local-db/src/writers/photos.ts"), change("apps/frontend/src/components/Logo.tsx")];
+    assert.deepEqual(verificationViolation(changes, scope), { sources: ["apps/backend/api/jobs/store.py", "packages/local-db/src/writers/photos.ts"] });
+    assert.ok(verificationViolation([change("apps/backend/api/models/photo.py", { status: "deleted", added: [] })], scope));
+  });
+
+  it("passes when the same change touches verification/", () => {
+    assert.equal(verificationViolation([change("apps/backend/api/jobs/store.py"), change("verification/jobs/QueueLease.tla")], scope), null);
+    assert.equal(verificationViolation([change("apps/mobile/src/sync/run.ts"), change("verification/expectations.json")], scope), null);
+  });
+
+  it("passes stateless code, presentation and other apps' files", () => {
+    const stateless = [
+      "apps/frontend/src/components/Logo.tsx",
+      "apps/frontend/src/index.css",
+      "apps/frontend/src/locales/en/translation.json",
+      "packages/api-client/src/schemas/photo.ts",
+      "apps/backend/api/serializers/album_simple.py",
+      "deploy/compose/docker-compose.yml",
+      "apps/docs/docs/a.md",
+      "scripts/check-verification.mjs",
+    ];
+    for (const path of stateless) assert.equal(verificationViolation([change(path)], scope), null, path);
+  });
+
+  it("passes excluded paths: pure helpers, migrations and tests", () => {
+    const excluded = [
+      "apps/backend/api/faces/geometry.py",
+      "apps/backend/api/metadata/date_patterns.py",
+      "apps/backend/api/migrations/0247_a.py",
+      "apps/backend/api/tests/jobs/test_store.py",
+      "packages/local-db/src/queries/timeline.ts",
+      "apps/desktop/src-tauri/src/tiles/geom.rs",
+    ];
+    const isStateful = statefulMatcher(scope);
+    for (const path of excluded) {
+      assert.equal(isStateful(path), false, path);
+      assert.equal(verificationViolation([change(path)], scope), null, path);
+    }
+    for (const path of ["apps/backend/api/faces/classify.py", "apps/desktop/src-tauri/src/tiles/mod.rs", "apps/mobile/src/db/client.ts"]) {
+      assert.equal(isStateful(path), true, path);
+    }
+  });
+
+  it("exempts tests, lockfiles, translations, markdown and version-only bumps inside the included paths", () => {
+    const wide = { include: ["apps/**"], exclude: [] };
+    const exempt = [
+      change("apps/backend/api/jobs/conftest.py"),
+      change("apps/mobile/src/sync/run.test.ts"),
+      change("apps/desktop/src-tauri/Cargo.lock"),
+      change("apps/frontend/src/locales/de/translation.json"),
+      change("apps/backend/api/jobs/README.md"),
+      change("apps/backend/requirements.txt", { removed: ["django==6.1.0"], added: ["django==6.1.2"] }),
+    ];
+    assert.equal(verificationViolation(exempt, wide), null);
+    assert.ok(verificationViolation([change("apps/backend/requirements.txt", { removed: [], added: ["requests==2.32.0"] })], wide));
+  });
+
+  it("has no glob in verification/stateful-paths.json that matches no file", () => {
+    const files = execFileSync("git", ["ls-files"], { cwd: repoRoot, encoding: "utf8" }).split("\n").filter(Boolean);
+    assert.deepEqual(deadGlobs(scope, files, (path) => readFileSync(join(repoRoot, path), "utf8")), []);
+    assert.deepEqual(deadGlobs({ include: ["apps/backend/api/jobs/*.py", "apps/nothing/**"], exclude: ["**/nope.py"] }, files), ["apps/nothing/**", "**/nope.py"]);
+    const gated = { include: [], exclude: [], gated: [{ glob: "apps/backend/api/views/*.py", contains: "no-such-marker-anywhere" }] };
+    assert.deepEqual(deadGlobs(gated, files, (path) => readFileSync(join(repoRoot, path), "utf8")), ["apps/backend/api/views/*.py"]);
+  });
+
+  it("counts a gated file as stateful only when its text or its changed lines carry a marker", () => {
+    const view = "apps/backend/api/views/example.py";
+    const hook = "apps/frontend/src/api_client/example/useExample.ts";
+    const readOnly = change(view, { text: ["class V(APIView):", "    def get(self, request):", "        return Response()"].join("\n") });
+    assert.equal(verificationViolation([readOnly], scope), null);
+    const writing = change(view, { text: ["class V(APIView):", "    def post(self, request):", "        return Response()"].join("\n") });
+    assert.deepEqual(verificationViolation([writing], scope), { sources: [view] });
+    const droppedWrite = change(view, {
+      removed: ["        photo.save()"],
+      added: ["        pass"],
+      text: ["def get(request):", "    pass"].join("\n"),
+      oldText: ["def get(request):", "    photo.save()"].join("\n"),
+    });
+    assert.deepEqual(verificationViolation([droppedWrite], scope), { sources: [view] });
+    const query = change(hook, { text: 'export const useExample = () => useQuery({ queryKey: ["x"], queryFn });' });
+    assert.equal(verificationViolation([query], scope), null);
+    const mutation = change(hook, { text: "export const useSave = () => useMutation({ mutationFn, onSuccess: () => client.invalidateQueries() });" });
+    assert.deepEqual(verificationViolation([mutation], scope), { sources: [hook] });
+    const deleted = change(view, { status: "deleted", added: [], removed: ["    instance.delete()"], oldText: ["def destroy(self):", "    instance.delete()"].join("\n") });
+    assert.deepEqual(verificationViolation([deleted], scope), { sources: [view] });
   });
 });
 

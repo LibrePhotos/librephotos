@@ -1,5 +1,5 @@
 import type { Photo as PhotoType } from "@librephotos/api-client";
-import { ActionIcon, Group, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Button, Group, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconCheck, IconPencil, IconX, IconWand as Wand } from "@tabler/icons-react";
 import React, { Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -160,6 +160,20 @@ function EmptyField({ isPublic, onAdd }: Readonly<{ isPublic: boolean; onAdd: ()
   );
 }
 
+function ChangedElsewhere({ onUseSaved }: Readonly<{ onUseSaved: () => void }>) {
+  const { t } = useTranslation();
+  return (
+    <Group gap="xs" role="status">
+      <Text size="xs" c="orange">
+        {t("lightbox.sidebar.captionChangedElsewhere")}
+      </Text>
+      <Button variant="subtle" size="compact-xs" onClick={onUseSaved}>
+        {t("lightbox.sidebar.useSavedCaption")}
+      </Button>
+    </Group>
+  );
+}
+
 /** The editor, once its chunk is in; until then the draft as text, where the editor will be. */
 function CaptionInputSlot(props: CaptionInputProps) {
   return (
@@ -199,14 +213,17 @@ function CaptionEditor(props: Props) {
     [thingAlbums]
   );
 
-  // Only when the saved caption itself changes: a refetch that brings a generated suggestion must
-  // not throw away what is being typed. Adjusted while rendering, as React documents it for state
-  // derived from a prop.
   const [shownSaved, setShownSaved] = useState(savedCaption);
+  const [changedElsewhere, setChangedElsewhere] = useState(false);
   if (shownSaved !== savedCaption) {
     setShownSaved(savedCaption);
-    setImageCaption(savedCaption);
-    setEditorKey(key => key + 1);
+    if (editMode && imageCaption !== shownSaved && imageCaption !== savedCaption) {
+      setChangedElsewhere(true);
+    } else {
+      setChangedElsewhere(false);
+      setImageCaption(savedCaption);
+      setEditorKey(key => key + 1);
+    }
   }
 
   const replaceText = (caption: string) => {
@@ -214,8 +231,14 @@ function CaptionEditor(props: Props) {
     setEditorKey(key => key + 1);
   };
 
+  const takeSavedCaption = () => {
+    setChangedElsewhere(false);
+    replaceText(savedCaption);
+  };
+
   const onCancel = () => {
     setMode("viewing");
+    setChangedElsewhere(false);
     setImageCaption(savedCaption);
   };
 
@@ -230,7 +253,13 @@ function CaptionEditor(props: Props) {
     setMode("saving");
     updateCaption(
       { id: photoDetail.image_hash, caption: imageCaption },
-      { onSuccess: () => setMode("viewing"), onError: () => setMode("editing") }
+      {
+        onSuccess: () => {
+          setMode("viewing");
+          setChangedElsewhere(false);
+        },
+        onError: () => setMode("editing"),
+      }
     );
   };
 
@@ -261,6 +290,7 @@ function CaptionEditor(props: Props) {
           </div>
         )}
         {isEmpty && <EmptyField isPublic={isPublic} onAdd={() => setMode("editing")} />}
+        {editMode && changedElsewhere && <ChangedElsewhere onUseSaved={takeSavedCaption} />}
         {editMode && (
           <CaptionInputSlot
             key={editorKey}

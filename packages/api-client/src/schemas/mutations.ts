@@ -19,6 +19,8 @@ export const BulkPhotoMutationResponse = z.looseObject({
   count: z.number().optional(),
   updated_hashes: z.array(z.string()).optional(),
   not_updated_hashes: z.array(z.string()).optional(),
+  previous_ratings: z.record(z.string(), z.number()).optional(),
+  new_rating: z.number().optional(),
 });
 export type BulkPhotoMutationResponse = z.infer<typeof BulkPhotoMutationResponse>;
 
@@ -83,6 +85,8 @@ export const DeletePhotosResponse = z.looseObject({
   not_deleted: z.string().array().optional(),
   count: z.number().optional(),
   failed_count: z.number().optional(),
+  drive_away_count: z.number().optional(),
+  unrecognised_count: z.number().optional(),
 });
 export type DeletePhotosResponse = z.infer<typeof DeletePhotosResponse>;
 

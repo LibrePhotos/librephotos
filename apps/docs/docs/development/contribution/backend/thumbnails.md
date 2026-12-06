@@ -15,6 +15,8 @@ Moreover, the utilization of pyvips as a Python interface facilitates seamless i
 
 libvips comes bundled with `pyvips-binary`; what that build cannot decode (HEIC, JPEG XL, BMP, JPEG 2000) is decoded by Pillow with `pillow-heif` and `pillow-jxl-plugin` and handed back to pyvips (`api/thumbnails/decoding.py`).
 
+<Since version="1.7.0" /> libvips' operation cache is off (`pyvips.cache_set_max(0)`) in every process that renders: `api/thumbnails/decoding.py` sets it on import, and every module that renders with pyvips (`api.thumbnails.render`, `api.editing.source`, the metadata-free copies of `api.sharing.copies`) imports it first, and so does the thumbnail service. <Since version="1.8.0" /> `django.setup()` no longer imports pyvips at all (see [Memory of the Django processes](memory.md)). The cache keeps up to 100 recent operations with their pixels so that an identical operation can be answered again, but a scan decodes every photo once, so it only held about 100 MB of decoded photos per worker and per thumbnail service until the process ended. Measured on a scan of 159 files with four workers: the container's peak went from 2.26 GB to 1.69 GB and the workers from 891 MB to 308 MB at that moment, and the scan took 97 s instead of 110 s.
+
 The original is decoded once, at the big thumbnail's size; the two smaller thumbnails are resized from that image (`create_static_thumbnails` in `api/thumbnails/render.py`). Thumbnails are WebP at quality 95 and encoder effort 2, which encodes twice as fast as libwebp's default effort 4 at the same file size.
 
 ### LibRaw via rawpy (RAW images)
@@ -26,6 +28,8 @@ Otherwise the RAW is rendered with LibRaw through [rawpy](https://github.com/let
 ### FFmpeg (video)
 
 As a powerful and versatile multimedia framework, FFmpeg equips users with a comprehensive suite of tools to seamlessly convert videos in various formats. The open-source nature of FFmpeg results in continuous updates and improvements that keep pace with evolving industry standards.
+
+<Since version="1.7.0" /> A video's thumbnail, its animated preview and the frames Scan Faces reads run with `-threads` from `api.video.ffmpeg_budget.thumbnail_threads()`: half the cores, at most 4 (`THUMBNAIL_THREADS`), for the decoder and, for the preview, the x264 encoder too. ffmpeg otherwise starts a thread per core and a frame buffer for each, so on 12 cores one 1080p preview took 465 MB and four scan workers making previews at once took 880 MB; with 4 threads a preview takes 275 MB (in 1.6 times the time of one alone, about the same when the workers share the cores) and a frame 80 MB instead of 130 MB in the same time. Up to 1.6.0 these ran with ffmpeg's defaults; the live and cached conversions keep their own budget (`cpu_share`).
 
 ### Source of truth for processing
 

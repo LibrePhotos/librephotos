@@ -225,7 +225,9 @@ class OnCompletionScanDirectoryTest(OnCompletionTestBase):
             self.run_on_completion()
 
         self.assertEqual(400, ctx.exception.status_code)
-        self.assertIn("No scan directory configured", ctx.exception.data["detail"])
+        self.assertIn(
+            "No folder with your photos is set up yet", ctx.exception.data["detail"]
+        )
 
     def test_whitespace_only_scan_directory_is_rejected(self):
         self.user.scan_directory = "   "
@@ -235,7 +237,9 @@ class OnCompletionScanDirectoryTest(OnCompletionTestBase):
             self.run_on_completion()
 
         self.assertEqual(400, ctx.exception.status_code)
-        self.assertIn("No scan directory configured", ctx.exception.data["detail"])
+        self.assertIn(
+            "No folder with your photos is set up yet", ctx.exception.data["detail"]
+        )
 
     def test_nonexistent_scan_directory_is_rejected(self):
         missing = os.path.join(self.scan_dir, "gone")
@@ -246,8 +250,7 @@ class OnCompletionScanDirectoryTest(OnCompletionTestBase):
             self.run_on_completion()
 
         self.assertEqual(400, ctx.exception.status_code)
-        self.assertIn("does not exist", ctx.exception.data["detail"])
-        self.assertIn(missing, ctx.exception.data["detail"])
+        self.assertIn("was not found", ctx.exception.data["detail"])
 
 
 @patch("api.jobs.store.add", new_callable=QueueRecorder)
@@ -382,7 +385,7 @@ class OnCompletionBodyTest(OnCompletionTestBase):
         self.assertFalse(os.path.exists(os.path.join(self.uploads_dir(), "pic.jpg")))
 
     @patch("api.views.upload.is_valid_media", return_value=True)
-    def test_identical_file_already_on_disk_is_not_rewritten(
+    def test_identical_file_already_on_disk_is_imported_in_place(
         self, _valid, get_object_or_404, create_new_image, task_cls
     ):
         os.makedirs(self.uploads_dir())
@@ -390,16 +393,11 @@ class OnCompletionBodyTest(OnCompletionTestBase):
         with open(target, "wb") as f:
             f.write(b"same-content")
 
-        response = self.run_on_completion(content=b"same-content")
+        result = self.run_on_completion(content=b"same-content")
 
-        self.assertEqual(200, response.status_code)
-        # The file is on disk but not in the library yet: no photo to name.
-        self.assertEqual(
-            {"detail": "Photo duplicated. No new import performed.", "photo_id": None},
-            json.loads(response.content),
-        )
-        self.assertEqual(1, len(os.listdir(self.uploads_dir())))
-        create_new_image.assert_not_called()
+        self.assertIsNone(result)
+        self.assertEqual(["pic.jpg"], os.listdir(self.uploads_dir()))
+        create_new_image.assert_called_once_with(self.user, target)
 
     @patch("api.views.upload.is_valid_media", return_value=True)
     def test_name_clash_with_different_content_gets_hash_suffix(

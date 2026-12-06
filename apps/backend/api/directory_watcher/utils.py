@@ -7,6 +7,7 @@ import hashlib
 import logging
 import os
 import stat
+import sys
 from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -17,7 +18,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from api.models import CountedJobItem, LongRunningJob
-from api.photos.paths import is_valid_path
+from api.photos.paths import is_staged_for_deletion, is_valid_path
 from api.runtime.planner_stats import refresh_planner_stats
 
 logger = logging.getLogger(__name__)
@@ -34,11 +35,6 @@ CANCELLATION_CHECK_INTERVAL = 100
 # threshold only governs the sticky boolean.
 FAILURE_ERROR_FLOOR = 10  # absolute floor — below this, never sticky
 FAILURE_ERROR_RATE = 0.05  # otherwise: failed if errors exceed 5% of target
-
-# Every failed compare-and-swap in ``update_job_result`` means another worker's
-# write landed, so the job as a whole always makes progress; the bound only
-# stops one unlucky worker from spinning forever under a pathological storm.
-RESULT_UPDATE_ATTEMPTS = 50
 
 
 def _exceeds_failure_threshold(error_count: int, target: int) -> bool:
@@ -133,8 +129,10 @@ def walk_directory(
     Returns:
         The subdirectories that were skipped because they could not be listed.
     """
-    walk = _DirectoryWalk(callback, skip_patterns(), excluded)
-    walk.walk_entries(directory, _list_directory(directory))
+    walk = DirectoryWalk(callback, skip_patterns(), excluded)
+    walk.walk_entries(
+        directory, _list_directory(directory), os.path.realpath(directory)
+    )
     return walk.skipped
 
 
@@ -150,19 +148,70 @@ def _directory_identity(path: str) -> _DirectoryIdentity:
     return os.path.normcase(os.path.realpath(path))
 
 
-def _list_directory(directory: str) -> tuple[_DirectoryIdentity, list[str]]:
-    """The directory's identity and the paths of its entries.
+def arrived_at(status: os.stat_result) -> float:
+    if sys.platform == "win32":
+        return max(status.st_mtime, status.st_birthtime)
+    return max(status.st_mtime, status.st_ctime)
 
-    Raises ``OSError`` when it cannot be read; listing it whole up front means
-    an error halfway through (a share dropping) raises here too, not while its
-    entries are being walked.
-    """
+
+class Entry(NamedTuple):
+    path: str
+    link: bool
+    found: os.DirEntry[str]
+
+    def _is(self, followed: Callable[[str], bool], direct: Callable[[], bool]) -> bool:
+        if self.link:
+            return followed(self.path)
+        try:
+            return direct()
+        except OSError:
+            return followed(self.path)
+
+    def is_folder(self) -> bool:
+        return self._is(os.path.isdir, self.found.is_dir)
+
+    def is_file(self) -> bool:
+        return self._is(os.path.isfile, self.found.is_file)
+
+    def status(self) -> os.stat_result:
+        return os.stat(self.path) if self.link else self.found.stat()
+
+    def hidden(self) -> bool:
+        if self.found.name.startswith("."):
+            return True
+        if not _IS_WINDOWS:
+            return False
+        if self.link:
+            return _has_hidden_attribute(self.path)
+        try:
+            seen = self.found.stat(follow_symlinks=False)
+        except OSError:
+            return False
+        attributes: int = getattr(seen, "st_file_attributes", 0)
+        return bool(attributes & stat.FILE_ATTRIBUTE_HIDDEN)
+
+
+_Listing = tuple[_DirectoryIdentity, list[Entry]]
+
+
+def _list_directory(directory: str) -> _Listing:
     identity = _directory_identity(directory)
     with os.scandir(directory) as entries:
-        return identity, [entry.path for entry in entries]
+        return identity, [
+            Entry(entry.path, entry.is_symlink() or entry.is_junction(), entry)
+            for entry in entries
+        ]
 
 
-class _DirectoryWalk:
+def _touching(directory: str, folders: Sequence[str]) -> list[str]:
+    return [
+        folder
+        for folder in folders
+        if is_valid_path(folder, directory) or is_valid_path(directory, folder)
+    ]
+
+
+class DirectoryWalk:
     """The state of one ``walk_directory`` call."""
 
     def __init__(
@@ -171,11 +220,18 @@ class _DirectoryWalk:
         self.callback = callback
         self.skip_list = skip_list
         self.excluded = excluded
+        self.real_excluded = tuple(os.path.realpath(folder) for folder in excluded)
         # The directories on the current path, to cut symlink loops.
         self.ancestors: set[_DirectoryIdentity] = set()
         self.skipped: list[SkippedDirectory] = []
 
-    def walk_subdirectory(self, directory: str) -> None:
+    def enter(self, entry: Entry, real_path: str) -> None:
+        self.walk_subdirectory(entry.path, real_path)
+
+    def take(self, entry: Entry) -> None:
+        self.callback.append(entry.path)
+
+    def walk_subdirectory(self, directory: str, real_directory: str) -> None:
         try:
             listing = _list_directory(directory)
         except OSError as error:
@@ -184,25 +240,34 @@ class _DirectoryWalk:
             logger.warning("skipping a directory the scan cannot list: %s", reason)
             self.skipped.append(SkippedDirectory(directory, reason))
             return
-        self.walk_entries(directory, listing)
+        self.walk_entries(directory, listing, real_directory)
 
     def left_out(self, path: str) -> bool:
         """Whether the walk passes ``path`` by: hidden, a skip pattern, left out."""
-        if is_hidden(path) or should_skip(path, self.skip_list):
+        if is_hidden(path) or self._skipped_by_name(path):
             return True
         return any(is_valid_path(path, folder) for folder in self.excluded)
+
+    def _skipped_by_name(self, path: str) -> bool:
+        return should_skip(path, self.skip_list) or is_staged_for_deletion(path)
 
     def walk_named_directory(self, directory: str) -> None:
         """Walk a folder a scan of chosen paths names, as the library walk would."""
         if self.left_out(directory):
             logger.info("not walking a hidden or skipped folder a scan names")
             return
-        self.walk_subdirectory(directory)
+        real_directory = os.path.realpath(directory)
+        if self.left_out_by_target(real_directory):
+            return
+        self.walk_subdirectory(directory, real_directory)
+
+    def left_out_by_target(self, real_path: str) -> bool:
+        return any(is_valid_path(real_path, folder) for folder in self.real_excluded)
 
     def walk_entries(
-        self, directory: str, listing: tuple[_DirectoryIdentity, list[str]]
+        self, directory: str, listing: _Listing, real_directory: str
     ) -> None:
-        identity, paths = listing
+        identity, entries = listing
         if identity in self.ancestors:
             logger.warning(
                 "skipping %s: symlink loop back to a directory already being scanned",
@@ -210,21 +275,39 @@ class _DirectoryWalk:
             )
             return
         self.ancestors.add(identity)
+        excluded = _touching(directory, self.excluded)
+        real_excluded = _touching(real_directory, self.real_excluded)
         try:
-            for fpath in paths:
-                if self.left_out(fpath):
+            for entry in entries:
+                if entry.hidden() or self._skipped_by_name(entry.path):
                     continue
-                if os.path.isdir(fpath):
-                    self.walk_subdirectory(fpath)
-                elif os.path.isfile(fpath):
-                    self.callback.append(fpath)
+                if any(is_valid_path(entry.path, folder) for folder in excluded):
+                    continue
+                if entry.link:
+                    real_path = os.path.realpath(entry.path)
+                    left_out = self.left_out_by_target(real_path)
+                else:
+                    real_path = os.path.join(real_directory, entry.found.name)
+                    left_out = any(
+                        is_valid_path(real_path, folder) for folder in real_excluded
+                    )
+                if left_out:
+                    continue
+                if entry.is_folder():
+                    self.enter(entry, real_path)
+                elif entry.is_file():
+                    self.take(entry)
                 else:
                     logger.warning(
                         "skipping %s: neither a file nor a directory (broken symlink?)",
-                        fpath,
+                        entry.path,
                     )
+                    self.pass_by(entry)
         finally:
             self.ancestors.discard(identity)
+
+    def pass_by(self, entry: Entry) -> None:
+        return None
 
 
 def walk_files(
@@ -249,11 +332,15 @@ def walk_files(
     Returns:
         The folders that were skipped because they could not be listed.
     """
-    walk = _DirectoryWalk([], skip_patterns(), excluded)
+    walk = DirectoryWalk([], skip_patterns(), excluded)
     for fpath in scan_files:
         if os.path.isdir(fpath):
             walk.walk_named_directory(fpath)
-        elif os.path.isfile(fpath) and not walk.left_out(fpath):
+        elif (
+            os.path.isfile(fpath)
+            and not walk.left_out(fpath)
+            and not walk.left_out_by_target(os.path.realpath(fpath))
+        ):
             walk.callback.append(fpath)
     # A file named on its own and inside a named folder is read once.
     callback.extend(dict.fromkeys(walk.callback))
@@ -282,42 +369,22 @@ def update_job_result(
     mutate: Callable[[dict[str, Any], LongRunningJob], dict[str, Any] | None],
     unfinished_only: bool = False,
 ) -> LongRunningJob | None:
-    """Apply ``mutate`` to a job's ``result`` JSON without losing concurrent writes.
-
-    Many workers report into one job row at once. A plain read-modify-write
-    lets a worker that writes between another's read and save wipe out that
-    save. ``select_for_update`` would serialize them on PostgreSQL but is a
-    no-op on SQLite (the Windows standalone build, dev_windows and the test
-    suite), so this is a compare-and-swap instead: the write only lands if
-    ``result`` is still what was read, otherwise it re-reads and re-applies.
-
-    ``mutate(result, job)`` edits ``result`` (a private copy) in place and
-    returns a dict of other fields to write with it. Returns the job as read
-    for the successful write, or ``None`` if the job is gone or cancelled, or
-    with ``unfinished_only`` has ended.
-    """
     writable = (
         Q(cancelled=False, finished=False) if unfinished_only else Q(cancelled=False)
     )
-    for _ in range(RESULT_UPDATE_ATTEMPTS):
-        job = LongRunningJob.objects.filter(writable, job_id=job_id).first()
+    with transaction.atomic():
+        job = (
+            LongRunningJob.objects.select_for_update()
+            .filter(writable, job_id=job_id)
+            .first()
+        )
         if job is None:
             return None
         read = job.result
         result: dict[str, Any] = copy.deepcopy(read) if isinstance(read, dict) else {}
         other_fields = mutate(result, job) or {}
-        unchanged = Q(result__isnull=True) if read is None else Q(result=read)
-        written = LongRunningJob.objects.filter(unchanged, writable, pk=job.pk).update(
-            result=result, **other_fields
-        )
-        if written:
-            return job
-    logger.error(
-        "job %s: gave up updating its result after %s conflicting writes",
-        job_id,
-        RESULT_UPDATE_ATTEMPTS,
-    )
-    return None
+        LongRunningJob.objects.filter(pk=job.pk).update(result=result, **other_fields)
+    return job
 
 
 # Key in a scan job's ``result`` counting the directories it skipped, which
@@ -334,17 +401,27 @@ def record_skipped_directories(
     failure naming the folder, but not towards the failure threshold: one
     unreadable folder does not make the whole scan fail.
     """
-    if not skipped:
+    _record_left_out(
+        job_id, [f"{entry.path}: {entry.error}, skipped" for entry in skipped]
+    )
+
+
+def record_held_back(job_id: UUID | str, lines: list[str]) -> None:
+    _record_left_out(job_id, lines)
+
+
+def _record_left_out(job_id: UUID | str, lines: list[str]) -> None:
+    if not lines:
         return
 
     def add_skipped(result: dict[str, Any], job: LongRunningJob) -> None:
         errors: list[str] = result.get("errors") or []
-        errors.extend(f"{entry.path}: {entry.error}, skipped" for entry in skipped)
+        errors.extend(lines)
         result["errors"] = errors[-100:]
-        result["error_count"] = result.get("error_count", 0) + len(skipped)
+        result["error_count"] = result.get("error_count", 0) + len(lines)
         result[_SKIPPED_DIRECTORIES_KEY] = result.get(
             _SKIPPED_DIRECTORIES_KEY, 0
-        ) + len(skipped)
+        ) + len(lines)
         if result.get("status") != "failed":
             result["status"] = "partial_failure"
 
@@ -391,21 +468,27 @@ def finish_job_if_complete(job_id: UUID | str) -> bool:
     ``sealed``) is left running: its target is still growing. Returns whether
     this call finished the job.
     """
-    finished = LongRunningJob.objects.filter(
-        job_id=job_id,
-        finished=False,
-        cancelled=False,
-        sealed=True,
-        progress_current__gte=F("progress_target"),
-    ).update(finished=True, finished_at=timezone.now())
+    with transaction.atomic():
+        finished = LongRunningJob.objects.filter(
+            job_id=job_id,
+            finished=False,
+            cancelled=False,
+            sealed=True,
+            progress_current__gte=F("progress_target"),
+        ).update(finished=True, finished_at=timezone.now())
+        if finished:
+            _on_job_finished(job_id, _FINISH_HOOKS_IN_TRANSACTION)
     if not finished:
         return False
     refresh_planner_stats()
-    _on_job_finished(job_id)
+    _on_job_finished(job_id, _FINISH_HOOKS)
     return True
 
 
-def _on_job_finished(job_id: UUID | str) -> None:
+def _on_job_finished(
+    job_id: UUID | str,
+    hooks: dict[int, Callable[[UUID | str, int | None], None]],
+) -> None:
     """Start whatever had to wait for this job's work to be done."""
     job = (
         LongRunningJob.objects.filter(job_id=job_id)
@@ -414,7 +497,7 @@ def _on_job_finished(job_id: UUID | str) -> None:
     )
     if job is None:
         return
-    hook = _FINISH_HOOKS.get(job["job_type"])
+    hook = hooks.get(job["job_type"])
     if hook is not None:
         hook(job_id, job["started_by_id"])
 
@@ -435,10 +518,7 @@ def _request_upload_followups(job_id: UUID | str, user_id: int | None) -> None:
     # Imported here because api.jobs.upload_import imports this module.
     from api.jobs.upload_import import on_import_finished
 
-    try:
-        on_import_finished(job_id, user_id)
-    except Exception:
-        logger.exception("job %s: could not request the upload follow-ups", job_id)
+    on_import_finished(job_id, user_id)
 
 
 def _queue_embeddings_after_tags(job_id: UUID | str, user_id: int | None) -> None:
@@ -475,6 +555,9 @@ def _queue_embeddings_after_tags(job_id: UUID | str, user_id: int | None) -> Non
 _FINISH_HOOKS: dict[int, Callable[[UUID | str, int | None], None]] = {
     LongRunningJob.JOB_GENERATE_TAGS: _queue_embeddings_after_tags,
     LongRunningJob.JOB_SCAN_PHOTOS: _queue_scan_followups,
+}
+
+_FINISH_HOOKS_IN_TRANSACTION: dict[int, Callable[[UUID | str, int | None], None]] = {
     LongRunningJob.JOB_IMPORT_UPLOADS: _request_upload_followups,
 }
 
@@ -489,7 +572,7 @@ def item_key(*parts: object) -> str:
     return hashlib.blake2b(named.encode(), digest_size=16).hexdigest()
 
 
-def _first_count(job_id: UUID | str, item: str | None) -> bool:
+def first_count(job_id: UUID | str, item: str | None) -> bool:
     """Record ``item`` as counted for the job; ``False`` when it was already.
 
     In the caller's transaction, so the record and the count it guards land
@@ -529,7 +612,7 @@ def update_scan_counter(
             again: an item is counted once
     """
     with transaction.atomic():
-        if not _first_count(job_id, item):
+        if not first_count(job_id, item):
             return
         if failed or error:
 
@@ -554,6 +637,47 @@ def update_scan_counter(
             )
     if counted:
         finish_job_if_complete(job_id)
+
+
+LEFT_LIBRARY_KEY = "files_left_library"
+
+
+def left_library_notice(files: int) -> str:
+    return (
+        f"{files} files were not imported because their folder left the library"
+        " during the scan"
+    )
+
+
+def count_left_library(job_id: UUID | str, files: int, item: str | None) -> None:
+    def add_left(result: dict[str, Any], job: LongRunningJob) -> dict[str, Any]:
+        before = result.get(LEFT_LIBRARY_KEY, 0)
+        result[LEFT_LIBRARY_KEY] = before + files
+        errors = [
+            line
+            for line in result.get("errors") or []
+            if line != left_library_notice(before)
+        ]
+        errors.append(left_library_notice(before + files))
+        result["errors"] = errors[-100:]
+        if not before:
+            result["error_count"] = result.get("error_count", 0) + 1
+            result[_SKIPPED_DIRECTORIES_KEY] = (
+                result.get(_SKIPPED_DIRECTORIES_KEY, 0) + 1
+            )
+        if result.get("status") != "failed":
+            result["status"] = "partial_failure"
+        return {
+            "progress_current": F("progress_current") + 1,
+            "last_progress_at": timezone.now(),
+        }
+
+    with transaction.atomic():
+        if not first_count(job_id, item):
+            return
+        if update_job_result(job_id, add_left, unfinished_only=True) is None:
+            return
+    finish_job_if_complete(job_id)
 
 
 def update_batch_counter(
@@ -583,7 +707,7 @@ def update_batch_counter(
         return fields
 
     with transaction.atomic():
-        if not _first_count(job_id, item):
+        if not first_count(job_id, item):
             return
         if update_job_result(job_id, add_batch, unfinished_only=True) is None:
             return

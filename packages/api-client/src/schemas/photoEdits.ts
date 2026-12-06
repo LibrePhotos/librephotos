@@ -47,7 +47,7 @@ export const EditCurvePoints = z
   .min(2)
   .max(16)
   .refine(points => points.every((point, i) => i === 0 || point[0] > (points[i - 1]?.[0] ?? -1)), {
-    message: "x must be strictly increasing",
+    error: "x must be strictly increasing",
   });
 export type EditCurvePoints = z.infer<typeof EditCurvePoints>;
 
@@ -203,6 +203,7 @@ export const PhotoEditUpdate = z.object({
   settings: EditRecipe,
   history: EditHistoryStep.array().max(200),
   history_cursor: z.int().min(-1),
+  base_version: z.int().min(0).optional(),
 });
 export type PhotoEditUpdate = z.infer<typeof PhotoEditUpdate>;
 

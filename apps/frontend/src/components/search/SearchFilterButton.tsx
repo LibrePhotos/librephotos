@@ -1,16 +1,6 @@
 import type { SearchFilters } from "@librephotos/api-client";
-import {
-  ActionIcon,
-  Badge,
-  Button,
-  Group,
-  Indicator,
-  Popover,
-  ScrollArea,
-  Stack,
-  useMantineTheme,
-} from "@mantine/core";
-import { useMediaQuery, useUncontrolled } from "@mantine/hooks";
+import { ActionIcon, Badge, Button, Group, Indicator, Popover, ScrollArea, Stack } from "@mantine/core";
+import { useUncontrolled } from "@mantine/hooks";
 import { IconFilter } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +8,7 @@ import { useFetchPeopleAlbumsQuery } from "../../api_client/albums/hooks";
 import { ICON_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { BottomSheet } from "../common/BottomSheet";
 import { toolbarLook } from "../common/toolbarLook";
+import { useCompactToolbar } from "../common/useCompactToolbar";
 import { countSearchFilters } from "./searchFilter";
 import classes from "./SearchFilterButton.module.css";
 import { SearchFilterPanel } from "./SearchFilterPanel";
@@ -49,9 +40,7 @@ const PANEL_WIDTH = 440;
 export function SearchFilterButton(props: Props) {
   const { filters, onChange, onClear, favoriteRating, resultCount } = props;
   const { t } = useTranslation();
-  const theme = useMantineTheme();
-  // On a phone the header has no room for a labelled button next to the title.
-  const compact = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`);
+  const compact = useCompactToolbar();
   const [opened, setOpened] = useUncontrolled({
     value: props.opened,
     defaultValue: false,

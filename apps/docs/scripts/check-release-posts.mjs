@@ -10,12 +10,13 @@
 
 import path from "node:path";
 import { buildErrors, readReleasePosts, shotsErrors, sourceErrors } from "./lib/release-posts.mjs";
+import { socialCardErrors } from "./lib/social-cards.mjs";
 
 function main(argv) {
   const flag = argv.indexOf("--build");
   const buildDir = flag === -1 ? undefined : path.resolve(argv[flag + 1] ?? "build");
   const posts = readReleasePosts();
-  const errors = [...sourceErrors(posts), ...shotsErrors()];
+  const errors = [...sourceErrors(posts), ...shotsErrors(), ...socialCardErrors(posts)];
   if (buildDir && errors.length === 0) {
     const build = buildErrors(buildDir, posts);
     console.log(`<Since> badges in the build: ${build.released} released, ${build.unreleased} not released yet`);

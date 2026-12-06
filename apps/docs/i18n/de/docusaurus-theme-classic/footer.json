@@ -1,0 +1,74 @@
+{
+  "link.title.Docs": {
+    "message": "Anleitung",
+    "description": "The title of the footer links column with title=Docs in the footer"
+  },
+  "link.title.Community": {
+    "message": "Gemeinschaft",
+    "description": "The title of the footer links column with title=Community in the footer"
+  },
+  "link.title.More": {
+    "message": "Mehr",
+    "description": "The title of the footer links column with title=More in the footer"
+  },
+  "link.title.Legal": {
+    "message": "Rechtliches",
+    "description": "The title of the footer links column with title=Legal in the footer"
+  },
+  "link.item.label.Which program do I need?": {
+    "message": "Welches Programm brauche ich?",
+    "description": "The label of footer link with label=Which program do I need? linking to /download"
+  },
+  "link.item.label.Docs": {
+    "message": "Anleitung",
+    "description": "The label of footer link with label=Docs linking to /docs/intro"
+  },
+  "link.item.label.Development": {
+    "message": "Entwicklung (Englisch)",
+    "description": "The label of footer link with label=Development linking to /docs/development/dev-install"
+  },
+  "link.item.label.Discord": {
+    "message": "Discord",
+    "description": "The label of footer link with label=Discord linking to https://discord.com/invite/xwRvtSDGWb"
+  },
+  "link.item.label.Sponsor on GitHub": {
+    "message": "Auf GitHub unterstützen",
+    "description": "The label of footer link with label=Sponsor on GitHub linking to https://github.com/sponsors/derneuere"
+  },
+  "link.item.label.Donate via PayPal": {
+    "message": "Mit PayPal spenden",
+    "description": "The label of footer link with label=Donate via PayPal linking to https://www.paypal.com/donate/?hosted_button_id=5JWVM2UR4LM96"
+  },
+  "link.item.label.Development videos": {
+    "message": "Videos zur Entwicklung",
+    "description": "The label of footer link with label=Development videos linking to https://www.youtube.com/channel/UCZJ2pk2BPKxwbuCV9LWDR0w"
+  },
+  "link.item.label.Blog": {
+    "message": "Blog",
+    "description": "The label of footer link with label=Blog linking to /blog"
+  },
+  "link.item.label.Use cases": {
+    "message": "Für wen",
+    "description": "The label of footer link with label=Use cases linking to /use-cases"
+  },
+  "link.item.label.Roadmap": {
+    "message": "Fahrplan",
+    "description": "The label of footer link with label=Roadmap linking to /roadmap"
+  },
+  "link.item.label.Demo": {
+    "message": "Demo",
+    "description": "The label of footer link with label=Demo linking to https://demo.librephotos.app/"
+  },
+  "link.item.label.Impressum": {
+    "message": "Impressum",
+    "description": "The label of footer link with label=Impressum linking to /impressum"
+  },
+  "link.item.label.Datenschutz / Privacy": {
+    "message": "Datenschutz",
+    "description": "The label of footer link with label=Datenschutz / Privacy linking to /datenschutz"
+  },
+  "link.item.label.LibrePhotos Viewer": {
+    "message": "LibrePhotos Viewer",
+    "description": "The label of footer link with label=LibrePhotos Viewer linking to /viewer"
+  }
+}

@@ -712,7 +712,7 @@ class DeleteFacesWriteBackTest(TestCase):
     def _delete(self):
         with (
             patch("api.faces.labels.enqueue_task") as enqueue,
-            patch("api.faces.labels.write_photo_metadata") as write,
+            patch("api.metadata.photo_writer.write_photo_metadata") as write,
             self.captureOnCommitCallbacks(execute=True),
         ):
             response = self.client.post(
@@ -748,7 +748,7 @@ class DeleteFacesWriteBackTest(TestCase):
     def test_the_job_writes_each_photo_once(self):
         self._delete()
 
-        with patch("api.faces.labels.write_photo_metadata") as write:
+        with patch("api.metadata.photo_writer.write_photo_metadata") as write:
             error = write_face_tags_later(
                 self.user.pk, [photo.pk for photo in self.photos]
             )

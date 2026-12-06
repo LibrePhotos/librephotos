@@ -13,7 +13,7 @@ password login.
 Username-and-password login keeps working alongside it. Turning SSO on does not
 take anyone's existing way of logging in away.
 
-## What you need before starting
+## What you need before starting {#what-you-need-before-starting}
 
 - **Your server's public URL**, set as the `FRONTEND_BASE_URL` environment
   variable (for example `https://photos.example.com`). This one is not optional.
@@ -26,7 +26,7 @@ take anyone's existing way of logging in away.
   configured, LibrePhotos will not create accounts over SSO, because it has no
   way to act on the provider's claim that an address is verified.
 
-## Registering LibrePhotos with your identity provider
+## Registering LibrePhotos with your identity provider {#registering-librephotos-with-your-identity-provider}
 
 Create a **confidential client** (one with a client secret) at your provider and
 give it this redirect URI:
@@ -41,13 +41,13 @@ https://your-librephotos-url/api/accounts/oidc/<provider_id>/login/callback/
 Note down the client ID, the client secret, and the provider's **issuer URL** (the
 one whose `/.well-known/openid-configuration` document describes it).
 
-## Telling LibrePhotos about the provider
+## Telling LibrePhotos about the provider {#telling-librephotos-about-the-provider}
 
 In the Django admin (`/api/django-admin/`), under **Social applications**, add one:
 
 | Field | Value |
 | --- | --- |
-| Provider | `OpenID Connect` |
+| Provider | **OpenID Connect** |
 | Provider ID | the `<provider_id>` you used in the redirect URI |
 | Name | what the login button should say, if you add more than one provider |
 | Client id | from your provider |
@@ -75,14 +75,19 @@ group lists the providers it finds, and warns under the switches when SSO cannot
 work yet: no provider attached to this site, no public URL
 (`FRONTEND_BASE_URL`), or, for sign-ups, no email set up.
 
-## How accounts are matched up
+## How accounts are matched up {#how-accounts-are-matched-up}
 
 On a first SSO login, LibrePhotos looks for an existing account whose email
 matches the one the provider reports:
 
 - **A single matching account, and the provider says the address is verified** →
   the two are linked, and from then on the provider's stable user id identifies
-  that person.
+  that person, as long as the account's address is trusted (see below).
+- **The matching account's address is not trusted** → refused, and no new
+  account is made for the address. <Since version="1.8.0" /> Up to 1.7.0, any
+  account with the address was linked, so someone who typed another person's
+  address into their own profile got that person's SSO identity on its first
+  login.
 - **The provider has not verified the address** → refused. Otherwise anyone able
   to register your email address at the provider could claim your account.
 - **Two or more accounts share the address** → refused, whether or not sign-ups
@@ -101,7 +106,65 @@ matches the one the provider reports:
 Accounts created through SSO are never administrators. Grant that in the admin
 afterwards if you want it.
 
-## Using LDAP accounts
+<Since version="1.8.0" /> An account created through SSO has no LibrePhotos
+password. To set one in **Profile**, or to change its e-mail address there, the
+user must have signed in within the last 10 minutes; otherwise LibrePhotos asks
+them to sign in again first. Accounts with a password confirm such a change with
+their current password instead.
+
+<Since version="1.8.0" /> Signing in again goes through the identity provider
+the usual way. LibrePhotos sends the browser straight to the provider
+(`SOCIALACCOUNT_LOGIN_ON_GET`) and does not ask it to show its login page again
+(no `prompt=login`), so while the provider still has a session in that browser,
+it signs the user back in without asking for anything. The 10-minute rule
+therefore protects against a LibrePhotos token that was copied and is used
+elsewhere, not against someone who sits down at a browser that is still signed
+in to the provider. To close that gap too, have the provider ask for the
+password again, or keep its sessions short.
+
+### Which addresses are trusted {#which-addresses-are-trusted}
+
+<Since version="1.8.0" />
+
+An account's email address is trusted for SSO when:
+
+- an admin set it: in the user editor (**Admin area > Users**), when creating
+  the account (staff included), or in the Django admin;
+- it is the first admin's own, given at first-time setup up to 1.7.0, or with
+  `adminEmail` in Docker;
+- the account was created by an SSO login, or an earlier SSO login of the same
+  account reported that address as verified.
+
+An address a user types into their own **Profile** is not trusted until one of
+these happens, and any change of the address in the profile, even of its case,
+takes the trust away. Sign-ups other than the first admin's are not trusted
+either. The first-time setup no longer asks for an address: to connect the first admin
+to SSO, set the address in the Django admin. To vouch for an address a user typed, an admin changes it in the user
+editor: an admin saving the dialog with the address the user typed unchanged
+does not trust it, so clear it, save, enter it again and save.
+
+Addresses match when they are equal apart from the case of the letters A to Z.
+Other letters must be the same: `straße@` and `strasse@` are different
+addresses, and so are a dotless `ı` and an `i`.
+
+Updating to 1.8.0 decides the trust of the addresses accounts already have,
+depending on **Allow user registration** (Admin area > Site settings) at the
+moment of the update:
+
+- **Off** (the default): every existing address is trusted. Only admins could
+  create accounts, so the addresses are the ones they gave or the users typed
+  into their own profiles, as in a family install. Nothing changes for SSO.
+- **On**: anyone could have signed up and typed any address, so LibrePhotos
+  trusts only the addresses of admins (staff and superusers) and the ones an
+  identity provider already reported as verified for that account. Every other
+  existing address is not trusted, also on accounts an admin created, and its
+  first SSO login is refused until it becomes trusted: an admin sets it again in
+  the user editor as described above, or, for an account already linked to a
+  provider, an SSO login reports the address as verified.
+
+Accounts already linked to a provider keep signing in either way.
+
+## Using LDAP accounts {#using-ldap-accounts}
 
 LibrePhotos does not connect to an LDAP directory itself. Instead, point your
 identity provider at the directory and LibrePhotos at the provider: people then
@@ -133,20 +196,21 @@ SSO so that a first login creates the account.
 
 The mobile app logs in with a username and password, not with SSO. A user who only
 ever signed in through the provider has no LibrePhotos password yet; they can set
-one with **Forgot your password?** on the login page (this needs email to be
+one with **Forgot password?** on the login page (this needs email to be
 configured).
 
-## When something goes wrong
+## When something goes wrong {#when-something-goes-wrong}
 
 A failed attempt returns to the login page with an explanation. The usual causes:
 
 | Message | What to change |
 | --- | --- |
-| Account not known to LibrePhotos | Create the account, or turn on `OIDC_ALLOW_SIGNUP` |
-| Email address not verified | Verify the address at your identity provider |
-| More than one account uses this email address | Give each LibrePhotos account its own email address (or clear it on the ones that should not log in over SSO) |
-| Sign-in was cancelled at your identity provider | Nothing to fix: the user pressed Cancel or declined access. Try again |
-| Your identity provider could not complete the sign-in | Look in the server log for the line starting `SSO login via`; it names the reason (for example an expired login, or the provider refusing the client secret) |
-| This LibrePhotos account is turned off | The matching account is deactivated: turn it back on |
-| Public URL not configured | Set `FRONTEND_BASE_URL` |
+| That account is not known to LibrePhotos. Ask an administrator to create it, or to allow sign-ups over SSO. | Create the account, or turn on `OIDC_ALLOW_SIGNUP` |
+| Your identity provider has not verified that email address, so it cannot be used to sign in. | Verify the address at your identity provider |
+| More than one LibrePhotos account uses this email address. Ask an administrator to fix it. | Give each LibrePhotos account its own email address (or clear it on the ones that should not log in over SSO) |
+| The LibrePhotos account with this email address has not been confirmed for single sign-on. Ask an administrator to set the address in the user editor. | Set the address in the user editor as an admin (see [Which addresses are trusted](#which-addresses-are-trusted)) |
+| Sign-in was cancelled at your identity provider. | Nothing to fix: the user pressed Cancel or declined access. Try again |
+| Your identity provider could not complete the sign-in. Check the server logs for details. | Look in the server log for the line starting `SSO login via`; it names the reason (for example an expired login, or the provider refusing the client secret) |
+| This LibrePhotos account is turned off. Ask an administrator to turn it back on. | The matching account is deactivated: turn it back on |
+| Single sign-on is not fully configured: the administrator needs to set this server's public URL (FRONTEND_BASE_URL). | Set `FRONTEND_BASE_URL` |
 | Provider-side "invalid redirect URI" | The redirect URI at your provider must match the callback URL above exactly, including the trailing slash |

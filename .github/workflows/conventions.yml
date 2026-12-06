@@ -38,3 +38,6 @@ jobs:
       - name: docs change with every source change
         if: ${{ !cancelled() }}
         run: node scripts/check-conventions.mjs --only docs --base "$BASE_SHA"
+      - name: verification change with every stateful change
+        if: ${{ !cancelled() }}
+        run: node scripts/check-conventions.mjs --only verification --base "$BASE_SHA"

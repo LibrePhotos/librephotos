@@ -4,16 +4,12 @@ from typing import Any
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import (
-    Case,
     Count,
-    F,
     Model,
     OuterRef,
     Prefetch,
     QuerySet,
     Subquery,
-    Value,
-    When,
 )
 from django.db.models.functions import Coalesce
 from drf_spectacular.types import OpenApiTypes
@@ -63,9 +59,12 @@ from api.serializers.photo_metadata import (
 )
 from api.serializers.PhotosGroupedByDate import PhotosGroupedByDate
 from api.serializers.simple import (
+    THUMBNAIL_VERSION,
+    THUMBNAIL_VERSION_HELP,
     SimpleUserSerializer,
     has_animated_preview,
     has_video_poster,
+    thumbnail_version_annotation,
 )
 from api.sharing.grants import (
     DETAIL_FIELDS,
@@ -121,10 +120,9 @@ class PhotoSummarySerializer(serializers.ModelSerializer):
     # The grid's placeholder until the thumbnail loads (base64 ThumbHash);
     # null for a photo scanned before it existed, which shows dominantColor.
     thumbhash = serializers.SerializerMethodField()
-    # The photo's edit version (0 without an edit; it goes on growing
-    # through reverts): the grid folds it into the thumbnail URL with the
-    # ThumbHash, which a subtle edit may leave unchanged.
-    thumbnail_version = serializers.SerializerMethodField()
+    thumbnail_version = serializers.SerializerMethodField(
+        help_text=THUMBNAIL_VERSION_HELP
+    )
     aspectRatio = serializers.SerializerMethodField()
     url = serializers.SerializerMethodField()
     location = serializers.SerializerMethodField()
@@ -263,11 +261,6 @@ class PhotoSummarySerializer(serializers.ModelSerializer):
         return thumbnail.thumbhash if thumbnail else None
 
     def get_thumbnail_version(self, obj: Photo) -> int:
-        """Which thumbnails of the photo's edit the grid shows: twice the edit's
-        version, plus one once its full-size rendition is ready (the thumbnails
-        are made again from it when the save's render was smaller than they
-        are). 0 without an edit; it never goes back (a save or a revert raises
-        the version). Grids fold it into the thumbnail URL's ``v``."""
         return loaded_count(obj, THUMBNAIL_VERSION)
 
     def get_type(self, obj: Photo) -> str:
@@ -359,23 +352,10 @@ class SearchResultsSerializer(serializers.Serializer[None]):
     results = GroupedPhotosSerializer(many=True)
     count = serializers.IntegerField(
         required=False,
-        help_text="sort=largest or sort=smallest only: the number of all matches, "
-        "of which results holds the first ones",
+        help_text="With sort=largest or sort=smallest, and for filters without words "
+        "when results is a flat list: the number of all matches, of which results "
+        "holds the first ones",
     )
-
-
-# The annotation ``PhotoSummarySerializer.get_thumbnail_version`` reads.
-THUMBNAIL_VERSION = "thumbnail_version_annotation"
-
-
-def _thumbnail_version() -> Coalesce:
-    """``2 * version + 1`` once the edit's rendition is ready, ``2 * version``
-    before; 0 without an edit row (see ``get_thumbnail_version``)."""
-    ready = Case(
-        When(edit__rendition=PhotoEdit.Rendition.READY, then=Value(1)),
-        default=Value(0),
-    )
-    return Coalesce(F("edit__version") * 2 + ready, Value(0))
 
 
 def with_photo_summary_relations(queryset: QuerySet[Photo]) -> QuerySet[Photo]:
@@ -425,7 +405,7 @@ def with_photo_summary_relations(queryset: QuerySet[Photo]) -> QuerySet[Photo]:
         )
         .select_related("thumbnail", "search_instance", "main_file")
         # The edit row is a reverse one-to-one: a LEFT JOIN, one row per photo.
-        .annotate(**{THUMBNAIL_VERSION: _thumbnail_version()})
+        .annotate(**{THUMBNAIL_VERSION: thumbnail_version_annotation()})
         .only(
             "image_hash",
             "thumbnail__aspect_ratio",
@@ -716,6 +696,10 @@ class PhotoSerializer(serializers.ModelSerializer):
     square_thumbnail_url = serializers.SerializerMethodField()
     big_thumbnail_url = serializers.SerializerMethodField()
     small_square_thumbnail_url = serializers.SerializerMethodField()
+    thumbnail_revision = serializers.SerializerMethodField(
+        help_text="How often the thumbnails were made again (a rotation, an edit, a "
+        "rebuild): what the big thumbnail shows changed when it did"
+    )
     similar_photos = serializers.SerializerMethodField()
     captions_json = serializers.SerializerMethodField()
     search_captions = serializers.SerializerMethodField()
@@ -793,6 +777,7 @@ class PhotoSerializer(serializers.ModelSerializer):
             "search_captions",
             "search_location",
             "big_thumbnail_url",
+            "thumbnail_revision",
             "square_thumbnail_url",
             "small_square_thumbnail_url",
             "geolocation_json",
@@ -1143,6 +1128,10 @@ class PhotoSerializer(serializers.ModelSerializer):
 
     def get_big_thumbnail_url(self, obj: Photo) -> str:
         return obj.thumbnail.thumbnail_big.url if obj.thumbnail.thumbnail_big else ""
+
+    def get_thumbnail_revision(self, obj: Photo) -> int:
+        thumbnail = thumbnail_of(obj)
+        return thumbnail.revision if thumbnail else 0
 
     def get_people(self, obj: Photo) -> list:
         """The faces on the photo the requester may see (``faces_shown_to``).
@@ -1589,6 +1578,25 @@ class PhotoSelectionRequest(serializers.Serializer[None]):
         return attrs
 
 
+class PurgePhotosRequest(PhotoSelectionRequest):
+    expected_count = serializers.IntegerField(
+        min_value=0,
+        required=False,
+        help_text=(
+            "With select_all: the number of photos the user confirmed. When the "
+            "query matches another number, nothing is deleted (409 "
+            "selection_changed, whose entry carries the current count and snapshot_at)."
+        ),
+    )
+    trashed_before = serializers.DateTimeField(
+        required=False,
+        help_text=(
+            "With select_all: the snapshot_at of the trash listing the user selected "
+            "in. Only photos trashed at or before it are counted and deleted."
+        ),
+    )
+
+
 class SetPhotosDeletedRequest(PhotoSelectionRequest):
     deleted = JsonBooleanField(help_text="true moves to the trash, false restores")
 
@@ -1614,6 +1622,28 @@ class SetPhotosPublicRequest(PhotoSelectionRequest):
 
 class SetPhotosRatingRequest(PhotoSelectionRequest):
     rating = JsonIntegerField(min_value=0, max_value=5, help_text="0 (none) to 5")
+
+
+class RestorePhotoRatingsRequest(serializers.Serializer[None]):
+    ratings = serializers.DictField(
+        child=JsonIntegerField(min_value=-(2**31), max_value=2**31 - 1),
+        help_text=(
+            "The previous_ratings of a change of favorites: the rating each photo "
+            "had, by its hash or id. A file can hold another one than 0 to 5, such "
+            "as -1 for a rejected photo"
+        ),
+    )
+    rated_as = JsonIntegerField(
+        help_text=(
+            "The new_rating of that change. A photo with another rating by now was "
+            "rated again and is left alone"
+        ),
+    )
+
+    def validate_ratings(self, value: dict[str, int]) -> dict[str, int]:
+        for name in value:
+            JsonStringField().run_validation(name)
+        return value
 
 
 class SetPhotosCategoryRequest(PhotoSelectionRequest):
@@ -1742,6 +1772,16 @@ class BulkPhotoMutationResponse(serializers.Serializer[None]):
         help_text="The photos that already had the value; for image_hashes, "
         "not for select_all or sharing",
     )
+    previous_ratings = serializers.DictField(
+        child=serializers.IntegerField(),
+        required=False,
+        help_text="The star rating each changed photo had, by its key in "
+        "updated_hashes; for /api/photosedit/favorite/ with image_hashes only",
+    )
+    new_rating = serializers.IntegerField(
+        required=False,
+        help_text="The star rating the changed photos got; with previous_ratings",
+    )
     results = serializers.ListField(
         child=serializers.CharField(),
         required=False,
@@ -1775,6 +1815,14 @@ class DeletePhotosResponse(serializers.Serializer[None]):
     failed_count = serializers.IntegerField(
         required=False,
         help_text="select_all only: the photos whose files could not be removed",
+    )
+    drive_away_count = serializers.IntegerField(
+        help_text="The photos kept in the trash because the drive with their files"
+        " is not connected",
+    )
+    unrecognised_count = serializers.IntegerField(
+        help_text="The photos kept in the trash because the files at their paths are"
+        " not the ones LibrePhotos knows",
     )
 
 

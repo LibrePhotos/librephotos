@@ -16,7 +16,14 @@ import {
   seedRemotePhotos,
   type TestDb,
 } from "@librephotos/local-db/testing";
-import { getBackupConfig, markDone, queueList, setBackupConfig } from "@librephotos/local-db";
+import {
+  enqueueBackups,
+  getBackupConfig,
+  holdUploadForAlbum,
+  markDone,
+  queueList,
+  setBackupConfig,
+} from "@librephotos/local-db";
 import { photoItem } from "@/sync/__tests__/fake-source";
 import { applyPhotosPage } from "@/sync/remote/applier";
 import { backupState } from "../status";
@@ -150,6 +157,16 @@ describe("backupState", () => {
     );
     const state = await stateOf(t);
     expect(state.blocker).toEqual({ kind: "failed", count: 1 });
+  });
+
+  it("says how many photos wait because the phone did not name their album", async () => {
+    const ids = await seedSelected(t, 3, 3);
+    await enqueueBackups(t.db);
+    await holdUploadForAlbum(t.db, ids[0], Date.now());
+    await holdUploadForAlbum(t.db, ids[1], Date.now());
+    expect((await stateOf(t)).blocker).toEqual({ kind: "album_unknown", count: 2 });
+    await markDone(t.db, ids[0], null);
+    expect((await stateOf(t)).blocker).toEqual({ kind: "album_unknown", count: 1 });
   });
 
   it("says it is up to date when everything selected is on the server", async () => {

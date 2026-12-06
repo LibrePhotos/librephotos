@@ -40,7 +40,9 @@ const stubs = vi.hoisted(() => {
   return Object.assign(state, {
     back: vi.fn<() => void>(),
     navigate: vi.fn<(options: { to: string }) => Promise<void>>(async () => {}),
-    markDeleted: vi.fn<(variables: { image_hashes: string[]; deleted: boolean }) => void>(),
+    markDeleted: vi.fn<(variables: { image_hashes: string[]; deleted: boolean }) => Promise<void>>(
+      async () => undefined
+    ),
     setHidden: vi.fn<(variables: { image_hashes: string[]; hidden: boolean }) => void>(),
     setArchived: vi.fn<(variables: { image_hashes: string[]; archived: boolean }) => void>(),
   });
@@ -52,6 +54,7 @@ function last<Props>(rendered: Props[]): Props {
   return props;
 }
 
+vi.mock("../../api_client/photos/turnedPhoto", () => import("../lightbox/turnedPhoto.test-utils"));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children?: React.ReactNode }) => <a href="/">{children}</a>,
   // Leaving with an unsaved edit (#2284): PhotoPageDraftsGuard.test.tsx covers it.
@@ -63,7 +66,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("../../api_client/photos/hooks", () => ({
   useFetchPhotoDetailsQuery: () => stubs.query,
   useFetchPhotoSharesQuery: () => ({ data: [] }),
-  useMarkPhotosDeletedMutation: () => ({ mutate: stubs.markDeleted }),
+  useMarkPhotosDeletedMutation: () => ({ mutateAsync: stubs.markDeleted }),
   useSetFavoritePhotosMutation: () => ({ mutate: () => {} }),
   useSetPhotosHiddenMutation: () => ({ mutate: stubs.setHidden }),
   useSetPhotosArchivedMutation: () => ({ mutate: stubs.setArchived }),

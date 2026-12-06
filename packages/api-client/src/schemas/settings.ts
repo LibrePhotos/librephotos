@@ -66,6 +66,9 @@ export type SiteSsoProvider = z.infer<typeof SiteSsoProvider>;
 export const SiteSettings = z.object({
   allow_registration: z.boolean(),
   allow_upload: z.boolean(),
+  demo_site: z.boolean().optional(),
+  demo_username: z.string().optional(),
+  demo_password: z.string().optional(),
   skip_patterns: z.string(),
   map_api_key: z.string(),
   map_api_provider: z.string(),
@@ -112,6 +115,8 @@ export const SiteSettings = z.object({
   // Staff only, and older backends have no feature switches.
   features: SiteFeatures.optional(),
   model_download: SiteModelDownload.nullish(),
+  library_watch: z.boolean().optional(),
+  library_watch_limited: z.boolean().optional(),
   // The automatic library scan (#235), staff only; older backends do not have it. "off",
   // "hourly", "daily" or "custom" (on auto_scan_days, 0 = Monday); a string, so a frequency a
   // newer server adds does not fail the anonymous settings answer.
@@ -161,6 +166,7 @@ export type SiteSettingsUpdate = Partial<
     | "features"
     | "model_download"
     | "heavyweight_process"
+    | "library_watch_limited"
     | "auto_scan_status"
     | "sso_providers"
     | "public_url_configured"

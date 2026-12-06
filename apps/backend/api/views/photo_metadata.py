@@ -15,7 +15,7 @@ from django.db.models import Q
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -32,6 +32,7 @@ from api.metadata.raw import MainFileMissingError, raw_metadata
 from api.metadata.reader import MetadataReadError
 from api.models import Photo
 from api.models.photo_metadata import MetadataEdit, PhotoMetadata
+from api.photos.right_drive import on_wrong_drive
 from api.serializers.photo_metadata import (
     BulkMetadataQuery,
     BulkMetadataSummaries,
@@ -43,6 +44,7 @@ from api.serializers.photo_metadata import (
     PhotoMetadataUpdateSerializer,
     RawMetadataSerializer,
 )
+from api.views.missing_file import missing_file
 
 
 class PhotoMetadataViewSet(PaginatedViewMixin, ViewSet):
@@ -220,6 +222,8 @@ class PhotoMetadataViewSet(PaginatedViewMixin, ViewSet):
         photo = self._get_photo(request, photo_id, write=True)
         if photo.main_file is None:
             raise ValidationError({"photo": "The photo has no file to restore from."})
+        if on_wrong_drive(photo.owner_id, photo.main_file.path):
+            raise missing_file(photo)
         edits.revert_all(photo, request_user(request))
         return self._response(photo)
 
@@ -239,7 +243,9 @@ class RawMetadataView(APIView):
             "Every tag of the photo's main file and of each XMP sidecar, grouped "
             "by ExifTool group, read now with ExifTool (print conversion on). "
             "Owner only (404 otherwise). 404 file_missing when the file is not "
-            "on disk, 502 when ExifTool cannot read it."
+            "on disk, drive_not_connected when its drive is not connected, "
+            "another_drive when another drive is there in its place, 502 when "
+            "ExifTool cannot read it."
         ),
         responses={200: RawMetadataSerializer},
     )
@@ -251,10 +257,7 @@ class RawMetadataView(APIView):
         try:
             answer = raw_metadata(photo)
         except MainFileMissingError as error:
-            raise NotFound(
-                "The photo's file is not on disk. Rescan its folder or restore the file.",
-                code="file_missing",
-            ) from error
+            raise missing_file(photo) from error
         except MetadataReadError as error:
             raise UpstreamError(
                 f"ExifTool could not read the file: {error}", code="exiftool_failed"

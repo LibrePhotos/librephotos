@@ -50,10 +50,11 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any
 from uuid import UUID
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -64,6 +65,8 @@ from api.directory_watcher.file_handlers import (
 )
 from api.directory_watcher.utils import (
     finish_job_if_complete,
+    first_count,
+    item_key,
     record_item_error,
     update_job_result,
 )
@@ -76,6 +79,7 @@ from api.models import LongRunningJob, Photo, User
 from api.models.long_running_job import LongRunningJobQuerySet
 from api.models.photo_caption import PhotoCaption
 from api.search import semantic
+from api.thumbnails import render
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +90,9 @@ IDLE_SEAL = timedelta(minutes=3)
 LOST_AFTER = timedelta(minutes=30)
 # How many failed photos ``result["failed_files"]`` keeps, the newest.
 FAILED_FILES_KEPT = 100
+FINISH_GIVE_UP_AFTER = timedelta(hours=6)
+LOCK_CONFLICT_SQLSTATES = frozenset({"40001", "40P01", "55P03", "57014"})
+FOLLOWUPS_NOT_REQUESTED = "The upload follow-ups could not be requested"
 
 SWEEP_FUNC = "api.jobs.upload_import.sweep_upload_imports"
 
@@ -148,37 +155,98 @@ def seal_upload_imports(jobs: LongRunningJobQuerySet) -> list[str]:
     file since it was read (the sweeper's idle condition) stays open. A
     sealed job finishes when its files are all counted.
     """
+    sealed = _seal(jobs)
+    for job_id in sealed:
+        _attempt_finish(job_id, partial(finish_job_if_complete, job_id))
+    return sealed
+
+
+def _seal(jobs: LongRunningJobQuerySet) -> list[str]:
     candidates = jobs.open_upload_imports()
     sealed = []
     for pk, job_id in candidates.values_list("pk", "job_id"):
         if candidates.filter(pk=pk).update(sealed=True):
             sealed.append(job_id)
-            finish_job_if_complete(job_id)
     return sealed
+
+
+def _record_lost(result: dict[str, Any], job: LongRunningJob) -> dict[str, Any]:
+    missing = max(job.progress_target - job.progress_current, 0)
+    if not missing:
+        return {}
+    result["lost"] = missing
+    failed = False
+    for _ in range(missing):
+        failed = record_item_error(
+            result,
+            f"{missing} uploads were not processed: their task was lost",
+            job.progress_target,
+        )
+    return {"failed": failed}
 
 
 def _finish_lost(job_id: str, user_id: int | None) -> None:
     """Finish a lost job, counting its missing files as failed."""
     now = timezone.now()
-    lost_now = _import_jobs().filter(job_id=job_id, finished=False)
-    if not lost_now.update(finished=True, finished_at=now):
-        return  # Its last task came in, or another sweep finished it.
-
-    def record_lost(result: dict[str, Any], job: LongRunningJob) -> dict[str, Any]:
-        missing = max(job.progress_target - job.progress_current, 0)
-        result["lost"] = missing
-        failed = False
-        for _ in range(missing):
-            failed = record_item_error(
-                result,
-                f"{missing} uploads were not processed: their task was lost",
-                job.progress_target,
-            )
-        return {"failed": failed} if missing else {}
-
-    update_job_result(job_id, record_lost)
+    lost_now = _import_jobs().filter(
+        job_id=job_id, finished=False, progress_current__lt=F("progress_target")
+    )
+    with transaction.atomic():
+        if not lost_now.update(finished=True, finished_at=now):
+            return
+        update_job_result(job_id, _record_lost)
+        on_import_finished(job_id, user_id)
     logger.warning("job %s: finished as lost, some uploads were not processed", job_id)
-    on_import_finished(job_id, user_id)
+
+
+def _is_lock_conflict(error: Exception) -> bool:
+    if not isinstance(error, OperationalError):
+        return False
+    cause = error.__cause__
+    sqlstate = getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", None)
+    return sqlstate in LOCK_CONFLICT_SQLSTATES or "locked" in str(error)
+
+
+@dataclass
+class _FinishFailure:
+    now: datetime
+    gave_up_for: int | None = None
+
+    def record(self, result: dict[str, Any], job: LongRunningJob) -> dict[str, Any]:
+        result["finish_failures"] = result.get("finish_failures", 0) + 1
+        since = result.setdefault("finish_failing_since", self.now.isoformat())
+        if self.now - datetime.fromisoformat(since) < FINISH_GIVE_UP_AFTER:
+            return {}
+        fields = _record_lost(result, job)
+        errors = result.setdefault("errors", [])
+        errors.append(FOLLOWUPS_NOT_REQUESTED)
+        result["errors"] = errors[-100:]
+        result.setdefault("error", FOLLOWUPS_NOT_REQUESTED)
+        if result.get("status") != "failed":
+            result["status"] = "partial_failure"
+        self.gave_up_for = job.started_by_id
+        return {**fields, "finished": True, "finished_at": self.now}
+
+
+def _attempt_finish(job_id: str, finish: Callable[[], object]) -> None:
+    try:
+        finish()
+    except Exception as error:
+        if _is_lock_conflict(error):
+            logger.warning("job %s: finishing waits for a lock: %s", job_id, error)
+            return
+        logger.exception("job %s: could not finish the upload import", job_id)
+        failure = _FinishFailure(timezone.now())
+        update_job_result(job_id, failure.record, unfinished_only=True)
+        if failure.gave_up_for is not None:
+            _request_followups_anyway(job_id, failure.gave_up_for)
+
+
+def _request_followups_anyway(job_id: str, user_id: int) -> None:
+    try:
+        on_import_finished(job_id, user_id)
+    except Exception:
+        logger.exception("job %s: finished without its upload follow-ups", job_id)
 
 
 def _lost_jobs(now: datetime) -> LongRunningJobQuerySet:
@@ -195,10 +263,20 @@ def _lost_jobs(now: datetime) -> LongRunningJobQuerySet:
     )
 
 
+def _counted_jobs() -> LongRunningJobQuerySet:
+    return _import_jobs().filter(
+        sealed=True,
+        finished=False,
+        cancelled=False,
+        progress_current__gte=F("progress_target"),
+    )
+
+
 def sweep_upload_imports() -> None:
-    """Every minute: seal idle import jobs and finish lost ones."""
     now = timezone.now()
-    seal_upload_imports(_import_jobs().filter(last_file_at__lt=now - IDLE_SEAL))
+    _seal(_import_jobs().filter(last_file_at__lt=now - IDLE_SEAL))
+    for job_id in _counted_jobs().values_list("job_id", flat=True):
+        _attempt_finish(job_id, partial(finish_job_if_complete, job_id))
     lost = list(_lost_jobs(now).values_list("job_id", "started_by_id"))
     # Tasks still waiting may be these jobs', queued behind a scan.
     if not lost or tasks_are_waiting():
@@ -208,7 +286,7 @@ def sweep_upload_imports() -> None:
     held = held_job_ids()
     for job_id, user_id in lost:
         if job_id not in held:
-            _finish_lost(job_id, user_id)
+            _attempt_finish(job_id, partial(_finish_lost, job_id, user_id))
 
 
 def on_import_finished(job_id: UUID | str, user_id: int | None) -> None:
@@ -257,7 +335,7 @@ def _date(upload: UploadedPhoto) -> None:
 
 def _tags(upload: UploadedPhoto) -> None:
     caption, _created = PhotoCaption.objects.get_or_create(photo=upload.photo)
-    semantic.generate_photo_tags(caption, commit=True)
+    semantic.generate_photo_tags(caption)
 
 
 def _places(upload: UploadedPhoto) -> None:
@@ -309,6 +387,15 @@ def run_upload_steps(upload: UploadedPhoto) -> UploadOutcome:
     for stage, step in UPLOAD_STEPS:
         try:
             step(upload)
+        except render.UnreadableVideoError as error:
+            logger.warning(
+                "job %s: step %s failed for photo %s: %s",
+                upload.job_id,
+                stage,
+                upload.photo.pk,
+                error,
+            )
+            outcome.fail(stage, error)
         except Exception as error:
             logger.exception(
                 "job %s: step %s failed for photo %s",
@@ -341,8 +428,12 @@ def record_upload(job_id: str, outcome: UploadOutcome) -> None:
             result["failed_files"] = failed_files[-FAILED_FILES_KEPT:]
         return fields
 
-    if update_job_result(job_id, add) is None:
-        return
+    with transaction.atomic():
+        counted_now = first_count(
+            job_id, item_key("upload", outcome.photo_id, outcome.path)
+        )
+        if counted_now and update_job_result(job_id, add) is None:
+            return
     finish_job_if_complete(job_id)
 
 
@@ -350,7 +441,7 @@ def import_uploaded_photo(
     photo_id: str,
     path: str,
     job_id: str,
-    device_time: CaptureTime | None = None,
+    device_time: tuple[datetime, int | None] | None = None,
     album_id: int | None = None,
 ) -> None:
     """Process one upload whose photo row exists, then count it on ``job_id``.
@@ -363,5 +454,6 @@ def import_uploaded_photo(
         logger.info("job %s: photo %s is gone, nothing to import", job_id, photo_id)
         record_upload(job_id, UploadOutcome(str(photo_id), path))
         return
-    upload = UploadedPhoto(photo, path, job_id, device_time, album_id)
+    taken = CaptureTime(*device_time) if device_time else None
+    upload = UploadedPhoto(photo, path, job_id, taken, album_id)
     record_upload(job_id, run_upload_steps(upload))

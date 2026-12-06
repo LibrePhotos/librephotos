@@ -112,6 +112,49 @@ describe("MediaDisplay video source", () => {
   });
 });
 
+describe("MediaDisplay telling when its photo is on screen", () => {
+  async function renderPhoto(onSettled: () => void, isMainContent = true) {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () =>
+      root.render(
+        <MediaDisplay
+          id="abc"
+          image_hash="abc"
+          isMainContent={isMainContent}
+          type="photo"
+          faceLocation={null}
+          handleDragStart={() => {}}
+          onSettled={onSettled}
+        />
+      )
+    );
+    return { image: defined(container.querySelector("img")), unmount: () => act(async () => root.unmount()) };
+  }
+
+  it.each(["load", "error"])("says so on its %s", async event => {
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(false);
+    const onSettled = vi.fn<() => void>();
+    const { image, unmount } = await renderPhoto(onSettled);
+    expect(onSettled).not.toHaveBeenCalled();
+
+    await act(async () => image.dispatchEvent(new Event(event)));
+    expect(onSettled).toHaveBeenCalledOnce();
+    await unmount();
+  });
+
+  it("says so at once for a photo that has already loaded, but not for a neighbour", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    const shown = vi.fn<() => void>();
+    const neighbour = vi.fn<() => void>();
+    const photos = [await renderPhoto(shown), await renderPhoto(neighbour, false)];
+
+    expect(shown).toHaveBeenCalledOnce();
+    expect(neighbour).not.toHaveBeenCalled();
+    for (const { unmount } of photos) await unmount();
+  });
+});
+
 describe("MediaDisplay video size", () => {
   it("fills its box between the lightbox's bars", async () => {
     const props = await renderVideo({ video_playback_type: null });

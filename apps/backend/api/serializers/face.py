@@ -304,6 +304,15 @@ class RestoreFaceLabelsRequest(serializers.Serializer[None]):
     """POST /api/restore-face-labels/: the ``previous`` of a labelling to undo."""
 
     faces = FaceLabels(many=True)
+    labelled_as = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        help_text=(
+            "The person the labelling gave the faces, null for no one. A face with "
+            "another person by now was labelled again and is left alone. Without it "
+            "every face is put back"
+        ),
+    )
 
 
 class RestoreFacesResponse(serializers.Serializer[None]):
@@ -311,7 +320,10 @@ class RestoreFacesResponse(serializers.Serializer[None]):
 
     restored_ids = serializers.ListField(
         child=serializers.IntegerField(),
-        help_text="The faces restored; a face the requester does not own is skipped",
+        help_text=(
+            "The faces restored; a face the requester does not own, or labelled "
+            "again since, is skipped"
+        ),
     )
     write_error = serializers.CharField(
         allow_null=True,
@@ -339,6 +351,15 @@ class AddFaceRequest(serializers.Serializer[None]):
             "with its own box and encoding (#1117). No face in the box is a 400 "
             "with code no_face_in_box; send the box again without fit to keep "
             "it as drawn. With the face service off or failing, the box is kept"
+        ),
+    )
+    thumbnail_revision = serializers.IntegerField(
+        required=False,
+        min_value=0,
+        help_text=(
+            "The photo's thumbnail_revision when the box was drawn. A photo turned, "
+            "edited or replaced since is a 409 with code picture_changed; left out, "
+            "the box is taken as drawn on the picture as it is now"
         ),
     )
 

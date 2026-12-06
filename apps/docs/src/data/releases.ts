@@ -88,7 +88,3 @@ export function sinceState(version: string, index: SinceIndex): SinceState {
   }
   return { released: false, version, latest: index.latest };
 }
-
-export function sinceLabel(state: SinceState): string {
-  return state.released ? `New in ${state.version}` : `Not released yet (comes after ${state.latest})`;
-}

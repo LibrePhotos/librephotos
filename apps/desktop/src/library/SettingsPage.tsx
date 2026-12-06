@@ -1,16 +1,17 @@
-import { IconRefresh } from "@tabler/icons-react";
-import { retryRejectedEdits, useEditSyncCounts } from "../edits/serverSync";
+import { IconRefresh, IconTrash } from "@tabler/icons-react";
+import { discardStuckEdits, retryRejectedEdits, useEditSyncCounts, useStuckEdits } from "../edits/serverSync";
 import { TARGET_LABEL, useAppSettings, type MetadataTarget } from "../edits/settings";
 import { errorText } from "../lib/infoCache";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Display";
 import { PageHeader } from "../ui/PageHeader";
 import { Switch } from "../ui/Toggles";
+import { AboutCard } from "./AboutCard";
 import "../chrome/edit/Edit.css";
 
 const TARGET_HELP: Record<MetadataTarget, string> = {
   sidecar:
-    "A small .xmp file next to the picture holds the rating, caption, keywords and date. The picture itself is never changed, and LibrePhotos, digiKam, darktable and Lightroom read the same file.",
+    "A small .xmp file next to the picture holds the rating, caption, keywords and date. The picture itself is never changed. LibrePhotos, digiKam and darktable read the same file, and a Lightroom sidecar that is already there is updated.",
   file: "Written into the picture itself, without re-compressing it. Only JPEG files can be changed this way; for other formats saving is refused. A sidecar the picture already has is updated too, since apps read it first. A changed file counts as a new file for backups.",
   app: "Kept only in this app's database. Files and other apps never see these changes.",
 };
@@ -20,7 +21,9 @@ const TARGETS: MetadataTarget[] = ["sidecar", "file", "app"];
 export function SettingsPage({ notify }: { notify(text: string, tone?: "error"): void }) {
   const [settings, save] = useAppSettings();
   const counts = useEditSyncCounts();
-  const waiting = counts.pending + counts.inflight + counts.failed;
+  const { refused, gaveUp, parked } = useStuckEdits();
+  const waiting = counts.pending + counts.inflight + counts.failed - gaveUp;
+  const stuck = refused + gaveUp + parked;
   const set = (patch: Parameters<typeof save>[0]) =>
     save(patch).catch((err: unknown) => notify(`Couldn't save the setting: ${errorText(err)}`, "error"));
   return (
@@ -63,34 +66,56 @@ export function SettingsPage({ notify }: { notify(text: string, tone?: "error"):
           title="Changes for the server"
           description="Edits of pictures that are also on your LibrePhotos server go there too. Without a connection they wait here and are sent when the server can be reached."
           actions={
-            counts.rejected + counts.failed > 0 ? (
-              <Button
-                variant="light"
-                size="compact"
-                leftIcon={IconRefresh}
-                onClick={() =>
-                  void retryRejectedEdits().then(
-                    n => notify(`Trying ${n} ${n === 1 ? "change" : "changes"} again`),
-                    (err: unknown) => notify(errorText(err), "error"),
-                  )
-                }
-              >
-                Try again
-              </Button>
+            stuck > 0 ? (
+              <>
+                {refused + gaveUp > 0 && (
+                  <Button
+                    variant="light"
+                    size="compact"
+                    leftIcon={IconRefresh}
+                    onClick={() =>
+                      void retryRejectedEdits().then(
+                        n => notify(`Trying ${n} ${n === 1 ? "change" : "changes"} again`),
+                        (err: unknown) => notify(errorText(err), "error"),
+                      )
+                    }
+                  >
+                    Try again
+                  </Button>
+                )}
+                <Button
+                  variant="light"
+                  size="compact"
+                  leftIcon={IconTrash}
+                  data-testid="discard-stuck-edits"
+                  onClick={() =>
+                    void discardStuckEdits().then(
+                      n => notify(`Discarded ${n} ${n === 1 ? "change" : "changes"}`),
+                      (err: unknown) => notify(errorText(err), "error"),
+                    )
+                  }
+                >
+                  Discard
+                </Button>
+              </>
             ) : undefined
           }
         >
           <p className="section-text" data-testid="edit-outbox">
-            {waiting === 0 && counts.rejected === 0
+            {waiting === 0 && stuck === 0
               ? "Everything is sent."
               : [
                   waiting > 0 && `${waiting} ${waiting === 1 ? "change waits" : "changes wait"} for the server`,
-                  counts.rejected > 0 && `${counts.rejected} refused by the server`,
+                  refused > 0 && `${refused} refused by the server`,
+                  gaveUp > 0 && `${gaveUp} failed on the server again and again`,
+                  parked > 0 &&
+                    `${parked} from before the update ${parked === 1 ? "was" : "were"} made with another account and ${parked === 1 ? "is" : "are"} not sent`,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
           </p>
         </Card>
+        <AboutCard />
       </div>
     </div>
   );

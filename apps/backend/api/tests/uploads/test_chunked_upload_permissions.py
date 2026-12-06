@@ -340,4 +340,6 @@ class ErrorHelperTest(TestCase):
             validate_scan_directory(user)
 
         self.assertEqual(400, ctx.exception.status_code)
-        self.assertIn("No scan directory configured", ctx.exception.data["detail"])
+        self.assertIn(
+            "No folder with your photos is set up yet", ctx.exception.data["detail"]
+        )

@@ -184,6 +184,14 @@ class DaySerializer(DayFieldsSerializer):
 
 class DayListSerializer(serializers.Serializer[None]):
     results = DaySerializer(many=True)
+    snapshot_at = serializers.DateTimeField(
+        required=False,
+        help_text=(
+            "With in_trashcan: the database's time just before the days were read. "
+            "A select-all Delete permanently sends it as trashed_before, so a photo "
+            "trashed after it is left alone."
+        ),
+    )
 
 
 class DayPhotosSerializer(serializers.Serializer[None]):

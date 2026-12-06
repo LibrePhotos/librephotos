@@ -64,11 +64,7 @@ class MetadataApiTestCase(TestCase):
     def search(self, term):
         response = self.client.get("/api/photos/searchlist/", {"search": term})
         self.assertEqual(response.status_code, 200)
-        return [
-            item["image_hash"]
-            for group in response.json()["results"]
-            for item in group["items"]
-        ]
+        return [item["image_hash"] for item in response.json()["results"]]
 
 
 class RatingTest(MetadataApiTestCase):
@@ -402,6 +398,38 @@ class PhotoEditPathsTest(MetadataApiTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Photo.objects.get(pk=self.photo.pk).rating, 2)
 
+    def test_reverting_to_a_rating_a_scan_stored(self):
+        for stored in (-1, 99, 0, 5):
+            with self.subTest(stored=stored):
+                Photo.objects.filter(pk=self.photo.pk).update(rating=stored)
+                self.patch_metadata({"rating": 3})
+                latest = MetadataEdit.objects.filter(
+                    photo=self.photo, field_name="rating"
+                ).first()
+                assert latest is not None
+
+                with patch("api.metadata.jobs.enqueue_task"):
+                    response = self.client.post(f"{self.url}revert/{latest.id}/")
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(Photo.objects.get(pk=self.photo.pk).rating, stored)
+
+    def test_a_recorded_rating_that_is_no_integer_is_refused(self):
+        for recorded in (True, 2.5, "3", [3], 2**31, -(2**31) - 1):
+            with self.subTest(recorded=recorded):
+                edit = MetadataEdit.objects.create(
+                    photo=self.photo,
+                    user=self.user,
+                    field_name="rating",
+                    old_value=recorded,
+                    new_value=2,
+                )
+
+                response = self.client.post(f"{self.url}revert/{edit.id}/")
+
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(Photo.objects.get(pk=self.photo.pk).rating, 0)
+
     def test_an_edit_of_a_dropped_field_cannot_be_reverted(self):
         legacy = MetadataEdit.objects.create(
             photo=self.photo,
@@ -708,6 +736,7 @@ EDIT_CALLS = {
         "api.metadata.edits",
         "api.models.photo_metadata",
     },
+    "replace_user_caption": {"api.metadata.edits", "api.models.photo_caption"},
     "sync_tags_from_keywords": {"api.metadata.edits"},
     "queue_rating_write": {"api.metadata.edits"},
     "queue_field_write": {"api.metadata.edits"},

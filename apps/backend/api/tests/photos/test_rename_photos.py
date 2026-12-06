@@ -108,7 +108,14 @@ class RenamePhotosTest(LibraryTestCase):
         result = renames.rename_photos(photos, PATTERN)
 
         self.assertEqual(
-            {"renamed": 2, "unchanged": 0, "undated": 1, "refused": 0, "failed": 0},
+            {
+                "renamed": 2,
+                "unchanged": 0,
+                "undated": 1,
+                "refused": 0,
+                "failed": 0,
+                "busy": 0,
+            },
             result.as_dict(),
         )
         self.assertCountEqual(
@@ -132,7 +139,14 @@ class RenamePhotosTest(LibraryTestCase):
         with patch("api.photos.renames.rename_photo_files", side_effect=fail_july):
             result = renames.rename_photos([unchanged, refused, failing], PATTERN)
         self.assertEqual(
-            {"renamed": 0, "unchanged": 1, "undated": 0, "refused": 1, "failed": 1},
+            {
+                "renamed": 0,
+                "unchanged": 1,
+                "undated": 0,
+                "refused": 1,
+                "failed": 1,
+                "busy": 0,
+            },
             result.as_dict(),
         )
         self.assertIn("IMG_4.jpg", os.listdir(self.source))

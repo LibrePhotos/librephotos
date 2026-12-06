@@ -1,11 +1,21 @@
+import os
+import shutil
+import tempfile
 from unittest.mock import patch
 
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from api.models.file import File
 from api.models.long_running_job import LongRunningJob
-from api.tests.utils import create_test_photos, create_test_user
+from api.photos.zip_downloads import FILES_NOT_FOUND
+from api.tests.utils import (
+    create_test_file,
+    create_test_photo,
+    create_test_photos,
+    create_test_user,
+)
 
 
 class PhotoListWithoutTimestampTest(TestCase):
@@ -56,6 +66,17 @@ class ZipJobStatusTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "SUCCESS")
 
+    def test_a_success_says_how_many_files_the_archive_holds(self):
+        self.job.complete(result={"files_included": 2, "files_total": 3})
+        body = self._poll().json()
+        self.assertEqual((body["files_included"], body["files_total"]), (2, 3))
+
+    def test_a_job_that_found_no_file_says_so(self):
+        self.job.fail(error="gone", details={"reason": FILES_NOT_FOUND})
+        body = self._poll().json()
+        self.assertEqual(body["status"], "FAILURE")
+        self.assertTrue(body["files_not_found"])
+
     def test_a_failed_job_is_a_failure(self):
         self.job.fail(error=OSError("No space left on device"))
         response = self._poll()
@@ -63,10 +84,93 @@ class ZipJobStatusTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "FAILURE")
         self.assertIn("No space left", response.json()["result"]["error"])
+        self.assertFalse(response.json()["files_not_found"])
 
     def test_a_cancelled_job_is_a_failure(self):
         self.job.cancel()
         self.assertEqual(self._poll().json()["status"], "FAILURE")
+
+
+class SinglePhotoDownloadTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = create_test_user()
+        self.client.force_authenticate(user=self.user)
+        self.folder = tempfile.mkdtemp(prefix="lp-single-")
+        self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+        job_patcher = patch(
+            "api.views.zip_downloads.create_download_job", return_value="job"
+        )
+        self.create_job = job_patcher.start()
+        self.addCleanup(job_patcher.stop)
+        self.photo = create_test_photo(owner=self.user)
+        self.main = self._file("IMG_1.jpg", b"main")
+        self.photo.main_file = self.main
+        self.photo.save()
+        self.photo.files.add(self.main)
+
+    def _file(self, name, content, kind=File.IMAGE):
+        file_obj = create_test_file(os.path.join(self.folder, name), self.user, content)
+        file_obj.type = kind
+        file_obj.save()
+        return file_obj
+
+    def _download(self, **data):
+        body = {"image_hashes": [self.photo.image_hash], "allow_single_file": True}
+        return self.client.post(
+            "/api/photos/download", data={**body, **data}, format="json"
+        )
+
+    def _assert_archive(self, response):
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["file"])
+        self.assertEqual(response.json()["job_id"], "job")
+
+    def test_one_photo_with_one_file_is_that_file(self):
+        response = self._download()
+        self.assertEqual(
+            response.json(),
+            {
+                "job_id": None,
+                "url": None,
+                "file": {
+                    "image_hash": self.photo.image_hash,
+                    "name": "IMG_1.jpg",
+                    "video": False,
+                },
+            },
+        )
+        self.create_job.assert_not_called()
+
+    def test_a_client_that_does_not_ask_gets_the_archive(self):
+        self._assert_archive(self._download(allow_single_file=False))
+
+    def test_two_photos_stay_an_archive(self):
+        other = create_test_photo(owner=self.user)
+        hashes = [self.photo.image_hash, other.image_hash]
+        self._assert_archive(self._download(image_hashes=hashes))
+
+    def test_a_raw_next_to_its_jpeg_stays_an_archive(self):
+        self.photo.files.add(self._file("IMG_1.CR2", b"raw", File.RAW_FILE))
+        self._assert_archive(self._download())
+
+    def test_the_video_of_a_live_photo_stays_in_an_archive(self):
+        self.main.embedded_media.add(self._file("IMG_1.mov", b"clip", File.VIDEO))
+        self._assert_archive(self._download())
+
+    def test_a_sidecar_next_to_the_file_stays_in_an_archive(self):
+        with open(os.path.join(self.folder, "IMG_1.jpg.xmp"), "w") as handle:
+            handle.write("<x:xmpmeta/>")
+        self._assert_archive(self._download())
+
+    def test_a_missing_file_is_left_to_the_job_which_says_so(self):
+        os.remove(self.main.path)
+        self._assert_archive(self._download())
+
+    def test_someone_elses_photo_is_not_found(self):
+        self.photo.owner = create_test_user()
+        self.photo.save()
+        self.assertEqual(self._download().status_code, 404)
 
 
 class ZipFreeSpaceTest(TestCase):

@@ -4,8 +4,10 @@ import { useTranslation } from "react-i18next";
 import * as Clipboard from "expo-clipboard";
 import { endpoints, useApiClient, useUserSelfDetailsQuery } from "@librephotos/api-client";
 import { UserPickerSheet } from "@/components/UserPickerSheet";
+import { useDb } from "@/db/provider";
 import { serverAddress } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
+import { runSync } from "@/sync/run";
 import { useToastStore } from "@/stores/toasts";
 import { useTheme } from "@/theme";
 
@@ -27,6 +29,7 @@ export function ShareSheet({
   const { t } = useTranslation();
   const theme = useTheme();
   const client = useApiClient();
+  const db = useDb();
   const selfId = useAuthStore((s) => s.userId);
   const self = useUserSelfDetailsQuery(selfId ?? undefined);
   const pushToast = useToastStore((s) => s.push);
@@ -43,10 +46,15 @@ export function ShareSheet({
     }
   };
 
+  const setPublic = async (isPublic: boolean) => {
+    await endpoints.setPhotosPublic(client, imageHashes, isPublic);
+    if (selfId != null) void runSync(db, { userId: selfId, reason: "manual" });
+  };
+
   const makePublicAndCopy = async () => {
     onClose();
     try {
-      await endpoints.setPhotosPublic(client, imageHashes, true);
+      await setPublic(true);
       const username = self.data?.username;
       if (username) {
         await Clipboard.setStringAsync(`${serverAddress()}/public/${username}`);
@@ -62,7 +70,7 @@ export function ShareSheet({
   const revokePublic = async () => {
     onClose();
     try {
-      await endpoints.setPhotosPublic(client, imageHashes, false);
+      await setPublic(false);
       pushToast({ level: "info", message: t("sharing.shareSuccess") });
     } catch {
       pushToast({ level: "error", message: t("sharing.shareError") });

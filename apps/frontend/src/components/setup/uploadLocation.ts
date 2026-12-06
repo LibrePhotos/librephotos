@@ -3,7 +3,7 @@ const WEB_DEVICE = "web";
 
 function join(base: string, ...parts: string[]): string {
   const trimmed = base.replace(/[\\/]+$/, "");
-  const separator = trimmed.includes("\\") && !trimmed.includes("/") ? "\\" : "/";
+  const separator = base.includes("\\") && !trimmed.includes("/") ? "\\" : "/";
   return [trimmed, ...parts].join(separator);
 }
 

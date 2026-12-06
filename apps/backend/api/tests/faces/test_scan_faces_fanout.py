@@ -3,16 +3,21 @@ from unittest.mock import patch
 
 import requests
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from api.directory_watcher import processing_jobs
 from api.directory_watcher.processing_jobs import scan_faces
 from api.jobs import store, worker
 from api.jobs.queue import remove_queued_tasks
 from api.jobs.worker import run_task
-from api.models import LongRunningJob, QueuedTask
+from api.models import LongRunningJob, Photo, QueuedTask
 from api.models.task_queue import CANCELLED, HEAVY_QUEUE, QUEUED, QUEUES, WAITING
 from api.tests.queue_recorder import run_queued
 from api.tests.utils import create_test_photo, create_test_user
+
+
+def _read(photo):
+    Photo.objects.filter(pk=photo.pk).update(faces_scanned_at=timezone.now())
 
 
 @override_settings(FEATURE_FACE_DETECTION=True)
@@ -55,7 +60,9 @@ class ScanFacesFanOutTest(TestCase):
     def test_one_worker_scans_every_photo_once_in_listing_order(self):
         photos = self.photos(10)
 
-        with patch.object(processing_jobs, "extract_faces") as extract:
+        with patch.object(
+            processing_jobs, "extract_faces", side_effect=_read
+        ) as extract:
             scan_faces(self.user, self.job_id)
             run_queued()
 
@@ -102,7 +109,7 @@ class ScanFacesFanOutTest(TestCase):
         first = store.claim("w", QUEUES)
         store.fail(first, "the worker crashed three times")
 
-        with patch.object(processing_jobs, "extract_faces"):
+        with patch.object(processing_jobs, "extract_faces", side_effect=_read):
             run_queued()
 
         self.followups.assert_called_once()

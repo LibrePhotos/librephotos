@@ -63,7 +63,9 @@ def _directly_shared(viewer: User | AnonymousUser | None, ids: list[UUID]) -> se
 
 
 def redact_indirect_rows(
-    rows: list[MutableMapping[str, object]], viewer: User | AnonymousUser | None
+    rows: list[MutableMapping[str, object]],
+    viewer: User | AnonymousUser | None,
+    library: GrantLookup,
 ) -> None:
     """Redact, in place, the photo summaries of a "Shared with you" list that
     ``viewer`` reads only through an album (#464) or a shared person (#668).
@@ -75,7 +77,6 @@ def redact_indirect_rows(
     """
     ids = [UUID(str(row["id"])) for row in rows]
     plain = _directly_shared(viewer, ids)
-    library = GrantLookup(viewer)
     grants = indirect_grants(viewer, ids)
     for row, photo_id in zip(rows, ids, strict=True):
         owner = row.get("owner")

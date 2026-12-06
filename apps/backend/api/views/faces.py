@@ -3,6 +3,7 @@ import uuid
 from typing import Any
 
 import PIL.Image
+from django.db import transaction
 from django.db.models import (
     Case,
     CharField,
@@ -13,7 +14,7 @@ from django.db.models import (
     Value,
     When,
 )
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -35,6 +36,7 @@ from api.faces.drawn_faces import (
     find_face_in_box,
 )
 from api.faces.labels import (
+    PersonGoneError,
     RelabelResult,
     delete_faces,
     relabel_faces,
@@ -46,12 +48,14 @@ from api.faces.photo_faces import (
     overlaps_existing_face,
     save_detected_face,
 )
+from api.faces.picture import lock_picture, picture_of
 from api.faces.similarity import similarity_ranks
 from api.faces.twins import twin_faces
+from api.jobs.payload import Queueable
 from api.jobs.queue import JobStep
 from api.jobs.start import start_job, start_jobs
 from api.models import Face, LongRunningJob, Photo, User
-from api.models.face import face_photo_shown_q
+from api.models.face import FaceQuerySet, face_photo_shown_q
 from api.models.person import Person, get_or_create_person
 from api.models.thumbnail import Thumbnail
 from api.photos.library_files import in_library
@@ -122,7 +126,7 @@ class ScanFacesView(APIView):
         )
 
 
-def _face_scan_scope(user: User, scope: dict[str, Any]) -> dict[str, object]:
+def _face_scan_scope(user: User, scope: dict[str, Any]) -> dict[str, Queueable]:
     """``scan_faces``' ``path`` or ``photo_ids`` from a checked request body.
 
     A folder outside the user's library is a 400; photos none of which is
@@ -451,11 +455,11 @@ class SetFacePersonLabel(APIView):
         # ``not_updated`` (it carried the photo id and the face crop path of
         # someone else's photo).
         twin_ids = _twin_ids(user, data["face_ids"], person)
-        result = relabel_faces(
+        result = _relabel_as(
             user,
             Face.objects.owned_by(user).filter(pk__in=[*data["face_ids"], *twin_ids]),
             person,
-        )
+        )[1]
         updated = [FaceListSerializer(face).data for face in result.faces]
         not_updated: list[dict[str, object]] = []
         return Response(
@@ -478,6 +482,17 @@ class SetFacePersonLabel(APIView):
                 ],
             }
         )
+
+
+def _relabel_as(
+    user: User, faces: FaceQuerySet, person: Person | None
+) -> tuple[Person | None, RelabelResult]:
+    try:
+        return person, relabel_faces(user, faces, person)
+    except PersonGoneError:
+        assert person is not None
+        again = get_or_create_person(name=person.name, owner=user, kind=person.kind)
+        return again, relabel_faces(user, faces, again)
 
 
 def _twin_ids(user: User, face_ids: list[int], person: Person | None) -> list[int]:
@@ -524,7 +539,16 @@ class AddFaceView(APIView):
     # A box smaller than this in big-thumbnail pixels is a stray drag, not a face.
     MIN_SIDE_PIXELS = 12
 
-    @extend_schema(request=AddFaceRequest, responses={201: AddFaceResponse})
+    @extend_schema(
+        request=AddFaceRequest,
+        responses={
+            201: AddFaceResponse,
+            409: OpenApiResponse(
+                description="picture_changed: the photo was turned, edited or replaced"
+                " since the box was drawn; conflict: there is a face there already"
+            ),
+        },
+    )
     def post(self, request: Request, format: str | None = None) -> Response:
         user = request_user(request)
         data = parse_body(request, AddFaceRequest)
@@ -547,6 +571,10 @@ class AddFaceView(APIView):
         if photo is None:
             raise NotFound("photo not found")
 
+        picture = picture_of(photo) if hasattr(photo, "thumbnail") else None
+        displayed = data.get("thumbnail_revision")
+        if displayed is not None and (picture is None or picture.revision != displayed):
+            raise _picture_changed()
         thumbnail_path = self._thumbnail_path(photo)
         if thumbnail_path is None:
             raise self._error(
@@ -575,9 +603,17 @@ class AddFaceView(APIView):
                 box = found.box
             top, right, bottom, left = box
 
+            detected = DetectedFace(
+                big_thumbnail.crop((left, top, right, bottom)),
+                box,
+                found.encoding if found is not None else None,
+            )
+        with transaction.atomic():
+            if picture is None or not lock_picture(picture):
+                raise _picture_changed()
             # A face from a later video frame is in another picture (#2761).
-            existing = photo.faces.filter(
-                deleted=False, video_time__isnull=True
+            existing = Face.objects.filter(
+                photo=photo, deleted=False, video_time__isnull=True
             ).values_list(
                 "location_top", "location_right", "location_bottom", "location_left"
             )
@@ -586,16 +622,12 @@ class AddFaceView(APIView):
                     "there is already a face here; label that one "
                     "instead of adding a second face over it"
                 )
-
-            face_image = big_thumbnail.crop((left, top, right, bottom))
             person = get_or_create_person(
                 name=person_name, owner=user, kind=Person.KIND_USER
             )
             face = save_detected_face(
                 photo,
-                DetectedFace(
-                    face_image, box, found.encoding if found is not None else None
-                ),
+                detected,
                 f"{photo.image_hash}_manual_{uuid.uuid4().hex[:8]}.jpg",
                 None,
                 None,
@@ -607,7 +639,9 @@ class AddFaceView(APIView):
         # A labelling like any other (relabel_faces): the person's count and
         # cover, the photo's search captions, the face tags written back, and
         # the follow-ups' clustering held back (#2738).
-        result = relabel_faces(user, Face.objects.filter(pk=face.pk), person)
+        labelled, result = _relabel_as(user, Face.objects.filter(pk=face.pk), person)
+        if labelled is None or not result.faces:
+            raise _picture_changed()
 
         return Response(
             {
@@ -617,8 +651,8 @@ class AddFaceView(APIView):
                 "face": {
                     "face_id": face.id,
                     "face_url": face.image.url,
-                    "person": person.id,
-                    "person_name": person.name,
+                    "person": labelled.id,
+                    "person_name": labelled.name,
                     "location": {
                         "top": top,
                         "right": right,
@@ -687,6 +721,14 @@ class AddFaceView(APIView):
             )
 
         return (top, right, bottom, left), None
+
+
+def _picture_changed() -> Conflict:
+    return Conflict(
+        "the picture changed while the face was being added; "
+        "look at it again and draw the box once more",
+        code="picture_changed",
+    )
 
 
 def _face_in_drawn_box(
@@ -802,4 +844,7 @@ class RestoreFaceLabels(APIView):
     def post(self, request: Request, format: str | None = None) -> Response:
         user = request_user(request)
         data = parse_body(request, RestoreFaceLabelsRequest)
-        return _restored(restore_labels(user, data["faces"]))
+        still_labelled = {data["labelled_as"]} if "labelled_as" in data else None
+        return _restored(
+            restore_labels(user, data["faces"], still_labelled=still_labelled)
+        )

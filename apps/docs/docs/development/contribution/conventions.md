@@ -1,10 +1,10 @@
 ---
 title: "Conventions"
-description: "Two rules every pull request follows: no comments in new code, and every change reflected in the docs. How the conventions check enforces them and how to run it."
+description: "Three rules every pull request follows: no comments in new code, every change reflected in the docs, and every change to stateful code formally verified. How the conventions check enforces them and how to run it."
 sidebar_position: 5
 ---
 
-Two rules hold for every pull request, in every app. The `conventions` workflow (`.github/workflows/conventions.yml`) checks both on every pull request, whatever paths it touches, with `scripts/check-conventions.mjs`.
+Three rules hold for every pull request, in every app. The `conventions` workflow (`.github/workflows/conventions.yml`) checks them on every pull request, whatever paths it touches, with `scripts/check-conventions.mjs`.
 
 ## No comments in new code
 
@@ -36,6 +36,7 @@ These pass, because they are not explanations:
 - a Python encoding declaration (`# -*- coding: utf-8 -*-`) on the first two lines;
 - the `# raw-create: <reason>` marker on a test's raw `Model.objects.create`, which `api/tests/infra/test_test_data_factories.py` reads;
 - parser directives (`# syntax=`, `# escape=`, `# check=`) at the top of a Dockerfile;
+- the version comment of a GitHub Action pinned by commit SHA (`uses: docker/login-action@<40 hex digits> # v4.8.0`), which Renovate reads to know which release the SHA is and updates together with it;
 - generated and vendored files: lockfiles, anything under a `migrations/` folder (Django and Drizzle, with their JSON), `*.gen.*` files such as `routeTree.gen.ts`, `apps/backend/openapi.json`, `apps/backend/vulture_whitelist.py` (printed by `check_dead_code.py --make-whitelist`), Tauri's `src-tauri/gen/`, `node_modules`, the vendored `apps/backend/chunked_upload/`, snapshots and minified files.
 
 The allow-list lives in `scripts/conventions/comments.mjs` (`GENERATED_PATHS`, `ALLOWED_COMMENTS`) and every entry has a test in `scripts/check-conventions.test.mjs`.
@@ -61,6 +62,10 @@ A pull request needs no docs change when everything it changes in those folders 
 
 Files outside those folders, such as `scripts/`, `tools/`, `plans/` or the root manifests, do not need docs either.
 
+## Every change to stateful code is formally verified
+
+A pull request that changes stateful code, the paths listed in `verification/stateful-paths.json`, also changes something under `verification/`: the TLA+ model of the steps it changes and its recorded result in `verification/expectations.json`. The same exemptions as for the docs apply (tests, CI, lockfiles, translations, Markdown and version-only bumps). [Formal verification](./formal-verification.md) explains the models, the scope and how to run the model checker.
+
 ## Running the check
 
 From the repository root, with Node 24, `typescript` installed in a `node_modules` (the root workspace is enough: `npm ci --workspace packages/api-client --ignore-scripts`) and Python 3.12 or newer on `PATH` (or named in `PYTHON`):
@@ -70,4 +75,4 @@ node scripts/check-conventions.mjs
 node --test scripts/check-conventions.test.mjs
 ```
 
-It compares the working tree, untracked files included, with the merge base of `origin/dev`. `--base <rev>` picks another base (CI passes the pull request's base commit), `--head <rev>` checks a commit instead of the working tree, `--only comments` or `--only docs` runs one rule, and `--json` prints the findings as JSON. Each comment is reported as `path:line` with its text; the docs rule lists the source files that changed without a docs change.
+It compares the working tree, untracked files included, with the merge base of `origin/dev`. `--base <rev>` picks another base (CI passes the pull request's base commit), `--head <rev>` checks a commit instead of the working tree, `--only comments`, `--only docs` or `--only verification` runs one rule, and `--json` prints the findings as JSON. Each comment is reported as `path:line` with its text; the docs rule lists the source files that changed without a docs change, and the verification rule the stateful files that changed without a change under `verification/`.

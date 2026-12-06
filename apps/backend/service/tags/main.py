@@ -7,7 +7,9 @@ run (``/generate-tags`` with ``with_embedding``), re-embeds photos in batches
 search query into an embedding (``/query-embeddings``).
 """
 
+import functools
 import os
+import threading
 
 import numpy as np
 from openclip.openclip import (
@@ -17,13 +19,22 @@ from openclip.openclip import (
     OpenCLIP,
 )
 
-from service._common import create_app, json_fields, logger, serve_forever
+from service._common import (
+    BackgroundLoad,
+    create_app,
+    json_fields,
+    logger,
+    serve_forever,
+)
 from service._web import ResponseReturnValue
 
 MAX_TAGS = DEFAULT_MAX_TAGS
 MIN_PROBABILITY = DEFAULT_MIN_PROBABILITY
 
 tagger_instances: dict[str, OpenCLIP] = {}
+query_encoders: dict[str, OpenCLIP] = {}
+query_encoder_lock = threading.Lock()
+QUERY_CACHE_SIZE = 256
 log = logger("tags")
 
 
@@ -31,7 +42,21 @@ def unload_tagger() -> None:
     tagger_instances.clear()
 
 
-app = create_app("tags", unload=unload_tagger, is_loaded=lambda: bool(tagger_instances))
+def build_tag_embeddings() -> None:
+    OpenCLIP().build_tag_embeddings()
+
+
+tag_embeddings_build = BackgroundLoad(build_tag_embeddings, log)
+TAG_EMBEDDINGS_LOADING = (
+    "The Things model is still building its tag embeddings (first run only)"
+)
+
+app = create_app(
+    "tags",
+    unload=unload_tagger,
+    is_loaded=lambda: bool(tagger_instances),
+    loading=tag_embeddings_build.running,
+)
 
 
 def parse_tag_request() -> tuple[object, object, bool]:
@@ -52,6 +77,15 @@ def get_tagger() -> OpenCLIP:
     return tagger_instances[MODEL_NAME]
 
 
+def tag_embeddings_ready(tagger: OpenCLIP) -> bool:
+    if tagger.is_loaded:
+        return True
+    if not tag_embeddings_build.running() and tagger.load_cached():
+        return True
+    tag_embeddings_build.start()
+    return False
+
+
 @app.route("/generate-tags", methods=["POST"])
 def generate_tags() -> ResponseReturnValue:
     image_path, tagging_model, with_embedding = parse_tag_request()
@@ -67,6 +101,8 @@ def generate_tags() -> ResponseReturnValue:
         return {"error": "Image not found"}, 400
 
     tagger = get_tagger()
+    if not tag_embeddings_ready(tagger):
+        return {"error": TAG_EMBEDDINGS_LOADING, "code": "loading"}, 503
     try:
         return {
             "tags": tagger.predict(
@@ -90,6 +126,7 @@ def image_embeddings() -> ResponseReturnValue:
     cannot be read. The tags come from the same image-tower run."""
     imgs, with_tags = json_fields("imgs", with_tags=False)
     tagger = get_tagger()
+    with_tags = bool(with_tags) and tag_embeddings_ready(tagger)
     embeddings = tagger.embed_images_raw(imgs)
     body: dict[str, object] = {
         "imgs_emb": [None if e is None else e.tolist() for e in embeddings],
@@ -107,15 +144,35 @@ def image_embeddings() -> ResponseReturnValue:
     return body, 200
 
 
+def get_query_encoder() -> OpenCLIP:
+    with query_encoder_lock:
+        if MODEL_NAME not in query_encoders:
+            query_encoders[MODEL_NAME] = OpenCLIP()
+        return query_encoders[MODEL_NAME]
+
+
+@functools.lru_cache(maxsize=QUERY_CACHE_SIZE)
+def query_embedding(query: str) -> tuple[tuple[float, ...], float]:
+    embedding = get_query_encoder().embed_query(query)
+    return tuple(embedding.tolist()), float(np.linalg.norm(embedding))
+
+
 @app.route("/query-embeddings", methods=["POST"])
 def query_embeddings() -> ResponseReturnValue:
-    """``{"query"}`` -> ``{"emb", "magnitude"}``, the raw text embedding."""
     (query,) = json_fields("query")
-    embedding = get_tagger().embed_text_raw(str(query))
-    return {"emb": embedding.tolist(), "magnitude": float(np.linalg.norm(embedding))}
+    embedding, magnitude = query_embedding(str(query))
+    return {"emb": list(embedding), "magnitude": magnitude}
+
+
+def warm_up_queries() -> None:
+    try:
+        get_query_encoder().embed_query("photo")
+    except Exception as error:
+        log.warning("tags: the text tower is not loaded yet: %s", error)
 
 
 def serve() -> None:
+    warm_up_queries()
     serve_forever(app, "tags")
 
 

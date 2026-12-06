@@ -56,6 +56,9 @@ const stubs = vi.hoisted(() => ({
   ] as unknown[],
 }));
 
+vi.mock("../../../components/preparation/LibraryEmptyState", async () => ({
+  LibraryEmptyState: (await import("../../../components/common/EmptyState")).EmptyState,
+}));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: (path: string) => {
     const route: RouteStub = options => {

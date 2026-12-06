@@ -1,29 +1,24 @@
 import { useDisclosure } from "@mantine/hooks";
-import { useOptionalUpload } from "./UploadContext";
 import type { UploadStatus } from "./uploadQueueState";
+import { isRunning, uploadQueueStore, useQueueState, type QueueStore } from "./uploadQueueStore";
 
 const UNFINISHED: ReadonlySet<UploadStatus> = new Set(["pending", "hashing", "uploading"]);
 
-/**
- * Logging out mid-upload would silently drop the queue (the provider
- * unmounts), so `requestLogout` asks first while an upload runs. Spread
- * `modalProps` on a `LogoutWhileUploadingModal` rendered outside the menu.
- */
-export function useLogoutGuard(logout: () => void) {
-  const upload = useOptionalUpload();
+export function useLogoutGuard(logout: () => void, store: QueueStore = uploadQueueStore) {
+  const queue = useQueueState(store);
   const [opened, { open, close }] = useDisclosure(false);
 
   const requestLogout = () => {
-    if (upload?.isUploading) open();
+    if (isRunning(store.get())) open();
     else logout();
   };
 
   const onConfirm = () => {
     close();
-    upload?.cancel();
+    store.dispatch({ type: "cancel" });
     logout();
   };
 
-  const unfinished = upload?.items.filter(item => UNFINISHED.has(item.status)).length ?? 0;
+  const unfinished = queue.items.filter(item => UNFINISHED.has(item.status)).length;
   return { requestLogout, modalProps: { opened, onClose: close, onConfirm, unfinished } };
 }

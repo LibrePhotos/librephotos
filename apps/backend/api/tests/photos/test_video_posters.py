@@ -23,6 +23,8 @@ from api.models.long_running_job import JobCancelledError
 from api.runtime.features import forget_site_switches
 from api.serializers.photos import PhotoSummarySerializer, with_photo_summary_relations
 from api.serializers.simple import PhotoSimpleSerializer, has_video_poster
+from api.tests.photos.staged_writer import placeholder_writer
+from api.tests.photos.static_thumbnails import fake_clip
 from api.tests.utils import create_test_job, create_test_photo, create_test_user
 from api.thumbnails import posters, render
 
@@ -141,21 +143,25 @@ class PosterFlagTest(TestCase):
     def setUp(self):
         self.user = create_test_user()
 
+    def _loaded(self, photo):
+        return with_photo_summary_relations(Photo.objects.filter(pk=photo.pk)).get()
+
     def _summary(self, photo):
-        loaded = with_photo_summary_relations(Photo.objects.filter(pk=photo.pk)).get()
-        return PhotoSummarySerializer(loaded).data
+        return PhotoSummarySerializer(self._loaded(photo)).data
 
     def test_a_video_with_a_poster_says_so(self):
         video = create_test_photo(owner=self.user, video=True)
         Thumbnail.objects.filter(photo=video).update(video_poster=True)
         video = Photo.objects.get(pk=video.pk)
         self.assertTrue(self._summary(video)["video_poster"])
-        self.assertTrue(PhotoSimpleSerializer(video).data["video_poster"])
+        self.assertTrue(PhotoSimpleSerializer(self._loaded(video)).data["video_poster"])
 
     def test_a_video_scanned_before_has_none_yet(self):
         video = create_test_photo(owner=self.user, video=True)
         self.assertFalse(self._summary(video)["video_poster"])
-        self.assertFalse(PhotoSimpleSerializer(video).data["video_poster"])
+        self.assertFalse(
+            PhotoSimpleSerializer(self._loaded(video)).data["video_poster"]
+        )
 
     def test_a_photo_never_has_one(self):
         photo = create_test_photo(owner=self.user)
@@ -177,7 +183,9 @@ class PosterFlagTest(TestCase):
 class PosterRenderTest(_MediaRootTestCase):
     def test_a_photo_is_not_marked(self):
         photo = create_test_photo(owner=self.user)
-        with mock.patch.object(render, "create_static_thumbnails"):
+        with mock.patch.object(
+            render, "_write_static_thumbnails", side_effect=placeholder_writer()
+        ):
             with self.captureOnCommitCallbacks(execute=True):
                 render.generate_thumbnail(photo.thumbnail)
         photo.thumbnail.refresh_from_db()
@@ -186,7 +194,7 @@ class PosterRenderTest(_MediaRootTestCase):
     def test_stills_already_there_are_only_marked(self):
         video = create_test_photo(owner=self.user, video=True)
         self._write(SQUARE, video, ".webp", _whole_webp())
-        with mock.patch.object(render, "create_static_thumbnails") as stills:
+        with mock.patch.object(render, "_write_static_thumbnails") as stills:
             render.create_video_posters(video.thumbnail)
         stills.assert_not_called()
         self.assertTrue(video.thumbnail.video_poster)
@@ -195,7 +203,9 @@ class PosterRenderTest(_MediaRootTestCase):
         """The poster is extra with the animated previews on: the tile plays the clip."""
         video = create_test_photo(owner=self.user, video=True)
         self._write("thumbnails_big", video, ".webp", _whole_webp())
-        with mock.patch.object(render, "create_animated_thumbnail") as clip:
+        with mock.patch.object(
+            render, "create_animated_thumbnail", side_effect=fake_clip
+        ) as clip:
             with self.captureOnCommitCallbacks(execute=True):
                 render.generate_thumbnail(video.thumbnail)
 
@@ -253,15 +263,15 @@ class MakeVideoPostersTest(_MediaRootTestCase):
     def test_a_failed_render_is_an_error_and_the_rest_go_on(self):
         broken = self._video()
         good = self._video()
-        real = render.create_static_thumbnails
+        real = render._write_static_thumbnails
 
-        def fail_for_broken(**kwargs):
-            if kwargs["hash"] == broken.image_hash:
+        def fail_for_broken(input_path, *args):
+            if broken.image_hash in input_path:
                 raise pyvips.Error("decode failed")
-            real(**kwargs)
+            real(input_path, *args)
 
         with mock.patch.object(
-            render, "create_static_thumbnails", side_effect=fail_for_broken
+            render, "_write_static_thumbnails", side_effect=fail_for_broken
         ):
             result = posters.make_video_posters()
 

@@ -19,7 +19,7 @@ from unittest.mock import MagicMock, call, patch
 import psutil
 from django.test import SimpleTestCase
 
-from librephotos import standalone, updater
+from librephotos import instance_lock, standalone, updater
 from librephotos.updater import (
     FinishRequest,
     Launch,
@@ -267,23 +267,28 @@ class WaitReadyTest(SimpleTestCase):
         process.poll.side_effect = exits or (lambda: None)
         clock = iter(range(1000))
         with (
-            patch.object(updater, "_answers_ready", side_effect=answers),
             patch.object(updater.time, "monotonic", lambda: next(clock)),
         ):
-            return updater.wait_ready(URL, process, timeout, sleep=lambda s: None)
+            return updater.wait_ready(
+                MagicMock(side_effect=answers), process, timeout, sleep=lambda s: None
+            )
 
     def test_ready_once_it_answers(self):
         self.assertTrue(self.wait([False, False, True]))
 
     def test_not_ready_when_it_exits_or_times_out(self):
-        self.assertFalse(self.wait(lambda url: False, exits=[None, 1]))
-        self.assertFalse(self.wait(lambda url: False, timeout=3))
+        self.assertFalse(self.wait(lambda: False, exits=[None, 1]))
+        self.assertFalse(self.wait(lambda: False, timeout=3))
 
     def test_the_ready_probe(self):
         response = MagicMock(status_code=200)
+        response.json.return_value = {"status": "ok"}
         with patch.object(updater.requests, "get", return_value=response) as get:
             self.assertTrue(updater._answers_ready(URL))
         get.assert_called_once_with(f"{URL}api/healthz/ready", timeout=5)
+        response.json.return_value = ["another program"]
+        with patch.object(updater.requests, "get", return_value=response):
+            self.assertFalse(updater._answers_ready(URL))
         response.status_code = 503
         with patch.object(updater.requests, "get", return_value=response):
             self.assertFalse(updater._answers_ready(URL))
@@ -291,6 +296,19 @@ class WaitReadyTest(SimpleTestCase):
             updater.requests, "get", side_effect=updater.requests.ConnectionError
         ):
             self.assertFalse(updater._answers_ready(URL))
+
+    def test_a_release_that_moved_to_another_port_is_found(self):
+        moved = "http://127.0.0.1:8020/"
+        with tempfile.TemporaryDirectory() as data:
+            lock = instance_lock.acquire(data)
+            assert lock is not None
+            lock.publish(moved)
+            lock.release()
+            with patch.object(
+                updater, "_answers_ready", side_effect=lambda url: url == moved
+            ):
+                self.assertTrue(updater.anyone_ready(URL, Path(data)))
+                self.assertFalse(updater.anyone_ready(URL, None))
 
 
 class RemoveSupersededTest(SimpleTestCase):
@@ -345,7 +363,9 @@ class FinishUpdateTest(SimpleTestCase):
         for patcher in patches:
             patcher.start()
             self.addCleanup(patcher.stop)
-        return finish_update(folders.request(), self.notified.append)
+        return finish_update(
+            folders.request(), lambda message: self.notified.append(str(message))
+        )
 
     def test_the_new_release_replaces_the_old_one(self):
         folders = Folders(self, with_rollback=True)
@@ -400,13 +420,15 @@ class FinishUpdateTest(SimpleTestCase):
     def test_the_log_never_raises(self):
         updater.Log(Path(tempfile.gettempdir()) / "missing" / "dir" / "u.log")("x")
 
+    message = updater.MESSAGE_OLD_RUNNING.format(staged="C:\\new")
+
     def test_the_finisher_tells_without_a_console_in_a_message_box(self):
         with (
             patch.object(standalone, "_has_console_window", return_value=True),
             patch("builtins.print") as printed,
         ):
-            standalone._tell("x")
-        printed.assert_called_once_with("x", flush=True)
+            standalone._tell(self.message)
+        printed.assert_called_once_with(self.message, flush=True)
         if sys.platform != "win32":
             return
         with (
@@ -414,8 +436,8 @@ class FinishUpdateTest(SimpleTestCase):
             patch("builtins.print"),
             patch("ctypes.windll.user32.MessageBoxW") as box,
         ):
-            standalone._tell("x")
-        box.assert_called_once_with(None, "x", "LibrePhotos", 0x10)
+            standalone._tell(self.message)
+        box.assert_called_once_with(None, self.message.shown, "LibrePhotos", 0x10)
 
 
 class StandaloneHookTest(SimpleTestCase):
@@ -430,6 +452,8 @@ class StandaloneHookTest(SimpleTestCase):
             URL,
             "--log",
             "l",
+            "--relaunch",
+            '["--data-dir", "elsewhere"]',
         ]
         with (
             patch.object(standalone, "prepare_environment") as prepare,
@@ -442,7 +466,8 @@ class StandaloneHookTest(SimpleTestCase):
         request, notify = finish.call_args.args
         self.assertIs(notify, standalone._tell)
         self.assertEqual(request.staged, Path(standalone.install_root()))
-        self.assertEqual(request.relaunch, ())
+        self.assertEqual(request.relaunch, ("--data-dir", "elsewhere"))
+        self.assertEqual(request.data_dir, Path("elsewhere"))
 
     def test_main_remembers_how_it_was_started(self):
         with (
@@ -473,11 +498,13 @@ class StandaloneHookTest(SimpleTestCase):
                 patch.object(standalone.Startup, "restart_to_update") as restart,
             ):
                 standalone.enable_updater(startup, URL)
-                enabled_dir, data_dirs, hook = enable.call_args.args
+                enabled_dir, data_dirs, hook, moves = enable.call_args.args
                 hook(Path("P", "librephotos-1.5.0"))
         self.assertEqual(enabled_dir, program_dir)
         self.assertEqual(data_dirs, [data, logs])
         restart.assert_called_once_with(Path("P", "librephotos-1.5.0"), URL)
+        self.assertEqual(moves.layout, "portable")
+        self.assertEqual(moves.downloads, data / "updates")
 
     def test_restart_starts_the_finisher_then_quits(self):
         startup = standalone.Startup()
@@ -499,9 +526,7 @@ class StandaloneHookTest(SimpleTestCase):
     def test_the_job_is_released_after_the_shutdown_when_asked(self):
         startup = standalone.Startup()
         startup.release_job_on_exit = True
-        server = SimpleNamespace(
-            run=lambda: None, started=True, config=SimpleNamespace(host="h", port=1)
-        )
+        server = SimpleNamespace(run=lambda sockets: None, started=True)
         with (
             patch.object(standalone, "_shutdown") as shutdown,
             patch.object(standalone, "_release_job") as release,

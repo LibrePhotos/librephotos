@@ -39,14 +39,40 @@ from rest_framework_simplejwt.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import Token
 
+from api.accounts.asking import is_still_here
 from api.accounts.throttling import BasicAuthFailureThrottle
+from api.accounts.tokens import fingerprint_matches, sign_in_of
+from api.accounts.usernames import is_only_one_called
 
 JWT_COOKIE_NAME = "jwt"
 
 _HEADER_TYPES = {header_type.lower() for header_type in AUTH_HEADER_TYPE_BYTES}
 
 
-class JWTCookieAuthentication(JWTAuthentication):
+def ensure_still_signed_in(user: object, validated_token: Token) -> None:
+    if not isinstance(user, AbstractBaseUser):
+        return
+    if not fingerprint_matches(validated_token, user):
+        raise DRFAuthenticationFailed(
+            "The password changed since this sign-in.", code="password_changed"
+        )
+    if not is_still_here(user, sign_in_of(validated_token)):
+        raise DRFAuthenticationFailed(
+            "Open LibrePhotos again to go on.", code="asks_again"
+        )
+
+
+class PasswordCheckedJWTAuthentication(JWTAuthentication):
+    def authenticate(self, request: Request) -> tuple[AuthUser, Token] | None:
+        result = super().authenticate(request)
+        if result is None:
+            return None
+        user: object = result[0]
+        ensure_still_signed_in(user, result[1])
+        return cast(AuthUser, user), result[1]
+
+
+class JWTCookieAuthentication(PasswordCheckedJWTAuthentication):
     """A bearer token from the header, else the access token in the cookie.
 
     The header wins: when it carries a bearer token the cookie is not looked
@@ -115,6 +141,7 @@ class JWTCookieAuthentication(JWTAuthentication):
         # simplejwt's get_user is typed for either user class, and mypy checks
         # this generic body once per class. Here it is always a model instance.
         user: object = self.get_user(validated_token)
+        ensure_still_signed_in(user, validated_token)
         return cast(AuthUser, user), validated_token
 
     def authenticate(self, request: Request) -> tuple[AuthUser, Token] | None:
@@ -126,7 +153,7 @@ class JWTCookieAuthentication(JWTAuthentication):
             return None
         try:
             return self.authenticate_token(raw_token)
-        except AuthenticationFailed:
+        except DRFAuthenticationFailed:
             return None
 
     def authenticate_strict(
@@ -163,10 +190,9 @@ class ThrottledBasicAuthentication(BasicAuthentication):
         if request is None:
             return super().authenticate_credentials(userid, password, request)
         throttle = BasicAuthFailureThrottle(request, userid)
-        if throttle.locked():
+        if not throttle.reserve():
             raise Throttled(wait=throttle.wait())
-        try:
-            return super().authenticate_credentials(userid, password, request)
-        except DRFAuthenticationFailed:
-            throttle.record_failure()
-            raise
+        authenticated = super().authenticate_credentials(userid, password, request)
+        if is_only_one_called(userid, authenticated[0]):
+            throttle.release()
+        return authenticated

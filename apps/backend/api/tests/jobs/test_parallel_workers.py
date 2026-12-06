@@ -1,22 +1,27 @@
 import threading
+from multiprocessing.context import SpawnProcess
 from unittest import TestCase as PlainTestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from constance import config
 from constance.test import override_config
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from api.jobs import parallel
+from api.jobs import parallel, store
 from api.jobs.pool import Pool, PoolSettings
 from api.jobs.queue import enqueue_task
-from api.models import LongRunningJob
+from api.jobs.worker import EXIT_IDLE, EXIT_PARKED, Worker
+from api.jobs.worker_settings import WorkerSettings
+from api.models import LongRunningJob, WorkerProcess
+from api.models.task_queue import GEOCODE_QUEUE
 from api.runtime import supervisor
 from api.runtime.capacity import (
     BALANCED,
     FAST,
     GENTLE,
     MB,
+    OCR_MB,
     Capacity,
     low_on_memory,
     plan_workers,
@@ -34,6 +39,15 @@ def machine(cores: int, total_gb: float, available_gb: float) -> Capacity:
         ram_available=int(available_gb * GB),
         ram_source="host",
     )
+
+
+class SidecarMemoryTest(TestCase):
+    def test_text_recognition_costs_what_its_model_needs(self):
+        for model, expected in OCR_MB.items():
+            with self.subTest(model), override_config(OCR_MODEL=model):
+                self.assertEqual(expected, parallel.sidecar_mb("ocr"))
+        with override_config(OCR_MODEL="none"):
+            self.assertEqual(OCR_MB["ppocrv6_small"], parallel.sidecar_mb("ocr"))
 
 
 class PlanTest(PlainTestCase):
@@ -114,12 +128,172 @@ class SizerTest(TestCase):
 
         self.assertEqual([3, 2, 1, 1, 1], widths)
 
+    def test_a_stopped_worker_comes_back_only_with_room_for_it(self):
+        sizer = parallel.Sizer(ceiling=4)
+        with override_settings(TASK_WORKERS=4):
+            widths = []
+            for available_gb in (1, 3.5, 3.5, 4, 4):
+                found = machine(16, 32, available_gb)
+                with patch.object(parallel.capacity, "detect", return_value=found):
+                    widths.append(sizer()[0])
+
+        self.assertEqual([3, 3, 3, 4, 4], widths)
+
     def test_the_pool_hands_the_width_to_its_workers(self):
         pool = Pool(PoolSettings(workers=4, sizer=lambda: (9, 2)))
 
         pool.resize()
 
         self.assertEqual([4, 2], list(pool.limits))
+
+
+class Never:
+    def is_set(self) -> bool:
+        return False
+
+
+def gone_process(exitcode: int) -> Mock:
+    process = Mock(spec=SpawnProcess, exitcode=exitcode)
+    process.is_alive.return_value = False
+    return process
+
+
+class WorkersOutsideTheWidthTest(TestCase):
+    def setUp(self):
+        self.pool = Pool(PoolSettings(workers=8, sizer=lambda: (4, 1)))
+        self.pool.resize()
+        self.started: list[int] = []
+        starting = patch.object(self.pool, "start_worker", side_effect=self.start)
+        starting.start()
+        self.addCleanup(starting.stop)
+
+    def start(self, slot: int) -> None:
+        self.started.append(slot)
+        self.pool.processes[slot] = gone_process(0)
+
+    def test_the_pool_starts_only_the_workers_of_its_width(self):
+        self.pool.start_missing()
+
+        self.assertEqual([0, 1, 2, 3], self.started)
+
+    def test_a_worker_outside_the_width_stops_and_says_so(self):
+        worker = Worker(5, Never(), [4, 1], WorkerSettings(poll_seconds=0.01))
+        worker._register()
+
+        self.assertEqual(EXIT_PARKED, worker._loop())
+        self.assertFalse(WorkerProcess.objects.get(slot=5).active)
+
+    def test_a_stopped_worker_starts_again_only_when_the_width_grows(self):
+        self.pool.processes[5] = gone_process(EXIT_PARKED)
+
+        self.pool.replace(5, self.pool.processes[5])
+        self.pool.start_missing()
+        self.assertEqual([0, 1, 2, 3], self.started)
+
+        self.pool.limits[0] = 6
+        self.pool.start_missing()
+        self.assertEqual([0, 1, 2, 3, 4, 5], self.started)
+
+
+class WorkersOnDemandTest(TestCase):
+    def setUp(self):
+        self.pool = Pool(PoolSettings(workers=8, sizer=lambda: (4, 1), on_demand=True))
+        self.pool.resize()
+        self.started: list[int] = []
+        starting = patch.object(self.pool, "start_worker", side_effect=self.start)
+        starting.start()
+        self.addCleanup(starting.stop)
+
+    def start(self, slot: int) -> None:
+        self.started.append(slot)
+        self.pool.processes[slot] = gone_process(0)
+
+    def test_an_empty_queue_starts_no_worker(self):
+        self.pool.start_missing()
+
+        self.assertEqual([], self.started)
+
+    def test_queued_tasks_start_one_worker_each_up_to_the_width(self):
+        enqueue_task(print)
+        enqueue_task(print)
+        self.pool.start_missing()
+        self.assertEqual([0, 1], self.started)
+
+        for _ in range(5):
+            enqueue_task(print)
+        self.pool.start_missing()
+        self.assertEqual([0, 1, 2, 3], self.started)
+
+    def test_a_capped_queue_wants_no_more_workers_than_its_cap(self):
+        for _ in range(5):
+            store.add(print, (), {}, store.Placement(queue=GEOCODE_QUEUE))
+
+        self.pool.start_missing()
+
+        self.assertEqual([0], self.started)
+
+    def test_a_warm_worker_stays_without_work(self):
+        self.pool.settings.worker.keep_warm = 1
+
+        self.pool.start_missing()
+
+        self.assertEqual([0], self.started)
+
+    def test_an_idle_worker_is_not_started_again_without_work(self):
+        enqueue_task(print)
+        self.pool.start_missing()
+        from api.models import QueuedTask
+
+        QueuedTask.objects.all().delete()
+        self.pool.processes[0] = gone_process(EXIT_IDLE)
+        self.pool.replace(0, self.pool.processes[0])
+        self.pool.start_missing()
+
+        self.assertEqual([0], self.started)
+        self.assertEqual({}, self.pool.processes)
+        self.assertEqual({}, self.pool.restart_at)
+
+
+class IdleWorkerTest(TestCase):
+    def test_a_worker_without_work_stops_after_its_idle_time(self):
+        settings = WorkerSettings(poll_seconds=0.01, idle_exit_seconds=0.05)
+        worker = Worker(1, Never(), [4, 1], settings)
+        worker._register()
+
+        self.assertEqual(EXIT_IDLE, worker._loop())
+        self.assertFalse(WorkerProcess.objects.get(slot=1).active)
+
+    def test_a_stopped_worker_holds_no_memory_in_the_plan(self):
+        settings = WorkerSettings(poll_seconds=0.01, idle_exit_seconds=0.05)
+        worker = Worker(1, Never(), [4, 1], settings)
+        worker._register()
+        running = Worker(2, Never(), [4, 1], WorkerSettings())
+        running._register()
+        WorkerProcess.objects.update(rss_mb=500)
+        worker._loop()
+
+        with patch.object(parallel.supervisor, "sidecar_rss_mb", return_value={}):
+            self.assertEqual((500, 0), parallel.held_mb())
+
+    def test_a_warm_worker_does_not_stop_when_idle(self):
+        settings = WorkerSettings(idle_exit_seconds=0.01, keep_warm=1)
+        worker = Worker(0, Never(), [4, 1], settings)
+        worker.idle_since -= 60
+
+        self.assertFalse(worker.idle_too_long())
+
+    def test_work_resets_the_idle_time(self):
+        settings = WorkerSettings(idle_exit_seconds=30)
+        worker = Worker(1, Never(), [4, 1], settings)
+        worker.idle_since -= 60
+        self.assertTrue(worker.idle_too_long())
+
+        with patch.object(worker, "run_one", side_effect=[True, False]):
+            worker.stop = Mock(is_set=Mock(side_effect=[False, False, True]))
+            with patch("api.jobs.worker.time.sleep"):
+                worker._loop()
+
+        self.assertFalse(worker.idle_too_long())
 
 
 class FastFirstImportTest(TestCase):

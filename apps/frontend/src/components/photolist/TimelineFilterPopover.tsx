@@ -10,9 +10,8 @@ import {
   Stack,
   Switch,
   Text,
-  useMantineTheme,
 } from "@mantine/core";
-import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import { useDisclosure } from "@mantine/hooks";
 import {
   IconCheck as Check,
   IconFileText as FileText,
@@ -26,6 +25,7 @@ import { i18nResolvedLanguage } from "../../i18n";
 import { FAVORITE_COLOR, ICON_SIZE, TOOLBAR_ACTION_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { BottomSheet } from "../common/BottomSheet";
 import { toolbarLook } from "../common/toolbarLook";
+import { useCompactToolbar } from "../common/useCompactToolbar";
 import {
   countActiveFilters,
   describeTimelineFilter,
@@ -68,9 +68,7 @@ export function TimelineFilterPopover({
   ready = true,
 }: Props) {
   const { t } = useTranslation();
-  const theme = useMantineTheme();
-  // On a phone the header has no room for a labelled button next to the title.
-  const compact = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`);
+  const compact = useCompactToolbar();
   const active = countActiveFilters(current);
   const isDefault = sameTimelineFilter(current, saved);
   // The controls are frozen while the default saves: the save clears the

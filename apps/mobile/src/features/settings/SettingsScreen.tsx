@@ -5,6 +5,9 @@ import { useTranslation } from "react-i18next";
 import { endpoints, useApiClient, useUserSelfDetailsQuery } from "@librephotos/api-client";
 import { changeAppLanguage, AVAILABLE_LOCALES } from "@/i18n";
 import { TextPromptModal } from "@/components/TextPromptModal";
+import { renewalApiClient } from "@/lib/apiClient";
+import { holdSessionWhile } from "@/lib/sessionGate";
+import { tokenStorage } from "@/lib/tokenStorage";
 import { useDb, useReactiveQuery } from "@/db/provider";
 import {
   DEFAULT_BACKUP_CONFIG,
@@ -16,7 +19,8 @@ import {
   setMemoriesNotifPrefs,
 } from "@librephotos/local-db";
 import { rescheduleMemoriesReminders } from "@/features/memories/reminders";
-import { clearThumbCache, thumbCacheTotalBytes } from "@/sync/thumbs";
+import { thumbCacheTotalBytes } from "@/sync/thumbs";
+import { clearThumbCacheFiles } from "@/sync/thumb-prefetch";
 import { runSync } from "@/sync/run";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore, type ThemePreference } from "@/stores/settings";
@@ -60,6 +64,10 @@ export function SettingsScreen() {
 
   const [langOpen, setLangOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [askingCurrentPassword, setAskingCurrentPassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const onLoggedIn = useAuthStore((s) => s.onLoggedIn);
+  const onLoggedOut = useAuthStore((s) => s.onLoggedOut);
   const [editingTime, setEditingTime] = useState(false);
   const [ratingBusy, setRatingBusy] = useState(false);
 
@@ -105,11 +113,30 @@ export function SettingsScreen() {
   const changePassword = async (password: string) => {
     setChangingPassword(false);
     if (!userId || !password) return;
+    let changed = false;
     try {
-      await endpoints.updateUserPartial(client, userId, { password });
-      pushToast({ level: "info", message: t("profile.passwordChanged") });
+      const signedIn = await holdSessionWhile(async (hold) => {
+        const updated = await endpoints.updateUserPartial(renewalApiClient(), userId, {
+          password,
+          current_password: currentPassword,
+        });
+        changed = true;
+        const session = await endpoints.login(renewalApiClient(), { username: updated.username, password });
+        if (hold.abandoned) return false;
+        await onLoggedIn(session.access, session.refresh);
+        return true;
+      });
+      if (signedIn) pushToast({ level: "info", message: t("profile.passwordChanged") });
     } catch {
-      pushToast({ level: "error", message: t("profile.passwordError") });
+      if (changed) {
+        pushToast({ level: "info", message: t("profile.passwordChangedSignInAgain") });
+        await tokenStorage.clearTokens();
+        onLoggedOut();
+      } else {
+        pushToast({ level: "error", message: t("profile.passwordError") });
+      }
+    } finally {
+      setCurrentPassword("");
     }
   };
 
@@ -123,7 +150,7 @@ export function SettingsScreen() {
   };
 
   const clearCache = async () => {
-    await clearThumbCache(db);
+    await clearThumbCacheFiles(db);
     pushToast({ level: "info", message: t("settings.cacheCleared") });
   };
 
@@ -282,20 +309,39 @@ export function SettingsScreen() {
 
         {/* Account (online) */}
         <Section title={t("profile.settings")} theme={theme}>
-          <Pressable testID="change-password" disabled={!isOnline} onPress={() => setChangingPassword(true)} style={{ paddingVertical: 8, opacity: isOnline ? 1 : 0.5 }}>
+          <Pressable testID="change-password" disabled={!isOnline} onPress={() => setAskingCurrentPassword(true)} style={{ paddingVertical: 8, opacity: isOnline ? 1 : 0.5 }}>
             <Text style={{ color: theme.text }}>{t("profile.changePassword")}</Text>
           </Pressable>
         </Section>
       </ScrollView>
 
       <TextPromptModal
+        visible={askingCurrentPassword}
+        title={t("profile.currentPassword")}
+        placeholder={t("profile.currentPassword")}
+        submitLabel={t("common.next")}
+        secure
+        testID="current-password-prompt"
+        onSubmit={(value) => {
+          setCurrentPassword(value);
+          setAskingCurrentPassword(false);
+          setChangingPassword(true);
+        }}
+        onCancel={() => setAskingCurrentPassword(false)}
+      />
+
+      <TextPromptModal
         visible={changingPassword}
         title={t("profile.newPassword")}
         placeholder={t("profile.newPassword")}
         submitLabel={t("common.save")}
+        secure
         testID="password-prompt"
         onSubmit={(value) => void changePassword(value)}
-        onCancel={() => setChangingPassword(false)}
+        onCancel={() => {
+          setChangingPassword(false);
+          setCurrentPassword("");
+        }}
       />
 
       <TextPromptModal

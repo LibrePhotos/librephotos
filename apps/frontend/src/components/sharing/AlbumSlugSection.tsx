@@ -7,12 +7,14 @@ import React, { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSlugAvailabilityQuery, useToggleUserAlbumPublicMutation } from "../../api_client/albums/hooks";
 import { ApiError } from "../../api_client/api";
+import { LinkClosedError } from "../../api_client/linkWrites";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
 import { Panel } from "../common/surfaces/Panel";
 import { makeAlbumLinkSchema } from "./AlbumSlugSection.schema";
 import { LinkExpirySetting } from "./LinkExpirySetting";
 import { publicAlbumLink, publicSlideshowLink } from "./publicAlbum";
 import { ShareLinkRow } from "./ShareLinkRow";
+import { ShareReachNote } from "./ShareReachNote";
 
 /**
  * Whether another album already holds `slug`, asked of the public endpoint while `enabled` (the
@@ -185,6 +187,9 @@ export function AlbumSlugSection({ albumID, album, isPublic, showSettings, refet
             setErrorMsg(t("sharing.urlTaken"));
           } else if (error instanceof ApiError && error.status === 400) {
             setErrorMsg(t("sharing.customUrlError"));
+          } else if (error instanceof LinkClosedError) {
+            setErrorMsg(t("sharing.linkRevokedElsewhere"));
+            refetch();
           } else {
             setErrorMsg(t("sharing.saveLinkError"));
           }
@@ -210,6 +215,7 @@ export function AlbumSlugSection({ albumID, album, isPublic, showSettings, refet
           openLabel={t("sharing.openSlideshowLink")}
           openIcon={IconPlayerPlay}
         />
+        <ShareReachNote link={slugLink} subject="photos" />
       </Stack>
 
       <Text size="xs" c="dimmed" mt={4}>

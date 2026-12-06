@@ -21,6 +21,7 @@ async function waitForRenameJob(jobId: string): Promise<RenameCounts> {
     undated: countIn(result, "undated"),
     refused: countIn(result, "refused"),
     failed: countIn(result, "failed"),
+    busy: countIn(result, "busy"),
   };
 }
 

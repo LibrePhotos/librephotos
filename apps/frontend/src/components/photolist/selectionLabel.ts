@@ -9,8 +9,8 @@ export function selectionLabel(t: TFunction, selected: Selected<PhotoRef>): stri
   if (selected.kind === "some") {
     return t("selectionbar.count", { count: selected.items.length });
   }
-  if (selected.excluded.length > 0) {
-    return t("selectionbar.allexcluded", { total: selected.total, count: selected.excluded.length });
+  if (selected.leftOut > 0) {
+    return t("selectionbar.allexcluded", { total: selected.total, count: selected.leftOut });
   }
   return t("selectionbar.allcount", { count: selected.total });
 }

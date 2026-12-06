@@ -42,16 +42,21 @@ import traceback
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 import psutil
 import requests
 
+from librephotos import instance_lock, release_layout
+from librephotos.app_texts import Text
+
 EXECUTABLE = "librephotos.exe"
-# Written by scripts/build_standalone.py; its "files" lists the release's
-# top-level entries (remove_superseded).
-BUILD_INFO = "build_info.json"
-# api/updates/stage.py marks a prepared release with it.
-UPDATE_MARKER = ".librephotos-update.json"
+LAYOUT = release_layout.current()
+BUILD_INFO = release_layout.BUILD_INFO
+UPDATE_MARKER = release_layout.MARKER_NAME
+LAUNCHED_BY_LAUNCH_SERVICES = "__CFBundleIdentifier"
+OPEN_COMMAND = "/usr/bin/open"
+OPEN_GRACE_SECONDS = 60.0
 # The process-name hard links LibrePhotos makes next to the binary
 # (librephotos.standalone.PROCESS_NAMES).
 _RUNTIME_LINK = re.compile(r"librephotos-[a-z]+\.exe")
@@ -63,31 +68,22 @@ LEFTOVER_TIMEOUT_SECONDS = 60.0
 # Migrations after a big update can take a long time.
 READY_TIMEOUT_SECONDS = 30 * 60.0
 READY_POLL_SECONDS = 2.0
-GOING_BACK_URL = (
-    "https://docs.librephotos.com/docs/installation/windows-standalone#going-back"
-)
 
-MESSAGE_OLD_RUNNING = (
-    "LibrePhotos did not stop within five minutes, so the update was not "
-    "installed. The new release is ready in {staged}; choose Restart to update "
-    "again later."
-)
-MESSAGE_SWAP_FAILED = (
-    "LibrePhotos could not replace its program folder ({error}), so the update "
-    "was not installed and the release you had was started again. The new "
-    "release is ready in {staged}."
-)
-MESSAGE_FAILED = (
-    "Updating LibrePhotos failed ({error}). LibrePhotos was started again. If "
-    "it does not work, the release you had is in {rollback}; to go back to it, "
-    "see {url}"
-)
-MESSAGE_NOT_READY = (
-    "The new release of LibrePhotos did not start. The release you had is in "
-    "{rollback}. To go back to it, see {url}"
-)
+MESSAGE_OLD_RUNNING = Text("update.message.old_running")
+MESSAGE_SWAP_FAILED = Text("update.message.swap_failed")
+MESSAGE_FAILED = Text("update.message.failed")
+MESSAGE_NOT_READY = Text("update.message.not_ready")
 
-Notify = Callable[[str], None]
+Notify = Callable[[Text], None]
+
+
+class Relaunch(Protocol):
+    @property
+    def cwd(self) -> str: ...
+
+    @property
+    def relaunch(self) -> tuple[str, ...]: ...
+
 
 logger = logging.getLogger(__name__)
 
@@ -107,11 +103,26 @@ class Launch:
         return cls(tuple(argv), dict(os.environ), os.getcwd())
 
 
+def going_back_url() -> str:
+    return LAYOUT.docs_url + "#going-back"
+
+
+class Started(Protocol):
+    @property
+    def pid(self) -> int: ...
+
+    def poll(self) -> int | None: ...
+
+    def kill(self) -> None: ...
+
+    def wait(self, timeout: float | None = None) -> int: ...
+
+
 def finisher_command(
     staged: Path, old_dir: Path, url: str, log: Path, launch: Launch
 ) -> list[str]:
     return [
-        str(staged / EXECUTABLE),
+        str(LAYOUT.binary(staged)),
         FINISH_COMMAND,
         "--old-pid",
         str(os.getpid()),
@@ -131,9 +142,13 @@ def finisher_command(
 def _spawn(
     command: Sequence[str], environ: dict[str, str], cwd: Path, flags: int
 ) -> subprocess.Popen[bytes]:
-    # No standard handles are passed on: a child without them binds its output
-    # to NUL and so writes console.log, as after a double-click.
-    return subprocess.Popen(command, env=environ, cwd=str(cwd), creationflags=flags)
+    return subprocess.Popen(
+        command,
+        env=environ,
+        cwd=str(cwd),
+        creationflags=flags,
+        start_new_session=os.name != "nt",
+    )
 
 
 def start_finisher(
@@ -146,15 +161,20 @@ def start_finisher(
     before it exits."""
     command = finisher_command(staged, old_dir, url, log, launch)
     # Not inside the old folder: a working directory there blocks its rename.
-    cwd = staged.parent
+    return spawn_outside_job(command, launch.environ, staged.parent)
+
+
+def spawn_outside_job(
+    command: Sequence[str], environ: dict[str, str], cwd: Path
+) -> bool:
     breakaway = getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0)
     if breakaway:
         try:
-            _spawn(command, launch.environ, cwd, breakaway)
+            _spawn(command, environ, cwd, breakaway)
             return True
         except OSError:
             pass
-    _spawn(command, launch.environ, cwd, 0)
+    _spawn(command, environ, cwd, 0)
     return False
 
 
@@ -169,6 +189,10 @@ class FinishRequest:
     log: Path
     cwd: str
     relaunch: tuple[str, ...]
+    data_dir: Path | None = None
+
+    def ready(self) -> bool:
+        return anyone_ready(self.url, self.data_dir)
 
     @classmethod
     def from_arguments(cls, args: argparse.Namespace, staged: Path) -> FinishRequest:
@@ -295,35 +319,92 @@ def stop_leftovers(folder: Path, timeout: float, log: Callable[[str], None]) -> 
     psutil.wait_procs(alive, timeout=10)
 
 
-def launch_release(folder: Path, request: FinishRequest) -> subprocess.Popen[bytes]:
-    """Start ``librephotos.exe`` from ``folder`` as the old one was started."""
-    cwd = Path(request.cwd) if request.cwd and os.path.isdir(request.cwd) else None
-    return _spawn(
-        [str(folder / EXECUTABLE), *request.relaunch],
-        dict(os.environ),
-        cwd or folder.parent,
-        0,
+class OpenedRelease:
+    def __init__(self, opener: subprocess.Popen[bytes], folder: Path) -> None:
+        self._opener = opener
+        self._folder = folder
+        self._started = time.monotonic()
+        self.pid = opener.pid
+
+    def poll(self) -> int | None:
+        code = self._opener.poll()
+        if code is None:
+            return None
+        if code != 0:
+            return code
+        if time.monotonic() - self._started < OPEN_GRACE_SECONDS:
+            return None
+        return None if processes_in(self._folder) else 0
+
+    def kill(self) -> None:
+        for process in processes_in(self._folder):
+            try:
+                process.kill()
+            except psutil.Error:
+                continue
+
+    def wait(self, timeout: float | None = None) -> int:
+        psutil.wait_procs(processes_in(self._folder), timeout=timeout)
+        return 0
+
+
+def opened_by_launch_services(environ: dict[str, str]) -> bool:
+    return (
+        LAYOUT.is_bundle
+        and environ.get(LAUNCHED_BY_LAUNCH_SERVICES) == release_layout.BUNDLE_ID
     )
+
+
+def relaunch_command(
+    folder: Path, relaunch: Sequence[str], environ: dict[str, str]
+) -> list[str]:
+    if opened_by_launch_services(environ):
+        return [OPEN_COMMAND, "-n", "-a", str(folder), "--args", *relaunch]
+    return [str(LAYOUT.launcher(folder)), *relaunch]
+
+
+def launch_release(folder: Path, request: Relaunch) -> Started:
+    cwd = Path(request.cwd) if request.cwd and os.path.isdir(request.cwd) else None
+    environ = dict(os.environ)
+    command = relaunch_command(folder, request.relaunch, environ)
+    process = _spawn(command, environ, cwd or folder.parent, 0)
+    if command[0] == OPEN_COMMAND:
+        return OpenedRelease(process, folder)
+    return process
+
+
+def start_again(folder: Path, launch: Launch) -> bool:
+    arguments = [argument for argument in launch.argv if argument != "--no-browser"]
+    command = relaunch_command(folder, arguments, launch.environ)
+    cwd = Path(launch.cwd) if os.path.isdir(launch.cwd) else folder.parent
+    return spawn_outside_job(command, launch.environ, cwd)
 
 
 def _answers_ready(url: str) -> bool:
     try:
-        return requests.get(f"{url}api/healthz/ready", timeout=5).status_code == 200
+        response = requests.get(f"{url}api/healthz/ready", timeout=5)
+        answer = response.json() if response.status_code == 200 else None
     except requests.RequestException:
         return False
+    return isinstance(answer, dict) and answer.get("status") == "ok"
+
+
+def anyone_ready(url: str, data_dir: Path | None) -> bool:
+    if _answers_ready(url):
+        return True
+    current = instance_lock.holder_url(str(data_dir)) if data_dir else None
+    return current is not None and current != url and _answers_ready(current)
 
 
 def wait_ready(
-    url: str,
-    process: subprocess.Popen[bytes],
+    ready: Callable[[], bool],
+    process: Started,
     timeout: float,
     sleep: Callable[[float], None] = time.sleep,
 ) -> bool:
-    """Whether the started release answers ready before ``timeout``; False
-    as soon as it exits."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if _answers_ready(url):
+        if ready():
             return True
         if process.poll() is not None:
             return False
@@ -338,18 +419,24 @@ def unexpected_entries(folder: Path) -> list[str] | None:
     marker). None when it does not say what it holds: then it may hold
     anything, and nothing in it is deleted."""
     try:
-        info = json.loads((folder / BUILD_INFO).read_text(encoding="utf-8"))
-        names = os.listdir(folder)
+        info = json.loads(LAYOUT.build_info(folder).read_text(encoding="utf-8"))
+        names = os.listdir(LAYOUT.binary_folder(folder))
     except OSError, ValueError:
         return None
     files = info.get("files") if isinstance(info, dict) else None
-    if not isinstance(files, list) or not (folder / EXECUTABLE).is_file():
+    if not isinstance(files, list) or not LAYOUT.binary(folder).is_file():
+        return None
+    skeleton = release_layout.skeleton_extras(LAYOUT, folder)
+    if skeleton is None:
         return None
     allowed = {name for name in files if isinstance(name, str)} | {UPDATE_MARKER}
     return sorted(
-        name
-        for name in names
-        if name not in allowed and not _RUNTIME_LINK.fullmatch(name)
+        skeleton
+        + [
+            name
+            for name in names
+            if name not in allowed and not _RUNTIME_LINK.fullmatch(name)
+        ]
     )
 
 
@@ -389,6 +476,11 @@ def _swap_or_restore(
     return plan
 
 
+def discard_marker(staged: Path) -> None:
+    if not LAYOUT.marker_inside:
+        LAYOUT.marker(staged).unlink(missing_ok=True)
+
+
 def rollback_of(program_dir: Path) -> Path:
     return program_dir.with_name(program_dir.name + ROLLBACK_SUFFIX)
 
@@ -397,16 +489,16 @@ def recover(request: FinishRequest, log: Callable[[str], None]) -> None:
     """After an unexpected failure: unless a LibrePhotos answers already,
     start the release in the program folder, or else the one in
     ``librephotos-old``, so the user is not left without LibrePhotos."""
-    if _answers_ready(request.url):
+    if request.ready():
         return
     for folder in (request.old_dir, rollback_of(request.old_dir)):
-        if (folder / EXECUTABLE).is_file():
+        if LAYOUT.binary(folder).is_file():
             try:
                 launch_release(folder, request)
             except OSError as error:
-                log(f"could not start {folder / EXECUTABLE}: {error}")
+                log(f"could not start {LAYOUT.launcher(folder)}: {error}")
                 continue
-            log(f"started {folder / EXECUTABLE} again")
+            log(f"started {LAYOUT.launcher(folder)} again")
             return
     log("found no LibrePhotos to start")
 
@@ -424,7 +516,7 @@ def finish_update(request: FinishRequest, notify: Notify) -> int:
         recover(request, log)
         notify(
             MESSAGE_FAILED.format(
-                error=error, rollback=rollback_of(request.old_dir), url=GOING_BACK_URL
+                error=error, rollback=rollback_of(request.old_dir), url=going_back_url()
             )
         )
         return 1
@@ -440,11 +532,12 @@ def _finish(request: FinishRequest, notify: Notify, log: Log) -> int:
     plan = _swap_or_restore(request, notify, log)
     if plan is None:
         return 1
+    discard_marker(plan.staged)
     process = launch_release(plan.current, request)
-    log(f"started {plan.current / EXECUTABLE} (process {process.pid})")
-    if not wait_ready(request.url, process, READY_TIMEOUT_SECONDS):
+    log(f"started {LAYOUT.launcher(plan.current)} (process {process.pid})")
+    if not wait_ready(request.ready, process, READY_TIMEOUT_SECONDS):
         log("the new release did not become ready; nothing was deleted")
-        notify(MESSAGE_NOT_READY.format(rollback=plan.rollback, url=GOING_BACK_URL))
+        notify(MESSAGE_NOT_READY.format(rollback=plan.rollback, url=going_back_url()))
         return 1
     remove_superseded(plan, log)
     log("the update is done")

@@ -1,5 +1,3 @@
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
-
 /*
  * How the apps follow background jobs (web and mobile). Every refetchInterval and every imperative
  * poll goes through this module, so the cadence is named in one place. Timers belong here: lint bans
@@ -10,6 +8,8 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 export const POLL_ACTIVE_MS = 2000;
 /** A long archive build. Checked less often than a progress bar: each check is a request. */
 export const POLL_ARCHIVE_MS = 3000;
+export const POLL_DRIVES_MS = 4000;
+export const POLL_PHOTO_DRIVE_MS = 30000;
 /** The server is down or still starting (#2310): ask whether it serves again. */
 export const POLL_BACKEND_STATUS_MS = 5000;
 /** Nothing is running: only notice that something started (another tab, a scheduled job). */
@@ -123,12 +123,16 @@ export function coalesce(run: () => void, { waitMs, maxWaitMs }: CoalesceOptions
   };
 }
 
+type QueryKey = readonly unknown[];
+
+type QueryInvalidator = { invalidateQueries(filters: { queryKey: QueryKey }): Promise<unknown> };
+
 /**
  * Invalidates the given queries after a short delay. The delay lets the writes that follow a
  * response land before the reads are refetched.
  */
 export function invalidateAfter(
-  client: QueryClient,
+  client: QueryInvalidator,
   queryKeys: readonly QueryKey[],
   delayMs: number = INVALIDATE_SETTLE_MS
 ): void {
@@ -137,4 +141,17 @@ export function invalidateAfter(
       void client.invalidateQueries({ queryKey });
     }
   }, delayMs);
+}
+
+export async function waitAtMost(promise: Promise<unknown> | undefined, waitMs: number): Promise<boolean> {
+  if (!promise) return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<boolean>(resolve => {
+    timer = setTimeout(() => resolve(false), waitMs);
+  });
+  try {
+    return await Promise.race([promise.then(() => true), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

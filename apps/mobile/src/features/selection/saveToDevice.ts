@@ -11,6 +11,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { mediaHeaders, photoUrl } from "@librephotos/api-client";
+import { contentType } from "@/lib/download";
 
 /**
  * The file extension the gallery needs to recognise a file, by the type the
@@ -44,13 +45,6 @@ export function extensionForMime(mime: string | null | undefined): string | null
   if (!mime) return null;
   const type = mime.split(";")[0]?.trim().toLowerCase() ?? "";
   return EXTENSIONS[type] ?? null;
-}
-
-/** The response's Content-Type, whatever case the platform gave the header. */
-function contentType(result: FileSystem.FileSystemDownloadResult): string | null {
-  if (result.mimeType) return result.mimeType;
-  const key = Object.keys(result.headers).find((k) => k.toLowerCase() === "content-type");
-  return key ? (result.headers[key] ?? null) : null;
 }
 
 export type SaveToDeviceResult =

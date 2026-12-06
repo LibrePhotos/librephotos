@@ -75,7 +75,8 @@ class RefusedCountSerializer(serializers.Serializer[None]):
     reason = serializers.ChoiceField(
         choices=MOVE_REFUSAL_REASONS,
         help_text="nextcloud: a local copy of a Nextcloud file; shared_file: a "
-        "file another photo also uses; not_on_disk: its files are missing",
+        "file another photo also uses; not_on_disk: its files are missing; "
+        "in_trash: it is in the trash",
     )
     photos = serializers.IntegerField()
 
@@ -140,6 +141,9 @@ class MovePhotosResponse(serializers.Serializer[None]):
     )
     undated = serializers.IntegerField(
         help_text="Photos without a capture date, left out by folder_pattern"
+    )
+    busy = serializers.IntegerField(
+        help_text="Photos whose file was being written; they move in a job once it is done"
     )
 
 

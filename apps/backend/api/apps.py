@@ -24,11 +24,9 @@ SIGNAL_MODULES = (
     "api.models.album_thing",
     "api.models.tag",
     # File clean-up (face crops, thumbnails), deferred to on_commit.
-    "api.photos.file_cleanup",
+    "api.photos.file_removal",
     # The copies of a library share's owner, when their last share goes.
     "api.sharing.copies",
-    # A photo's edit files, when its edit or the photo goes.
-    "api.editing.cleanup",
     # Delta-sync bookkeeping: last_modified bumps + tombstone writers
     # (mobile v2, doc 04).
     "api.sync_signals",
@@ -134,28 +132,3 @@ class ApiConfig(AppConfig):
             # ready() runs in every worker and management command: failing to
             # adjust a rotation setting is never worth refusing to start over.
             logger.exception("Unexpected error while configuring logging")
-
-        self._install_oidc_adapter()
-
-    def _install_oidc_adapter(self) -> None:
-        """Point allauth's OIDC provider at our callback-URL-aware adapter.
-
-        ``oauth2_adapter_class`` is the attribute allauth expects a provider to
-        set in order to supply its own adapter, but the generic OIDC provider is
-        instantiated per ``SocialApp`` rather than subclassed, so there is no
-        subclass of our own to declare it on — hence assigning it here.
-
-        This has to happen at the provider level rather than in the view: the
-        login redirect is built by ``OAuth2Provider.redirect()``, which
-        constructs a *fresh* adapter from this attribute and ignores whatever
-        instance a view was handed. Overriding only the view would leave the
-        login redirect using allauth's callback URL and the token exchange using
-        ours, and OIDC requires the two to be byte-identical.
-        """
-        from allauth.socialaccount.providers.openid_connect.provider import (
-            OpenIDConnectProvider,
-        )
-
-        from api.views.sso import LibrePhotosOIDCAdapter
-
-        OpenIDConnectProvider.oauth2_adapter_class = LibrePhotosOIDCAdapter

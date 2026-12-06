@@ -8,12 +8,14 @@ metadata like location information, image tags, and face detection.
 import logging
 import traceback
 from collections.abc import Callable, Iterator, Sequence
+from http import HTTPStatus
+from typing import Any
 from uuid import UUID
 
 import requests
 from django import db
+from django.db import transaction
 from django.db.models import F, Model, Q, QuerySet
-from django.utils import timezone
 
 from api.classification import captioning
 from api.classification.documents import classify_document
@@ -35,26 +37,35 @@ from api.geocode.photo_location import (
     geolocate_photo,
     needs_geocoding,
 )
+from api.jobs.payload import Queueable
 from api.jobs.queue import (
     JobStep,
     Task,
     enqueue_group,
     enqueue_job,
-    enqueue_task,
+    enqueue_pieces,
     enqueue_unique_followups,
 )
-from api.jobs.worker import checkpoint
+from api.jobs.worker import LeaseLostError, WorkerStoppingError, checkpoint
 from api.mime import CV2_DECODABLE_EXTENSIONS, extension
 from api.models import CountedJobItem, Face, LongRunningJob, Photo, User
 from api.models.album_thing import AlbumThing
+from api.models.long_running_job import JobCancelledError, JobSupersededError
 from api.models.photo import CategorySource
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_ocr import PhotoOcr
 from api.models.task_queue import HEAVY_QUEUE
+from api.photos.loaded_picture import still_the_loaded_picture
 from api.photos.paths import folder_path_q
+from api.photos.right_drive import on_wrong_drive
 from api.runtime import sidecars
 from api.runtime.features import feature_enabled
-from api.runtime.ml_models import captioning_model_exists
+from api.runtime.ml_models import (
+    SEARCH_MODEL_MISSING,
+    captioning_model_exists,
+    ocr_model_exists,
+    search_model_exists,
+)
 from api.runtime.planner_stats import refresh_planner_stats
 from api.search import semantic
 from api.search.semantic import OPENCLIP, TAG_THING_TYPE
@@ -132,6 +143,7 @@ def generate_face_embeddings(
     )
     if lrj is None:
         return
+    queued = job_id is not None
     job_id = lrj.job_id
 
     try:
@@ -149,9 +161,18 @@ def generate_face_embeddings(
             _encode_face(face, job_id)
             if heartbeat is not None:
                 heartbeat()
+            if idx + 1 < len(face_ids):
+                checkpoint()
 
         lrj.complete()
 
+    except JobSupersededError:
+        lrj.cancel()
+        raise
+    except WorkerStoppingError, LeaseLostError:
+        if not queued:
+            lrj.cancel()
+        raise
     except Exception as err:
         logger.exception("An error occurred: ")
         lrj.fail(error=err)
@@ -234,17 +255,19 @@ def _queue_per_photo_tasks(
     photo_ids: list[UUID],
     job_id: UUID | str,
     cancelled_message: str,
-    **task_kwargs: object,
+    **task_kwargs: Queueable,
 ) -> None:
     """Queue ``task(photo_id, job_id, **task_kwargs)`` for each listed photo.
 
     The queue gets primary keys, not pickled ``Photo`` instances: the payload
     stays small and the worker works on the row as it is when the task runs.
     """
-    for idx, photo_id in enumerate(photo_ids):
-        if _scan_cancelled(idx, job_id, cancelled_message):
-            return
-        enqueue_task(task, photo_id, job_id, **task_kwargs)
+    queued = enqueue_pieces(
+        job_id,
+        (Task(task, (photo_id, job_id), task_kwargs) for photo_id in photo_ids),
+    )
+    if not queued:
+        logger.info(cancelled_message)
 
 
 def _photo_for_task(photo_id: UUID | Photo, job_id: UUID | str) -> Photo | None:
@@ -345,7 +368,12 @@ def generate_tags(user: User, job_id: UUID, full_scan: bool = False) -> None:
         return
 
     try:
-        photo_ids = _begin_photo_scan(lrj, photos_to_tag(user, full_scan))
+        photos = photos_to_tag(user, full_scan)
+        if not search_model_exists() and photos.exists():
+            lrj.fail(error=SEARCH_MODEL_MISSING)
+            return
+
+        photo_ids = _begin_photo_scan(lrj, photos)
         if not photo_ids:
             return
 
@@ -378,7 +406,7 @@ def generate_tag_job(photo_id: UUID | Photo, job_id: str, force: bool = False) -
     error = None
     try:
         caption_instance, created = PhotoCaption.objects.get_or_create(photo=photo)
-        semantic.generate_photo_tags(caption_instance, commit=True, force=force)
+        semantic.generate_photo_tags(caption_instance, force=force)
     except Exception as err:
         logger.exception("An error occurred: %s", photo.image_hash)
         failed = True
@@ -492,8 +520,8 @@ def ocr_image_source(photo: Photo) -> str | None:
     Returns ``None`` when neither source is available.
     """
     main_file = photo.main_file
-    if main_file and main_file.path:
-        if extension(main_file.path) in CV2_DECODABLE_EXTENSIONS:
+    if main_file and extension(main_file.path) in CV2_DECODABLE_EXTENSIONS:
+        if not on_wrong_drive(photo.owner_id, main_file.path):
             return main_file.path
     try:
         return photo.thumbnail.thumbnail_big.path
@@ -597,6 +625,10 @@ def generate_ocr(
             lrj.complete()
             return
 
+        if not ocr_model_exists(ocr_model):
+            lrj.fail(error=f"The text recognition model {ocr_model} is not downloaded.")
+            return
+
         existing_photos: QuerySet[Photo]
         if full_scan:
             existing_photos = Photo.objects.owned_by(user).filter(video=False)
@@ -616,6 +648,14 @@ def generate_ocr(
         lrj.fail(error=err)
 
 
+class OcrServiceError(RuntimeError):
+    pass
+
+
+class OcrModelMissingError(OcrServiceError):
+    pass
+
+
 def generate_ocr_job(photo_id: UUID | Photo, job_id: str) -> None:
     """
     Worker task to run OCR for a single photo and store the result.
@@ -627,17 +667,24 @@ def generate_ocr_job(photo_id: UUID | Photo, job_id: str) -> None:
     photo = _photo_for_task(photo_id, job_id)
     if photo is None:
         return
-    failed = False
     error = None
     try:
-        _run_ocr_for_photo(photo)
+        _run_ocr_for_photo(photo, job_id)
+    except JobCancelledError:
+        logger.info("OCR of photo %s stopped: its job was cancelled", photo.pk)
+        return
+    except OcrServiceError as err:
+        logger.warning("OCR of photo %s failed: %s", photo.image_hash, err)
+        error = _ocr_failure(photo, err)
     except Exception as err:
         logger.exception("An error occurred: %s", photo.image_hash)
-        _count_ocr_failure(photo, err)
-        failed = True
-        error_msg = f"Photo {photo.image_hash}: {str(err)}\n{traceback.format_exc()}"
-        error = error_msg
-    _count_photo(job_id, photo.pk, failed, error)
+        error = _ocr_failure(photo, err)
+    _count_photo(job_id, photo.pk, error is not None, error)
+
+
+def _ocr_failure(photo: Photo, err: Exception) -> str:
+    _count_ocr_failure(photo, err)
+    return f"Photo {photo.image_hash}: {err}\n{traceback.format_exc()}"
 
 
 def _count_ocr_failure(photo: Photo, err: Exception) -> None:
@@ -646,7 +693,7 @@ def _count_ocr_failure(photo: Photo, err: Exception) -> None:
     An unreachable service says nothing about the photo, so that is not
     counted: a stopped sidecar must not use up every photo's attempts.
     """
-    if isinstance(err, requests.ConnectionError):
+    if isinstance(err, requests.ConnectionError | OcrModelMissingError):
         return
     Photo.objects.filter(pk=photo.pk).update(ocr_failures=F("ocr_failures") + 1)
 
@@ -704,35 +751,52 @@ def detect_document(photo: Photo) -> bool | None:
 def _derive_is_document(
     photo: Photo, ocr_text: str | None, text_area_fraction: float | None
 ) -> bool:
-    """Re-derive and persist ``photo.is_document`` from its current evidence.
-
-    Skips photos the user has manually corrected (``category_source == "user"``)
-    and only writes when the derived value actually changed, via a targeted
-    ``save(update_fields=["is_document", "last_modified"])``: ``last_modified``
-    must be named for ``auto_now`` to reach the row, and the mobile delta sync
-    only re-sends a photo whose ``last_modified`` moved. Returns the value in
-    force after the call (unchanged for user-corrected photos).
-    """
     if photo.category_source == CategorySource.USER:
         return photo.is_document
 
     new_value = classify_document(
         ocr_text, text_area_fraction, _tag_labels_for_photo(photo)
     )
-    if new_value != photo.is_document:
-        photo.is_document = new_value
-        photo.save(update_fields=["is_document", "last_modified"])
+    if new_value == photo.is_document:
+        return new_value
+    written = _set_unless_user_category(
+        Photo.objects.filter(pk=photo.pk), is_document=new_value
+    )
+    if not written:
+        photo.refresh_from_db(fields=["is_document", "category_source"])
+        return photo.is_document
+    photo.is_document = new_value
     return new_value
 
 
-def _run_ocr_for_photo(photo: Photo) -> None:
+def _set_unless_user_category(photos: QuerySet[Photo], **flags: bool) -> int:
+    return photos.exclude(category_source=CategorySource.USER).update(**flags)
+
+
+def _read_text(image_path: str, ocr_model: str, job_id: UUID | str) -> dict[str, Any]:
+    from api.runtime.http_timeouts import OCR
+
+    request: dict[str, Any] = {
+        "image_path": image_path,
+        "min_confidence": OCR_MIN_CONFIDENCE,
+        "model": ocr_model,
+    }
+    while True:
+        response = sidecars.post("ocr", "/ocr", json=request, timeout=OCR)
+        answer: dict[str, Any] = response.json()
+        if answer.get("resume") is None:
+            return answer
+        if is_job_cancelled(job_id):
+            raise JobCancelledError(str(job_id))
+        request = {**request, "resume": answer["resume"]}
+
+
+def _run_ocr_for_photo(photo: Photo, job_id: UUID | str) -> None:
     """Call the OCR sidecar for ``photo`` and persist the result.
 
     Raises on a non-OK service response so the caller records a per-photo
     failure (the job continues with the remaining photos).
     """
-    from api.runtime.http_timeouts import OCR
-
     ocr_model = active_ocr_model()
     if ocr_model is None:
         return
@@ -743,47 +807,49 @@ def _run_ocr_for_photo(photo: Photo) -> None:
         return
 
     try:
-        response = sidecars.post(
-            "ocr",
-            "/ocr",
-            json={"image_path": image_path, "min_confidence": OCR_MIN_CONFIDENCE},
-            timeout=OCR,
-        )
+        data = _read_text(image_path, ocr_model, job_id)
     except requests.HTTPError as error:
         # sidecars.post raises through raise_for_status(), which always attaches
         # the response to the error.
         assert error.response is not None
-        raise RuntimeError(
+        missing = error.response.status_code == HTTPStatus.FAILED_DEPENDENCY
+        raise (OcrModelMissingError if missing else OcrServiceError)(
             f"OCR service returned status {error.response.status_code} "
             f"for {image_path}: {sidecars.error_detail(error)}"
         ) from error
 
-    data = response.json()
     ocr_text = data.get("text", "") or ""
     text_area_fraction = data.get("text_area_fraction")
 
-    # update_or_create runs PhotoOcr.save(), which applies the text/blocks caps.
-    PhotoOcr.objects.update_or_create(
-        photo=photo,
-        defaults={
-            "text": ocr_text,
-            "blocks": data.get("blocks", []) or [],
-            "source_width": data.get("image_width"),
-            "source_height": data.get("image_height"),
-            "engine": ocr_model,
-            "mean_confidence": data.get("mean_confidence"),
-            "text_area_fraction": text_area_fraction,
-        },
-    )
-
-    if photo.ocr_failures:
-        Photo.objects.filter(pk=photo.pk).update(ocr_failures=0)
-
-    # Derive the document category from the fresh OCR evidence + tag labels
-    # (unless the user has pinned the category). The text cap (20k chars) never
-    # affects the decision -- the thresholds are tens of chars -- so the raw
-    # service text is safe to classify on.
-    _derive_is_document(photo, ocr_text, text_area_fraction)
+    with transaction.atomic():
+        if not still_the_loaded_picture(photo):
+            logger.info(
+                "OCR of photo %s dropped: its picture was replaced meanwhile",
+                photo.image_hash,
+            )
+            return
+        if active_ocr_model() != ocr_model:
+            logger.info(
+                "OCR of photo %s dropped: %s is not the selected model anymore",
+                photo.image_hash,
+                ocr_model,
+            )
+            return
+        PhotoOcr.objects.update_or_create(
+            photo=photo,
+            defaults={
+                "text": ocr_text,
+                "blocks": data.get("blocks", []) or [],
+                "source_width": data.get("image_width"),
+                "source_height": data.get("image_height"),
+                "engine": ocr_model,
+                "mean_confidence": data.get("mean_confidence"),
+                "text_area_fraction": text_area_fraction,
+            },
+        )
+        if photo.ocr_failures:
+            Photo.objects.filter(pk=photo.pk).update(ocr_failures=0)
+        _derive_is_document(photo, ocr_text, text_area_fraction)
 
     # Note: OCR text is not folded into PhotoSearch.recreate_search_captions yet
     # -- indexing OCR text for search is a separate work package.
@@ -833,25 +899,12 @@ def classify_media(user: User, job_id: UUID) -> None:
 
         photo_ids = _begin_photo_scan(lrj, existing_photos)
 
-        # Two accumulators: is_document is only ever written for photos whose
-        # value actually changed (which implies they have OCR), so OCR-less
-        # photos' is_document column is never touched. A changed photo gets a
-        # fresh ``last_modified`` by hand: bulk_update skips ``auto_now``, and
-        # the mobile delta sync only re-sends a photo whose last_modified moved.
         pending_screenshot: list[Photo] = []
         pending_document: list[Photo] = []
 
         def flush() -> None:
-            if pending_screenshot:
-                Photo.objects.bulk_update(
-                    pending_screenshot, ["is_screenshot", "last_modified"]
-                )
-                pending_screenshot.clear()
-            if pending_document:
-                Photo.objects.bulk_update(
-                    pending_document, ["is_document", "last_modified"]
-                )
-                pending_document.clear()
+            _write_category_flags(pending_screenshot, "is_screenshot")
+            _write_category_flags(pending_document, "is_document")
 
         for idx, photo in enumerate(_listed(photo_ids, existing_photos, job_id)):
             # Check for cancellation periodically
@@ -868,13 +921,11 @@ def classify_media(user: User, job_id: UUID) -> None:
                 new_screenshot = classify(photo)
                 if new_screenshot != photo.is_screenshot:
                     photo.is_screenshot = new_screenshot
-                    photo.last_modified = timezone.now()
                     pending_screenshot.append(photo)
 
                 new_document = detect_document(photo)
                 if new_document is not None and new_document != photo.is_document:
                     photo.is_document = new_document
-                    photo.last_modified = timezone.now()
                     pending_document.append(photo)
 
                 if len(pending_screenshot) + len(pending_document) >= BATCH_SIZE:
@@ -893,6 +944,14 @@ def classify_media(user: User, job_id: UUID) -> None:
     except Exception as err:
         logger.exception("An error occurred: ")
         lrj.fail(error=err)
+
+
+def _write_category_flags(pending: list[Photo], flag: str) -> None:
+    for value in (True, False):
+        ids = [photo.pk for photo in pending if getattr(photo, flag) is value]
+        if ids:
+            _set_unless_user_category(Photo.objects.filter(pk__in=ids), **{flag: value})
+    pending.clear()
 
 
 UNPROBED_VIDEO = Q(
@@ -919,15 +978,6 @@ def videos_to_probe(user: User) -> QuerySet[Photo]:
 
 
 def _repair_probed_video(photo: Photo, fields: list[str]) -> None:
-    """Rebuild what was made from ``photo`` wrongly, then save its probe.
-
-    ``fields`` are the probed values :func:`api.video.color.apply_probe` set on
-    the photo. They are saved last, so that a worker killed half-way through the
-    rebuild -- a container restart while ffmpeg runs -- leaves the video
-    unprobed and the next scan's backfill tries it again, putting its set-aside
-    thumbnails back first. A rebuild that fails cleanly has put them back
-    already, and trying again would only fail again, so that one is saved.
-    """
     try:
         if color.converted_wrongly_before(photo):
             transcode_cache.discard(photo.image_hash)
@@ -937,7 +987,7 @@ def _repair_probed_video(photo: Photo, fields: list[str]) -> None:
             if thumbnail is not None:
                 # If ffmpeg fails, the old thumbnail stays: washed out or not,
                 # it is the video's picture, and none at all would be worse.
-                render.regenerate_thumbnails(thumbnail, keep_old_on_failure=True)
+                render.regenerate_thumbnails(thumbnail, new_colors=True)
     except Exception:
         photo.save(update_fields=fields)
         raise
@@ -1166,6 +1216,7 @@ def scan_faces(
             for start in range(0, len(listed), FACE_SCAN_CHUNK)
         ]
         enqueue_group(
+            lrj.job_id,
             [
                 Task(scan_faces_chunk, (lrj.job_id, chunk, index, full_scan))
                 for index, chunk in enumerate(chunks)
@@ -1238,8 +1289,19 @@ def finish_face_scan(user: User, job_id: str) -> None:
     if job.failed and not reached:
         return
     job.complete()
-    _queue_face_followups(user)
+    if _faces_read_by(job):
+        _queue_face_followups(user)
     refresh_planner_stats()
+
+
+def _faces_read_by(job: LongRunningJob) -> bool:
+    if job.started_at is None:
+        return False
+    photos = Photo.objects.owned_by(job.started_by)
+    return (
+        photos.filter(faces_scanned_at__gte=job.started_at).exists()
+        or faces_missing_encoding(job.started_by).exists()
+    )
 
 
 def _face_detection_turned_off(idx: int, lrj: LongRunningJob) -> bool:

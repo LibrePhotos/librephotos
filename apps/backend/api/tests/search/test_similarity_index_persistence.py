@@ -27,7 +27,7 @@ from api.search import embedding_jobs
 from api.search.similarity import (
     SimilarityIndexError,
     build_image_similarity_index,
-    search_similar_embedding,
+    search_ranked_embedding,
 )
 from api.tests.sidecar_client import test_client
 from api.tests.stubs import load_backend_file
@@ -329,11 +329,13 @@ class BuildImageSimilarityIndexTest(TestCase):
         self.assertEqual(build_image_similarity_index(self.user), 2)
 
         delete.assert_not_called()
-        post.assert_called_once()
+        self.assertEqual(2, post.call_count)
         self.assertEqual(post.call_args.args[0], "http://127.0.0.1:8002/build/")
-        body = post.call_args.kwargs["json"]
-        self.assertEqual((body["begin"], body["commit"]), (True, True))
-        self.assertEqual(len(body["image_hashes"]), 2)
+        begin, page = (call.kwargs["json"] for call in post.call_args_list)
+        self.assertEqual((begin["begin"], begin["commit"]), (True, False))
+        self.assertEqual(begin["image_hashes"], [])
+        self.assertEqual((page["begin"], page["commit"]), (False, True))
+        self.assertEqual(len(page["image_hashes"]), 2)
 
     @patch("api.runtime.sidecars.http.post")
     def test_pages_are_flagged_first_and_last(self, post):
@@ -347,7 +349,10 @@ class BuildImageSimilarityIndexTest(TestCase):
             (call.kwargs["json"]["begin"], call.kwargs["json"]["commit"])
             for call in post.call_args_list
         ]
-        self.assertEqual(flags, [(True, False), (False, False), (False, True)])
+        self.assertEqual(
+            flags,
+            [(True, False), (False, False), (False, False), (False, True)],
+        )
 
     @patch("api.runtime.sidecars.http.post")
     def test_a_user_without_embeddings_gets_an_empty_index(self, post):
@@ -357,7 +362,7 @@ class BuildImageSimilarityIndexTest(TestCase):
 
         body = post.call_args.kwargs["json"]
         self.assertEqual(body["image_hashes"], [])
-        self.assertEqual((body["begin"], body["commit"]), (True, True))
+        self.assertEqual((body["begin"], body["commit"]), (False, True))
 
     @patch("api.runtime.sidecars.http.post")
     def test_an_error_reply_fails_the_rebuild(self, post):
@@ -388,14 +393,20 @@ class SearchSimilarEmbeddingTest(SimpleTestCase):
     def test_an_error_reply_is_no_result(self, post):
         post.return_value = _error_reply()
 
-        self.assertEqual(search_similar_embedding(1, unit(0)), [])
+        self.assertEqual(search_ranked_embedding(1, unit(0), 10, 0.15), [])
 
     @patch("api.runtime.sidecars.http.post")
     def test_the_result_is_returned(self, post):
         post.return_value = _build_reply()
-        post.return_value.json.return_value = {"status": True, "result": ["a"]}
+        post.return_value.json.return_value = {
+            "status": True,
+            "result": ["a"],
+            "scores": [0.3],
+        }
 
-        self.assertEqual(search_similar_embedding(1, unit(0)), ["a"])
+        self.assertEqual(search_ranked_embedding(1, unit(0), 10, 0.15), [("a", 0.3)])
+        sent = post.call_args.kwargs["json"]
+        self.assertEqual((sent["metric"], sent["with_scores"]), ("cosine", True))
 
 
 class ClipJobFailsWithTheIndexTest(TestCase):
@@ -436,7 +447,7 @@ class BuildImageSimilarityIndexPagesTest(TestCase):
             build_image_similarity_index(self.user)
 
         pages = [call.kwargs["json"]["image_hashes"] for call in post.call_args_list]
-        self.assertEqual([len(page) for page in pages], [2, 2, 1])
+        self.assertEqual([len(page) for page in pages], [0, 2, 2, 1])
         sent = [image_hash for page in pages for image_hash in page]
         self.assertCountEqual(sent, [photo.image_hash for photo in self.photos])
 

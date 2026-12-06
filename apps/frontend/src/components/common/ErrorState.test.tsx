@@ -7,6 +7,7 @@ import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api_client/apiError";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
 import { ErrorState } from "./ErrorState";
@@ -65,6 +66,14 @@ describe("ErrorState", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it.each([false, true])("says that the drive is not connected (compact: %s)", async compact => {
+    const failure = { onRetry: () => {}, retrying: false, code: "drive_not_connected" };
+    await render(<ErrorState failure={failure} compact={compact} />);
+
+    expect(container.textContent).toContain(i18n.t("directorypicker.drivenotconnected"));
+    expect(container.textContent).not.toContain(i18n.t("errorstate.description"));
+  });
+
   it("takes no second click while the retry is out", async () => {
     await render(<ErrorState failure={{ onRetry: () => {}, retrying: true }} />);
 
@@ -105,6 +114,13 @@ describe("useListFailure", () => {
     const failure = await failureOf({ isError: true, isFetching: false, data: undefined, refetch });
     defined(failure).onRetry();
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands on why the server refused", async () => {
+    const body = { errors: [{ code: "drive_not_connected", message: "not connected" }] };
+    const error = new ApiError("not connected", 403, "not connected", "/folders/subfolders/", body);
+    const failure = await failureOf({ isError: true, isFetching: false, data: undefined, error, refetch });
+    expect(defined(failure).code).toBe("drive_not_connected");
   });
 
   it("keeps the list when only a background refetch failed", async () => {

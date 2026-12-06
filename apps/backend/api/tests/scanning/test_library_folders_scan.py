@@ -11,6 +11,7 @@ import uuid
 from api.directory_watcher import scan_jobs
 from api.directory_watcher.scan_jobs import scan_missing_photos
 from api.models import File, LongRunningJob
+from api.photos.paths import nextcloud_media_root
 from api.tests.scanning.test_scan_photos_orchestration import (
     ScanPhotosCharacterizationBase,
 )
@@ -49,7 +50,9 @@ class LibraryScanTest(ScanPhotosCharacterizationBase):
         res = self.run_scan()
 
         for call in res["walk_directory"].call_args_list:
-            self.assertEqual(call.kwargs["excluded"], [left_out])
+            self.assertEqual(
+                call.kwargs["excluded"], [left_out, nextcloud_media_root()]
+            )
 
     def test_a_scan_of_another_folder_walks_only_that_folder(self):
         create_test_library_folder(self.user, self.extra)

@@ -31,7 +31,26 @@ logger = logging.getLogger("ocr")
 # under librephotos.env.data_models_root().  Tests point ``OCR_MODEL_DIR`` at
 # the extracted test bundle instead.
 MODEL_DIR_ENV = "OCR_MODEL_DIR"
-DEFAULT_MODEL_DIR = os.path.join(data_models_root(), "ocr", "ppocrv6_small")
+DEFAULT_MODEL = "ppocrv6_small"
+MODELS = ("ppocrv6_tiny", DEFAULT_MODEL, "ppocrv6_medium")
+
+
+def model_dir_of(model: str) -> str:
+    return os.path.join(data_models_root(), "ocr", model)
+
+
+BUNDLE_FILES = ("det.onnx", "rec.onnx", "charset.txt", "config.json")
+
+
+def selected_model_dir(model: str) -> str:
+    return env_str(MODEL_DIR_ENV, model_dir_of(model))
+
+
+def is_installed(model_dir: str) -> bool:
+    return all(os.path.isfile(os.path.join(model_dir, name)) for name in BUNDLE_FILES)
+
+
+DEFAULT_MODEL_DIR = model_dir_of(DEFAULT_MODEL)
 
 
 def resolve_model_dir(model_dir: str | None = None) -> str:

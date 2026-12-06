@@ -10,12 +10,14 @@ pixel transform is pinned, not just the method name that gets called.
 image files, no RAW service, no network.
 """
 
+import itertools
 import os
 from unittest import mock
 
 import pyvips
 from django.test import SimpleTestCase, override_settings
 
+from api.metadata.orientation import compose_orientation
 from api.thumbnails.render import (
     WEBP,
     _big_webp,
@@ -111,6 +113,24 @@ class ApplyLocalOrientationTests(SimpleTestCase):
         )
 
 
+class ComposeOrientationTests(SimpleTestCase):
+    def test_a_further_turn_is_applied_to_the_picture_as_it_is_shown(self):
+        picture = pyvips.Image.new_from_array([[1, 2, 3], [4, 5, 6]])
+        turns = {0: 1, 90: 6, 180: 3, 270: 8}
+        for current, angle, flip in itertools.product(
+            range(1, 9), turns, (False, True)
+        ):
+            with self.subTest(current=current, angle=angle, flip=flip):
+                expected = apply_local_orientation(
+                    apply_local_orientation(picture, current), turns[angle]
+                )
+                if flip:
+                    expected = apply_local_orientation(expected, 2)
+                composed = compose_orientation(current, angle, flip)
+                shown = apply_local_orientation(picture, composed)
+                self.assertEqual(shown.tolist(), expected.tolist())
+
+
 @override_settings(MEDIA_ROOT=MEDIA_ROOT)
 class CreateThumbnailNonRawTests(SimpleTestCase):
     """Non-raw input: decoding.thumbnail + optional local orientation."""
@@ -170,16 +190,14 @@ class CreateThumbnailNonRawTests(SimpleTestCase):
         )
         self.thumb.write_to_file.assert_not_called()
 
-    def test_exception_is_logged_and_reraised(self):
+    def test_exception_is_left_to_the_caller(self):
         boom = RuntimeError("vips exploded")
         self.decode.side_effect = boom
         with mock.patch("api.thumbnails.render.logger") as logger:
             with self.assertRaises(RuntimeError) as ctx:
                 create_thumbnail("/data/photo.jpg", 200, "thumbnails_big", "h")
         self.assertIs(ctx.exception, boom)
-        logger.error.assert_called_once_with(
-            "Could not create thumbnail for file %s", "/data/photo.jpg"
-        )
+        logger.error.assert_not_called()
 
 
 @override_settings(MEDIA_ROOT=MEDIA_ROOT)
@@ -276,16 +294,14 @@ class CreateThumbnailRawTests(SimpleTestCase):
         create_thumbnail(self.RAW_PATH, 800, "nested/thumbnails_big/x", "h")
         self.requests.post.assert_called_once()
 
-    def test_raw_service_error_is_logged_and_reraised(self):
+    def test_raw_service_error_is_left_to_the_caller(self):
         boom = ValueError("service down")
         self.requests.post.side_effect = boom
         with mock.patch("api.thumbnails.render.logger") as logger:
             with self.assertRaises(ValueError) as ctx:
                 create_thumbnail(self.RAW_PATH, 800, "thumbnails_big", "h")
         self.assertIs(ctx.exception, boom)
-        logger.error.assert_called_once_with(
-            "Could not create thumbnail for file %s", self.RAW_PATH
-        )
+        logger.error.assert_not_called()
 
     def test_missing_thumbnail_key_in_response_raises_keyerror(self):
         self.requests.post.return_value.json.return_value = {}

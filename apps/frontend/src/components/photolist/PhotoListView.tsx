@@ -18,6 +18,7 @@ import { PAGE_GUTTER_PX, TOP_MENU_HEIGHT } from "../../uiConstants";
 import { formatDateForPhotoGroups, type GroupNote } from "../../util/util";
 import { whenIdle } from "../common/lazyWithPreload";
 import type { ListFailure } from "../common/useListFailure";
+import { useDemoSite } from "../demo/useDemoSite";
 import { lightbox as lightboxChunk } from "../lightbox/LazyLightbox";
 import Pig from "../react-pig";
 import type { PigHandle, PigVisibleGroup } from "../react-pig";
@@ -78,9 +79,11 @@ export type EmptyStateConfig = {
   actionLabel?: string;
   actionLink?: string;
   onAction?: () => void;
+  actionLoading?: boolean;
   progress?: {
     current: number;
     target: number;
+    label?: string;
   };
   /** Framed as a place to drop files on (an empty album, #612). */
   dropZone?: boolean;
@@ -127,6 +130,7 @@ type Props = Readonly<{
   error?: ListFailure;
   // Query params for server-side select all
   photosetQuery?: BulkPhotoQuery;
+  trashSnapshotAt?: string | null;
   // When set, an All/Photos/Videos filter is shown in the header. The value is
   // the current selection (from the route's `?media` param) — passing it keeps
   // the memoized grid re-rendering when the filter changes.
@@ -198,6 +202,15 @@ function sizeSortCap(sort: SearchSort | undefined, shown: number, total: number 
   return { sort, shown, total };
 }
 
+function selectAllScope(
+  listed: number,
+  total: number | undefined,
+  query: BulkPhotoQuery | undefined
+): { total: number; query: BulkPhotoQuery | undefined } {
+  if (total !== undefined && total > listed) return { total, query: undefined };
+  return { total: listed, query };
+}
+
 /** Still loading: the parent's data, or (outside public pages) who is looking. */
 function isListLoading(loading: boolean, isPublic: boolean, userDetailsLoading: boolean): boolean {
   return loading || (!isPublic && userDetailsLoading);
@@ -208,7 +221,7 @@ function PhotoListViewComponent({
   loading,
   photoset,
   idx2hash,
-  selectable,
+  selectable: selectableList,
   isPublic = false,
   publicAlbumSlug,
   numberOfItems = 0,
@@ -229,6 +242,7 @@ function PhotoListViewComponent({
   emptyStateConfig,
   error,
   photosetQuery,
+  trashSnapshotAt,
   mediaType,
   headerActions,
   headerMenu,
@@ -282,14 +296,19 @@ function PhotoListViewComponent({
   useEffect(() => whenIdle(lightboxChunk.prefetch), []);
 
   const { throttledUpdateGroups, throttledUpdateItems } = usePhotoListThrottledUpdates(updateGroups, updateItems);
+  const viewOnly = useDemoSite() !== null;
+  const selectable = selectableList && !viewOnly;
+  const { total: totalCount, query: selectAllQuery } = selectAllScope(
+    numberOfItems || idx2hash.length,
+    sortTotal,
+    photosetQuery
+  );
 
   const { selection, readSelection, dispatch, handleSelection, handleSelections, pigSelectedItems } =
-    usePhotoListSelection(idx2hash, mediaType, photosetQuery);
+    usePhotoListSelection(idx2hash, mediaType, selectAllQuery, !isLoading);
   const dialogs = usePhotoListDialogs({ isPublic, readSelection, hotkeyEnabled: !lightbox.lightboxOpen });
   const setAlbumCover = usePhotoListAlbumCover(albumID, selection.kind === "some" ? selection.items : []);
   const selectMode = usePhotoListSelectMode(selection, dispatch, !lightbox.lightboxOpen);
-  // Live: a select all counts the photos the list has now, not those it had when it started
-  const totalCount = numberOfItems || idx2hash.length;
 
   const handleClick = usePhotoListClick({
     idx2hashRef,
@@ -304,7 +323,7 @@ function PhotoListViewComponent({
   // Use live prop length so UI reflects data availability immediately on load
   const getNumPhotos = () => idx2hash.length;
   // Read-only views select nothing, except a contributor's album, where they remove their own.
-  const canSelect = canSelectPhotos(isPublic, contributor);
+  const canSelect = !viewOnly && canSelectPhotos(isPublic, contributor);
   const isUserAlbum = location.pathname.startsWith("/album/user/");
   // While selecting, the selection bar takes the header's place (Google Photos, Immich): the
   // title and toolbar come back when select mode ends.
@@ -366,7 +385,8 @@ function PhotoListViewComponent({
               selection={selection}
               idx2hash={idx2hash}
               dispatch={dispatch}
-              photosetQuery={photosetQuery}
+              photosetQuery={selectAllQuery}
+              trashSnapshotAt={trashSnapshotAt ?? null}
               totalCount={totalCount}
               albumID={albumID}
               ownerUsername={ownerUsername}

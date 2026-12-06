@@ -36,6 +36,20 @@ export function neighbour(
   return null;
 }
 
+export function neighbourLoading(
+  items: readonly LightboxItem[],
+  index: number,
+  direction: 1 | -1,
+  removed: ReadonlySet<string>
+): boolean {
+  if (index < 0) return false;
+  for (let i = index + direction; i >= 0 && i < items.length; i += direction) {
+    const item = items[i];
+    if (item !== undefined && !removed.has(item.id)) return navigableId(item) === null;
+  }
+  return false;
+}
+
 type Position = { items: readonly LightboxItem[]; index: number };
 
 /**

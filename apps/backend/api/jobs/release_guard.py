@@ -17,9 +17,10 @@ class ReleaseGuard:
         self._loader: MigrationLoader | None = None
         self._seen: dict[str, int | None] | None = None
         self._newer = False
+        self._recorder = MigrationRecorder(connection)
 
     def database_is_newer(self) -> bool:
-        recorder = MigrationRecorder(connection)
+        recorder = self._recorder
         try:
             if not recorder.has_table():
                 return self._newer

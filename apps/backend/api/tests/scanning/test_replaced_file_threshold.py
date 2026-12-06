@@ -1,5 +1,6 @@
 """Near-identical content is not a new picture, and a re-keyed file is still known (#2051)."""
 
+import os
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -26,7 +27,7 @@ from api.tests.utils import (
     create_test_photo,
     create_test_user,
 )
-from api.views.upload import UploadPhotosChunkedComplete
+from api.views.upload import IncomingUpload, UploadPhotosChunkedComplete
 
 STORED = "c3a5b2f0e1d49687"
 
@@ -118,11 +119,18 @@ class RekeyedFileUploadTest(ReplacedFileTestCase):
         self.assertNotEqual(self.file_hash, self.photo.image_hash)
 
     def test_uploading_the_rekeyed_file_again_is_a_duplicate(self):
-        target = UploadPhotosChunkedComplete().target_path(
-            self.user, "web", "IMG_0001.png", self.file_hash
+        upload = IncomingUpload(
+            user=self.user,
+            folder=os.path.dirname(self.path),
+            filename="IMG_0001.png",
+            image_hash=self.file_hash,
+            device_time=None,
+            album=None,
         )
 
-        self.assertEqual("", target)
+        imported = UploadPhotosChunkedComplete().publish_and_import(upload, self.path)
+
+        self.assertFalse(imported)
 
     def test_the_exists_check_finds_the_photo_by_its_files_hash(self):
         client = APIClient()

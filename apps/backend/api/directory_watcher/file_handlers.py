@@ -5,19 +5,22 @@ This module contains functions for creating File records and grouping
 them into Photo objects.
 """
 
+import contextlib
 import datetime
 import logging
 import os
 import tempfile
+from collections.abc import Collection, Sequence
 from functools import partial
 from typing import NamedTuple
 from uuid import UUID
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from api.accounts.library_lock import share_library_folders
 from api.directory_watcher.file_grouping import (
     FILE_TYPE_PRIORITY,
     find_matching_image_for_video,
@@ -27,7 +30,9 @@ from api.directory_watcher.file_grouping import (
     select_main_file,
 )
 from api.directory_watcher.generated_content import discard_generated_content
+from api.directory_watcher.other_drives import swapped_meanwhile
 from api.directory_watcher.utils import (
+    count_left_library,
     is_job_cancelled,
     item_key,
     update_scan_counter,
@@ -39,15 +44,21 @@ from api.duplicates.perceptual_hash import (
 )
 from api.editing import renditions
 from api.editing.thumbnail_source import shows_edit
+from api.faces.people import lock_people_and_faces
 from api.metadata import edits, photo_reader, takeout
 from api.metadata.datetime_rules import CaptureTime
 from api.metadata.photo_datetime import extract_date_time
 from api.models import File, LongRunningJob, Person, Photo, Thumbnail, User
-from api.models.file import content_hash, hash_for_owner, hash_owner_part
+from api.models.file import (
+    content_hash,
+    hash_for_owner,
+    hash_owner_part,
+)
+from api.models.person import recount_people
 from api.models.photo import CategorySource, PhotoQuerySet
 from api.models.photo_search import PhotoSearch
 from api.photos import indexed_mtimes
-from api.photos.file_cleanup import delete_thumbnail_files
+from api.photos.file_removal import remove_file, remove_files_named_after
 from api.photos.media_files import (
     calculate_hash,
     detect_file_type,
@@ -58,6 +69,8 @@ from api.photos.media_files import (
     is_video,
     looks_like_media,
 )
+from api.photos.paths import library_of
+from api.photos.row_locks import lock_edits_and_photos
 from api.places.membership import refresh_photo_places
 from api.runtime.features import feature_enabled
 from api.stacks.live_photo import (
@@ -80,14 +93,6 @@ def _content_changed(stored_hash: str, disk_hash: str) -> bool:
     would otherwise look like an endless replacement.
     """
     return content_hash(stored_hash) != content_hash(disk_hash)
-
-
-def _remove_file(path: str) -> None:
-    if path and os.path.exists(path):
-        try:
-            os.remove(path)
-        except OSError:
-            logger.error("could not remove stale file %s", path)
 
 
 # What a byte change costs the photos holding the file.
@@ -191,26 +196,33 @@ def _compare_renders(stored: str, candidate: str | None, legacy: str | None) -> 
     return NEW_PICTURE
 
 
-def _keyed_on(photos: PhotoQuerySet, file_hash: str) -> PhotoQuerySet:
-    """The photos whose image hash was taken from ``file_hash``'s content.
-
-    Each holds its owner's salt (``hash_for_owner``), so only the content part
-    is compared.
-    """
-    return photos.filter(image_hash__startswith=content_hash(file_hash))
+def _shown_from(file: File, holders: Collection[UUID]) -> PhotoQuerySet:
+    rendered_from = Q(thumbnail__rendered_from=file.hash)
+    unknown = Q(thumbnail=None) | Q(thumbnail__rendered_from="")
+    keyed = Q(image_hash__startswith=content_hash(file.hash), main_file=file)
+    return Photo.objects.filter(rendered_from | (unknown & keyed), pk__in=holders)
 
 
-def _photo_to_compare(
-    affected: PhotoQuerySet, user: User, old_hash: str
-) -> Photo | None:
-    """The photo whose perceptual hash answers for this file.
+def _shown_from_nothing_else(file: File, holders: Collection[UUID]) -> set[UUID]:
+    photos = Photo.objects.filter(pk__in=holders, main_file=file)
+    unshown = photos.exclude(pk__in=_shown_from(file, holders).values("pk"))
+    return {
+        photo.pk
+        for photo in unshown.select_related("thumbnail")
+        if not _shown_from_another_file(photo, file)
+    }
 
-    The scanning user's own row first. A file can be indexed by one user and
-    scanned into another's library later, so fall back to any other row that
-    actually has a hash to compare against rather than giving up on the
-    comparison and re-deriving for everyone.
-    """
-    keyed = _keyed_on(affected, old_hash)
+
+def _shown_from_another_file(photo: Photo, file: File) -> bool:
+    others = set(photo.files.exclude(pk=file.pk).values_list("hash", flat=True))
+    thumbnail: Thumbnail | None = getattr(photo, "thumbnail", None)
+    if thumbnail is not None and thumbnail.rendered_from:
+        return thumbnail.rendered_from in others
+    return content_hash(photo.image_hash) in {content_hash(other) for other in others}
+
+
+def _photo_to_compare(user: User, file: File) -> Photo | None:
+    keyed = _shown_from(file, _holders(file))
     scanned = keyed.owned_by(user).first()
     if scanned and scanned.perceptual_hash:
         return scanned
@@ -233,7 +245,7 @@ def _discard_embedded_media(file: File) -> None:
             photo.files.remove(embedded)
         embedded_path = embedded.path
         embedded.delete()
-        transaction.on_commit(partial(_remove_file, embedded_path))
+        remove_file(embedded_path)
 
 
 def _discard_faces(photo: Photo) -> None:
@@ -245,27 +257,14 @@ def _discard_faces(photo: Photo) -> None:
     exist, so both are recomputed here. The new picture's faces are found by
     the next incremental Scan Faces, which covers photos not scanned (#2199).
     """
-    persons = set(
-        Person.objects.filter(
-            Q(faces__photo=photo)
-            | Q(classification_faces__photo=photo)
-            | Q(cluster_faces__photo=photo)
-            | Q(cover_photo=photo)
-        ).distinct()
-    )
-
+    people, _ = lock_people_and_faces([photo.pk])
+    covered = Person.objects.filter(pk__in=people, cover_photo=photo)
+    lost_covers = set(covered.values_list("pk", flat=True))
     photo.faces.all().delete()
     photo.faces_scanned_at = None
     Photo.objects.filter(pk=photo.pk).update(faces_scanned_at=None)
 
-    for person in persons:
-        if person.cover_photo_id == photo.pk:
-            person.cover_photo = None
-            person.cover_face = None
-            person.save(update_fields=["cover_photo", "cover_face"])
-        if person.cluster_owner_id:
-            person._calculate_face_count()
-        person._set_default_cover_photo()
+    recount_people(people, lost_covers)
 
 
 def _discard_cheap_derived_content(photo: Photo, old_hash: str) -> None:
@@ -282,6 +281,7 @@ def _discard_cheap_derived_content(photo: Photo, old_hash: str) -> None:
         thumbnail.dominant_color = None
         thumbnail.thumbhash = None
         thumbnail.save(update_fields=["dominant_color", "thumbhash"])
+        render.request_thumbnails(photo, thumbnail.pk)
 
 
 def _discard_derived_content(photo: Photo, old_hash: str) -> None:
@@ -294,8 +294,8 @@ def _discard_derived_content(photo: Photo, old_hash: str) -> None:
     _discard_cheap_derived_content(photo, old_hash)
     _discard_faces(photo)
     discard_generated_content(photo)
-
-    transaction.on_commit(partial(delete_thumbnail_files, old_hash))
+    Thumbnail.objects.filter(pk=photo.pk).update(thumbnail_big="", square_thumbnail="")
+    remove_files_named_after(old_hash)
 
 
 def _regenerate_thumbnails(photo: Photo) -> None:
@@ -380,74 +380,110 @@ def rekey_replaced_file(user: User, path: str, hash_value: str) -> Reindexed | N
         )
         return None
 
-    old_hash = existing.hash
-
-    # Every photo holding this file, whoever owns it: the File row is shared
-    # between users who scan the same directory. A deleted photo keeps its
-    # image_hash and its faces with no file attached, so it must not be swept
-    # in by the hash alone.
-    affected = (
-        Photo.objects.filter(
-            Q(files=existing)
-            | Q(main_file=existing)
-            | (Q(image_hash=old_hash) & Q(main_file__isnull=False))
-        )
-        .exclude(removed=True)
-        .distinct()
-    )
-    photo_ids = set(affected.values_list("pk", flat=True))
-    main_photo_ids = set(
-        Photo.objects.filter(main_file=existing).values_list("pk", flat=True)
-    )
-
-    verdict = _picture_verdict(_photo_to_compare(affected, user, old_hash), path)
+    verdict = _picture_verdict(_photo_to_compare(user, existing), path)
     logger.info(
         "content of %s changed (%s), re-keying as %s", path, verdict, hash_value
     )
 
-    main_photo: Photo | None = None
-    rebuild_photo_ids: list[UUID] = []
-    with transaction.atomic():
-        if verdict == NEW_PICTURE:
-            _discard_embedded_media(existing)
-        new_file = existing.rekey(hash_value, detect_file_type(existing.path))
+    rekeyed = _rekey(user, existing, hash_value, verdict)
+    if rekeyed is None:
+        return None
 
-        # Re-read the rows: ``rekey`` has moved their main_file across, so the
-        # instances fetched before it still carry the deleted hash. Each
-        # photo's derived files are named after its own image hash, which
-        # carries its owner's salt rather than the File's (#1957).
-        for photo in Photo.objects.filter(pk__in=photo_ids):
-            if photo.pk in main_photo_ids and photo.owner_id == user.id:
-                main_photo = photo
-            if verdict == SAME_PICTURE or _content_changed(photo.image_hash, old_hash):
-                continue
-            photo_hash = photo.image_hash
-            if verdict in _REBUILD_ONLY:
-                # The picture may or may not have changed, or changed a
-                # little, so the thumbnails are rebuilt in place, under the
-                # image hash the face crops are named after, and nothing
-                # labelled is thrown away. An edit is rendered again from
-                # the new file.
-                _discard_cheap_derived_content(photo, photo_hash)
-                rebuild_photo_ids.append(photo.pk)
-                continue
-            _discard_derived_content(photo, photo_hash)
-            # A crop made for the old picture is not applied to the new one.
-            renditions.forget_edit(photo, photo_hash)
-            photo.image_hash = hash_for_owner(hash_value, photo.owner_id)
-            photo.added_on = timezone.now()
-            photo.save(update_fields=["image_hash", "added_on", "last_modified"])
-            rebuild_photo_ids.append(photo.pk)
-
-    for photo in Photo.objects.filter(pk__in=rebuild_photo_ids):
-        # An edited photo's thumbnails come with its edit rendered again.
-        if verdict == NEW_PICTURE or not renditions.render_again(photo):
+    for photo in Photo.objects.filter(pk__in=rekeyed.rebuild):
+        if not renditions.render_again(photo):
             _regenerate_thumbnails(photo)
 
-    if verdict == NEW_PICTURE and main_photo:
-        _attach_embedded_motion_video(user, main_photo, new_file)
+    if verdict == NEW_PICTURE and rekeyed.main_photo:
+        _attach_embedded_motion_video(user, rekeyed.main_photo, rekeyed.file)
 
-    return Reindexed(verdict, main_photo)
+    return Reindexed(verdict, rekeyed.main_photo)
+
+
+class _Rekeyed(NamedTuple):
+    file: File
+    main_photo: Photo | None
+    rebuild: list[UUID]
+
+
+class HoldersMovedError(Exception):
+    pass
+
+
+HOLDER_LOOKUP_ATTEMPTS = 3
+
+
+def _holders(file: File) -> set[UUID]:
+    through = Photo.files.through.objects.filter(file_id=file.pk)
+    attached = set(through.values_list("photo_id", flat=True))
+    photos = Photo.objects.filter(main_file__isnull=False)
+    as_main = set(photos.filter(main_file=file).values_list("pk", flat=True))
+    keyed = set(photos.filter(image_hash=file.hash).values_list("pk", flat=True))
+    present = Photo.objects.filter(pk__in=attached | as_main | keyed, removed=False)
+    return set(present.values_list("pk", flat=True))
+
+
+def _rekey(
+    user: User, existing: File, hash_value: str, verdict: str
+) -> _Rekeyed | None:
+    for _ in range(HOLDER_LOOKUP_ATTEMPTS):
+        seen = _holders(existing)
+        with contextlib.suppress(HoldersMovedError), transaction.atomic():
+            holders = _lock_holders(existing, seen)
+            if holders is None:
+                return None
+            return _rekey_holders(user, existing, hash_value, verdict, holders)
+    raise HoldersMovedError(
+        f"the photos of file {existing.hash} changed {HOLDER_LOOKUP_ATTEMPTS} times"
+    )
+
+
+def _lock_holders(file: File, seen: set[UUID]) -> set[UUID] | None:
+    lock_edits_and_photos(seen)
+    if not File.objects.select_for_update().filter(pk=file.pk):
+        return None
+    holders = _holders(file)
+    if holders - seen:
+        raise HoldersMovedError
+    return holders
+
+
+def _rekey_holders(
+    user: User, existing: File, hash_value: str, verdict: str, holders: set[UUID]
+) -> _Rekeyed:
+    shown_from = set(_shown_from(existing, holders).values_list("pk", flat=True))
+    followers = _shown_from_nothing_else(existing, holders)
+    main_photo_ids = set(
+        Photo.objects.filter(main_file=existing).values_list("pk", flat=True)
+    )
+    main_photo: Photo | None = None
+    rebuild: list[UUID] = []
+    if verdict == NEW_PICTURE:
+        _discard_embedded_media(existing)
+    new_file = existing.rekey(hash_value, detect_file_type(existing.path))
+    indexed_mtimes.forget_read(holders)
+    Thumbnail.objects.filter(pk__in=shown_from).update(rendered_from=new_file.hash)
+    for photo in Photo.objects.filter(pk__in=holders):
+        if photo.pk in main_photo_ids and photo.owner_id == user.id:
+            main_photo = photo
+        if photo.pk in followers or (
+            photo.pk in shown_from and verdict in _REBUILD_ONLY
+        ):
+            _discard_cheap_derived_content(photo, photo.image_hash)
+        elif photo.pk in shown_from and verdict == NEW_PICTURE:
+            _become_new_picture(photo, hash_value)
+        else:
+            continue
+        rebuild.append(photo.pk)
+    return _Rekeyed(new_file, main_photo, rebuild)
+
+
+def _become_new_picture(photo: Photo, hash_value: str) -> None:
+    old_hash = photo.image_hash
+    _discard_derived_content(photo, old_hash)
+    renditions.forget_edit(photo)
+    photo.image_hash = hash_for_owner(hash_value, photo.owner_id)
+    photo.added_on = timezone.now()
+    photo.save(update_fields=["image_hash", "added_on", "last_modified"])
 
 
 def create_file_record(user: User, path: str) -> File | None:
@@ -506,7 +542,7 @@ def _attach_embedded_motion_video(user: User, photo: Photo, file: File) -> File 
 
 def _adopt_files_into_photo(
     photo: Photo, files: list[File], main_file: File, job_id: UUID | str
-) -> None:
+) -> bool:
     """Attach missing files to an existing Photo and upgrade its main_file."""
     for f in files:
         if not photo.files.filter(hash=f.hash).exists():
@@ -519,18 +555,107 @@ def _adopt_files_into_photo(
             )
 
     if not photo.main_file:
-        return
+        if not photo.removed:
+            _set_main_file(photo, main_file)
+        return False
 
     current_priority = FILE_TYPE_PRIORITY.get(photo.main_file.type, 999)
     if FILE_TYPE_PRIORITY.get(main_file.type, 999) < current_priority:
-        photo.main_file = main_file
-        photo.video = main_file.type == File.VIDEO
-        photo.save(update_fields=["main_file", "video"])
-        renditions.follow_main_file(photo)
+        _set_main_file(photo, main_file)
+        return True
+    return False
+
+
+def _set_main_file(photo: Photo, main_file: File) -> None:
+    photo.main_file = main_file
+    photo.video = main_file.type == File.VIDEO
+    photo.save(update_fields=["main_file", "video"])
+
+
+def _lock_photo_row(photo: Photo) -> None:
+    list(
+        Photo.objects.select_for_update(no_key=True)
+        .filter(pk=photo.pk)
+        .values_list("pk", flat=True)
+    )
+
+
+def _lock_file_row(file: File) -> None:
+    list(
+        File.objects.select_for_update(no_key=True)
+        .filter(pk=file.pk)
+        .values_list("pk", flat=True)
+    )
+
+
+def _insert_photo(
+    user: User, image_hash: str, main_file: File, files: list[File], video: bool
+) -> Photo:
+    photo = Photo(
+        owner=user,
+        image_hash=image_hash,
+        added_on=timezone.now(),
+        geolocation_json={},
+        video=video,
+        main_file=main_file,
+    )
+    photo.save()
+    photo.files.add(*files)
+    return photo
+
+
+class LeftLibraryError(Exception):
+    pass
+
+
+class WalkedLibrary(NamedTuple):
+    version: str
+    paths: Sequence[str]
+
+
+def left_library(user: User, walked: WalkedLibrary) -> list[str]:
+    library = library_of(user)
+    if library.version() == walked.version:
+        return []
+    return [path for path in walked.paths if not library.contains(path)]
+
+
+def _require_library(user: User, walked: WalkedLibrary) -> None:
+    share_library_folders()
+    current = (
+        User.objects.filter(pk=user.pk)
+        .only("scan_directory", "upload_directory", "excluded_folders")
+        .first()
+    )
+    left = list(walked.paths) if current is None else left_library(current, walked)
+    if left:
+        raise LeftLibraryError(left)
+
+
+class _Grouped(NamedTuple):
+    photo: Photo
+    created: bool
+    main_file_changed: bool
+
+
+def _first_photo(
+    lookups: Sequence[PhotoQuerySet], order: Sequence[str]
+) -> Photo | None:
+    pks = [
+        pk
+        for lookup in lookups
+        for pk in lookup.order_by(*order).values_list("pk", flat=True)[:1]
+    ]
+    if not pks:
+        return None
+    return Photo.objects.filter(pk__in=pks).order_by(*order).first()
 
 
 def group_files_into_photo(
-    user: User, files: list[File], job_id: UUID | str
+    user: User,
+    files: list[File],
+    job_id: UUID | str,
+    walked: WalkedLibrary | None = None,
 ) -> Photo | None:
     """
     Phase 2: Group a list of related files into a single Photo.
@@ -553,7 +678,7 @@ def group_files_into_photo(
         return None
 
     # Filter out metadata files for main photo creation - they're sidecars
-    non_metadata_files = [f for f in files if f.type != File.METADATA_FILE]
+    non_metadata_files = _media_files(files)
 
     if not non_metadata_files:
         # Only metadata files - no photo to create
@@ -565,47 +690,16 @@ def group_files_into_photo(
     if not main_file:
         return None
 
-    # Sidecars are left out of the match: File rows are keyed by content hash,
-    # so byte-identical XMPs of two different photos share a single row.
-    # When an earlier run left the group as several photos (a RAW uploaded
-    # before its JPEG), the one whose main file is the group's wins: adopting
-    # into the RAW's photo would make it a second photo of the JPEG, which
-    # the repair job no longer touches. The repair job merges the rest.
-    matching = Photo.objects.owned_by(user).filter(
-        Q(files__in=non_metadata_files) | Q(main_file__in=non_metadata_files)
-    )
-    # The File may carry the salt of another user who scanned the path first.
-    image_hash = hash_for_owner(main_file.hash, user.id)
-    existing_photo = (
-        matching.filter(main_file=main_file).first()
-        or matching.first()
-        # The same bytes under another path: a shared File holds the other
-        # user's salt, so the user's own copy of it has a File of its own,
-        # but it is the same photo to them, as any exact copy is (#1957).
-        or Photo.objects.owned_by(user)
-        .filter(image_hash=image_hash, removed=False)
-        .first()
-    )
-
-    if existing_photo:
-        _adopt_files_into_photo(existing_photo, files, main_file, job_id)
-        return existing_photo
-
-    # Create new Photo
-    photo = Photo()
-    photo.image_hash = image_hash
-    photo.owner = user
-    photo.added_on = timezone.now()
-    photo.geolocation_json = {}
-    photo.video = main_file.type == File.VIDEO
-    photo.save()
-
-    # Add all files to the photo
-    for f in files:
-        photo.files.add(f)
-
-    photo.main_file = main_file
-    photo.save(update_fields=["main_file", "last_modified"])
+    group = partial(_photo_for_group, user, files, main_file, job_id, walked)
+    try:
+        grouped = group()
+    except IntegrityError:
+        grouped = group()
+    photo = grouped.photo
+    if grouped.main_file_changed:
+        renditions.follow_main_file(photo)
+    if not grouped.created:
+        return photo
 
     if _attach_embedded_motion_video(user, photo, main_file):
         photo.save(update_fields=["last_modified"])
@@ -614,6 +708,69 @@ def group_files_into_photo(
         "job %s: Created Photo %s with %s file(s)", job_id, photo.image_hash, len(files)
     )
     return photo
+
+
+def _group_photo(
+    user: User, non_metadata_files: list[File], main_file: File, image_hash: str
+) -> Photo | None:
+    owned = Photo.objects.owned_by(user)
+    return (
+        owned.filter(main_file=main_file).first()
+        or _first_photo(
+            [
+                owned.filter(main_file__in=non_metadata_files),
+                owned.filter(files__in=non_metadata_files),
+            ],
+            ["pk"],
+        )
+        or owned.filter(image_hash=image_hash, removed=False).first()
+    )
+
+
+class GroupLookupMovedError(Exception):
+    pass
+
+
+GROUP_LOOKUP_ATTEMPTS = 3
+
+
+def _media_files(files: list[File]) -> list[File]:
+    return [f for f in files if f.type != File.METADATA_FILE]
+
+
+def _photo_for_group(
+    user: User,
+    files: list[File],
+    main_file: File,
+    job_id: UUID | str,
+    walked: WalkedLibrary | None,
+) -> _Grouped:
+    non_metadata_files = _media_files(files)
+    image_hash = hash_for_owner(main_file.hash, user.id)
+    for _ in range(GROUP_LOOKUP_ATTEMPTS):
+        seen = _group_photo(user, non_metadata_files, main_file, image_hash)
+        with transaction.atomic():
+            if walked is not None:
+                _require_library(user, walked)
+            if seen is not None:
+                _lock_photo_row(seen)
+            _lock_file_row(main_file)
+            existing = _group_photo(user, non_metadata_files, main_file, image_hash)
+            if _pk_of(existing) != _pk_of(seen):
+                continue
+            if existing is not None:
+                changed = _adopt_files_into_photo(existing, files, main_file, job_id)
+                return _Grouped(existing, created=False, main_file_changed=changed)
+            video = main_file.type == File.VIDEO
+            photo = _insert_photo(user, image_hash, main_file, files, video)
+            return _Grouped(photo, created=True, main_file_changed=False)
+    raise GroupLookupMovedError(
+        f"the photo of file {main_file.hash} changed {GROUP_LOOKUP_ATTEMPTS} times"
+    )
+
+
+def _pk_of(photo: Photo | None) -> UUID | None:
+    return None if photo is None else photo.pk
 
 
 def _find_photo_for_sidecar(user: User, path: str) -> Photo | None:
@@ -693,11 +850,10 @@ def _photo_of_path(user: User, path: str) -> Photo | None:
     came back, and attaches the file to it again. Without it a second call for an indexed path built a second
     Photo on the same File (#2257).
     """
-    photo = (
-        Photo.objects.owned_by(user)
-        .filter(Q(files__path=path) | Q(main_file__path=path))
-        .order_by("added_on")
-        .first()
+    owned = Photo.objects.owned_by(user)
+    photo = _first_photo(
+        [owned.filter(main_file__path=path), owned.filter(files__path=path)],
+        ["added_on", "pk"],
     )
     if photo is not None and not photo.files.filter(path=path).exists():
         # Back after it was flagged missing: get_or_create_file clears the
@@ -747,22 +903,25 @@ def create_new_image(user: User, path: str) -> Photo | None:
     if existing_photo:
         return existing_photo
 
-    # === Standard Photo Creation ===
-    photo = Photo()
-    photo.image_hash = hash_value
-    photo.owner = user
-    photo.added_on = timezone.now()
-    photo.geolocation_json = {}
-    photo.video = is_video(path)
-    photo.save()
     file = get_or_create_file(path, user)
-
-    _attach_embedded_motion_video(user, photo, file)
-
-    photo.files.add(file)
-    photo.main_file = file
-    photo.save(update_fields=["main_file", "last_modified"])
+    try:
+        photo, created = _photo_for_file(user, hash_value, file, is_video(path))
+    except IntegrityError:
+        photo, created = _photo_for_file(user, hash_value, file, is_video(path))
+    if created and _attach_embedded_motion_video(user, photo, file):
+        photo.save(update_fields=["last_modified"])
     return photo
+
+
+def _photo_for_file(
+    user: User, image_hash: str, file: File, video: bool
+) -> tuple[Photo, bool]:
+    with transaction.atomic():
+        _lock_file_row(file)
+        existing = Photo.objects.owned_by(user).filter(main_file=file).first()
+        if existing is not None:
+            return existing, False
+        return _insert_photo(user, image_hash, file, [file], video), True
 
 
 def apply_device_timestamp_fallback(
@@ -793,6 +952,7 @@ def apply_device_timestamp_fallback(
     photo.timestamp = device_time.local_time
     # The UTC offset the device stated with it (#2768), kept with the date.
     photo.exif_timestamp_offset = device_time.utc_offset
+    photo.save(update_fields=["timestamp", "exif_timestamp_offset", "last_modified"])
     extract_date_time(photo, commit=True)
     return photo
 
@@ -847,8 +1007,13 @@ def handle_new_image(
     except Exception as e:
         error = _describe_failure(path, e)
         try:
-            logger.exception(
-                "job %s: could not load image %s. reason: %s", job_id, path, str(e)
+            render.log_media_failure(
+                logger,
+                e,
+                "job %s: could not load image %s. reason: %s",
+                job_id,
+                path,
+                str(e),
             )
         except Exception:
             logger.exception("job %s: could not load image %s", job_id, path)
@@ -903,7 +1068,9 @@ def _log_file_group_failure(
     job_id: UUID | str, file_paths: list[str], error: Exception
 ) -> None:
     try:
-        logger.exception(
+        render.log_media_failure(
+            logger,
+            error,
             "job %s: could not process file group %s. reason: %s",
             job_id,
             file_paths,
@@ -918,6 +1085,7 @@ def handle_file_group(
     file_paths: list[str],
     job_id: UUID | str,
     rebuild_thumbnails: bool = False,
+    library: str = "",
 ) -> None:
     """
     Phase 2 handler: Process a group of related files into a single Photo.
@@ -944,9 +1112,14 @@ def handle_file_group(
     media_paths = [
         path for path in file_paths if not takeout.is_takeout_candidate(path)
     ]
+    if swapped_meanwhile(user, media_paths):
+        error = f"{media_paths[0]}: another drive took the place of your photo drive"
+        _count_group(job_id, media_paths, error, left=False)
+        return
     known = {os.path.dirname(path): takeout_names for path in media_paths}
+    walked = WalkedLibrary(library, media_paths) if library else None
     with takeout.directory_listings(known):
-        _handle_media_group(user, media_paths, job_id, rebuild_thumbnails)
+        _handle_media_group(user, media_paths, job_id, rebuild_thumbnails, walked)
 
 
 def _handle_media_group(
@@ -954,32 +1127,31 @@ def _handle_media_group(
     file_paths: list[str],
     job_id: UUID | str,
     rebuild_thumbnails: bool = False,
+    walked: WalkedLibrary | None = None,
 ) -> None:
     """``handle_file_group`` for the group's media files and XMP sidecars."""
     error = None
+    left = False
     try:
-        # Cancelling a scan does not take the groups the cluster has already
-        # pulled off the queue back, so each one checks the flag itself and
-        # only counts toward the target (#2198).
         if is_job_cancelled(job_id):
             logger.info("job %s was cancelled, skipping a file group", job_id)
+            return
+        left = walked is not None and bool(left_library(user, walked))
+        if left:
             return
         start = datetime.datetime.now()
         observed = _observe_media(file_paths)
 
         files = _collect_file_records(user, file_paths)
         if not files:
-            if not any(looks_like_media(path) for path in file_paths):
-                # A RawTherapee .pp3, an Apple .aae: nothing here is a
-                # photo, so there is nothing to report as failed.
-                logger.info("job %s: ignoring non-media files: %s", job_id, file_paths)
-                return
-            error = f"No valid files in group: {file_paths}"
-            logger.warning("job %s: %s", job_id, error)
+            error = _no_files_error(job_id, file_paths)
             return
 
-        # Group files into a Photo
-        photo = group_files_into_photo(user, files, job_id)
+        try:
+            photo = group_files_into_photo(user, files, job_id, walked)
+        except LeftLibraryError:
+            left = True
+            return
 
         if not photo:
             error = f"Could not create photo for files: {file_paths}"
@@ -1014,12 +1186,30 @@ def _handle_media_group(
         _log_file_group_failure(job_id, file_paths, e)
         error = _describe_failure(", ".join(file_paths), e)
     finally:
-        update_scan_counter(
-            job_id,
-            failed=error is not None,
-            error=error,
-            item=item_key("group", *file_paths),
-        )
+        _count_group(job_id, file_paths, error, left)
+
+
+def _no_files_error(job_id: UUID | str, file_paths: list[str]) -> str | None:
+    if not any(looks_like_media(path) for path in file_paths):
+        logger.info("job %s: ignoring non-media files: %s", job_id, file_paths)
+        return None
+    error = f"No valid files in group: {file_paths}"
+    logger.warning("job %s: %s", job_id, error)
+    return error
+
+
+def _count_group(
+    job_id: UUID | str, file_paths: list[str], error: str | None, left: bool
+) -> None:
+    item = item_key("group", *file_paths)
+    if not left:
+        update_scan_counter(job_id, failed=error is not None, error=error, item=item)
+        return
+    logger.info(
+        "job %s: skipping files no longer in the library: %s", job_id, file_paths
+    )
+    media = [path for path in file_paths if not is_metadata(path)]
+    count_left_library(job_id, len(media), item)
 
 
 def _probe_videos_unfinished(user: User) -> bool:
@@ -1036,20 +1226,12 @@ def _rebuild_made_before_probe(
     job_id: UUID | str,
     path: str,
 ) -> None:
-    """Rebuild a video's thumbnails made before it was probed, then save the probe.
-
-    ``fields`` are the probed values set on ``photo`` but not saved yet. Saved
-    last, as Probe Videos does (``processing_jobs._repair_probed_video``): a
-    worker killed half-way leaves the video unprobed, so that job tries it
-    again and puts its set-aside thumbnails back first.
-    """
     # The row get_or_create found would load its photo afresh, without them.
     thumbnail.photo = photo
     transcode_cache.discard(photo.image_hash)
     try:
-        render.regenerate_thumbnails(thumbnail, keep_old_on_failure=True)
+        render.regenerate_thumbnails(thumbnail, new_colors=True)
     except Exception:
-        # The old thumbnails are back in place; the rest still runs.
         logger.warning(
             "job %s: could not rebuild the thumbnails of %s",
             job_id,
@@ -1062,6 +1244,19 @@ def _rebuild_made_before_probe(
 def _set_metadata_read_at(photo: Photo, value: datetime.datetime | None) -> None:
     photo.metadata_read_at = value
     Photo.objects.filter(pk=photo.pk).update(metadata_read_at=value)
+
+
+def _save_screenshot_flag(photo: Photo, is_screenshot: bool) -> None:
+    photo.is_screenshot = is_screenshot
+    written = (
+        Photo.objects.filter(pk=photo.pk)
+        .exclude(category_source=CategorySource.USER)
+        .update(is_screenshot=is_screenshot)
+    )
+    if not written:
+        photo.refresh_from_db(
+            fields=["is_screenshot", "is_document", "category_source"]
+        )
 
 
 def _read_metadata(
@@ -1078,12 +1273,10 @@ def _read_metadata(
 
     # Categorise the photo (screenshot/document) from the freshly extracted
     # metadata. A manual correction (USER) is never overwritten by a rescan.
-    # The value is persisted by the full ``photo.save()`` inside the
-    # ``extract_date_time`` call immediately below.
     if photo.category_source != CategorySource.USER:
         from api.classification.screenshots import classify
 
-        photo.is_screenshot = classify(photo)
+        _save_screenshot_flag(photo, classify(photo))
 
     extract_date_time(photo, True)
     elapsed = (datetime.datetime.now() - start).total_seconds()
@@ -1103,7 +1296,7 @@ def _render_thumbnails(photo: Photo, thumbnail: Thumbnail, rebuild: bool) -> Non
     thumbnail.photo = photo
     if photo.video:
         transcode_cache.discard(photo.image_hash)
-    render.regenerate_thumbnails(thumbnail, keep_old_on_failure=True)
+    render.regenerate_thumbnails(thumbnail, new_colors=True)
 
 
 def _process_photo(
@@ -1141,9 +1334,6 @@ def _process_photo(
         # on a full rescan, for every one of them -- so it is done here.
         made_before_probe = photo.video_color_transfer is None and not created
         if made_before_probe and _probe_videos_unfinished(photo.owner):
-            # That job has this video on its list, and two rebuilds of one
-            # video at once take each other's set-aside thumbnails. Left
-            # unprobed for it, or for the one this scan queues.
             fields = None
         else:
             fields = color.apply_probe(photo)

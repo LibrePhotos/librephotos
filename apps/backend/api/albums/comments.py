@@ -15,11 +15,12 @@ import logging
 import unicodedata
 from uuid import UUID
 
+from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
-from api.albums.members import album_for_member
+from api.albums.members import album_for_member, lock_album
 from api.models import AlbumComment, AlbumLike, AlbumUser, AlbumUserPhoto, Photo
 from api.models.user import User
 
@@ -92,11 +93,21 @@ def _refuse_when_off(album: AlbumUser) -> None:
         )
 
 
+def _hold_thread(album: AlbumUser, photo: Photo) -> None:
+    lock_album(album)
+    shown = AlbumUserPhoto.objects.vouched().filter(albumuser=album, photo=photo)
+    if not shown.exists():
+        raise NotFound("No such photo in this album")
+
+
 def add_comment(album: AlbumUser, photo: Photo, user: User, text: str) -> AlbumComment:
     _refuse_when_off(album)
-    comment = AlbumComment.objects.create(
-        album=album, photo=photo, author=user, text=clean_text(text)
-    )
+    cleaned = clean_text(text)
+    with transaction.atomic():
+        _hold_thread(album, photo)
+        comment = AlbumComment.objects.create(
+            album=album, photo=photo, author=user, text=cleaned
+        )
     logger.info("User %s commented on a photo in album %s", user.pk, album.pk)
     return comment
 
@@ -136,12 +147,14 @@ def set_liked(album: AlbumUser, photo: Photo, user: User, liked: bool) -> None:
     With comments off, no new heart; taking one back still works.
     """
     likes = AlbumLike.objects.filter(album=album, photo=photo, user=user)
-    if liked:
-        _refuse_when_off(album)
+    if not liked:
+        likes.delete()
+        return
+    _refuse_when_off(album)
+    with transaction.atomic():
+        _hold_thread(album, photo)
         if not likes.exists():
             AlbumLike.objects.create(album=album, photo=photo, user=user)
-    else:
-        likes.delete()
 
 
 def likers_of(album: AlbumUser, photo: Photo) -> list[User]:

@@ -1,11 +1,12 @@
 import type { PersonGroup } from "@librephotos/api-client";
-import { ActionIcon, Button, Indicator, Menu, Text, Tooltip, useMantineTheme } from "@mantine/core";
-import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import { ActionIcon, Button, Indicator, Menu, Text, Tooltip } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import { IconCheck, IconChevronDown, IconSettings, IconUsers, IconUsersGroup } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { ICON_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { toolbarLook } from "../common/toolbarLook";
+import { useCompactToolbar } from "../common/useCompactToolbar";
 import { ManagePersonGroupsModal } from "./ManagePersonGroupsModal";
 
 type Props = Readonly<{
@@ -44,9 +45,7 @@ function GroupItem({
  */
 export function PersonGroupFilter({ groups, value, onChange }: Props) {
   const { t } = useTranslation();
-  const theme = useMantineTheme();
-  // On a phone the header has no room for a labelled button next to the title.
-  const compact = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`);
+  const compact = useCompactToolbar();
   const [manageOpened, manage] = useDisclosure(false);
   const current = groups.find(group => group.id === value);
   const label = current?.name ?? t("persongroups.all");

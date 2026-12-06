@@ -4,6 +4,7 @@ from typing import Any
 
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
+from django.db import transaction
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
@@ -311,14 +312,12 @@ class ChunkedUploadView(ChunkedUploadBaseView):
         start: int,
         chunk_size: int,
     ) -> None:
-        """Claim the chunk's bytes on the row, then write them.
-
-        ``check_chunk`` read the offset before; the claim is what keeps a
-        second request with the same offset, or one that read the row before
-        a completion, from writing too.
-        """
         end = start + chunk_size
-        if not chunked_upload.claim_chunk(start, end):
+        with transaction.atomic():
+            claimed = chunked_upload.claim_chunk(start, end)
+            if claimed:
+                chunked_upload.write_chunk(chunk, start)
+        if not claimed:
             current = get_object_or_404(
                 self.get_queryset(request), pk=chunked_upload.pk
             )
@@ -328,11 +327,6 @@ class ChunkedUploadView(ChunkedUploadBaseView):
                 detail="Offsets do not match",
                 offset=current.offset,
             )
-        try:
-            chunked_upload.write_chunk(chunk, start)
-        except Exception:
-            chunked_upload.give_back_chunk(start, end)
-            raise
 
 
 class ChunkedUploadCompleteView(ChunkedUploadBaseView):

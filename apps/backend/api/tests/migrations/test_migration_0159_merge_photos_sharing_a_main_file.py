@@ -17,6 +17,7 @@ from ..utils import (
     create_test_stack,
     create_test_tag,
     create_test_user,
+    drop_one_photo_per_main_file,
 )
 
 # The module name starts with a digit, so a plain import cannot load it.
@@ -60,6 +61,7 @@ class MergePhotosSharingAMainFileMigrationTest(TestCase):
             owner=self.user, added_on=now - datetime.timedelta(days=7)
         )
         self.file = self.first.main_file
+        drop_one_photo_per_main_file()
         # The second scan's copy, the one the user happened to edit.
         self.second = create_test_photo(
             owner=self.user, main_file=self.file, rating=4, added_on=now

@@ -8,6 +8,7 @@ does not list in ``SYNCED_FIELDS``, and on a column of a related row the feed
 starts to send without a writer that bumps the photo.
 """
 
+import re
 import uuid
 from datetime import datetime, timedelta
 from unittest import mock
@@ -18,9 +19,10 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from api.models import AlbumThing, Person, Photo, Tag
+from api.models import AlbumThing, Person, Photo, Tag, Thumbnail
 from api.models.synced import SyncedModel
 from api.models.tag import refresh_tag_photo_counts
+from api.tests.stubs import BACKEND_ROOT
 from api.tests.utils import (
     create_test_album_thing,
     create_test_library_share,
@@ -28,9 +30,10 @@ from api.tests.utils import (
     create_test_photo,
     create_test_tag,
     create_test_user,
+    legacy_sync_cursor,
     share_test_photos,
 )
-from api.thumbnails import render
+from api.thumbnails import placeholders, render
 from api.views import sync
 
 # Feeds whose rows are not a SyncedModel, with the reason.
@@ -43,7 +46,8 @@ NOT_SYNCED_MODELS = {
 RELATED_PHOTO_COLUMNS = {
     "thumbnail__aspect_ratio": "render.calculate_aspect_ratio",
     "thumbnail__dominant_color": "render.calculate_dominant_color",
-    "search_instance__search_location": "the place writers save GEOCODED_COLUMNS",
+    "thumbnail__thumbhash": "render.refresh_thumbhash, placeholders.make_thumbhashes",
+    "search_instance__search_location": "the place writers move last_modified with the place",
     "owner__favorite_min_rating": "the phone keeps the last one it saw",
 }
 
@@ -248,6 +252,45 @@ class ThumbnailColumnsBumpThePhotoTest(TestCase):
 
         self.assertGreater(_last_modified(photo), before)
 
+    def test_a_new_thumbhash_bumps_the_photo(self):
+        photo = create_test_photo(owner=self.user)
+        thumbnail = photo.thumbnail
+        thumbnail.thumbhash = "old"
+        thumbnail.save()
+        before = _age(photo)
+
+        with mock.patch.object(render, "thumbhash_of", return_value="new"):
+            render.refresh_thumbhash(thumbnail)
+
+        self.assertGreater(_last_modified(photo), before)
+
+    def test_the_same_thumbhash_does_not_bump(self):
+        photo = create_test_photo(owner=self.user)
+        thumbnail = photo.thumbnail
+        thumbnail.thumbhash = "same"
+        thumbnail.save()
+        before = _age(photo)
+
+        with mock.patch.object(render, "thumbhash_of", return_value="same"):
+            render.refresh_thumbhash(thumbnail)
+
+        self.assertEqual(_last_modified(photo), before)
+
+    def test_a_backfilled_thumbhash_bumps_the_photo(self):
+        made = create_test_photo(owner=self.user)
+        unreadable = create_test_photo(owner=self.user)
+        Thumbnail.objects.filter(photo__in=[made, unreadable]).update(thumbhash=None)
+        made_before, unreadable_before = _age(made), _age(unreadable)
+
+        def sample(thumbnail):
+            return "made" if thumbnail.photo_id == made.pk else None
+
+        with mock.patch.object(render, "thumbhash_of", side_effect=sample):
+            placeholders.make_thumbhashes()
+
+        self.assertGreater(_last_modified(made), made_before)
+        self.assertEqual(_last_modified(unreadable), unreadable_before)
+
 
 class LibraryShareChangesResendSharedPhotosTest(TestCase):
     """The feed redacts a shared photo by its owner's library share (#2731),
@@ -262,7 +305,7 @@ class LibraryShareChangesResendSharedPhotosTest(TestCase):
         self.client.force_authenticate(user=self.recipient)
 
     def _pull_since(self, cursor: datetime) -> list[dict[str, object]]:
-        token = sync.encode_cursor(cursor, uuid.UUID(int=2**128 - 1))
+        token = legacy_sync_cursor(cursor, uuid.UUID(int=2**128 - 1))
         response = self.client.get("/api/sync/photos/", {"cursor": token})
         return response.json()["items"]
 
@@ -310,3 +353,45 @@ class LibraryShareChangesResendSharedPhotosTest(TestCase):
         items = self._pull_since(before)
         self.assertEqual([item["id"] for item in items], [str(self.photo.pk)])
         self.assertEqual(items[0]["latitude"], 52.5)
+
+
+HAND_STAMPS = (
+    re.compile(r"\.last_modified\s*=(?!=)"),
+    re.compile(r"setattr\([^,]+,\s*[\"']last_modified[\"']"),
+)
+PROJECT_PACKAGES = ("api", "nextcloud", "librephotos", "chunked_upload")
+
+
+class StampAtWriteTimeTest(TestCase):
+    def test_no_code_stamps_last_modified_on_a_row_it_writes_later(self):
+        found = [
+            f"{path.relative_to(BACKEND_ROOT)}:{number}"
+            for package in PROJECT_PACKAGES
+            for path in sorted((BACKEND_ROOT / package).rglob("*.py"))
+            if not {"tests", "migrations"} & set(path.relative_to(BACKEND_ROOT).parts)
+            for number, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), start=1
+            )
+            if any(stamp.search(line) for stamp in HAND_STAMPS)
+        ]
+
+        self.assertEqual([], found)
+
+    def test_a_bulk_update_naming_last_modified_still_stamps_at_the_write(self):
+        photo = create_test_photo(owner=create_test_user())
+        stale = timezone.now() - timedelta(days=1)
+        photo.last_modified = stale
+        photo.rating = 3
+
+        Photo.objects.bulk_update([photo], ["rating", "last_modified"])
+
+        self.assertGreater(_last_modified(photo), stale + timedelta(hours=23))
+
+    def test_a_bulk_update_of_last_modified_alone_stamps_at_the_write(self):
+        photo = create_test_photo(owner=create_test_user())
+        stale = timezone.now() - timedelta(days=1)
+        photo.last_modified = stale
+
+        Photo.objects.bulk_update([photo], ["last_modified"])
+
+        self.assertGreater(_last_modified(photo), stale + timedelta(hours=23))
