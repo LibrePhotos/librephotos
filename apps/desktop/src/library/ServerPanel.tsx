@@ -143,9 +143,8 @@ function Backup({ status }: { status: ServerStatus }) {
         )}
         {c.refused > 0 && (
           <Alert tone="red" icon={IconAlertTriangle}>
-            {host} refused {c.refused.toLocaleString()} {c.refused === 1 ? "file" : "files"} as too large (HTTP 413). Its
-            reverse proxy must accept requests of at least 2 MB, for example client_max_body_size 2m in nginx. Then retry the
-            failed files.
+            {host} refused {c.refused.toLocaleString()} {c.refused === 1 ? "file" : "files"} as too large (HTTP 413). Raise
+            the limit of its reverse proxy (client_max_body_size in nginx), for example to 2m, then retry the failed files.
           </Alert>
         )}
         {(status.backup || c.wanted > 0 || c.failed > 0) && (

@@ -22,7 +22,7 @@ import { listen } from "@tauri-apps/api/event";
 import { db, hub } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
 import { inTauri } from "../ipc";
-import { errorMessage, isTransient, isUnreachable, NotSignedIn, serverCall } from "./errors";
+import { errorMessage, isUnreachable, NotSignedIn, serverCall } from "./errors";
 import { client, isSignedIn, loadSession, onSessionChange, serverUrl, signedInUser } from "./session";
 
 export type Upload = { name: string; sent: number; total: number };
@@ -216,6 +216,15 @@ function offsetOf(body: unknown): number | null {
   return typeof body.offset === "number" ? body.offset : null;
 }
 
+const STALE_UPLOAD_DETAILS = ["md5 checksum does not match", "already been marked as complete"];
+
+function uploadIsStale(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  if (error.status === 404 || error.status === 410) return true;
+  const detail = error.serverMessage ?? "";
+  return error.status === 400 && STALE_UPLOAD_DETAILS.some((stale) => detail.includes(stale));
+}
+
 async function prepare(job: ClaimedUpload, path: string, user: number) {
   const [now] = await statPaths([path]);
   if (!now) throw new Error(`${path} is gone`);
@@ -291,7 +300,7 @@ async function upload(job: ClaimedUpload, account: Account, signal: AbortSignal)
   form.append("filename", name);
   form.append("device_modified_at", localIso(prep.mtime));
   const done = await serverCall(() => endpoints.completeUpload(api, form)).catch(async (error: unknown) => {
-    if (error instanceof ApiError && error.status >= 400 && error.status < 500 && !isTransient(error)) await forgetUploadProgress(db, uploadClaim(job));
+    if (uploadIsStale(error)) await forgetUploadProgress(db, uploadClaim(job));
     throw error;
   });
   if (done.job_id) jobIds.push(done.job_id);

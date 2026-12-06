@@ -4187,6 +4187,15 @@
       "mutation": "the code before this fix keeps the stored upload when the completion is refused: an upload that expired on the server after its last part arrived (the app quit before completing) fails the completion on every try until the attempts run out"
     },
     {
+      "spec": "desktop-io/BackupParts.tla",
+      "config": "desktop-io/BackupPartsForgetAny.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoWastedUpload"
+      },
+      "mutation": "forgetting the stored upload on any 4xx answer to the completion: a 400 for a missing scan directory or a 403 leaves the server's upload intact, but the next attempt sends the whole file again"
+    },
+    {
       "spec": "desktop-io/BackupSwitch.tla",
       "config": "desktop-io/BackupSwitch.cfg",
       "expect": "ok"

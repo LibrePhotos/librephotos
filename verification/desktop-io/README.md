@@ -60,25 +60,27 @@ Promise: once the app has seen the pause, the server takes no further chunk and 
 
 ## BackupParts
 
-Promise: a file reaches the server through a reverse proxy that refuses large requests, across quits, lost answers and uploads that expire on the server, and a part the proxy refused is not sent again by itself.
+Promise: a file reaches the server through a reverse proxy that refuses large requests, across quits, lost answers and uploads that expire on the server; a part the proxy refused is not sent again by itself; and a whole upload the server still holds is not thrown away.
 
 | Action | Code |
 |---|---|
 | `Begin` | `prepare` (`server/backup.ts`) resumes from the stored upload id and offset |
 | `Send` | `POST /api/upload/` with one part of at most `CHUNK_BYTES`; a 413 gives the file up (`refuseUpload` in `runUpload`), a 404 or 410 starts a new upload, "Offsets do not match" continues from the server's offset, a lost answer puts the row back to pending without an attempt |
 | `Save` | `setUploadProgress` after each acknowledged part |
-| `Finish` | `completeUpload`; with `ForgetOnRejected` a 4xx answer forgets the stored upload (`forgetUploadProgress`) |
+| `Finish` | `completeUpload`; a 404, a 410 or a 400 for an md5 mismatch or an upload already complete forgets the stored upload (`uploadIsStale`, `forgetUploadProgress`) |
+| `Other` | the completion is refused for a reason of the server's own (400 no scan directory, 403, 408, 429); the server keeps the upload and the app keeps the stored upload id and offset |
 | `Kill`, `Expire` | the app quits at any await; the server drops an upload after a day |
 
-| Config | Size | Chunk | GiveUpOnRefusal | ForgetOnRejected | Kind | Expected |
+| Config | Size | Chunk | GiveUpOnRefusal | ForgetOn | Kind | Expected |
 |---|---|---|---|---|---|---|
-| BackupParts | 3 | 1 | TRUE | TRUE | current code | ok |
-| BackupPartsBig | 4 | 1 | TRUE | TRUE | current code, two quits and two expiries | ok |
-| BackupPartsBefore | 3 | 3 | FALSE | FALSE | the code before this fix (8 MiB parts, a 413 counted as a failure) | RefusedOnce |
-| BackupPartsWholeGivesUp | 3 | 3 | TRUE | TRUE | mutation | Uploaded (liveness) |
-| BackupPartsKeepRejected | 3 | 1 | TRUE | FALSE | the code before this fix, completion side | Uploaded (liveness) |
+| BackupParts | 3 | 1 | TRUE | stale | current code | ok |
+| BackupPartsBig | 4 | 1 | TRUE | stale | current code, two quits and two expiries | ok |
+| BackupPartsBefore | 3 | 3 | FALSE | none | the code before this fix (8 MiB parts, a 413 counted as a failure) | RefusedOnce |
+| BackupPartsWholeGivesUp | 3 | 3 | TRUE | stale | mutation | Uploaded (liveness) |
+| BackupPartsKeepRejected | 3 | 1 | TRUE | none | the code before this fix, completion side | Uploaded (liveness) |
+| BackupPartsForgetAny | 3 | 1 | TRUE | any | mutation (forget on every 4xx) | NoWastedUpload |
 
-`Limit` is 1 (the 1 MB default of nginx); one quit, one lost answer and one expiry unless noted; `MaxAttempts` is the queue's 5.
+`Limit` is 1 (the 1 MB default of nginx); one quit, one lost answer, one expiry and one refusal of the server's own unless noted; `MaxAttempts` is the queue's 5.
 
 ## DesktopSession
 

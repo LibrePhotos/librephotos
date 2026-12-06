@@ -286,6 +286,43 @@ describe("the backup engine", () => {
     expect(row(t)).toMatchObject({ state: "done" });
   });
 
+  it.each([
+    [400, "No scan directory configured"],
+    [403, "Token has expired"],
+  ])("keeps the stored upload when the completion answers %i %s", async (status, detail) => {
+    t.sqlite.exec(`UPDATE upload_queue SET upload_id = 'u1', upload_offset = ${SIZE} WHERE asset_id = 'x'`);
+    const refused = new ApiError(status, "/upload/complete/", `API error: ${status}`, { detail }, detail);
+    state.answer = endpoint => {
+      if (endpoint.startsWith("/exists/")) return Promise.resolve({ exists: false });
+      if (endpoint === "/imagetag/") return serverUp(true);
+      if (endpoint === "/upload/") return Promise.resolve({ upload_id: "u2", offset: CHUNK });
+      return Promise.reject(refused);
+    };
+    const job = await claimNextUpload(t.db);
+    if (!job) throw new Error("nothing claimed");
+    await runUpload(job);
+    expect(state.sent.filter(e => e === "/upload/")).toHaveLength(0);
+    expect(row(t)).toMatchObject({ upload_id: "u1", upload_offset: SIZE });
+  });
+
+  it.each([
+    [400, "md5 checksum does not match"],
+    [400, "Upload has already been marked as complete"],
+    [404, "Not found."],
+  ])("forgets the stored upload when the completion answers %i %s", async (status, detail) => {
+    t.sqlite.exec(`UPDATE upload_queue SET upload_id = 'u1', upload_offset = ${SIZE} WHERE asset_id = 'x'`);
+    const stale = new ApiError(status, "/upload/complete/", `API error: ${status}`, { detail }, detail);
+    state.answer = endpoint => {
+      if (endpoint.startsWith("/exists/")) return Promise.resolve({ exists: false });
+      if (endpoint === "/imagetag/") return serverUp(true);
+      return Promise.reject(stale);
+    };
+    const job = await claimNextUpload(t.db);
+    if (!job) throw new Error("nothing claimed");
+    await runUpload(job);
+    expect(row(t)).toMatchObject({ state: "failed", upload_id: null, upload_offset: 0 });
+  });
+
   it("asks again later whether the server has a photo when a page answers for the server", async () => {
     const [item] = await claimExistenceChecks(t.db, 1);
     if (!item) throw new Error("nothing claimed");
