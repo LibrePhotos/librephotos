@@ -38,6 +38,7 @@ _.prune_deletion_log  # function in api/photos/retention.py (start_cleaning_serv
 _.remove_abandoned_downloads
 _.queue_events
 _.queue_event
+_.remove_upload_leftovers
 _.sweep_staged_deletions  # function in api/photos/files.py (start_cleaning_service)
 _.replay_file_removals
 _.scheduled_library_scans  # function in api/directory_watcher/scan_schedule.py (sync_scan_schedule)
@@ -63,8 +64,8 @@ _.get_page_size  # method in api/drf/pagination.py (DefaultPagination)
 _.deduplicate_faces  # method in api/admin.py (PhotoAdmin.actions)
 
 # ModelAdmin hooks django.contrib.admin calls by name.
-_.has_add_permission  # method in api/admin.py (LongRunningJobAdmin)
-_.has_change_permission  # method in api/admin.py (LongRunningJobAdmin)
+_.has_add_permission  # method in api/admin.py (ReadOnlyAdmin)
+_.has_change_permission  # method in api/admin.py (ReadOnlyAdmin)
 _.save_model  # method in api/admin.py (UserAdmin)
 _.get_readonly_fields  # method in api/admin.py (UserAdmin)
 _.has_view_permission  # method in api/admin.py (UserAdmin)

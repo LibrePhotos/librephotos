@@ -64,6 +64,16 @@ from .models import (
 )
 
 
+class ReadOnlyAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(
+        self, request: HttpRequest, obj: Model | None = None
+    ) -> bool:
+        return False
+
+
 @admin.register(Face)
 class FaceAdmin(admin.ModelAdmin):
     list_display = (
@@ -79,7 +89,7 @@ class FaceAdmin(admin.ModelAdmin):
 
 
 @admin.register(Photo)
-class PhotoAdmin(admin.ModelAdmin):
+class PhotoAdmin(ReadOnlyAdmin):
     actions = ["deduplicate_faces"]
     list_display = [
         "image_hash",
@@ -113,29 +123,21 @@ class ThumbnailAdmin(admin.ModelAdmin):
     raw_id_fields = ["photo"]
 
 
-admin.site.register(Person)
-admin.site.register(AlbumAuto)
-admin.site.register(AlbumUser)
+admin.site.register(Person, ReadOnlyAdmin)
+admin.site.register(AlbumAuto, ReadOnlyAdmin)
+admin.site.register(AlbumUser, ReadOnlyAdmin)
 admin.site.register(AlbumThing)
 admin.site.register(AlbumPlace)
 admin.site.register(Cluster)
 
 
 @admin.register(LongRunningJob)
-class LongRunningJobAdmin(admin.ModelAdmin):
+class LongRunningJobAdmin(ReadOnlyAdmin):
     """A read-only job log: workers write job rows, and a change form would save
     the whole row, undoing a cancel (``LongRunningJob.save`` refuses that)."""
 
     list_display = ["job_id", "job_type", "started_by", "queued_at", "finished"]
     list_filter = ["job_type", "finished", "failed", "cancelled"]
-
-    def has_add_permission(self, request: HttpRequest) -> bool:
-        return False
-
-    def has_change_permission(
-        self, request: HttpRequest, obj: LongRunningJob | None = None
-    ) -> bool:
-        return False
 
 
 admin.site.register(File)

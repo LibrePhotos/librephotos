@@ -260,6 +260,19 @@ describe("syncDeviceMedia — large libraries stay responsive", () => {
     expect(await rowCount(t.db)).toBe(250);
     expect(await membership(t, LIBRARY_ALBUM_ID)).toHaveLength(250);
   });
+
+  it("lists every album at the start of a pass, so one can be excluded before the scan reaches it", async () => {
+    const media = new FakeMedia();
+    media.setAlbum("cam", "Camera", library(250));
+    media.setAlbum("private", "Private", library(3, "x"));
+
+    const first = await syncDeviceMedia(t.db, media, { now: 1_000, pageSize: 50, maxAssetsPerRun: 100 });
+    expect(first.complete).toBe(false);
+
+    const listed = await t.db.all<{ id: string; title: string }>(sql`SELECT id, title FROM local_album ORDER BY id`);
+    expect(listed.map((a) => a.id)).toEqual([LIBRARY_ALBUM_ID, "cam", "private"]);
+    expect(await membership(t, "private")).toHaveLength(0);
+  });
 });
 
 describe("syncDeviceMedia — dropping smart albums must not hide anything", () => {

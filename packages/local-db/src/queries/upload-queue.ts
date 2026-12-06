@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runWrite } from "../database";
 import type { AppDatabase } from "../types";
-import { HASH_STATE_ICLOUD } from "../schema";
+import { HASH_STATE_ICLOUD, HASH_STATE_ON_UPLOAD } from "../schema";
 import { PROCESSING_ON_SERVER } from "./upload-processing";
 
 export type UploadState =
@@ -25,7 +25,7 @@ export async function enqueueBackups(db: AppDatabase, now = Date.now()): Promise
     sql`INSERT INTO upload_queue (asset_id, state, progress, attempts, enqueued_at)
         SELECT la.id, 'pending', 0, 0, ${now}
         FROM local_asset la
-        WHERE (la.hash IS NOT NULL OR la.hash_state = ${HASH_STATE_ICLOUD})
+        WHERE (la.hash IS NOT NULL OR la.hash_state IN (${HASH_STATE_ICLOUD}, ${HASH_STATE_ON_UPLOAD}))
           AND EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
                       WHERE laa.asset_id = la.id AND l.backup_selection = 1)
           AND NOT EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id

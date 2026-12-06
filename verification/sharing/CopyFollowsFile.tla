@@ -19,18 +19,23 @@
 \*                the place of its RAW. The other file may be older than any copy.
 \*   Turn, Adopt, Drop : a rotation is written into the file, committed as the
 \*                photo's orientation, and delete_copies runs after the commit.
-\*                The File row keeps its hash until a rescan.
+\*                The File row keeps its hash until a rescan. DropOnTurn =
+\*                FALSE: the delete fails (a copy being streamed on Windows).
 \*   Drift      : the mount gives the same file another time.
 \*   Purge, DelCopies : the row goes, then the copies.
 \*   Kill(r), Sweep : a process killed under the lock; the daily cleanup
-\*                (remove_orphaned_copies).
+\*                (remove_orphaned_copies). SweepStale: it removes every copy
+\*                whose name is not the photo's current one; without it only
+\*                the plain names of 1.7.0 while the photo is there.
 \* Versions of a file are numbered; a copy is <<name, file, version read, time>>.
 \* Name = "hash" is the code; "photo" the code up to 1.7.0 (every copy has the
 \* plain name); "time" names it by the main file's time. TakeOver = TRUE renames
 \* a copy of 1.7.0 that is newer than the main file instead of making one.
+\* TagTurn = TRUE: the name carries the orientation (copy_tag); FALSE is the
+\* code up to 1.7.0, where a turn kept the name.
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Name, Recheck, Tidy, DropOnTurn, CleanUp, TakeOver,
+CONSTANTS Name, Recheck, Tidy, DropOnTurn, CleanUp, TakeOver, TagTurn, SweepStale,
           R, MaxVersion, MaxSwitches, MaxDrift, MaxKills, Turns
 
 VARIABLES file, time, known, main, switches, drift, turned, orientation, dropped,
@@ -42,7 +47,7 @@ reader == <<holder, pc, name, asked, source, got, floor, served, makes>>
 vars == <<photo, copies, reader>>
 
 Files == {"a", "b"}
-Plain == <<"plain", 0>>
+Plain == <<"plain", 0, 0>>
 Nothing == <<"none", 0>>
 Unread == <<"a", 0, 0>>
 
@@ -70,8 +75,8 @@ Init ==
   /\ served = [r \in R |-> Nothing]
   /\ makes = 0
 
-NameOf(f) == CASE Name = "hash" -> <<f, known[f]>>
-               [] Name = "time" -> <<f, time[f]>>
+NameOf(f) == CASE Name = "hash" -> <<f, known[f], IF TagTurn THEN orientation ELSE 0>>
+               [] Name = "time" -> <<f, time[f], 0>>
                [] OTHER -> Plain
 
 Named(n) == {c \in copies : c[1] = n}
@@ -244,7 +249,9 @@ DelCopies ==
 Sweep ==
   /\ CleanUp
   /\ holder = "none"
-  /\ LET gone == IF row = "there" THEN Named(Plain) ELSE copies
+  /\ LET stale == IF SweepStale THEN {c \in copies : c[1] # NameOf(main)}
+                  ELSE Named(Plain)
+         gone == IF row = "there" THEN stale ELSE copies
      IN gone # {} /\ copies' = copies \ gone
   /\ UNCHANGED <<photo, reader>>
 
@@ -276,4 +283,6 @@ Pictures == file["a"] + file["b"] + switches + (IF turned # 0 THEN 1 ELSE 0)
 MadeOnceAPicture == makes <= Pictures
 
 LeftoversGo == <>[](row # "there" => copies = {})
+
+NoStaleCopy == <>[](row = "there" /\ Quiet => \A c \in copies : c[1] = NameOf(main))
 ====

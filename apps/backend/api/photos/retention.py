@@ -128,6 +128,10 @@ def _job_details(removal: Removal) -> dict[str, object]:
     }
 
 
+def trashed_photos(user: User) -> QuerySet[Photo]:
+    return Photo.objects.owned_by(user).filter(in_trashcan=True, removed=False)
+
+
 def empty_trash_job(user: User, job_id: str | None = None) -> None:
     """Permanently delete every photo in ``user``'s trash, as a job (#2203).
 
@@ -140,7 +144,7 @@ def empty_trash_job(user: User, job_id: str | None = None) -> None:
     job = LongRunningJob.claim(user, LongRunningJob.JOB_EMPTY_TRASH, job_id)
     if job is None:
         return
-    photos = list(Photo.objects.owned_by(user).filter(in_trashcan=True, removed=False))
+    photos = list(trashed_photos(user))
     job.update_progress(0, len(photos))
 
     def report(done: int) -> None:
