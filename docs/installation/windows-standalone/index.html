@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.df97837e.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.3063d345.js" defer="defer"></script>
 <script src="/assets/js/main.7a2dff43.js" defer="defer"></script>
 </head>
 <body>
@@ -712,6 +712,8 @@ of the next scan with the reason only in <code>console.log</code>.</p>
 collects the static files and compiles the backend; Nuitka needs Visual Studio&#x27;s C++ build tools and
 downloads the rest itself. Expect the first build to take well over an hour, later ones are much
 faster thanks to Nuitka&#x27;s cache. The result lands in <code>apps\backend\build\standalone\librephotos\</code>.
+Packages that read their own version at import, such as django-allauth, get their distribution
+metadata through <code>DISTRIBUTION_METADATA</code> in the build script, since Nuitka does not find that call itself.
 With <code>--zip</code>, the zip and <code>SHA256SUMS</code> are next to that folder.</p>
 <p>To check a build the way the release workflow does, run the zip on a fresh data folder: the script
 starts it on free ports, creates an admin, checks every background service that needs no model,
