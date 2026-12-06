@@ -131,6 +131,9 @@ Seit 1.3.0 kannst du die Uploads eines Benutzers woandershin legen: Wähle im Fe
 
 Hochgeladene Fotos gehören immer dem Benutzer, der sie hochgeladen hat. Liegt der Upload-Ordner außerhalb des Scan-Verzeichnisses des Benutzers, erscheinen die Fotos trotzdem in seiner Bibliothek, aber ein Scan des Scan-Verzeichnisses schaut nicht in diesen Ordner, und die Ordneransicht listet ihn nicht auf.
 
+<Since version="1.8.0" /> Darf LibrePhotos nicht in den Upload-Ordner schreiben, weil er schreibgeschützt ist oder einem anderen Systembenutzer gehört, endet ein Upload mit einer Meldung, die das sagt: Ein Administrator sieht den Ordner und was zu tun ist, andere Benutzer werden gebeten, ihrem Administrator Bescheid zu geben. Eine volle Festplatte endet mit einer Meldung, die das sagt: Ein Administrator sieht den Ordner, andere Benutzer werden gebeten, Platz zu schaffen oder ihrem Administrator Bescheid zu geben. Wiederhole den Upload, sobald der Ordner repariert ist. Ein Upload, der nicht abgeschlossen wurde, wird nach einem Tag vom Server entfernt. Bis 1.7.0 antworteten beide mit einem Serverfehler.
+
+
 ## Jedem Benutzer automatisch einen eigenen Ordner geben {#giving-each-user-their-own-folder-automatically}
 
 Administration → Seiteneinstellungen hat einen Schalter **Für jeden neuen Benutzer einen Ordner anlegen**, standardmäßig aus. Ist er an, legt das Anlegen eines Benutzers (über die Administration, über die Selbstregistrierung oder über Single Sign-on) auch `/data/<username>` an und weist ihn als Scan-Verzeichnis dieses Benutzers zu. Du musst also nicht mehr für jedes Konto den Ordner auf dem Host anlegen und von Hand zuweisen.
