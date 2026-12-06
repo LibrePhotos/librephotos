@@ -54,7 +54,7 @@ Nothing is merged or renamed. Rename one of the two to end the confusion.
 
 <Since version="1.8.0" /> `manage.py createadmin <name> <email> --update` does the same for a superuser, and still chooses a superuser ahead of an account that is not one. Up to 1.7.0 it looked up the lower-case name, so with two superusers it could change the password of a different account than the one you named.
 
-<Since version="1.8.0" /> An album link on a public page (`/public/Anna?album=...`) opens that album for the name in any case. When two accounts have such names, the album opens only on the page of the account that owns it. The heading says **My public photos** when you are signed in as the account the address names, in any case. Up to 1.7.0 the page compared the name exactly, so a link copied in another case showed the public photos instead of the album, and your own page in another case was headed **Public photos of**.
+<Since version="1.8.0" /> An album link on a public page (`/public/Anna?album=...`) opens that album for the name in any case. When two accounts have such names, the album opens only on the page of the account that owns it. The heading **My public photos** and the actions on your own photos still need the address to spell your username exactly, since another account can have the same name in another case. Up to 1.7.0 the album part compared the name exactly too, so a link copied in another case showed the public photos instead of the album.
 
 ### Changing a user's scan directory {#changing-a-users-scan-directory}
 
