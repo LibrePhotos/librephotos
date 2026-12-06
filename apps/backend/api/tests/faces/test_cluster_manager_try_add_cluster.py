@@ -185,18 +185,14 @@ class TryAddClusterTestCase(TestCase):
         # cluster name is NOT padded
         self.assertEqual(result[0].name, "Cluster 5")
 
-    def test_empty_face_list_still_creates_cluster_with_nan_encoding(self):
+    def test_a_cluster_whose_faces_are_all_gone_is_not_created(self):
         result = ClusterManager.try_add_cluster(self.user, 3, [])
 
-        self.assertEqual(len(result), 1)
-        cluster = result[0]
-        cluster.refresh_from_db()
-        self.assertEqual(cluster.cluster_id, 3)
-        self.assertIsNotNone(cluster.person)
-        # np.mean of an empty list -> a single nan value, stored as 8 bytes
-        mean = cluster.get_mean_encoding_array()
-        self.assertEqual(mean.shape, (1,))
-        self.assertTrue(np.isnan(mean[0]))
+        self.assertEqual(result, [])
+        self.assertFalse(Cluster.objects.filter(owner=self.user, cluster_id=3).exists())
+        self.assertFalse(
+            Person.objects.filter(name="Unknown 3", cluster_owner=self.user).exists()
+        )
 
     def test_repeated_call_reuses_person_and_cluster(self):
         first = ClusterManager.try_add_cluster(self.user, 9, [self._face(30)])

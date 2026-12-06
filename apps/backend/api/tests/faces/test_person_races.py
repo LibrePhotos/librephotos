@@ -142,7 +142,9 @@ class OlderRebuildCommittingLastTest(TestCase):
         create_test_face(photo=photo)
         newest: list[Face] = []
 
-        def newer_rebuild_runs_meanwhile(planning_user: User) -> ClusterPlan:
+        def newer_rebuild_runs_meanwhile(
+            planning_user: User, watermark: int
+        ) -> ClusterPlan:
             if not newest:
                 newest.append(create_test_face(photo=photo))
                 classify.create_all_clusters(user)

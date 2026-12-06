@@ -3119,6 +3119,34 @@
       "mutation": "A training page that does not read the rejections again suggests the person the user just rejected"
     },
     {
+      "spec": "faces/ClusterWrite.tla",
+      "config": "faces/ClusterWrite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/ClusterWrite.tla",
+      "config": "faces/ClusterWriteOneQuery.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/ClusterWrite.tla",
+      "config": "faces/ClusterWriteUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FiledByItsLabel"
+      },
+      "mutation": "A rebuild that reads the faces in pages without locking them files a face the user labelled between two pages as an unknown person's"
+    },
+    {
+      "spec": "faces/ClusterWrite.tla",
+      "config": "faces/ClusterWriteUnlockedDelete.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MeanOfItsFaces"
+      },
+      "mutation": "A rebuild that sums the encodings in pages without locking the faces counts a face deleted between two pages in the cluster's mean"
+    },
+    {
       "spec": "faces/FaceCrops.tla",
       "config": "faces/FaceCrops.cfg",
       "expect": "ok"
