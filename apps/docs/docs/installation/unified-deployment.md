@@ -28,6 +28,7 @@ Single container deployment serves both the LibrePhotos API and frontend from on
    sudo docker run -d \
      --name librephotos \
      --restart unless-stopped \
+     --stop-timeout 35 \
      -p 3000:8001 \
      -v /home/yourusername/librephotos/db:/db \
      -v /home/yourusername/librephotos/protected_media:/protected_media \
@@ -46,6 +47,7 @@ Single container deployment serves both the LibrePhotos API and frontend from on
 - **Database**: SQLite file will be created automatically in the `/db` directory. <Since version="1.4.0" /> Before an update migrates it, the container copies it into `/db/backups` and keeps the newest three (see [Automatic backups](upgrading.md#sqlite-backups)). <Since version="1.7.0" /> LibrePhotos also runs SQLite's `ANALYZE` by itself on start and after scans, once the library has grown enough. Without it, Scan Faces on a large library could take seconds for every face it saved (see [SQLite planner statistics](../development/contribution/backend/sqlite-planner-statistics.md))
 - **Where `/db` lives**: on a local disk of the machine that runs the container, used by that one container only. SQLite keeps the database in write-ahead-log mode and reads it through a memory map, which needs file locks and shared memory that network shares (NFS, SMB/CIFS) and some bind mounts (a host folder on Docker Desktop for macOS or Windows, `/mnt/c` under WSL) do not provide reliably. On those, and with two containers or two hosts using the same `/db` at once, the database can end up damaged: the log then shows `database disk image is malformed`. Use a named Docker volume or a local folder, or PostgreSQL (Option 2) when the data has to live on a share. To copy the database by hand, stop the container first and copy `librephotos.sqlite3` together with its `-wal` and `-shm` files. See [A damaged SQLite database](upgrading.md#sqlite-malformed)
 - **Updates**: <Since version="1.4.0" /> While the container updates the database, the page says "LibrePhotos is updating" and opens LibrePhotos by itself when it is done; a failed update stays on a page that says why instead of restarting the container (see ["LibrePhotos is updating"](upgrading.md#updating-screen))
+- **Stopping**: <Since version="1.8.0" /> `--stop-timeout 35` gives the container 35 seconds to stop instead of Docker's default 10, so running jobs finish or go back into the queue and the last lines reach the logs. The Compose files set the same with `stop_grace_period`
 - **Photos**: You can mount your photo directory read-only (`-v /path/to/photos:/data:ro`), but this disables uploading, deleting photos, and writing metadata back to files — uploads are otherwise written to an `uploads/` folder inside `/data`. Uploads are on by default, so if you use `:ro`, also pass `-e ALLOW_UPLOAD=false` (or turn off **Allow uploads** in **Site settings**). See [Why is the scan directory not mounted read-only?](../user-guide/faq.md#why-is-the-scan-directory-not-mounted-read-only)
 
 ## 🗄️ Option 2: External PostgreSQL Database {#️-option-2-external-postgresql-database}
@@ -94,6 +96,7 @@ sudo docker run -d \
   --name librephotos \
   --network librephotos-net \
   --restart unless-stopped \
+  --stop-timeout 35 \
   -p 3000:8001 \
   -v /home/yourusername/librephotos/protected_media:/protected_media \
   -v /home/yourusername/librephotos/logs:/logs \

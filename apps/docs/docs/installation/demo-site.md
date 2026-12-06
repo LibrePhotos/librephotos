@@ -27,7 +27,7 @@ Use photos you may publish. Never use your own photos: everyone who opens the de
 Run the image normally first, without `DEMO_SITE`, so the machine learning services find faces, things and places. A desktop does this in minutes. On a small Arm server the Things model alone first spends up to half an hour building its tag embeddings, and photos scanned during that time get their things only from the next scan, so prepare on a faster machine if you can and copy the folders to the server afterwards.
 
 ```bash
-docker run -d --name demo-prep \
+docker run -d --name demo-prep --stop-timeout 35 \
   -v /srv/demo/photos:/data \
   -v /srv/demo/db:/db \
   -v /srv/demo/protected_media:/protected_media \
@@ -55,7 +55,7 @@ Make the demo account a normal user, not an admin: a demo admin could read the A
 Start the same image on the same volumes with demo mode on:
 
 ```bash
-docker run -d --name demo --restart unless-stopped \
+docker run -d --name demo --restart unless-stopped --stop-timeout 35 \
   --memory 1500m \
   -v /srv/demo/photos:/data:ro \
   -v /srv/demo/db:/db \

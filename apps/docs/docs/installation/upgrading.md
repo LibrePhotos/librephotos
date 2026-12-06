@@ -32,7 +32,7 @@ Replace `docker` and `librephotos` with the `dbUser` and `dbName` from your `.en
 
 The [Windows standalone](windows-standalone.md) build and the [single container deployment](unified-deployment.md) with SQLite make this backup themselves, see below. On Windows, also keep your own copy of the `db` folder and of `protected_media\secret.key` on another drive, as [Backing up and restoring](windows-standalone.md#backing-up) shows step by step.
 
-<Since version="1.8.0" /> The supplied Docker Compose files and Kubernetes manifests give the backend 35 seconds to stop so running jobs can finish or be queued again. If you run LibrePhotos with your own deployment settings, give the backend at least 30 seconds before forcing it to stop.
+<Since version="1.8.0" /> The supplied Docker Compose files and Kubernetes manifests give the backend 35 seconds to stop so running jobs can finish or be queued again. If you run LibrePhotos with your own deployment settings, give the backend at least 35 seconds before forcing it to stop.
 
 ## "LibrePhotos is updating" {#updating-screen}
 

@@ -16,13 +16,25 @@ SERVING_PART = 'echo "Running backend server..."'
 
 FAKE_PYTHON = """#!/bin/bash
 name="$*"
-trap 'echo "stopped $name" >> "$MARKER"; exit 0' TERM
+stop() {
+    seq "${BURST:-0}"
+    echo "last line of $name"
+    echo "stopped $name" >> "$MARKER"
+    exit 0
+}
+trap stop TERM
 echo "started $name" >> "$MARKER"
 if [[ -n "$WEB_EXITS" && "$name" == *web_server* ]]; then
     sleep 0.5
     exit 3
 fi
 while :; do sleep 0.05; done
+"""
+
+SLOW_TEE = """#!/bin/bash
+cat > "$1.part"
+sleep 0.5
+mv "$1.part" "$1"
 """
 
 PREAMBLE = """set -o pipefail
@@ -58,8 +70,8 @@ def wait_for(predicate, seconds: float) -> bool:
 @unittest.skipUnless(shutil.which("bash"), "needs bash")
 class EntrypointShutdownTest(SimpleTestCase):
     def run_until_stopped(
-        self, demo_site: str, web_exits: bool = False
-    ) -> tuple[int, list[str]]:
+        self, demo_site: str, web_exits: bool = False, burst: int = 0
+    ) -> tuple[int, list[str], dict[str, list[str]]]:
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             bin_dir = root / "bin"
@@ -67,6 +79,9 @@ class EntrypointShutdownTest(SimpleTestCase):
             fake = bin_dir / "python"
             fake.write_text(FAKE_PYTHON, encoding="utf-8")
             fake.chmod(0o755)
+            tee = bin_dir / "tee"
+            tee.write_text(SLOW_TEE, encoding="utf-8")
+            tee.chmod(0o755)
             script = root / "serve.sh"
             script.write_text(
                 PREAMBLE + f"demo_site={demo_site}\n" + serving_part(),
@@ -80,22 +95,29 @@ class EntrypointShutdownTest(SimpleTestCase):
                 "WORK": work,
                 "MARKER": str(marker),
                 "WEB_EXITS": "1" if web_exits else "",
+                "BURST": str(burst),
             }
-            process = subprocess.Popen(["bash", str(script)], env=environment)
+            process = subprocess.Popen(
+                ["bash", str(script)], env=environment, stdout=subprocess.DEVNULL
+            )
             try:
                 started = wait_for(lambda: len(lines(marker)) >= expected, seconds=10)
                 self.assertTrue(started, lines(marker))
                 if not web_exits:
                     process.send_signal(signal.SIGTERM)
                 code = process.wait(timeout=10)
+                logs = {
+                    name: lines(root / name)
+                    for name in ("workers.log", "uvicorn_django.log")
+                }
             finally:
                 if process.poll() is None:
                     process.kill()
                     process.wait()
-            return code, lines(marker)
+            return code, lines(marker), logs
 
     def test_a_stop_reaches_the_workers_and_the_web_server(self):
-        code, marker = self.run_until_stopped("false")
+        code, marker, _ = self.run_until_stopped("false")
 
         self.assertEqual(143, code)
         stopped = [line for line in marker if line.startswith("stopped ")]
@@ -107,7 +129,7 @@ class EntrypointShutdownTest(SimpleTestCase):
         )
 
     def test_a_stop_of_the_demo_site_reaches_the_web_server(self):
-        code, marker = self.run_until_stopped("true")
+        code, marker, _ = self.run_until_stopped("true")
 
         self.assertEqual(143, code)
         self.assertEqual(
@@ -120,9 +142,19 @@ class EntrypointShutdownTest(SimpleTestCase):
         )
 
     def test_the_workers_stop_when_the_web_server_exits(self):
-        code, marker = self.run_until_stopped("false", web_exits=True)
+        code, marker, _ = self.run_until_stopped("false", web_exits=True)
 
         self.assertEqual(3, code)
         stopped = [line for line in marker if line.startswith("stopped ")]
         self.assertEqual(1, len(stopped), marker)
         self.assertIn("manage.py run_workers", stopped[0])
+
+    def test_the_last_lines_are_in_the_logs_when_the_backend_ends(self):
+        code, _, logs = self.run_until_stopped("false", burst=1000)
+
+        self.assertEqual(143, code)
+        workers, web = logs["workers.log"], logs["uvicorn_django.log"]
+        self.assertEqual(1001, len(workers))
+        self.assertIn("manage.py run_workers", workers[-1])
+        self.assertEqual(1001, len(web))
+        self.assertIn("-m librephotos.web_server", web[-1])
