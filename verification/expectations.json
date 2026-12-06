@@ -8868,6 +8868,52 @@
       "mutation": "A worker removes a task whose function it lacks (the code before 1.8.0), also one only the new release has"
     },
     {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormat.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormatFrom16.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormatSkip17.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnreadable"
+      },
+      "mutation": "Limit: an update from 1.6.0 straight to 1.8.0 with both containers running: the old one raises BadSignature on every user row after the migration, so every request or task that loads a user fails until it stops; update through 1.7.0 or stop the old container first"
+    },
+    {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormatBrokenNoLegacyRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnreadable"
+      },
+      "mutation": "1.8.0 reads Fernet only: a value the 1.7.0 container writes after the migration cannot be read"
+    },
+    {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormatBrokenNoFallbacks.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverStuck"
+      },
+      "mutation": "Migration 0277 decrypts with SECRET_KEY only: a value saved before the key was rotated stops the upgrade"
+    },
+    {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormatBrokenReverseKeeps.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnreadable"
+      },
+      "mutation": "The reverse migration leaves Fernet tokens, so 1.6.0 cannot read them"
+    },
+    {
       "spec": "platform/SidecarSupervisor.tla",
       "config": "platform/SidecarSupervisor.cfg",
       "expect": "ok"
