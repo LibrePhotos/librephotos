@@ -1,4 +1,5 @@
 import React, { useState, type ReactNode } from "react";
+import { translate } from "@docusaurus/Translate";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import ThemedImage from "@theme/ThemedImage";
 import { shotInfo } from "@site/src/components/Screenshot/manifest";
@@ -11,30 +12,46 @@ type Stop = { id: string; label: string; title: string; body: string; shot: stri
 const STOPS: Stop[] = [
   {
     id: "lightbox",
-    label: "Photo details",
-    title: "What LibrePhotos knows about a photo",
-    body: "Open a photo and the sidebar lists the people in it, where it was taken, its camera settings, the tags the model assigned and a generated caption.",
+    label: translate({ id: "tour.lightbox.label", message: "Photo details" }),
+    title: translate({ id: "tour.lightbox.title", message: "What LibrePhotos knows about a photo" }),
+    body: translate({
+      id: "tour.lightbox.body",
+      message:
+        "Open a photo and the sidebar lists the people in it, where it was taken, its camera settings, the tags the model assigned and a generated caption.",
+    }),
     shot: "lightbox",
   },
   {
     id: "faces",
-    label: "Faces",
-    title: "People, sorted for you",
-    body: "Faces are detected and clustered without any input. You name a person once, confirm or reject the suggestions, and the rest is automatic.",
+    label: translate({ id: "tour.faces.label", message: "Faces" }),
+    title: translate({ id: "tour.faces.title", message: "People, sorted for you" }),
+    body: translate({
+      id: "tour.faces.body",
+      message:
+        "Faces are detected and clustered without any input. You name a person once, confirm or reject the suggestions, and the rest is automatic.",
+    }),
     shot: "faces",
   },
   {
     id: "places",
-    label: "Places",
-    title: "Your photos on a map",
-    body: "GPS tags become named places through reverse geocoding. Browse by country, city or neighbourhood, or click straight into the map.",
+    label: translate({ id: "tour.places.label", message: "Places" }),
+    title: translate({ id: "tour.places.title", message: "Your photos on a map" }),
+    body: translate({
+      id: "tour.places.body",
+      message:
+        "GPS tags become named places through reverse geocoding. Browse by country, city or neighbourhood, or click straight into the map.",
+    }),
     shot: "places",
   },
   {
     id: "events",
-    label: "Events",
-    title: "Albums that make themselves",
-    body: "Days out become albums named after when and where they happened, like “Saturday in Lisbon”, with the people who were there.",
+    label: translate({ id: "tour.events.label", message: "Events" }),
+    title: translate({ id: "tour.events.title", message: "Albums that make themselves" }),
+    body: translate({
+      id: "tour.events.body",
+      message:
+        "Days out become albums named after when and where they happened, like “Saturday in Lisbon”, with the people who were there.",
+    }),
     shot: "events",
   },
 ];
@@ -47,7 +64,11 @@ export default function Tour(): ReactNode {
 
   return (
     <div className={styles.tour}>
-      <div className={styles.tourNav} role="tablist" aria-label="Product tour">
+      <div
+        className={styles.tourNav}
+        role="tablist"
+        aria-label={translate({ id: "tour.label", message: "Product tour" })}
+      >
         {STOPS.map((s) => (
           <button
             key={s.id}

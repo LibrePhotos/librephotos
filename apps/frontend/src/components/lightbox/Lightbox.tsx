@@ -232,13 +232,15 @@ function LightboxViewer(props: ExtendedLightBoxProps) {
                 startSlideshow={startSlideshow && !editorClosed}
                 gridItem={gridItem}
                 region={extras?.region}
+                regionSeconds={extras?.regionSeconds}
                 footer={extras?.footer}
                 toolbarTitle={
                   <LightboxTitle
                     // A viewer who is not the owner has no details: the grid's date and place
                     timestamp={photoDetails?.exif_timestamp ?? currentItem?.date}
                     place={photoDetails?.search_location ?? currentItem?.location}
-                    position={position}
+                    group={extras?.group?.name}
+                    position={extras?.group ?? position}
                   />
                 }
               />

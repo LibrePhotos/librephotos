@@ -4,7 +4,7 @@ description: "In this document I explain how to manage users"
 sidebar_position: 21
 ---
 
-### Manage User
+### Manage User {#manage-user}
 
 Click on your Avatar → Admin area to navigate to your user panel.
 
@@ -27,7 +27,7 @@ To isolate users and their photo collections, create a subfolder for each user i
 
 <Since version="1.5.0" /> You can make such a folder in the user edit dialog: choose the folder it goes in, click **New folder** above the folder list, type its name and press Enter. The new folder is chosen as the scan directory right away. Only admins can make folders, only inside `/data`, and a name cannot hold `/` or `\`, be `.` or `..`, or be a name Windows refuses (such as `CON` or `a:b`). If LibrePhotos may not write to the folder, the dialog says so; then make the folder on the host.
 
-### Usernames
+### Usernames {#usernames}
 
 Upper and lower case make no difference in a username: `Anna` and `anna` are the same name. People sign in with their name in any case, on the web, in the mobile and desktop apps, with Basic auth and in the Django admin.
 
@@ -37,7 +37,7 @@ Upper and lower case make no difference in a username: `Anna` and `anna` are the
 
 <Since version="1.8.0" /> The first-time setup only asks for a name and makes the username from it, see [What is your name?](./first-steps.md#name). On the sign-in page you can type either of them: `heinz` or `Heinz Müller`, in any case. This works for every account with a first or last name, also in the apps and with Basic auth. A username always goes first. When two accounts have the same name, for example father and son, the password decides. If their passwords are the same too, or if more than two accounts have the name, the name signs in nobody, and each of them uses the username. The full name counts, not parts of it. An admin sees every username in the Admin area under **Users**.
 
-#### Names that differ only in case
+#### Names that differ only in case {#names-that-differ-only-in-case}
 
 Up to 1.7.0, only the exact name was compared, so two accounts could have names that differ only in case, and the one with capitals could not sign in on the web any more. If your server has two accounts like that, both can sign in again after the upgrade:
 
@@ -50,14 +50,14 @@ Nothing is merged or renamed. Rename one of the two to end the confusion.
 
 <Since version="1.8.0" /> `manage.py createuser <name> <email> --update` sets the password of the account named exactly as you typed, and only then of another account of that name in a different case. Up to 1.7.0 it looked up the lower-case name, so it could change the password of a different account than the one you named.
 
-### Changing a user's scan directory
+### Changing a user's scan directory {#changing-a-users-scan-directory}
 
 <Since version="1.8.0" /> The folder list in the edit dialog opens down to the user's current folder and still offers every other folder you may choose, also when the current one is gone, for example because its drive is not connected. The dialog can be saved while the folder is gone, as long as you do not change it. Up to 1.7.0 the list only showed the current folder and the folders in it; another folder had to be typed.
 
 <Since version="1.5.0" /> When you point a user at another folder, their photos from the old folder stay theirs: nothing moves to another user. The edit dialog counts the user's photos outside the new folder and asks what to do with them before you save:
 
 - **Keep them in the user's library** (the default): nothing changes, as before.
-- **Move them to the user's trash**: after the save, a job (Trash Photos Outside the Library, shown in the job list) moves them to the user's trash. The files on disk are not touched, and the user can restore the photos from the trash until it is emptied. The Save button turns red and says how many photos it moves.
+- **Move them to the user's trash**: after the save, a job (Trash photos outside the library, shown in the job list) moves them to the user's trash. The files on disk are not touched, and the user can restore the photos from the trash until it is emptied. The Save button turns red and says how many photos it moves.
 
 Photos in the user's upload folder, in their further [library folders](#several-library-folders-per-user) and copies from their Nextcloud count as inside. If another user's scan directory holds the same files, that user's next scan adds them to their own library.
 
@@ -67,7 +67,7 @@ If your admin account already scans `/data` and you want to add more users, move
 
 <Since version="1.8.0" /> **Stop using this folder**, under the folder list in the edit dialog, takes the folder away from the user once you save. The photos LibrePhotos already shows stay in their library and nothing in the folder is deleted, but LibrePhotos no longer looks for new photos there, and the user cannot upload. A scan that is running at that moment imports nothing more. A user with [further library folders](#several-library-folders-per-user) must give those up first. An admin finds the same button for their own folder under **Settings → Account and photo folder**. Up to 1.7.0 a folder could only be replaced by another one.
 
-### Several library folders per user
+### Several library folders per user {#several-library-folders-per-user}
 
 <Since version="1.5.0" /> A user's library can span more than one folder, for example a folder of their own and a shared family folder, or a second disk. The scan directory stays the user's main folder (uploads go below it unless an upload folder is set); further folders are added in the user edit dialog, under **Library folders**:
 
@@ -97,7 +97,7 @@ While the application saves metadata (e.g., tags, albums, facial recognition dat
 
 The separation will also not keep the photos "private" as the admin of the host system can see all the images.
 
-## Deleting a user
+## Deleting a user {#deleting-a-user}
 
 The red trash icon in a user's row deletes that account. Admin accounts cannot be deleted, so the icon is greyed out for them.
 
@@ -117,7 +117,7 @@ A user deleted after another one can have an album or a tag with the same name a
 
 Two deleted users can have had photos of the same file, for example when a deleted user's folder was given to a new user who is deleted later too. Both photos stay, each with its own caption, people and shares, and everyone a photo is shared with goes on seeing and downloading the same file.
 
-## Upload folder
+## Upload folder {#upload-folder}
 
 Photos uploaded through the web interface or backed up by the mobile app are written to an `uploads` folder inside the user's scan directory: `/data/user1/uploads/web/`. The user edit dialog in the Admin area shows the folder uploads land in under the scan directory.
 
@@ -125,7 +125,7 @@ Since 1.3.0, you can put a user's uploads somewhere else: pick a folder in the *
 
 Uploaded photos always belong to the user who uploaded them. If the upload folder is outside the user's scan directory, the photos still show up in their library, but a scan of the scan directory does not look in that folder and the folder view does not list it.
 
-## Giving each user their own folder automatically
+## Giving each user their own folder automatically {#giving-each-user-their-own-folder-automatically}
 
 Admin area → Site settings has a **Create a folder for each new user** switch, off by default. With it on, creating a user — from the admin panel, from self registration, or through single sign-on — also creates `/data/<username>` and assigns it as that user's scan directory, so you no longer have to make the folder on the host and assign it by hand for every account.
 
@@ -138,7 +138,7 @@ What it deliberately does not do:
 - It does not give a self-registered or single sign-on account a folder that already exists. Otherwise anyone who can sign up could take over, say, `/data/family` just by choosing `family` as their username. Such an account is created without a scan directory instead. When **you** create a user in the admin panel and `/data/<username>` already exists, that folder is assigned, since you can see what is in it.
 - It does not touch existing users. Only accounts created while the switch is on get a folder.
 
-## User Registration
+## User Registration {#user-registration}
 
 Click on your Avatar → Admin area to the user registration setting.
 
@@ -177,4 +177,4 @@ Installed from source, run `python manage.py changepassword [username]` in `apps
 With Docker there are two more ways:
 
 - 1. If your `.env` sets the admin credentials, the password is reset every time the backend container starts. The keys are `userName`, `userPass` and `adminEmail` (passed to the backend as `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `ADMIN_EMAIL`), and both the username and password must be non-empty. They are not in the shipped `librephotos.env` template, so add them yourself — see [Admin account variables](../installation/environment-variables.md#admin-account-variables) for the full behaviour.
-- 2. If outgoing e-mail is configured on your instance, the login page shows a **Forgot your password?** link that e-mails a reset link to the address on your account. This only works once e-mail is set up (Admin area → Site settings → Email) and the account has an e-mail address, so arrange both *before* you get locked out. Behind the bundled proxy, also set `frontendBaseUrl` in your `.env` (passed to the backend as `FRONTEND_BASE_URL`) so the emailed link points at your public address rather than the internal one.
+- 2. If outgoing e-mail is configured on your instance, the login page shows a **Forgot password?** link that e-mails a reset link to the address on your account. This only works once e-mail is set up (Admin area → Site settings → Email) and the account has an e-mail address, so arrange both *before* you get locked out. Behind the bundled proxy, also set `frontendBaseUrl` in your `.env` (passed to the backend as `FRONTEND_BASE_URL`) so the emailed link points at your public address rather than the internal one.

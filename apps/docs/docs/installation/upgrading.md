@@ -289,7 +289,7 @@ If you skip the intermediate step, nothing is changed: the backend stops before 
 	HINT: Upgrade in two steps. First run any release from 2026w10 up to 1.1.0 ...
 ```
 
-### Two-step upgrade with Docker Compose
+### Two-step upgrade with Docker Compose {#two-step-upgrade-with-docker-compose}
 
 1. Back up the database as shown above.
 2. In your `.env`, pin the intermediate release by setting `tag=1.1.0`. Then pull and start it:
@@ -310,7 +310,7 @@ If you skip the intermediate step, nothing is changed: the backend stops before 
 
 For the single container deployment the steps are the same: run `reallibrephotos/librephotos-unified:1.1.0` once with your existing data, wait for it to finish starting, then switch back to `reallibrephotos/librephotos-unified:latest`.
 
-### Not sure which release you are on?
+### Not sure which release you are on? {#not-sure-which-release-you-are-on}
 
 If you run 1.2.0 or newer, you can always upgrade directly. Otherwise, before upgrading, ask the backend you are running now:
 

@@ -1,6 +1,7 @@
 import React, { type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "@docusaurus/Link";
+import Translate, { translate } from "@docusaurus/Translate";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import Layout from "@theme/Layout";
 import ThemedImage from "@theme/ThemedImage";
@@ -15,7 +16,7 @@ const CREDITS_URL = "https://github.com/LibrePhotos/librephotos/blob/dev/apps/do
 export type DocLink = { label: string; to: string };
 
 export type Shot =
-  | { kind: "app"; id: string; phone?: boolean; caption?: ReactNode }
+  | { kind: "app"; id: string; phone?: boolean; alt?: string; caption?: ReactNode }
   | { kind: "file"; src: string; alt: string; width: number; height: number; caption?: ReactNode };
 
 export type Problem = {
@@ -62,11 +63,11 @@ export type UseCase = {
 };
 
 const SECTIONS: { id: string; label: string }[] = [
-  { id: "problems", label: "Problems and answers" },
-  { id: "a-day", label: "A day with LibrePhotos" },
-  { id: "not-yet", label: "Not yet" },
-  { id: "get-started", label: "Get started" },
-  { id: "faq", label: "FAQ" },
+  { id: "problems", label: translate({ id: "useCase.nav.problems", message: "Problems and answers" }) },
+  { id: "a-day", label: translate({ id: "useCase.nav.day", message: "A day with LibrePhotos" }) },
+  { id: "not-yet", label: translate({ id: "useCase.nav.notYet", message: "Not yet" }) },
+  { id: "get-started", label: translate({ id: "useCase.nav.start", message: "Get started" }) },
+  { id: "faq", label: translate({ id: "useCase.nav.faq", message: "FAQ" }) },
 ];
 
 function ShotImage({ shot, eager }: { shot: Shot; eager?: boolean }): ReactNode {
@@ -81,7 +82,7 @@ function ShotImage({ shot, eager }: { shot: Shot; eager?: boolean }): ReactNode 
     return (
       <ThemedImage
         sources={{ light, dark }}
-        alt={info.alt}
+        alt={shot.alt ?? info.alt}
         width={size.width}
         height={size.height}
         loading="lazy"
@@ -143,7 +144,7 @@ function Hero({ useCase }: { useCase: UseCase }): ReactNode {
         <div className={styles.heroCopy}>
           <p className={styles.eyebrow}>
             <Link to="/use-cases" className={styles.eyebrowLink}>
-              Use cases
+              <Translate id="useCase.eyebrow">Use cases</Translate>
             </Link>
             <span aria-hidden="true"> / </span>
             {group.name}
@@ -152,10 +153,10 @@ function Hero({ useCase }: { useCase: UseCase }): ReactNode {
           <p className={styles.lead}>{useCase.lead}</p>
           <div className={styles.actions}>
             <a className={clsx(styles.button, styles.buttonFilled)} href="#get-started">
-              Get started
+              <Translate id="useCase.hero.start">Get started</Translate>
             </a>
             <a className={clsx(styles.button, styles.buttonDefault)} href="#problems">
-              How it helps
+              <Translate id="useCase.hero.helps">How it helps</Translate>
             </a>
           </div>
         </div>
@@ -169,7 +170,7 @@ function Hero({ useCase }: { useCase: UseCase }): ReactNode {
 
 function SectionNav(): ReactNode {
   return (
-    <nav className={styles.sectionNav} aria-label="On this page">
+    <nav className={styles.sectionNav} aria-label={translate({ id: "useCase.nav.label", message: "On this page" })}>
       <div className={clsx("container", styles.sectionNavInner)}>
         {SECTIONS.map((s) => (
           <a key={s.id} href={`#${s.id}`} className={styles.chip}>
@@ -186,7 +187,9 @@ function Problems({ useCase }: { useCase: UseCase }): ReactNode {
     <section id="problems" className={styles.section}>
       <div className="container">
         <div className={styles.sectionHead}>
-          <h2 className={styles.h2}>Sound familiar?</h2>
+          <h2 className={styles.h2}>
+            <Translate id="useCase.problems.title">Sound familiar?</Translate>
+          </h2>
           <p className={styles.sectionLead}>{useCase.problemsLead}</p>
         </div>
         <div className={styles.problemGrid}>
@@ -238,7 +241,9 @@ function Day({ useCase }: { useCase: UseCase }): ReactNode {
     <section id="a-day" className={clsx(styles.section, useCase.showcase ? undefined : styles.sectionChrome)}>
       <div className="container">
         <div className={styles.sectionHead}>
-          <h2 className={styles.h2}>A day with LibrePhotos</h2>
+          <h2 className={styles.h2}>
+            <Translate id="useCase.day.title">A day with LibrePhotos</Translate>
+          </h2>
           <p className={styles.sectionLead}>{useCase.dayLead}</p>
         </div>
         <ol className={styles.dayList}>
@@ -263,7 +268,9 @@ function Gaps({ useCase }: { useCase: UseCase }): ReactNode {
       <div className="container">
         <div className={styles.gapPanel}>
           <div className={styles.sectionHead}>
-            <h2 className={styles.h2}>What LibrePhotos does not do for you yet</h2>
+            <h2 className={styles.h2}>
+              <Translate id="useCase.gaps.title">What LibrePhotos does not do for you yet</Translate>
+            </h2>
             <p className={styles.sectionLead}>{useCase.gapsLead}</p>
           </div>
           <ul className={styles.gapList}>
@@ -285,7 +292,9 @@ function Start({ useCase }: { useCase: UseCase }): ReactNode {
     <section id="get-started" className={clsx(styles.section, styles.sectionChrome)}>
       <div className={clsx("container", styles.start)}>
         <div>
-          <h2 className={styles.h2}>Get started</h2>
+          <h2 className={styles.h2}>
+            <Translate id="useCase.start.title">Get started</Translate>
+          </h2>
           <div className={styles.sectionLead}>{useCase.start.lead}</div>
         </div>
         <div>
@@ -306,7 +315,9 @@ function FaqSection({ useCase }: { useCase: UseCase }): ReactNode {
     <section id="faq" className={styles.section}>
       <div className="container">
         <div className={styles.sectionHead}>
-          <h2 className={styles.h2}>Questions</h2>
+          <h2 className={styles.h2}>
+            <Translate id="useCase.faq.title">Questions</Translate>
+          </h2>
         </div>
         <div className={styles.faqList}>
           {useCase.faq.map((f) => (
@@ -327,9 +338,11 @@ function Others({ slug }: { slug: GroupSlug }): ReactNode {
     <section className={clsx(styles.section, styles.sectionTight)}>
       <div className="container">
         <div className={styles.othersHead}>
-          <h2 className={clsx(styles.h2, styles.othersTitle)}>Other use cases</h2>
+          <h2 className={clsx(styles.h2, styles.othersTitle)}>
+            <Translate id="useCase.others.title">Other use cases</Translate>
+          </h2>
           <Link to="/use-cases" className={styles.docLink}>
-            All use cases
+            <Translate id="useCase.others.all">All use cases</Translate>
             <ChevronIcon className={styles.chevron} />
           </Link>
         </div>
@@ -344,8 +357,18 @@ function Others({ slug }: { slug: GroupSlug }): ReactNode {
           ))}
         </ul>
         <p className={styles.credits}>
-          Screenshots show a sample library. Sample photos from Unsplash and others, see the{" "}
-          <Link href={CREDITS_URL}>credits</Link>.
+          <Translate
+            id="useCase.credits"
+            values={{
+              credits: (
+                <Link href={CREDITS_URL}>
+                  <Translate id="useCase.credits.link">credits</Translate>
+                </Link>
+              ),
+            }}
+          >
+            {"Screenshots show a sample library. Sample photos from Unsplash and others, see the {credits}."}
+          </Translate>
         </p>
       </div>
     </section>

@@ -1,6 +1,7 @@
 import { ActionIcon, Button, Checkbox, Loader, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconCheck as Check, IconRestore as Restore } from "@tabler/icons-react";
+import cx from "clsx";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { CompletePersonFace } from "../../api_client/faces/types";
@@ -25,9 +26,10 @@ type Props = Readonly<{
   onToggleSelect: () => void;
   onConfirmAll: (() => void) | undefined;
   onRestoreAll: () => void;
+  tabIndex?: number;
 }>;
 
-function ConfirmAll({ cell, name, compact, loading, onConfirmAll }: Props & { onConfirmAll: () => void }) {
+function ConfirmAll({ cell, name, compact, loading, onConfirmAll, tabIndex }: Props & { onConfirmAll: () => void }) {
   const { t } = useTranslation();
   const [asking, ask] = useDisclosure(false);
   const count = cell.faces.length;
@@ -43,8 +45,9 @@ function ConfirmAll({ cell, name, compact, loading, onConfirmAll }: Props & { on
         leftSection={<Check size={14} />}
         aria-label={label}
         loading={loading === "confirm"}
+        tabIndex={tabIndex}
         onClick={confirm}
-        className={classes.groupButton}
+        className={cx(classes.groupButton, classes.confirmAll)}
       >
         {compact ? t("facesdashboard.count", { count }) : t("facesdashboard.confirmallcount", { count })}
       </Button>
@@ -67,7 +70,7 @@ function ConfirmAll({ cell, name, compact, loading, onConfirmAll }: Props & { on
 export function GroupActions(props: Props) {
   const { t } = useTranslation();
   const { cell, tab, name, compact, selectCount, loading, checked, indeterminate, checkShown } = props;
-  const { onToggleSelect, onConfirmAll, onRestoreAll } = props;
+  const { onToggleSelect, onConfirmAll, onRestoreAll, tabIndex } = props;
   return (
     <>
       {loading === "select" && (
@@ -81,6 +84,7 @@ export function GroupActions(props: Props) {
         checked={checked}
         indeterminate={indeterminate}
         aria-busy={loading === "select" || undefined}
+        tabIndex={tabIndex}
         onChange={onToggleSelect}
         label={compact ? undefined : t("facesdashboard.selectall", { count: selectCount })}
         aria-label={t("facesdashboard.selectallof", { count: selectCount, name })}
@@ -93,6 +97,7 @@ export function GroupActions(props: Props) {
             color="gray"
             size="sm"
             aria-label={t("facesdashboard.restoreall", { name })}
+            tabIndex={tabIndex}
             onClick={onRestoreAll}
           >
             <Restore size={16} />

@@ -8,14 +8,14 @@ sidebar_position: 24
 
 LibrePhotos secures most API endpoints and requires authentication by default. If you see 401 Unauthorized or 403 Forbidden responses when calling API endpoints, you likely need to authenticate using one of the supported methods below.
 
-### Authentication methods
+### Authentication methods {#authentication-methods}
 
 - JWT (recommended): Obtain a short-lived access token via `/api/auth/token/obtain/` and present it as a Bearer token. The obtain and refresh endpoints also set an `HttpOnly` `jwt` cookie that the browser can reuse (see [Cookie flags](#cookie-flags)).
 - Basic authentication: For simple scripts or local testing, you can use HTTP Basic auth. Do not use Basic auth across untrusted networks.
 
 Session authentication is not enabled for API endpoints. The frontend uses JWT behind the scenes, not Django sessions.
 
-### Obtain a JWT access token
+### Obtain a JWT access token {#obtain-a-jwt-access-token}
 
 Request an access token using your LibrePhotos username and password:
 
@@ -48,7 +48,7 @@ Access tokens are short-lived and expire after 5 minutes; refresh tokens are val
 
 <Since version="1.5.0" /> Add `"remember_me": true` to the obtain request for a refresh token that lasts `REMEMBER_ME_DAYS` (30 by default) instead, as the **Remember me** checkbox on the login page does. Its tokens carry a `remember_until` claim with the refresh token's expiry, the obtain and refresh responses give the `jwt` cookie a matching `Max-Age`, and the web app does the same for its `access` and `refresh` cookies. With `REMEMBER_ME_DAYS=0` the flag is ignored. See [Sign-in sessions](../installation/environment-variables.md#sign-in-sessions).
 
-### Usernames ignore case
+### Usernames ignore case {#usernames-ignore-case}
 
 Every way to sign in finds an account whatever the case of the username: the token endpoint, Basic auth and the Django admin. The account with the exact name is tried first, then every other account of that name, the lower-case one before the oldest, until the password fits (`AnyCaseUsernameBackend`). Two names are the same when they are equal after Unicode NFKC normalisation and lower-casing, so `Jürgen` and `JÜRGEN` are one name too, on PostgreSQL and on SQLite. Failed attempts with different spellings of one name count against the same limit.
 
@@ -64,7 +64,7 @@ Every way to sign in finds an account whatever the case of the username: the tok
 
 Code that makes or renames an account calls `hold_signups()` in its transaction, then `is_taken()` and `new_username()` from `api/accounts/usernames.py`; the model is `verification/auth/UsernameCase.tla`.
 
-### Revoke a refresh token (logout)
+### Revoke a refresh token (logout) {#revoke-a-refresh-token-logout}
 
 To invalidate a refresh token — on logout, or to revoke one you think has leaked — blacklist it:
 
@@ -86,7 +86,7 @@ The response also clears the `jwt`, `access` and `refresh` cookies, whatever the
 
 <Since version="1.8.0" /> Tokens issued before 1.8.0 carry no fingerprint: they are accepted, and a password change ends them through the blacklist only. That exception goes away in the first release made `REMEMBER_ME_DAYS` (30 by default) or more after 1.8.0, when the last of those tokens has expired.
 
-### Call APIs using the JWT access token
+### Call APIs using the JWT access token {#call-apis-using-the-jwt-access-token}
 
 Include the token in the `Authorization` header:
 
@@ -97,7 +97,7 @@ curl -H 'Authorization: Bearer <access_token>' \
 
 In a browser, the `jwt` cookie set by the obtain and refresh endpoints is sent automatically, which is how `<img>` and `<video>` requests for media authenticate. For the standard JSON endpoints the frontend adds an `Authorization: Bearer` header, just as a script would, and those endpoints ignore the cookie. A few endpoints accept the cookie as well — see [Endpoints that also accept the `jwt` cookie](#endpoints-that-also-accept-the-jwt-cookie) below.
 
-### Endpoints that also accept the `jwt` cookie
+### Endpoints that also accept the `jwt` cookie {#endpoints-that-also-accept-the-jwt-cookie}
 
 These endpoints accept an `Authorization: Bearer <access_token>` header like every other endpoint, and fall back to the `jwt` cookie when there is no bearer header. When both are sent, the header wins:
 
@@ -122,7 +122,7 @@ curl -b cookies.txt "http://<backend>/media/photos/<image_hash>" -o photo.jpg
 
 or send it explicitly with `-H "Cookie: jwt=<access_token>"`. The cookie carries the short-lived access token, so refresh it the same way you refresh the header token.
 
-### Cookie flags
+### Cookie flags {#cookie-flags}
 
 The backend sets these cookies:
 
@@ -137,7 +137,7 @@ The cookies are `Secure` (sent over HTTPS only) when the request reached the bac
 
 <Since version="1.4.0" /> Up to 1.3.0, the cookies had no `HttpOnly`, `SameSite` or `Secure` flag.
 
-### Call APIs using Basic auth (optional)
+### Call APIs using Basic auth (optional) {#call-apis-using-basic-auth-optional}
 
 ```bash
 curl -u myuser:mypassword "http://<backend>/api/photos/"
@@ -149,7 +149,7 @@ Every Basic auth request is a password check, so wrong passwords count against t
 
 <Since version="1.4.0" /> Up to 1.3.0, wrong Basic auth passwords were not rate limited.
 
-### Helpful endpoints
+### Helpful endpoints {#helpful-endpoints}
 
 These routes are only registered when the backend runs with `DEBUG=1` (development builds). The standard docker-compose deployment runs with `DEBUG=0`, where they all return 404:
 
@@ -162,7 +162,7 @@ For the same reason, the extra `auth` hint that development builds append to a 4
 
 Without a development build, read the OpenAPI schema from the repository: [`apps/backend/openapi.json`](https://github.com/LibrePhotos/librephotos/blob/dev/apps/backend/openapi.json) is generated from the code and kept current by CI (on the `dev` branch; every release since 1.4.0 has it too). Load it into any OpenAPI viewer, such as the Swagger Editor.
 
-### Error responses
+### Error responses {#error-responses}
 
 Every API error (a status of 400 or above) has the same JSON body:
 
@@ -196,7 +196,7 @@ Development builds append an extra entry with `field` `auth` (code `authenticati
 
 <Since version="1.4.0" /> Up to 1.3.0, a second start of a job that was still queued queued it again instead of answering `job_already_running`, and duplicate and stack detection (`/api/duplicates/detect`, `/api/stacks/detect/`) answered without a `job_id`. Many endpoints answered errors as `{"error": "..."}` or `{"status": false, "message": "..."}`, entries had no `code`, and three failures (face training that could not be queued, the captioning model download and a refused test email) answered with a 200.
 
-### Troubleshooting 401/403
+### Troubleshooting 401/403 {#troubleshooting-401403}
 
 - Ensure you are including `Authorization: Bearer <access_token>` or using Basic auth.
 - Verify the access token is current; refresh if needed.

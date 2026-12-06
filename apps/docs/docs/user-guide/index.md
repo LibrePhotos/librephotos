@@ -8,7 +8,7 @@ Welcome to the LibrePhotos user guide. These pages walk you through everyday use
 
 New here? Begin with [First steps](first-steps.md).
 
-## Getting started
+## Getting started {#getting-started}
 
 - [First steps](first-steps.md) — what to do right after your first login.
 - [Phone and other devices](other-devices.md): open LibrePhotos on your phone, with or without a password on your own computer.
@@ -16,7 +16,7 @@ New here? Begin with [First steps](first-steps.md).
 - [Upload](upload.md) — adding photos through the web interface.
 - [Search](search.md) — finding photos with spotlight, semantic, and text search.
 
-## Organizing your photos
+## Organizing your photos {#organizing-your-photos}
 
 - [Albums](albums.md) — creating and managing photo albums.
 - [Places](places.md) — how geolocation and the places map work.
@@ -25,7 +25,7 @@ New here? Begin with [First steps](first-steps.md).
 - [Stacks & file variants](stacks-and-file-variants.md) — how RAW+JPEG pairs, Live Photos, and bursts are grouped.
 - [Sharing](sharing.md) — sharing photos and albums with other users or via public links.
 
-## Managing your library
+## Managing your library {#managing-your-library}
 
 - [Library management](library.md) — scanning, Nextcloud integration, and server management.
 - [New photos by themselves](auto-scan.md): what LibrePhotos notices in your folders, and scanning on a schedule.
@@ -34,12 +34,12 @@ New here? Begin with [First steps](first-steps.md).
 - [Trash](trash.md) — how the trash works.
 - [Statistics & data visualization](statistics.md) — interactive visualizations of your library.
 
-## Files & metadata
+## Files & metadata {#files--metadata}
 
 - [Exif data](exif-data.md) — which EXIF fields LibrePhotos reads, writes, and filters on.
 - [Internal files](internal-files.md) — a tour of the folders and files LibrePhotos keeps on disk.
 
-## Administration
+## Administration {#administration}
 
 - [Settings](settings/index.md) — where the settings live and what they control.
 - [Manage multiple users](managing-users.md) — adding and managing additional user accounts.
@@ -48,11 +48,11 @@ New here? Begin with [First steps](first-steps.md).
 - [Offline usage](offline-setup.md) — running LibrePhotos without an internet connection.
 - [API authentication](api-authentication.md) — authenticating against the API with JWT or Basic auth.
 
-## Mobile
+## Mobile {#mobile}
 
 - [Mobile apps](mobile/index.md) — UhuruPhotos, a third-party Android app, and the official app, which is not released yet.
 
-## Reference
+## Reference {#reference}
 
 - [Feature comparison](features.md) — how LibrePhotos compares with other photo managers.
 - [Questions and answers](faq.md): answers to common questions and problems.
