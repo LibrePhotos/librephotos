@@ -1,8 +1,3 @@
-/**
- * #2311: Check for new releases in Site Settings. The switch says what the check sends (nothing
- * about the server) and what it last found, offers Show it again for a skipped release, and is
- * locked off by UPDATE_CHECK=false in the server environment.
- */
 import type { SiteSettingsUpdate, UpdateStatus } from "@librephotos/api-client";
 import { DateTime } from "luxon";
 import React from "react";
@@ -79,7 +74,8 @@ describe("UpdateCheckSetting", () => {
     const container = await render();
     expect(toggle(container).checked).toBe(true);
     expect(container.textContent).toContain("Check for new releases");
-    expect(container.textContent).toContain("Nothing about this server is sent");
+    expect(container.textContent).toContain("random ID for this server, its version and how it was installed");
+    expect(container.textContent).toContain("No photos, user data or settings are sent.");
     expect(container.textContent).toContain("Up to date: 1.5.0 is the newest release. Checked 2 hours ago.");
   });
 

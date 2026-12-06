@@ -113,6 +113,7 @@ services:
       - CURRENT_PASSWORD_ACCOUNT_THROTTLE_RATE=${currentPasswordAccountThrottleRate:-30/hour}
       - PUBLIC_GALLERY_THROTTLE_RATE=${publicGalleryThrottleRate:-300/minute}
       - UPDATE_CHECK=${updateCheck:-true}
+      - UPDATE_CHECK_COUNT=${updateCheckCount:-true}
       - SENTRY_DSN=${sentryDsn:-}
       - DEBUG=0
     # 200 once LibrePhotos serves. Until then the start-up page answers 503

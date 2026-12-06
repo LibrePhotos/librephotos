@@ -358,15 +358,24 @@ Once an hour, LibrePhotos marks a job failed when it has made no progress for a 
 
 ### Checking for new releases {#update-check}
 
-<Since version="1.5.0" /> Once a day, and right after the first start, the backend asks GitHub which LibrePhotos release is the newest and tells admins when it is newer than the one they run: an **Update available** card in the Admin area, a dot next to the version in the sidebar, and on the [Windows app](windows-standalone.md#update-notifications) a tray menu item and one notification. Users who are not admins see nothing.
+<Since version="1.5.0" /> Once a day, and right after the first start, the backend asks which LibrePhotos release is the newest and tells admins when it is newer than the one they run: an **Update available** card in the Admin area, a dot next to the version in the sidebar, and on the [Windows app](windows-standalone.md#update-notifications) a tray menu item and one notification. Users who are not admins see nothing.
 
-What is sent: one plain `GET https://api.github.com/repos/LibrePhotos/librephotos/releases` request, without a login, cookie or anything about your server, its users or its photos. GitHub sees your server's IP address, as with any request. The answer is kept in the database, so the pages that show it never contact GitHub. Development builds (`dev`, a source checkout) have no release to compare and never ask.
+What is sent: one plain `GET https://stats.librephotos.app/api/releases` request with three values, so the project can count how many servers run LibrePhotos:
 
-Admins can turn the check off in **Admin area > Site settings > Check for new releases**. To turn it off for good, for example on a server without internet access, set the variable below; the switch is then locked off.
+- `instance`: a random id your server makes for itself on its first check and keeps in the database. It is not derived from anything about the server.
+- `version`: the release your server runs, for example `1.8.0`.
+- `install`: `docker`, `windows`, `macos` or `source`.
+
+Nothing else: no login, cookie, user, photo, setting or address of your server. stats.librephotos.app answers with GitHub's release list, stores only a hash of the id with the day, version and install type for 40 days, and publishes the totals on [stats.librephotos.app](https://stats.librephotos.app); see the [privacy policy](/datenschutz). When it cannot be reached, the backend asks `https://api.github.com/repos/LibrePhotos/librephotos/releases` instead, without the three values. Either site sees your server's IP address, as with any request. The answer is kept in the database, so the pages that show it never contact either site. Development builds (`dev`, a source checkout) have no release to compare and never ask.
+
+<Since version="1.8.0" /> Up to 1.7.0 the check asked GitHub directly and sent no id.
+
+Admins can turn the check off in **Admin area > Site settings > Check for new releases**. To turn it off for good, for example on a server without internet access, set `UPDATE_CHECK` below; the switch is then locked off. To keep the check but not be counted, set `UPDATE_CHECK_COUNT`.
 
 | Variable | `.env` key | Default | What it does |
 | --- | --- | --- | --- |
-| `UPDATE_CHECK` | `updateCheck` | `true` | `false` sends no request to GitHub at all and locks **Check for new releases** off. On the Windows app, set it in a small `.cmd` file that starts LibrePhotos, as [Using another port](windows-standalone.md#using-another-port) shows for the service ports. |
+| `UPDATE_CHECK` | `updateCheck` | `true` | `false` sends no request at all and locks **Check for new releases** off. On the Windows app, set it in a small `.cmd` file that starts LibrePhotos, as [Using another port](windows-standalone.md#using-another-port) shows for the service ports. |
+| `UPDATE_CHECK_COUNT` | `updateCheckCount` | `true` | <Since version="1.8.0" /> `false` keeps the check but asks GitHub directly, without the id, version and install type, so your server is not counted. |
 
 ### Error reporting {#error-reporting}
 
