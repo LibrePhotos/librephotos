@@ -389,7 +389,7 @@ their ids (`lock_users` in `apps/backend/api/accounts/user_locks.py`, `FOR NO KE
 | `report` | `ScanFilesView` (`api/views/scan_triggers.py`): `detach_removed`, then the start of the scan of the other files (`_lock_starts`, `FOR UPDATE`) |
 | `all` | `lock_all_starts` (`api/jobs/queue.py`) |
 
-`Old` names the transactions that take the accounts as before, `Late` those that take the rows of the library as before:
+`GoingMode` is the lock the delete takes on the accounts it deletes (`n`), `StartMode` the lock of a job start (`_lock_starts`, `lock_all_starts`: `x`), `ClusterMode` the account lock of the clustering (`lock_account`: `n`). The two mutations with other modes show why a long clustering still holds up a job start of its account: an account lock the clustering shares with job starts deadlocks with a delete one way or the other. `Old` names the transactions that take the accounts as before, `Late` those that take the rows of the library as before:
 the deletion writes the people as they lie in the table, and `set_recipients` writes the person last. The lock of a foreign
 key is taken at the commit. The order of the transactions that change people and faces among themselves is
 faces/PersonLocks and faces/FaceLockOrder.
@@ -410,6 +410,8 @@ faces/PersonLocks and faces/FaceLockOrder.
 | AccountLocksBrokenDeletionAll | owner, all | owner | mutation (the code before this fix) | deadlock |
 | AccountLocksBrokenReportSwitch | switch, report | report | mutation (the code before this fix) | deadlock |
 | AccountLocksBrokenReportDeletion | owner, report | report | mutation (the code before this fix) | deadlock |
+| AccountLocksBrokenDeleteForUpdate | owner, people, remove, rekey, cluster | none (`GoingMode` x, `ClusterMode` k, `StartMode` n) | mutation | deadlock |
+| AccountLocksBrokenClusterKeyShare | owner, people, remove, rekey, cluster | none (`ClusterMode` k, `StartMode` n) | mutation | deadlock |
 
 Left out: a library share committed between the read of the owners and their lock in the delete of its recipient. The
 delete then fails on the foreign key, and `DeleteUserViewSet` runs it once more.

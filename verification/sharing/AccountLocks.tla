@@ -9,10 +9,12 @@
 \* One owner, one recipient and the account "deleted", with ids in any order;
 \* the owner's library share, a photo with a face, two people ("anna" has the
 \* lower id) and the share of anna with the recipient ("invited").
-\*   owner      accounts/deletion.py prepare_user_deletion (_lock_accounts,
-\*              then _lock_library: the photos, the clustering lock and the
-\*              people; then the faces of the unknown cluster) and the delete of
-\*              the owner: the photo goes to "deleted", the people to nobody,
+\*   owner      accounts/deletion.py delete_accounts and prepare_user_deletion
+\*              (_lock_accounts: the accounts deleted in GoingMode, the others
+\*              FOR NO KEY UPDATE, in the order of their ids), then
+\*              _lock_library: the photos, the clustering lock and the people;
+\*              then the faces of the unknown cluster, and the delete of the
+\*              owner: the photo goes to "deleted", the people to nobody,
 \*              the share goes with the cascade, then the account.
 \*   recipient  the same for the recipient: the share goes, and its receivers
 \*              resend the owner's photos and lock the owner.
@@ -28,20 +30,20 @@
 \*              faces, then the rows of the share.
 \*   rekey      directory_watcher/file_handlers.py: a replaced file, with the
 \*              photo, its people and its faces.
-\*   cluster    faces/classify.py create_all_clusters: the account, the
-\*              clustering lock, the people, the faces, and the owner of the new
-\*              rows at the commit.
+\*   cluster    faces/classify.py create_all_clusters: the account
+\*              (lock_account, ClusterMode), the clustering lock, the people,
+\*              the faces, and the owner of the new rows at the commit.
 \*   report     views/scan_triggers.py ScanFilesView: files reported removed are
 \*              detached from the photos, then the job for the others starts
 \*              (_lock_starts).
-\*   all        jobs/queue.py lock_all_starts.
+\*   all        jobs/queue.py lock_all_starts (StartMode, as _lock_starts in report).
 \* Old: the transactions that take the order they had before accounts/user_locks.py.
 \* Late: those that lock the rows of the library as they had before _lock_library
 \* and the row lock of the person in set_recipients: the deletion writes the
 \* people as they lie in the table, and set_recipients writes anna last.
 EXTENDS Naturals, Sequences, FiniteSets
 
-CONSTANTS Txns, Old, Late
+CONSTANTS Txns, Old, Late, GoingMode, StartMode, ClusterMode
 
 VARIABLES id, held, step
 vars == <<id, held, step>>
@@ -54,6 +56,10 @@ InOrder(names) ==
 
 Lock(names, mode) ==
   LET order == InOrder(names) IN [i \in 1..Len(order) |-> <<order[i], mode>>]
+
+LockGoing(names, going) ==
+  LET order == InOrder(names)
+  IN [i \in 1..Len(order) |-> <<order[i], IF order[i] \in going THEN GoingMode ELSE "n">>]
 
 Library ==
   <<<<"photo", "n">>, <<"clustering", "x">>, <<"anna", "n">>, <<"ben", "n">>,
@@ -79,15 +85,16 @@ Work(t) ==
     [] t = "rekey" -> <<<<"photo", "x">>, <<"anna", "n">>, <<"ben", "n">>, <<"face", "x">>>>
     [] t = "cluster" -> <<<<"clustering", "x">>, <<"anna", "n">>, <<"ben", "n">>,
                           <<"face", "n">>, <<"owner", "k">>>>
-    [] t = "report" -> <<<<"photo", "n">>, <<"owner", "x">>>>
+    [] t = "report" -> <<<<"photo", "n">>, <<"owner", StartMode>>>>
     [] t = "all" -> <<>>
 
 First(t) ==
-  CASE t = "owner" -> Lock({"owner", "deleted"}, "n")
-    [] t = "recipient" -> Lock(Accounts, "n")
-    [] t \in {"switch", "end", "report", "cluster"} -> Lock({"owner"}, "n")
+  CASE t = "owner" -> LockGoing({"owner", "deleted"}, {"owner"})
+    [] t = "recipient" -> LockGoing(Accounts, {"recipient"})
+    [] t \in {"switch", "end", "report"} -> Lock({"owner"}, "n")
+    [] t = "cluster" -> Lock({"owner"}, ClusterMode)
     [] t \in {"create", "people"} -> Lock({"owner", "recipient"}, "n")
-    [] t = "all" -> Lock(Accounts, "x")
+    [] t = "all" -> Lock(Accounts, StartMode)
     [] OTHER -> <<>>
 
 Before(t) == IF t = "people" THEN <<<<"owner", "n">>>> ELSE <<>>
