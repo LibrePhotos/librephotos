@@ -412,11 +412,13 @@ export async function updatePhoto(
 export async function rotatePhoto(
   client: ApiClient,
   imageHash: string,
-  counterClockwiseDegrees: number
+  counterClockwiseDegrees: number,
+  fromTurnState?: string | null
 ): Promise<S.RotatePhotoResponse> {
   const res = await client.post<unknown>("/photosedit/rotate/", {
     image_hash: imageHash,
     angle: counterClockwiseDegrees,
+    ...(fromTurnState ? { from_turn_state: fromTurnState } : {}),
   });
   return parseResponse(S.RotatePhotoResponse, res, "rotate photo");
 }

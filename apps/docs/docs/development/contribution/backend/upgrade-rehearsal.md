@@ -58,7 +58,8 @@ differs: columns, `NULL`, unique indexes, named indexes and constraints, an inde
 keys, of every table including the link tables Django makes for a many-to-many field. `makemigrations --check`
 cannot see any of this: it compares the models with what the migrations say they did. PostgreSQL databases had no
 unique index on [two link tables](./scan-grouping.md#one-link-per-file) and allowed links without a photo in
-seven, while the migrations said otherwise.
+seven, while the migrations said otherwise. A partial unique index (with a `WHERE`) is no unique index here, and on
+PostgreSQL an invalid one, as a failed `CREATE INDEX CONCURRENTLY` leaves behind, is named.
 
 It runs here on the upgraded database, and in `api/tests/infra/test_schema_drift.py` on a new one, on SQLite and on
 PostgreSQL. When it names something, the migration that dropped it stays as it is; write a new one that adds it

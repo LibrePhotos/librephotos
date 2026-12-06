@@ -31,7 +31,12 @@ from api.accounts.permissions import IsOwnerOrReadOnly, IsPhotoOrAlbumSharedTo
 from api.albums.member_grants import photos_seen_through_albums, seen_links
 from api.albums.timeline_filter import timeline_filter_q
 from api.classification import captioning
-from api.drf.exceptions import Conflict, SelectionChanged, ServiceUnavailable
+from api.drf.exceptions import (
+    Conflict,
+    SelectionChanged,
+    ServiceUnavailable,
+    TurnMovedOn,
+)
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user, scope_user
@@ -67,6 +72,7 @@ from api.models.tag import refresh_tag_photo_counts, tag_ids_for_photos
 from api.photos.files import free_for_main, remove_photos
 from api.photos.photo_keys import PhotoKeys
 from api.photos.selection import not_in_own_album_q
+from api.photos.turn_state import TurnMovedOnError, current_turn
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import (
     captioning_model_exists,
@@ -1465,7 +1471,10 @@ class RotatePhotoView(APIView):
             200: RotatePhotoResponse,
             409: OpenApiResponse(
                 description="edit_moved_on: the photo's edit was saved again"
-                " every time the rotation tried to store it"
+                " every time the rotation tried to store it; turn_moved_on:"
+                " from_turn_state is no longer the photo's turn_state, nothing"
+                " was turned, and the entry carries the current turn_state and"
+                " local_orientation"
             ),
         },
     )
@@ -1478,8 +1487,19 @@ class RotatePhotoView(APIView):
 
         try:
             write_error = rotate_photo(
-                photo, angle=angle, flip_horizontal=flip_horizontal
+                photo,
+                angle=angle,
+                flip_horizontal=flip_horizontal,
+                from_turn=data["from_turn_state"],
             )
+        except TurnMovedOnError as error:
+            photo.refresh_from_db(fields=["local_orientation"])
+            raise TurnMovedOn(
+                "The photo was turned or edited elsewhere since it was loaded; "
+                "it was not turned again",
+                current_turn(photo)["turn_state"],
+                photo.local_orientation,
+            ) from error
         except EditMovedOnError as error:
             raise Conflict(
                 "The photo's edit kept changing while it was rotated; try again",
@@ -1497,6 +1517,7 @@ class RotatePhotoView(APIView):
                 "status": True,
                 "image_hash": photo.image_hash,
                 "local_orientation": photo.local_orientation,
+                **current_turn(photo),
                 "last_modified": photo.last_modified.isoformat(),
                 # The rotation is saved; it did not reach the file (#2294).
                 "write_error": write_error,

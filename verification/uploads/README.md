@@ -241,3 +241,7 @@ FU_slow and FU_slow_broken_noheartbeat check only `OneRunAtATime`; the others ch
 
 - #19 (fixed): a pass killed after `_take_photos_added` lost `photos_added`, so the rerun skipped `rebuild_similarity_index` and the new photos stayed out of the similarity index. The flag is now cleared at the end of the pass, and only when no request came in meanwhile (`photos_added_requests`, migration 0266): a request during the pass keeps it for the next one.
 - #24 (fixed): `rebuild_similarity_index` did not call `run.heartbeat`; a rebuild longer than `LEASE` let the lease expire, and a run queued meanwhile acquired it and did the steps while the first was still in them. The rebuild now renews the lease after every page, in the follow-ups and in the embedding job.
+
+## Needs no model
+
+- **An upload folder LibrePhotos may not write to, or a full disk** (`_writing_to_library` in `apps/backend/api/views/upload.py`): a refused write (`EACCES`, `EPERM`, `EROFS`) at `os.makedirs`, `stage_beside` or `publish` answers 503 `library_not_writable`, a full disk 507 `insufficient_storage`; up to 1.7.0 both were a 500. Only the answer changed. The steps are those of a write failure before: the exception leaves `publish_and_import` before `delete_chunked_upload`, its transaction rolls back, `copy_and_import` discards the temporary copy, and the staged upload stays for the next completion, as `ImpFail` in UploadComplete. Both answers are 5xx, so the mobile outbox retries them as it retried the 500.

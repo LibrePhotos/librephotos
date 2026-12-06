@@ -159,7 +159,7 @@ export const JobTriggerResponse = z.looseObject({
 export type JobTriggerResponse = z.infer<typeof JobTriggerResponse>;
 
 /** How the face list orders a person's faces (`order_by`). */
-export const FaceOrderBy = z.enum(["confidence", "date"]);
+export const FaceOrderBy = z.enum(["confidence", "date", "newest"]);
 export type FaceOrderBy = z.infer<typeof FaceOrderBy>;
 
 /** Which guess the suggested faces come from (`analysis_method`). */

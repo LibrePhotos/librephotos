@@ -183,6 +183,24 @@ class NuitkaCommandTest(SimpleTestCase):
         )
         self.assertEqual(beside_the_package.as_posix(), "app_texts")
 
+    def test_packages_that_read_their_own_version_ship_their_metadata(self):
+        build = load_build_script()
+        command = build.nuitka_command(Path("out"), None, "0.0.0")
+        self.assertIn("--include-distribution-metadata=django-allauth", command)
+        for package in build.INCLUDE_PACKAGES:
+            spec = importlib.util.find_spec(package)
+            if spec is None or spec.origin is None:
+                continue
+            source = Path(spec.origin).read_text(encoding="utf-8")
+            if "importlib.metadata" not in source:
+                continue
+            for distribution in re.findall(
+                r"""version\(\s*["']([A-Za-z0-9_.-]+)["']\s*\)""", source
+            ):
+                self.assertIn(
+                    f"--include-distribution-metadata={distribution}", command
+                )
+
     def test_the_pure_python_frameworks_ship_as_bytecode(self):
         # The C compile is most of a two-hour CI build; these do not need it.
         build = load_build_script()

@@ -115,6 +115,18 @@ class LinkClosed(Conflict):
     default_code = "link_closed"
 
 
+class TurnMovedOn(Conflict):
+    default_detail = "The photo was turned or edited since it was loaded."
+    default_code = "turn_moved_on"
+
+    def __init__(self, message: str, turn_state: str, local_orientation: int) -> None:
+        super().__init__(message)
+        self.entry_fields = {
+            "turn_state": turn_state,
+            "local_orientation": str(local_orientation),
+        }
+
+
 class SelectionChanged(Conflict):
     default_detail = "The photos the selection stands for changed."
     default_code = "selection_changed"

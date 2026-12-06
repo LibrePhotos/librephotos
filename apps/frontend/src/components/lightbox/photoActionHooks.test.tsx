@@ -22,7 +22,9 @@ const stubs = vi.hoisted(() => ({
   hidden: vi.fn<(variables: { image_hashes: string[]; hidden: boolean }) => void>(),
   archived: vi.fn<(variables: { image_hashes: string[]; archived: boolean }) => void>(),
   deleted: vi.fn<(variables: { image_hashes: string[]; deleted: boolean }) => Promise<void>>(async () => undefined),
-  rotate: vi.fn<(variables: { image_hash: string; clockwiseDegrees: number }) => Promise<void>>(async () => undefined),
+  rotate: vi.fn<(variables: { image_hash: string; clockwiseDegrees: number }) => Promise<{ picture_pending: boolean }>>(
+    async () => ({ picture_pending: false })
+  ),
   addFace: vi.fn<(variables: AddFaceVariables) => void>(),
   shares: [{ photo_id: "p1" }],
 }));

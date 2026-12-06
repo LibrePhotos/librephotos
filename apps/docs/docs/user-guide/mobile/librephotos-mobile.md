@@ -135,6 +135,12 @@ Full-resolution originals are fetched on demand when you open a photo, so
 viewing an original still needs a connection unless it is a photo already on
 your device.
 
+<Since version="1.8.0" /> Rotating a photo needs a connection. If the answer
+to a rotation is lost and you rotate the photo again, or the photo was turned
+on another device since you opened it, the app does not turn it a second time:
+it says the photo was already turned or changed and shows it as it is on the
+server. Up to 1.7.0 the second try turned the photo by 180°.
+
 <Since version="1.8.0" /> The grid thumbnails stay within the cache size set in
 Settings, and when the cache is full the app removes the thumbnails you have
 not looked at for the longest time. **Clear cache** in Settings deletes the
@@ -261,8 +267,8 @@ back, for example a folder on a memory card you put back in, it is excluded agai
 <Since version="1.8.0" /> **Wi-Fi only** holds for the whole upload: the app
 checks again right before a photo is sent and stops the upload when the phone
 leaves Wi-Fi (or the charger, with **Charging only**). The Backup tab says
-*Waiting for Wi-Fi*, the photo is sent again from the start, and an upload
-stopped this way does not count as a failed attempt. When the phone is back on
+*Waiting for Wi-Fi*, the photo continues later from the last part the server
+confirmed, and an upload stopped this way does not count as a failed attempt. When the phone is back on
 Wi-Fi while the app is open, the waiting uploads start within a minute, without
 scanning the photo library again; before, they waited for the next time the app
 was opened. Two limits: the app notices the move off Wi-Fi a moment after it
@@ -273,6 +279,19 @@ app runs again.
 <Since version="1.8.0" /> A photo the server rejected five times (for example
 because your account has no Scan Directory) is no longer sent again on every
 sync. It stays in the queue as failed until you tap **Retry failed** on the Backup tab.
+
+<Since version="1.8.0" /> The app sends each photo and video in parts of at most
+1 MB, so uploads get through a reverse proxy with the default limit of nginx
+(`client_max_body_size 1m`), which the proxy of the LibrePhotos Docker setup
+keeps. When an upload stops (the app is closed, the phone leaves Wi-Fi, the
+connection drops), the next attempt continues from the last part the server
+confirmed instead of starting again. An upload the server dropped after a day
+starts again from the beginning, and so does a photo that changed on the phone
+in between. On iOS each part is its own background transfer: when iOS suspends
+the app, the part in flight can still finish, and the next part goes out when
+the app runs again. If the proxy refuses even one part as too large (HTTP 413),
+the app stops trying that photo and the Backup tab says so. Raise the proxy's
+limit (`client_max_body_size` in nginx), for example to `2m`, then tap **Retry failed**.
 
 ## Sync status and repair {#sync-status-and-repair}
 

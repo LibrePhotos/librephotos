@@ -239,6 +239,25 @@ describe("photo edits", () => {
     });
   });
 
+  it("names the turn a rotation starts from (#3267)", async () => {
+    const answer = {
+      status: true,
+      image_hash: "h1",
+      local_orientation: 6,
+      turn_state: "render-4",
+      thumbnail_revision: 3,
+      picture_pending: true,
+      last_modified: "2026-10-12T17:00:00Z",
+    };
+    const { client, requests } = fakeServer(answer);
+    expect(await endpoints.rotatePhoto(client, "h1", 90, "render-3")).toEqual(answer);
+    expect(defined(requests[0]).body).toEqual({
+      image_hash: "h1",
+      angle: 90,
+      from_turn_state: "render-3",
+    });
+  });
+
   it("keeps why a rotation did not reach the file (#2564)", async () => {
     const reason = "HEIC and RAW originals are never rewritten";
     const { client } = fakeServer({

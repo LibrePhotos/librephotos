@@ -9,6 +9,7 @@ from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 
 from api.faces import classify
+from api.faces.clustering_gate import latest_face_id
 from api.faces.hdbscan import core_distances
 from api.models.cluster import unit_length
 from api.tests.faces.clustering_peak import library
@@ -97,7 +98,7 @@ class EncodingCollectionTest(TestCase):
             CaptureQueriesContext(connection) as queries,
             self.assertLogs("api.faces.classify", "WARNING"),
         ):
-            data = classify.collect_face_encodings(self.user)
+            data = classify.collect_face_encodings(self.user, latest_face_id(self.user))
 
         matrix = data["encoding"]
         self.assertIsInstance(matrix, np.ndarray)

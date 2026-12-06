@@ -116,6 +116,8 @@ Ein Foto kann gleichzeitig ausgeblendet und archiviert sein. Dann gilt es als au
 
 Zeigt nur deinen letzten Import: die Fotos, deren Datum *hinzugefügt* auf denselben Kalendertag fällt wie das zuletzt hinzugefügte Foto in deiner Bibliothek. Sie erscheinen in einem einzigen flachen Raster unter der Zeile **„Hinzugefügt am …“** im Seitenkopf. Es gibt keine Gruppierung nach Tagen. Ältere Importe sind hier nicht aufgelistet. Um deine ganze Bibliothek durchzublättern, nutze die Zeitleiste. Mit einem [Medienfilter](#media-filter) zeigt die Seite den letzten Tag, an dem ein passendes Foto hinzugefügt wurde, zum Beispiel den letzten Tag, an dem du Videos importiert hast.
 
+<Since version="1.8.0" /> Mit einer SQLite-Datenbank öffnet sich die Seite auch, wenn an diesem Tag mehr als etwa 32.000 Fotos hinzugefügt wurden, zum Beispiel nach dem ersten Scan einer großen Bibliothek. Bis 1.7.0 zeigte sie dann einen Fehler.
+
 ### Nur Fotos {#photos-only}
 
 Zeigt nur Standbilder. Alle Videos werden herausgefiltert.
@@ -305,6 +307,7 @@ Die Drehung in LibrePhotos ist **nicht zerstörend**:
 - Die Änderung gilt für das Foto für jeden Betrachter, nicht nur für deine eigene Sitzung.
 - Drehen geht nur bei Standbildern. Videos kannst du in der Fotoansicht nicht drehen.
 - <Since version="1.7.0" /> Bei einem Foto, das du [bearbeitet](./editing-photos.md) hast, dreht die Drehung auch die Bearbeitung mit Zuschnitt, und sie wird in den Verlauf der Bearbeitung eingetragen.
+- <Since version="1.8.0" /> Ein Foto, das seit dem Öffnen auf einem anderen Gerät oder in einem anderen Tab gedreht wurde, wird nicht noch einmal von der älteren Ansicht aus gedreht: Die Fotoansicht meldet, dass das Drehen nicht geklappt hat, und zeigt das Foto, wie es jetzt ist. Dreht ein anderes Gerät das Foto, während der Server noch das Bild deiner Drehung erstellt, wartet die Fotoansicht auf dieses Bild und zeigt es dann. Bis 1.7.0 konnte die Fotoansicht dort eine falsche Drehung zeigen, bis die Seite neu geladen wurde.
 - <Since version="1.8.0" /> Schnelle Klicks addieren sich. Wenn du zu einem anderen Foto und zurück wechselst, bleibt das Foto gedreht. Bis 1.7.0 konnte eine von zwei schnellen Drehungen vom Bildschirm verschwinden. Ein Foto, zu dem du zurückkamst, wurde bis zum Neuladen so gezeigt, als wäre es nie gedreht worden. Nur der Bildschirm war falsch. Der Server hatte jede Drehung gespeichert.
 
 Deine Einstellung **Änderungen in Dateien schreiben** (Einstellungen → Fotos → Erweitert) legt fest, ob die Drehung auch die Datei auf der Festplatte erreicht. Es gibt drei Möglichkeiten, keinen einfachen Ein-Aus-Schalter:

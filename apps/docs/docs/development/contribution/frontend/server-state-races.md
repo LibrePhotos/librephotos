@@ -155,6 +155,14 @@ photo has another `thumbnail_revision`, the picture loads again and the turn end
 minute, the turn ends without. A turn the server only makes after that minute is not shown until the photo is loaded
 again. After an error of the server (a 5xx) the turn ends at once, and the viewer asks in the same way.
 
+<Since version="1.8.0" /> An answer with `picture_pending` says that a newer picture than the one the server has
+published is still being rendered, for example for a turn made on another device a moment later. The turn then stays
+on screen and the viewer asks for the photo in the same way, so the picture loads again once that render is published.
+A click while no other turn of the photo is on its way sends the photo's `turn_state` as `from_turn_state`, and the
+answer's `turn_state` replaces the one in the details, so that a turn from a view that is no longer current is refused
+(409 `turn_moved_on`) instead of being made on top of a turn the user has not seen. Clicks while a turn is on its way
+send none: the user sees the turns on screen and wants them added.
+
 The version has to outlive the viewer: a browser uses a picture it has already loaded on the page again without asking,
 so without the version a photo turned, left and opened again shows the old one. The slides beside the photo
 (`NeighbourMedia.tsx`) use the same version.

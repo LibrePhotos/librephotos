@@ -12,6 +12,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q, QuerySet
 
+from api.accounts.user_locks import AccountGoneError, lock_account
 from api.dataviz.color_palettes import hex_palette
 from api.faces.birth_dates import (
     birth_dates_of,
@@ -19,7 +20,7 @@ from api.faces.birth_dates import (
     unborn_people,
     without_unborn,
 )
-from api.faces.cluster_manager import ClusterManager
+from api.faces.cluster_manager import ClusterManager, faces_to_file
 from api.faces.clustering_gate import (
     latest_face_id,
     lock_clustering,
@@ -55,13 +56,6 @@ else:
     np = LazyModule("numpy")
 
 logger = logging.getLogger(__name__)
-
-
-class _FaceData(TypedDict):
-    """Encodings and their ids: a face id, or the id of the person it is labelled with."""
-
-    encoding: list[npt.NDArray[float64]]
-    id: list[int]
 
 
 class _FaceMatrix(TypedDict):
@@ -118,6 +112,7 @@ FACE_PREDICTION_COLUMNS = [
 # Faces held before their predictions are written. Django's bulk_update splits
 # a write further when the database caps the query parameters (SQLite).
 FACE_WRITE_BATCH = 200
+CLASSIFY_PAGE = 100
 
 
 def build_person_color_map(user: User) -> dict[int, str]:
@@ -219,11 +214,13 @@ def cluster_all_faces(user: User, job_id: uuid.UUID | str | None = None) -> bool
 
     except JobCancelledError:
         logger.info("Face clustering job %s was cancelled", lrj.job_id)
-        return False
+    except AccountGoneError:
+        logger.info("The account of face clustering job %s is gone", lrj.job_id)
+        lrj.cancel()
     except Exception as err:
         logger.exception("Face clustering job %s failed", lrj.job_id)
         lrj.fail(error=err)
-        return False
+    return False
 
 
 @dataclass
@@ -232,7 +229,9 @@ class _EncodingRows:
     ids: list[int] = field(default_factory=list)
     matrix: npt.NDArray[float64] | None = None
 
-    def add(self, face_id: int, encoding: npt.NDArray[float64]) -> None:
+    def add(
+        self, face_id: int, encoding: npt.NDArray[float64], key: int | None = None
+    ) -> None:
         if self.matrix is None:
             self.matrix = np.empty((max(1, self.capacity), len(encoding)))
         if len(encoding) != self.matrix.shape[1]:
@@ -245,9 +244,10 @@ class _EncodingRows:
             )
             return
         if len(self.ids) == len(self.matrix):
-            self.matrix = np.concatenate([self.matrix, np.empty_like(self.matrix)])
+            logger.debug("Skipping face %d: more faces than were counted", face_id)
+            return
         self.matrix[len(self.ids)] = encoding
-        self.ids.append(face_id)
+        self.ids.append(face_id if key is None else key)
 
     def data(self) -> _FaceMatrix:
         if self.matrix is None:
@@ -255,25 +255,33 @@ class _EncodingRows:
         return {"encoding": self.matrix[: len(self.ids)], "id": self.ids}
 
 
-def _encoding_pages(faces: QuerySet[Face]) -> Iterator[list[tuple[int, str]]]:
+def _encoding_pages(
+    faces: QuerySet[Face],
+) -> Iterator[list[tuple[int, int | None, str]]]:
     after = 0
     while True:
-        page = list(
-            faces.filter(id__gt=after).values_list("id", "encoding")[:ENCODING_PAGE]
-        )
+        rows = faces.filter(id__gt=after).values_list("id", "person_id", "encoding")
+        page: list[tuple[int, int | None, str]] = [
+            (face_id, person_id, encoding)
+            for face_id, person_id, encoding in rows[:ENCODING_PAGE]
+        ]
         yield page
         if len(page) < ENCODING_PAGE:
             return
         after = page[-1][0]
 
 
-def collect_face_encodings(user: User) -> _FaceMatrix:
-    faces = Face.objects.owned_by(user).for_recognition()
+def collect_face_encodings(user: User, watermark: int) -> _FaceMatrix:
+    faces = Face.objects.owned_by(user).for_recognition().filter(id__lte=watermark)
     rows = _EncodingRows(faces.count())
     for page in _encoding_pages(faces):
-        for face_id, encoding in page:
-            rows.add(face_id, unit_length(np.frombuffer(bytes.fromhex(encoding))))
+        for face_id, _, encoding in page:
+            rows.add(face_id, stored_encoding(encoding))
     return rows.data()
+
+
+def stored_encoding(encoding: str) -> npt.NDArray[float64]:
+    return unit_length(np.frombuffer(bytes.fromhex(encoding)))
 
 
 def resolve_min_cluster_size(user: User, target_count: int) -> int:
@@ -317,9 +325,9 @@ class ClusterPlan:
     target_count: int
 
 
-def plan_clusters(user: User) -> ClusterPlan:
+def plan_clusters(user: User, watermark: int) -> ClusterPlan:
     """Cluster the encodings of the user's faces; nothing is written."""
-    data = collect_face_encodings(user)
+    data = collect_face_encodings(user, watermark)
     target_count = len(data["id"])
     if target_count == 0:
         return ClusterPlan([], 1, 0)
@@ -356,13 +364,9 @@ def write_clusters(
     commit_time = datetime.datetime.now() + datetime.timedelta(seconds=5)
     for cluster_id, face_ids in plan.groups:
         count += len(face_ids)
-        face_array = list(
-            Face.objects.filter(
-                Q(pk__in=face_ids) & Q(encoding__isnull=False) & Q(deleted=False)
-            )
-        )
+        faces = faces_to_file(face_ids)
         created += len(
-            ClusterManager.try_add_cluster(user, cluster_id, face_array, plan.pad_len)
+            ClusterManager.try_add_cluster(user, cluster_id, faces, plan.pad_len)
         )
         if commit_time < datetime.datetime.now() and lrj is not None:
             lrj.update_progress(current=count, target=plan.target_count)
@@ -385,10 +389,11 @@ def create_all_clusters(user: User, lrj: LongRunningJob | None = None) -> int:
     # Taken before the faces are read: a face added while the rebuild runs
     # is not in it, so the upload follow-ups count it as new (#2738).
     watermark = latest_face_id(user)
-    plan = plan_clusters(user)
+    plan = plan_clusters(user, watermark)
     if lrj is not None:
         lrj.stop_if_cancelled()
     with transaction.atomic():
+        lock_account(user)
         lock_clustering(user)
         if newer_clustering_recorded(user, watermark):
             logger.info("A newer clustering of user %s ran meanwhile", user.id)
@@ -438,32 +443,6 @@ def delete_clustered_people(user: User) -> None:
     delete_people(clustered_people(user))
 
 
-# Function to filter data based on a desired shape
-def filter_data(
-    encodings: list[npt.NDArray[float64]], ids: list[int]
-) -> tuple[npt.NDArray[float64], npt.NDArray[intp]]:
-    valid_encodings: list[npt.NDArray[float64]] = []
-    valid_ids: list[int] = []
-    expected_shape = (
-        len(encodings[0]) if encodings else 0
-    )  # Set expected shape from first entry
-
-    for i, (encoding, id_) in enumerate(zip(encodings, ids)):
-        if len(encoding) == expected_shape:  # Check if shape is consistent
-            valid_encodings.append(encoding)
-            valid_ids.append(id_)
-        else:
-            logger.error(
-                "Discarding entry %s: ID=%s, encoding shape=%s (expected %s)",
-                i,
-                id_,
-                len(encoding),
-                expected_shape,
-            )
-
-    return np.array(valid_encodings), np.array(valid_ids)
-
-
 def classifier_input(
     encodings: npt.ArrayLike,
 ) -> npt.NDArray[float64]:
@@ -482,36 +461,30 @@ def fit_mlp(encodings: npt.NDArray[float64], ids: npt.NDArray[intp]) -> MLPClass
     )
 
 
-def split_faces_by_label(user: User) -> tuple[_FaceData, _FaceData]:
-    """Sort the user's faces that training learns from
-    (``FaceQuerySet.for_recognition``) into person-labeled ones, keyed by their
-    person, and unlabeled ones, keyed by their face. Two dicts, so that the known
-    one can be thrown out once it is no longer used."""
-    data_known: _FaceData = {"encoding": [], "id": []}
-    data_unknown: _FaceData = {"encoding": [], "id": []}
-    face: Face
-    for face in Face.objects.owned_by(user).for_recognition():
-        if face.person_id is None:
-            data_unknown["encoding"].append(face.get_encoding_array())
-            data_unknown["id"].append(face.id)
-        else:
-            data_known["encoding"].append(face.get_encoding_array())
-            data_known["id"].append(face.person_id)
-    return data_known, data_unknown
+def labelled_faces(user: User) -> QuerySet[Face]:
+    return Face.objects.owned_by(user).for_recognition().filter(person__isnull=False)
 
 
-def add_cluster_centroids(user: User, data_known: _FaceData) -> None:
-    """Pretend all unknown face clusters are known and add their mean encoding. This
-    allows us to predict the likelihood of other unknown faces belonging to those
-    simulated clusters. For the "Unknown - Other"-type cluster, we can still try to
-    predict the probability that the face can't be classified into another group,
-    i.e. that it should be classified that way"""
-    cluster: Cluster
-    for cluster in Cluster.objects.owned_by(user).select_related("person"):
-        if cluster.person and cluster.person.kind == Person.KIND_CLUSTER:
-            logger.debug("Adding the centroid of person %s", cluster.person.id)
-            data_known["encoding"].append(cluster.get_mean_encoding_array())
-            data_known["id"].append(cluster.person.id)
+def unlabelled_faces(user: User) -> QuerySet[Face]:
+    return Face.objects.owned_by(user).for_recognition().filter(person__isnull=True)
+
+
+def known_encodings(user: User) -> tuple[_EncodingRows, int]:
+    faces = labelled_faces(user)
+    clusters = Cluster.objects.owned_by(user).filter(person__kind=Person.KIND_CLUSTER)
+    rows = _EncodingRows(faces.count() + clusters.count())
+    for page in _encoding_pages(faces):
+        for face_id, person_id, encoding in page:
+            assert person_id is not None
+            rows.add(face_id, stored_encoding(encoding), key=person_id)
+    labelled = len(rows.ids)
+    for cluster_id, person_id, mean in clusters.order_by("pk").values_list(
+        "pk", "person_id", "mean_face_encoding"
+    ):
+        assert person_id is not None
+        logger.debug("Adding the centroid of person %s", person_id)
+        rows.add(cluster_id, stored_encoding(mean), key=person_id)
+    return rows, labelled
 
 
 def most_probable_class(
@@ -736,14 +709,39 @@ def _drop_rejected(face: Face, rejected: Collection[int]) -> None:
         face.classification_probability = 0.0
 
 
-def fit_person_classifier(data_known: _FaceData) -> MLPClassifier | None:
+def fit_person_classifier(known: _FaceMatrix, labelled: int) -> MLPClassifier | None:
     """The classifier of the labelled faces; None when no face is labelled"""
-    if not data_known["id"]:
+    if not labelled:
         return None
     logger.info("Before fitting")
-    classifier = fit_mlp(np.array(data_known["encoding"]), np.array(data_known["id"]))
+    classifier = fit_mlp(known["encoding"][:labelled], np.array(known["id"][:labelled]))
     logger.info("After fitting")
     return classifier
+
+
+def unlabelled_pages(
+    user: User, dimension: int
+) -> Iterator[tuple[list[npt.NDArray[float64]], list[int]]]:
+    for page in _encoding_pages(unlabelled_faces(user)):
+        encodings: list[npt.NDArray[float64]] = []
+        ids: list[int] = []
+        for face_id, _, encoding in page:
+            vector = stored_encoding(encoding)
+            if len(vector) != dimension:
+                logger.error(
+                    "Discarding face %s: encoding shape %s (expected %s)",
+                    face_id,
+                    len(vector),
+                    dimension,
+                )
+                continue
+            encodings.append(vector)
+            ids.append(face_id)
+        for start in range(0, len(ids), CLASSIFY_PAGE):
+            yield (
+                encodings[start : start + CLASSIFY_PAGE],
+                ids[start : start + CLASSIFY_PAGE],
+            )
 
 
 def finish_without_predictions(
@@ -755,33 +753,24 @@ def finish_without_predictions(
 
 def train_and_predict(user: User, lrj: LongRunningJob) -> bool:
     """The work of ``train_faces``; returns whether the job completed."""
-    data_known, data_unknown = split_faces_by_label(user)
+    rows, labelled = known_encodings(user)
     lrj.stop_if_cancelled()
-    person_classifier = fit_person_classifier(data_known)
-
-    add_cluster_centroids(user, data_known)
-    if not data_known["id"]:
-        # No labelled person and no cluster: there is no class to learn.
+    known = rows.data()
+    person_classifier = fit_person_classifier(known, labelled)
+    if not known["id"]:
         logger.info("Nothing to train for user %s", user.id)
         return finish_without_predictions(
             lrj, {"status": "completed", "nothing_to_train": True}
         )
-    filtered_encodings, filtered_ids = filter_data(
-        data_known["encoding"], data_known["id"]
-    )
 
-    # Fit the classifier based on the "known" faces, including the simulated clusters
     lrj.stop_if_cancelled()
     logger.info("Before cluster fitting")
-    cluster_classifier = fit_mlp(filtered_encodings, filtered_ids)
+    cluster_classifier = fit_mlp(known["encoding"], np.array(known["id"]))
     logger.info("After cluster fitting")
+    dimension = known["encoding"].shape[1]
+    del rows, known
 
-    # Collect the probabilities for each unknown face. The probabilities returned
-    # are arrays in the same order as the people IDs in the original training set
-    unknown_encodings, unknown_ids = filter_data(
-        data_unknown["encoding"], data_unknown["id"]
-    )
-    target_count = len(unknown_ids)
+    target_count = unlabelled_faces(user).count()
     if target_count == 0:
         logger.info("No unlabelled faces to predict")
         return finish_without_predictions(lrj)
@@ -793,17 +782,9 @@ def train_and_predict(user: User, lrj: LongRunningJob) -> bool:
         unknown_cluster=get_unknown_cluster(user=user),
         birth_dates=birth_dates_of(user),
     )
-    encodings = list(unknown_encodings)
-    ids = [int(face_id) for face_id in unknown_ids]
-    for start in range(0, target_count, 100):
+    for encodings, ids in unlabelled_pages(user, dimension):
         lrj.stop_if_cancelled()
-        classify_face_page(
-            classifiers,
-            encodings[start : start + 100],
-            ids[start : start + 100],
-            lrj,
-            target_count,
-        )
+        classify_face_page(classifiers, encodings, ids, lrj, target_count)
 
     lrj.update_progress(current=target_count, target=target_count)
     return lrj.complete()

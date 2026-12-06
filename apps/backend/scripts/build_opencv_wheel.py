@@ -11,6 +11,7 @@ OPENCV_PYTHON_TAG = "93"
 DIST_NAME = "opencv_lp_headless"
 CMAKE = "cmake==4.3.2"
 NINJA = "ninja==1.13.0"
+SCIKIT_BUILD = "scikit-build<1"
 
 MODULES = ("core", "flann", "geometry", "imgproc", "imgcodecs")
 
@@ -122,7 +123,7 @@ def checkout(work: Path) -> Path:
 
 def build_requirements(source: Path) -> list[str]:
     project = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))
-    return [*project["build-system"]["requires"], CMAKE, NINJA, "wheel"]
+    return [*project["build-system"]["requires"], SCIKIT_BUILD, CMAKE, NINJA, "wheel"]
 
 
 def cmake_args(modules: list[str], defines: list[str]) -> str:

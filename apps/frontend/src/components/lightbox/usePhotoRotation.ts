@@ -8,7 +8,7 @@ export const usePictureVersion = (imageHash: string | undefined) =>
 
 export function usePhotoRotation(imageHash: string | undefined) {
   const photo = useSyncExternalStore(photoTurns.subscribe, () => photoTurns.get(imageHash));
-  const { detailsUpdatedAt, knownRevision, askRevision, refresh } = useTurnedPhoto(imageHash);
+  const { detailsUpdatedAt, knownRevision, knownTurnState, askRevision, refresh } = useTurnedPhoto(imageHash);
   const { turns, version, changedAt, snapping } = photo;
   const { mutateAsync: rotatePhoto } = useRotatePhotosMutation();
 
@@ -21,15 +21,19 @@ export function usePhotoRotation(imageHash: string | undefined) {
   const rotate = useCallback(
     (angle: number) => {
       if (!imageHash) return;
+      const fromTurnState = photoTurns.get(imageHash).turns.length === 0 ? knownTurnState(imageHash) : undefined;
       void photoTurns.turn(imageHash, angle, {
-        send: () => rotatePhoto({ image_hash: imageHash, clockwiseDegrees: angle }),
+        send: async () => {
+          const answer = await rotatePhoto({ image_hash: imageHash, clockwiseDegrees: angle, fromTurnState });
+          return { picturePending: answer.picture_pending === true };
+        },
         failureOf: turnFailure,
         shownRevision: knownRevision(imageHash),
         askRevision: () => askRevision(imageHash),
         onNewPicture: () => refresh(imageHash),
       });
     },
-    [imageHash, rotatePhoto, knownRevision, askRevision, refresh]
+    [imageHash, rotatePhoto, knownRevision, knownTurnState, askRevision, refresh]
   );
 
   const onImageLoad = useCallback(() => {
