@@ -1927,6 +1927,13 @@ class SetPhotoShareRequest(serializers.Serializer[None]):
         allow_null=True,
         help_text="When the link expires; null or blank clears it, absent keeps it",
     )
+    only_if_open = serializers.BooleanField(
+        default=False,
+        help_text=(
+            "Change the link only while it is open: a link revoked meanwhile stays "
+            "revoked and the answer is 409 link_closed"
+        ),
+    )
 
     def validate_photo_id(self, value: str) -> str:
         if not value:

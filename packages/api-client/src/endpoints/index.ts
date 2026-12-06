@@ -485,12 +485,14 @@ export async function setPhotoShareLink(
   client: ApiClient,
   photoId: string,
   action: S.PhotoShareAction,
-  expiresAt?: string | null
+  expiresAt?: string | null,
+  onlyIfOpen = false
 ): Promise<S.PhotoShare> {
   const res = await client.post<unknown>("/photo/share", {
     photo_id: photoId,
     action,
     ...(expiresAt === undefined ? {} : { expires_at: expiresAt }),
+    ...(onlyIfOpen ? { only_if_open: true } : {}),
   });
   return parseResponse(S.PhotoShareResponse, res, "photo share").share;
 }
@@ -2130,6 +2132,7 @@ export async function setUserAlbumPublic(
     slug?: string;
     expiresAt?: string | null;
     sharingOptions?: S.PublicSharingOptions;
+    onlyIfOpen?: boolean;
   }
 ): Promise<S.SetUserAlbumPublicResponse> {
   const res = await client.post<unknown>("/useralbum/makepublic", {
@@ -2138,6 +2141,7 @@ export async function setUserAlbumPublic(
     slug: args.slug,
     expires_at: args.expiresAt,
     sharing_options: args.sharingOptions,
+    ...(args.onlyIfOpen ? { only_if_open: true } : {}),
   });
   return parseResponse(S.SetUserAlbumPublicResponse, res, "make user album public");
 }

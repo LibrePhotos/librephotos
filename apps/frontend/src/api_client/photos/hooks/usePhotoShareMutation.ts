@@ -7,17 +7,13 @@ import { LinkClosedError, LinkWriteDroppedError, linkWrites } from "../../linkWr
 
 type ShareRequest = { photoId: string; action: PhotoShareAction; expiresAt?: string | null };
 
-async function hasLink(photoId: string): Promise<boolean> {
-  const links = await endpoints.fetchPhotoShareLinks(apiClient);
-  return links.some(link => link.photo_id === photoId || link.image_hash === photoId);
-}
-
 function writeShare({ photoId, action, expiresAt }: ShareRequest): Promise<PhotoShare> {
   const line = `photo:${photoId}`;
-  const send = () => endpoints.setPhotoShareLink(apiClient, photoId, action, expiresAt);
-  if (action === "disable") return linkWrites.close(line, send);
-  if (action === "enable" && expiresAt === undefined) return linkWrites.open(line, send);
-  return linkWrites.change(line, () => hasLink(photoId), send);
+  const send = (onlyIfOpen: boolean) => () =>
+    endpoints.setPhotoShareLink(apiClient, photoId, action, expiresAt, onlyIfOpen);
+  if (action === "disable") return linkWrites.close(line, send(false));
+  if (action === "enable" && expiresAt === undefined) return linkWrites.open(line, send(false));
+  return linkWrites.change(line, send(true));
 }
 
 /** Create, rotate or revoke the public link for one photo (issue #2028).

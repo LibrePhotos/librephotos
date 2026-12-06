@@ -524,6 +524,10 @@ describe("public photos", () => {
 
     const revoked = fakeServer({ status: true, share: { enabled: false, slug: null, url: null } });
     expect((await endpoints.setPhotoShareLink(revoked.client, "h1", "disable")).slug).toBeNull();
+
+    const changed = fakeServer({ status: true, share });
+    await endpoints.setPhotoShareLink(changed.client, "h1", "rotate", undefined, true);
+    expect(defined(changed.requests[0]).body).toEqual({ photo_id: "h1", action: "rotate", only_if_open: true });
   });
 
   it("reads a photo shared by link, and rejects an unknown link with a 404", async () => {

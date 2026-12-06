@@ -54,9 +54,11 @@ export function ModalAlbumShare(props: Props) {
   // Turning sharing off drops the slug for good (the backend never hands an old link out
   // again), so that direction asks first; turning it on saves at once.
   const [turnOffOpened, turnOffDialog] = useDisclosure(false);
+  const [revokedElsewhere, setRevokedElsewhere] = useState(false);
   const roleChange = useMemberRoleChange(albumID, album);
 
-  const setPublic = (makePublic: boolean, onSuccess?: () => void) =>
+  const setPublic = (makePublic: boolean, onSuccess?: () => void) => {
+    setRevokedElsewhere(false);
     toggleAlbumPublic.mutate(
       { albumId: albumID, public: makePublic },
       {
@@ -66,6 +68,7 @@ export function ModalAlbumShare(props: Props) {
         },
       }
     );
+  };
 
   return (
     <>
@@ -78,6 +81,7 @@ export function ModalAlbumShare(props: Props) {
         onClose={() => {
           onRequestClose();
           setUserNameFilter("");
+          setRevokedElsewhere(false);
         }}
       >
         {/* No focus ring at open: nothing is focused until Tab */}
@@ -107,6 +111,7 @@ export function ModalAlbumShare(props: Props) {
                   isPublic={isPublic}
                   showSettings={showSettings}
                   refetch={refetch}
+                  onLinkClosed={() => setRevokedElsewhere(true)}
                 />
                 <Button
                   size="xs"
@@ -120,6 +125,11 @@ export function ModalAlbumShare(props: Props) {
                 </Button>
                 <Text className={classes.note}>{t("collab.publicLinkOwnOnly")}</Text>
               </Stack>
+            )}
+            {!isPublic && revokedElsewhere && (
+              <Text size="xs" c="red" mt="sm" role="status">
+                {t("sharing.linkRevokedElsewhere")}
+              </Text>
             )}
           </section>
 
