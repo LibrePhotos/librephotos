@@ -27,7 +27,7 @@ function DeletedPhotos() {
 
   const photosQuery = useFetchDateAlbumsQuery({ photosetType: Photoset.IN_TRASHCAN, mediaType });
   const { data: photosGroupedByDate, isLoading } = photosQuery;
-  const snapshotAt = useDayListSnapshot({ photosetType: Photoset.IN_TRASHCAN, mediaType });
+  const snapshot = useDayListSnapshot({ photosetType: Photoset.IN_TRASHCAN, mediaType });
   const listFailure = useListFailure(photosQuery);
   const trash = useTrashCounts();
   // The media filter only where it can narrow something: a trash without videos is all photos. A
@@ -76,7 +76,7 @@ function DeletedPhotos() {
       error={listFailure}
       mediaType={mediaFilter}
       photosetQuery={{ in_trashcan: true, ...mediaTypeToBulkQuery(mediaType) }}
-      trashSnapshotAt={snapshotAt}
+      trashSnapshot={snapshot}
     />
   );
 }

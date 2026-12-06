@@ -192,6 +192,13 @@ class DayListSerializer(serializers.Serializer[None]):
             "trashed after it is left alone."
         ),
     )
+    snapshot_digest = serializers.CharField(
+        required=False,
+        help_text=(
+            "With in_trashcan: a digest of the listed photos, read together with "
+            "snapshot_at. A select-all Delete permanently sends it as expected_digest."
+        ),
+    )
 
 
 class DayPhotosSerializer(serializers.Serializer[None]):
