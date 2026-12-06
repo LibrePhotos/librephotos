@@ -1,18 +1,18 @@
 ----------------------------- MODULE FaceAnswers -----------------------------
 EXTENDS Naturals, Sequences, FiniteSets
 
-CONSTANTS ById, CheckLive, OwnGroup, KeepRest, KeyPendingCheck, SkipAnswered
+CONSTANTS ById, CheckLive, OwnGroup, KeepRest, KeyPendingCheck, SkipAnswered, NextLive
 
 Faces == {1, 2, 3}
 Order == <<1, 2, 3>>
 Person == [f \in Faces |-> IF f = 1 THEN "anna" ELSE IF f = 2 THEN "peter" ELSE "nobody"]
 None == 0
 
-VARIABLES list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, all, skip, fetched
+VARIABLES list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, all, skip, fetched, badMove
 
-vars == <<list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, all, skip, fetched>>
+vars == <<list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, all, skip, fetched, badMove>>
 
-ui == <<focus, taken, all, skip, fetched>>
+ui == <<focus, taken, all, skip, fetched, badMove>>
 
 AnnaFaces == {f \in Faces : Person[f] = "anna"}
 
@@ -30,13 +30,25 @@ Live(f) == f /= None /\ InList(f) /\ f \in loaded /\ f \notin pending
 
 Answerable(f) == f /= None /\ (~CheckLive \/ Live(f))
 
+Candidates(t) == {i \in 1..Len(list) : list[i] /= t /\ list[i] \in loaded /\ (NextLive => list[i] \notin pending)}
+Least(S) == CHOOSE i \in S : \A j \in S : i <= j
+Greatest(S) == CHOOSE i \in S : \A j \in S : i >= j
+
+NextFace(t) ==
+  IF ~InList(t) THEN None
+  ELSE LET after == {i \in Candidates(t) : i > Pos(t)}
+           before == {i \in Candidates(t) : i < Pos(t)}
+       IN IF after /= {} THEN list[Least(after)]
+          ELSE IF before /= {} THEN list[Greatest(before)]
+          ELSE None
+
 Init ==
   /\ list = Order
   /\ loaded \in SUBSET Faces
   /\ sel \in SUBSET loaded
   /\ shown = None /\ seen = None
   /\ pending = {} /\ gone = {} /\ log = {} /\ dropped = {}
-  /\ focus = None /\ taken = {} /\ all = "idle" /\ skip = {} /\ fetched = {}
+  /\ focus = None /\ taken = {} /\ all = "idle" /\ skip = {} /\ fetched = {} /\ badMove = FALSE
 
 Open(f) ==
   /\ shown = None /\ InList(f) /\ f \in loaded
@@ -78,7 +90,7 @@ Server(f) ==
   /\ \E took \in BOOLEAN :
        /\ gone' = IF took THEN gone \cup {f} ELSE gone
        /\ taken' = IF took THEN taken \cup {f} ELSE taken
-  /\ UNCHANGED <<list, loaded, shown, seen, sel, log, dropped, focus, all, skip, fetched>>
+  /\ UNCHANGED <<list, loaded, shown, seen, sel, log, dropped, focus, all, skip, fetched, badMove>>
 
 Elsewhere(f) ==
   /\ f \notin gone /\ f \notin pending
@@ -90,7 +102,7 @@ Refresh ==
   /\ \E i \in 1..Len(list) : list[i] \in gone
   /\ list' = SelectSeq(list, LAMBDA f : f \notin gone)
   /\ focus' = IF focus \in gone THEN None ELSE focus
-  /\ UNCHANGED <<loaded, shown, seen, sel, pending, gone, log, dropped, taken, all, skip, fetched>>
+  /\ UNCHANGED <<loaded, shown, seen, sel, pending, gone, log, dropped, taken, all, skip, fetched, badMove>>
 
 BarAnswer(kind) ==
   LET t == Target IN
@@ -101,7 +113,10 @@ BarAnswer(kind) ==
   /\ pending' = pending \cup {t}
   /\ sel' = IF KeepRest THEN sel \ {t} ELSE {}
   /\ dropped' = dropped \cup (sel \ (sel' \cup {t}))
-  /\ shown' = None /\ seen' = None
+  /\ LET next == NextFace(t) IN
+       /\ shown' = IF next = None THEN None ELSE IF ById THEN next ELSE Pos(next)
+       /\ seen' = next
+       /\ badMove' = (badMove \/ (next /= None /\ (next = t \/ next \notin loaded \/ next \in pending')))
   /\ skip' = Skipped({t})
   /\ UNCHANGED <<list, loaded, gone, focus, taken, all, fetched>>
 
@@ -115,12 +130,12 @@ ConfirmSelection ==
   /\ pending' = pending \cup named
   /\ sel' = sel \ named
   /\ skip' = Skipped(named)
-  /\ UNCHANGED <<list, loaded, shown, seen, gone, dropped, focus, taken, all, fetched>>
+  /\ UNCHANGED <<list, loaded, shown, seen, gone, dropped, focus, taken, all, fetched, badMove>>
 
 Focus(f) ==
   /\ shown = None /\ InList(f) /\ f \in loaded
   /\ focus' = f
-  /\ UNCHANGED <<list, loaded, shown, seen, sel, pending, gone, log, dropped, taken, all, skip, fetched>>
+  /\ UNCHANGED <<list, loaded, shown, seen, sel, pending, gone, log, dropped, taken, all, skip, fetched, badMove>>
 
 KeyAnswer(kind) ==
   LET t == focus IN
@@ -132,19 +147,19 @@ KeyAnswer(kind) ==
   /\ pending' = pending \cup {t}
   /\ sel' = sel \ {t}
   /\ skip' = Skipped({t})
-  /\ UNCHANGED <<list, loaded, shown, seen, gone, dropped, focus, taken, all, fetched>>
+  /\ UNCHANGED <<list, loaded, shown, seen, gone, dropped, focus, taken, all, fetched, badMove>>
 
 ConfirmAllClick ==
   /\ all = "idle"
   /\ all' = "loading"
   /\ skip' = pending
-  /\ UNCHANGED <<list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, fetched>>
+  /\ UNCHANGED <<list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, fetched, badMove>>
 
 ConfirmAllLoad ==
   /\ all = "loading"
   /\ all' = "loaded"
   /\ fetched' = AnnaFaces \ gone
-  /\ UNCHANGED <<list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, skip>>
+  /\ UNCHANGED <<list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, skip, badMove>>
 
 ConfirmAllSend ==
   LET sends == (fetched \ pending) \ (IF SkipAnswered THEN skip ELSE {}) IN
@@ -152,7 +167,7 @@ ConfirmAllSend ==
   /\ log' = log \cup {[face |-> f, as |-> "anna", seen |-> f, live |-> f \notin pending /\ f \notin taken] : f \in sends}
   /\ pending' = pending \cup sends
   /\ all' = "idle" /\ skip' = {} /\ fetched' = {}
-  /\ UNCHANGED <<list, loaded, shown, seen, sel, gone, dropped, focus, taken>>
+  /\ UNCHANGED <<list, loaded, shown, seen, sel, gone, dropped, focus, taken, badMove>>
 
 Next ==
   \/ \E f \in Faces : Open(f) \/ Load(f) \/ Server(f) \/ Elsewhere(f) \/ Focus(f)
@@ -167,6 +182,7 @@ TypeOK ==
   /\ focus \in Faces \cup {None} /\ taken \subseteq gone /\ all \in {"idle", "loading", "loaded"}
   /\ skip \subseteq Faces /\ fetched \subseteq AnnaFaces
   /\ Len(list) <= 3
+  /\ badMove \in BOOLEAN
 
 AnswersWhatIsShown == \A r \in log : r.seen = r.face
 
@@ -175,4 +191,6 @@ AnswersLiveFaces == \A r \in log : r.live
 ConfirmsOwnPerson == \A r \in log : r.as \in {"reject", Person[r.face]} /\ r.as /= "nobody"
 
 KeepsRestOfSelection == dropped = {}
+
+MovesToLiveFace == ~badMove
 =============================================================================

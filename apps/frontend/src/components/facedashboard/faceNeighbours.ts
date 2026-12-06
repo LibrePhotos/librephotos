@@ -9,25 +9,15 @@ export const isArrowKey = (key: string): key is ArrowKey => ARROWS.has(key);
 type Spot = Readonly<{ x: number; face: FaceCell }>;
 type Line = readonly Spot[];
 
-const FACES_PER_TILE_LINE = 2;
-
 function linesOf(row: readonly GridCell[]): Line[] {
-  const lines: Spot[][] = [];
-  let column = -1;
-  let indexInTile = 0;
-  row.forEach((cell, index) => {
-    if (isPersonCell(cell)) {
-      column += 1;
-      indexInTile = 0;
-      return;
-    }
-    const inTile = column >= 0;
-    const line = inTile ? Math.floor(indexInTile / FACES_PER_TILE_LINE) : 0;
-    const x = inTile ? column * FACES_PER_TILE_LINE + (indexInTile % FACES_PER_TILE_LINE) : index;
-    indexInTile += 1;
-    if (isLoadedFace(cell)) (lines[line] ??= []).push({ x, face: cell });
-  });
-  return lines.filter(line => line !== undefined);
+  const line: Spot[] = [];
+  let x = 0;
+  for (const cell of row) {
+    if (isPersonCell(cell)) continue;
+    if (isLoadedFace(cell)) line.push({ x, face: cell });
+    x += 1;
+  }
+  return line.length > 0 ? [line] : [];
 }
 
 function lineBeside(rows: GridRows, rowIndex: number, lineIndex: number, step: 1 | -1): Line | undefined {

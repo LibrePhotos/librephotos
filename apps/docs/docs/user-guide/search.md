@@ -6,11 +6,11 @@ sidebar_position: 3
 
 LibrePhotos offers several ways to search through your photo library, from quick keyboard-driven navigation to AI-powered semantic search.
 
-## Spotlight Search (Cmd+K)
+## Spotlight Search (Cmd+K) {#spotlight-search-cmdk}
 
 The spotlight is a powerful command palette that gives you instant access to search, navigation, and actions — all from the keyboard.
 
-### Opening the Spotlight
+### Opening the Spotlight {#opening-the-spotlight}
 
 Press any of these keyboard shortcuts to open the spotlight:
 
@@ -28,11 +28,11 @@ Press any of these keyboard shortcuts to open the spotlight:
 
 You can also click the search field at the top of the page (**Search photos, people and places**; on a phone it just says **Search**).
 
-### What You Can Do
+### What You Can Do {#what-you-can-do}
 
 The spotlight provides three types of actions:
 
-#### Search
+#### Search {#search}
 
 Start typing to search across your entire library:
 
@@ -44,7 +44,7 @@ Start typing to search across your entire library:
 
 Select "Search for [your query]" to perform a full search and see all matching results.
 
-#### Navigation
+#### Navigation {#navigation}
 
 Quickly jump to any page in LibrePhotos:
 
@@ -56,21 +56,21 @@ Quickly jump to any page in LibrePhotos:
 
 Settings and Profile also expose keyword shortcuts: typing something like `password`, `language`, `clustering`, `metadata` or `caption` surfaces entries such as Change password, Change language, People settings, Files, favorites and time zone, and Captions. <Since version="1.8.0" /> Each one opens the part of the page it names, also when that part is under **Advanced**. Up to 1.7.0 it opened the top of the page.
 
-#### Actions
+#### Actions {#actions}
 
 Trigger common actions directly from the spotlight:
 
 - **Scan photos** / **Rescan all photos** — Start a photo scan
-- **Train face recognition** / **Detect faces in photos** — Run face recognition
+- **Find more photos of these people** / **Detect faces in photos** — Run face recognition
 - **Generate event albums** — Group photos into events
 - **Remove missing photos** — Clean up missing files
 - **Toggle dark mode** — Switch between light and dark mode
 
-## While your photos are being prepared
+## While your photos are being prepared {#while-your-photos-are-being-prepared}
 
 <Since version="1.8.0" /> Search can only find photos LibrePhotos has read and looked at. As long as that is not done, for example during the first scan or while the models are being downloaded, a search by words says **Your photos are still being prepared** and how far it is, above the results and instead of "No matching photos". The results are completed by themselves when it is done. With [filters](#search-filters), the same notice stands above the results and **Clear filters** stays where it is. Scanning or recognizing a library again that is already searchable shows no notice. If the models are missing, it says **LibrePhotos cannot recognize your photos yet**, with **Try again** after a download that failed and **Download now** when none was started.
 
-## Text Search
+## Text Search {#text-search}
 
 When you perform a search (either from the spotlight or the search bar), LibrePhotos searches across multiple fields:
 
@@ -100,7 +100,7 @@ The two size orders list the matches by file size as one flat list instead of gr
 
 In the API the order is the `sort` parameter of `GET /api/photos/searchlist/`. The default, `relevance`, lists the best matches first with semantic search on and the newest first with it off; `sort=newest` and `sort=oldest` order the same matches by date (grouped by day with semantic search off). `sort=largest` and `sort=smallest` answer a flat `results` list of at most 1,000 photos, whatever the semantic search setting, with `count`, the number of all matches. With semantic search on, filters without words also answer `count`, since they list at most 5,000 photos.
 
-## Search Filters
+## Search Filters {#search-filters}
 
 :::note
 <Since version="1.4.0" /> The filters come to the web app and to the API in the same release.
@@ -122,7 +122,7 @@ To filter without any words, open the spotlight and choose **Filter photos**, or
 
 Selecting all results and then acting on them (favorite, hide, tag, share, add to an album, download, move to the trash) acts on exactly the photos the search listed.
 
-### Filters in the API
+### Filters in the API {#filters-in-the-api}
 
 The filters are query parameters of `GET /api/photos/searchlist/`. They combine with each other, with the search words and with the media filter (every condition must hold), and they also work without any search words: `/api/photos/searchlist/?camera=X-T5&iso_min=3200` lists every photo taken with that camera at ISO 3200 or more.
 
@@ -151,13 +151,13 @@ The camera maker comes from the photo's EXIF data since the release after 1.3.0.
 
 The bulk actions take the same parameters in their select-all `query`. Send `show_all_stack_photos: true` with them, because search lists every photo of a stack, not only the one the timeline shows. The search words themselves are not part of a select-all, so after a search with words the web app sends the listed photos instead.
 
-## Semantic Search
+## Semantic Search {#semantic-search}
 
 Semantic search uses AI (CLIP embeddings) to find photos by meaning rather than exact text matching. It understands the concept behind your query, and those matches are added to the normal text-search results rather than replacing them — so a search returns both the photos whose captions or metadata contain your words and the photos that simply look like what you described. Because of this, a result may not contain every word of your query.
 
 For example, searching "sunset at the beach" will find photos that look like a sunset at a beach, even if none of those words appear in the photo's metadata or caption.
 
-### How results are ranked
+### How results are ranked {#how-results-are-ranked}
 
 <Since version="1.7.0" /> With semantic search on, a search reads your words in three steps:
 
@@ -169,9 +169,9 @@ Both lists are merged by rank (reciprocal rank fusion): a photo high on both com
 
 <Since version="1.7.0" /> A library someone [shares with you](./sharing.md#a-library-shared-with-you) and you show in your timeline is searched the same way: by meaning always, and by words only in what its owner shares (things always; places, people's names, captions and cameras with their switches). Its matches are ranked together with yours, so a better match from their library comes before a weaker one of yours. Up to 1.6.0 they came after all of your own matches, by words only.
 
-### Enabling Semantic Search
+### Enabling Semantic Search {#enabling-semantic-search}
 
-<Since version="1.7.0" /> Semantic search is on by default, at **Top 100**, and the update turns it on for every user who had it off. Up to 1.6.0 it was off by default and its matches came back in no particular order.
+<Since version="1.7.0" /> Semantic search is on by default, at **Up to 100**, and the update turns it on for every user who had it off. Up to 1.6.0 it was off by default and its matches came back in no particular order.
 
 It works from CLIP embeddings, which LibrePhotos computes for your photos during a scan, plus a similarity index built from those embeddings. To change it:
 
@@ -185,7 +185,7 @@ Turning the setting on also queues a background job that computes CLIP embedding
 You need to have the **CLIP embedding** calculation job completed for semantic search to work. This runs automatically during photo scanning, or you can trigger it manually from the Library page.
 :::
 
-### Which model searches
+### Which model searches {#which-model-searches}
 
 One model turns photos and queries into embeddings and detects the things in your photos: [OpenCLIP](https://huggingface.co/laion/CLIP-ViT-B-32-DataComp.XL-s13B-b90K) ViT-B/32, trained by LAION on DataComp-XL and released under the MIT licence. Detecting a photo's things yields its search embedding from the same run, so a scan runs one vision model per photo. There is nothing to choose in the settings.
 
@@ -193,14 +193,14 @@ One model turns photos and queries into embeddings and detects the things in you
 Releases up to 1.2.x searched with CLIP ViT-B/32 and detected things with another model. After the upgrade a **Calculate CLIP embeddings** job re-embeds every photo with OpenCLIP in the background and gives it new things from the same run; nothing is deleted first. While it runs, semantic search and similar photos cover the photos converted so far (the index catches up after the first 2,000 photos and then each time the number converted has doubled, so a large library is not held up rebuilding it; up to 1.4.0 it caught up every 2,000 photos), and the Things albums fill up again as photos are processed again. It happens once.
 :::
 
-### How It Works
+### How It Works {#how-it-works}
 
 1. During scanning, LibrePhotos computes a CLIP embedding for each photo — a numerical representation of the image's visual content
 2. When you search, the words left after the dates, people and places (in English, see above) are converted to a CLIP embedding
 3. The image-similarity service ranks your photos by cosine similarity to it, best first (`POST /search/` with `"metric": "cosine"` and `"with_scores": true` answers the scores too; the default `ip` metric, the raw inner product, still serves Similar photos)
 4. That ranking is merged with the word matches as described in [How results are ranked](#how-results-are-ranked), and the merged list is returned best match first
 
-## Find similar photos
+## Find similar photos {#find-similar-photos}
 
 <Since version="1.7.0" /> To search by a photo instead of words, open it in the viewer and choose **Find similar photos** in the ⋮ (**More actions**). The search page lists your photos that look most like it, best match first, the photo itself left out. Photos from libraries [shared with you](./sharing.md#a-library-shared-with-you) and shown in your timeline are included, as in any search. This works whether [semantic search](#semantic-search) is on or off; with it off, up to 100 photos are listed.
 
@@ -208,7 +208,7 @@ The photo shows as a chip under the title, **Like this photo**, with a small pic
 
 In the API it is the `similar_to` parameter of `GET /api/photos/searchlist/`, a photo's `id`; it must be a photo you can see (yours, one shared with you or a photo of a library shared with you), otherwise the answer is a 400 naming `similar_to`. The answer is always the flat list of photo summaries. The photo's embedding and the embedding of the words, each scaled to length one, are added, and the photos are ranked by cosine similarity to the sum.
 
-## Similar Photos
+## Similar Photos {#similar-photos}
 
 When viewing a photo in the lightbox, the **Similar photos** section in the sidebar shows visually similar photos from your library. These are found using the same CLIP embedding technology as semantic search.
 

@@ -4,13 +4,13 @@ description: "How to use the date rules"
 sidebar_position: 1
 ---
 
-## Background information
+## Background information {#background-information}
 
-### Goal of the date rules
+### Goal of the date rules {#goal-of-the-date-rules}
 
 Most images have metadata for dates, but these are split in multiple places and around 10-20% of "real world" photos have incomplete data metadata. The configurable date time parser allows us to get these dates and display them nicely as the user wants it too.
 
-### How does it work?
+### How does it work? {#how-does-it-work}
 
 The logic for extracting local time is described as a list of rules that should be applied
 one after another until one rule is able to extract date time (or until all rules are tried
@@ -19,7 +19,7 @@ without success).
 If a rule can't fetch the time (e.g. the EXIF tag value is not present or the path doesn't match
 the rule) then that rule is considered to be not applicable.
 
-### Dates you set by hand
+### Dates you set by hand {#dates-you-set-by-hand}
 
 A date you set by hand in a photo's info panel, or for many photos at once with
 [Change date and time…](../viewing-photos.md#changing-the-date-of-many-photos), is not a rule: it always wins over every rule in
@@ -30,7 +30,7 @@ from its file if it has one. <Since version="1.4.0" /> Up to version 1.3.0 a han
 through a rule called *Timestamp set by user*, and it stopped sticking once that rule was deleted
 or moved below another; that rule is gone from every saved list after the update.
 
-### Figuring out the timezone
+### Figuring out the timezone {#figuring-out-the-timezone}
 
 Some sources of data might give us very rich information, e.g. timestamp + timezone,
 but others only allow getting local time (without knowing real timestamp).
@@ -53,7 +53,7 @@ The predefined rules use "utc" for "source_tz" and "gps_timezonefinder" or "user
 
 If either "source_tz" or "report_tz" could not be obtained, the rule is considered to be not applicable.
 
-### Videos
+### Videos {#videos}
 
 Videos keep their date in other tags than photos, and the default rules read three of them:
 
@@ -63,7 +63,7 @@ Videos keep their date in other tags than photos, and the default rules read thr
 
 <Since version="1.4.0" /> After the update, accounts whose rules still contain both "Get Video creation tag in UTC + figure out timezone using GPS coordinates" (ID 2) and "Video creation datetime in user default timezone" (ID 4) get the three new rules (IDs 17, 18 and 19) next to them; a list without either of those two is left as you set it, and **Reset to defaults** adds them. Videos already in your library get the new dates with [Apply date rules to existing photos](#applying-the-rules) or a **Rescan**.
 
-### What gets stored, and why times are not converted for you
+### What gets stored, and why times are not converted for you {#what-gets-stored-and-why-times-are-not-converted-for-you}
 
 Once a rule succeeds, LibrePhotos stores the **local time the camera recorded** — the time you would have read off the camera when you took the shot.
 
@@ -82,7 +82,7 @@ time, and a date you set by hand, have no offset. Photos already in your library
 Under the hood the local time is tagged as UTC before it is saved. That is an internal storage detail, not a claim that the photo was taken in UTC — it is what keeps the wall-clock time stable for every viewer. If you query the database directly, read the timestamps as-is and do not convert them.
 :::
 
-### The different rule types
+### The different rule types {#the-different-rule-types}
 
 Currently, supported rule types:
 
@@ -121,15 +121,15 @@ Currently, supported rule types:
 - "user_defined" - the old *Timestamp set by user* rule. It no longer matches anything, since a
   date you set by hand always wins (see above), and the settings page no longer offers it.
 
-## How to use it
+## How to use it {#how-to-use-it}
 
-### Adding optional rules
+### Adding optional rules {#adding-optional-rules}
 
 To add a new rule, go to settings and navigate to the date time parsing rules. Click on the **Add rule** button. You can now add optional rules, such as using the file's modified or created time.
 
 To remove a rule again, click the X (**Delete rule**) at the right-hand end of its row. The **Reset to defaults** button next to **Add rule** puts the list back to the rules LibrePhotos ships with; it is greyed out while your list already matches the default rules in their default order.
 
-### Writing your own rules
+### Writing your own rules {#writing-your-own-rules}
 
 <Since version="1.5.0" /> When no predefined rule reads your files' dates, write your own. Click
 **New rule** next to **Add rule**, or **Duplicate and edit** (the copy icon) on a predefined rule to
@@ -158,7 +158,7 @@ the rule is then added at the end of the list. Like every change to the list, it
 confirm **Save changes?**, and photos already in your library get its dates with
 [Apply date rules to existing photos](#applying-the-rules).
 
-### Seeing why a photo has its date
+### Seeing why a photo has its date {#seeing-why-a-photo-has-its-date}
 
 <Since version="1.5.0" /> Open a photo of yours and click **Why this date?** under its date in the
 info panel. It lists every saved rule in order with what it reads from that photo (a date,
@@ -167,11 +167,11 @@ info panel. It lists every saved rule in order with what it reads from that phot
 would change, and when the date was set by hand, which wins over every rule. Nothing is changed;
 save the rules first to test a change.
 
-### Changing the order
+### Changing the order {#changing-the-order}
 
 The top rules are applied first and the bottom rules last. To change the order, drag and drop the rules. Adding, deleting, reordering and resetting rules only take effect once you save your settings — LibrePhotos prompts you with **Save changes?** and you confirm by clicking **Update**.
 
-### Applying the rules
+### Applying the rules {#applying-the-rules}
 
 The date rules are applied on each scan, so photos scanned after a change use the new rules. <Since version="1.4.0" /> To apply them to the photos already in your library, use **Apply date rules to existing photos**.
 
@@ -182,7 +182,7 @@ Both start the same background job, **Apply date rules**. It reads the date of e
 
 Up to version 1.3.0 the only way was a full **Rescan**: in the **Scan library** section, click the arrow next to the **Scan** button and choose **Rescan** (or **Rescan all photos** in the command palette). It still works, but re-processes every file, which takes much longer. A plain **Scan** does not apply changed rules to photos it has seen before: it only looks at files that are new or changed since the last scan.
 
-### Troubleshooting
+### Troubleshooting {#troubleshooting}
 
 **Every photo is off by the same number of hours.**
 

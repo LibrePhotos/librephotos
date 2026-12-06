@@ -1,6 +1,6 @@
 import { Modal } from "@mantine/core";
 import { useFullscreenDocument, useHotkeys } from "@mantine/hooks";
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useContext, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchPhotoDetailsQuery } from "../../api_client/photos/hooks";
 import { useCopyPhotoToClipboard } from "../../hooks/useCopyPhotoToClipboard";
@@ -35,6 +35,7 @@ import { useAfterTrashToggle } from "./useAfterTrashToggle";
 import { useViewerMode } from "./useViewerMode";
 import { useWallDisplay } from "./useWallDisplay";
 import { SEEK_LONG_STEP_SECONDS, SEEK_STEP_SECONDS } from "./videoFailure";
+import { VideoStartContext } from "./videoStart";
 import { ViewerDarkScope } from "./ViewerDarkScope";
 import { WallDisplayModal } from "./WallDisplayModal";
 import { WallDisplaySleep } from "./WallDisplaySleep";
@@ -65,6 +66,7 @@ export function ContentViewer({
   beforeTrash,
   toolbarTitle,
   region,
+  regionSeconds,
   footer,
 }: ContentViewerProps) {
   const [lightboxSidebarShow, setLightBoxSidebarShow] = useState(false);
@@ -85,6 +87,7 @@ export function ContentViewer({
   const clearFaceLocation = useCallback(() => setFaceLocation(null), []);
   // A photo sphere opens flat; "360° view" (V) shows it in the panorama viewer (#483). A public
   // page has no details, so the grid's entry says whether it is one.
+  const heldAtFace = useContext(VideoStartContext)?.hold;
   const modes = useViewerMode({
     mainSrc,
     mainSrcHash,
@@ -92,6 +95,7 @@ export function ContentViewer({
     sphere: type === "photo" && isPhotoSphere(photoDetails ?? gridItem),
     thumbnailRevision: photoDetails?.thumbnail_revision,
     onStartFace: clearFaceLocation,
+    startsPaused: heldAtFace,
   });
   const { zoom, panorama, faceDrawing, rotation, playing, setPlaying, showOcrText, toggleOcrText, held } = modes;
   const { isZoomed, scale, toggleZoom } = zoom;
@@ -107,6 +111,7 @@ export function ContentViewer({
   const addFaceBlockedReason = rotationAngle % 360 !== 0 ? t("lightbox.addface.rotated") : undefined;
   const editorClosed = useEditorJustClosed();
   const neighbour = { type, faceLocation, handleDragStart, playing: false };
+  const reviewedFace = mainType === "photo" && !turnedSinceDetails ? (region ?? null) : null;
 
   // Copy to clipboard: the toolbar menu and Ctrl/Cmd+C, for still photos on
   // pages that have an image clipboard at all (secure contexts only).
@@ -263,8 +268,10 @@ export function ContentViewer({
                         image_hash={mainSrcHash}
                         isMainContent
                         type={mainType}
-                        faceLocation={
-                          faceLocation ?? (mainType === "photo" && !turnedSinceDetails ? (region ?? null) : null)
+                        faceLocation={faceLocation ?? reviewedFace}
+                        faceSpotlight={faceLocation === null && reviewedFace !== null}
+                        videoFace={
+                          mainType === "video" && region ? { box: region, seconds: regionSeconds ?? null } : undefined
                         }
                         scale={scale}
                         handleDragStart={handleDragStart}

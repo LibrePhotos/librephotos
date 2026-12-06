@@ -170,7 +170,7 @@ describe("MediaDisplay loads the original when zoomed", () => {
     await act(async () => defined(FakeImage.instances[0]).finish(6000, 4000));
     await imgLoaded(6000, 4000);
 
-    const box = defined(container.querySelector<HTMLElement>("img ~ div"));
+    const box = defined(container.querySelector<HTMLElement>("img ~ div > div"));
     expect(box.style.left).toBe("10%");
     expect(box.style.top).toBe("10%");
     expect(box.style.width).toBe("10%");
