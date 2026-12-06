@@ -205,6 +205,7 @@ Bis 1.6.0 rastete das Foto beim Wischen zurück und das nächste Foto blendete d
 Das geöffnete Foto steht in der Adresse der Seite, als `?photo=<id>` (zum Beispiel `/favorites?photo=<id>` oder `/album/user/12?photo=<id>`). <Since version="1.4.0" /> Bis 1.3.0 blieb die Adresse beim Öffnen eines Fotos gleich. Das bringt dir Folgendes:
 
 - **Zurück** im Browser oder die Zurück-Geste auf dem Handy schließt das Foto. Die Übersicht bleibt, wo sie war, und zeigt das Foto, das du zuletzt angesehen hast. Zum nächsten oder vorigen Foto zu wechseln, fügt keinen Schritt zum Verlauf hinzu. Ein Zurück schließt die Fotoansicht also immer.
+- <Since version="1.8.0" /> Wechselst du schnell die Fotos, etwa mit gedrückter Pfeiltaste, zieht die Adresse nach, sobald du aufhörst, etwa eine Drittelsekunde später. Bis 1.7.0 änderte sie sich mit jedem Foto, und Safari hielt die Seite nach 100 Fotos in zehn Sekunden mit einem Fehler an.
 - **Neu laden** öffnet dasselbe Foto wieder.
 - **Ein Link zu diesem Foto in dieser Ansicht**: Kopiere die Adresse, während das Foto geöffnet ist. Wer sie öffnet, sieht dieselbe Seite mit diesem Foto. Von dort kann er durch die restliche Liste blättern. Ein Foto, das nicht in der Liste steht (auf einer Zeitleiste, die noch nicht geladen ist, oder durch einen Filter ausgeblendet), öffnet sich allein, ohne vorheriges und nächstes. Ein Foto, das die Person nicht sehen darf oder das nicht mehr existiert, lässt die Übersicht unverändert.
 

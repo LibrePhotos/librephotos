@@ -8713,6 +8713,33 @@
       "mutation": "The router reaches every address, also one a newer navigation replaced: fast stepping jumps back to a photo already left"
     },
     {
+      "spec": "web-ui/ViewerSteps.tla",
+      "config": "web-ui/ViewerStepsEveryStep.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneWritePerBurst"
+      },
+      "mutation": "Every step writes its address at once (the code before 1.8.0): a held arrow key writes history.replaceState more often than Safari allows"
+    },
+    {
+      "spec": "web-ui/ViewerSteps.tla",
+      "config": "web-ui/ViewerStepsStepOutlivesClose.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysClosed"
+      },
+      "mutation": "The waiting address write of a step survives the close: it opens the viewer again"
+    },
+    {
+      "spec": "web-ui/ViewerSteps.tla",
+      "config": "web-ui/ViewerStepsEchoJumps.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverJumpsBack"
+      },
+      "mutation": "The viewer follows every address while it waits for the one of its last step: an earlier step's write arriving late takes it back"
+    },
+    {
       "spec": "web-ui/RotationPreview.tla",
       "config": "web-ui/RotationPreview.cfg",
       "expect": "ok"
