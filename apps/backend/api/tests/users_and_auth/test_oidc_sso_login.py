@@ -147,14 +147,6 @@ class CallbackUrlTest(TestCase):
         self.assertNotIn("backend", url)
 
     def test_the_provider_actually_uses_our_adapter(self):
-        """The whole login redirect hangs off this being installed.
-
-        ``OAuth2Provider.redirect()`` builds its own adapter from
-        ``oauth2_adapter_class`` rather than using the one the view holds, so if
-        ApiConfig.ready() stopped setting it, the login redirect would silently go
-        back to allauth's unreachable http://backend/... callback while the token
-        exchange kept using ours.
-        """
         from allauth.socialaccount.providers.openid_connect.provider import (
             OpenIDConnectProvider,
         )
@@ -409,7 +401,9 @@ class AdapterLinkingPolicyTest(TestCase):
         return _bounce_reason(self.adapter, self.request, sociallogin)
 
     def test_verified_email_links_to_the_matching_account(self):
-        user = create_test_user(username="alice", email="sso@example.com")
+        user = create_test_user(
+            username="alice", email="sso@example.com", email_trusted=True
+        )
         sociallogin = _make_social_login(email="sso@example.com", verified=True)
 
         self.assertIsNone(self._run(sociallogin))
@@ -423,7 +417,9 @@ class AdapterLinkingPolicyTest(TestCase):
         self.assertEqual(self._run(sociallogin), "email_not_verified")
 
     def test_email_match_is_case_insensitive(self):
-        user = create_test_user(username="alice", email="Alice@Example.com")
+        user = create_test_user(
+            username="alice", email="Alice@Example.com", email_trusted=True
+        )
         sociallogin = _make_social_login(email="alice@example.com", verified=True)
 
         self.assertIsNone(self._run(sociallogin))

@@ -95,7 +95,7 @@ class FinishMoveTest(MoveFolders):
     def test_a_failed_installer_starts_the_old_copy_again(self):
         self.assertEqual(self.finish(runner=lambda command, timeout: 2), 1)
         self.assertEqual(self.launched, [self.old])
-        self.assertIn("exit code 2", self.notify.call_args.args[0])
+        self.assertIn("exit code 2", str(self.notify.call_args.args[0]))
         self.assertIsNone(read_move_record(self.data))
         self.assertTrue(self.setup_file.is_file())
 
@@ -105,7 +105,7 @@ class FinishMoveTest(MoveFolders):
 
         self.assertEqual(self.finish(runner=broken), 1)
         self.assertEqual(self.launched, [self.old])
-        self.assertIn("it could not run", self.notify.call_args.args[0])
+        self.assertIn("it could not run", str(self.notify.call_args.args[0]))
 
     def test_an_install_without_a_program_folder_is_a_failure(self):
         self.assertEqual(self.finish(runner=lambda command, timeout: 0), 1)
@@ -131,7 +131,7 @@ class FinishMoveTest(MoveFolders):
 
         self.assertEqual(self.finish(runner=boom), 1)
         self.assertEqual(self.launched, [self.old])
-        self.assertIn("boom", self.notify.call_args.args[0])
+        self.assertIn("boom", str(self.notify.call_args.args[0]))
         self.assertIn("RuntimeError", self.request.log.read_text())
 
 
@@ -292,4 +292,4 @@ class StandaloneMoveTest(MoveFolders):
             startup.announce_move()
             startup.announce_move()
         startup.notify.assert_called_once()
-        self.assertIn(str(self.old), startup.notify.call_args.args[1])
+        self.assertIn(str(self.old), str(startup.notify.call_args.args[1]))

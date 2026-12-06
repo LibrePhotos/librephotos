@@ -21,10 +21,6 @@ Only fixed values leave this server: the three statuses, the reason codes
 ``E001`` / ``E002`` / ``unknown`` and the release. The requests are anonymous,
 so no exception text, path or database detail is ever part of an answer.
 
-Standard library only, imported by nothing that needs Django: the entrypoint
-starts it before anything else, and the Nuitka build compiles it in with the
-page below as a string (no data files).
-
     python -m librephotos.startup_page serve --port 8001 --status-file F [--serve-frontend]
     python -m librephotos.startup_page set --status-file F updating
     python -m librephotos.startup_page set --status-file F failed --reason-from command_migrate.log
@@ -51,16 +47,26 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
+from librephotos import app_texts
+from librephotos.app_texts import Text
 from librephotos.env import env_str
 
 STARTING = "starting"
 UPDATING = "updating"
 FAILED = "failed"
 STATUSES = (STARTING, UPDATING, FAILED)
+SETUP = "setup"
 UNKNOWN = "unknown"
 # The failures with a text of their own (api/checks.py); anything else is unknown.
 KNOWN_REASON_CODES = ("E001", "E002")
-REASON_CODES = (*KNOWN_REASON_CODES, UNKNOWN)
+DISK_FULL = "disk_full"
+PORTS = "ports"
+REASON_CODES = (*KNOWN_REASON_CODES, DISK_FULL, PORTS, UNKNOWN)
+DISK_FULL_OUTPUT = (
+    "not enough free disk space",
+    "database or disk is full",
+    "No space left on device",
+)
 RETRY_AFTER_SECONDS = 10
 # A request body is read and dropped before the answer, so the client does not
 # get a reset instead of the 503; beyond this the connection is just closed.
@@ -71,13 +77,14 @@ _CHECK_ID = re.compile(r"\blibrephotos\.(E\d{3})\b")
 _VERSION = re.compile(r"^[A-Za-z0-9._+-]{1,64}$")
 _API_PREFIXES = ("/api/", "/media/")
 _LIVENESS = "/api/healthz"
+HTML = "text/html"
 
 Phase = dict[str, str]
 
 
 def phase(status: str | None, reason_code: str | None = None) -> Phase:
-    """What a 503 says, from fixed values only: an unknown status reads as
-    starting, and a failure's reason code is one of REASON_CODES."""
+    if status == SETUP:
+        return {"status": STARTING, "step": SETUP}
     if status not in STATUSES:
         status = STARTING
     body = {"status": status}
@@ -94,6 +101,14 @@ def reason_code(lines: Iterable[str]) -> str:
         for code in _CHECK_ID.findall(line):
             found = code if code in KNOWN_REASON_CODES else UNKNOWN
     return found
+
+
+def app_reason_code(lines: Sequence[str]) -> str:
+    found = reason_code(lines)
+    if found != UNKNOWN:
+        return found
+    text = "\n".join(lines)
+    return DISK_FULL if any(sign in text for sign in DISK_FULL_OUTPUT) else UNKNOWN
 
 
 def reason_code_from_file(path: str) -> str:
@@ -151,60 +166,168 @@ def clean_version(version: str | None) -> str | None:
 
 DOCS = "https://docs.librephotos.com/docs/installation/upgrading"
 
-# The web app's texts (apps/frontend/src/locales/en/translation.json,
-# backendStatus.*), so both screens say the same; a test keeps them equal.
-TEXTS: dict[str, dict[str, str]] = {
+GONE = "gone"
+
+PageText = dict[str, str | Text]
+SHARED_TEXTS: dict[str, PageText] = {
     UPDATING: {
-        "title": "LibrePhotos is updating",
-        "text": "Your photos are safe. This can take a few minutes on large "
-        "libraries. This page reloads by itself.",
-        "tab": "Updating · LibrePhotos",
+        "title": Text("page.updating.title"),
+        "text": Text("page.updating.text"),
+        "tab": Text("page.updating.tab"),
     },
     STARTING: {
-        "title": "LibrePhotos is starting",
-        "text": "LibrePhotos is starting its services. This usually takes a few "
-        "seconds, and this page reloads by itself.",
-        "tab": "Starting · LibrePhotos",
+        "title": Text("page.starting.title"),
+        "text": Text("page.starting.text"),
+        "tab": Text("page.starting.tab"),
     },
     "E001": {
-        "title": "This LibrePhotos is too old to update in one step",
-        "text": "Your photos and settings are unchanged. Install version 1.1.0 "
-        "first, start it once, then update again.",
-        "details": "The database is older than LibrePhotos 2026w10, the oldest "
-        "release this version can update from (reason code E001).",
+        "title": Text("page.E001.title"),
+        "text": Text("page.E001.text"),
+        "details": Text("page.E001.details"),
         "docs": f"{DOCS}#old-releases",
-        "tab": "Update failed · LibrePhotos",
+        "tab": Text("page.update_failed_tab"),
     },
     "E002": {
-        "title": "This database belongs to a newer LibrePhotos",
-        "text": "Your photos and settings are unchanged. The database was already "
-        "updated by a newer release. Install that release or a newer one again.",
-        "details": "A newer LibrePhotos release has already updated this database, "
-        "and this older release cannot run on it (reason code E002).",
+        "title": Text("page.E002.title"),
+        "text": Text("page.E002.text"),
+        "details": Text("page.E002.details"),
         "docs": f"{DOCS}#downgrade",
-        "tab": "Update failed · LibrePhotos",
+        "tab": Text("page.update_failed_tab"),
     },
     UNKNOWN: {
-        "title": "The update could not finish",
-        "text": "LibrePhotos did not start. Your photos are unchanged. The reason "
-        "is in the logs folder: command_migrate.log (Docker) or console.log "
-        "(Windows app).",
-        "details": "The database update stopped with an error. The log named "
-        "above says which step failed and why.",
+        "title": Text("page.unknown.title"),
+        "text": Text("page.unknown.text"),
+        "details": Text("page.unknown.details"),
         "docs": f"{DOCS}#updating-screen",
-        "tab": "Update failed · LibrePhotos",
+        "tab": Text("page.update_failed_tab"),
     },
 }
-SLOW_TEXT = (
-    "Still working? Large libraries can take longer. If nothing changes for an "
-    "hour, ask the person who set up LibrePhotos to look at the log."
-)
+SERVER_TEXTS: dict[str, PageText] = {
+    **SHARED_TEXTS,
+    GONE: {
+        "title": Text("page.gone.title"),
+        "text": Text("page.gone.text"),
+        "tab": Text("page.gone.tab"),
+    },
+}
+
+DOCS_PAGES = {
+    "win32": "https://docs.librephotos.com/docs/installation/windows-standalone",
+    "darwin": "https://docs.librephotos.com/docs/installation/macos",
+}
+USUAL_LOGS = {
+    "win32": "%LOCALAPPDATA%\\LibrePhotos\\logs",
+    "darwin": "~/Library/Application Support/LibrePhotos/logs",
+}
+OPEN_AGAIN = Text("page.open_again")
+PATIENCE = 24
+APP_PATIENCE = 3
+
+
+@dataclass(frozen=True)
+class App:
+    platform: str
+    usual_logs: bool = True
+
+    @property
+    def docs_page(self) -> str:
+        return DOCS_PAGES.get(self.platform, DOCS_PAGES["win32"])
+
+    @property
+    def help_page(self) -> str:
+        return f"{self.docs_page}#if-it-does-not-start"
+
+    @property
+    def bin(self) -> Text:
+        windows = self.platform == "win32"
+        return Text("page.bin_windows" if windows else "page.bin_macos")
+
+    @property
+    def log_hint(self) -> Text:
+        usual = USUAL_LOGS.get(self.platform) if self.usual_logs else None
+        folder = (
+            Text("page.log_usual").format(path=usual)
+            if usual
+            else Text("page.log_moved")
+        )
+        return Text("page.log_hint").format(folder=folder)
+
+
+def _app_failure(app: App, title: Text, text: Text) -> PageText:
+    return {
+        "title": title,
+        "text": text,
+        "details": app.log_hint,
+        "docs": app.help_page,
+        "guide": Text("page.get_help"),
+        "tab": Text("page.app_failed_tab"),
+    }
+
+
+def _app_texts(app: App) -> dict[str, PageText]:
+    return {
+        **SHARED_TEXTS,
+        SETUP: {
+            "title": Text("page.setup.title"),
+            "text": Text("page.setup.text"),
+            "tab": Text("page.setup.tab"),
+        },
+        UNKNOWN: _app_failure(
+            app,
+            Text("page.app_unknown.title"),
+            Text("page.app_unknown.text").format(open_again=OPEN_AGAIN),
+        ),
+        DISK_FULL: _app_failure(
+            app,
+            Text("page.app_disk_full.title"),
+            Text("page.app_disk_full.text").format(bin=app.bin, open_again=OPEN_AGAIN),
+        ),
+        PORTS: _app_failure(
+            app, Text("page.app_ports.title"), Text("page.app_ports.text")
+        ),
+        GONE: {
+            "title": Text("page.app_gone.title"),
+            "text": Text("page.app_gone.text").format(open_again=OPEN_AGAIN),
+            "details": app.log_hint,
+            "docs": app.help_page,
+            "guide": Text("page.get_help"),
+            "tab": Text("page.app_gone.tab"),
+        },
+    }
+
+
+def _page_language(app: App | None) -> str:
+    return app_texts.ENGLISH if app is None else app_texts.language()
+
+
+def page_texts(app: App | None) -> dict[str, dict[str, str]]:
+    language = _page_language(app)
+    states = SERVER_TEXTS if app is None else _app_texts(app)
+    return {
+        state: {
+            name: text.in_language(language) if isinstance(text, Text) else text
+            for name, text in texts.items()
+        }
+        for state, texts in states.items()
+    }
+
+
+def page_words(app: App | None) -> dict[str, str]:
+    words = {
+        "guide": Text("page.upgrade_guide"),
+        "updating": Text("page.updating_for").format(time="{time}"),
+        "waiting": Text("page.waiting_for").format(time="{time}"),
+        "soon": Text("page.under_a_minute"),
+        "minutes": Text("page.minutes").format(count="{count}"),
+    }
+    language = _page_language(app)
+    return {name: text.in_language(language) for name, text in words.items()}
 
 
 def _texts_key(current: Phase) -> str:
     if current["status"] == FAILED:
         return current["reason_code"]
-    return current["status"]
+    return current.get("step", current["status"])
 
 
 # The LibrePhotos logo (three stacked diamonds, apps/frontend/public/logo.png)
@@ -236,9 +359,9 @@ border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 .mark{font-size:40px;font-weight:700;line-height:1}
-body[data-status=failed] .icon{color:var(--orange)}
+body[data-state=stopped] .icon{color:var(--orange)}
 body[data-reason=unknown] .icon{color:var(--red)}
-body[data-status=failed] .spin,body:not([data-status=failed]) .mark{display:none}
+body[data-state=stopped] .spin,body[data-state=waiting] .mark{display:none}
 h1{font-size:26px;line-height:1.3;margin:8px 0}
 p{margin:8px 0}
 .dim{color:var(--dim)}
@@ -250,50 +373,68 @@ summary{cursor:pointer}
 [hidden]{display:none!important}
 """
 
-# Polls readiness every 5 s like the web app's gate: a 200 (or any answer that
-# is not the placeholder's) reloads into the app, a 503 from here updates the
-# texts, and no answer at all (the seconds between the placeholder and the
-# server) just waits for the next try. Constant, so its hash goes into the CSP.
 _SCRIPT = """
 (function () {
   var TEXTS = JSON.parse(document.getElementById("texts").textContent);
+  var WORDS = JSON.parse(document.getElementById("words").textContent);
   var body = document.body;
   var since = Date.now();
-  function key(s) { return s.status === "failed" ? (s.reason_code || "unknown") : s.status; }
-  function show(s) {
-    var t = TEXTS[key(s)] || TEXTS.unknown;
-    body.dataset.status = s.status;
-    body.dataset.reason = s.status === "failed" ? key(s) : "";
+  var unanswered = 0;
+  function key(s) {
+    return s.status === "failed" ? (s.reason_code || "unknown") : (s.step || s.status);
+  }
+  function known(s) { return TEXTS[key(s)] ? key(s) : s.status === "failed" ? "unknown" : s.status; }
+  function show(name, stopped) {
+    var t = TEXTS[name];
+    body.dataset.name = name;
+    body.dataset.state = stopped ? "stopped" : "waiting";
+    body.dataset.reason = stopped ? name : "";
     document.title = t.tab;
     document.getElementById("title").textContent = t.title;
     document.getElementById("text").textContent = t.text;
-    var failed = s.status === "failed";
-    document.getElementById("failure").hidden = !failed;
-    document.getElementById("waiting").hidden = failed;
-    if (failed) {
+    document.getElementById("failure").hidden = !stopped || !t.docs;
+    document.getElementById("waiting").hidden = stopped;
+    if (t.docs) {
       document.getElementById("details").textContent = t.details;
-      document.getElementById("code").textContent = key(s);
+      document.getElementById("code").textContent = name;
+      document.getElementById("guide").textContent = t.guide || WORDS.guide;
       document.getElementById("guide").href = t.docs;
     }
-    document.getElementById("main").setAttribute("role", failed ? "alert" : "status");
+    document.getElementById("main").setAttribute("role", stopped ? "alert" : "status");
   }
   function tick() {
     var minutes = Math.floor((Date.now() - since) / 60000);
-    document.getElementById("slow").hidden = minutes < 15 || body.dataset.status === "failed";
+    document.getElementById("slow").hidden = minutes < 15 || body.dataset.state === "stopped";
+    var time = minutes < 1 ? WORDS.soon : WORDS.minutes.replace("{count}", minutes);
     document.getElementById("elapsed").textContent =
-      (body.dataset.status === "updating" ? "Updating for " : "Waiting for ") +
-      (minutes < 1 ? "less than a minute" : minutes + " min");
+      WORDS[body.dataset.name === "updating" ? "updating" : "waiting"].replace("{time}", time);
+  }
+  function noAnswer() {
+    unanswered += 1;
+    if (unanswered >= Number(body.dataset.patience) && body.dataset.state === "waiting") {
+      show("gone", true);
+    }
+  }
+  function heard(response) {
+    if (response.status === 502 || response.status === 504) { noAnswer(); return; }
+    unanswered = 0;
+    if (response.status !== 503) { window.location.reload(); return; }
+    return response.json().then(function (s) {
+      if (s && s.status && TEXTS[known(s)]) show(known(s), s.status === "failed");
+    }, function () {});
   }
   function check() {
-    fetch("/api/healthz/ready/", { cache: "no-store", credentials: "omit" })
-      .then(function (response) {
-        if (response.status === 502 || response.status === 504) return;
-        if (response.status !== 503) { window.location.reload(); return; }
-        return response.json().then(function (s) {
-          if (s && TEXTS[key(s)]) show(s);
-        }, function () {});
-      }, function () {})
-      .then(function () { tick(); window.setTimeout(check, 5000); });
+    var waited = new AbortController();
+    var limit = window.setTimeout(function () { waited.abort(); }, 15000);
+    var seen = document.hidden ? "hidden" : "visible";
+    fetch("/api/healthz/ready/?page=" + seen,
+      { cache: "no-store", credentials: "omit", signal: waited.signal })
+      .then(heard, noAnswer)
+      .then(function () {
+        window.clearTimeout(limit);
+        tick();
+        window.setTimeout(check, 5000);
+      });
   }
   tick();
   window.setTimeout(check, 5000);
@@ -316,7 +457,7 @@ CONTENT_SECURITY_POLICY = (
 )
 
 _PAGE = """<!doctype html>
-<html lang="en">
+<html lang="{language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -325,7 +466,7 @@ _PAGE = """<!doctype html>
 <noscript><meta http-equiv="refresh" content="10"></noscript>
 <style>{style}</style>
 </head>
-<body data-status="{status}" data-reason="{reason}">
+<body data-name="{name}" data-state="{state}" data-reason="{reason}" data-patience="{patience}">
 <main id="main" role="{role}" aria-live="polite">
 <div class="brand">{logo}<span>LibrePhotos</span></div>
 <div class="icon" aria-hidden="true"><div class="spin"></div><div class="mark">!</div></div>
@@ -336,40 +477,55 @@ _PAGE = """<!doctype html>
 <p id="elapsed" class="dim"></p>
 </div>
 <div id="failure"{failure_hidden}>
-<a id="guide" class="guide" href="{docs}">Open the upgrade guide</a>
-<details><summary>For the person who runs this server</summary>
+<a id="guide" class="guide" href="{docs}">{guide}</a>
+<details><summary>{summary}</summary>
 <p id="details">{details}</p>
-<p>Reason code: <code id="code">{code}</code></p>
+<p>{reason_code} <code id="code">{code}</code></p>
 </details>
 </div>
 </main>
 <script type="application/json" id="texts">{texts}</script>
+<script type="application/json" id="words">{words}</script>
 <script>{script}</script>
 </body>
 </html>
 """
 
 
-def render_page(current: Phase) -> str:
-    """The HTML page for a phase. Every value is a constant of this module."""
+def _json_block(value: object) -> str:
+    return json.dumps(value).replace("</", "<\\/")
+
+
+def render_page(current: Phase, app: App | None = None) -> str:
     failed = current["status"] == FAILED
-    texts = TEXTS[_texts_key(current)]
-    code = current.get("reason_code", "")
+    all_texts = page_texts(app)
+    words = page_words(app)
+    language = _page_language(app)
+    name = _texts_key(current)
+    if name not in all_texts:
+        name = UNKNOWN if failed else current["status"]
+    texts = all_texts[name]
+    code = name if failed else ""
+    summary = Text("page.server_details" if app is None else "page.app_details")
     values = {
+        "language": language.replace("_", "-"),
         "tab": texts["tab"],
-        "status": current["status"],
+        "name": name,
+        "state": "stopped" if failed else "waiting",
         "reason": code,
+        "patience": str(PATIENCE if app is None else APP_PATIENCE),
+        "guide": texts.get("guide", words["guide"]),
+        "summary": summary.in_language(language),
         "role": "alert" if failed else "status",
         "title": texts["title"],
         "text": texts["text"],
-        "slow": SLOW_TEXT,
+        "slow": Text("page.slow").in_language(language),
         "docs": texts.get("docs", DOCS),
         "details": texts.get("details", ""),
+        "reason_code": Text("page.reason_code").in_language(language),
         "code": code,
     }
     escaped = {name: html.escape(value) for name, value in values.items()}
-    # "</" cannot end the JSON block early: json.dumps escapes no "/", so do it here.
-    texts_json = json.dumps(TEXTS).replace("</", "<\\/")
     return _PAGE.format(
         **escaped,
         waiting_hidden=" hidden" if failed else "",
@@ -377,7 +533,8 @@ def render_page(current: Phase) -> str:
         logo=_LOGO,
         style=_STYLE,
         script=_SCRIPT,
-        texts=texts_json,
+        texts=_json_block(all_texts),
+        words=_json_block(words),
     )
 
 
@@ -408,15 +565,24 @@ def _is_api(path: str) -> bool:
     return path in ("/api", "/media") or path.startswith(_API_PREFIXES)
 
 
-def answer(
-    path: str, current: Phase, serve_frontend: bool, version: str | None
-) -> Answer:
-    """What the placeholder answers to a request for ``path`` (no query string)."""
+@dataclass(frozen=True)
+class PageOptions:
+    serve_frontend: bool = False
+    version: str | None = None
+    app: App | None = None
+    on_failure_read: Callable[[], None] | None = None
+    on_page_asked: Callable[[], None] | None = None
+
+
+def answer(path: str, current: Phase, options: PageOptions) -> Answer:
     if path.rstrip("/") == _LIVENESS:
-        return _json(200, {"status": "ok", "starting": True}, {})
+        health: dict[str, object] = {"status": "ok", "starting": True}
+        if current["status"] == FAILED:
+            health["failed"] = True
+        return _json(200, health, {})
     retry = {"Retry-After": str(RETRY_AFTER_SECONDS)}
-    if serve_frontend and not _is_api(path):
-        page = render_page(current).encode("utf-8")
+    if options.serve_frontend and not _is_api(path):
+        page = render_page(current, options.app).encode("utf-8")
         headers = {
             **_NO_STORE,
             **retry,
@@ -424,8 +590,9 @@ def answer(
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "no-referrer",
         }
-        return Answer(503, "text/html; charset=utf-8", page, headers)
+        return Answer(503, f"{HTML}; charset=utf-8", page, headers)
     body: dict[str, object] = dict(current)
+    version = clean_version(options.version)
     if version:
         body["version"] = version
     return _json(503, body, retry)
@@ -445,21 +612,33 @@ class StartupPage(ThreadingHTTPServer):
 
     def __init__(
         self,
-        address: tuple[str, int],
+        address: tuple[str, int] | socket.socket,
         current_phase: Callable[[], Phase],
-        serve_frontend: bool = False,
-        version: str | None = None,
+        options: PageOptions | None = None,
     ) -> None:
         self.current_phase = current_phase
-        self.serve_frontend = serve_frontend
-        self.version = clean_version(version)
+        self.options = options or PageOptions()
+        if isinstance(address, socket.socket):
+            self._serve_on(address)
+            return
         self.address_family = _address_family(*address)
         super().__init__(address, _Handler)
+
+    def _serve_on(self, listening: socket.socket) -> None:
+        name = listening.getsockname()
+        self.address_family = listening.family
+        super().__init__((name[0], name[1]), _Handler, bind_and_activate=False)
+        self.socket.close()
+        self.socket = listening
+        self._name_server()
 
     def server_bind(self) -> None:
         # HTTPServer's own also looks up the host's FQDN, which can hang on a
         # reverse DNS lookup for seconds; nothing here uses the name.
         socketserver.TCPServer.server_bind(self)
+        self._name_server()
+
+    def _name_server(self) -> None:
         host, port = self.server_address[:2]
         self.server_name = str(host)
         self.server_port = int(port)
@@ -528,12 +707,9 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _answer(self, send_body: bool) -> None:
         server = self.server
-        result = answer(
-            urlsplit(self.path).path or "/",
-            server.current_phase(),
-            server.serve_frontend,
-            server.version,
-        )
+        asked = urlsplit(self.path)
+        current = server.current_phase()
+        result = answer(asked.path or "/", current, server.options)
         self.send_response(result.status)
         self.send_header("Content-Type", result.content_type)
         self.send_header("Content-Length", str(len(result.body)))
@@ -542,18 +718,21 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if send_body:
             self.wfile.write(result.body)
+        from_page = "page=" in asked.query or result.content_type.startswith(HTML)
+        if from_page and server.options.on_page_asked is not None:
+            server.options.on_page_asked()
+        read = current["status"] == FAILED and "page=visible" in asked.query
+        if read and server.options.on_failure_read is not None:
+            self.wfile.flush()
+            server.options.on_failure_read()
 
 
 def serve_in_thread(
-    host: str,
-    port: int,
+    address: tuple[str, int] | socket.socket,
     current_phase: Callable[[], Phase],
-    serve_frontend: bool = False,
-    version: str | None = None,
+    options: PageOptions | None = None,
 ) -> StartupPage:
-    """Start the placeholder in a daemon thread; ``stop()`` it to free the port.
-    Raises OSError when the port cannot be bound."""
-    server = StartupPage((host, port), current_phase, serve_frontend, version)
+    server = StartupPage(address, current_phase, options)
     threading.Thread(
         target=server.serve_forever,
         kwargs={"poll_interval": 0.2},
@@ -605,9 +784,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     server = StartupPage(
         (args.host, args.port),
         lambda: read_phase_file(status_file),
-        args.serve_frontend,
-        # The images' build argument; the version endpoint reports the same.
-        env_str("IMAGE_TAG"),
+        PageOptions(args.serve_frontend, env_str("IMAGE_TAG")),
     )
     with server:
         server.serve_forever()

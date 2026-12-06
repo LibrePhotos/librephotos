@@ -6,7 +6,7 @@ const base: OriginalZoomInput = {
   isMainContent: true,
   isPublic: false,
   thumbnailSize: { width: 1620, height: 1080 },
-  rotatedHere: false,
+  turnedSinceDetails: false,
 };
 
 function plan(change: Partial<OriginalZoomInput> = {}, details: OriginalZoomInput["details"] = {}) {
@@ -50,7 +50,7 @@ describe("originalZoomPlan", () => {
 
   it("stays on the preview of a photo turned in LibrePhotos, which the file does not show", () => {
     expect(plan({}, { local_orientation: 6 })).toEqual({ kind: "preview", reason: "rotated" });
-    expect(plan({ rotatedHere: true })).toEqual({ kind: "preview", reason: "rotated" });
+    expect(plan({ turnedSinceDetails: true })).toEqual({ kind: "preview", reason: "rotated" });
   });
 
   it("shows an animated original as it is", () => {
@@ -82,7 +82,7 @@ describe("originalZoomPlan for an edited photo", () => {
   it("stays on the edited thumbnail while the rendition is made, or when it failed", () => {
     expect(plan({}, { edit: edit("pending") })).toEqual({ kind: "preview", reason: "rendering" });
     expect(plan({}, { edit: edit("failed") })).toEqual({ kind: "preview", reason: "renditionFailed" });
-    expect(plan({ rotatedHere: true }, { edit: edit("ready") })).toEqual({ kind: "preview", reason: "rotated" });
+    expect(plan({ turnedSinceDetails: true }, { edit: edit("ready") })).toEqual({ kind: "preview", reason: "rotated" });
   });
 });
 

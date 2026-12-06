@@ -72,3 +72,22 @@ export function groupsByRow(rows: GridRows): Array<CompletePersonFace | undefine
     return current;
   });
 }
+
+export type FaceAnswers = Readonly<{
+  personName: string;
+  confirmAs: string | null;
+  reject: WrongMatch;
+  naming: boolean;
+  restore: boolean;
+}>;
+
+export function answersFor(tab: FacesTab, group: CompletePersonFace): FaceAnswers {
+  if (tab === "deleted") return { personName: group.name, confirmAs: null, reject: null, naming: false, restore: true };
+  return {
+    personName: group.name,
+    confirmAs: canConfirmFace(tab, group) ? group.name : null,
+    reject: wrongMatchFor(group),
+    naming: true,
+    restore: false,
+  };
+}

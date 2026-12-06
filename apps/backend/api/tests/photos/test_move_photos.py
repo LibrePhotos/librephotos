@@ -143,6 +143,7 @@ class PreviewAndMoveTest(LibraryTestCase):
                 "refused": 1,
                 "failed": 0,
                 "undated": 0,
+                "busy": 0,
             },
             result.as_dict(),
         )

@@ -13,6 +13,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from api.jobs import store
+from api.metadata.datetime_rules import CaptureTime
 from api.models.long_running_job import LongRunningJob
 from api.models.task_queue import QUEUED, WAITING
 
@@ -85,6 +86,12 @@ def read_payload(
     return task
 
 
+def _queueable(value: object) -> object:
+    if isinstance(value, CaptureTime):
+        return (value.local_time, value.utc_offset)
+    return value
+
+
 def _call(func: object, args: object, kwargs: object) -> LegacyCall:
     if isinstance(func, _MissingCode):
         raise UnreadableTaskError(f"{func.path} no longer exists")
@@ -92,8 +99,10 @@ def _call(func: object, args: object, kwargs: object) -> LegacyCall:
         raise UnreadableTaskError("the task names no function")
     return LegacyCall(
         func=func,
-        args=tuple(args) if isinstance(args, tuple | list) else (),
-        kwargs=dict(kwargs) if isinstance(kwargs, dict) else {},
+        args=tuple(map(_queueable, args)) if isinstance(args, tuple | list) else (),
+        kwargs={key: _queueable(value) for key, value in kwargs.items()}
+        if isinstance(kwargs, dict)
+        else {},
     )
 
 

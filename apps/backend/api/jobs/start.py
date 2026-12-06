@@ -12,7 +12,8 @@ from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
-from api.jobs.queue import JobStep, Task, TaskFunc, enqueue_chain, reserve_job
+from api.jobs.payload import Queueable
+from api.jobs.queue import JobStep, TaskFunc, enqueue_chain, reserve_job
 from api.models import LongRunningJob
 from api.models.user import User
 
@@ -23,7 +24,7 @@ def enqueue_for_request(
     user: User,
     steps: Sequence[JobStep],
     description: str,
-    prerequisites: Sequence[Task] = (),
+    prerequisites: Sequence[JobStep] = (),
     exclusive: bool = True,
 ) -> list[LongRunningJob]:
     """Queue ``steps`` (one job, or several in a row) for a request.
@@ -53,7 +54,7 @@ def start_jobs(
     user: User,
     steps: Sequence[JobStep],
     description: str,
-    prerequisites: Sequence[Task] = (),
+    prerequisites: Sequence[JobStep] = (),
 ) -> Response:
     """Queue ``steps`` (``enqueue_for_request``) and answer the request.
 
@@ -73,10 +74,10 @@ def start_job(
     user: User,
     job_type: int,
     func: TaskFunc,
-    *args: object,
+    *args: Queueable,
     description: str,
-    prerequisites: Sequence[Task] = (),
-    **kwargs: object,
+    prerequisites: Sequence[JobStep] = (),
+    **kwargs: Queueable,
 ) -> Response:
     """``start_jobs`` for one job, ``func(*args, job_id=..., **kwargs)``."""
     return start_jobs(

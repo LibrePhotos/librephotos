@@ -7,6 +7,7 @@ import { writeNewBuildReloadTime } from "../../util/storage";
 
 const stubs = vi.hoisted(() => ({
   loaded: 0,
+  failLoads: 0,
   capture: vi.fn<(error: unknown) => void>(),
   reload: vi.fn<() => void>(),
 }));
@@ -28,6 +29,7 @@ async function settle() {
 
 beforeEach(() => {
   stubs.loaded = 0;
+  stubs.failLoads = 0;
   stubs.capture.mockClear();
   stubs.reload.mockClear();
   sessionStorage.clear();
@@ -72,6 +74,31 @@ describe("installErrorReporting", () => {
     await settle();
     expect(stubs.capture).not.toHaveBeenCalled();
     expect(stubs.loaded).toBe(0);
+  });
+
+  it("loads the client again for the next error when loading it failed", async () => {
+    stubs.failLoads = 1;
+    vi.doMock("./sentryClient", () => {
+      stubs.loaded += 1;
+      if (stubs.failLoads > 0) {
+        stubs.failLoads -= 1;
+        throw new Error("offline");
+      }
+      return { capture: stubs.capture };
+    });
+    onTestFinished(() => {
+      vi.doMock("./sentryClient", () => ({ capture: stubs.capture }));
+    });
+    const { reportBrowserError } = await freshModule();
+    reportBrowserError(new Error("first"));
+    await vi.waitFor(() => expect(stubs.loaded).toBe(1));
+    await settle();
+
+    const second = new Error("second");
+    reportBrowserError(second);
+
+    await vi.waitFor(() => expect(stubs.capture).toHaveBeenCalledWith(second));
+    expect(stubs.loaded).toBe(2);
   });
 
   it("stops after ten reports on one page", async () => {

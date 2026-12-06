@@ -9,6 +9,7 @@ from types import ModuleType
 
 import uvicorn
 import uvicorn._subprocess
+from django.urls import get_resolver
 
 APPLICATION_MODULE = "librephotos.asgi"
 
@@ -37,8 +38,13 @@ def fork_workers(subprocess_module: ModuleType) -> None:
         subprocess_module.__dict__["spawn"] = multiprocessing.get_context("fork")
 
 
+def load_urlconf() -> int:
+    return len(get_resolver().reverse_dict)
+
+
 def preload() -> None:
     importlib.import_module(APPLICATION_MODULE)
+    load_urlconf()
     gc.freeze()
     fork_workers(uvicorn._subprocess)
 

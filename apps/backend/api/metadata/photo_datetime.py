@@ -23,6 +23,7 @@ from api.metadata.reader import (
     sidecar_files_for_photo,
 )
 from api.metadata.takeout import takeout_metadata_for
+from api.photos.right_drive import on_wrong_drive
 
 if TYPE_CHECKING:
     from api.models.photo import Photo
@@ -73,15 +74,41 @@ def extract_date_time(photo: Photo, commit: bool = True) -> None:
     owner's datetime rules read the date from the file.
     """
     found: CaptureTime | None
-    if photo.timestamp is not None:
-        found = CaptureTime(photo.timestamp, photo.exif_timestamp_offset)
+    user_date = photo.timestamp
+    user_offset = photo.exif_timestamp_offset
+    if user_date is not None:
+        found = CaptureTime(user_date, user_offset)
     else:
         found = _capture_time_from_file(photo)
     _set_offset_and_source(photo, found)
 
     photo.exif_timestamp = found.local_time if found else None
     if commit:
-        photo.save()
+        _save_capture_time(photo, user_date, user_offset)
+
+
+def _save_capture_time(
+    photo: Photo, user_date: datetime | None, user_offset: int | None
+) -> None:
+    unchanged_input = (
+        {"timestamp": None}
+        if user_date is None
+        else {"timestamp": user_date, "exif_timestamp_offset": user_offset}
+    )
+    written = api.models.Photo.objects.filter(pk=photo.pk, **unchanged_input).update(
+        exif_timestamp=photo.exif_timestamp,
+        exif_timestamp_offset=photo.exif_timestamp_offset,
+        exif_timestamp_source=photo.exif_timestamp_source,
+    )
+    if not written:
+        photo.refresh_from_db(
+            fields=[
+                "timestamp",
+                "exif_timestamp",
+                "exif_timestamp_offset",
+                "exif_timestamp_source",
+            ]
+        )
 
 
 def reapply_date_rules(photo: Photo) -> bool:
@@ -142,7 +169,11 @@ def date_rule_outcomes(photo: Photo) -> list[RuleOutcome]:
 
     Raises ``MetadataFileMissingError`` when the file is not on disk and
     ``MetadataReadError`` when the exif service cannot read it."""
-    if photo.main_file is None or not os.path.isfile(photo.main_file.path):
+    if (
+        photo.main_file is None
+        or not os.path.isfile(photo.main_file.path)
+        or on_wrong_drive(photo.owner_id, photo.main_file.path)
+    ):
         raise MetadataFileMissingError("the file is not on disk")
     return datetime_rules.evaluate_rules(*_rule_inputs(photo))
 

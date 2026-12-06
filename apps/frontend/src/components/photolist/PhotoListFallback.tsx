@@ -25,6 +25,7 @@ export function PhotoListFallback({ isLoading, error, emptyStateConfig, isFirstT
       actionLabel={emptyStateConfig.actionLabel}
       actionLink={emptyStateConfig.actionLink}
       onAction={emptyStateConfig.onAction}
+      actionLoading={emptyStateConfig.actionLoading}
       progress={emptyStateConfig.progress}
       dropZone={emptyStateConfig.dropZone}
     />

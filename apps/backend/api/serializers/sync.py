@@ -24,7 +24,7 @@ class SyncQuery(serializers.Serializer[None]):
     cursor = serializers.CharField(
         required=False,
         allow_blank=True,
-        help_text="next_cursor of the previous page; none for a seed pull",
+        help_text="The stored resume_cursor; none for a seed pull",
     )
     page_size = ClampedIntegerField(
         default=DEFAULT_PAGE_SIZE,

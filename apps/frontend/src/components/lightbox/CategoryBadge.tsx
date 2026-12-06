@@ -125,37 +125,36 @@ export function CategoryBadge({ photoDetail, look = "badge" }: Props) {
   // back (null: no toast). Everything is bound to the photo's hash, so an
   // Undo clicked after the lightbox moved on still targets this photo.
   const apply = (next: CategoryState, undo: CategoryState | null) => {
-    setOptimistic(next);
+    setOptimistic(current => (undo === null && current && current.imageHash !== next.imageHash ? current : next));
     // A detected category goes back through the detectors ("auto"), which
     // also restores a photo they flagged as both; a user's earlier choice is
     // simply set again.
     const category = next.source === "auto" ? "auto" : next.category;
-    setCategory.mutate(
-      { image_hashes: [next.imageHash], category, notify: false },
-      {
-        onError: () => setOptimistic(null),
-        onSuccess: () => {
-          notification.hide(UNDO_NOTIFICATION_ID);
-          if (!undo) return;
-          // Long enough to reach the Undo button; the app default is 3 s.
-          notification.success(
-            <Group justify="space-between" wrap="nowrap">
-              <Text size="sm">{t(`lightbox.category.marked.${next.category}`)}</Text>
-              <Button
-                size="compact-sm"
-                variant="subtle"
-                onClick={() => {
-                  notification.hide(UNDO_NOTIFICATION_ID);
-                  apply(undo, null);
-                }}
-              >
-                {t("lightbox.category.undo")}
-              </Button>
-            </Group>,
-            { id: UNDO_NOTIFICATION_ID, autoClose: 10000, title: t("toasts.setcategorytitle") }
-          );
-        },
-      }
+    setCategory.mutateAsync({ image_hashes: [next.imageHash], category, notify: false }).then(
+      () => {
+        if (undo) offerUndo(next, undo);
+      },
+      () => setOptimistic(current => (current?.imageHash === next.imageHash ? null : current))
+    );
+  };
+
+  const offerUndo = (next: CategoryState, undo: CategoryState) => {
+    notification.hide(UNDO_NOTIFICATION_ID);
+    notification.success(
+      <Group justify="space-between" wrap="nowrap">
+        <Text size="sm">{t(`lightbox.category.marked.${next.category}`)}</Text>
+        <Button
+          size="compact-sm"
+          variant="subtle"
+          onClick={() => {
+            notification.hide(UNDO_NOTIFICATION_ID);
+            apply(undo, null);
+          }}
+        >
+          {t("lightbox.category.undo")}
+        </Button>
+      </Group>,
+      { id: UNDO_NOTIFICATION_ID, autoClose: 10000, title: t("toasts.setcategorytitle") }
     );
   };
 

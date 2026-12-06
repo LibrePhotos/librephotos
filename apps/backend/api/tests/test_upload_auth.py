@@ -110,7 +110,9 @@ class ChunkedUploadCompleteHeaderAuthTest(UploadAuthTestBase):
         response = self.post_complete(upload_id, **self.bearer())
         self.assertNotEqual(response.status_code, 403)
         self.assertEqual(response.status_code, 400)
-        self.assertIn("scan directory", json.loads(response.content)["detail"].lower())
+        self.assertIn(
+            "No folder with your photos", json.loads(response.content)["detail"]
+        )
 
     def test_cookie_still_works(self):
         upload_id = self._staged_upload_id()

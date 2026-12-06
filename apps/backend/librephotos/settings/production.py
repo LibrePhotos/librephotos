@@ -28,6 +28,7 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = protected_media_root(BASE_DATA)
 STATIC_ROOT = os.path.join(BASE_DIR, "static")
 DATA_ROOT = PHOTOS
+LIBRARY_ON_ANY_DRIVE = False
 
 # Serving an original file is nginx's job: the backend authorizes the request
 # and hands off with X-Accel-Redirect. nginx's workers run as uid/gid 101 in the
@@ -211,7 +212,7 @@ REMEMBER_ME_DAYS = env_int("REMEMBER_ME_DAYS", 30)
 AUTH_COOKIE_SECURE = env_flag("AUTH_COOKIE_SECURE", default=False)
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "django.contrib.admin.apps.SimpleAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -263,7 +264,7 @@ ONNX_INTRA_OP_THREADS = env_str("ONNX_INTRA_OP_THREADS", "")
 # (api.jobs.cleanup), so a long silent step does not need a higher value.
 STUCK_JOB_HOURS = max(1, env_int("STUCK_JOB_HOURS", 24))
 
-CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
+CONSTANCE_BACKEND = "api.runtime.site_settings_backend.SiteSettingsBackend"
 CONSTANCE_ADDITIONAL_FIELDS = {
     "map_api_provider": [
         "django.forms.fields.ChoiceField",
@@ -426,6 +427,12 @@ CONSTANCE_CONFIG = {
         " has: gentle, balanced, or fast until the first import is done.",
         "parallel_workers",
     ),
+    "LIBRARY_WATCH": (
+        False,
+        "New photos appear by themselves: LibrePhotos notices photos that are"
+        " added, changed or moved in the library folders.",
+        bool,
+    ),
     "AUTO_SCAN": (
         "off",
         "Scan every user's library for new and changed files automatically:"
@@ -541,6 +548,34 @@ CONSTANCE_CONFIG = {
         "Written by the first-time setup and the one-time question to admins,"
         " not a setting: whether an admin answered where error reports go (or"
         " chose Not now), so nobody is asked again.",
+        bool,
+    ),
+    "START_WITH_COMPUTER_ASKED": (
+        False,
+        "Written by the one-time question of the Windows and Mac apps, not a"
+        " setting: whether an admin answered if LibrePhotos opens by itself when"
+        " the computer starts, so nobody is asked again.",
+        bool,
+    ),
+    "FIRST_SETUP_STEP": (
+        "",
+        "Written by the first-time setup, not a setting: the step the first admin"
+        " continues with. Empty once it is finished, and on every installation"
+        " that was set up without it.",
+        str,
+    ),
+    "OTHER_DEVICES": (
+        False,
+        "Written by Phone and other devices in the Windows and Mac programs, not a"
+        " setting: whether other devices in the home network may connect. Docker"
+        " never reads it.",
+        bool,
+    ),
+    "ASK_EACH_TIME": (
+        False,
+        "Written by the first-time setup and the profile in the Windows and Mac"
+        " programs, not a setting: whether Windows or the Mac asks who it is when"
+        " an account without a password is opened. Docker never reads it.",
         bool,
     ),
     "MAP_API_PROVIDER": (
@@ -676,6 +711,10 @@ DEFAULT_THROTTLE_RATES: dict[str, str] = {
     # Sign-in (per address and username), sign-up, password reset confirm.
     "auth": env_str("AUTH_THROTTLE_RATE", "10/minute"),
     "token_refresh": env_str("TOKEN_REFRESH_THROTTLE_RATE", "60/minute"),
+    "current_password": env_str("CURRENT_PASSWORD_THROTTLE_RATE", "10/hour"),
+    "current_password_account": env_str(
+        "CURRENT_PASSWORD_ACCOUNT_THROTTLE_RATE", "30/hour"
+    ),
     # The public gallery's answers, per user or, without an account, per
     # address (#434).
     "public_gallery": env_str("PUBLIC_GALLERY_THROTTLE_RATE", "300/minute"),
@@ -684,7 +723,7 @@ DEFAULT_THROTTLE_RATES: dict[str, str] = {
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "api.accounts.authentication.PasswordCheckedJWTAuthentication",
         "api.accounts.authentication.ThrottledBasicAuthentication",
     ),
     # api.drf.openapi.AutoSchema: responses of model serializers list every field
@@ -772,19 +811,16 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "api.sharing.middleware.OneReadOfLibrarySharesMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Required by allauth (>=0.56): rebuilds request state for the account flow.
     "allauth.account.middleware.AccountMiddleware",
 ]
 
-# allauth adds its authentication backend alongside the default ModelBackend so
-# that regular username/password login keeps working (hybrid login — the
-# maintainer's call on #401). ModelBackend stays first so password auth is
-# unaffected.
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
-    "allauth.account.auth_backends.AuthenticationBackend",
+    "api.accounts.sign_in_backend.AnyCaseUsernameBackend",
 ]
 
 TEMPLATES = [

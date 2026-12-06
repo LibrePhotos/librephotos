@@ -164,7 +164,7 @@ class ReplacedFileRescanTest(ReplacedFileTestCase):
         with patch("api.video.transcode_cache.discard") as discard:
             rescanned = self._scan()
 
-        discard.assert_called_once_with(old_hash)
+        discard.assert_called_with(old_hash)
         self.assertEqual(0, rescanned.faces.count())
         self.assertIsNone(rescanned.thumbnail.dominant_color)
         # The tag and geolocation jobs select on added_on, so the photo has

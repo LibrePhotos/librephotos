@@ -42,6 +42,10 @@
   --toast-accent: light-dark(var(--mantine-color-green-7), var(--mantine-color-green-4));
 }
 
+.info {
+  --toast-accent: var(--mantine-color-dimmed);
+}
+
 .warning {
   --toast-accent: light-dark(var(--mantine-color-orange-7), var(--mantine-color-orange-4));
 }

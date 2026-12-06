@@ -7,7 +7,6 @@ see, so those are admin routes under ``/api/manage/user/<id>/``, like the
 scan directory itself.
 """
 
-from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound
@@ -21,7 +20,11 @@ from api.drf.request_user import request_user
 from api.jobs.start import start_job
 from api.models import LibraryFolder, LongRunningJob, User
 from api.photos.excluded_folders import library_subfolders, set_excluded_folders
-from api.photos.library_folders import add_library_folder, library_folder_entries
+from api.photos.library_folders import (
+    add_library_folder,
+    library_folder_entries,
+    remove_library_folder,
+)
 from api.photos.outside_library import (
     photos_outside_library,
     trash_photos_outside_library_job,
@@ -93,8 +96,7 @@ class ManageLibraryFoldersView(APIView):
     ) -> Response:
         body = parse_body(request, AddLibraryFolderRequest)
         owner = _managed_user(user_id)
-        with transaction.atomic():
-            add_library_folder(owner, body["path"])
+        add_library_folder(owner, body["path"])
         return Response(_folders(owner), status=status.HTTP_201_CREATED)
 
 
@@ -118,7 +120,7 @@ class ManageLibraryFolderView(APIView):
         folder = LibraryFolder.objects.owned_by(owner).filter(pk=folder_id).first()
         if folder is None:
             raise NotFound("No such library folder.")
-        folder.delete()
+        remove_library_folder(folder)
         return _listing(owner)
 
 

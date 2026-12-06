@@ -8,6 +8,6 @@ export function makeAddLibraryFolderSchema(t: TFunction, isPathValid: boolean) {
       .string()
       .trim()
       .min(1, { error: t("libraryfolders.pathrequired") })
-      .refine(() => isPathValid, { error: t("modalscandirectoryedit.pathdoesnotexist") }),
+      .refine(() => isPathValid, { error: t("directorypicker.unusable") }),
   });
 }

@@ -94,6 +94,9 @@ class RenamePhotosResponse(serializers.Serializer[None]):
     failed = serializers.IntegerField(
         help_text="Photos whose files could not be renamed; they keep their names"
     )
+    busy = serializers.IntegerField(
+        help_text="Photos whose file was being written; they are renamed in a job once it is done"
+    )
 
 
 class RenamePhotosStartedResponse(serializers.Serializer[None]):

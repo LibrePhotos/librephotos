@@ -31,14 +31,14 @@ export function MinFaceSizeField({ value, onChange }: Props) {
           percent: formatPercent(value, locale, 0),
           pixels: Math.round(value * EXAMPLE_HEIGHT),
         })
-      : t("settings.min_face_size_off_caption");
+      : t("usersettings.recognition.smallfacesoff");
 
   return (
     <Flex direction={{ base: "column", sm: "row" }} gap="md" align="flex-start">
       <Stack gap="xs" flex={1}>
         <Radio.Group
-          label={t("settings.min_face_size")}
-          description={t("settings.min_face_size_help")}
+          label={t("usersettings.recognition.smallfaces")}
+          description={t("usersettings.recognition.smallfaceshint")}
           // Off is 0, a real choice here: not choiceOf, which reads 0 as unset.
           value={value.toString()}
           onChange={choice => onChange(parseFloat(choice) || 0)}

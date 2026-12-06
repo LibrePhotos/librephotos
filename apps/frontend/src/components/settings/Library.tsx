@@ -11,16 +11,16 @@ import { useGetSettingsQuery } from "../../api_client/settings/hooks";
 import { useFetchCountStatsQuery } from "../../api_client/stats/hooks";
 import { COUNT_STATS_DEFAULTS } from "../../api_client/stats/types";
 import { serverAddress } from "../../api_client/urls";
-import { useFetchUserListQuery } from "../../api_client/user/hooks";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
 import { useJobQueue } from "../../hooks/useJobQueue";
 import { notification } from "../../service/notifications";
 import { PageLoader } from "../common/PageLoader";
 import { CountStats } from "../CountStats";
 import { LibraryFoldersCard } from "../libraryfolders/LibraryFoldersCard";
-import { ModalUserEdit } from "../modals/ModalUserEdit";
 import { PageHeader } from "../PageHeader";
+import { useLibraryWatch } from "../preparation/useLibraryWatch";
 import { SettingsPageFrame } from "../SettingsPageFrame";
+import { PhotoFolderModal } from "../setup/PhotoFolderModal";
 import { JobQueueBusyNotice } from "./JobQueueBusyNotice";
 import classes from "./Library.module.css";
 import { LibraryActions } from "./LibraryActions";
@@ -38,7 +38,6 @@ export function Library() {
     useDisclosure(false);
   const { data: userSelfDetails } = useCurrentUserSelfDetailsQuery();
   const { data: auth } = useAccessToken();
-  const { data: userList } = useFetchUserListQuery();
   const draft = useUserSettingsDraft(userSelfDetails);
   const queue = useJobQueue();
   const { t } = useTranslation();
@@ -58,6 +57,7 @@ export function Library() {
   const { data: countStats = COUNT_STATS_DEFAULTS } = useFetchCountStatsQuery();
   const scanPhotos = useScanPhotosMutation();
   const rescanPhotos = useRescanPhotosMutation();
+  const watch = useLibraryWatch();
 
   const isAdmin = !!auth?.access?.is_admin;
   // Without a scan directory an admin can still set one up from the Scan button; anyone else has
@@ -124,6 +124,7 @@ export function Library() {
             <ScanLibraryRow
               busyReason={busyReason}
               scanBlocked={scanBlocked}
+              watch={watch}
               onScan={() => guardScan(() => scanPhotos.mutate())}
               onRescan={() => guardScan(() => rescanPhotos.mutate())}
             />
@@ -149,15 +150,7 @@ export function Library() {
           </Stack>
         </SettingsCard>
 
-        <ModalUserEdit
-          onRequestClose={() => closeScanDirectorySetup()}
-          userToEdit={userSelfDetails}
-          isOpen={scanDirectorySetupOpen}
-          updateAndScan
-          userList={userList ?? []}
-          createNew={false}
-          firstTimeSetup
-        />
+        <PhotoFolderModal opened={scanDirectorySetupOpen} onClose={closeScanDirectorySetup} />
 
         {/* A refused save (an unsafe Nextcloud address, for example) keeps the edits and the prompt. */}
         <SaveChangesDialog

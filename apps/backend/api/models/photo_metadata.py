@@ -11,6 +11,7 @@ the one write path for all of them and records each change as a
 
 from __future__ import annotations
 
+import copy
 import logging
 import math
 import numbers
@@ -20,7 +21,7 @@ from collections.abc import Collection, Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db import models
+from django.db import models, transaction
 from django.db.models import QuerySet
 
 from api.models.photo_license import LICENSE_MAX_LENGTH, PhotoLicense, license_of
@@ -36,6 +37,14 @@ logger = logging.getLogger(__name__)
 # from the file, so a rescan can tell "already imported" (and possibly edited
 # or cleared by the user since) from "the file has a new description".
 IMPORTED_DESCRIPTION_KEY = "imported_description"
+_FILE_PHOTO_COLUMNS = (
+    "size",
+    "video_length",
+    "exif_timestamp_subsec",
+    "image_sequence_number",
+    "projection_type",
+    "last_modified",
+)
 
 
 def _assign_nonzero_number(target: object, field: str, value: object) -> None:
@@ -48,12 +57,12 @@ def _assign_number(target: object, field: str, value: object) -> None:
         setattr(target, field, value)
 
 
-_INTEGER_COLUMN = range(-(2**31), 2**31)
+INTEGER_COLUMN = range(-(2**31), 2**31)
 
 
 def _fits_integer_column(value: object) -> bool:
     return isinstance(value, int | float) and (
-        _INTEGER_COLUMN.start <= value < _INTEGER_COLUMN.stop
+        INTEGER_COLUMN.start <= value < INTEGER_COLUMN.stop
     )
 
 
@@ -590,6 +599,7 @@ class PhotoMetadata(models.Model):
         photo: Photo,
         values: Mapping[str, object],
         commit: bool = True,
+        import_keywords: bool = True,
     ) -> PhotoMetadata:
         """Update ``photo`` and its PhotoMetadata from the values read from its
         file (``api.metadata.photo_reader.read_file_values``).
@@ -607,10 +617,14 @@ class PhotoMetadata(models.Model):
             photo=photo, defaults={"source": cls.Source.EMBEDDED}
         )
         known_keywords = metadata.keywords
+        loaded = metadata.column_values()
         cls._apply_to_photo(photo, values)
-        cls._apply_file_rating(photo, metadata, file_rating_of(values))
+        last_file_rating = metadata.file_rating
+        took_rating = cls._apply_file_rating(photo, metadata, file_rating_of(values))
         if commit:
-            photo.save()
+            photo.save(update_fields=_FILE_PHOTO_COLUMNS)
+            if took_rating and not cls._save_file_rating(photo):
+                metadata.file_rating = last_file_rating
 
         # The scan renders the thumbnails first: their aspect ratio is the
         # photo as shown. Read from the row, which the renderer saved.
@@ -624,12 +638,14 @@ class PhotoMetadata(models.Model):
             metadata, values, photo.local_orientation, shown_aspect_ratio
         )
 
+        if not import_keywords:
+            metadata.keywords = known_keywords
         if commit:
-            metadata.save()
-            # "Import tags from EXIF": the keywords read above also become Tag rows.
-            link_tags_from_keywords(
-                photo, keywords_to_import(metadata.keywords, known_keywords)
-            )
+            metadata.save_changed_columns(loaded)
+            if import_keywords:
+                link_tags_from_keywords(
+                    photo, keywords_to_import(metadata.keywords, known_keywords)
+                )
             cls._import_description_to_caption(photo, description_of(values))
 
         return metadata
@@ -660,7 +676,7 @@ class PhotoMetadata(models.Model):
     @staticmethod
     def _apply_file_rating(
         photo: Photo, metadata: PhotoMetadata, rating: int | None
-    ) -> None:
+    ) -> bool:
         """Take the file's ``rating`` when it changed since the last read.
 
         ``file_rating`` is the rating the file had at the last read: while the
@@ -670,8 +686,8 @@ class PhotoMetadata(models.Model):
         user edited the rating after the latest restore from file. A file
         without a rating changes nothing.
         """
-        if rating is None:
-            return
+        if rating is None or photo.rating_edits_written != photo.rating_edits:
+            return False
         if metadata.file_rating is None:
             changed = not _fields_edited_by_user(metadata, [_RATING_EDIT])
         else:
@@ -679,6 +695,37 @@ class PhotoMetadata(models.Model):
         if changed:
             photo.rating = rating
         metadata.file_rating = rating
+        return changed
+
+    def column_values(self) -> dict[str, object]:
+        return {
+            field.name: copy.deepcopy(getattr(self, field.attname))
+            for field in self._meta.concrete_fields
+            if not field.primary_key
+        }
+
+    def save_changed_columns(self, loaded: Mapping[str, object]) -> None:
+        current = self.column_values()
+        changed = [name for name, value in loaded.items() if current[name] != value]
+        if changed:
+            self.save(update_fields=[*changed, "updated_at"])
+
+    @staticmethod
+    def _save_file_rating(photo: Photo) -> bool:
+        written = (
+            type(photo)
+            .objects.filter(
+                pk=photo.pk,
+                rating_edits=photo.rating_edits,
+                rating_edits_written=photo.rating_edits,
+            )
+            .update(rating=photo.rating)
+        )
+        if not written:
+            photo.refresh_from_db(
+                fields=["rating", "rating_edits", "rating_edits_written"]
+            )
+        return bool(written)
 
     @staticmethod
     def _apply_to_metadata(
@@ -825,28 +872,29 @@ class PhotoMetadata(models.Model):
 
         from api.models.photo_caption import PhotoCaption
 
-        caption_instance, _ = PhotoCaption.objects.get_or_create(photo=photo)
-        captions = caption_instance.captions_json or {}
-        previously_imported = captions.get(IMPORTED_DESCRIPTION_KEY)
-        if description == previously_imported:
-            return
-
-        current = captions.get("user_caption") or ""
-        caption_instance.captions_json = {
-            **captions,
-            IMPORTED_DESCRIPTION_KEY: description,
-        }
-        if current.strip() and current != previously_imported:
-            caption_instance.save(update_fields=["captions_json"])
-            return
-
-        try:
-            caption_instance.apply_user_caption(description, commit=True)
-        except Exception:
-            logger.exception(
-                "could not import the description of photo %s as its caption",
-                photo.image_hash,
+        with transaction.atomic():
+            caption_instance, _ = (
+                PhotoCaption.objects.select_for_update().get_or_create(photo=photo)
             )
+            captions = caption_instance.captions_json or {}
+            previously_imported = captions.get(IMPORTED_DESCRIPTION_KEY)
+            if description == previously_imported:
+                return
+
+            current = captions.get("user_caption") or ""
+            imported = {IMPORTED_DESCRIPTION_KEY: description}
+            if current.strip() and current != previously_imported:
+                caption_instance.set_captions(imported, reindex=False)
+                return
+
+            try:
+                with transaction.atomic():
+                    caption_instance.apply_user_caption(description, also=imported)
+            except Exception:
+                logger.exception(
+                    "could not import the description of photo %s as its caption",
+                    photo.image_hash,
+                )
 
 
 def _fields_edited_by_user(metadata: PhotoMetadata, fields: Iterable[str]) -> set[str]:

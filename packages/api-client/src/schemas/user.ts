@@ -87,6 +87,7 @@ export const User = z.object({
   skip_raw_files: z.boolean().optional(),
   stack_raw_jpeg: z.boolean().optional(),
   password: z.string().optional(),
+  has_password: z.boolean().optional(),
   is_superuser: z.boolean().optional(),
   public_sharing: z.boolean(),
   // Unused since #2196 (see confidence_person).
@@ -137,6 +138,31 @@ export const User = z.object({
   rewind_seen_year: z.number().optional(),
 });
 export type User = z.infer<typeof User>;
+
+export const UserSettingDefaults = User.pick({
+  confidence: true,
+  semantic_search_topk: true,
+  favorite_min_rating: true,
+  rating_mode: true,
+  save_metadata_to_disk: true,
+  default_timezone: true,
+  default_license: true,
+  default_creator: true,
+  default_copyright: true,
+  datetime_rules: true,
+  burst_detection_rules: true,
+  duplicate_sensitivity: true,
+  duplicate_clear_existing: true,
+  transcode_videos: true,
+  min_face_size: true,
+  min_cluster_size: true,
+  min_samples: true,
+  cluster_selection_epsilon: true,
+  save_face_tags_to_disk: true,
+  llm_settings: true,
+  public_sharing_defaults: true,
+});
+export type UserSettingDefaults = z.infer<typeof UserSettingDefaults>;
 
 export const UserList = User.array();
 export type UserList = z.infer<typeof UserList>;

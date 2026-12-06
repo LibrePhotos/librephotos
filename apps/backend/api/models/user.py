@@ -249,6 +249,8 @@ class User(AbstractUser):
     # as a "shared_user" row.
     last_modified = models.DateTimeField(auto_now=True, db_index=True)
 
+    email_trusted = models.BooleanField(default=False)
+
     def upload_root(self) -> str:
         """Folder that web uploads go to, one subfolder per uploading device."""
         if self.upload_directory:

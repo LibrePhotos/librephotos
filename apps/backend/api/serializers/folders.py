@@ -3,6 +3,7 @@
 
 from rest_framework import serializers
 
+from api.photos.allowed_folders import FOLDER_KINDS
 from api.serializers.fields import declare_fields
 from api.serializers.photos import PhotoHashListSerializer
 
@@ -16,13 +17,29 @@ class FolderPathQuery(serializers.Serializer[None]):
     )
 
 
-class DirTreeSerializer(serializers.Serializer[None]):
-    """A folder of a directory tree (``api.serving.directory_tree.PathNode``):
-    ``GET /api/dirtree/`` (two levels below the path) and
-    ``GET /api/nextcloud/listdir/`` (one level, without children)."""
+class DirTreeQuery(serializers.Serializer[None]):
+    path = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        trim_whitespace=False,
+        help_text="The folder to list; without it, the top of the tree",
+    )
+    open = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        trim_whitespace=False,
+        help_text="Without a path: also list the folders on the way down to this one",
+    )
 
+
+class DirTreeSerializer(serializers.Serializer[None]):
     title = serializers.CharField(allow_blank=True, help_text="The folder's name")
     absolute_path = serializers.CharField()
+    kind = serializers.ChoiceField(
+        choices=FOLDER_KINDS,
+        required=False,
+        help_text="What a folder at the top of the tree is; missing below it",
+    )
 
 
 declare_fields(
@@ -79,7 +96,7 @@ class CreateFolderRequest(serializers.Serializer[None]):
 
     parent_path = serializers.CharField(
         trim_whitespace=False,
-        help_text="Absolute path of an existing folder inside the data root",
+        help_text="Absolute path of an existing folder the folder tree may list",
     )
     name = serializers.CharField(
         trim_whitespace=False,

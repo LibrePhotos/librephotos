@@ -22,7 +22,7 @@ from api.thumbnails import render
 STEPS: dict[str, tuple[Any, str]] = {
     "thumbnails": (render, "regenerate_thumbnails"),
     "colour": (render, "refresh_dominant_color"),
-    "face boxes": (renditions, "place_face_boxes"),
+    "face boxes": (renditions, "place_on_new_thumbnail"),
     "touch": (renditions, "_touch"),
 }
 DIRECTORIES = (files.EDITS_DIR, "thumbnails_big", "square_thumbnails")

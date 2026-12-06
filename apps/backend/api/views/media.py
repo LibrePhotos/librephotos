@@ -20,7 +20,7 @@ from django.http import (
     HttpResponseForbidden,
     StreamingHttpResponse,
 )
-from django.utils.encoding import iri_to_uri
+from django.utils.http import content_disposition_header
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
@@ -41,6 +41,7 @@ from api.models.album_user_share import AlbumUserShare
 from api.models.photo import HEAVY_PHOTO_COLUMNS
 from api.models.thumbnail import ANIMATED_THUMBNAIL_DIRS, LEGACY_SQUARE_DIR
 from api.models.user import User
+from api.photos.right_drive import drive_problem, drive_problem_text
 from api.photos.zip_downloads import zip_file_name
 from api.runtime import binaries
 from api.serializers.media import MediaQuery
@@ -111,6 +112,15 @@ def _original_path(photo: Photo) -> str:
     """
     assert photo.main_file is not None
     return photo.main_file.path
+
+
+def _original_url(photo: Photo) -> str:
+    path = _original_path(photo)
+    if path.startswith("/nextcloud_media/"):
+        path = "/nextcloud_original" + path[21:]
+    elif path.startswith(settings.PHOTOS):
+        path = "/original" + path[len(settings.PHOTOS) :]
+    return quote(path)
 
 
 def _stored_name(field: FieldFile) -> str:
@@ -369,6 +379,20 @@ MEDIA_FILE_RESPONSES = {
 }
 
 
+def _drive_away_response(photo: Photo) -> HttpResponse | None:
+    problem = drive_problem(photo)
+    if problem is None:
+        return None
+    response = HttpResponse(
+        drive_problem_text(problem, "file"),
+        content_type="text/plain; charset=utf-8",
+        status=status.HTTP_404_NOT_FOUND,
+    )
+    response["X-Media-Error"] = problem
+    response["Cache-Control"] = "no-store"
+    return response
+
+
 class MediaServingView(APIView):
     """Response builders for ``/media/`` and for the public photo-link route.
 
@@ -402,7 +426,7 @@ class MediaServingView(APIView):
 
     def _protected_media_url(self, path: str, fname: str) -> str:
         path = path.lstrip("/")
-        return f"/protected_media/{path}/{fname}"
+        return quote(f"/protected_media/{path}/{fname}")
 
     def _file_content_type(self, file_path: str) -> str:
         try:
@@ -475,6 +499,13 @@ class MediaServingView(APIView):
         except Exception:
             return HttpResponse(status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+    def _serve_original_file(
+        self, photo: Photo, content_type: str | None = None
+    ) -> HttpResponseBase:
+        return _drive_away_response(photo) or self._serve_file_direct(
+            _original_path(photo), content_type
+        )
+
     def _transcoded_video_response(
         self, photo: Photo, use_proxy: bool
     ) -> HttpResponseBase:
@@ -506,6 +537,10 @@ class MediaServingView(APIView):
                 )
                 return response
             return self._serve_file_direct(cached, "video/mp4")
+
+        drive_away = _drive_away_response(photo)
+        if drive_away is not None:
+            return drive_away
 
         # The lightbox sends a HEAD to learn why a video failed, and only the
         # status matters to it. Django answers HEAD by running the GET and
@@ -635,7 +670,7 @@ class MediaServingView(APIView):
             if "jpg" in ext:
                 response["Content-Type"] = "image/jpg"
                 big = self._thumbnail_field_for(photo, "thumbnails_big")
-                response["X-Accel-Redirect"] = (big or thumb).path
+                response["X-Accel-Redirect"] = quote((big or thumb).path)
             if "webp" in ext:
                 response["Content-Type"] = "image/webp"
                 response["X-Accel-Redirect"] = self._protected_media_url(
@@ -659,9 +694,7 @@ class MediaServingView(APIView):
                 return self._transcoded_video_response(photo, use_proxy=True)
             response = HttpResponse()
             response["Content-Type"] = mime_type(_original_path(photo))
-            response["X-Accel-Redirect"] = iri_to_uri(
-                _original_path(photo).replace(settings.DATA_ROOT, "/original")
-            )
+            response["X-Accel-Redirect"] = _original_url(photo)
             return response
 
         response = HttpResponse()
@@ -747,7 +780,7 @@ class MediaServingView(APIView):
         if photo.video:
             if transcode_videos:
                 return self._transcoded_video_response(photo, use_proxy=False)
-            return self._serve_file_direct(_original_path(photo))
+            return self._serve_original_file(photo)
 
         file_path = self._safe_media_join(path, fname)
         if file_path is None:
@@ -765,6 +798,14 @@ class MediaServingView(APIView):
         )
         return response
 
+    def _asks_for_original(self, photo: Photo) -> bool:
+        requester = self._requester(self.request)
+        return (
+            requester is not None
+            and requester.id == photo.owner_id
+            and parse_query(self.request, MediaQuery)["original"]
+        )
+
     def _edited_response(
         self, photo: Photo, use_proxy: bool
     ) -> HttpResponseBase | None:
@@ -777,12 +818,7 @@ class MediaServingView(APIView):
         the save's render (``api.editing.renditions.edited_picture``). A
         photo whose recipe changes nothing has nothing to hide: None.
         """
-        requester = self._requester(self.request)
-        if (
-            requester is not None
-            and requester.id == photo.owner_id
-            and parse_query(self.request, MediaQuery)["original"]
-        ):
+        if self._asks_for_original(photo):
             return None
         try:
             picture = edited_picture(photo)
@@ -803,34 +839,26 @@ class MediaServingView(APIView):
 
         An edited photo's edited picture (``_edited_response``); the untouched
         original otherwise.
-        Videos go through ffmpeg first when the requester enabled "Always
-        transcode videos", exactly like the thumbnail/video paths do.
         """
-        if photo.video and transcode_videos:
+        if photo.video and transcode_videos and not self._asks_for_original(photo):
             return self._transcoded_video_response(photo, use_proxy=use_proxy)
         edited = self._edited_response(photo, use_proxy)
         if edited is not None:
             return edited
+        if photo.main_file is None:
+            return HttpResponse(status=status.HTTP_404_NOT_FOUND)
         content_type = self._original_content_type(photo)
 
         if use_proxy:
             response = HttpResponse()
             response["Content-Type"] = content_type
-            if _original_path(photo).startswith("/nextcloud_media/"):
-                internal_path = "/nextcloud_original" + _original_path(photo)[21:]
-            elif _original_path(photo).startswith(settings.PHOTOS):
-                internal_path = (
-                    "/original" + _original_path(photo)[len(settings.PHOTOS) :]
-                )
-            else:
-                internal_path = quote(_original_path(photo))
-            if inline:
-                response["Content-Disposition"] = 'inline; filename="{}"'.format(
-                    _original_path(photo).split("/")[-1]
-                )
-            response["X-Accel-Redirect"] = iri_to_uri(internal_path)
+            name = _original_path(photo).split("/")[-1]
+            disposition = content_disposition_header(False, name)
+            if inline and disposition is not None:
+                response["Content-Disposition"] = disposition
+            response["X-Accel-Redirect"] = _original_url(photo)
             return response
-        return self._serve_file_direct(_original_path(photo), content_type)
+        return self._serve_original_file(photo, content_type)
 
     def _in_public_album(self, photo: Photo) -> bool:
         """Whether an active public link of one of its owner's albums vouches.
@@ -1044,7 +1072,9 @@ class MediaServingView(APIView):
             response["Retry-After"] = "30"
             return response
         if copy is None:
-            return HttpResponse(status=status.HTTP_404_NOT_FOUND)
+            return _drive_away_response(photo) or HttpResponse(
+                status=status.HTTP_404_NOT_FOUND
+            )
         content_type = (
             self._file_content_type(original) if photo.video else "image/jpeg"
         )
@@ -1221,15 +1251,14 @@ class MediaServingView(APIView):
         photo = self._lookup_photo(fname, user, allow_uuid=True)
         if photo is None:
             return self._refuse(user)
+        grant = self._library_grant(photo, user)
+        if grant is not None and not grant.originals:
+            return self._refuse(user)
         if not self._may_access(photo, user, original=True):
             # A public page's visitor: only with every switch on.
             public = self._public_grant(photo)
             if public is None or not public.originals:
                 return self._refuse(user)
-        # A motion photo's video comes out of the original file (#2731).
-        grant = self._library_grant(photo, user)
-        if grant is not None and not grant.originals:
-            return self._refuse(user)
         main_file = photo.main_file
         embedded_media_file = (
             main_file.embedded_media.first() if main_file is not None else None

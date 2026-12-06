@@ -232,7 +232,7 @@ describe("ModalTagEdit", () => {
 
   it("sends the select-all payload instead of a photo list, with the unchecked photos excluded", async () => {
     const modal = await renderModal({
-      selection: { kind: "all", query: { person: 3 }, excluded: selection, total: 150000 },
+      selection: { kind: "all", query: { person: 3 }, excluded: selection, leftOut: selection.length, total: 150000 },
     });
     await modal.type("beach,");
     await modal.submit();

@@ -11,7 +11,6 @@ from unittest import mock
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from api.accounts.deletion import _turn_off_public_links
 from api.models.photo_share import PhotoShare
 from api.models.user import get_default_public_sharing_settings
 from api.tests.utils import (
@@ -537,7 +536,7 @@ class PhotoShareExpiryTest(PhotoShareTestBase):
     def test_deleting_the_account_drops_the_expiry_with_the_link(self):
         self.share_at(FUTURE.isoformat())
 
-        _turn_off_public_links(self.owner)
+        self.owner.delete()
 
         share = PhotoShare.objects.get(photo=self.photo)
         self.assertEqual(

@@ -66,6 +66,10 @@ export function getAuthCookie(name: "access" | "refresh"): string | undefined {
   return readCookie(name);
 }
 
+export function hasLiveSession(): boolean {
+  return !!getAuthCookie("refresh");
+}
+
 /**
  * When a "Remember me" sign-in ends: the `remember_until` claim (seconds since
  * the epoch) the backend writes into the refresh token and into every access

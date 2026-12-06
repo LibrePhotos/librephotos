@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable
+from functools import partial
 from typing import Any
 
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Count, QuerySet
 from django.db.models.signals import m2m_changed
-from django.utils import timezone
 
 from api.models.photo import Photo
 from api.models.scopes import SharedOwnedQuerySet
@@ -123,7 +123,17 @@ def refresh_album_thing_photo_counts(album_ids: Collection[int]) -> int:
     """
     if not album_ids:
         return 0
+    with transaction.atomic():
+        _lock_albums(album_ids)
+        return _recount(album_ids)
 
+
+def _lock_albums(album_ids: Collection[int]) -> None:
+    albums = AlbumThing.objects.select_for_update(no_key=True)
+    list(albums.filter(pk__in=album_ids).order_by("pk").values_list("pk", flat=True))
+
+
+def _recount(album_ids: Collection[int]) -> int:
     grouped = (
         AlbumThing.photos.through.objects.filter(
             albumthing_id__in=album_ids,
@@ -137,13 +147,9 @@ def refresh_album_thing_photo_counts(album_ids: Collection[int]) -> int:
     )
     counts = {row["albumthing_id"]: row["total"] for row in grouped}
     albums = list(AlbumThing.objects.filter(pk__in=album_ids).only("pk"))
-    # bulk_update skips auto_now; the mobile sync mirrors photo_count by
-    # last_modified, so it is bumped by hand.
-    now = timezone.now()
     for album in albums:
         album.photo_count = counts.get(album.pk, 0)
-        album.last_modified = now
-    AlbumThing.objects.bulk_update(albums, ["photo_count", "last_modified"])
+    AlbumThing.objects.bulk_update(albums, ["photo_count"])
     return len(albums)
 
 
@@ -160,6 +166,11 @@ def set_photo_album_things(
     among them, ~0.6 s per photo on a 50k library (the Rust experiment batched
     the same writes).
     """
+    with transaction.atomic():
+        _set_memberships(photo, titles, thing_type)
+
+
+def _set_memberships(photo: Photo, titles: Iterable[str], thing_type: str) -> None:
     through = AlbumThing.photos.through
     owner_id = photo.owner_id
     titles = list(dict.fromkeys(titles))
@@ -181,7 +192,7 @@ def set_photo_album_things(
         AlbumThing.objects.bulk_create(
             [
                 AlbumThing(title=title, owner_id=owner_id, thing_type=thing_type)
-                for title in missing
+                for title in sorted(missing)
             ],
             ignore_conflicts=True,
         )
@@ -206,6 +217,10 @@ def set_photo_album_things(
     # each of them: count, last_modified, and covers for those short of four.
     touched = current | wanted
     refresh_album_thing_photo_counts(list(touched))
+    transaction.on_commit(partial(_fill_covers, touched), robust=True)
+
+
+def _fill_covers(touched: Collection[int]) -> None:
     covers_grouped = (
         AlbumThing.cover_photos.through.objects.filter(albumthing_id__in=touched)
         .values("albumthing_id")

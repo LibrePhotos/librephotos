@@ -145,7 +145,7 @@ class TagsStoreTheEmbeddingTest(TestCase):
     def _tag(self, body):
         with patch("api.search.semantic.sidecars.post") as post:
             post.return_value = _reply(body)
-            generate_photo_tags(self.caption, commit=True)
+            generate_photo_tags(self.caption)
         return post
 
     def test_one_run_gives_the_tags_and_the_search_embedding(self):
@@ -173,7 +173,7 @@ class TagsStoreTheEmbeddingTest(TestCase):
     def _tag_again(self, body, force):
         with patch("api.search.semantic.sidecars.post") as post:
             post.return_value = _reply(body)
-            generate_photo_tags(self.caption, commit=True, force=force)
+            generate_photo_tags(self.caption, force=force)
         return post
 
     def _things(self):
@@ -228,7 +228,7 @@ class TagsStoreTheEmbeddingTest(TestCase):
     @override_settings(FEATURE_SCENE_CLASSIFICATION=False)
     def test_tagging_off_tags_nothing(self):
         with patch("api.search.semantic.sidecars.post") as post:
-            generate_photo_tags(self.caption, commit=True)
+            generate_photo_tags(self.caption)
         post.assert_not_called()
 
 

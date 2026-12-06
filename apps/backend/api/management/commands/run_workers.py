@@ -1,3 +1,4 @@
+import threading
 from typing import Any
 
 from django.conf import settings
@@ -11,8 +12,15 @@ from api.runtime.sidecar_scaler import ReplicaScaler
 from api.runtime.supervisor import check_services
 
 
+def watch_folders(stopping: threading.Event) -> None:
+    from api.directory_watcher import folder_watch
+
+    folder_watch.run(stopping)
+
+
 class Command(BaseCommand):
     help = "Run the background workers, the task scheduler and the lease reaper."
+    requires_system_checks = ()
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--workers", type=int, default=None)
@@ -33,6 +41,7 @@ class Command(BaseCommand):
                 sizer=parallel.Sizer(workers),
                 every_minute=parallel.FastFirstImport(),
                 watchdog=check_services,
+                folder_watch=watch_folders,
                 scaler=ReplicaScaler(
                     target=parallel.face_replica_target,
                     demand=parallel.heavy_demand,

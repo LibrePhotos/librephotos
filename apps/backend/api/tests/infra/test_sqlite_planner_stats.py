@@ -15,6 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from api.directory_watcher import processing_jobs
 from api.directory_watcher import utils as job_utils
 from api.models import Face, LongRunningJob, Person, Photo, Thumbnail, User
+from api.models.person import recount_people
 from api.runtime import planner_stats
 from api.tests.utils import create_test_job, create_test_user
 
@@ -112,7 +113,7 @@ def face_count_plan(person: Person) -> list[str]:
 
     with connection.execute_wrapper(capture), mock.patch.object(Person, "save"):
         try:
-            person._calculate_face_count()
+            recount_people([person.pk])
         except _CapturedError:
             pass
     sql, params = captured[0]

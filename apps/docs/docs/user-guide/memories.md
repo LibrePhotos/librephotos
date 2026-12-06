@@ -12,18 +12,18 @@ Open it with **See all** on the row of memories above the timeline, from **Memor
 
 ---
 
-## What you see
+## What you see {#what-you-see}
 
 The page shows one tile per earlier year that has photos near today's date, nearest year first. Each tile carries:
 
-- A **cover photo** — a favourite from that day if there is one, otherwise the earliest still photo. Videos are never used as covers. ("Favourite" here means the rating threshold set by **Minimum image rating to interpret as favorite** in [Settings](./settings/index.md).)
+- A **cover photo** — a favourite from that day if there is one, otherwise the earliest still photo. Videos are never used as covers. ("Favourite" here means the rating threshold set by **Stars that make a favorite** in [Settings](./settings/index.md).)
 - **How long ago** it was — "1 year ago", "4 years ago".
 - **The exact day** and, when reverse geocoding has filled it in, **where you were** — for example *Jul 14, 2022 · Lisbon*.
 - **How many photos** that memory holds.
 
 Clicking a tile plays that year as a slideshow. **Play all** at the top plays every year in a row, oldest year first, in the order the photos were taken.
 
-### Tiles and Gallery
+### Tiles and Gallery {#tiles-and-gallery}
 
 The header has a **Tiles / Gallery** switch:
 
@@ -38,7 +38,7 @@ A memory returns at most 200 photos per year. If a day of yours is bigger than t
 
 ---
 
-## How memories are chosen
+## How memories are chosen {#how-memories-are-chosen}
 
 A memory is built from the days your timeline already groups photos under, so a memory always covers exactly the days the timeline shows.
 
@@ -46,9 +46,9 @@ A memory is built from the days your timeline already groups photos under, so a 
 - **The month fallback.** If no year has anything in that window, the page widens to whole months instead and shows "August 2019"-style tiles. Better a memory of the right month than an empty page.
 - **This year is excluded.** Photos from this year's anniversary are still near the top of your timeline, so they are not a memory yet.
 - **29 February** falls back to the 28th in years that do not have one.
-- **Your day, not the server's.** The anniversary is taken from your own timezone (**Settings → Metadata options → Default timezone**), so memories roll over at your midnight rather than the server's.
+- **Your day, not the server's.** The anniversary is taken from your own timezone (**Settings → Photos → Advanced → Time zone**), so memories roll over at your midnight rather than the server's.
 
-### What is left out
+### What is left out {#what-is-left-out}
 
 Memories draw from the same photos your timeline shows — your own photos, not hidden, not [archived](./viewing-photos.md#archive), not in the trash, and only the primary photo of a [stack](./stacks-and-file-variants.md) so a RAW/JPEG pair is not shown twice. On top of that, photos detected as **screenshots** and **documents** are skipped: a screenshot from four years ago is not a memory of anything.
 
@@ -56,15 +56,15 @@ Place names come from reverse geocoding. If you have not run **Add geolocation**
 
 ---
 
-## Playback
+## Playback {#playback}
 
-Playing a memory opens the normal [lightbox](./viewing-photos.md) already in slideshow mode, so everything you know from there still works: the interval dropdown (3, 5, 10, 15 or 30 seconds, defaulting to your **Settings → Interface → Default slideshow interval**), `s` to stop and start, arrow keys to step through by hand, `g` for fullscreen and `Esc` to close.
+Playing a memory opens the normal [lightbox](./viewing-photos.md) already in slideshow mode, so everything you know from there still works: the interval dropdown (3, 5, 10, 15 or 30 seconds, defaulting to your **Settings → Language and look → Time per photo in a slideshow**), `s` to stop and start, arrow keys to step through by hand, `g` for fullscreen and `Esc` to close.
 
 Picking a different memory always starts its slideshow from the beginning.
 
 ---
 
-## When the page is empty
+## When the page is empty {#when-the-page-is-empty}
 
 If you see *"No memories yet"*, your library does not yet reach back more than a year from today — memories only look at **earlier** years. This is expected on a freshly scanned library of recent photos. It also appears if every candidate photo was filtered out, for example a day that holds nothing but screenshots.
 

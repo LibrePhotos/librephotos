@@ -15,6 +15,7 @@ import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { useIsDesktopLayout } from "../../hooks/useIsDesktopLayout";
 import { DOCUMENTATION_LINK, SUPPORT_LINK } from "../../uiConstants";
 import { formatFileSize } from "../../util/fileSize";
+import { DemoLegalLinks } from "../demo/DemoLegalLinks";
 import { getNavigationItems, isNavItemActive } from "./navigation";
 import { activePinnedLink, usePinnedDestinations } from "./pinnedDestinations";
 import { SidebarExtras, useRecentAlbums, useShowRecentAlbums } from "./SidebarExtras";
@@ -227,6 +228,7 @@ export function SideMenuNarrow(): React.JSX.Element {
             <Heart size={12} stroke={2} aria-hidden />
             {t("supportus")}
           </a>
+          <DemoLegalLinks justify="flex-start" />
         </div>
       </div>
     </nav>

@@ -14,6 +14,7 @@ export type ContentViewerProps = {
   mainSrcHash: string;
   nextSrc: string | null;
   nextSrcHash: string | null;
+  nextLoading?: boolean;
   prevSrc: string | null;
   prevSrcHash: string | null;
   type: string;
@@ -38,7 +39,21 @@ export type ContentViewerProps = {
   beforeTrash?: (trash: () => void) => void;
   /** In the middle of the toolbar: the photo's date, place and position in the list (LightboxTitle). */
   toolbarTitle?: React.ReactNode;
+  region?: FaceLocationType;
+  regionSeconds?: number | null;
+  footer?: React.ReactNode;
 };
+
+export type FaceSpot = Readonly<{ box: NonNullable<FaceLocationType>; seconds: number | null }>;
+
+type LightboxGroup = Readonly<{ name: string; current: number; total: number }>;
+
+export type LightboxExtras = Readonly<{
+  region: FaceLocationType;
+  regionSeconds: number | null;
+  footer: React.ReactNode;
+  group?: LightboxGroup;
+}>;
 
 /**
  * One entry of the list the lightbox steps through. `type` and `isTemp` come
@@ -70,6 +85,7 @@ export type LightBoxProps = {
   selectedImage: string;
   /** Start playing as a slideshow instead of waiting for the "s" hotkey. */
   startSlideshow?: boolean;
+  extrasOf?: (item: LightboxItem, photo: Photo | null | undefined) => LightboxExtras | null;
 };
 
 type ImageDimensions = {
@@ -119,4 +135,5 @@ export type LightboxControlsProps = {
 export type FaceOverlayProps = {
   faceLocation: FaceLocationType;
   imageDimensions: ImageDimensions;
+  spotlight?: boolean;
 };

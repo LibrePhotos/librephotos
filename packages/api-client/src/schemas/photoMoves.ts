@@ -6,7 +6,7 @@ export const MoveOnConflict = z.enum(["rename", "skip"]);
 export type MoveOnConflict = z.infer<typeof MoveOnConflict>;
 
 /** Why a photo of the selection does not move: a Nextcloud copy, a file another photo uses, no files on disk. */
-export const MoveRefusalReason = z.enum(["nextcloud", "shared_file", "not_on_disk"]);
+export const MoveRefusalReason = z.enum(["nextcloud", "shared_file", "not_on_disk", "in_trash"]);
 export type MoveRefusalReason = z.infer<typeof MoveRefusalReason>;
 
 /** A photo whose main file's name is taken in the folder, and the name "rename" gives it. */
@@ -64,6 +64,7 @@ export const MovePhotosResponse = z.object({
   failed: z.number(),
   /** With `folder_pattern`: photos without a capture date, not moved. Absent on older servers. */
   undated: z.number().optional(),
+  busy: z.number().optional(),
 });
 export type MovePhotosResponse = z.infer<typeof MovePhotosResponse>;
 

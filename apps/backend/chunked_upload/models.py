@@ -31,7 +31,7 @@ class AbstractChunkedUpload(models.Model):
 
     An upload is UPLOADING while it takes chunks, COMPLETE while its
     completion runs, and deleted once that is done (or it expired). Each move
-    is a conditional update of the row (``claim_chunk``, ``give_back_chunk``,
+    is a conditional update of the row (``claim_chunk``,
     ``claim_completion``, ``reopen``, ``delete_if_idle``), so two requests
     that read the row at once cannot both make it. ``updated_on`` is the last
     chunk or completion, which expiry counts from.
@@ -113,10 +113,6 @@ class AbstractChunkedUpload(models.Model):
         """Take bytes ``start`` to ``end`` for one request to write."""
         when = {"status": UPLOADING, "offset": start}
         return self._move(when, offset=end, updated_on=timezone.now())
-
-    def give_back_chunk(self, start: int, end: int) -> None:
-        """Undo ``claim_chunk`` after its bytes could not be written."""
-        self._move({"status": UPLOADING, "offset": end}, offset=start)
 
     def claim_completion(self) -> bool:
         """UPLOADING to COMPLETE, for the one completion that imports it."""

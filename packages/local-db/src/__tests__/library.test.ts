@@ -6,6 +6,7 @@ import {
   folderWords,
   libraryProgress,
   localAssetByUri,
+  knownFilesIn,
   markHashUnreadable,
   localTimelineDays,
   localTimelinePage,
@@ -23,8 +24,11 @@ import {
 } from "../queries/library";
 import { ftsQuery, localSearchTerms, rebuildLocalSearch, searchLocalAssets } from "../queries/local-search";
 import {
+  checkClaim,
   claimExistenceChecks,
   claimNextUpload,
+  markFailed,
+  uploadClaim,
   enqueueBackups,
   localBackupCounts,
   cancelFolderBackups,
@@ -131,7 +135,58 @@ describe("folder library", () => {
     await upsertWalkedFiles(t.db, root, [file("a.jpg", { size: 2000 })]);
     row = await localAssetByUri(t.db, path);
     expect(row).toMatchObject({ hash: null, meta_state: "pending", dated: 0 });
-    expect(await pendingHashes(t.db, 10)).toEqual([{ id: path, uri: path }]);
+    expect(await pendingHashes(t.db, 10)).toEqual([{ id: path, uri: path, size_bytes: 2000, modified_at: MTIME }]);
+  });
+
+  it("stores a result only for the version of the file it was read from", async () => {
+    await upsertWalkedFiles(t.db, root, [file("a.jpg"), file("b.jpg")]);
+    const [a, b] = [file("a.jpg").path, file("b.jpg").path];
+    const claimed = new Map((await pendingMetadata(t.db, 10)).map((r) => [r.uri, r]));
+    expect(claimed.get(a)).toMatchObject({ size_bytes: 1000, modified_at: MTIME });
+    await upsertWalkedFiles(t.db, root, [file("a.jpg", { size: 2000, mtimeMs: MTIME + 1 })]);
+    await applyFileMetadata(t.db, [meta(a), meta(b)], [], claimed);
+    expect((await localAssetByUri(t.db, a))?.meta_state).toBe("pending");
+    expect((await localAssetByUri(t.db, b))?.meta_state).toBe("done");
+    await applyFileMetadata(t.db, [], [a], claimed);
+    expect((await localAssetByUri(t.db, a))?.meta_state).toBe("pending");
+
+    const hashing = new Map((await pendingHashes(t.db, 10)).map((r) => [r.uri, r]));
+    await upsertWalkedFiles(t.db, root, [file("b.jpg", { size: 3000 })]);
+    await setFileHashes(t.db, [{ path: a, md5: "ma" }, { path: b, md5: "old" }], USER, 1, hashing);
+    expect((await localAssetByUri(t.db, a))?.hash).toBe(`ma${USER}`);
+    expect((await localAssetByUri(t.db, b))?.hash).toBeNull();
+  });
+
+  it("reads a picture's metadata again when its XMP sidecar changed, but keeps its hash and dates", async () => {
+    await upsertWalkedFiles(t.db, root, [file("a.jpg")]);
+    const path = file("a.jpg").path;
+    await setFileHashes(t.db, [{ path, md5: "m1" }], USER);
+    await applyFileMetadata(t.db, [meta(path)]);
+    const claimed = new Map([[path, { size_bytes: 1000, modified_at: MTIME, sidecar_modified_at: null }]]);
+    await upsertWalkedFiles(t.db, root, [file("a.jpg", { sidecarMs: MTIME + 5000 })]);
+    expect(await localAssetByUri(t.db, path)).toMatchObject({
+      meta_state: "pending",
+      hash: `m1${USER}`,
+      modified_at: MTIME,
+      sidecar_modified_at: MTIME + 5000,
+      bucket_day: "2019-08-01",
+    });
+    await applyFileMetadata(t.db, [meta(path)], [], claimed);
+    expect((await localAssetByUri(t.db, path))?.meta_state).toBe("pending");
+    await upsertWalkedFiles(t.db, root, [file("a.jpg", { sidecarMs: MTIME + 5000 })]);
+    await applyFileMetadata(t.db, [meta(path)], [], new Map((await pendingMetadata(t.db, 10)).map((r) => [r.uri, r])));
+    expect((await localAssetByUri(t.db, path))?.meta_state).toBe("done");
+  });
+
+  it("gives a new file a fresh id when its path is still the id of a renamed row", async () => {
+    await upsertWalkedFiles(t.db, root, [file("a.jpg")]);
+    await renameLocalPaths(t.db, root, [{ from: file("a.jpg").path, to: file("b.jpg").path, dir: false }]);
+    await upsertWalkedFiles(t.db, root, [file("a.jpg")]);
+    await upsertLooseFile(t.db, { ...file("a.jpg"), path: `${HOLIDAY}\\loose.jpg` });
+    expect(await uris(t)).toEqual([file("a.jpg").path, file("b.jpg").path, `${HOLIDAY}\\loose.jpg`]);
+    const a = await localAssetByUri(t.db, file("a.jpg").path);
+    expect(a?.id).not.toBe(file("a.jpg").path);
+    expect(a?.id.startsWith(`${file("a.jpg").path}#`)).toBe(true);
   });
 
   it("indexes name, extension, kind, folders, date words, camera and lens for search", async () => {
@@ -200,6 +255,30 @@ describe("folder library", () => {
     expect((await searchLocalAssets(t.db, "summer day")).map((r) => r.name)).toEqual(["x.jpg"]);
     await upsertWalkedFiles(t.db, root, [{ ...file("renamed.jpg"), path: `${summer}\\renamed.jpg`, folder: summer }]);
     expect(await uris(t)).toHaveLength(2);
+  });
+
+  it("lists the known files directly in the given folders", async () => {
+    const day = `${HOLIDAY}\\Day 1`;
+    await upsertWalkedFiles(t.db, root, [
+      file("a.jpg"),
+      { ...file("x.jpg"), path: `${day}\\x.jpg`, folder: day },
+      { ...file("y.jpg"), path: `${HOLIDAY} extra\\y.jpg`, folder: `${HOLIDAY} extra` },
+    ]);
+    expect((await knownFilesIn(t.db, root.id, [HOLIDAY])).map((r) => r.uri)).toEqual([file("a.jpg").path]);
+    expect((await knownFilesIn(t.db, root.id, [day, `${HOLIDAY} extra`])).map((r) => r.uri).sort()).toEqual(
+      [`${day}\\x.jpg`, `${HOLIDAY} extra\\y.jpg`].sort()
+    );
+  });
+
+  it("keeps a photo's row when a file without a row is renamed over it, as an atomic save does", async () => {
+    await upsertWalkedFiles(t.db, root, [file("a.jpg"), file("b.jpg")]);
+    const [a, b] = [file("a.jpg").path, file("b.jpg").path];
+    await setFileHashes(t.db, [{ path: a, md5: "ma" }], USER);
+    await renameLocalPaths(t.db, root, [{ from: `${a}.lpview-tmp`, to: a, dir: false }]);
+    expect(await localAssetByUri(t.db, a)).toMatchObject({ hash: `ma${USER}` });
+    await renameLocalPaths(t.db, root, [{ from: a, to: b, dir: false }]);
+    expect(await uris(t)).toEqual([b]);
+    expect(await localAssetByUri(t.db, b)).toMatchObject({ hash: `ma${USER}` });
   });
 
   it("builds FTS queries like the desktop did", () => {
@@ -329,6 +408,41 @@ describe("backup queue for concurrent workers", () => {
     expect(await pendingHashes(t.db, 10)).toEqual([]);
     await upsertWalkedFiles(t.db, root, [file("locked.jpg", { size: 1001 })]);
     expect((await pendingHashes(t.db, 10)).map((r) => r.uri)).toEqual([path]);
+  });
+
+  it("drops an answer for a row that an account switch replaced", async () => {
+    await enqueueBackups(t.db, 1);
+    const checks = await claimExistenceChecks(t.db, 2);
+    const upload = await claimNextUpload(t.db);
+    expect(upload).not.toBeNull();
+    await switchFolderAccount(t.db, 42);
+    expect(await enqueueBackups(t.db, 2)).toBe(3);
+    const fresh = await claimExistenceChecks(t.db, 10);
+    expect(fresh).toHaveLength(3);
+    for (const c of checks) await markSkipped(t.db, checkClaim(c));
+    if (upload) {
+      await setUploadProgress(t.db, uploadClaim(upload), { uploadId: "old", offset: 9 });
+      await markDone(t.db, uploadClaim(upload), "old-photo");
+      await markFailed(t.db, uploadClaim(upload), "old error");
+    }
+    expect(await localBackupCounts(t.db, "folder")).toMatchObject({ checking: 3, onServer: 1, failed: 0 });
+    expect(await t.db.all(sql`SELECT upload_id FROM upload_queue WHERE upload_id IS NOT NULL`)).toEqual([]);
+    for (const c of fresh) await markAbsent(t.db, checkClaim(c));
+    expect(await localBackupCounts(t.db, "folder")).toMatchObject({ pending: 3, checking: 0 });
+  });
+
+  it("applies an answer to the row it was claimed from", async () => {
+    await enqueueBackups(t.db, 1);
+    const [check] = await claimExistenceChecks(t.db, 1);
+    expect(check).toBeDefined();
+    if (check) await markSkipped(t.db, checkClaim(check));
+    const upload = await claimNextUpload(t.db);
+    expect(upload).not.toBeNull();
+    if (upload) {
+      await setUploadProgress(t.db, uploadClaim(upload), { uploadId: "u", offset: 9 });
+      await markDone(t.db, uploadClaim(upload), "p");
+    }
+    expect(await localBackupCounts(t.db, "folder")).toMatchObject({ onServer: 3 });
   });
 
   it("rebuilds hashes and forgets the queue when the account changes", async () => {

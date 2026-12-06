@@ -51,11 +51,12 @@ export const useResolveDuplicateMutation = () => {
   return useMutation({
     mutationFn: ({ id, keep_photo_id, trash_others }: { id: string; keep_photo_id: string; trash_others: boolean }) =>
       endpoints.resolveDuplicate(apiClient, id, keep_photo_id, trash_others),
-    onSuccess: (_, { id }) => {
-      // Invalidate the specific duplicate and the list
-      queryClient.invalidateQueries({ queryKey: duplicateKeys.detail(id) });
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: duplicateKeys.all });
       queryClient.invalidateQueries({ queryKey: duplicateKeys.stats() });
+    },
+    onSettled: (_data, _error, { id }) => {
+      queryClient.invalidateQueries({ queryKey: duplicateKeys.detail(id) });
     },
   });
 };

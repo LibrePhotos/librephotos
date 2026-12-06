@@ -1,7 +1,5 @@
 """The only code that sets or deletes the auth cookies, with their flags.
 
-Three cookies carry JWTs:
-
 ``jwt``
     The access token, for the requests a browser cannot put a header on
     (``<img>``, ``<video>``, download links). Only the server reads it, through
@@ -9,13 +7,6 @@ Three cookies carry JWTs:
     a script injected into the page cannot read it. Set by the password login,
     the refresh and the SSO bridge; cleared by the logout view, because the web
     cannot delete an ``HttpOnly`` cookie itself.
-
-``access`` and ``refresh``
-    The tokens the web sends as ``Authorization: Bearer``. The web writes and
-    reads them itself (apps/frontend/src/api_client/authCookies.ts); the
-    server sets them only in the SSO bridge, which ends in a redirect and has
-    no JSON body to return them in. They are not ``HttpOnly`` while the web
-    keeps its bearer tokens in script-readable cookies.
 
 Every one of them is ``SameSite=Lax`` and lives at ``/``. Lax still sends the
 cookie on top-level navigations and on same-site ``<img>``/``<video>``
@@ -67,10 +58,6 @@ def set_auth_cookies(
     max_age: int | None = None,
 ) -> None:
     """Set the ``jwt`` cookie to ``access`` on ``response``.
-
-    With ``refresh`` (the SSO bridge), also hand the web its ``access`` and
-    ``refresh`` cookies to boot from. The password login and the refresh
-    return those two in the JSON body instead.
 
     Without ``max_age`` they are session cookies, gone when the browser
     closes. A "Remember me" sign-in passes the seconds its refresh token has

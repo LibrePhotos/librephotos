@@ -46,6 +46,10 @@ export function signedInUser(): number | null {
   return session.refresh ? session.userId : null;
 }
 
+export function accessToken(): string | null {
+  return session.access;
+}
+
 export function isSignedIn(): boolean {
   return session.refresh !== null && session.userId !== null && session.url !== null;
 }
@@ -73,6 +77,11 @@ const tokens: TokenSupplier = {
   getAccessToken: () => session.access,
   getRefreshToken: () => session.refresh,
   setAccessToken: token => setAccess(token),
+  setAccessTokenFor: (refresh, token) => {
+    if (session.refresh !== refresh) return false;
+    setAccess(token);
+    return true;
+  },
   clearTokens: () => forget(EXPIRED),
 };
 

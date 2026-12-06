@@ -17,6 +17,7 @@ export interface TokenSupplier {
   getRefreshToken(): string | null | Promise<string | null>;
   /** Persist a freshly refreshed access token. */
   setAccessToken(token: string): void | Promise<void>;
+  setAccessTokenFor?(refresh: string, token: string): boolean | Promise<boolean>;
   /** Clear all tokens (called on unrecoverable auth failure / logout). */
   clearTokens(): void | Promise<void>;
 }
@@ -49,7 +50,7 @@ export interface ApiClientConfig {
    * endpoint included, with a clone of the response. The request still rejects
    * with an ApiError afterwards; a hook that throws rejects it with that error.
    */
-  onUnauthorized?: (endpoint: string, response: Response) => void | Promise<void>;
+  onUnauthorized?: (endpoint: string, response: Response, session: string | null) => void | Promise<void>;
   /** Called on 500 responses (surface a notification, etc.). Gets a clone of the response. */
   onServerError?: (endpoint: string, response: Response) => void;
 }
@@ -65,6 +66,7 @@ export type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
   /** Not sent to fetch; see ResponseType. */
   responseType?: ResponseType;
+  onlyForUser?: number;
 };
 
 export interface ApiClient {
@@ -77,4 +79,6 @@ export interface ApiClient {
   getBlob(endpoint: string): Promise<Blob>;
   /** Resolve the current `<baseUrl>/api` root — handy for building media URLs. */
   resolveBaseUrl(): string;
+  refreshSettled?(): Promise<void>;
+  cancelRefreshes?(): Promise<void>;
 }

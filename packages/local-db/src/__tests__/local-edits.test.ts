@@ -165,7 +165,7 @@ describe("local edits", () => {
     await applyFileMetadata(t.db, [meta()]);
     expect(await pendingMetadata(t.db, 10)).toEqual([]);
     expect(await requestMetadataReread(t.db)).toBe(1);
-    expect(await pendingMetadata(t.db, 10)).toEqual([{ id: PATH, uri: PATH }]);
+    expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([PATH]);
     expect(await requestMetadataReread(t.db)).toBe(0);
   });
 

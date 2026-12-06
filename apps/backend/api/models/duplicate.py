@@ -36,6 +36,10 @@ if TYPE_CHECKING:
     from api.models.photo import Photo
 
 
+class KeptPhotoInTrashError(Exception):
+    pass
+
+
 class DuplicateQuerySet(OwnedQuerySet["Duplicate"]):
     """Scoped to its owner through ``owner``."""
 
@@ -177,7 +181,7 @@ class Duplicate(models.Model):
         # api.models.photo imports this module.
         from api.models.photo import highest_resolution_first
 
-        photos = self.photos.all()
+        photos = self.photos.filter(in_trashcan=False, removed=False)
         if not photos.exists():
             return None
 
@@ -226,7 +230,16 @@ class Duplicate(models.Model):
         Two requests (a double click, two tabs) may hold a copy of the group
         loaded before the other's review; each review starts from the row.
         """
-        self.refresh_from_db(from_queryset=Duplicate.objects.select_for_update())
+        from api.models.photo_stack import PhotoStack
+        from api.models.stack_locks import lock_stacks
+
+        photos = self.photos.all()
+        lock_stacks(
+            PhotoStack.objects.filter(photos__in=photos),
+            photos,
+            groups=Duplicate.objects.filter(pk=self.pk),
+        )
+        self.refresh_from_db()
 
     def _trash(self, photo_ids: list[uuid.UUID]) -> int:
         """Trash ``photo_ids`` and remember them as this group's doing."""
@@ -268,6 +281,8 @@ class Duplicate(models.Model):
         with transaction.atomic():
             self._lock()
             self._undo_resolution()
+            if not self._is_live(kept_photo):
+                raise KeptPhotoInTrashError(kept_photo.pk)
             if trash_others:
                 others = self.photos.exclude(pk=kept_photo.pk).filter(in_trashcan=False)
                 self.trashed_count = self._trash(
@@ -278,6 +293,13 @@ class Duplicate(models.Model):
             self.reviewed_at = timezone.now()
             self.save(update_fields=self.REVIEW_FIELDS)
         return self
+
+    def _is_live(self, photo: Photo) -> bool:
+        from api.models.photo import Photo
+
+        return Photo.objects.filter(
+            pk=photo.pk, duplicates=self, in_trashcan=False, removed=False
+        ).exists()
 
     def dismiss(self) -> Self:
         """ "Not duplicates": the group stays, with its photos, so detection

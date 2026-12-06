@@ -26,6 +26,7 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
     return { data: stubs.session.user, isLoading: !!stubs.session.isLoading };
   },
 }));
+vi.mock("../demo/useDemoSite", () => ({ useDemoSite: () => null }));
 vi.mock("./ProfileButton", () => ({
   ProfileButton: () => <button type="button">account</button>,
 }));

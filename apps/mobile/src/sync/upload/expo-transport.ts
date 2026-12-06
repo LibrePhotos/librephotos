@@ -19,6 +19,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { isRecord, parseJson } from "@/lib/guards";
+import { limited } from "@/lib/requests";
 import {
   parseCompleteResponse,
   type UploadCompleteInput,
@@ -28,6 +29,8 @@ import {
   type UploadResult,
   type UploadTransport,
 } from "./transport";
+
+const COMPLETE_LIMIT_MS = 10 * 60_000;
 
 export type TransportDeps = {
   /** Bare server origin, no trailing slash, no `/api`. */
@@ -80,15 +83,18 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
   const base = () => deps.serverAddress().replace(/\/+$/, "");
 
   return {
-    async exists(hash: string): Promise<boolean> {
+    async exists(hash: string, runSignal?: AbortSignal): Promise<boolean> {
       const token = await deps.getAccessToken();
-      const res = await fetch(`${base()}/api/exists/${encodeURIComponent(hash)}/`, {
-        method: "GET",
-        headers: { Accept: "application/json", ...authHeaders(token, false) },
+      return await limited(runSignal, async (signal) => {
+        const res = await fetch(`${base()}/api/exists/${encodeURIComponent(hash)}/`, {
+          method: "GET",
+          headers: { Accept: "application/json", ...authHeaders(token, false) },
+          signal,
+        });
+        if (!res.ok) throw httpError("exists check", res.status, await res.text().catch(() => ""));
+        const json: unknown = await res.json();
+        return isRecord(json) && json.exists === true;
       });
-      if (!res.ok) throw httpError("exists check", res.status, await res.text().catch(() => ""));
-      const json: unknown = await res.json();
-      return isRecord(json) && json.exists === true;
     },
 
     async uploadFile(
@@ -128,7 +134,18 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
           onProgress?.({ sent: data.totalBytesSent, total: data.totalBytesExpectedToSend });
         }
       );
-      const result = await task.uploadAsync();
+      const cancel = () => {
+        void task.cancelAsync().catch(() => undefined);
+      };
+      if (input.signal?.aborted) throw new Error("upload stopped");
+      input.signal?.addEventListener("abort", cancel, { once: true });
+      let result: Awaited<ReturnType<typeof task.uploadAsync>>;
+      try {
+        result = await task.uploadAsync();
+      } finally {
+        input.signal?.removeEventListener("abort", cancel);
+      }
+      if (input.signal?.aborted) throw new Error("upload stopped");
       if (!result) throw new Error("upload failed: no response");
       if (result.status >= 300) throw httpError("upload", result.status, result.body);
       let uploadId = "";
@@ -151,14 +168,18 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
       form.append("filename", input.filename);
       if (input.deviceCreatedAt != null) form.append("device_created_at", String(input.deviceCreatedAt));
       if (input.deviceModifiedAt != null) form.append("device_modified_at", String(input.deviceModifiedAt));
-      const res = await fetch(`${base()}/api/upload/complete/`, {
-        method: "POST",
-        headers: { ...authHeaders(token, true) },
-        body: form,
-      });
-      const body = await res.text().catch(() => "");
-      if (!res.ok) throw httpError("complete", res.status, body);
-      return parseCompleteResponse(body);
+      const send = async (signal: AbortSignal) => {
+        const res = await fetch(`${base()}/api/upload/complete/`, {
+          method: "POST",
+          headers: { ...authHeaders(token, true) },
+          body: form,
+          signal,
+        });
+        const body = await res.text().catch(() => "");
+        if (!res.ok) throw httpError("complete", res.status, body);
+        return parseCompleteResponse(body);
+      };
+      return await limited(input.signal, send, COMPLETE_LIMIT_MS);
     },
   };
 }

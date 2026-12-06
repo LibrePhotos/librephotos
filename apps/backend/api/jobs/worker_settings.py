@@ -14,3 +14,4 @@ class WorkerSettings:
     watchdog_seconds: float = 2.0
     idle_exit_seconds: float = 0.0
     keep_warm: int = 0
+    heap_release_seconds: float = 10.0

@@ -1,6 +1,5 @@
 import "@/global.css";
 import "@/i18n";
-import { useEffect } from "react";
 import { ActivityIndicator, LogBox, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
@@ -9,6 +8,8 @@ import { AppProviders } from "@/providers/AppProviders";
 import { DatabaseGate } from "@/db/DatabaseGate";
 import { SeedOnLogin } from "@/sync/SeedOnLogin";
 import { AppChrome } from "@/components/AppChrome";
+import { ForgetSignedOutUser } from "@/features/auth/ForgetSignedOutUser";
+import { useSessionBootstrap } from "@/features/auth/useSessionBootstrap";
 import { NotificationRouter } from "@/features/memories/NotificationRouter";
 import { noteInteraction } from "@/sync/activity";
 import { useAuthStore } from "@/stores/auth";
@@ -52,13 +53,10 @@ export default function RootLayout() {
  */
 function RootNavigator() {
   const status = useAuthStore((s) => s.status);
-  const bootstrap = useAuthStore((s) => s.bootstrap);
   const scheme = useResolvedScheme();
   const theme = useTheme();
 
-  useEffect(() => {
-    void bootstrap();
-  }, [bootstrap]);
+  useSessionBootstrap();
 
   if (status === "unknown") {
     return (
@@ -76,7 +74,7 @@ function RootNavigator() {
   return (
     <DatabaseGate>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-      {isAuthed ? <SeedOnLogin /> : null}
+      {isAuthed ? <SeedOnLogin /> : <ForgetSignedOutUser />}
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={isAuthed}>
           <Stack.Screen name="(tabs)" />

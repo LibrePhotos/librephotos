@@ -3,8 +3,12 @@ from typing import Any
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.core.validators import validate_email
+from django.db import transaction
 from django.utils.crypto import get_random_string
 
+from api.accounts.sessions import save_user_fields, set_new_password
+from api.accounts.signup_lock import hold_signups
+from api.accounts.usernames import accounts_named, folded
 from api.models import User
 from librephotos.env import env_str
 
@@ -50,13 +54,16 @@ class Command(BaseCommand):
         if password == "":
             raise CommandError("Admin password cannot be empty")
 
-        existing = _existing_admin(username)
+        with transaction.atomic():
+            hold_signups()
+            existing = _existing_admin(username)
+            if existing is None:
+                _create_admin(username, email, password)
         if existing is None:
-            _create_admin(username, email, password)
-        elif not options["update"]:
+            return
+        if not options["update"]:
             raise CommandError("Specified user already exists")
-        else:
-            self._update_admin(existing, email, password)
+        self._update_admin(existing, email, password)
 
     def _update_admin(self, user: User, email: str, password: str | None) -> None:
         """Reset the password, never the email: that is the account owner's to change."""
@@ -67,21 +74,14 @@ class Command(BaseCommand):
                 "ADMIN_PASSWORD is not set, so the admin password is left unchanged"
             )
             return
-        user.set_password(password)
-        user.save(update_fields=["password"])
+        if set_new_password(user, password):
+            save_user_fields(user, ["password"])
 
 
 def _existing_admin(username: str) -> User | None:
-    """The account ``username`` names: the lower-case one, else a case-insensitive match.
-
-    Accounts are created lower-case, but the unified image used to create the
-    admin with the name as typed; matching it keeps a restart from creating a
-    second superuser next to it.
-    """
-    exact = User.objects.filter(username=username.lower()).first()
-    if exact is not None:
-        return exact
-    return User.objects.filter(username__iexact=username).order_by("id").first()
+    existing = accounts_named(folded(username))
+    admins = [user for user in existing if user.is_superuser]
+    return next(iter(admins or existing), None)
 
 
 def _create_admin(username: str, email: str, password: str | None) -> None:
@@ -92,9 +92,10 @@ def _create_admin(username: str, email: str, password: str | None) -> None:
         except ValidationError as err:
             raise CommandError(err.message)
     User.objects.create_superuser(
-        username.lower(),
+        folded(username),
         email,
         password
         if password is not None
         else get_random_string(GENERATED_PASSWORD_LENGTH),
+        email_trusted=bool(email),
     )

@@ -7,16 +7,12 @@ import { defined } from "../../util/defined.test-utils";
 import { LogoutWhileUploadingModal } from "./LogoutWhileUploadingModal";
 import { uploadItem } from "./uploadItem.test-utils";
 import type { UploadItem } from "./uploadQueueState";
+import { createQueueStore, type QueueStore } from "./uploadQueueStore";
 import { useLogoutGuard } from "./useLogoutGuard";
-import type { UploadQueue } from "./useUploadQueue";
 
 const stubs = vi.hoisted(() => ({
-  queue: null as UploadQueue | null,
   logout: vi.fn<() => void>(),
-  cancel: vi.fn<() => void>(),
 }));
-
-vi.mock("./UploadContext", () => ({ useOptionalUpload: () => stubs.queue }));
 
 let nextId = 0;
 const item = (status: UploadItem["status"]): UploadItem => {
@@ -24,19 +20,14 @@ const item = (status: UploadItem["status"]): UploadItem => {
   return uploadItem(`item-${nextId}`, status, { file: new File([], `${status}.jpg`) });
 };
 
-const queue = (isUploading: boolean, items: UploadItem[]): UploadQueue => ({
-  items,
-  run: isUploading ? "uploading" : "idle",
-  isUploading,
-  start: vi.fn<UploadQueue["start"]>(),
-  retry: vi.fn<UploadQueue["retry"]>(),
-  cancel: stubs.cancel,
-  reset: vi.fn<UploadQueue["reset"]>(),
-});
+let store: QueueStore;
+const queue = (isUploading: boolean, items: UploadItem[]) => {
+  store = createQueueStore({ items, run: isUploading ? "uploading" : "idle" });
+};
 
 let requestLogout = () => {};
 function Harness() {
-  const guard = useLogoutGuard(stubs.logout);
+  const guard = useLogoutGuard(stubs.logout, store);
   requestLogout = guard.requestLogout;
   return <LogoutWhileUploadingModal {...guard.modalProps} />;
 }
@@ -93,8 +84,8 @@ afterEach(async () => {
 });
 
 describe("useLogoutGuard", () => {
-  it("logs out straight away outside the protected shell", async () => {
-    stubs.queue = null;
+  it("logs out straight away when the queue is empty", async () => {
+    queue(false, []);
     await render();
     await act(async () => requestLogout());
     expect(stubs.logout).toHaveBeenCalledTimes(1);
@@ -102,14 +93,14 @@ describe("useLogoutGuard", () => {
   });
 
   it("logs out straight away when no upload runs", async () => {
-    stubs.queue = queue(false, [item("done")]);
+    queue(false, [item("done")]);
     await render();
     await act(async () => requestLogout());
     expect(stubs.logout).toHaveBeenCalledTimes(1);
   });
 
   it("asks first while uploading; keep uploading closes the dialog without logging out", async () => {
-    stubs.queue = queue(true, [item("done"), item("uploading"), item("pending"), item("pending")]);
+    queue(true, [item("done"), item("uploading"), item("pending"), item("pending")]);
     await render();
     await act(async () => requestLogout());
 
@@ -120,17 +111,30 @@ describe("useLogoutGuard", () => {
     await click(button("Keep uploading"));
     expect(dialogText()).toBeNull();
     expect(stubs.logout).not.toHaveBeenCalled();
-    expect(stubs.cancel).not.toHaveBeenCalled();
+    expect(store.get().run).toBe("uploading");
+  });
+
+  it("asks first while the tab's queue uploads, also when no upload provider is mounted", async () => {
+    queue(false, []);
+    await render();
+    await act(async () => {
+      store.dispatch({ type: "added", items: [item("pending")] });
+      store.dispatch({ type: "runStarted" });
+    });
+    await act(async () => requestLogout());
+
+    expect(stubs.logout).not.toHaveBeenCalled();
+    expect(dialogText()).toContain("1 file has not been uploaded yet");
   });
 
   it("stops the upload and logs out on confirm", async () => {
-    stubs.queue = queue(true, [item("uploading")]);
+    queue(true, [item("uploading")]);
     await render();
     await act(async () => requestLogout());
     expect(dialogText()).toContain("1 file has not been uploaded yet");
 
     await click(button("Stop and log out"));
-    expect(stubs.cancel).toHaveBeenCalledTimes(1);
+    expect(store.get().run).toBe("cancelling");
     expect(stubs.logout).toHaveBeenCalledTimes(1);
   });
 });

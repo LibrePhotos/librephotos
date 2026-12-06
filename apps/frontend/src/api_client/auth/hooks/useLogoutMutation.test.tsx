@@ -13,12 +13,17 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLogoutMutation } from "./useLogoutMutation";
 
 const post = vi.fn<(endpoint: string, data?: unknown) => Promise<unknown>>();
+const refreshSettled = vi.fn<() => Promise<void>>();
 const redirectToLogin = vi.fn<() => void>();
+const beginLogout = vi.fn<() => void>();
 
 vi.mock("../../api", () => ({
-  apiClient: { post: (...args: Parameters<typeof post>) => post(...args) },
+  apiClient: {
+    post: (...args: Parameters<typeof post>) => post(...args),
+    refreshSettled: () => refreshSettled(),
+  },
 }));
-vi.mock("../../session", () => ({ redirectToLogin: () => redirectToLogin() }));
+vi.mock("../../session", () => ({ redirectToLogin: () => redirectToLogin(), beginLogout: () => beginLogout() }));
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -26,7 +31,10 @@ beforeAll(() => {
 
 beforeEach(() => {
   redirectToLogin.mockReset();
+  beginLogout.mockReset();
   post.mockReset();
+  refreshSettled.mockReset();
+  refreshSettled.mockResolvedValue(undefined);
   window.history.pushState({}, "", "/search/hdr_hlg_hevc");
   document.cookie = "access=a; path=/";
   document.cookie = "refresh=r; path=/";
@@ -73,5 +81,22 @@ describe("useLogoutMutation", () => {
 
     expect(document.cookie).toBe("");
     expect(redirectToLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the cookies and waits for this tab's refresh before it tells the server", async () => {
+    const seen: string[] = [];
+    refreshSettled.mockImplementation(async () => {
+      seen.push(`settling with cookies "${document.cookie}"`);
+    });
+    post.mockImplementation(async () => {
+      seen.push("blacklist");
+      return {};
+    });
+
+    await logOut();
+
+    expect(beginLogout).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual(['settling with cookies ""', "blacklist"]);
+    expect(post).toHaveBeenCalledWith("/auth/token/blacklist/", { refresh: "r" });
   });
 });

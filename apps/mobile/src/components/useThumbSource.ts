@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { useQuery } from "@tanstack/react-query";
 import { squareThumbnailUrl } from "@librephotos/api-client";
-import type { AppDatabase } from "@librephotos/local-db";
+import { touchThumbs, type AppDatabase } from "@librephotos/local-db";
 import { liveQueryKey, useDb, useLiveQueryClient } from "@/db/provider";
 
 const MAX_BATCH = 200;
@@ -24,6 +24,7 @@ async function flush(db: AppDatabase, pending: Pending): Promise<void> {
       );
       for (const row of rows) found.set(row.photo_id, row.file_path);
     }
+    await touchThumbs(db, [...found.keys()], Date.now()).catch(() => undefined);
   } finally {
     for (const [id, resolvers] of pending) for (const resolve of resolvers) resolve(found.get(id) ?? null);
   }

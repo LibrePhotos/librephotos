@@ -1,5 +1,6 @@
 import { Box, Loader, Tabs } from "@mantine/core";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
+import cx from "clsx";
 import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { segmentedTabsClassNames } from "../common/Segmented";
@@ -7,6 +8,7 @@ import { TabCount } from "../common/TabCount";
 import { countFaces, type FacesTabLists } from "./facesCounters";
 import { FacesCountersHoverCard } from "./FacesCountersHoverCard";
 import { FacesTab } from "./facesTab";
+import toolbarClasses from "./FacesToolbar.module.css";
 
 type Props = Readonly<{
   fetchingLabeledFacesList: boolean;
@@ -29,6 +31,10 @@ function CountBadge({ count }: Readonly<{ count: number }>) {
 }
 
 const routeApi = getRouteApi("/_protected/faces");
+const tabsClassNames = {
+  ...segmentedTabsClassNames,
+  list: cx(segmentedTabsClassNames.list, toolbarClasses.tabsList),
+};
 
 export function TabComponent({
   fetchingLabeledFacesList,
@@ -47,8 +53,7 @@ export function TabComponent({
       defaultValue={activeTab}
       value={activeTab}
       variant="pills"
-      // The shared capsule look of Segmented, kept as tabs for the hover cards and the keyboard
-      classNames={segmentedTabsClassNames}
+      classNames={tabsClassNames}
       onChange={value => {
         navigate({ to: "/faces", search: { ...search, tab: FacesTab.safeParse(value).data } });
       }}
