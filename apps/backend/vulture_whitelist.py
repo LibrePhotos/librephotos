@@ -38,6 +38,7 @@ _.prune_deletion_log  # function in api/photos/retention.py (start_cleaning_serv
 _.remove_abandoned_downloads
 _.queue_events
 _.queue_event
+_.remove_upload_leftovers
 _.sweep_staged_deletions  # function in api/photos/files.py (start_cleaning_service)
 _.replay_file_removals
 _.scheduled_library_scans  # function in api/directory_watcher/scan_schedule.py (sync_scan_schedule)

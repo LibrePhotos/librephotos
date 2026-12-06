@@ -2130,6 +2130,52 @@
       "expect": "ok"
     },
     {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_code.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_code_rename.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_nosweep.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "LeftoversGo"
+      },
+      "mutation": "Nothing removes the .upload-*.part copy or the reserved empty file a killed completion leaves (the code before this sweep)"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_agealone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveSwept"
+      },
+      "mutation": "The sweep goes by age alone: after the computer slept, it removes the copy a running completion is about to publish"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_checkfirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveSwept"
+      },
+      "mutation": "The sweep asks for completing uploads before it lists the files, so a completion that starts in between loses its copy"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_norecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PhotoFileKept"
+      },
+      "mutation": "The sweep removes what it listed without looking again: a reserved name the completion filled and committed meanwhile is removed"
+    },
+    {
       "spec": "metadata/EditorVersions.tla",
       "config": "metadata/EditorVersions.cfg",
       "expect": "ok"
