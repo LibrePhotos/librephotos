@@ -4,7 +4,7 @@ from collections.abc import Callable
 from unittest.mock import patch
 
 from django.db import DatabaseError, connection
-from django.db.models.signals import post_delete
+from django.db.models.signals import post_delete, pre_delete
 from django.test import TransactionTestCase
 from rest_framework.test import APIClient
 
@@ -21,6 +21,7 @@ from api.tests.utils import (
 WAIT_SECONDS = 30
 HOLDER = "holder"
 HOLD_UID = "test.hold_the_deleted_account"
+COUNT_UID = "test.count_the_deletes"
 
 
 class RequestsWhileAccountIsDeletedPostgresTest(TransactionTestCase):
@@ -83,24 +84,22 @@ class RequestsWhileAccountIsDeletedPostgresTest(TransactionTestCase):
             )
             return int(cursor.fetchone()[0]) > 0
 
+    def _count_delete(self, *args: object, **kwargs: object) -> None:
+        self.deletes += 1
+
     def _race(self, first: Callable[[], int], second: Callable[[], int]) -> None:
-        delete = User.delete
-
-        def counted_delete(user: User, *args: object, **kwargs: object) -> object:
-            self.deletes += 1
-            return delete(user, *args, **kwargs)
-
-        with patch.object(User, "delete", counted_delete):
-            holder = self._thread(HOLDER, first)
-            self.assertTrue(self.paused.wait(WAIT_SECONDS))
-            waiter = self._thread("waiter", second)
-            deadline = time.monotonic() + WAIT_SECONDS
-            while waiter.is_alive() and not self._someone_waits():
-                self.assertLess(time.monotonic(), deadline)
-                time.sleep(0.05)
-            self.release.set()
-            holder.join(WAIT_SECONDS)
-            waiter.join(WAIT_SECONDS)
+        pre_delete.connect(self._count_delete, sender=User, dispatch_uid=COUNT_UID)
+        self.addCleanup(pre_delete.disconnect, sender=User, dispatch_uid=COUNT_UID)
+        holder = self._thread(HOLDER, first)
+        self.assertTrue(self.paused.wait(WAIT_SECONDS))
+        waiter = self._thread("waiter", second)
+        deadline = time.monotonic() + WAIT_SECONDS
+        while waiter.is_alive() and not self._someone_waits():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.05)
+        self.release.set()
+        holder.join(WAIT_SECONDS)
+        waiter.join(WAIT_SECONDS)
 
     def _hold_after_the_delete(self) -> None:
         post_delete.connect(self._hold, sender=User, dispatch_uid=HOLD_UID)

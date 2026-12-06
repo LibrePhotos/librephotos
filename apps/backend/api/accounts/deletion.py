@@ -249,9 +249,7 @@ def prepare_user_deletion(
 
 
 def delete_account(user: User) -> None:
-    with transaction.atomic():
-        _lock_going({user.pk})
-        user.delete()
+    delete_accounts(User.objects.filter(pk=user.pk))
 
 
 def delete_accounts(users: QuerySet[User]) -> None:
