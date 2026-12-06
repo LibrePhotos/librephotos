@@ -299,7 +299,7 @@ Promise: an edit with a live outbox row is never overwritten in the mirror by a 
 | `Claim`, `End` | `apps/mobile/src/sync/jobs/worker.ts` `runWorker` (`takeRequests`, then priority order; `hasEligibleJob`, `pruneJobs`); at the end `drain` in `orchestrator.ts` takes the recorded requests and runs again, or closes the run in the same step |
 | `OutboxStep` | `drainOutbox` |
 | `Upload` | one batch of the backup (`hash_batch`, `upload_asset`), which queues the next |
-| `Fetch`, `Apply` | `pullEntityStep` and `applyPhotosPage`; since 1.8.0 `upsertRemotePhotosSql` keeps each column a live outbox row of the photo writes (`photoEditKept`) |
+| `Fetch`, `Apply` | `pullEntityStep` and `applyPhotosPage`; since 1.8.0 `upsertRemotePhotosSql` keeps each column a live outbox row of the photo writes (`photoEditKept`), and writes the page in one statement that reads the live rows once (`liveEditsOf`), as `Apply` reads `ob` once per page |
 
 Constants: `MaxEdits`, `MaxPages`, `MaxUploads`, `FixMode` (`"none"`: code; `"enqueue"`: a trigger enqueues `outbox_replay` into the running drain; `"rerun"`: a trigger makes the drain run again once it is done; `"intake"`: the code, the worker also takes it before its next job), `SkipPending` (fix: the applier leaves photos with a live outbox row alone).
 
@@ -310,3 +310,28 @@ Constants: `MaxEdits`, `MaxPages`, `MaxUploads`, `FixMode` (`"none"`: code; `"en
 | SyncDrainEnqueue | "enqueue" | TRUE | NoStranded | mutation: enqueue instead of rerun | NoStranded |
 | SyncDrainBehindBackup | "rerun" | TRUE | NoStranded, NoClobber, EditGoesFirst | mutation: the edit waits for the whole backup | EditGoesFirst |
 | SyncDrainFixed | "intake" | TRUE | NoStranded, NoClobber, EditGoesFirst | current code | ok |
+
+## PhotoEditRebuild
+
+One photo and one editable field model a mirror clear, a server tombstone,
+page arrival and the rejection of an edit. The server can change its value between these actions,
+and another edit can be queued before the first one is rejected.
+`clearMirror` and `clearEntity` remove the row. `upsertRemotePhotosSql` rebuilds
+it from the server page with queued values on top and stores the server values
+in `photo_edit_base` for `revertPhotoEditSql`.
+
+Constants: `Overlay` (a rebuilt row takes the queued values) and `BaseOnInsert`
+(a rebuilt row with queued edits gets a `photo_edit_base` entry). An edit
+captures the shown value as the base when none exists. `clearMirror` and
+`clearEntity` drop the row and keep its base, a server tombstone
+(`deleteRemotePhotosSql`) drops both, and a rejection that empties the queue
+forgets the base.
+
+| Config | Overlay | BaseOnInsert | Meaning | Expect |
+|---|---|---|---|---|
+| PhotoEditRebuild | TRUE | TRUE | current code | ok |
+| PhotoEditRebuildOverwritten | FALSE | TRUE | mutation: the old insert path shows the server value | WaitingEditShown |
+| PhotoEditRebuildNoBase | TRUE | FALSE | mutation: no base after a rebuild, so a rejected edit stays | WaitingEditShown |
+
+`WaitingEditShown`: a displayed row shows the latest waiting edit, or the last
+fetched server value when the queue is empty.

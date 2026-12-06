@@ -210,7 +210,7 @@ class ExtractEmbeddedMotionVideoTestCase(TestCase):
         with patch("api.stacks.live_photo.logger") as mock_logger:
             result = extract_embedded_motion_video("/nonexistent/file.jpg", "hash")
             self.assertIsNone(result)
-            mock_logger.error.assert_called()
+            mock_logger.warning.assert_called()
 
 
 class ConstantsTestCase(TestCase):

@@ -1660,6 +1660,8 @@ def own_process_ids() -> set[int]:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from api.runtime.replicas import REPLICA_FLAG
+
     parser = argparse.ArgumentParser(
         prog="librephotos", description="LibrePhotos standalone"
     )
@@ -1693,6 +1695,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     service = sub.add_parser("service", help="run one sidecar")
     service.add_argument("name")
+    service.add_argument(REPLICA_FLAG, type=int, default=0)
 
     # Started by the release being replaced (librephotos/updater.py): only
     # ever add options here, with defaults.

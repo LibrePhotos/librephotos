@@ -12,6 +12,8 @@ Both the backend (the web server and the background workers) and the web app sav
 
 A problem with one of your files, rather than with LibrePhotos, is a warning in the log and not a report. <Since version="1.7.0" /> That includes a video ffmpeg cannot open at all ("Invalid data found when processing input"), which is most often a recording cut short before the camera or phone finished writing it, or a copy that stopped half-way: the scan lists it among its failed files, and the video gets no thumbnail until a whole copy replaces the file.
 
+<Since version="1.8.0" /> So is a video ffmpeg opens but finds no picture in: no frame it can decode, or no video track at all. Music is not a video either: a song (`.m4a`, `.mp3`, `.flac` and other sound files) in the library is skipped by the scan without a warning, even when its container says MP4. Up to 1.7.0 a song in an MP4 container was taken for a video and each try at its thumbnail saved a report. An upload of a song is refused too. Songs that 1.7.0 already imported stay in the library as videos without a picture: delete them in LibrePhotos, and a later scan does not take them again. A Motion Photo whose video cannot be copied out, because the file went away or the disk is full, is a warning as well, and the photo is kept without its motion.
+
 <Since version="1.7.0" /> The Windows app no longer saves a report when a browser drops its connection while the server is still answering, for example a tab closed or reloaded while the page loads. Python's Windows event loop logs that as "Exception in callback _ProactorBasePipeTransport._call_connection_lost()" with a `ConnectionResetError` (WinError 10054) or WinError 10022; nothing was wrong, and the log still shows the line.
 
 ## The choices {#the-choices}

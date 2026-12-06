@@ -20,7 +20,7 @@ Thank you for your interest in contributing to LibrePhotos! This guide will help
 
 - **Git** - for version control
 - **Docker** and **Docker Compose** - for running the development environment
-- **Node.js 24** (the version in `apps/frontend/.nvmrc`) and **Yarn** - for frontend development (optional, if developing outside Docker)
+- **Node.js 26** (the version in `apps/frontend/.nvmrc`) and **Yarn** - for frontend development (optional, if developing outside Docker)
 - **Python** - for backend development (optional, if developing outside Docker): the version in `requires-python` in `pyproject.toml` (3.14), the one the images, the Windows build and the prebuilt wheels (cp314) use
 
 ### Step 1: Clone the Monorepo

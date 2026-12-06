@@ -238,7 +238,7 @@ class ExifServiceGoldenTest(SimpleTestCase):
             groups["Composite"], {"ImageSize": "96x64", "Megapixels": "0.006"}
         )
 
-    def test_an_unreadable_file_is_an_error_that_says_why_without_the_path(self):
+    def test_a_missing_file_is_a_404_without_the_path(self):
         missing = os.path.join(self.directory, "gone.jpg")
         response = test_client(exif_main.app).post(
             "/get-tags",
@@ -248,10 +248,8 @@ class ExifServiceGoldenTest(SimpleTestCase):
                 "struct": False,
             },
         )
-        self.assertEqual(response.status_code, 500)
-        self.assertEqual(
-            response.get_json(), {"error": "Error: File not found - the file"}
-        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.get_json(), {"error": "file not found"})
 
     def test_geolocate(self):
         response = test_client(exif_main.app).post(

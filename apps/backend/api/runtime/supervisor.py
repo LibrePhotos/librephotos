@@ -5,7 +5,7 @@ import subprocess
 import sys
 import time
 import uuid
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass
 from enum import Enum, StrEnum
 from typing import TYPE_CHECKING, Any
@@ -26,7 +26,7 @@ from api.runtime.ports import bind_error, port_owner
 from api.runtime.replicas import REPLICA_FLAG, replica_arguments, replica_port
 from api.runtime.sidecars import SERVICES, port_variable, sidecar_url
 from librephotos.logging_bootstrap import DEFAULT_LOG_LEVEL
-from librephotos.standalone import named_executable
+from librephotos.standalone import named_executable, standalone_executable
 
 if TYPE_CHECKING:
     import psutil
@@ -504,13 +504,46 @@ def _reap_exited() -> None:
             )
 
 
-def _service_process_running(service: str) -> bool:
+SIDECAR_NAME_PARTS = ("python", "librephotos")
+
+
+def _may_run_a_sidecar(name: str | None) -> bool:
+    lowered = (name or "").lower()
+    if any(part in lowered for part in SIDECAR_NAME_PARTS):
+        return True
+    own = standalone_executable()
+    return own is not None and lowered == os.path.basename(own).lower()
+
+
+def _sidecar_command_lines() -> Iterator[tuple[psutil.Process, list[str]]]:
     import psutil
 
-    for process in psutil.process_iter(["pid", "cmdline"]):
-        if _is_service_process(process.info["cmdline"], service):
-            return True
-    return False
+    for process in psutil.process_iter(["pid", "name"]):
+        if process.info["pid"] == os.getpid():
+            continue
+        if not _may_run_a_sidecar(process.info["name"]):
+            continue
+        try:
+            cmdline = process.cmdline()
+        except psutil.Error:
+            continue
+        if cmdline:
+            yield process, cmdline
+
+
+def sidecar_processes() -> dict[str, dict[int, list[psutil.Process]]]:
+    found: dict[str, dict[int, list[psutil.Process]]] = {}
+    for process, cmdline in _sidecar_command_lines():
+        for service in SERVICES:
+            index = replica_of(cmdline, service)
+            if index is not None:
+                found.setdefault(service, {}).setdefault(index, []).append(process)
+                break
+    return found
+
+
+def _service_process_running(service: str) -> bool:
+    return 0 in replica_processes(service)
 
 
 def _service_environment() -> dict[str, str]:
@@ -737,11 +770,8 @@ def stop_service(service: str, only: Collection[int] | None = None) -> bool:
 
     processes = []
     try:
-        for process in psutil.process_iter(["pid", "cmdline"]):
-            pid = process.info["pid"]
-            if pid == os.getpid() or (only is not None and pid not in only):
-                continue
-            if not _is_service_process(process.info["cmdline"], service):
+        for process in replica_processes(service).get(0, []):
+            if only is not None and process.info["pid"] not in only:
                 continue
             try:
                 process.terminate()
@@ -802,16 +832,7 @@ def replica_of(cmdline: list[str] | None, service: str) -> int | None:
 
 
 def replica_processes(service: str) -> dict[int, list[psutil.Process]]:
-    import psutil
-
-    found: dict[int, list[psutil.Process]] = {}
-    for process in psutil.process_iter(["pid", "cmdline"]):
-        if process.info["pid"] == os.getpid():
-            continue
-        index = replica_of(process.info["cmdline"], service)
-        if index is not None:
-            found.setdefault(index, []).append(process)
-    return found
+    return sidecar_processes().get(service, {})
 
 
 def probe_replica(service: str, index: int) -> tuple[Probe, dict[str, Any] | None]:
@@ -941,22 +962,25 @@ def stop_extra_replicas(service: str, only: Collection[int] | None = None) -> No
             stop_replica(service, index, only)
 
 
-def sidecar_rss_mb() -> dict[str, dict[int, int]]:
+def replica_rss_mb(running: dict[int, list[psutil.Process]]) -> dict[int, int]:
     import psutil
 
-    sizes: dict[str, dict[int, int]] = {}
-    for process in psutil.process_iter(["pid", "cmdline", "memory_info"]):
-        cmdline = process.info["cmdline"]
-        memory = process.info["memory_info"]
-        if not cmdline or memory is None:
-            continue
-        for service in SERVICES:
-            index = replica_of(cmdline, service)
-            if index is not None:
-                per_service = sizes.setdefault(service, {})
-                per_service[index] = per_service.get(index, 0) + memory.rss // (1 << 20)
-                break
+    sizes: dict[int, int] = {}
+    for index, processes in running.items():
+        for process in processes:
+            try:
+                rss = process.memory_info().rss
+            except psutil.Error:
+                continue
+            sizes[index] = sizes.get(index, 0) + rss // (1 << 20)
     return sizes
+
+
+def sidecar_rss_mb() -> dict[str, dict[int, int]]:
+    return {
+        service: replica_rss_mb(running)
+        for service, running in sidecar_processes().items()
+    }
 
 
 def restart_service(service: str) -> bool:

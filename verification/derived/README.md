@@ -14,6 +14,8 @@ Last confirmed against the code at 2b0bc57f1 with the staged video rebuilds and 
 
 VideoRebuild was compared again when the video still started to seek before opening the input (`create_thumbnail_for_video`, 1.8.0): only ffmpeg's argument order changed, inside `RenderBig`, which still renders to `thumbnails_staged/` and publishes as before, so no step of the model changed.
 
+VideoRebuild was compared again when a render that writes no frame, or reads a file without a video stream, became an `UnreadableVideoError` (logged as a warning) instead of a plain `VideoThumbnailError` (1.8.0): it is a subclass, every `except` that caught the failure still catches it, and `RenderBig` and `RenderClip` fail as before without publishing, so no step of the model changed.
+
 ## RotateRegen
 
 Promise: two rotations of one photo at once keep both turns; folding the rotation into the file's own EXIF Orientation (media-file write-back) never changes what is shown; once everything is done the thumbnails show the photo as it is shown; and the public `?v=` of the grid moves only with new thumbnail bytes, so what a browser keeps for a year under the current `?v=` is what is on disk. The web lightbox sends one POST per click without waiting, each request in its own thread or web process. A Write Metadata job or a queued retry folds a photo outside any rotation (process 3), a rescan rebuild, probe repair or editor save rebuilds its thumbnails (process 4), and the repair task renders what a failed or killed render left stale (process 5). Quarter turns 0..3 stand for the orientations; the photo is shown at file orientation + `local_orientation`.
@@ -422,3 +424,5 @@ Promise: the tags service only uses embeddings made for its tag list (`Embedding
 - The migrations that rename thumbnail files (0120, 0175) have shipped. One killed while it copied could leave a file cut short, which **Regenerate thumbnails** makes again.
 
 - Deleting a user now queues `forget_similarity_index`, which sends `DELETE /build/` to the similarity sidecar; before 1.8.0 the deleted user's vectors stayed on disk. One request, no interleaving to model.
+
+- Decoding an original through Pillow now shrinks it to the thumbnail's height first and raises `UnreadableImageError` when nothing can decode it (`api/thumbnails/decoding.py`, 1.8.0). Both happen inside one render, before anything is staged or published, so no step of RotateRegen or VideoRebuild changed. A WebP save that libvips refuses raises the same `pyvips.Error` with libvips' detail in its message (`_write_webp`), and a perceptual hash that cannot be made returns None as before, with a traceback unless Pillow could not decode the picture.

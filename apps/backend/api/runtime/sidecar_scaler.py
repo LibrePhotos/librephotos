@@ -85,7 +85,7 @@ class ReplicaScaler:
                 heavy_width,
             )
         kind.wanted = wanted
-        sizes = supervisor.sidecar_rss_mb().get(service, {})
+        sizes = supervisor.replica_rss_mb(running)
         self._watch_primary(service, sizes.get(0, 0), limit_mb, kind)
         missing = [index for index in range(1, wanted) if index not in running]
         if missing:

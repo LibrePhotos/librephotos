@@ -319,6 +319,11 @@ Wenn der Server eine Änderung an einem Album oder einer Person ablehnt, liest d
 Alben oder Personen sofort noch einmal vom Server, sodass das Handy zeigt, was der
 Server hat.
 
+<Since version="1.8.0" /> Wenn Fotos nach einer erneuten Synchronisierung zurückkommen, zeigen sie
+Änderungen an Favoriten, Ausblenden, Archiv, Papierkorb oder Bewertung, die noch auf das Senden warten.
+Lehnt der Server eine Änderung ab, stellt die App den Wert des Servers wieder her, sobald keine
+andere wartende Änderung diesen Wert betrifft.
+
 ## Erinnerung an Erinnerungen {#memories-reminder}
 
 Die App kann dich an deine **Erinnerungen** erinnern: Fotos von diesem Tag in

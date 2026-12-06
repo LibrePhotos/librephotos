@@ -11,6 +11,8 @@ from api.metadata.datetime_rules import (
     DEFAULT_RULES_JSON,
     DEFAULT_RULES_PARAMS,
     PREDEFINED_RULES_PARAMS,
+    REGEXP_WHATSAPP,
+    REGEXP_WHATSAPP_GROUP_MAPPING,
     CaptureTime,
     RuleContext,
     TimeExtractionRule,
@@ -315,6 +317,16 @@ class BrokenCustomRegexpRuleTest(TestCase):
     def test_unmatched_optional_time_group_defaults_to_zero(self):
         result = self._extract_with(r"(\d{4})/(\d\d)/(\d\d)/(x\d)?")
         self.assertEqual(datetime.datetime(2020, 1, 2, tzinfo=UTC), result)
+
+
+class ImpossibleFileNameDateTest(TestCase):
+    def test_a_number_that_is_no_date_is_skipped_without_a_warning(self):
+        with self.assertNoLogs("api.metadata.datetime_rules", "WARNING"):
+            found = _extract_no_tz_datetime_from_str(
+                "IMG_11319041.jpg", REGEXP_WHATSAPP, REGEXP_WHATSAPP_GROUP_MAPPING
+            )
+
+        self.assertIsNone(found)
 
 
 CAMERA_DATE = datetime.datetime(2005, 1, 2, 3, 4, 5, tzinfo=UTC)

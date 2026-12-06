@@ -43,6 +43,7 @@ import type { GroupedImageItem, PigHandle, PigProps } from "../react-pig";
 import { validateMediaSearch } from "./mediaTypeFilter";
 import { PhotoListView } from "./PhotoListView";
 import type { SelectionBar } from "./SelectionBar";
+import { STEP_ADDRESS_DELAY_MS } from "./usePhotoListLightbox";
 
 type LightboxProps = React.ComponentProps<typeof Lightbox>;
 type SelectionBarProps = React.ComponentProps<typeof SelectionBar>;
@@ -935,6 +936,8 @@ describe("PhotoListView lightbox in the address (#2231)", () => {
     await openFromGrid(defined(items[1]));
 
     await step(() => defined(lastLightbox().onImageChange)("a"));
+    await act(() => new Promise(resolve => setTimeout(resolve, STEP_ADDRESS_DELAY_MS)));
+    await settle(theRouter());
 
     expect(photoParam()).toBe("a");
     expect(historyLength()).toBe(2);

@@ -8,6 +8,7 @@ from api.mime import METADATA_EXTENSIONS, extension
 from service._common import (
     MalformedRequest,
     create_app,
+    error_text,
     json_fields,
     logger,
     serve_forever,
@@ -270,10 +271,15 @@ def get_tags() -> ResponseReturnValue:
         try:
             found = values_with_origins(et, safe_tags, files_by_reverse_priority)
         except Exception as exc:
+            if not all(os.path.exists(file) for file in files_by_reverse_priority):
+                log.info("a file to read tags from is gone")
+                return {"error": "file not found"}, 404
             # Not an empty answer: that reads as "no tags", and the photo would be
             # stored without a date or location that a rescan never comes back for.
             log.error("error reading tags from %s: %s", files_by_reverse_priority, exc)
-            return {"error": without_paths(str(exc), files_by_reverse_priority)}, 500
+            return {
+                "error": without_paths(error_text(exc), files_by_reverse_priority)
+            }, 500
 
     answer = {"values": _in_requested_order(safe, found[0])}
     if with_origins:
@@ -318,7 +324,7 @@ def all_tags() -> ResponseReturnValue:
     except Exception as exc:
         log.error("error reading all tags: %s", exc)
         log.debug("error reading all tags of %s", path)
-        return {"error": str(exc)}, 500
+        return {"error": error_text(exc)}, 500
     return {"groups": groups}, 200
 
 
@@ -343,7 +349,7 @@ def geolocate_points() -> ResponseReturnValue:
         places = [geolocate(et, point, cap) for point in parsed]
     except Exception as exc:
         log.error("error looking up places: %s", exc)
-        return {"error": str(exc)}, 500
+        return {"error": error_text(exc)}, 500
     return {"places": places}, 200
 
 
@@ -360,7 +366,7 @@ def time_zones_at_points() -> ResponseReturnValue:
         zones = [time_zone_at(et, point, cap) for point in parsed]
     except Exception as exc:
         log.error("error looking up time zones: %s", exc)
-        return {"error": str(exc)}, 500
+        return {"error": error_text(exc)}, 500
     return {"time_zones": zones}, 200
 
 
