@@ -40,7 +40,7 @@ def _tone(path: str, *extra: str) -> str:
 
 
 def _song_with_cover(folder: str) -> str:
-    cover = os.path.join(folder, "cover.png")
+    cover = os.path.join(folder, "cover.jpg")
     _run("-f", "lavfi", "-i", "testsrc=size=64x64", "-frames:v", "1", cover)
     song = os.path.join(folder, "song.m4a")
     _run(
