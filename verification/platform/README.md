@@ -1,6 +1,6 @@
 # platform
 
-TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, the format of the stored passwords across releases, and what follows from the site settings.
+TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, the format of the stored passwords across releases, what follows from the site settings, and the update check's server id.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it.
 
 ## BackupPrune
 
@@ -144,6 +144,24 @@ Promise (`apps/backend/api/runtime/site_settings_backend.py`): what an admin sav
 | SettingDefaultBroken | the code before 1.8.0: constance's own backend writes the default over the row | SavedStays | 20 |
 
 - 20: the first read of a setting writes its default; when an admin's first save of it came between the two, the default replaced what was saved (an update check turned off was on again).
+
+## UpdateCheckId
+
+Promise (`apps/backend/api/updates/check.py` `instance_id`): every check sends the same server id, also when several checks find none at the same time (`OneId`), and the id a check sent is the one stored, so the next day's check sends it again (`SentIsStored`). Every check finishes (`AllSend`).
+
+| Action | Code |
+|---|---|
+| `Read` | `config.UPDATE_CHECK_ID`; `SiteSettingsBackend.get` inserts the default `""` when there is no row (see [SettingDefault](#settingdefault)) |
+| `Decide` | a 32-character hex id is sent as it is |
+| `Replace` | anything else is replaced by a new `uuid4().hex`: with `Cas`, `replace_setting`, one `UPDATE` whose `WHERE` names the value that was read; without, a plain `config.UPDATE_CHECK_ID = new` |
+| `Reread` | `config.UPDATE_CHECK_ID` again; that id is sent |
+
+The row starts missing, empty or holding something that is not an id. `Checkers` are the daily schedule in several workers and the tray's **Check for updates**.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| UpdateCheckId | code | ok | |
+| UpdateCheckIdBroken | the obvious plain write | SentIsStored | |
 
 ## SwitchCache
 
@@ -535,6 +553,8 @@ Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.
 - 15: a quit within the seconds `run_workers` needs to start was lost, because the new process deleted the stop file it found: the app waited 35 seconds and killed the workers.
 
 Email settings are not modelled: each save is one `UPDATE` of the columns it was sent (`save(update_fields=...)` in `api/serializers/email_config.py`), and since 1.8.0 the card sends only the fields the admin changed (`changedSettings` in `apps/frontend/src/components/settings/EmailSettings.tsx`, rebased on the server's values when they change), so two admins saving different fields keep both. Every email reads the row when it is sent (`DynamicEmailBackend`). The other site settings are one row each, written by one `UPDATE` and read from the database on every use; only the feature switches have a copy per process (SwitchCache), and only a setting's first read writes (SettingDefault).
+
+The SQLite backend's query compiler (`apps/backend/librephotos/sqlite_backend/compiler.py`) is not modelled: since 1.8.0 it writes an `IN` list longer than a quarter of SQLite's bound-variable limit as one JSON array read through `json_each`, instead of one variable per value. That changes how the statement is written, not which rows it reads or writes, nor when or in which transaction (`api/tests/infra/test_sqlite_long_in_lists.py` compares a long list with a short one).
 
 The commands `clear_cache`, `createadmin` and `createuser` are one statement each on data nobody else writes at that moment. The record of a moved standalone install is written once, whole, and read at the next start.
 

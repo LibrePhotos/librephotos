@@ -48,7 +48,7 @@ async function buttonNames(person: PhotoPerson) {
       notThisPerson={() => {}}
     />
   );
-  const menu = container.querySelector("button[aria-label]")?.getAttribute("aria-label");
+  const menu = container.querySelector('button[aria-label^="Actions for"]')?.getAttribute("aria-label");
   const items = await openFaceMenu(container);
   return { container, menu, names: items.map(item => item.textContent?.trim()) };
 }

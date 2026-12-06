@@ -7,7 +7,7 @@ import { enqueueBackups, nextEligible } from "@librephotos/local-db";
 import { ApiError, ForeignAnswerError, markNetworkFailure } from "@librephotos/api-client";
 import { runUploadItem, runUploadQueue, SERVER_UNREACHABLE } from "../worker";
 import { evaluateGate, makeUploadGate, type DeviceProbe } from "../gate";
-import type { UploadCompleteInput, UploadFileInput, UploadTransport } from "../transport";
+import { HttpError, type UploadCompleteInput, type UploadFileInput, type UploadTransport } from "../transport";
 
 /** A scriptable transport recording calls + completion payloads. */
 class FakeTransport implements UploadTransport {
@@ -386,6 +386,53 @@ describe("an upload that fails while the server cannot be reached (#3277)", () =
     expect(result).toMatchObject({ failed: 0, stoppedReason: "outage" });
     expect(transport.uploads).toHaveLength(1);
     expect(await queueRow("a1")).toEqual({ state: "pending", attempts: 0, next_attempt_at: null });
+  });
+
+  it("counts a try when the connection to the same photo drops again while the server answers", async () => {
+    let asked = 0;
+    const { result } = await run(
+      () => markNetworkFailure(new TypeError("Connection reset")),
+      async () => {
+        asked += 1;
+        return true;
+      }
+    );
+
+    expect(asked).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.stoppedReason).not.toBe("outage");
+    expect(await queueRow("a1")).toMatchObject({ state: "failed", attempts: 1 });
+  });
+
+  it("does not ask the server when the exists check itself lost the connection", async () => {
+    await seedQueued(t, "a1", "h1");
+    await enqueueBackups(t.db);
+    const transport = new FakeTransport();
+    transport.exists = async () => {
+      throw markNetworkFailure(new TypeError("Network request failed"));
+    };
+    let asked = 0;
+    const result = await runUploadQueue(t.db, {
+      userId: 1,
+      transport,
+      now: () => 1_000,
+      serverAnswers: async () => {
+        asked += 1;
+        return true;
+      },
+    });
+
+    expect(asked).toBe(0);
+    expect(result).toMatchObject({ failed: 0, stoppedReason: "outage" });
+    expect(await queueRow("a1")).toMatchObject({ state: "pending", attempts: 0 });
+  });
+
+  it("refuses a photo whose part the proxy finds too large, even while the server is away", async () => {
+    const { result } = await run(() => new HttpError("upload failed: HTTP 413", 413), async () => false);
+
+    expect(result.failed).toBe(1);
+    expect(result.stoppedReason).not.toBe("outage");
+    expect((await queueRow("a1"))?.state).not.toBe("pending");
   });
 
   it("does not count a try when a captive portal's page answers and the server does not", async () => {

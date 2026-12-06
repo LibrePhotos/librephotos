@@ -89,6 +89,17 @@ describe("shareMedia", () => {
     expect(mockMoveAsync).not.toHaveBeenCalled();
   });
 
+  it("shares an original the server sends without a media type under its own name", async () => {
+    answer(200, "application/octet-stream");
+    const result = await shareMedia({
+      target: { kind: "remote", imageHash: "h4", filename: "clip.flv" },
+      serverAddress: SERVER,
+      accessToken: "tok",
+    });
+    expect(result).toBe("shared");
+    expect(jest.mocked(Sharing.shareAsync).mock.lastCall?.[0]).toBe("file:///cache/share/clip.flv");
+  });
+
   it("shares a video", async () => {
     answer(200, "video/mp4");
     const result = await shareMedia({

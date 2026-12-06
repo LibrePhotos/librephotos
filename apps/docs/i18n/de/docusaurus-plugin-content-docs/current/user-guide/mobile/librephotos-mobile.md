@@ -132,6 +132,12 @@ Originale in voller Auflösung werden bei Bedarf geholt, wenn du ein Foto öffne
 Ansehen eines Originals braucht also eine Verbindung, außer es ist ein Foto, das schon auf
 deinem Gerät liegt.
 
+<Since version="1.8.0" /> Zum Drehen eines Fotos braucht die App eine Verbindung. Geht die Antwort
+auf eine Drehung verloren und du drehst das Foto noch einmal, oder wurde das Foto seit dem Öffnen auf
+einem anderen Gerät gedreht, dreht die App es nicht ein zweites Mal: Sie sagt, dass das Foto schon
+gedreht oder geändert wurde, und zeigt es so, wie es auf dem Server ist. Bis 1.7.0 drehte der zweite
+Versuch das Foto um 180°.
+
 <Since version="1.8.0" /> Die Vorschaubilder für das Raster bleiben innerhalb der Cachegröße, die in den
 Einstellungen festgelegt ist, und wenn der Cache voll ist, entfernt die App die Vorschaubilder, die du am längsten
 nicht angesehen hast. **Clear cache** (Cache leeren) in den Einstellungen löscht die
@@ -256,8 +262,8 @@ einer Speicherkarte, die du wieder einsteckst, ist es wieder ausgeschlossen.
 <Since version="1.8.0" /> **Wi-Fi only** gilt für den ganzen Upload: Die App
 prüft direkt vor dem Senden eines Fotos noch einmal und beendet den Upload, wenn das Handy
 das WLAN verlässt (oder das Ladegerät, bei **Charging only**). Der Tab Backup sagt
-*„Waiting for Wi-Fi“* (Warten auf WLAN), das Foto wird von vorn noch einmal gesendet, und ein
-so beendeter Upload zählt nicht als fehlgeschlagener Versuch. Ist das Handy wieder im
+*„Waiting for Wi-Fi“* (Warten auf WLAN), das Foto geht später ab dem letzten Teil weiter, den der Server
+bestätigt hat, und ein so beendeter Upload zählt nicht als fehlgeschlagener Versuch. Ist das Handy wieder im
 WLAN, während die App offen ist, starten die wartenden Uploads innerhalb einer Minute, ohne
 die Fotobibliothek noch einmal zu scannen. Vorher warteten sie, bis die App das nächste Mal
 geöffnet wurde. Zwei Grenzen: Die App bemerkt den Wechsel aus dem WLAN einen Moment nachdem er
@@ -272,8 +278,24 @@ Synchronisierung noch einmal gesendet. Es bleibt als fehlgeschlagen in der Warte
 <Since version="1.8.0" /> Nur Antworten deines Servers zählen als fehlgeschlagener Versuch.
 Ist der Server nicht erreichbar, oder antwortet statt ihm die Anmeldeseite eines Hotel- oder
 Zug-WLANs, wartet das Foto und wird gesendet, sobald der Server wieder da ist.
-Dieselbe Seite meldet dich nie ab, und **Share** im Viewer sagt *Could not
-share this item*, statt die Seite an eine andere App zu geben.
+Reißt die Verbindung für dasselbe Foto immer wieder ab, während der Server antwortet,
+zählt jeder Versuch, damit das Foto in der Liste der fehlgeschlagenen landet, statt ewig zu warten.
+Eine solche Seite meldet dich auch nicht ab: Das tut nur die Ablehnung deines eigenen Servers,
+oder deine Anmeldung läuft ab, während der Server nicht erreichbar bleibt.
+**Share** im Viewer sagt *Could not share this item*, statt die Seite an eine andere App zu geben.
+
+<Since version="1.8.0" /> Die App sendet jedes Foto und Video in Teilen von höchstens
+1 MB, damit Uploads durch einen Reverse Proxy mit der Standardgrenze von nginx
+(`client_max_body_size 1m`) kommen, die auch der Proxy der LibrePhotos-Docker-Installation
+behält. Wenn ein Upload abbricht (die App wird geschlossen, das Handy verlässt das WLAN,
+die Verbindung reißt ab), macht der nächste Versuch beim letzten Teil weiter, den der Server
+bestätigt hat, statt von vorn zu beginnen. Einen Upload, den der Server nach einem Tag verworfen hat,
+beginnt die App von vorn, ebenso ein Foto, das sich auf dem Handy dazwischen geändert hat.
+Auf iOS ist jeder Teil eine eigene Übertragung im Hintergrund: Hält iOS die App an, kann der
+laufende Teil noch fertig werden, und der nächste Teil geht hinaus, wenn die App wieder läuft.
+Lehnt der Proxy schon einen Teil als zu groß ab (HTTP 413), versucht die App dieses Foto nicht
+weiter, und der Tab Backup sagt das. Erhöhe die Grenze des Proxys (`client_max_body_size` in nginx),
+zum Beispiel auf `2m`, und tippe dann auf **Retry failed**.
 
 ## Synchronisierungsstatus und Reparatur {#sync-status-and-repair}
 

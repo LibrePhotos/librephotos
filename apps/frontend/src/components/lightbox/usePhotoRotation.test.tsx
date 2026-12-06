@@ -20,6 +20,8 @@ type Request = { answer: (how: Answer) => Promise<void>; land: () => void };
 const WHOLE_WATCH_MS = ASK_AGAIN_AFTER_MS.reduce<number>((sum, ms) => sum + ms, 0) + 100;
 
 let quarterTurns = 0;
+let rendered: number | undefined;
+let sent: unknown[] = [];
 let detailsAsked = 0;
 let online = true;
 let requests: Request[] = [];
@@ -40,7 +42,17 @@ function askToRotate(): Promise<Response> {
           if (how === "lost") reject(new TypeError("Failed to fetch"));
           else if (how === "refused") resolve(json({ errors: [{ field: "detail", message: "no" }] }, 409));
           else if (how === "failed") resolve(json({ errors: [{ field: "detail", message: "broken" }] }, 500));
-          else resolve(json({ status: true, image_hash: "x", local_orientation: 6, last_modified: "2026-12-04" }));
+          else
+            resolve(
+              json({
+                status: true,
+                image_hash: "x",
+                local_orientation: 6,
+                turn_state: `render-${quarterTurns}`,
+                picture_pending: pictureTurns() !== quarterTurns,
+                last_modified: "2026-12-04",
+              })
+            );
           await vi.advanceTimersByTimeAsync(20);
         });
       },
@@ -56,16 +68,21 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(console, "error").mockImplementation(() => {});
   quarterTurns = 0;
+  rendered = undefined;
+  sent = [];
   detailsAsked = 0;
   online = true;
   requests = [];
   photos += 1;
-  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
-    if (url.includes("rotate")) return askToRotate();
+    if (url.includes("rotate")) {
+      sent.push(JSON.parse(String(init?.body)));
+      return askToRotate();
+    }
     if (!online) throw new TypeError("Failed to fetch");
     if (url.includes("/photos/")) detailsAsked += 1;
-    return json({ ...makePhoto(), thumbnail_revision: quarterTurns });
+    return json({ ...makePhoto(), thumbnail_revision: pictureTurns(), turn_state: `render-${quarterTurns}` });
   });
   root = createRoot(document.createElement("div"));
 });
@@ -86,7 +103,11 @@ async function openViewer() {
     hook = usePhotoRotation(hash);
     return null;
   }
-  queryClient.setQueryData(photoKeys.detail(own), { ...makePhoto(), thumbnail_revision: quarterTurns });
+  queryClient.setQueryData(photoKeys.detail(own), {
+    ...makePhoto(),
+    thumbnail_revision: quarterTurns,
+    turn_state: `render-${quarterTurns}`,
+  });
   const show = async (hash: string) => {
     await act(async () =>
       root.render(
@@ -100,7 +121,7 @@ async function openViewer() {
   const load = async (hash = own) => {
     const address = `${hash}?v=${defined(hook).imageCacheKey}`;
     if (picture?.address === address) return;
-    const content = cached.get(address) ?? quarterTurns;
+    const content = cached.get(address) ?? pictureTurns();
     cached.set(address, content);
     picture = { address, quarterTurns: content };
     await act(async () => defined(hook).onImageLoad());
@@ -120,6 +141,7 @@ async function openViewer() {
 }
 
 const request = (index: number) => defined(requests[index]);
+const pictureTurns = () => rendered ?? quarterTurns;
 const onTheServer = () => (quarterTurns * 90) % 360;
 
 describe("the rotation preview", () => {
@@ -262,6 +284,38 @@ describe("the rotation preview", () => {
     await viewer.comeBack();
 
     expect(viewer.shown()).toBe(90);
+  });
+
+  it("shows a turn made elsewhere that was still being rendered when the answer came (#3297)", async () => {
+    const viewer = await openViewer();
+    rendered = 0;
+    await viewer.turn();
+    quarterTurns += 1;
+    await request(0).answer("taken");
+    await viewer.load();
+    await viewer.wait(1_500);
+    rendered = quarterTurns;
+    await viewer.wait(WHOLE_WATCH_MS);
+    await viewer.load();
+
+    expect(onTheServer()).toBe(180);
+    expect(viewer.shown()).toBe(180);
+  });
+
+  it("names the turn it starts from, except while another turn is on its way (#3267)", async () => {
+    const viewer = await openViewer();
+    await viewer.turn();
+    await viewer.turn();
+    await request(0).answer("taken");
+    await request(1).answer("taken");
+    await viewer.load();
+    await viewer.turn();
+
+    expect(sent).toEqual([
+      { image_hash: viewer.photo, angle: -90, from_turn_state: "render-0" },
+      { image_hash: viewer.photo, angle: -90 },
+      { image_hash: viewer.photo, angle: -90, from_turn_state: "render-2" },
+    ]);
   });
 
   it("keeps the picture and turns back when the server cannot be reached", async () => {

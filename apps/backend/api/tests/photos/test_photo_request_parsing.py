@@ -184,7 +184,9 @@ class RotateBodyTest(PhotoBodyTestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 200, response.content)
-        rotate.assert_called_once_with(ANY, angle=90, flip_horizontal=False)
+        rotate.assert_called_once_with(
+            ANY, angle=90, flip_horizontal=False, from_turn=None
+        )
 
     @patch("api.views.photos.rotate_photo", return_value=None)
     def test_defaults(self, rotate):
@@ -193,4 +195,6 @@ class RotateBodyTest(PhotoBodyTestCase):
             self.URL, {"image_hash": photo.image_hash}, format="json"
         )
         self.assertEqual(response.status_code, 200, response.content)
-        rotate.assert_called_once_with(ANY, angle=0, flip_horizontal=False)
+        rotate.assert_called_once_with(
+            ANY, angle=0, flip_horizontal=False, from_turn=None
+        )

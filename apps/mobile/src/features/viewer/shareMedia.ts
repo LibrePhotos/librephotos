@@ -50,6 +50,10 @@ export function splitFilename(filename: string | null): { stem: string | null; e
   return { stem: safe.slice(0, dot), extension: safe.slice(dot + 1) || null };
 }
 
+function isServedOriginal(type: string | null): boolean {
+  return isMedia(type) || type?.split(";")[0]?.trim().toLowerCase() === "application/octet-stream";
+}
+
 /** Fetch a server original into `dir`, named so the receiving app knows what it is. */
 async function downloadForShare(
   args: ShareArgs,
@@ -61,7 +65,7 @@ async function downloadForShare(
     headers: mediaHeaders(args.accessToken),
   });
   const mimeType = contentType(result);
-  if (result.status !== 200 || !isMedia(mimeType)) return null;
+  if (result.status !== 200 || !isServedOriginal(mimeType)) return null;
   const { stem, extension: nameExtension } = splitFilename(target.filename);
   // The served type names the format best; a RAW comes as `image/x-dcraw`, so
   // its own file name is the only hint of what it is.

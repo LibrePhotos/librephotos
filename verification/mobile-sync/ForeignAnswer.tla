@@ -13,6 +13,9 @@
 (*  "plain"    the server takes it                                           *)
 (*  "refused"  the server refuses it, with its own error body                *)
 (*  "missing"  with the server up, HTML all the same                         *)
+(*  "dropped"  the phone's backup only (Queued = "backup"): with the server  *)
+(*             up, the connection of this upload is cut every time, after    *)
+(*             its exists check was answered                                 *)
 (* Rule, for a 4xx or a 200 whose body is not the server's own:              *)
 (*  "ask"    the code: the app asks the server something every version       *)
 (*           answers; only when that is answered does the try count          *)
@@ -25,11 +28,16 @@
 (*  behind it), FALSE the desktop app (the next change that is due is sent)  *)
 (* Refusal: "drop" the server's own refusal ends the change at once; "count" *)
 (*  the phone's backup, where it counts a try like any other failure         *)
+(* Dropped, for a cut connection after the server answered for that photo:  *)
+(*  "ask" the code: ask the server, and count the try when it answers        *)
+(*  "outage" mutation, the code before: always an outage, never counted      *)
 EXTENDS Naturals, Sequences
-CONSTANTS Queued, MaxAttempts, MaxFlips, Rule, ReadBody, HeadBlocks, Refusal
+CONSTANTS Queued, MaxAttempts, MaxFlips, Rule, ReadBody, HeadBlocks, Refusal, Dropped
 VARIABLES st, att, has, up, flips, phase, at
 vars == <<st, att, has, up, flips, phase, at>>
-Queue == IF Queued = "mixed" THEN <<"missing", "plain", "refused">> ELSE <<"plain", "refused">>
+Queue == CASE Queued = "mixed" -> <<"missing", "plain", "refused">>
+           [] Queued = "backup" -> <<"dropped", "plain", "refused">>
+           [] OTHER -> <<"plain", "refused">>
 Ids == 1..Len(Queue)
 Settled == {"done", "refused", "parked"}
 TypeOK == /\ st \in [Ids -> {"queued", "waiting"} \cup Settled] /\ att \in [Ids -> 0..MaxAttempts]
@@ -53,7 +61,7 @@ Counted == LET a == att[at] + 1 IN
            /\ att' = [att EXCEPT ![at] = a]
            /\ Over(IF a >= MaxAttempts THEN "parked" ELSE "waiting")
 (* the answer is LibrePhotos' own *)
-OwnAnswer == /\ phase = "sent" /\ up /\ Queue[at] # "missing"
+OwnAnswer == /\ phase = "sent" /\ up /\ Queue[at] \in {"plain", "refused"}
              /\ IF Queue[at] = "plain"
                 THEN has' = has \cup {at} /\ Over("done") /\ UNCHANGED att
                 ELSE IF Refusal = "drop"
@@ -68,6 +76,12 @@ ForeignAnswer == /\ Foreign
                     \/ Rule = "count" /\ Counted
                     \/ Rule = "never" /\ Over("waiting") /\ UNCHANGED att
                  /\ UNCHANGED <<has, up, flips>>
+(* a network failure on an upload whose exists check the server answered *)
+DroppedAnswer == /\ phase = "sent" /\ up /\ Queue[at] = "dropped"
+                 /\ IF Dropped = "ask"
+                    THEN phase' = "asking" /\ UNCHANGED <<st, att, at>>
+                    ELSE Over("waiting") /\ UNCHANGED att
+                 /\ UNCHANGED <<has, up, flips>>
 (* the same 200, taken for the empty answer to a deletion *)
 PortalTaken == /\ ~ReadBody /\ phase = "sent" /\ ~up /\ Over("done")
                /\ UNCHANGED <<att, has, up, flips>>
@@ -75,9 +89,10 @@ PortalTaken == /\ ~ReadBody /\ phase = "sent" /\ ~up /\ Over("done")
 Asked == /\ phase = "asking"
          /\ IF up THEN Counted ELSE Over("waiting") /\ UNCHANGED att
          /\ UNCHANGED <<has, up, flips>>
-Next == \/ Flip \/ OwnAnswer \/ ForeignAnswer \/ PortalTaken \/ Asked
+Next == \/ Flip \/ OwnAnswer \/ ForeignAnswer \/ DroppedAnswer \/ PortalTaken \/ Asked
         \/ \E i \in Ids : Claim(i) \/ Window(i)
 Spec == /\ Init /\ [][Next]_vars /\ WF_vars(OwnAnswer) /\ WF_vars(ForeignAnswer) /\ WF_vars(Asked)
+        /\ WF_vars(DroppedAnswer)
         /\ \A i \in Ids : SF_vars(Claim(i)) /\ WF_vars(Window(i))
 
 (* only the server's own refusal ends a change                               *)

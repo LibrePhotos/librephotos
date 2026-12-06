@@ -156,7 +156,8 @@ The rule is shared by the phone's outbox and backup, and the desktop app's edits
 |---|---|---|---|
 | ForeignAnswer | | current code, phone | ok |
 | ForeignAnswerDesktop | `HeadBlocks = FALSE` | current code, desktop app | ok |
-| ForeignAnswerPhoneBackup | `HeadBlocks = FALSE`, `Refusal = "count"` | current code, phone's backup | ok |
+| ForeignAnswerPhoneBackup | `Queued = "backup"`, `HeadBlocks = FALSE`, `Refusal = "count"` | current code, phone's backup, with an upload whose connection is always cut | ok |
+| ForeignAnswerPhoneBackupDropOutage | as above, `Dropped = "outage"` | mutation: a cut connection is an outage even after the server answered for that photo | Ends |
 | ForeignAnswerPhoneBackupCounted | `HeadBlocks = FALSE`, `Refusal = "count"`, `Rule = "count"` | mutation: the phone's backup before #3277 | OutageParksNothing |
 | ForeignAnswerFinal | `Rule = "final"` | mutation: any 4xx refuses the change (before 1.8.0) | OutageRefusesNothing |
 | ForeignAnswerPortalDeletes | `ReadBody = FALSE` | mutation: a portal's 200 deletes the album (before 1.8.0) | DoneIsThere |

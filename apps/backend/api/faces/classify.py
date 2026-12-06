@@ -12,6 +12,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q, QuerySet
 
+from api.accounts.user_locks import AccountGoneError, lock_account
 from api.dataviz.color_palettes import hex_palette
 from api.faces.birth_dates import (
     birth_dates_of,
@@ -219,11 +220,13 @@ def cluster_all_faces(user: User, job_id: uuid.UUID | str | None = None) -> bool
 
     except JobCancelledError:
         logger.info("Face clustering job %s was cancelled", lrj.job_id)
-        return False
+    except AccountGoneError:
+        logger.info("The account of face clustering job %s is gone", lrj.job_id)
+        lrj.cancel()
     except Exception as err:
         logger.exception("Face clustering job %s failed", lrj.job_id)
         lrj.fail(error=err)
-        return False
+    return False
 
 
 @dataclass
@@ -389,6 +392,7 @@ def create_all_clusters(user: User, lrj: LongRunningJob | None = None) -> int:
     if lrj is not None:
         lrj.stop_if_cancelled()
     with transaction.atomic():
+        lock_account(user)
         lock_clustering(user)
         if newer_clustering_recorded(user, watermark):
             logger.info("A newer clustering of user %s ran meanwhile", user.id)
