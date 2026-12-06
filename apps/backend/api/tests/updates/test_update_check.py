@@ -61,7 +61,12 @@ def session_answering(releases=RELEASES, *, status=200, error=None):
     return session
 
 
-@override_settings(IMAGE_TAG="1.3.0", INSTALL_TYPE="docker", UPDATE_CHECK_ALLOWED=True)
+@override_settings(
+    IMAGE_TAG="1.3.0",
+    INSTALL_TYPE="docker",
+    UPDATE_CHECK_ALLOWED=True,
+    UPDATE_CHECK_COUNT_ALLOWED=False,
+)
 class CheckForUpdatesTest(TestCase):
     def test_finds_the_newest_release_by_version_not_by_the_latest_flag(self):
         session = session_answering()

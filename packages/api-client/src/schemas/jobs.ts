@@ -87,6 +87,11 @@ export const JobStartedResponse = z.looseObject({
 });
 export type JobStartedResponse = z.infer<typeof JobStartedResponse>;
 
+export const TrashCountResponse = z.object({
+  count: z.number().int(),
+});
+export type TrashCountResponse = z.infer<typeof TrashCountResponse>;
+
 /** `POST /generate-captions/`: the started job, and whether the captioning model is downloaded first (#2211). */
 export const CaptionsJobStartedResponse = JobStartedResponse.extend({
   downloads_model: z.boolean(),

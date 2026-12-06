@@ -24,18 +24,32 @@
 (*                                                                         *)
 (* Remember FALSE is the code before: only the queue row and the mirror    *)
 (* say what was backed up.                                                 *)
+(*                                                                         *)
+(* Video: the photo is a video. The hash pass leaves its md5 to the upload *)
+(* (runHashPass parks it as on_upload, like an iCloud original, with       *)
+(* DefersVideos); without, the pass skipped it and nothing queued it.      *)
+(*                                                                         *)
+(*   Reinstall  the server gets a new database at the same address and     *)
+(*              knows neither the photo nor that it was deleted.           *)
+(*   Integrity  the integrity check reads the database's instance id from  *)
+(*              /api/sync/counts/; with Recheck a new one forgets what was *)
+(*              uploaded (adoptServerInstance), so the photo is asked for  *)
+(*              again.                                                     *)
 (***************************************************************************)
 EXTENDS Integers
 
-CONSTANTS Remember, ShareForgets, ICloud, MaxVer, MaxTouches, MaxToggles
+CONSTANTS Remember, ShareForgets, ICloud, MaxVer, MaxTouches, MaxToggles,
+          Video, DefersVideos, Recheck, MaxReinstalls
 
 NoHash == -1
 
 VARIABLES ver, stamp, seenStamp, hash, deferred, queue, uploaded, server, mirror,
-          removed, selected, toggles, cameBack
+          removed, selected, toggles, cameBack, instance, seenInstance
 
 vars == <<ver, stamp, seenStamp, hash, deferred, queue, uploaded, server, mirror,
-          removed, selected, toggles, cameBack>>
+          removed, selected, toggles, cameBack, instance, seenInstance>>
+
+Db == <<instance, seenInstance>>
 
 Vers == 0..MaxVer
 
@@ -46,54 +60,56 @@ TypeOK ==
   /\ queue \in {"none", "pending", "done"}
   /\ server \subseteq Vers /\ mirror \subseteq Vers /\ removed \subseteq Vers
   /\ selected \in BOOLEAN /\ toggles \in 0..MaxToggles /\ cameBack \in BOOLEAN
+  /\ instance \in 0..MaxReinstalls /\ seenInstance \in 0..MaxReinstalls
 
 Init ==
   /\ ver = 0 /\ stamp = 0 /\ seenStamp = -1
   /\ hash = NoHash /\ deferred = FALSE /\ queue = "none" /\ uploaded = NoHash
   /\ server = {} /\ mirror = {} /\ removed = {}
   /\ selected = TRUE /\ toggles = 0 /\ cameBack = FALSE
+  /\ instance = 0 /\ seenInstance = 0
 
 Touch ==
   /\ stamp - ver < MaxTouches
   /\ stamp' = stamp + 1
-  /\ UNCHANGED <<ver, seenStamp, hash, deferred, queue, uploaded, server, mirror, removed, selected, toggles, cameBack>>
+  /\ UNCHANGED <<ver, seenStamp, hash, deferred, queue, uploaded, server, mirror, removed, selected, toggles, cameBack>> /\ UNCHANGED Db
 
 Edit ==
   /\ ver < MaxVer
   /\ ver' = ver + 1 /\ stamp' = stamp + 1
-  /\ UNCHANGED <<seenStamp, hash, deferred, queue, uploaded, server, mirror, removed, selected, toggles, cameBack>>
+  /\ UNCHANGED <<seenStamp, hash, deferred, queue, uploaded, server, mirror, removed, selected, toggles, cameBack>> /\ UNCHANGED Db
 
 Scan ==
   /\ seenStamp # stamp
   /\ seenStamp' = stamp /\ hash' = NoHash /\ deferred' = FALSE
-  /\ UNCHANGED <<ver, stamp, queue, uploaded, server, mirror, removed, selected, toggles, cameBack>>
+  /\ UNCHANGED <<ver, stamp, queue, uploaded, server, mirror, removed, selected, toggles, cameBack>> /\ UNCHANGED Db
 
 Unhashed == seenStamp >= 0 /\ hash = NoHash /\ ~deferred
 
 Hash ==
-  /\ Unhashed /\ ~ICloud
+  /\ Unhashed /\ ~ICloud /\ ~Video
   /\ hash' = ver
   /\ queue' = IF queue = "done" /\ ver \notin mirror /\ ~(Remember /\ uploaded = ver) THEN "none" ELSE queue
-  /\ UNCHANGED <<ver, stamp, seenStamp, deferred, uploaded, server, mirror, removed, selected, toggles, cameBack>>
+  /\ UNCHANGED <<ver, stamp, seenStamp, deferred, uploaded, server, mirror, removed, selected, toggles, cameBack>> /\ UNCHANGED Db
 
 Defer ==
-  /\ Unhashed /\ ICloud
+  /\ Unhashed /\ (ICloud \/ (Video /\ DefersVideos))
   /\ deferred' = TRUE
   /\ queue' = IF queue = "done" THEN "none" ELSE queue
-  /\ UNCHANGED <<ver, stamp, seenStamp, hash, uploaded, server, mirror, removed, selected, toggles, cameBack>>
+  /\ UNCHANGED <<ver, stamp, seenStamp, hash, uploaded, server, mirror, removed, selected, toggles, cameBack>> /\ UNCHANGED Db
 
 Toggle ==
   /\ toggles < MaxToggles
   /\ selected' = ~selected /\ toggles' = toggles + 1
   /\ queue' = IF selected /\ queue = "pending" THEN "none" ELSE queue
-  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, uploaded, server, mirror, removed, cameBack>>
+  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, uploaded, server, mirror, removed, cameBack>> /\ UNCHANGED Db
 
 Enqueue ==
   /\ queue = "none" /\ selected
   /\ \/ hash # NoHash /\ hash \notin mirror /\ ~(Remember /\ uploaded = hash)
      \/ hash = NoHash /\ deferred
   /\ queue' = "pending"
-  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, uploaded, server, mirror, removed, selected, toggles, cameBack>>
+  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, uploaded, server, mirror, removed, selected, toggles, cameBack>> /\ UNCHANGED Db
 
 Send ==
   /\ queue = "pending" /\ (hash # NoHash \/ deferred)
@@ -106,7 +122,7 @@ Send ==
         /\ uploaded' = IF unchanged THEN uploaded ELSE sent
         /\ server' = IF unchanged THEN server ELSE server \cup {sent}
         /\ cameBack' = (cameBack \/ (~unchanged /\ ~found /\ sent \in removed))
-  /\ UNCHANGED <<ver, stamp, seenStamp, mirror, removed, selected, toggles>>
+  /\ UNCHANGED <<ver, stamp, seenStamp, mirror, removed, selected, toggles>> /\ UNCHANGED Db
 
 \* An explicit request, so the deletion before it no longer counts.
 Share ==
@@ -114,23 +130,35 @@ Share ==
   /\ toggles' = toggles + 1 /\ removed' = {}
   /\ queue' = "pending" /\ hash' = NoHash /\ deferred' = FALSE
   /\ uploaded' = IF ShareForgets THEN NoHash ELSE uploaded
-  /\ UNCHANGED <<ver, stamp, seenStamp, server, mirror, selected, cameBack>>
+  /\ UNCHANGED <<ver, stamp, seenStamp, server, mirror, selected, cameBack>> /\ UNCHANGED Db
 
 \* The user deletes the photo on the server.
 DeleteThere ==
   /\ server # {}
   /\ removed' = removed \cup server /\ server' = {}
-  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, queue, uploaded, mirror, selected, toggles, cameBack>>
+  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, queue, uploaded, mirror, selected, toggles, cameBack>> /\ UNCHANGED Db
+
+Reinstall ==
+  /\ instance < MaxReinstalls
+  /\ instance' = instance + 1 /\ server' = {} /\ removed' = {}
+  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, queue, uploaded, mirror, selected, toggles, cameBack, seenInstance>>
+
+Integrity ==
+  /\ seenInstance # instance
+  /\ seenInstance' = instance
+  /\ queue' = IF Recheck /\ queue = "done" THEN "none" ELSE queue
+  /\ uploaded' = IF Recheck THEN NoHash ELSE uploaded
+  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, server, mirror, removed, selected, toggles, cameBack, instance>>
 
 Pull ==
   /\ mirror # server /\ mirror' = server
-  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, queue, uploaded, server, removed, selected, toggles, cameBack>>
+  /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, queue, uploaded, server, removed, selected, toggles, cameBack>> /\ UNCHANGED Db
 
 Phone == Scan \/ Hash \/ Defer \/ Enqueue \/ Send
-Next == Touch \/ Edit \/ Phone \/ Toggle \/ Share \/ DeleteThere \/ Pull
+Next == Touch \/ Edit \/ Phone \/ Toggle \/ Share \/ DeleteThere \/ Pull \/ Reinstall \/ Integrity
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Scan) /\ WF_vars(Hash) /\ WF_vars(Defer)
-        /\ WF_vars(Enqueue) /\ WF_vars(Send) /\ WF_vars(Pull)
+        /\ WF_vars(Enqueue) /\ WF_vars(Send) /\ WF_vars(Pull) /\ WF_vars(Integrity)
 
 \* A photo deleted on the server comes back only if it was edited or shared
 \* since.

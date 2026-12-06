@@ -185,6 +185,7 @@ export const sharedUser = sqliteTable("shared_user", {
 });
 
 export const HASH_STATE_ICLOUD = "icloud";
+export const HASH_STATE_ON_UPLOAD = "on_upload";
 export const HASH_STATE_UNREADABLE = "unreadable";
 
 export const META_STATES = ["pending", "done", "failed"] as const;

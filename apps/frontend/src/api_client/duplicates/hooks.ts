@@ -1,4 +1,4 @@
-import { duplicateKeys, endpoints } from "@librephotos/api-client";
+import { duplicateKeys, endpoints, photoGridKeys } from "@librephotos/api-client";
 import type { DetectDuplicatesRequest, DuplicateType, ReviewStatus } from "@librephotos/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "../api";
@@ -54,6 +54,7 @@ export const useResolveDuplicateMutation = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: duplicateKeys.all });
       queryClient.invalidateQueries({ queryKey: duplicateKeys.stats() });
+      void queryClient.invalidateQueries({ queryKey: photoGridKeys.trashCount() });
     },
     onSettled: (_data, _error, { id }) => {
       queryClient.invalidateQueries({ queryKey: duplicateKeys.detail(id) });
@@ -85,6 +86,7 @@ export const useRevertDuplicateMutation = () => {
       queryClient.invalidateQueries({ queryKey: duplicateKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: duplicateKeys.all });
       queryClient.invalidateQueries({ queryKey: duplicateKeys.stats() });
+      void queryClient.invalidateQueries({ queryKey: photoGridKeys.trashCount() });
     },
   });
 };

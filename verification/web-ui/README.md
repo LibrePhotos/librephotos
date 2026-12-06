@@ -463,3 +463,7 @@ it says that the drive is not connected. A drive that goes after the save is the
 - **Display preferences in `localStorage`** are one value per key, and a second tab shows its own until it is loaded
   again.
 - **Support prompts and the consent table** show what the server answers and store one row per click.
+- **✓ and ✕ under a suggested name in a photo's People section** (`PersonDetailComponent.tsx`) answer one face. Both
+  buttons go away at the first click and come back only when the server refuses it, so the face gets one answer and the
+  dashboard's pending set (FacePending, FaceAnswers) has nothing to track here. The face's next state comes from the
+  photo's people, refreshed after the answer (`faceListCache.ts`).

@@ -116,6 +116,8 @@ A photo can be hidden and archived at the same time; then it is hidden, and show
 
 Shows only your most recent batch of imports — the photos whose *added* date falls on the same calendar day as the most recently added photo in your library. They appear in a single flat grid under one **"Added on …"** line in the page header; there is no per-day grouping. Older imports are not listed here — use the Timeline to browse your whole library. With a [media filter](#media-filter), the page shows the latest day a matching photo was added, for example the last day you imported videos.
 
+<Since version="1.8.0" /> With a SQLite database the page also opens when more than about 32,000 photos were added on that day, for example after the first scan of a large library. Up to 1.7.0 it showed an error then.
+
 ### Photos Only {#photos-only}
 
 Shows only still photos, filtering out all videos.
@@ -228,6 +230,7 @@ The toolbar at the top starts with the back arrow (**Close**), which returns to 
     - **Keep the screen awake** (on by default) - Keeps the screen on while the slideshow plays, also during sleep hours, so it can wake on time.
     - **Sleep on a schedule** (off by default) - Between **Sleep from** and **Wake at** the screen goes black and the slideshow pauses, so no photos load and no video plays during the night. A window that runs past midnight, like 23:00 to 07:00, works. When the two times are the same, the screen does not sleep, and an orange note under the times says so. While it sleeps, moving the mouse or touching the screen shows *Sleeping until 7:00 AM · Click or tap to wake* for a few seconds, then the screen is black again. To wake it early, tap or click the black screen, or press `s`: that stops the slideshow.
     - **Burn-in protection** (off by default) - Drift the photo and the toolbar a few pixels every two minutes, so static parts of an OLED or plasma screen do not burn in.
+    - **Show a QR code** (off by default) - <Since version="1.8.0" /> Show a small QR code in the bottom-right corner while the slideshow plays. Scanning it with a phone opens the photo on the phone, and the code changes with each photo. On a public or shared page the code uses that page's link (the public album link where there is one); on your own pages it opens the photo's page. Whoever scans it needs permission to open the link. The code is hidden while the screen sleeps.
     - **Hide the cursor** (off by default) - Hide the pointer after three seconds without movement. Moving the mouse shows it again. Offered only on a device with a mouse or trackpad.
   - **Copy to clipboard** - Copy the photo as an image to your clipboard, ready to paste into a chat, a document or an email. It copies the display-size version the viewer shows; use **Download** for the original file. It is offered for still photos, and only when LibrePhotos is served over HTTPS, because browsers allow clipboard access on secure pages only.
   - **Fullscreen** / **Exit fullscreen** - Enter or leave fullscreen mode for distraction-free viewing.

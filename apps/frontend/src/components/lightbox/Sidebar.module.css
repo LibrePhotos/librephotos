@@ -135,14 +135,52 @@
   outline-offset: 1px;
 }
 
-.faceName {
+.faceNameRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   width: 100%;
+  min-width: 0;
+}
+
+.faceName {
+  min-width: 0;
   font-size: 12px;
   line-height: 1.3;
   text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.faceDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.faceDot[data-confidence="green"] {
+  background-color: var(--mantine-color-green-filled);
+}
+
+.faceDot[data-confidence="orange"] {
+  background-color: var(--mantine-color-orange-filled);
+}
+
+.faceDot[data-confidence="red"] {
+  background-color: var(--mantine-color-red-filled);
+}
+
+.faceDecide .faceConfirm:hover {
+  border-color: var(--mantine-color-green-filled);
+  color: var(--mantine-color-green-filled);
+}
+
+.faceDecide .faceReject:hover {
+  border-color: var(--mantine-color-red-filled);
+  color: var(--mantine-color-red-filled);
 }
 
 /* Detect faces again found it just now (#1117): a small tag on the crop's lower edge */
