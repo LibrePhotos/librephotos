@@ -175,6 +175,11 @@ class ChromiumArgumentsTest(SimpleTestCase):
             self.assertEqual(app_window.start_detached(["edge"]), "child")
         self.assertEqual(calls, [0x01000000, 0])
 
+    def test_the_browser_runs_in_its_own_folder_not_in_the_program_folder(self):
+        with patch.object(app_window.subprocess, "Popen") as popen:
+            app_window.start_detached([str(EDGE), "--app=x"])
+        self.assertEqual(popen.call_args.kwargs["cwd"], EDGE.parent)
+
 
 class ChoiceTest(SimpleTestCase):
     def choose(self, platform, browser=EDGE, tab=False, main=None, webkit=True):

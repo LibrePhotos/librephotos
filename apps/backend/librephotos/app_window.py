@@ -149,6 +149,7 @@ def start_detached(command: Sequence[str]) -> subprocess.Popen[bytes]:
                 stderr=subprocess.DEVNULL,
                 creationflags=flags,
                 start_new_session=sys.platform != "win32",
+                cwd=Path(command[0]).parent,
             )
         except OSError:
             if flags == 0:

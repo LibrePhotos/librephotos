@@ -170,7 +170,7 @@ with a handler gets its entry in `BLOCK_ARGUMENTS`.
 Elsewhere, and on macOS without WebKit, it is `app_window.ChromiumWindow`: Edge (App Paths in the registry, then the
 program folders), Chrome or Brave with `--app=<url> --user-data-dir=<data>/app-window --no-first-run
 --no-default-browser-check`, started detached (`CREATE_BREAKAWAY_FROM_JOB` on Windows, so the job object does not end
-it with LibrePhotos). Chromium keeps one browser process per profile: a start while one runs hands its window over and
+it with LibrePhotos) and in the browser's own folder (a window that outlives a restart to update must not hold the program folder the update swaps). Chromium keeps one browser process per profile: a start while one runs hands its window over and
 exits within `HANDOVER_SECONDS`. Every started process is written to `app-window.json` at once (pid and start time),
 so a Quit right after a click still finds it; a click focuses a noted process with a window instead of starting
 another. `close` asks each noted process that is still the app window (same start time, same `--user-data-dir`) to
