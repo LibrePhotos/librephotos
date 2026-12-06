@@ -68,7 +68,7 @@ A pull request that changes stateful code, the paths listed in `verification/sta
 
 ## Running the check
 
-From the repository root, with Node 24, `typescript` installed in a `node_modules` (the root workspace is enough: `npm ci --workspace packages/api-client --ignore-scripts`) and Python 3.12 or newer on `PATH` (or named in `PYTHON`):
+From the repository root, with Node 26, `typescript` installed in a `node_modules` (the root workspace is enough: `npm ci --workspace packages/api-client --ignore-scripts`) and Python 3.12 or newer on `PATH` (or named in `PYTHON`):
 
 ```bash
 node scripts/check-conventions.mjs
