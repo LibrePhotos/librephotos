@@ -8661,6 +8661,46 @@
       "mutation": "The first draft of the fix reused any copy of this release whose pending list held the pending migrations: after restoring it and running the release before, a retry migrated the changed data with only the stale copy"
     },
     {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoise.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoEnvironmentReport"
+      },
+      "mutation": "The code before 1.8.0: a database host that does not resolve, a model server that never answers and an unreachable sign-in provider each become an error report"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseSsoError.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SaysWhy"
+      },
+      "mutation": "The login view lets the provider's connection error through: the user gets a server error instead of the login page with a message"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseExhaustedError.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoEnvironmentReport"
+      },
+      "mutation": "A model download whose every attempt failed on the network is logged as an error, so it becomes a report"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseDropsQueries.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The filter drops every OperationalError, not only one raised while connecting: a failing query is never reported"
+    },
+    {
       "spec": "platform/ErrorRepeat.tla",
       "config": "platform/ErrorRepeatCode.cfg",
       "expect": "ok"
