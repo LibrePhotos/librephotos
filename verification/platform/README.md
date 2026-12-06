@@ -570,7 +570,7 @@ Promises (`apps/backend/librephotos/app_window.py` `ChromiumWindow`, `AppWindow.
 | `CloseWindow`, `BrowserEnds` | the person closes a window; the browser ends with its last one or stays in the background |
 | `Quit`, `QuitClose` | `Startup.quit` starts the thread of `ChromiumWindow.close`: `closed`, then `end_process` of every noted browser that is still the app window |
 | `ServerStops` | uvicorn stops answering |
-| `Exit` | `Startup.close` in `run_app`'s `finally` closes again, then the process ends |
+| `Exit` | `Startup.close` in `run_app`'s `finally` closes again, then the process ends; a server that stopped by itself (Ctrl-C) counts as a Quit there (`Startup.stopped`) |
 
 Constants: `MaxOpens` clicks, `MaxLaunch` browser starts; `RecordAtLaunch`, `Recheck`, `FinalClose` as above. Left out: a crash of LibrePhotos (the window stays and says LibrePhotos is not open, as a tab does), and a restart to update, which keeps the window on purpose (`handed_over`).
 
