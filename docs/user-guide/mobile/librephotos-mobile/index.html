@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.b96b9389.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.41535087.js" defer="defer"></script>
 <script src="/assets/js/main.48b5046e.js" defer="defer"></script>
 </head>
 <body>
@@ -140,7 +140,24 @@ photos or a limited selection — the app backs up whatever it is allowed to
 see.</li>
 <li class="">Choose <strong>which albums</strong> to back up (for example only your Camera roll).</li>
 <li class="">Set the conditions with <strong>Wi-Fi only</strong> and/or <strong>Charging only</strong>.</li>
+<li class="">Turn on <strong>Back up my photos</strong>.</li>
 </ol>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Each album has three choices: <strong>Off</strong>, <strong>Backed up</strong>
+and <strong>Excluded</strong>. One tap sets the one you want; a photo in an excluded album is
+never backed up, also when it is in <strong>All photos</strong> or in another album you back
+up. Choosing albums never turns the backup on. When you turn it on with <strong>All
+photos</strong> backed up and no album excluded, the app asks first whether you want to
+exclude albums, so private albums are not sent before you get to them. Every album
+on the phone is listed as soon as the first scan starts, so you can exclude one
+before the scan has reached its photos. While the
+backup is already on, the app waits five seconds after you choose <strong>Backed up</strong>
+for an album before it starts, and every further choice in that time restarts the
+wait; the next background run can still start sooner, so exclude albums before
+you back up an album that holds them.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> On Android the app asks for access to the location
+stored in your photos together with access to the photos. Without it, Android
+removes the GPS location from every photo the app reads, and backed-up photos
+showed up on the server without a place.</p>
 <p>Backup needs two things an admin sets up on the server:</p>
 <ul>
 <li class=""><strong>Uploads must be enabled.</strong> The <strong>Allow uploads</strong> switch in the admin area has
@@ -154,6 +171,10 @@ the upload folder an admin set for you (see
 <a class="" href="/docs/user-guide/first-steps#how-to-change-your-scan-directory">How to Change Your Scan Directory</a>.</li>
 </ul>
 <p>If either is missing, the server rejects the upload.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Videos are backed up like photos. The app reads a
+video only right before its upload, when <strong>Wi-Fi only</strong> and <strong>Charging only</strong>
+allow it, to see whether the server has it already, so a long video does not slow
+down the scan of your camera roll.</p>
 <p>The Backup tab shows progress and a per-item queue. Photos already on the server
 (matched by content, so duplicates are never re-uploaded) are skipped. A backed-
 up photo&#x27;s badge flips from <em>pending</em> to <em>synced</em> once the server confirms it.
@@ -189,10 +210,12 @@ as a favorite, can cause that too. The download waits for <strong>Wi-Fi only</st
 second time.</p>
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A photo the app backed up and you then deleted on the
 server stays deleted: the app uploads it again only after you edit the photo
-itself on the phone, or share it to LibrePhotos. If you reinstalled the server or
-restored it from an old backup, log out in the app and log in again, then turn
-backup on and choose your albums again: the phone then checks all its photos
-against the server.</p>
+itself on the phone, or share it to LibrePhotos. When the app notices that the
+server has a new database, for example because you reinstalled it, it checks all
+its photos against the server again on its own and sends the ones the server does
+not have. After you restored the server from an older backup, tap <strong>Check all
+photos again</strong> on the Backup tab: the app does the same check. Both also send
+photos you deleted on the server.</p>
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Right before each upload the app checks your album
 choices again, and asks the phone whether the photo is in an album you excluded.
 A photo that is, or that is in no selected album any more, leaves the queue
@@ -204,6 +227,12 @@ next sync, or when you tap <strong>Back up now</strong>. Excluding an album does
 stop a photo that is already being sent, and while the app may only see the
 photos you selected for it on iOS, it cannot see which albums a photo is in, so
 only exclusions it learned about before count.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> When an excluded album disappears from the phone, for
+example because you deleted it or moved its photos elsewhere, its photos are no
+longer held back: they are backed up if they are in an album you back up. The
+app forgets the album&#x27;s photos only after a full comparison with access to all
+photos, and only when the phone says the album is gone. If the same album comes
+back, for example a folder on a memory card you put back in, it is excluded again.</p>
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <strong>Wi-Fi only</strong> holds for the whole upload: the app
 checks again right before a photo is sent and stops the upload when the phone
 leaves Wi-Fi (or the charger, with <strong>Charging only</strong>). The Backup tab says

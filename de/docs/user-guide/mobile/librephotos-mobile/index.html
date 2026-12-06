@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.c2492c4e.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.bbec32ad.js" defer="defer"></script>
 <script src="/de/assets/js/main.fbba8268.js" defer="defer"></script>
 </head>
 <body>
@@ -135,7 +135,26 @@ LibrePhotos-Server sichern.</p>
 Fotos oder auf eine begrenzte Auswahl erteilen: Die App sichert, was sie sehen darf.</li>
 <li class="">Wähle, <strong>welche Alben</strong> gesichert werden sollen (zum Beispiel nur deine Kamerarolle).</li>
 <li class="">Lege die Bedingungen mit <strong>Wi-Fi only</strong> (nur über WLAN) und/oder <strong>Charging only</strong> (nur beim Laden) fest.</li>
+<li class="">Schalte <strong>Back up my photos</strong> (Meine Fotos sichern) ein.</li>
 </ol>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Jedes Album hat drei Möglichkeiten: <strong>Off</strong> (Aus),
+<strong>Backed up</strong> (Gesichert) und <strong>Excluded</strong> (Ausgeschlossen). Ein Tippen setzt die,
+die du willst. Ein Foto in einem ausgeschlossenen Album wird nie gesichert, auch
+wenn es in <strong>All photos</strong> (Alle Fotos) oder in einem anderen Album ist, das du
+sicherst. Alben zu wählen schaltet die Sicherung nie ein. Schaltest du sie ein,
+während <strong>All photos</strong> gesichert wird und kein Album ausgeschlossen ist, fragt die
+App zuerst, ob du Alben ausschließen willst, damit private Alben nicht gesendet
+werden, bevor du bei ihnen ankommst. Jedes Album auf dem Handy steht in der Liste,
+sobald der erste Scan beginnt, sodass du eines ausschließen kannst, bevor der Scan
+bei seinen Fotos angekommen ist. Ist die Sicherung schon an, wartet die App
+fünf Sekunden, nachdem du für ein Album <strong>Backed up</strong> gewählt hast, bevor sie
+startet, und jede weitere Wahl in dieser Zeit startet das Warten neu. Der nächste
+Lauf im Hintergrund kann trotzdem früher starten, schließe Alben also aus, bevor du
+ein Album sicherst, in dem sie liegen.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Auf Android fragt die App zusammen mit dem Zugriff auf
+die Fotos nach dem Zugriff auf den Ort, der in deinen Fotos gespeichert ist. Ohne
+ihn entfernt Android den GPS-Ort aus jedem Foto, das die App liest, und gesicherte
+Fotos erschienen auf dem Server ohne Ort.</p>
 <p>Die Sicherung braucht zwei Dinge, die ein Admin auf dem Server einrichtet:</p>
 <ul>
 <li class=""><strong>Uploads müssen erlaubt sein.</strong> Der Schalter <strong>Uploads erlauben</strong> in der Administration
@@ -149,6 +168,10 @@ des Upload-Ordners, den ein Admin für dich festgelegt hat (siehe
 <a class="" href="/de/docs/user-guide/first-steps#how-to-change-your-scan-directory">Den Fotoordner einer Person ändern</a>.</li>
 </ul>
 <p>Fehlt eines von beiden, lehnt der Server den Upload ab.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Videos werden wie Fotos gesichert. Die App liest ein
+Video erst direkt vor seinem Upload, wenn <strong>Wi-Fi only</strong> und <strong>Charging only</strong> es
+erlauben, um zu sehen, ob der Server es schon hat. So bremst ein langes Video den
+Scan deiner Kamerarolle nicht.</p>
 <p>Der Tab Backup zeigt den Fortschritt und eine Warteschlange pro Element. Fotos, die schon auf dem Server sind
 (nach Inhalt abgeglichen, sodass Duplikate nie noch einmal hochgeladen werden), werden übersprungen. Die Markierung eines gesicherten
 Fotos wechselt von <em>ausstehend</em> auf <em>synchronisiert</em>, sobald der Server es bestätigt.
@@ -182,10 +205,12 @@ Favorit zu markieren, das auslösen. Der Download wartet wie ein Upload auf <str
 hochgeladen.</p>
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Ein Foto, das die App gesichert hat und das du dann auf dem Server gelöscht hast,
 bleibt gelöscht: Die App lädt es erst wieder hoch, nachdem du das Foto
-selbst auf dem Handy bearbeitet oder es mit LibrePhotos geteilt hast. Wenn du den Server neu installiert oder
-aus einem alten Backup wiederhergestellt hast, melde dich in der App ab und wieder an, schalte dann
-die Sicherung ein und wähle deine Alben noch einmal: Das Handy prüft dann alle seine Fotos
-gegen den Server.</p>
+selbst auf dem Handy bearbeitet oder es mit LibrePhotos geteilt hast. Bemerkt die App, dass der
+Server eine neue Datenbank hat, zum Beispiel weil du ihn neu installiert hast, prüft sie von selbst
+alle ihre Fotos noch einmal gegen den Server und sendet die, die der Server nicht hat. Nachdem du
+den Server aus einem älteren Backup wiederhergestellt hast, tippe im Tab Backup auf <strong>Check all
+photos again</strong> (Alle Fotos noch einmal prüfen): Die App prüft dann genauso. Beides sendet auch
+Fotos, die du auf dem Server gelöscht hast.</p>
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Direkt vor jedem Upload prüft die App deine Albumauswahl noch einmal und fragt das Handy, ob das Foto in einem Album ist, das du ausgeschlossen hast.
 Ein Foto, auf das das zutrifft oder das in keinem gewählten Album mehr ist, verlässt die Warteschlange,
 ohne hochgeladen zu werden, auch wenn es eingereiht wurde, bevor du die Auswahl geändert hast.
@@ -196,6 +221,13 @@ nächsten Synchronisierung oder wenn du auf <strong>Back up now</strong> tippst.
 ein Foto nicht auf, das schon gesendet wird. Und solange die App auf iOS nur die
 Fotos sehen darf, die du für sie ausgewählt hast, kann sie nicht sehen, in welchen Alben ein Foto ist, sodass
 nur Ausschlüsse zählen, von denen sie vorher erfahren hat.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Verschwindet ein ausgeschlossenes Album vom Handy, zum
+Beispiel weil du es gelöscht oder seine Fotos woandershin verschoben hast, werden
+seine Fotos nicht mehr zurückgehalten: Sie werden gesichert, wenn sie in einem
+Album sind, das du sicherst. Die App vergisst die Fotos des Albums erst nach einem
+vollständigen Vergleich mit Zugriff auf alle Fotos und nur, wenn das Handy sagt,
+dass das Album weg ist. Kommt dasselbe Album zurück, zum Beispiel ein Ordner auf
+einer Speicherkarte, die du wieder einsteckst, ist es wieder ausgeschlossen.</p>
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> <strong>Wi-Fi only</strong> gilt für den ganzen Upload: Die App
 prüft direkt vor dem Senden eines Fotos noch einmal und beendet den Upload, wenn das Handy
 das WLAN verlässt (oder das Ladegerät, bei <strong>Charging only</strong>). Der Tab Backup sagt
