@@ -7297,6 +7297,53 @@
       "mutation": "The code before this fix: unsharing someone with no membership still writes the tombstone, after the share that runs at the same time cleared it"
     },
     {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMerge.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMergeBrokenAlbumFirst.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Album rows locked before member rows (the first version): a merge waits for the member row a contributor's add holds, the add for the album row"
+    },
+    {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMergeBrokenAlbumFirstRole.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Album rows locked before member rows (the first version): a merge and a change of role wait for each other"
+    },
+    {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMergeBrokenLockOrder.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The target locked before the sources (the first version): two merges in opposite directions wait for each other"
+    },
+    {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMergeBrokenStale.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevivedLink"
+      },
+      "mutation": "Every photo link of a source joins the target (the first version): a link a viewer left behind vouches again in a target where they contribute"
+    },
+    {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMergeBrokenUpgrade.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevivedLink"
+      },
+      "mutation": "A viewer of the target becomes a contributor without losing their old links (the first version): those links vouch again"
+    },
+    {
       "spec": "sharing/LibraryShareSend.tla",
       "config": "sharing/LibraryShareSend.cfg",
       "expect": "ok"

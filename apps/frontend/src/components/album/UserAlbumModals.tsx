@@ -12,6 +12,7 @@ import {
 } from "../../api_client/albums/hooks";
 import { MutationErrorAlert } from "../common/MutationErrorAlert";
 import { DIALOG_SIZE } from "../modals/dialogSize";
+import { mergeRequest, mergeTargetChoices } from "./mergeTargets";
 import { makeAlbumTitleSchema, makeMergeTargetSchema } from "./UserAlbumModals.schema";
 
 type AlbumModalProps = Readonly<{
@@ -199,12 +200,12 @@ export function DeleteUserAlbumModal({ opened, onClose, albumId, albumTitle, onD
 type MergeUserAlbumsProps = Readonly<{
   opened: boolean;
   onClose: () => void;
-  sourceIds: string[];
+  selectedIds: string[];
   albums: UserAlbumInfo[];
   onMerged: () => void;
 }>;
 
-function MergeUserAlbumsForm({ onClose, sourceIds, albums, onMerged }: Omit<MergeUserAlbumsProps, "opened">) {
+function MergeUserAlbumsForm({ onClose, selectedIds, albums, onMerged }: Omit<MergeUserAlbumsProps, "opened">) {
   const { t } = useTranslation();
   const mergeUserAlbums = useMergeUserAlbumsMutation({ reportsErrors: true });
   const form = useForm({
@@ -212,26 +213,21 @@ function MergeUserAlbumsForm({ onClose, sourceIds, albums, onMerged }: Omit<Merg
     validate: schemaResolver(makeMergeTargetSchema(t), { sync: true }),
     validateInputOnChange: ["targetId"],
   });
-  const choices = albums
-    .filter(album => !sourceIds.includes(`${album.id}`))
-    .map(album => ({ value: `${album.id}`, label: album.title }));
+  const choices = mergeTargetChoices(albums, selectedIds);
 
   return (
     <form
       onSubmit={form.onSubmit(({ targetId }) => {
-        mergeUserAlbums.mutate(
-          { targetId, sourceIds },
-          {
-            onSuccess: () => {
-              onClose();
-              onMerged();
-            },
-          }
-        );
+        mergeUserAlbums.mutate(mergeRequest(selectedIds, targetId), {
+          onSuccess: () => {
+            onClose();
+            onMerged();
+          },
+        });
       })}
     >
       <Stack>
-        <Text>{t("useralbum.mergeexplanation", { count: sourceIds.length })}</Text>
+        <Text>{t("useralbum.mergeexplanation", { count: selectedIds.length - 1 })}</Text>
         <Select
           data-autofocus
           label={t("useralbum.mergeintolabel")}

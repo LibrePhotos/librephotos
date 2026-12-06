@@ -235,6 +235,20 @@ Das Löschen eines Albums ist endgültig und kann nicht rückgängig gemacht wer
 
 ---
 
+## Mehrere Alben zusammenführen und löschen {#merging-and-deleting-albums-in-bulk}
+
+<Since version="1.8.0" /> Auf **Meine Alben** hat jede Albumkarte unten rechts ein Kästchen. Hake Alben an, um die Auswahlleiste zu zeigen. Sind zwei oder mehr angehakt, wähle **Merge...** und such unter ihnen das **Album to keep** aus (das Album, das bleibt): Die Fotos und Mitglieder der anderen angehakten Alben wandern hinein, und diese Alben werden gelöscht, alles in einem Schritt. Fotos, die schon im bleibenden Album sind, kommen nicht doppelt hinein. Ein gesperrtes Album kann nicht das bleibende sein, aber ein gesperrtes Album kann in ein anderes zusammengeführt werden.
+
+- Ein Mitglied eines zusammengeführten Albums kommt mit seiner Rolle dort in das bleibende Album. Wer in einem zusammengeführten Album Fotos hinzufügen darf, darf das auch im bleibenden Album. Durfte er es dort vorher nur ansehen, werden die Fotos, die er darin zurückgelassen hat, zuerst herausgenommen, wie wenn du seine Rolle selbst änderst.
+- Fotos, die ein Mitglied hinzugefügt hat, kommen nur mit, solange dieses Mitglied im zusammengeführten Album noch Fotos hinzufügen darf. Fotos, die nach einer Änderung seiner Rolle zurückgeblieben sind, bleiben draußen.
+- Kommentare und Likes zu den Fotos eines zusammengeführten Albums und sein öffentlicher Link verschwinden mit ihm.
+
+Um mehrere Alben zu löschen, hake sie an und wähle **Delete** in der Auswahlleiste. Ein Bestätigungsdialog sagt, wie viele Alben gelöscht werden. Die Fotos und Videos darin bleiben in deiner Bibliothek.
+
+Nur deine eigenen Alben lassen sich auswählen, zusammenführen oder gesammelt löschen.
+
+---
+
 ## Alben in Sammlungen ordnen {#grouping-albums-into-collections}
 
 Eine Sammlung ist eine Bezeichnung für Alben, zum Beispiel „Reisen“, „Familie“ oder „2000er“. Ein Album kann in beliebig vielen Sammlungen sein. Eine Familienreise von 2004 kann also gleichzeitig in „Reisen“, „Familie“ und „2000er“ liegen. Sammlungen gruppieren nur Alben. Ein Album bleibt ein Album. Das Löschen einer Sammlung löscht nie ihre Alben oder Fotos.

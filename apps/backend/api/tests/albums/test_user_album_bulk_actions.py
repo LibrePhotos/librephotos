@@ -212,3 +212,68 @@ class UserAlbumBulkActionsTest(TestCase):
         self.assertEqual(
             401, APIClient().post(BULK_DELETE_URL, {}, format="json").status_code
         )
+
+    def test_merge_leaves_out_a_link_that_does_not_vouch_in_its_album(self) -> None:
+        target = create_test_album_user(owner=self.owner, title="Target")
+        source = create_test_album_user(owner=self.owner, title="Source")
+        target.shared_to.add(
+            self.member, through_defaults={"role": AlbumRole.CONTRIBUTOR}
+        )
+        source.shared_to.add(self.member, through_defaults={"role": AlbumRole.VIEWER})
+        left_behind = create_test_photo(owner=self.member)
+        source.photos.add(left_behind, through_defaults={"added_by": self.member})
+
+        response = self.client.post(
+            MERGE_URL,
+            {"target_album_id": target.pk, "source_album_ids": [source.pk]},
+            format="json",
+        )
+
+        self.assertEqual(200, response.status_code, response.content)
+        self.assertEqual(0, response.json()["photos_moved"])
+        self.assertFalse(target.photos.filter(pk=left_behind.pk).exists())
+
+    def test_merge_upgrade_takes_out_links_the_viewer_left_in_the_target(
+        self,
+    ) -> None:
+        target = create_test_album_user(owner=self.owner, title="Target")
+        source = create_test_album_user(owner=self.owner, title="Source")
+        target.shared_to.add(self.member, through_defaults={"role": AlbumRole.VIEWER})
+        source.shared_to.add(
+            self.member, through_defaults={"role": AlbumRole.CONTRIBUTOR}
+        )
+        left_behind = create_test_photo(owner=self.member)
+        contributed = create_test_photo(owner=self.member)
+        target.photos.add(left_behind, through_defaults={"added_by": self.member})
+        source.photos.add(contributed, through_defaults={"added_by": self.member})
+
+        response = self.client.post(
+            MERGE_URL,
+            {"target_album_id": target.pk, "source_album_ids": [source.pk]},
+            format="json",
+        )
+
+        self.assertEqual(200, response.status_code, response.content)
+        self.assertEqual(
+            {contributed.pk}, set(target.photos.values_list("pk", flat=True))
+        )
+
+    def test_malformed_bodies_are_refused(self) -> None:
+        album = create_test_album_user(owner=self.owner, title="Album")
+        other = create_test_album_user(owner=self.owner, title="Other")
+        cases = [
+            (BULK_DELETE_URL, {"album_ids": album.pk}),
+            (BULK_DELETE_URL, {"album_ids": [True]}),
+            (BULK_DELETE_URL, {"album_ids": ["one"]}),
+            (BULK_DELETE_URL, [album.pk]),
+            (MERGE_URL, {"target_album_id": "x", "source_album_ids": [album.pk]}),
+            (MERGE_URL, {"target_album_id": other.pk, "source_album_ids": album.pk}),
+            (MERGE_URL, {"target_album_id": other.pk, "source_album_ids": []}),
+        ]
+        for url, body in cases:
+            with self.subTest(url=url, body=body):
+                response = self.client.post(url, body, format="json")
+                self.assertEqual(400, response.status_code, response.content)
+        self.assertEqual(
+            2, AlbumUser.objects.filter(pk__in=[album.pk, other.pk]).count()
+        )

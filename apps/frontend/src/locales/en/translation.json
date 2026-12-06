@@ -2572,10 +2572,10 @@
     "selectalbum": "Select {{title}}",
     "merge": "Merge",
     "mergetitle": "Merge albums",
-    "mergeintolabel": "Merge into",
-    "mergeexplanation_one": "The photos and shared members of the selected album move to the album you choose. The selected album is then deleted.",
-    "mergeexplanation_other": "The photos and shared members of the {{count}} selected albums move to the album you choose. The selected albums are then deleted.",
-    "mergetargetrequired": "Choose the album to merge into",
+    "mergeintolabel": "Album to keep",
+    "mergeexplanation_one": "The photos and shared members of the other selected album move into the album you keep, and that album is deleted. Comments and likes on its photos are not kept.",
+    "mergeexplanation_other": "The photos and shared members of the other {{count}} selected albums move into the album you keep, and those albums are deleted. Comments and likes on their photos are not kept.",
+    "mergetargetrequired": "Choose the album to keep",
     "mergefailed": "Could not merge the albums",
     "bulkdeletetitle_one": "Delete {{count}} album?",
     "bulkdeletetitle_other": "Delete {{count}} albums?",
@@ -2583,7 +2583,7 @@
     "bulkdeletemessage_other": "These {{count}} albums will be deleted. Their photos and videos stay in your library.",
     "selectedcount_one": "{{count}} album selected",
     "selectedcount_other": "{{count}} albums selected",
-    "mergeinto": "Merge into...",
+    "mergeinto": "Merge...",
     "clearselection": "Clear selection"
   },
   "albumcollections": {

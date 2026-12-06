@@ -21,7 +21,7 @@ from rest_framework.response import Response
 
 from api.accounts.usernames import active_account_named
 from api.albums.collections import set_album_collections
-from api.albums.user_albums import delete_user_albums, merge_user_albums
+from api.albums.merging import delete_user_albums, merge_user_albums
 from api.drf.pagination import (
     DefaultPagination,
     WholeListPagination,

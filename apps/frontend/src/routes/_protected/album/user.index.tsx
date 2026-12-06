@@ -163,7 +163,7 @@ function AlbumUser() {
       <MergeUserAlbumsModal
         opened={mergeOpen}
         onClose={mergeDialog.close}
-        sourceIds={selectedList}
+        selectedIds={selectedList}
         albums={albums}
         onMerged={clearSelected}
       />
