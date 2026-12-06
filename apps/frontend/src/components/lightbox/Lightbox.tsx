@@ -71,10 +71,14 @@ function LightboxViewer(props: ExtendedLightBoxProps) {
   const [addressedImage, setAddressedImage] = useState(selectedImage);
   // The photo the editor is open on (see below); another photo closes it.
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [requested, setRequested] = useState<string | null>(null);
   if (selectedImage !== addressedImage) {
     setAddressedImage(selectedImage);
-    setLightboxImageId(selectedImage);
-    setEditingId(null);
+    if (selectedImage === requested) setRequested(null);
+    if (requested === null || selectedImage === requested) {
+      setLightboxImageId(selectedImage);
+      setEditingId(null);
+    }
   }
   // Every way off this photo (the arrows and their keys, a swipe, a stack or similar photo, close,
   // Back) asks first while an editor holds an unsaved edit (#2284).
@@ -116,7 +120,10 @@ function LightboxViewer(props: ExtendedLightBoxProps) {
   const goTo = useCallback(
     (id: string) => {
       setLightboxImageId(id);
-      onImageChange?.(id);
+      if (onImageChange) {
+        setRequested(id);
+        onImageChange(id);
+      }
     },
     [onImageChange]
   );

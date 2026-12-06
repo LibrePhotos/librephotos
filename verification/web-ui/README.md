@@ -15,8 +15,9 @@ everystate -config <X>.cfg <Spec>.tla
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
 Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied; UndoToast,
-UndoOrder, UndoLabel, CategoryUndo, ListSelection, SlideshowStep and ViewerSteps at ab639ef8a with their fixes applied;
-FolderPicker at d01d7ec55 with the fix of the PR that added it.
+UndoOrder, UndoLabel, CategoryUndo, ListSelection and SlideshowStep at ab639ef8a with their fixes applied;
+FolderPicker at d01d7ec55 with the fix of the PR that added it; ViewerSteps at fa7a8c8e7 with the coalesced step
+addresses (fix/web-replacestate-play-abort) applied.
 
 ## FacePending
 
@@ -318,23 +319,34 @@ the browser's timers down, which is a slower `Tick`.
 ## ViewerSteps
 
 Promises: a viewer that was closed opens again only when the user opens a photo (`StaysClosed`), a swipe goes to the
-photo it slid in (`OneSwipeOnePhoto`), the address catching up never takes the viewer back (`NeverJumpsBack`), and in
-the end the address names the photo shown (`AddressCatchesUp`).
+photo it slid in (`OneSwipeOnePhoto`), the address catching up never takes the viewer back (`NeverJumpsBack`), steps
+without a pause between them (a held arrow key) write the address at most once (`OneWritePerBurst`; Safari throws on
+more than 100 `history.replaceState` calls in 10 seconds), and in the end the address names the photo shown
+(`AddressCatchesUp`).
 
 | Action | Code |
 |---|---|
-| `Arrow(d)` | `goTo` in `Lightbox.tsx`, from a key, a button or the slideshow: the photo shows, and `handleLightboxImageChange` navigates to its address |
+| `Arrow(d)` | `goTo` in `Lightbox.tsx`, from a key, a button or the slideshow: the photo shows, it becomes `requested`, and `handleLightboxImageChange` schedules its address (`useStepAddress`, replacing a write still waiting) |
 | `Swipe(d)`, `Settle` | `finishSwipe` in `useLightboxGestures.ts` |
-| `Close` | `closeLightbox` in `usePhotoListLightbox.ts`; the viewer unmounts |
-| `Commit` | the router reaches an address: `addressedImage` in `Lightbox.tsx`, `lightboxOpen` in `usePhotoListLightbox.ts` |
+| `Pause` | no step for `STEP_ADDRESS_DELAY_MS` (300 ms) |
+| `Flush` | the timer of `useStepAddress` fires and navigates; the navigation writes `history.replaceState` at once |
+| `Close` | `closeLightbox` in `usePhotoListLightbox.ts`, or the address losing its photo: the waiting write is cancelled; the viewer unmounts |
+| `Commit` | the router reaches an address: `addressedImage` and `requested` in `Lightbox.tsx`, `lightboxOpen` in `usePhotoListLightbox.ts` |
 | `Open(p)` | `showLightbox` |
 
-| Config | Captured | Cancelled | LatestOnly | Kind | Expected |
-|---|---|---|---|---|---|
-| ViewerSteps | TRUE | TRUE | TRUE | current code | ok |
-| ViewerStepsSwipeOutlives | TRUE | FALSE | TRUE | mutation (the code before 1.8.0) | StaysClosed |
-| ViewerStepsSwipeFromShown | FALSE | TRUE | TRUE | mutation | OneSwipeOnePhoto |
-| ViewerStepsEveryAddress | TRUE | TRUE | FALSE | mutation | NeverJumpsBack |
+| Config | Captured | Cancelled | LatestOnly | Coalesced | ClosedDropsStep | IgnoresOwnEcho | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| ViewerSteps | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| ViewerStepsSwipeOutlives | TRUE | FALSE | TRUE | FALSE | TRUE | FALSE | mutation (the code before 1.8.0) | StaysClosed |
+| ViewerStepsSwipeFromShown | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | mutation | OneSwipeOnePhoto |
+| ViewerStepsEveryAddress | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | mutation | NeverJumpsBack |
+| ViewerStepsEveryStep | TRUE | TRUE | TRUE | FALSE | TRUE | FALSE | mutation (the code before 1.8.0) | OneWritePerBurst |
+| ViewerStepsStepOutlivesClose | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation | StaysClosed |
+| ViewerStepsEchoJumps | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation | NeverJumpsBack |
+
+`ViewerStepsSwipeOutlives` leaves `OneWritePerBurst` out: the code before 1.8.0 breaks it at once, and the
+configuration is about the swipe. `IgnoresOwnEcho` is what coalescing needs: a write that left before the next step
+can reach the router after it, and without `requested` the viewer would take it for Back or a link.
 
 `LatestOnly` is the router's: a navigation that a newer one replaced is never committed. The close is one step here; the
 few milliseconds between it and the viewer's unmount are not modelled.

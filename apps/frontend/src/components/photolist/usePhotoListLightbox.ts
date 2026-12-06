@@ -51,6 +51,31 @@ function findTile<T extends { id: string }>(layout: readonly (T | { items: reado
   return undefined;
 }
 
+export const STEP_ADDRESS_DELAY_MS = 300;
+
+function useStepAddress(open: boolean) {
+  const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const cancel = useCallback(() => {
+    clearTimeout(pending.current);
+    pending.current = undefined;
+  }, []);
+  const schedule = useCallback(
+    (write: () => void) => {
+      cancel();
+      pending.current = setTimeout(() => {
+        pending.current = undefined;
+        write();
+      }, STEP_ADDRESS_DELAY_MS);
+    },
+    [cancel]
+  );
+  useEffect(() => {
+    if (!open) cancel();
+  }, [open, cancel]);
+  useEffect(() => cancel, [cancel]);
+  return useMemo(() => ({ schedule, cancel }), [schedule, cancel]);
+}
+
 /**
  * The lightbox over a photo list, and keeping the grid scrolled to the photo last viewed. The open
  * photo lives in the address, as `?photo=<id>` (#2231): opening one adds a history entry, so Back
@@ -71,6 +96,7 @@ export const usePhotoListLightbox = (
   const pushedFrom = useLocation({ select: location => location.state.lightboxFrom });
   const gridKey = useLocation({ select: photoListScrollRestorationKey });
   const [settledView, setView] = useState<LightboxView | null>(null);
+  const stepAddress = useStepAddress(photo !== undefined);
 
   // Settled once per opening, from the list as it is then: a photo deleted while it is open, or a
   // stack member picked in the sidebar, is not in the list either, and must not end the stepping.
@@ -100,13 +126,14 @@ export const usePhotoListLightbox = (
 
   // The one way the lightbox closes, so a later unsaved-changes guard can stop it in one place.
   const closeLightbox = useCallback(() => {
+    stepAddress.cancel();
     if (pushedFrom !== undefined) {
       router.history.back();
       return;
     }
     // Opened by a link or a reload: there is no grid entry behind it to go back to.
     void navigate({ to: ".", search: prev => ({ ...prev, photo: undefined }), replace: true, resetScroll: false });
-  }, [pushedFrom, router, navigate]);
+  }, [stepAddress, pushedFrom, router, navigate]);
 
   // An address naming a photo that cannot be shown leaves the grid as it is.
   const unavailable = alone && (isPublic || details.isError);
@@ -148,18 +175,18 @@ export const usePhotoListLightbox = (
     [idx2hash, pigRef, gridRef]
   );
 
-  // The next or previous photo, or a stack member: in place, Back still closes the lightbox.
   const handleLightboxImageChange = useCallback(
-    (imageId: string) => {
-      void navigate({
-        to: ".",
-        search: prev => ({ ...prev, photo: imageId }),
-        state: true,
-        replace: true,
-        resetScroll: false,
-      });
-    },
-    [navigate]
+    (imageId: string) =>
+      stepAddress.schedule(() => {
+        void navigate({
+          to: ".",
+          search: prev => (prev.photo === undefined ? prev : { ...prev, photo: imageId }),
+          state: true,
+          replace: true,
+          resetScroll: false,
+        });
+      }),
+    [navigate, stepAddress]
   );
 
   // The same object while the photo stays: the lightbox keeps the list it steps through by identity.
