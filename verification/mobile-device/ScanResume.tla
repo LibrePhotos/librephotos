@@ -39,6 +39,13 @@
 (* code before counted each of them as a failed upload, and the row was    *)
 (* given up after MaxTries.                                                *)
 (*                                                                         *)
+(* Vanishes: priv disappears from the phone (deleted on iOS, or its last   *)
+(* photo moved out on Android) and may come back with the same id; the    *)
+(* user's choice for it stays. A pass no longer reads it. With            *)
+(* UnlinkVanished the end of a pass asks the phone whether it is gone     *)
+(* (unlinkVanishedAlbums, albumGone) and drops its links; a lookup that   *)
+(* fails (MaxLookupFails) keeps them until the next diff.                 *)
+(*                                                                         *)
 (* Left out: hashing, the fast path (it links and marks like Read), and a  *)
 (* photo moved into an excluded album between Start's answer from the      *)
 (* provider and the first byte.                                            *)
@@ -47,7 +54,7 @@ EXTENDS Integers, Sequences, FiniteSets
 
 CONSTANTS PageSize, CursorKind, Confirm, DbCheck, AskProvider, CheckAtStart,
           CountRestart, RejectFallback, Churn, IntoPriv, Silent, HoldBurns,
-          MaxChanges, MaxToggles
+          MaxChanges, MaxToggles, Vanishes, UnlinkVanished, MaxLookupFails
 
 Order == <<"o", "a", "b", "c", "n">>
 Photos == {Order[i] : i \in 1..Len(Order)}
@@ -56,10 +63,10 @@ MaxTries == 2
 
 VARIABLES present, inPriv, libL, privL, seen, album, phase, cursor, mark, size,
           dirty, queue, libSel, excluded, changes, toggles, leaked, unselected,
-          silent, unanswered, tries
+          silent, unanswered, tries, privGone, lookupFails
 
-device == <<present, inPriv, changes, silent>>
-scan == <<libL, privL, seen, album, phase, cursor, mark, size, dirty, unanswered>>
+device == <<present, inPriv, changes, silent, privGone>>
+scan == <<libL, privL, seen, album, phase, cursor, mark, size, dirty, unanswered, lookupFails>>
 upload == <<queue, leaked, unselected, tries>>
 user == <<libSel, excluded, toggles>>
 vars == <<device, scan, upload, user>>
@@ -81,6 +88,7 @@ TypeOK ==
   /\ libSel \in BOOLEAN /\ excluded \in BOOLEAN
   /\ changes \in 0..MaxChanges /\ toggles \in 0..MaxToggles
   /\ leaked \in BOOLEAN /\ unselected \in BOOLEAN
+  /\ privGone \in BOOLEAN /\ lookupFails \in 0..MaxLookupFails
 
 Init ==
   /\ present = Photos \ Late /\ inPriv = {"b", "c"}
@@ -91,6 +99,7 @@ Init ==
   /\ libSel = TRUE /\ excluded = TRUE
   /\ changes = 0 /\ toggles = 0 /\ leaked = FALSE /\ unselected = FALSE
   /\ silent = Silent /\ unanswered = {} /\ tries = [p \in Photos |-> 0]
+  /\ privGone = FALSE /\ lookupFails = 0
 
 Members == IF album = "priv" THEN inPriv ELSE present
 Listing == SelectSeq(Order, LAMBDA p : p \in Members)
@@ -104,16 +113,16 @@ Delete(p) ==
   /\ p \in present /\ Budgeted
   /\ present' = present \ {p} /\ inPriv' = inPriv \ {p}
   /\ dirty' = TRUE
-  /\ UNCHANGED <<silent, libL, privL, seen, album, phase, cursor, mark, size, unanswered>>
+  /\ UNCHANGED <<silent, privGone, libL, privL, seen, album, phase, cursor, mark, size, unanswered, lookupFails>>
   /\ UNCHANGED upload /\ UNCHANGED user
 
 \* A new photo, in priv or only in the library.
 Add(p, priv) ==
-  /\ p \in Late \ present /\ Budgeted /\ (priv => IntoPriv)
+  /\ p \in Late \ present /\ Budgeted /\ (priv => IntoPriv /\ ~privGone)
   /\ present' = present \cup {p}
   /\ inPriv' = IF priv THEN inPriv \cup {p} ELSE inPriv
   /\ dirty' = TRUE
-  /\ UNCHANGED <<silent, libL, privL, seen, album, phase, cursor, mark, size, unanswered>>
+  /\ UNCHANGED <<silent, privGone, libL, privL, seen, album, phase, cursor, mark, size, unanswered, lookupFails>>
   /\ UNCHANGED upload /\ UNCHANGED user
 
 MoveOut(p) ==
@@ -121,29 +130,43 @@ MoveOut(p) ==
   /\ inPriv' = inPriv \ {p}
   /\ dirty' = TRUE
   /\ UNCHANGED present
-  /\ UNCHANGED <<silent, libL, privL, seen, album, phase, cursor, mark, size, unanswered>>
+  /\ UNCHANGED <<silent, privGone, libL, privL, seen, album, phase, cursor, mark, size, unanswered, lookupFails>>
   /\ UNCHANGED upload /\ UNCHANGED user
 
 MoveIn(p) ==
-  /\ IntoPriv /\ p \in present \ inPriv /\ Budgeted
+  /\ IntoPriv /\ ~privGone /\ p \in present \ inPriv /\ Budgeted
   /\ inPriv' = inPriv \cup {p}
   /\ dirty' = TRUE
   /\ UNCHANGED present
-  /\ UNCHANGED <<silent, libL, privL, seen, album, phase, cursor, mark, size, unanswered>>
+  /\ UNCHANGED <<silent, privGone, libL, privL, seen, album, phase, cursor, mark, size, unanswered, lookupFails>>
   /\ UNCHANGED upload /\ UNCHANGED user
 
 \* Unbounded: photo "o" keeps coming and going while a round runs.
 Flicker ==
   /\ Churn /\ album # "idle"
   /\ present' = IF "o" \in present THEN present \ {"o"} ELSE present \cup {"o"}
-  /\ UNCHANGED <<inPriv, changes, silent>>
+  /\ UNCHANGED <<inPriv, changes, silent, privGone>>
   /\ UNCHANGED scan /\ UNCHANGED upload /\ UNCHANGED user
 
 \* The phone answers for every photo from now on.
 Wake ==
   /\ silent # {} /\ silent' = {}
-  /\ UNCHANGED <<present, inPriv, changes>>
+  /\ UNCHANGED <<present, inPriv, changes, privGone>>
   /\ UNCHANGED scan /\ UNCHANGED upload /\ UNCHANGED user
+
+\* priv is gone from the phone; its photos stay in the library.
+Vanish ==
+  /\ Vanishes /\ ~privGone /\ Budgeted
+  /\ privGone' = TRUE /\ inPriv' = {} /\ dirty' = TRUE
+  /\ UNCHANGED <<present, silent, libL, privL, seen, album, phase, cursor, mark, size, unanswered, lookupFails>>
+  /\ UNCHANGED upload /\ UNCHANGED user
+
+\* An album with the same id comes back, holding a photo again.
+Return ==
+  /\ privGone /\ Budgeted
+  /\ privGone' = FALSE /\ inPriv' = {"b"} \cap present /\ dirty' = TRUE
+  /\ UNCHANGED <<present, silent, libL, privL, seen, album, phase, cursor, mark, size, unanswered, lookupFails>>
+  /\ UNCHANGED upload /\ UNCHANGED user
 
 (****************************** the scan *******************************)
 
@@ -152,7 +175,7 @@ StartPass ==
   /\ dirty' = FALSE
   /\ album' = "lib" /\ phase' = "read" /\ seen' = {}
   /\ cursor' = 0 /\ mark' = None /\ size' = 0 /\ unanswered' = {}
-  /\ UNCHANGED <<libL, privL>>
+  /\ UNCHANGED <<libL, privL, lookupFails>>
   /\ UNCHANGED device /\ UNCHANGED upload /\ UNCHANGED user
 
 IndexOf(p) == IF \E i \in 1..Len(Listing) : Listing[i] = p
@@ -178,7 +201,7 @@ Read ==
         /\ cursor' = IF end THEN 0 ELSE to
         /\ mark' = IF end \/ to = 0 THEN None ELSE Listing[to]
         /\ size' = IF end THEN 0 ELSE Len(Listing)
-  /\ UNCHANGED <<album, dirty, unanswered>>
+  /\ UNCHANGED <<album, dirty, unanswered, lookupFails>>
   /\ UNCHANGED device /\ UNCHANGED upload /\ UNCHANGED user
 
 Missing == Links \ seen
@@ -191,14 +214,28 @@ Settle(p) ==
      ELSE /\ UNCHANGED seen
           /\ libL' = IF album = "lib" THEN libL \ {p} ELSE libL
           /\ privL' = IF album = "priv" THEN privL \ {p} ELSE privL
-  /\ UNCHANGED <<album, phase, cursor, mark, size, dirty>>
+  /\ UNCHANGED <<album, phase, cursor, mark, size, dirty, lookupFails>>
   /\ UNCHANGED device /\ UNCHANGED upload /\ UNCHANGED user
+
+\* The last album of the pass is read: a vanished priv is not in the list.
+LastAlbum == album = "priv" \/ (album = "lib" /\ privGone)
+Stale == privGone /\ privL # {}
 
 NextAlbum ==
   /\ album # "idle" /\ phase = "settle" /\ Missing = {}
-  /\ album' = IF album = "lib" THEN "priv" ELSE "idle"
+  /\ album' = IF LastAlbum THEN "idle" ELSE "priv"
   /\ phase' = "read" /\ seen' = {}
-  /\ UNCHANGED <<libL, privL, cursor, mark, size, dirty, unanswered>>
+  /\ privL' = IF LastAlbum /\ UnlinkVanished /\ Stale THEN {} ELSE privL
+  /\ UNCHANGED <<libL, cursor, mark, size, dirty, unanswered, lookupFails>>
+  /\ UNCHANGED device /\ UNCHANGED upload /\ UNCHANGED user
+
+\* albumGone throws: the links stay and the next diff asks again.
+LookupFails ==
+  /\ album # "idle" /\ phase = "settle" /\ Missing = {} /\ LastAlbum
+  /\ UnlinkVanished /\ Stale /\ lookupFails < MaxLookupFails
+  /\ lookupFails' = lookupFails + 1 /\ dirty' = TRUE
+  /\ album' = "idle" /\ phase' = "read" /\ seen' = {}
+  /\ UNCHANGED <<libL, privL, cursor, mark, size, unanswered>>
   /\ UNCHANGED device /\ UNCHANGED upload /\ UNCHANGED user
 
 (***************************** the backup ******************************)
@@ -239,7 +276,7 @@ Take(p) ==
      ELSE /\ queue' = [queue EXCEPT ![p] = IF Refused(p) \/ p \notin present THEN "none" ELSE "checked"]
           /\ Relink(p)
           /\ UNCHANGED <<leaked, unselected, tries>>
-  /\ UNCHANGED <<libL, seen, album, phase, cursor, mark, size, dirty, unanswered>>
+  /\ UNCHANGED <<libL, seen, album, phase, cursor, mark, size, dirty, unanswered, lookupFails>>
   /\ UNCHANGED device /\ UNCHANGED user
 
 Start(p) ==
@@ -251,13 +288,13 @@ Start(p) ==
         /\ unselected' = (unselected \/ (go /\ ~Selected(p)))
         /\ IF CheckAtStart THEN Relink(p) ELSE UNCHANGED privL
         /\ UNCHANGED tries
-  /\ UNCHANGED <<libL, seen, album, phase, cursor, mark, size, dirty, unanswered>>
+  /\ UNCHANGED <<libL, seen, album, phase, cursor, mark, size, dirty, unanswered, lookupFails>>
   /\ UNCHANGED device /\ UNCHANGED user
 
 ScanStep == StartPass \/ Read \/ NextAlbum \/ \E p \in Photos : Settle(p)
 
 Next ==
-  \/ ScanStep \/ Flicker \/ Wake
+  \/ ScanStep \/ LookupFails \/ Flicker \/ Wake \/ Vanish \/ Return
   \/ \E p \in Photos : Delete(p) \/ MoveOut(p) \/ MoveIn(p) \/ Enqueue(p) \/ Take(p) \/ Start(p)
   \/ \E p \in Late : Add(p, TRUE) \/ Add(p, FALSE)
   \/ Toggle("lib") \/ Toggle("priv")
@@ -292,6 +329,11 @@ RoundEnds == (album # "idle") ~> (album = "idle")
 \* and is uploaded once it answers or nothing is excluded any more.
 SelectedIsBackedUp ==
   \A p \in Photos : <>[](Selected(p) /\ p \in present /\ ~Excluded(p) /\ ~(excluded /\ p \in silent)) => <>(queue[p] = "done")
+
+\* A photo the phone has in no excluded album now is backed up, also when
+\* the excluded album it was in is gone.
+FollowsAlbumsNow ==
+  \A p \in Photos : <>[](libSel /\ p \in present /\ ~Excluded(p) /\ p \notin silent) => <>(queue[p] = "done")
 
 \* The same for one photo the phone may not answer for.
 HeldIsBackedUp ==

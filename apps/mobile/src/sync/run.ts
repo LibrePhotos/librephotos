@@ -203,10 +203,7 @@ function appSeams(account: Account): SyncAllOptions {
         transport: getUploadTransport(account),
         gate,
         inExcludedAlbum: createExcludedAlbumCheck(ctx.db, getMediaProvider()),
-        // The single sanctioned iCloud download. It is reached only here, i.e.
-        // only with backup on and the gate satisfied, and it returns the md5 of
-        // the bytes it fetched so nothing downloads twice.
-        materialize: (asset) => getAssetHasher().materialize(asset),
+        materialize: (asset, signal) => getAssetHasher().materialize(asset, signal),
         signal: ctx.signal,
         log: ctx.log,
         onProgress: (id, sent, total) =>

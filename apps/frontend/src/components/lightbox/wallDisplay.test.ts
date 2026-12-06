@@ -53,10 +53,11 @@ describe("randomDriftOffset", () => {
 });
 
 describe("WallDisplaySettings", () => {
-  it("leaves an ordinary slideshow as it was: no drift, the cursor shown, sleep off", () => {
+  it("leaves an ordinary slideshow as it was: no drift, QR code, sleep or hidden cursor", () => {
     expect(DEFAULT_WALL_DISPLAY_SETTINGS).toMatchObject({
       burnInProtection: false,
       hideCursor: false,
+      showQrCode: false,
       sleepEnabled: false,
     });
     expect(WallDisplaySettings.parse({})).toEqual(DEFAULT_WALL_DISPLAY_SETTINGS);

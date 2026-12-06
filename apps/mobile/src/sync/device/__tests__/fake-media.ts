@@ -42,6 +42,7 @@ export class FakeMedia implements MediaProvider {
   cursorKind: "offset" | "assetId" = "offset";
   afterQuery: ((query: MediaQuery) => void) | null = null;
   locateError: Error | null = null;
+  albumLookupError: Error | null = null;
   located: string[] = [];
   /** Query log for asserting fast-path vs full-diff behaviour. */
   queries: MediaQuery[] = [];
@@ -112,6 +113,10 @@ export class FakeMedia implements MediaProvider {
     const found = holding[0]?.[1].assets.find((x) => x.id === assetId);
     if (!found) return null;
     return { asset: found, inLibrary: true, albumIds: holding.map(([id]) => id).filter((id) => albumIds.includes(id)) };
+  }
+  async albumGone(albumId: string): Promise<boolean> {
+    if (this.albumLookupError) throw this.albumLookupError;
+    return !this.albums.has(albumId);
   }
   private startOf(query: MediaQuery, filtered: MediaAsset[]): number {
     if (!query.after) return 0;

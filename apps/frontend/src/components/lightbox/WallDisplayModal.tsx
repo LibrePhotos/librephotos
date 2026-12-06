@@ -72,6 +72,12 @@ export function WallDisplayModal({ opened, onClose, settings, onChange }: Props)
           checked={settings.burnInProtection}
           onChange={event => set("burnInProtection", event.currentTarget.checked)}
         />
+        <Switch
+          label={t("lightbox.walldisplay.showqr")}
+          description={t("lightbox.walldisplay.showqrdesc")}
+          checked={settings.showQrCode}
+          onChange={event => set("showQrCode", event.currentTarget.checked)}
+        />
         {finePointer && (
           <Switch
             label={t("lightbox.walldisplay.hidecursor")}
