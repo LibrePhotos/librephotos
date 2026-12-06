@@ -159,6 +159,13 @@ delegates handle `target=_blank` and other websites (`NSWorkspace` opens them in
 and `prompt` (`NSAlert`). `Info.plist` sets `NSAllowsLocalNetworking`; a load refused by App Transport Security
 (-1022) and any exception while building the window fall back to the Chromium window below.
 
+PyObjC can call a WebKit completion handler only when it knows the block's signature, and the WebKit bindings do not
+name them for delegate methods written in Python: `register_block_arguments` registers them (`BLOCK_ARGUMENTS`) before
+the delegate class is made. Without that, the first navigation raised `cannot call block without a signature`, which
+AppKit turned into an uncaught exception that ended the app. Every delegate method runs through `CocoaScreen.safely`,
+so an exception there is logged and falls back to the browser instead of crossing into AppKit. A new delegate method
+with a handler gets its entry in `BLOCK_ARGUMENTS`.
+
 Elsewhere, and on macOS without WebKit, it is `app_window.ChromiumWindow`: Edge (App Paths in the registry, then the
 program folders), Chrome or Brave with `--app=<url> --user-data-dir=<data>/app-window --no-first-run
 --no-default-browser-check`, started detached (`CREATE_BREAKAWAY_FROM_JOB` on Windows, so the job object does not end
@@ -167,7 +174,7 @@ exits within `HANDOVER_SECONDS`. Every started process is written to `app-window
 so a Quit right after a click still finds it; a click focuses a noted process with a window instead of starting
 another. `close` asks each noted process that is still the app window (same start time, same `--user-data-dir`) to
 close its windows (`WM_CLOSE`), and ends it after `CLOSE_SECONDS`. `Startup.quit` closes on its own thread,
-`Startup.close` closes again, and a second start that raced a Quit asks again whether LibrePhotos runs and ends what
+`Startup.close` closes again; only the program that holds the data folder's lock closes (`Startup.owns_window`), and without an Open of its own (a start with `--no-browser`) it closes the windows `app-window.json` names. A second start waits until its window settled before it exits, and a second start that raced a Quit asks again whether LibrePhotos runs and ends what
 it started. Without a browser, or with `run --browser-tab` or `LIBREPHOTOS_OPEN_IN=browser`, it is a tab through
 `webbrowser.open`. **Open in browser** in the tray always opens a tab. The start-up page names and serves `/favicon.ico` and
 `/icons/icon-192x192.png` from the web app's files (`startup_page.read_icons`, `img-src 'self'`), and Django serves
