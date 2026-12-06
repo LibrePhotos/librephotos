@@ -78,7 +78,7 @@ export const AREAS = [
     commands: (paths, full) => [["node", "scripts/check-translation.mjs"], ...(full ? [["yarn", "build"]] : [])],
   },
   { name: "verification", match: (path) => path.startsWith("verification/"), cwd: ".", commands: [["node", "scripts/check-verification.mjs"]] },
-  { name: "scripts", match: (path) => path.startsWith("scripts/"), cwd: ".", commands: [["node", "--test", "scripts/"]] },
+  { name: "scripts", match: (path) => path.startsWith("scripts/"), cwd: ".", commands: [["node", "--test", "scripts/*.test.mjs"]] },
 ];
 
 export function backendTestModules(paths) {
@@ -94,7 +94,7 @@ export function plan(paths, { base, full = false }) {
     const commands = typeof area.commands === "function" ? area.commands(paths, full) : area.commands;
     for (const command of commands) steps.push({ area: area.name, cwd: area.cwd, command });
     if (area.tests) {
-      const modules = full ? ["api.tests", "nextcloud"] : ["api.tests.infra", ...backendTestModules(paths)];
+      const modules = full ? ["api.tests", "nextcloud"] : ["api.tests.infra", ...backendTestModules(paths).filter((module) => !module.startsWith("api.tests.infra."))];
       steps.push({ area: area.name, cwd: area.cwd, command: [python, "manage.py", "test", ...new Set(modules)], django: true });
     }
   }

@@ -20,6 +20,16 @@ describe("check-changed plan", () => {
     assert.ok(steps.some((step) => step.command.includes("--check") && step.command.includes("scripts/openapi_schema.py")));
   });
 
+  it("leaves out changed infra test modules, which api.tests.infra already runs", () => {
+    const tests = plan(["apps/backend/api/tests/infra/test_module_layout.py"], { base: "origin/dev" }).find((step) => step.django);
+    assert.deepEqual(tests?.command.slice(-2), ["test", "api.tests.infra"]);
+  });
+
+  it("runs every script test file, not the scripts directory", () => {
+    const scripts = plan(["scripts/check-changed.mjs"], { base: "origin/dev" }).find((step) => step.area === "scripts");
+    assert.deepEqual(scripts?.command, ["node", "--test", "scripts/*.test.mjs"]);
+  });
+
   it("runs the whole backend suite with --full", () => {
     const tests = plan(["apps/backend/api/views/lenses.py"], { base: "origin/dev", full: true }).find((step) => step.django);
     assert.deepEqual(tests?.command.slice(-2), ["api.tests", "nextcloud"]);
