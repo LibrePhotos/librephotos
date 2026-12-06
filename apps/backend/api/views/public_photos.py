@@ -13,7 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api.drf.exceptions import Gone
+from api.drf.exceptions import Gone, LinkClosed
 from api.drf.params import parse_body
 from api.drf.request_user import request_user
 from api.models import Photo
@@ -151,6 +151,12 @@ class SetPhotoShare(APIView):
 def _changed_share(
     photo: Photo, action: str, data: dict[str, Any]
 ) -> PhotoShare | None:
+    if data["only_if_open"] and action != "disable":
+        open_share = PhotoShare.objects.filter(
+            photo=photo, enabled=True, slug__isnull=False
+        )
+        if not open_share.exists():
+            raise LinkClosed()
     if action == "disable":
         share = PhotoShare.objects.filter(photo=photo).first()
         if share is not None:
