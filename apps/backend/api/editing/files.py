@@ -58,6 +58,21 @@ def preview_path(image_hash: str) -> str:
     return thumbnail_path(EDITS_DIR, image_hash, PREVIEW_SUFFIX)
 
 
+def picture_on_disk(
+    image_hash: str, version: int, rendition_ready: bool
+) -> tuple[str, str] | None:
+    rendition = rendition_path(image_hash)
+    preview = preview_path(image_hash)
+    tag = f"edit{version}"
+    if rendition_ready and os.path.exists(rendition):
+        return rendition, tag
+    if os.path.exists(preview):
+        return preview, f"{tag}-preview"
+    if os.path.exists(rendition):
+        return rendition, f"{tag}-earlier"
+    return None
+
+
 def write_part(pixels: npt.NDArray[np.uint8], final: str, jpeg: dict[str, int]) -> str:
     """Write ``pixels`` as a JPEG to a new part file beside ``final``; its path.
 

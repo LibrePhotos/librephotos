@@ -12,6 +12,8 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at 0c8dafef0 plus the fix of 1.8.0 (`fix/race-trash`); DerivedFiles and OutsideLibrary at 2b0bc57f1, EditFiles at e0729769b, each plus their fixes.
 
+EmptyTrashCount at the change that added `GET /api/photosedit/empty-trash/` (1.8.0).
+
 ## RemoveGroups
 
 Promises (`apps/backend/api/photos/files.py` `remove_photo`, `sweep_staged_deletions`; user guide `trash.md`):
@@ -172,6 +174,34 @@ Promise: **Delete permanently** on a select-all in the trash deletes as many pho
 
 - 7 (fixed): up to 1.7.0 a photo moved to the trash while the dialog was open was purged with the others. The count alone missed a restore and a trash elsewhere that keep the number the same; the snapshot cutoff spares a photo trashed (or restored and trashed again) after the listing.
 - The model takes the server's read and the purge as one step; in the code each removal re-checks `trashed_at <= trashed_before` in its conditional update, so a photo trashed again between the two is spared too.
+
+## EmptyTrashCount
+
+Promises (`apps/backend/api/photos/retention.py` `trashed_photos`, `empty_trash_job`; `EmptyTrashButton.tsx`, `useTrashCountQuery`; user guide `trash.md`): with nothing fetching, nothing marked stale and nothing changed elsewhere since the last refresh, the cached count is the number of photos Empty trash deletes, photos without a file included (`CountMatchesTrash`); a dialog opened then deletes as many photos as it named, unless another tab or device changed the trash while it was open (`EmptyDeletesConfirmed`).
+
+| Action | Code |
+|---|---|
+| `Invalidate` | window focus or `invalidatePhotoLists`: the `photoGridKeys.trashCount()` query refetches |
+| `Read`, `Land` | `EmptyTrashView.get`: `trashed_photos(user).count()`, the queryset `empty_trash_job` deletes; with `UseListed` the sum of the trash day lists, which leave out a photo without a file (the code before 1.8.0); the answer reaches the cache |
+| `Toggle(p)` | a trash or restore in this tab (`useMarkPhotosDeletedMutation`): `applyTrashToggleToGrids` ends with an `invalidateQueries` of `photoGridKeys.all` that only leaves out the day lists it patched (`RefreshOnToggle`) |
+| `Purge(p)` | **Delete permanently** on a selection (`usePurgeDeletedPhotosMutation`): `onSuccess` invalidates `photoGridKeys.trashCount()` (`RefreshOnPurge`) |
+| `Elsewhere(p)` | another tab or device trashes or restores a photo; this tab sees it at the next `Invalidate` |
+| `FileGone(p)` | the photo's `File` row goes; it stays in the trash and leaves the day lists |
+| `Open` | the button shows with a count above 0; the dialog names the cached count |
+| `Run` | `empty_trash_job`: every photo of `trashed_photos(user)` is removed |
+| `JobEnd` | `useFollowEmptyTrashJob`: `invalidatePhotoLists` |
+
+Constants: `Photos = {p1, p2, p3}` (any start in and out of the trash, with or without a file), `UseListed`, `RefreshOnToggle`, `RefreshOnPurge`.
+
+| Config | Kind | Expected |
+|---|---|---|
+| EmptyTrashCount | code | ok |
+| EmptyTrashCountListed | the code before 1.8.0: the count from the day lists | EmptyDeletesConfirmed |
+| EmptyTrashCountNoPurgeRefresh | mutation `RefreshOnPurge = FALSE` | CountMatchesTrash |
+| EmptyTrashCountNoToggleRefresh | mutation `RefreshOnToggle = FALSE` | CountMatchesTrash |
+
+- Up to 1.7.0 a photo in the trash whose file record was gone was deleted by **Empty trash** but left out of its count, and alone in the trash it hid the button.
+- Empty trash deletes the trash as it is when the job runs (the user guide: every photo in your trash), so a photo trashed elsewhere while the dialog is open is deleted with the others; `EmptyDeletesConfirmed` leaves that case out through `dirty`.
 
 ## DerivedFiles
 

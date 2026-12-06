@@ -39,6 +39,8 @@ A photo that shows up under the wrong person can be taken off them from the pers
 
 With a birth date, the person's page shows "Born _date_ · _N_ years old" under their name, and their age on each day beside the day's date ("Age 6", "4 months", "Newborn"). Photos without a date, or from before the birth, show no age. A person without a birth date looks as before.
 
+<Since version="1.8.0" /> The same age shows in the photo's **People** section, under each face's name, as it was on the day the photo was taken ("Age 3", "4 months", "Newborn"). It follows the same rules: no age for a person without a birth date, a photo without a date, or one from before the birth. Public links, shared albums and photos another user shares with you never show it. Up to 1.7.0, ages showed on the person's page only.
+
 Only you see a birth date: it is not part of shared albums, public links or what other users see of a photo. [Face training](./face-recognition.md#train-faces) also uses it: it never suggests a person for a face on a photo taken before their birth date.
 
 #### Groups of people {#groups-of-people}
@@ -232,6 +234,20 @@ The album's own page has the same actions: the **⋮** button (**Album actions**
 :::caution
 Deleting an album is permanent and cannot be undone, but it only removes the album itself. The photos it contained stay in your library.
 :::
+
+---
+
+## Merging and deleting albums in bulk {#merging-and-deleting-albums-in-bulk}
+
+<Since version="1.8.0" /> On **My albums**, every album card has a checkbox in its bottom-right corner. Tick albums to show the selection bar. With two or more ticked, choose **Merge...** and pick the **Album to keep** among them: the photos and shared members of the other ticked albums move into it, and those albums are deleted, all in one step. Photos already in the album you keep are not added twice. A locked album cannot be the one you keep, but a locked album can be merged into another.
+
+- A member of a merged album joins the album you keep with their role there. Someone who can add photos to a merged album can add photos to the album you keep too; if they could only view it before, the photos they had left in it are taken out first, as when you change their role yourself.
+- Photos a member added only come along while that member can still add photos to the merged album. Photos that stayed behind after a member's role was changed are left out.
+- Comments and likes on the photos of a merged album, and its public link, go with it.
+
+To delete several albums, tick them and choose **Delete** in the selection bar. A confirmation dialog lists how many albums will be deleted. The photos and videos in them stay in your library.
+
+Only your own albums can be selected, merged or deleted in bulk.
 
 ---
 

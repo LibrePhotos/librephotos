@@ -1,0 +1,18 @@
+.overlay {
+  position: absolute;
+  right: var(--mantine-spacing-md);
+  bottom: var(--mantine-spacing-md);
+  z-index: 4;
+  padding: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-white);
+  box-shadow: 0 2px 10px var(--app-scrim-black-30);
+  line-height: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 599px) {
+  .overlay {
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px) + var(--mantine-spacing-md));
+  }
+}

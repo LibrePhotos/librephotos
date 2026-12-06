@@ -36,7 +36,7 @@ dependency install of `test-backend`; the seed runs in the background meanwhile.
 2. **Migrate** with this code: `manage.py migrate`, then `manage.py migrate --check`.
 3. **Check the migrated database** (`check_upgrade.py migrated`), before anything else touches it: the
    [schema](#the-schema), the rows the data migrations since 1.6.0 repair (0230, 0234, 0241, 0273), the
-   secrets decrypting to what was stored and still in the old format, `api_taskschedule` holding exactly the expected copies with their
+   secrets decrypting to what was stored and stored as Fernet tokens (0277), `api_taskschedule` holding exactly the expected copies with their
    `next_run`, each naming a function this code has, `django_q_schedule` empty, the four tasks still
    waiting.
 4. **Start up** as the entrypoint does, without the sidecars: `start_cleaning_service`,

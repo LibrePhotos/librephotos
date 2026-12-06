@@ -29,7 +29,7 @@ from api.models.user import User
 from api.photos.library_files import rescan_targets, scannable_files
 from api.photos.missing_library import missing_library
 from api.photos.outside_library import trash_photos_outside_library_job
-from api.photos.retention import empty_trash_job
+from api.photos.retention import empty_trash_job, trashed_photos
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import (
     captioning_model_prerequisites,
@@ -47,6 +47,7 @@ from api.serializers.job import (
     RescanPhotosResponseSerializer,
     ScanFilesRequest,
     ScanFilesResponseSerializer,
+    TrashCountResponseSerializer,
 )
 from api.thumbnails.metadata import strip_thumbnail_metadata_job
 
@@ -442,6 +443,13 @@ class EmptyTrashView(APIView):
     """
 
     permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        responses=TrashCountResponseSerializer,
+        description="How many photos emptying the requester's trash would delete.",
+    )
+    def get(self, request: Request, format: str | None = None) -> Response:
+        return Response({"count": trashed_photos(request_user(request)).count()})
 
     @extend_schema(request=None, responses=JobStartedResponseSerializer)
     def post(self, request: Request, format: str | None = None) -> Response:

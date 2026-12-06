@@ -1,6 +1,6 @@
 # platform
 
-TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, and what follows from the site settings.
+TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, the format of the stored passwords across releases, and what follows from the site settings.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it.
 
 ## BackupPrune
 
@@ -317,6 +317,34 @@ Constants: `Kind` (`"new"`: a function or a parameter only the new release has, 
 | RollingDeployBrokenForever | mutation: an unknown function is put back without counting | liveness JobEnds | |
 
 A task already claimed when the migration runs finishes on the old code, as documented. The queue itself (leases, retries) is in `../jobs`.
+
+## EncryptedFieldFormat
+
+Promises (`apps/backend/api/models/encrypted_fields.py`, `apps/backend/api/migrations/0277_encrypted_fields_fernet.py`): every running release reads every stored SMTP password and Nextcloud app password, also while two releases run next to each other during an update and after a step back to 1.7.0 or, with the reverse migration, to 1.6.0 (`NoUnreadable`); migration 0277 never stops on a value a configured key decrypts (`NeverStuck`). Two stored values; an old release writes django-cryptography's format, 1.8.0 Fernet.
+
+| Action | Code |
+|---|---|
+| `Upgrade` | the next release starts next to the running one; 1.8.0 runs `migrate` first (`deploy/docker/backend/entrypoint.sh`): `reencrypt` turns every django-cryptography value into a Fernet token under `SECRET_KEY` (`legacy_decrypt` tries `SECRET_KEY`, then `SECRET_KEY_FALLBACKS`), leaves Fernet tokens alone and stops on a value it cannot read |
+| `Stop` | one of the two running releases ends |
+| `Write` | a running release saves a value: `encrypt_text` (Fernet) in 1.8.0, django-cryptography's format in 1.7.0 and older |
+| `Rotate` | a new `SECRET_KEY`, the old one in `SECRET_KEY_FALLBACKS` |
+| `StepBack` | 1.7.0 starts next to 1.8.0 again, without the reverse migration (`decrypt_text` of 1.7.0 reads Fernet) |
+| `Reverse` | with LibrePhotos stopped, `migrate api 0276` (`restore_legacy_format`), then 1.6.0 starts |
+
+Constants: `Route` (`"from17"`, `"from16"` through 1.7.0, `"skip17"` from 1.6.0 straight to 1.8.0), `ReadsLegacy` (1.8.0 still reads django-cryptography's format), `MigrateFallbacks`, `ReverseConverts`; every config uses `R = {r1, r2}`, `MaxWrites = 3`, `MaxRotations = 1`.
+
+| Config | Kind | Expected |
+|---|---|---|
+| EncryptedFieldFormat | code, from 1.7.0 | ok |
+| EncryptedFieldFormatFrom16 | code, from 1.6.0 through 1.7.0 | ok |
+| EncryptedFieldFormatSkip17 | limit: from 1.6.0 straight to 1.8.0 with both running | NoUnreadable |
+| EncryptedFieldFormatBrokenNoLegacyRead | mutation: 1.8.0 reads Fernet only | NoUnreadable |
+| EncryptedFieldFormatBrokenNoFallbacks | mutation: 0277 decrypts with `SECRET_KEY` only | NeverStuck |
+| EncryptedFieldFormatBrokenReverseKeeps | mutation: the reverse migration leaves Fernet tokens | NoUnreadable |
+
+- From 1.6.0 or older straight to 1.8.0 (`EncryptedFieldFormatSkip17`): django-cryptography raises `BadSignature` on a Fernet token, and every User row holds an encrypted value (the empty default too), so until the old container stops, every request or task it handles that loads a user fails with a 500, logins and the signed-in API included. The docs (`user-guide/internal-files.md`) say so and advise updating through 1.7.0 or stopping the old container before starting 1.8.0.
+- 1.8.0 has to keep reading django-cryptography's format (`EncryptedFieldFormatBrokenNoLegacyRead`): a 1.7.0 container that still runs after the migration writes that format again, and nothing converts it later. A release that drops the old reader has to convert again first. Migration 0277 also imports that reader.
+- Left out: a Fernet token under a key in `SECRET_KEY_FALLBACKS` stays under that key (0277 converts only django-cryptography's format), as every other value Django signs with a fallback does; and a value no key decrypts, which stops the migration with the command that empties it (`api/tests/infra/test_encrypted_fields.py`).
 
 ## SidecarSupervisor
 
