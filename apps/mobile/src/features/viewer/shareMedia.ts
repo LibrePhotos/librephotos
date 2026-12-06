@@ -16,7 +16,7 @@ import * as MediaLibrary from "expo-media-library/legacy";
 import * as Sharing from "expo-sharing";
 import { mediaHeaders, photoUrl } from "@librephotos/api-client";
 import { extensionForMime } from "@/features/selection/saveToDevice";
-import { contentType } from "@/lib/download";
+import { contentType, isMedia } from "@/lib/download";
 
 export type ShareTarget =
   /** On this phone: `uri` is the asset's `file://`, `ph://` or `content://` uri. */
@@ -60,8 +60,8 @@ async function downloadForShare(
   const result = await FileSystem.downloadAsync(photoUrl(args.serverAddress, target.imageHash), partial, {
     headers: mediaHeaders(args.accessToken),
   });
-  if (result.status !== 200) return null;
   const mimeType = contentType(result);
+  if (result.status !== 200 || !isMedia(mimeType)) return null;
   const { stem, extension: nameExtension } = splitFilename(target.filename);
   // The served type names the format best; a RAW comes as `image/x-dcraw`, so
   // its own file name is the only hint of what it is.

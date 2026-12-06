@@ -4417,6 +4417,24 @@
       "expect": "ok"
     },
     {
+      "spec": "desktop-io/SessionTransient.tla",
+      "config": "desktop-io/SessionTransientProxySignsOut.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeepsValidRefresh"
+      },
+      "mutation": "The code before #3277: a 400 or 401 page of a proxy or a captive portal to the token refresh ends the session, although the server still accepts the refresh token"
+    },
+    {
+      "spec": "desktop-io/SessionTransient.tla",
+      "config": "desktop-io/SessionTransientNeverEnds.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RefusalEnds"
+      },
+      "mutation": "no 400 or 401 to the refresh ends the session, so a revoked or expired refresh token stays"
+    },
+    {
       "spec": "mobile-device/AuthFlip.tla",
       "config": "mobile-device/AuthFlip.cfg",
       "expect": "ok"
@@ -5614,6 +5632,20 @@
       "spec": "mobile-sync/ForeignAnswer.tla",
       "config": "mobile-sync/ForeignAnswerDesktop.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/ForeignAnswer.tla",
+      "config": "mobile-sync/ForeignAnswerPhoneBackup.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/ForeignAnswer.tla",
+      "config": "mobile-sync/ForeignAnswerPhoneBackupCounted.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OutageParksNothing"
+      },
+      "mutation": "The code before #3277: the phone's backup counts every failed upload, also when the server cannot be reached, so a photo needs Retry failed after five outages"
     },
     {
       "spec": "mobile-sync/ForeignAnswer.tla",

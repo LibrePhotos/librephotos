@@ -269,6 +269,12 @@ App wieder läuft.
 weil dein Konto kein Scan-Verzeichnis hat), wird nicht mehr bei jeder
 Synchronisierung noch einmal gesendet. Es bleibt als fehlgeschlagen in der Warteschlange, bis du im Tab Backup auf **Retry failed** (Fehlgeschlagene erneut versuchen) tippst.
 
+<Since version="1.8.0" /> Nur Antworten deines Servers zählen als fehlgeschlagener Versuch.
+Ist der Server nicht erreichbar, oder antwortet statt ihm die Anmeldeseite eines Hotel- oder
+Zug-WLANs, wartet das Foto und wird gesendet, sobald der Server wieder da ist.
+Dieselbe Seite meldet dich nie ab, und **Share** im Viewer sagt *Could not
+share this item*, statt die Seite an eine andere App zu geben.
+
 ## Synchronisierungsstatus und Reparatur {#sync-status-and-repair}
 
 Öffne **Sync status** (aus den Einstellungen), um zu sehen, was die App tut:

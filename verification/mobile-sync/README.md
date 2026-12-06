@@ -141,12 +141,12 @@ Promises:
 - `OutageParksNothing`: the app does not give up on a change the server would take.
 - `Ends` (liveness): once the server stays up, every change is sent, refused or parked, so one that is never taken holds back the others only for its tries.
 
-The rule is shared by the phone's outbox, the desktop app's edits and its backup.
+The rule is shared by the phone's outbox and backup, and the desktop app's edits and backup. In the phone's backup the server's own refusal counts a try like any other failure instead of ending the upload at once (`Refusal = "count"`), and an outage puts the photo back as pending and ends the run (`processItem` in `apps/mobile/src/sync/upload/worker.ts`).
 
 | Action | Code |
 |---|---|
 | `Claim`, `Window` | `nextOutboxRow` (phone, `HeadBlocks`), `claimOutboxEntry` and `claimNextUpload` (desktop), and the wait after a try |
-| `OwnAnswer` | a 2xx that parses, or a 4xx with the server's own error body |
+| `OwnAnswer` | a 2xx that parses, or a 4xx with the server's own error body; the phone's backup reads it in `expo-transport.ts`, which throws an `ApiError` with the body |
 | `ForeignAnswer` | `isForeignAnswer` in `packages/api-client/src/answers.ts`, called by `judgeFailure` and `isUnreachable` |
 | `Asked` | `serverAnswers`: the try counts only when LibrePhotos answers `/api/imagetag/` |
 | `PortalTaken` | a 200 page for a request whose answer has no body; `readBody` in `transport/client.ts` throws a `ForeignAnswerError` for it |
@@ -156,6 +156,8 @@ The rule is shared by the phone's outbox, the desktop app's edits and its backup
 |---|---|---|---|
 | ForeignAnswer | | current code, phone | ok |
 | ForeignAnswerDesktop | `HeadBlocks = FALSE` | current code, desktop app | ok |
+| ForeignAnswerPhoneBackup | `HeadBlocks = FALSE`, `Refusal = "count"` | current code, phone's backup | ok |
+| ForeignAnswerPhoneBackupCounted | `HeadBlocks = FALSE`, `Refusal = "count"`, `Rule = "count"` | mutation: the phone's backup before #3277 | OutageParksNothing |
 | ForeignAnswerFinal | `Rule = "final"` | mutation: any 4xx refuses the change (before 1.8.0) | OutageRefusesNothing |
 | ForeignAnswerPortalDeletes | `ReadBody = FALSE` | mutation: a portal's 200 deletes the album (before 1.8.0) | DoneIsThere |
 | ForeignAnswerCounted | `Rule = "count"` | mutation: every foreign answer counts | OutageParksNothing |

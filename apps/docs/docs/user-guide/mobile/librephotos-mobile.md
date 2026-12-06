@@ -274,6 +274,12 @@ app runs again.
 because your account has no Scan Directory) is no longer sent again on every
 sync. It stays in the queue as failed until you tap **Retry failed** on the Backup tab.
 
+<Since version="1.8.0" /> Only answers of your server count as a failed attempt.
+When the server cannot be reached, or the sign-in page of a hotel or train
+Wi-Fi answers instead of it, the photo waits and is sent when the server is back.
+The same page never signs you out, and **Share** in the viewer says *Could not
+share this item* instead of handing the page to another app.
+
 ## Sync status and repair {#sync-status-and-repair}
 
 Open **Sync status** (from Settings) to see what the app is doing:

@@ -12,6 +12,7 @@
  *                                    { job_id, photo_id } (a duplicate:
  *                                    { detail, photo_id })
  */
+import { ForeignAnswerError } from "@librephotos/api-client";
 import { isRecord, parseJson } from "@/lib/guards";
 
 export type UploadFileInput = {
@@ -83,7 +84,7 @@ export function parseCompleteResponse(body: string): UploadCompleteResult {
   } catch {
     parsed = null;
   }
-  if (!isRecord(parsed)) throw new Error("complete failed: the answer is not LibrePhotos'");
+  if (!isRecord(parsed)) throw new ForeignAnswerError("complete", "the answer is not LibrePhotos'");
   return { photoId: typeof parsed.photo_id === "string" && parsed.photo_id ? parsed.photo_id : null };
 }
 

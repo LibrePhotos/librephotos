@@ -18,6 +18,7 @@
  */
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library/legacy";
+import { ApiError, ForeignAnswerError, markNetworkFailure } from "@librephotos/api-client";
 import { isRecord, parseJson } from "@/lib/guards";
 import { limited } from "@/lib/requests";
 import {
@@ -67,16 +68,25 @@ async function resolveReadableUri(id: string, uri: string): Promise<string> {
  * device export to diagnose: the server always said *why* ("md5 checksum does
  * not match", "No scan directory configured"), and the client threw that away.
  */
-function httpError(what: string, status: number, body: string): Error {
-  let detail = (body ?? "").trim();
+function jsonOrNothing(body: string): unknown {
   try {
-    const parsed = parseJson(detail);
-    if (isRecord(parsed) && typeof parsed.detail === "string" && parsed.detail) detail = parsed.detail;
+    return parseJson(body);
   } catch {
-    // not JSON — keep the raw text
+    return undefined;
   }
+}
+
+function httpError(what: string, endpoint: string, status: number, body: string): ApiError {
+  let detail = (body ?? "").trim();
+  const parsed = jsonOrNothing(detail);
+  if (isRecord(parsed) && typeof parsed.detail === "string" && parsed.detail) detail = parsed.detail;
   if (detail.length > 300) detail = `${detail.slice(0, 300)}…`;
-  return new Error(detail ? `${what} failed: HTTP ${status} — ${detail}` : `${what} failed: HTTP ${status}`);
+  const message = detail ? `${what} failed: HTTP ${status} — ${detail}` : `${what} failed: HTTP ${status}`;
+  return new ApiError(status, endpoint, message, parsed);
+}
+
+function unreachable(error: unknown): never {
+  throw markNetworkFailure(error);
 }
 
 export function createExpoUploadTransport(deps: TransportDeps): UploadTransport {
@@ -86,14 +96,19 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
     async exists(hash: string, runSignal?: AbortSignal): Promise<boolean> {
       const token = await deps.getAccessToken();
       return await limited(runSignal, async (signal) => {
-        const res = await fetch(`${base()}/api/exists/${encodeURIComponent(hash)}/`, {
+        const endpoint = `/exists/${encodeURIComponent(hash)}/`;
+        const res = await fetch(`${base()}/api${endpoint}`, {
           method: "GET",
           headers: { Accept: "application/json", ...authHeaders(token, false) },
           signal,
-        });
-        if (!res.ok) throw httpError("exists check", res.status, await res.text().catch(() => ""));
-        const json: unknown = await res.json();
-        return isRecord(json) && json.exists === true;
+        }).catch(unreachable);
+        const body = await res.text().catch(unreachable);
+        if (!res.ok) throw httpError("exists check", endpoint, res.status, body);
+        const json = jsonOrNothing(body);
+        if (!isRecord(json) || typeof json.exists !== "boolean") {
+          throw new ForeignAnswerError("exists check", "the answer is not the server's");
+        }
+        return json.exists;
       });
     },
 
@@ -141,21 +156,16 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
       input.signal?.addEventListener("abort", cancel, { once: true });
       let result: Awaited<ReturnType<typeof task.uploadAsync>>;
       try {
-        result = await task.uploadAsync();
+        result = await task.uploadAsync().catch(unreachable);
       } finally {
         input.signal?.removeEventListener("abort", cancel);
       }
       if (input.signal?.aborted) throw new Error("upload stopped");
-      if (!result) throw new Error("upload failed: no response");
-      if (result.status >= 300) throw httpError("upload", result.status, result.body);
-      let uploadId = "";
-      try {
-        const parsed = parseJson(result.body);
-        uploadId = isRecord(parsed) && typeof parsed.upload_id === "string" ? parsed.upload_id : "";
-      } catch {
-        throw new Error("upload response was not valid JSON");
-      }
-      if (!uploadId) throw new Error("upload response missing upload_id");
+      if (!result) unreachable(new Error("upload failed: no response"));
+      if (result.status >= 300) throw httpError("upload", "/upload/", result.status, result.body);
+      const parsed = jsonOrNothing(result.body);
+      const uploadId = isRecord(parsed) && typeof parsed.upload_id === "string" ? parsed.upload_id : "";
+      if (!uploadId) throw new ForeignAnswerError("upload", "the answer names no upload_id");
       return { uploadId, md5 };
     },
 
@@ -174,9 +184,9 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
           headers: { ...authHeaders(token, true) },
           body: form,
           signal,
-        });
-        const body = await res.text().catch(() => "");
-        if (!res.ok) throw httpError("complete", res.status, body);
+        }).catch(unreachable);
+        const body = await res.text().catch(unreachable);
+        if (!res.ok) throw httpError("complete", "/upload/complete/", res.status, body);
         return parseCompleteResponse(body);
       };
       return await limited(input.signal, send, COMPLETE_LIMIT_MS);

@@ -7,7 +7,8 @@
 (* Code: packages/api-client/src/answers.ts (isForeignAnswer,                *)
 (* judgeFailure, serverAnswers); apps/mobile/src/sync/outbox/replay.ts        *)
 (* drainOutbox; apps/desktop/src/edits/serverSync.ts drain and                *)
-(* apps/desktop/src/server/backup.ts runUpload.                               *)
+(* apps/desktop/src/server/backup.ts runUpload; apps/mobile/src/sync/upload/  *)
+(* worker.ts processItem and expo-transport.ts.                               *)
 (* Kinds of changes, in queue order (Queue, chosen by Queued):               *)
 (*  "plain"    the server takes it                                           *)
 (*  "refused"  the server refuses it, with its own error body                *)
@@ -22,8 +23,10 @@
 (*  FALSE: before 1.8.0, for a change whose answer has no body (a deletion)  *)
 (* HeadBlocks: TRUE the phone (a change in its backoff holds back the ones   *)
 (*  behind it), FALSE the desktop app (the next change that is due is sent)  *)
+(* Refusal: "drop" the server's own refusal ends the change at once; "count" *)
+(*  the phone's backup, where it counts a try like any other failure         *)
 EXTENDS Naturals, Sequences
-CONSTANTS Queued, MaxAttempts, MaxFlips, Rule, ReadBody, HeadBlocks
+CONSTANTS Queued, MaxAttempts, MaxFlips, Rule, ReadBody, HeadBlocks, Refusal
 VARIABLES st, att, has, up, flips, phase, at
 vars == <<st, att, has, up, flips, phase, at>>
 Queue == IF Queued = "mixed" THEN <<"missing", "plain", "refused">> ELSE <<"plain", "refused">>
@@ -52,9 +55,11 @@ Counted == LET a == att[at] + 1 IN
 (* the answer is LibrePhotos' own *)
 OwnAnswer == /\ phase = "sent" /\ up /\ Queue[at] # "missing"
              /\ IF Queue[at] = "plain"
-                THEN has' = has \cup {at} /\ Over("done")
-                ELSE Over("refused") /\ UNCHANGED has
-             /\ UNCHANGED <<att, up, flips>>
+                THEN has' = has \cup {at} /\ Over("done") /\ UNCHANGED att
+                ELSE IF Refusal = "drop"
+                     THEN Over("refused") /\ UNCHANGED <<has, att>>
+                     ELSE Counted /\ UNCHANGED has
+             /\ UNCHANGED <<up, flips>>
 Foreign == phase = "sent" /\ (~up \/ Queue[at] = "missing")
 (* a 4xx with HTML or text, or a 200 with HTML *)
 ForeignAnswer == /\ Foreign
