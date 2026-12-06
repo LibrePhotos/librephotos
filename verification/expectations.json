@@ -7428,7 +7428,21 @@
         "status": "invariant",
         "name": "ServesTheFile"
       },
-      "mutation": "A rotation written into the file leaves the copy: the File row keeps its hash, so the copy of the picture before the turn is served"
+      "mutation": "The code up to 1.7.0 when the copy cannot be deleted after a rotation written into the file (a copy being streamed on Windows): the name has no orientation and the File row keeps its hash, so the copy of the picture before the turn is served"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileStuckCopy.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenStaleKept.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "NoStaleCopy"
+      },
+      "mutation": "The daily cleanup of 1.7.0, which keeps every copy of a photo that is still there: a copy that could not be deleted after a turn stays on disk for good"
     },
     {
       "spec": "sharing/CopyFollowsFile.tla",

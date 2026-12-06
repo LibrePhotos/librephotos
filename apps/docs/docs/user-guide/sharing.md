@@ -174,6 +174,8 @@ Every person you share your library with is listed under **Your library**, with 
 
 <Since version="1.8.0" /> When you replace a photo's or video's file on the server, their next download after the scan that reads it is a copy of the new file. Up to 1.7.0, they kept getting a copy of the file before, until you stopped sharing with everyone.
 
+<Since version="1.8.0" /> After you rotate a photo and the rotation is written into its file, people get a turned copy, also when the server could not delete the copy before (on Windows, while someone was downloading it). Copies the server could not delete are removed by the daily cleanup. When the server may not write to its media folder, a download without original files answers "not found" instead of a server error.
+
 ### A library shared with you {#a-library-shared-with-you}
 
 When someone shares their library with you, **Sharing** shows it under **Libraries shared with you**. Click it to open the library, read-only, as a timeline of its days. The page says what the owner shares; a day shows no place when they do not share locations.

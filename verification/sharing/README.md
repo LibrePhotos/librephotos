@@ -151,20 +151,21 @@ owner may have no library share at all. That the photo is still there is checked
 
 Promise: the copy a recipient gets is of the photo's main file as the last scan read it when they asked, or newer, and
 turned as the photo is, also after another of its files became the main file; each picture is copied once, also on a
-mount with changing file times; a photo keeps one copy, and none once it is purged.
+mount with changing file times; a photo keeps one copy, and none once it is purged. A copy that could not be deleted is
+never served once the photo is turned, and the daily cleanup removes it (`NoStaleCopy`).
 
 | Action | Backend (`apps/backend/api/sharing/copies.py`) |
 |---|---|
-| `Ask(r)` | `ensure_copy` -> `content_tag`: the name has the content hash of the main File row; a copy of that name is served |
+| `Ask(r)` | `ensure_copy` -> `content_tag`: the name has the content hash of the main File row and, with `TagTurn`, the photo's orientation (`copy_tag`); a copy of that name is served |
 | `Enter(r)` | `_copy_lock` of the photo (held: a 503); a copy of that name made meanwhile is served, an offline original has no new one (404); `_make_counted`: `_source`, then the count |
 | `Read(r)`, `Place(r)` | `_make`: reads the file as it is by then, `os.replace`; `_remove_copies` of the other names |
 | `Check(r)` | `_source` again: the copy goes when the row went, or has another file or orientation |
 | `Change`, `Scan` | the file is replaced, and `rekey_replaced_file` (`directory_watcher/file_handlers.py`) gives its row the new hash while the photo keeps its `image_hash` |
 | `Switch` | another file of the photo becomes its main file: `SetMainFileView` (`views/photos.py`), `stand_in_for_main_file` (`photos/files.py`), an image that takes the place of its RAW |
-| `Turn`, `Adopt`, `Drop` | a rotation written into the file, `_adopt_written_orientation` (`metadata/photo_writer.py`) and its `delete_copies` after the commit; the File row keeps its hash |
+| `Turn`, `Adopt`, `Drop` | a rotation written into the file, `_adopt_written_orientation` (`metadata/photo_writer.py`) and its `delete_copies` after the commit; the File row keeps its hash. `DropOnTurn` = FALSE: the delete fails (`_remove` ignores the `OSError`, a copy being streamed on Windows) |
 | `Drift`, `Mount` | the mount gives another time for the same file; the drive goes offline and comes back |
 | `Purge`, `DelCopies` | the photo's row goes or is re-keyed and commits, then `delete_copies` (`api/photos/file_cleanup.py`) |
-| `Kill(r)`, `Sweep` | the process dies under the lock; `remove_orphaned_copies` in the daily cleanup (`api/photos/retention.py`) |
+| `Kill(r)`, `Sweep` | the process dies under the lock; `remove_orphaned_copies` in the daily cleanup (`api/photos/retention.py`). With `SweepStale` it removes every copy whose tag is not the photo's current one (`_current_tags`); without it, as up to 1.7.0, only the copies of photos that are gone and the plain names of 1.7.0 |
 
 It starts with no copy, or with one 1.7.0 made of either file.
 
@@ -179,7 +180,9 @@ It starts with no copy, or with one 1.7.0 made of either file.
 | CopyFollowsFileBrokenTimeName | time | mutation, with changing file times | MadeOnceAPicture |
 | CopyFollowsFileBrokenNoRecheck | hash | mutation, `Recheck` = FALSE (the code up to 1.7.0) | NothingLeftOfAPurgedPhoto |
 | CopyFollowsFileBrokenUntidy | hash | mutation, `Tidy` = FALSE | OneCopyAPhoto |
-| CopyFollowsFileBrokenTurnKept | hash | mutation, `DropOnTurn` = FALSE | ServesTheFile |
+| CopyFollowsFileStuckCopy | hash | current code, the copy cannot be deleted after a turn (`DropOnTurn` = FALSE); also `NoStaleCopy` | ok |
+| CopyFollowsFileBrokenTurnKept | hash | mutation, `TagTurn` = FALSE and `SweepStale` = FALSE (the code up to 1.7.0), the copy cannot be deleted after a turn | ServesTheFile |
+| CopyFollowsFileBrokenStaleKept | hash | mutation, `SweepStale` = FALSE, the copy cannot be deleted after a turn | NoStaleCopy |
 | CopyFollowsFileBrokenNoCleanUp | hash | mutation, `CleanUp` = FALSE, a process is killed | LeftoversGo |
 
 Left out: between `Place` and `Check`, and for good when a process is killed right there, a copy read before a turn can

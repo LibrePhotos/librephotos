@@ -174,6 +174,8 @@ Jede Person, mit der du deine Bibliothek teilst, steht unter **Deine Bibliothek*
 
 <Since version="1.8.0" /> Ersetzt du die Datei eines Fotos oder Videos auf dem Server, ist der nächste Download nach dem Scan, der sie liest, eine Kopie der neuen Datei. Bis 1.7.0 bekamen sie weiter eine Kopie der alten Datei, bis du das Teilen mit allen beendet hast.
 
+<Since version="1.8.0" /> Nachdem du ein Foto gedreht hast und die Drehung in seine Datei geschrieben ist, bekommen die Leute eine gedrehte Kopie, auch wenn der Server die Kopie davor nicht löschen konnte (unter Windows, während jemand sie herunterlud). Kopien, die der Server nicht löschen konnte, entfernt die tägliche Bereinigung. Darf der Server nicht in seinen Medienordner schreiben, antwortet ein Download ohne Originaldateien mit "nicht gefunden" statt mit einem Serverfehler.
+
 ### Eine mit dir geteilte Bibliothek {#a-library-shared-with-you}
 
 Wenn jemand seine Bibliothek mit dir teilt, zeigt **Teilen** sie unter **Mit dir geteilte Bibliotheken**. Klicke darauf, um die Bibliothek zu öffnen. Sie ist nur zum Ansehen und zeigt eine Zeitleiste ihrer Tage. Die Seite sagt, was der Besitzer teilt. Ein Tag zeigt keinen Ort, wenn der Besitzer Standorte nicht teilt.
