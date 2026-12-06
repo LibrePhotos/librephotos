@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.2d84e5ec.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.b6e4c04c.js" defer="defer"></script>
 <script src="/de/assets/js/main.e3216d57.js" defer="defer"></script>
 </head>
 <body>
@@ -247,6 +247,14 @@ App wieder läuft.</p>
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Ein Foto, das der Server fünf Mal abgelehnt hat (zum Beispiel
 weil dein Konto kein Scan-Verzeichnis hat), wird nicht mehr bei jeder
 Synchronisierung noch einmal gesendet. Es bleibt als fehlgeschlagen in der Warteschlange, bis du im Tab Backup auf <strong>Retry failed</strong> (Fehlgeschlagene erneut versuchen) tippst.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Nur Antworten deines Servers zählen als fehlgeschlagener Versuch.
+Ist der Server nicht erreichbar, oder antwortet statt ihm die Anmeldeseite eines Hotel- oder
+Zug-WLANs, wartet das Foto und wird gesendet, sobald der Server wieder da ist.
+Reißt die Verbindung für dasselbe Foto immer wieder ab, während der Server antwortet,
+zählt jeder Versuch, damit das Foto in der Liste der fehlgeschlagenen landet, statt ewig zu warten.
+Eine solche Seite meldet dich auch nicht ab: Das tut nur die Ablehnung deines eigenen Servers,
+oder deine Anmeldung läuft ab, während der Server nicht erreichbar bleibt.
+<strong>Share</strong> im Viewer sagt <em>Could not share this item</em>, statt die Seite an eine andere App zu geben.</p>
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Die App sendet jedes Foto und Video in Teilen von höchstens
 1 MB, damit Uploads durch einen Reverse Proxy mit der Standardgrenze von nginx
 (<code>client_max_body_size 1m</code>) kommen, die auch der Proxy der LibrePhotos-Docker-Installation
