@@ -48,6 +48,7 @@ from api.faces.people import lock_people_and_faces
 from api.metadata import edits, photo_reader, takeout
 from api.metadata.datetime_rules import CaptureTime
 from api.metadata.photo_datetime import extract_date_time
+from api.metadata.reader import MetadataReadError
 from api.models import File, LongRunningJob, Person, Photo, Thumbnail, User
 from api.models.file import (
     content_hash,
@@ -1007,14 +1008,15 @@ def handle_new_image(
     except Exception as e:
         error = _describe_failure(path, e)
         try:
-            render.log_media_failure(
-                logger,
-                e,
-                "job %s: could not load image %s. reason: %s",
-                job_id,
-                path,
-                str(e),
-            )
+            if not _gone_during_scan(job_id, [path], e):
+                render.log_media_failure(
+                    logger,
+                    e,
+                    "job %s: could not load image %s. reason: %s",
+                    job_id,
+                    path,
+                    str(e),
+                )
         except Exception:
             logger.exception("job %s: could not load image %s", job_id, path)
     finally:
@@ -1064,9 +1066,27 @@ def _describe_failure(path: str, error: Exception) -> str:
     return f"{path}: {error}"
 
 
+def _gone_during_scan(
+    job_id: UUID | str, file_paths: list[str], error: Exception
+) -> bool:
+    if not isinstance(error, (OSError, MetadataReadError)):
+        return False
+    if all(os.path.lexists(path) for path in file_paths):
+        return False
+    logger.warning(
+        "job %s: a file moved or was deleted while the scan read it: %s",
+        job_id,
+        type(error).__name__,
+    )
+    logger.debug("job %s: files of the group: %s", job_id, file_paths)
+    return True
+
+
 def _log_file_group_failure(
     job_id: UUID | str, file_paths: list[str], error: Exception
 ) -> None:
+    if _gone_during_scan(job_id, file_paths, error):
+        return
     try:
         render.log_media_failure(
             logger,

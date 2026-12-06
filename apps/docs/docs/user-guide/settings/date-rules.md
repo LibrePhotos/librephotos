@@ -19,6 +19,8 @@ without success).
 If a rule can't fetch the time (e.g. the EXIF tag value is not present or the path doesn't match
 the rule) then that rule is considered to be not applicable.
 
+<Since version="1.8.0" /> A number in a file name that is no date (`IMG_11319041.jpg` would be month 90) makes a file name rule not applicable without a word in the log. A rule of your own whose regexp gives no usable year, month and day, or parts that are not numbers, logs a warning. Up to 1.7.0 both logged an error and saved an error report.
+
 ### Dates you set by hand {#dates-you-set-by-hand}
 
 A date you set by hand in a photo's info panel, or for many photos at once with

@@ -7,7 +7,9 @@ exercised in ``test_exif_service_batching_real.py``.
 
 import json
 import logging
+import os
 import sys
+import tempfile
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -319,22 +321,42 @@ class GetTagsTest(SimpleTestCase):
     def test_exiftool_error_is_a_500_with_the_error(self):
         # An empty 201 read as "no tags": the photo was stored without a date
         # or location, and a rescan never looked at the unchanged file again.
-        fake = FakeExifTool(running=True, raise_on={("B", "/a.jpg")})
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        photo = os.path.join(folder.name, "a.jpg")
+        open(photo, "wb").close()
+        fake = FakeExifTool(running=True, raise_on={("B", photo)})
         with (
             patch.object(exif_main, "static_et", fake),
             self.assertLogs("exif", "ERROR") as logs,
         ):
             resp = self.post(
                 {
-                    "files_by_reverse_priority": ["/a.jpg"],
+                    "files_by_reverse_priority": [photo],
                     "tags": ["A", "B", "C"],
                     "struct": False,
                 }
             )
         self.assertEqual(resp.status_code, 500)
         self.assertEqual(resp.get_json(), {"error": "boom"})
-        self.assertIn("/a.jpg", logs.output[-1])
+        self.assertIn("a.jpg", logs.output[-1])
         self.assertIn("boom", logs.output[-1])
+
+    def test_a_file_gone_before_exiftool_read_it_is_a_404(self):
+        fake = FakeExifTool(running=True, raise_on={("B", "/gone/a.jpg")})
+        with (
+            patch.object(exif_main, "static_et", fake),
+            self.assertNoLogs("exif", "WARNING"),
+        ):
+            resp = self.post(
+                {
+                    "files_by_reverse_priority": ["/gone/a.jpg"],
+                    "tags": ["A", "B"],
+                    "struct": False,
+                }
+            )
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.get_json(), {"error": "file not found"})
 
     def test_a_file_without_the_tags_is_still_an_empty_answer(self):
         fake = FakeExifTool(running=True)

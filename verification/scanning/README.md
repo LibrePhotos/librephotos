@@ -422,3 +422,5 @@ Promise: a file that another program gave new contents under its old modificatio
 - **The date rules job** and **refreshing exposure times** write one column of a photo from what the photo has at that moment, and a second run writes the same.
 - **The import of the old task list** (`legacy_import`) moves each task in one transaction that also deletes its old row, so two of them carry a task over once.
 - **Renaming the log files of an old release** is a rename per file, and a second start finds nothing to do.
+
+GroupRace was compared again when a file group whose file is gone after a failure logs a warning instead of an error (`_gone_during_scan` in `api/directory_watcher/file_handlers.py`, 1.8.0): the group is counted failed with the same error as before and nothing else is written, so no step of the model changed.

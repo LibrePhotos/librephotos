@@ -16,6 +16,8 @@ Die Logik, mit der die Ortszeit ermittelt wird, ist eine Liste von Regeln. Sie w
 
 Kann eine Regel die Zeit nicht holen (zum Beispiel weil der Wert des EXIF-Tags nicht vorhanden ist oder der Pfad nicht zur Regel passt), gilt diese Regel als nicht anwendbar.
 
+<Since version="1.8.0" /> Eine Zahl in einem Dateinamen, die kein Datum ist (`IMG_11319041.jpg` wäre Monat 90), macht eine Dateinamenregel unanwendbar, ohne dass etwas im Protokoll steht. Eine eigene Regel, deren regulärer Ausdruck kein brauchbares Jahr, keinen Monat und Tag oder Teile liefert, die keine Zahlen sind, protokolliert eine Warnung. Bis 1.7.0 protokollierten beide einen Fehler und speicherten einen Fehlerbericht.
+
 ### Datumsangaben, die du von Hand festlegst {#dates-you-set-by-hand}
 
 Ein Datum, das du von Hand im Infobereich eines Fotos festlegst oder für viele Fotos auf einmal mit

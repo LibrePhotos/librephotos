@@ -203,12 +203,8 @@ def _can_decode(path: str) -> bool:
 
 
 def calculate_hash(user: User, path: str) -> str:
-    try:
-        hash_md5 = hashlib.md5()
-        with open(path, "rb") as f:
-            for chunk in iter(lambda: f.read(BUFFER_SIZE), b""):
-                hash_md5.update(chunk)
-        return hash_md5.hexdigest() + str(user.id)
-    except Exception as e:
-        logger.error("Could not calculate hash for file %s", path)
-        raise e
+    hash_md5 = hashlib.md5()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(BUFFER_SIZE), b""):
+            hash_md5.update(chunk)
+    return hash_md5.hexdigest() + str(user.id)
