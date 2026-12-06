@@ -1,10 +1,10 @@
 import { ApiError } from "@librephotos/api-client";
 import { useCallback, useEffect, useState } from "react";
-import { DRIVE_NOT_CONNECTED } from "../../api_client/media/mediaUrl";
+import { driveProblem, type DriveProblem } from "../../api_client/media/mediaUrl";
 import { releaseSource, useEditorServices } from "./editorServices";
 import type { EditSource } from "./engine/editSource";
 
-type Loaded = Readonly<{ key: string; source?: EditSource; failed?: boolean; driveAway?: boolean }>;
+type Loaded = Readonly<{ key: string; source?: EditSource; failed?: boolean; drive?: DriveProblem | null }>;
 
 /**
  * The photo's edit source, fetched and decoded when the editor opens, and freed when the editor
@@ -31,8 +31,8 @@ export function useEditSource(photoId: string) {
       },
       (error: unknown) => {
         console.warn("The edit source did not load", error);
-        const driveAway = error instanceof ApiError && error.serverCode === DRIVE_NOT_CONNECTED;
-        if (live) setLoaded({ key, failed: true, driveAway });
+        const drive = error instanceof ApiError ? driveProblem(error.serverCode) : null;
+        if (live) setLoaded({ key, failed: true, drive });
       }
     );
     // In a task of its own, after the request went out (the API client awaits its token first):
@@ -50,7 +50,7 @@ export function useEditSource(photoId: string) {
   return {
     source: current?.source ?? null,
     failed: current?.failed ?? false,
-    driveAway: current?.driveAway ?? false,
+    drive: current?.drive ?? null,
     retry,
   };
 }

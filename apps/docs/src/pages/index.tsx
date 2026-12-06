@@ -17,8 +17,6 @@ import landing from "@site/src/components/landing/landing.module.css";
 
 import styles from "./index.module.css";
 
-const DESCRIPTION =
-  "LibrePhotos is a self-hosted, open source photo management service. Faces, places, events and semantic search, with every photo and every byte of metadata staying on your own machine.";
 
 // Who took the sample photos in the screenshots, kept next to them.
 const CREDITS_URL = "https://github.com/LibrePhotos/librephotos/blob/dev/apps/docs/static/img/shots/CREDITS.md";
@@ -54,12 +52,17 @@ function Hero() {
     <header className={styles.hero}>
       <div className={clsx("container", styles.heroInner)}>
         <div className={styles.heroCopy}>
-          <p className={styles.eyebrow}>Self-hosted · Open source · MIT licensed</p>
-          <h1 className={styles.title}>The photo library that stays on your machine.</h1>
+          <p className={styles.eyebrow}>
+            <Translate id="home.hero.eyebrow">Self-hosted · Open source · MIT licensed</Translate>
+          </p>
+          <h1 className={styles.title}>
+            <Translate id="home.hero.title">The photo library that stays on your machine.</Translate>
+          </h1>
           <p className={styles.lead}>
-            LibrePhotos scans the folders you already have, finds the faces, places and events in
-            them, and makes everything searchable. Nothing is sent to a third party. Not a photo,
-            not a byte of metadata.
+            <Translate id="home.hero.lead">
+              LibrePhotos scans the folders you already have, finds the faces, places and events in them, and makes
+              everything searchable. Nothing is sent to a third party. Not a photo, not a byte of metadata.
+            </Translate>
           </p>
           <div className={styles.actions}>
             <Link className={clsx(styles.button, styles.buttonFilled)} to={CHOOSER_PATH}>
@@ -114,14 +117,27 @@ function TourSection() {
     <section id="tour" className={clsx(styles.section, styles.sectionChrome)}>
       <div className="container">
         <div className={styles.sectionHead}>
-          <h2 className={styles.h2}>A look around</h2>
+          <h2 className={styles.h2}>
+            <Translate id="home.tour.title">A look around</Translate>
+          </h2>
           <p className={styles.sectionLead}>
-            A sample library. The screenshots follow the theme you are reading in.
+            <Translate id="home.tour.lead">A sample library. The screenshots follow the theme you are reading in.</Translate>
           </p>
         </div>
         <Tour />
         <p className={landing.credits}>
-          Sample photos from Unsplash and others, see the <Link href={CREDITS_URL}>credits</Link>.
+          <Translate
+            id="home.tour.credits"
+            values={{
+              credits: (
+                <Link href={CREDITS_URL}>
+                  <Translate id="home.tour.credits.link">credits</Translate>
+                </Link>
+              ),
+            }}
+          >
+            {"Sample photos from Unsplash and others, see the {credits}."}
+          </Translate>
         </p>
       </div>
     </section>
@@ -164,10 +180,13 @@ const PATHS: Path[] = [
     ),
   },
   {
-    title: "First steps",
-    body: "Point LibrePhotos at your photos, run the first scan, and set up accounts for the rest of the household.",
+    title: translate({ id: "home.start.firstSteps", message: "First steps" }),
+    body: translate({
+      id: "home.start.firstSteps.body",
+      message: "Point LibrePhotos at your photos, run the first scan, and set up accounts for the rest of the household.",
+    }),
     to: "/docs/user-guide/first-steps",
-    cta: "After the first login",
+    cta: translate({ id: "home.start.firstSteps.cta", message: "After the first login" }),
     icon: (
       <Icon>
         <path d="M15 8h.01M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" />
@@ -177,10 +196,14 @@ const PATHS: Path[] = [
     ),
   },
   {
-    title: "Contribute",
-    body: "Get a development environment running, learn how the backend and frontend fit together, and send a pull request.",
+    title: translate({ id: "home.start.contribute", message: "Contribute" }),
+    body: translate({
+      id: "home.start.contribute.body",
+      message:
+        "Get a development environment running, learn how the backend and frontend fit together, and send a pull request.",
+    }),
     to: "/docs/development",
-    cta: "Development setup",
+    cta: translate({ id: "home.start.contribute.cta", message: "Development setup" }),
     icon: (
       <Icon>
         <path d="m7 8-4 4 4 4M17 8l4 4-4 4M14 4l-4 16" />
@@ -194,8 +217,12 @@ function StartHere() {
     <section className={styles.section}>
       <div className="container">
         <div className={styles.sectionHead}>
-          <h2 className={styles.h2}>Start here</h2>
-          <p className={styles.sectionLead}>Three doors into the documentation, depending on what you came for.</p>
+          <h2 className={styles.h2}>
+            <Translate id="home.start.title">Start here</Translate>
+          </h2>
+          <p className={styles.sectionLead}>
+            <Translate id="home.start.lead">Three doors into the documentation, depending on what you came for.</Translate>
+          </p>
         </div>
         <div className={styles.pathGrid}>
           {PATHS.map((p) => (
@@ -234,21 +261,65 @@ function ChevronIcon() {
 }
 
 const TOOLS: { name: string; role: string; href: string }[] = [
-  { name: "libvips", role: "image conversion", href: "https://github.com/libvips/libvips" },
-  { name: "FFmpeg", role: "video", href: "https://github.com/FFmpeg/FFmpeg" },
-  { name: "ExifTool", role: "metadata", href: "https://github.com/exiftool/exiftool" },
-  { name: "InsightFace", role: "face detection", href: "https://github.com/deepinsight/insightface" },
-  { name: "OpenCLIP", role: "tags and semantic search", href: "https://github.com/mlfoundations/open_clip" },
-  { name: "LFM2-VL", role: "captions", href: "https://huggingface.co/LiquidAI/LFM2-VL-450M" },
-  { name: "ONNX Runtime", role: "runs the models", href: "https://onnxruntime.ai/" },
-  { name: "Nominatim", role: "reverse geocoding", href: "https://nominatim.openstreetmap.org/" },
+  {
+    name: "libvips",
+    role: translate({ id: "home.tools.libvips", message: "image conversion" }),
+    href: "https://github.com/libvips/libvips",
+  },
+  { name: "FFmpeg", role: translate({ id: "home.tools.ffmpeg", message: "video" }), href: "https://github.com/FFmpeg/FFmpeg" },
+  {
+    name: "ExifTool",
+    role: translate({ id: "home.tools.exiftool", message: "metadata" }),
+    href: "https://github.com/exiftool/exiftool",
+  },
+  {
+    name: "InsightFace",
+    role: translate({ id: "home.tools.insightface", message: "face detection" }),
+    href: "https://github.com/deepinsight/insightface",
+  },
+  {
+    name: "OpenCLIP",
+    role: translate({ id: "home.tools.openclip", message: "tags and semantic search" }),
+    href: "https://github.com/mlfoundations/open_clip",
+  },
+  {
+    name: "LFM2-VL",
+    role: translate({ id: "home.tools.lfm2vl", message: "captions" }),
+    href: "https://huggingface.co/LiquidAI/LFM2-VL-450M",
+  },
+  {
+    name: "ONNX Runtime",
+    role: translate({ id: "home.tools.onnxruntime", message: "runs the models" }),
+    href: "https://onnxruntime.ai/",
+  },
+  {
+    name: "Nominatim",
+    role: translate({ id: "home.tools.nominatim", message: "reverse geocoding" }),
+    href: "https://nominatim.openstreetmap.org/",
+  },
 ];
 
 const COMMUNITY: { title: string; body: string; href: string }[] = [
-  { title: "GitHub", body: "Source code, issues and pull requests.", href: "https://github.com/LibrePhotos/librephotos" },
-  { title: "Discord", body: "Ask questions and talk to other users.", href: "https://discord.com/invite/xwRvtSDGWb" },
-  { title: "Release notes", body: "What changed in each release.", href: "/blog" },
-  { title: "Weblate", body: "Translate the interface into your language.", href: "https://hosted.weblate.org/engage/librephotos/" },
+  {
+    title: "GitHub",
+    body: translate({ id: "home.community.github", message: "Source code, issues and pull requests." }),
+    href: "https://github.com/LibrePhotos/librephotos",
+  },
+  {
+    title: "Discord",
+    body: translate({ id: "home.community.discord", message: "Ask questions and talk to other users." }),
+    href: "https://discord.com/invite/xwRvtSDGWb",
+  },
+  {
+    title: translate({ id: "home.community.releaseNotes", message: "Release notes" }),
+    body: translate({ id: "home.community.releaseNotes.body", message: "What changed in each release." }),
+    href: "/blog",
+  },
+  {
+    title: "Weblate",
+    body: translate({ id: "home.community.weblate", message: "Translate the interface into your language." }),
+    href: "https://hosted.weblate.org/engage/librephotos/",
+  },
 ];
 
 function BuiltOnAndCommunity() {
@@ -256,7 +327,9 @@ function BuiltOnAndCommunity() {
     <section className={clsx(styles.section, styles.sectionTight)}>
       <div className="container">
         <div className={styles.builtOn}>
-          <h2 className={clsx(styles.h2, styles.builtOnTitle)}>Built on open tools</h2>
+          <h2 className={clsx(styles.h2, styles.builtOnTitle)}>
+            <Translate id="home.tools.title">Built on open tools</Translate>
+          </h2>
           <ul className={styles.toolList}>
             {TOOLS.map((t) => (
               <li key={t.name}>
@@ -269,7 +342,9 @@ function BuiltOnAndCommunity() {
           </ul>
         </div>
         <div className={styles.builtOn}>
-          <h2 className={clsx(styles.h2, styles.builtOnTitle)}>Join in</h2>
+          <h2 className={clsx(styles.h2, styles.builtOnTitle)}>
+            <Translate id="home.community.title">Join in</Translate>
+          </h2>
           <ul className={styles.communityList}>
             {COMMUNITY.map((c) => (
               <li key={c.title}>
@@ -288,7 +363,14 @@ function BuiltOnAndCommunity() {
 
 export default function Home(): ReactNode {
   return (
-    <Layout title="Self-hosted photo management" description={DESCRIPTION}>
+    <Layout
+      title={translate({ id: "home.title", message: "Self-hosted photo management" })}
+      description={translate({
+        id: "home.description",
+        message:
+          "LibrePhotos is a self-hosted, open source photo management service. Faces, places, events and semantic search, with every photo and every byte of metadata staying on your own machine.",
+      })}
+    >
       <Hero />
       <main>
         <WhatsNewSection />

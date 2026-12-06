@@ -10,7 +10,8 @@ from django.utils import timezone
 
 from api.directory_watcher.scan_schedule import scan_steps
 from api.drf.exceptions import JobAlreadyRunning
-from api.jobs.queue import enqueue_chain
+from api.jobs.queue import enqueue_chain, enqueue_task
+from api.metadata.jobs import write_what_waited_for_the_drive
 from api.models import LongRunningJob, User
 from api.photos.drive_switch import (
     FoldersChangedError,
@@ -92,6 +93,7 @@ class DriveWatch:
                 learn_drives(here)
                 if old in back:
                     self._to_scan.update(place.user.pk for place in here)
+                    enqueue_task(write_what_waited_for_the_drive)
             else:
                 self._silent = silent_drives()
                 self._look_for(old, places)
@@ -115,6 +117,7 @@ class DriveWatch:
         self.offers.pop(old, None)
         self.switched = new.drive.path
         self._to_scan.update(place.user.pk for place in places)
+        enqueue_task(write_what_waited_for_the_drive)
 
     def accept(self, path: str) -> None:
         with self._lock:

@@ -20,6 +20,7 @@ SETUP_NAME = "LibrePhotos-Setup-{version}.exe"
 STABLE_SETUP_NAME = "LibrePhotos-Setup.exe"
 SETUP_SWITCHES = ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-")
 SKIP_RUNNING_CHECK = "/SKIPRUNNINGCHECK"
+CLOSING_MUTEX = "LibrePhotosClosing"
 MOVE_RECORD_NAME = "program-moved.json"
 DOWNLOADS_DIR_NAME = "updates"
 INSTALLED = "installed"
@@ -58,6 +59,14 @@ class UninstallEntry:
             winreg.HKEY_CURRENT_USER, UNINSTALL_KEY, 0, winreg.KEY_SET_VALUE
         ) as key:
             winreg.SetValueEx(key, name, 0, kind, value)
+
+
+def mark_closing() -> None:
+    if sys.platform != "win32":
+        return
+    import ctypes
+
+    ctypes.windll.kernel32.CreateMutexW(None, False, CLOSING_MUTEX)
 
 
 def same_folder(first: Path | str, second: Path | str) -> bool:

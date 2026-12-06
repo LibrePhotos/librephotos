@@ -100,7 +100,7 @@ const type = async (input: HTMLInputElement, value: string) => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 };
-const press = async (input: HTMLInputElement, key: string) => {
+const press = async (input: HTMLElement, key: string) => {
   const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
   await act(async () => {
     input.dispatchEvent(event);
@@ -258,6 +258,18 @@ describe("DirectoryPicker with a saved folder", () => {
     expect(rows()).toEqual(["data", "family", "2019", "photos", "niaz"]);
   });
 
+  it("chooses the folder the keyboard is on with Enter", async () => {
+    await render("/data/photos");
+    const family = defined(row("/data/family").closest<HTMLElement>('[role="treeitem"]'));
+
+    const event = await press(family, "Enter");
+    await settle();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(changes).toEqual(["/data/family"]);
+    expect(chosen()).toBe("/data/family");
+  });
+
   it("closes a chosen folder on the second click without losing the choice", async () => {
     await render("/data/photos");
     expect(rows()).toContain("niaz");
@@ -320,6 +332,16 @@ describe("DirectoryPicker on a computer with drives", () => {
     await render("");
 
     await clickRow(HOME);
+
+    expect(changes).toEqual([]);
+    expect(rows()).toContain("Music");
+  });
+
+  it("only opens the home folder with Enter too", async () => {
+    await render("");
+
+    await press(defined(row(HOME).closest<HTMLElement>('[role="treeitem"]')), "Enter");
+    await settle();
 
     expect(changes).toEqual([]);
     expect(rows()).toContain("Music");

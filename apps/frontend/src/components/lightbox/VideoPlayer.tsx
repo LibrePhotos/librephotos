@@ -6,10 +6,12 @@ import { useAccessToken } from "../../api_client/auth/hooks";
 import { useMediaDiagnosticsQuery } from "../../api_client/media";
 import { probeMedia } from "../../api_client/media/mediaUrl";
 import { copyText } from "../../util/util";
+import type { FaceSpot } from "./lightbox.types";
 import { useAutoplay } from "./useAutoplay";
 import { useSeekShortcut } from "./useSeekShortcut";
 import { useVideoPlayback } from "./useVideoPlayback";
 import { useVideoStart } from "./useVideoStart";
+import { VideoFaceSpot } from "./VideoFaceSpot";
 import type { DiagnosticFact, VideoErrorKind } from "./videoFailure";
 import { classifyVideoFailure, factToText, formatSeekDistance, REMEDY_KEYS, VIDEO_ERROR_TITLES } from "./videoFailure";
 import { shownError } from "./videoPlayback";
@@ -45,7 +47,40 @@ type VideoPlayerProps = {
   convertible?: boolean;
   /** Start at a face's moment instead of 0:00 (#2762); a note says so. */
   start?: VideoStart;
+  face?: FaceSpot;
 };
+
+function LoadingCover({ posterUrl, converting }: Readonly<{ posterUrl?: string; converting: boolean }>) {
+  const { t } = useTranslation();
+  return (
+    <Center
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: 1,
+        backgroundImage: posterUrl ? `url(${posterUrl})` : undefined,
+        backgroundSize: "contain",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+        borderRadius: "8px",
+      }}
+    >
+      <Stack align="center" gap="sm">
+        <Loader color="white" size="lg" />
+        {converting && (
+          <Text
+            size="sm"
+            c="white"
+            ta="center"
+            style={{ background: "var(--app-scrim-black-65)", borderRadius: 8, padding: "4px 12px" }}
+          >
+            {t("lightbox.video.converting")}
+          </Text>
+        )}
+      </Stack>
+    </Center>
+  );
+}
 
 /**
  * Native HTML5 video player with loading, error, and retry states.
@@ -74,6 +109,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   onUnplayable,
   convertible = true,
   start,
+  face,
 }: VideoPlayerProps) {
   const { t } = useTranslation();
   const { data: auth } = useAccessToken();
@@ -83,6 +119,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   const [copied, setCopied] = useState(false);
   const usingFallback = playback.source === "conversion";
   const src = usingFallback && fallbackUrl ? fallbackUrl : url;
+  const videoKey = `${url}|${src}-${playback.attempt}`;
   const videoStart = useVideoStart(videoRef, start, src);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seekHint = useSeekShortcut(videoRef, url);
@@ -153,18 +190,16 @@ export const VideoPlayer = memo(function VideoPlayer({
       case "permission":
         return isAdmin ? t("lightbox.videoerror.permissionadmin") : t("lightbox.videoerror.permissionuser");
       case "driveaway":
-        return t("lightbox.videoerror.driveaway");
+      case "anotherdrive":
       case "missing":
-        return t("lightbox.videoerror.missing");
+        return t(`lightbox.videoerror.${errorKind}`);
       case "format":
         // Nothing converts this clip for this viewer: a motion photo's clip is
         // served as it is, and a visitor without an account always gets the
         // original (any ?transcode=1 is ignored), so neither the setting nor
         // "the conversion failed" applies.
         if (!convertible || !auth?.access) return t("lightbox.videoerror.formatnoconversion");
-        // Already converted and still refused: advising a conversion would
-        // send the user to a switch that cannot help.
-        return src.includes("transcode=1") ? t("lightbox.videoerror.formatconverted") : t("lightbox.videoerror.format");
+        return t(`lightbox.videoerror.${src.includes("transcode=1") ? "formatconverted" : "formatconvert"}`);
       case "server":
         return t("lightbox.videoerror.server", { status: errorStatus ?? "" });
       case "session":
@@ -254,7 +289,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   };
 
   if (hasError) {
-    const color = errorKind === "driveaway" ? "orange" : "red";
+    const color = errorKind === "driveaway" || errorKind === "anotherdrive" ? "orange" : "red";
     return (
       <div
         style={{
@@ -320,35 +355,8 @@ export const VideoPlayer = memo(function VideoPlayer({
 
   return (
     <div style={{ position: "relative", width: "100%", height }}>
-      {loading && (
-        <Center
-          style={{
-            position: "absolute",
-            inset: 0,
-            zIndex: 1,
-            backgroundImage: posterUrl ? `url(${posterUrl})` : undefined,
-            backgroundSize: "contain",
-            backgroundPosition: "center",
-            backgroundRepeat: "no-repeat",
-            borderRadius: "8px",
-          }}
-        >
-          <Stack align="center" gap="sm">
-            <Loader color="white" size="lg" />
-            {/* A conversion can take many seconds to start; say why it waits. */}
-            {src.includes("transcode=1") && (
-              <Text
-                size="sm"
-                c="white"
-                ta="center"
-                style={{ background: "var(--app-scrim-black-65)", borderRadius: 8, padding: "4px 12px" }}
-              >
-                {t("lightbox.video.converting")}
-              </Text>
-            )}
-          </Stack>
-        </Center>
-      )}
+      {loading && <LoadingCover posterUrl={posterUrl} converting={src.includes("transcode=1")} />}
+      {face && <VideoFaceSpot key={`face|${videoKey}`} videoRef={videoRef} face={face} posterUrl={posterUrl} />}
       {seekHint !== null && (
         <Center style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "none" }}>
           <Text
@@ -364,10 +372,7 @@ export const VideoPlayer = memo(function VideoPlayer({
       <VideoStartNote notice={videoStart.notice} onPlayFromStart={videoStart.playFromStart} />
       <video
         ref={videoRef}
-        // `url` too: when it changes to the stream already playing (the details
-        // arrived after the fallback picked it), the player starts loading again,
-        // and only a fresh element fires canplay again.
-        key={`${url}|${src}-${playback.attempt}`}
+        key={videoKey}
         src={src}
         poster={posterUrl}
         controls={controls}

@@ -4,7 +4,7 @@ description: "Which apps does Librephotos have?"
 sidebar_position: 25
 ---
 
-## UhuruPhotos
+## UhuruPhotos {#uhuruphotos}
 
 [UhuruPhotos](https://uhuru.photos/) is a native Android client for LibrePhotos, written using the latest Android technologies. It is the most feature complete app for LibrePhotos.
 
@@ -16,7 +16,7 @@ UhuruPhotos only uploads, even the photos you pick yourself, while **Cloud backu
 
 The app is currently in [open beta on the Google Play Store](https://play.google.com/apps/testing/com.savvasdalkitsis.uhuruphotos). You can contact [the author](https://github.com/savvasdalkitsis/) on [gitter](https://app.gitter.im/#/room/#uhuruphotos:gitter.im) or [discord](https://discord.gg/xwRvtSDGWb) for information.
 
-## LibrePhotos Mobile
+## LibrePhotos Mobile {#librephotos-mobile}
 
 [LibrePhotos Mobile](./librephotos-mobile.md) is the official app: an offline-first app for **Android and iOS** that keeps a local copy of your library for offline browsing and can back up your camera roll to your server.
 

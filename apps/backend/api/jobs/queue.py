@@ -314,6 +314,14 @@ def open_dedupe_keys(prefix: str) -> set[str]:
     )
 
 
+def waiting_dedupe_keys(prefix: str) -> set[str]:
+    return set(
+        QueuedTask.objects.filter(status__in=(WAITING, QUEUED))
+        .filter(dedupe_key__startswith=prefix)
+        .values_list("dedupe_key", flat=True)
+    )
+
+
 def schedule_once(func: str, *args: object, at: datetime) -> None:
     TaskSchedule.objects.create(
         func=func, args=list(args), schedule_type=TaskSchedule.ONCE, next_run=at

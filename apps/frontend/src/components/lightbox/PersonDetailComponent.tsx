@@ -10,6 +10,7 @@ import {
   IconUserQuestion,
 } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useDeleteFacesMutation, useSetFacesPersonLabelMutation } from "../../api_client/faces";
@@ -17,6 +18,7 @@ import { serverAddress } from "../../api_client/urls";
 import { ICON_SIZE } from "../../uiConstants";
 import { calculateProbabiltyColor } from "../facedashboard/FaceComponent";
 import { FaceTooltip } from "../facedashboard/FaceTooltip";
+import { unnamedPersonName } from "../facedashboard/groupName";
 import { ConfirmModal } from "../modals/ConfirmModal";
 import type { FaceLocationType } from "./lightbox.types";
 import classes from "./Sidebar.module.css";
@@ -69,7 +71,7 @@ function FaceActionsMenu({
           aria-label={
             isUnnamed
               ? t("lightbox.sidebar.faceactionsunnamed")
-              : t("lightbox.sidebar.faceactions", { name: person.name })
+              : t("lightbox.sidebar.faceactions", { name: shownName(t, person) })
           }
         >
           <IconDotsVertical size={FACE_ACTION_ICON} />
@@ -89,7 +91,9 @@ function FaceActionsMenu({
         </Menu.Item>
         {!isUnnamed && (
           <Menu.Item leftSection={<IconUserOff size={ICON_SIZE.menu} />} onClick={onNotThisPerson}>
-            {t("facesdashboard.notperson", { name: person.name })}
+            {isClusterLabel
+              ? t("facesdashboard.movetogroup", { group: t("settings.unknown") })
+              : t("facesdashboard.notperson", { name: person.name })}
           </Menu.Item>
         )}
         {person.type !== "user" && (
@@ -101,6 +105,9 @@ function FaceActionsMenu({
     </Menu>
   );
 }
+
+const shownName = (t: TFunction, person: PhotoPerson) =>
+  person.type === "cluster" ? unnamedPersonName(t, person.name) : person.name;
 
 const FACE_ACTION_ICON = 14;
 /** The face crop: a rounded square, as Immich shows the faces of a photo. */
@@ -157,11 +164,11 @@ export function PersonDetail({ person, isPublic, setFaceLocation, onPersonEdit, 
   const label = (
     <Text
       className={classes.faceName}
-      title={isUnnamed ? undefined : person.name}
+      title={isUnnamed ? undefined : shownName(t, person)}
       c={isUnnamed ? "dimmed" : undefined}
       fs={isUnnamed ? "italic" : undefined}
     >
-      {isUnnamed ? t("lightbox.sidebar.unnamedface") : person.name}
+      {isUnnamed ? t("lightbox.sidebar.unnamedface") : shownName(t, person)}
     </Text>
   );
 
@@ -224,7 +231,7 @@ export function PersonDetail({ person, isPublic, setFaceLocation, onPersonEdit, 
         title={t("confirmdialog.deleteface.title")}
         // A deleted face can be restored from the Deleted tab of the Faces page (#127)
         message={`${
-          isUnnamed
+          isUnnamed || isClusterLabel
             ? t("confirmdialog.deleteface.messageunnamed")
             : t("confirmdialog.deleteface.message", { name: person.name })
         } ${t("confirmdialog.deleteface.restorable")}`}

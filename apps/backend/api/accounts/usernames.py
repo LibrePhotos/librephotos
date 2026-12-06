@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from django.contrib.auth import get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Q
+from rest_framework.exceptions import ErrorDetail
 
 if TYPE_CHECKING:
     from api.models import User
@@ -49,6 +50,11 @@ def accounts_named(username: str) -> list[User]:
         (user for user in users.filter(alike) if folded(user.username) == name),
         key=lambda user: (user.username != username, user.username != name, user.pk),
     )
+
+
+def active_usernames() -> list[str]:
+    active = get_user_model().objects.filter(is_active=True)
+    return list(active.order_by("pk").values_list("username", flat=True))
 
 
 def _one_line(name: str) -> str:
@@ -129,3 +135,7 @@ def is_taken(username: str, besides: User | None = None) -> bool:
 
 def taken_message() -> str:
     return str(get_user_model()._meta.get_field("username").error_messages["unique"])
+
+
+def taken_error() -> ErrorDetail:
+    return ErrorDetail(taken_message(), code="unique")

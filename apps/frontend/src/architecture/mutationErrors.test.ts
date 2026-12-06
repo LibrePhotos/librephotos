@@ -19,6 +19,7 @@ const LOCAL_ON_ERROR = new Map<string, string>([
     "opens the name clash dialog on a 409; the hook's own onError reports every other failure",
   ],
   ["/src/hooks/useCopyPhotoToClipboard.ts", "its own useMutation onError, which the cache sees"],
+  ["/src/routes/password-reset.program.tsx", "goes to the sign-in page; the sign-in hook never toasts"],
 ]);
 
 const PER_CALL_ON_ERROR = /\bonError:/;

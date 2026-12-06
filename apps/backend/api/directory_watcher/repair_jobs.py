@@ -97,6 +97,7 @@ def _has_what_the_jpeg_lacks(raw_photo: Photo, jpeg_photo: Photo) -> bool:
             raw_photo.album_auto_cover.all(),
             raw_photo.person.filter(kind=Person.KIND_USER),
             raw_photo.metadata_edits.all(),
+            raw_photo.waiting_writes.all(),
             raw_photo.shared_to.all(),
             raw_photo.album_comments.all(),
             raw_photo.album_likes.all(),

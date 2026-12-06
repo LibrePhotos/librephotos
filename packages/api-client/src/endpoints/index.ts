@@ -81,9 +81,38 @@ export async function requestPasswordReset(client: ApiClient, email: string): Pr
 export async function confirmPasswordReset(
   client: ApiClient,
   data: S.PasswordResetConfirmRequest
-): Promise<S.PasswordResetResponse> {
+): Promise<S.PasswordResetDone> {
   const res = await client.post<unknown>("/auth/password/reset/confirm/", data);
-  return parseResponse(S.PasswordResetResponse, res, "password reset confirm response");
+  return parseResponse(S.PasswordResetDone, res, "password reset confirm response");
+}
+
+export async function fetchOwnComputer(client: ApiClient): Promise<S.OwnComputer> {
+  const res = await client.get<unknown>("/own-computer/");
+  return parseResponse(S.OwnComputer, res, "own computer");
+}
+
+export async function openOwnWindow(client: ApiClient, page: S.OwnWindowPage): Promise<S.OpenedWindow> {
+  const res = await client.post<unknown>("/own-computer/open/", { page });
+  return parseResponse(S.OpenedWindow, res, "opened window");
+}
+
+export async function saveAskEachTime(client: ApiClient, ask: boolean): Promise<void> {
+  await client.post("/own-computer/asking/", { ask });
+}
+
+export async function enterOwnComputer(client: ApiClient, key: string): Promise<S.LoginResponse> {
+  const res = await client.post<unknown>("/own-computer/enter/", { key });
+  return parseResponse(S.LoginResponse, res, "own computer sign-in");
+}
+
+export async function fetchOtherDevices(client: ApiClient): Promise<S.OtherDevices> {
+  const res = await client.get<unknown>("/own-computer/devices/");
+  return parseResponse(S.OtherDevices, res, "other devices");
+}
+
+export async function saveOtherDevices(client: ApiClient, data: S.OtherDevicesRequest): Promise<S.OtherDevices> {
+  const res = await client.post<unknown>("/own-computer/devices/", data);
+  return parseResponse(S.OtherDevices, res, "other devices");
 }
 
 /* ---- user -------------------------------------------------------------- */
@@ -1042,6 +1071,11 @@ export async function fetchPredefinedRules(client: ApiClient): Promise<ParsedEnt
   const res = await client.get<unknown>("/predefinedrules/");
   const context = "predefined date-time rules";
   return parseEachResponse(S.DateTimeRule, decodeJsonString(res, context), context);
+}
+
+export async function fetchUserSettingDefaults(client: ApiClient): Promise<S.UserSettingDefaults> {
+  const res = await client.get<unknown>("/user-setting-defaults/");
+  return parseResponse(S.UserSettingDefaults, res, "standard settings");
 }
 
 /** The tags a custom date rule may read and check, and where custom rule ids start (#2272). */
@@ -2369,6 +2403,16 @@ export async function fetchDesktopApp(client: ApiClient): Promise<S.DesktopApp> 
 export async function quitDesktopApp(client: ApiClient, force: boolean): Promise<S.DesktopApp> {
   const res = await client.post<unknown>("/desktop-app/quit/", { force });
   return parseResponse(S.DesktopApp, res, "quit desktop app");
+}
+
+export async function startWithComputer(client: ApiClient, on: boolean | null): Promise<S.DesktopApp> {
+  const res = await client.post<unknown>("/desktop-app/start-with-computer/", { on });
+  return parseResponse(S.DesktopApp, res, "start with computer");
+}
+
+export async function showInFolder(client: ApiClient, photoId: string): Promise<S.ShownInFolder> {
+  const res = await client.post<unknown>(`/photos/${photoId}/show-in-folder/`);
+  return parseResponse(S.ShownInFolder, res, "show in folder");
 }
 
 /** Disk space where the server keeps its data (bytes). */

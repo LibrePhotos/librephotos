@@ -300,8 +300,13 @@ export const DesktopApp = z.object({
   available: z.boolean(),
   platform: z.string().nullable(),
   opens_with: z.string().nullable(),
+  starts_with_computer: z.boolean().nullable(),
+  ask_to_start_with_computer: z.boolean(),
 });
 export type DesktopApp = z.infer<typeof DesktopApp>;
+
+export const ShownInFolder = z.object({ shown: z.boolean() });
+export type ShownInFolder = z.infer<typeof ShownInFolder>;
 
 /** Why the server is not serving yet; `unreachable` when nothing answered for it. */
 export type BackendNotReady = {

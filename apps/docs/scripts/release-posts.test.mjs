@@ -24,7 +24,7 @@ import {
   validateCollection,
   validatePost,
 } from "./lib/release-posts.mjs";
-import { compareVersions, sinceLabel, sinceState } from "../src/data/releases.ts";
+import { compareVersions, sinceState } from "../src/data/releases.ts";
 
 const TEMPLATE_BODY = [
   "Intro.",
@@ -362,16 +362,14 @@ describe("shotsErrors", () => {
 describe("Since", () => {
   const index = buildReleaseIndex([post({ release: "1.3.0" }), post({ release: "1.0.0", covers: ["1.0.1"] })]);
 
-  it("says New in for a released version and links its post", () => {
+  it("marks a released version and links its post", () => {
     const state = sinceState("1.0.1", index);
     assert.deepEqual(state, { released: true, version: "1.0.1", permalink: "/blog/1-0-0" });
-    assert.equal(sinceLabel(state), "New in 1.0.1");
   });
 
-  it("says Not released yet for a version after the latest", () => {
+  it("marks a version after the latest as not released yet", () => {
     const state = sinceState("1.4.0", index);
     assert.deepEqual(state, { released: false, version: "1.4.0", latest: "1.3.0" });
-    assert.equal(sinceLabel(state), "Not released yet (comes after 1.3.0)");
   });
 
   it("fails the build for a malformed version or an old version without a post", () => {

@@ -22,6 +22,7 @@ from api.models.file import File
 from api.models.long_running_job import LongRunningJob
 from api.models.photo import Photo
 from api.models.user import User
+from api.photos.right_drive import on_wrong_drive
 
 logger = logging.getLogger(__name__)
 
@@ -170,6 +171,7 @@ def only_file(photo: Photo) -> File | None:
     if (
         file_obj.path != photo.main_file.path
         or not os.path.isfile(file_obj.path)
+        or on_wrong_drive(photo.owner_id, file_obj.path)
         or existing_sidecars(file_obj.path)
     ):
         return None
@@ -248,7 +250,7 @@ def _add_photo_files_to_zip(
         path = file_obj.path
         if path in files_added:
             continue
-        if not os.path.exists(path):
+        if not os.path.exists(path) or on_wrong_drive(photo.owner_id, path):
             logger.warning("File not found, skipping one of photo %s", photo.image_hash)
             contents.missing_paths.add(path)
             continue

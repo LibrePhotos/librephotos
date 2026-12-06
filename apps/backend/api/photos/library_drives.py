@@ -97,6 +97,9 @@ class LibraryDrives:
         place = self._root_holding(path) or top_folder(path)
         return None if self._known_photos_in(place) else AwayPlace(place, True)
 
+    def place_of(self, path: str) -> str:
+        return self._root_holding(path) or top_folder(path)
+
     def undecided(self, path: str) -> bool:
         return (
             on_another_drive(path)
@@ -292,17 +295,6 @@ def another_drive_notice(place: str, outcome: str) -> str:
         f"{place} looks like another drive, not the one with your photos; nothing"
         f" was {outcome} there. Plug in the drive with your photos and scan again."
     )
-
-
-def drive_is_away(photo: Photo) -> bool:
-    path = photo.main_file.path if photo.main_file else ""
-    if not path or os.path.exists(path):
-        return False
-    drives = library_drives(photo.owner)
-    if drives is not None:
-        return drives.away(path) is not None
-    roots = [root for root in library_roots(photo.owner) if is_valid_path(path, root)]
-    return bool(roots) and not any(map(os.path.isdir, roots))
 
 
 def library_drives(

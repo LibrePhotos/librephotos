@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -18,6 +18,13 @@ if TYPE_CHECKING:
 FILE_WRITE_MARGIN = timedelta(minutes=2)
 FILE_READ_LEASE = timedelta(minutes=1)
 FILE_RETRY_DELAY = timedelta(seconds=1)
+WRITTEN_COLUMNS = (
+    "rating",
+    "timestamp",
+    "exif_timestamp_offset",
+    "exif_gps_lat",
+    "exif_gps_lon",
+)
 
 
 def file_write_lease(photo: Photo, use_sidecar: bool) -> timedelta:
@@ -37,14 +44,16 @@ def file_free() -> Q:
     return Q(file_writer__isnull=True) | Q(file_writer_until__lt=Now())
 
 
-def claim_file(photo: Photo, claim: uuid.UUID, lease: timedelta) -> bool:
+def claim_file(
+    photo: Photo, claim: uuid.UUID, lease: timedelta, columns: Iterable[str] = ()
+) -> bool:
     claimed = bool(
         type(photo)
         .objects.filter(file_free(), pk=photo.pk)
         .update(file_writer=claim, file_writer_until=_lease_end(lease))
     )
     if claimed:
-        photo.refresh_from_db(fields=["main_file"])
+        photo.refresh_from_db(fields=["main_file", *columns])
     return claimed
 
 
@@ -116,7 +125,8 @@ def write_holding_file(
     retry: Callable[[datetime], None],
 ) -> None:
     claim = uuid.uuid4()
-    if not claim_file(photo, claim, file_write_lease(photo, use_sidecar)):
+    lease = file_write_lease(photo, use_sidecar)
+    if not claim_file(photo, claim, lease, WRITTEN_COLUMNS):
         retry(file_claim_ends(photo))
         return
     try:

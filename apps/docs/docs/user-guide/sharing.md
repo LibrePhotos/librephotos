@@ -6,7 +6,7 @@ sidebar_position: 6
 
 LibrePhotos offers multiple ways to share your photos and albums — with other users on your instance, or publicly with anyone via a link.
 
-## The Sharing Page
+## The Sharing Page {#the-sharing-page}
 
 The **Sharing** page (**Sharing** in the sidebar, or the **Sharing** tab at the bottom of the screen on a phone) is your central hub for all sharing activity. It provides an overview of:
 
@@ -17,7 +17,7 @@ The **Sharing** page (**Sharing** in the sidebar, or the **Sharing** tab at the 
 - **You shared** — Photos and albums you have shared with others
 - **Public links** — Albums and photos you've shared publicly via link. An album card shows the album's title and number of photos; a photo card says **Share link** and when you made the link, or **Public photo** and the day the photo was taken. <Since version="1.4.0" /> Up to 1.3.0, photo cards had no caption.
 
-## Sharing Albums with Users
+## Sharing Albums with Users {#sharing-albums-with-users}
 
 You can share any user album with other users on your LibrePhotos instance:
 
@@ -33,7 +33,7 @@ Shared albums show up in the recipient's sharing area: they open **Sharing**, cl
 
 <Since version="1.5.0" /> Up to 1.4.0, each user had an on/off switch instead of a role, and everyone you shared an album with could only view it.
 
-## Albums others can add to
+## Albums others can add to {#albums-others-can-add-to}
 
 <Since version="1.5.0" />
 
@@ -55,7 +55,7 @@ On the album page a contributor clicks **Select**, selects the photos they added
 
 **Leaving and roles.** When a contributor leaves the album, or you set them to **Can view** or **No access**, the photos they added leave the album at once. They stay in their library. The share dialog asks first and says how many photos leave.
 
-### What members see of each photo
+### What members see of each photo {#what-members-see-of-each-photo}
 
 Members always see the photos and their dates. Each of these details shows only where **both** sides allow it:
 
@@ -72,7 +72,7 @@ The same choices hold under **Shared with you**: the album's photos appear under
 
 When the photo's owner also shares their whole library with you, that share's choices decide what you see of their photos, in albums too.
 
-### Comments and likes
+### Comments and likes {#comments-and-likes}
 
 <Since version="1.5.0" />
 
@@ -84,13 +84,13 @@ Everyone in a shared album, its owner included, can comment on its photos and li
 - When a photo leaves the album, or a contributor leaves and takes their photos with them, the comments and likes on those photos are deleted. <Since version="1.8.0" /> A comment or like sent while the photo leaves is refused ("No such photo in this album"), and liking a photo twice at the same time, such as a double tap, gives one like. Up to 1.7.0, such a comment was kept and showed up again when the photo came back, and a double tap could answer with a server error.
 - To keep one person from flooding an album, each user can post at most 30 comments or likes a minute.
 
-### Where a contributor's photos show
+### Where a contributor's photos show {#where-a-contributors-photos-show}
 
 Only in the album itself. They are not in the album owner's timeline, search, places or downloads, not in anyone's **Shared with you** places, things and people, and never on the album's **public link**, which shows only the owner's own photos.
 
 An album only holds photos its owner or a current contributor added. Since 1.5.0, old links in an album to other users' photos are removed when you upgrade.
 
-## Sharing a person
+## Sharing a person {#sharing-a-person}
 
 <Since version="1.5.0" />
 
@@ -98,7 +98,7 @@ You can share one of your people, for example your child with the grandparents, 
 
 Face recognition can be wrong, and a wrong match would hand someone a photo that has nothing to do with the person. So the people you share with see a photo only when **both** of these are true:
 
-- **You labelled a face on it** with the person. A face that face recognition only suggested, or a face group such as *Unknown 012*, never counts. Only people you named can be shared.
+- **You labelled a face on it** with the person. A face that face recognition only suggested, or a face group such as *Unnamed person 12*, never counts. Only people you named can be shared.
 - **You approved it for sharing.** The photos you labelled before you first share the person are approved at once: that is what you chose to share. Photos you label afterwards wait, also when you turn a user off and on again. The person's page then says how many wait; **Review** shows them, each ticked, and the ticked ones are shared when you confirm. An unticked photo is kept back for good.
 
 Taking the label off, hiding or trashing a photo takes it away from them at once, and turning a user off in **Share…** ends their access to all of the person's photos.
@@ -109,7 +109,7 @@ They see each photo and its date. Two switches in **Share…** add more, both of
 
 The people you share with find the person under **Shared with you**, on the **People** tab, with whose person it is (*Mila, shared by Anna*).
 
-## Sharing Photos with Users
+## Sharing Photos with Users {#sharing-photos-with-users}
 
 You can share individual photos (or a selection of photos) with other users:
 
@@ -121,13 +121,13 @@ Shared photos show up in the recipient's sharing area, grouped by the person who
 
 <Since version="1.8.0" /> When you share and unshare the same photos with someone at almost the same time, for example with two quick clicks or from two tabs, the last change wins on their phone too. Up to 1.7.0, a photo you unshared that way could stay on their phone. Sharing with a user that no longer exists is refused ("No such user").
 
-## Sharing your whole library
+## Sharing your whole library {#sharing-your-whole-library}
 
 <Since version="1.5.0" />
 
 You can share your whole library with another user, read-only. They see your photos and videos as you add them, without you sharing albums or photos one by one. Nothing moves and nothing is copied: the photos, their people, albums and edits stay yours, and you can stop at any time.
 
-### Starting a share
+### Starting a share {#starting-a-share}
 
 1. Open **Sharing**. The **Your library** section is at the top.
 2. Click **Share my library**.
@@ -135,13 +135,13 @@ You can share your whole library with another user, read-only. They see your pho
 4. Under **What they see**, turn on what you want them to see. Every switch starts off.
 5. Click **Share with Ben** (with their name).
 
-### What they see
+### What they see {#what-they-see}
 
 | | They see it |
 |---|---|
 | Photos and videos, and their dates | Always |
 | **Location**: GPS position, place names, the map and Places | Only with the switch on |
-| **People names**: the face boxes and names of the people you named | Only with the switch on. Faces you have not named and face groups such as *Unknown 012* are never shown |
+| **People names**: the face boxes and names of the people you named | Only with the switch on. Faces you have not named and face groups such as *Unnamed person 12* are never shown |
 | **Camera information**: make, model, lens and exposure | Only with the switch on |
 | **Captions and descriptions**: your descriptions, generated captions and text found in photos | Only with the switch on. A generated caption can name the person and the place, so it also needs **Location** and **People names** |
 | **Download original files** | Only with the switch on. Off, a download is a full-size copy without the file's metadata |
@@ -160,7 +160,7 @@ They can open, search and download your photos. They cannot edit, delete, favour
 
 The switches also apply to the photos and albums you share with that user one by one: once you share your library with someone, its switches decide what they see of every photo of yours.
 
-### Changing or stopping a share
+### Changing or stopping a share {#changing-or-stopping-a-share}
 
 Every person you share your library with is listed under **Your library**, with a line that says what they see (for example *No location*, *People*, *Copies only*) and whether they show your photos in their timeline. Click **What Ben sees** (with their name) to:
 
@@ -174,7 +174,7 @@ Every person you share your library with is listed under **Your library**, with 
 
 <Since version="1.8.0" /> When you replace a photo's or video's file on the server, their next download after the scan that reads it is a copy of the new file. Up to 1.7.0, they kept getting a copy of the file before, until you stopped sharing with everyone.
 
-### A library shared with you
+### A library shared with you {#a-library-shared-with-you}
 
 When someone shares their library with you, **Sharing** shows it under **Libraries shared with you**. Click it to open the library, read-only, as a timeline of its days. The page says what the owner shares; a day shows no place when they do not share locations.
 
@@ -186,7 +186,7 @@ To leave a library, open it, click the **⋮** at the right of its title and cho
 
 <Since version="1.8.0" /> A page, a search or a photo's details from a shared library shows the photos as the share stood when it started loading. When you leave, or the owner stops sharing or turns a switch on, while one loads, it still shows the photos as the share was then, never with more than it allowed, and a motion photo's video still needs **Download original files**. Up to 1.7.0, something that was loading while you left could show the photos' places, map positions and ratings.
 
-## What the users you share with see
+## What the users you share with see {#what-the-users-you-share-with-see}
 
 <Since version="1.5.0" />
 
@@ -194,8 +194,8 @@ When you share an album or a photo with another user, they see each shared photo
 
 The people on a photo are different, because a name is personal. The users you share with see people only if you allow it:
 
-- Open **Settings** and, under **Sharing with users**, turn on **Show the names of people on photos you share**. It is off by default.
-- Even then, they only see the people you named. Faces you have not named, face groups such as *Unknown 012* and the suggestions face recognition makes are never shown to them.
+- Open **Settings** and, under **Sharing**, turn on **Show the names of people on photos you share**. It is off by default.
+- Even then, they only see the people you named. Faces you have not named, face groups such as *Unnamed person 12* and the suggestions face recognition makes are never shown to them.
 - The setting applies to everything you share with other users, albums and single photos alike.
 
 The sharing dialogs say the same in one sentence under the list of users.
@@ -204,17 +204,17 @@ When you also [share your whole library](#sharing-your-whole-library) with someo
 
 Public links do not use this setting: what a visitor of a public album or photo link sees is set by the [Photo details](#photo-details) of the link, and **Share detected faces** there also shows only the people you named.
 
-## Edited photos
+## Edited photos {#edited-photos}
 
 <Since version="1.7.0" />
 
 When you share a photo you [edited](./editing-photos.md), everyone you share it with sees and downloads the edited picture, never your original file: users you share it or an album with, album members, people you share your library with and visitors of a public link. This holds even with **Original files** or **Download original files** on, and while the full-size edited picture is still being made. See [Downloads and sharing](./editing-photos.md#downloads-and-sharing).
 
-## Public Album Sharing via Link
+## Public Album Sharing via Link {#public-album-sharing-via-link}
 
 You can create a public link for any user album, making it accessible to anyone — even people without an account on your LibrePhotos instance.
 
-### Creating a Public Link
+### Creating a Public Link {#creating-a-public-link}
 
 1. Navigate to the album you want to share publicly
 2. Open the sharing dialog (three-dot menu → **"Sharing"**)
@@ -243,7 +243,7 @@ The note is in the album's sharing dialog, in the **Share link** dialog of a pho
 
 If LibrePhotos runs on your own server with an internet address, open it at that address before you make a link (see [Behind a reverse proxy](../installation/unified-deployment.md#behind-a-reverse-proxy)).
 
-### Slideshow Link
+### Slideshow Link {#slideshow-link}
 
 Under the album link, the dialog also shows a **Slideshow link**: the same address with `?slideshow=1` added (`https://your-instance/public/s/{slug}?slideshow=1`), with its own copy and open buttons. Whoever opens it sees the album start as a slideshow from its first photo, in the [lightbox](./viewing-photos.md), instead of the photo grid. It is handy for a photo frame, a TV or a party screen.
 
@@ -256,11 +256,11 @@ Only whole albums can be shared as a slideshow: there is no slideshow link for a
 
 <Since version="1.4.0" /> Up to 1.3.0, a public album link always opened on the photo grid.
 
-### QR Codes
+### QR Codes {#qr-codes}
 
 <Since version="1.7.0" /> Every public link has a **Show QR code** button next to its copy button: the **Album link** and the **Slideshow link** in the album's sharing dialog, the photo **Share link** dialog from the lightbox, and each photo link under the **Photos** tab of your **Public links** page. It opens the full link as a QR code. Point a phone's camera at it to open the link on the phone, or click **Download SVG** to save the code as an image you can print or put on a slide. The code stays black on white in the dark theme, because that is what phone cameras read. While a new album link is still being made, the button is greyed out and says so. Up to 1.6.0, links had no QR code.
 
-### Revoking a Public Link
+### Revoking a Public Link {#revoking-a-public-link}
 
 Toggle **"Public sharing"** off again and the link stops working immediately. The slug is burned at the same time, so turning public sharing back on generates a brand-new URL rather than reviving the old one. Anyone who still holds the withdrawn link, including someone you shared it with by mistake, keeps getting a "not found" page.
 
@@ -268,17 +268,17 @@ This also means a custom slug is not kept across a revoke: set it again after re
 
 <Since version="1.8.0" /> A revoked link stays revoked when another change of the same link, such as new photo details settings or a new expiry, is saved at the same moment. Up to 1.7.0, that change could bring the revoked link back.
 
-### Configuring Public Link Settings
+### Configuring Public Link Settings {#configuring-public-link-settings}
 
 When public sharing is enabled, click **Show settings** in the sharing dialog to expand the configuration panel. From there you can configure:
 
-#### Custom Slug
+#### Custom Slug {#custom-slug}
 Change the URL slug to something memorable — 3–64 characters using only lowercase letters, digits and hyphens. Capitals you type are converted to lowercase automatically; spaces, underscores and other punctuation are rejected. Slugs must be unique across the instance, and the field checks availability as you type. For example: `summer-vacation-2025` → `/public/s/summer-vacation-2025`.
 
-#### Expiration
+#### Expiration {#expiration}
 Expiration is optional. Pick any expiry date and time in the field (to the minute; it uses your browser's own date and time control, and an expiry saved with seconds by an older version shows without them), or click **7 days**, **30 days** or **90 days** under it for a quick choice. <Since version="1.7.0" /> Up to 1.6.0 these presets were in the picker's dropdown. Click **Never** (or clear the field) to remove the expiry so the link never expires. After expiration, the link no longer works: a visitor sees the same "Album not found or the link has expired" page as for a withdrawn link, with a **Go to Home** button.
 
-#### Photo Details
+#### Photo Details {#photo-details}
 
 The **Photo details** panel fine-tunes what information visitors can see when they open a photo in a public album:
 
@@ -287,12 +287,12 @@ The **Photo details** panel fine-tunes what information visitors can see when th
 | **Share photo timestamps** | Whether photo dates and times are visible. Without it, photos are not grouped by day and are listed in an order that says nothing about when they were taken. |
 | **Share location information** | Whether GPS coordinates and place names are shown |
 | **Share camera information** | Whether camera model, lens, focal length, aperture, ISO, and shutter speed are shown |
-| **Share captions** | Whether captions are visible: yours, and the tags. A caption written by the captioning model can name the person and the place (see [Caption context](./settings/index.md#caption-context)), so it is shown only when location information and detected faces are shared too. |
+| **Share captions** | Whether captions are visible: yours, and the tags. A caption written by the captioning model can name the person and the place (see [Captions](./settings/index.md#caption-context)), so it is shown only when location information and detected faces are shared too. |
 | **Share detected faces** | Whether the names of the people you named are displayed. Faces you have not named and face groups are never shown. |
 
 <Since version="1.5.0" /> A photo's [copyright, creator and license](./rights.md#on-public-pages) follow none of these settings: a photo with a license shows them on every public page, so visitors know what they may do with it. A photo without a license shows visitors none of them, not even a copyright or creator its file carries.
 
-Each of these settings can be toggled independently per album. When left unset, the **user-level defaults** from your settings are used; you can configure those in **Settings → Public sharing defaults**.
+Each of these settings can be toggled independently per album. When left unset, the **user-level defaults** from your settings are used; you can configure those in **Settings → Sharing → Advanced → What your public links show**.
 
 **All five are off by default** — both as the built-in fallback and as the initial value of your user-level defaults, following a privacy-first, opt-in approach. So on a brand-new public link, visitors don't see any of these per-photo details until you turn the relevant options on.
 
@@ -306,7 +306,7 @@ The same rules apply wherever a visitor can reach the photo: the public album pa
 Changes to the slug, expiration and Photo details settings are **not applied until you click "Save link settings"** at the bottom of the settings panel. That button stays disabled until you change something; the **Public sharing** toggle itself only saves the on/off state.
 :::
 
-### The Public Album Experience
+### The Public Album Experience {#the-public-album-experience}
 
 Visitors to a public album link see:
 
@@ -316,7 +316,7 @@ Visitors to a public album link see:
 - Photo details (subject to the album's Photo details settings)
 - No login required
 
-## Making Individual Photos Public
+## Making Individual Photos Public {#making-individual-photos-public}
 
 Besides sharing whole albums, you can make individual photos public without putting them in an album:
 
@@ -325,13 +325,13 @@ Besides sharing whole albums, you can make individual photos public without putt
 
 When you select photos individually, direct image links (`https://your-instance/media/photos/<hash>.jpg`) are copied to your clipboard so you can paste them straight away. In *select all* mode the photos are still made public, but no links are copied.
 
-These are raw image-file URLs, so they behave differently from public album links. There is no album page, no custom slug and no expiration — anyone with the link can open the image file directly. What it shows follows your **Settings → Public sharing defaults**: the original file only when all five details are shared, otherwise a copy without its metadata (see [Photo details](#photo-details)). If you need per-link controls, share a public album instead.
+These are raw image-file URLs, so they behave differently from public album links. There is no album page, no custom slug and no expiration — anyone with the link can open the image file directly. What it shows follows your **Settings → Sharing → Advanced → What your public links show**: the original file only when all five details are shared, otherwise a copy without its metadata (see [Photo details](#photo-details)). If you need per-link controls, share a public album instead.
 
-Public photos appear under the **Photos** tab of your **Public links** page, on your public profile at `https://your-instance/public/<username>`, and in your own [My Public Photos](./viewing-photos.md#my-public-photos) view. Your public profile shows the details your Public sharing defaults allow; without **Share photo timestamps** its photos are one group without a date instead of days.
+Public photos appear under the **Photos** tab of your **Public links** page, on your public profile at `https://your-instance/public/<username>`, and in your own [My Public Photos](./viewing-photos.md#my-public-photos) view. Your public profile shows the details your settings for public links allow; without **Share photo timestamps** its photos are one group without a date instead of days.
 
 To reverse this, select the photos again and choose **"Make private"** from the same menu.
 
-### Revocable Photo Links
+### Revocable Photo Links {#revocable-photo-links}
 
 The **Share link** button in the lightbox (the share icon, shortcut **P**; on a phone it is in the bar at the bottom) does something different from the bulk *Make public* action above: it creates a *share link* for that one photo and opens a dialog showing it, with a button to copy it. The link looks like `https://your-instance/public/p/{slug}`, where the slug is 12 random characters that belong to the share rather than to the photo. Creating a link does **not** make the photo public: it does not appear on your public profile or under *Make public*, and the photo's own `/media/...` URLs still require a login.
 
@@ -352,8 +352,8 @@ Your active photo links are listed under the **Photos** tab of your **Public lin
 
 What a visitor with the link can see:
 
-- The photo as a large preview image (not the original file). For a video, the video itself, so it can be played: the original file only when all five Public sharing defaults are on, otherwise a copy without its metadata.
-- The photo details you allow in **Settings → Public sharing defaults** (date, location, camera, captions, people's names). Photo links have no per-link settings of their own.
+- The photo as a large preview image (not the original file). For a video, the video itself, so it can be played: the original file only when all five switches for public links are on, otherwise a copy without its metadata.
+- The photo details you allow in **Settings → Sharing → Advanced → What your public links show** (date, location, camera, captions, people's names). Photo links have no per-link settings of their own.
 
 What they cannot see: the original file of a photo, face thumbnails, any other photo, or anything that identifies the file's content hash. While the photo is hidden or in the trash, its link shows "not found" as well.
 
@@ -363,16 +363,16 @@ Password-protected links are not available for photo shares.
 Making a photo private stops it from being served through the public views, but it cannot retroactively invalidate a direct link that someone has already opened or saved a copy of the image from.
 :::
 
-## Managing Your Shared Content
+## Managing Your Shared Content {#managing-your-shared-content}
 
-### Shared By Me
+### Shared By Me {#shared-by-me}
 
 Open **Sharing** and click the **You shared** tile (the pages are titled *Photos you shared* and *Albums you shared*) to see:
 
 - **Photos tab** — All photos you've shared, grouped by recipient
 - **Albums tab** — All albums you've shared, grouped by recipient
 
-### Shared With Me
+### Shared With Me {#shared-with-me}
 
 Open **Sharing** and click the **Shared with you** tile (the pages are titled *Photos others shared* and *Albums others shared*) to see:
 
@@ -388,7 +388,7 @@ In the details panel of a photo someone shared with you directly, you see its pe
 
 <Since version="1.5.0" /> Up to 1.4.0, there were no Places, Things and People tabs, and the details panel of a photo shared with you showed only its date and place.
 
-### Leaving an album shared with you
+### Leaving an album shared with you {#leaving-an-album-shared-with-you}
 
 An album someone shared with you stays in your list until you leave it. Open the **⋮** on the album's cover under **Albums others shared**, or the **⋮** (**Album actions**) at the right of the album page's header, and choose **Leave album**. LibrePhotos asks first; after you confirm, the album and its photos are no longer shown to you under Sharing, and on the mobile app it disappears at the next sync.
 
@@ -398,7 +398,7 @@ Only you leave: the owner keeps the album, it stays shared with everyone else, a
 
 <Since version="1.4.0" /> Up to 1.3.0, only the owner could take an album off your list, by unsharing it.
 
-### Public Links
+### Public Links {#public-links}
 
 Open **Sharing** and click the **Public links** tile to see everything you've made publicly accessible. It has two tabs: **Albums** (albums with a public link) and **Photos** (individual photos you've marked public).
 
@@ -406,13 +406,13 @@ The **Public links** row on the Sharing page shows your latest public photos and
 
 <Since version="1.4.0" /> Up to 1.3.0, public photos rarely showed or counted on the Sharing page or the Photos tab, and the Photos tab also listed other users' public photos.
 
-## Public User Profiles
+## Public User Profiles {#public-user-profiles}
 
 Users can make their profile publicly accessible by enabling **Public sharing** in their profile settings (**Account menu > Profile**). Other users on the instance can then find them in the **Public photos** section of the **Sharing** page, which lists every user with public sharing enabled along with their public photo count. A user's public photos are browsable at `https://your-instance/public/<username>`.
 
 <Since version="1.5.0" /> That page, and the API behind it, only work while the user's public profile is on (the user still sees their own public photos under **Public links**). Up to 1.4.0 the API also answered without a username, with every user's public photos together, whatever their profile setting; everyone's public photos together are now the [public gallery](#public-gallery), which is off until an admin turns it on and shows only users who take part.
 
-## Public gallery
+## Public gallery {#public-gallery}
 
 <Since version="1.5.0" />
 
@@ -429,15 +429,15 @@ The gallery has four tabs:
 
 The chips above the tabs narrow the timeline, places and people to one photographer. The address keeps the tab and the filters, so a link shows the same view to anyone.
 
-What a visitor sees of each photo follows its owner's [Public sharing defaults](./settings/index.md#public-sharing-defaults), owner by owner, as on a photo link: the photo, its owner's name, and dates, town names, named people, camera details and captions only where the owner shares them. The gallery's lists never carry a photo's coordinates or address, even for owners who share their location. File names and folders, hidden, archived and private photos, albums, tags, favourites and ratings never show. A signed-in user sees the gallery exactly as a visitor does, their own photos included.
+What a visitor sees of each photo follows its owner's [settings for public links](./settings/index.md#public-sharing-defaults), owner by owner, as on a photo link: the photo, its owner's name, and dates, town names, named people, camera details and captions only where the owner shares them. The gallery's lists never carry a photo's coordinates or address, even for owners who share their location. File names and folders, hidden, archived and private photos, albums, tags, favourites and ratings never show. A signed-in user sees the gallery exactly as a visitor does, their own photos included.
 
 Search engines are asked not to index the gallery unless the admin allows it.
 
-## Sharing photos in a family
+## Sharing photos in a family {#sharing-photos-in-a-family}
 
 LibrePhotos has no shared library yet, where several people own the same photos together ([#395](https://github.com/LibrePhotos/librephotos/issues/395)). Every photo belongs to exactly one user, with its own faces, albums, ratings and edits. That is why two users cannot scan the same folder: LibrePhotos refuses a scan directory that overlaps another user's (see [Manage multiple users](./managing-users.md)). A household can still share its photos today, in one of these setups.
 
-### Setup 1: a family account
+### Setup 1: a family account {#setup-1-a-family-account}
 
 Create one account for the shared family archive and give it the family folder as its scan directory. Everyone also gets a personal account for their own photos.
 
@@ -445,7 +445,7 @@ Create one account for the shared family archive and give it the family folder a
 - Everyone sees the family photos under **Shared with you**, with their places, things and, if the family account [shares names](#what-the-users-you-share-with-see), their people.
 - Only the family account can edit the family photos, name people or change albums. Someone has to sign in as it to do that.
 
-### Setup 2: everyone shares their own photos
+### Setup 2: everyone shares their own photos {#setup-2-everyone-shares-their-own-photos}
 
 Each person scans their own folder and shares albums or single photos with the others.
 
@@ -453,7 +453,7 @@ Each person scans their own folder and shares albums or single photos with the o
 - Under **Shared with you**, everyone sees the others' places and things merged, and their people per owner.
 - A trip both partners photographed stays in two libraries. One makes an album and gives the other **Can add photos**, so both halves end up in [one album](#albums-others-can-add-to).
 
-### Setup 3: share your libraries with each other
+### Setup 3: share your libraries with each other {#setup-3-share-your-libraries-with-each-other}
 
 <Since version="1.5.0" />
 
@@ -463,15 +463,15 @@ Each person scans their own folder and [shares their whole library](#sharing-you
 - New photos show up for the others without sharing anything again.
 - The others can look, search and download, but not edit: for photos several people should change, use Setup 1.
 
-### Setup 4: one shared login
+### Setup 4: one shared login {#setup-4-one-shared-login}
 
 Everyone signs in with the same account. It is the simplest setup, but nobody has favourites, ratings or private photos of their own, and everyone sees everything, including what someone meant to keep to themselves.
 
-### Setup 5: share the people who matter
+### Setup 5: share the people who matter {#setup-5-share-the-people-who-matter}
 
 Each person keeps their own library and shares the people the others care about, for example the children with both grandparents ([Sharing a person](#sharing-a-person)). New photos of them reach the others once you approve them.
 
-### What is not possible yet
+### What is not possible yet {#what-is-not-possible-yet}
 
 - Owning photos together, or one library that several users scan and change: [#395](https://github.com/LibrePhotos/librephotos/issues/395). [Sharing your whole library](#sharing-your-whole-library) shares it read-only.
 - Adding the people someone shared with you to your own People page: [#632](https://github.com/LibrePhotos/librephotos/issues/632).

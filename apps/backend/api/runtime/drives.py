@@ -139,9 +139,12 @@ def windows_drives(volumes: WindowsVolumes, system_letter: str) -> list[Drive]:
 
 
 def windows_places(volumes: WindowsVolumes) -> tuple[str, ...]:
-    return tuple(
-        f"{letter} {volumes.mounted(f'{letter}:\\')}" for letter in volumes.letters()
-    )
+    places = []
+    for letter in volumes.letters():
+        root = f"{letter}:\\"
+        remote = volumes.kind(root) == DRIVE_REMOTE
+        places.append(letter if remote else f"{letter} {volumes.mounted(root)}")
+    return tuple(places)
 
 
 def silent_windows_drives(volumes: WindowsVolumes, system_letter: str) -> list[str]:
@@ -316,6 +319,14 @@ def drive_places() -> tuple[str, ...]:
         mounts = [mount for mount in mac_mounts() if mount.path.startswith(below)]
         return tuple(sorted(f"{mount.path} {mount.source}" for mount in mounts))
     return tuple(drive.path for drive in connected_drives())
+
+
+def is_network_drive(drive: str) -> bool:
+    if sys.platform == "win32":
+        return SystemWindowsVolumes().kind(drive) == DRIVE_REMOTE
+    if sys.platform == "darwin":
+        return any(not mount.local for mount in mac_mounts() if mount.path == drive)
+    return any(found.remote for found in connected_drives() if found.path == drive)
 
 
 def silent_drives() -> list[str]:

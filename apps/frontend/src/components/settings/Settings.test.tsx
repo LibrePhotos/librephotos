@@ -1,18 +1,3 @@
-/**
- * The Settings page no longer offers the two face confidence inputs (#2196):
- * nothing on the server read them. The face options card stays.
- *
- * The Caption context card reads its title and main switch from the
- * settings.captioncontext* keys (#2219), so translations made for the old
- * "Large Language Model" wording no longer show up there.
- *
- * Every card has an anchor for the section navigation (#2226).
- *
- * "Write edits to files" says what each option writes, the default time zone what it is used for,
- * and each public sharing switch what it shows (#2273, #2281).
- *
- * The rating style (#2202) says what un-favoriting does to a star rating.
- */
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
@@ -21,14 +6,26 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import i18n from "../../i18n";
 import { Settings } from "./Settings";
 
+type Follow = (event: { toLocation: { hash: string } }) => void;
+
 const mocks = vi.hoisted(() => ({
   user: {} as Record<string, unknown>,
+  defaults: undefined as Record<string, unknown> | undefined,
+  hash: "",
+  followers: new Set<Follow>(),
   save: vi.fn<(user: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => async () => {},
-  useLocation: ({ select }: { select: (location: { hash: string }) => string }) => select({ hash: "" }),
+  useRouter: () => ({
+    latestLocation: { hash: mocks.hash },
+    subscribe: (_event: string, follow: Follow) => {
+      mocks.followers.add(follow);
+      return () => mocks.followers.delete(follow);
+    },
+  }),
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }));
 vi.mock("../../api_client/auth", () => ({
   useAccessToken: () => ({ data: { access: { user_id: 1 } } }),
@@ -36,19 +33,23 @@ vi.mock("../../api_client/auth", () => ({
 vi.mock("../../api_client/settings", () => ({
   useFetchTimezonesQuery: () => ({ data: ["UTC"] }),
 }));
+vi.mock("../../api_client/settings/hooks/useUserSettingDefaultsQuery", () => ({
+  useUserSettingDefaultsQuery: () => ({ data: mocks.defaults }),
+}));
+vi.mock("./PhotoFolderRow", () => ({ PhotoFolderRow: () => null }));
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserSelfDetailsQuery: () => ({ data: mocks.user }),
   useUpdateUserMutation: () => ({ mutateAsync: mocks.save, isPending: false }),
 }));
 vi.mock("./ConfigBurstDetection", () => ({ ConfigBurstDetection: () => null }));
 vi.mock("./ConfigDateTime", () => ({ ConfigDateTime: () => null }));
-// Its own test: WriteExistingEditsRow.test.tsx.
 vi.mock("./WriteExistingEditsRow", () => ({ WriteExistingEditsRow: () => null }));
 vi.mock("./RightsDefaultCard", () => ({ RightsDefaultCard: () => null }));
 vi.mock("./SaveChangesDialog", () => ({ SaveChangesDialog: () => null }));
 
 beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  HTMLElement.prototype.scrollIntoView = () => {};
   // The assertions read the English labels.
   await i18n.changeLanguage("en");
   window.matchMedia = (query: string): MediaQueryList => ({
@@ -74,6 +75,8 @@ let root: ReturnType<typeof createRoot>;
 
 beforeEach(async () => {
   mocks.save.mockReset();
+  mocks.defaults = undefined;
+  mocks.hash = "";
   mocks.user = {
     id: 1,
     username: "admin",
@@ -89,6 +92,7 @@ beforeEach(async () => {
     default_timezone: "UTC",
     default_timeline_filter: {},
     rating_mode: "favorite",
+    favorite_min_rating: 4,
   };
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -118,55 +122,120 @@ afterEach(async () => {
   container.remove();
 });
 
-describe("Settings section anchors", () => {
-  it("gives every card a stable id and lists it in the section navigation", () => {
-    const ids = [
-      "settings-scan",
-      "settings-metadata",
-      "settings-faces",
-      "settings-datetime",
-      "settings-burst",
-      "settings-experimental",
-      "settings-captions",
-      "settings-sharing",
-      "settings-interface",
-      "settings-duplicates",
-    ];
-    for (const id of ids) {
-      expect(document.getElementById(id)?.tagName, id).toBe("SECTION");
-    }
+const part = (area: string) => {
+  const toggle = document.getElementById(area)?.querySelector<HTMLButtonElement>("button[aria-expanded]");
+  if (!toggle) throw new Error(`no Advanced part in ${area}`);
+  return toggle;
+};
+const open = (area: string) => act(async () => part(area).click());
+const reopenPage = async (hash: string) => {
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  mocks.hash = hash;
+  await renderPage();
+};
+
+const followLink = (hash: string) =>
+  act(async () => {
+    for (const follow of mocks.followers) follow({ toLocation: { hash } });
+  });
+
+const AREAS = ["settings-interface", "settings-account", "settings-photos", "settings-recognition", "settings-sharing"];
+const ADVANCED: Record<string, string[]> = {
+  "settings-photos": [
+    "settings-metadata",
+    "settings-datetime",
+    "settings-burst",
+    "settings-duplicates",
+    "settings-experimental",
+  ],
+  "settings-recognition": ["settings-scan", "settings-faces", "settings-captions"],
+  "settings-sharing": ["settings-links"],
+};
+
+describe("Settings areas", () => {
+  it("shows five areas, each with an anchor and an entry in the section navigation", () => {
+    for (const id of AREAS) expect(document.getElementById(id)?.tagName, id).toBe("SECTION");
     const toc = container.querySelector('nav[aria-label="On this page"]');
     expect([...(toc?.querySelectorAll("a") ?? [])].map(link => link.getAttribute("href"))).toEqual(
-      ids.map(id => `#${id}`)
+      AREAS.map(id => `#${id}`)
     );
   });
-});
 
-describe("Settings face options", () => {
-  it("still renders the face options card", () => {
-    expect(container.textContent).toContain("Minimum samples");
-    expect(container.textContent).toContain("Cluster selection epsilon");
+  it("opens the advanced part again when the same link is followed again", async () => {
+    await followLink("settings-duplicates");
+    expect(part("settings-photos").getAttribute("aria-expanded")).toBe("true");
+    expect(part("settings-sharing").getAttribute("aria-expanded")).toBe("false");
+
+    await open("settings-photos");
+    expect(part("settings-photos").getAttribute("aria-expanded")).toBe("false");
+
+    await followLink("settings-duplicates");
+    expect(part("settings-photos").getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("no longer offers the inferred faces confidence input", () => {
-    expect(container.textContent).not.toContain("Inferred faces confidence");
-    expect(container.textContent).not.toContain("Album Options");
+  it("starts with the everyday options and keeps the rest behind Advanced", async () => {
+    for (const text of [
+      "Language",
+      "Light or dark",
+      "Time per photo in a slideshow",
+      "How you mark your best photos",
+    ]) {
+      expect(container.textContent).toContain(text);
+    }
+    for (const [area, sections] of Object.entries(ADVANCED)) {
+      expect(part(area).getAttribute("aria-expanded")).toBe("false");
+      for (const id of sections) expect(document.getElementById(id), id).toBeNull();
+
+      await open(area);
+
+      expect(part(area).getAttribute("aria-expanded")).toBe("true");
+      for (const id of sections) expect(document.getElementById(id)?.tagName, id).toBe("SECTION");
+
+      await open(area);
+      for (const id of sections) expect(document.getElementById(id), id).toBeNull();
+    }
+    expect(container.textContent).not.toContain("usersettings.");
   });
 
-  it("no longer offers the unknown - other faces confidence input", () => {
-    expect(container.textContent).not.toContain("Confidence when Matching Unknown - Other Faces");
-  });
-});
+  it.each(Object.entries(ADVANCED).flatMap(([area, sections]) => sections.map(section => [section, area] as const)))(
+    "opens the Advanced part a link to #%s points into",
+    async (section, area) => {
+      await reopenPage(section);
 
-describe("Settings caption context", () => {
-  it("labels the card and its main switch with the caption context strings", () => {
-    expect(container.textContent).toContain("Caption context");
-    expect(container.textContent).toContain("Tell the captioning model what LibrePhotos knows about a photo");
-    expect(container.textContent).not.toContain("settings.");
+      expect(document.getElementById(section)?.tagName).toBe("SECTION");
+      const opened = Object.keys(ADVANCED).filter(id => part(id).getAttribute("aria-expanded") === "true");
+      expect(opened).toEqual([area]);
+
+      await open(area);
+      expect(document.getElementById(section)).toBeNull();
+    }
+  );
+
+  it("opens no Advanced part for a link to an area", async () => {
+    await reopenPage("settings-photos");
+    expect(part("settings-photos").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("names what differs from the standard on the closed part", async () => {
+    mocks.defaults = { ...mocks.user, cluster_selection_epsilon: 0.95, default_timezone: "UTC" };
+    mocks.user = { ...mocks.user, default_timezone: "Europe/Berlin" };
+    await renderPage();
+
+    expect(part("settings-photos").textContent).toContain("Different from the standard: Time zone");
+    expect(part("settings-recognition").textContent).toContain(
+      "Different from the standard: Join groups that look like the same person"
+    );
+    expect(part("settings-sharing").textContent).not.toContain("Different from the standard");
   });
 });
 
 describe("Settings face tags write-back", () => {
+  beforeEach(async () => {
+    await open("settings-photos");
+    await open("settings-recognition");
+  });
+
   function inputLabelled(text: string): HTMLInputElement {
     // A Mantine Switch's <label> also holds its description, so match the text
     // on the label or any element inside it.
@@ -182,8 +251,8 @@ describe("Settings face tags write-back", () => {
   }
 
   it("disables the face tags switch while metadata sync is Off (#2293)", () => {
-    expect(inputLabelled("Write face tags to image files").disabled).toBe(true);
-    expect(container.textContent).toContain('Needs "Save to sidecar" or "Save to media file"');
+    expect(inputLabelled("Write the names of people into your photo files").disabled).toBe(true);
+    expect(container.textContent).toContain('First choose "Save to sidecar" or "Save to media file"');
   });
 
   it("enables the face tags switch once metadata is synced to a sidecar", async () => {
@@ -191,12 +260,14 @@ describe("Settings face tags write-back", () => {
       inputLabelled("Save to sidecar").click();
     });
 
-    expect(inputLabelled("Write face tags to image files").disabled).toBe(false);
-    expect(container.textContent).not.toContain('Needs "Save to sidecar"');
+    expect(inputLabelled("Write the names of people into your photo files").disabled).toBe(false);
+    expect(container.textContent).not.toContain('First choose "Save to sidecar"');
   });
 });
 
 describe("Settings write edits to files (#2281)", () => {
+  beforeEach(() => open("settings-photos"));
+
   /** The text of the radio option labelled `label`, its description included. */
   function optionText(label: string): string {
     const labelElement = Array.from(container.querySelectorAll("label")).find(element => element.textContent === label);
@@ -232,33 +303,38 @@ describe("Settings write edits to files (#2281)", () => {
     );
   });
 
-  it("points the face tag switch at the renamed setting", () => {
+  it("points the face tag switch at the renamed setting", async () => {
+    await open("settings-recognition");
     expect(container.textContent).toContain('under "Write edits to files"');
   });
 });
 
 describe("Settings default time zone (#2273)", () => {
-  it("explains what the time zone is used for", () => {
-    expect(container.textContent).toContain('Used by date rules that say "in user default timezone"');
-    expect(container.textContent).toContain("It does not change how dates are displayed.");
-    expect(container.textContent).toContain("Run Rescan after changing it to re-date existing photos.");
+  it("explains what the time zone is used for", async () => {
+    await open("settings-photos");
+    expect(container.textContent).toContain("Used for videos and photos that do not say in which time zone");
+    expect(container.textContent).toContain("keep their date until you choose Apply under Dates on the Library page");
   });
 });
 
-describe("Settings public sharing (#2273)", () => {
-  it("says the switches apply to links already created", () => {
-    expect(container.textContent).toContain(
-      "Photo links always use these settings, including links you already created."
-    );
-  });
-
-  it("describes each switch, the one for users first (#2722)", () => {
-    const card = document.getElementById("settings-sharing");
-    const descriptions = Array.from(card?.querySelectorAll(".mantine-Switch-description") ?? []).map(
+describe("Settings sharing (#2273)", () => {
+  const descriptions = () =>
+    Array.from(document.getElementById("settings-sharing")?.querySelectorAll(".mantine-Switch-description") ?? []).map(
       element => element.textContent
     );
-    expect(descriptions).toEqual([
-      "Only the people you named. Unnamed faces and suggestions are never shown. Public links use the switches under Public sharing defaults.",
+
+  it("starts with the switch for the people you share with (#2722)", () => {
+    expect(descriptions()).toEqual([
+      "The people you share photos with always see the date, the place and the things in a photo. With this they also see the names you gave to people. Faces without a name are never shown.",
+    ]);
+  });
+
+  it("describes each switch for public links, and that they apply to links already created", async () => {
+    await open("settings-sharing");
+    expect(container.textContent).toContain(
+      "Links to a photo always follow these switches, also links you made earlier."
+    );
+    expect(descriptions().slice(1)).toEqual([
       "Show when photos were taken",
       "Show where photos were taken",
       "Show camera make, model, and settings",
@@ -270,8 +346,8 @@ describe("Settings public sharing (#2273)", () => {
 
 describe("Settings rating style (#2202)", () => {
   it("defaults to Favorites and says that removing a favorite clears the star rating", () => {
-    expect(container.textContent).toContain("Rating style");
-    expect(container.textContent).toContain("removing a favorite sets it to 0");
+    expect(container.textContent).toContain("How you mark your best photos");
+    expect(container.textContent).toContain("Taking the mark away also clears the stars");
   });
 
   it("describes stars mode once Stars is picked", async () => {
@@ -282,8 +358,10 @@ describe("Settings rating style (#2202)", () => {
     await act(async () => stars.click());
 
     expect(stars.checked).toBe(true);
-    expect(container.textContent).toContain("Rate photos with 1 to 5 stars");
-    expect(container.textContent).not.toContain("removing a favorite sets it to 0");
+    expect(container.textContent).toContain(
+      "Give a photo 1 to 5 stars. Photos with 4 or more stars are your favorites."
+    );
+    expect(container.textContent).not.toContain("Taking the mark away");
   });
 
   it("keeps the pick when the profile is fetched again before it is saved", async () => {

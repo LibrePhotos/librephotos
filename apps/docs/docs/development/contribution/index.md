@@ -56,4 +56,8 @@ The documentation site is built with [Docusaurus](https://docusaurus.io/) and li
 
 Translations are contributed through [Weblate](https://hosted.weblate.org/engage/librephotos/), not by editing `apps/frontend/src/locales/<lang>/translation.json` directly — direct edits to the non-English files are overwritten by Weblate. The web app's Weblate component, `librephotos-frontend`, translates the files matching `apps/frontend/src/locales/*/translation.json` in this repository (branch `dev`), with `apps/frontend/src/locales/en/translation.json` as the source. Change only the English strings in code, and translators will pick them up from there. The names of things, `apps/frontend/src/locales/<lang>/tags.json`, are a second component with `apps/frontend/src/locales/en/tags.json` as the source.
 
+### The documentation in other languages {#docs-languages}
+
+This site is also in German, at [`/de/`](pathname:///de/). Its pages are pull requests, not Weblate: a German page is a copy of the English Markdown file under `apps/docs/i18n/de/docusaurus-plugin-content-docs/current/`, with the same path, where only the words change. Heading ids (`{#upload-photos}`), links, code, components and front matter keys stay as they are. `node scripts/check-translation.mjs` in `apps/docs` checks that, and CI runs it. A page that has no German file yet shows the English one with a short note. The `development/` pages stay English. Every new heading in an English page needs an explicit id: `yarn write-heading-ids docs/<file>.md` adds it. Details: `apps/docs/README.md`.
+
 We appreciate your contributions and look forward to working with you!

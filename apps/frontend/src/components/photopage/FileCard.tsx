@@ -9,6 +9,7 @@ import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useC
 import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { AllMetadataButton } from "../allmetadata/AllMetadataButton";
 import { BreadcrumbPath } from "../common/BreadcrumbPath";
+import { ShowInFolderLink } from "../desktopapp/ShowInFolder";
 import { CategoryBadge } from "../lightbox/CategoryBadge";
 import { originalHref } from "../lightbox/editedDownloads";
 import { fileFacts } from "../lightbox/photoDetails";
@@ -106,6 +107,7 @@ export function FileCard({ photo }: Readonly<{ photo: Photo }>) {
           <Stack gap={4}>
             <Label>{t("photopage.file.folder")}</Label>
             <BreadcrumbPath fullPath={folderOf(mainPath)} basePath={user?.scan_directory} size="sm" />
+            <ShowInFolderLink photoId={photo.id} />
           </Stack>
         )}
         {duplicates.length > 0 && (

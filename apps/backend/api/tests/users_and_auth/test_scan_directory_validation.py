@@ -129,6 +129,7 @@ class CreateUserScanDirectoryTestCase(TestCase):
         self.assertEqual(
             errors[0]["message"], "A user with that username already exists."
         )
+        self.assertEqual(errors[0]["code"], "unique")
 
 
 class OverlappingScanDirectoryTestCase(TestCase):

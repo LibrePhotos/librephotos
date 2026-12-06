@@ -1,18 +1,22 @@
 ---
 title: "Single container deployment"
 description: "Simplified single-container deployment with internal or external database"
-sidebar_position: 1
+sidebar_position: 10
 ---
 
-## Overview
+:::info For administrators
+This page is about Docker. To use LibrePhotos on your own Windows PC or Mac, install [LibrePhotos for Windows](windows-standalone.md) or [LibrePhotos for Mac](macos.md) instead.
+:::
+
+## Overview {#overview}
 
 Single container deployment serves both the LibrePhotos API and frontend from one unified container. Choose between internal database (SQLite) or external PostgreSQL.
 
-## 🐋 Option 1: All-in-One (SQLite Database)
+## 🐋 Option 1: All-in-One (SQLite Database) {#-option-1-all-in-one-sqlite-database}
 
 **Best for: Simple home servers, quick testing, first-time users**
 
-### Quick Start
+### Quick Start {#quick-start}
 
 1. **Create directories for data**
    ```bash
@@ -42,13 +46,13 @@ Single container deployment serves both the LibrePhotos API and frontend from on
 - **Database**: SQLite file will be created automatically in the `/db` directory. <Since version="1.4.0" /> Before an update migrates it, the container copies it into `/db/backups` and keeps the newest three (see [Automatic backups](upgrading.md#sqlite-backups)). <Since version="1.7.0" /> LibrePhotos also runs SQLite's `ANALYZE` by itself on start and after scans, once the library has grown enough. Without it, Scan Faces on a large library could take seconds for every face it saved (see [SQLite planner statistics](../development/contribution/backend/sqlite-planner-statistics.md))
 - **Where `/db` lives**: on a local disk of the machine that runs the container, used by that one container only. SQLite keeps the database in write-ahead-log mode and reads it through a memory map, which needs file locks and shared memory that network shares (NFS, SMB/CIFS) and some bind mounts (a host folder on Docker Desktop for macOS or Windows, `/mnt/c` under WSL) do not provide reliably. On those, and with two containers or two hosts using the same `/db` at once, the database can end up damaged: the log then shows `database disk image is malformed`. Use a named Docker volume or a local folder, or PostgreSQL (Option 2) when the data has to live on a share. To copy the database by hand, stop the container first and copy `librephotos.sqlite3` together with its `-wal` and `-shm` files. See [A damaged SQLite database](upgrading.md#sqlite-malformed)
 - **Updates**: <Since version="1.4.0" /> While the container updates the database, the page says "LibrePhotos is updating" and opens LibrePhotos by itself when it is done; a failed update stays on a page that says why instead of restarting the container (see ["LibrePhotos is updating"](upgrading.md#updating-screen))
-- **Photos**: You can mount your photo directory read-only (`-v /path/to/photos:/data:ro`), but this disables uploading, deleting photos, and writing metadata back to files — uploads are otherwise written to an `uploads/` folder inside `/data`. Uploads are on by default, so if you use `:ro`, also pass `-e ALLOW_UPLOAD=false` (or turn off "Allow Upload" in the setup wizard). See [Why is the scan directory not mounted read-only?](../user-guide/faq.md#why-is-the-scan-directory-not-mounted-read-only)
+- **Photos**: You can mount your photo directory read-only (`-v /path/to/photos:/data:ro`), but this disables uploading, deleting photos, and writing metadata back to files — uploads are otherwise written to an `uploads/` folder inside `/data`. Uploads are on by default, so if you use `:ro`, also pass `-e ALLOW_UPLOAD=false` (or turn off **Allow uploads** in **Site settings**). See [Why is the scan directory not mounted read-only?](../user-guide/faq.md#why-is-the-scan-directory-not-mounted-read-only)
 
-## 🗄️ Option 2: External PostgreSQL Database
+## 🗄️ Option 2: External PostgreSQL Database {#️-option-2-external-postgresql-database}
 
 **Best for: Cloud deployments, existing PostgreSQL, production setups**
 
-### 1. PostgreSQL Setup
+### 1. PostgreSQL Setup {#1-postgresql-setup}
 
 **Existing PostgreSQL:**
 
@@ -83,7 +87,7 @@ sudo docker run -d \
 
 PostgreSQL 18 is the major the Compose setup runs. From 18 on, the image keeps its data under `/var/lib/postgresql`, not `/var/lib/postgresql/data`. If you started the database with an older version of this page (`postgres:17`, mounted at `/var/lib/postgresql/data`), recreate that container with its old tag and mount: the official image does not upgrade an existing data directory, and pointing `postgres:18` at it starts an empty database.
 
-### 2. LibrePhotos Container
+### 2. LibrePhotos Container {#2-librephotos-container}
 
 ```bash
 sudo docker run -d \
@@ -109,13 +113,13 @@ Set `DB_HOST` to match your database:
 - **Sibling `librephotos-db` container**: keep `--network librephotos-net` and use `-e DB_HOST=librephotos-db` (the container name), as shown above. `DB_HOST=localhost` will not work — inside the container it points back at LibrePhotos itself, not the database.
 - **Existing PostgreSQL server**: drop `--network librephotos-net` and set `-e DB_HOST=<hostname or IP of that server>`. If it runs on the Docker host itself, add `--add-host=host.docker.internal:host-gateway` and use `-e DB_HOST=host.docker.internal`, and make sure PostgreSQL listens on all interfaces with a matching `pg_hba.conf` entry.
 
-## Behind a reverse proxy
+## Behind a reverse proxy {#behind-a-reverse-proxy}
 
 If you put this container behind an HTTPS reverse proxy (Traefik, Caddy, a cloud load balancer), add `-e CSRF_TRUSTED_ORIGINS=https://photos.example.com` (comma-separated for several origins; each must include the scheme and match the browser-visible address exactly). The unified image starts with an empty trusted-origin list, so without it the Django admin at `/api/django-admin/` rejects logins with a CSRF error. The photo app itself is unaffected — it authenticates with JWT and its API endpoints are CSRF-exempt.
 
 Also add `-e NUM_PROXIES=1`, so the sign-in rate limits count each client by the address your proxy passes on instead of counting everyone as the proxy (see [Sign-in rate limits](environment-variables.md#sign-in-rate-limits)).
 
-## Next Steps
+## Next Steps {#next-steps}
 
 Open LibrePhotos in your browser. It asks three questions: what you would like to do, your name and a password, and the folder with your photos. The first account is the admin, so do this right after the installation. Uploads, sign-ups and everything else are in the **Admin area**.
 

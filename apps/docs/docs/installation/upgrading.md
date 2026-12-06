@@ -1,10 +1,14 @@
 ---
 title: "Upgrading"
 description: "How LibrePhotos upgrades its database, the automatic SQLite backups and how to restore one, going back to an older release, and the two-step upgrade for installs older than 2026w10."
-sidebar_position: 6
+sidebar_position: 13
 ---
 
 # Upgrading LibrePhotos
+
+:::info On Windows or a Mac
+LibrePhotos tells you when there is a new version, and updates itself with two clicks: see [Updating on Windows](windows-standalone.md#updating) or [Updating on a Mac](macos.md#updating). Most of this page is for administrators who run LibrePhotos with Docker.
+:::
 
 Every LibrePhotos release brings its own database migrations. The backend applies them by itself each time it starts, so upgrading is normally just pulling the new images and starting them again. The exact commands depend on how you installed LibrePhotos:
 
@@ -89,7 +93,7 @@ Only admins see it. The card comes from a daily check that can be turned off; se
 
 Closing the card or opening **See what's new** counts as seen, on every browser and device of that user, so the card does not come back until the next update. **Account menu > What's new** and the version line at the bottom of the sidebar show the highlights again at any time (while a newer release is out, the version line takes admins to the [Update available card](#update-available) instead). Admins also see how many tasks the [Finish the upgrade card](#finish-the-upgrade) still has.
 
-The highlights are part of the app, so nothing is downloaded and nothing about your server is sent. They are in English for now. Someone who joins after an update does not get the card for that version, and installs that run the `dev` image never show it. Each user can turn the card off under **Settings** > **Interface**, and admins can turn it off for everyone under **Site settings** with **Show users what's new after an update**.
+The highlights are part of the app, so nothing is downloaded and nothing about your server is sent. They are in English for now. Someone who joins after an update does not get the card for that version, and installs that run the `dev` image never show it. Each user can turn the card off under **Settings** > **Language and look**, and admins can turn it off for everyone under **Site settings** with **Show users what's new after an update**.
 
 ## The Finish the upgrade card {#finish-the-upgrade}
 
@@ -283,7 +287,7 @@ If you skip the intermediate step, nothing is changed: the backend stops before 
 	HINT: Upgrade in two steps. First run any release from 2026w10 up to 1.1.0 ...
 ```
 
-### Two-step upgrade with Docker Compose
+### Two-step upgrade with Docker Compose {#two-step-upgrade-with-docker-compose}
 
 1. Back up the database as shown above.
 2. In your `.env`, pin the intermediate release by setting `tag=1.1.0`. Then pull and start it:
@@ -304,7 +308,7 @@ If you skip the intermediate step, nothing is changed: the backend stops before 
 
 For the single container deployment the steps are the same: run `reallibrephotos/librephotos-unified:1.1.0` once with your existing data, wait for it to finish starting, then switch back to `reallibrephotos/librephotos-unified:latest`.
 
-### Not sure which release you are on?
+### Not sure which release you are on? {#not-sure-which-release-you-are-on}
 
 If you run 1.2.0 or newer, you can always upgrade directly. Otherwise, before upgrading, ask the backend you are running now:
 
