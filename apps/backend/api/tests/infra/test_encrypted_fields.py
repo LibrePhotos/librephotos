@@ -332,6 +332,7 @@ class ReencryptMigrationTest(TestCase):
                 self._run(migration_0277.reencrypt)
             message = str(raised.exception)
             self.assertIn(f"api_user.nextcloud_app_password of row {user.pk}", message)
+            self.assertNotIn("SECRET_KEY_FALLBACKS", message)
             self.assertTrue(
                 is_legacy_token(_stored("api_user", "nextcloud_app_password", user.pk))
             )

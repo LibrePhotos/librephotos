@@ -58,9 +58,8 @@ def _rewrite(
                     command = recovery_command(model._meta.object_name, field_name, pk)
                     raise UndecryptableValueError(
                         f"{table}.{field_name} of row {pk!r}: {error}. Start LibrePhotos "
-                        "with the SECRET_KEY it was saved with (or add that key to "
-                        "SECRET_KEY_FALLBACKS), or empty the value and enter it again "
-                        f"after the upgrade: {command}"
+                        "with the SECRET_KEY it was saved with, or empty the value and "
+                        f"enter it again after the upgrade: {command}"
                     ) from error
                 if replaced is not None:
                     cursor.execute(

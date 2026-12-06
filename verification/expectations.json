@@ -8837,7 +8837,7 @@
         "status": "invariant",
         "name": "NoUnreadable"
       },
-      "mutation": "Limit: an update from 1.6.0 straight to 1.8.0 with both containers running: the old one cannot read the converted passwords until it stops"
+      "mutation": "Limit: an update from 1.6.0 straight to 1.8.0 with both containers running: the old one raises BadSignature on every user row after the migration, so every request or task that loads a user fails until it stops; update through 1.7.0 or stop the old container first"
     },
     {
       "spec": "platform/EncryptedFieldFormat.tla",

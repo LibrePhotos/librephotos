@@ -342,7 +342,7 @@ Constants: `Route` (`"from17"`, `"from16"` through 1.7.0, `"skip17"` from 1.6.0 
 | EncryptedFieldFormatBrokenNoFallbacks | mutation: 0277 decrypts with `SECRET_KEY` only | NeverStuck |
 | EncryptedFieldFormatBrokenReverseKeeps | mutation: the reverse migration leaves Fernet tokens | NoUnreadable |
 
-- From 1.6.0 or older straight to 1.8.0 (`EncryptedFieldFormatSkip17`): the old container cannot read the converted values until it stops, so an email it sends in those seconds fails. The docs (`user-guide/internal-files.md`) say so.
+- From 1.6.0 or older straight to 1.8.0 (`EncryptedFieldFormatSkip17`): django-cryptography raises `BadSignature` on a Fernet token, and every User row holds an encrypted value (the empty default too), so until the old container stops, every request or task it handles that loads a user fails with a 500, logins and the signed-in API included. The docs (`user-guide/internal-files.md`) say so and advise updating through 1.7.0 or stopping the old container before starting 1.8.0.
 - 1.8.0 has to keep reading django-cryptography's format (`EncryptedFieldFormatBrokenNoLegacyRead`): a 1.7.0 container that still runs after the migration writes that format again, and nothing converts it later. A release that drops the old reader has to convert again first. Migration 0277 also imports that reader.
 - Left out: a Fernet token under a key in `SECRET_KEY_FALLBACKS` stays under that key (0277 converts only django-cryptography's format), as every other value Django signs with a fallback does; and a value no key decrypts, which stops the migration with the command that empties it (`api/tests/infra/test_encrypted_fields.py`).
 
