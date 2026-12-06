@@ -21,7 +21,6 @@ from rest_framework.exceptions import (
     PermissionDenied,
     ValidationError,
 )
-from rest_framework.fields import DateTimeField
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -62,7 +61,6 @@ from api.models.album_thing import (
 from api.models.person import person_ids_for_photos, refresh_person_face_counts
 from api.models.photo import (
     CategorySource,
-    database_now,
     restore_photos,
     shared_library_q,
     trash_photos,
@@ -72,6 +70,7 @@ from api.models.tag import refresh_tag_photo_counts, tag_ids_for_photos
 from api.photos.files import free_for_main, remove_photos
 from api.photos.photo_keys import PhotoKeys
 from api.photos.selection import not_in_own_album_q
+from api.photos.trash_snapshot import digest_of, one_read, snapshot_of, trashed_by
 from api.photos.turn_state import TurnMovedOnError, current_turn
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import (
@@ -117,6 +116,7 @@ from api.serializers.photos import (
     with_photo_summary_relations,
 )
 from api.sharing.indirect import photos_seen_indirectly
+from api.timeline.photos import listed_q
 from api.views.custom_api_view import ListViewSet
 
 logger = logging.getLogger(__name__)
@@ -1125,8 +1125,9 @@ class DeletePhotos(APIView):
             200: DeletePhotosResponse,
             409: OpenApiResponse(
                 description="selection_changed: with select_all, the query no longer "
-                "matches expected_count photos (trashed at or before trashed_before); "
-                "the entry's count and snapshot_at are the current ones"
+                "matches expected_count photos or other photos than expected_digest "
+                "(trashed at or before trashed_before); the entry's count, "
+                "snapshot_at and snapshot_digest are the current ones"
             ),
         },
     )
@@ -1144,23 +1145,25 @@ class DeletePhotos(APIView):
             # Override query to filter for trashcan photos only
             query_params["in_trashcan"] = True
 
-            photos_qs = build_photo_queryset(user, query_params)
-            if excluded_hashes:
-                photos_qs = photos_qs.exclude(image_hash__in=excluded_hashes)
+            photos_qs = build_photo_queryset(user, query_params).filter(listed_q())
+            left_out = set(excluded_hashes)
 
             trashed_before = data.get("trashed_before")
             bounded = photos_qs
             if trashed_before is not None:
-                bounded = photos_qs.filter(trashed_at__lte=trashed_before)
-            selected = list(bounded.values_list("pk", flat=True))
+                bounded = trashed_by(photos_qs, trashed_before)
+            rows = list(bounded.values_list("pk", "image_hash"))
+            selected = [pk for pk, image_hash in rows if image_hash not in left_out]
             expected = data.get("expected_count")
-            if expected is not None and len(selected) != expected:
-                snapshot_at = database_now()
-                current = photos_qs.filter(trashed_at__lte=snapshot_at).count()
+            expected_digest = data.get("expected_digest")
+            if (expected is not None and len(selected) != expected) or (
+                expected_digest is not None
+                and digest_of(pk for pk, _ in rows) != expected_digest
+            ):
+                with one_read():
+                    now = snapshot_of(photos_qs, left_out)
                 raise SelectionChanged(
-                    TRASH_CHANGED,
-                    current,
-                    DateTimeField().to_representation(snapshot_at),
+                    TRASH_CHANGED, now.count, now.at_text, now.digest
                 )
             removal = remove_photos(
                 Photo.objects.filter(pk__in=selected), trashed_before=trashed_before
