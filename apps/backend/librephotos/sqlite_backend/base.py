@@ -8,12 +8,17 @@ timeout. The scan workers commit all the time, so a loop that writes per row
 (metadata write-back, cancelling queued tasks) failed on a busy instance.
 """
 
-from django.db.backends.sqlite3 import base, features
+from django.db.backends.sqlite3 import base, features, operations
 
 
 class DatabaseFeatures(features.DatabaseFeatures):
     can_use_chunked_reads = False
 
 
+class DatabaseOperations(operations.DatabaseOperations):
+    compiler_module = "librephotos.sqlite_backend.compiler"
+
+
 class DatabaseWrapper(base.DatabaseWrapper):
     features_class = DatabaseFeatures
+    ops_class = DatabaseOperations

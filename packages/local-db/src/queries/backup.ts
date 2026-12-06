@@ -80,10 +80,3 @@ export async function listBackupAlbums(db: AppDatabase): Promise<AlbumBackupRow[
 export async function setAlbumBackupSelection(db: AppDatabase, albumId: string, selection: 0 | 1 | 2): Promise<void> {
   await db.run(sql`UPDATE local_album SET backup_selection = ${selection} WHERE id = ${albumId}`);
 }
-
-/** Cycle a selection none → selected → excluded → none (Backup tab tap). */
-export function cycleAlbumSelection(current: number): 0 | 1 | 2 {
-  if (current === 0) return 1;
-  if (current === 1) return 2;
-  return 0;
-}

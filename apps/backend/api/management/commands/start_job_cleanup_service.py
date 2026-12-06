@@ -14,6 +14,7 @@ from api.metadata.jobs import (
 )
 from api.models.task_queue import TaskSchedule
 from api.photos.move_sweep import PENDING_MOVES_FUNC
+from api.photos.upload_leftovers import LEFTOVERS_SWEEP_FUNC
 from api.runtime.ml_models import ABANDONED_SWEEP_FUNC
 
 logger = logging.getLogger(__name__)
@@ -70,5 +71,8 @@ class Command(BaseCommand):
 
         if ensure_schedule(ABANDONED_SWEEP_FUNC, schedule_type=TaskSchedule.DAILY):
             logger.info("Scheduled the daily sweep of abandoned model downloads")
+
+        if ensure_schedule(LEFTOVERS_SWEEP_FUNC, schedule_type=TaskSchedule.HOURLY):
+            logger.info("Scheduled the hourly sweep of upload leftovers")
 
         logger.info("Job cleanup service started")

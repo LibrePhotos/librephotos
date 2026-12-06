@@ -1,13 +1,5 @@
-/**
- * Backup tab (doc 03 §5). All state is read from SQLite via live queries so the
- * screen updates as the sync engine writes: overall queue status, the global
- * toggles (enable / wifi-only / charging-only), the per-album selection list
- * with counts, and the live upload queue. Actions lazily import sync/run (which
- * pulls expo native modules) on press, keeping the static module graph
- * test-friendly — same pattern as the Sync status screen.
- */
-import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useDb, useReactiveQuery } from "@/db/provider";
@@ -16,9 +8,9 @@ import { useSyncStore } from "@/stores/sync";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
 import {
-  cycleAlbumSelection,
   DEFAULT_BACKUP_CONFIG,
   EMPTY_QUEUE_SUMMARY,
+  forgetUploads,
   getBackupConfig,
   listBackupAlbums,
   queueList,
@@ -39,10 +31,15 @@ import { clearDeferredHashes } from "@/sync/device/hasher";
 import { LIBRARY_ALBUM_ID } from "@/sync/device/media-sync";
 import { EMPTY_JOB_QUEUE_SNAPSHOT, jobQueueSnapshot } from "@/sync/jobs/status";
 import { retryFailedJobs } from "@/sync/jobs/queue";
+import { runBackupNow } from "@/sync/run";
 import type { MediaAccess } from "@/sync/device/types";
 
 const SELECTION_LABEL = ["selectionNone", "selectionSelected", "selectionExcluded"] as const;
 const SELECTION_COLOR = ["#9ca3af", "#22c55e", "#dc2626"];
+const SELECTIONS = [0, 1, 2] as const;
+type Selection = (typeof SELECTIONS)[number];
+
+export const SELECTION_SETTLE_MS = 5_000;
 
 const STATE_LABEL: Record<string, string> = {
   pending: "statePending",
@@ -70,18 +67,53 @@ export function BackupScreen() {
   const state = useBackupState();
 
   const [busy, setBusy] = useState(false);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     void requestMediaDiff(db).catch(() => undefined);
   }, [db]);
 
+  useEffect(
+    () => () => {
+      if (settle.current) clearTimeout(settle.current);
+    },
+    []
+  );
+
+  const startBackup = useCallback(async () => {
+    await setBackupConfig(db, { enabled: true });
+    void backupNow(db, userId, setBusy);
+  }, [db, userId]);
+
   const onToggleEnabled = useCallback(
     async (value: boolean) => {
-      await setBackupConfig(db, { enabled: value });
-      if (value) void backupNow(db, userId, setBusy);
+      if (!value) {
+        await setBackupConfig(db, { enabled: false });
+        return;
+      }
+      const everyAlbum =
+        albums.some((a) => a.id === LIBRARY_ALBUM_ID && a.backup_selection === 1) &&
+        !albums.some((a) => a.backup_selection === 2);
+      if (!everyAlbum) return await startBackup();
+      Alert.alert(t("backup.startAllTitle"), t("backup.startAllBody"), [
+        { text: t("backup.startAllChoose"), style: "cancel" },
+        { text: t("backup.startAllConfirm"), onPress: () => void startBackup() },
+      ]);
     },
-    [db, userId]
+    [db, albums, startBackup, t]
   );
+
+  const onCheckAgain = useCallback(() => {
+    Alert.alert(t("backup.checkAgainTitle"), t("backup.checkAgainBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("backup.checkAgainConfirm"),
+        onPress: () => {
+          void forgetUploads(db).then(() => backupNow(db, userId, setBusy));
+        },
+      },
+    ]);
+  }, [db, userId, t]);
 
   const onBackupNow = useCallback(async () => {
     await requestMediaDiff(db);
@@ -103,21 +135,20 @@ export function BackupScreen() {
     void backupNow(db, userId, setBusy);
   }, [db, userId]);
 
-  const onCycleAlbum = useCallback(
-    async (album: AlbumBackupRow) => {
-      const next = cycleAlbumSelection(album.backup_selection);
+  const onChooseAlbum = useCallback(
+    async (album: AlbumBackupRow, next: Selection) => {
+      if (album.backup_selection === next) return;
       await setAlbumBackupSelection(db, album.id, next);
       await withdrawUnselectedUploads(db);
       await releaseHeldUploads(db);
-      // Picking an album *is* the user asking for it to be backed up. The
-      // master toggle defaults to off, so on the device run selecting an album
-      // did precisely nothing and said nothing about why. Turning backup on
-      // with the first selection (the toggle stays available to turn it back
-      // off) makes the choice mean what it looks like it means.
-      if (next === 1 && !(await getBackupConfig(db)).enabled) {
-        await setBackupConfig(db, { enabled: true });
-      }
-      if (next === 1) void backupNow(db, userId, setBusy);
+      const pending = settle.current != null;
+      if (settle.current) clearTimeout(settle.current);
+      settle.current = null;
+      if ((next !== 1 && !pending) || !(await getBackupConfig(db)).enabled) return;
+      settle.current = setTimeout(() => {
+        settle.current = null;
+        void backupNow(db, userId, setBusy);
+      }, SELECTION_SETTLE_MS);
     },
     [db, userId]
   );
@@ -243,6 +274,13 @@ export function BackupScreen() {
             />
           ) : null}
         </View>
+        <ActionButton
+          testID="backup-check-again-button"
+          label={t("backup.checkAgain")}
+          onPress={onCheckAgain}
+          disabled={busy || running || !config.enabled}
+          theme={theme}
+        />
 
         {/* Album selection list */}
         <View style={{ gap: 8 }}>
@@ -253,21 +291,18 @@ export function BackupScreen() {
             </Text>
           ) : (
             albums.map((album) => (
-              <Pressable
+              <View
                 key={album.id}
                 testID={`backup-album-${album.id}`}
-                onPress={() => onCycleAlbum(album)}
                 style={{
                   borderColor: theme.border,
                   borderWidth: 1,
                   borderRadius: 8,
                   padding: 10,
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
+                  gap: 8,
                 }}
               >
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ gap: 2 }}>
                   <Text style={{ color: theme.text, fontWeight: "600" }} numberOfLines={1}>
                     {album.id === LIBRARY_ALBUM_ID ? t("backup.allPhotos") : (album.title ?? album.id)}
                   </Text>
@@ -282,13 +317,24 @@ export function BackupScreen() {
                     })}
                   </Text>
                 </View>
-                <Text
+                <View
                   testID={`backup-album-selection-${album.id}`}
-                  style={{ color: SELECTION_COLOR[album.backup_selection] ?? theme.muted, fontWeight: "600", fontSize: 12 }}
+                  accessibilityRole="radiogroup"
+                  style={{ flexDirection: "row", gap: 6 }}
                 >
-                  {t(`backup.${SELECTION_LABEL[album.backup_selection] ?? "selectionNone"}`)}
-                </Text>
-              </Pressable>
+                  {SELECTIONS.map((choice) => (
+                    <SelectionChoice
+                      key={choice}
+                      testID={`backup-album-${album.id}-choice-${choice}`}
+                      label={t(`backup.${SELECTION_LABEL[choice]}`)}
+                      color={SELECTION_COLOR[choice]}
+                      chosen={album.backup_selection === choice}
+                      onPress={() => void onChooseAlbum(album, choice)}
+                      theme={theme}
+                    />
+                  ))}
+                </View>
+              </View>
             ))
           )}
         </View>
@@ -406,7 +452,6 @@ async function backupNow(
 ): Promise<void> {
   setBusy(true);
   try {
-    const { runBackupNow } = await import("@/sync/run");
     await runBackupNow(db, userId);
   } catch (err) {
     // A rejected run must surface, not vanish into an unhandled rejection —
@@ -436,6 +481,42 @@ function ToggleRow({
       <Text style={{ color: theme.text }}>{label}</Text>
       <Switch testID={testID} value={value} onValueChange={onValueChange} />
     </View>
+  );
+}
+
+function SelectionChoice({
+  label,
+  color,
+  chosen,
+  onPress,
+  theme,
+  testID,
+}: {
+  label: string;
+  color: string;
+  chosen: boolean;
+  onPress: () => void;
+  theme: ReturnType<typeof useTheme>;
+  testID: string;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: chosen }}
+      style={{
+        flex: 1,
+        alignItems: "center",
+        paddingVertical: 6,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: chosen ? color : theme.border,
+        backgroundColor: chosen ? color : "transparent",
+      }}
+    >
+      <Text style={{ color: chosen ? "#ffffff" : theme.text, fontSize: 12, fontWeight: "600" }}>{label}</Text>
+    </Pressable>
   );
 }
 

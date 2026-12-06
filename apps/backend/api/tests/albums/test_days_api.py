@@ -751,6 +751,11 @@ class FilterTest(DaysTestCase):
         self.photo(in_trashcan=True, removed=True)
         self.assertEqual({str(trashed.pk)}, self.ids_and_count(in_trashcan="true"))
 
+    def test_the_trash_leaves_out_a_photo_whose_file_is_gone(self):
+        fileless = self.photo(in_trashcan=True)
+        fileless.main_file.delete()
+        self.assertEqual(set(), self.ids_and_count(in_trashcan="true"))
+
     def test_stack_members_other_than_the_primary_need_show_all_stack_photos(self):
         primary = self.photo()
         secondary = self.photo()

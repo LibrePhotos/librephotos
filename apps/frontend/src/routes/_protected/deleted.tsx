@@ -64,7 +64,9 @@ function DeletedPhotos() {
       }
       // Empty trash, left of Select and in the ⋯: the whole trash, whatever the media filter shows;
       // it waits for the job it starts.
-      headerActions={<EmptyTrashButton total={trash.total} shownCount={photosFlat.length} />}
+      headerActions={
+        <EmptyTrashButton total={trash.total} listedTotal={trash.listedTotal} shownCount={photosFlat.length} />
+      }
       photoset={groups}
       updateGroups={getAlbums}
       idx2hash={photosFlat}

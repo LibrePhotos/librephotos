@@ -42,6 +42,10 @@ The subtitle of the Trash page says which rule applies: **Photos in the trash ar
 
 The red **Empty trash** button in the header of the Trash page (a red icon on a phone) permanently deletes every photo in **your** trash in one go. The photos of other users are never touched.
 
+<Since version="1.8.0" /> The count also includes a photo whose file record is gone, even though the Trash page cannot show that photo. Up to 1.7.0 such a photo was left out of the count, and **Empty trash** did not appear when it was the only photo in the trash.
+
+<Since version="1.8.0" /> The count follows your changes at once: after you resolve a group of duplicates or use **Revert & restore photos**, and after **Delete permanently** finds that the trash changed, it shows the new number without reloading the page.
+
 1. Click **Empty trash**. The **Empty the trash?** dialog says how many photos and videos are in the trash. The count is always the whole trash: when the Photos/Videos filter hides some of them, the dialog says how many of them it includes.
 2. Click the red **Empty trash** button in the dialog to start, or **Cancel**.
 

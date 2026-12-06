@@ -302,6 +302,28 @@ describe("user album edits", () => {
       method: "POST",
     });
   });
+
+  it("merges and bulk-deletes user albums", async () => {
+    const merge = fakeServer({ merged: 2, photos_moved: 8, members_moved: 3 });
+    await expect(endpoints.mergeUserAlbums(merge.client, "4", [5, "6"])).resolves.toEqual({
+      merged: 2,
+      photos_moved: 8,
+      members_moved: 3,
+    });
+    expect(defined(merge.requests[0])).toEqual({
+      url: "https://demo.example.com/api/albums/user/merge/",
+      method: "POST",
+      body: { target_album_id: 4, source_album_ids: [5, 6] },
+    });
+
+    const bulk = fakeServer({ deleted: 2 });
+    await expect(endpoints.bulkDeleteUserAlbums(bulk.client, ["5", 6])).resolves.toEqual({ deleted: 2 });
+    expect(defined(bulk.requests[0])).toEqual({
+      url: "https://demo.example.com/api/albums/user/bulk-delete/",
+      method: "POST",
+      body: { album_ids: [5, 6] },
+    });
+  });
 });
 
 describe("people", () => {

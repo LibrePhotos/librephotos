@@ -37,8 +37,10 @@ import {
   finishMediaScanPass,
   getMediaDiffState,
   getMediaScanPass,
+  linkedAlbumsMissingFrom,
   markAlbumAssetsSeen,
   setMediaScanPass,
+  unlinkVanishedAlbum,
   type AppDatabase,
   type MediaDiffState,
   type SyncLogEntry,
@@ -540,6 +542,23 @@ async function confirmMissing(ctx: RunContext, album: MediaAlbum): Promise<boole
   return true;
 }
 
+async function unlinkVanishedAlbums(ctx: RunContext, albums: readonly MediaAlbum[]): Promise<void> {
+  for (const albumId of await linkedAlbumsMissingFrom(ctx.db, albums.map((a) => a.id))) {
+    throwIfAborted(ctx.signal);
+    let gone: boolean;
+    try {
+      gone = await ctx.provider.albumGone(albumId);
+    } catch {
+      continue;
+    }
+    if (!gone) continue;
+    const access = await ctx.provider.getPermissions();
+    if (!access.granted || access.accessPrivileges !== ctx.access) throw new MediaAccessChangedError();
+    for (const id of await unlinkVanishedAlbum(ctx.db, albumId)) ctx.removedIds.add(id);
+    ctx.log?.({ op: "device", level: "info", message: `album ${albumId} is gone from the phone: its photos follow their other albums` });
+  }
+}
+
 /**
  * Build the album list to reconcile. Under full access that is the synthetic
  * whole-library album plus the user's own albums; iOS smart albums are dropped
@@ -565,6 +584,12 @@ async function resolveAlbums(
     (a) => a.isSmart !== true && !isSyntheticAlbum(a.id)
   );
   return [library, ...userAlbums];
+}
+
+async function listAlbums(db: AppDatabase, albums: MediaAlbum[], now: number): Promise<void> {
+  for (const album of albums) {
+    await upsertLocalAlbum(db, { id: album.id, title: album.title, assetCount: album.assetCount, modifiedAt: now });
+  }
 }
 
 /**
@@ -608,6 +633,7 @@ export async function syncDeviceMedia(
       access: perm.accessPrivileges,
       albums: await resolveAlbums(provider, perm.accessPrivileges, opts.libraryTitle ?? "All Photos"),
     };
+    await listAlbums(db, cached.albums, now);
     passAlbums.set(db, cached);
   }
   acc.access = cached.access;
@@ -665,6 +691,9 @@ export async function syncDeviceMedia(
   // Device-wide deletions: every asset now in no album at all. Only safe once the
   // whole library has actually been walked — after a truncated run the unread
   // assets are not orphans, they are simply unread.
+  if (!ctx.truncated && pass.diff && ctx.access === "all") {
+    await unlinkVanishedAlbums(ctx, albums);
+  }
   if (!ctx.truncated) {
     passAlbums.delete(db);
     await finishMediaScanPass(db, pass.diff ? pass : null, now);
