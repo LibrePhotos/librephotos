@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.d512898a.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.7ff4bba7.js" defer="defer"></script>
 <script src="/de/assets/js/main.e3216d57.js" defer="defer"></script>
 </head>
 <body>
@@ -361,7 +361,9 @@ replicas; the mechanism is generic (<code>REPLICA_KINDS</code>), only <code>face
 is <code>main.py --replica i</code> (<code>service face_recognition --replica i</code> in the standalone build), <code>/health</code>
 answers its <code>replica</code> and, once a model is loaded, its <code>device</code> (<code>cpu</code>, <code>webgpu</code>, <code>cuda</code>). A port that
 answers as another program, or as another replica, is FOREIGN for that replica alone. Replica 0 is the
-sidecar as before: <code>start_service</code> starts it and the minute watchdog keeps it.</li>
+sidecar as before: <code>start_service</code> starts it and the minute watchdog keeps it.
+<span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Up to 1.7.0 the standalone build&#x27;s <code>service</code> command did not take
+<code>--replica</code>, so replicas 1.. exited with code 2 while starting and were started again every round.</li>
 <li class=""><strong>Owner.</strong> The <code>run_workers</code> supervisor of each host runs the scaler every 5 s in a thread of its own
 (one run at a time). It starts replicas 1.. while the heavy queue has queued or running tasks, at most
 <code>min(plan, heavy width, open heavy tasks)</code>, waits until each answers as itself, and writes the live
@@ -372,6 +374,13 @@ rather than unloading frees WebGPU memory and glibc&#x27;s heap. On shutdown (si
 supervisor stops them after the workers; a replica left from a killed supervisor is adopted by the
 next one. Start, stop and restart of a replica happen under a <code>SidecarWatchLease</code> keyed by host,
 service and replica.</li>
+<li class=""><strong>Finding the processes.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> A round lists the sidecar processes once
+(<code>supervisor.sidecar_processes</code>): it reads the command line only of processes whose name is an
+interpreter (<code>python</code>), a <code>librephotos-*</code> link or the standalone binary&#x27;s own name, and the memory only of
+the sidecars it found. Up to 1.7.0 every round read the command line of every process on the machine two
+or three times, and the sizer and the plan once more with its memory. On Windows, reading another
+program&#x27;s memory or command line costs milliseconds per process, so an idle LibrePhotos spent up to half
+a core on it (#3342).</li>
 <li class=""><strong>Routing.</strong> <code>api.runtime.sidecars.post/get</code> read the live list (cached for 1 s, ignored when older
 than 2 minutes, so a dead supervisor falls back to replica 0). A worker starts at replica
 <code>slot % live</code> (<code>set_lane</code> in <code>worker_entry</code>), the web process at <code>pid % live</code>; it takes a
