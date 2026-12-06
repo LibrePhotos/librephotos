@@ -73,6 +73,16 @@ class EmptyTrashJobTest(TestCase):
         self.assertTrue(Photo.objects.get(pk=others_trash.pk).in_trashcan)
         self.assertFalse(_removed(own_kept))
 
+    def test_a_trash_of_only_fileless_photos_is_emptied(self):
+        user = create_test_user()
+        fileless = create_test_photo(owner=user, in_trashcan=True)
+        fileless.main_file.delete()
+
+        job = self.run_job(user)
+
+        self.assertTrue(_removed(fileless))
+        self.assertEqual(job.result["deleted"], 1)
+
     def test_an_empty_trash_completes_with_nothing_deleted(self):
         job = self.run_job(create_test_user())
 

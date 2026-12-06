@@ -6,4 +6,5 @@ export const useTrashCountQuery = () =>
   useQuery({
     queryKey: photoGridKeys.trashCount(),
     queryFn: async () => (await endpoints.fetchTrashCount(apiClient)).count,
+    staleTime: 0,
   });
