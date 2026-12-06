@@ -1,9 +1,10 @@
-import { Group, Loader, Select, Stack, Text, Title } from "@mantine/core";
+import { Group, Select, Stack, Text, Title } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
 import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchPhotoDayCountQuery } from "../../api_client/stats/hooks";
 import { ErrorState } from "../common/ErrorState";
+import { PageLoader } from "../common/PageLoader";
 import { useListFailure } from "../common/useListFailure";
 import { DayHeatmap } from "./DayHeatmap";
 import { dayHeatmap, photoYears } from "./dayHeatmapGrid";
@@ -45,7 +46,7 @@ export function PhotoDayHeatmap() {
           />
         )}
       </Group>
-      {isLoading && <Loader />}
+      {isLoading && <PageLoader />}
       {listFailure && <ErrorState failure={listFailure} />}
       {!isLoading && !listFailure && !hasData && (
         <Text c="dimmed" size="sm">

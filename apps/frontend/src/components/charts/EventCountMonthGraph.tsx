@@ -1,4 +1,4 @@
-import { Loader, Stack, Title } from "@mantine/core";
+import { Stack, Title } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
 import { IconChartBar } from "@tabler/icons-react";
 import React from "react";
@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useFetchPhotoMonthCountQuery } from "../../api_client/stats/hooks";
 import { EmptyState } from "../common/EmptyState";
 import { ErrorState } from "../common/ErrorState";
+import { PageLoader } from "../common/PageLoader";
 import { useListFailure } from "../common/useListFailure";
 import { MonthBarChart } from "./MonthBarChart";
 import { photoMonthChart } from "./photoMonthChart";
@@ -27,7 +28,7 @@ export function EventCountMonthGraph() {
   return (
     <Stack gap="sm">
       <Title order={3}>{t("statistics.photospermonth")}</Title>
-      {isLoading && <Loader />}
+      {isLoading && <PageLoader />}
       {listFailure && <ErrorState failure={listFailure} />}
       {!isLoading && !listFailure && !hasData && (
         <EmptyState
