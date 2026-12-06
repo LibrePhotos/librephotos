@@ -180,7 +180,7 @@ stop_backend() {
             kill -TERM "$pid" 2>/dev/null
         fi
     done
-    wait "$startup_page_pid" ${web_pid:+"$web_pid"} ${workers_pid:+"$workers_pid"} 2>/dev/null
+    wait ${startup_page_pid:+"$startup_page_pid"} ${web_pid:+"$web_pid"} ${workers_pid:+"$workers_pid"} 2>/dev/null
 }
 trap 'stop_backend; exit 143' TERM INT
 
