@@ -15,12 +15,31 @@ PHOTO_LINKS = [
 ]
 
 
+def _unusable_indexes(connection, table):
+    with connection.cursor() as cursor:
+        if connection.vendor == "sqlite":
+            cursor.execute(f'PRAGMA index_list("{table}")')
+            return {row[1] for row in cursor.fetchall() if row[4]}
+        if connection.vendor != "postgresql":
+            return set()
+        cursor.execute(
+            "SELECT found.relname FROM pg_index"
+            " JOIN pg_class found ON found.oid = pg_index.indexrelid"
+            " WHERE pg_index.indrelid = %s::regclass"
+            " AND (NOT pg_index.indisvalid OR pg_index.indpred IS NOT NULL)",
+            [table],
+        )
+        return {name for (name,) in cursor.fetchall()}
+
+
 def _is_unique(connection, table, columns):
+    unusable = _unusable_indexes(connection, table)
     with connection.cursor() as cursor:
         constraints = connection.introspection.get_constraints(cursor, table)
     return any(
         entry["unique"] and set(entry["columns"] or ()) == columns
-        for entry in constraints.values()
+        for name, entry in constraints.items()
+        if name not in unusable
     )
 
 
@@ -64,6 +83,12 @@ def add_unique_indexes(apps, schema_editor):
                 f'CREATE UNIQUE INDEX IF NOT EXISTS "{index}"'
                 f' ON "{table}" ("photo_id", "{column}")'
             )
+            if not _is_unique(connection, table, {"photo_id", column}):
+                raise RuntimeError(
+                    f'"{table}" has an index called "{index}" that is not a'
+                    f" valid unique index on photo_id, {column}. Remove it with"
+                    f' DROP INDEX "{index}"; and run the migrations again.'
+                )
 
 
 def drop_unique_indexes(apps, schema_editor):
