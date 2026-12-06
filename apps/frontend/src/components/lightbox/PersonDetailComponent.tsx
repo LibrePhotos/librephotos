@@ -1,4 +1,4 @@
-import type { PhotoPerson } from "@librephotos/api-client";
+import { UNKNOWN_PERSON_NAME, type PhotoPerson } from "@librephotos/api-client";
 import { ActionIcon, Avatar, Badge, Group, Menu, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import React from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeleteFacesMutation, useSetFacesPersonLabelMutation } from "../../api_client/faces";
 import { serverAddress } from "../../api_client/urls";
@@ -180,6 +180,12 @@ export function PersonDetail({ person, isPublic, setFaceLocation, onPersonEdit, 
   const isSuggestion = person.type !== "user" && !isUnnamed;
   const canDecide = !isPublic && isSuggestion && !isClusterLabel;
   const confirm = () => setFacesPersonLabel({ faceIds: [person.face_id], personName: person.name });
+  const answerKey = `${person.face_id}:${person.type}:${person.name}`;
+  const [answeredKey, setAnsweredKey] = useState<string | null>(null);
+  const answer = (personName: string) => {
+    setAnsweredKey(answerKey);
+    setFacesPersonLabel({ faceIds: [person.face_id], personName }, { onError: () => setAnsweredKey(null) });
+  };
 
   const openPersonPicker = () => onPersonEdit(person.face_id, person.face_url);
 
@@ -256,8 +262,12 @@ export function PersonDetail({ person, isPublic, setFaceLocation, onPersonEdit, 
           {label}
         </UnstyledButton>
       )}
-      {canDecide && (
-        <DecideButtons name={person.name} onConfirm={confirm} onNotThisPerson={() => notThisPerson(person.face_id)} />
+      {canDecide && answeredKey !== answerKey && (
+        <DecideButtons
+          name={person.name}
+          onConfirm={() => answer(person.name)}
+          onNotThisPerson={() => answer(UNKNOWN_PERSON_NAME)}
+        />
       )}
       {isNew && (
         <Badge size="xs" color="green" variant="filled" className={classes.faceNew}>

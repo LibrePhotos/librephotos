@@ -1,4 +1,6 @@
+import { UNKNOWN_PERSON_NAME } from "@librephotos/api-client";
 import { MantineProvider } from "@mantine/core";
+import { QueryClient } from "@tanstack/react-query";
 import type { UseNavigateResult } from "@tanstack/react-router";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -101,7 +103,10 @@ describe("a suggested face in the photo's People list", () => {
 
     await press(defined(button(container, "Confirm as Alice")));
 
-    expect(stubs.setFacesPersonLabel).toHaveBeenCalledWith({ faceIds: [2], personName: "Alice" });
+    const [variables, options] = defined(stubs.setFacesPersonLabel.mock.calls[0]);
+    expect(stubs.setFacesPersonLabel).toHaveBeenCalledTimes(1);
+    expect(variables).toEqual({ faceIds: [2], personName: "Alice" });
+    expect(options?.onError).toBeTypeOf("function");
   });
 
   it("is answered no in one click", async () => {
@@ -109,17 +114,44 @@ describe("a suggested face in the photo's People list", () => {
 
     await press(defined(button(container, "Not Alice")));
 
-    expect(stubs.notThisPerson).toHaveBeenCalledWith(2);
-    expect(stubs.setFacesPersonLabel).not.toHaveBeenCalled();
+    const [variables, options] = defined(stubs.setFacesPersonLabel.mock.calls[0]);
+    expect(stubs.setFacesPersonLabel).toHaveBeenCalledTimes(1);
+    expect(variables).toEqual({ faceIds: [2], personName: UNKNOWN_PERSON_NAME });
+    expect(options?.onError).toBeTypeOf("function");
   });
 
-  it("stays on the photo whichever answer is given", async () => {
+  it.each(["Confirm as Alice", "Not Alice"])("stays on the photo after %s", async label => {
+    const container = await renderFace(suggested);
+
+    await press(defined(button(container, label)));
+
+    expect(stubs.navigate).not.toHaveBeenCalled();
+  });
+
+  it("takes one answer: both buttons go while it is on its way", async () => {
     const container = await renderFace(suggested);
 
     await press(defined(button(container, "Confirm as Alice")));
-    await press(defined(button(container, "Not Alice")));
 
-    expect(stubs.navigate).not.toHaveBeenCalled();
+    expect(button(container, "Confirm as Alice")).toBeNull();
+    expect(button(container, "Not Alice")).toBeNull();
+    expect(stubs.setFacesPersonLabel).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers both buttons again when the server refused the answer", async () => {
+    const container = await renderFace(suggested);
+    await press(defined(button(container, "Not Alice")));
+    const options = defined(stubs.setFacesPersonLabel.mock.calls[0]?.[1]);
+
+    await act(async () => {
+      options.onError?.(new Error("refused"), { faceIds: [2], personName: UNKNOWN_PERSON_NAME }, undefined, {
+        client: new QueryClient(),
+        meta: undefined,
+      });
+    });
+
+    expect(button(container, "Confirm as Alice")).toBeTruthy();
+    expect(button(container, "Not Alice")).toBeTruthy();
   });
 
   it("keeps both answers in its ⋮ too, for whoever looks there", async () => {
