@@ -198,6 +198,12 @@ describe("public albums", () => {
     expect(album).toMatchObject({ id: 4, title: "Berlin 2024", locked: false });
   });
 
+  it("asks for the album as the named account", async () => {
+    const { client, requests } = fakeServer({ results: publicAlbum });
+    await endpoints.fetchPublicAlbum(client, "porto", "Anna");
+    expect(defined(requests[0]).url).toBe("https://demo.example.com/api/public/albums/s/porto/?username=Anna");
+  });
+
   it("reads only the id for a slug check, and throws a ResponseParseError without one", async () => {
     await expect(endpoints.fetchPublicAlbumSlugOwner(fakeServer({ results: publicAlbum }).client, "s")).resolves.toBe(
       4
