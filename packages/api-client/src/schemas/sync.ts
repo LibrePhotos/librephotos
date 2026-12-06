@@ -184,6 +184,6 @@ export const SyncCounts = z.looseObject({
   place_albums: z.number(),
   tags: z.number(),
   server_time: z.string(),
-  instance: z.string().optional(),
+  database_id: z.string().optional(),
 });
 export type SyncCounts = z.infer<typeof SyncCounts>;

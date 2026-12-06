@@ -413,7 +413,7 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
       let instance: string | undefined;
       try {
         const server = await seams.source.counts();
-        instance = server.instance;
+        instance = server.database_id;
         report = await checkIntegrity(ctx.db, server);
       } catch {
         // A failed counts fetch is non-fatal — the next run retries. Swallowed

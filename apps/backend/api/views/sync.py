@@ -609,6 +609,6 @@ class SyncCountsView(APIView):
                 "place_albums": AlbumPlace.objects.owned_or_shared_to(user).count(),
                 "tags": Tag.objects.owned_by(user).count(),
                 "server_time": timezone.now().isoformat(),
-                "instance": database_instance(),
+                "database_id": database_instance(),
             }
         )

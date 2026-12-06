@@ -236,7 +236,7 @@ Promise: a photo deleted on the server comes back only if it was edited on the p
 |---|---|
 | `Touch`, `Edit` | the phone changes only the modification date, or the photo |
 | `Scan`, `Hash`, `Defer` | the diff clears the hash; `storeAssetHash` and `deferAssetHash` (`packages/local-db`). `runHashPass` (`sync/device/hasher.ts`) defers a video to the upload (`hash_state` "on_upload"), which hashes it like an iCloud photo (`DefersVideos`; `Video` makes the photo a video) |
-| `Reinstall`, `Integrity` | the server comes back with a new, empty database; the `integrity_check` job (`sync/jobs/handlers.ts`) reads `instance` from `/api/sync/counts/` and, when it changed (`Recheck`), `adoptServerInstance` forgets the done rows and the uploaded hashes and queues a hash pass |
+| `Reinstall`, `Integrity` | the server comes back with a new, empty database; the `integrity_check` job (`sync/jobs/handlers.ts`) reads `database_id` from `/api/sync/counts/` and, when it changed (`Recheck`), `adoptServerInstance` forgets the done rows and the uploaded hashes and queues a hash pass |
 | `Toggle`, `Enqueue` | the Backup tab (`withdrawUnselectedUploads`); `enqueueBackups` |
 | `Send` | `processItem` (`sync/upload/worker.ts`): settles the row without an upload when the hash is the one that was uploaded (`settleUnchangedUpload`), skips what the server has, uploads the rest; `rememberUploadedHash` stores the hash in `local_asset.uploaded_hash`, which outlives the queue row |
 | `Share` | `enqueueSharedUploads` (`sync/upload/shared.ts`) after the photo was deleted on the server; it clears `uploaded_hash` (`ShareForgets`) |

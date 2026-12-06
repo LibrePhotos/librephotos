@@ -494,7 +494,7 @@ describe("a server that lost photos the phone backed up", () => {
   let server: Server;
   const hasher = new FakeHasher();
   const syncWith = (instance: string) =>
-    syncAll(t.db, new FakeSource(emptyStore(), { counts: { instance } }));
+    syncAll(t.db, new FakeSource(emptyStore(), { counts: { database_id: instance } }));
 
   beforeEach(async () => {
     t = createTestDb();

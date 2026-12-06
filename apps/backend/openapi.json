@@ -33768,13 +33768,13 @@
             "type": "string",
             "format": "date-time"
           },
-          "instance": {
+          "database_id": {
             "type": "string"
           }
         },
         "required": [
           "auto_albums",
-          "instance",
+          "database_id",
           "persons",
           "photos",
           "place_albums",
