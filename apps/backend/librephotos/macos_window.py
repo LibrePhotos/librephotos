@@ -30,6 +30,7 @@ POLICY_ALLOW = 1
 POLICY_DOWNLOAD = 2
 FIRST_BUTTON = 1000
 PROTOCOLS = ("WKNavigationDelegate", "WKUIDelegate", "WKDownloadDelegate")
+BLOCK_TYPE = b"@?"
 BUTTON_OK = Text("window.ok")
 BUTTON_CANCEL = Text("button.cancel")
 BLOCK_ARGUMENTS: tuple[tuple[bytes, bytes, tuple[bytes, ...]], ...] = (
@@ -256,7 +257,10 @@ def block_metadata(selector: bytes, arguments: tuple[bytes, ...]) -> dict[str, o
     last = selector.count(b":") + 1
     return {
         "arguments": {
-            last: {"callable": {"retval": {"type": b"v"}, "arguments": block}}
+            last: {
+                "type": BLOCK_TYPE,
+                "callable": {"retval": {"type": b"v"}, "arguments": block},
+            }
         }
     }
 
