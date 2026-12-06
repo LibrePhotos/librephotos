@@ -318,6 +318,8 @@ If you want to change how the grouping itself is done, add images, delete wrong 
 - **How strict the groups are** (default **1**) — how conservative clustering is; a higher value is more conservative and leaves more faces unclustered.
 - **Join groups that look like the same person** (default **0.95**, shown as "Normal") — how readily nearby clusters are merged; a higher value merges more clusters together. Clustering compares face encodings scaled to length 1, so two faces are 0 to 2 apart and two photos of one person about 0.9. **Small** to **Very high** (0.9 to 1.05) merge more and more of one person's clusters; **Very high** can also put look-alikes, such as siblings, into one cluster.
 
+<Since version="1.8.0" /> On a large library, **Find similar faces** and the **Find more photos of the people you named** job after it now finish within the memory a background worker may use. Up to 1.7.0, saving the clusters loaded every face of the group of faces that fit no cluster at once, often most faces of the library, so on a library of about 200,000 faces the worker was stopped over its memory limit after hours of grouping, and the job failed a day later with "Job made no progress for 24 hours" ([#3257](https://github.com/LibrePhotos/librephotos/issues/3257)). On the Windows app and other SQLite installs, the same step failed with "too many SQL variables" once that group held more than 32,766 faces.
+
 Steps which could be done to improve clustering are combining very similar faces from e.g. a serial recording or photo shoot, to prevent from too many small images to be clustered.
 
 ### Face Cluster Merging {#face-cluster-merging}

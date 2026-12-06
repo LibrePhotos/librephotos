@@ -9,7 +9,12 @@
 (* Turn, Refuse the server turns the photo, or does not. It may do so      *)
 (*              after the app has lost the connection.                     *)
 (* OtherTab     another tab or device turns the photo.                     *)
-(* Accepted     the answer arrives.                                        *)
+(* Rendered,    with Lag the picture of a turn is rendered after the turn, *)
+(* OtherRendered and published only when no turn came since; the answer    *)
+(*              comes after the render.                                    *)
+(* Accepted     the answer arrives. With WaitPending, an answer saying     *)
+(*              that a newer picture is still being rendered keeps the     *)
+(*              turn on screen and asks for the photo as after Lost.       *)
 (* Refused      a refusal arrives: the turn on screen ends.                *)
 (* Lost         no answer arrives. The turn stays on screen, and the app   *)
 (*              asks for the photo again and again for a minute (Watch).   *)
@@ -30,21 +35,27 @@
 (***************************************************************************)
 EXTENDS Integers, FiniteSets
 
-CONSTANTS MaxClicks, MaxOther, MaxLeaves, Watch, OnlyLoaded, LatestOnly, Remember, TooLate
+CONSTANTS MaxClicks, MaxOther, MaxLeaves, Watch, OnlyLoaded, LatestOnly, Remember, TooLate, Lag, WaitPending
 
-VARIABLES own, other, srv, app, seen, turns, stale, version, last, cache, pic, here, leaves
+VARIABLES own, other, srv, app, seen, turns, stale, version, last, cache, pic, here, leaves,
+          pubOwn, pubOther, revs, fence, ticket, otherTicket
 
-server == <<own, other, srv>>
+server == <<own, other, srv, pubOwn, pubOther, revs, fence, ticket, otherTicket>>
 screen == <<version, last, cache, pic, here, leaves>>
 vars == <<server, app, seen, turns, stale, screen>>
 
 Ids == 1..MaxClicks
-Versions == 0..(3 * MaxClicks + MaxOther)
+Versions == 0..(4 * MaxClicks + 2 * MaxOther)
 NotRead == [own |-> -1, other |-> -1]
-Revision == own + other
+Revision == revs
+Published == pubOwn = own /\ pubOther = other
+Publish(o, t) == pubOwn' = o /\ pubOther' = t /\ revs' = revs + 1
+NoPublish == UNCHANGED <<pubOwn, pubOther, revs>>
 
 Init ==
   /\ own = 0 /\ other = 0
+  /\ pubOwn = 0 /\ pubOther = 0 /\ revs = 0 /\ fence = 0
+  /\ ticket = [i \in Ids |-> 0] /\ otherTicket = 0
   /\ srv = [i \in Ids |-> "none"]
   /\ app = [i \in Ids |-> "none"]
   /\ seen = [i \in Ids |-> 0]
@@ -65,20 +76,40 @@ Click ==
        /\ app' = [app EXCEPT ![i] = "waiting"]
        /\ seen' = [seen EXCEPT ![i] = known]
        /\ turns' = [turns EXCEPT ![i] = "sent"]
-  /\ UNCHANGED <<own, other, stale, screen>>
+  /\ UNCHANGED <<own, other, pubOwn, pubOther, revs, fence, ticket, otherTicket, stale, screen>>
 
 Turn(i) ==
-  /\ srv[i] = "sent" /\ srv' = [srv EXCEPT ![i] = "turned"]
-  /\ own' = own + 1
-  /\ UNCHANGED <<other, app, seen, turns, stale, screen>>
+  /\ srv[i] = "sent"
+  /\ own' = own + 1 /\ fence' = fence + 1
+  /\ IF Lag
+       THEN /\ srv' = [srv EXCEPT ![i] = "rendering"]
+            /\ ticket' = [ticket EXCEPT ![i] = fence + 1]
+            /\ NoPublish
+       ELSE /\ srv' = [srv EXCEPT ![i] = "turned"]
+            /\ Publish(own + 1, other)
+            /\ UNCHANGED ticket
+  /\ UNCHANGED <<other, otherTicket, app, seen, turns, stale, screen>>
+
+Rendered(i) ==
+  /\ srv[i] = "rendering" /\ srv' = [srv EXCEPT ![i] = "turned"]
+  /\ IF ticket[i] = fence THEN Publish(own, other) ELSE NoPublish
+  /\ UNCHANGED <<own, other, fence, ticket, otherTicket, app, seen, turns, stale, screen>>
 
 Refuse(i) ==
   /\ srv[i] = "sent" /\ srv' = [srv EXCEPT ![i] = "refused"]
-  /\ UNCHANGED <<own, other, app, seen, turns, stale, screen>>
+  /\ UNCHANGED <<own, other, pubOwn, pubOther, revs, fence, ticket, otherTicket, app, seen, turns, stale, screen>>
 
 OtherTab ==
-  /\ other < MaxOther /\ other' = other + 1
-  /\ UNCHANGED <<own, srv, app, seen, turns, stale, screen>>
+  /\ other < MaxOther /\ other' = other + 1 /\ fence' = fence + 1
+  /\ IF Lag
+       THEN otherTicket' = fence + 1 /\ NoPublish
+       ELSE Publish(own, other + 1) /\ UNCHANGED otherTicket
+  /\ UNCHANGED <<own, srv, ticket, app, seen, turns, stale, screen>>
+
+OtherRendered ==
+  /\ otherTicket # 0 /\ otherTicket' = 0
+  /\ IF otherTicket = fence THEN Publish(own, other) ELSE NoPublish
+  /\ UNCHANGED <<own, other, srv, fence, ticket, app, seen, turns, stale, screen>>
 
 Settle(after, new) ==
   IF ~(stale \/ new) \/ \E j \in Ids : after[j] = "sent"
@@ -93,12 +124,15 @@ Ended(i) == [turns EXCEPT ![i] = "none"]
 
 Accepted(i) ==
   /\ app[i] = "waiting" /\ srv[i] = "turned"
-  /\ app' = [app EXCEPT ![i] = "done"]
-  /\ LET after == IF turns[i] = "sent" THEN [turns EXCEPT ![i] = "taken"] ELSE turns
-     IN IF Ignored THEN Same
-        ELSE IF LatestOnly /\ ~Newest(i)
-          THEN turns' = after /\ UNCHANGED <<stale, version, last>>
-          ELSE Settle(after, TRUE)
+  /\ IF WaitPending /\ ~Published
+       THEN app' = [app EXCEPT ![i] = "asking"] /\ Same
+       ELSE
+         /\ app' = [app EXCEPT ![i] = "done"]
+         /\ LET after == IF turns[i] = "sent" THEN [turns EXCEPT ![i] = "taken"] ELSE turns
+            IN IF Ignored THEN Same
+               ELSE IF LatestOnly /\ ~Newest(i)
+                 THEN turns' = after /\ UNCHANGED <<stale, version, last>>
+                 ELSE Settle(after, TRUE)
   /\ UNCHANGED <<server, seen, cache, pic, here, leaves>>
 
 Refused(i) ==
@@ -123,14 +157,14 @@ AskNew(i) ==
 
 GiveUp(i) ==
   /\ app[i] = "asking" /\ Watch = "minute"
-  /\ TooLate \/ (srv[i] # "sent" /\ seen[i] = Revision)
+  /\ TooLate \/ (srv[i] \notin {"sent", "rendering"} /\ seen[i] = Revision /\ Published)
   /\ app' = [app EXCEPT ![i] = "done"]
   /\ IF Ignored THEN Same ELSE Settle(Ended(i), FALSE)
   /\ UNCHANGED <<server, seen, cache, pic, here, leaves>>
 
 Fetch ==
   /\ here /\ cache[version] = NotRead
-  /\ cache' = [cache EXCEPT ![version] = [own |-> own, other |-> other]]
+  /\ cache' = [cache EXCEPT ![version] = [own |-> pubOwn, other |-> pubOther]]
   /\ UNCHANGED <<server, app, seen, turns, stale, version, last, pic, here, leaves>>
 
 Show ==
@@ -152,20 +186,20 @@ Back ==
   /\ UNCHANGED <<server, app, seen, turns, stale, version, last, cache, pic, leaves>>
 
 Next ==
-  \/ Click \/ OtherTab \/ Fetch \/ Show \/ Leave \/ Back
-  \/ \E i \in Ids : Turn(i) \/ Refuse(i) \/ Accepted(i) \/ Refused(i) \/ Lost(i) \/ AskNew(i) \/ GiveUp(i)
+  \/ Click \/ OtherTab \/ OtherRendered \/ Fetch \/ Show \/ Leave \/ Back
+  \/ \E i \in Ids : Turn(i) \/ Rendered(i) \/ Refuse(i) \/ Accepted(i) \/ Refused(i) \/ Lost(i) \/ AskNew(i) \/ GiveUp(i)
 
 Spec ==
   /\ Init /\ [][Next]_vars
-  /\ WF_vars(Fetch) /\ WF_vars(Show) /\ WF_vars(Back)
+  /\ WF_vars(Fetch) /\ WF_vars(Show) /\ WF_vars(Back) /\ WF_vars(OtherRendered)
   /\ \A i \in Ids :
-       /\ WF_vars(Turn(i) \/ Refuse(i))
+       /\ WF_vars(Turn(i) \/ Refuse(i)) /\ WF_vars(Rendered(i))
        /\ WF_vars(Accepted(i) \/ Refused(i) \/ Lost(i))
        /\ WF_vars(AskNew(i)) /\ WF_vars(GiveUp(i))
 
 TypeOK ==
   /\ own \in 0..MaxClicks /\ other \in 0..MaxOther
-  /\ srv \in [Ids -> {"none", "sent", "turned", "refused"}]
+  /\ srv \in [Ids -> {"none", "sent", "rendering", "turned", "refused"}]
   /\ app \in [Ids -> {"none", "waiting", "asking", "done"}]
   /\ turns \in [Ids -> {"none", "sent", "taken", "loading"}]
   /\ version \in Versions /\ last \in Versions

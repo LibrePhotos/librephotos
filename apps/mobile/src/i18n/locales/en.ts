@@ -193,6 +193,7 @@ export const en = {
     rotateRight: "Rotate right",
     rotated: "Photo rotated",
     rotateError: "Could not rotate the photo",
+    rotateMovedOn: "This photo was already turned or changed. It now shows how it is on the server.",
     editLocation: "Edit location",
     // Date and time picker
     // Location editing

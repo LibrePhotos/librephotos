@@ -164,6 +164,22 @@ class FaceLocationsErrorStatusTest(SimpleTestCase):
 
         self.assertEqual(response.status_code, 500)
 
+    def test_an_error_without_a_message_still_names_itself(self):
+        with patch.object(face_main.Image, "open") as open_image:
+            open_image.return_value.convert.side_effect = MemoryError()
+            locations = self.client.post(
+                "/face-locations", json={"source": "/tmp/p.jpg"}
+            )
+            open_image.side_effect = MemoryError()
+            encodings = self.client.post(
+                "/face-encodings",
+                json={"source": "/tmp/p.jpg", "face_locations": [[0, 1, 1, 0]]},
+            )
+
+        for response in (locations, encodings):
+            self.assertEqual(response.status_code, 500)
+            self.assertEqual(response.get_json(), {"error": "MemoryError"})
+
 
 class FaceAnalysisCacheTest(SimpleTestCase):
     """Each model pack is loaded once, from its directory under the model root."""

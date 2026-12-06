@@ -3,6 +3,7 @@ import {
   localAssetByUri,
   localAssetsByHash,
   localBackupCounts,
+  refusedUploadCount,
   localTimelineDays,
   localTimelinePage,
   recordServerHas,
@@ -50,6 +51,7 @@ export type RemoteCounts = {
   absent: number;
   uploading: number;
   failed: number;
+  refused: number;
   wanted: number;
   pendingBytes: number;
 };
@@ -77,7 +79,7 @@ export type RemoteOf = {
 };
 export type HashMatch = { hash: string; file: LibraryFile };
 
-const EMPTY_COUNTS: RemoteCounts = { total: 0, unknown: 0, present: 0, absent: 0, uploading: 0, failed: 0, wanted: 0, pendingBytes: 0 };
+const EMPTY_COUNTS: RemoteCounts = { total: 0, unknown: 0, present: 0, absent: 0, uploading: 0, failed: 0, refused: 0, wanted: 0, pendingBytes: 0 };
 export const OFFLINE_STATUS: ServerStatus = {
   connected: false,
   url: null,
@@ -198,7 +200,7 @@ export async function libraryStatus(path: string): Promise<LibraryStatus> {
 export type ServerState = Pick<ServerStatus, "connected" | "url" | "username" | "userId" | "backup" | "paused" | "error" | "counts">;
 
 async function backupCounts(): Promise<RemoteCounts> {
-  const c = await localBackupCounts(db, "folder");
+  const [c, refused] = await Promise.all([localBackupCounts(db, "folder"), refusedUploadCount(db)]);
   const queued = c.pending + c.checking + c.uploading + c.failed;
   return {
     total: c.total,
@@ -206,6 +208,7 @@ async function backupCounts(): Promise<RemoteCounts> {
     absent: c.pending,
     uploading: c.uploading,
     failed: c.failed,
+    refused,
     unknown: c.checking + (c.total - c.hashed),
     wanted: queued,
     pendingBytes: c.pendingBytes,

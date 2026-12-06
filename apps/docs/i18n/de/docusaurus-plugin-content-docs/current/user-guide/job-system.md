@@ -14,6 +14,8 @@ Das Jobsystem gibt dir Informationen über die lang laufenden Jobs: welcher Job 
 
 Ein normaler Scan liest nur die Dateien, die neu oder geändert sind (die Datei oder eine ihrer Sidecar-Dateien), seit der letzte erfolgreiche Scan des ganzen Fotoordners begonnen hat. Ein Scan, der abgebrochen wurde oder fehlschlug, bevor er jede Datei erreicht hat, zählt nicht. Ein Scan einiger ausgewählter Dateien und ein Nextcloud-Scan zählen ebenfalls nicht. Ein vollständiger Scan liest jede Datei noch einmal. <Since version="1.4.0" /> Bis 1.3.0 zählte jeder beendete Scan, auch abgebrochene und Läufe von **Stapel erkennen**, und eine Datei, die während des letzten Scans bearbeitet wurde, konnte übersprungen werden. Der erste normale Scan nach dem Upgrade prüft deshalb einmal jede Datei.
 
+<Since version="1.8.0" /> Eine Datei, die verschoben oder gelöscht wird, während der Scan sie liest, zum Beispiel von einer Sync-App, die ihre Downloads umbenennt, ist eine Warnung im Protokoll und kein Fehlerbericht. Der Scan führt sie trotzdem unter seinen fehlgeschlagenen Dateien auf; der nächste Scan findet sie dort, wo sie hingekommen ist. Bis 1.7.0 speicherte eine solche Datei einen Fehlerbericht.
+
 ### Ereignisalben erstellen {#generate-event-albums}
 
 Dieser Job schaut sich alle Mediendateien an, die schon existieren. Er versucht, gemeinsame Ereignisse zu finden, indem er die Zeitstempel ansieht und die Bilder gruppiert. Liegen die Mediendateien in einem Abstand von 1 Tag und 12 Stunden, erscheinen sie im selben Ereignisalbum.

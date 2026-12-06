@@ -33,6 +33,8 @@ As a powerful and versatile multimedia framework, FFmpeg equips users with a com
 
 <Since version="1.8.0" /> A video's thumbnail seeks to the first frame before opening the input, so FFmpeg uses the container index instead of decoding the file from its start.
 
+<Since version="1.8.0" /> A run that writes no frame (ffmpeg 8 and newer say "received no packets" after "Cannot determine format of input", older ones "Output file is empty") is tried once more with `-ignore_editlist 1` and then raises `UnreadableVideoError`, as does an input without a video stream ("Output file does not contain any stream"); `log_media_failure` logs both as warnings. "Received no packets" alone is not enough: ffmpeg prints it after any failure before the first packet, a filter graph that fails on a good video included, and that stays a `VideoThumbnailError`, reported. `is_video`, `looks_like_media` and `is_valid_media` (for an upload, by the client's file name) answer no for `AUDIO_EXTENSIONS` (`api/mime.py`), whatever the sniff says, because an `.m4a` with the `mp42` brand sniffs as `video/mp4`.
+
 ### Source of truth for processing
 
 Big thumbnails act as a source of truth for all subsequent processing like finding faces, calculating similarity, finding objects etc. The reason for that is twofold: First, we know that all files will be compatible with the machine learning pipelines, because it's only one format, second all file dimensions are limited to a certain format, which will prevent a possible explosion of resource use.

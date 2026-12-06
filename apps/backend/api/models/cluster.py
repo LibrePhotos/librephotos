@@ -82,10 +82,8 @@ class Cluster(models.Model):
         (rows saved before #1996 hold the mean of unscaled encodings)."""
         return unit_length(np.frombuffer(bytes.fromhex(self.mean_face_encoding)))
 
-    def set_metadata(self, all_vectors: npt.ArrayLike) -> None:
-        self.mean_face_encoding = (
-            Cluster.calculate_mean_face_encoding(all_vectors).tobytes().hex()
-        )
+    def set_mean_encoding(self, encoding_sum: npt.ArrayLike) -> None:
+        self.mean_face_encoding = unit_length(encoding_sum).tobytes().hex()
 
     @staticmethod
     def get_or_create_cluster_by_name(user: User, name: str) -> Cluster:
@@ -103,13 +101,6 @@ class Cluster(models.Model):
             # MultipleObjectsReturned just showed rows for this id and owner.
             assert cluster is not None
             return cluster
-
-    @staticmethod
-    def calculate_mean_face_encoding(
-        all_encodings: npt.ArrayLike,
-    ) -> npt.NDArray[float64]:
-        """The direction the encodings share: their mean, at unit length."""
-        return unit_length(np.asarray(all_encodings, dtype=np.float64).mean(axis=0))
 
 
 def get_unknown_cluster(user: User) -> Cluster:

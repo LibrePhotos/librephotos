@@ -29,8 +29,8 @@ class FakeSidecars:
     def processes(self, service):
         return {index: [object()] for index in self.running}
 
-    def sizes(self):
-        return {FACE: {index: self.rss.get(index, 200) for index in self.running}}
+    def sizes(self, running):
+        return {index: self.rss.get(index, 200) for index in running}
 
     def probe(self, service, index):
         if index not in self.running:
@@ -69,7 +69,7 @@ class ScalerTestCase(TestCase):
         self.enabled = True
         for name, new in {
             "replica_processes": self.fake.processes,
-            "sidecar_rss_mb": self.fake.sizes,
+            "replica_rss_mb": self.fake.sizes,
             "probe_replica": self.fake.probe,
             "start_replicas": self.fake.start,
             "stop_replica": self.fake.stop,

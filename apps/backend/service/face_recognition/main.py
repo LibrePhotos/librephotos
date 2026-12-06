@@ -7,7 +7,13 @@ import numpy.typing as npt
 from PIL import Image, UnidentifiedImageError
 
 from librephotos.env import data_models_root
-from service._common import create_app, json_fields, logger, serve_forever
+from service._common import (
+    create_app,
+    error_text,
+    json_fields,
+    logger,
+    serve_forever,
+)
 from service._web import ResponseReturnValue
 from service.face_recognition.face_analysis import Face, FaceAnalysis
 from service.onnx_session import active_device
@@ -137,8 +143,8 @@ def create_face_encodings() -> ResponseReturnValue:
             None if face is None else face.embedding.tolist() for face in matched_faces
         ]
     except Exception as exc:
-        log.error("error creating face_encodings for %s: %s", source, exc)
-        return {"error": str(exc)}, 500
+        log.error("error creating face_encodings for %s: %r", source, exc)
+        return {"error": error_text(exc)}, 500
 
     matched = sum(encoding is not None for encoding in face_encodings_list)
     log.info("created face_encodings=%s/%s", matched, len(face_encodings_list))
@@ -168,8 +174,8 @@ def create_face_locations() -> ResponseReturnValue:
         # which ran detection and recognition over the whole picture again.
         face_encodings = [face.embedding.tolist() for face in faces]
     except Exception as exc:
-        log.error("error creating face_locations for %s: %s", source, exc)
-        return {"error": str(exc)}, 500
+        log.error("error creating face_locations for %s: %r", source, exc)
+        return {"error": error_text(exc)}, 500
 
     log.info("created face_location=%s", face_locations)
     return {"face_locations": face_locations, "encodings": face_encodings}, 200

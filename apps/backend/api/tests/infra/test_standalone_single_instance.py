@@ -275,7 +275,8 @@ class SecondStartTest(SimpleTestCase):
 
 def fake_process(pid, cmdline):
     process = MagicMock()
-    process.info = {"pid": pid, "cmdline": cmdline}
+    process.info = {"pid": pid, "name": cmdline[0]}
+    process.cmdline.return_value = cmdline
     return process
 
 

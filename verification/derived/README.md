@@ -14,6 +14,8 @@ Last confirmed against the code at 2b0bc57f1 with the staged video rebuilds and 
 
 VideoRebuild was compared again when the video still started to seek before opening the input (`create_thumbnail_for_video`, 1.8.0): only ffmpeg's argument order changed, inside `RenderBig`, which still renders to `thumbnails_staged/` and publishes as before, so no step of the model changed.
 
+VideoRebuild was compared again when a render that writes no frame, or reads a file without a video stream, became an `UnreadableVideoError` (logged as a warning) instead of a plain `VideoThumbnailError` (1.8.0): it is a subclass, every `except` that caught the failure still catches it, and `RenderBig` and `RenderClip` fail as before without publishing, so no step of the model changed.
+
 ## RotateRegen
 
 Promise: two rotations of one photo at once keep both turns; folding the rotation into the file's own EXIF Orientation (media-file write-back) never changes what is shown; once everything is done the thumbnails show the photo as it is shown; and the public `?v=` of the grid moves only with new thumbnail bytes, so what a browser keeps for a year under the current `?v=` is what is on disk. The web lightbox sends one POST per click without waiting, each request in its own thread or web process. A Write Metadata job or a queued retry folds a photo outside any rotation (process 3), a rescan rebuild, probe repair or editor save rebuilds its thumbnails (process 4), and the repair task renders what a failed or killed render left stale (process 5). Quarter turns 0..3 stand for the orientations; the photo is shown at file orientation + `local_orientation`.
@@ -58,6 +60,27 @@ Constants: `Turn1`, `Turn2`; `Fold`, `LibraryFold`, `Rescan` (which processes ru
 | RotateRegenTurnBumpsPublic | turns | TurnBumpsPublic TRUE | mutation | VersionMatchesBytes | |
 
 - #1 (fixed): two quick rotate clicks lost a turn or left the grid square a turn behind the big thumbnail, with media-file write-back two folds counted one turn twice, and a rebuild that rendered in place could overwrite a rotation that completed meanwhile. Kills are modelled as `RenderFail`; video thumbnails, which no rotation or fold changes, go the same way (`VideoRebuild`).
+
+## RotateRepeat
+
+Promise: one turn the user asked for turns the photo at most once (`TurnedOnce`), whatever reaches
+`POST /api/photosedit/rotate/` for it: the request, the same request sent again after its answer was lost, and a turn
+from another device that loaded the photo at the same moment. Each names the turn it starts from (`from_turn_state`).
+
+| Action | Backend |
+|---|---|
+| `Receive(r)` | `RotatePhotoView.post` -> `rotate_photo`: `_turn` compares `from_turn_state` with `turn_state` (`api/photos/turn_state.py`: `Thumbnail.render_version`, read under the PhotoEdit, Photo and Thumbnail row locks) before it composes, `rotate_edit` with the edit's version before it saves on that version; otherwise 409 `turn_moved_on` and nothing is turned |
+| `FoldIntoFile` | `_adopt_written_orientation`: the turn moves into the file, `local_orientation` goes back to 1, and a render is requested (`render_version + 1`) |
+
+| Config | Guard | Fold | Kind | Expected |
+|---|---|---|---|---|
+| RotateRepeat | "state" | TRUE | current code | ok |
+| RotateRepeatNoGuard | "none" | TRUE | mutation (the code before 1.8.0) | TurnedOnce |
+| RotateRepeatOrientation | "orientation" | TRUE | mutation | TurnedOnce |
+
+`RotateRepeatOrientation` is why the request does not name `local_orientation`: once media-file write-back has folded
+the turn into the file, `local_orientation` is 1 again and the request sent again matches it. A request without
+`from_turn_state` turns whatever the photo shows, as before (#3267).
 
 ## RowLockOrder
 

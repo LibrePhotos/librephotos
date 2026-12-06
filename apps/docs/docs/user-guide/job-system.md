@@ -14,6 +14,8 @@ Scan photos will look at all media files in your scan directory and will add the
 
 A normal scan only reads the files that are new or changed (the file or one of its sidecars) since the last successful scan of the whole scan directory started. A scan that was cancelled or failed before it reached every file does not count, and neither does a scan of a few selected files or a Nextcloud scan. A full scan reads every file again. <Since version="1.4.0" /> Up to 1.3.0, any finished scan counted, including cancelled ones and **Detect stacks** runs, and a file edited while the last scan ran could be skipped. The first normal scan after the upgrade therefore checks every file once.
 
+<Since version="1.8.0" /> A file that is moved or deleted while the scan reads it, for example by a sync app that renames its downloads, is a warning in the log, not an error report. The scan still lists it among its failed files; the next scan finds it where it went. Up to 1.7.0 such a file saved an error report.
+
 ### Generate Event Albums {#generate-event-albums}
 
 This job will look at all media files that already exist. It tries to find common events by looking at the timestamp and grouping the images. If the media files are in a 1 day and 12 hour interval, they will appear in the same event album.

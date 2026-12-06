@@ -307,6 +307,7 @@ Rotation in LibrePhotos is **non-destructive**:
 - The change applies to the photo for every viewer, not just your own session.
 - Rotation is only available for still images. Videos cannot be rotated from the lightbox.
 - <Since version="1.7.0" /> On a photo you [edited](./editing-photos.md), the rotation turns the edit, crop included, and is added to the edit's history.
+- <Since version="1.8.0" /> A photo turned on another device or in another tab since you opened it is not turned again from the older view: the viewer says the rotation failed and shows the photo as it is now. If another device turns the photo while the server is still making the picture of your turn, the viewer waits for that picture and then shows it. Up to 1.7.0 the viewer could keep showing a wrong turn there until the page was loaded again.
 - <Since version="1.8.0" /> Quick clicks add up, and the viewer keeps showing the photo turned when you step to another one and back. Up to 1.7.0 one of two quick turns could disappear from the screen, and a photo you came back to was shown as it was before the turn until you reloaded the page. Only the screen was wrong: the server had made every turn.
 
 Your **Write edits to files** setting (Settings → Photos → Advanced) controls whether the rotation also reaches the filesystem. This is a three-way choice, not an on/off toggle:

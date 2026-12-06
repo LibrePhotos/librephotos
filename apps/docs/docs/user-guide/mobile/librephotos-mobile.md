@@ -135,6 +135,12 @@ Full-resolution originals are fetched on demand when you open a photo, so
 viewing an original still needs a connection unless it is a photo already on
 your device.
 
+<Since version="1.8.0" /> Rotating a photo needs a connection. If the answer
+to a rotation is lost and you rotate the photo again, or the photo was turned
+on another device since you opened it, the app does not turn it a second time:
+it says the photo was already turned or changed and shows it as it is on the
+server. Up to 1.7.0 the second try turned the photo by 180°.
+
 <Since version="1.8.0" /> The grid thumbnails stay within the cache size set in
 Settings, and when the cache is full the app removes the thumbnails you have
 not looked at for the longest time. **Clear cache** in Settings deletes the
@@ -308,6 +314,11 @@ sent before the rest of that sync, so it doesn't wait for a long first backup.
 When the server refuses a change to an album or a person, the app reads the
 albums or people from the server again right away, so the phone shows what the
 server holds.
+
+<Since version="1.8.0" /> As photos come back after a re-sync, they show any
+favorite, hidden, archived, trash or rating changes still waiting to be sent.
+If the server rejects a change, the app restores the server's value once no
+other queued edit affects that value.
 
 ## Memories reminder {#memories-reminder}
 

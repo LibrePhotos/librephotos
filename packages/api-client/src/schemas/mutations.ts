@@ -99,6 +99,9 @@ export const RotatePhotoResponse = z.object({
   image_hash: z.string(),
   /** Numbered 1-8 like EXIF Orientation, but 6 (a turn left) and 8 (right) render swapped (#2595). */
   local_orientation: z.number(),
+  turn_state: z.string().optional(),
+  thumbnail_revision: z.number().optional(),
+  picture_pending: z.boolean().optional(),
   last_modified: z.string(),
   /**
    * Why the edit, saved in LibrePhotos, did not reach the file or its sidecar (read-only library, a

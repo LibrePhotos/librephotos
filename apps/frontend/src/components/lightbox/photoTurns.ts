@@ -13,7 +13,7 @@ export type PhotoTurns = Readonly<{
 type TurnFailure = "refused" | "failed" | "lost";
 
 export type TurnServer = Readonly<{
-  send: () => Promise<unknown>;
+  send: () => Promise<{ picturePending: boolean }>;
   failureOf: (error: unknown) => TurnFailure;
   shownRevision: number | undefined;
   askRevision: () => Promise<number | undefined>;
@@ -78,12 +78,17 @@ export const photoTurns = {
     lastId += 1;
     const id = lastId;
     change(imageHash, photo => ({ ...photo, turns: [...photo.turns, { id, degrees, step: "sent" }] }));
+    let answer: { picturePending: boolean };
     try {
-      await server.send();
+      answer = await server.send();
     } catch (error) {
       const failure = server.failureOf(error);
       if (failure !== "lost") change(imageHash, photo => loadIfSettled(without(photo, id)));
       if (failure !== "refused") await watchForTurn(imageHash, id, server);
+      return;
+    }
+    if (answer.picturePending) {
+      await watchForTurn(imageHash, id, server);
       return;
     }
     change(imageHash, photo =>
