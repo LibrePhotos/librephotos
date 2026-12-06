@@ -200,7 +200,7 @@ A photo without a location opens the dialog where the nearest geotagged photo ta
 
 <Since version="1.4.0" /> Photos from a camera without GPS, scans and screenshots often need the same location. Select them on the timeline or any photo page (or use **Select all**), open the **⋮** photo actions menu and choose **Edit info → Set location…**:
 
-1. The dialog says how many of the selected photos already have a location. By default only the photos **without a location** get the new one; choose **All N photos** to replace the others too. The dialog then names the places that would be replaced. When every selected photo has a location, saving replaces them all, and the dialog says so.
+1. The dialog says how many of the selected photos already have a location. By default **Only the _N_ photos without a location** is chosen, and only those get the new one; choose **All _N_ photos, replacing their _M_ locations** to replace the others too. The dialog then names the places that would be replaced. When every selected photo has a location, saving replaces them all, and the dialog says so.
 2. Pick the spot as for a single photo: search, paste coordinates, click the map, use your current location, or click a photo under **Copy from a photo taken nearby in time** (your geotagged photos taken within a day of the selection).
 3. Click **Set location for N photos**.
 

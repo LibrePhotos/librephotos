@@ -206,6 +206,13 @@ describe("compareTsx", () => {
     assert.deepEqual(compareTsx(TSX, TSX_DE), []);
   });
 
+  it("accepts an alt text that only the translation sets", () => {
+    const source = 'const A = { slug: "a", hero: { kind: "app", id: "x" } };';
+    const translation = 'const A = { slug: "a", hero: { kind: "app", id: "x", alt: "Ein Foto" } };';
+    assert.deepEqual(compareTsx(source, translation), []);
+    assert.match(compareTsx(source, translation.replace('id: "x"', 'id: "y"')).join(" "), /code differs/);
+  });
+
   it("fails on a changed link, slug or element", () => {
     assert.match(compareTsx(TSX, TSX_DE.replace("sharing#albums", "sharing#alben")).join("\n"), /code differs/);
     assert.match(compareTsx(TSX, TSX_DE.replace('slug: "families"', 'slug: "familien"')).join("\n"), /code differs/);

@@ -7,11 +7,13 @@ import {
   IconUser as User,
   IconX as X,
 } from "@tabler/icons-react";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { answersFor } from "./faceActionRules";
 import classes from "./FaceAnswerBar.module.css";
-import { answerLabels } from "./faceAnswerLabels";
+import { answerLabels, answerQuestion } from "./faceAnswerLabels";
+import { placeInGroup } from "./faceLightboxItems";
 import type { FaceItem } from "./faceLightboxItems";
 import type { FacesTab } from "./facesTab";
 import { faceImageUrl } from "./personCover";
@@ -24,6 +26,30 @@ type Props = Readonly<{
   answerable: boolean;
   onAnswer: (item: FaceItem, answer: FaceAnswer) => void;
 }>;
+
+function Question({ item, tab }: Readonly<{ item: FaceItem; tab: FacesTab }>) {
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
+  const place = placeInGroup(item);
+  const position =
+    place.total > 1
+      ? t("lightbox.position", {
+          current: place.current.toLocaleString(locale),
+          total: place.total.toLocaleString(locale),
+        })
+      : null;
+  return (
+    <div className={classes.question}>
+      <span className={classes.questionText}>{answerQuestion(t, tab, item.group)}</span>
+      {position && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className={classes.position}>{position}</span>
+        </>
+      )}
+    </div>
+  );
+}
 
 export function FaceAnswerBar({ item, tab, answerable, onAnswer }: Props) {
   const { t } = useTranslation();
@@ -38,12 +64,24 @@ export function FaceAnswerBar({ item, tab, answerable, onAnswer }: Props) {
         ]
       : []
   );
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active === null || active === document.body) root.current?.focus({ preventScroll: true });
+  }, []);
   const size = "md";
   return (
-    <div className={classes.bar} role="region" aria-label={t("facesdashboard.answerbar")}>
+    <div ref={root} tabIndex={-1} className={classes.bar} role="region" aria-label={t("facesdashboard.answerbar")}>
+      {answerable && <Question item={item} tab={tab} />}
       <Group gap="sm" justify="center" wrap="wrap" className={classes.inner}>
-        <Avatar src={item.face.image ? faceImageUrl(item.face.image) : null} radius="md" size={40} alt="">
-          <User size={20} />
+        <Avatar
+          className={classes.crop}
+          src={item.face.image ? faceImageUrl(item.face.image) : null}
+          radius="md"
+          size={48}
+          alt=""
+        >
+          <User size={24} />
         </Avatar>
         {!answerable ? (
           <Text size="sm" c="dimmed" role="status">

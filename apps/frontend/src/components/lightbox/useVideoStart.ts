@@ -2,7 +2,7 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLightboxCommands } from "./lightboxCommands";
 import type { VideoStart } from "./videoStart";
-import { canSeek, START_NOTICE_MS, startPosition } from "./videoStart";
+import { canSeek, seekPosition, START_NOTICE_MS } from "./videoStart";
 
 /** What the note over the video says: it started at a face, or it cannot move there. */
 export type VideoStartNotice = VideoStart & { kind: "started" | "unseekable" };
@@ -35,6 +35,7 @@ export function useVideoStart(
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startSeconds = start?.seconds;
   const startName = start?.name;
+  const startHold = start?.hold;
 
   const show = useCallback((next: VideoStartNotice | null) => {
     setNotice(next);
@@ -53,16 +54,17 @@ export function useVideoStart(
         show({ ...target, kind: "unseekable" });
         return;
       }
-      video.currentTime = startPosition(target.seconds);
+      video.currentTime = seekPosition(target);
       show({ ...target, kind: "started" });
     },
     [videoRef, show]
   );
 
   useEffect(() => {
-    pendingRef.current = startSeconds === undefined ? null : { seconds: startSeconds, name: startName };
+    pendingRef.current =
+      startSeconds === undefined ? null : { seconds: startSeconds, name: startName, hold: startHold };
     show(null);
-  }, [src, startSeconds, startName, show]);
+  }, [src, startSeconds, startName, startHold, show]);
 
   useEffect(() => commands.on("seekTo", (seconds, name) => seek({ seconds, name })), [commands, seek]);
 
@@ -80,7 +82,11 @@ export function useVideoStart(
   }, [seek]);
 
   const playFromStart = useCallback(() => {
-    if (videoRef.current) videoRef.current.currentTime = 0;
+    const video = videoRef.current;
+    if (video) {
+      video.currentTime = 0;
+      if (video.paused) void video.play().catch(() => undefined);
+    }
     show(null);
   }, [videoRef, show]);
 

@@ -21,11 +21,14 @@ import { defined } from "../../util/defined.test-utils";
 import { calculateFaceGridCells } from "../../util/gridUtils";
 import type { VirtualGridHandle } from "../virtual/VirtualGrid";
 import type { FaceActionHandlers } from "./faceActionRules";
+import { faceGridLayout } from "./faceGridRows";
 import { FacesTab } from "./facesTab";
 import { isPersonCell, useVirtualizedGrid } from "./hooks/useVirtualizedGrid";
 import type { GridCell } from "./hooks/useVirtualizedGrid";
 import { coverFaceUrl } from "./personCover";
 import { VirtualizedGridComponent } from "./VirtualizedGridComponent";
+
+const TEST_LAYOUT = { ...faceGridLayout(1184), columns: 4, faceSize: 96 };
 
 const noopMutation = vi.hoisted(() => ({ mutate: () => {} }));
 // The positions each render handed the scrubber
@@ -109,9 +112,9 @@ describe("issue #860 - the grid of people", () => {
     expect(cellContents.map(names)).toEqual([["Anna"], ["Unknown 001"], ["face"], ["Unknown 002", "Bob"]]);
   });
 
-  it("covers a person with their own cover, a cluster with its first face", () => {
+  it("covers a person with their own cover, and leaves an unnamed cluster the placeholder", () => {
     expect(coverFaceUrl(ANNA, OWN_COVERS.get(ANNA.id))).toMatch(/\/media\/faces\/anna\.jpg$/);
-    expect(coverFaceUrl(LOADED_CLUSTER, undefined)).toMatch(/\/media\/faces\/31\.jpg$/);
+    expect(coverFaceUrl(LOADED_CLUSTER, undefined)).toBeUndefined();
     // Not paged in yet, and "Unknown - Other", which is no one: the avatar's placeholder
     expect(coverFaceUrl(CLUSTER, undefined)).toBeUndefined();
     expect(coverFaceUrl(UNKNOWN, "/media/faces/x.jpg")).toBeUndefined();
@@ -140,8 +143,7 @@ describe("issue #860 - pages a collapsed dashboard loads", () => {
         [],
         () => {},
         FaceAnalysisMethod.enum.clustering,
-        // Two tiles a row at this width (faceGridRows.ts)
-        450,
+        1200,
         { labeled: new Set(), inferred: ALL, unknown: new Set(), deleted: new Set() }
       );
       return null;
@@ -187,7 +189,7 @@ describe("issue #860 - folded groups", () => {
           <VirtualizedGridComponent
             containerRef={null}
             gridRef={createRef<VirtualGridHandle>()}
-            layout={{ columns: 4, faceSize: 96 }}
+            layout={TEST_LAYOUT}
             gridHeight={rows.length * 131}
             getCellContentsForTab={() => rows}
             getScrollPositions={() => [
