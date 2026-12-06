@@ -179,6 +179,11 @@ export function createExpoMediaProvider(
         totalCount: page.totalCount,
       };
     },
+    async albumGone(albumId) {
+      if (Platform.OS === "ios") return !(await albumExistsOnIos(albumId, nextObjects));
+      const page = await MediaLibrary.getAssetsAsync({ first: 1, album: albumId, mediaType: MEDIA_TYPES });
+      return page.totalCount === 0;
+    },
     locate(assetId, albumIds) {
       const locateHere = Platform.OS === "ios" ? locateOnIos : locateOnAndroid;
       return locateHere(assetId, albumIds, nextObjects);

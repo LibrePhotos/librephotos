@@ -44,6 +44,8 @@ Die rote Schaltfläche **Papierkorb leeren** im Seitenkopf der Seite Papierkorb 
 
 <Since version="1.8.0" /> Die Zahl umfasst auch ein Foto, dessen Dateieintrag fehlt, obwohl die Seite Papierkorb dieses Foto nicht zeigen kann. Bis 1.7.0 fehlte so ein Foto in der Zahl, und **Papierkorb leeren** erschien nicht, wenn es das einzige Foto im Papierkorb war.
 
+<Since version="1.8.0" /> Die Zahl folgt deinen Änderungen sofort: Nachdem du eine Gruppe von Duplikaten aufgelöst oder **Rückgängig machen & Fotos wiederherstellen** benutzt hast, und nachdem **Endgültig löschen** festgestellt hat, dass sich der Papierkorb geändert hat, zeigt sie die neue Zahl, ohne dass du die Seite neu laden musst.
+
 1. Klicke auf **Papierkorb leeren**. Der Dialog **Papierkorb leeren?** sagt, wie viele Fotos und Videos im Papierkorb liegen. Die Zahl bezieht sich immer auf den ganzen Papierkorb. Blendet der Filter Fotos/Videos einige davon aus, nennt der Dialog zusätzlich, wie viele davon in der Zahl mitgezählt sind.
 2. Klicke im Dialog auf die rote Schaltfläche **Papierkorb leeren**, um zu beginnen. Oder klicke auf **Abbrechen**.
 

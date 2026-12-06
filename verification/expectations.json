@@ -3659,6 +3659,24 @@
       "mutation": "A trash or restore in this tab without refreshing the trash count (a count key under the day lists the toggle patches in place)"
     },
     {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoDuplicateRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "Resolving or reverting a duplicate group without refreshing the trash count: the button keeps the count from before the other copies moved"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoRefusalRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "A Delete permanently refused with selection_changed without refreshing the trash count: the tab knows the trash moved but the button keeps the old count"
+    },
+    {
       "spec": "trash/DerivedFiles.tla",
       "config": "trash/DerivedFiles.cfg",
       "expect": "ok"
@@ -4829,6 +4847,74 @@
       "mutation": "a question the phone does not answer counts as a failed upload, so the photo is given up and not uploaded once the phone answers"
     },
     {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeVanish.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeVanishKeepsLinks.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "IdleIsExact"
+      },
+      "mutation": "an excluded album that is gone from the phone keeps its photos linked, so they stay excluded for good"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeVanishNotBackedUp.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the photos of an excluded album that is gone from the phone are never backed up, although they are in an album the user backs up"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetup.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetupOn.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetupListLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsExcluded"
+      },
+      "mutation": "an album gets its row only when the scan reaches it, so on the first scan the user backs up All photos and turns the backup on before the album to exclude is listed, and its photos are sent"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetupCycle.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsExcluded"
+      },
+      "mutation": "a tap cycles Off, Backed up, Excluded and Backed up turns the backup on, so excluding an album passes through Backed up and its photos are sent"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetupAutoEnable.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingWhileChoosing"
+      },
+      "mutation": "choosing Backed up for an album turns the backup on before the user has finished choosing"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetupOnCycle.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsExcluded"
+      },
+      "mutation": "with the backup on, excluding an album by cycling passes through Backed up and its photos are sent"
+    },
+    {
       "spec": "mobile-device/ServerAddress.tla",
       "config": "mobile-device/ServerAddress.cfg",
       "expect": "ok"
@@ -4950,6 +5036,46 @@
         "name": "StaysDeleted"
       },
       "mutation": "the uploaded hash is not remembered, so an iCloud-only photo deleted on the server is uploaded again after it was fetched to look at it"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerVideo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerVideoSkipped.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EditsAreBackedUp"
+      },
+      "mutation": "the hash pass skips videos and nothing else hashes them, so a video is never uploaded"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerReinstall.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerReinstallKept.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EditsAreBackedUp"
+      },
+      "mutation": "the phone keeps its done rows when the server has a new database, so the photos the new server lacks are never sent"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerReinstallLimit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysDeleted"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known limit: a photo deleted on the new server before the app's first count check after the reinstall is sent again by that check, which cannot tell it from a photo the new server never had"
+      }
     },
     {
       "spec": "mobile-device/UploadItem.tla",
@@ -7576,7 +7702,21 @@
         "status": "invariant",
         "name": "ServesTheFile"
       },
-      "mutation": "A rotation written into the file leaves the copy: the File row keeps its hash, so the copy of the picture before the turn is served"
+      "mutation": "The code up to 1.7.0 when the copy cannot be deleted after a rotation written into the file (a copy being streamed on Windows): the name has no orientation and the File row keeps its hash, so the copy of the picture before the turn is served"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileStuckCopy.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenStaleKept.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "NoStaleCopy"
+      },
+      "mutation": "The daily cleanup of 1.7.0, which keeps every copy of a photo that is still there: a copy that could not be deleted after a turn stays on disk for good"
     },
     {
       "spec": "sharing/CopyFollowsFile.tla",
@@ -8618,6 +8758,20 @@
         "name": "SavedStays"
       },
       "mutation": "The first read of a setting writes its default over a row an admin saved meanwhile (constance's own backend, the code before 1.8.0)"
+    },
+    {
+      "spec": "platform/UpdateCheckId.tla",
+      "config": "platform/UpdateCheckId.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/UpdateCheckId.tla",
+      "config": "platform/UpdateCheckIdBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SentIsStored"
+      },
+      "mutation": "The server id is written with a plain config.UPDATE_CHECK_ID = new: a second check that found no id at the same time replaces the one the first already sent, so the server is counted twice"
     },
     {
       "spec": "platform/SettingsSync.tla",

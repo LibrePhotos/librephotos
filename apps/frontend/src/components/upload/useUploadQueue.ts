@@ -1,4 +1,4 @@
-import type { UploadCompleteResponse } from "@librephotos/api-client";
+import { ApiError, type UploadCompleteResponse } from "@librephotos/api-client";
 import { useRef } from "react";
 import {
   invalidateUploadQueries,
@@ -69,6 +69,7 @@ const newId = () => {
 };
 
 const errorMessage = (err: unknown): string => {
+  if (err instanceof ApiError && err.serverMessage) return err.serverMessage;
   if (err instanceof Error && err.message) return err.message;
   if (typeof err === "string" && err) return err;
   return "";

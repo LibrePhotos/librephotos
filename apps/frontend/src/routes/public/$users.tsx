@@ -9,7 +9,6 @@ import { validatePhotoSearch } from "../../components/photolist/photoSearch";
 import { useGroupedPhotos } from "../../components/photolist/useGroupedPhotos";
 import { isUndatedShare } from "../../components/sharing/publicAlbum";
 import { usePublicPageTitle } from "../../components/sharing/usePublicPageTitle";
-import { sameUsername } from "../../util/usernames";
 import { getPhotosFlatFromGroupedByDate } from "../../util/util";
 
 export const Route = createFileRoute("/public/$users")({
@@ -43,7 +42,7 @@ function UserPublicPage() {
   const { data: publicAlbum } = usePublicAlbumQuery(albumSlug, users);
   const userAlbum = publicAlbum ?? undefined;
 
-  const mine = currentUser?.username !== undefined && sameUsername(currentUser.username, users);
+  const mine = currentUser?.username === users;
   const pageTitle = mine ? t("sidemenu.mypublicphotos") : t("sharing.publicPhotosOf", { name: users });
   usePublicPageTitle(albumSlug && userAlbum ? userAlbum.title : pageTitle);
 

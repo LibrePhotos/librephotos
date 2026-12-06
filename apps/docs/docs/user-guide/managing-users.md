@@ -54,7 +54,7 @@ Nothing is merged or renamed. Rename one of the two to end the confusion.
 
 <Since version="1.8.0" /> `manage.py createadmin <name> <email> --update` does the same for a superuser, and still chooses a superuser ahead of an account that is not one. Up to 1.7.0 it looked up the lower-case name, so with two superusers it could change the password of a different account than the one you named.
 
-<Since version="1.8.0" /> An album link on a public page (`/public/Anna?album=...`) opens that album for the name in any case. When two accounts have such names, the album opens only on the page of the account that owns it. The heading says **My public photos** when you are signed in as the account the address names, in any case. Up to 1.7.0 the page compared the name exactly, so a link copied in another case showed the public photos instead of the album, and your own page in another case was headed **Public photos of**.
+<Since version="1.8.0" /> An album link on a public page (`/public/Anna?album=...`) opens that album for the name in any case. When two accounts have such names, the album opens only on the page of the account that owns it. The heading **My public photos** and the actions on your own photos still need the address to spell your username exactly, since another account can have the same name in another case. Up to 1.7.0 the album part compared the name exactly too, so a link copied in another case showed the public photos instead of the album.
 
 ### Changing a user's scan directory {#changing-a-users-scan-directory}
 
@@ -130,6 +130,9 @@ Photos uploaded through the web interface or backed up by the mobile app are wri
 Since 1.3.0, you can put a user's uploads somewhere else: pick a folder in the **Upload folder** field of the same dialog. It is checked like a scan directory: it must already exist under `/data`, and it must not be inside, above or the same as another user's scan directory or another user's upload folder. A folder inside the user's own scan directory is fine. Uploaded photos are scanned into the uploader's library, so an upload folder counts as part of that user's files: the same rule also refuses a scan directory that is inside, above or the same as another user's upload folder, and the error names the user and whether it clashes with their library or their upload folder. As with scan directories, a value that already overlaps is kept when you save the user without changing it. Uploads then go to `<upload folder>/web/`. Clear the field to go back to the default.
 
 Uploaded photos always belong to the user who uploaded them. If the upload folder is outside the user's scan directory, the photos still show up in their library, but a scan of the scan directory does not look in that folder and the folder view does not list it.
+
+<Since version="1.8.0" /> When LibrePhotos may not write to the upload folder, because it is read-only or belongs to another system user, an upload ends with a message that says so: an administrator sees the folder and what to do, other users are asked to tell their administrator. A full disk ends with a message that says so: an administrator sees the folder, other users are asked to free some space or to tell their administrator. Retry the upload once the folder is fixed. An upload that was not finished is removed from the server after a day. Up to 1.7.0 both answered with a server error.
+
 
 ## Giving each user their own folder automatically {#giving-each-user-their-own-folder-automatically}
 

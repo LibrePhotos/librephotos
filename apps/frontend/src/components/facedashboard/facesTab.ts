@@ -8,11 +8,7 @@ import { z } from "zod";
 export const FacesTab = z.enum(["labeled", "inferred", "unknown", "deleted"]);
 export type FacesTab = z.infer<typeof FacesTab>;
 
-/**
- * The order the faces dashboard keeps in its URL: the backend's two orders, plus "person",
- * an older order the dashboard still sorts by date.
- */
-export const FacesRouteOrder = z.enum(["confidence", "date", "person"]);
+export const FacesRouteOrder = z.enum(["confidence", "date", "newest", "person"]);
 export type FacesRouteOrder = z.infer<typeof FacesRouteOrder>;
 
 /**

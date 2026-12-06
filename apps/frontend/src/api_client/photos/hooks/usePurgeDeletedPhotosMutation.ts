@@ -73,6 +73,7 @@ export const usePurgeDeletedPhotosMutation = ({ onSelectionChanged }: PurgeOptio
       if (now !== null) {
         void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("dateAlbums") });
         void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("dateAlbum") });
+        void queryClient.invalidateQueries({ queryKey: photoGridKeys.trashCount() });
         onSelectionChanged?.(now);
         return;
       }

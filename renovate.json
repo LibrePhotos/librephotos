@@ -171,6 +171,12 @@
       "enabled": false
     },
     {
+      "description": "The Windows job of opencv-wheel.yml builds with scikit-build 0.x (opencv-python 93), whose Visual Studio generators end at 2022; windows-2025 has only Visual Studio 2026, so CMake finds no compiler. Move the runner together with the opencv-python tag (apps/docs/docs/development/contribution/backend/opencv-wheel.md).",
+      "matchFileNames": [".github/workflows/opencv-wheel.yml"],
+      "matchDepNames": ["windows"],
+      "enabled": false
+    },
+    {
       "description": "Both compose files pin pgautoupgrade to a Postgres major (18-alpine). A new major upgrades every compose install's database on its next pull, so it comes as its own pull request, never grouped and never automerged, and ships with release-note instructions (back up first).",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["pgautoupgrade/pgautoupgrade"],

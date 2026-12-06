@@ -900,6 +900,8 @@ This builds the frontend (Node 24 and Yarn on PATH; `--skip-frontend` reuses `ap
 collects the static files and compiles the backend; Nuitka needs Visual Studio's C++ build tools and
 downloads the rest itself. Expect the first build to take well over an hour, later ones are much
 faster thanks to Nuitka's cache. The result lands in `apps\backend\build\standalone\librephotos\`.
+Packages that read their own version at import, such as django-allauth, get their distribution
+metadata through `DISTRIBUTION_METADATA` in the build script, since Nuitka does not find that call itself.
 With `--zip`, the zip and `SHA256SUMS` are next to that folder.
 
 To check a build the way the release workflow does, run the zip on a fresh data folder: the script

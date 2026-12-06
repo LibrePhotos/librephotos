@@ -42,19 +42,17 @@ describe("runHashPass", () => {
     expect(hasher.order[0]).toBe("sel"); // selected hashed before unselected
   });
 
-  it("skips videos unless includeVideos is set (lazy video hashing)", async () => {
+  it("leaves a video for the upload to hash, without reading it", async () => {
     await insertLocalAsset(t.db, { id: "vid", type: "video" });
     await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: ["vid"] });
 
-    // Default pass: no videos.
-    const images = await selectUnhashed(t.db, { limit: 10 });
-    expect(images.map((c) => c.id)).not.toContain("vid");
+    const hasher = new FakeHasher();
+    const res = await runHashPass(t.db, hasher, { userId: 1, now: 1_000 });
 
-    const withVideos = await selectUnhashed(t.db, { limit: 10, includeVideos: true });
-    expect(withVideos.map((c) => c.id)).toContain("vid");
-
-    const res = await runHashPass(t.db, new FakeHasher(), { userId: 1, includeVideos: true, now: 1_000 });
-    expect(res.hashed).toBe(1);
+    expect(hasher.order).toEqual([]);
+    expect(res).toMatchObject({ hashed: 0, videos: 1, more: false });
+    expect(await stateOf(t, "vid")).toBe("on_upload");
+    expect(await selectUnhashed(t.db, { limit: 10 })).toEqual([]);
   });
 
   it("restricts to selected albums when selectedOnly is set", async () => {

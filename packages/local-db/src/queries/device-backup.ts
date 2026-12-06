@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
 import { runWrite } from "../database";
-import { HASH_STATE_ICLOUD } from "../schema";
+import { HASH_STATE_ICLOUD, HASH_STATE_ON_UPLOAD } from "../schema";
 import type { AppDatabase } from "../types";
 import { getMeta, getMetaNumber, setMeta } from "./app-meta";
 import { LOCAL_FIRST, MAX_ATTEMPTS } from "./upload-queue";
@@ -12,6 +12,7 @@ export const META_MEDIA_SCAN_PASS = "media_scan_pass";
 export const META_MEDIA_DIFF_REQUESTS = "media_diff_requests";
 export const META_MEDIA_DIFF_SERVED = "media_diff_served";
 export const META_MEDIA_DIFF_DONE_AT = "media_diff_done_at";
+export const META_SERVER_INSTANCE = "server_instance";
 
 function idList(ids: readonly string[]): SQL {
   return sql.join(
@@ -138,6 +139,46 @@ function forgetBackupOfOldBytes(assetId: string, hash: string | null): SQL {
                ${notOnServer}`;
 }
 
+export async function linkedAlbumsMissingFrom(db: AppDatabase, presentIds: readonly string[]): Promise<string[]> {
+  const notPresent = presentIds.length > 0 ? sql`AND l.id NOT IN (${idList(presentIds)})` : sql``;
+  const rows = await db.all<{ id: string }>(
+    sql`SELECT l.id AS id FROM local_album l
+        WHERE l.source = 'device' AND substr(l.id, 1, 2) <> '__' ${notPresent}
+          AND EXISTS (SELECT 1 FROM local_album_asset laa WHERE laa.album_id = l.id)
+        ORDER BY l.id`
+  );
+  return rows.map((r) => r.id);
+}
+
+export async function unlinkVanishedAlbum(db: AppDatabase, albumId: string): Promise<string[]> {
+  const rows = await db.all<{ asset_id: string }>(
+    sql`DELETE FROM local_album_asset WHERE album_id = ${albumId} RETURNING asset_id`
+  );
+  return rows.map((r) => r.asset_id);
+}
+
+function forgetUploadsSql(): SQL[] {
+  return [
+    sql`DELETE FROM upload_queue WHERE state IN ('done', 'skipped_exists')`,
+    sql`UPDATE local_asset SET uploaded_hash = NULL WHERE uploaded_hash IS NOT NULL`,
+  ];
+}
+
+export async function forgetUploads(db: AppDatabase): Promise<void> {
+  await runBatch(db, forgetUploadsSql());
+}
+
+export async function adoptServerInstance(db: AppDatabase, instance: string, now = Date.now()): Promise<boolean> {
+  const known = await getMeta(db, META_SERVER_INSTANCE);
+  if (known === instance) return false;
+  await runBatch(db, [
+    ...(known == null ? [] : forgetUploadsSql()),
+    sql`INSERT INTO app_meta (key, value, updated_at) VALUES (${META_SERVER_INSTANCE}, ${instance}, ${now})
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+  ]);
+  return known != null;
+}
+
 export async function uploadedHashOf(db: AppDatabase, assetId: string): Promise<string | null> {
   const row = await db.get<{ uploaded_hash: string | null } | undefined>(
     sql`SELECT uploaded_hash FROM local_asset WHERE id = ${assetId}`
@@ -189,10 +230,14 @@ export async function storeAssetHash(db: AppDatabase, assetId: string, hash: str
   ]);
 }
 
-export async function deferAssetHash(db: AppDatabase, assetId: string): Promise<void> {
+export async function deferAssetHash(
+  db: AppDatabase,
+  assetId: string,
+  state: typeof HASH_STATE_ICLOUD | typeof HASH_STATE_ON_UPLOAD = HASH_STATE_ICLOUD
+): Promise<void> {
   await runBatch(db, [
     forgetBackupOfOldBytes(assetId, null),
-    sql`UPDATE local_asset SET hash_state = ${HASH_STATE_ICLOUD} WHERE id = ${assetId}`,
+    sql`UPDATE local_asset SET hash_state = ${state} WHERE id = ${assetId}`,
   ]);
 }
 
@@ -260,7 +305,7 @@ export async function uploadWindowCandidates(
         WHERE (uq.state = 'pending' OR (uq.state = 'failed' AND uq.attempts < ${MAX_ATTEMPTS}))
           AND (uq.next_attempt_at IS NULL OR uq.next_attempt_at <= ${now})
           ${sharedOnly}
-          AND (la.hash IS NOT NULL OR la.hash_state = ${HASH_STATE_ICLOUD})
+          AND (la.hash IS NOT NULL OR la.hash_state IN (${HASH_STATE_ICLOUD}, ${HASH_STATE_ON_UPLOAD}))
           AND NOT EXISTS (
             SELECT 1 FROM job_queue j
             WHERE j.dedupe_key = 'upload_asset:' || uq.asset_id AND j.state IN ('pending', 'running')

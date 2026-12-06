@@ -1,5 +1,6 @@
 import base64
 import binascii
+import hashlib
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -8,7 +9,8 @@ from typing import Any, TypeVar
 from uuid import UUID
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import models
+from django.db import connection, models
+from django.db.migrations.recorder import MigrationRecorder
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet, Subquery
 from django.db.models.functions import Now
 from django.utils import timezone
@@ -576,6 +578,22 @@ class SyncSharingView(BaseSyncView[User]):
 # --------------------------------------------------------------------------- #
 # Counts (client integrity check, doc 04 §5)
 # --------------------------------------------------------------------------- #
+def database_instance() -> str:
+    first = (
+        MigrationRecorder(connection)
+        .migration_qs.order_by("id")
+        .values_list("id", "applied")
+        .first()
+    )
+    if first is None:
+        return ""
+    pk, applied = first
+    if timezone.is_naive(applied):
+        applied = applied.replace(tzinfo=UTC)
+    stamp = applied.astimezone(UTC).isoformat()
+    return hashlib.sha256(f"{pk}:{stamp}".encode()).hexdigest()[:16]
+
+
 class SyncCountsView(APIView):
     permission_classes = (IsAuthenticated,)
 
@@ -594,5 +612,6 @@ class SyncCountsView(APIView):
                 "place_albums": AlbumPlace.objects.owned_or_shared_to(user).count(),
                 "tags": Tag.objects.owned_by(user).count(),
                 "server_time": timezone.now().isoformat(),
+                "database_id": database_instance(),
             }
         )

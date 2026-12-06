@@ -185,13 +185,15 @@ Promises (`apps/backend/api/photos/retention.py` `trashed_photos`, `empty_trash_
 | `Read`, `Land` | `EmptyTrashView.get`: `trashed_photos(user).count()`, the queryset `empty_trash_job` deletes; with `UseListed` the sum of the trash day lists, which leave out a photo without a file (the code before 1.8.0); the answer reaches the cache |
 | `Toggle(p)` | a trash or restore in this tab (`useMarkPhotosDeletedMutation`): `applyTrashToggleToGrids` ends with an `invalidateQueries` of `photoGridKeys.all` that only leaves out the day lists it patched (`RefreshOnToggle`) |
 | `Purge(p)` | **Delete permanently** on a selection (`usePurgeDeletedPhotosMutation`): `onSuccess` invalidates `photoGridKeys.trashCount()` (`RefreshOnPurge`) |
+| `Resolve(p)`, `Revert(p)` | resolving a duplicate group trashes the other copy (`useResolveDuplicateMutation`), **Revert & restore photos** restores it (`useRevertDuplicateMutation`); both `onSuccess` invalidate `photoGridKeys.trashCount()` (`RefreshOnDuplicates`) |
 | `Elsewhere(p)` | another tab or device trashes or restores a photo; this tab sees it at the next `Invalidate` |
+| `Refused` | a **Delete permanently** of this tab answers 409 `selection_changed` after a change elsewhere: the tab now knows the trash moved, and the `onError` of `usePurgeDeletedPhotosMutation` invalidates `photoGridKeys.trashCount()` (`RefreshOnRefusal`) |
 | `FileGone(p)` | the photo's `File` row goes; it stays in the trash and leaves the day lists |
 | `Open` | the button shows with a count above 0; the dialog names the cached count |
 | `Run` | `empty_trash_job`: every photo of `trashed_photos(user)` is removed |
 | `JobEnd` | `useFollowEmptyTrashJob`: `invalidatePhotoLists` |
 
-Constants: `Photos = {p1, p2, p3}` (any start in and out of the trash, with or without a file), `UseListed`, `RefreshOnToggle`, `RefreshOnPurge`.
+Constants: `Photos = {p1, p2, p3}` (any start in and out of the trash, with or without a file), `UseListed`, `RefreshOnToggle`, `RefreshOnPurge`, `RefreshOnDuplicates`, `RefreshOnRefusal`.
 
 | Config | Kind | Expected |
 |---|---|---|
@@ -199,6 +201,8 @@ Constants: `Photos = {p1, p2, p3}` (any start in and out of the trash, with or w
 | EmptyTrashCountListed | the code before 1.8.0: the count from the day lists | EmptyDeletesConfirmed |
 | EmptyTrashCountNoPurgeRefresh | mutation `RefreshOnPurge = FALSE` | CountMatchesTrash |
 | EmptyTrashCountNoToggleRefresh | mutation `RefreshOnToggle = FALSE` | CountMatchesTrash |
+| EmptyTrashCountNoDuplicateRefresh | mutation `RefreshOnDuplicates = FALSE` | CountMatchesTrash |
+| EmptyTrashCountNoRefusalRefresh | mutation `RefreshOnRefusal = FALSE` | CountMatchesTrash |
 
 - Up to 1.7.0 a photo in the trash whose file record was gone was deleted by **Empty trash** but left out of its count, and alone in the trash it hid the button.
 - Empty trash deletes the trash as it is when the job runs (the user guide: every photo in your trash), so a photo trashed elsewhere while the dialog is open is deleted with the others; `EmptyDeletesConfirmed` leaves that case out through `dirty`.
