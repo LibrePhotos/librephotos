@@ -52,31 +52,35 @@ export function photoEditKept(column: PhotoEditColumn): SQL {
                   THEN remote_photo.${name} ELSE excluded.${name} END`;
 }
 
-export function photoEditInsertValues(photo: RemotePhotoInput) {
-  const hash = sql`${photo.imageHash}`;
+export function reapplyPhotoEditsSql(rows: readonly RemotePhotoInput[]): SQL[] {
+  if (rows.length === 0) return [];
+  const hash = sql`remote_photo.image_hash`;
   const threshold = sql`COALESCE(
     (SELECT CAST(value AS INTEGER) FROM app_meta WHERE key = ${META_FAVORITE_MIN_RATING}), 4)`;
-  const latest = (column: PhotoEditColumn, value: SQL, serverValue: number) =>
-    sql`COALESCE((SELECT ${value} FROM outbox o WHERE ${matchingPhotoEdit(hash, writersOf(column))}
-                  ORDER BY o.id DESC LIMIT 1), ${serverValue})`;
   const payload = (key: string) => sql`json_extract(o.payload, ${`$.${key}`})`;
-  const rating = latest(
-    "rating",
-    sql`CASE WHEN o.kind = 'rating' THEN ${payload("rating")} ELSE ${payload("favorite")} * ${threshold} END`,
-    photo.rating
-  );
-  const favorite = latest(
-    "is_favorite",
-    sql`CASE WHEN o.kind = 'rating' THEN ${payload("rating")} >= ${threshold} ELSE ${payload("favorite")} END`,
-    Number(photo.isFavorite)
-  );
-  return {
-    rating,
-    favorite,
-    hidden: latest("hidden", payload("hidden"), Number(photo.hidden)),
-    archived: latest("archived", payload("archived"), Number(photo.archived)),
-    trash: latest("in_trashcan", payload("deleted"), Number(photo.inTrashcan)),
-  };
+  const latest = (column: PhotoEditColumn, value: SQL) =>
+    sql`${sql.raw(column)} = COALESCE((SELECT ${value} FROM outbox o WHERE ${matchingPhotoEdit(hash, writersOf(column))}
+                  ORDER BY o.id DESC LIMIT 1), remote_photo.${sql.raw(column)})`;
+  const ids = JSON.stringify(rows.map((r) => r.id));
+  return [
+    sql`UPDATE remote_photo SET ${sql.join(
+      [
+        latest(
+          "rating",
+          sql`CASE WHEN o.kind = 'rating' THEN ${payload("rating")} ELSE ${payload("favorite")} * ${threshold} END`
+        ),
+        latest(
+          "is_favorite",
+          sql`CASE WHEN o.kind = 'rating' THEN ${payload("rating")} >= ${threshold} ELSE ${payload("favorite")} END`
+        ),
+        latest("hidden", payload("hidden")),
+        latest("archived", payload("archived")),
+        latest("in_trashcan", payload("deleted")),
+      ],
+      sql`, `
+    )}
+        WHERE id IN (SELECT value FROM json_each(${ids})) AND ${liveEditOn(hash)}`,
+  ];
 }
 
 export function capturePhotoEditBaseSql(imageHashes: readonly string[]): SQL {
