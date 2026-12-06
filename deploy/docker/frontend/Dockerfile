@@ -3,6 +3,7 @@
 FROM node:26-slim as builder
 
 RUN npm config set fetch-retry-maxtimeout 60000
+RUN npm install -g yarn@1.22.22
 
 # Mirror the repo layout: the frontend compiles the shared API client from
 # ../../packages/api-client (vite.config.ts / tsconfig.json aliases).
