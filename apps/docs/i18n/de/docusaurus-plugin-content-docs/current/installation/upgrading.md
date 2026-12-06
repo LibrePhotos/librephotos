@@ -32,6 +32,8 @@ Ersetze `docker` und `librephotos` durch `dbUser` und `dbName` aus deiner `.env`
 
 Die [LibrePhotos für Windows](windows-standalone.md) und die [Installation mit einem einzigen Container](unified-deployment.md) mit SQLite machen dieses Backup selbst, siehe unten. Bewahre unter Windows außerdem eine eigene Kopie des Ordners `db` und von `protected_media\secret.key` auf einem anderen Laufwerk auf, wie es [Sichern und Wiederherstellen](windows-standalone.md#backing-up) Schritt für Schritt zeigt.
 
+<Since version="1.8.0" /> Die mitgelieferten Docker-Compose-Dateien und Kubernetes-Manifeste geben dem Backend 35 Sekunden zum Anhalten, damit laufende Aufgaben fertig werden oder wieder in die Warteschlange kommen. Betreibst du LibrePhotos mit eigenen Einstellungen, gib dem Backend mindestens 30 Sekunden, bevor es zwangsweise angehalten wird.
+
 ## „LibrePhotos wird aktualisiert“ {#updating-screen}
 
 <Since version="1.4.0" /> Bis 1.3.0 zeigte die Web-App leere Seiten oder die Anmeldemeldung „No connection to backend server, try again in a few minutes.“ (Keine Verbindung zum Backend-Server, versuche es in ein paar Minuten noch einmal.), während das Backend nicht antwortete.
