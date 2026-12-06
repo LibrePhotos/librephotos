@@ -235,3 +235,20 @@ class AlbumM2MUniqueConstraintTest(TestCase):
         for _, table, album_column in migration_module.UNIQUE_INDEXES[1:]:
             with self.subTest(table=table):
                 self.assertTrue(unique_indexes(table, album_column))
+
+    def test_a_partial_unique_index_does_not_count(self):
+        album, field_name = self.album_for("api_albumuser_photos")
+        table, album_column = "api_albumuser_photos", "albumuser_id"
+        self.drop_unique_indexes(table, album_column)
+        through = through_model(type(album), field_name)
+        for _ in range(2):
+            through.objects.create(albumuser=album, photo=self.photo)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f'CREATE UNIQUE INDEX "partial_pair" ON "{table}"'
+                f' ("{album_column}", "photo_id") WHERE "id" < 0'
+            )
+
+        migration_module.add_unique_indexes(None, CursorExecutor())
+
+        self.assertEqual(len(self.link_rows(table, album_column, album)), 1)

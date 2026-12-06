@@ -1,6 +1,13 @@
 from collections.abc import Iterable
 
+from rest_framework.exceptions import AuthenticationFailed
+
 from api.models import User
+
+
+class AccountGoneError(AuthenticationFailed):
+    default_detail = "User not found"
+    default_code = "user_not_found"
 
 
 def lock_users(user_ids: Iterable[int | None]) -> set[int]:
@@ -11,3 +18,8 @@ def lock_users(user_ids: Iterable[int | None]) -> set[int]:
         .order_by("pk")
         .values_list("pk", flat=True)
     )
+
+
+def lock_account(user: User) -> None:
+    if user.pk not in lock_users([user.pk]):
+        raise AccountGoneError

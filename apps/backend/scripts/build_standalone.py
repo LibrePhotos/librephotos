@@ -75,6 +75,11 @@ INCLUDE_PACKAGES = [
     "pystray",
 ]
 
+DISTRIBUTION_METADATA = [
+    "django-allauth",
+    "djangorestframework_simplejwt",
+]
+
 THING_NAMES = BACKEND / "api" / "search" / "thing_names.json"
 APP_TEXTS = BACKEND / "app_texts"
 
@@ -247,6 +252,9 @@ def nuitka_command(output_dir, jobs, version, cache=True):
         command.append(f"--windows-icon-from-ico={icon}")
     command += [f"--include-package={name}" for name in INCLUDE_PACKAGES]
     command += [f"--include-package-data={name}" for name in INCLUDE_PACKAGE_DATA]
+    command += [
+        f"--include-distribution-metadata={name}" for name in DISTRIBUTION_METADATA
+    ]
     command += [f"--nofollow-import-to={name}" for name in NOFOLLOW]
     bytecode = BYTECODE_MODULES + (
         MACOS_BYTECODE_MODULES if sys.platform == "darwin" else []

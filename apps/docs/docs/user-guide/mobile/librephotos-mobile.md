@@ -285,7 +285,7 @@ in between. On iOS each part is its own background transfer: when iOS suspends
 the app, the part in flight can still finish, and the next part goes out when
 the app runs again. If the proxy refuses even one part as too large (HTTP 413),
 the app stops trying that photo and the Backup tab says so. Raise the proxy's
-limit, for example `client_max_body_size 2m` in nginx, then tap **Retry failed**.
+limit (`client_max_body_size` in nginx), for example to `2m`, then tap **Retry failed**.
 
 ## Sync status and repair {#sync-status-and-repair}
 

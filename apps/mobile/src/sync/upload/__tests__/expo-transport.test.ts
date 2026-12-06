@@ -68,6 +68,7 @@ jest.mock("expo-file-system/legacy", () => ({
   ) => ({
     uploadAsync: () => {
       const bytes = (mockDisk.files.get(uri) ?? new Uint8Array(0)).slice();
+      mockDisk.files.set(`file:///cache/uploads/${uri.split("/").pop() ?? ""}`, bytes);
       const req = { url, uri, bytes, headers: options.headers, parameters: options.parameters };
       mockDisk.sent.push(req);
       progress?.({ totalBytesSent: bytes.length, totalBytesExpectedToSend: bytes.length });
@@ -237,6 +238,18 @@ describe("expo upload transport", () => {
     expect(String(error)).toContain("too large");
     expect(String(error)).not.toContain("<html>");
     expect(mockDisk.sent).toHaveLength(1);
+    expect([...mockDisk.files.keys()]).toEqual([SOURCE]);
+  });
+
+  it("removes the part file and the staged copy a killed run left behind", async () => {
+    const bytes = fileOf(1_500_000);
+    place(bytes);
+    mockDisk.files.set("file:///cache/upload-A_1.part", fileOf(7));
+    mockDisk.files.set("file:///cache/uploads/upload-A_1.part", fileOf(7));
+
+    const result = await transport().uploadFile(input());
+
+    expect(result).toEqual({ uploadId: "u1", md5: md5Of(bytes) });
     expect([...mockDisk.files.keys()]).toEqual([SOURCE]);
   });
 

@@ -59,7 +59,7 @@ import { storeHash } from "@/sync/device/hasher";
 import type { AssetMaterializer } from "@/sync/device/types";
 import type { UploadGate } from "./gate";
 import type { ExcludedAlbumCheck } from "./selection";
-import { HttpError, rawMd5, type UploadResult, type UploadResume, type UploadTransport } from "./transport";
+import { HttpError, rawMd5, uploadIsStale, type UploadResult, type UploadResume, type UploadTransport } from "./transport";
 
 export class UploadAbortedError extends Error {
   constructor() {
@@ -359,7 +359,7 @@ async function processItem(
         signal,
       })
     ).catch(async (err: unknown) => {
-      if (err instanceof HttpError && err.status < 500) await forgetUploadProgress(db, assetId);
+      if (uploadIsStale(err)) await forgetUploadProgress(db, assetId);
       throw err;
     });
 

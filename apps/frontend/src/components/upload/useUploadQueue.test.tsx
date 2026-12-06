@@ -156,6 +156,21 @@ describe("useUploadQueue", () => {
     expect(stubs.invalidate).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the server's message when the library folder cannot be written", async () => {
+    const message = "LibrePhotos may not write to the folder with your photos. Ask your administrator to look at it.";
+    stubs.uploadFinished.mockRejectedValueOnce(
+      new ApiError(503, "/upload/complete/", "API error: 503 Service Unavailable", undefined, message)
+    );
+
+    await act(async () => {
+      latest.start([file("blocked.jpg", 10)]);
+    });
+    await settle();
+
+    expect(latest.items[0]?.status).toBe("error");
+    expect(errorOf(latest.items[0])).toBe(message);
+  });
+
   it("ignores retry for items that did not fail", async () => {
     await act(async () => {
       latest.start([file("ok.jpg", 10)]);

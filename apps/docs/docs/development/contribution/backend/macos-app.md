@@ -66,7 +66,9 @@ bundle. Nothing at run time writes into the bundle either: no process-name hard 
 (`named_executable`), no `.pyc` files (`sys.dont_write_bytecode`), and the prepared-update marker lives
 next to the prepared app. The smoke test checks `codesign --verify --deep --strict` after running.
 
-The build fails when the Nuitka folder contains symbolic links, since the updater refuses links in a zip.
+The updater refuses links in a zip, so the build replaces each symbolic link Nuitka leaves in the folder,
+such as a versioned library alias like `libzstd.1.dylib`, with a copy of its file, and fails on any link
+without a file behind it.
 
 ## Signing and notarization
 

@@ -65,9 +65,10 @@ async function resolveReadableUri(id: string, uri: string): Promise<string> {
 
 function httpError(what: string, status: number, body: string): HttpError {
   const parsed = parseBody(body ?? "");
-  let detail = typeof parsed?.detail === "string" && parsed.detail ? parsed.detail : (body ?? "").trim();
+  const own = typeof parsed?.detail === "string" ? parsed.detail : "";
+  let detail = own || (body ?? "").trim();
   if (detail.length > 300) detail = `${detail.slice(0, 300)}…`;
-  return new HttpError(detail ? `${what} failed: HTTP ${status}: ${detail}` : `${what} failed: HTTP ${status}`, status);
+  return new HttpError(detail ? `${what} failed: HTTP ${status}: ${detail}` : `${what} failed: HTTP ${status}`, status, own);
 }
 
 function nextTick(): Promise<void> {
@@ -119,8 +120,13 @@ class SourceReader {
   }
 }
 
-function partFileFor(assetId: string): File {
-  return new File(Paths.cache, `upload-${assetId.replace(/[^A-Za-z0-9_-]/g, "_")}.part`);
+function partFilesFor(assetId: string): { part: File; staged: File } {
+  const name = `upload-${assetId.replace(/[^A-Za-z0-9_-]/g, "_")}.part`;
+  return { part: new File(Paths.cache, name), staged: new File(Paths.cache, "uploads", name) };
+}
+
+function removeParts(files: { part: File; staged: File }): void {
+  for (const file of [files.part, files.staged]) if (file.exists) file.delete();
 }
 
 function parseBody(body: string): Record<string, unknown> | null {
@@ -230,7 +236,9 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
       const size = source.size;
       const modified = source.modificationTime;
       if (size === 0) throw new Error("the file is empty");
-      const part = partFileFor(input.assetId);
+      const parts = partFilesFor(input.assetId);
+      const { part } = parts;
+      removeParts(parts);
       const reader = new SourceReader(source.open(), input.md5 == null);
       try {
         let uploadId = input.resume?.uploadId ?? "";
@@ -266,7 +274,7 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
         return { uploadId, md5: input.md5 ?? reader.digest() };
       } finally {
         reader.close();
-        if (part.exists) part.delete();
+        removeParts(parts);
       }
     },
 

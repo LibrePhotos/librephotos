@@ -116,6 +116,8 @@ A photo can be hidden and archived at the same time; then it is hidden, and show
 
 Shows only your most recent batch of imports — the photos whose *added* date falls on the same calendar day as the most recently added photo in your library. They appear in a single flat grid under one **"Added on …"** line in the page header; there is no per-day grouping. Older imports are not listed here — use the Timeline to browse your whole library. With a [media filter](#media-filter), the page shows the latest day a matching photo was added, for example the last day you imported videos.
 
+<Since version="1.8.0" /> With a SQLite database the page also opens when more than about 32,000 photos were added on that day, for example after the first scan of a large library. Up to 1.7.0 it showed an error then.
+
 ### Photos Only {#photos-only}
 
 Shows only still photos, filtering out all videos.

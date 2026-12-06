@@ -83,25 +83,36 @@ describe("upload worker with parts", () => {
     expect(transport.uploads).toHaveLength(1);
   });
 
-  it("forgets the stored upload when the server rejects the completion", async () => {
+  it.each([
+    [400, "md5 checksum does not match"],
+    [400, "Upload has already been marked as complete"],
+    [404, "Not found."],
+    [410, "Upload has expired"],
+  ])("forgets the stored upload when the completion answers %i %s", async (status, detail) => {
     await seed(t);
     const transport = new PartTransport();
     transport.parts = [{ uploadId: "u1", offset: 10 }];
-    transport.completeError = new HttpError("complete failed: HTTP 400: md5 checksum does not match", 400);
+    transport.completeError = new HttpError(`complete failed: HTTP ${status}: ${detail}`, status, detail);
 
     await runUploadQueue(t.db, { userId: 1, transport, now: () => 1_000 });
 
     expect(await rowOf(t)).toMatchObject({ state: "failed", upload_id: null, upload_offset: 0 });
   });
 
-  it("keeps the stored upload when the completion fails on the server's side", async () => {
+  it.each([
+    [400, "No scan directory configured"],
+    [403, "Token has expired"],
+    [408, ""],
+    [429, "Request was throttled."],
+    [502, ""],
+  ])("keeps the stored upload when the completion answers %i %s", async (status, detail) => {
     await seed(t);
     const transport = new PartTransport();
     transport.parts = [{ uploadId: "u1", offset: 10 }];
-    transport.completeError = new HttpError("complete failed: HTTP 502", 502);
+    transport.completeError = new HttpError(`complete failed: HTTP ${status}`, status, detail);
 
     await runUploadQueue(t.db, { userId: 1, transport, now: () => 1_000 });
 
-    expect(await rowOf(t)).toMatchObject({ state: "failed", upload_id: "u1", upload_offset: 10 });
+    expect(await rowOf(t)).toMatchObject({ upload_id: "u1", upload_offset: 10 });
   });
 });

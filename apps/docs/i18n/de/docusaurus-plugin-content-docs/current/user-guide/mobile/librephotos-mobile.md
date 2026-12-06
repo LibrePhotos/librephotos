@@ -279,8 +279,8 @@ beginnt die App von vorn, ebenso ein Foto, das sich auf dem Handy dazwischen ge�
 Auf iOS ist jeder Teil eine eigene Übertragung im Hintergrund: Hält iOS die App an, kann der
 laufende Teil noch fertig werden, und der nächste Teil geht hinaus, wenn die App wieder läuft.
 Lehnt der Proxy schon einen Teil als zu groß ab (HTTP 413), versucht die App dieses Foto nicht
-weiter, und der Tab Backup sagt das. Erhöhe die Grenze des Proxys, zum Beispiel
-`client_max_body_size 2m` in nginx, und tippe dann auf **Retry failed**.
+weiter, und der Tab Backup sagt das. Erhöhe die Grenze des Proxys (`client_max_body_size` in nginx),
+zum Beispiel auf `2m`, und tippe dann auf **Retry failed**.
 
 ## Synchronisierungsstatus und Reparatur {#sync-status-and-repair}
 
