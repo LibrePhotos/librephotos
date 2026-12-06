@@ -298,6 +298,25 @@ class ProviderErrorRedirectTest(TestCase):
             any(record.levelno >= logging.ERROR for record in logs.records)
         )
 
+    def test_a_discovery_error_answer_redirects_with_provider_error(self):
+        answer = requests.Response()
+        answer.status_code = 404
+        not_found = requests.HTTPError("404 Client Error: Not Found", response=answer)
+        with (
+            patch.object(
+                LibrePhotosOIDCAdapter,
+                "openid_config",
+                new_callable=PropertyMock,
+                side_effect=not_found,
+            ),
+            self.assertLogs("api.views.sso", "WARNING") as logs,
+        ):
+            resp = self.client.get("/api/accounts/oidc/keycloak/login/")
+
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp["Location"], "/login?sso_error=provider_error")
+        self.assertIn("404 Client Error", "\n".join(logs.output))
+
 
 class SSOConfigViewTest(TestCase):
     """What the login screen is told, and that it can ask without a token."""

@@ -120,7 +120,7 @@ def _database_unreachable(hint: Hint) -> bool:
             error
         ):
             return True
-        error = error.__cause__ or error.__context__
+        error = error.__cause__
     return False
 
 

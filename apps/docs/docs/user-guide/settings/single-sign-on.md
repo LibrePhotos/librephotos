@@ -221,3 +221,7 @@ the login page says "LibrePhotos could not reach your identity provider. Try
 again later, or sign in with your password." The server log has a warning
 starting `SSO provider`. Check that the server reaches the provider's address.
 Up to 1.7.0 the browser showed a server error instead.
+If the provider answers its discovery address with an error instead, for
+example a 404 for a wrong realm in the server URL, the login page shows the
+general provider error and the server log has a warning naming the answer.
+Check the server URL.

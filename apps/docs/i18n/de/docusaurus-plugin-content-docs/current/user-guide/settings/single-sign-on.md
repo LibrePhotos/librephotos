@@ -221,3 +221,7 @@ konnte deinen Identitätsanbieter nicht erreichen. Versuche es später erneut od
 melde dich mit deinem Passwort an.) Das Serverprotokoll zeigt eine Warnung, die mit
 `SSO provider` beginnt. Prüfe, ob der Server die Adresse des Anbieters erreicht.
 Bis 1.7.0 zeigte der Browser stattdessen einen Serverfehler.
+Antwortet der Anbieter auf seine Discovery-Adresse dagegen mit einem Fehler,
+zum Beispiel mit 404 wegen eines falschen Realms in der Server-URL, zeigt die
+Anmeldeseite den allgemeinen Anbieterfehler, und das Serverprotokoll hat eine
+Warnung mit der Antwort. Prüfe die Server-URL.

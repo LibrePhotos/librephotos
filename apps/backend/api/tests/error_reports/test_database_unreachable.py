@@ -66,3 +66,16 @@ class DatabaseUnreachableIsNotAReportTest(TestCase):
 
     def test_a_query_that_fails_is_still_a_report(self) -> None:
         self.assertEqual(self._reports(_failed_query()), 1)
+
+    def test_a_bug_while_handling_the_connect_error_is_still_a_report(self) -> None:
+        error = _unreachable_database()
+        bug = AttributeError("no attribute 'lease'")
+        try:
+            try:
+                raise error
+            except OperationalError:
+                raise bug
+        except AttributeError:
+            pass
+        self.assertIs(bug.__context__, error)
+        self.assertEqual(self._reports(bug), 1)
