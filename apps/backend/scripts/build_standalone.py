@@ -139,6 +139,7 @@ MACOS_BYTECODE_MODULES = [
     "CoreFoundation",
     "LocalAuthentication",
     "Security",
+    "WebKit",
     "objc",
     "PyObjCTools",
 ]
@@ -374,9 +375,10 @@ START_HERE_TEXT = f"""\
 LibrePhotos for Windows
 
 Starting
-  Double-click librephotos.exe. No window opens: LibrePhotos runs in the
-  background with an icon in the notification area (bottom right, maybe
-  behind the ^ arrow) and opens http://localhost:8000/ in your browser.
+  Double-click librephotos.exe. LibrePhotos runs in the background with an
+  icon in the notification area (bottom right, maybe behind the ^ arrow)
+  and opens in a window of its own (an app window of Microsoft Edge, Chrome
+  or Brave; a tab of your browser if none of them is installed).
   On the first start, create the admin account on the setup screen, then
   set the scan directory of your user to the folder with your photos and
   start a scan. The machine learning models are downloaded on the first
