@@ -116,6 +116,8 @@ Ein Foto kann gleichzeitig ausgeblendet und archiviert sein. Dann gilt es als au
 
 Zeigt nur deinen letzten Import: die Fotos, deren Datum *hinzugefügt* auf denselben Kalendertag fällt wie das zuletzt hinzugefügte Foto in deiner Bibliothek. Sie erscheinen in einem einzigen flachen Raster unter der Zeile **„Hinzugefügt am …“** im Seitenkopf. Es gibt keine Gruppierung nach Tagen. Ältere Importe sind hier nicht aufgelistet. Um deine ganze Bibliothek durchzublättern, nutze die Zeitleiste. Mit einem [Medienfilter](#media-filter) zeigt die Seite den letzten Tag, an dem ein passendes Foto hinzugefügt wurde, zum Beispiel den letzten Tag, an dem du Videos importiert hast.
 
+<Since version="1.8.0" /> Mit einer SQLite-Datenbank öffnet sich die Seite auch, wenn an diesem Tag mehr als etwa 32.000 Fotos hinzugefügt wurden, zum Beispiel nach dem ersten Scan einer großen Bibliothek. Bis 1.7.0 zeigte sie dann einen Fehler.
+
 ### Nur Fotos {#photos-only}
 
 Zeigt nur Standbilder. Alle Videos werden herausgefiltert.
