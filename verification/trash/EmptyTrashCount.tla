@@ -21,8 +21,20 @@
    Purge(p)         this tab deletes p permanently
                     (usePurgeDeletedPhotosMutation); onSuccess invalidates
                     photoGridKeys.trashCount (RefreshOnPurge).
+   Resolve(p)       this tab resolves a duplicate group and trashes the
+                    other copy p (useResolveDuplicateMutation); onSuccess
+                    invalidates photoGridKeys.trashCount
+                    (RefreshOnDuplicates).
+   Revert(p)        this tab reverts a resolved group and restores p from
+                    the trash (useRevertDuplicateMutation); onSuccess
+                    invalidates photoGridKeys.trashCount
+                    (RefreshOnDuplicates).
    Elsewhere(p)     another tab or device trashes or restores p; this tab
                     learns it at the next Invalidate.
+   Refused          a Delete permanently of this tab answers 409
+                    selection_changed after a change elsewhere: the tab now
+                    knows its trash moved, and onError invalidates
+                    photoGridKeys.trashCount (RefreshOnRefusal).
    FileGone(p)      p's File row goes (a rescan, a missing drive).
    Open             the dialog shows "n photos" from the cached count;
                     the button only shows with a count above 0.
@@ -30,7 +42,8 @@
    JobEnd           useFollowEmptyTrashJob: invalidatePhotoLists. *)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Photos, UseListed, RefreshOnToggle, RefreshOnPurge
+CONSTANTS Photos, UseListed, RefreshOnToggle, RefreshOnPurge,
+          RefreshOnDuplicates, RefreshOnRefusal
 
 VARIABLES trash, fileless, removed, cnt, answer, fetch, stale, external,
           phase, n, dirty, deleted
@@ -75,6 +88,24 @@ Purge(p) ==
   /\ Refetch(RefreshOnPurge)
   /\ UNCHANGED <<fileless, cnt, answer, external, phase, n, dirty, deleted>>
 
+Resolve(p) ==
+  /\ phase = "idle" /\ p \notin removed /\ p \notin trash
+  /\ trash' = trash \cup {p}
+  /\ Refetch(RefreshOnDuplicates)
+  /\ UNCHANGED <<fileless, removed, cnt, answer, external, phase, n, dirty, deleted>>
+
+Revert(p) ==
+  /\ phase = "idle" /\ p \in trash
+  /\ trash' = trash \ {p}
+  /\ Refetch(RefreshOnDuplicates)
+  /\ UNCHANGED <<fileless, removed, cnt, answer, external, phase, n, dirty, deleted>>
+
+Refused ==
+  /\ phase = "idle" /\ external
+  /\ external' = FALSE
+  /\ Refetch(RefreshOnRefusal)
+  /\ UNCHANGED <<trash, fileless, removed, cnt, answer, phase, n, dirty, deleted>>
+
 Elsewhere(p) ==
   /\ p \notin removed
   /\ trash' = IF p \in trash THEN trash \ {p} ELSE trash \cup {p}
@@ -106,8 +137,9 @@ JobEnd ==
   /\ UNCHANGED <<trash, fileless, removed, cnt, answer, external, n, deleted>>
 
 Next ==
-  \/ Invalidate \/ Read \/ Land \/ Open \/ Run \/ JobEnd
-  \/ \E p \in Photos : Toggle(p) \/ Purge(p) \/ Elsewhere(p) \/ FileGone(p)
+  \/ Invalidate \/ Read \/ Land \/ Open \/ Run \/ JobEnd \/ Refused
+  \/ \E p \in Photos : Toggle(p) \/ Purge(p) \/ Resolve(p) \/ Revert(p)
+                       \/ Elsewhere(p) \/ FileGone(p)
 
 Spec == Init /\ [][Next]_vars
 

@@ -3659,6 +3659,24 @@
       "mutation": "A trash or restore in this tab without refreshing the trash count (a count key under the day lists the toggle patches in place)"
     },
     {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoDuplicateRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "Resolving or reverting a duplicate group without refreshing the trash count: the button keeps the count from before the other copies moved"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoRefusalRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "A Delete permanently refused with selection_changed without refreshing the trash count: the tab knows the trash moved but the button keeps the old count"
+    },
+    {
       "spec": "trash/DerivedFiles.tla",
       "config": "trash/DerivedFiles.cfg",
       "expect": "ok"
