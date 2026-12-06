@@ -3,17 +3,22 @@ pub mod cache;
 pub mod commands;
 pub mod decode;
 pub mod diskcache;
+pub mod filelock;
+pub mod folder_access;
 pub mod formats;
 pub mod heif;
 pub mod info;
 pub mod jpegmeta;
 pub mod listing;
 pub mod localdb;
+pub mod opened;
 pub mod ops;
 pub mod orient;
+pub mod packaged;
 pub mod pipeline;
 pub mod pixels;
 pub mod platform;
+pub mod pngmeta;
 pub mod protocol;
 pub mod request;
 pub mod server;
@@ -25,7 +30,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use serde::Serialize;
-use tauri::{Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 
 use crate::pipeline::{Pipeline, Priority};
 use crate::request::{Kind, THUMB_EDGE};
@@ -46,8 +51,8 @@ fn arg_path() -> Option<String> {
 }
 
 #[tauri::command]
-fn initial_path() -> Option<String> {
-    arg_path()
+fn initial_path(launch: State<'_, opened::Launch>) -> Option<String> {
+    launch.claim(arg_path())
 }
 
 type Listing = Result<listing::FolderListing, String>;
@@ -153,6 +158,11 @@ async fn clear_cache(pipeline: State<'_, Arc<Pipeline>>) -> Result<u64, String> 
 }
 
 #[tauri::command]
+async fn remember_folder(app: AppHandle, path: String) -> Result<bool, String> {
+    blocking(move || app.state::<folder_access::FolderAccess>().remember(&path)).await
+}
+
+#[tauri::command]
 async fn open_default_apps_settings() -> Result<(), String> {
     blocking(ops::open_default_apps_settings).await
 }
@@ -213,9 +223,88 @@ mod tests {
     }
 }
 
+fn context() -> tauri::Context {
+    let mut context = tauri::generate_context!();
+    if let Some(root) = appdirs::override_dir().filter(|d| d.is_absolute()) {
+        context.config_mut().app.app_directories_override =
+            Some(tauri::utils::config::AppDirectoriesOverride::Root(root));
+    }
+    context
+}
+
 #[derive(Clone, Serialize)]
 struct OpenPayload {
     path: String,
+}
+
+fn focus_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+fn show_open(app: &AppHandle, path: String) {
+    let _ = app.emit("viewer://open", OpenPayload { path });
+    focus_main(app);
+}
+
+#[cfg(target_os = "macos")]
+fn deliver_open(app: &AppHandle, path: String) {
+    match app.state::<opened::Launch>().offer(path) {
+        opened::Offer::Held(path) => start_listing(path),
+        opened::Offer::Deliver(path) => show_open(app, path),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn on_run_event(app: &AppHandle, event: RunEvent) {
+    if let RunEvent::Opened { urls } = event
+        && let Some(path) = urls.iter().find_map(|u| u.to_file_path().ok())
+    {
+        deliver_open(app, path.to_string_lossy().into_owned());
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn on_run_event(app: &AppHandle, event: RunEvent) {
+    let _ = (app, event);
+}
+
+#[cfg(not(target_os = "macos"))]
+fn with_single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    if std::env::var_os("LPVIEW_MULTI_INSTANCE").is_some() {
+        return builder;
+    }
+    builder.plugin(tauri_plugin_single_instance::init(
+        |app, argv, _cwd| match argv.iter().skip(1).find(|a| !a.starts_with('-')) {
+            Some(path) => show_open(app, path.clone()),
+            None => focus_main(app),
+        },
+    ))
+}
+
+#[cfg(target_os = "macos")]
+fn with_single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    builder
+}
+
+fn restore_folder_access() -> folder_access::FolderAccess {
+    let (access, restored) = folder_access::open(appdirs::data_dir());
+    if !restored.unavailable.is_empty() {
+        eprintln!(
+            "folders not accessible now, tried again at the next start: {:?}",
+            restored.unavailable
+        );
+    }
+    if !restored.forgotten.is_empty() {
+        eprintln!(
+            "folders forgotten after {} failed starts over 30 days: {:?}",
+            folder_access::MAX_FAILED_STARTS,
+            restored.forgotten
+        );
+    }
+    access
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -232,31 +321,22 @@ pub fn run() {
     let for_protocol = pipeline.clone();
     let tiles = TileService::new(tiles::disk::default_root(), tiles::disk::DEFAULT_CAP_BYTES);
     let tile_handler = tiles.clone();
-    let local_db = commands::open_local_db();
     let watchers = commands::open_watchers();
-    let server = commands::open_server();
-    let for_remote = server.clone();
-    let mut builder = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .manage(tiles)
-        .manage(local_db)
         .manage(watchers)
-        .manage(server);
-    if std::env::var_os("LPVIEW_MULTI_INSTANCE").is_none() {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            if let Some(path) = argv.iter().skip(1).find(|a| !a.starts_with('-')) {
-                let _ = app.emit("viewer://open", OpenPayload { path: path.clone() });
-            }
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
-        }));
-    }
-    builder
+        .manage(opened::Launch::default());
+    with_single_instance(builder)
         .plugin(tauri_plugin_dialog::init())
         .manage(pipeline)
         .setup(|app| {
             let _ = commands::APP.set(app.handle().clone());
+            if let Some(outcome) = appdirs::import_installer_data() {
+                eprintln!("installer build data: {outcome:?}");
+            }
+            app.manage(restore_folder_access());
+            app.manage(commands::open_local_db());
+            app.manage(commands::open_server());
             if let Some(win) = app.get_webview_window("main")
                 && let (Ok(size), Ok(scale)) = (win.inner_size(), win.scale_factor())
             {
@@ -268,10 +348,15 @@ pub fn run() {
             }
             Ok(())
         })
-        .register_asynchronous_uri_scheme_protocol("lpview", move |_ctx, request, responder| {
+        .register_asynchronous_uri_scheme_protocol("lpview", move |ctx, request, responder| {
             if request.uri().path() == "/remote" {
                 let query = request.uri().query();
-                commands::handle_remote(for_remote.clone(), query, move |r| responder.respond(r));
+                let server = ctx
+                    .app_handle()
+                    .state::<Arc<server::Server>>()
+                    .inner()
+                    .clone();
+                commands::handle_remote(server, query, move |r| responder.respond(r));
             } else if tiles::is_tile_url(request.uri().path()) {
                 let query = request.uri().query();
                 tiles::handle(&tile_handler, query, move |r| responder.respond(r));
@@ -292,6 +377,7 @@ pub fn run() {
             prewarm_thumbs,
             clear_cache,
             open_default_apps_settings,
+            remember_folder,
             tile_info,
             tile_release,
             commands::server_status,
@@ -314,6 +400,7 @@ pub fn run() {
             commands::fs_stat,
             commands::fs_md5
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running the viewer");
+        .build(context())
+        .expect("error while building the viewer")
+        .run(on_run_event);
 }

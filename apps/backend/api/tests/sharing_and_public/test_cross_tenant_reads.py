@@ -43,6 +43,7 @@ from api.tests.utils import (
     create_test_duplicate,
     create_test_face,
     create_test_job,
+    create_test_library_share,
     create_test_person,
     create_test_person_group,
     create_test_photo,
@@ -148,6 +149,7 @@ class CrossTenantReadTest(TestCase):
             "VictimPlaceTitle",
             # v_photo2's position as the Places map sends it
             "41.1,-8.6",
+            f'"day":"{self.year_ago.date().isoformat()}"',
             f'"ids":[{self.v_place.pk}]',
             str(self.v_stack.pk),
             str(self.v_dup.pk),
@@ -225,10 +227,12 @@ class CrossTenantReadTest(TestCase):
             (f"/api/photos/shared/tome/people/photos/?person={v.v_person.pk}", None),
             ("/api/photos/nolocation/", v.v_photo.image_hash),
             ("/api/search/metadata-values/?field=camera", "VictimCameraModel"),
+            ("/api/camera-stats/", "VictimCameraModel"),
             (
                 f"/api/photos/searchlist/?person={v.v_person.pk}",
                 v.v_photo.image_hash,
             ),
+            (f"/api/photos/searchlist/?similar_to={v.v_photo.pk}", None),
             (
                 "/api/photos/located-nearby-in-time/?"
                 + urlencode(
@@ -275,6 +279,7 @@ class CrossTenantReadTest(TestCase):
             (f"/api/jobs/{v.v_job.pk}/", v.v_job.job_id),
             (f"/api/photos/download?job_id={v.v_job.job_id}", None),
             ("/api/memories/?fallback=true&window=30", v.v_photo.image_hash),
+            ("/api/photo-day-counts/", f'"day":"{v.year_ago.date().isoformat()}"'),
             ("/api/sync/photos/", str(v.v_photo.pk)),
             ("/api/sync/persons/", "VictimFriendName"),
             ("/api/sync/albums/user/", "VictimTripTitle"),
@@ -298,6 +303,29 @@ class CrossTenantReadTest(TestCase):
                     m for m in self.victim_markers if m in body and m not in url
                 )
                 self.assertEqual(leaked, [], f"{response.status_code}: {body[:300]}")
+
+    def search_by_meaning_for_attacker(self):
+        perfect = [(photo.image_hash, 1.0) for photo in self.v_photos]
+        client = self.client_for(self.attacker)
+        with (
+            patch(
+                "api.search.ranked.calculate_query_embeddings",
+                return_value=([0.1] * 512, 1.0),
+            ),
+            patch(
+                "api.search.ranked.search_ranked_embedding", return_value=perfect
+            ) as ranked,
+        ):
+            response = client.get("/api/photos/searchlist/", {"search": "anything"})
+        self.assertEqual(response.status_code, 200)
+        searched = {call.args[0] for call in ranked.call_args_list}
+        return response.content.decode(), searched
+
+    def test_a_search_by_meaning_finds_only_shared_photos(self):
+        body, searched = self.search_by_meaning_for_attacker()
+        leaked = sorted(m for m in self.victim_markers if m in body)
+        self.assertEqual(leaked, [], body[:300])
+        self.assertEqual(searched, {self.attacker.id})
 
     def test_another_users_day_is_empty_and_their_cursor_a_400(self):
         """A day id is a date anyone can name: its pages hold the requester's
@@ -434,6 +462,40 @@ class SharedReadTest(TestCase):
                 self.assertIn(marker, body)
                 status, body = self.get(self.stranger, url)
                 self.assertNotIn(marker, body)
+
+    def test_a_shared_album_card_never_carries_a_cover_the_album_hides(self):
+        hidden = create_test_photo(owner=self.sharer, hidden=True)
+        self.album.photos.add(hidden)
+        type(self.album).objects.filter(pk=self.album.pk).update(cover_photo=hidden)
+
+        for user in (self.recipient, self.sharer):
+            for url in ("/api/albums/user/shared/tome/", "/api/albums/user/list/"):
+                with self.subTest(user=user.pk, url=url):
+                    _, body = self.get(user, url)
+                    self.assertNotIn(hidden.image_hash, body)
+
+    def test_a_library_page_reaches_only_a_current_recipient(self):
+        taken = timezone.now() - datetime.timedelta(days=30)
+        photo = create_test_photo(
+            owner=self.sharer, exif_timestamp=taken, search_location="LibraryTown"
+        )
+        share = create_test_library_share(owner=self.sharer, recipient=self.recipient)
+        url = (
+            f"/api/days/{day_id(timezone.localtime(taken).date())}/photos/"
+            f"?library={self.sharer.pk}"
+        )
+
+        status, body = self.get(self.recipient, url)
+        self.assertEqual(status, 200, body[:300])
+        self.assertIn(str(photo.pk), body)
+        self.assertNotIn("LibraryTown", body)
+        status, body = self.get(self.stranger, url)
+        self.assertEqual(status, 404, body[:300])
+        self.assertNotIn(str(photo.pk), body)
+        share.delete()
+        status, body = self.get(self.recipient, url)
+        self.assertEqual(status, 404, body[:300])
+        self.assertNotIn(str(photo.pk), body)
 
     def test_the_recipients_counts_include_the_shares(self):
         _, body = self.get(self.recipient, "/api/sync/counts/")

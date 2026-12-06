@@ -19,6 +19,7 @@
 import { ApiError } from "@librephotos/api-client";
 import {
   clearEntity,
+  sweepUnseen,
   getSyncState,
   SYNC_ENTITIES,
   upsertSyncState,
@@ -223,9 +224,11 @@ export async function pullEntityStep(
   // Seed (cursorless) first page carries the determinate total.
   if (cursor == null && page.total != null) total = page.total;
 
+  throwIfAborted(opts.signal);
   const res = await page.apply(db, now);
   const applied = base + res.applied;
   const done = page.next_cursor == null;
+  if (done) await sweepUnseen(db, entity);
 
   await upsertSyncState(db, entity, {
     status: done ? "done" : "running",

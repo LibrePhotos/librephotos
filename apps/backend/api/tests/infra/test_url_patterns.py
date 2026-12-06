@@ -180,6 +180,7 @@ CLIENT_PATHS = {
     "/api/auth/token/obtain/": "librephotos.urls.CustomTokenObtainPairView",
     "/api/auth/token/refresh/": "librephotos.urls.CustomTokenRefreshView",
     "/api/autoalbumgen/": "api.views.album_auto.AutoAlbumGenerateView",
+    "/api/camera-stats/": "api.views.dataviz.CameraStatsView",
     "/api/clusterfaces": "api.views.dataviz.ClusterFaceView",
     "/api/days/": "api.views.days.DayViewSet get=list",
     "/api/days/20240501/layout/": "api.views.days.DayViewSet get=layout",
@@ -201,6 +202,7 @@ CLIENT_PATHS = {
     "/api/faces/": "api.views.faces.FaceListView get=list",
     "/api/faces/incomplete/": "api.views.faces.FaceIncompleteListViewSet get=list",
     "/api/firsttimesetup/": "api.views.user.IsFirstTimeSetupView",
+    "/api/firsttimesetup/step/": "api.views.user.SetupStepView",
     "/api/folders/subfolders/": "api.views.album_folder.FolderNavigationViewSet get=subfolders",
     "/api/fullscanphotos/": "api.views.scan_triggers.FullScanPhotosView",
     "/api/generate-captions/": "api.views.scan_triggers.GenerateCaptionsView",
@@ -215,6 +217,7 @@ CLIENT_PATHS = {
     "/api/library/processing-status/": (
         "api.views.processing_status.ProcessingStatusView"
     ),
+    "/api/library/preparation/": "api.views.processing_status.LibraryPreparationView",
     "/api/library/processing-status/run/": (
         "api.views.processing_status.RunProcessingStageView"
     ),
@@ -230,6 +233,7 @@ CLIENT_PATHS = {
     "/api/nextcloud/scanphotos/": "nextcloud.views.ScanPhotosView",
     "/api/persons/": "api.views.albums.PersonViewSet get=list",
     "/api/persons/1/": "api.views.albums.PersonViewSet delete=destroy,get=retrieve,patch=partial_update",
+    "/api/photo-day-counts/": "api.views.dataviz.PhotoDayCountsView",
     "/api/photo/share": "api.views.public_photos.SetPhotoShare",
     "/api/photo/share/list": "api.views.public_photos.PhotoShareList",
     "/api/photomonthcounts/": "api.views.dataviz.PhotoMonthCountsView",
@@ -273,6 +277,7 @@ CLIENT_PATHS = {
     "/api/photosedit/location/": "api.views.photo_locations.SetPhotosLocationView",
     "/api/photosedit/makepublic/": "api.views.photos.SetPhotosPublic",
     "/api/photosedit/rating/": "api.views.photos.SetPhotosRating",
+    "/api/photosedit/restore-ratings/": "api.views.photos.RestorePhotoRatings",
     "/api/photosedit/rotate/": "api.views.photos.RotatePhotoView",
     "/api/photosedit/savecaption/": "api.views.photos.SavePhotoCaption",
     "/api/photosedit/setdeleted/": "api.views.photos.SetPhotosDeleted",
@@ -304,6 +309,7 @@ CLIENT_PATHS = {
     "/api/stacks/merge/": "api.views.stacks.MergeStacksView",
     "/api/stacks/stats/": "api.views.stacks.PhotoStackStatsView",
     "/api/stats/": "api.views.dataviz.StatsView",
+    "/api/photo-drive/": "api.views.photo_drive.PhotoDriveView",
     "/api/storagestats/": "api.views.server_info.StorageStatsView",
     "/api/sync/counts/": "api.views.sync.SyncCountsView",
     "/api/tags/": "api.views.tags.TagViewSet get=list,post=create",

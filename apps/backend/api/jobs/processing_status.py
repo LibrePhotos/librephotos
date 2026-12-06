@@ -55,6 +55,7 @@ from api.photos.library_files import rescan_targets
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import (
     captioning_model_prerequisites,
+    download_missing_models,
     missing_models_prerequisites,
 )
 from api.search.embedding_jobs import (
@@ -104,7 +105,7 @@ def _start_thumbnails(user: User) -> Response:
             "None of the photos without a thumbnail has a file in your library.",
             code="no_files_to_scan",
         )
-    return start_job(
+    response = start_job(
         user,
         J.JOB_SCAN_PHOTOS,
         scan_photos,
@@ -113,8 +114,9 @@ def _start_thumbnails(user: User) -> Response:
         scan_files=targets.paths,
         force_files=True,
         description="making the missing thumbnails",
-        prerequisites=missing_models_prerequisites(user),
     )
+    download_missing_models(user)
+    return response
 
 
 def _start_things(user: User) -> Response:

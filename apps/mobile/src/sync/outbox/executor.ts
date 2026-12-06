@@ -5,9 +5,10 @@
  * is never pulled into the Node test project — the pure `drainOutbox` core in
  * ./replay is what the unit tests exercise.
  */
-import { endpoints } from "@librephotos/api-client";
+import { endpoints, serverAnswers } from "@librephotos/api-client";
 import type { AppDatabase } from "@librephotos/local-db";
 import { apiClient } from "@/lib/apiClient";
+import { runClient } from "@/lib/requests";
 import { useToastStore } from "@/stores/toasts";
 import { drainOutbox, type DrainOptions, type OutboxExecutor, type OutboxReplayResult } from "./replay";
 
@@ -32,7 +33,7 @@ export function createApiOutboxExecutor(client = apiClient): OutboxExecutor {
       await endpoints.savePhotoCaption(client, p.imageHash, p.caption);
     },
     albumAdd: async (p) => {
-      await endpoints.addPhotosToUserAlbum(client, p.albumId, p.title, p.photoIds);
+      await endpoints.addPhotosToUserAlbumById(client, p.albumId, p.photoIds);
     },
     albumRemove: async (p) => {
       await endpoints.removePhotosFromUserAlbum(client, p.albumId, p.imageHashes);
@@ -53,10 +54,9 @@ export function createApiOutboxExecutor(client = apiClient): OutboxExecutor {
     personRename: async (p) => {
       await endpoints.renamePerson(client, p.personId, p.name);
     },
+    serverAnswers: () => serverAnswers(client),
   };
 }
-
-let executor: OutboxExecutor | null = null;
 
 /**
  * The `outbox_replay` job's body — drain a bounded slice of the outbox through
@@ -67,8 +67,7 @@ export async function replayOutbox(
   db: AppDatabase,
   opts: Pick<DrainOptions, "signal" | "log" | "maxRows"> = {}
 ): Promise<OutboxReplayResult> {
-  executor ??= createApiOutboxExecutor();
-  return drainOutbox(db, executor, {
+  return drainOutbox(db, createApiOutboxExecutor(runClient(apiClient, opts.signal)), {
     ...opts,
     onToast: (t) => useToastStore.getState().push({ level: t.level, message: t.message }),
   });

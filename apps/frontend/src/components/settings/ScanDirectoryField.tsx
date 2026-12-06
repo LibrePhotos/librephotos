@@ -20,8 +20,8 @@ export function ScanDirectoryField({ path }: Props): React.JSX.Element {
   return (
     <Tooltip label={path} disabled={!path} multiline maw={480} openDelay={400} position="top-start">
       <TextInput
-        label={t("settings.scandirectory")}
-        description={t("settings.scandirectoryreadonly")}
+        label={t("directorypicker.photofolder")}
+        description={t("usersettings.account.changeinsettings")}
         // Filled, so it does not pass for one of the editable fields around it.
         variant="filled"
         readOnly
@@ -33,7 +33,7 @@ export function ScanDirectoryField({ path }: Props): React.JSX.Element {
               {({ copied, copy }) => (
                 <ActionIcon
                   variant="subtle"
-                  color={copied ? "teal" : "gray"}
+                  color={copied ? "green" : "gray"}
                   aria-label={copied ? t("settings.scandirectorycopied") : t("settings.copyscandirectory")}
                   onClick={copy}
                 >

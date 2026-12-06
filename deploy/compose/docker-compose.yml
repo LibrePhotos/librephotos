@@ -73,6 +73,7 @@ services:
       - MAP_API_PROVIDER=${mapApiProvider:-exiftool}
       - WEB_CONCURRENCY=${gunniWorkers:-1}
       - WORKER_CONCURRENCY=${workerConcurrency:-}
+      - FACE_SIDECAR_REPLICAS=${faceSidecarReplicas:-}
       - BASE_LOGS=${baseLogs:-/logs}
       - LOG_LEVEL=${logLevel:-INFO}
       - SKIP_PATTERNS=${skipPatterns:-}
@@ -104,6 +105,11 @@ services:
       - VIDEO_PREVIEW_SECONDS=${videoPreviewSeconds:-5}
       - VIDEO_PREVIEW_CRF=${videoPreviewCrf:-20}
       - STUCK_JOB_HOURS=${stuckJobHours:-24}
+      - AUTH_THROTTLE_RATE=${authThrottleRate:-10/minute}
+      - TOKEN_REFRESH_THROTTLE_RATE=${tokenRefreshThrottleRate:-60/minute}
+      - CURRENT_PASSWORD_THROTTLE_RATE=${currentPasswordThrottleRate:-10/hour}
+      - CURRENT_PASSWORD_ACCOUNT_THROTTLE_RATE=${currentPasswordAccountThrottleRate:-30/hour}
+      - PUBLIC_GALLERY_THROTTLE_RATE=${publicGalleryThrottleRate:-300/minute}
       - UPDATE_CHECK=${updateCheck:-true}
       - SENTRY_DSN=${sentryDsn:-}
       - DEBUG=0

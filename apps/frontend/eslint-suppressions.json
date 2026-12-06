@@ -1,9 +1,4 @@
 {
-  "src/App.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
   "src/api_client/albums/hooks/useDeleteAllAutoAlbumsMutation.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 2
@@ -96,7 +91,7 @@
   },
   "src/api_client/auth/hooks/useLoginMutation.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     }
   },
   "src/api_client/auth/hooks/useSignUpMutation.ts": {
@@ -205,9 +200,6 @@
     }
   },
   "src/api_client/photos/hooks/usePhotoShareMutation.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "ban/query-client-singleton": {
       "count": 1
     }
@@ -222,7 +214,7 @@
   },
   "src/api_client/photos/hooks/useRotatePhotosMutation.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 4
+      "count": 1
     },
     "ban/query-client-singleton": {
       "count": 1
@@ -331,11 +323,6 @@
       "count": 1
     }
   },
-  "src/api_client/user/hooks/useManageUpdateUserMutation.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
   "src/api_client/user/hooks/useSaveDefaultTimelineFilterMutation.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -431,9 +418,6 @@
   "src/components/settings/Profile.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
     }
   },
   "src/components/settings/ServerLogsCard.tsx": {
@@ -468,11 +452,6 @@
     }
   },
   "src/index.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/routes/password-reset.confirm.$uid.$token.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }

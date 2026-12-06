@@ -10,16 +10,17 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 
 | Command | Args | Returns |
 |---|---|---|
-| `initial_path` | none | `string \| null`: the file or folder given on the command line (first non-flag argument), or null. Without one the UI starts in the library. |
+| `initial_path` | none | `string \| null`: on macOS the last file Finder opened with the app (an Apple Event) before the UI asked, otherwise the file or folder given on the command line (first non-flag argument), or null. Without one the UI starts in the library. The UI listens for `viewer://open` before it asks, so a file opened in between is never lost. |
 | `list_folder` | `{ path }` (a file or a folder) | `FolderListing` |
 | `image_info` | `{ path }` | `ImageInfo` |
 | `write_metadata` | `{ path, edits: MetadataEdits, target: "sidecar" \| "file" }` | `WriteOutcome`; saves rating, caption, keywords and date taken (see "Edits") |
 | `open_external` | `{ url }` | `null`; opens an `https://` link in the default browser (anything else rejects) |
 | `trash_file` | `{ path }` | `null`; moves the file to the Recycle Bin / Trash |
-| `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode). The UI busts its cache with the new mtime. |
+| `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode; an animated PNG, or one with more than 8 MB of compressed XMP, rejects, "rotated in view only"). The UI busts its cache with the new mtime. |
 | `reveal_in_folder` | `{ path }` | `null`; opens Explorer/Finder/file manager with the file selected |
 | `copy_image` | `{ path }` | `null`; puts the decoded image (orientation applied) on the clipboard |
 | `prewarm_thumbs` | `{ paths }` | `number` queued. Replaces the pre-warm list: Rust makes the `thumb` of each file (in the given order, nearest first) into the disk cache when no other request is waiting, skipping files already cached. `[]` cancels. |
+| `remember_folder` | `{ path }` | `boolean`: in the macOS App Store build (sandboxed) keeps a security-scoped bookmark of a folder the user picked, so the app can read it again after a restart; `false` and nothing stored elsewhere |
 | `clear_cache` | none | `number`: bytes deleted from the disk cache (also cancels pre-warming) |
 | `open_default_apps_settings` | none | `null`; opens Settings > Apps > Default apps at this app's page (`ms-settings:defaultapps?registeredAppUser=LibrePhotos%20Viewer`, or `registeredAppMachine=`, or plain `ms-settings:defaultapps` when the app is not registered). Windows only; rejects with "not supported yet" elsewhere. |
 | `tile_info` | `{ path }` | `TileInfo \| null`: the deep-zoom pyramid of a big picture, or null when it is not tiled (see "Tiles"). Cheap (header only) except for RAW, where it develops the file once. Makes the picture the one whose pyramid is filled in the background. |
@@ -27,8 +28,8 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 
 ```ts
 type FileKind = "image" | "raw" | "video";
-type FileEntry = { path: string; name: string; size: number; modifiedMs: number; kind: FileKind };
-type FolderListing = { folder: string; files: FileEntry[]; index: number }; // index of `path` when it is a file, else 0
+type FileEntry = { path: string; name: string; size: number; modifiedMs: number; sidecarMs: number | null; kind: FileKind };
+type FolderListing = { folder: string; files: FileEntry[]; index: number; limited: boolean }; // index of `path` when it is a file, else 0; limited: the sandbox let the app read only this file, so `files` holds just it
 type TileInfo = { width: number; height: number; tileSize: number; levels: number }; // displayed full size
 type ImageInfo = {
   path: string; name: string; size: number; modifiedMs: number;
@@ -67,7 +68,7 @@ Sort order: natural, case-insensitive by file name (`IMG_2.jpg` before `IMG_10.j
 
 | Event | Payload | When |
 |---|---|---|
-| `viewer://open` | `{ path: string }` | A second launch (double-click in Explorer while running) forwarded its file. The UI switches to it and focuses. |
+| `viewer://open` | `{ path: string }` | A file to show now: on Windows and Linux a second launch (double-click in Explorer while running) forwarded it; on macOS Finder or `open` sent it as an Apple Event to the running app. The UI switches to it and focuses. |
 
 Drag and drop of files onto the window is handled in the UI with `getCurrentWebview().onDragDropEvent`.
 
@@ -79,7 +80,8 @@ URL shape (built by `src/ipc.ts` `imageUrl()`):
 - macOS/Linux: `lpview://localhost/<kind>?path=...&w=...&h=...&v=...[&p=low]`
 
 `p` is a scheduling hint, not part of the picture's identity: no `p` (the stage, its neighbours) is
-served before `p=low` (the filmstrip), which is served before pre-warming. The filmstrip also hands
+served before `p=low` (the filmstrip), which is served before pre-warming. Pre-warming's own lane
+is never reachable from a URL: `p=idle` is read as `p=low`. The filmstrip also hands
 out its loads a few at a time, visible items centre-out first (`src/lib/thumbQueue.ts`), since the
 webview sends all `<img>` requests at once and in DOM order.
 
@@ -171,6 +173,32 @@ UI: `src/edits/`.
 - `target: "sidecar"`: the first existing of `IMG.xmp`, `IMG.XMP`, `IMG.jpg.xmp`, `IMG.jpg.XMP`
   (the server's order), else a new `IMG.jpg.xmp`. A sidecar that does not parse, or has no
   `rdf:RDF`, is refused, never overwritten. Written to a temp file and renamed.
+- Every write into a file (`write_metadata`, `rotate_file`) holds a lock on each file it writes
+  (the picture, its sidecar, or both; `filelock::lock_all`, keyed on the canonical path, so
+  `IMG.CR2` and `IMG.JPG` saving into one `IMG.xmp` take the same lock) for the whole read, edit
+  and write, so two writes of one file run one after the other. A rewrite has a temp file of its
+  own (`<file>.<pid>-<n>.lpview-tmp`), synced before the rename, and is renamed over the file only
+  if the file still has the size and mtime it had when it was read (`filelock::replace_file`);
+  otherwise the call rejects with "the file was changed by another app while it was being saved"
+  and nothing is written. Temp files of this name that another run left behind for 10 minutes or
+  more are removed by the next write of that file. Rotating a JPEG or TIFF that already has an
+  orientation tag is not a rewrite: the tag is patched in place, a few bytes at a fixed offset
+  under the same lock, then synced; the file keeps its size. A JPEG whose XMP packet also has a
+  `tiff:Orientation` digit gets both changed in one `replace_file` instead, so they never disagree.
+- A rewrite keeps the file's permission bits on Unix, and its extended attributes (Finder tags) and
+  ACL on macOS; they are copied to the temp file before the data is written, and a failure to copy
+  them does not fail the save. On Windows a rewrite drops alternate data streams and ACL entries
+  set on the file itself.
+- After every write (`replace_file`, `rotate_file`), when the file's mtime in milliseconds is not
+  newer than the one that was read (FAT32 keeps 2 s steps, HFS+ 1 s), it is set to that mtime plus
+  2 s, or to the current time when that is later (`filelock::move_mtime_past`), so `rotate_file`
+  and `write_metadata` always answer a new `modifiedMs` and no mtime-keyed cache serves the
+  picture from before.
+- Rotating a PNG keeps its colour (`iCCP`, `sRGB`, `gAMA`, `cHRM`, `cICP`, `mDCV`, `cLLI`), `eXIf`
+  and text (`tEXt`, `zTXt`, `iTXt`) chunks; an EXIF orientation is applied to the pixels before
+  the rotation and then reset to 1, in `eXIf` and in the XMP orientation of the TIFF namespace, and `pHYs` is
+  swapped only when the stored axes swap. An animated PNG (`acTL`) is not rotated on disk.
+  `trash_file` takes the file's lock as well.
 - `target: "file"`: JPEG only (others reject with a message naming the format): the APP1 XMP
   segment is updated or inserted after APP0/EXIF, the rest of the file copied unchanged (at most
   64 KB of XMP). An existing sidecar is updated as well, since readers prefer it.
@@ -179,12 +207,34 @@ UI: `src/edits/`.
   goes to `local_asset` (`setLocalAssetEdits`; a loose file gets a row first) so search and the
   library follow it, and the info cache is dropped (`forgetInfo`).
 - Server: when signed in, each edited field is queued in `outbox` (kind `desktop_photo_edit`,
-  payload `{ md5, userId, field, value }`, keyed by md5 + field so the newest edit replaces a
-  waiting one). The replay (`src/edits/serverSync.ts`; at start, after a sign-in, every 30 s and
-  after each edit) asks `uploadExists` first (not on the server: done), then `setPhotoRating`,
+  payload `{ server, md5s, userId, field, value }`, keyed by server + first md5 + user id + field
+  so the newest edit replaces a waiting one; a keyword edit is `{ add, remove }` against the
+  keywords shown when it was made and gets a key of its own, so two keyword edits never replace
+  each other; keywords are compared ignoring case, so changing only a keyword's case is not sent).
+  `md5s` are the MD5s the server may know the picture by: the ones the file had before each save
+  into the file (`app_meta` `server_md5s:<asset id>`, the last 8, recorded signed in or not; rows of
+  assets that are gone are removed at start) and its current one. The replay
+  (`src/edits/serverSync.ts`; at start, after a sign-in, every 30 s and after each edit) claims
+  only the signed-in account's entries (`claimOutboxEntry` with the scope `{ server, userId }`),
+  asks `uploadExists` for each MD5 in turn (none known: done), then `setPhotoRating`,
   `savePhotoCaption`, `setPhotoTimestamp`, or `fetchPhotoTags` + `createTag` / `addPhotosToTag` /
-  `removePhotosFromTag`. Network errors, 5xx, 408, 429 and 401 back off (15 s x 2^attempts, 8
-  attempts); other 4xx and contract errors are kept as `rejected` (Settings: "Try again").
+  `removePhotosFromTag` for the keywords added and removed. Each send uses its own client
+  (`clientFor`, wrapped in `forUser`): its base URL, its access token and the fetch that hands the
+  request to Rust all check that the session is still the entry's server and user, and the token
+  must belong to that user; if not (`AccountChanged`) the entry goes back in line for that
+  account. It never refreshes tokens itself. Network errors, 401, 408, 429, 502, 503, 504, 520 to
+  524 and 530 back off (15 s doubling up to 16 min, counted in `outbox.retries`) without counting
+  an attempt; other errors, a 500 among them, count and stop after 8 ("failed on the server again
+  and again"). An answer that is not LibrePhotos' own (a 4xx without the API's error list, a 200
+  with a page) counts only when the server answers `/api/imagetag/` right after it. Other 4xx and
+  contract errors are kept as `rejected`. Settings offers "Try again" and
+  "Discard" for those. An entry an older version queued without a server is adopted once, at the
+  first moment a session is live (`adoptLegacyEdits`, marker `app_meta`
+  `desktop_edit_outbox_adopted`): it gets the live account's server only if the live account is
+  `folder_account`, the entry has its user id and was queued at or after `folder_account`'s
+  `updated_at` (the last account switch). A keyword list becomes keywords to add, so keywords
+  removed in that edit are not removed on the server. Any other old entry is parked (`rejected`
+  with `LEGACY_EDIT_ERROR`), never sent, until discarded.
 - Server-only sections (people, albums, Add to album) use `fetchPhotoDetails`, `fetchPhotoAlbums`,
   `fetchUserAlbumsList`, `addPhotosToUserAlbum`, `createUserAlbum`; `favorite_min_rating` comes
   from `fetchUserSelfDetails` at sign-in (`app_meta`, then `refreshFavorites`).
@@ -228,13 +278,30 @@ type LibraryFile = FileEntry & {
   walk runs. Removing one: `fs_unwatch`, `removeFolderRoot` (files with a live upload stay as loose
   files).
 - At start every root is watched and walked again; each batch is diffed against `knownFolderFiles`
-  by size and mtime, so only new and changed files are written and vanished ones removed
-  (`removeLocalPaths`). A root that cannot be read (unplugged drive) keeps its rows.
-- `fs://changed`: `removed` -> `removeLocalPaths` (a path and everything below it), `renamed` ->
-  `renameLocalPaths` (the row, its MD5 and upload state survive; a folder moves its files),
-  `created`/`modified` -> `upsertWalkedFiles` (a changed file loses its hash and metadata).
+  by size, mtime and sidecar time (`sidecar_modified_at`; a changed sidecar only sets `meta_state`
+  back to pending), so only new and changed files are written and vanished ones removed
+  (`removeLocalPaths`). A root that cannot be read (unplugged drive) keeps its rows. On Windows
+  every root is also watched again and walked every 15 minutes (only the folders whose mtime changed
+  since the last walk, all of them on FAT and exFAT volumes; a root still walking skips the cycle),
+  since notify does not report lost events there. On an SMB share that is one listing and one stat
+  per folder over the network each cycle. At the end of a walk the rows are read again in the chain
+  and the rows the walk did not see, and walked files whose rows changed meanwhile, are stat'ed
+  again.
+- `fs://changed`: `renamed` -> `renameLocalPaths` (the row, its MD5 and upload state survive; a
+  folder moves its files; a rename from a path without a row, such as a temp file renamed over a
+  photo by an atomic save or a finished download, keeps the target's row), then every path of the
+  batch is stat'ed again (`fs_stat`) and written from that stat: present -> `upsertWalkedFiles` (a
+  changed file loses its hash and metadata), gone -> `removeLocalPaths` (a path and everything below
+  it); a path that `fs_stat` answers under another case is renamed to that name first. `rescan` ->
+  the root is watched again and walked (after the walk that runs, if one does), with a backoff from
+  30 s to 15 minutes while it keeps happening.
+- Walk batches, the gone-sweep (its paths stat'ed again too), the known rows a walk starts from and
+  the watcher's batches all go through one chain (`inLane` in `indexer.ts`), in order, so a stale
+  batch never overwrites a newer one.
 - Metadata pass: `pendingMetadata` (256, newest mtime first) -> `fs_read_metadata` (4 Rust
-  threads) -> `applyFileMetadata` (unreadable files are `failed` until they change).
+  threads) -> `applyFileMetadata` (unreadable files are `failed` until they change). Both
+  `applyFileMetadata` writes only while the row still has the size, mtime and sidecar time the pass
+  claimed, `setFileHashes` the size and mtime; a file that changed meanwhile stays pending.
 - Hash pass (only while signed in: a server hash is MD5 + user id): `pendingHashes` (32) ->
   `fs_md5`, 4 at a time -> `setFileHashes`; unreadable files are skipped until they change
   (`markHashUnreadable`); then `enqueueBackups`. The account the hashes belong to is kept in
@@ -244,8 +311,9 @@ type LibraryFile = FileEntry & {
   `localTimelineDays`; search is `searchLocalAssets` (every word prefix-matches the file's name and
   extension, kind, folder words, date words, format, camera and lens; see the package's
   "Local search"); the viewer's badge is `localAssetByUri`. They are live queries
-  (`src/db/live.ts`): cached per key, re-read when the change hub flushes a write to their tables,
-  held while the grid scrolls.
+  (`src/db/live.ts`): cached per key (the answer of the read started last), re-read when the change
+  hub flushes a write to their tables, held while the grid scrolls. Once the `db://changed` listener
+  is registered, every live query reads once more, so a write made before that is not missed.
 - Pre-warming: the UI hands the visible list to `prewarm_thumbs` when idle, so library thumbs come
   from the disk cache.
 
@@ -307,15 +375,15 @@ modules hand over the camera roll). None of these write a database. UI: `src/db/
 
 | Command | Args | Returns |
 |---|---|---|
-| `fs_walk` | `{ root, onBatch: Channel<WalkBatch> }` | `number` of files. Streams `{ files: FsEntry[], done }` batches of up to 500 as they are found (hidden folders, `$RECYCLE.BIN`, `@eaDir` skipped); the last batch has `done: true`. Rejects when `root` cannot be read. |
+| `fs_walk` | `{ root, since?: Record<folder, mtimeMs>, onBatch: Channel<WalkBatch> }` | `number` of files. Streams `{ files: FsEntry[], dirs: { path, mtimeMs, skipped }[], done }` batches of up to 500 files as they are found (hidden folders, `$RECYCLE.BIN`, `@eaDir` skipped); every folder read is in `dirs` with its mtime, read before the folder is listed, and with `since` the files of a folder whose mtime equals the one given are not sent (`skipped`). On FAT, FAT32 and exFAT volumes `since` is ignored and every file is sent (`folder_mtimes_reliable`). The last batch has `done: true`. Rejects when `root` cannot be read. |
 | `fs_watch` | `{ root }` | `string`: the normalised root that `fs://changed` names. Starts a recursive watcher (replacing one for the same root). |
 | `fs_unwatch` | `{ root }` | `boolean`: whether a watcher was stopped |
 | `fs_read_metadata` | `{ paths }` (at most 4096) | `(FileMeta \| null)[]` in the order given: headers only, 4 threads; null when unreadable |
-| `fs_stat` | `{ paths }` (at most 4096) | `(FsEntry \| null)[]`: null for missing files, folders and unsupported kinds |
+| `fs_stat` | `{ paths }` (at most 4096) | `(FsEntry \| null)[]`: null for missing files, folders and unsupported kinds; `path` and `name` as on disk, folders included (`GetFinalPathNameByHandleW` / `fcntl(F_GETPATH)`; a path asked in another case on a case-insensitive volume answers the file's real path; components down to the deepest symlink or junction keep the asked spelling, and a respelled path that does not exist is not used). A folder with 16 or more of the asked files is listed once |
 | `fs_md5` | `{ path }` | `string`: MD5, lower-case hex (streamed) |
 
 ```ts
-type FsEntry = { path: string; folder: string; name: string; size: number; mtimeMs: number; kind: FileKind };
+type FsEntry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: FileKind };
 type FileMeta = {
   path: string; format: string; width: number | null; height: number | null;  // oriented
   takenAt: string | null;        // ISO 8601 local time, as in ImageInfo
@@ -326,12 +394,12 @@ type FileMeta = {
   rating: number | null; caption: string | null; keywords: string[];  // as in ImageInfo (sidecar merged)
 };
 type FsChanges = { root: string; created: FsEntry[]; modified: FsEntry[]; removed: string[];
-                   renamed: { from: string; to: string; dir: boolean }[] };
+                   renamed: { from: string; to: string; dir: boolean }[]; rescan: boolean };
 ```
 
 | Event | Payload | When |
 |---|---|---|
-| `fs://changed` | `FsChanges` | A watched root's events, debounced per root (350 ms quiet, 2 s at most) and checked against the disk: `created`/`modified` are supported files that exist now (a folder that appears is walked, its files `created`); `removed` are paths that are gone, files or folders (delete the path and everything below it); `renamed` are the OS's renames inside the root (a folder rename is one pair; the files below it move along), so the writer keeps the row (MD5, server state). Renames out of the root are removals, into it creations. Hidden folders are ignored. |
+| `fs://changed` | `FsChanges` | A watched root's events, debounced per root (350 ms quiet, 2 s at most) and checked against the disk: `created`/`modified` are supported files that exist now (a folder that appears is walked, its files `created`); `removed` are paths that are gone, files or folders (delete the path and everything below it); `renamed` are the OS's renames inside the root (a folder rename is one pair; the files below it move along), so the writer keeps the row (MD5, server state). Renames out of the root are removals, into it creations. Hidden folders are ignored. A changed, created, removed or renamed XMP sidecar reports its picture as `modified`; `sidecarMs` is the mtime of the picture's sidecar (`IMG.xmp`, else `IMG.jpg.xmp`), or null. `rescan` is true when the watcher lost events (notify's `Rescan` flag, or a watcher error). |
 
 Uploads keep `http_fetch`'s `nativeFilePart`: its `ref` is `{ path, offset, len }` (a supported
 picture or video, at most 64 MB).
@@ -443,6 +511,16 @@ nothing is lost on a restart or a reloaded UI. Rust only hashes (`fs_md5`) and r
   30 s x 2^attempts, at most 5 attempts; "Retry" is `retryFailed`); network errors, 5xx, 429 and
   401 do not count (the row goes back to pending).
 - `resetInFlightUploads` (at engine start): checks in flight are asked again, uploads resume.
+- Accounts: a check or an upload sends its requests for the user it was claimed under
+  (`forUser`), and writes its answer with the claim (`checkClaim`, `uploadClaim`): only the row
+  it claimed, in the state it claimed it in, with the same `enqueued_at`. If that user is no
+  longer the signed-in one, the row goes back to pending instead.
+- Pause and switch: each upload has an `AbortController` whose signal every request of it
+  carries. `server_set_paused` -> `server://status` -> `setUploadsPaused(true)` and a session
+  change to another account (`stopJobsOfOtherAccounts`) abort it: the request in flight is
+  cancelled (`http_fetch_abort`), no further request goes out, and the row goes back to pending
+  with the offset the app last recorded (`setUploadProgress` after each chunk the server
+  answered); a server that holds more answers 400 with its offset, and the upload continues there.
 - The info panel asks about one file directly (`uploadExists`); a "yes" is kept with
   `recordServerHas`.
 - Runs only while the window is open (the app has no tray yet).
@@ -452,6 +530,6 @@ nothing is lost on a restart or a reloaded UI. Rust only hashes (`fs_md5`) and r
 `<lpview base>/remote?src=<url>`: a server thumbnail, where `src` is the URL the api-client's media
 helpers build (`squareThumbnailUrl` / `bigThumbnailUrl` of the connected server; only
 `<server>/media/square_thumbnails/<hash>[.webp]` and `.../thumbnails_big/<hash>` are served),
-fetched with the access token the UI last handed over and cached in
+fetched with the access token of the same sign-in as the address and cached in
 `<data dir>/server-media/<folder>-<userId>/<file>` (`Cache-Control: immutable`). 400 for any other
 `src`, the server's status otherwise (502 when it cannot be reached).

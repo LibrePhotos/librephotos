@@ -1,8 +1,7 @@
 import type { DateTimeChange } from "@librephotos/api-client";
 import type { TFunction } from "i18next";
 import { z } from "zod";
-import { pickerDateToPhotoTimestamp } from "../../util/dateUtils";
-import { combineDayAndTime, WHOLE_TIME } from "../lightbox/TimestampForm.schema";
+import { isWholeTime, wallClockToPhotoTimestamp } from "../../util/dateUtils";
 
 /** Shift moves every photo by one amount; Set gives them all one date and time. */
 type DateTimeMode = DateTimeChange["mode"];
@@ -18,9 +17,10 @@ export type ChangeDateTimeValues = {
   hours: NumberField;
   minutes: NumberField;
   seconds: NumberField;
-  /** Set: the day picked and the time typed, as the lightbox's date editor takes them. */
-  day: Date | null;
+  day: string;
   time: string;
+  fromTimezone: string;
+  toTimezone: string;
 };
 
 export const SHIFT_UNITS = ["days", "hours", "minutes", "seconds"] as const;
@@ -50,8 +50,13 @@ export function dateTimeChange(values: ChangeDateTimeValues): DateTimeChange | n
     const seconds = shiftSeconds(values);
     return seconds === 0 ? null : { mode: "shift", seconds };
   }
-  const picked = combineDayAndTime(values);
-  const datetime = picked && pickerDateToPhotoTimestamp(picked);
+  if (values.mode === "convert_timezone") {
+    const { fromTimezone, toTimezone } = values;
+    return fromTimezone && toTimezone && fromTimezone !== toTimezone
+      ? { mode: "convert_timezone", from_timezone: fromTimezone, to_timezone: toTimezone }
+      : null;
+  }
+  const datetime = wallClockToPhotoTimestamp(values);
   return datetime ? { mode: "set", datetime } : null;
 }
 
@@ -64,14 +69,16 @@ const unitField = (max: number) => z.union([z.number().int().min(0).max(max), z.
 export function makeChangeDateTimeSchema(t: TFunction) {
   return z
     .object({
-      mode: z.enum(["shift", "set"]),
+      mode: z.enum(["shift", "set", "convert_timezone"]),
       direction: z.enum(["earlier", "later"]),
       days: unitField(UNIT_MAX.days),
       hours: unitField(UNIT_MAX.hours),
       minutes: unitField(UNIT_MAX.minutes),
       seconds: unitField(UNIT_MAX.seconds),
-      day: z.date().nullable(),
+      day: z.string(),
       time: z.string(),
+      fromTimezone: z.string(),
+      toTimezone: z.string(),
     })
     .superRefine((values, context) => {
       if (values.mode === "shift") {
@@ -80,10 +87,28 @@ export function makeChangeDateTimeSchema(t: TFunction) {
         }
         return;
       }
-      if (values.day === null) {
+      if (values.mode === "convert_timezone") {
+        if (!values.fromTimezone || !values.toTimezone) {
+          context.addIssue({
+            code: "custom",
+            path: [values.fromTimezone ? "toTimezone" : "fromTimezone"],
+            message: t("changedatetime.pickzones"),
+          });
+          return;
+        }
+        if (values.fromTimezone === values.toTimezone) {
+          context.addIssue({
+            code: "custom",
+            path: ["toTimezone"],
+            message: t("changedatetime.samezone"),
+          });
+        }
+        return;
+      }
+      if (values.day === "") {
         context.addIssue({ code: "custom", path: ["day"], message: t("changedatetime.pickdatetime") });
       }
-      if (!WHOLE_TIME.test(values.time)) {
+      if (!isWholeTime(values.time)) {
         context.addIssue({ code: "custom", path: ["time"], message: t("lightbox.sidebar.timeincomplete") });
       }
     });

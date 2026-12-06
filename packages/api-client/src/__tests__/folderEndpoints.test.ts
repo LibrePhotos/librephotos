@@ -44,6 +44,14 @@ describe("directory trees", () => {
     expect(defined(requests[0]).url).toBe(`${API}/dirtree/?path=%2Fdata%2Fa%26b%20%231%2B`);
   });
 
+  it("reads what the folders at the top are, opened down to a folder", async () => {
+    const drive = { title: "Fotos (E:)", absolute_path: "E:\\", children: [], kind: "drive" };
+    const { client, requests } = fakeServer([drive]);
+    const tops = await endpoints.fetchDirTreeOpenedTo(client, "E:\\1998 & 1999");
+    expect(defined(requests[0]).url).toBe(`${API}/dirtree/?open=E%3A%5C1998%20%26%201999`);
+    expect(tops).toEqual([drive]);
+  });
+
   it("makes a folder and reads its parent listed again (#2035)", async () => {
     const parent = { title: "photos", absolute_path: "/data/photos", children: [] };
     const { client, requests } = fakeServer({ absolute_path: "/data/photos/sam", parent });

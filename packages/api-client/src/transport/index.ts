@@ -1,13 +1,18 @@
 export {
   createApiClient,
   ApiError,
+  retryAfterMs,
+  isNetworkFailure,
+  markNetworkFailure,
   extractServerCode,
   extractServerMessage,
+  forUser,
+  withRequest,
   runningJobId,
   serverFieldErrors,
   type ServerFieldError,
 } from "./client";
-export { decodeJwtExp, isExpiryClose, userIdFromAccessToken } from "./jwt";
+export { decodeJwtClaims, decodeJwtExp, isExpiryClose, userIdFromAccessToken, type JwtClaims } from "./jwt";
 export { fetchAllPages } from "./pages";
 export {
   createNativeFetch,

@@ -20,6 +20,7 @@ export function isBackendUnreachable(error: unknown): boolean {
 
 /** When the first request since the backend last served failed to reach it (ms since the epoch). */
 let troubleSince: number | null = null;
+let closedByUser = false;
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -35,12 +36,23 @@ export function reportRequestFailure(error: unknown): void {
   emit();
 }
 
+export function reportClosedByUser(): void {
+  closedByUser = true;
+  troubleSince ??= Date.now();
+  emit();
+}
+
+export function wasClosedByUser(): boolean {
+  return closedByUser;
+}
+
 /** The backend serves again (or never stopped: a lone 504 from a slow request). */
 export function clearBackendTrouble(): void {
   if (troubleSince === null) {
     return;
   }
   troubleSince = null;
+  closedByUser = false;
   emit();
 }
 

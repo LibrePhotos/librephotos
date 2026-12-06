@@ -11,13 +11,16 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 from constance.test import override_config
 from django.db import connection
+from django.db.models import Q
 from django.test import TestCase, override_settings
 
 from api.faces import classify, labels, photo_faces
 from api.faces.cluster_manager import ClusterManager
+from api.faces.picture import picture_of
 from api.models import Face, Person, PhotoSearch
+from api.models import person as person_module
 from api.models.cluster import Cluster, get_unknown_cluster
-from api.models.person import get_or_create_person
+from api.models.person import get_or_create_person, recount_people
 from api.tests.utils import (
     create_test_face,
     create_test_person,
@@ -257,13 +260,16 @@ class XmpNameReconcileTest(TestCase):
         )
 
     def reconcile(self) -> None:
+        picture = picture_of(self.photo)
+        assert picture is not None
         scan = photo_faces._FaceScan(
             self.photo,
+            picture,
             np.zeros((100, 100, 3), dtype=np.uint8),
             get_unknown_cluster(self.user),
-            [self.BOX],
         )
-        photo_faces._save_new_faces(scan, [(*self.BOX, "Anna")])
+        found = photo_faces._found_faces(scan, [(*self.BOX, "Anna")])
+        photo_faces._save_scan(scan, found, [], [], scanned=True)
 
     def test_the_face_gets_the_name_and_the_photo_is_found_by_it(self) -> None:
         self.reconcile()
@@ -295,27 +301,24 @@ class PersonBookkeepingKeepsEditsTest(TestCase):
         self.user = create_test_user()
         self.person = create_test_person(name="Anna", cluster_owner=self.user)
         create_test_face(photo=create_test_photo(owner=self.user), person=self.person)
-        self.stale = Person.objects.get(pk=self.person.pk)
-        Person.objects.filter(pk=self.person.pk).update(
-            name="Anna Maria", birth_date="1990-05-01"
-        )
 
-    def assert_edits_kept(self) -> None:
+    def test_counting_faces_and_picking_a_cover_keep_a_rename(self) -> None:
+        counted_face_q = person_module.counted_face_q
+
+        def renamed_meanwhile() -> Q:
+            Person.objects.filter(pk=self.person.pk).update(
+                name="Anna Maria", birth_date="1990-05-01"
+            )
+            return counted_face_q()
+
+        with patch.object(person_module, "counted_face_q", renamed_meanwhile):
+            recount_people([self.person.pk])
+
         person = Person.objects.get(pk=self.person.pk)
         self.assertEqual(person.name, "Anna Maria")
         self.assertEqual(str(person.birth_date), "1990-05-01")
-
-    def test_counting_faces_keeps_a_rename(self) -> None:
-        self.stale._calculate_face_count()
-
-        self.assert_edits_kept()
-        self.assertEqual(Person.objects.get(pk=self.person.pk).face_count, 1)
-
-    def test_picking_a_default_cover_keeps_a_rename(self) -> None:
-        self.stale._set_default_cover_photo()
-
-        self.assert_edits_kept()
-        self.assertIsNotNone(Person.objects.get(pk=self.person.pk).cover_face_id)
+        self.assertEqual(person.face_count, 1)
+        self.assertIsNotNone(person.cover_face_id)
 
 
 class NoUnknownKindByDefaultTest(TestCase):

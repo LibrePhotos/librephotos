@@ -13,8 +13,7 @@ from unittest.mock import MagicMock, patch
 from constance import config as site_config
 from django.test import SimpleTestCase, TestCase, override_settings
 
-from api.tests.infra.test_standalone_single_instance import URL, fake_pystray
-from api.tests.stubs import stub_modules
+from api.tests.infra.test_standalone_single_instance import make_tray, menu_item
 from api.tests.updates.release_fixtures import release_session
 from api.tests.updates.test_update_check import RELEASES, release, session_answering
 from api.tests.updates.test_update_install import Settled, make_installer
@@ -22,8 +21,12 @@ from api.tests.utils import create_test_job, create_test_user
 from api.updates import install
 from api.updates import tray as tray_updates
 from api.updates.check import check_for_updates, skip_release, update_status
-from api.updates.install import InstallError
+from api.updates.install import Fetching, InstallError
 from api.updates.tray import (
+    MENU_DOWNLOADING_UNSIZED,
+    MENU_MOVE,
+    MENU_RESTART,
+    MENU_RESTARTING,
     TrayUpdates,
     check_answer,
     failure_notice,
@@ -33,10 +36,19 @@ from api.updates.tray import (
     watch_updates,
 )
 from librephotos import standalone
+from librephotos.app_texts import Text
+from librephotos.tray import MENU_CHECK_UPDATES
 
 WINDOWS_DOCS = (
     "https://docs.librephotos.com/docs/installation/windows-standalone#updating"
 )
+
+
+URL = "http://127.0.0.1:8000/"
+
+
+def as_english(value):
+    return tuple(str(part) if isinstance(part, Text) else part for part in value)
 
 
 class RecordingTray:
@@ -50,13 +62,13 @@ class RecordingTray:
         self.asked = []
 
     def set_update(self, label, action):
-        self.update = (label, action)
+        self.update = as_english((label, action))
 
     def notify(self, title, message):
-        self.notified.append((title, message))
+        self.notified.append((str(title), str(message)))
 
     def confirm(self, title, text):
-        self.asked.append((title, text))
+        self.asked.append((str(title), str(text)))
         return self.answer
 
     def enable_update_check(self, on_check):
@@ -190,7 +202,7 @@ class TrayUpdatesTest(TestCase):
 @override_settings(IMAGE_TAG="1.3.0", INSTALL_TYPE="docker", UPDATE_CHECK_ALLOWED=True)
 class CheckAnswerTest(TestCase):
     def answer(self):
-        return check_answer(update_status())
+        return as_english(check_answer(update_status()))
 
     def test_each_state_has_an_answer(self):
         self.assertEqual(self.answer()[0], "Could not check for updates")
@@ -208,40 +220,30 @@ class CheckAnswerTest(TestCase):
         status = update_status()
         self.assertIsNone(release_to_announce(status))
         self.assertEqual(self.answer()[0], "LibrePhotos 1.5.0 is available")
-        self.assertEqual(menu_entry(status), ("Update to 1.5.0 available...", "docs"))
+        self.assertEqual(
+            as_english(menu_entry(status)), ("Update to 1.5.0 available...", "docs")
+        )
 
 
 class TrayMenuTest(TestCase):
-    def tray(self):
-        from librephotos.tray import Tray
-
-        with stub_modules({"pystray": fake_pystray()}):
-            tray = Tray(URL, MagicMock(), "Running", lambda: None, ("d", "l"))
-        tray._shown.wait(1)
-        return tray
-
-    def item(self, tray, index):
-        return tray.icon.menu[index]
-
     def test_the_update_items_are_hidden_until_there_is_something(self):
-        tray = self.tray()
-        update, check = self.item(tray, 3), self.item(tray, 4)
+        tray = make_tray(self)
+        update = tray.icon.menu[3]
+        check = menu_item(tray, MENU_CHECK_UPDATES)
         self.assertFalse(update.visible(update))
         self.assertFalse(check.visible(check))
-        self.assertEqual(self.item(tray, -1).text, "Quit LibrePhotos")
 
     def test_the_update_item_runs_its_action_off_the_menu_thread(self):
-        tray = self.tray()
+        tray = make_tray(self)
         done = threading.Event()
-        tray.set_update("Restart to update to 1.5.0", done.set)
-        update = self.item(tray, 3)
+        tray.set_update(MENU_RESTART.format(version="1.5.0"), done.set)
+        update = tray.icon.menu[3]
         self.assertTrue(update.visible(update))
         self.assertTrue(update.enabled(update))
         self.assertEqual(update.text(update), "Restart to update to 1.5.0")
         update.action(tray.icon, update)
         self.assertTrue(done.wait(5))
-        # While a download runs it is shown greyed out, and clicks do nothing.
-        tray.set_update("Downloading 1.5.0 (42 %)", None)
+        tray.set_update(MENU_DOWNLOADING_UNSIZED.format(version="1.5.0"), None)
         self.assertFalse(update.enabled(update))
         update.action(tray.icon, update)
         tray.set_update(None, None)
@@ -249,23 +251,23 @@ class TrayMenuTest(TestCase):
         self.assertEqual(update.text(update), "")
 
     def test_confirm_is_a_windows_message_box(self):
-        tray = self.tray()
+        tray = make_tray(self)
         if sys.platform != "win32":
-            self.assertFalse(tray.confirm("t", "x"))
+            self.assertFalse(tray.confirm(MENU_RESTARTING, MENU_MOVE))
             return
         with patch("ctypes.windll.user32.MessageBoxW", return_value=6) as box:
-            self.assertTrue(tray.confirm("Restart to update?", "A job is running."))
+            self.assertTrue(tray.confirm(MENU_RESTARTING, MENU_MOVE))
         self.assertEqual(
-            box.call_args.args[1:], ("A job is running.", "Restart to update?", 0x24)
+            box.call_args.args[1:], (MENU_MOVE.shown, MENU_RESTARTING.shown, 0x24)
         )
         with patch("ctypes.windll.user32.MessageBoxW", return_value=7):
-            self.assertFalse(tray.confirm("t", "x"))
+            self.assertFalse(tray.confirm(MENU_RESTARTING, MENU_MOVE))
 
     def test_check_for_updates_runs_off_the_menu_thread(self):
-        tray = self.tray()
+        tray = make_tray(self)
         done = threading.Event()
         tray.enable_update_check(done.set)
-        check = self.item(tray, 4)
+        check = menu_item(tray, MENU_CHECK_UPDATES)
         self.assertTrue(check.visible(check))
         check.action(tray.icon, check)
         self.assertTrue(done.wait(5))
@@ -298,6 +300,10 @@ def install_state(state, **fields):
         "total_bytes": None,
         "error": None,
         "signature_checked": False,
+        "kind": "update",
+        "layout": "portable",
+        "move_supported": False,
+        "move_reason": "not_a_release",
         **fields,
     }
 
@@ -305,7 +311,7 @@ def install_state(state, **fields):
 class MenuEntryTest(SimpleTestCase):
     def entry(self, install):
         status = {"update_available": True, "latest": "1.4.0", "install": install}
-        return menu_entry(status)
+        return as_english(menu_entry(status))
 
     def test_each_updater_state_has_its_item(self):
         self.assertEqual(
@@ -338,14 +344,14 @@ class MenuEntryTest(SimpleTestCase):
 
     def test_failures_are_explained(self):
         self.assertEqual(
-            failure_notice("1.4.0", "disk_full"),
+            as_english(failure_notice("1.4.0", "disk_full")),
             (
                 "LibrePhotos 1.4.0 could not be installed",
                 "There is not enough free disk space next to the program folder: "
                 "LibrePhotos needs 3 GB.",
             ),
         )
-        self.assertIn("update by hand", failure_notice("1.4.0", "http_500")[1])
+        self.assertIn("update by hand", str(failure_notice("1.4.0", "http_500")[1]))
         self.assertIsNone(install_notice(install_state("downloading")))
 
 
@@ -399,8 +405,41 @@ class TrayInstallTest(TestCase):
         self.tray.choose()
         self.restart.assert_called_once()
 
+    def test_downloading_is_said_before_the_download_can_end(self):
+        self.updater._fetching = Fetching(lambda: release_session("1.4.0", {}))
+        started = []
+
+        class AtOnce:
+            def __init__(self, target, args=(), **kwargs):
+                self.work = lambda: target(*args)
+
+            def start(self):
+                started.append(self)
+                self.work()
+
+        self.updates.refresh()
+        with patch.object(install.threading, "Thread", AtOnce):
+            self.tray.choose()
+        self.assertEqual(len(started), 1)
+        self.assertEqual(
+            [title for title, _ in self.tray.notified],
+            [
+                "LibrePhotos 1.4.0 is available",
+                "Downloading LibrePhotos 1.4.0",
+                "LibrePhotos 1.4.0 could not be installed",
+            ],
+        )
+        self.assertEqual(self.tray.label, "Download LibrePhotos 1.4.0")
+
+    def test_a_notification_that_fails_does_not_stop_the_download(self):
+        settled = Settled(self.updater)
+        with self.assertRaises(RuntimeError):
+            self.updater.start("1.4.0", MagicMock(side_effect=RuntimeError))
+        settled.wait()
+        self.assertEqual(self.updater.state()["state"], "ready")
+
     def test_a_failed_download_says_why_and_offers_it_again(self):
-        self.updater._session_factory = lambda: release_session("1.4.0", {})
+        self.updater._fetching = Fetching(lambda: release_session("1.4.0", {}))
         self.download()
         self.assertEqual(
             self.tray.notified[-1],

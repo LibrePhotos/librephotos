@@ -136,4 +136,6 @@ class FacePredictionWritesTest(TestCase):
             people,
             {face_ids[0]: None, labelled_meanwhile: self.mia.pk, face_ids[2]: None},
         )
-        self.assert_predicted_anna(face_ids)
+        self.assert_predicted_anna([face_ids[0], face_ids[2]])
+        labelled = Face.objects.get(pk=labelled_meanwhile)
+        self.assertIsNone(labelled.classification_person_id)

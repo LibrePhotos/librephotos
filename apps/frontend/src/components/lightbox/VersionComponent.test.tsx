@@ -22,6 +22,9 @@ vi.mock("../common/BreadcrumbPath", () => ({ BreadcrumbPath: () => null }));
 vi.mock("../allmetadata/AllMetadataButton", () => ({
   AllMetadataButton: ({ variant }: { variant: string }) => <button type="button">all metadata {variant}</button>,
 }));
+vi.mock("../desktopapp/ShowInFolder", () => ({
+  ShowInFolderLink: ({ photoId }: { photoId: string }) => <span data-show-in-folder={photoId} />,
+}));
 
 beforeAll(async () => {
   // jsdom has no matchMedia, MantineProvider needs it
@@ -94,6 +97,15 @@ describe("VersionComponent", () => {
   it("offers All metadata as a link under Show more, to the owner only", async () => {
     expect(await renderText({})).toContain("all metadata link");
     expect(await renderText({}, true)).not.toContain("all metadata");
+  });
+
+  it("shows the file in its folder, to the owner only", async () => {
+    const own = await render({ id: "p1" });
+    expect(own.container.querySelector("[data-show-in-folder=p1]")).not.toBeNull();
+    await own.unmount();
+    const publicPanel = await render({ id: "p1" }, true);
+    expect(publicPanel.container.querySelector("[data-show-in-folder]")).toBeNull();
+    await publicPanel.unmount();
   });
 
   it("shows width × height, megapixels and the size", async () => {

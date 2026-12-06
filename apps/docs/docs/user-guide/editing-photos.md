@@ -8,7 +8,7 @@ sidebar_position: 2.5
 work on light and colour with the controls you know from desktop photo editors. The editor has two
 modes: **Simple**, with a few plain sliders, and **Advanced**, with every control.
 
-## How editing works
+## How editing works {#how-editing-works}
 
 Editing never changes your photo file. An edit is a list of settings that LibrePhotos stores with
 the photo. When you save, the server makes an edited copy of the picture from your original and
@@ -20,7 +20,7 @@ step back through its history, or remove it with **Revert to original...**. The 
 stored in the [`/edits` folder](./internal-files.md#edits) of LibrePhotos' own files, next to the
 thumbnails, not in your photo folders.
 
-## Which photos you can edit
+## Which photos you can edit {#which-photos-you-can-edit}
 
 - **Your own photos.** Photos someone shares with you, and photos on a public link, have no edit
   button.
@@ -33,7 +33,7 @@ without it, the edit button stays visible but does nothing, and its tooltip says
 can't run the editor: it needs WebGL 2*. Turning on hardware acceleration in the browser's settings
 often helps.
 
-## Opening the editor
+## Opening the editor {#opening-the-editor}
 
 Open a photo in the [photo viewer](./viewing-photos.md#photo-viewer-lightbox) and click the edit
 button in the toolbar, next to **Share link** (tooltip *Edit (E)*), or press `e`. On a phone the
@@ -54,7 +54,7 @@ edit, so you can switch at any time without losing anything.
 To look closer, scroll or pinch to zoom, drag to move around, and double-click to switch between
 the whole photo and 100 %. The corner of the photo shows the zoom, with **Fit** and **100%**.
 
-## Simple mode
+## Simple mode {#simple-mode}
 
 Simple mode has three tabs:
 
@@ -83,7 +83,7 @@ again.
 Every slider shows its value in a field you can type into. Double-click a slider or its name to set
 it back to where it started.
 
-## Advanced mode
+## Advanced mode {#advanced-mode}
 
 Advanced mode shows the histogram at the top and the controls in sections you can fold open and
 closed. A section you changed has a reset button (*Reset* and the section's name) that sets just
@@ -104,7 +104,7 @@ that section back.
 | **Crop & rotate** | The same crop tool as in simple mode. Opening the section shows the whole photo with the crop frame. |
 | **History** | Every step of the edit (see below). |
 
-### Copying an edit to other photos
+### Copying an edit to other photos {#copying-an-edit-to-other-photos}
 
 **Copy settings** and **Paste settings** in the **⋮** (*More actions*) of the editor, or
 `Ctrl` + `Shift` + `c` and `Ctrl` + `Shift` + `v`, carry the look of one photo over to another:
@@ -112,7 +112,7 @@ everything except the crop, the rotation, the straighten angle and the flips, wh
 photo they were made for. Open the next photo in the editor and paste. The copied settings are kept
 in this browser only.
 
-## History, undo and redo
+## History, undo and redo {#history-undo-and-redo}
 
 Every change is a step: moving a slider, picking a filter, a crop, **Auto**, a paste or a reset.
 Undo and redo in the top bar, or `Ctrl` + `z` and `Ctrl` + `Shift` + `z`, go back and forward one
@@ -123,7 +123,7 @@ new change.
 The history is saved with the edit, up to the last 200 steps. When you open the editor again, on
 this or any other device, the history is still there and you can go back to any step.
 
-## Comparing before and after
+## Comparing before and after {#comparing-before-and-after}
 
 - **Hold to compare**: hold down the compare button in the top bar (tooltip *Hold to see the photo
   before its adjustments, with its crop and rotation (\)*), or the `\` key, to see the photo without
@@ -132,7 +132,7 @@ this or any other device, the history is still there and you can go back to any 
   **Before** on the left and **After** on the right. Drag the divider, or move it with the arrow
   keys. The split view is not available while you crop.
 
-## Saving
+## Saving {#saving}
 
 Nothing changes on the photo until you click **Save**. While the server saves, the editor says
 *Saving the edit…* and takes no input, so what is saved is what you see. When the server has
@@ -145,6 +145,13 @@ answered, the editor closes, says *Edit saved*, and you are back in the photo vi
 
 If the save fails, the editor says why and stays open with your changes, so you can try again.
 
+<Since version="1.8.0" /> If the photo's edit was saved somewhere else after you opened the editor
+(in another tab, another browser, or by turning the photo), the save stops and asks *Replace the edit
+saved elsewhere?*: **Replace with mine** saves your edit over it, and **Keep editing** leaves both as
+they are, so you can close the editor without saving and open it again to see the other edit. If
+you click **Save** again instead, it asks again. Up to
+1.7.0 the later save replaced the other edit and its history without asking.
+
 If you close the editor (or press `Escape`, go back or follow a link) with changes that are not
 saved, it asks *Save your changes?*: **Discard** drops them, **Keep editing** stays in the editor and
 **Save** saves them.
@@ -152,7 +159,7 @@ saved, it asks *Save your changes?*: **Discard** drops them, **Keep editing** st
 *Reset all edits* in the top bar (in the **⋮** on a phone) sets every control back in one step.
 Like any step, you can undo it, and it is only kept when you save.
 
-### Reverting to the original
+### Reverting to the original {#reverting-to-the-original}
 
 **Revert to original...** in the editor's **⋮** removes the edit for good: its settings, its history
 and the edited copies. LibrePhotos asks first (*Revert to the original?*); while it reverts the editor says *Reverting to
@@ -170,7 +177,8 @@ photo's [page](./viewing-photos.md#photo-page) have two downloads:
   `-edited` added. It is available once the server has made it.
 - **Download original**: your untouched original file.
 
-**Download** from a selection in a grid gives you the original files.
+**Download** from a selection in a grid gives you the original files, as described in
+[Downloading photos](./viewing-photos.md#downloading-photos).
 
 Everyone else only ever gets the edited picture: users you share the photo or an album with, members
 of an album, people you [share your library](./sharing.md#sharing-your-whole-library) with, and
@@ -178,7 +186,7 @@ visitors of a public link. That holds even when you allow them to download origi
 while the full-size picture is still being made, when they get the smaller version. The edited
 picture carries no metadata from the original file, such as the GPS position.
 
-## RAW files
+## RAW files {#raw-files}
 
 :::note
 A RAW file is developed by the server from the RAW data, with a neutral starting look. While the
@@ -194,7 +202,7 @@ the editor works on the JPEG, the photo's main file. A RAW file on its own is ed
 data.
 :::
 
-## Faces and recognised text
+## Faces and recognised text {#faces-and-recognised-text}
 
 [Face](./face-recognition.md) boxes follow a crop, a turn or a flip: they stay on the faces, and a
 face cropped out keeps its name and comes back when you widen the crop again. Reverting puts the
@@ -203,7 +211,7 @@ boxes back where they were.
 On a photo whose crop or rotation you changed, **Select text in photo** is not offered, but the text
 found in the photo stays searchable.
 
-## When the photo file changes
+## When the photo file changes {#when-the-photo-file-changes}
 
 When a scan finds that the file of an edited photo was replaced on disk:
 
@@ -213,7 +221,7 @@ When a scan finds that the file of an edited photo was replaced on disk:
 - **A different picture**: the edit is removed, because a crop made for one picture does not fit
   another.
 
-## Limits
+## Limits {#limits}
 
 - No local adjustments: no brushes, masks, healing or red-eye removal. Every control works on the
   whole photo.
@@ -224,7 +232,7 @@ When a scan finds that the file of an edited photo was replaced on disk:
   noise reduction, can look slightly different.
 - The editor needs WebGL 2 in the browser (see [Which photos you can edit](#which-photos-you-can-edit)).
 
-## Keyboard shortcuts
+## Keyboard shortcuts {#keyboard-shortcuts}
 
 | Key | Action |
 | --- | --- |

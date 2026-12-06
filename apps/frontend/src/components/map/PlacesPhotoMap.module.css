@@ -1,4 +1,16 @@
 /* The Places map: a rounded tile like the cards under it */
 .map {
   border-radius: 12px;
+  isolation: isolate;
+}
+
+.modeToggle {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 1;
+  padding: 3px;
+  border-radius: 999px;
+  background-color: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-sm);
 }

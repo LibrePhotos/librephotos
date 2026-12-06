@@ -57,6 +57,8 @@ as ``service.onnx_session`` there as in the tests and the standalone build.
 
 from __future__ import annotations
 
+import os
+import shutil
 import threading
 from collections.abc import Mapping, Sequence
 
@@ -86,6 +88,7 @@ ORT_ERRORS: tuple[type[Exception], ...] = tuple(
 # Loading the plugin also fails with get_library_path's RuntimeError (no
 # library in the package) and OSError.
 PLUGIN_LOAD_ERRORS: tuple[type[Exception], ...] = (*ORT_ERRORS, RuntimeError, OSError)
+MAPPING_ERRORS: tuple[type[Exception], ...] = (*ORT_ERRORS, OSError)
 NO_GPU_HINT = (
     "Docker: pass /dev/dri to the container for Intel and AMD GPUs, or set "
     "NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics for NVIDIA, which "
@@ -125,6 +128,16 @@ class _WebGpuState:
 
 
 _webgpu = _WebGpuState()
+DEVICE_NAMES = {CPU: "cpu", CUDA: "cuda", WEBGPU: "webgpu"}
+_active_devices: set[str] = set()
+
+
+def active_device() -> str | None:
+    if not _active_devices:
+        return None
+    return next((name for name in ("cuda", "webgpu") if name in _active_devices), "cpu")
+
+
 # microsoft/onnxruntime#32561: concurrent Run() on two WebGPU sessions
 # segfaults on Linux/Vulkan. One lock for every WebGPU session in the process.
 _webgpu_run_lock = threading.Lock()
@@ -241,30 +254,94 @@ def cpu_arena(variable_shapes: bool = False) -> bool:
     return (not variable_shapes) if value is None else value
 
 
-def session_options(variable_shapes: bool = False) -> ort.SessionOptions:
+def session_options(
+    variable_shapes: bool = False, mapped: bool = False
+) -> ort.SessionOptions:
     options = ort.SessionOptions()
     threads = intra_op_threads()
     if threads is not None:
         options.intra_op_num_threads = threads
     options.enable_cpu_mem_arena = cpu_arena(variable_shapes)
+    if mapped:
+        options.add_session_config_entry("session.disable_prepacking", "1")
     return options
 
 
+MAPPED_DIR = "mapped"
+EXTERNAL_DATA_MIN_BYTES = 1024
+
+
+def _source_stamp(path: str) -> str:
+    found = os.stat(path)
+    return f"{found.st_size}:{found.st_mtime_ns}"
+
+
+def _read_stamp(path: str) -> str | None:
+    try:
+        with open(path, encoding="ascii") as stamp:
+            return stamp.read().strip()
+    except OSError:
+        return None
+
+
+def _write_mapped(path: str, target: str) -> None:
+    folder = os.path.dirname(target)
+    staging = os.path.join(folder, f".staging-{os.getpid()}")
+    os.makedirs(staging, exist_ok=True)
+    try:
+        name = os.path.basename(target)
+        options = ort.SessionOptions()
+        options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+        options.optimized_model_filepath = os.path.join(staging, name)
+        options.add_session_config_entry(
+            "session.optimized_model_external_initializers_file_name", f"{name}.data"
+        )
+        options.add_session_config_entry(
+            "session.optimized_model_external_initializers_min_size_in_bytes",
+            str(EXTERNAL_DATA_MIN_BYTES),
+        )
+        ort.InferenceSession(path, sess_options=options, providers=[CPU])
+        os.replace(os.path.join(staging, f"{name}.data"), f"{target}.data")
+        os.replace(os.path.join(staging, name), target)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def mapped_model(path: str) -> str:
+    name = os.path.basename(path)
+    target = os.path.join(os.path.dirname(path), MAPPED_DIR, name)
+    stamp_path = f"{target}.source"
+    try:
+        stamp = _source_stamp(path)
+        current = os.path.exists(target) and os.path.exists(f"{target}.data")
+        if current and _read_stamp(stamp_path) == stamp:
+            return target
+        _write_mapped(path, target)
+        with open(stamp_path, "w", encoding="ascii") as written:
+            written.write(stamp)
+    except MAPPING_ERRORS as error:
+        log.warning("%s stays in memory, it could not be mapped: %s", name, error)
+        return path
+    log.info("%s: weights mapped from %s", name, f"{target}.data")
+    return target
+
+
 def _session_by_name(
-    path: str, variable_shapes: bool, providers: list[str]
+    path: str, variable_shapes: bool, providers: list[str], mapped: bool = False
 ) -> ort.InferenceSession:
-    # By name WebGPU would silently be the CPU anyway; leave it out.
-    return ort.InferenceSession(
+    session = ort.InferenceSession(
         path,
-        sess_options=session_options(variable_shapes),
+        sess_options=session_options(variable_shapes, mapped),
         providers=[name for name in providers if name != WEBGPU] or [CPU],
     )
+    first = session.get_providers()[0] if session.get_providers() else CPU
+    _active_devices.add(DEVICE_NAMES.get(first, "cpu"))
+    return session
 
 
 def _webgpu_session(
     path: str, variable_shapes: bool, device: ort.OrtEpDevice
 ) -> tuple[ort.InferenceSession | None, str]:
-    """A session on the WebGPU device, or None and why it is not there."""
     options = session_options(variable_shapes)
     options.add_provider_for_devices([device], {})
     try:
@@ -276,29 +353,31 @@ def _webgpu_session(
     return session, ""
 
 
-def inference_session(path: str, variable_shapes: bool = False) -> ort.InferenceSession:
-    """An InferenceSession for *path* on the configured providers.
+def _cpu_session(
+    path: str, variable_shapes: bool, providers: list[str], mapped: bool
+) -> ort.InferenceSession:
+    if not mapped:
+        return _session_by_name(path, variable_shapes, providers)
+    return _session_by_name(mapped_model(path), variable_shapes, providers, True)
 
-    ``variable_shapes``: the model is fed inputs of changing sizes (text boxes,
-    image tiles, a growing token sequence), so it runs without the CPU arena
-    unless ONNX_CPU_ARENA says otherwise.
 
-    A model that does not start on WebGPU starts on the CPU instead, and the
-    process stops trying WebGPU. When the CPU fails too, the model is at fault
-    and the error goes to the caller with WebGPU left on.
-    """
+def inference_session(
+    path: str, variable_shapes: bool = False, mapped: bool = False
+) -> ort.InferenceSession:
     providers = execution_providers()
     device = webgpu_device() if providers[0] == WEBGPU else None
     if device is None:
-        return _session_by_name(path, variable_shapes, providers)
+        return _cpu_session(path, variable_shapes, providers, mapped)
     session, reason = _webgpu_session(path, variable_shapes, device)
     if session is not None:
         with _webgpu.lock:
             announce, _webgpu.announced = not _webgpu.announced, True
         if announce:
             log.info("ML models run on the GPU through WebGPU: %s", gpu_name(device))
+        _active_devices.add("webgpu")
         return session
-    fallback = _session_by_name(path, variable_shapes, providers)
+
+    fallback = _cpu_session(path, variable_shapes, providers, mapped)
     with _webgpu.lock:
         _webgpu.failed = True
     log.error(

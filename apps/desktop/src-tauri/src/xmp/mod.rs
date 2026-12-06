@@ -1,4 +1,5 @@
 pub mod files;
+pub mod orientation;
 pub mod xml;
 
 use std::collections::HashSet;

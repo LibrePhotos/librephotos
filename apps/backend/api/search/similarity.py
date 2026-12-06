@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime
 from math import ceil
 from typing import TYPE_CHECKING, Any, TypedDict
@@ -13,7 +13,6 @@ from api.models import Photo, User
 from api.runtime import sidecars
 from api.runtime.http_timeouts import SIMILARITY
 from api.search.semantic import (
-    SEARCH_THRESHOLD,
     SIMILAR_THRESHOLD,
     is_current_embedding,
     produced_by_openclip,
@@ -34,47 +33,40 @@ class SimilarPhotosReply(TypedDict):
     result: list[str]
 
 
-# Embeddings per request of an index rebuild.
-INDEX_PAGE_SIZE = 5000
+INDEX_PAGE_SIZE = 1000
 
 
-def search_similar_embedding(
-    user: User | int,
-    emb: Sequence[float],
-    result_count: int = 100,
-    threshold: float | None = None,
-) -> list[str]:
-    """Hashes of the user's photos closest to ``emb``, a query embedding;
-    ``threshold`` defaults to the search cut."""
-    if threshold is None:
-        threshold = SEARCH_THRESHOLD
-    if isinstance(user, int):
-        user_id = user
-    else:
-        user_id = user.id
-
-    image_embedding = np.array(emb, dtype=np.float32)
-
+def search_ranked_embedding(
+    user_id: int, emb: Sequence[float], result_count: int, threshold: float
+) -> list[tuple[str, float]]:
     post_data = {
         "user_id": user_id,
-        "image_embedding": image_embedding.tolist(),
+        "image_embedding": np.asarray(emb, dtype=np.float32).tolist(),
         "n": result_count,
         "threshold": threshold,
+        "metric": "cosine",
+        "with_scores": True,
     }
     try:
         res = sidecars.post(
             "image_similarity", "/search/", json=post_data, timeout=SIMILARITY
         )
-    # Not only an error reply: a stopped, restarting or busy sidecar raises a
-    # ConnectionError or a timeout, which used to fail the whole search.
     except requests.RequestException as error:
         logger.error(
-            "error retrieving similar embeddings for user %s: %s",
+            "error retrieving ranked embeddings for user %s: %s",
             user_id,
             sidecars.error_detail(error),
         )
         return []
-    return res.json()["result"]
+    body = res.json()
+    return list(zip(body["result"], body.get("scores", []), strict=True))
+
+
+def photo_embedding(photo: Photo) -> list[float] | None:
+    embedding = photo.get_clip_embeddings()
+    if embedding is None or not is_current_embedding(photo):
+        return None
+    return list(embedding)
 
 
 def search_similar_image(
@@ -90,10 +82,8 @@ def search_similar_image(
     else:
         user_id = user.id
 
-    clip_embeddings = photo.get_clip_embeddings()
+    clip_embeddings = photo_embedding(photo)
     if clip_embeddings is None:
-        return []
-    if not is_current_embedding(photo):
         return []
     if threshold is None:
         threshold = SIMILAR_THRESHOLD
@@ -121,6 +111,22 @@ def search_similar_image(
     return res.json()
 
 
+def forget_similarity_index(user_id: int) -> None:
+    try:
+        sidecars.delete(
+            "image_similarity",
+            "/build/",
+            json={"user_id": user_id},
+            timeout=SIMILARITY,
+        )
+    except requests.RequestException as error:
+        logger.warning(
+            "the similarity index of deleted user %s was not removed: %s",
+            user_id,
+            sidecars.error_detail(error),
+        )
+
+
 class SimilarityIndexError(RuntimeError):
     """The similarity sidecar did not take a page of the index rebuild."""
 
@@ -129,12 +135,18 @@ class SimilarityRebuildSupersededError(SimilarityIndexError):
     """A newer rebuild of the same index took over from this one."""
 
 
+class SimilarityRebuildLostError(SimilarityIndexError):
+    pass
+
+
 class _BuildPage(TypedDict):
     image_hashes: list[str]
     image_embeddings: list[list[float]]
 
 
-def build_image_similarity_index(user: User) -> int:
+def build_image_similarity_index(
+    user: User, heartbeat: Callable[[], object] | None = None
+) -> int:
     """Rebuild the user's similarity index from their CLIP embeddings.
 
     Only OpenCLIP's embeddings go in (api.search.semantic): while a library
@@ -153,7 +165,7 @@ def build_image_similarity_index(user: User) -> int:
     logger.info("building similarity index for user %s", user.id)
     start = datetime.now()
     try:
-        index_size = _send_rebuild(user)
+        index_size = _send_rebuild_again_if_lost(user, heartbeat)
     except SimilarityRebuildSupersededError as superseded:
         logger.info("%s; the newer rebuild carries on", superseded)
         return 0
@@ -164,32 +176,58 @@ def build_image_similarity_index(user: User) -> int:
     return index_size
 
 
-def _send_rebuild(user: User) -> int:
+def _send_rebuild_again_if_lost(
+    user: User, heartbeat: Callable[[], object] | None
+) -> int:
+    try:
+        return _send_rebuild(user, heartbeat)
+    except SimilarityRebuildLostError as lost:
+        logger.warning("%s; starting the rebuild again", lost)
+    return _send_rebuild(user, heartbeat)
+
+
+def _send_rebuild(user: User, heartbeat: Callable[[], object] | None) -> int:
+    token = _begin_rebuild(user)
+    if heartbeat is not None:
+        heartbeat()
     photos = _indexed_photos(user)
-    # An empty queryset still has one (empty) page, so a user without
-    # embeddings gets an empty index rather than keeping a stale one.
     last_page = max(1, ceil(photos.count() / INDEX_PAGE_SIZE))
-    token: str | None = None
     index_size = 0
     for number, page in enumerate(_build_pages(photos, last_page), start=1):
-        final = number == last_page
-        post_data: dict[str, object] = {
-            "user_id": user.id,
-            **page,
-            "begin": token is None,
-            "commit": final,
-        }
-        if token is not None:
-            post_data["rebuild_token"] = token
         where = (
             f"page {number} of {last_page} of the similarity index of user {user.id}"
         )
-        body = _post_build_page(where, post_data)
+        body = _post_build_page(
+            where,
+            {
+                "user_id": user.id,
+                **page,
+                "begin": False,
+                "rebuild_token": token,
+                "commit": number == last_page,
+            },
+        )
+        if heartbeat is not None:
+            heartbeat()
         index_size = body.get("index_size", 0)
-        token = body.get("rebuild_token")
-        if token is None and not final:
-            raise SimilarityIndexError(f"{where} was answered without a rebuild_token")
     return index_size
+
+
+def _begin_rebuild(user: User) -> str:
+    where = f"the begin of the similarity index rebuild of user {user.id}"
+    body = _post_build_page(
+        where,
+        {
+            "user_id": user.id,
+            **_BuildPage(image_hashes=[], image_embeddings=[]),
+            "begin": True,
+            "commit": False,
+        },
+    )
+    token = body.get("rebuild_token")
+    if not isinstance(token, str):
+        raise SimilarityIndexError(f"{where} was answered without a rebuild_token")
+    return token
 
 
 def _indexed_photos(user: User) -> QuerySet[Photo]:
@@ -232,6 +270,8 @@ def _post_build_page(where: str, post_data: dict[str, object]) -> dict[str, Any]
         message = f"{where} failed: {sidecars.error_detail(error)}"
         if _error_code(error) == "rebuild_superseded":
             raise SimilarityRebuildSupersededError(message) from error
+        if _error_code(error) == "rebuild_not_open":
+            raise SimilarityRebuildLostError(message) from error
         raise SimilarityIndexError(message) from error
     if not isinstance(body, dict) or body.get("status") is not True:
         raise SimilarityIndexError(f"{where} was refused: {body!r}")

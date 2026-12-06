@@ -17,32 +17,42 @@ class _Used:
 _ = _Used()
 
 # Dotted paths in librephotos/settings/production.py.
+_.AnyCaseUsernameBackend
 _.NoLocalSignupAccountAdapter  # class in api/accounts/adapters.py (ACCOUNT_ADAPTER)
 _.SSOSocialAccountAdapter  # class in api/accounts/adapters.py (SOCIALACCOUNT_ADAPTER)
 _.DynamicEmailBackend  # class in api/accounts/mail.py (EMAIL_BACKEND)
+_.SiteSettingsBackend
+_.DemoSiteReadOnlyMiddleware
+_.OneReadOfLibrarySharesMiddleware
 _.custom_exception_handler  # function in api/views/exception_handler.py (REST_FRAMEWORK)
 _.require_page_keys  # function in api/drf/openapi.py (SPECTACULAR_SETTINGS POSTPROCESSING_HOOKS)
-_.ReleaseGuardedORM  # class in api/jobs/broker.py (Q_CLUSTER broker_class)
 _.on_authentication_error  # SSOSocialAccountAdapter hook; allauth's render_authentication_error calls it
 
 # App configs: api/__init__.py names ApiConfig, Django finds NextcloudConfig.
 _.ApiConfig  # class in api/apps.py
 _.NextcloudConfig  # class in nextcloud/apps.py
 
-# django_q Schedule rows, created by dotted path in management commands.
-_.check_services  # function in api/runtime/supervisor.py (start_service)
 _.empty_expired_trash  # function in api/photos/retention.py (start_cleaning_service)
 _.cleanup_deleted_photos  # function in api/photos/retention.py (start_cleaning_service)
 _.prune_deletion_log  # function in api/photos/retention.py (start_cleaning_service)
+_.remove_abandoned_downloads
+_.queue_events
+_.queue_event
+_.sweep_staged_deletions  # function in api/photos/files.py (start_cleaning_service)
+_.replay_file_removals
 _.scheduled_library_scans  # function in api/directory_watcher/scan_schedule.py (sync_scan_schedule)
 _.fail_stuck_jobs  # function in api/jobs/cleanup.py (start_job_cleanup_service)
 _.cleanup_old_jobs  # method in api/models/long_running_job.py (start_job_cleanup_service)
 _.run_upload_followups  # function in api/jobs/upload_followups.py (schedule_upload_followups)
 _.sweep_upload_imports  # function in api/jobs/upload_import.py (start_job_cleanup_service)
+_.write_pending_ratings
+_.write_pending_keywords
+_.fail_lost_renditions  # function in api/editing/renditions.py (start_job_cleanup_service)
 
 # drf-spectacular extensions: defining one registers it, nothing names it.
 _.ThrottledBasicScheme  # class in api/drf/openapi.py (OpenApiAuthenticationExtension)
 _.JWTCookieScheme  # class in api/drf/openapi.py (OpenApiAuthenticationExtension)
+_.PasswordCheckedJWTScheme  # class in api/drf/openapi.py (OpenApiAuthenticationExtension)
 _.get_security_requirement  # method in api/drf/openapi.py (JWTCookieScheme, drf-spectacular calls it)
 _.get_security_definition  # method in api/drf/openapi.py (JWTCookieScheme, drf-spectacular calls it)
 
@@ -55,6 +65,10 @@ _.deduplicate_faces  # method in api/admin.py (PhotoAdmin.actions)
 # ModelAdmin hooks django.contrib.admin calls by name.
 _.has_add_permission  # method in api/admin.py (LongRunningJobAdmin)
 _.has_change_permission  # method in api/admin.py (LongRunningJobAdmin)
+_.save_model  # method in api/admin.py (UserAdmin)
+_.get_readonly_fields  # method in api/admin.py (UserAdmin)
+_.has_view_permission  # method in api/admin.py (UserAdmin)
+_.has_delete_permission  # method in api/admin.py (UserAdmin, SuperuserGroupAdmin)
 _.megapixels  # property in api/models/photo_metadata.py (serializer ReadOnlyField)
 
 # http.server's BaseHTTPRequestHandler calls "do_" + the request's method by

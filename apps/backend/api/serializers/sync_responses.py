@@ -81,6 +81,11 @@ class SyncPhotoItemSerializer(serializers.Serializer[None]):
     dominant_color = serializers.CharField(
         allow_null=True, help_text="#rrggbb; null without one"
     )
+    thumbhash = serializers.CharField(
+        allow_null=True,
+        help_text="The grid placeholder, a base64 ThumbHash; null until the "
+        "server has sampled it",
+    )
 
 
 class SyncPersonItemSerializer(serializers.Serializer[None]):
@@ -170,15 +175,20 @@ class SyncSharedUserItemSerializer(serializers.Serializer[None]):
 class SyncEnvelopeSerializer(serializers.Serializer[None]):
     """The page envelope every feed shares. A subclass adds ``items``."""
 
-    v = serializers.IntegerField(help_text="The envelope's version, 1")
+    v = serializers.IntegerField(help_text="The envelope's version, 2")
     tombstones = serializers.ListField(
         child=serializers.CharField(),
         help_text="The ids of rows deleted or no longer visible since the "
-        "cursor; [] on a seed pull",
+        "previous pass; only on the first page of a pass, [] on a seed pull",
     )
     next_cursor = serializers.CharField(
         allow_null=True,
-        help_text="Pass it as cursor for the next page; null once a page is empty",
+        help_text="Pass it as cursor for the next page; null once a page is "
+        "shorter than page_size",
+    )
+    resume_cursor = serializers.CharField(
+        help_text="Store it after applying the page and pass it as cursor to "
+        "resume; on the last page it starts the next pass"
     )
     total = serializers.IntegerField(
         required=False, help_text="The rows in the feed; only on a seed pull"

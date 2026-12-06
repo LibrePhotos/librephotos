@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => {
     // What useUpdateNotice answers an admin; the flag it was asked with.
     updateNotice: null as { latest: string } | null,
     updateNoticeAsked: [] as boolean[],
+    moveNotice: null as { current: string } | null,
     // What the theme's sm breakpoint query answers: true is the desktop layout.
     desktop: false,
     deleteAll: vi.fn<(variables: undefined, options?: { onSettled?: () => void }) => void>(),
@@ -49,7 +50,7 @@ const mocks = vi.hoisted(() => {
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => async () => {},
-  useLocation: ({ select }: { select: (location: { hash: string }) => string }) => select({ hash: "" }),
+  useRouter: () => ({ latestLocation: { hash: "" }, subscribe: () => () => {} }),
 }));
 vi.mock("../../api_client/albums/hooks", () => ({
   useDeleteAllAutoAlbumsMutation: () => ({ mutate: mocks.deleteAll, isPending: false }),
@@ -60,6 +61,7 @@ vi.mock("../../api_client/server/hooks", () => ({
     mocks.updateNoticeAsked.push(isAdmin);
     return isAdmin ? mocks.updateNotice : null;
   },
+  useMoveNotice: (isAdmin: boolean) => (isAdmin ? mocks.moveNotice : null),
 }));
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserListQuery: () => ({ data: mocks.users, isFetching: false }),
@@ -77,6 +79,9 @@ vi.mock("./FinishUpgradeCard", () => ({ FinishUpgradeCard: () => "finish-upgrade
 vi.mock("./UpdateAvailableCard", () => ({
   UpdateAvailableCard: ({ status }: { status: { latest: string } }) => `update-card ${status.latest}`,
 }));
+vi.mock("./MoveToInstalledCard", () => ({
+  MoveToInstalledCard: ({ status }: { status: { current: string } }) => `move-card ${status.current}`,
+}));
 vi.mock("../../i18n", () => ({ i18nResolvedLanguage: () => "en" }));
 vi.mock("../job/JobList", () => ({ JobList: () => null }));
 vi.mock("../modals/ModalUserDelete", () => ({ ModalUserDelete: () => null }));
@@ -87,6 +92,7 @@ vi.mock("./ServerLogsCard", () => ({ ServerLogsCard: () => null }));
 vi.mock("./ServiceList", () => ({ ServiceList: () => null }));
 vi.mock("./SiteSettings", () => ({ SiteSettings: () => null }));
 vi.mock("./PublicGallerySetting", () => ({ PublicGallerySetting: () => null }));
+vi.mock("../devices/OtherDevicesCard", () => ({ OtherDevicesCard: () => null }));
 vi.mock("../errorReports/ErrorReportingCard", () => ({ ErrorReportingCard: () => null }));
 vi.mock("./StripThumbnailMetadataTool", () => ({ StripThumbnailMetadataTool: () => "strip-thumbnail-metadata-tool" }));
 vi.mock("./LookUpPlacesTool", () => ({ LookUpPlacesTool: () => "look-up-places-tool" }));
@@ -126,6 +132,7 @@ beforeEach(() => {
   mocks.upgradeTasksEnabled = [];
   mocks.updateNotice = null;
   mocks.updateNoticeAsked = [];
+  mocks.moveNotice = null;
   mocks.desktop = false;
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -186,6 +193,7 @@ describe("AdminPage", () => {
 
     // admin-email is inside EmailSettings (mocked here); EmailSettings.test checks it.
     for (const id of [
+      "admin-devices",
       "admin-site",
       "admin-gallery",
       "admin-errors",
@@ -200,6 +208,7 @@ describe("AdminPage", () => {
     }
     const toc = defined(container.querySelector("nav"), "the section navigation");
     expect([...toc.querySelectorAll("a")].map(link => link.getAttribute("href"))).toEqual([
+      "#admin-devices",
       "#admin-site",
       "#admin-gallery",
       "#admin-errors",
@@ -245,6 +254,20 @@ describe("AdminPage", () => {
     expect([...toc.querySelectorAll("a")].slice(0, 2).map(link => link.getAttribute("href"))).toEqual([
       "#admin-update",
       "#admin-upgrade",
+    ]);
+  });
+
+  it("offers the move to the installed version after the update card", async () => {
+    mocks.selfDetails = { data: { is_superuser: true }, isPending: false };
+    mocks.updateNotice = { latest: "1.8.0" };
+    mocks.moveNotice = { current: "1.7.0" };
+    await render();
+
+    expect(document.getElementById("admin-move")?.textContent).toBe("move-card 1.7.0");
+    const toc = defined(container.querySelector("nav"), "the section navigation");
+    expect([...toc.querySelectorAll("a")].slice(0, 2).map(link => link.getAttribute("href"))).toEqual([
+      "#admin-update",
+      "#admin-move",
     ]);
   });
 

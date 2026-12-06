@@ -1,16 +1,9 @@
-"""Settings for the standalone build (see librephotos/standalone.py).
-
-The same deployment shape as the unified container - SQLite, WhiteNoise
-serving the frontend, no proxy - so this inherits production_noproxy and only
-moves the two directories that differ. librephotos.standalone exports
-BASE_DATA, BASE_LOGS and PHOTOS before this module is imported, so production
-already derived the database, media and log locations from the data directory.
-"""
-
 import os
 
-from librephotos.env import env_int, env_list
+from librephotos.env import env_int, env_list, env_str
+from librephotos.release_layout import current as _release_layout
 
+from . import production as _production
 from .production_noproxy import *  # noqa
 
 # BASE_DIR is <root>/librephotos both in the source tree and inside the Nuitka
@@ -28,15 +21,16 @@ CSRF_TRUSTED_ORIGINS = env_list(
     "CSRF_TRUSTED_ORIGINS", ["http://localhost:8000", "http://127.0.0.1:8000"]
 )
 
-# One person's desktop. Left alone django-q2 starts a worker per CPU core, and
-# every worker is a full copy of the backend: a dozen processes and several GB
-# of RAM on an ordinary PC, all queueing behind sidecars that serve one request
-# at a time anyway. WORKER_CONCURRENCY still overrides it.
-Q_CLUSTER = {  # noqa: F405
-    **Q_CLUSTER,  # noqa: F405
-    "workers": env_int("WORKER_CONCURRENCY", 2),
+LIBRARY_ON_ANY_DRIVE = not env_str("PHOTOS")
+if LIBRARY_ON_ANY_DRIVE:
+    DATA_ROOT = PHOTOS = os.path.abspath(os.path.expanduser("~"))
+
+_, _watch_help, _watch_type = _production.CONSTANCE_CONFIG["LIBRARY_WATCH"]
+CONSTANCE_CONFIG = {
+    **_production.CONSTANCE_CONFIG,
+    "LIBRARY_WATCH": (True, _watch_help, _watch_type),
 }
 
-# The update check offers only releases with the Windows zip, and links to the
-# Windows app's update steps (api/updates).
-INSTALL_TYPE = "windows"
+TASK_WORKERS = env_int("WORKER_CONCURRENCY", None)
+
+INSTALL_TYPE = _release_layout().install_type

@@ -56,7 +56,7 @@ class CompletionRecoveryTest(UploadIntoAlbumTestBase):
                 handle.write(b"half")
             raise OSError("No space left on device")
 
-        with patch("api.views.upload.shutil.copyfile", side_effect=half_copy):
+        with patch("api.photos.no_replace.shutil.copyfile", side_effect=half_copy):
             with self.assertRaises(OSError):
                 self.complete(upload_id)
 

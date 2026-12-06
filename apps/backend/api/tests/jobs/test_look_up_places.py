@@ -29,11 +29,13 @@ from api.models import LongRunningJob
 from api.models.album_place import AlbumPlace, get_album_place
 from api.tests.metadata.test_geocode_exiftool import ZERMATT, sidecar_answer
 from api.tests.metadata.test_place_names import STORED_NOMINATIM_ZERMATT
+from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import (
     api_error,
     create_test_job,
     create_test_photo,
     create_test_user,
+    queued_pieces,
 )
 
 URL = "/api/look-up-places/"
@@ -117,7 +119,7 @@ class LookUpPlacesJobTest(TestCase):
         theirs = _geocoded_photo(self.other)
         create_test_photo(owner=self.other)  # no position
 
-        with mock.patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             look_up_places(self.admin, self.job_id)
 
         queued = {call.args[1] for call in enqueue.call_args_list}
@@ -133,7 +135,7 @@ class LookUpPlacesJobTest(TestCase):
     def test_no_photo_with_a_position_completes_at_once(self):
         create_test_photo(owner=self.admin)
 
-        with mock.patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             look_up_places(self.admin, self.job_id)
 
         enqueue.assert_not_called()
@@ -145,7 +147,7 @@ class LookUpPlacesJobTest(TestCase):
             cancelled=True, finished=True
         )
 
-        with mock.patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             look_up_places(self.admin, self.job_id)
 
         enqueue.assert_not_called()
@@ -169,7 +171,7 @@ class LookUpPlacesJobTest(TestCase):
         _geocoded_photo(self.admin)
         job_id = uuid.uuid4()
 
-        with mock.patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             add_geolocation(self.admin, job_id, full_scan=True)
 
         self.assertEqual(enqueue.call_args.kwargs, {})
@@ -183,7 +185,7 @@ class LookUpPlacesViewTest(TestCase):
         admin = create_test_user(is_admin=True)
         self.client.force_authenticate(user=admin)
         with (
-            mock.patch("api.jobs.queue.AsyncTask") as async_task,
+            mock.patch("api.jobs.store.add", new_callable=QueueRecorder) as async_task,
             self.captureOnCommitCallbacks(execute=True),
         ):
             response = self.client.post(URL)
@@ -199,7 +201,7 @@ class LookUpPlacesViewTest(TestCase):
         create_test_job(admin, LongRunningJob.JOB_LOOK_UP_PLACES)
         self.client.force_authenticate(user=admin)
 
-        with mock.patch("api.jobs.queue.AsyncTask") as async_task:
+        with mock.patch("api.jobs.store.add", new_callable=QueueRecorder) as async_task:
             response = self.client.post(URL)
 
         self.assertEqual(response.status_code, 409)
@@ -210,7 +212,7 @@ class LookUpPlacesViewTest(TestCase):
     def test_refused_while_reverse_geocoding_is_off(self):
         self.client.force_authenticate(user=create_test_user(is_admin=True))
 
-        with mock.patch("api.jobs.queue.AsyncTask") as async_task:
+        with mock.patch("api.jobs.store.add", new_callable=QueueRecorder) as async_task:
             response = self.client.post(URL)
 
         self.assertEqual(response.status_code, 400)
@@ -220,7 +222,7 @@ class LookUpPlacesViewTest(TestCase):
     def test_a_normal_user_may_not_start_it(self):
         self.client.force_authenticate(user=create_test_user())
 
-        with mock.patch("api.jobs.queue.AsyncTask") as async_task:
+        with mock.patch("api.jobs.store.add", new_callable=QueueRecorder) as async_task:
             response = self.client.post(URL)
 
         self.assertEqual(response.status_code, 403)

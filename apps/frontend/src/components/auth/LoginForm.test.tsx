@@ -9,10 +9,18 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
+import type { ForgottenPasswordPlace } from "./ForgottenPassword";
 import { LoginForm } from "./LoginForm";
 
 type Credentials = { username: string; password: string; remember_me?: boolean };
-type Settings = { remember_me_days?: number; email_configured?: boolean; allow_registration?: boolean };
+type Settings = {
+  remember_me_days?: number;
+  email_configured?: boolean;
+  allow_registration?: boolean;
+  demo_site?: boolean;
+  demo_username?: string;
+  demo_password?: string;
+};
 type SsoConfig = { enabled: boolean; label: string; providers: { id: string; name: string; login_url: string }[] };
 
 const stubs = vi.hoisted(() => {
@@ -21,9 +29,9 @@ const stubs = vi.hoisted(() => {
   return { login: vi.fn<(credentials: Credentials) => void>(), settings, sso };
 });
 
-vi.mock("@tanstack/react-router", () => ({ Navigate: () => null }));
 vi.mock("../../api_client/auth", () => ({
-  useIsAuthenticatedQuery: () => ({ data: false }),
+  useInstallationQuery: () => ({ data: "windows_installed" }),
+  useOpenOwnWindowMutation: () => ({ mutate: () => {}, isIdle: true, isPending: false }),
   useLoginMutation: () => ({ mutate: stubs.login, isPending: false }),
   useSsoConfigQuery: () => ({ data: stubs.sso.current }),
 }));
@@ -61,7 +69,7 @@ afterEach(() => {
   container?.remove();
 });
 
-function render(): HTMLDivElement {
+function render(forgotten: ForgottenPasswordPlace = "server"): HTMLDivElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
   container = host;
@@ -69,7 +77,7 @@ function render(): HTMLDivElement {
   act(() =>
     root?.render(
       <MantineProvider env="test">
-        <LoginForm />
+        <LoginForm forgotten={forgotten} />
       </MantineProvider>
     )
   );
@@ -183,5 +191,76 @@ describe("LoginForm: links under the button", () => {
 
     expect(host.querySelector('a[href="/signup"]')).toBeNull();
     expect(host.querySelector('a[href="/password-reset"]')).not.toBeNull();
+  });
+});
+
+describe("LoginForm: a forgotten password", () => {
+  const SENTENCES = {
+    here: "Forgot your password? Choose a new one on this computer",
+    other_device:
+      "Forgot your password? The person who set up LibrePhotos can choose a new one on the computer where it runs.",
+    server:
+      "Forgot your password? The person who runs LibrePhotos can set a new one with the command manage.py changepassword.",
+  } as const;
+
+  it("is answered with what is true where the page is open", () => {
+    stubs.settings.current = { email_configured: false };
+    for (const place of ["here", "other_device", "server"] as const) {
+      const host = render(place);
+      expect(host.textContent).toContain(SENTENCES[place]);
+      act(() => root?.unmount());
+      host.remove();
+    }
+  });
+
+  it("shows the command of a server with its guide", () => {
+    stubs.settings.current = { email_configured: false };
+    const guide = render("server").querySelector('a[href*="managing-users#change-admin-password"]');
+
+    expect(guide?.textContent).toBe("Show how");
+  });
+
+  it("is answered by e-mail where that works, and on the own computer too", () => {
+    expect(render("other_device").textContent).not.toContain("Forgot your password?");
+    act(() => root?.unmount());
+    const here = render("here");
+
+    expect(here.textContent).toContain(SENTENCES.here);
+    expect(here.querySelector('a[href="/password-reset"]')).not.toBeNull();
+  });
+});
+
+describe("LoginForm: username", () => {
+  it("sends the name as it was typed", () => {
+    const host = render();
+    const name = defined(host.querySelector<HTMLInputElement>('input[name="username"]'));
+    act(() => {
+      defined(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")).set?.call(name, "Carol");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    expect(submit(host).username).toBe("Carol");
+  });
+});
+
+describe("LoginForm: view-only demo", () => {
+  it("offers one click into the demo account and says its password", () => {
+    stubs.settings.current = { demo_site: true, demo_username: "demo", demo_password: "demo1234" };
+    const host = render();
+
+    expect(host.textContent).toContain("This is a view-only demo");
+    expect(host.textContent).toContain("Sign in as demo with the password demo1234 to look around.");
+    const button = defined(
+      [...host.querySelectorAll("button")].find(element => element.textContent === "Sign in to the demo")
+    );
+    act(() => button.click());
+
+    expect(stubs.login).toHaveBeenCalledWith({ username: "demo", password: "demo1234" });
+  });
+
+  it("shows nothing of the demo on a normal server", () => {
+    const host = render();
+
+    expect(host.textContent).not.toContain("Sign in to the demo");
   });
 });

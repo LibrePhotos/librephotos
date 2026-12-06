@@ -1,7 +1,6 @@
 import logging
 
 from django.db import connections
-from django_q.brokers import get_broker
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -9,7 +8,14 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api.serializers.health import HealthCheckSerializer, HealthReadySerializer
+from api.drf.exceptions import ServiceUnavailable
+from api.jobs.queue import tasks_are_waiting
+from api.runtime import desktop_app
+from api.serializers.health import (
+    HealthCheckSerializer,
+    HealthReadySerializer,
+    HealthzSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,12 +36,8 @@ def _check_postgresql() -> dict[str, str]:
 
 
 def _check_queue() -> dict[str, str]:
-    """Count the queued tasks. django-q2 keeps its queue in the database (ORM broker),
-    so this covers both the broker configuration and the django_q tables. The count
-    itself stays out of the response: these endpoints are unauthenticated, and a
-    backlog rising and falling tells a bystander when a scan is running."""
     try:
-        get_broker().queue_size()
+        tasks_are_waiting()
     except Exception as e:
         logger.warning("Healthcheck: queue broker unreachable: %s", e)
         return {"status": "error", "error": "queue broker unreachable"}
@@ -61,8 +63,10 @@ class HealthzView(HealthCheckView):
     """Liveness. 200 as long as the process can serve a request. Deliberately does
     not touch the database: a database outage must not get the pod killed."""
 
-    @extend_schema(responses=HealthCheckSerializer)
+    @extend_schema(responses=HealthzSerializer)
     def get(self, request: Request, format: str | None = None) -> Response:
+        if desktop_app.is_closing():
+            return Response({"status": "ok", "closing": True})
         return Response({"status": "ok"})
 
 
@@ -85,6 +89,8 @@ class HealthzReadyView(HealthCheckView):
 
     @extend_schema(responses={200: HealthReadySerializer, 503: HealthReadySerializer})
     def get(self, request: Request, format: str | None = None) -> Response:
+        if desktop_app.is_closing():
+            raise ServiceUnavailable("LibrePhotos is closing.", code="closing")
         checks = {
             "postgresql": _check_postgresql(),
             "queue": _check_queue(),

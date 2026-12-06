@@ -45,6 +45,7 @@ logger = logging.getLogger(__name__)
 # ffmpeg printing its option or filter list: well under a second, a few on a
 # cold start of a slow ARM box. This runs in the request of a live transcode.
 PROBE_TIMEOUT = 30
+THUMBNAIL_THREADS = 4
 
 
 def cpu_share(fraction: int = 2) -> int:
@@ -58,6 +59,10 @@ def cpu_share(fraction: int = 2) -> int:
     if fraction < 1:
         return cores
     return max(1, cores // fraction)
+
+
+def thumbnail_threads() -> list[str]:
+    return ["-threads", str(min(THUMBNAIL_THREADS, cpu_share(2)))]
 
 
 def supports(option: str) -> bool:

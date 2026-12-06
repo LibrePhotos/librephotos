@@ -16,7 +16,11 @@ from api.serializers.fields import (
 )
 from api.serializers.person import PersonSerializer
 from api.serializers.photos import PhotoHashListSerializer
-from api.serializers.simple import PhotoSimpleSerializer
+from api.serializers.simple import (
+    THUMBNAIL_VERSION,
+    PhotoSimpleSerializer,
+    thumbnail_version_annotation,
+)
 
 
 class EventTitlePartsSerializer(serializers.Serializer):
@@ -59,6 +63,13 @@ def with_event_cover(queryset: QuerySet[AlbumAuto]) -> QuerySet[AlbumAuto]:
     )
 
 
+def with_event_photos(queryset: QuerySet[AlbumAuto]) -> QuerySet[AlbumAuto]:
+    photos = Photo.visible.select_related("thumbnail").annotate(
+        **{THUMBNAIL_VERSION: thumbnail_version_annotation()}
+    )
+    return queryset.prefetch_related(Prefetch("photos", queryset=photos))
+
+
 def custom_cover(album: AlbumAuto) -> Photo | None:
     """The picked cover ``with_event_cover`` loaded, or None for the automatic one."""
     if not AlbumAuto.cover_photo.is_cached(album):
@@ -98,6 +109,13 @@ class AlbumAutoEditSerializer(serializers.ModelSerializer):
                 "The cover has to be one of the event's photos.", code="not_in_event"
             )
         return photo
+
+    def update(self, instance: AlbumAuto, validated_data: dict[str, Any]) -> AlbumAuto:
+        for name, value in validated_data.items():
+            setattr(instance, name, value)
+        if validated_data:
+            instance.save(update_fields=list(validated_data))
+        return instance
 
 
 class AlbumAutoSerializer(serializers.ModelSerializer):

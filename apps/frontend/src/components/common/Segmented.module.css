@@ -27,14 +27,22 @@
   gap: 6px;
 }
 
+.tabsRoot {
+  max-width: 100%;
+}
+
 .tabsList {
   display: inline-flex;
   flex-wrap: nowrap;
   gap: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .tabsTab {
   height: 28px;
+  flex-shrink: 0;
   padding-inline: 14px;
   border-radius: 999px;
   font-size: var(--mantine-font-size-sm);

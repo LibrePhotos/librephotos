@@ -1,6 +1,7 @@
 import type { SearchFilters } from "@librephotos/api-client";
 import type { TFunction } from "i18next";
 import { formatCalendarDay } from "../../util/dateUtils";
+import { formatExposureValue } from "../../util/exifFormat";
 import { RANGE_FIELDS, type RangeField } from "./searchFilterRanges";
 
 // The chips under the search title: one sentence per active filter ("ISO 3,200 or more",
@@ -13,6 +14,7 @@ export type SearchFilterChip = {
   patch: SearchFilters;
   /** A person chip shows the face. */
   personId?: number;
+  similarTo?: string;
 };
 
 export type ChipContext = {
@@ -26,10 +28,10 @@ export type ChipContext = {
 
 function numberFormat(language: string) {
   try {
-    return new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
+    return new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
   } catch {
     // An unknown language tag
-    return new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+    return new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
   }
 }
 
@@ -43,7 +45,38 @@ export function formatRangeValue(field: RangeField, value: number, ctx: Pick<Chi
       return ctx.t("searchfilter.unit.fnumber", { value: number });
     case "mm":
       return ctx.t("searchfilter.unit.mm", { value: number });
+    case "seconds":
+      return ctx.t("searchfilter.unit.seconds", { value: formatExposureValue(value, ctx.language) });
   }
+}
+
+type RangeWording = Readonly<{
+  between: "searchfilter.chip.between" | "searchfilter.chip.betweenseconds";
+  atleast: "searchfilter.chip.atleast" | "searchfilter.chip.longer";
+  atmost: "searchfilter.chip.atmost" | "searchfilter.chip.faster";
+}>;
+
+const AMOUNT_CHIPS: RangeWording = {
+  between: "searchfilter.chip.between",
+  atleast: "searchfilter.chip.atleast",
+  atmost: "searchfilter.chip.atmost",
+};
+
+const SPEED_CHIPS: RangeWording = {
+  between: "searchfilter.chip.betweenseconds",
+  atleast: "searchfilter.chip.longer",
+  atmost: "searchfilter.chip.faster",
+};
+
+export function formatRangeEnds(
+  field: RangeField,
+  low: number,
+  high: number,
+  ctx: Pick<ChipContext, "t" | "language">
+): Readonly<{ low: string; high: string }> {
+  if (field.unit !== "seconds")
+    return { low: formatRangeValue(field, low, ctx), high: formatRangeValue(field, high, ctx) };
+  return { low: formatExposureValue(low, ctx.language), high: formatExposureValue(high, ctx.language) };
 }
 
 function rangeChip(field: RangeField, filters: SearchFilters, ctx: ChipContext): SearchFilterChip | undefined {
@@ -54,19 +87,19 @@ function rangeChip(field: RangeField, filters: SearchFilters, ctx: ChipContext):
   patch[field.min] = undefined;
   patch[field.max] = undefined;
   const id = field.id;
+  const wording = field.unit === "seconds" ? SPEED_CHIPS : AMOUNT_CHIPS;
+  if (low !== undefined && low === high) {
+    return { id, label: ctx.t("searchfilter.chip.equals", { name, value: formatRangeValue(field, low, ctx) }), patch };
+  }
   if (low !== undefined && high !== undefined) {
-    const label = ctx.t("searchfilter.chip.between", {
-      name,
-      low: formatRangeValue(field, low, ctx),
-      high: formatRangeValue(field, high, ctx),
-    });
+    const label = ctx.t(wording.between, { name, ...formatRangeEnds(field, low, high, ctx) });
     return { id, label, patch };
   }
   if (low !== undefined) {
-    return { id, label: ctx.t("searchfilter.chip.atleast", { name, low: formatRangeValue(field, low, ctx) }), patch };
+    return { id, label: ctx.t(wording.atleast, { name, low: formatRangeValue(field, low, ctx) }), patch };
   }
   if (high !== undefined) {
-    return { id, label: ctx.t("searchfilter.chip.atmost", { name, high: formatRangeValue(field, high, ctx) }), patch };
+    return { id, label: ctx.t(wording.atmost, { name, high: formatRangeValue(field, high, ctx) }), patch };
   }
   return undefined;
 }
@@ -143,10 +176,16 @@ function personChips(people: readonly number[] | undefined, ctx: ChipContext): S
   });
 }
 
+function similarChip(photoId: string | undefined, t: TFunction): SearchFilterChip | undefined {
+  if (photoId === undefined) return undefined;
+  return { id: "similar", label: t("searchfilter.chip.similar"), patch: { similar_to: undefined }, similarTo: photoId };
+}
+
 /** The chips of `filters`, in the panel's order: people, camera, exposure, rating, day, location, file. */
 export function describeSearchFilters(filters: SearchFilters, ctx: ChipContext): SearchFilterChip[] {
   const ranges = RANGE_FIELDS.map(field => rangeChip(field, filters, ctx));
   return [
+    similarChip(filters.similar_to, ctx.t),
     ...personChips(filters.person, ctx),
     ...textChips(filters, ctx.t),
     ...ranges,

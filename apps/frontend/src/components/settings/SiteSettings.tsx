@@ -9,12 +9,15 @@ import { ErrorState } from "../common/ErrorState";
 import { PageLoader } from "../common/PageLoader";
 import { useListFailure } from "../common/useListFailure";
 import { AutoScanSetting } from "./AutoScanSetting";
+import { LibraryWatchSetting } from "./LibraryWatchSetting";
 import { NoticeSiteSettings } from "./NoticeSiteSettings";
+import { ParallelWorkersSetting } from "./ParallelWorkersSetting";
 import { PlaceNameLanguageSetting } from "./PlaceNameLanguageSetting";
 import { CONTROL_SPAN, LABEL_SPAN, MissingPhotosLimitSetting, SkipPatternsSetting } from "./ScanSettings";
 import { SettingsCard } from "./SettingsCard";
 import { SectionLink } from "./SettingsSection";
 import { SsoSettingsGroup } from "./SsoSettings";
+import { StartWithComputerSetting } from "./StartWithComputerSetting";
 import { TrashRetentionSetting } from "./TrashRetentionSetting";
 import { UpdateCheckSetting } from "./UpdateCheckSetting";
 import { useSiteSettingDraft } from "./useSiteSettingDraft";
@@ -223,7 +226,10 @@ function SiteSettingsForm({ settings }: Readonly<{ settings: SiteSettingsValues 
             onChange={event => void autoCreateUserDirectory.commit(event.currentTarget.checked)}
             checked={autoCreateUserDirectory.value}
           />
+          <LibraryWatchSetting />
+          <StartWithComputerSetting />
           <UpdateCheckSetting />
+          <ParallelWorkersSetting />
           <NoticeSiteSettings />
           <SsoSettingsGroup />
 

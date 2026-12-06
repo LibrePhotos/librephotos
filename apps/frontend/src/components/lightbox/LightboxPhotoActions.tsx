@@ -3,6 +3,7 @@ import { ActionIcon, Menu, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
   IconCopy as Copy,
+  IconDeviceTv as DeviceTv,
   IconDotsVertical as Dots,
   IconArrowsMaximize as Maximize,
   IconArrowsMinimize as Minimize,
@@ -21,8 +22,10 @@ import { useTranslation } from "react-i18next";
 import { ICON_SIZE } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
 import { menuShortcut } from "../common/menuShortcut";
+import { ShowInFolderItem } from "../desktopapp/ShowInFolder";
 import { FileActionItems } from "../photolist/FileActionItems";
-import { EditedDownloadItems } from "./EditedDownloadItems";
+import { DownloadItems } from "./DownloadItems";
+import { FindSimilarPhotosItem } from "./FindSimilarPhotosItem";
 import { COPY_KEY } from "./lightbox.hotkeys";
 import { LightboxToolbarButton, TOOLBAR_BUTTON, TOOLBAR_ICON_SIZE } from "./LightboxToolbarButton";
 import { VisibilityMenuItems } from "./LightboxVisibilityActions";
@@ -76,6 +79,7 @@ type MoreMenuProps = Readonly<{
   toggleSlideshow: () => void;
   /** Absent where copy cannot work (a video, a page without an image clipboard). */
   onCopyToClipboard?: () => void;
+  onOpenWallDisplay: () => void;
   copyLabel: string;
   isFullscreen: boolean;
   toggleFullscreen: () => void;
@@ -101,16 +105,11 @@ function useRotationItems({ canRotate, onRotate }: MoreMenuProps): MenuItemProps
     : [];
 }
 
-/**
- * The toolbar's ⋮: what is used less often, with labels. Zoom, the slideshow, copy and fullscreen
- * for everyone; for the owner's photo also hide, archive, the rotations and the file actions
- * (rescan, faces), and an edited photo's two downloads. Their shortcuts (Z, S, Ctrl+C, G, H, A) work with the menu closed.
- */
 export function LightboxMoreMenu(props: MoreMenuProps) {
   const { t } = useTranslation();
   const [opened, { open, close }] = useDisclosure(false);
   const { actions, ownPhoto, isSlideshowActive, toggleSlideshow, slideshowLabel, zoom } = props;
-  const { onCopyToClipboard, copyLabel, isFullscreen, toggleFullscreen, fullscreenLabel } = props;
+  const { onCopyToClipboard, copyLabel, isFullscreen, toggleFullscreen, fullscreenLabel, onOpenWallDisplay } = props;
   const photoItems = useRotationItems(props);
   const zoomLabel = zoom?.isZoomed ? t("lightbox.controls.zoomout") : t("lightbox.controls.zoomin");
   const label = t("lightbox.toolbar.moreActions");
@@ -132,6 +131,13 @@ export function LightboxMoreMenu(props: MoreMenuProps) {
         </Tooltip>
       </Menu.Target>
       <Menu.Dropdown>
+        {ownPhoto && actions.isOwner && (
+          <>
+            <DownloadItems photo={ownPhoto} />
+            <ShowInFolderItem photoId={ownPhoto.id} />
+            <Menu.Divider />
+          </>
+        )}
         {zoom && (
           <DisabledReason reason={zoom.blockedReason} position="left">
             <Menu.Item
@@ -149,6 +155,9 @@ export function LightboxMoreMenu(props: MoreMenuProps) {
           onClick={toggleSlideshow}
         >
           {slideshowLabel}
+        </Menu.Item>
+        <Menu.Item leftSection={<DeviceTv size={ICON_SIZE.menu} />} onClick={onOpenWallDisplay}>
+          {t("lightbox.controls.walldisplay")}
         </Menu.Item>
         {onCopyToClipboard && (
           <Menu.Item
@@ -169,6 +178,7 @@ export function LightboxMoreMenu(props: MoreMenuProps) {
         {ownPhoto && (
           <>
             <Menu.Divider />
+            <FindSimilarPhotosItem photoId={ownPhoto.id} />
             <VisibilityMenuItems actions={actions} />
             {photoItems.map(({ label: itemLabel, icon, onClick }) => (
               <Menu.Item key={itemLabel} leftSection={icon} onClick={onClick}>
@@ -181,7 +191,6 @@ export function LightboxMoreMenu(props: MoreMenuProps) {
           <>
             <Menu.Divider />
             <FileActionItems photoIds={[ownPhoto.id]} single />
-            <EditedDownloadItems photo={ownPhoto} />
           </>
         )}
       </Menu.Dropdown>

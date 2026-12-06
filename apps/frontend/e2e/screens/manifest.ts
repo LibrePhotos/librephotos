@@ -43,6 +43,13 @@ async function openFirstPhotoDetails(page: Page) {
   }
 }
 
+async function openPhotoEditor(page: Page) {
+  await openFirstPhoto(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Edit (E)" }).click();
+  await page.getByRole("img", { name: "Edited photo" }).waitFor();
+  await page.getByRole("button", { name: "Fit" }).waitFor();
+}
+
 /** Drags a file over the timeline as if from the desktop, which shows the upload drop overlay. */
 async function dragFileOverTimeline(page: Page) {
   await new TimelinePage(page).photos.first().waitFor();
@@ -129,9 +136,33 @@ export const SHOTS: readonly ShotSpec[] = [
     waitFor: page => page.getByText("Drop photos and videos to upload"),
   },
   {
+    id: "photo-editor",
+    alt: "A photo open in the photo editor: the edited preview on the left, the Simple and Advanced modes and Save at the top, and the adjustment sliders in the panel on the right",
+    route: "/",
+    prepare: openPhotoEditor,
+    waitFor: page => page.getByRole("complementary", { name: "Edit controls" }),
+    release: "1.7.0",
+  },
+  {
     id: "admin-site-settings",
     alt: "Admin area with the Site settings: switches for user registration, uploads, the Nextcloud integration, a folder for each new user and release checks",
     route: "/admin",
     waitFor: page => main(page).getByText("Allow uploads"),
+  },
+  {
+    id: "search-results",
+    alt: "Search results for mountain: three photos with mountains in them, found by what is in them, with the Mountain tag above them",
+    route: "/search/mountain",
+    waitFor: page => main(page).getByRole("heading", { name: "Results for “mountain”" }),
+  },
+  {
+    id: "account-menu",
+    alt: "The account menu, opened from the round button with your initials at the top right: Profile, Settings, Admin area, Log out and, in the Windows and Mac programs, Quit LibrePhotos",
+    route: "/",
+    prepare: async page => {
+      await page.getByRole("button", { name: /^Account menu/ }).click();
+    },
+    waitFor: page => page.getByRole("menuitem", { name: "Quit LibrePhotos" }),
+    clip: page => page.getByRole("menu"),
   },
 ];

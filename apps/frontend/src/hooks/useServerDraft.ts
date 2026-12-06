@@ -1,4 +1,6 @@
-import { useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef } from "react";
+import { plainDataEqual } from "../util/helpers";
+import { SAVE_TIMEOUT_MS, settleWithin } from "../util/settleWithin";
 
 /**
  * An edit of a value the server stores, as one state machine instead of a local copy that an
@@ -10,39 +12,50 @@ import { useReducer, useRef } from "react";
  *   late changes nothing.
  */
 export type DraftState<T> =
-  { status: "clean" } | { status: "editing"; draft: T } | { status: "saving"; draft: T; seq: number };
+  { status: "clean" } | { status: "editing"; draft: T; base: T } | { status: "saving"; draft: T; base: T; seq: number };
 
 /** What a settled save leaves: the server's value, or the draft to fix and save again. */
 type Outcome = "saved" | "reverted" | "kept";
 
 export type DraftAction<T> =
-  | { type: "edit"; draft: T }
+  | { type: "edit"; draft: T; server: T }
   | { type: "update"; update: (current: T) => T; server: T }
-  | { type: "save"; draft: T; seq: number }
+  | { type: "save"; draft: T; seq: number; server: T }
   | { type: "settled"; seq: number; outcome: Outcome }
   | { type: "discard" };
 
 const CLEAN = { status: "clean" } as const;
 
+const baseOf = <T>(state: DraftState<T>, server: T): T => (state.status === "clean" ? server : state.base);
+
 export function draftReducer<T>(state: DraftState<T>, action: DraftAction<T>): DraftState<T> {
   switch (action.type) {
     case "edit":
-      return { status: "editing", draft: action.draft };
+      return { status: "editing", draft: action.draft, base: baseOf(state, action.server) };
     case "update":
-      return { status: "editing", draft: action.update(state.status === "clean" ? action.server : state.draft) };
+      return {
+        status: "editing",
+        draft: action.update(state.status === "clean" ? action.server : state.draft),
+        base: baseOf(state, action.server),
+      };
     case "save":
-      return { status: "saving", draft: action.draft, seq: action.seq };
+      return { status: "saving", draft: action.draft, base: action.server, seq: action.seq };
     case "settled":
       if (state.status !== "saving" || state.seq !== action.seq) return state;
-      return action.outcome === "kept" ? { status: "editing", draft: state.draft } : CLEAN;
+      return action.outcome === "kept" ? { status: "editing", draft: state.draft, base: state.base } : CLEAN;
     case "discard":
       return CLEAN;
   }
 }
 
+export function rebaseFields<T extends object>(server: T, base: T, draft: T): T {
+  const edited = Object.entries(draft).filter(([key, value]) => !plainDataEqual(value, Reflect.get(base, key)));
+  return { ...server, ...Object.fromEntries(edited) };
+}
+
 type Options<T> = Readonly<{
-  /** Stores the value; resolves whether the server took it, and never rejects. */
-  save: (value: T) => Promise<boolean>;
+  save: (value: T, stored: T) => Promise<boolean>;
+  rebase?: (server: T, base: T, draft: T) => T;
   isEqual?: (a: T, b: T) => boolean;
   /** A refused save keeps the draft to fix (a form with a Save button) instead of showing the server's value. */
   keepOnFailure?: boolean;
@@ -52,12 +65,16 @@ type Options<T> = Readonly<{
  * Edits `server` through `draftReducer`. `commit` saves the draft (or the value given), and skips
  * the request when nothing changed; it resolves whether the value is stored.
  */
-export function useServerDraft<T>(server: T, { save, isEqual = Object.is, keepOnFailure = false }: Options<T>) {
+export function useServerDraft<T>(server: T, { save, rebase, isEqual = Object.is, keepOnFailure = false }: Options<T>) {
   const [state, dispatch] = useReducer(draftReducer<T>, CLEAN);
   const lastSeq = useRef(0);
-  // Saves not settled yet, also ones an edit has since taken the draft from.
   const inFlight = useRef(0);
-  const value = state.status === "clean" ? server : state.draft;
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const known = useRef(server);
+  useEffect(() => {
+    known.current = server;
+  }, [server]);
+  const value = state.status === "clean" ? server : rebase ? rebase(server, state.base, state.draft) : state.draft;
 
   const commit = async (next: T = value): Promise<boolean> => {
     // While a save runs the server may not hold `next` yet, so even an unchanged value is sent.
@@ -66,9 +83,15 @@ export function useServerDraft<T>(server: T, { save, isEqual = Object.is, keepOn
       return true;
     }
     const seq = ++lastSeq.current;
-    dispatch({ type: "save", draft: next, seq });
+    dispatch({ type: "save", draft: next, seq, server });
     inFlight.current += 1;
-    const saved = await save(next);
+    const run = queue.current.then(async () => {
+      const stored = await settleWithin(save(next, known.current), SAVE_TIMEOUT_MS, false);
+      if (stored) known.current = next;
+      return stored;
+    });
+    queue.current = run;
+    const saved = await run;
     inFlight.current -= 1;
     dispatch({ type: "settled", seq, outcome: saved ? "saved" : keepOnFailure ? "kept" : "reverted" });
     return saved;
@@ -79,7 +102,7 @@ export function useServerDraft<T>(server: T, { save, isEqual = Object.is, keepOn
     status: state.status,
     /** The value shown differs from the server's. */
     dirty: state.status !== "clean" && !isEqual(value, server),
-    edit: (draft: T) => dispatch({ type: "edit", draft }),
+    edit: (draft: T) => dispatch({ type: "edit", draft, server }),
     /** An edit built on the draft as it is when React applies it, so two edits in one event both count. */
     update: (update: (current: T) => T) => dispatch({ type: "update", update, server }),
     commit,

@@ -10,11 +10,13 @@ import json
 import os
 import sys
 import tempfile
+from unittest import mock
 
 import cv2
 import numpy as np
 from django.test import SimpleTestCase
 
+from api.tests.sidecar_client import test_client
 from service.ocr.ppocr.config import OCRConfig
 from service.ocr.ppocr.crop import get_rotate_crop_image
 from service.ocr.ppocr.detect import (
@@ -397,7 +399,7 @@ class MainRequestValidationTests(SimpleTestCase):
 
     def test_nonexistent_image_path_returns_400(self):
         main = _load_ocr_main_module()
-        client = main.app.test_client()
+        client = test_client(main.app)
         response = client.post(
             "/ocr",
             json={"image_path": os.path.join(tempfile.gettempdir(), "nope-xyz.png")},
@@ -408,6 +410,24 @@ class MainRequestValidationTests(SimpleTestCase):
 
     def test_missing_image_path_returns_400(self):
         main = _load_ocr_main_module()
-        client = main.app.test_client()
+        client = test_client(main.app)
         response = client.post("/ocr", json={})
         self.assertEqual(response.status_code, 400)
+
+    def test_an_engine_failure_is_a_500_that_names_it(self):
+        main = _load_ocr_main_module()
+        client = test_client(main.app)
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as image:
+            image.write(b"png")
+        self.addCleanup(os.remove, image.name)
+        engine = mock.Mock()
+        engine.predict.side_effect = MemoryError("bad allocation")
+
+        with mock.patch.object(main, "_get_engine", return_value=engine):
+            response = client.post("/ocr", json={"image_path": image.name})
+
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.get_json(),
+            {"error": "Failed to process image: MemoryError: bad allocation"},
+        )

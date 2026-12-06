@@ -1,0 +1,31 @@
+.face {
+  --face-line: calc(1px / var(--lb-scale, 1));
+
+  position: absolute;
+  pointer-events: none;
+  border: calc(2 * var(--face-line)) solid var(--mantine-primary-color-filled);
+  border-radius: calc(var(--mantine-radius-md) / var(--lb-scale, 1));
+  box-shadow:
+    0 0 0 var(--face-line) var(--app-scrim-black-70),
+    inset 0 0 0 var(--face-line) var(--app-scrim-black-40);
+  animation: face-in 200ms ease-out;
+}
+
+.face[data-spotlight] {
+  box-shadow:
+    0 0 0 var(--face-line) var(--app-scrim-black-70),
+    inset 0 0 0 var(--face-line) var(--app-scrim-black-40),
+    0 0 0 100vmax var(--app-scrim-black-60);
+}
+
+@keyframes face-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face {
+    animation: none;
+  }
+}

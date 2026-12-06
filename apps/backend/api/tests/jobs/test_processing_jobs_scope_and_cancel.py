@@ -25,7 +25,13 @@ from api.directory_watcher.processing_jobs import (
 )
 from api.models import Face, LongRunningJob, Photo
 from api.models.photo_caption import PhotoCaption
-from api.tests.utils import create_test_face, create_test_photo, create_test_user
+from api.tests.ocr.installed_models import every_ocr_model_installed
+from api.tests.utils import (
+    create_test_face,
+    create_test_photo,
+    create_test_user,
+    queued_pieces,
+)
 
 
 def _pending_face(user):
@@ -77,6 +83,7 @@ class FaceEmbeddingScopeTest(TestCase):
 
 
 @override_config(OCR_MODEL="ppocrv6_small")
+@patch("api.directory_watcher.processing_jobs.search_model_exists", new=lambda: True)
 class QueuedTasksCarryPrimaryKeysTest(TestCase):
     """The queue holds photo ids, never pickled model instances."""
 
@@ -85,7 +92,7 @@ class QueuedTasksCarryPrimaryKeysTest(TestCase):
         self.photo = create_test_photo(owner=self.user)
 
     def _queued_payload(self, dispatcher):
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             dispatcher(self.user, uuid.uuid4())
         self.assertEqual(async_task.call_count, 1)
         return async_task.call_args.args[1]
@@ -101,6 +108,7 @@ class QueuedTasksCarryPrimaryKeysTest(TestCase):
         self.assertEqual(payload, self.photo.pk)
 
     def test_generate_ocr_queues_the_photo_id(self):
+        every_ocr_model_installed(self)
         payload = self._queued_payload(generate_ocr)
         self.assertNotIsInstance(payload, Photo)
         self.assertEqual(payload, self.photo.pk)

@@ -39,6 +39,8 @@ export const CLEARED_SEARCH_FILTERS: Record<SearchFilterKey, undefined> = {
   focal_max: undefined,
   focal35_min: undefined,
   focal35_max: undefined,
+  shutter_min: undefined,
+  shutter_max: undefined,
   rating_min: undefined,
   taken_after: undefined,
   taken_before: undefined,
@@ -46,6 +48,7 @@ export const CLEARED_SEARCH_FILTERS: Record<SearchFilterKey, undefined> = {
   file_type: undefined,
   extension: undefined,
   person: undefined,
+  similar_to: undefined,
 };
 
 /** Every filter key, for the badge count. */
@@ -66,6 +69,8 @@ const SearchFilterParams = z.object({
   focal_max: decimal.optional().catch(undefined),
   focal35_min: whole.optional().catch(undefined),
   focal35_max: whole.optional().catch(undefined),
+  shutter_min: decimal.optional().catch(undefined),
+  shutter_max: decimal.optional().catch(undefined),
   rating_min: z.number().int().min(1).max(5).optional().catch(undefined),
   taken_after: day.optional().catch(undefined),
   taken_before: day.optional().catch(undefined),
@@ -77,6 +82,7 @@ const SearchFilterParams = z.object({
     .optional()
     .catch(undefined),
   person: people.optional().catch(undefined),
+  similar_to: z.uuid().optional().catch(undefined),
 } satisfies Record<SearchFilterKey, z.ZodType>);
 
 /**
@@ -101,6 +107,7 @@ const SEARCH_FILTER_GROUPS: readonly (readonly SearchFilterKey[])[] = [
   ["aperture_min", "aperture_max"],
   ["focal_min", "focal_max"],
   ["focal35_min", "focal35_max"],
+  ["shutter_min", "shutter_max"],
   ["rating_min"],
   ["taken_after", "taken_before"],
   ["has_location"],
@@ -115,7 +122,7 @@ export function countSearchFilters(filters: SearchFilters): number {
 }
 
 export function hasSearchFilters(filters: SearchFilters): boolean {
-  return countSearchFilters(filters) > 0;
+  return countSearchFilters(filters) > 0 || filters.similar_to !== undefined;
 }
 
 /**
@@ -129,7 +136,7 @@ export function searchSelectAllQuery(
   filters: SearchFilters,
   mediaType: MediaType
 ): BulkPhotoQuery | undefined {
-  if (term.length > 0) return undefined;
+  if (term.length > 0 || filters.similar_to !== undefined) return undefined;
   const { person, ...rest } = filters;
   return {
     ...rest,

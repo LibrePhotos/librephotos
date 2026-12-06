@@ -6,6 +6,7 @@ export const en = {
   common: {
     appName: "LibrePhotos",
     retry: "Retry",
+    next: "Next",
     loading: "Loading…",
     offline: "You're offline",
     offlineHint: "Connect to the internet to load this.",
@@ -28,6 +29,10 @@ export const en = {
     signingIn: "Signing in…",
     missingServer: "Enter your server URL first",
     failed: "Sign-in failed. Check your server URL and credentials.",
+    serverNotTold: "Logged out on this phone. The server could not be reached, so it was not told.",
+    dataNotRemoved: "Logged out. Some data on this phone could not be removed yet; the app tries again when it starts.",
+    dataLeftBehind: "Logged out, but some data on this phone could not be removed. Sign in and log out again to remove it.",
+    dataNotChecked: "The data on this phone could not be checked, so you were signed out. Sign in again.",
   },
   tabs: {
     photos: "Photos",
@@ -273,6 +278,10 @@ export const en = {
     blockerWifi: 'Waiting for Wi‑Fi. Turn off "Wi‑Fi only" to upload over cellular.',
     blockerCharging: "Waiting until this phone is charging.",
     blockerFailed: "{{count}} upload(s) failed. Tap “Retry failed” to try again.",
+    blockerAlbumUnknown:
+      "{{count}} photo waits: the phone did not say which album it is in, and you excluded one. Tap “Back up now” to ask again.",
+    blockerAlbumUnknown_other:
+      "{{count}} photos wait: the phone did not say which album they are in, and you excluded one. Tap “Back up now” to ask again.",
     blockerJobFailed: "Backup stopped: {{message}}. Tap “Retry failed” to try again.",
     // Per-stage detail lines, each against its own denominator.
     scanProgress: "Found {{done}} of {{total}}",
@@ -301,6 +310,9 @@ export const en = {
     pendingCount: "{{count}} change waiting to sync",
     pendingCount_other: "{{count}} changes waiting to sync",
     outbox: "Outbox",
+    outboxParked: "{{count}} change couldn't be sent",
+    outboxParked_other: "{{count}} changes couldn't be sent",
+    outboxDiscard: "Discard",
     allSynced: "All changes synced",
     // Job queue — "which stage is running, how far along, what is blocking it".
     queue: "Work queue",
@@ -328,6 +340,9 @@ export const en = {
     jobKindUploadAsset: "Uploading a photo",
     jobKindThumbPrefetch: "Caching thumbnails",
     jobKindIntegrityCheck: "Verifying the mirror",
+  },
+  database: {
+    openFailed: "The data on this phone could not be opened. Free up some storage, then try again.",
   },
   offline: {
     banner: "Offline — changes are saved and will sync later",
@@ -525,7 +540,9 @@ export const en = {
     server: "Server",
     changePassword: "Change password",
     newPassword: "New password",
+    currentPassword: "Current password",
     passwordChanged: "Password changed",
+    passwordChangedSignInAgain: "Password changed, please sign in again",
     passwordError: "Could not change password",
     storage: "{{photos}} photos · {{videos}} videos",
     memberSince: "Member since {{date}}",

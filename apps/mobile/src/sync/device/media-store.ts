@@ -104,26 +104,6 @@ export async function existingAssetIds(db: AppDatabase, ids: string[], chunkSize
   return out;
 }
 
-/** Membership index (asset_id → modified_at) for one album, for the full diff. */
-export async function albumAssetIndex(db: AppDatabase, albumId: string): Promise<Map<string, number>> {
-  const rows = await db.all<{ id: string; modified_at: number | null }>(
-    sql`SELECT la.id AS id, la.modified_at AS modified_at
-        FROM local_album_asset laa JOIN local_asset la ON la.id = laa.asset_id
-        WHERE laa.album_id = ${albumId}`
-  );
-  const out = new Map<string, number>();
-  for (const r of rows) out.set(r.id, r.modified_at ?? 0);
-  return out;
-}
-
-/** Current membership count for an album (our DB's view). */
-export async function albumMembershipCount(db: AppDatabase, albumId: string): Promise<number> {
-  const row = await db.get<{ c: number } | undefined>(
-    sql`SELECT COUNT(*) AS c FROM local_album_asset WHERE album_id = ${albumId}`
-  );
-  return row?.c ?? 0;
-}
-
 export type LocalAlbumRow = {
   id: string;
   title: string | null;

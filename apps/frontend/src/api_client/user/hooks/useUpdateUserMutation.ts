@@ -4,6 +4,8 @@ import { notification } from "../../../service/notifications";
 import { apiClient, queryClient } from "../../api";
 import { mutationErrorMeta, type MutationErrorOptions } from "../../mutationErrors";
 
+export type UserUpdate = Partial<User> & Pick<User, "id"> & { current_password?: string };
+
 type UpdateUserOptions = MutationErrorOptions & {
   /** Skip the success toast, e.g. for the photo grid's debounced display preferences. */
   silent?: boolean;
@@ -16,7 +18,7 @@ export const useUpdateUserMutation = ({ silent = false, ...options }: UpdateUser
     meta: mutationErrorMeta(options),
     // PATCH: send only the fields to change. Echoing the whole profile back
     // also sends read-only values such as the avatar URL (#2153).
-    mutationFn: (user: Partial<User> & Pick<User, "id">) => endpoints.updateUserPartial(apiClient, user.id, user),
+    mutationFn: (user: UserUpdate) => endpoints.updateUserPartial(apiClient, user.id, user),
     onSuccess: data => {
       if (!silent) {
         notification.updateUser(data.username);

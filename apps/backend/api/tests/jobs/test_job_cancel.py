@@ -282,6 +282,7 @@ class JobRowWritesTest(TestCase):
     def test_admin_shows_jobs_read_only(self):
         request = RequestFactory().get("/admin/")
         request.user = create_test_user(is_admin=True)
+        admin.autodiscover()
         job_admin = admin.site._registry[LongRunningJob]
         self.assertFalse(job_admin.has_add_permission(request))
         self.assertFalse(job_admin.has_change_permission(request, self.job))

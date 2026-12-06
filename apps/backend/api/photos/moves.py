@@ -13,21 +13,31 @@ job for a large selection.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import os
 import uuid
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 
 from django.db.models import Q
+from django.utils import timezone
 
 from api.directory_watcher.utils import is_hidden, should_skip, skip_patterns
+from api.drf.exceptions import JobAlreadyRunning, QueueBusy
+from api.jobs.payload import Queueable
+from api.jobs.queue import enqueue_job, enqueue_task_at
+from api.metadata.file_claim import file_free, file_write_key, retry_time
 from api.models import LongRunningJob, Photo
 from api.models.long_running_job import JobCancelledError
 from api.models.user import User
 from api.photos.files import (
+    FileBusyError,
     MoveError,
     MoveOutcome,
+    MoveRefusedError,
     OnConflict,
     files_to_move,
     free_destinations,
@@ -49,6 +59,7 @@ from api.photos.paths import (
     library_roots,
     nextcloud_media_root,
 )
+from api.photos.right_drive import drive_problem_text, on_wrong_drive, wrong_drive_code
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +74,13 @@ SYNC_MOVE_LIMIT = 100
 REFUSED_NEXTCLOUD = "nextcloud"
 REFUSED_SHARED_FILE = "shared_file"
 REFUSED_NOT_ON_DISK = "not_on_disk"
-REFUSAL_REASONS = (REFUSED_NEXTCLOUD, REFUSED_SHARED_FILE, REFUSED_NOT_ON_DISK)
+REFUSED_IN_TRASH = "in_trash"
+REFUSAL_REASONS = (
+    REFUSED_NEXTCLOUD,
+    REFUSED_SHARED_FILE,
+    REFUSED_NOT_ON_DISK,
+    REFUSED_IN_TRASH,
+)
 
 
 class InvalidTargetError(Exception):
@@ -134,6 +151,9 @@ def resolve_target(user: User, target_folder: str) -> str:
             "excluded_folder",
             "You left this folder out of your library: photos in it would be outside it.",
         )
+    if on_wrong_drive(user.pk, target):
+        problem = wrong_drive_code(user.pk, target)
+        raise InvalidTargetError(problem, drive_problem_text(problem, "folder"))
     if os.path.lexists(target) and not os.path.isdir(target):
         raise InvalidTargetError("not_a_folder", "This is a file, not a folder.")
     return target
@@ -146,6 +166,8 @@ def refusal(photo: Photo) -> str | None:
     file another photo also uses would move from under it, and a photo
     without its files on disk has nothing to move.
     """
+    if photo.in_trashcan or photo.removed:
+        return REFUSED_IN_TRASH
     if photo.main_file is None or not files_to_move(photo):
         return REFUSED_NOT_ON_DISK
     file_ids = [photo.main_file.pk, *photo.files.values_list("pk", flat=True)]
@@ -160,6 +182,53 @@ def refusal(photo: Photo) -> str | None:
         .exists()
     )
     return REFUSED_SHARED_FILE if shared else None
+
+
+BUSY_JOB_RETRY = timedelta(minutes=1)
+
+
+def files_busy(photos: Iterable[Photo]) -> bool:
+    return (
+        Photo.objects.filter(pk__in=[photo.pk for photo in photos])
+        .exclude(file_free())
+        .exists()
+    )
+
+
+def _request_kind(kind: str, args: Sequence[object]) -> str:
+    request = json.dumps(list(args), sort_keys=True, default=str)
+    return f"{kind}-{hashlib.sha256(request.encode()).hexdigest()[:16]}"
+
+
+@dataclass(frozen=True)
+class BusyRetry:
+    task: Callable[..., None]
+    kind: str
+    job_type: int
+    job: Callable[..., None]
+
+    def later(
+        self, busy: Mapping[uuid.UUID, datetime], user: User, *args: Queueable
+    ) -> None:
+        if not busy:
+            return
+        photo_ids = sorted(busy)
+        at = retry_time(max(busy.values()))
+        enqueue_task_at(
+            self.task,
+            user,
+            photo_ids,
+            *args,
+            at=at,
+            dedupe_key=file_write_key(_request_kind(self.kind, args), photo_ids[0], at),
+        )
+
+    def start(self, user: User, photo_ids: list[uuid.UUID], *args: Queueable) -> None:
+        try:
+            enqueue_job(user, self.job_type, self.job, user, photo_ids, *args)
+        except JobAlreadyRunning, QueueBusy:
+            at = retry_time(timezone.now() + BUSY_JOB_RETRY)
+            self.later(dict.fromkeys(photo_ids, at), user, *args)
 
 
 def scan_running(user: User) -> bool:
@@ -352,6 +421,7 @@ class MoveResult:
     failed: int = 0
     #: Left out by a folder pattern: no capture date (#2774).
     undated: int = 0
+    busy: dict[uuid.UUID, datetime] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, int]:
         return {
@@ -361,6 +431,7 @@ class MoveResult:
             "refused": self.refused,
             "failed": self.failed,
             "undated": self.undated,
+            "busy": len(self.busy),
         }
 
 
@@ -372,6 +443,12 @@ def _move_one(
         return
     try:
         outcome = move_photo_files(photo, target, on_conflict)
+    except FileBusyError as error:
+        result.busy[photo.pk] = error.until
+        return
+    except MoveRefusedError:
+        result.refused += 1
+        return
     except MoveError as error:
         logger.warning("photo %s was not moved: %s", photo.image_hash, error)
         result.failed += 1
@@ -399,7 +476,8 @@ def move_photos(
     result = MoveResult(undated=plan.undated)
     done = 0
     for target, photos in plan.targets.items():
-        os.makedirs(target, exist_ok=True)
+        if photos and not on_wrong_drive(photos[0].owner_id, target):
+            os.makedirs(target, exist_ok=True)
         for photo in photos:
             _move_one(result, photo, target, on_conflict)
             done += 1
@@ -438,27 +516,26 @@ def _job_plan(
     return plan_move(user, base, photos_to_move(user, photo_ids), pattern)
 
 
+def _destination(destination: str | dict[str, str | None]) -> Destination:
+    if isinstance(destination, str):
+        return Destination(destination)
+    return Destination(
+        destination.get("folder") or "", destination.get("folder_pattern")
+    )
+
+
 def move_photos_job(
     user: User,
     photo_ids: list[uuid.UUID],
-    destination: Destination | str,
+    destination: str | dict[str, str | None],
     on_conflict: OnConflict,
     job_id: uuid.UUID | str | None = None,
 ) -> None:
-    """The "Move Photos" job: ``move_photos`` with progress and cancel.
-
-    ``destination`` is a plain folder in jobs queued before #2774. The
-    targets are checked again: the library folders may have changed since
-    the request. A cancel stops after the photo the job is on; the photos
-    moved until then stay moved.
-    """
     job = LongRunningJob.claim(user, LongRunningJob.JOB_MOVE_PHOTOS, job_id)
     if job is None:
         return
-    if isinstance(destination, str):
-        destination = Destination(destination)
     try:
-        plan = _job_plan(user, photo_ids, destination)
+        plan = _job_plan(user, photo_ids, _destination(destination))
     except (InvalidTargetError, InvalidPatternError) as error:
         job.fail(error=str(error))
         return
@@ -473,7 +550,31 @@ def move_photos_job(
     except JobCancelledError:
         logger.info("job %s was cancelled", job.job_id)
         return
+    requeue_busy_moves(user, result.busy, destination, on_conflict)
     job.complete(result=result.as_dict())
+
+
+def requeue_busy_moves(
+    user: User,
+    busy: Mapping[uuid.UUID, datetime],
+    destination: str | dict[str, str | None],
+    on_conflict: OnConflict,
+) -> None:
+    MOVE_RETRY.later(busy, user, destination, on_conflict)
+
+
+def start_busy_moves(
+    user: User,
+    photo_ids: list[uuid.UUID],
+    destination: str | dict[str, str | None],
+    on_conflict: OnConflict,
+) -> None:
+    MOVE_RETRY.start(user, photo_ids, destination, on_conflict)
+
+
+MOVE_RETRY = BusyRetry(
+    start_busy_moves, "move", LongRunningJob.JOB_MOVE_PHOTOS, move_photos_job
+)
 
 
 #: The most subfolders a folder listing returns; ``truncated`` says when more exist.

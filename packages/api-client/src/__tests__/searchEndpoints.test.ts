@@ -37,6 +37,74 @@ describe("search", () => {
     expect(result.photosGroupedByDate).toEqual([]);
   });
 
+  it("searches by a photo and reads the flat answer whatever the semantic setting", async () => {
+    const { client, requests } = fakeServer({ results: [pigPhoto] });
+    const result = await endpoints.searchPhotos(client, "", false, { similar_to: pigPhoto.id }, "newest");
+    expect(defined(requests[0]).url).toBe(`${API}/photos/searchlist/?similar_to=${pigPhoto.id}&sort=newest`);
+    expect(result.photosFlat).toHaveLength(1);
+    expect(result.photosGroupedByDate).toEqual([]);
+  });
+
+  it("sends sort=oldest and reads the grouped answer", async () => {
+    const { client, requests } = fakeServer({ results: [{ date: "2024-04-02", location: "", items: [pigPhoto] }] });
+    const result = await endpoints.searchPhotos(client, "beach", false, {}, "oldest");
+    expect(defined(requests[0]).url).toBe(`${API}/photos/searchlist/?search=beach&sort=oldest`);
+    expect(result.photosFlat).toHaveLength(1);
+  });
+
+  it.each([["largest"], ["smallest"]] as const)("sends sort=%s and reads the flat answer and its count", async sort => {
+    const { client, requests } = fakeServer({ results: [pigPhoto], count: 1500 });
+    const result = await endpoints.searchPhotos(client, "", false, { video: true }, sort);
+    expect(defined(requests[0]).url).toBe(`${API}/photos/searchlist/?video=true&sort=${sort}`);
+    expect(result.photosFlat).toHaveLength(1);
+    expect(result.photosGroupedByDate).toEqual([]);
+    expect(result.count).toBe(1500);
+  });
+
+  it("reads a size sorted answer in semantic mode with its count", async () => {
+    const { client } = fakeServer({ results: [pigPhoto], count: 1 });
+    const result = await endpoints.searchPhotos(client, "beach", true, {}, "largest");
+    expect(result.photosFlat).toHaveLength(1);
+    expect(result.count).toBe(1);
+  });
+
+  it("reads the count of filters without words in semantic mode", async () => {
+    const { client } = fakeServer({ results: [pigPhoto], count: 6200 });
+    const result = await endpoints.searchPhotos(client, "", true, { rating_min: 4 });
+    expect(result.photosFlat).toHaveLength(1);
+    expect(result.count).toBe(6200);
+  });
+
+  it("has no count for a semantic answer", async () => {
+    const { client } = fakeServer({ results: [pigPhoto] });
+    const result = await endpoints.searchPhotos(client, "beach", true);
+    expect(result.count).toBeUndefined();
+  });
+
+  it("leaves the default and an explicit relevance sort out of the query", async () => {
+    const { client, requests } = fakeServer({ results: [] });
+    await endpoints.searchPhotos(client, "beach", true, {}, "relevance");
+    expect(defined(requests[0]).url).toBe(`${API}/photos/searchlist/?search=beach`);
+  });
+
+  it("leaves newest out for date groups, the server's order for them", async () => {
+    const { client, requests } = fakeServer({ results: [] });
+    await endpoints.searchPhotos(client, "beach", false, {}, "newest");
+    expect(defined(requests[0]).url).toBe(`${API}/photos/searchlist/?search=beach`);
+  });
+
+  it("sends newest for a ranked list, since the server ranks by relevance unless told", async () => {
+    const { client, requests } = fakeServer({ results: [] });
+    await endpoints.searchPhotos(client, "beach", true, {}, "newest");
+    expect(defined(requests[0]).url).toBe(`${API}/photos/searchlist/?search=beach&sort=newest`);
+  });
+
+  it("sends the app language so words of it find the things they name", async () => {
+    const { client, requests } = fakeServer({ results: [] });
+    await endpoints.searchPhotos(client, "Strand", true, {}, undefined, "de");
+    expect(defined(requests[0]).url).toBe(`${API}/photos/searchlist/?search=Strand&language=de`);
+  });
+
   it("sends the structured filters, one person parameter per person", async () => {
     const { client, requests } = fakeServer({ results: [] });
     await endpoints.searchPhotos(client, "", false, {

@@ -42,6 +42,7 @@ WORKDIR /code
 # Install backend requirements first, so a source-only change reuses these layers
 COPY apps/backend/requirements*.txt /code/
 RUN pip install --break-system-packages --no-cache-dir -r requirements.txt
+RUN pip install --break-system-packages --no-cache-dir --no-deps -r requirements.nodeps.txt
 
 # WhiteNoise serves the frontend build; pinned in requirements.unified.txt
 RUN pip install --break-system-packages --no-cache-dir -r requirements.unified.txt
@@ -50,7 +51,7 @@ RUN if [ "$DEBUG" = 1 ] ; then \
   pip install --break-system-packages -r requirements.dev.txt; \
   fi
 RUN if [ "$MLVALIDATION" = 1 ] ; then \
-  apt-get update && apt-get install default-jre -y; \
+  apk add --no-cache openjdk-25-jre openjdk-25-default-jvm; \
   pip install --break-system-packages -r requirements.mlval.txt; \
   fi
 
@@ -68,10 +69,7 @@ ENV GIT_HASH=${GIT_HASH}
 
 # The backend entrypoint. Its SERVE_FRONTEND block selects the no-proxy settings
 # (librephotos/settings/production_noproxy.py, shipped with the source above).
-# This image serves the web app and every thumbnail through Django, so it runs
-# more uvicorn workers and recycles them less often than the backend image.
 ENV WEB_CONCURRENCY=4
-ENV WEB_MAX_REQUESTS=2000
 COPY deploy/docker/backend/entrypoint.sh /entrypoint.sh
 
 EXPOSE 8001

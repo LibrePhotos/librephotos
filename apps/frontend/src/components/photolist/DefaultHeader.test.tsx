@@ -23,9 +23,8 @@ vi.mock("../../api_client/auth/hooks", () => ({
 }));
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserSelfDetailsQuery: () => ({ data: { scan_directory: route.scanDirectory } }),
-  useFetchUserListQuery: () => ({ data: [] }),
 }));
-vi.mock("../modals/ModalUserEdit", () => ({ ModalUserEdit: () => null }));
+vi.mock("../setup/PhotoFolderModal", () => ({ PhotoFolderModal: () => null }));
 vi.mock("../../api_client/duplicates", () => ({ useDuplicateStatsQuery: () => ({ data: undefined }) }));
 
 let root: Root | null = null;
@@ -106,6 +105,26 @@ describe("DefaultHeader counter", () => {
     expect((await render({ numPhotosetItems: 2, numPhotos: 3, oldestFirst: true })).textContent).toContain(
       "3 photos · 2 days · Oldest first"
     );
+  });
+
+  it("counts every match and says how many are shown when a size sort is capped", async () => {
+    const text = (
+      await render({ numPhotosetItems: 1000, numPhotos: 1000, sizeCap: { sort: "largest", shown: 1000, total: 4321 } })
+    ).textContent;
+    expect(text).toContain("4,321 photos · 1,000 largest shown");
+    expect(text).not.toContain("1,000 photos");
+  });
+
+  it("names the smallest and counts videos as videos in a capped size sort", async () => {
+    const text = (
+      await render({
+        numPhotosetItems: 2,
+        numPhotos: 2,
+        countsVideos: true,
+        sizeCap: { sort: "smallest", shown: 2, total: 3 },
+      })
+    ).textContent;
+    expect(text).toContain("3 videos · 2 smallest shown");
   });
 
   it("groups the digits of large counts", async () => {

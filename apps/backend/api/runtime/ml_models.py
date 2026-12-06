@@ -10,21 +10,22 @@ import tempfile
 import time
 import uuid
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from typing import IO, NamedTuple, TypedDict
 
 import requests
 from constance import config as site_config
 from django.conf import settings
 
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
-from api.jobs.queue import Task, enqueue_job
+from api.jobs.queue import JobStep, enqueue_job
+from api.jobs.worker import checkpoint
 from api.models.long_running_job import LongRunningJob
 from api.models.user import User
-from api.runtime.features import Feature, feature_enabled
+from api.runtime.features import Feature, feature_enabled, forget_site_switches
 from api.runtime.http_timeouts import MODEL_DOWNLOAD
 from librephotos.env import data_models_root
 from librephotos.instance_lock import try_lock
@@ -54,6 +55,10 @@ _LOCK_POLL_SECONDS = 0.2
 # keeps safe.
 _LOCK_WAIT_SECONDS = 30 * 60
 
+ABANDONED_AFTER_SECONDS = 24 * 60 * 60
+ABANDONED_SWEEP_FUNC = "api.runtime.ml_models.remove_abandoned_downloads"
+_UNWRAP_PATTERN = ".*.unwrap"
+
 
 class ModelChecksumError(Exception):
     """A downloaded file's sha256 did not match the pinned value.
@@ -67,6 +72,7 @@ class AdditionalModelFile(TypedDict, total=False):
     url: str
     target: str
     sha256: str
+    size: int
 
 
 # Keys are read by the download code below; "unpack-command" and "target-dir"
@@ -81,6 +87,7 @@ MlModel = TypedDict(
         "unpack-command": str | None,
         "target-dir": str,
         "sha256": str,
+        "size": int,
         "additional_files": list[AdditionalModelFile],
     },
     total=False,
@@ -102,26 +109,31 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": None,
         "target-dir": "openclip_vitb32/visual.onnx",
         "sha256": "c9d49b8b6977dfae6a8fb1a97737ef1584438d3c35a1dbde639cbfc4c7d49041",
+        "size": 351781180,
         "additional_files": [
             {
                 "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/textual.onnx",
                 "target": "openclip_vitb32/textual.onnx",
                 "sha256": "4cfa3147fdae9f0b5254fe54e85e523f91650059f04f5236ddd1449f3632e306",
+                "size": 254342952,
             },
             {
                 "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/tokenizer.json",
                 "target": "openclip_vitb32/tokenizer.json",
                 "sha256": "d8b124290bc4bcd18cd3f72747f525e2a1d8c266cf3089e52da38ee417564ac5",
+                "size": 2224053,
             },
             {
                 "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/preprocess.json",
                 "target": "openclip_vitb32/preprocess.json",
                 "sha256": "7e9f33c6d9036d44b4642ea97ca172a681a01e34dbbb48f3bcda9b94b4b3c2cc",
+                "size": 396,
             },
             {
                 "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/LICENSE",
                 "target": "openclip_vitb32/LICENSE",
                 "sha256": "a1e0d3617ef5ee0da38a319f086f8c8a3a9e919a0d0e4a061226b4858bb10029",
+                "size": 2615,
             },
         ],
     },
@@ -137,6 +149,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "zip",
         "target-dir": "face_recognition/models/buffalo_sc",
         "sha256": "57d31b56b6ffa911c8a73cfc1707c73cab76efe7f13b675a05223bf42de47c72",
+        "size": 14969382,
     },
     {
         "id": 7,
@@ -146,6 +159,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "zip",
         "target-dir": "face_recognition/models/buffalo_s",
         "sha256": "d85a87f503f691807cd8bb97128bdf7a0660326cd9cd02657127fa978bab8b5e",
+        "size": 127607557,
     },
     {
         # Liquid AI's LFM2.5-VL-450M (ONNX export by onnx-community, 4-bit
@@ -164,36 +178,43 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": None,
         "target-dir": "lfm2_vl_450m/vision_encoder_q4.onnx",
         "sha256": "3457fe118939ecd52183660abafbbd32c810f41a0e8d1119a1f07ca2d4d9dcfc",
+        "size": 184713,
         "additional_files": [
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/vision_encoder_q4.onnx_data",
                 "target": "lfm2_vl_450m/vision_encoder_q4.onnx_data",
                 "sha256": "03171ff302af006d2e5f55f9c09531d7938565626334809c94e6de54afc840b5",
+                "size": 61450240,
             },
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/embed_tokens_q4.onnx",
                 "target": "lfm2_vl_450m/embed_tokens_q4.onnx",
                 "sha256": "f0d663cbf75fc6a0c7b9669177335139b0c5a63575c6413037d48501eea0c4a5",
+                "size": 853,
             },
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/embed_tokens_q4.onnx_data",
                 "target": "lfm2_vl_450m/embed_tokens_q4.onnx_data",
                 "sha256": "255994cbb7269ea24b43d3d57a7e64dcb54da69c77ea612f9c32af3dbb95158e",
+                "size": 42991616,
             },
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/decoder_model_merged_q4.onnx",
                 "target": "lfm2_vl_450m/decoder_model_merged_q4.onnx",
                 "sha256": "00b4c0ed1008194b6ed813e5d17724db122ef71e963197424022aaf93966515a",
+                "size": 187425,
             },
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/decoder_model_merged_q4.onnx_data",
                 "target": "lfm2_vl_450m/decoder_model_merged_q4.onnx_data",
                 "sha256": "0440e6e97953a70705ef1901cb1267bc80cb69ae7d4ca25010891c5770e989d5",
+                "size": 260075520,
             },
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/tokenizer.json",
                 "target": "lfm2_vl_450m/tokenizer.json",
                 "sha256": "d3f7877aa8c9ce603604f2cf78c280c24d8b6087c24669610f3391bcd3f703cf",
+                "size": 3297554,
             },
         ],
     },
@@ -205,6 +226,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "zip",
         "target-dir": "face_recognition/models/buffalo_m",
         "sha256": "d98264bd8f2dc75cbc2ddce2a14e636e02bb857b3051c234b737bf3b614edca9",
+        "size": 275951529,
     },
     {
         "id": 12,
@@ -214,6 +236,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "zip",
         "target-dir": "face_recognition/models/buffalo_l",
         "sha256": "80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f",
+        "size": 288621354,
     },
     {
         "id": 13,
@@ -223,6 +246,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "zip",
         "target-dir": "face_recognition/models/antelopev2",
         "sha256": "8e182f14fc6e80b3bfa375b33eb6cff7ee05d8ef7633e738d1c89021dcf0c5c5",
+        "size": 360662982,
     },
     {
         "id": 14,
@@ -232,6 +256,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "tar -zxC",
         "target-dir": "ocr/ppocrv6_tiny",
         "sha256": "7e534d86a0cb6335c769993f6fd9a29f752b6ed98e93f60808649870baa5440b",
+        "size": 5713290,
     },
     {
         "id": 15,
@@ -241,6 +266,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "tar -zxC",
         "target-dir": "ocr/ppocrv6_small",
         "sha256": "241769eb7750b4a43141a509bee8ac6893517c8b41ec3b5e5c45bdd4fde47c21",
+        "size": 26056538,
     },
     {
         "id": 16,
@@ -250,6 +276,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "tar -zxC",
         "target-dir": "ocr/ppocrv6_medium",
         "sha256": "21232b79847cd56d5cae801d3364f95e508b40bb0ce159f31687e63c63959a0b",
+        "size": 100035886,
     },
 ]
 
@@ -316,7 +343,9 @@ def _model_target_exists(model_folder: Path, model: MlModel) -> bool:
     if not target_dir.exists():
         return False
 
-    if model["type"] == MlTypes.FACE_RECOGNITION and not any(target_dir.glob("*.onnx")):
+    if model["type"] == MlTypes.FACE_RECOGNITION and (
+        not any(target_dir.glob("*.onnx")) or any(target_dir.glob(_UNWRAP_PATTERN))
+    ):
         return False
 
     # A tar bundle is unpacked file-by-file, so a crash mid-extraction can leave
@@ -415,12 +444,13 @@ def _flatten_wrapper_dir(target_dir: Path | str) -> None:
     target_dir = Path(target_dir)
     if not target_dir.is_dir():
         return
-    entries = list(target_dir.iterdir())
-    if len(entries) != 1 or not entries[0].is_dir():
-        return
-    # Move the wrapper aside first so a member sharing its name cannot collide.
-    wrapper = entries[0].rename(target_dir / f".{entries[0].name}.unwrap")
-    for child in wrapper.iterdir():
+    wrapper = next(target_dir.glob(_UNWRAP_PATTERN), None)
+    if wrapper is None:
+        entries = list(target_dir.iterdir())
+        if len(entries) != 1 or not entries[0].is_dir():
+            return
+        wrapper = entries[0].rename(target_dir / f".{entries[0].name}.unwrap")
+    for child in list(wrapper.iterdir()):
         child.rename(target_dir / child.name)
     wrapper.rmdir()
 
@@ -445,6 +475,12 @@ def download_model(model: MlModel) -> None:
         _install_model(model_folder, model)
 
 
+def _open_download_lock(model_folder: Path, model_name: str) -> IO[bytes]:
+    lock_dir = model_folder / ".locks"
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    return open(lock_dir / f"{model_name}.lock", "a+b")
+
+
 @contextmanager
 def _model_download_lock(model_folder: Path, model_name: str) -> Iterator[None]:
     """Hold the model's download lock, waiting while another download holds it.
@@ -453,10 +489,8 @@ def _model_download_lock(model_folder: Path, model_name: str) -> Iterator[None]:
     fetch one model at once. The second now waits for the first and then
     finds the model installed. An OS file lock, so a holder that dies drops it.
     """
-    lock_dir = model_folder / ".locks"
-    lock_dir.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + _LOCK_WAIT_SECONDS
-    with open(lock_dir / f"{model_name}.lock", "a+b") as handle:
+    with _open_download_lock(model_folder, model_name) as handle:
         while not try_lock(handle) and time.monotonic() < deadline:
             time.sleep(_LOCK_POLL_SECONDS)
         yield
@@ -526,6 +560,12 @@ class _Transfer:
     total_size: int = 0
     is_decoded: bool = False
 
+    def size_on_disk(self) -> int:
+        try:
+            return self.partial_path.stat().st_size
+        except FileNotFoundError:
+            return 0
+
     def restart(self) -> None:
         self.received = 0
         if self.hasher is not None:
@@ -542,6 +582,7 @@ def _stream_to_partial(
         for chunk in response.iter_content(chunk_size=block_size):
             if not chunk:
                 continue
+            checkpoint()
             target.write(chunk)
             if transfer.hasher is not None:
                 transfer.hasher.update(chunk)
@@ -564,6 +605,8 @@ def _resume_headers(transfer: _Transfer) -> dict[str, str]:
 
 def _fetch_attempt(url: str, transfer: _Transfer, model_name: str) -> None:
     """Stream ``url`` into the partial file, from where the last attempt stopped."""
+    if transfer.received != transfer.size_on_disk():
+        transfer.restart()
     with requests.get(
         url,
         stream=True,
@@ -608,6 +651,11 @@ def _fetch(url: str, transfer: _Transfer, model_name: str) -> None:
 
 
 def _check_size(transfer: _Transfer, model_name: str, url: str) -> None:
+    if transfer.size_on_disk() != transfer.received:
+        raise OSError(
+            f"Incomplete download for {model_name}: {transfer.size_on_disk()} of "
+            f"{transfer.received} bytes from {url} are on disk"
+        )
     if transfer.total_size == 0:
         logger.info(
             "Downloaded %s: %s bytes (size unknown during transfer)",
@@ -696,12 +744,86 @@ def _download_file(
     target_path.with_name(target_path.name + ".part").unlink(missing_ok=True)
 
 
-def download_models(user: User, job_id: str | None = None) -> None:
-    """Download the selected models, reporting on the job ``job_id``.
+def _temporary_paths(model_folder: Path, model: MlModel) -> set[Path]:
+    target = model_folder / model["target-dir"]
+    additional = model.get("additional_files") or []
+    return {
+        *model_folder.glob(f".{model['name']}.*"),
+        *target.parent.glob(f".{target.name}.*.old"),
+        *(
+            part
+            for file in (
+                target,
+                *(model_folder / each["target"] for each in additional),
+            )
+            for part in file.parent.glob(f".{file.name}.*.part")
+        ),
+    }
 
-    Without ``job_id`` (chained in front of a scan or another job, see
-    ``missing_models_prerequisites``) it writes its own row as it starts.
-    """
+
+def _last_written(path: Path) -> float:
+    inside = path.rglob("*") if path.is_dir() else ()
+    return max(entry.lstat().st_mtime for entry in (path, *inside))
+
+
+def remove_abandoned_downloads() -> int:
+    model_folder = _models_folder()
+    removed = 0
+    for model in ML_MODELS:
+        if not _temporary_paths(model_folder, model):
+            continue
+        with _open_download_lock(model_folder, model["name"]) as handle:
+            if try_lock(handle):
+                removed += _remove_old(_temporary_paths(model_folder, model))
+    if removed:
+        logger.info("Removed %s abandoned model downloads", removed)
+    return removed
+
+
+def _remove_old(paths: set[Path]) -> int:
+    cutoff = time.time() - ABANDONED_AFTER_SECONDS
+    removed = 0
+    for path in paths:
+        try:
+            if _last_written(path) > cutoff:
+                continue
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+        except OSError as error:
+            logger.warning("Could not remove an abandoned model download: %s", error)
+            continue
+        removed += 1
+    return removed
+
+
+def _next_selected(tried: set[str]) -> MlModel | None:
+    forget_site_switches()
+    for model in ML_MODELS:
+        if model["name"] not in tried and _is_model_selected(model):
+            return model
+    return None
+
+
+def _try_download(model: MlModel, failures: list[str]) -> None:
+    try:
+        download_model(model)
+    except Exception as error:
+        logger.exception("Failed to download model %s", model["name"])
+        failures.append(f"{model['name']}: {error}")
+
+
+def _resume_recognition() -> None:
+    from api.jobs.preparation import resume_recognition
+
+    try:
+        resume_recognition()
+    except Exception:
+        logger.exception("Could not queue the recognition the search model was for")
+
+
+def download_models(user: User, job_id: str | None = None) -> None:
     lrj = LongRunningJob.claim(user, LongRunningJob.JOB_DOWNLOAD_MODELS, job_id)
     if lrj is None:
         return
@@ -711,38 +833,23 @@ def download_models(user: User, job_id: str | None = None) -> None:
     model_folder.mkdir(parents=True, exist_ok=True)
 
     failures: list[str] = []
-    passed_over: list[MlModel] = []
-    for idx, model in enumerate(ML_MODELS):
-        if not _is_model_selected(model):
-            passed_over.append(model)
-        else:
-            try:
-                download_model(model)
-            except Exception as error:
-                # download_models is chained ahead of scans and setup steps, so
-                # a single unavailable model must not take the rest of the
-                # chain - or the job status - down with it.
-                logger.exception("Failed to download model %s", model["name"])
-                failures.append(f"{model['name']}: {error}")
-        lrj.update_progress(current=idx + 1)
-
-    # A model picked in Site Settings while this ran, after the loop had passed
-    # its entry, was skipped above. No second job is queued while this one runs
-    # (start_model_download), so this one fetches it.
-    for model in passed_over:
-        if not _is_model_selected(model):
-            continue
-        try:
-            download_model(model)
-        except Exception as error:
-            logger.exception("Failed to download model %s", model["name"])
-            failures.append(f"{model['name']}: {error}")
+    tried: set[str] = set()
+    passed = 0
+    while (model := _next_selected(tried)) is not None:
+        tried.add(model["name"])
+        _try_download(model, failures)
+        passed = max(passed, ML_MODELS.index(model) + 1)
+        lrj.update_progress(current=passed)
+    lrj.update_progress(current=len(ML_MODELS))
+    if search_model_exists():
+        _resume_recognition()
 
     if failures:
-        lrj.fail("Failed to download " + ", ".join(failures))
-        return
-
-    lrj.complete()
+        ended = lrj.fail("Failed to download " + ", ".join(failures))
+    else:
+        ended = lrj.complete()
+    if ended and _next_selected(tried) is not None:
+        start_model_download(user)
 
 
 def do_all_models_exist() -> bool:
@@ -753,17 +860,78 @@ def do_all_models_exist() -> bool:
     return True
 
 
-def captioning_model_exists() -> bool:
-    """Whether every file of the captioner is on disk.
+class DownloadProgress(NamedTuple):
+    received_bytes: int
+    total_bytes: int
 
-    A caption request that reaches the sidecar without them fails inside
-    ONNX Runtime; the caller checks here first and starts the download.
-    """
+
+def _newest_size(files: Iterable[Path]) -> int:
+    found = []
+    for path in files:
+        try:
+            if path.is_file():
+                stat = path.stat()
+                found.append((stat.st_mtime, stat.st_size))
+        except FileNotFoundError:
+            continue
+    return max(found, default=(0.0, 0))[1]
+
+
+def _files_received(model_folder: Path, model: MlModel) -> Iterator[tuple[int, int]]:
+    if model["unpack-command"]:
+        size = model["size"]
+        staged = model_folder.glob(f".{model['name']}.*/archive/**/*")
+        installed = _model_target_exists(model_folder, model)
+        yield size if installed else min(_newest_size(staged), size), size
+        return
+    additional = model.get("additional_files") or []
+    for target, size in (
+        (model["target-dir"], model["size"]),
+        *((each["target"], each["size"]) for each in additional),
+    ):
+        path = model_folder / target
+        partial = path.parent.glob(f".{path.name}.*.part")
+        yield size if path.exists() else min(_newest_size(partial), size), size
+
+
+def download_progress() -> DownloadProgress:
+    model_folder = _models_folder()
+    files = [
+        each
+        for model in _iter_required_models()
+        for each in _files_received(model_folder, model)
+    ]
+    return DownloadProgress(
+        sum(received for received, _ in files), sum(size for _, size in files)
+    )
+
+
+def _models_of_type_exist(model_type: str) -> bool:
     model_folder = _models_folder()
     return all(
         _model_target_exists(model_folder, model)
         for model in ML_MODELS
-        if model["type"] == MlTypes.CAPTIONING
+        if model["type"] == model_type
+    )
+
+
+def captioning_model_exists() -> bool:
+    return _models_of_type_exist(MlTypes.CAPTIONING)
+
+
+SEARCH_MODEL_MISSING = "The search model is not downloaded."
+
+
+def search_model_exists() -> bool:
+    return _models_of_type_exist(MlTypes.CLIP)
+
+
+def ocr_model_exists(name: str) -> bool:
+    model_folder = _models_folder()
+    return any(
+        _model_target_exists(model_folder, model)
+        for model in ML_MODELS
+        if model["type"] == MlTypes.OCR and model["name"] == name
     )
 
 
@@ -811,22 +979,26 @@ def latest_model_download() -> LongRunningJob | None:
     )
 
 
-def missing_models_prerequisites(user: User) -> list[Task]:
-    """The model download to chain in front of a job, when models are missing."""
-    if do_all_models_exist():
-        return []
-    return [Task(download_models, (user,))]
+def _download_step(user: User) -> JobStep:
+    return JobStep(LongRunningJob.JOB_DOWNLOAD_MODELS, download_models, (user,))
 
 
-def captioning_model_prerequisites(user: User) -> list[Task]:
+def missing_models_prerequisites(user: User) -> list[JobStep]:
+    return [] if do_all_models_exist() else [_download_step(user)]
+
+
+def download_missing_models(user: User) -> None:
+    if not do_all_models_exist():
+        start_model_download(user)
+
+
+def captioning_model_prerequisites(user: User) -> list[JobStep]:
     """The model download to chain in front of a caption job, when it is needed.
 
     A fresh install, or captioning turned on again after #2218 skipped the
     files, has no captioner on disk yet.
     """
-    if captioning_model_exists():
-        return []
-    return [Task(download_models, (user,))]
+    return [] if captioning_model_exists() else [_download_step(user)]
 
 
 def model_download_running() -> bool:

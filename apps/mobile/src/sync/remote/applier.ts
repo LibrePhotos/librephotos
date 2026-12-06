@@ -16,6 +16,7 @@ import {
   deleteRemotePhotosSql,
   deleteSharedUsersSql,
   deleteUserAlbumsSql,
+  recordSeenSql,
   runBatch,
   settleUploadsSql,
   upsertAutoAlbumsSql,
@@ -45,14 +46,14 @@ export type PageEnvelope<T> = {
   items: T[];
   tombstones: string[];
   next_cursor: string | null;
+  resume_cursor?: string;
   total?: number;
 };
 
-/** Advance the durable resume cursor (only when the server gave us a token). */
-function advanceCursorSql(entity: SyncEntity, nextCursor: string | null, cursorModified: number | null): SQL[] {
-  if (nextCursor == null) return [];
+function advanceCursorSql(entity: SyncEntity, resumeCursor: string | null, cursorModified: number | null): SQL[] {
+  if (resumeCursor == null) return [];
   return [
-    sql`UPDATE sync_state SET cursor_id = ${nextCursor}, cursor_modified = ${cursorModified}
+    sql`UPDATE sync_state SET cursor_id = ${resumeCursor}, cursor_modified = COALESCE(${cursorModified}, cursor_modified)
         WHERE entity = ${entity}`,
   ];
 }
@@ -65,11 +66,17 @@ function lastModifiedOf(items: { last_modified?: number | null }[]): number | nu
 async function applyPage(
   db: AppDatabase,
   entity: SyncEntity,
-  env: PageEnvelope<{ last_modified?: number | null }>,
+  env: PageEnvelope<{ id: string | number; last_modified?: number | null }>,
   writes: SQL[],
   deletes: SQL[]
 ): Promise<ApplyResult> {
-  await runBatch(db, [...writes, ...deletes, ...advanceCursorSql(entity, env.next_cursor, lastModifiedOf(env.items))]);
+  const resumeCursor = env.resume_cursor ?? env.next_cursor;
+  await runBatch(db, [
+    ...writes,
+    ...recordSeenSql(entity, env.items.map((item) => item.id)),
+    ...deletes,
+    ...advanceCursorSql(entity, resumeCursor, lastModifiedOf(env.items)),
+  ]);
   return { applied: env.items.length, deleted: env.tombstones.length };
 }
 

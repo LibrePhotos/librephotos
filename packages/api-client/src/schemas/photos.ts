@@ -134,6 +134,7 @@ export const Photo = z.object({
   captions_json: z.record(z.string(), z.unknown()).nullish(),
   // "" when the thumbnail has not been made yet, never null.
   big_thumbnail_url: z.string(),
+  thumbnail_revision: z.number().int().nonnegative().optional(),
   // Optional: backends before 1.3 do not send it.
   square_thumbnail_url: z.string().optional(),
   small_square_thumbnail_url: z.string(),
@@ -290,6 +291,8 @@ export const BulkPhotoQuery = z.object({
   focal_max: z.number().optional(),
   focal35_min: z.number().optional(),
   focal35_max: z.number().optional(),
+  shutter_min: z.number().optional(),
+  shutter_max: z.number().optional(),
   rating_min: z.number().optional(),
   taken_after: z.string().optional(),
   taken_before: z.string().optional(),

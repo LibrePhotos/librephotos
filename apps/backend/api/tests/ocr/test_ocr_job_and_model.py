@@ -17,19 +17,20 @@ from constance.test import override_config
 from django.test import TestCase
 from django.utils import timezone
 
-from api.directory_watcher import processing_jobs
 from api.directory_watcher.processing_jobs import (
     generate_ocr,
     generate_ocr_job,
     ocr_image_source,
 )
 from api.models import LongRunningJob, PhotoOcr
+from api.tests.ocr.installed_models import every_ocr_model_installed
 from api.tests.utils import (
     ONE_PIXEL_PNG,
     create_test_file,
     create_test_job,
     create_test_photo,
     create_test_user,
+    queued_pieces,
 )
 
 ACTIVE_MODEL = "ppocrv6_small"
@@ -241,6 +242,28 @@ class GenerateOcrWorkerTest(TestCase):
         self.assertEqual(job.result.get("error_count"), 1)
         self.assertTrue(job.finished)
 
+    @patch("api.runtime.sidecars.http.post")
+    def test_a_500_for_one_photo_is_a_warning(self, mock_post):
+        mock_post.return_value = _error_response(500)
+        job_id = uuid.uuid4()
+        create_test_job(
+            started_by=self.user,
+            job_id=str(job_id),
+            job_type=LongRunningJob.JOB_GENERATE_OCR,
+            progress_target=2,
+        )
+
+        with self.assertLogs("api", "WARNING") as logs:
+            generate_ocr_job(self.photo, job_id)
+
+        self.assertEqual({record.levelname for record in logs.records}, {"WARNING"})
+        self.assertIn(self.photo.image_hash, logs.output[-1])
+        self.photo.refresh_from_db()
+        self.assertEqual(self.photo.ocr_failures, 1)
+        job = LongRunningJob.objects.get(job_id=str(job_id))
+        self.assertEqual(job.result.get("error_count"), 1)
+        self.assertFalse(job.finished)
+
 
 class PhotoSerializerOcrFieldTest(TestCase):
     """The ``ocr`` field on PhotoSerializer: owner-gated, normalized geometry.
@@ -382,11 +405,12 @@ class GenerateOcrJobTest(TestCase):
     """Parent dispatcher: query selection, idempotency, cancellation."""
 
     def setUp(self):
+        every_ocr_model_installed(self)
         self.user = create_test_user()
 
     def _run(self, job_id=None, full_scan=False):
         job_id = job_id or uuid.uuid4()
-        with patch.object(processing_jobs, "enqueue_task", _run_now):
+        with queued_pieces(_run_now):
             generate_ocr(self.user, job_id, full_scan=full_scan)
         return job_id
 
@@ -568,7 +592,7 @@ class GenerateOcrJobTest(TestCase):
         job.cancel()
 
         dispatch = MagicMock(side_effect=_run_now)
-        with patch.object(processing_jobs, "enqueue_task", dispatch):
+        with queued_pieces(dispatch):
             generate_ocr(self.user, job_id)
 
         dispatch.assert_not_called()

@@ -1,7 +1,7 @@
 # LibrePhotos backend
 
 Django 6.1 + DRF on Python 3.14 and Postgres 15+ (SQLite for tests, the Windows dev server and the standalone build),
-background jobs on django-q2, and ML in separate Flask sidecars running ONNX Runtime.
+background jobs on its own task queue (`api/jobs`, `manage.py run_workers`), and ML in separate sidecars (`service/_web.py`, a small WSGI app layer) running ONNX Runtime.
 
 ## Commands
 
@@ -20,15 +20,17 @@ Without Docker, install with `bash scripts/setup_test_env.sh` inside an activate
 Never export `PHOTOS` in that shell: a registration test creates and deletes `<PHOTOS>/family`.
 
 Windows, natively: Python 3.14 (the prebuilt Windows wheels are cp314), `py -3.14 -m venv .venv-win` and
-`pip install -r requirements.txt -r requirements.dev.txt` (the Windows wheels come from the
+`pip install -r requirements.txt -r requirements.dev.txt`, then `pip install --no-deps -r requirements.nodeps.txt` (the Windows wheels come from the
 `windows-wheels-*` release via markers in `requirements.txt`). `scripts/dev_windows.ps1 -DataDir C:\devdata`
-starts the exif sidecar, qcluster and uvicorn on :8000 with `librephotos.settings.dev_windows`. ML
+starts the exif sidecar, `run_workers` and uvicorn on :8000 with `librephotos.settings.dev_windows`. ML
 sidecars are off there: set `FEATURE_<NAME>=1` and run `python manage.py start_service <name>`; they find
 their models under `$BASE_DATA/protected_media/data_models`. A failing
 test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that package serially.
 
 ## Rules
 
+- A change to stateful code (models, jobs, views; listed in `verification/stateful-paths.json`) is formally
+  verified with TLA+ in the same PR: see the root `AGENTS.md` and `verification/README.md`.
 - Type everything. Every function is annotated; no `# type: ignore`, no bare `Any` in an annotation
   (ruff ANN401), `cast` only where the stubs are wrong, with the reason in the commit message. Never run
   `scripts/typecheck.py --update` to accept new errors.
@@ -102,7 +104,7 @@ test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that 
 - URLs: a new route is a `path()` (or a router registration), never `re_path()`: kebab-case literal segments, a trailing slash, ids through the converters in `librephotos/converters.py`. Legacy `re_path()` routes keep both slash forms through `/?$`, and `api/tests/infra/test_url_patterns.py` fails on a new one, an unanchored route or a client path that changes view.
 - Delete unused code instead of keeping aliases or wrappers for compatibility, unless an external client
   calls it. Code only tests call counts as dead; `vulture_whitelist.py` is for names called from outside
-  Python (settings dotted paths, django_q schedules) and only shrinks.
+  Python (settings dotted paths, task schedules) and only shrinks.
 - Errors: raise a DRF exception (`ValidationError`, `NotFound`, `PermissionDenied`) or one from
   `api/drf/exceptions.py` (`Conflict`, `Gone`, `UpstreamError`, `ServiceUnavailable`, ...), with `code=` when
   a client branches on it; never build an error body or a 2xx carrying `"status": False`. The handler
@@ -113,21 +115,26 @@ test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that 
   Disk, sidecar, subprocess and network work goes in the domain's service module, taking the instance
   first (`api/thumbnails/render.py`, `api/photos/files.py`, `api/metadata/photo_writer.py`), and the caller calls it;
   never add a side effect to `save()`. `api/tests/infra/test_models_do_no_io.py` fails on an I/O import or call in `api/models/`.
-- Background work is queued only through `api/jobs/queue.py` (ruff TID251 bans `django_q.tasks`
-  elsewhere): `enqueue_job` (user-started; writes the `LongRunningJob` row before queuing, a duplicate
+- Background work is queued only through `api/jobs/queue.py` (ruff TID251 bans `api.jobs.store`
+  outside `api/jobs`): `enqueue_job` (user-started; writes the `LongRunningJob` row before queuing, a duplicate
   start is a 409 `job_already_running` carrying the running `job_id`; `INSTANCE_WIDE_JOB_TYPES` are
   one per instance, scans and moves refuse each other), `enqueue_followup` (queued by
   a job), `enqueue_chain`, `reserve_job` for a job a task runs inline, and `enqueue_task` for pieces
   of a running job, which count their item with `item=item_key(...)` so a redelivered task counts
-  once (`api/tests/jobs/test_redelivered_tasks.py`). A fan-out job lists its items once
+  once (`api/tests/jobs/test_redelivered_tasks.py`). `enqueue_task_at(func, *args, at=..., dedupe_key=...)`
+  queues a task that waits until `at`; with a key it is dropped while an open task has the same key
+  (`api/tests/jobs/test_job_queue.py`). A fan-out job lists its items once
   (`_begin_photo_scan`) and queues or walks exactly that list. A new job: a `JOB_*` type
   (with its `JOB_TYPES` entry and migration), a task taking `job_id` that starts with
   `LongRunningJob.claim` and returns when it gets `None` (cancelled while queued), started from a view
   through `start_job` (`api/jobs/start.py`). Tests: `api/tests/jobs/test_job_queue.py`.
+  Task arguments are stored as JSON (`api/jobs/payload.py`): ids, strings, numbers, lists, dicts, UUIDs,
+  dates and saved model instances (loaded again when the task runs); anything else is a `TypeError` at
+  enqueue time. Tests that must not queue patch `api.jobs.store.add` with `api/tests/queue_recorder.py`.
   A job row is written only through its methods (`update_progress`, `complete`, `fail`, `cancel`, `set_result`):
   `LongRunningJob.save()` refuses a full-row save of an existing row, which would undo a cancel made
   while the job ran. A job ends once: `complete`/`fail`/`cancel` only move an unfinished row (return False
-  otherwise, `api/tests/jobs/test_job_terminal_states.py`), `set_result` leaves a cancelled row alone, and
+  otherwise, `api/tests/jobs/test_job_terminal_states.py`), `set_result` leaves an ended row alone, `update_progress` a completed or failed one, and
   the counters in `api/directory_watcher/utils.py` count nothing into an ended job.
   Catch `Exception`, not `BaseException`, unless the handler re-raises (`api/tests/infra/test_base_exception_handlers.py`).
 - Signals: a module with receivers exposes `register()`, listed in `SIGNAL_MODULES` (`api/apps.py`), that
@@ -140,6 +147,8 @@ test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that 
   `update()`/`bulk_update()` or `save(update_fields=...)` naming one bumps `last_modified` by itself, other columns
   never do. A new feed column goes into that list, a related one into `RELATED_PHOTO_COLUMNS` with the writer that
   bumps the photo (`api/tests/infra/test_sync_feed_writes.py` fails otherwise).
+  Never set `last_modified` on a row you write later: the write stamps it, and a stamp older than the feed's
+  10-minute cursor overlap when it commits can be missed (`StampAtWriteTimeTest` there fails on `.last_modified =`).
 - Logging: `logger = logging.getLogger(__name__)`, lazy `%` arguments, never f-strings; carry the job id,
   user id or `image_hash`, never usernames, paths or captions above DEBUG. No `print()` (ruff G004 and
   T20): settings modules use `librephotos.logging_bootstrap.defer(level, message)`, management commands
@@ -248,9 +257,14 @@ golden tests at a local bundle.
 ## Windows standalone build
 
 `scripts/build_standalone.py --zip` (needs `requirements.standalone.txt`, MSVC and Node 24) compiles
-`librephotos_standalone.py` with Nuitka into one `librephotos.exe` that runs the server, qcluster and
+`librephotos_standalone.py` with Nuitka into one `librephotos.exe` that runs the server, the workers (`run_workers`) and
 every sidecar (`librephotos/standalone.py` dispatches on `run`/`manage`/`service`) with
 `librephotos.settings.standalone`. `.github/workflows/standalone-windows.yml` builds it in CI, runs the zip
 with `scripts/smoke_standalone.py` (server, sidecars, a scan, the shutdown; `--from-source` tries it without a
 build) and only then attaches it to the release and marks the release latest; its release path is guarded by
-`api/tests/infra/test_standalone_windows_workflow.py`.
+`api/tests/infra/test_standalone_windows_workflow.py`. The per-user installer (`installer/librephotos.iss`, Inno Setup,
+`scripts/build_installer.py`) wraps the same build; `scripts/smoke_installer.py` installs, updates, uninstalls and
+migrates a published zip to it on the runner only (it writes to the user profile). `scripts/smoke_setup_choices.py`
+(`.github/workflows/windows-installer.yml`, minutes, runner only) checks Setup's choices and photographs its pages. Its `AppId`, the switches the app
+passes and the `finish-move` arguments are pinned by `api/tests/infra/test_installation.py` and
+`test_move_to_installed.py`.

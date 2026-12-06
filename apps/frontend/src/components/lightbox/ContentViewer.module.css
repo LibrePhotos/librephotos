@@ -15,17 +15,42 @@
   /* Pure black, as Google Photos, Apple Photos and Immich show a photo: the theme's "black" is the
      near-black text colour, which reads grey around a photo. */
   background: black;
+  overflow: hidden;
 }
 
 /* The photo takes the whole stage, as in Immich and Google Photos: the toolbar floats over its top
    on a gradient, and the thumbnail strip shows over its bottom only while the pointer moves or the
    keys step (ThumbnailNavigation). */
+.column {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+
 .stage {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
-  height: 100%;
+  min-height: 0;
   overflow: hidden;
+  container-type: size;
+  --lightbox-media-height: 100cqh;
+}
+
+.footer {
+  flex: none;
+}
+
+@media (max-width: 61.99em) {
+  .column:has(.stage[data-info]) .footer {
+    display: none;
+  }
+}
+
+.stage[data-hidecursor] {
+  cursor: none;
 }
 
 /* A phone (useCompactViewer): a video's box (MediaDisplay .videoStage) runs from under the
@@ -48,53 +73,5 @@
     --lightbox-media-height: 35dvh;
     /* The action bar gives way to the sheet (LightboxControls): a video runs down to it */
     --lightbox-video-bottom: 0px;
-  }
-}
-
-.media {
-  position: absolute;
-  inset: 0;
-}
-
-.carousel,
-.viewport,
-.container {
-  height: 100%;
-}
-
-/* A video (shorter than the stage, to clear the toolbar and the strip) sits in the middle. */
-.slide {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-}
-
-/* Previous and next: quiet dark circles that show while the pointer is on the stage. Nested under
-   the controls' class to outrank Mantine's white disc whatever order the stylesheets load in. */
-.controls .control {
-  background-color: var(--app-scrim-black-35);
-  border: 0;
-  box-shadow: none;
-  color: var(--mantine-color-white);
-  opacity: 0;
-  transition:
-    opacity 150ms ease,
-    background-color 150ms ease;
-}
-
-.stage:hover .controls .control,
-.controls .control:focus-visible {
-  opacity: 1;
-}
-
-.controls .control:hover {
-  background-color: var(--app-scrim-black-60);
-}
-
-/* On a touch screen a swipe steps; the circles would only cover the photo. */
-@media (hover: none) {
-  .controls {
-    display: none;
   }
 }

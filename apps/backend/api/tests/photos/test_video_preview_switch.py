@@ -21,6 +21,8 @@ from api.models import Photo, Thumbnail
 from api.runtime.features import forget_site_switches
 from api.serializers.photos import PhotoSummarySerializer, with_photo_summary_relations
 from api.serializers.simple import PhotoSimpleSerializer, has_animated_preview
+from api.tests.photos.staged_writer import placeholder_writer
+from api.tests.photos.static_thumbnails import fake_clip
 from api.tests.utils import create_test_photo, create_test_user
 from api.thumbnails import render
 
@@ -115,14 +117,13 @@ class VideoSquareRenderTest(_MediaRootTestCase):
 
     def test_switched_on_a_video_gets_an_mp4_clip(self):
         photo = self._video()
-        with mock.patch.object(render, "create_animated_thumbnail") as clip:
+        with mock.patch.object(
+            render, "create_animated_thumbnail", side_effect=fake_clip
+        ) as clip:
             thumbnail = self._generate(photo)
 
-        heights = {
-            call.kwargs["output_path"]: call.kwargs["output_height"]
-            for call in clip.call_args_list
-        }
-        self.assertEqual(heights, {SQUARE: 500})
+        clip.assert_called_once()
+        self.assertEqual(clip.call_args.kwargs["output_height"], 500)
         self.assertEqual(
             thumbnail.square_thumbnail.name,
             os.path.join(SQUARE, photo.image_hash + ".mp4"),
@@ -147,11 +148,8 @@ class VideoSquareRenderTest(_MediaRootTestCase):
         photo = self._video()
         self._write(SQUARE, photo, ".webp")
 
-        def make_clip(**kwargs):
-            self._write(kwargs["output_path"], photo, ".mp4")
-
         with mock.patch.object(
-            render, "create_animated_thumbnail", side_effect=make_clip
+            render, "create_animated_thumbnail", side_effect=fake_clip
         ):
             thumbnail = self._generate(photo)
 
@@ -164,7 +162,7 @@ class VideoSquareRenderTest(_MediaRootTestCase):
         photo = self._video()
         self._write(SQUARE, photo, ".webp", _whole_webp(b"kept"))
 
-        with mock.patch.object(render, "create_static_thumbnails") as stills:
+        with mock.patch.object(render, "_write_static_thumbnails") as stills:
             self._generate(photo)
 
         stills.assert_not_called()
@@ -178,7 +176,9 @@ class VideoSquareRenderTest(_MediaRootTestCase):
         self._write(SQUARE, photo, ".mp4")
 
         with (
-            mock.patch.object(Thumbnail, "save", side_effect=RuntimeError("db")),
+            mock.patch.object(
+                Thumbnail, "refresh_from_db", side_effect=RuntimeError("db")
+            ),
             self.captureOnCommitCallbacks(execute=True),
             self.assertRaises(RuntimeError),
         ):
@@ -189,13 +189,13 @@ class VideoSquareRenderTest(_MediaRootTestCase):
     @override_config(VIDEO_PREVIEWS_ENABLED=False)
     def test_a_photo_is_not_touched_by_the_switch(self):
         photo = create_test_photo(owner=self.user)
-        with mock.patch.object(render, "create_static_thumbnails") as stills:
+        with mock.patch.object(
+            render, "_write_static_thumbnails", side_effect=placeholder_writer()
+        ) as stills:
             with self.captureOnCommitCallbacks(execute=True):
                 render.generate_thumbnail(photo.thumbnail)
 
-        self.assertEqual(
-            stills.call_args.kwargs["output_paths"], ["thumbnails_big", SQUARE]
-        )
+        self.assertEqual(list(stills.call_args.args[1]), ["thumbnails_big", SQUARE])
         photo.thumbnail.refresh_from_db()
         self.assertTrue(photo.thumbnail.square_thumbnail.name.endswith(".webp"))
 
@@ -278,14 +278,18 @@ class AnimatedPreviewFlagTest(TestCase):
     def setUp(self):
         self.user = create_test_user()
 
+    def _loaded(self, photo):
+        return with_photo_summary_relations(Photo.objects.filter(pk=photo.pk)).get()
+
     def _summary(self, photo):
-        loaded = with_photo_summary_relations(Photo.objects.filter(pk=photo.pk)).get()
-        return PhotoSummarySerializer(loaded).data
+        return PhotoSummarySerializer(self._loaded(photo)).data
 
     def test_a_video_with_a_clip_is_animated(self):
         photo = create_test_photo(owner=self.user, video=True)
         self.assertTrue(self._summary(photo)["animated_preview"])
-        self.assertTrue(PhotoSimpleSerializer(photo).data["animated_preview"])
+        self.assertTrue(
+            PhotoSimpleSerializer(self._loaded(photo)).data["animated_preview"]
+        )
 
     def test_the_grid_relations_load_what_the_flag_reads(self):
         """No query per video: the summary's .only() keeps the square's name."""
@@ -301,7 +305,9 @@ class AnimatedPreviewFlagTest(TestCase):
         )
         photo = Photo.objects.get(pk=photo.pk)
         self.assertFalse(self._summary(photo)["animated_preview"])
-        self.assertFalse(PhotoSimpleSerializer(photo).data["animated_preview"])
+        self.assertFalse(
+            PhotoSimpleSerializer(self._loaded(photo)).data["animated_preview"]
+        )
 
     def test_a_photo_is_not(self):
         photo = create_test_photo(owner=self.user)

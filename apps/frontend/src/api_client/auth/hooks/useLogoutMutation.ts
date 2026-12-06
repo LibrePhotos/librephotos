@@ -1,10 +1,17 @@
 import { endpoints } from "@librephotos/api-client";
 import { useMutation } from "@tanstack/react-query";
+import { forgetOpenKey } from "../../../util/storage";
 import { apiClient } from "../../api";
 import { clearAuthCookies, getAuthCookie } from "../../authCookies";
-import { redirectToLogin } from "../../session";
+import { beginLogout, redirectToLogin } from "../../session";
 
-const logout = () => endpoints.logout(apiClient, getAuthCookie("refresh"));
+const logout = async () => {
+  const refresh = getAuthCookie("refresh");
+  beginLogout();
+  clearAuthCookies();
+  forgetOpenKey();
+  return await endpoints.logout(apiClient, refresh);
+};
 
 export const useLogoutMutation = () =>
   useMutation({

@@ -28,6 +28,7 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = protected_media_root(BASE_DATA)
 STATIC_ROOT = os.path.join(BASE_DIR, "static")
 DATA_ROOT = PHOTOS
+LIBRARY_ON_ANY_DRIVE = False
 
 # Serving an original file is nginx's job: the backend authorizes the request
 # and hands off with X-Accel-Redirect. nginx's workers run as uid/gid 101 in the
@@ -121,9 +122,9 @@ VIDEO_PREVIEW_SECONDS = min(30, max(1, env_int("VIDEO_PREVIEW_SECONDS", 5)))
 VIDEO_PREVIEW_CRF = min(51, max(0, env_int("VIDEO_PREVIEW_CRF", 20)))
 
 
-# Demo mode ignores password changes (see api/serializers/user.py), so it is
-# strictly opt-in: DEMO_SITE=false, 0 or an empty value all leave it off.
 DEMO_SITE = env_flag("DEMO_SITE", default=False)
+DEMO_USERNAME = env_str("DEMO_USERNAME", "") if DEMO_SITE else ""
+DEMO_PASSWORD = env_str("DEMO_PASSWORD", "") if DEMO_SITE else ""
 
 
 # analyze files to detect embedded media (e.g. in motion photos)
@@ -178,6 +179,7 @@ INSTALL_TYPE = "docker" if IMAGE_TAG else "source"
 # The daily check for a newer release (#2311). UPDATE_CHECK=false turns it off
 # for good, whatever the site setting says: nothing is sent to github.com.
 UPDATE_CHECK_ALLOWED = env_flag("UPDATE_CHECK", default=True)
+UPDATE_RELEASE_SOURCE = env_str("UPDATE_RELEASE_SOURCE")
 
 # Error reporting (#2938, api/error_reports). The backend and the web app keep
 # their errors, scrubbed, in the ErrorReport table; nothing is sent until an
@@ -191,7 +193,7 @@ UPDATE_CHECK_ALLOWED = env_flag("UPDATE_CHECK", default=True)
 SENTRY_DSN = env_str("SENTRY_DSN", "")
 ERROR_REPORTING_MAINTAINERS_DSN = env_str(
     "ERROR_REPORTING_MAINTAINERS_DSN",
-    "https://4762d1d2e6814985b39254fd9886d391@errors.niaz.omg.lol/6",
+    "https://4762d1d2e6814985b39254fd9886d391@errors.librephotos.app/6",
 )
 # Whether ApiConfig.ready() starts the capture; the test settings turn it off.
 ERROR_REPORTING_CAPTURE = True
@@ -210,7 +212,7 @@ REMEMBER_ME_DAYS = env_int("REMEMBER_ME_DAYS", 30)
 AUTH_COOKIE_SECURE = env_flag("AUTH_COOKIE_SECURE", default=False)
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "django.contrib.admin.apps.SimpleAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -227,7 +229,6 @@ INSTALLED_APPS = [
     "chunked_upload",
     "constance",
     "constance.backends.database",
-    "django_q",
     # The OpenAPI schema: apps/backend/openapi.yaml is generated from it
     # (`manage.py spectacular`, checked in test-backend.yml) and the api-client
     # contract test compares the zod schemas with it. Its routes are mounted
@@ -247,38 +248,14 @@ INSTALLED_APPS = [
 
 SITE_ID = 1
 
-Q_CLUSTER = {
-    "name": "DjangORM",
-    "queue_limit": 50,
-    "recycle": 50,
-    "timeout": 10000000,
-    # Unused by the broker below, which holds a taken task on a lease its
-    # cluster renews instead; django-q2 warns while it is below the timeout.
-    "retry": 20000000,
-    "orm": "default",
-    # The ORM broker, except that a taken task is held on a lease, so the
-    # tasks of a cluster that went away run again (#2852), and that a cluster
-    # takes no tasks once a newer release has migrated the database: during a
-    # rolling deploy the old container's cluster would otherwise run the new
-    # release's tasks.
-    "broker_class": "api.jobs.broker.ReleaseGuardedORM",
-    "max_rss": 300000,
-    "poll": 1,
-    # Schedules missed while the workers were busy (the minutely service
-    # check, during a scan) are skipped rather than run back to back once the
-    # queue drains: five service checks in the same second restart the same
-    # sidecar five times.
-    "catch_up": False,
-}
-
-# Number of background workers doing the heavy lifting (thumbnails, face
-# detection, captioning). Left unset, django-q falls back to cpu_count(), which
-# reports the *host's* cores even when the container is capped with a compose
-# `cpus:` limit - so the pool stays just as wide and the limit only starves it.
-# Setting this is the way to actually reduce LibrePhotos' CPU and RAM appetite.
 _WORKER_CONCURRENCY = env_int("WORKER_CONCURRENCY", None)
-if _WORKER_CONCURRENCY is not None:
-    Q_CLUSTER["workers"] = _WORKER_CONCURRENCY
+TASK_WORKERS = _WORKER_CONCURRENCY or None
+TASK_WORKER_RECYCLE_RSS_MB = 600
+TASK_WORKER_MEMORY_LIMIT_MB = 1500
+TASK_WORKER_IDLE_EXIT_SECONDS = 30.0
+FACE_SIDECAR_REPLICAS = env_int("FACE_SIDECAR_REPLICAS", None) or None
+ONNX_PROVIDERS = env_list("ONNX_PROVIDERS")
+ONNX_INTRA_OP_THREADS = env_str("ONNX_INTRA_OP_THREADS", "")
 
 # Hours a job may go without reporting progress before the hourly cleanup
 # marks it failed and stops counting it as running (#1919, #2248). Counted from
@@ -287,7 +264,7 @@ if _WORKER_CONCURRENCY is not None:
 # (api.jobs.cleanup), so a long silent step does not need a higher value.
 STUCK_JOB_HOURS = max(1, env_int("STUCK_JOB_HOURS", 24))
 
-CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
+CONSTANCE_BACKEND = "api.runtime.site_settings_backend.SiteSettingsBackend"
 CONSTANCE_ADDITIONAL_FIELDS = {
     "map_api_provider": [
         "django.forms.fields.ChoiceField",
@@ -334,6 +311,17 @@ CONSTANCE_ADDITIONAL_FIELDS = {
                 ("off", "Off (keep reports on this server)"),
                 ("own_server", "My own server (SENTRY_DSN)"),
                 ("maintainers", "Share with the LibrePhotos maintainers"),
+            ),
+        },
+    ],
+    "parallel_workers": [
+        "django.forms.fields.ChoiceField",
+        {
+            "widget": "django.forms.Select",
+            "choices": (
+                ("gentle", "Gentle: one worker"),
+                ("balanced", "Balanced (default)"),
+                ("fast", "Fast first import, then Balanced"),
             ),
         },
     ],
@@ -433,9 +421,18 @@ CONSTANCE_CONFIG = {
         " included. 0 keeps photos in the trash until their owner empties it.",
         int,
     ),
-    # The automatic library scan (#235, api/directory_watcher/scan_schedule.py).
-    # Saving them in the site settings rewrites its django-q schedule; so does
-    # start_cleaning_service when the server starts.
+    "PARALLEL_WORKERS": (
+        "balanced",
+        "How many background workers run, within what the machine or container"
+        " has: gentle, balanced, or fast until the first import is done.",
+        "parallel_workers",
+    ),
+    "LIBRARY_WATCH": (
+        False,
+        "New photos appear by themselves: LibrePhotos notices photos that are"
+        " added, changed or moved in the library folders.",
+        bool,
+    ),
     "AUTO_SCAN": (
         "off",
         "Scan every user's library for new and changed files automatically:"
@@ -551,6 +548,34 @@ CONSTANCE_CONFIG = {
         "Written by the first-time setup and the one-time question to admins,"
         " not a setting: whether an admin answered where error reports go (or"
         " chose Not now), so nobody is asked again.",
+        bool,
+    ),
+    "START_WITH_COMPUTER_ASKED": (
+        False,
+        "Written by the one-time question of the Windows and Mac apps, not a"
+        " setting: whether an admin answered if LibrePhotos opens by itself when"
+        " the computer starts, so nobody is asked again.",
+        bool,
+    ),
+    "FIRST_SETUP_STEP": (
+        "",
+        "Written by the first-time setup, not a setting: the step the first admin"
+        " continues with. Empty once it is finished, and on every installation"
+        " that was set up without it.",
+        str,
+    ),
+    "OTHER_DEVICES": (
+        False,
+        "Written by Phone and other devices in the Windows and Mac programs, not a"
+        " setting: whether other devices in the home network may connect. Docker"
+        " never reads it.",
+        bool,
+    ),
+    "ASK_EACH_TIME": (
+        False,
+        "Written by the first-time setup and the profile in the Windows and Mac"
+        " programs, not a setting: whether Windows or the Mac asks who it is when"
+        " an account without a password is opened. Docker never reads it.",
         bool,
     ),
     "MAP_API_PROVIDER": (
@@ -686,6 +711,10 @@ DEFAULT_THROTTLE_RATES: dict[str, str] = {
     # Sign-in (per address and username), sign-up, password reset confirm.
     "auth": env_str("AUTH_THROTTLE_RATE", "10/minute"),
     "token_refresh": env_str("TOKEN_REFRESH_THROTTLE_RATE", "60/minute"),
+    "current_password": env_str("CURRENT_PASSWORD_THROTTLE_RATE", "10/hour"),
+    "current_password_account": env_str(
+        "CURRENT_PASSWORD_ACCOUNT_THROTTLE_RATE", "30/hour"
+    ),
     # The public gallery's answers, per user or, without an account, per
     # address (#434).
     "public_gallery": env_str("PUBLIC_GALLERY_THROTTLE_RATE", "300/minute"),
@@ -694,7 +723,7 @@ DEFAULT_THROTTLE_RATES: dict[str, str] = {
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "api.accounts.authentication.PasswordCheckedJWTAuthentication",
         "api.accounts.authentication.ThrottledBasicAuthentication",
     ),
     # api.drf.openapi.AutoSchema: responses of model serializers list every field
@@ -778,22 +807,20 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    "api.accounts.demo_site.DemoSiteReadOnlyMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "api.sharing.middleware.OneReadOfLibrarySharesMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Required by allauth (>=0.56): rebuilds request state for the account flow.
     "allauth.account.middleware.AccountMiddleware",
 ]
 
-# allauth adds its authentication backend alongside the default ModelBackend so
-# that regular username/password login keeps working (hybrid login — the
-# maintainer's call on #401). ModelBackend stays first so password auth is
-# unaffected.
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
-    "allauth.account.auth_backends.AuthenticationBackend",
+    "api.accounts.sign_in_backend.AnyCaseUsernameBackend",
 ]
 
 TEMPLATES = [
@@ -834,6 +861,7 @@ DATABASES = {
         # (type conversion issues with COUNT queries - see error with UUID returned as string)
         "CONN_MAX_AGE": 600,
         "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {"options": "-c jit=off"},
     },
 }
 
@@ -878,13 +906,6 @@ CSRF_TRUSTED_ORIGINS = [
     *env_list("CSRF_TRUSTED_ORIGINS"),
 ]
 
-# The whole log configuration lives in librephotos/logging_bootstrap.py so the
-# non-Django processes can share it. LOG_LEVEL, LOG_LEVELS (per-logger
-# overrides, parsed inside build_logging_config) and LOG_TO_CONSOLE are read from
-# the environment rather than from constance: the qcluster workers and the ML
-# services need the same answer and several of them never touch the database.
-# Rotation size and backup count start at the defaults here and are refined from
-# constance once the database is up (see api.apps.reconfigure_logging).
 LOGGING = build_logging_config(
     logs_root=LOGS_ROOT,
     level=env_str("LOG_LEVEL", None),

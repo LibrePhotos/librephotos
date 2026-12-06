@@ -61,6 +61,7 @@ class MovePhotosViewTest(MoveViewTestCase):
                 "refused": 0,
                 "failed": 0,
                 "undated": 0,
+                "busy": 0,
             },
             body,
         )

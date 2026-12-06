@@ -21,8 +21,10 @@ from api.models import (
     DeletionLog,
     Person,
     Photo,
+    Thumbnail,
 )
 from api.photos.retention import prune_deletion_log
+from api.serializers.photos import PhotoSummarySerializer, with_photo_summary_relations
 from api.tests.utils import (
     api_error,
     create_test_album_auto,
@@ -42,11 +44,6 @@ PHOTOS_URL = "/api/sync/photos/"
 
 
 def sync_pull(client, url, cursor=None, page_size=None):
-    """Drive the pull loop to quiescence.
-
-    Returns ``(items, tombstones, durable_cursor)`` where ``durable_cursor`` is
-    the last non-null ``next_cursor`` (safe to resume from later).
-    """
     items, tombstones = [], []
     durable = cursor
     loop_cursor = cursor
@@ -62,10 +59,10 @@ def sync_pull(client, url, cursor=None, page_size=None):
         items.extend(data["items"])
         tombstones.extend(data["tombstones"])
         nxt = data["next_cursor"]
+        durable = data["resume_cursor"]
         if nxt is None:
             break
         loop_cursor = nxt
-        durable = nxt
     return items, tombstones, durable
 
 
@@ -105,13 +102,13 @@ class SyncPhotosCursorTest(TestCase):
         create_test_photos(number_of_photos=3, owner=self.user)
         resp = self.client.get(PHOTOS_URL)
         data = resp.json()
-        self.assertEqual(data["v"], 1)
+        self.assertEqual(data["v"], 2)
         self.assertEqual(data["total"], 3)
         self.assertIn("server_time", data)
         self.assertEqual(data["tombstones"], [])
 
         # A cursored (non-seed) request omits `total`.
-        resp2 = self.client.get(PHOTOS_URL, {"cursor": data["next_cursor"]})
+        resp2 = self.client.get(PHOTOS_URL, {"cursor": data["resume_cursor"]})
         self.assertNotIn("total", resp2.json())
 
     def test_page_size_capped(self):
@@ -149,6 +146,23 @@ class SyncPhotosCursorTest(TestCase):
         items, _t, _c = sync_pull(self.client, PHOTOS_URL)
 
         self.assertEqual(items[0]["timestamp"], int(given.timestamp() * 1000))
+
+    def test_a_row_carries_the_thumbhash_as_the_web_summary_does(self):
+        with_hash = create_test_photo(owner=self.user)
+        without = create_test_photo(owner=self.user)
+        Thumbnail.objects.filter(photo=with_hash).update(
+            thumbhash="1QcSHQRnh493V4dIh4eXh1h4kJUI"
+        )
+        Thumbnail.objects.filter(photo=without).update(thumbhash=None)
+
+        items, _t, _c = sync_pull(self.client, PHOTOS_URL)
+
+        by_id = {item["id"]: item["thumbhash"] for item in items}
+        self.assertEqual(by_id[str(with_hash.pk)], "1QcSHQRnh493V4dIh4eXh1h4kJUI")
+        self.assertIsNone(by_id[str(without.pk)])
+        loaded = with_photo_summary_relations(Photo.objects.filter(pk=with_hash.pk))
+        summary = PhotoSummarySerializer(loaded.get()).data
+        self.assertEqual(summary["thumbhash"], by_id[str(with_hash.pk)])
 
     def test_favorite_flag_resolved_server_side(self):
         create_test_photos(number_of_photos=1, owner=self.user, rating=3)
@@ -510,7 +524,7 @@ class SyncOtherFeedsTest(TestCase):
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, 200, url)
             data = resp.json()
-            self.assertEqual(data["v"], 1, url)
+            self.assertEqual(data["v"], 2, url)
             self.assertIn("items", data)
             self.assertIn("next_cursor", data)
             self.assertIn("total", data)

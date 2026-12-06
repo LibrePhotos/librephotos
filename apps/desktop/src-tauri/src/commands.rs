@@ -133,12 +133,16 @@ pub fn db_info(db: State<'_, Arc<LocalDb>>) -> localdb::DbInfo {
 #[tauri::command]
 pub async fn fs_walk(
     root: String,
+    since: Option<std::collections::HashMap<String, i64>>,
     on_batch: tauri::ipc::Channel<platform::WalkBatch>,
 ) -> Result<usize, String> {
     blocking(move || {
-        platform::walk(std::path::Path::new(&root), platform::WALK_BATCH, |b| {
-            on_batch.send(b).is_ok()
-        })
+        platform::walk(
+            std::path::Path::new(&root),
+            platform::WALK_BATCH,
+            since.as_ref(),
+            |b| on_batch.send(b).is_ok(),
+        )
     })
     .await
 }
@@ -171,7 +175,7 @@ pub async fn fs_read_metadata(
 #[tauri::command]
 pub async fn fs_stat(paths: Vec<String>) -> Result<Vec<Option<platform::FsEntry>>, String> {
     check_paths(&paths)?;
-    blocking(move || Ok(paths.iter().map(|p| platform::stat(p)).collect())).await
+    blocking(move || Ok(platform::stat_many(&paths))).await
 }
 
 #[tauri::command]

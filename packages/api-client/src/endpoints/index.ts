@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { waitAtMost } from "../polling";
 import * as S from "../schemas";
 import { Photoset } from "../schemas";
 import { ApiError, runningJobId } from "../transport/client";
@@ -25,7 +26,14 @@ export async function login(client: ApiClient, credentials: S.LoginPost): Promis
  * Blacklist the refresh token. Without one (`undefined`, left out of the body) the server answers
  * 401; it clears the auth cookies either way.
  */
-export async function logout(client: ApiClient, refresh: string | undefined): Promise<S.LogoutResponse> {
+const LOGOUT_WAIT_MS = 10_000;
+
+export async function logout(
+  client: ApiClient,
+  refresh: string | undefined,
+  waitMs = LOGOUT_WAIT_MS
+): Promise<S.LogoutResponse> {
+  if (!(await waitAtMost(client.refreshSettled?.(), waitMs))) await client.cancelRefreshes?.();
   const res = await client.post<unknown>("/auth/token/blacklist/", { refresh });
   return parseResponse(S.LogoutResponse, res, "logout response");
 }
@@ -47,6 +55,16 @@ export async function fetchIsFirstTimeSetup(client: ApiClient): Promise<S.IsFirs
   return parseResponse(S.IsFirstTimeSetupResponse, res, "first-time setup");
 }
 
+export async function fetchSetupStep(client: ApiClient): Promise<S.SetupStepResponse> {
+  const res = await client.get<unknown>("/firsttimesetup/step/");
+  return parseResponse(S.SetupStepResponse, res, "setup step");
+}
+
+export async function saveSetupStep(client: ApiClient, step: S.SetupStep | null): Promise<S.SetupStepResponse> {
+  const res = await client.patch<unknown>("/firsttimesetup/step/", { next_step: step });
+  return parseResponse(S.SetupStepResponse, res, "setup step");
+}
+
 /** The login screen's single sign-on setup. Anonymous: it is read before anyone is logged in. */
 export async function fetchSsoConfig(client: ApiClient): Promise<S.SsoConfig> {
   const res = await client.get<unknown>("/auth/sso/config/");
@@ -63,9 +81,38 @@ export async function requestPasswordReset(client: ApiClient, email: string): Pr
 export async function confirmPasswordReset(
   client: ApiClient,
   data: S.PasswordResetConfirmRequest
-): Promise<S.PasswordResetResponse> {
+): Promise<S.PasswordResetDone> {
   const res = await client.post<unknown>("/auth/password/reset/confirm/", data);
-  return parseResponse(S.PasswordResetResponse, res, "password reset confirm response");
+  return parseResponse(S.PasswordResetDone, res, "password reset confirm response");
+}
+
+export async function fetchOwnComputer(client: ApiClient): Promise<S.OwnComputer> {
+  const res = await client.get<unknown>("/own-computer/");
+  return parseResponse(S.OwnComputer, res, "own computer");
+}
+
+export async function openOwnWindow(client: ApiClient, page: S.OwnWindowPage): Promise<S.OpenedWindow> {
+  const res = await client.post<unknown>("/own-computer/open/", { page });
+  return parseResponse(S.OpenedWindow, res, "opened window");
+}
+
+export async function saveAskEachTime(client: ApiClient, ask: boolean): Promise<void> {
+  await client.post("/own-computer/asking/", { ask });
+}
+
+export async function enterOwnComputer(client: ApiClient, key: string): Promise<S.LoginResponse> {
+  const res = await client.post<unknown>("/own-computer/enter/", { key });
+  return parseResponse(S.LoginResponse, res, "own computer sign-in");
+}
+
+export async function fetchOtherDevices(client: ApiClient): Promise<S.OtherDevices> {
+  const res = await client.get<unknown>("/own-computer/devices/");
+  return parseResponse(S.OtherDevices, res, "other devices");
+}
+
+export async function saveOtherDevices(client: ApiClient, data: S.OtherDevicesRequest): Promise<S.OtherDevices> {
+  const res = await client.post<unknown>("/own-computer/devices/", data);
+  return parseResponse(S.OtherDevices, res, "other devices");
 }
 
 /* ---- user -------------------------------------------------------------- */
@@ -170,7 +217,7 @@ function dateAlbumParams(filter: DateAlbumFilter) {
     hide_screenshots: filter.hide_screenshots ? "true" : undefined,
     hide_documents: filter.hide_documents ? "true" : undefined,
     person: filter.person,
-    username: filter.username?.toLowerCase(),
+    username: filter.username,
     folder: filter.folder,
     library: filter.library,
     libraries: filter.libraries ? "true" : undefined,
@@ -184,8 +231,15 @@ export async function fetchDays(
   client: ApiClient,
   filter: DateAlbumFilter = {}
 ): Promise<S.IncompleteDatePhotosGroup[]> {
+  return (await fetchDayList(client, filter)).days;
+}
+
+export type DayList = { days: S.IncompleteDatePhotosGroup[]; snapshotAt: string | null };
+
+export async function fetchDayList(client: ApiClient, filter: DateAlbumFilter = {}): Promise<DayList> {
   const res = await client.get<unknown>(`/days/${buildQuery(dateAlbumParams(filter))}`);
-  return parseResponse(S.FetchDaysResponse, res, "days").results.map(S.dayGroup);
+  const list = parseResponse(S.FetchDaysResponse, res, "days");
+  return { days: list.results.map(S.dayGroup), snapshotAt: list.snapshot_at ?? null };
 }
 
 /**
@@ -424,9 +478,14 @@ export async function fetchPhotoEditSource(client: ApiClient, photoId: string): 
 export async function setPhotoShareLink(
   client: ApiClient,
   photoId: string,
-  action: S.PhotoShareAction
+  action: S.PhotoShareAction,
+  expiresAt?: string | null
 ): Promise<S.PhotoShare> {
-  const res = await client.post<unknown>("/photo/share", { photo_id: photoId, action });
+  const res = await client.post<unknown>("/photo/share", {
+    photo_id: photoId,
+    action,
+    ...(expiresAt === undefined ? {} : { expires_at: expiresAt }),
+  });
   return parseResponse(S.PhotoShareResponse, res, "photo share").share;
 }
 
@@ -521,6 +580,8 @@ export type SearchFilters = {
   focal_max?: number;
   focal35_min?: number;
   focal35_max?: number;
+  shutter_min?: number;
+  shutter_max?: number;
   /** 1 to 5 stars. */
   rating_min?: number;
   taken_after?: string;
@@ -532,6 +593,7 @@ export type SearchFilters = {
   /** The main file's extension, with or without the dot. */
   extension?: string;
   person?: readonly number[];
+  similar_to?: string;
 };
 
 /** The query parameters of `filter`; unset filters are left out. */
@@ -548,6 +610,8 @@ function searchFiltersQuery(filter: SearchFilters) {
     focal_max: filter.focal_max,
     focal35_min: filter.focal35_min,
     focal35_max: filter.focal35_max,
+    shutter_min: filter.shutter_min,
+    shutter_max: filter.shutter_max,
     rating_min: filter.rating_min,
     taken_after: filter.taken_after,
     taken_before: filter.taken_before,
@@ -555,6 +619,7 @@ function searchFiltersQuery(filter: SearchFilters) {
     file_type: filter.file_type,
     extension: filter.extension,
     person: filter.person,
+    similar_to: filter.similar_to,
   };
 }
 
@@ -917,17 +982,34 @@ export async function fetchUserPlacePhotos(
  * videos or screenshots, and by the structured search filters (`SearchFilters`); with filters the
  * term may be empty.
  */
+export function isDefaultSearchSort(sort: S.SearchSort | undefined, semantic: boolean): boolean {
+  return sort === undefined || sort === "relevance" || (sort === "newest" && !semantic);
+}
+
 export async function searchPhotos(
   client: ApiClient,
   searchTerm: string,
   semantic = false,
-  filter: AlbumMediaFilter & SearchFilters = {}
+  filter: AlbumMediaFilter & SearchFilters = {},
+  sort?: S.SearchSort,
+  language?: string
 ): Promise<S.SearchPhotosResult> {
-  const query = buildQuery({ search: searchTerm, ...albumMediaQuery(filter), ...searchFiltersQuery(filter) });
+  const ranked = semantic || filter.similar_to !== undefined;
+  const query = buildQuery({
+    search: searchTerm,
+    language: language || undefined,
+    ...albumMediaQuery(filter),
+    ...searchFiltersQuery(filter),
+    sort: isDefaultSearchSort(sort, ranked) ? undefined : sort,
+  });
   const res = await client.get<unknown>(`/photos/searchlist/${query}`);
-  if (semantic) {
+  if (sort === "largest" || sort === "smallest") {
+    const parsed = parseResponse(S.SizeSortedSearchPhotos, res, "size sorted search photos");
+    return { photosFlat: parsed.results, photosGroupedByDate: [], count: parsed.count };
+  }
+  if (ranked) {
     const parsed = parseResponse(S.SemanticSearchPhotos, res, "semantic search photos");
-    return { photosFlat: parsed.results, photosGroupedByDate: [] };
+    return { photosFlat: parsed.results, photosGroupedByDate: [], count: parsed.count };
   }
   const parsed = parseResponse(S.SearchPhotos, res, "search photos");
   return {
@@ -989,6 +1071,11 @@ export async function fetchPredefinedRules(client: ApiClient): Promise<ParsedEnt
   const res = await client.get<unknown>("/predefinedrules/");
   const context = "predefined date-time rules";
   return parseEachResponse(S.DateTimeRule, decodeJsonString(res, context), context);
+}
+
+export async function fetchUserSettingDefaults(client: ApiClient): Promise<S.UserSettingDefaults> {
+  const res = await client.get<unknown>("/user-setting-defaults/");
+  return parseResponse(S.UserSettingDefaults, res, "standard settings");
 }
 
 /** The tags a custom date rule may read and check, and where custom rule ids start (#2272). */
@@ -1274,6 +1361,15 @@ export async function fetchProcessingStatus(client: ApiClient): Promise<S.Proces
   return parseResponse(S.ProcessingStatus, res, "processing status");
 }
 
+export async function fetchLibraryPreparation(client: ApiClient): Promise<S.LibraryPreparation> {
+  const res = await client.get<unknown>("/library/preparation/");
+  return parseResponse(S.LibraryPreparation, res, "library preparation");
+}
+
+export async function startRecognition(client: ApiClient): Promise<S.JobStartedResponse | S.JobAlreadyRunning> {
+  return triggerJob(client, "/library/preparation/", S.JobStartedResponse, "recognition");
+}
+
 /**
  * Run now: start the job that catches a processing stage up on the caller's photos (#2741). A 403
  * while the stage is off; its job already running resolves as that job.
@@ -1446,11 +1542,12 @@ export async function regenerateEventAlbumTitles(client: ApiClient): Promise<S.J
 export async function startPhotoDownload(
   client: ApiClient,
   imageHashes: string[],
-  options: { selectAll?: SelectAllPhotos; includeStackedPhotos?: boolean } = {}
+  options: { selectAll?: SelectAllPhotos; includeStackedPhotos?: boolean; allowSingleFile?: boolean } = {}
 ): Promise<S.PhotoDownloadStart> {
   const res = await client.post<unknown>("/photos/download", {
     ...photoSelection(imageHashes, options.selectAll),
     include_stacked_photos: options.includeStackedPhotos ?? false,
+    allow_single_file: options.allowSingleFile ?? false,
   });
   return parseResponse(S.PhotoDownloadStart, res, "start photo download");
 }
@@ -1586,11 +1683,11 @@ export async function fetchDuplicateStats(client: ApiClient): Promise<S.Duplicat
 export async function resolveDuplicate(
   client: ApiClient,
   duplicateId: string,
-  keepPhotoHash: string,
+  keepPhotoId: string,
   trashOthers: boolean
 ): Promise<S.ResolveDuplicateResponse> {
   const res = await client.post<unknown>(`/duplicates/${duplicateId}/resolve`, {
-    keep_photo_hash: keepPhotoHash,
+    keep_photo_id: keepPhotoId,
     trash_others: trashOthers,
   });
   return parseResponse(S.ResolveDuplicateResponse, res, "resolve duplicate");
@@ -2137,9 +2234,10 @@ export async function restoreFaces(client: ApiClient, faceIds: number[]): Promis
 /** Undo a labelling: give the faces back the people `labelFaces` answered as `previous` (#127). */
 export async function restoreFaceLabels(
   client: ApiClient,
-  faces: readonly S.FaceLabels[]
+  faces: readonly S.FaceLabels[],
+  labelledAs: number | null
 ): Promise<S.RestoreFacesResponse> {
-  const res = await client.post<unknown>("/restore-face-labels/", { faces });
+  const res = await client.post<unknown>("/restore-face-labels/", { faces, labelled_as: labelledAs });
   return parseResponse(S.RestoreFacesResponse, res, "restore face labels");
 }
 
@@ -2170,9 +2268,16 @@ export async function addFace(
   photo: string,
   personName: string,
   box: S.NormalizedFaceBox,
-  fit?: boolean
+  fit?: boolean,
+  thumbnailRevision?: number
 ): Promise<S.AddFaceResponse> {
-  const body = { photo, person_name: personName, box, ...(fit === undefined ? {} : { fit }) };
+  const body = {
+    photo,
+    person_name: personName,
+    box,
+    ...(fit === undefined ? {} : { fit }),
+    ...(thumbnailRevision === undefined ? {} : { thumbnail_revision: thumbnailRevision }),
+  };
   const res = await client.post<unknown>("/addface", body);
   return parseResponse(S.AddFaceResponse, res, "add face");
 }
@@ -2190,6 +2295,11 @@ export async function fetchCountStats(client: ApiClient): Promise<S.CountStats> 
   return parseResponse(S.CountStats, res, "count stats");
 }
 
+export async function fetchCameraStats(client: ApiClient): Promise<S.CameraStats> {
+  const res = await client.get<unknown>("/camera-stats/");
+  return parseResponse(S.CameraStats, res, "camera stats");
+}
+
 export async function fetchLocationSunburst(client: ApiClient): Promise<S.LocationSunburst> {
   const res = await client.get<unknown>("/locationsunburst/");
   return parseResponse(S.LocationSunburst, res, "location tree");
@@ -2198,6 +2308,11 @@ export async function fetchLocationSunburst(client: ApiClient): Promise<S.Locati
 export async function fetchPhotoMonthCounts(client: ApiClient): Promise<S.PhotoMonthCountResponse> {
   const res = await client.get<unknown>("/photomonthcounts/");
   return parseResponse(S.PhotoMonthCountResponse, res, "photo month counts");
+}
+
+export async function fetchPhotoDayCounts(client: ApiClient): Promise<S.PhotoDayCountResponse> {
+  const res = await client.get<unknown>("/photo-day-counts/");
+  return parseResponse(S.PhotoDayCountResponse, res, "photo day counts");
 }
 
 export async function fetchSocialGraph(client: ApiClient): Promise<S.SocialGraph> {
@@ -2227,6 +2342,16 @@ export async function fetchImageTag(client: ApiClient): Promise<S.ImageTag> {
 export async function fetchUpdateStatus(client: ApiClient): Promise<S.UpdateStatus> {
   const res = await client.get<unknown>("/updates/");
   return parseResponse(S.UpdateStatus, res, "update status");
+}
+
+export async function fetchParallelWorkers(client: ApiClient): Promise<S.ParallelWorkers> {
+  const res = await client.get<unknown>("/parallel-workers/");
+  return parseResponse(S.ParallelWorkers, res, "parallel workers");
+}
+
+export async function setWorkerIntention(client: ApiClient, intention: S.WorkerIntention): Promise<S.ParallelWorkers> {
+  const res = await client.patch<unknown>("/parallel-workers/", { intention });
+  return parseResponse(S.ParallelWorkers, res, "parallel workers");
 }
 
 /** Admin: Skip this release; `""` shows the newest release again. Answers the new status. */
@@ -2260,10 +2385,50 @@ export async function restartToUpdate(client: ApiClient, force: boolean): Promis
   return parseResponse(S.UpdateStatus, res, "restart to update");
 }
 
+export async function moveToInstalled(client: ApiClient): Promise<S.UpdateStatus> {
+  const res = await client.post<unknown>("/updates/move/", {});
+  return parseResponse(S.UpdateStatus, res, "move to the installed version");
+}
+
+export async function fetchDesktopApp(client: ApiClient): Promise<S.DesktopApp> {
+  const res = await client.get<unknown>("/desktop-app/");
+  return parseResponse(S.DesktopApp, res, "desktop app");
+}
+
+export async function quitDesktopApp(client: ApiClient, force: boolean): Promise<S.DesktopApp> {
+  const res = await client.post<unknown>("/desktop-app/quit/", { force });
+  return parseResponse(S.DesktopApp, res, "quit desktop app");
+}
+
+export async function startWithComputer(client: ApiClient, on: boolean | null): Promise<S.DesktopApp> {
+  const res = await client.post<unknown>("/desktop-app/start-with-computer/", { on });
+  return parseResponse(S.DesktopApp, res, "start with computer");
+}
+
+export async function showInFolder(client: ApiClient, photoId: string): Promise<S.ShownInFolder> {
+  const res = await client.post<unknown>(`/photos/${photoId}/show-in-folder/`);
+  return parseResponse(S.ShownInFolder, res, "show in folder");
+}
+
 /** Disk space where the server keeps its data (bytes). */
 export async function fetchStorageStats(client: ApiClient): Promise<S.StorageStats> {
   const res = await client.get<unknown>("/storagestats/");
   return parseResponse(S.StorageStats, res, "storage stats");
+}
+
+export async function fetchPhotoDrive(client: ApiClient): Promise<S.PhotoDrive> {
+  const res = await client.get<unknown>("/photo-drive/");
+  return parseResponse(S.PhotoDrive, res, "photo drive");
+}
+
+export async function acceptPhotoDrive(client: ApiClient, path: string): Promise<S.PhotoDrive> {
+  const res = await client.post<unknown>("/photo-drive/", { path });
+  return parseResponse(S.PhotoDrive, res, "use the photos on a drive");
+}
+
+export async function dismissPhotoDriveNotice(client: ApiClient): Promise<S.PhotoDrive> {
+  const res = await client.delete<unknown>("/photo-drive/");
+  return parseResponse(S.PhotoDrive, res, "dismiss the photo drive notice");
 }
 
 /** Admin: the machine and every user's library. */
@@ -2412,20 +2577,17 @@ export async function uploadExists(client: ApiClient, md5: string, userId: numbe
 
 /* ---- folders ------------------------------------------------------------ */
 
-/**
- * Admin: the folders below `path` on the server (the data root when it is blank), for picking a
- * scan directory. ApiError 403 for a path outside the data root.
- */
 export async function fetchDirTree(client: ApiClient, path: string): Promise<S.DirTreeResponse> {
   // Always sent, blank included; encoded so "&", "#" or "+" in a folder name do not cut it short.
   const res = await client.get<unknown>(`/dirtree/?path=${encodeURIComponent(path)}`);
   return parseResponse(S.DirTreeResponse, res, "directory tree");
 }
 
-/**
- * Admin: make the folder `name` in `parent`, a folder inside the data root (#2035). ApiError 400
- * for a bad name or parent or a folder the server cannot write to, 409 `folder_exists`.
- */
+export async function fetchDirTreeOpenedTo(client: ApiClient, path: string): Promise<S.DirTreeResponse> {
+  const res = await client.get<unknown>(`/dirtree/?open=${encodeURIComponent(path)}`);
+  return parseResponse(S.DirTreeResponse, res, "directory tree");
+}
+
 export async function createFolder(client: ApiClient, parent: string, name: string): Promise<S.CreatedFolder> {
   const res = await client.post<unknown>("/dirtree/folders/", { parent_path: parent, name });
   return parseResponse(S.CreatedFolder, res, "create folder");
@@ -2679,7 +2841,6 @@ export async function fetchRewind(client: ApiClient, year?: number): Promise<S.R
 
 /** Pull parameters for a keyset-paginated delta feed. */
 export type SyncPullParams = {
-  /** Loop-continuation cursor (server `next_cursor`); omit/null for a seed pull. */
   cursor?: string | null;
   /** Page size (server caps at 1000). */
   pageSize?: number;
@@ -2830,12 +2991,20 @@ export async function setPhotosCategory(
 }
 
 /** Delete photos for good, with their files: only those in the trash (by hash, or selected-all). */
+export type PurgeBound = { expectedCount: number; trashedBefore?: string };
+
 export async function deletePhotos(
   client: ApiClient,
   imageHashes: string[],
-  selectAll?: SelectAllPhotos
+  selectAll?: SelectAllPhotos,
+  bound?: PurgeBound
 ): Promise<S.DeletePhotosResponse> {
-  const res = await client.delete<unknown>("/photosedit/delete/", photoSelection(imageHashes, selectAll));
+  const body = {
+    ...photoSelection(imageHashes, selectAll),
+    ...(selectAll && bound && { expected_count: bound.expectedCount }),
+    ...(selectAll && bound?.trashedBefore !== undefined && { trashed_before: bound.trashedBefore }),
+  };
+  const res = await client.delete<unknown>("/photosedit/delete/", body);
   return parseResponse(S.DeletePhotosResponse, res, "delete photos");
 }
 
@@ -2860,6 +3029,15 @@ export async function setPhotosRating(
     rating,
   });
   return parseResponse(S.BulkPhotoMutationResponse, res, "set rating");
+}
+
+export async function restorePhotoRatings(
+  client: ApiClient,
+  ratings: Readonly<Record<string, number>>,
+  ratedAs: number
+): Promise<S.BulkPhotoMutationResponse> {
+  const res = await client.post<unknown>("/photosedit/restore-ratings/", { ratings, rated_as: ratedAs });
+  return parseResponse(S.BulkPhotoMutationResponse, res, "restore ratings");
 }
 
 /** Set a 0–5 star rating on one photo (the mobile outbox replays one photo at a time). */
@@ -2893,7 +3071,10 @@ export async function setPhotoTimestamp(
 }
 
 /** How a bulk date change moves the photos: by a number of seconds, or all to one wall-clock time. */
-export type DateTimeChange = { mode: "shift"; seconds: number } | { mode: "set"; datetime: string };
+export type DateTimeChange =
+  | { mode: "shift"; seconds: number }
+  | { mode: "set"; datetime: string }
+  | { mode: "convert_timezone"; from_timezone: string; to_timezone: string };
 
 /**
  * Shift the date of photos by `seconds` (negative for earlier), or give them all one date and time

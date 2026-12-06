@@ -28,12 +28,23 @@ export type SearchPhotos = z.infer<typeof SearchPhotos>;
 
 export const SemanticSearchPhotos = z.object({
   results: z.array(PigPhoto),
+  count: z.number().optional(),
 });
 export type SemanticSearchPhotos = z.infer<typeof SemanticSearchPhotos>;
+
+export const SizeSortedSearchPhotos = z.object({
+  results: z.array(PigPhoto),
+  count: z.number(),
+});
+export type SizeSortedSearchPhotos = z.infer<typeof SizeSortedSearchPhotos>;
+
+export const SearchSort = z.enum(["relevance", "newest", "oldest", "largest", "smallest"]);
+export type SearchSort = z.infer<typeof SearchSort>;
 
 export const SearchPhotosResult = z.object({
   photosFlat: z.array(PigPhoto),
   photosGroupedByDate: PhotosGroupedByDate,
+  count: z.number().optional(),
 });
 export type SearchPhotosResult = z.infer<typeof SearchPhotosResult>;
 

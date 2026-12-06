@@ -1,11 +1,11 @@
 import type { MediaType } from "@librephotos/api-client";
-import { ActionIcon, Button, Indicator, Menu, Tooltip, useMantineTheme } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { ActionIcon, Button, Indicator, Menu, Tooltip } from "@mantine/core";
 import { IconCheck, IconChevronDown } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { ICON_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { toolbarLook } from "../common/toolbarLook";
+import { useCompactToolbar } from "../common/useCompactToolbar";
 import { DEFAULT_MEDIA_TYPE, MEDIA_TYPES } from "./mediaTypeFilter";
 import { MEDIA_TYPE_OPTIONS } from "./mediaTypeOptions";
 import { useMediaTypeFilter, useSetMediaTypeFilter } from "./useMediaTypeFilter";
@@ -39,9 +39,7 @@ function MediaTypeMenuItem({ value, current }: Readonly<{ value: MediaType; curr
 // renders it and reads useMediaTypeFilter() to feed its own data hook.
 export function MediaTypeSelector() {
   const { t } = useTranslation();
-  const theme = useMantineTheme();
-  // On a phone the header has no room for a labelled button next to the title.
-  const compact = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`);
+  const compact = useCompactToolbar();
   const current = useMediaTypeFilter();
   const filtered = current !== DEFAULT_MEDIA_TYPE;
   const { icon: Icon, labelKey } = MEDIA_TYPE_OPTIONS[current];

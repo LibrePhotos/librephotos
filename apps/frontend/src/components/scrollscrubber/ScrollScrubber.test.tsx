@@ -67,6 +67,7 @@ type Options = {
   stickyHeader?: React.RefObject<HTMLElement | null>;
   scrollPositions?: ScrollerData[];
   targetClass?: string;
+  labelWhileScrolling?: boolean;
 };
 
 function render(targetHeight: number, options: Options = {}) {
@@ -80,6 +81,7 @@ function render(targetHeight: number, options: Options = {}) {
           scrollToY={options.scrollToY ?? (() => {})}
           variant={options.variant}
           stickyHeader={options.stickyHeader}
+          labelWhileScrolling={options.labelWhileScrolling}
         >
           <div className={options.targetClass} />
         </ScrollScrubber>
@@ -106,9 +108,9 @@ const markers = () => [...container.querySelectorAll<HTMLElement>(`.${defined(cl
 const markerTops = () => markers().map(marker => parseFloat(marker.style.top));
 const isShown = () => scrubber().hasAttribute("data-visible");
 
-function scrollWindowTo(y: number, targetHeight: number) {
+function scrollWindowTo(y: number, targetHeight: number, options: Options = {}) {
   Object.defineProperty(window, "scrollY", { configurable: true, value: y });
-  render(targetHeight);
+  render(targetHeight, options);
 }
 
 // Like render, but the child is the scroll target the scrubber reads its position from
@@ -213,6 +215,27 @@ describe("ScrollScrubber", () => {
       vi.advanceTimersByTime(1000);
     });
     expect(isShown()).toBe(false);
+  });
+
+  it("labels the thumb on a long scroll, unless the page names what is on screen itself", () => {
+    const bubble = () => container.querySelector(`.${defined(classes.bubble)}`);
+    for (const labelWhileScrolling of [true, false]) {
+      renderMeasured(5000, { labelWhileScrolling });
+      scrollWindowTo(100, 5000, { labelWhileScrolling });
+      scrollWindowTo(1000, 5000, { labelWhileScrolling });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(isShown()).toBe(true);
+      expect(bubble() !== null).toBe(labelWhileScrolling);
+      act(() => {
+        vi.advanceTimersByTime(2500);
+      });
+    }
+
+    prepareForPointer();
+    pointAt(400);
+    expect(bubble()?.textContent).toBe("B");
   });
 
   it("stays hidden on a short scroll", () => {

@@ -72,7 +72,14 @@ function heldProbes() {
   };
 }
 
-type Props = { url: string; mediaHash: string; fallbackUrl?: string; onUnplayable?: () => void };
+type Props = {
+  url: string;
+  mediaHash: string;
+  fallbackUrl?: string;
+  onUnplayable?: () => void;
+  onPlaying?: () => void;
+  playing?: boolean;
+};
 
 async function renderPlayer(initial: Props) {
   const container = document.createElement("div");
@@ -82,7 +89,7 @@ async function renderPlayer(initial: Props) {
     act(async () => {
       root.render(
         <MantineProvider>
-          <VideoPlayer {...props} height="80vh" controls playing={false} />
+          <VideoPlayer playing={false} {...props} height="80vh" controls />
         </MantineProvider>
       );
     });
@@ -128,6 +135,36 @@ describe("VideoPlayer moving to another video", () => {
     await probes.answer(0, 404);
 
     expect(errorPanel(player.container)).toBeNull();
+    await player.unmount();
+  });
+});
+
+describe("VideoPlayer starting by itself", () => {
+  async function start(refusal: DOMException) {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(refusal);
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockReturnValue();
+    const events = { onUnplayable: vi.fn<() => void>(), onPlaying: vi.fn<() => void>() };
+    const player = await renderPlayer({ url: "/media/video/a", mediaHash: "a", playing: true, ...events });
+    const video = defined(player.container.querySelector("video"));
+    await act(async () => video.dispatchEvent(new Event("canplay")));
+    return { ...events, play, player, video };
+  }
+
+  it("says when the browser does not let it, once, and when the user starts it", async () => {
+    const { play, player, video, onUnplayable, onPlaying } = await start(new DOMException("", "NotAllowedError"));
+    expect(onUnplayable).toHaveBeenCalledOnce();
+    await player.render({ url: "/media/video/a", mediaHash: "a", playing: true, onUnplayable, onPlaying });
+    expect(play).toHaveBeenCalledOnce();
+    expect(errorPanel(player.container)).toBeNull();
+
+    await act(async () => video.dispatchEvent(new Event("playing")));
+    expect(onPlaying).toHaveBeenCalledOnce();
+    await player.unmount();
+  });
+
+  it("says nothing when a pause or the next video interrupted the start", async () => {
+    const { player, onUnplayable } = await start(new DOMException("", "AbortError"));
+    expect(onUnplayable).not.toHaveBeenCalled();
     await player.unmount();
   });
 });

@@ -26,6 +26,11 @@ const cookieTokens: TokenSupplier = {
   getAccessToken: () => getAuthCookie("access") ?? null,
   getRefreshToken: () => getAuthCookie("refresh") ?? null,
   setAccessToken: token => setAuthCookie("access", token),
+  setAccessTokenFor: (refresh, token) => {
+    if (getAuthCookie("refresh") !== refresh) return false;
+    setAuthCookie("access", token);
+    return true;
+  },
   clearTokens: clearAuthCookies,
 };
 
@@ -94,13 +99,13 @@ async function reportRefusedLogin(response: Response): Promise<void> {
  * refused because registration is off, which the form reports itself); in the app, the end of the
  * session (`expireSession`).
  */
-async function handleUnauthorized(endpoint: string, response: Response): Promise<void> {
+async function handleUnauthorized(endpoint: string, response: Response, session: string | null): Promise<void> {
   const page = unauthorizedPage(window.location.pathname);
   switch (page) {
     case "public":
       return;
     case "app":
-      return expireSession(logOutOnServer);
+      return expireSession(logOutOnServer, session);
     case "signedOut":
       await dropStaleSession(logOutOnServer);
       if (endpoint === LOGIN_ENDPOINT) await reportRefusedLogin(response);
@@ -183,6 +188,12 @@ export const apiClient: ApiClient = {
   patch: <T>(endpoint: string, data?: unknown) => call(endpoint, () => sharedClient.patch<T>(endpoint, data)),
   delete: <T>(endpoint: string, data?: unknown) => call(endpoint, () => sharedClient.delete<T>(endpoint, data)),
   resolveBaseUrl: () => sharedClient.resolveBaseUrl(),
+  refreshSettled: async () => {
+    await Promise.all([sharedClient.refreshSettled?.(), quietApiClient.refreshSettled?.()]);
+  },
+  cancelRefreshes: async () => {
+    await Promise.all([sharedClient.cancelRefreshes?.(), quietApiClient.cancelRefreshes?.()]);
+  },
 };
 
 // Create QueryClient

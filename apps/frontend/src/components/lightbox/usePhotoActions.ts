@@ -9,6 +9,7 @@ import {
   useSetPhotosRatingMutation,
 } from "../../api_client/photos/hooks";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
+import { useSettleEach } from "../../api_client/useSettleEach";
 import { isFavorite as isFavoriteFor, ratesWithStars } from "../../util/rating";
 
 type Options = {
@@ -34,7 +35,8 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
   const { mutate: setFavorite } = useSetFavoritePhotosMutation();
   const { mutate: setHidden } = useSetPhotosHiddenMutation();
   const { mutate: setArchived } = useSetPhotosArchivedMutation();
-  const { mutate: markDeleted } = useMarkPhotosDeletedMutation();
+  const settleEach = useSettleEach();
+  const { mutateAsync: markDeleted } = useMarkPhotosDeletedMutation();
   // Whether this photo has a live share link, for the share button's colour.
   const { data: photoShares } = useFetchPhotoSharesQuery(!isPublic);
   // The share link dialog is open while this holds the photo's id.
@@ -80,13 +82,14 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
   const toggleTrash = useCallback(() => {
     if (!photo) return;
     const trash = () =>
-      markDeleted(
+      settleEach(
+        markDeleted,
         { image_hashes: [photo.image_hash], deleted: !photo.in_trashcan },
         { onSuccess: () => onAfterTrashToggle?.() }
       );
     if (beforeTrash) beforeTrash(trash);
     else trash();
-  }, [photo, markDeleted, onAfterTrashToggle, beforeTrash]);
+  }, [photo, markDeleted, onAfterTrashToggle, beforeTrash, settleEach]);
 
   return {
     isFavorite,

@@ -18,11 +18,12 @@ WORKDIR /code
 # Requirements go in first, so a source-only change reuses the install layers.
 COPY apps/backend/requirements*.txt /code/
 RUN pip install --break-system-packages --no-cache-dir -r requirements.txt
+RUN pip install --break-system-packages --no-cache-dir --no-deps -r requirements.nodeps.txt
 RUN if [ "$DEBUG" = 1 ] ; then \
   pip install --break-system-packages -r requirements.dev.txt; \
   fi
 RUN if [ "$MLVALIDATION" = 1 ] ; then \
-  apt-get update && apt-get install default-jre -y; \
+  apk add --no-cache openjdk-25-jre openjdk-25-default-jvm; \
   pip install --break-system-packages -r requirements.mlval.txt; \
   fi
 COPY apps/backend/ /code/

@@ -19,6 +19,7 @@ from api.search import semantic
 from api.search.embedding_jobs import store_clip_embeddings
 from api.search.semantic import generate_photo_tags
 from api.search.similarity import search_similar_image
+from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import (
     create_test_job,
     create_test_photo,
@@ -79,7 +80,7 @@ class RoutingAndThresholdsTest(TestCase):
         self.assertEqual(tags, [["cat"]])
 
     def test_thresholds_are_openclips(self):
-        self.assertEqual(semantic.SEARCH_THRESHOLD, 31.3)
+        self.assertEqual(semantic.SEARCH_COSINE_FLOOR, 0.15)
         self.assertEqual(semantic.SIMILAR_THRESHOLD, 138.9)
 
     def test_only_openclip_rows_are_current(self):
@@ -144,7 +145,7 @@ class TagsStoreTheEmbeddingTest(TestCase):
     def _tag(self, body):
         with patch("api.search.semantic.sidecars.post") as post:
             post.return_value = _reply(body)
-            generate_photo_tags(self.caption, commit=True)
+            generate_photo_tags(self.caption)
         return post
 
     def test_one_run_gives_the_tags_and_the_search_embedding(self):
@@ -172,7 +173,7 @@ class TagsStoreTheEmbeddingTest(TestCase):
     def _tag_again(self, body, force):
         with patch("api.search.semantic.sidecars.post") as post:
             post.return_value = _reply(body)
-            generate_photo_tags(self.caption, commit=True, force=force)
+            generate_photo_tags(self.caption, force=force)
         return post
 
     def _things(self):
@@ -227,7 +228,7 @@ class TagsStoreTheEmbeddingTest(TestCase):
     @override_settings(FEATURE_SCENE_CLASSIFICATION=False)
     def test_tagging_off_tags_nothing(self):
         with patch("api.search.semantic.sidecars.post") as post:
-            generate_photo_tags(self.caption, commit=True)
+            generate_photo_tags(self.caption)
         post.assert_not_called()
 
 
@@ -242,7 +243,7 @@ class EmbeddingsAfterTagsTest(TestCase):
             progress_target=1,
         )
         with (
-            patch("api.jobs.queue.AsyncTask") as task,
+            patch("api.jobs.store.add", new_callable=QueueRecorder) as task,
             self.captureOnCommitCallbacks(execute=True),
         ):
             watcher_utils.finish_job_if_complete(job.job_id)
@@ -257,7 +258,7 @@ class EmbeddingsAfterTagsTest(TestCase):
         self.assertEqual(task.call_args.args, (batch_calculate_clip_embedding, user))
         job = LongRunningJob.objects.get(job_id=task.call_args.kwargs["job_id"])
         self.assertEqual(job.job_type, LongRunningJob.JOB_CALCULATE_CLIP_EMBEDDINGS)
-        task.return_value.run.assert_called_once()
+        task.assert_called_once()
 
     @override_settings(FEATURE_SCENE_CLASSIFICATION=False)
     def test_tagging_turned_off_while_the_job_ran_still_fills_the_gaps(self):
@@ -294,7 +295,7 @@ class ConversionTest(TestCase):
         from api.search.similarity import build_image_similarity_index
 
         with (
-            patch("api.jobs.queue.AsyncTask") as task,
+            patch("api.jobs.store.add", new_callable=QueueRecorder) as task,
             patch(
                 "api.management.commands.build_similarity_index.enqueue_task"
             ) as index_task,

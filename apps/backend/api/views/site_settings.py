@@ -3,7 +3,7 @@
 from typing import Any
 
 from constance import config as site_config
-from constance import settings as constance_settings
+from django.conf import settings
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import AllowAny, BasePermission, IsAdminUser
 from rest_framework.request import Request
@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from api.accounts.mail import email_is_configured
 from api.accounts.sso_setup import sso_setup
 from api.accounts.tokens import remember_me_days
+from api.directory_watcher.event_places import too_many_folders_to_watch
 from api.directory_watcher.scan_schedule import (
     LAST_RUN_KEY,
     SCHEDULE_KEYS,
@@ -30,6 +31,7 @@ from api.runtime.features import (
     FEATURES,
     Feature,
     feature_locked,
+    site_config_values,
     site_setting_key,
 )
 from api.runtime.ml_models import (
@@ -78,25 +80,11 @@ SETTING_KEYS = (
     "PUBLIC_GALLERY_INDEXABLE",
     "ERROR_REPORTING",
     "ERROR_REPORTING_ASKED",
+    "LIBRARY_WATCH",
     *SCHEDULE_KEYS,
     LAST_RUN_KEY,
     *(site_setting_key(feature) for feature in FEATURES),
 )
-
-
-def _site_config(*keys: str) -> dict[str, Any]:
-    """The current values of several constance settings in one query.
-
-    ``site_config.KEY`` costs a query per key, and the login page and every
-    client start read this endpoint.
-    """
-    stored = site_config._backend.mget(keys)
-    return {
-        key: stored[key]
-        if stored.get(key) is not None
-        else constance_settings.CONFIG[key][0]
-        for key in keys
-    }
 
 
 def _features(config: dict[str, Any]) -> dict[str, dict[str, bool | None]]:
@@ -186,10 +174,14 @@ class SiteSettingsView(APIView):
 
     @extend_schema(responses=SiteSettingsSerializer)
     def get(self, request: Request, format: str | None = None) -> Response:
-        config = _site_config(*SETTING_KEYS)
+        config = site_config_values(SETTING_KEYS)
+        demo = bool(settings.DEMO_SITE)
         out: dict[str, object] = {}
-        out["allow_registration"] = config["ALLOW_REGISTRATION"]
-        out["allow_upload"] = config["ALLOW_UPLOAD"]
+        out["allow_registration"] = config["ALLOW_REGISTRATION"] and not demo
+        out["allow_upload"] = config["ALLOW_UPLOAD"] and not demo
+        out["demo_site"] = demo
+        out["demo_username"] = settings.DEMO_USERNAME
+        out["demo_password"] = settings.DEMO_PASSWORD
         out["skip_patterns"] = config["SKIP_PATTERNS"]
         out["heavyweight_process"] = 0
         out["map_api_provider"] = config["MAP_API_PROVIDER"]
@@ -236,6 +228,8 @@ class SiteSettingsView(APIView):
             # The Features card's state: admin-only, like the settings it shows.
             out["features"] = _features(config)
             out["model_download"] = _model_download()
+            out["library_watch"] = config["LIBRARY_WATCH"]
+            out["library_watch_limited"] = too_many_folders_to_watch()
             out.update(_auto_scan(config))
             out["update_check"] = config["UPDATE_CHECK"]
             # Error reporting (#2938): where new reports go, and which

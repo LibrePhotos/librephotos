@@ -8,11 +8,14 @@ runs on the CPU.
 
 import os
 import re
+import shutil
+import tempfile
 import threading
 import types
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 from django.test import SimpleTestCase
 
 from api.tests.stubs import stub_modules
@@ -267,8 +270,8 @@ class WebGpuSessionTest(SimpleTestCase):
         # options keep their real thread and arena settings.
         real_options = onnx_session.session_options
 
-        def options(variable_shapes=False):
-            real = real_options(variable_shapes)
+        def options(variable_shapes=False, mapped=False):
+            real = real_options(variable_shapes, mapped)
             return MagicMock(enable_cpu_mem_arena=real.enable_cpu_mem_arena)
 
         self._patch("session_options", side_effect=options)
@@ -459,3 +462,83 @@ class QuietTelemetryTest(SimpleTestCase):
     def test_the_real_api_exists(self):
         # A rename in an onnxruntime bump must fail here, not in every sidecar.
         self.assertTrue(callable(onnx_session.ort.disable_telemetry_events))
+
+
+TINY_MODEL = Path(__file__).resolve().parents[1] / "fixtures" / "tiny_matmul.onnx"
+
+
+class MappedModelTest(SimpleTestCase):
+    def setUp(self):
+        self.addCleanup(_environ().stop)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.model = os.path.join(folder, "tiny.onnx")
+        shutil.copyfile(TINY_MODEL, self.model)
+
+    def _run(self, path, mapped=False):
+        session = onnx_session.ort.InferenceSession(
+            path, sess_options=session_options(mapped=mapped), providers=[CPU]
+        )
+        x = np.arange(128, dtype=np.float32).reshape(2, 64) / 100
+        return session.run(None, {"x": x})[0]
+
+    def test_the_weights_move_to_a_file_next_to_the_model(self):
+        mapped = onnx_session.mapped_model(self.model)
+
+        folder = os.path.join(os.path.dirname(self.model), onnx_session.MAPPED_DIR)
+        self.assertEqual(os.path.join(folder, "tiny.onnx"), mapped)
+        self.assertGreaterEqual(os.path.getsize(f"{mapped}.data"), 64 * 16 * 4)
+        self.assertLess(os.path.getsize(mapped), 1024)
+        np.testing.assert_allclose(
+            self._run(self.model), self._run(mapped, mapped=True), rtol=1e-6
+        )
+
+    def test_the_copy_is_made_once(self):
+        first = onnx_session.mapped_model(self.model)
+        with patch.object(onnx_session, "_write_mapped") as write:
+            second = onnx_session.mapped_model(self.model)
+
+        self.assertEqual(first, second)
+        write.assert_not_called()
+
+    def test_a_changed_model_is_mapped_again(self):
+        onnx_session.mapped_model(self.model)
+        changed = os.stat(self.model).st_mtime_ns + 10**9
+        os.utime(self.model, ns=(changed, changed))
+
+        with patch.object(
+            onnx_session, "_write_mapped", wraps=onnx_session._write_mapped
+        ) as write:
+            onnx_session.mapped_model(self.model)
+
+        write.assert_called_once()
+
+    def test_a_model_it_cannot_map_stays_in_memory(self):
+        with (
+            patch.object(onnx_session, "_write_mapped", side_effect=PermissionError),
+            self.assertLogs("onnx_session", "WARNING"),
+        ):
+            self.assertEqual(self.model, onnx_session.mapped_model(self.model))
+
+    def test_a_mapped_session_skips_prepacking(self):
+        entry = "session.disable_prepacking"
+
+        self.assertEqual(
+            "1", session_options(mapped=True).get_session_config_entry(entry)
+        )
+        with self.assertRaises(RuntimeError):
+            session_options().get_session_config_entry(entry)
+
+    def test_the_cpu_session_opens_the_mapped_copy(self):
+        with (
+            _available(CPU_ONLY),
+            patch.object(onnx_session, "webgpu_device", return_value=None),
+        ):
+            session = inference_session(self.model, mapped=True)
+
+        self.assertEqual(CPU_ONLY, session.get_providers())
+        self.assertTrue(
+            os.path.exists(
+                os.path.join(os.path.dirname(self.model), "mapped", "tiny.onnx.data")
+            )
+        )

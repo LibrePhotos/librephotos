@@ -1,6 +1,8 @@
 import type { SetPhotosLocationResponse, SetPhotosRightsResponse } from "@librephotos/api-client";
+import type { ParseKeys } from "i18next";
 import i18n from "../../i18n";
 import { toast } from "./toast";
+import { SHOW_IN_FOLDER } from "./toastIds";
 
 /** Puts back what a toast reports; it gives the toast an Undo button (#127). */
 type Undo = () => Promise<unknown>;
@@ -35,6 +37,20 @@ function trashEmptiedWithErrors(deleted: number, failed: number) {
   });
 }
 
+function trashKeptDriveAway(count: number) {
+  toast.warning(i18n.t("toasts.trashkeptdriveaway", { count }), {
+    title: i18n.t("toasts.trashkeptdriveawaytitle"),
+    autoClose: false,
+  });
+}
+
+function trashKeptUnrecognised(count: number) {
+  toast.warning(i18n.t("toasts.trashkeptunrecognised", { count }), {
+    title: i18n.t("toasts.trashkeptdriveawaytitle"),
+    autoClose: false,
+  });
+}
+
 /** The Empty trash job failed before it could say how many photos it deleted. */
 function trashEmptyFailed() {
   toast.error(i18n.t("toasts.trashemptyfailed"), { title: i18n.t("toasts.trashemptiedwitherrorstitle") });
@@ -50,6 +66,53 @@ function downloadCompleted() {
 
 function downloadFailed() {
   toast.error(i18n.t("toasts.downloadfailed"), { title: i18n.t("toasts.downloaderror") });
+}
+
+function downloadNotFound(count: number) {
+  toast.error(i18n.t("toasts.downloadnotfound", { count }), {
+    title: i18n.t("toasts.downloadnotfoundtitle"),
+    autoClose: false,
+  });
+}
+
+const FOLDER_PROBLEMS: Partial<Record<string, ParseKeys>> = {
+  drive_not_connected: "showinfolder.drivenotconnected",
+  another_drive: "showinfolder.anotherdrive",
+  file_missing: "showinfolder.filemissing",
+  folder_unreadable: "directorypicker.unreadable",
+  folder_blocked_by_macos: "directorypicker.blockedbymacos",
+  not_in_library: "showinfolder.notinlibrary",
+  throttled: "showinfolder.toomany",
+};
+
+function folderNotOpened(code: string | null) {
+  toast.hide(SHOW_IN_FOLDER);
+  toast.error(i18n.t(FOLDER_PROBLEMS[code ?? ""] ?? "showinfolder.failed"), {
+    id: SHOW_IN_FOLDER,
+    title: i18n.t("showinfolder.failedtitle"),
+    autoClose: false,
+  });
+}
+
+function folderOpensLater() {
+  toast.hide(SHOW_IN_FOLDER);
+  toast.warning(i18n.t("showinfolder.later"), {
+    id: SHOW_IN_FOLDER,
+    title: i18n.t("showinfolder.latertitle"),
+    autoClose: 10000,
+  });
+}
+
+function downloadIncomplete(included: number, total: number) {
+  toast.warning(i18n.t("toasts.downloadincomplete", { included, count: total }), {
+    title: i18n.t("toasts.downloadincompletetitle"),
+    autoClose: false,
+  });
+}
+
+function copiedLinkReach(reach: "computer" | "home", count: number) {
+  const key = reach === "computer" ? "toasts.copiedlinkcomputer" : "toasts.copiedlinkhome";
+  toast.warning(i18n.t(key, { count }), { id: "copied-link-reach", autoClose: false });
 }
 
 function togglePhotoSharing(username: string, count: number, isShared: boolean) {
@@ -90,12 +153,17 @@ function setPhotosRating(numberOfPhotos: number, rating: number) {
   toast.success(message);
 }
 
+function keepNewerRatings(count: number) {
+  toast.info(i18n.t("toasts.keepnewerratings", { count }));
+}
+
 // One toast for a bulk date change (#2278): how many photos moved, and how many a shift skipped
 // because they have no date.
-function photosDateChanged(changed: number, skippedWithoutDate: number) {
-  const message = i18n.t("toasts.datechanged", { count: changed });
-  const skipped = skippedWithoutDate ? ` ${i18n.t("toasts.dateskipped", { count: skippedWithoutDate })}` : "";
-  toast.success(message + skipped, { title: i18n.t("toasts.datechangedtitle") });
+function photosDateChanged(changed: number, skippedWithoutDate: number, skippedOtherZone: number) {
+  const parts = [i18n.t("toasts.datechanged", { count: changed })];
+  if (skippedWithoutDate) parts.push(i18n.t("toasts.dateskipped", { count: skippedWithoutDate }));
+  if (skippedOtherZone) parts.push(i18n.t("toasts.dateotherzone", { count: skippedOtherZone }));
+  toast.success(parts.join(" "), { title: i18n.t("toasts.datechangedtitle") });
 }
 
 /** Apply date rules to existing photos (#437) queued its job. */
@@ -296,6 +364,7 @@ function scanDirectoryRequired() {
 
 export const photos = {
   captionModelDownloading,
+  copiedLinkReach,
   copyPhotoToClipboard,
   copyPhotoToClipboardFailed,
   dateRulesApplied,
@@ -304,8 +373,12 @@ export const photos = {
   deleteMissingPhotos,
   downloadCompleted,
   downloadFailed,
+  downloadIncomplete,
+  downloadNotFound,
   downloadStarting,
   emptyTrashStarted,
+  folderNotOpened,
+  folderOpensLater,
   locationRemoved,
   locationSavedNoPlace,
   locationSavedWithoutPlace,
@@ -319,6 +392,7 @@ export const photos = {
   savePhotoCaptions,
   scanDirectoryRequired,
   setPhotosCategory,
+  keepNewerRatings,
   setPhotosRating,
   startCaptionsJob,
   startFullOcrScan,
@@ -336,6 +410,8 @@ export const photos = {
   trashEmptied,
   trashEmptiedWithErrors,
   trashEmptyFailed,
+  trashKeptDriveAway,
+  trashKeptUnrecognised,
   updatePhoto,
   writeMetadataDone,
   writeMetadataFailed,

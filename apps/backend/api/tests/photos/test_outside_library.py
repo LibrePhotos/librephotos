@@ -9,19 +9,25 @@ never touched, other users' photos never move.
 """
 
 import os
+import uuid
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.conf import settings
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from api.models import LongRunningJob, Photo
+from api.metadata.file_claim import claim_file, release_file
+from api.models import File, LongRunningJob, Photo, User
 from api.models.long_running_job import JobCancelledError
+from api.photos import outside_library
 from api.photos.outside_library import (
     photos_outside_library,
     trash_photos_outside_library_job,
 )
 from api.photos.paths import nextcloud_media_root
+from api.photos.pending_moves import begin
+from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import (
     api_error,
     create_test_file,
@@ -127,6 +133,7 @@ class TrashPhotosOutsideLibraryJobTest(TestCase):
         self.assertTrue(job.finished)
         self.assertFalse(job.failed)
         self.assertEqual(job.result["trashed_count"], 3)
+        self.assertEqual(job.result["still_outside_count"], 0)
         self.assertEqual((job.progress_current, job.progress_target), (3, 3))
         # Files and owners stay as they were.
         for photo in self.outside:
@@ -160,6 +167,137 @@ class TrashPhotosOutsideLibraryJobTest(TestCase):
         # The first step of two photos went through, then the cancel stopped it.
         self.assertEqual(len(self.trashed()), 2)
         self.assertEqual(job.progress_current, 2)
+
+    def test_the_second_pass_stops_on_cancel_too(self):
+        Photo.objects.all().delete()
+        claim = uuid.uuid4()
+        busy = [photo_at(self.sam, OLD, f"busy{n}.jpg") for n in range(2)]
+        for photo in busy:
+            self.assertTrue(claim_file(photo, claim, timedelta(minutes=10)))
+        steps = []
+
+        def stop_if_cancelled(job):
+            steps.append(len(self.trashed()))
+            if len(steps) == len(busy):
+                for photo in busy:
+                    release_file(photo, claim)
+            if len(steps) > len(busy):
+                raise JobCancelledError("job")
+
+        with (
+            patch("api.photos.outside_library.BATCH_SIZE", 1),
+            patch.object(LongRunningJob, "stop_if_cancelled", stop_if_cancelled),
+        ):
+            self.run_job()
+
+        self.assertEqual([0, 0, 1], steps)
+        self.assertEqual(1, len(self.trashed()))
+
+    def run_job_with(self, after_first_step):
+        photos = [photo_at(self.sam, OLD, f"late{n}.jpg") for n in range(2)]
+        real_update = LongRunningJob.update_progress
+        done = []
+
+        def update_progress(job, current, target=None):
+            real_update(job, current, target)
+            if current and not done:
+                first = set(self.trashed()) & {photo.pk for photo in photos}
+                done.append(first)
+                after_first_step(next(p for p in photos if p.pk not in first))
+
+        with (
+            patch("api.photos.outside_library.BATCH_SIZE", 1),
+            patch.object(LongRunningJob, "update_progress", update_progress),
+        ):
+            self.run_job()
+        self.assertEqual(1, len(done))
+        return done[0]
+
+    def test_photos_back_inside_after_the_folder_was_set_back_are_spared(self):
+        Photo.objects.all().delete()
+
+        def set_back(photo):
+            User.objects.filter(pk=self.sam.pk).update(scan_directory=OLD)
+
+        first = self.run_job_with(set_back)
+
+        self.assertEqual(first, set(self.trashed()))
+
+    def test_a_photo_moved_into_the_library_meanwhile_is_spared(self):
+        Photo.objects.all().delete()
+
+        def move_inside(photo):
+            File.objects.filter(pk=photo.main_file_id).update(
+                path=os.path.join(NEW, "moved.jpg")
+            )
+
+        first = self.run_job_with(move_inside)
+
+        self.assertEqual(first, set(self.trashed()))
+
+    def test_a_photo_being_moved_is_left_to_its_move(self):
+        Photo.objects.all().delete()
+        claim = uuid.uuid4()
+
+        def begin_move(photo):
+            self.assertTrue(claim_file(photo, claim, timedelta(minutes=10)))
+
+        first = self.run_job_with(begin_move)
+
+        self.assertEqual(first, set(self.trashed()))
+
+    def test_a_photo_whose_move_was_interrupted_is_left_to_its_sweep(self):
+        Photo.objects.all().delete()
+
+        def die_during_move(photo):
+            source = photo.main_file.path
+            begin(photo, {source: source + ".moved"}, [], uuid.uuid4())
+
+        first = self.run_job_with(die_during_move)
+
+        self.assertEqual(first, set(self.trashed()))
+
+    def test_the_result_counts_the_photos_that_stayed_busy(self):
+        self.assertTrue(
+            claim_file(self.outside[0], uuid.uuid4(), timedelta(minutes=10))
+        )
+
+        job = self.run_job()
+
+        self.assertEqual(2, job.result["trashed_count"])
+        self.assertEqual(1, job.result["still_outside_count"])
+
+    def test_a_photo_that_was_busy_is_trashed_at_the_end(self):
+        Photo.objects.all().delete()
+        claim = uuid.uuid4()
+        real_trash = outside_library._trash_still_outside
+        busy = photo_at(self.sam, OLD, "busy.jpg")
+        self.assertTrue(claim_file(busy, claim, timedelta(minutes=10)))
+        steps = []
+
+        def trash_then_release(user, pks):
+            steps.append(real_trash(user, pks))
+            release_file(busy, claim)
+            return steps[-1]
+
+        with patch.object(
+            outside_library, "_trash_still_outside", side_effect=trash_then_release
+        ):
+            job = self.run_job()
+
+        self.assertEqual([0, 1], steps)
+        self.assertEqual({busy.pk}, set(self.trashed()))
+        self.assertEqual(1, job.result["trashed_count"])
+
+    def test_a_photo_deleted_permanently_meanwhile_is_not_put_in_the_trash(self):
+        Photo.objects.all().delete()
+
+        def remove(photo):
+            Photo.objects.filter(pk=photo.pk).update(removed=True, main_file=None)
+
+        first = self.run_job_with(remove)
+
+        self.assertEqual(first, set(self.trashed()))
 
     def test_a_job_cancelled_while_queued_does_nothing(self):
         job = create_test_job(self.sam, LongRunningJob.JOB_TRASH_PHOTOS_OUTSIDE_LIBRARY)
@@ -228,7 +366,7 @@ class TrashPhotosOutsideLibraryViewTest(TestCase):
         self.client.force_authenticate(user=self.admin)
 
     def post(self, user_id):
-        with patch("api.jobs.queue.AsyncTask") as task:
+        with patch("api.jobs.store.add", new_callable=QueueRecorder) as task:
             with self.captureOnCommitCallbacks(execute=True):
                 response = self.client.post(
                     f"/api/manage/user/{user_id}/trash-photos-outside-library/"

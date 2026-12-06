@@ -12,9 +12,9 @@ import { Photoset } from "../schemas";
 import type {
   IncompleteDatePhotosGroup,
   JobsResponse,
-  LoginPost,
   MetadataValueField,
   PigPhoto,
+  SearchSort,
   WorkerAvailabilityResponse,
 } from "../schemas";
 import type { ApiClient } from "../transport/types";
@@ -48,18 +48,6 @@ function missing(what: string): Error {
 }
 
 /* ---- auth -------------------------------------------------------------- */
-
-export function useLoginMutation(options?: { onSuccess?: () => void }) {
-  const client = useApiClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (credentials: LoginPost) => endpoints.login(client, credentials),
-    onSuccess: () => {
-      queryClient.invalidateQueries();
-      options?.onSuccess?.();
-    },
-  });
-}
 
 export function useLogoutMutation(options?: {
   getRefreshToken: () => Promise<string | null> | string | null;
@@ -314,29 +302,34 @@ export function useDateAlbumPhotoChunksQuery(
 
 /* ---- search ------------------------------------------------------------ */
 
-/**
- * A photo search. A semantic search answers with a flat list, a plain one with date groups. With
- * structured `filters` the term may be empty; without either nothing is asked.
- */
 export function searchPhotosQueryOptions(
   client: ApiClient,
   searchTerm: string,
   semantic = false,
-  filters: endpoints.SearchFilters = {}
+  filters: endpoints.SearchFilters = {},
+  sort?: SearchSort,
+  language?: string
 ) {
   const filtered = Object.values(filters).some(value => value !== undefined);
+  const keySort = endpoints.isDefaultSearchSort(sort, semantic) ? undefined : sort;
   return queryOptions({
     queryKey: filtered
-      ? photoGridKeys.filteredSearch(searchTerm, "all", semantic ? "semantic" : "grouped", filters)
-      : photoGridKeys.search(searchTerm, "all", semantic ? "semantic" : "grouped"),
-    queryFn: () => endpoints.searchPhotos(client, searchTerm, semantic, filters),
+      ? photoGridKeys.filteredSearch(searchTerm, "all", semantic ? "semantic" : "grouped", filters, keySort, language)
+      : photoGridKeys.search(searchTerm, "all", semantic ? "semantic" : "grouped", keySort, language),
+    queryFn: () => endpoints.searchPhotos(client, searchTerm, semantic, filters, keySort, language),
     enabled: searchTerm.length > 0 || filtered,
   });
 }
 
-export function useSearchPhotosQuery(searchTerm: string, semantic = false, filters: endpoints.SearchFilters = {}) {
+export function useSearchPhotosQuery(
+  searchTerm: string,
+  semantic = false,
+  filters: endpoints.SearchFilters = {},
+  sort?: SearchSort,
+  language?: string
+) {
   const client = useApiClient();
-  return useQuery(searchPhotosQueryOptions(client, searchTerm, semantic, filters));
+  return useQuery(searchPhotosQueryOptions(client, searchTerm, semantic, filters, sort, language));
 }
 
 /** The suggestions of one search filter: my cameras, makers or lenses, most photos first. */

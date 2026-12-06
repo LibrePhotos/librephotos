@@ -64,8 +64,9 @@ def bulk_fields_with_last_modified[M: models.Model](
     model: type[models.Model], objs: Iterable[M], fields: Iterable[str]
 ) -> tuple[list[M], list[str]]:
     """``bulk_update``'s rows and columns, with a fresh ``last_modified`` if needed."""
-    rows, columns = list(objs), list(fields)
-    if needs_last_modified(model, columns):
+    rows, named = list(objs), list(fields)
+    columns = [name for name in named if name != LAST_MODIFIED]
+    if len(columns) < len(named) or _names_synced(model, columns):
         now = timezone.now()
         for row in rows:
             setattr(row, LAST_MODIFIED, now)

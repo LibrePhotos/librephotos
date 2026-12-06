@@ -3,10 +3,6 @@
 Pins the CURRENT behaviour of ``generate_tags`` and ``scan_faces`` before
 refactoring. These tests deliberately assert what the code does today,
 including a couple of quirks that are called out in comments.
-
-All ML work is mocked: ``extract_faces`` is patched, ``enqueue_task`` is
-patched, and the face-embedding / clustering tail calls of ``scan_faces`` are
-patched at module level. Nothing here touches the network or a model file.
 """
 
 import uuid
@@ -19,15 +15,23 @@ from django.utils import timezone
 
 from api.directory_watcher import processing_jobs
 from api.directory_watcher.processing_jobs import generate_tags, scan_faces
-from api.models import LongRunningJob, Photo
+from api.models import LongRunningJob, Photo, QueuedTask
 from api.search.semantic import OPENCLIP
-from api.tests.utils import create_test_photo, create_test_user
+from api.tests.queue_recorder import run_queued
+from api.tests.utils import (
+    cancelled_while_queuing,
+    create_test_job,
+    create_test_photo,
+    create_test_user,
+    queued_pieces,
+)
 
 
 def _job(job_id):
     return LongRunningJob.objects.get(job_id=str(job_id))
 
 
+@patch("api.directory_watcher.processing_jobs.search_model_exists", new=lambda: True)
 class GenerateTagsCharacterizationTest(TestCase):
     """Pin current behaviour of ``generate_tags``."""
 
@@ -37,10 +41,27 @@ class GenerateTagsCharacterizationTest(TestCase):
 
     # ---- happy path -------------------------------------------------
 
+    def test_without_its_model_the_job_fails_at_once_and_queues_nothing(self):
+        create_test_photo(owner=self.user)
+        with (
+            patch(
+                "api.directory_watcher.processing_jobs.search_model_exists",
+                return_value=False,
+            ),
+            patch(
+                "api.directory_watcher.processing_jobs._queue_per_photo_tasks"
+            ) as queue,
+        ):
+            generate_tags(self.user, self.job_id)
+
+        queue.assert_not_called()
+        job = LongRunningJob.objects.get(job_id=self.job_id)
+        self.assertTrue(job.finished and job.failed)
+
     def test_queues_one_async_task_per_untagged_photo(self):
         photos = [create_test_photo(owner=self.user) for _ in range(3)]
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             generate_tags(self.user, self.job_id)
 
         self.assertEqual(async_task.call_count, 3)
@@ -63,7 +84,7 @@ class GenerateTagsCharacterizationTest(TestCase):
         self.assertFalse(job.failed)
 
     def test_no_matching_photos_completes_job_with_zero_target(self):
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             generate_tags(self.user, self.job_id)
 
         async_task.assert_not_called()
@@ -80,7 +101,7 @@ class GenerateTagsCharacterizationTest(TestCase):
         )
         pending = create_test_photo(owner=self.user, captions_json={"im2txt": "a cat"})
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             generate_tags(self.user, self.job_id)
 
         # Only the photo missing an OpenCLIP key is queued: a caption row
@@ -96,7 +117,7 @@ class GenerateTagsCharacterizationTest(TestCase):
         )
         create_test_photo(owner=self.user, captions_json={OPENCLIP: {"tags": []}})
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             generate_tags(self.user, self.job_id)
 
         self.assertEqual(async_task.call_count, 1)
@@ -107,7 +128,7 @@ class GenerateTagsCharacterizationTest(TestCase):
         create_test_photo(owner=other)
         mine = create_test_photo(owner=self.user)
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             generate_tags(self.user, self.job_id)
 
         self.assertEqual(async_task.call_count, 1)
@@ -139,7 +160,7 @@ class GenerateTagsCharacterizationTest(TestCase):
         self._previous_tags_run("cancel")
         old, new = self._photos_before_and_after_the_previous_run()
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             generate_tags(self.user, self.job_id)
 
         queued = {call.args[1] for call in async_task.call_args_list}
@@ -150,7 +171,7 @@ class GenerateTagsCharacterizationTest(TestCase):
         self._previous_tags_run("complete")
         old, new = self._photos_before_and_after_the_previous_run()
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             generate_tags(self.user, self.job_id)
 
         queued = {call.args[1] for call in async_task.call_args_list}
@@ -158,28 +179,23 @@ class GenerateTagsCharacterizationTest(TestCase):
 
     # ---- cancellation / error ---------------------------------------
 
-    def test_cancelled_job_returns_before_queuing_any_task(self):
+    def test_a_job_cancelled_while_it_queues_leaves_no_task(self):
         create_test_photo(owner=self.user)
+        job = create_test_job(
+            self.user, LongRunningJob.JOB_GENERATE_TAGS, job_id=self.job_id
+        )
 
-        with (
-            patch.object(processing_jobs, "enqueue_task") as async_task,
-            patch.object(processing_jobs, "is_job_cancelled", return_value=True),
-        ):
+        with cancelled_while_queuing(job):
             generate_tags(self.user, self.job_id)
 
-        async_task.assert_not_called()
-        job = _job(self.job_id)
-        # Cancellation leaves the job un-finished and un-failed; the target
-        # has already been written though.
-        self.assertEqual(job.progress_target, 1)
-        self.assertFalse(job.finished)
-        self.assertFalse(job.failed)
+        self.assertFalse(QueuedTask.objects.exists())
+        self.assertTrue(_job(self.job_id).cancelled)
 
     def test_unexpected_error_marks_job_failed_and_is_swallowed(self):
         create_test_photo(owner=self.user)
 
         with (
-            patch.object(processing_jobs, "enqueue_task") as async_task,
+            queued_pieces() as async_task,
             patch.object(
                 processing_jobs.db.connections,
                 "close_all",
@@ -200,7 +216,7 @@ class GenerateTagsCharacterizationTest(TestCase):
             job_type=LongRunningJob.JOB_GENERATE_TAGS,
             job_id=self.job_id,
         )
-        with patch.object(processing_jobs, "enqueue_task"):
+        with queued_pieces():
             generate_tags(self.user, self.job_id)
 
         self.assertEqual(
@@ -208,6 +224,10 @@ class GenerateTagsCharacterizationTest(TestCase):
         )
         existing.refresh_from_db()
         self.assertIsNotNone(existing.started_at)
+
+
+def _read_faces(photo):
+    Photo.objects.filter(pk=photo.pk).update(faces_scanned_at=timezone.now())
 
 
 class ScanFacesCharacterizationTest(TestCase):
@@ -221,7 +241,7 @@ class ScanFacesCharacterizationTest(TestCase):
         """Patch the two tail calls made after the main loop."""
         return (
             patch.object(processing_jobs, "generate_face_embeddings"),
-            patch.object(processing_jobs, "cluster_all_faces"),
+            patch.object(processing_jobs, "_queue_face_followups"),
         )
 
     def test_extracts_faces_for_each_photo_and_finishes_job(self):
@@ -231,9 +251,12 @@ class ScanFacesCharacterizationTest(TestCase):
         with (
             embed as mock_embed,
             cluster as mock_cluster,
-            patch.object(processing_jobs, "extract_faces") as extract,
+            patch.object(
+                processing_jobs, "extract_faces", side_effect=_read_faces
+            ) as extract,
         ):
             scan_faces(self.user, self.job_id)
+            run_queued()
 
         self.assertEqual(extract.call_count, 2)
         job = _job(self.job_id)
@@ -256,6 +279,7 @@ class ScanFacesCharacterizationTest(TestCase):
 
         with embed as mock_embed, cluster as mock_cluster:
             scan_faces(self.user, self.job_id)
+            run_queued()
 
         job = _job(self.job_id)
         self.assertEqual(job.progress_target, 0)
@@ -276,6 +300,7 @@ class ScanFacesCharacterizationTest(TestCase):
             patch.object(processing_jobs, "extract_faces") as extract,
         ):
             scan_faces(self.user, self.job_id)
+            run_queued()
 
         extract.assert_not_called()
         self.assertEqual(_job(self.job_id).progress_target, 0)
@@ -291,6 +316,7 @@ class ScanFacesCharacterizationTest(TestCase):
             patch.object(processing_jobs, "extract_faces") as extract,
         ):
             scan_faces(self.user, self.job_id)
+            run_queued()
 
         extract.assert_not_called()
         self.assertEqual(_job(self.job_id).progress_target, 0)
@@ -310,6 +336,7 @@ class ScanFacesCharacterizationTest(TestCase):
             ) as extract,
         ):
             scan_faces(self.user, self.job_id)
+            run_queued()
 
         self.assertEqual(extract.call_count, 2)
         job = _job(self.job_id)
@@ -334,6 +361,7 @@ class ScanFacesCharacterizationTest(TestCase):
             ),
         ):
             scan_faces(self.user, self.job_id)
+            run_queued()
 
         job = _job(self.job_id)
         self.assertTrue(job.finished)
@@ -352,6 +380,7 @@ class ScanFacesCharacterizationTest(TestCase):
             patch.object(processing_jobs, "is_job_cancelled", return_value=True),
         ):
             scan_faces(self.user, self.job_id)
+            run_queued()
 
         extract.assert_not_called()
         mock_embed.assert_not_called()
@@ -376,6 +405,7 @@ class ScanFacesCharacterizationTest(TestCase):
             patch.object(processing_jobs, "extract_faces") as extract,
         ):
             scan_faces(self.user, self.job_id)  # must not raise
+            run_queued()
 
         extract.assert_not_called()
         job = _job(self.job_id)
@@ -421,6 +451,7 @@ class ScanFacesCharacterizationTest(TestCase):
             ),
         ):
             scan_faces(self.user, self.job_id, full_scan=False)
+            run_queued()
 
         self.assertCountEqual(seen, [missed.pk, new.pk])
 
@@ -437,6 +468,7 @@ class ScanFacesCharacterizationTest(TestCase):
             patch.object(processing_jobs, "extract_faces") as extract,
         ):
             scan_faces(self.user, self.job_id, full_scan=True)
+            run_queued()
 
         self.assertEqual(extract.call_count, 2)
 
@@ -457,6 +489,7 @@ class ScanFacesCharacterizationTest(TestCase):
             ) as extract,
         ):
             scan_faces(self.user, self.job_id)
+            run_queued()
 
         self.assertEqual(extract.call_count, limit)
         job = _job(self.job_id)
@@ -481,6 +514,7 @@ class ScanFacesCharacterizationTest(TestCase):
             ) as extract,
         ):
             scan_faces(self.user, self.job_id)
+            run_queued()
 
         self.assertEqual(extract.call_count, limit + 1)
         self.assertNotIn("Face service unreachable", _job(self.job_id).result["error"])

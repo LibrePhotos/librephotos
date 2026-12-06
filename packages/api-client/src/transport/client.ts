@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { decodeJwtExp, isExpiryClose } from "./jwt";
+import { ForeignAnswerError } from "../util/parse";
+import { decodeJwtExp, isExpiryClose, userIdFromAccessToken } from "./jwt";
 import type { ApiClient, ApiClientConfig, RequestOptions, ResponseType, TokenSupplier } from "./types";
 
 /**
@@ -16,8 +17,18 @@ export class ApiError extends Error {
   readonly body: unknown;
   readonly serverMessage: string | null;
   readonly serverCode: string | null;
+  readonly sessionEnded: boolean;
+  readonly retryAfterMs: number | null;
 
-  constructor(status: number, endpoint: string, message: string, body?: unknown, serverMessage: string | null = null) {
+  constructor(
+    status: number,
+    endpoint: string,
+    message: string,
+    body?: unknown,
+    serverMessage: string | null = null,
+    sessionEnded = false,
+    retryAfterMs: number | null = null
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -25,7 +36,27 @@ export class ApiError extends Error {
     this.body = body;
     this.serverMessage = serverMessage;
     this.serverCode = extractServerCode(body);
+    this.sessionEnded = sessionEnded;
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+export function retryAfterMs(header: string | null, now = Date.now()): number | null {
+  if (header === null || header.trim() === "") return null;
+  const value = header.trim();
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
+  return Number.isFinite(ms) ? Math.max(0, ms) : null;
+}
+
+const networkFailures = new WeakSet<object>();
+
+export function markNetworkFailure(error: unknown): unknown {
+  if (typeof error === "object" && error !== null) networkFailures.add(error);
+  return error;
+}
+
+export function isNetworkFailure(error: unknown): boolean {
+  return typeof error === "object" && error !== null && networkFailures.has(error);
 }
 
 /** The entries of the backend's error envelope, `{"errors": [...]}`. */
@@ -95,13 +126,13 @@ export function serverFieldErrors(error: unknown): ServerFieldError[] {
  * A successful response's body, read the way `responseType` asks: "auto" picks
  * by Content-Type (JSON, a file as a Blob, else text).
  */
-async function readBody(response: Response, responseType: ResponseType): Promise<unknown> {
+async function readBody(response: Response, responseType: ResponseType, endpoint: string): Promise<unknown> {
   if (responseType === "blob") return response.blob();
   if (responseType === "text") return response.text();
 
   const contentType = response.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
-    return response.json();
+    return parsedJson(await response.text(), endpoint);
   }
   if (
     contentType.includes("application/octet-stream") ||
@@ -110,7 +141,17 @@ async function readBody(response: Response, responseType: ResponseType): Promise
   ) {
     return response.blob();
   }
-  return response.text();
+  const text = await response.text();
+  if (text.trim() !== "") throw new ForeignAnswerError(endpoint, `answered with ${contentType || "no content type"}`);
+  return text;
+}
+
+function parsedJson(text: string, endpoint: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ForeignAnswerError(endpoint, "answered with JSON that does not parse");
+  }
 }
 
 function isFormData(value: unknown): value is FormData {
@@ -123,6 +164,86 @@ function isBinary(value: unknown): value is Blob | ArrayBuffer | ArrayBufferView
     value instanceof ArrayBuffer ||
     (ArrayBuffer.isView(value) && value.buffer instanceof ArrayBuffer)
   );
+}
+
+const REFRESH_ENDPOINT = "/auth/token/refresh/";
+
+const SENT_WITHOUT_A_SESSION = new Set([
+  REFRESH_ENDPOINT,
+  "/auth/token/obtain/",
+  "/auth/password/reset/",
+  "/auth/password/reset/confirm/",
+  "/auth/sso/config/",
+  "/firsttimesetup/",
+]);
+
+function needsNoSession(endpoint: string): boolean {
+  return SENT_WITHOUT_A_SESSION.has(endpoint.replace(/\?.*$/, ""));
+}
+
+const REFUSED_REFRESH = new Set([400, 401]);
+
+function monotonicNow(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
+type Refreshed =
+  | { kind: "token"; access: string }
+  | { kind: "signedOut" }
+  | { kind: "superseded" }
+  | { kind: "unavailable"; status?: number; error?: unknown };
+
+const NO_TOKEN = "the token refresh answered without a token";
+
+function refreshUnavailable(endpoint: string, refreshed: { status?: number; error?: unknown }): Error {
+  const { status } = refreshed;
+  if (status !== undefined) {
+    const retryable = status === 429 || status >= 500 ? status : 503;
+    return new ApiError(retryable, endpoint, `API error: token refresh answered ${status}`);
+  }
+  return refreshed.error instanceof Error ? refreshed.error : new Error(NO_TOKEN);
+}
+
+const REFRESH_CANCELLED = "the token refresh was cancelled by a logout";
+
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
+function sessionChanged(endpoint: string): ApiError {
+  return new ApiError(
+    401,
+    endpoint,
+    "API error: the session changed while the token was refreshed",
+    undefined,
+    null,
+    true
+  );
+}
+
+function userMoved(endpoint: string): ApiError {
+  return new ApiError(401, endpoint, "API error: the request's user is no longer signed in", undefined, null, true);
+}
+
+export function forUser(client: ApiClient, userId: number): ApiClient {
+  return withRequest(client, (endpoint, options) => client.request(endpoint, { ...options, onlyForUser: userId }));
+}
+
+export function withRequest(client: ApiClient, request: ApiClient["request"]): ApiClient {
+  return {
+    ...client,
+    request,
+    get: <T>(endpoint: string) => request<T>(endpoint, { method: "GET" }),
+    post: <T>(endpoint: string, data?: unknown) => request<T>(endpoint, { method: "POST", body: data }),
+    patch: <T>(endpoint: string, data?: unknown) => request<T>(endpoint, { method: "PATCH", body: data }),
+    delete: <T>(endpoint: string, data?: unknown) => request<T>(endpoint, { method: "DELETE", body: data }),
+    getBlob: (endpoint: string) => request<Blob>(endpoint, { method: "GET", responseType: "blob" }),
+  };
 }
 
 /**
@@ -140,7 +261,11 @@ function isBinary(value: unknown): value is Blob | ArrayBuffer | ArrayBufferView
 export function createApiClient(config: ApiClientConfig): ApiClient {
   // Look the global up per call, so a fetch stubbed after the client was built
   // (tests) is still the one that runs.
-  const doFetch: typeof fetch = config.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const sendFetch: typeof fetch = config.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const doFetch: typeof fetch = (input, init) =>
+    sendFetch(input, init).catch((error: unknown) => {
+      throw markNetworkFailure(error);
+    });
   const tokens: TokenSupplier = config.tokens;
 
   const resolveRoot = (): string => {
@@ -148,61 +273,126 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return `${base.replace(/\/+$/, "")}/api`;
   };
 
-  let refreshInFlight: Promise<string | null> | null = null;
+  const flights = new Map<string, { answer: Promise<Refreshed>; cancel: AbortController }>();
+  let failing: { refresh: string; since: number; left: number } | null = null;
 
-  const refreshToken = async (): Promise<string | null> => {
-    if (refreshInFlight) return refreshInFlight;
-
-    refreshInFlight = (async () => {
-      const refresh = await tokens.getRefreshToken();
-      if (!refresh) return null;
-      try {
-        const res = await doFetch(`${resolveRoot()}/auth/token/refresh/`, {
+  const askForAccess = async (refresh: string, signal: AbortSignal): Promise<Refreshed> => {
+    let res: Response;
+    let data: unknown;
+    try {
+      res = await untilAborted(
+        doFetch(`${resolveRoot()}${REFRESH_ENDPOINT}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ refresh }),
+          signal,
           ...(config.useCredentials ? { credentials: "include" } : {}),
-        });
-        if (res.ok) {
-          const data: unknown = await res.json();
-          const access = typeof data === "object" && data !== null && "access" in data ? data.access : undefined;
-          // A refresh answer without a token string counts as no new token.
-          if (typeof access === "string") {
-            await tokens.setAccessToken(access);
-            return access;
-          }
-        }
-      } catch {
-        // Network / parse failure — treated as "no new token".
-      }
-      return null;
-    })();
+        }),
+        signal
+      );
+      if (REFUSED_REFRESH.has(res.status)) return { kind: "signedOut" };
+      if (!res.ok) return { kind: "unavailable", status: res.status };
+      data = await untilAborted(res.json(), signal);
+    } catch (error) {
+      return { kind: "unavailable", error };
+    }
+    const access = typeof data === "object" && data !== null && "access" in data ? data.access : undefined;
+    return typeof access === "string" ? { kind: "token", access } : { kind: "unavailable", error: new Error(NO_TOKEN) };
+  };
 
+  const outlivedRefreshToken = (refresh: string): boolean => {
+    const now = monotonicNow();
+    if (failing?.refresh !== refresh) {
+      const exp = decodeJwtExp(refresh);
+      failing = { refresh, since: now, left: exp === null ? Infinity : Math.max(0, exp * 1000 - Date.now()) };
+    }
+    return now - failing.since > failing.left;
+  };
+
+  const storeIfCurrent = async (sent: string, access: string): Promise<boolean> => {
+    if (tokens.setAccessTokenFor) return await tokens.setAccessTokenFor(sent, access);
+    if ((await tokens.getRefreshToken()) !== sent) return false;
+    await tokens.setAccessToken(access);
+    return true;
+  };
+
+  const sessionNow = async (sent: string): Promise<Refreshed | null> => {
+    const stored = await tokens.getRefreshToken();
+    if (stored === sent) return null;
+    return stored ? { kind: "superseded" } : { kind: "signedOut" };
+  };
+
+  const settle = async (sent: string, signal: AbortSignal): Promise<Refreshed> => {
     try {
-      return await refreshInFlight;
+      const ended = await sessionNow(sent);
+      if (ended) return ended;
+      const answer = await askForAccess(sent, signal);
+      if (signal.aborted) return { kind: "unavailable", error: signal.reason };
+      if (answer.kind === "unavailable") return outlivedRefreshToken(sent) ? { kind: "signedOut" } : answer;
+      if (failing?.refresh === sent) failing = null;
+      if (answer.kind !== "token" || (await storeIfCurrent(sent, answer.access))) return answer;
+      return (await sessionNow(sent)) ?? { kind: "signedOut" };
     } finally {
-      refreshInFlight = null;
+      flights.delete(sent);
     }
   };
 
-  const authHeader = async (endpoint: string): Promise<string | null> => {
-    // Never attach (or refresh) a token on the refresh endpoint itself.
-    if (endpoint.includes("/auth/token/refresh/")) return null;
+  const refreshToken = (sent: string | null): Promise<Refreshed> => {
+    if (!sent) return Promise.resolve({ kind: "signedOut" });
+    const joined = flights.get(sent);
+    if (joined) return joined.answer;
+    const cancel = new AbortController();
+    const answer = settle(sent, cancel.signal);
+    flights.set(sent, { answer, cancel });
+    return answer;
+  };
+
+  const authHeader = async (
+    endpoint: string,
+    session: string | null
+  ): Promise<{ token: string | null; refreshed?: Refreshed }> => {
+    if (needsNoSession(endpoint)) return { token: null };
     const access = await tokens.getAccessToken();
-    if (!access) return null;
+    if (!access) return { token: null };
     const exp = decodeJwtExp(access);
-    if (exp !== null && isExpiryClose(exp)) {
-      const refreshed = await refreshToken();
-      return refreshed ?? access;
-    }
-    return access;
+    if (exp === null || !isExpiryClose(exp)) return { token: access };
+    const refreshed = await refreshToken(session);
+    if (refreshed.kind === "token") return { token: refreshed.access, refreshed };
+    if (refreshed.kind === "superseded") throw sessionChanged(endpoint);
+    return { token: await tokens.getAccessToken(), refreshed };
+  };
+
+  const ownedByAnotherSession = async (session: string | null): Promise<boolean> => {
+    const stored = await tokens.getRefreshToken();
+    return stored !== null && stored !== session;
+  };
+
+  const storedSince = async (sent: string | null, session: string): Promise<Refreshed | null> => {
+    const access = await tokens.getAccessToken();
+    if (!access || access === sent) return null;
+    return (await tokens.getRefreshToken()) === session ? { kind: "token", access } : { kind: "superseded" };
+  };
+
+  const refreshSettled = async (): Promise<void> => {
+    await Promise.all([...flights.values()].map(flight => flight.answer));
+  };
+
+  const cancelRefreshes = async (): Promise<void> => {
+    const pending = [...flights.values()];
+    for (const flight of pending) flight.cancel.abort(new Error(REFRESH_CANCELLED));
+    await Promise.all(pending.map(flight => flight.answer));
   };
 
   const request = async <T>(endpoint: string, requestOptions: RequestOptions = {}): Promise<T> => {
-    const { responseType = "auto", ...options } = requestOptions;
+    const { responseType = "auto", onlyForUser, ...options } = requestOptions;
     const headers = new Headers(options.headers ?? {});
+    const refuseOtherUser = (bearer: string | null) => {
+      if (onlyForUser !== undefined && userIdFromAccessToken(bearer) !== onlyForUser) throw userMoved(endpoint);
+    };
 
-    const token = await authHeader(endpoint);
+    const session = await tokens.getRefreshToken();
+    const { token, refreshed: early } = await authHeader(endpoint, session);
+    refuseOtherUser(token);
     if (token) headers.set("Authorization", `Bearer ${token}`);
 
     const rawBody = options.body;
@@ -227,12 +417,22 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     };
 
     let response = await doFetch(`${resolveRoot()}${endpoint}`, init);
+    let freshTokenRefused = false;
 
     // Reactive refresh + single retry on 401.
-    if (response.status === 401 && !endpoint.includes("/auth/token/")) {
-      const newToken = await refreshToken();
-      if (newToken) {
-        headers.set("Authorization", `Bearer ${newToken}`);
+    if (
+      response.status === 401 &&
+      !endpoint.includes("/auth/token/") &&
+      !needsNoSession(endpoint) &&
+      session !== null &&
+      !(await sessionNow(session))
+    ) {
+      const refreshed = early ?? (await storedSince(token, session)) ?? (await refreshToken(session));
+      if (refreshed.kind === "unavailable") throw refreshUnavailable(endpoint, refreshed);
+      freshTokenRefused = refreshed.kind === "token";
+      if (refreshed.kind === "token" && !early) {
+        refuseOtherUser(refreshed.access);
+        headers.set("Authorization", `Bearer ${refreshed.access}`);
         response = await doFetch(`${resolveRoot()}${endpoint}`, { ...init, headers });
       }
     }
@@ -245,10 +445,10 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         parsedBody = undefined;
       }
       if (response.status === 500) config.onServerError?.(endpoint, response.clone());
-      if (response.status === 401) {
+      if (response.status === 401 && !(await ownedByAnotherSession(session))) {
         if (config.onUnauthorized) {
-          await config.onUnauthorized(endpoint, response.clone());
-        } else if (!endpoint.includes("/auth/token/obtain/")) {
+          await config.onUnauthorized(endpoint, response.clone(), session);
+        } else if (!needsNoSession(endpoint)) {
           await tokens.clearTokens();
           config.onAuthError?.();
         }
@@ -259,7 +459,12 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         `API error: ${response.status} ${response.statusText}`,
         parsedBody,
         // A 500 is an unhandled exception; whatever its body says is not for users.
-        response.status === 500 ? null : extractServerMessage(parsedBody)
+        response.status === 500 ? null : extractServerMessage(parsedBody),
+        response.status === 401 &&
+          !freshTokenRefused &&
+          !endpoint.includes("/auth/token/") &&
+          !needsNoSession(endpoint),
+        retryAfterMs(response.headers.get("retry-after"))
       );
     }
 
@@ -267,7 +472,9 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     // validate with the endpoint's schema (see util/parse.ts). Leave T out (it
     // is then unknown) unless the caller deliberately trusts the endpoint.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the one unchecked boundary, see above
-    return (await readBody(response, responseType)) as T;
+    return (await readBody(response, responseType, endpoint).catch((error: unknown) => {
+      throw error instanceof ForeignAnswerError ? error : markNetworkFailure(error);
+    })) as T;
   };
 
   return {
@@ -278,5 +485,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     delete: <T>(endpoint: string, data?: unknown) => request<T>(endpoint, { method: "DELETE", body: data }),
     getBlob: (endpoint: string) => request<Blob>(endpoint, { method: "GET", responseType: "blob" }),
     resolveBaseUrl: resolveRoot,
+    refreshSettled,
+    cancelRefreshes,
   };
 }

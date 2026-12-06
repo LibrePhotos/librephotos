@@ -298,8 +298,12 @@ class OpenCLIPTaggerTest(SimpleTestCase):
         )
         self.sessions_made = []
 
-        def make_session(path):
+        self.mapped_sessions = []
+
+        def make_session(path, mapped=False):
             self.sessions_made.append(os.path.basename(path))
+            if mapped:
+                self.mapped_sessions.append(os.path.basename(path))
             return (
                 self.text_session
                 if path.endswith("textual.onnx")
@@ -378,6 +382,40 @@ class OpenCLIPTaggerTest(SimpleTestCase):
         with open(self.cache_hash, encoding="utf-8") as f:
             self.assertEqual(f.read(), _hash("beach", "dog", "kitten"))
 
+    def _write_scenes(self, *names):
+        with open(openclip_module.TAGS_FILE, "w", encoding="utf-8") as f:
+            f.write("## scene max=3 min=0" + "".join(f"{chr(10)}{n}" for n in names))
+
+    def test_a_build_killed_before_its_hash_is_not_taken_for_the_earlier_list(self):
+        first = OpenCLIP()
+        first.load()
+        self._write_scenes("dog", "cat", "beach")
+        with (
+            patch.object(openclip_module, "_write_text", self._no_cache_hash),
+            self.assertRaises(SystemExit),
+        ):
+            OpenCLIP().build_tag_embeddings()
+        self._write_scenes("beach", "dog", "cat")
+
+        tagger = OpenCLIP()
+        tagger.load()
+
+        np.testing.assert_allclose(tagger.tag_embeddings, first.tag_embeddings)
+
+    def _no_cache_hash(self, path, text):
+        if path == self.cache_hash:
+            raise SystemExit("killed")
+
+    def test_a_damaged_cache_is_rebuilt(self):
+        OpenCLIP().load()
+        with open(self.cache, "r+b") as f:
+            f.truncate(40)
+        self.text_session.calls.clear()
+
+        OpenCLIP().load()
+
+        self.assertEqual(len(self.text_session.calls), 1)
+
     def test_an_old_cache_without_a_hash_is_rebuilt_once(self):
         self._write_cache(np.eye(3, DIM), None)
 
@@ -411,6 +449,95 @@ class OpenCLIPTaggerTest(SimpleTestCase):
 
                 self.assertEqual(len(self.text_session.calls), 1)
                 self.assertEqual(tagger.tag_embeddings.shape, (3, DIM))
+
+    def _small_batches(self) -> None:
+        for name, value in (("TEXT_BATCH_SIZE", 4), ("CHECKPOINT_PROMPTS", 8)):
+            p = patch.object(openclip_module, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _fail_text_tower_after(self, batches: int) -> None:
+        self._working_text_tower = self.text_session.output
+
+        def failing(feed):
+            if len(self.text_session.calls) > batches:
+                raise RuntimeError("killed")
+            return self._working_text_tower(feed)
+
+        self.text_session.output = failing
+
+    def _restore_text_tower(self) -> None:
+        self.text_session.output = self._working_text_tower
+        self.text_session.calls.clear()
+
+    def test_a_killed_build_resumes_where_its_last_checkpoint_left_off(self):
+        self._small_batches()
+        uninterrupted = OpenCLIP()
+        uninterrupted.load()
+        expected = uninterrupted.tag_embeddings
+        os.remove(self.cache)
+        self.text_session.calls.clear()
+        self._fail_text_tower_after(3)
+
+        with self.assertRaises(RuntimeError):
+            OpenCLIP().build_tag_embeddings()
+
+        self.assertFalse(os.path.exists(self.cache))
+        partial = os.path.join(self.tmp.name, "cache", "tag_embeddings.partial.npy")
+        self.assertEqual(np.load(partial).shape, (8, DIM))
+        self._restore_text_tower()
+
+        tagger = OpenCLIP()
+        tagger.load()
+
+        self.assertEqual(len(self.text_session.calls), 4)
+        np.testing.assert_allclose(tagger.tag_embeddings, expected, atol=1e-6)
+        self.assertFalse(os.path.exists(partial))
+        self.assertTrue(tagger.load_cached())
+
+    def test_an_empty_checkpoint_starts_the_build_again(self):
+        self._small_batches()
+        self._fail_text_tower_after(3)
+        with self.assertRaises(RuntimeError):
+            OpenCLIP().build_tag_embeddings()
+        partial = os.path.join(self.tmp.name, "cache", "tag_embeddings.partial.npy")
+        open(partial, "wb").close()
+        self._restore_text_tower()
+
+        OpenCLIP().build_tag_embeddings()
+
+        self.assertTrue(OpenCLIP().load_cached())
+
+    def test_a_checkpoint_of_another_tag_list_is_not_resumed(self):
+        self._small_batches()
+        self._fail_text_tower_after(3)
+        with self.assertRaises(RuntimeError):
+            OpenCLIP().build_tag_embeddings()
+        with open(openclip_module.TAGS_FILE, "w", encoding="utf-8") as f:
+            f.write("## scene max=3 min=0\nbeach\ndog\nkitten\n")
+        self._restore_text_tower()
+
+        OpenCLIP().load()
+
+        self.assertEqual(len(self.text_session.calls), 6)
+
+    def test_load_cached_loads_nothing_while_the_cache_is_missing(self):
+        tagger = OpenCLIP()
+
+        self.assertFalse(tagger.load_cached())
+
+        self.assertFalse(tagger.is_loaded)
+        self.assertEqual(self.sessions_made, [])
+
+    def test_load_cached_uses_a_good_cache_without_the_text_tower(self):
+        self._write_cache(np.eye(3, DIM), _hash("beach", "dog", "cat"))
+        tagger = OpenCLIP()
+
+        self.assertTrue(tagger.load_cached())
+
+        self.assertTrue(tagger.is_loaded)
+        self.assertEqual(self.sessions_made, ["visual.onnx"])
+        self.assertEqual(tagger.predict("/a.jpg")["tags"][0], "beach")
 
     def _write_custom_tags(self, text):
         with open(self.custom_tags, "w", encoding="utf-8") as f:
@@ -534,8 +661,8 @@ class OpenCLIPTaggerTest(SimpleTestCase):
 
     def test_text_queries_use_their_own_session_and_keep_it(self):
         tagger = OpenCLIP()
-        first = tagger.embed_text_raw("a fox")
-        tagger.embed_text_raw("an owl")
+        first = tagger.embed_texts_raw(["a fox"])[0]
+        tagger.embed_texts_raw(["an owl"])
 
         self.assertEqual(first.shape, (DIM,))
         np.testing.assert_allclose(first, 1.0)  # raw, not normalised
@@ -546,6 +673,45 @@ class OpenCLIPTaggerTest(SimpleTestCase):
         self.assertIs(tagger.text_session, self.text_session)
         tagger.unload()
         self.assertIsNone(tagger.text_session)
+
+    def test_the_text_tower_is_mapped_from_disk_and_runs_once_a_query(self):
+        self.text_session.output = lambda feed: np.stack(
+            [_direction(1.0) for _ in feed["input_ids"]]
+        )
+
+        OpenCLIP().embed_query("fox")
+
+        self.assertEqual(["textual.onnx"], self.mapped_sessions)
+        self.assertEqual(1, len(self.text_session.calls))
+
+    def test_a_query_is_the_mean_direction_of_its_words_and_a_photo_of_them(self):
+        def text_output(feed):
+            texts = [
+                "".join(chr(i - 100) for i in row if i > 2) for row in feed["input_ids"]
+            ]
+            return np.stack(
+                [
+                    _direction(0.0, 5.0) if "photo" in t else _direction(3.0)
+                    for t in texts
+                ]
+            )
+
+        self.text_session.output = text_output
+        tagger = OpenCLIP()
+
+        query = tagger.embed_query("fox")
+
+        self.assertEqual(
+            [
+                "".join(chr(i - 100) for i in row if i > 2)
+                for call in self.text_session.calls
+                for row in call["input_ids"]
+            ],
+            ["fox", "a photo of fox."],
+        )
+        np.testing.assert_allclose(query, _direction(1.0, 1.0) / np.sqrt(2), atol=1e-6)
+        self.assertEqual(query.dtype, np.float32)
+        self.assertEqual(self.sessions_made, ["textual.onnx"])
 
     def _write_tags(self, text):
         with open(openclip_module.TAGS_FILE, "w", encoding="utf-8") as f:

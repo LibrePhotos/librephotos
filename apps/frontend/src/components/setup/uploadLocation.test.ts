@@ -14,6 +14,12 @@ describe("uploadLocation", () => {
     expect(uploadLocation("C:\\data\\alice", "C:\\data\\inbox\\")).toBe("C:\\data\\inbox\\web");
   });
 
+  it("keeps them for a whole drive", () => {
+    expect(uploadLocation("X:\\")).toBe("X:\\uploads\\web");
+    expect(uploadLocation("X:/")).toBe("X:/uploads/web");
+    expect(uploadLocation("X:\\", "Y:\\")).toBe("Y:\\web");
+  });
+
   it("is the web subfolder of the configured upload folder when one is set", () => {
     expect(uploadLocation("/data/alice", "/data/alice/phone")).toBe("/data/alice/phone/web");
     expect(uploadLocation("/data/alice", "/data/alice/phone/")).toBe("/data/alice/phone/web");

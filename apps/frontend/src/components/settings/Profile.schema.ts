@@ -12,6 +12,7 @@ const profileFields = z.object({
   password: z.string(),
   passwordConfirm: z.string(),
   changePassword: z.boolean(),
+  currentPassword: z.string(),
 });
 
 export type ProfileValues = z.infer<typeof profileFields>;

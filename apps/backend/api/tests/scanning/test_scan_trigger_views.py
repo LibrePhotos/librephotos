@@ -1,21 +1,8 @@
-"""Characterization tests for the scan-trigger views (unit 40).
-
-Pins the behaviour of:
-
-* ``api.views.scan_triggers.ScanPhotosView._scan_photos`` (reached via both GET and
-  POST on ``/api/scanphotos``)
-
-Nothing heavy runs: django-q's ``AsyncTask`` and ``Chain`` are patched in
-``api.jobs.queue`` (the one module that queues), ``scan_photos`` at its import
-site in ``api.views.scan_triggers`` and ``do_all_models_exist`` in
-``api.runtime.ml_models``, so no broker, no filesystem walking and no model downloads
-happen. The task is queued on commit; the tests run those callbacks.
-"""
-
 import os
 import tempfile
 from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
@@ -29,43 +16,27 @@ from api.views.scan_triggers import ScanPhotosView
 MODULE = "api.views.scan_triggers"
 
 NO_DIR_MESSAGE = (
-    "Scan failed: No scan directory configured. Please contact your "
-    "administrator to set up a scan directory for your account."
+    "No folder with your photos is set up yet. Ask your administrator to choose one."
 )
 
 
 class RecordingChain:
-    """Stand-in for django-q's ``Chain`` (and, via ``RecordingTask``, ``AsyncTask``).
-
-    Records every ``append`` so tests can assert on the queued tasks without
-    touching a broker.  ``instances`` collects every chain or task queued.
-    """
-
     instances = []
     run_error = None
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self):
         self.appended = []
-        self.ran = False
+        self.ran = True
         RecordingChain.instances.append(self)
 
-    def append(self, *args, **kwargs):
-        self.appended.append((args, kwargs))
-        return len(self.appended)
 
-    def run(self):
-        self.ran = True
-        if RecordingChain.run_error is not None:
-            raise RecordingChain.run_error
-        return "chain-group-id"
-
-
-class RecordingTask(RecordingChain):
-    """Stand-in for ``AsyncTask``: a chain of one."""
-
-    def __init__(self, func, *args, **kwargs):
-        super().__init__()
-        self.append(func, *args, **kwargs)
+def record_queued(func, args=(), kwargs=None, placement=None):
+    if RecordingChain.run_error is not None:
+        raise RecordingChain.run_error
+    after = placement.after if placement is not None else None
+    chain = RecordingChain.instances[-1] if after is not None else RecordingChain()
+    chain.appended.append(((func, *args), dict(kwargs or {})))
+    return SimpleNamespace(pk=len(chain.appended))
 
 
 class ScanViewTestBase(TestCase):
@@ -101,8 +72,7 @@ class ScanViewTestBase(TestCase):
             )
         )
         with (
-            patch("api.jobs.queue.Chain", RecordingChain),
-            patch("api.jobs.queue.AsyncTask", RecordingTask),
+            patch("api.jobs.store.add", record_queued),
             models_check,
             patch(f"{MODULE}.scan_photos", autospec=True) as scan_photos,
             self.captureOnCommitCallbacks(execute=True),
@@ -140,7 +110,7 @@ class ScanPhotosViewValidationTest(ScanViewTestBase):
         self.assertEqual(api_error(response)["message"], NO_DIR_MESSAGE)
         self.assertEqual(RecordingChain.instances, [])
 
-    def test_nonexistent_scan_directory_returns_400_with_path_in_message(self):
+    def test_nonexistent_scan_directory_returns_400(self):
         missing = os.path.join(self.scan_directory, "definitely-not-here")
         user = create_test_user(scan_directory=missing)
         response = self.call_view(ScanPhotosView, user=user)
@@ -148,8 +118,8 @@ class ScanPhotosViewValidationTest(ScanViewTestBase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
             api_error(response)["message"],
-            f"Scan failed: Scan directory '{missing}' does not exist. "
-            "Please contact your administrator.",
+            "The folder with your photos was not found. Ask your administrator to"
+            " look at it.",
         )
         self.assertEqual(RecordingChain.instances, [])
 
@@ -192,18 +162,34 @@ class ScanPhotosViewHappyPathTest(ScanViewTestBase):
             kwargs, {"job_id": job_id, "scan_directory": self.scan_directory}
         )
 
-    def test_missing_models_prepends_download_models(self):
+    def queued_functions(self):
+        return [
+            [args[0] for args, _ in chain.appended]
+            for chain in RecordingChain.instances
+        ]
+
+    def test_the_scan_does_not_wait_for_the_model_download(self):
         response = self.call_view(ScanPhotosView, models_exist=False)
 
         self.assertEqual(response.status_code, 200)
-        chain = self.chain
-        self.assertEqual(len(chain.appended), 2)
-        first_args, first_kwargs = chain.appended[0]
-        self.assertIs(first_args[0], download_models)
-        self.assertEqual(first_args[1], self.user)
-        # The download writes its own row when it runs.
-        self.assertEqual(first_kwargs, {})
-        self.assertIs(chain.appended[1][0][0], self.scan_photos_mock)
+        self.assertEqual(
+            self.queued_functions(), [[self.scan_photos_mock], [download_models]]
+        )
+        self.assertEqual(
+            list(LongRunningJob.objects.order_by("pk").values_list("job_type")),
+            [
+                (LongRunningJob.JOB_SCAN_PHOTOS,),
+                (LongRunningJob.JOB_DOWNLOAD_MODELS,),
+            ],
+        )
+
+    def test_a_download_under_way_is_not_queued_again(self):
+        LongRunningJob.create_job(self.user, LongRunningJob.JOB_DOWNLOAD_MODELS)
+
+        response = self.call_view(ScanPhotosView, models_exist=False)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.queued_functions(), [[self.scan_photos_mock]])
 
     def _media_root_with_only_openclip(self):
         media_root = Path(self.scan_directory) / "protected_media"
@@ -221,7 +207,6 @@ class ScanPhotosViewHappyPathTest(ScanViewTestBase):
 
     @override_settings(FEATURE_FACE_DETECTION=False, FEATURE_IMAGE_CAPTIONING=False)
     def test_only_openclip_is_needed_with_faces_and_captioning_off(self):
-        """No face pack or captioner download is chained (#2218)."""
         with override_settings(MEDIA_ROOT=self._media_root_with_only_openclip()):
             response = self.call_view(ScanPhotosView, models_exist=None)
 
@@ -235,7 +220,9 @@ class ScanPhotosViewHappyPathTest(ScanViewTestBase):
             response = self.call_view(ScanPhotosView, models_exist=None)
 
         self.assertEqual(response.status_code, 200)
-        self.assertIs(self.chain.appended[0][0][0], download_models)
+        self.assertEqual(
+            self.queued_functions(), [[self.scan_photos_mock], [download_models]]
+        )
 
     def test_post_and_get_share_the_same_implementation(self):
         post_response = self.call_view(ScanPhotosView, method="post")
@@ -274,14 +261,11 @@ class ScanPhotosViewErrorPathTest(ScanViewTestBase):
     ``api/tests/jobs/test_start_job.py`` checks the 500 of a real commit.
     """
 
-    def test_queue_failure_propagates_and_fails_the_row(self):
-        with self.assertRaises(RuntimeError):
-            self.call_view(ScanPhotosView, run_error=RuntimeError("broker down"))
+    def test_queue_failure_is_a_500_and_leaves_no_row(self):
+        response = self.call_view(ScanPhotosView, run_error=RuntimeError("broker down"))
 
-        job = LongRunningJob.objects.get()
-        self.assertTrue(job.failed)
-        self.assertTrue(job.finished)
-        self.assertIn("broker down", job.result["error"])
+        self.assertEqual(500, response.status_code)
+        self.assertFalse(LongRunningJob.objects.exists())
 
     def test_non_exception_baseexception_is_not_swallowed(self):
         # ``except Exception``: KeyboardInterrupt/SystemExit propagate.
@@ -293,7 +277,7 @@ class ScanPhotosViewAuthTest(TestCase):
     def test_unauthenticated_request_is_rejected_before_the_body_runs(self):
         factory = APIRequestFactory()
         request = factory.get("/api/scanphotos")
-        with patch("api.jobs.queue.AsyncTask", RecordingTask):
+        with patch("api.jobs.store.add", record_queued):
             RecordingChain.instances = []
             response = ScanPhotosView.as_view()(request)
 

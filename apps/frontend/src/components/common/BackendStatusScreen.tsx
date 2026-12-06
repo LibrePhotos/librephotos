@@ -14,13 +14,19 @@ import {
   type MantineColor,
 } from "@mantine/core";
 import { useDocumentTitle, useInterval } from "@mantine/hooks";
-import { IconAlertOctagon, IconAlertTriangle, IconHourglassHigh, IconPlugConnectedX } from "@tabler/icons-react";
+import {
+  IconAlertOctagon,
+  IconAlertTriangle,
+  IconHourglassHigh,
+  IconPlugConnectedX,
+  IconPower,
+} from "@tabler/icons-react";
 import type { ParseKeys } from "i18next";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BackendStatus } from "../../api_client/server";
 import { describeDuration } from "../../util/dateUtils";
-import { isFailedScreen, SLOW_AFTER_MS, statusScreen, type StatusScreen } from "./backendStatusCopy";
+import { isFailedScreen, SLOW_AFTER_MS, statusScreen, wayToOpen, type StatusScreen } from "./backendStatusCopy";
 import { BackendStatusFailure } from "./BackendStatusFailure";
 import classes from "./BackendStatusGate.module.css";
 
@@ -29,9 +35,10 @@ type Down = Extract<BackendStatus, { kind: "down" }>;
 type Look = { color: MantineColor; icon: React.ReactNode; tab: ParseKeys };
 
 const LOOKS: Record<StatusScreen, Look> = {
-  updating: { color: "blue", icon: <Loader size="md" />, tab: "backendStatus.updating.tab" },
-  starting: { color: "blue", icon: <Loader size="md" />, tab: "backendStatus.starting.tab" },
+  updating: { color: "brand", icon: <Loader size="md" />, tab: "backendStatus.updating.tab" },
+  starting: { color: "brand", icon: <Loader size="md" />, tab: "backendStatus.starting.tab" },
   unreachable: { color: "gray", icon: <IconPlugConnectedX size={40} />, tab: "backendStatus.unreachable.tab" },
+  closed: { color: "brand", icon: <IconPower size={40} />, tab: "backendStatus.closed.tab" },
   "failed.E001": { color: "orange", icon: <IconAlertTriangle size={40} />, tab: "backendStatus.failed.tab" },
   "failed.E002": { color: "orange", icon: <IconAlertTriangle size={40} />, tab: "backendStatus.failed.tab" },
   "failed.unknown": { color: "red", icon: <IconAlertOctagon size={40} />, tab: "backendStatus.failed.tab" },
@@ -99,10 +106,11 @@ export function BackendStatusScreen({ status, onCheckNow }: BackendStatusScreenP
   const colorScheme = useComputedColorScheme();
   const now = useNow();
   const heading = useRef<HTMLHeadingElement>(null);
-  const screen = statusScreen(status.readiness);
+  const screen = statusScreen(status, now);
+  const closed = screen === "closed";
   const failed = status.readiness.state === "failed";
   const { color, icon, tab } = LOOKS[screen];
-  const waitedLong = !failed && now - status.since >= SLOW_AFTER_MS;
+  const waitedLong = !failed && !closed && now - status.since >= SLOW_AFTER_MS;
 
   useStatusTitle(t(tab));
   // The page under it went away: put keyboard and screen reader users on the news.
@@ -125,7 +133,9 @@ export function BackendStatusScreen({ status, onCheckNow }: BackendStatusScreenP
           {t(`backendStatus.${screen}.title`)}
         </Title>
         <Text c="dimmed" ta="center">
-          {t(`backendStatus.${screen}.text`)}
+          {closed
+            ? t(`backendStatus.closed.text.${wayToOpen(status.desktopApp?.opensWith ?? null)}`)
+            : t(`backendStatus.${screen}.text`)}
         </Text>
         {waitedLong && (
           <Alert color="gray" variant="light" icon={<IconHourglassHigh size={18} />} w="100%">
@@ -133,7 +143,7 @@ export function BackendStatusScreen({ status, onCheckNow }: BackendStatusScreenP
           </Alert>
         )}
         {isFailedScreen(screen) && <BackendStatusFailure status={status} screen={screen} />}
-        <PollLine status={status} screen={screen} now={now} onCheckNow={onCheckNow} />
+        {!closed && <PollLine status={status} screen={screen} now={now} onCheckNow={onCheckNow} />}
       </Stack>
     </Box>
   );

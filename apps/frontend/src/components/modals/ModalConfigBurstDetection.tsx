@@ -72,8 +72,8 @@ export function ModalConfigBurstDetection({ opened, onClose, availableRules, onA
         <Table.Td className={classes.ruleCell}>
           <Group gap="xs">
             <strong>{rule.name}</strong>
-            <Badge size="xs" color={rule.category === "hard" ? "blue" : "orange"}>
-              {rule.category === "hard" ? t("settings.burst.hard_criterion") : t("settings.burst.soft_criterion")}
+            <Badge size="xs" color={rule.category === "hard" ? "brand" : "orange"}>
+              {rule.category === "hard" ? t("usersettings.photos.seriessure") : t("usersettings.photos.seriesguess")}
             </Badge>
           </Group>
           {rule.description && (
@@ -115,7 +115,7 @@ export function ModalConfigBurstDetection({ opened, onClose, availableRules, onA
       {/* No focus ring at open: nothing is focused until Tab */}
       <FocusTrap.InitialFocus />
       <Text c="dimmed" mb="md">
-        {t("settings.burst.add_rule_description")}
+        {t("usersettings.photos.seriesaddhint")}
       </Text>
       <ScrollArea>
         <TextInput

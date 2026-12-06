@@ -2,7 +2,6 @@ import os
 
 import pyvips
 import rawpy
-from flask.typing import ResponseReturnValue
 
 from librephotos.env import protected_media_root
 from service._common import (
@@ -12,7 +11,9 @@ from service._common import (
     logger,
     serve_forever,
 )
+from service._web import ResponseReturnValue
 
+pyvips.cache_set_max(0)
 app = create_app("thumbnail")
 log = logger("thumbnail")
 

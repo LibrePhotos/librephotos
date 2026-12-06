@@ -2,7 +2,7 @@ pub mod auth;
 pub mod backup;
 pub mod http;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -57,6 +57,12 @@ pub type Emit = Box<dyn Fn() + Send + Sync>;
 struct Tokens {
     access: Option<String>,
     refresh: Option<String>,
+}
+
+struct MediaSession {
+    url: String,
+    user_id: Option<i64>,
+    access: Option<String>,
 }
 
 pub struct Server {
@@ -175,14 +181,24 @@ impl Server {
     }
 
     pub fn session(&self) -> Session {
-        let s = self.settings();
-        let connected = self.connected();
+        let s = self.settings.lock().unwrap();
+        let refresh = self.tokens.lock().unwrap().refresh.clone();
         Session {
-            url: s.url,
-            username: s.username,
-            user_id: s.user_id.filter(|_| connected),
-            refresh: self.tokens.lock().unwrap().refresh.clone(),
+            url: s.url.clone(),
+            username: s.username.clone(),
+            user_id: s.user_id.filter(|_| s.url.is_some() && refresh.is_some()),
+            refresh,
         }
+    }
+
+    fn media_session(&self) -> Option<MediaSession> {
+        let s = self.settings.lock().unwrap();
+        let access = self.tokens.lock().unwrap().access.clone();
+        Some(MediaSession {
+            url: s.url.clone()?,
+            user_id: s.user_id,
+            access,
+        })
     }
 
     pub fn prepare_sign_in(&self, url: &str) -> Result<String, String> {
@@ -200,6 +216,7 @@ impl Server {
         if let Some(old) = self.account() {
             self.secrets.delete(&old);
         }
+        *self.tokens.lock().unwrap() = Tokens::default();
         self.save_settings(|st| {
             st.url = Some(s.url.clone());
             st.username = Some(s.username.clone());
@@ -259,24 +276,34 @@ impl Server {
     }
 
     pub async fn media(&self, src: &str) -> Result<(Vec<u8>, &'static str), (u16, String)> {
-        let base = self
-            .settings()
-            .url
+        self.media_through(src, |path| std::fs::read(path)).await
+    }
+
+    async fn media_through(
+        &self,
+        src: &str,
+        read_cached: impl FnOnce(&Path) -> std::io::Result<Vec<u8>> + Send,
+    ) -> Result<(Vec<u8>, &'static str), (u16, String)> {
+        let MediaSession {
+            url: base,
+            user_id,
+            access,
+        } = self
+            .media_session()
             .ok_or((503, "not connected".to_string()))?;
         let (dir, file) = media_path(&base, src).ok_or((400, format!("not a thumbnail: {src}")))?;
-        let uid = self.user_id().map(|u| u.to_string()).unwrap_or_default();
+        let uid = user_id.map(|u| u.to_string()).unwrap_or_default();
         let path = self
             .data_dir
             .join("server-media")
             .join(format!("{dir}-{uid}"))
             .join(file);
-        if let Ok(b) = std::fs::read(&path) {
+        if let Ok(b) = read_cached(&path) {
             let mime = sniff_mime(&b);
             return Ok((b, mime));
         }
-        let token = self.tokens.lock().unwrap().access.clone();
         let mut req = self.http.get(src);
-        if let Some(t) = token {
+        if let Some(t) = access {
             req = req.bearer_auth(t);
         }
         let res = req
@@ -309,7 +336,7 @@ impl Server {
 mod tests {
     use super::*;
 
-    fn server(dir: &std::path::Path, store: auth::MemoryStore) -> Arc<Server> {
+    fn server(dir: &Path, store: auth::MemoryStore) -> Arc<Server> {
         Server::new(dir.to_path_buf(), Box::new(store), Box::new(|| ()))
     }
 
@@ -372,6 +399,120 @@ mod tests {
         assert_eq!(again.session().refresh, None);
         assert_eq!(again.settings().username.as_deref(), Some("bob"));
         assert!(again.state().error.is_some());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    const THUMBNAIL: &str = "/media/square_thumbnails/5d41402abc4b2a76b9719d911017c592";
+
+    fn fresh_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("lpview-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn sign_in(s: &Server, url: &str, username: &str) {
+        let url = s.prepare_sign_in(url).unwrap();
+        s.signed_in(SignIn {
+            url,
+            username: username.into(),
+            user_id: 3,
+            refresh: format!("refresh of {username}"),
+            access: format!("access-of-{username}"),
+        })
+        .unwrap();
+    }
+
+    fn photo_server() -> (String, std::thread::JoinHandle<Option<String>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let authorization = std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader, Write};
+            let (mut stream, _) = listener.accept().unwrap();
+            let sent = BufReader::new(stream.try_clone().unwrap())
+                .lines()
+                .map(|line| line.unwrap())
+                .take_while(|line| !line.is_empty())
+                .find_map(|line| {
+                    line.to_ascii_lowercase()
+                        .strip_prefix("authorization: ")
+                        .map(str::to_string)
+                });
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\n\xFF\xD8\xFF")
+                .unwrap();
+            sent
+        });
+        (url, authorization)
+    }
+
+    #[tokio::test]
+    async fn a_thumbnail_request_keeps_the_sign_in_it_started_with() {
+        let dir = fresh_dir("media-sign-in");
+        let s = server(&dir, auth::MemoryStore::default());
+        let (former, authorization) = photo_server();
+        sign_in(&s, &former, "alice");
+        s.signed_out(None);
+        s.media_through(&format!("{former}{THUMBNAIL}"), |_| {
+            sign_in(&s, "http://localhost:1", "bob");
+            Err(std::io::ErrorKind::NotFound.into())
+        })
+        .await
+        .unwrap();
+        assert_eq!(authorization.join().unwrap(), None);
+
+        let (current, authorization) = photo_server();
+        sign_in(&s, &current, "bob");
+        s.media(&format!("{current}{THUMBNAIL}2")).await.unwrap();
+        assert_eq!(
+            authorization.join().unwrap().as_deref(),
+            Some("bearer access-of-bob")
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    struct SlowStore {
+        saving: std::sync::mpsc::Sender<()>,
+        saved: Mutex<std::sync::mpsc::Receiver<()>>,
+    }
+
+    impl SecretStore for SlowStore {
+        fn get(&self, _: &str) -> Option<String> {
+            None
+        }
+        fn set(&self, _: &str, _: &str) -> Result<(), String> {
+            self.saving.send(()).unwrap();
+            self.saved.lock().unwrap().recv().unwrap();
+            Ok(())
+        }
+        fn delete(&self, _: &str) {}
+    }
+
+    #[test]
+    fn a_new_address_is_never_seen_with_the_former_tokens() {
+        let dir = fresh_dir("sign-in-steps");
+        let (saving, is_saving) = std::sync::mpsc::channel();
+        let (save, saved) = std::sync::mpsc::channel();
+        let store = SlowStore {
+            saving,
+            saved: Mutex::new(saved),
+        };
+        let s = Server::new(dir.clone(), Box::new(store), Box::new(|| ()));
+        save.send(()).unwrap();
+        sign_in(&s, "http://localhost:1", "alice");
+        is_saving.recv().unwrap();
+        std::thread::scope(|scope| {
+            let signing_in = scope.spawn(|| sign_in(&s, "http://localhost:2", "bob"));
+            is_saving.recv().unwrap();
+            let media = s.media_session().unwrap();
+            let session = s.session();
+            save.send(()).unwrap();
+            signing_in.join().unwrap();
+            assert_eq!(media.url, "http://localhost:2");
+            assert_eq!(media.access, None);
+            assert_eq!((session.user_id, session.refresh), (None, None));
+        });
+        let media = s.media_session().unwrap();
+        assert_eq!(media.access.as_deref(), Some("access-of-bob"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

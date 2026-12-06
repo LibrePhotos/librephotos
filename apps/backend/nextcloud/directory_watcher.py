@@ -6,7 +6,7 @@ import os
 import sys
 import time
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
 from typing import TYPE_CHECKING, Protocol
@@ -19,8 +19,10 @@ from api.directory_watcher.scan_jobs import remember_import_followups
 from api.directory_watcher.utils import item_key, update_scan_counter
 from api.models import File, FileCopy, LongRunningJob, Photo, User
 from api.models.long_running_job import JobCancelledError
+from api.photos.files import stand_in_for_main_file
 from api.photos.media_files import is_metadata, is_raw
-from api.photos.paths import folder_path_q, nextcloud_media_root
+from api.photos.paths import folder_path_q
+from nextcloud.folders import folder_of
 from nextcloud.server_address import connect
 
 if TYPE_CHECKING:
@@ -169,6 +171,9 @@ def remote_size(file_obj: _RemoteFile) -> int | None:
         return None
 
 
+UNREAD_DOWNLOAD = 0
+
+
 class LocalCopy(enum.Enum):
     """How a local copy compares with its remote file."""
 
@@ -201,17 +206,6 @@ def compare_local_copy(local_path: str, file_obj: _RemoteFile) -> LocalCopy:
         return LocalCopy.CHANGED
     os.utime(local_path, (mtime, mtime))
     return LocalCopy.RETIMED
-
-
-def user_media_root(user: User) -> str:
-    """The directory a user's Nextcloud files are downloaded into."""
-    base = nextcloud_media_root()
-    root = os.path.join(base, user.username)
-    if os.path.dirname(os.path.normpath(root)) != os.path.normpath(base):
-        raise ValueError(
-            f"User name {user.username!r} does not make a directory of its own"
-        )
-    return root
 
 
 def local_path_for(root: str, remote_path: str) -> str | None:
@@ -264,6 +258,9 @@ def download(
                 return False
             if mtime is not None:
                 os.utime(temp_path, (mtime, mtime))
+            File.objects.filter(path=local_path).update(
+                indexed_mtime_ns=UNREAD_DOWNLOAD
+            )
             os.replace(temp_path, local_path)
             return True
         except requests_errors.SSLError:
@@ -313,6 +310,23 @@ def indexed_paths(user: User, root: str) -> set[str]:
     return paths
 
 
+def recorded_reads(root: str) -> dict[str, int]:
+    rows = File.objects.filter(
+        folder_path_q("path", root), indexed_mtime_ns__isnull=False
+    ).values_list("path", "indexed_mtime_ns")
+    return {path: mtime_ns for path, mtime_ns in rows if mtime_ns is not None}
+
+
+def _read_as_it_is(local_path: str, reads: Mapping[str, int]) -> bool:
+    recorded = reads.get(local_path)
+    if recorded is None:
+        return True
+    try:
+        return os.stat(local_path).st_mtime_ns == recorded
+    except OSError:
+        return False
+
+
 @dataclass
 class _SyncResult:
     """What one pass over the remote listing found to do."""
@@ -322,11 +336,20 @@ class _SyncResult:
     listed: set[str] = field(default_factory=set)
 
 
+def _until_cancelled(
+    lrj: LongRunningJob, remote_files: list[_RemoteFile]
+) -> Iterator[_RemoteFile]:
+    for remote in remote_files:
+        lrj.stop_if_cancelled()
+        yield remote
+
+
 def _sync_local_copies(
     nc: NextcloudClient,
     root: str,
-    remote_files: list[_RemoteFile],
+    remote_files: Iterable[_RemoteFile],
     indexed: set[str],
+    reads: Mapping[str, int],
 ) -> _SyncResult:
     """Download what is new or changed, and say which files need processing."""
     result = _SyncResult()
@@ -341,7 +364,11 @@ def _sync_local_copies(
             continue
         result.listed.add(local_path)
         state = compare_local_copy(local_path, remote)
-        if state is LocalCopy.CURRENT and local_path in indexed:
+        if (
+            state is LocalCopy.CURRENT
+            and local_path in indexed
+            and _read_as_it_is(local_path, reads)
+        ):
             continue
         if state in (LocalCopy.CURRENT, LocalCopy.RETIMED):
             # Not indexed yet, or dated by the download day until now.
@@ -393,11 +420,13 @@ def detach_deleted_files(user: User, scope: str, listed: set[str]) -> int:
     )
     for start in range(0, len(gone), 500):
         for file in File.objects.filter(path__in=gone[start : start + 500]):
-            for photo in photos.filter(files=file):
-                photo.files.remove(file)
-                photo.save(update_fields=["last_modified"])
+            holders = list(photos.filter(files=file))
             file.missing = True
             file.save(update_fields=["missing"])
+            for photo in holders:
+                photo.files.remove(file)
+                if not stand_in_for_main_file(photo):
+                    photo.save(update_fields=["last_modified"])
     if gone:
         logger.info("%d Nextcloud files are gone from the server", len(gone))
     return len(gone)
@@ -414,7 +443,7 @@ def scan_photos(user: User, job_id: uuid.UUID | str) -> dict[str, bool]:
     # directory) leaves the job at finished=False forever and blocks the queue
     # for every other job.
     try:
-        root = user_media_root(user)
+        root = folder_of(user)
         nc = connect(user)
 
         remote_files: list[_RemoteFile] = []
@@ -423,7 +452,13 @@ def scan_photos(user: User, job_id: uuid.UUID | str) -> dict[str, bool]:
         # Only new and changed files are handed on: every one of them is
         # processed in full, and an unchanged indexed file has nothing new to
         # give (#2257, #2258).
-        synced = _sync_local_copies(nc, root, remote_files, indexed_paths(user, root))
+        synced = _sync_local_copies(
+            nc,
+            root,
+            _until_cancelled(lrj, remote_files),
+            indexed_paths(user, root),
+            recorded_reads(root),
+        )
         paths = sorted(synced.to_process)
         paths += [
             path

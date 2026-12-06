@@ -1,9 +1,11 @@
 import { hideNotification, showNotification, updateNotification } from "@mantine/notifications";
-import { IconAlertCircle, IconAlertTriangle, IconCheck } from "@tabler/icons-react";
+import { IconAlertCircle, IconAlertTriangle, IconCheck, IconInfoCircle } from "@tabler/icons-react";
 import type { Icon } from "@tabler/icons-react";
 import { createElement } from "react";
 import type { ReactNode } from "react";
+import i18n from "../../i18n";
 import classes from "../../theme/notificationsTheme.module.css";
+import { SAVE_TIMEOUT_MS, settleWithin } from "../../util/settleWithin";
 import { ToastWithUndo } from "./ToastWithUndo";
 
 /** The optional parts of a toast. A second toast with the same `id` is ignored while the first one is up. */
@@ -14,7 +16,7 @@ export type ToastOptions = {
   autoClose?: number | false;
 };
 
-type ToastKind = "success" | "warning" | "error";
+type ToastKind = "success" | "info" | "warning" | "error";
 
 /**
  * The only place a toast gets its colour and icon: teal and a check for done, orange and a
@@ -23,7 +25,8 @@ type ToastKind = "success" | "warning" | "error";
  * (service/notifications), never @mantine/notifications directly; the lint config bans that import.
  */
 const LOOKS: Record<ToastKind, { color: string; icon: Icon; className: string | undefined }> = {
-  success: { color: "teal", icon: IconCheck, className: classes.success },
+  success: { color: "green", icon: IconCheck, className: classes.success },
+  info: { color: "gray", icon: IconInfoCircle, className: classes.info },
   warning: { color: "orange", icon: IconAlertTriangle, className: classes.warning },
   error: { color: "red", icon: IconAlertCircle, className: classes.error },
 };
@@ -38,11 +41,13 @@ function show(kind: ToastKind, message: ReactNode, { title, id, autoClose }: Toa
   showNotification({ ...lookOf(kind), message, title, id, autoClose });
 }
 
-/**
- * What a counted toast on screen shows, by id: the total, a second total some toasts add up beside
- * it, and how to undo what it reports.
- */
-type CountedToast = { total: number; extra: number; undos: ReadonlyArray<() => Promise<unknown>> };
+type CountedToast = {
+  total: number;
+  extra: number;
+  repeats: number;
+  held: boolean;
+  undos: ReadonlyArray<() => Promise<unknown>>;
+};
 
 /** The counted toasts on screen, by id. */
 const countedToasts = new Map<string, CountedToast>();
@@ -71,41 +76,64 @@ function successCounted(
   message: (total: number, extra: number) => ReactNode,
   { title, autoClose, undo, extra = 0 }: CountedToastOptions = {}
 ): void {
-  const shown = countedToasts.get(id);
-  const undos = [...(shown?.undos ?? []), ...(undo ? [undo] : [])];
-  const total = (shown?.total ?? 0) + count;
-  const extraTotal = (shown?.extra ?? 0) + extra;
-  countedToasts.set(id, { total, extra: extraTotal, undos });
-  const text = message(total, extraTotal);
-  const body = undos.length > 0 ? createElement(ToastWithUndo, { message: text, onUndo: () => undoCounted(id) }) : text;
-  const closesAfter = undos.length > 0 ? (autoClose ?? UNDO_TOAST_MS) : autoClose;
-  if (shown === undefined) {
-    const onClose = () => countedToasts.delete(id);
-    showNotification({ ...lookOf("success"), id, title, autoClose: closesAfter, message: body, onClose });
-  } else {
-    updateNotification({ ...lookOf("success"), id, title, autoClose: closesAfter, message: body });
-  }
+  const key = undo ? `${id}${WITH_UNDO}` : id;
+  const shown = countedToasts.get(key);
+  const counted: CountedToast = shown ?? { total: 0, extra: 0, repeats: 0, held: false, undos: [] };
+  counted.total += count;
+  counted.extra += extra;
+  if (shown) counted.repeats += 1;
+  if (undo) counted.undos = [...counted.undos, undo];
+  countedToasts.set(key, counted);
+
+  const text = message(counted.total, counted.extra);
+  const onUndo = () => undoCounted(key, counted);
+  const onHold = (held: boolean) => {
+    counted.held = held;
+    if (countedToasts.get(key) === counted) updateNotification(content());
+  };
+  const content = () => ({
+    ...lookOf("success"),
+    id: key,
+    title,
+    message: undo ? createElement(ToastWithUndo, { message: text, onUndo, onHold }) : text,
+    autoClose: undo ? undoAutoClose(counted, autoClose ?? UNDO_TOAST_MS) : autoClose,
+  });
+  if (shown) updateNotification(content());
+  else showNotification({ ...content(), onClose: () => countedToasts.delete(key) });
 }
 
-/** The Undo of a counted toast: closes it, then undoes what it reported, the latest first. */
-function undoCounted(id: string): void {
-  const undos = countedToasts.get(id)?.undos ?? [];
-  countedToasts.delete(id);
-  hideNotification(id);
+const WITH_UNDO = "-undo";
+
+function undoAutoClose({ held, repeats }: CountedToast, ms: number | false): number | false {
+  if (held || ms === false) return false;
+  return ms + (repeats % 2);
+}
+
+function undoCounted(key: string, counted: CountedToast): void {
+  const { undos } = counted;
+  counted.undos = [];
+  if (countedToasts.get(key) === counted) {
+    countedToasts.delete(key);
+    hideNotification(key);
+  }
   void undoInTurn([...undos].reverse());
 }
 
 async function undoInTurn(undos: ReadonlyArray<() => Promise<unknown>>): Promise<void> {
-  try {
-    // One after the other: two undos of the same face must land in order
-    for (const undo of undos) await undo();
-  } catch {
-    // The QueryClient reports the failed request; the undos after it are not sent
+  for (const undo of undos) {
+    const answered = undo().then(
+      () => true,
+      () => true
+    );
+    if (!(await settleWithin(answered, SAVE_TIMEOUT_MS, false))) {
+      show("warning", i18n.t("toasts.undounconfirmed"), { id: "undo-unconfirmed", autoClose: UNDO_TOAST_MS });
+    }
   }
 }
 
 export const toast = {
   success: (message: ReactNode, options?: ToastOptions) => show("success", message, options),
+  info: (message: ReactNode, options?: ToastOptions) => show("info", message, options),
   warning: (message: ReactNode, options?: ToastOptions) => show("warning", message, options),
   error: (message: ReactNode, options?: ToastOptions) => show("error", message, options),
   successCounted,

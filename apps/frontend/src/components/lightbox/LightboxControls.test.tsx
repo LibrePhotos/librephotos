@@ -11,6 +11,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { defined } from "../../util/defined.test-utils";
+import type { DemoSite } from "../demo/useDemoSite";
 import type { LightboxControlsProps } from "./lightbox.types";
 import { createLightboxCommands, LightboxCommandsContext } from "./lightboxCommands";
 import { LightboxControls } from "./LightboxControls";
@@ -23,23 +24,30 @@ type StubUser = Pick<User, "id" | "favorite_min_rating" | "rating_mode">;
 const FAVORITE_USER: StubUser = { id: 1, favorite_min_rating: 4, rating_mode: "favorite" };
 
 const stubs = vi.hoisted(() => ({
-  markDeleted:
-    vi.fn<(variables: { image_hashes: string[]; deleted: boolean }, options: { onSuccess: () => void }) => void>(),
+  markDeleted: vi.fn<(variables: { image_hashes: string[]; deleted: boolean }) => Promise<void>>(async () => undefined),
   setFavorite: vi.fn<(variables: { image_hashes: string[]; favorite: boolean }) => void>(),
   setRating: vi.fn<(variables: { image_hashes: string[]; rating: number }) => void>(),
   setArchived: vi.fn<(variables: { image_hashes: string[]; archived: boolean }) => void>(),
+  navigate: vi.fn<(options: { to: string; search: Record<string, string> }) => Promise<void>>(),
   user: undefined as StubUser | undefined,
+  demo: null as DemoSite | null,
 }));
+
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => stubs.navigate }));
 
 // The Files items have their own tests (FileActionItems.test.tsx); here they show what they got.
 vi.mock("../photolist/FileActionItems", () => ({
   FileActionItems: ({ photoIds }: { photoIds: string[] }) => <span data-file-actions={photoIds.join(",")} />,
 }));
-// So are an edited photo's downloads (EditedDownloadItems.test.tsx), whose toasts load the app's i18n.
-vi.mock("./EditedDownloadItems", () => ({ EditedDownloadItems: () => null }));
+vi.mock("../desktopapp/ShowInFolder", () => ({
+  ShowInFolderItem: ({ photoId }: { photoId: string }) => <span data-show-in-folder={photoId} />,
+}));
+vi.mock("./DownloadItems", () => ({
+  DownloadItems: ({ photo }: { photo: Photo }) => <span data-download={photo.id} />,
+}));
 vi.mock("../../api_client/photos/hooks", () => ({
   useFetchPhotoSharesQuery: () => ({ data: [] }),
-  useMarkPhotosDeletedMutation: () => ({ mutate: stubs.markDeleted }),
+  useMarkPhotosDeletedMutation: () => ({ mutateAsync: stubs.markDeleted }),
   useSetFavoritePhotosMutation: () => ({ mutate: stubs.setFavorite }),
   useSetPhotosRatingMutation: () => ({ mutate: stubs.setRating, isPending: false }),
   useSetPhotosHiddenMutation: () => ({ mutate: () => {} }),
@@ -49,6 +57,7 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: stubs.user }),
 }));
 vi.mock("../sharing/PhotoShareLinkModal", () => ({ PhotoShareLinkModal: () => null }));
+vi.mock("../demo/useDemoSite", () => ({ useDemoSite: () => stubs.demo }));
 
 beforeAll(() => {
   stubs.user = FAVORITE_USER;
@@ -82,7 +91,9 @@ afterEach(async () => {
   stubs.setFavorite.mockClear();
   stubs.setRating.mockClear();
   stubs.setArchived.mockClear();
+  stubs.navigate.mockClear();
   stubs.user = FAVORITE_USER;
+  stubs.demo = null;
 });
 
 const photo: Partial<Photo> = { id: "p1", image_hash: "h1", hidden: false, rating: 0, in_trashcan: false };
@@ -124,6 +135,7 @@ async function renderControls(props: Partial<LightboxControlsProps> & { photo?: 
             showOcrText={false}
             toggleOcrText={() => {}}
             onCopyToClipboard={() => {}}
+            onOpenWallDisplay={() => {}}
             {...rest}
           />
         </LightboxCommandsContext.Provider>
@@ -175,8 +187,10 @@ describe("LightboxControls", () => {
     expect(await openMenu(container)).toEqual([
       "lightbox.controls.zoomin",
       "lightbox.controls.slideshow",
+      "lightbox.controls.walldisplay",
       "lightbox.controls.copy",
       "lightbox.controls.fullscreen",
+      "lightbox.toolbar.findSimilar",
       "lightbox.toolbar.hidePhoto",
       "lightbox.toolbar.archivePhoto",
       "lightbox.toolbar.rotateCCW",
@@ -219,8 +233,7 @@ describe("LightboxControls", () => {
       defined(container.querySelector<HTMLButtonElement>('[aria-label="lightbox.toolbar.deletePhoto"]')).click();
     });
 
-    expect(stubs.markDeleted).toHaveBeenCalledWith({ image_hashes: ["h1"], deleted: true }, expect.anything());
-    defined(stubs.markDeleted.mock.calls[0])[1].onSuccess();
+    expect(stubs.markDeleted).toHaveBeenCalledWith({ image_hashes: ["h1"], deleted: true });
     expect(onAfterTrashToggle).toHaveBeenCalledTimes(1);
   });
 
@@ -279,6 +292,7 @@ describe("LightboxControls", () => {
     expect(await openMenu(noDetails)).toEqual([
       "lightbox.controls.zoomin",
       "lightbox.controls.slideshow",
+      "lightbox.controls.walldisplay",
       "lightbox.controls.copy",
       "lightbox.controls.fullscreen",
     ]);
@@ -300,6 +314,15 @@ describe("LightboxControls", () => {
     await act(async () => menuItem(container, "lightbox.controls.zoomin").click());
 
     expect(toggleZoom).toHaveBeenCalledOnce();
+  });
+
+  it("opens the wall display settings from the ⋮", async () => {
+    const onOpenWallDisplay = vi.fn<() => void>();
+    const container = await renderControls({ onOpenWallDisplay });
+    await openMenu(container);
+    await act(async () => menuItem(container, "lightbox.controls.walldisplay").click());
+
+    expect(onOpenWallDisplay).toHaveBeenCalledOnce();
   });
 
   it("pauses a running slideshow from the toolbar", async () => {
@@ -338,16 +361,36 @@ describe("LightboxControls", () => {
     expect(container.querySelector("[data-file-actions]")?.getAttribute("data-file-actions")).toBe("p1");
   });
 
+  it("starts the owner's ⋮ with the download", async () => {
+    const container = await renderControls();
+    await openMenu(container);
+
+    const menu = defined(container.querySelector('[role="menu"]'));
+    expect(defined(menu.querySelector("[data-download], [role='menuitem']")).getAttribute("data-download")).toBe("p1");
+    expect(menu.querySelector("[data-download] + [data-show-in-folder=p1]")).not.toBeNull();
+  });
+
+  it("opens the search for the photos like this one from the ⋮", async () => {
+    const container = await renderControls();
+    await openMenu(container);
+    await act(async () => menuItem(container, "lightbox.toolbar.findSimilar").click());
+
+    expect(stubs.navigate).toHaveBeenCalledWith({ to: "/search", search: { similar_to: "p1" } });
+  });
+
   it("offers no file actions on a photo shared with you", async () => {
     stubs.user = { ...FAVORITE_USER, id: 2 };
     const container = await renderControls();
     await openMenu(container);
 
     expect(container.querySelector("[data-file-actions]")).toBeNull();
+    expect(container.querySelector("[data-download]")).toBeNull();
+    expect(container.querySelector("[data-show-in-folder]")).toBeNull();
   });
 
   it("gives a public page only the view items, and no trash or rating", async () => {
     const container = await renderControls({ isPublic: true });
+    expect(container.querySelector("[data-download]")).toBeNull();
 
     expect(labels(container)).not.toContain("lightbox.toolbar.deletePhoto");
     expect(labels(container)).not.toContain("lightbox.toolbar.addToFavorites");
@@ -355,9 +398,43 @@ describe("LightboxControls", () => {
     expect(await openMenu(container)).toEqual([
       "lightbox.controls.zoomin",
       "lightbox.controls.slideshow",
+      "lightbox.controls.walldisplay",
       "lightbox.controls.copy",
       "lightbox.controls.fullscreen",
     ]);
+  });
+});
+
+describe("LightboxControls on a view-only demo", () => {
+  it("shows the view items only, like a public page", async () => {
+    stubs.demo = { username: "demo", password: "demo1234" };
+    const container = await renderControls();
+
+    expect(labels(container)).toEqual([
+      "lightbox.controls.close",
+      "lightbox.toolbar.showInfoPanel",
+      "lightbox.toolbar.moreActions",
+    ]);
+    expect(await openMenu(container)).toEqual([
+      "lightbox.controls.zoomin",
+      "lightbox.controls.slideshow",
+      "lightbox.controls.walldisplay",
+      "lightbox.controls.copy",
+      "lightbox.controls.fullscreen",
+    ]);
+  });
+
+  it("ignores the favorite and delete shortcuts", async () => {
+    stubs.demo = { username: "demo", password: "demo1234" };
+    await renderControls();
+
+    await act(async () => {
+      lightbox.emit("favorite");
+      lightbox.emit("delete");
+    });
+
+    expect(stubs.setFavorite).not.toHaveBeenCalled();
+    expect(stubs.markDeleted).not.toHaveBeenCalled();
   });
 });
 

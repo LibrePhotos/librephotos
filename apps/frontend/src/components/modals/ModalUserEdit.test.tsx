@@ -97,14 +97,13 @@ const bob = {
 
 let root: Root;
 
-function renderModal(userToEdit: Partial<User>, createNew = false, firstTimeSetup = false) {
+function renderModal(userToEdit: Partial<User>, createNew = false) {
   act(() => {
     root.render(
       <MantineProvider>
         <ModalUserEdit
           isOpen
           createNew={createNew}
-          firstTimeSetup={firstTimeSetup}
           userToEdit={userToEdit}
           userList={[bob]}
           onRequestClose={() => {}}
@@ -211,6 +210,28 @@ describe("ModalUserEdit", () => {
     expect(stubs.updateUserError).toHaveBeenCalledTimes(1);
   });
 
+  it("stops using the folder of a user, after saying what that means", () => {
+    renderModal(bob);
+    const stop = () =>
+      Array.from(document.querySelectorAll("button")).find(
+        button => button.textContent === i18n.t("usersettings.account.removefolder")
+      );
+    act(() => found(stop(), "Stop using this folder").click());
+
+    expect(picker("scan_directory").value).toBe("");
+    expect(document.body.textContent).toContain(i18n.t("modalscandirectoryedit.removed", { username: "bob" }));
+    expect(stop()).toBeUndefined();
+
+    submit();
+    expect(sentUser().scan_directory).toBe("");
+  });
+
+  it("sends no folder for a user who never had one", () => {
+    renderModal({ ...bob, scan_directory: "" });
+    submit();
+    expect(sentUser()).not.toHaveProperty("scan_directory");
+  });
+
   it("lists the further library folders of a user with a scan directory (#123)", () => {
     renderModal(bob);
     expect(document.querySelector("[data-library-folders]")?.getAttribute("data-library-folders")).toBe("2");
@@ -300,6 +321,15 @@ describe("ModalUserEdit validation", () => {
     expect(document.body.textContent).toContain(i18n.t("modaluseredit.errorusernameexists"));
   });
 
+  it("saves a user whose name differs from another's only in case", () => {
+    renderModal({ ...alice, username: "Bob" });
+    type(input("first_name"), "Robert");
+
+    submit();
+
+    expect(defined(stubs.updateUser.mock.calls[0])[0]).toMatchObject({ username: "Bob", first_name: "Robert" });
+  });
+
   it("refuses an invalid address but saves without one", () => {
     renderModal(alice);
     type(input("email"), "alice@");
@@ -332,20 +362,6 @@ describe("ModalUserEdit validation", () => {
     submit();
 
     expect(stubs.updateUser).not.toHaveBeenCalled();
-  });
-
-  // The picker's input is `required` there, so the browser asks for it before the form does.
-  it("refuses to save without a scan directory during the first-run setup", () => {
-    renderModal({ ...alice, scan_directory: "" }, false, true);
-
-    submit();
-
-    expect(stubs.updateUser).not.toHaveBeenCalled();
-
-    renderModal({ ...alice, scan_directory: "" }, false, false);
-    submit();
-
-    expect(sentUser()).toMatchObject({ id: 3 });
   });
 
   // #695: the hand-written pattern refused these (upper-case TLD, one-letter label, two hyphens).

@@ -360,6 +360,22 @@ describe("bulk photo mutations", () => {
     expect(defined(all.requests[0]).body).toEqual(selectAllBody);
   });
 
+  it("sends the count and the listing's snapshot the user confirmed with a selected-all delete", async () => {
+    const all = fakeServer({ status: true, count: 3, failed_count: 0 });
+    await endpoints.deletePhotos(all.client, [], selectAll, {
+      expectedCount: 3,
+      trashedBefore: "2026-12-01T10:00:00Z",
+    });
+    expect(defined(all.requests[0]).body).toEqual({
+      ...selectAllBody,
+      expected_count: 3,
+      trashed_before: "2026-12-01T10:00:00Z",
+    });
+    const hashes = fakeServer({ status: true, results: [], deleted: [], not_deleted: [] });
+    await endpoints.deletePhotos(hashes.client, ["h1"], undefined, { expectedCount: 1 });
+    expect(defined(hashes.requests[0]).body).toEqual({ image_hashes: ["h1"] });
+  });
+
   it("fails loudly on a delete answer without the status flag", async () => {
     await expect(endpoints.deletePhotos(fakeServer({ count: 1 }).client, ["h1"])).rejects.toBeInstanceOf(
       ResponseParseError
@@ -368,7 +384,7 @@ describe("bulk photo mutations", () => {
 });
 
 describe("bulk date and time (#2278)", () => {
-  const changed = { count: 3, skipped_without_date: 1 };
+  const changed = { count: 3, skipped_without_date: 1, skipped_other_zone: 0 };
 
   it("shifts photos by hash", async () => {
     const { client, requests } = fakeServer(changed);
@@ -382,9 +398,26 @@ describe("bulk date and time (#2278)", () => {
   });
 
   it("sets a selected-all set to one date and time", async () => {
-    const { client, requests } = fakeServer({ count: 7, skipped_without_date: 0 });
+    const { client, requests } = fakeServer({ count: 7, skipped_without_date: 0, skipped_other_zone: 0 });
     await endpoints.setPhotosDateTime(client, [], { mode: "set", datetime: "2025-10-11T10:18:00.000Z" }, selectAll);
     expect(defined(requests[0]).body).toEqual({ ...selectAllBody, mode: "set", datetime: "2025-10-11T10:18:00.000Z" });
+  });
+
+  it("converts the dates from one time zone to another (#3042)", async () => {
+    const converted = { count: 2, skipped_without_date: 0, skipped_other_zone: 1 };
+    const { client, requests } = fakeServer(converted);
+    const answer = await endpoints.setPhotosDateTime(client, ["h1"], {
+      mode: "convert_timezone",
+      from_timezone: "America/New_York",
+      to_timezone: "Asia/Tokyo",
+    });
+    expect(defined(requests[0]).body).toEqual({
+      image_hashes: ["h1"],
+      mode: "convert_timezone",
+      from_timezone: "America/New_York",
+      to_timezone: "Asia/Tokyo",
+    });
+    expect(answer).toEqual(converted);
   });
 
   it("fails loudly on an answer without the counts", async () => {
@@ -451,14 +484,15 @@ describe("public photos", () => {
       enabled: true,
       slug: "5b3Fk7vAH_yh",
       url: "/public/p/5b3Fk7vAH_yh",
+      expires_at: "2026-12-01T00:00:00Z",
       created_at: "2026-10-12T17:26:09Z",
     };
     const created = fakeServer({ status: true, share });
-    expect(await endpoints.setPhotoShareLink(created.client, "h1", "enable")).toEqual(share);
+    expect(await endpoints.setPhotoShareLink(created.client, "h1", "enable", share.expires_at)).toEqual(share);
     expect(defined(created.requests[0])).toEqual({
       url: `${API}/photo/share`,
       method: "POST",
-      body: { photo_id: "h1", action: "enable" },
+      body: { photo_id: "h1", action: "enable", expires_at: "2026-12-01T00:00:00Z" },
     });
 
     const listed = fakeServer({

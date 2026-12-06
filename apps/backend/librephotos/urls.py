@@ -20,7 +20,6 @@ through /?$; api/tests/infra/test_url_patterns.py enforces the rule.
 import os
 from typing import Any
 
-from constance import config as site_config
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -32,11 +31,8 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework_simplejwt.serializers import (
-    AuthUser,
     TokenObtainPairSerializer,
-    TokenRefreshSerializer,
 )
-from rest_framework_simplejwt.tokens import RefreshToken, Token
 from rest_framework_simplejwt.views import (
     TokenBlacklistView,
     TokenObtainPairView,
@@ -46,9 +42,10 @@ from rest_framework_simplejwt.views import (
 from api.accounts.cookies import clear_auth_cookies, set_auth_cookies
 from api.accounts.throttling import SignInRateThrottle, TokenRefreshRateThrottle
 from api.accounts.tokens import (
-    RememberMeRefreshToken,
+    PasswordCheckedRefreshSerializer,
     remember_me_days,
     remembered_max_age,
+    session_token_for,
 )
 from api.models import User
 from api.sharing.gallery import gallery_indexable
@@ -62,6 +59,7 @@ from api.views import (
     dataviz,
     date_rules,
     days,
+    desktop_app,
     duplicates,
     email_config,
     error_reports,
@@ -75,10 +73,13 @@ from api.views import (
     library_shares,
     media,
     memories,
+    own_computer,
+    parallel_workers,
     password_reset,
     person_groups,
     person_sharing,
     photo_dates,
+    photo_drive,
     photo_edits,
     photo_locations,
     photo_metadata,
@@ -117,6 +118,8 @@ from librephotos.converters import (
 )
 from nextcloud import views as nextcloud_views
 
+admin.autodiscover()
+
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     remember_me = serializers.BooleanField(
@@ -128,27 +131,6 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         " Ignored when REMEMBER_ME_DAYS is 0.",
     )
 
-    @classmethod
-    def get_token(cls, user: AuthUser) -> Token:
-        return cls.with_user_claims(RefreshToken.for_user(user), user)
-
-    @staticmethod
-    def with_user_claims(token: RefreshToken, user: AuthUser) -> RefreshToken:
-        # The custom claims below are api.User fields; every caller passes one.
-        assert isinstance(user, User)
-        token["name"] = user.get_username()
-        token["is_admin"] = user.is_superuser
-        token["first_name"] = user.first_name
-        token["last_name"] = user.last_name
-        token["scan_directory"] = user.scan_directory
-        token["confidence"] = user.confidence
-        token["semantic_search_topk"] = user.semantic_search_topk
-        if site_config.NEXTCLOUD_ENABLED:
-            token["nextcloud_server_address"] = user.nextcloud_server_address
-            token["nextcloud_username"] = user.nextcloud_username
-
-        return token
-
     def validate(self, attrs: dict[str, Any]) -> dict[str, str]:
         # TokenObtainSerializer.validate checks the credentials and sets self.user
         # (or raises); the pair is built here, not in TokenObtainPairSerializer,
@@ -157,9 +139,9 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         super(TokenObtainPairSerializer, self).validate(attrs)
         user = self.user
         assert user is not None
-        remember = attrs.get("remember_me") and remember_me_days() > 0
-        token_class = RememberMeRefreshToken if remember else RefreshToken
-        refresh = self.with_user_claims(token_class.for_user(user), user)
+        assert isinstance(user, User)
+        remember = bool(attrs.get("remember_me")) and remember_me_days() > 0
+        refresh = session_token_for(user, remember)
         return {"refresh": str(refresh), "access": str(refresh.access_token)}
 
 
@@ -181,7 +163,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
 
 class CustomTokenRefreshView(TokenRefreshView):
-    serializer_class = TokenRefreshSerializer
+    serializer_class = PasswordCheckedRefreshSerializer
     throttle_classes = (TokenRefreshRateThrottle,)
 
     def get_permissions(self) -> list[BasePermission]:
@@ -550,6 +532,12 @@ urlpatterns = [
     re_path(r"^api/email-config/test/?$", email_config.EmailTestView.as_view()),
     re_path(r"^api/email-config/?$", email_config.EmailConfigView.as_view()),
     re_path(r"^api/firsttimesetup/?$", user.IsFirstTimeSetupView.as_view()),
+    path("api/firsttimesetup/step/", user.SetupStepView.as_view()),
+    path("api/own-computer/", own_computer.OwnComputerView.as_view()),
+    path("api/own-computer/open/", own_computer.OpenWindowView.as_view()),
+    path("api/own-computer/enter/", own_computer.EnterView.as_view()),
+    path("api/own-computer/asking/", own_computer.AskingView.as_view()),
+    path("api/own-computer/devices/", own_computer.OtherDevicesView.as_view()),
     re_path(r"^api/dirtree/?$", user.RootPathTreeView.as_view()),
     path("api/dirtree/folders/", user.CreateFolderView.as_view()),
     re_path(r"^api/labelfaces/?$", faces.SetFacePersonLabel.as_view()),
@@ -563,6 +551,7 @@ urlpatterns = [
     re_path(r"^api/photosedit/setdeleted/?$", photos.SetPhotosDeleted.as_view()),
     re_path(r"^api/photosedit/favorite/?$", photos.SetPhotosFavorite.as_view()),
     re_path(r"^api/photosedit/rating/?$", photos.SetPhotosRating.as_view()),
+    path("api/photosedit/restore-ratings/", photos.RestorePhotoRatings.as_view()),
     re_path(r"^api/photosedit/hide/?$", photos.SetPhotosHidden.as_view()),
     path("api/photosedit/archive/", photos.SetPhotosArchived.as_view()),
     re_path(r"^api/photosedit/makepublic/?$", photos.SetPhotosPublic.as_view()),
@@ -704,6 +693,10 @@ urlpatterns = [
         processing_status.ProcessingStatusView.as_view(),
     ),
     path(
+        "api/library/preparation/",
+        processing_status.LibraryPreparationView.as_view(),
+    ),
+    path(
         "api/library/processing-status/run/",
         processing_status.RunProcessingStageView.as_view(),
     ),
@@ -713,11 +706,19 @@ urlpatterns = [
     ),
     path("api/deduplicate-faces/", scan_triggers.DeduplicateFacesView.as_view()),
     path("api/check-file-contents/", scan_triggers.CheckFileContentsView.as_view()),
+    path("api/parallel-workers/", parallel_workers.ParallelWorkersView.as_view()),
+    path("api/desktop-app/", desktop_app.DesktopAppView.as_view()),
+    path("api/desktop-app/quit/", desktop_app.QuitDesktopAppView.as_view()),
+    path(
+        "api/desktop-app/start-with-computer/",
+        desktop_app.StartWithComputerView.as_view(),
+    ),
     path("api/updates/", updates.UpdateStatusView.as_view()),
     path("api/updates/skip/", updates.SkipReleaseView.as_view()),
     path("api/updates/snooze/", updates.SnoozeUpdateNoticeView.as_view()),
     path("api/updates/install/", updates.InstallUpdateView.as_view()),
     path("api/updates/restart/", updates.RestartToUpdateView.as_view()),
+    path("api/updates/move/", updates.MoveToInstalledView.as_view()),
     re_path(r"^api/autoalbumgen/?$", album_auto.AutoAlbumGenerateView.as_view()),
     re_path(
         r"^api/autoalbumtitlegen/?$", album_auto.RegenerateAutoAlbumTitles.as_view()
@@ -781,6 +782,10 @@ urlpatterns = [
     # A photo's non-destructive edit (apps/docs/docs/development/photo-editing.md)
     path("api/photos/<uuid:photo_id>/edit/", photo_edits.PhotoEditView.as_view()),
     path(
+        "api/photos/<uuid:photo_id>/show-in-folder/",
+        desktop_app.ShowInFolderView.as_view(),
+    ),
+    path(
         "api/photos/<uuid:photo_id>/edit/source/",
         photo_edits.PhotoEditSourceView.as_view(),
     ),
@@ -825,17 +830,21 @@ urlpatterns = [
     re_path(r"^api/predefinedrules/?$", user.PredefinedRulesView.as_view()),
     re_path(r"^api/defaultburstrules/?$", user.DefaultBurstRulesView.as_view()),
     re_path(r"^api/predefinedburstrules/?$", user.PredefinedBurstRulesView.as_view()),
+    path("api/user-setting-defaults/", user.UserSettingDefaultsView.as_view()),
     path("api/datetime-rules/options/", date_rules.DateRuleOptionsView.as_view()),
     path("api/datetime-rules/check/", date_rules.DateRuleCheckView.as_view()),
     path("api/datetime-rules/test/", date_rules.DateRulesTestView.as_view()),
     re_path(r"^api/stats/?$", dataviz.StatsView.as_view()),
+    path("api/camera-stats/", dataviz.CameraStatsView.as_view()),
     re_path(r"^api/storagestats/?$", server_info.StorageStatsView.as_view()),
+    path("api/photo-drive/", photo_drive.PhotoDriveView.as_view()),
     re_path(r"^api/imagetag/?$", server_info.ImageTagView.as_view()),
     re_path(r"^api/serverstats/?$", dataviz.ServerStatsView.as_view()),
     re_path(r"^api/serverlogs/view/?$", dataviz.ServerLogsViewerView.as_view()),
     re_path(r"^api/serverlogs/?$", dataviz.ServerLogsView.as_view()),
     re_path(r"^api/locclust/?$", dataviz.LocationClustersView.as_view()),
     re_path(r"^api/photomonthcounts/?$", dataviz.PhotoMonthCountsView.as_view()),
+    path("api/photo-day-counts/", dataviz.PhotoDayCountsView.as_view()),
     re_path(r"^api/wordcloud/?$", dataviz.SearchTermWordCloudView.as_view()),
     re_path(r"^api/auth/token/obtain/?$", CustomTokenObtainPairView.as_view()),
     re_path(r"^api/auth/token/refresh/?$", CustomTokenRefreshView.as_view()),
@@ -963,6 +972,11 @@ if getattr(settings, "SERVE_FRONTEND", False):
             r"^(?P<path>manifest\.json)$",
             static_serve,
             {"document_root": frontend_build_path},
+        ),
+        path(
+            "closed-page.js",
+            static_serve,
+            {"path": "closed-page.js", "document_root": frontend_build_path},
         ),
         re_path(
             r"^(?P<path>favicon\.ico)$",

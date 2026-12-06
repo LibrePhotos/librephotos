@@ -29,6 +29,7 @@ import { Route as ProtectedAlbumUserIdRouteImport } from "./routes/_protected/al
 import { Route as ProtectedAlbumUserIndexRouteImport } from "./routes/_protected/album/user.index";
 import { Route as ProtectedArchivedRouteImport } from "./routes/_protected/archived";
 import { Route as ProtectedDeletedRouteImport } from "./routes/_protected/deleted";
+import { Route as ProtectedDevicesRouteImport } from "./routes/_protected/devices";
 import { Route as ProtectedDocumentsRouteImport } from "./routes/_protected/documents";
 import { Route as ProtectedFacesRouteImport } from "./routes/_protected/faces";
 import { Route as ProtectedFavoritesRouteImport } from "./routes/_protected/favorites";
@@ -61,6 +62,7 @@ import { Route as ProtectedSharingWithmePeoplePersonIdRouteImport } from "./rout
 import { Route as ProtectedSharingWithmePlacesTitleRouteImport } from "./routes/_protected/sharing/withme.places.$title";
 import { Route as ProtectedSharingWithmeThingsTitleRouteImport } from "./routes/_protected/sharing/withme.things.$title";
 import { Route as ProtectedStacksRouteImport } from "./routes/_protected/stacks";
+import { Route as ProtectedStatisticsCamerasRouteImport } from "./routes/_protected/statistics/cameras";
 import { Route as ProtectedStatisticsFaceclustersRouteImport } from "./routes/_protected/statistics/faceclusters";
 import { Route as ProtectedStatisticsIndexRouteImport } from "./routes/_protected/statistics/index";
 import { Route as ProtectedStatisticsPlacetreeRouteImport } from "./routes/_protected/statistics/placetree";
@@ -71,6 +73,7 @@ import { Route as ProtectedVideosRouteImport } from "./routes/_protected/videos"
 import { Route as LoginRouteImport } from "./routes/login";
 import { Route as PasswordResetConfirmUidTokenRouteImport } from "./routes/password-reset.confirm.$uid.$token";
 import { Route as PasswordResetIndexRouteImport } from "./routes/password-reset.index";
+import { Route as PasswordResetProgramRouteImport } from "./routes/password-reset.program";
 import { Route as PublicUsersRouteImport } from "./routes/public/$users";
 import { Route as PublicIndexRouteImport } from "./routes/public/index";
 import { Route as PublicPSlugRouteImport } from "./routes/public/p.$slug";
@@ -115,6 +118,11 @@ const ProtectedArchivedRoute = ProtectedArchivedRouteImport.update({
 const ProtectedDeletedRoute = ProtectedDeletedRouteImport.update({
   id: "/deleted",
   path: "/deleted",
+  getParentRoute: () => ProtectedRouteRoute,
+} as any);
+const ProtectedDevicesRoute = ProtectedDevicesRouteImport.update({
+  id: "/devices",
+  path: "/devices",
   getParentRoute: () => ProtectedRouteRoute,
 } as any);
 const ProtectedDocumentsRoute = ProtectedDocumentsRouteImport.update({
@@ -202,6 +210,11 @@ const PasswordResetIndexRoute = PasswordResetIndexRouteImport.update({
   path: "/password-reset/",
   getParentRoute: () => rootRouteImport,
 } as any);
+const PasswordResetProgramRoute = PasswordResetProgramRouteImport.update({
+  id: "/password-reset/program",
+  path: "/password-reset/program",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const PublicIndexRoute = PublicIndexRouteImport.update({
   id: "/",
   path: "/",
@@ -275,6 +288,11 @@ const ProtectedSharingPublicRoute = ProtectedSharingPublicRouteImport.update({
 const ProtectedStatisticsIndexRoute = ProtectedStatisticsIndexRouteImport.update({
   id: "/statistics/",
   path: "/statistics/",
+  getParentRoute: () => ProtectedRouteRoute,
+} as any);
+const ProtectedStatisticsCamerasRoute = ProtectedStatisticsCamerasRouteImport.update({
+  id: "/statistics/cameras",
+  path: "/statistics/cameras",
   getParentRoute: () => ProtectedRouteRoute,
 } as any);
 const ProtectedStatisticsFaceclustersRoute = ProtectedStatisticsFaceclustersRouteImport.update({
@@ -436,6 +454,7 @@ export interface FileRoutesByFullPath {
   "/admin": typeof ProtectedAdminRouteWithChildren;
   "/archived": typeof ProtectedArchivedRoute;
   "/deleted": typeof ProtectedDeletedRoute;
+  "/devices": typeof ProtectedDevicesRoute;
   "/documents": typeof ProtectedDocumentsRoute;
   "/faces": typeof ProtectedFacesRoute;
   "/favorites": typeof ProtectedFavoritesRoute;
@@ -452,6 +471,7 @@ export interface FileRoutesByFullPath {
   "/settings": typeof ProtectedSettingsRoute;
   "/stacks": typeof ProtectedStacksRoute;
   "/videos": typeof ProtectedVideosRoute;
+  "/password-reset/program": typeof PasswordResetProgramRoute;
   "/public/$users": typeof PublicUsersRoute;
   "/password-reset/": typeof PasswordResetIndexRoute;
   "/public/": typeof PublicIndexRoute;
@@ -462,6 +482,7 @@ export interface FileRoutesByFullPath {
   "/search/$query": typeof ProtectedSearchQueryRoute;
   "/sharing/links": typeof ProtectedSharingLinksRoute;
   "/sharing/public": typeof ProtectedSharingPublicRoute;
+  "/statistics/cameras": typeof ProtectedStatisticsCamerasRoute;
   "/statistics/faceclusters": typeof ProtectedStatisticsFaceclustersRoute;
   "/statistics/placetree": typeof ProtectedStatisticsPlacetreeRoute;
   "/statistics/socialgraph": typeof ProtectedStatisticsSocialgraphRoute;
@@ -504,6 +525,7 @@ export interface FileRoutesByTo {
   "/signup": typeof SignupRoute;
   "/archived": typeof ProtectedArchivedRoute;
   "/deleted": typeof ProtectedDeletedRoute;
+  "/devices": typeof ProtectedDevicesRoute;
   "/documents": typeof ProtectedDocumentsRoute;
   "/faces": typeof ProtectedFacesRoute;
   "/favorites": typeof ProtectedFavoritesRoute;
@@ -520,6 +542,7 @@ export interface FileRoutesByTo {
   "/settings": typeof ProtectedSettingsRoute;
   "/stacks": typeof ProtectedStacksRoute;
   "/videos": typeof ProtectedVideosRoute;
+  "/password-reset/program": typeof PasswordResetProgramRoute;
   "/public/$users": typeof PublicUsersRoute;
   "/": typeof ProtectedIndexRoute;
   "/password-reset": typeof PasswordResetIndexRoute;
@@ -531,6 +554,7 @@ export interface FileRoutesByTo {
   "/search/$query": typeof ProtectedSearchQueryRoute;
   "/sharing/links": typeof ProtectedSharingLinksRoute;
   "/sharing/public": typeof ProtectedSharingPublicRoute;
+  "/statistics/cameras": typeof ProtectedStatisticsCamerasRoute;
   "/statistics/faceclusters": typeof ProtectedStatisticsFaceclustersRoute;
   "/statistics/placetree": typeof ProtectedStatisticsPlacetreeRoute;
   "/statistics/socialgraph": typeof ProtectedStatisticsSocialgraphRoute;
@@ -577,6 +601,7 @@ export interface FileRoutesById {
   "/_protected/admin": typeof ProtectedAdminRouteWithChildren;
   "/_protected/archived": typeof ProtectedArchivedRoute;
   "/_protected/deleted": typeof ProtectedDeletedRoute;
+  "/_protected/devices": typeof ProtectedDevicesRoute;
   "/_protected/documents": typeof ProtectedDocumentsRoute;
   "/_protected/faces": typeof ProtectedFacesRoute;
   "/_protected/favorites": typeof ProtectedFavoritesRoute;
@@ -593,6 +618,7 @@ export interface FileRoutesById {
   "/_protected/settings": typeof ProtectedSettingsRoute;
   "/_protected/stacks": typeof ProtectedStacksRoute;
   "/_protected/videos": typeof ProtectedVideosRoute;
+  "/password-reset/program": typeof PasswordResetProgramRoute;
   "/public/$users": typeof PublicUsersRoute;
   "/_protected/": typeof ProtectedIndexRoute;
   "/password-reset/": typeof PasswordResetIndexRoute;
@@ -604,6 +630,7 @@ export interface FileRoutesById {
   "/_protected/search/$query": typeof ProtectedSearchQueryRoute;
   "/_protected/sharing/links": typeof ProtectedSharingLinksRoute;
   "/_protected/sharing/public": typeof ProtectedSharingPublicRoute;
+  "/_protected/statistics/cameras": typeof ProtectedStatisticsCamerasRoute;
   "/_protected/statistics/faceclusters": typeof ProtectedStatisticsFaceclustersRoute;
   "/_protected/statistics/placetree": typeof ProtectedStatisticsPlacetreeRoute;
   "/_protected/statistics/socialgraph": typeof ProtectedStatisticsSocialgraphRoute;
@@ -651,6 +678,7 @@ export interface FileRouteTypes {
     | "/admin"
     | "/archived"
     | "/deleted"
+    | "/devices"
     | "/documents"
     | "/faces"
     | "/favorites"
@@ -667,6 +695,7 @@ export interface FileRouteTypes {
     | "/settings"
     | "/stacks"
     | "/videos"
+    | "/password-reset/program"
     | "/public/$users"
     | "/password-reset/"
     | "/public/"
@@ -677,6 +706,7 @@ export interface FileRouteTypes {
     | "/search/$query"
     | "/sharing/links"
     | "/sharing/public"
+    | "/statistics/cameras"
     | "/statistics/faceclusters"
     | "/statistics/placetree"
     | "/statistics/socialgraph"
@@ -719,6 +749,7 @@ export interface FileRouteTypes {
     | "/signup"
     | "/archived"
     | "/deleted"
+    | "/devices"
     | "/documents"
     | "/faces"
     | "/favorites"
@@ -735,6 +766,7 @@ export interface FileRouteTypes {
     | "/settings"
     | "/stacks"
     | "/videos"
+    | "/password-reset/program"
     | "/public/$users"
     | "/"
     | "/password-reset"
@@ -746,6 +778,7 @@ export interface FileRouteTypes {
     | "/search/$query"
     | "/sharing/links"
     | "/sharing/public"
+    | "/statistics/cameras"
     | "/statistics/faceclusters"
     | "/statistics/placetree"
     | "/statistics/socialgraph"
@@ -791,6 +824,7 @@ export interface FileRouteTypes {
     | "/_protected/admin"
     | "/_protected/archived"
     | "/_protected/deleted"
+    | "/_protected/devices"
     | "/_protected/documents"
     | "/_protected/faces"
     | "/_protected/favorites"
@@ -807,6 +841,7 @@ export interface FileRouteTypes {
     | "/_protected/settings"
     | "/_protected/stacks"
     | "/_protected/videos"
+    | "/password-reset/program"
     | "/public/$users"
     | "/_protected/"
     | "/password-reset/"
@@ -818,6 +853,7 @@ export interface FileRouteTypes {
     | "/_protected/search/$query"
     | "/_protected/sharing/links"
     | "/_protected/sharing/public"
+    | "/_protected/statistics/cameras"
     | "/_protected/statistics/faceclusters"
     | "/_protected/statistics/placetree"
     | "/_protected/statistics/socialgraph"
@@ -861,6 +897,7 @@ export interface RootRouteChildren {
   PublicRouteRoute: typeof PublicRouteRouteWithChildren;
   LoginRoute: typeof LoginRoute;
   SignupRoute: typeof SignupRoute;
+  PasswordResetProgramRoute: typeof PasswordResetProgramRoute;
   PasswordResetIndexRoute: typeof PasswordResetIndexRoute;
   PasswordResetConfirmUidTokenRoute: typeof PasswordResetConfirmUidTokenRoute;
 }
@@ -921,6 +958,13 @@ declare module "@tanstack/react-router" {
       path: "/deleted";
       fullPath: "/deleted";
       preLoaderRoute: typeof ProtectedDeletedRouteImport;
+      parentRoute: typeof ProtectedRouteRoute;
+    };
+    "/_protected/devices": {
+      id: "/_protected/devices";
+      path: "/devices";
+      fullPath: "/devices";
+      preLoaderRoute: typeof ProtectedDevicesRouteImport;
       parentRoute: typeof ProtectedRouteRoute;
     };
     "/_protected/documents": {
@@ -1042,6 +1086,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PasswordResetIndexRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/password-reset/program": {
+      id: "/password-reset/program";
+      path: "/password-reset/program";
+      fullPath: "/password-reset/program";
+      preLoaderRoute: typeof PasswordResetProgramRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/public/": {
       id: "/public/";
       path: "/";
@@ -1145,6 +1196,13 @@ declare module "@tanstack/react-router" {
       path: "/statistics";
       fullPath: "/statistics/";
       preLoaderRoute: typeof ProtectedStatisticsIndexRouteImport;
+      parentRoute: typeof ProtectedRouteRoute;
+    };
+    "/_protected/statistics/cameras": {
+      id: "/_protected/statistics/cameras";
+      path: "/statistics/cameras";
+      fullPath: "/statistics/cameras";
+      preLoaderRoute: typeof ProtectedStatisticsCamerasRouteImport;
       parentRoute: typeof ProtectedRouteRoute;
     };
     "/_protected/statistics/faceclusters": {
@@ -1378,6 +1436,7 @@ interface ProtectedRouteRouteChildren {
   ProtectedAdminRoute: typeof ProtectedAdminRouteWithChildren;
   ProtectedArchivedRoute: typeof ProtectedArchivedRoute;
   ProtectedDeletedRoute: typeof ProtectedDeletedRoute;
+  ProtectedDevicesRoute: typeof ProtectedDevicesRoute;
   ProtectedDocumentsRoute: typeof ProtectedDocumentsRoute;
   ProtectedFacesRoute: typeof ProtectedFacesRoute;
   ProtectedFavoritesRoute: typeof ProtectedFavoritesRoute;
@@ -1401,6 +1460,7 @@ interface ProtectedRouteRouteChildren {
   ProtectedSearchQueryRoute: typeof ProtectedSearchQueryRoute;
   ProtectedSharingLinksRoute: typeof ProtectedSharingLinksRoute;
   ProtectedSharingPublicRoute: typeof ProtectedSharingPublicRoute;
+  ProtectedStatisticsCamerasRoute: typeof ProtectedStatisticsCamerasRoute;
   ProtectedStatisticsFaceclustersRoute: typeof ProtectedStatisticsFaceclustersRoute;
   ProtectedStatisticsPlacetreeRoute: typeof ProtectedStatisticsPlacetreeRoute;
   ProtectedStatisticsSocialgraphRoute: typeof ProtectedStatisticsSocialgraphRoute;
@@ -1438,6 +1498,7 @@ const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
   ProtectedAdminRoute: ProtectedAdminRouteWithChildren,
   ProtectedArchivedRoute: ProtectedArchivedRoute,
   ProtectedDeletedRoute: ProtectedDeletedRoute,
+  ProtectedDevicesRoute: ProtectedDevicesRoute,
   ProtectedDocumentsRoute: ProtectedDocumentsRoute,
   ProtectedFacesRoute: ProtectedFacesRoute,
   ProtectedFavoritesRoute: ProtectedFavoritesRoute,
@@ -1461,6 +1522,7 @@ const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
   ProtectedSearchQueryRoute: ProtectedSearchQueryRoute,
   ProtectedSharingLinksRoute: ProtectedSharingLinksRoute,
   ProtectedSharingPublicRoute: ProtectedSharingPublicRoute,
+  ProtectedStatisticsCamerasRoute: ProtectedStatisticsCamerasRoute,
   ProtectedStatisticsFaceclustersRoute: ProtectedStatisticsFaceclustersRoute,
   ProtectedStatisticsPlacetreeRoute: ProtectedStatisticsPlacetreeRoute,
   ProtectedStatisticsSocialgraphRoute: ProtectedStatisticsSocialgraphRoute,
@@ -1517,6 +1579,7 @@ const rootRouteChildren: RootRouteChildren = {
   PublicRouteRoute: PublicRouteRouteWithChildren,
   LoginRoute: LoginRoute,
   SignupRoute: SignupRoute,
+  PasswordResetProgramRoute: PasswordResetProgramRoute,
   PasswordResetIndexRoute: PasswordResetIndexRoute,
   PasswordResetConfirmUidTokenRoute: PasswordResetConfirmUidTokenRoute,
 };

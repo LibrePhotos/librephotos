@@ -43,7 +43,8 @@ import logging
 import uuid
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
+from enum import Enum
 from typing import NamedTuple
 
 from django.db import transaction
@@ -53,7 +54,13 @@ from django.utils.dateparse import parse_datetime
 
 from api.geocode import GEOCODE_VERSION
 from api.geocode.geocode import reverse_geocode
-from api.geocode.photo_location import clear_location, usable_coordinates
+from api.geocode.photo_location import (
+    LOCATION_COLUMNS,
+    clear_location,
+    usable_coordinates,
+)
+from api.metadata.datetime_rules import CaptureTime
+from api.metadata.file_claim import claim_file, file_write_lease, release_file
 from api.metadata.jobs import (
     queue_field_write,
     queue_keyword_write,
@@ -61,7 +68,13 @@ from api.metadata.jobs import (
 )
 from api.metadata.photo_datetime import extract_date_time
 from api.metadata.photo_reader import read_file_values
-from api.metadata.photo_writer import write_photo_metadata_on_commit
+from api.metadata.photo_writer import write_photo_metadata_on_commit, write_target
+from api.metadata.rating_claim import (
+    forget_unwritten_file_ratings,
+    rating_edits_of,
+    rating_written_unless_claimed,
+    save_restored_rating,
+)
 from api.metadata.reader import get_metadata, sidecar_files_for_photo
 from api.metadata.rights import (
     RIGHTS_FIELDS,
@@ -78,6 +91,7 @@ from api.models.photo import LocationSource, Photo, photo_town
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_metadata import (
     IMPORTED_DESCRIPTION_KEY,
+    INTEGER_COLUMN,
     REVERT_ALL,
     MetadataEdit,
     PhotoMetadata,
@@ -88,6 +102,7 @@ from api.models.photo_metadata import (
 )
 from api.models.photo_search import PhotoSearch, place_label
 from api.models.tag import Tag, sync_tags_from_keywords, tag_names
+from api.models.time_zones import localize, time_zone
 from api.models.user import User
 from api.places.membership import refresh_photo_places
 
@@ -105,19 +120,6 @@ TEXT_FIELDS = ("title", "copyright", "creator", "license")
 #: The write of a photo's rights (copyright, creator and license, #425) to its
 #: file: one ``FIELD_WRITERS`` entry for the three.
 RIGHTS = "rights"
-# The Photo columns a location edit writes. Not a whole-row save: a job may
-# have written other columns since the row was loaded (geolocate_photo).
-LOCATION_COLUMNS = [
-    "exif_gps_lat",
-    "exif_gps_lon",
-    "location_source",
-    "geolocation_json",
-    # Photo.town goes with geolocation_json (the bulk_update below skips save).
-    "town",
-    "geocoded_lat",
-    "geocoded_lon",
-    "last_modified",
-]
 
 #: Fields whose MetadataEdit rows the revert endpoint can apply.
 REVERTIBLE_FIELDS = frozenset(
@@ -199,6 +201,14 @@ class CaptureTimesResult(NamedTuple):
 
     changed: int
     skipped_without_date: int
+    skipped_other_zone: int
+
+
+class Skip(Enum):
+    OTHER_ZONE = "other_zone"
+
+
+ComputeCaptureTime = Callable[[Photo], CaptureTime | Skip | None]
 
 
 #: Photos per transaction in ``set_capture_times``: a select-all over a whole
@@ -208,7 +218,7 @@ CAPTURE_TIME_BATCH_SIZE = 200
 
 def set_capture_times(
     photos: QuerySet[Photo],
-    compute_new: Callable[[Photo], datetime | None],
+    compute_new: ComputeCaptureTime,
     user: User,
 ) -> CaptureTimesResult:
     """Give each of ``photos`` the capture time ``compute_new`` returns (#2278).
@@ -222,7 +232,7 @@ def set_capture_times(
     to its file or sidecar when the owner syncs metadata to disk.
     """
     photo_ids = list(photos.order_by().values_list("id", flat=True).distinct())
-    count = skipped = 0
+    count = skipped = other_zone = 0
     to_write: list[uuid.UUID] = []
     try:
         for start in range(0, len(photo_ids), CAPTURE_TIME_BATCH_SIZE):
@@ -231,57 +241,103 @@ def set_capture_times(
                 result = _set_capture_time_batch(batch, compute_new, user)
             count += result.changed
             skipped += result.skipped_without_date
+            other_zone += result.skipped_other_zone
             to_write += result.written
     finally:
         # The batches committed before a failure are written all the same.
         queue_field_write(user, to_write, DATE_TAKEN)
-    return CaptureTimesResult(changed=count, skipped_without_date=skipped)
+    return CaptureTimesResult(
+        changed=count, skipped_without_date=skipped, skipped_other_zone=other_zone
+    )
 
 
-def shifted_by(delta: timedelta) -> Callable[[Photo], datetime | None]:
+def shifted_by(delta: timedelta) -> Callable[[Photo], CaptureTime | None]:
     """``compute_new`` of a shift: each photo's date ``delta`` later (earlier
     when negative), so the photos keep their order and spacing. None for a
     photo without a date: there is nothing to shift."""
 
-    def compute(photo: Photo) -> datetime | None:
+    def compute(photo: Photo) -> CaptureTime | None:
         if photo.exif_timestamp is None:
             return None
-        return photo.exif_timestamp + delta
+        return CaptureTime(photo.exif_timestamp + delta)
 
     return compute
 
 
-def set_to(value: datetime) -> Callable[[Photo], datetime | None]:
+def set_to(value: datetime) -> Callable[[Photo], CaptureTime | None]:
     """``compute_new`` that gives every photo ``value``."""
-    return lambda photo: value
+    return lambda photo: CaptureTime(value)
+
+
+def _read_in_zone(
+    wall_clock: datetime, known_offset: int | None, zone: tzinfo
+) -> datetime | None:
+    if known_offset is None:
+        return localize(wall_clock, zone)
+    for fold in (0, 1):
+        candidate = wall_clock.replace(tzinfo=zone, fold=fold)
+        if candidate.utcoffset() == timedelta(minutes=known_offset):
+            return candidate
+    return None
+
+
+def converted_time_zone(from_zone: str, to_zone: str) -> ComputeCaptureTime:
+    source = time_zone(from_zone)
+    target = time_zone(to_zone)
+
+    def compute(photo: Photo) -> CaptureTime | Skip | None:
+        if photo.exif_timestamp is None:
+            return None
+        taken = _read_in_zone(
+            photo.exif_timestamp.replace(tzinfo=None),
+            photo.exif_timestamp_offset,
+            source,
+        )
+        if taken is None:
+            return Skip.OTHER_ZONE
+        converted = taken.astimezone(target)
+        offset = converted.utcoffset()
+        return CaptureTime(
+            converted.replace(tzinfo=UTC),
+            int(offset.total_seconds()) // 60 if offset is not None else None,
+        )
+
+    return compute
 
 
 class _BatchResult(NamedTuple):
     changed: int
     skipped_without_date: int
+    skipped_other_zone: int
     written: list[uuid.UUID]
 
 
 def _set_capture_time_batch(
     photo_ids: list[uuid.UUID],
-    compute_new: Callable[[Photo], datetime | None],
+    compute_new: ComputeCaptureTime,
     user: User,
 ) -> _BatchResult:
     """``set_capture_times`` for one batch, inside its transaction."""
     changes: list[Change] = []
     written: list[uuid.UUID] = []
-    count = skipped = 0
+    count = skipped = other_zone = 0
     for photo in Photo.objects.filter(id__in=photo_ids).select_related("owner"):
-        value = compute_new(photo)
-        if value is None:
+        found = compute_new(photo)
+        if found is None:
             skipped += 1
+            continue
+        if found is Skip.OTHER_ZONE:
+            other_zone += 1
             continue
         count += 1
         old = photo.exif_timestamp
-        if photo.timestamp != value:
+        if (
+            photo.timestamp != found.local_time
+            or photo.exif_timestamp_offset != found.utc_offset
+        ):
             written.append(photo.id)
-        photo.timestamp = value
-        photo.exif_timestamp_offset = None
+        photo.timestamp = found.local_time
+        photo.exif_timestamp_offset = found.utc_offset
         extract_date_time(photo, commit=False)
         photo.save(
             update_fields=[
@@ -295,7 +351,7 @@ def _set_capture_time_batch(
         if photo.exif_timestamp != old:
             changes.append(Change(photo.id, old, photo.exif_timestamp))
     _record(user, DATE_TAKEN, changes)
-    return _BatchResult(count, skipped, written)
+    return _BatchResult(count, skipped, other_zone, written)
 
 
 # -------------------------------------------------------------------- location
@@ -427,7 +483,6 @@ def _move_photos(
     updated for all photos at once.
     """
     _leave_album_places(photos)
-    now = timezone.now()
     for photo in photos:
         photo.exif_gps_lat, photo.exif_gps_lon = position
         photo.location_source = source
@@ -435,7 +490,6 @@ def _move_photos(
         photo.geolocation_json = dict(place) if place else {}
         photo.town = photo_town(photo.geolocation_json)
         photo.geocoded_lat, photo.geocoded_lon = position if place else (None, None)
-        photo.last_modified = now
     Photo.objects.bulk_update(photos, LOCATION_COLUMNS, batch_size=500)
     # Into the user's place at the new position (#1365), whatever the geocoder said
     refresh_photo_places(photos)
@@ -511,20 +565,67 @@ def set_rating(photos: QuerySet[Photo], value: int, user: User) -> int:
     ids and old ratings are read first: a caller's filter on the old rating
     no longer matches afterwards.
     """
+    photo_ids = _store_rating(photos, value, user)
+    if photo_ids:
+        queue_rating_write(user, photo_ids)
+    return len(photo_ids)
+
+
+def restore_ratings(
+    photos: QuerySet[Photo],
+    ratings: Mapping[uuid.UUID, int],
+    user: User,
+    *,
+    rated_as: int,
+) -> set[uuid.UUID]:
+    with transaction.atomic():
+        still_rated = (
+            photos.filter(pk__in=ratings, rating=rated_as)
+            .order_by("pk")
+            .select_for_update(no_key=True)
+        )
+        ids_by_rating: dict[int, list[uuid.UUID]] = {}
+        for photo_id in still_rated.values_list("pk", flat=True):
+            ids_by_rating.setdefault(ratings[photo_id], []).append(photo_id)
+        restored = [
+            photo_id
+            for rating, photo_ids in ids_by_rating.items()
+            for photo_id in _store_rating(
+                Photo.objects.filter(pk__in=photo_ids), rating, user
+            )
+        ]
+    queue_rating_write(user, restored)
+    return set(restored)
+
+
+def _store_rating(photos: QuerySet[Photo], value: int, user: User) -> list[uuid.UUID]:
     before = list(photos.values_list("id", "rating"))
     if not before:
-        return 0
+        return []
     photo_ids = [photo_id for photo_id, _ in before]
-    count = Photo.objects.filter(id__in=photo_ids).update(
-        rating=value, last_modified=timezone.now()
+    next_edit = F("rating_edits") + 1
+    writes_back = write_target(user) is not None
+    written = (
+        {}
+        if writes_back
+        else {"rating_edits_written": rating_written_unless_claimed(next_edit)}
     )
+    with transaction.atomic():
+        if not writes_back:
+            forget_unwritten_file_ratings(photo_ids)
+        Photo.objects.filter(id__in=photo_ids).update(
+            rating=value,
+            rating_edits=next_edit,
+            rating_write_failures=0,
+            last_modified=timezone.now(),
+            **written,
+        )
     _record(
         user,
         RATING,
         [Change(photo_id, old, value) for photo_id, old in before if old != value],
     )
-    queue_rating_write(user, photo_ids)
-    return count
+    return photo_ids
 
 
 # --------------------------------------------------------------------- caption
@@ -546,8 +647,7 @@ def set_caption(photo: Photo, text: str, user: User) -> str:
 def _apply_caption(photo: Photo, text: str, user: User) -> tuple[str, bool]:
     """``set_caption`` without the write-back; the caption and whether it changed."""
     caption_instance, _ = PhotoCaption.objects.get_or_create(photo=photo)
-    old = (caption_instance.captions_json or {}).get("user_caption") or ""
-    stored = caption_instance.apply_user_caption(text)
+    stored, old = caption_instance.replace_user_caption(text)
     if stored == old:
         return stored, False
     _record(user, CAPTION, [Change(photo.id, old, stored)])
@@ -910,9 +1010,9 @@ def _as_rating(value: object) -> int:
     if value is None:
         return 0
     if isinstance(value, int) and not isinstance(value, bool):
-        if 0 <= value <= MAX_RATING:
+        if value in INTEGER_COLUMN:
             return value
-    raise InvalidEditValueError("not a rating from 0 to 5")
+    raise InvalidEditValueError("not a rating")
 
 
 def _as_text(value: object) -> str | None:
@@ -933,6 +1033,23 @@ def _as_keywords(value: object) -> list[str] | None:
 
 
 def revert_all(photo: Photo, user: User) -> PhotoMetadata:
+    claim = uuid.uuid4()
+    holds = claim_file(photo, claim, file_write_lease(photo, use_sidecar=False))
+    try:
+        metadata, ended = _revert_all(
+            photo, user, claim if holds else None, rating_edits_of(photo)
+        )
+    finally:
+        if holds:
+            release_file(photo, claim)
+    if not ended:
+        queue_rating_write(user, [photo.id])
+    return metadata
+
+
+def _revert_all(
+    photo: Photo, user: User, claim: uuid.UUID | None, rating_edits: int
+) -> tuple[PhotoMetadata, bool]:
     """Restore every user-editable field from the file ("restore from file").
 
     Re-reads the file (and its sidecar, which is where LibrePhotos writes in
@@ -959,16 +1076,18 @@ def revert_all(photo: Photo, user: User) -> PhotoMetadata:
         if (previous := PhotoMetadata.objects.filter(photo=photo).first())
         else ()
     )
+    rating = photo.rating
     # Also stores the file's keywords (``merged_keywords_of``).
     metadata = PhotoMetadata.apply_file_values(photo, values, commit=False)
     assert metadata is not None
 
-    # The file's rating, also as the one last read (#2771), or 0 without one.
-    metadata.file_rating = file_rating_of(values)
-    photo.rating = metadata.file_rating or 0
+    photo.rating = rating
     photo.timestamp = None
     extract_date_time(photo, commit=False)
     photo.save()
+    ended = save_restored_rating(photo, file_rating_of(values), rating_edits, claim)
+    photo.refresh_from_db(fields=["rating"])
+    metadata.refresh_from_db(fields=["file_rating"])
 
     file_text = text_fields_of(values)
     for field in TEXT_FIELDS:
@@ -981,16 +1100,13 @@ def revert_all(photo: Photo, user: User) -> PhotoMetadata:
 
     description = description_of(values)
     caption_instance, _ = PhotoCaption.objects.get_or_create(photo=photo)
-    captions = dict(caption_instance.captions_json or {})
-    captions.pop(IMPORTED_DESCRIPTION_KEY, None)
-    if description:
-        captions[IMPORTED_DESCRIPTION_KEY] = description
-    caption_instance.captions_json = captions
     # Reindexes search with the restored keywords and caption.
-    caption_instance.apply_user_caption(description or "")
+    caption_instance.apply_user_caption(
+        description or "", also={IMPORTED_DESCRIPTION_KEY: description or None}
+    )
 
     Photo.objects.filter(id=photo.id).update(last_modified=timezone.now())
-    return metadata
+    return metadata, ended
 
 
 def _takeout_position(photo: Photo) -> tuple[float, float] | None:

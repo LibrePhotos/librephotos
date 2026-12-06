@@ -64,6 +64,7 @@ from api.tests.utils import (
     create_test_person,
     create_test_tag,
     create_test_user,
+    queued_pieces,
 )
 
 SIDECAR = User.SaveMetadata.SIDECAR_FILE
@@ -85,7 +86,7 @@ def run_now(func, *args):
 def run_write_metadata_job(user, types):
     """The "Write metadata to files" job (#2287), its batches run at once."""
     job = create_test_job(user, LongRunningJob.JOB_WRITE_METADATA)
-    with patch("api.metadata.library_write.enqueue_task", side_effect=run_now):
+    with queued_pieces(run_now):
         write_library_metadata(user, types, job_id=job.job_id)
     job.refresh_from_db()
     return job
@@ -119,6 +120,63 @@ class RatingRoundTripTest(RealExifToolTestCase):
                 with self.subTest(extension=extension, mode=mode):
                     self.exiftool.writes.clear()
                     self._round_trip(self.make_image(extension, f"r-{mode}"), mode)
+
+    def test_undoing_a_favorite_writes_a_rejected_rating_back(self):
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                path = self.make_image(name=f"rejected-{mode}")
+                self.tag(path, "-XMP-xmp:Rating=-1")
+                photo = self._rated_photo(path, mode, rating=-1)
+                client = APIClient()
+                client.force_authenticate(user=photo.owner)
+                with patch("api.metadata.jobs.enqueue_task", side_effect=run_now):
+                    changed = client.post(
+                        "/api/photosedit/favorite/",
+                        {"image_hashes": [photo.image_hash], "favorite": True},
+                        format="json",
+                    ).json()
+                    favorite = self._read_rating(path)
+                    client.post(
+                        "/api/photosedit/restore-ratings/",
+                        {
+                            "ratings": changed["previous_ratings"],
+                            "rated_as": changed["new_rating"],
+                        },
+                        format="json",
+                    )
+
+                self.assertEqual(
+                    (photo.owner.favorite_min_rating, -1),
+                    (favorite, self._read_rating(path)),
+                )
+                photo.refresh_from_db()
+                self.assertEqual(-1, photo.rating)
+
+    def test_reverting_a_rating_edit_writes_a_foreign_rating_back(self):
+        for stored in (-1, 99):
+            for mode in MODES:
+                with self.subTest(stored=stored, mode=mode):
+                    path = self.make_image(name=f"revert-{stored}-{mode}")
+                    self.tag(path, f"-XMP-xmp:Rating={stored}")
+                    photo = self._rated_photo(path, mode, rating=stored)
+                    client = APIClient()
+                    client.force_authenticate(user=photo.owner)
+                    with patch("api.metadata.jobs.enqueue_task", side_effect=run_now):
+                        client.patch(
+                            f"/api/photos/{photo.pk}/metadata/",
+                            {"rating": 3},
+                            format="json",
+                        )
+                        rated = self._read_rating(path)
+                        edit = photo.metadata_edits.filter(field_name="rating").first()
+                        response = client.post(
+                            f"/api/photos/{photo.pk}/metadata/revert/{edit.id}/"
+                        )
+
+                    self.assertEqual(200, response.status_code, response.content)
+                    self.assertEqual((3, stored), (rated, self._read_rating(path)))
+                    photo.refresh_from_db()
+                    self.assertEqual(stored, photo.rating)
 
     def test_video(self):
         for mode in MODES:
@@ -331,6 +389,59 @@ class DateRoundTripTest(RealExifToolTestCase):
         with self.assertUntouched(path):
             self._edit_date(path, OFF)
 
+    def _convert_home_time(self, path, mode):
+        self.tag(
+            path,
+            "-EXIF:DateTimeOriginal=2025:10:09 08:14:02",
+            "-EXIF:OffsetTimeOriginal=-04:00",
+        )
+        user = create_test_user(save_metadata_to_disk=mode)
+        photo = self.photo_for(path, user)
+        extract_date_time(photo)
+        self.assertEqual(-4 * 60, photo.exif_timestamp_offset)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        with (
+            patch("api.metadata.jobs.enqueue_task", side_effect=run_now),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = client.post(
+                "/api/photosedit/datetime/",
+                {
+                    "image_hashes": [photo.image_hash],
+                    "mode": "convert_timezone",
+                    "from_timezone": "America/New_York",
+                    "to_timezone": "Asia/Tokyo",
+                },
+                format="json",
+            )
+        self.assertEqual(200, response.status_code, response.content)
+        return photo
+
+    def test_a_converted_date_reads_back_with_the_new_offset(self):
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                self.exiftool.writes.clear()
+                path = self.make_image(".jpg", f"convert-{mode}")
+                photo = self._convert_home_time(path, mode)
+
+                fresh = Photo.objects.get(pk=photo.pk)
+                fresh.timestamp = None
+                extract_date_time(fresh, commit=False)
+
+                self.assertWritesLanded(expected=1)
+                self.assertEqual(
+                    datetime.datetime(2025, 10, 9, 21, 14, 2, tzinfo=datetime.UTC),
+                    fresh.exif_timestamp,
+                )
+                self.assertEqual(9 * 60, fresh.exif_timestamp_offset)
+                self.assertEqual(
+                    "-04:00",
+                    self.read_tags(path, Tags.OFFSET_TIME_ORIGINAL)[
+                        Tags.OFFSET_TIME_ORIGINAL
+                    ],
+                )
+
 
 CAPTION = "Golden Gate at dusk & fog\n\nSecond paragraph"
 
@@ -527,10 +638,9 @@ class CaptionRoundTripTest(RealExifToolTestCase):
 
     def test_a_bulk_caption_is_one_job(self):
         user = create_test_user(save_metadata_to_disk=SIDECAR)
-        photos = [
-            self.photo_for(self.make_image(".jpg", f"bulk-{index}"), user)
-            for index in range(2)
-        ]
+        paths = [self.make_image(".jpg", f"bulk-{index}") for index in range(2)]
+        self.tag(paths[1], "-Software=second")
+        photos = [self.photo_for(path, user) for path in paths]
         client = APIClient()
         client.force_authenticate(user=user)
 
@@ -2051,7 +2161,7 @@ class RotationRoundTripTest(RealExifToolTestCase):
         user = create_test_user(save_metadata_to_disk=mode)
         return self.photo_for(raw, user), raw
 
-    @patch("api.thumbnails.render.regenerate_thumbnails")
+    @patch("api.thumbnails.render.rotate_thumbnails")
     def test_raw_media_file_keeps_the_original(self, regenerate):
         photo, path = self._raw_photo(MEDIA_FILE)
 
@@ -2062,7 +2172,7 @@ class RotationRoundTripTest(RealExifToolTestCase):
         self.assertEqual(8, photo.local_orientation)
         self.assertEqual(6, self.read_tags(path, Tags.ORIENTATION)[Tags.ORIENTATION])
 
-    @patch("api.thumbnails.render.regenerate_thumbnails")
+    @patch("api.thumbnails.render.rotate_thumbnails")
     def test_raw_sidecar(self, regenerate):
         photo, path = self._raw_photo(SIDECAR)
 
@@ -2575,6 +2685,22 @@ class WriteTargetGuardTest(RealExifToolTestCase):
                     edits.set_keywords(photo, ["Sunset"], user)
                     edits.set_text_field(photo, "copyright", "(c) Anna", user)
                     edits.set_text_field(photo, "license", "cc-by-4.0", user)
+
+    def test_an_existing_sidecar_is_updated_in_place(self):
+        path = self.make_image(".jpg")
+        write_metadata(path, {Tags.RATING: 2}, use_sidecar=True)
+        sidecar = self.sidecar_of(path)
+        os.chmod(sidecar, 0o664)
+        mode = os.stat(sidecar).st_mode & 0o777
+        linked = os.path.join(self.directory, "linked.xmp")
+        os.link(sidecar, linked)
+
+        write_metadata(path, {Tags.RATING: 4}, use_sidecar=True)
+
+        self.assertWritesLanded(expected=2)
+        self.assertEqual(4, self.exiftool.read(linked, Tags.RATING)[Tags.RATING])
+        self.assertTrue(os.path.samefile(sidecar, linked))
+        self.assertEqual(mode, os.stat(sidecar).st_mode & 0o777)
 
     def test_the_guard_fails_a_tag_exiftool_leaves_unchanged(self):
         path = self.make_image(".jpg")

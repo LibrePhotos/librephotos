@@ -1,18 +1,19 @@
 """``move_photo_files``: a photo's files move together, or not at all (#352)."""
 
 import os
-import shutil
+from collections.abc import Callable
 from unittest.mock import patch
 
 from api.models import File
 from api.models.photo_search import PhotoSearch
-from api.photos import indexed_mtimes
+from api.photos import files, indexed_mtimes
 from api.photos.files import (
     MoveError,
     MoveOutcome,
     files_to_move,
     move_photo_files,
 )
+from api.photos.no_replace import Noted
 from api.tests.photos.move_fixtures import LibraryTestCase
 from api.tests.utils import create_test_file
 
@@ -114,16 +115,22 @@ class MovePhotoFilesTest(LibraryTestCase):
     def test_a_failed_file_moves_the_others_back(self) -> None:
         raw = self.file(self.source, "IMG_1.CR2", File.RAW_FILE)
         photo = self.photo(variants=(raw,))
-        real_move = shutil.move
+        real_move = files.move_without_replacing
         calls: list[str] = []
 
-        def flaky(source: str, dest: str) -> str:
+        def flaky(
+            source: str,
+            dest: str,
+            staging: str | None = None,
+            held: Callable[[], bool] | None = None,
+            noted: Noted | None = None,
+        ) -> None:
             calls.append(source)
             if len(calls) == 2:
                 raise PermissionError(13, "Permission denied")
-            return real_move(source, dest)
+            real_move(source, dest, staging, held, noted)
 
-        with patch("api.photos.files.shutil.move", side_effect=flaky):
+        with patch.object(files, "move_without_replacing", side_effect=flaky):
             with self.assertRaisesMessage(MoveError, "Permission denied"):
                 move_photo_files(photo, self.target, "skip")
 

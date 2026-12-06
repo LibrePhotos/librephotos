@@ -1,9 +1,11 @@
 import { Box, Group, Loader, Text, Title } from "@mantine/core";
 import clsx from "clsx";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { PAGE_GUTTER_PX } from "../uiConstants";
+import { CompactToolbarContext } from "./common/useCompactToolbar";
 import { DetailBackButton, isDetailPath } from "./DetailBackButton";
 import classes from "./PageHeader.module.css";
+import { usePageHeaderCompact } from "./usePageHeaderCompact";
 
 type Props = Readonly<{
   // ReactNode so the photo lists can put their view switcher menu here
@@ -49,8 +51,13 @@ export function PageHeader({
   // The page's own header (not one nested under it) gets the detail pages' back chevron.
   const back = titleOrder === 1 ? <DetailBackButton /> : null;
   const hasLeading = Boolean(leading) || (titleOrder === 1 && isDetailPath(window.location.pathname));
+  const rootRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const compact = usePageHeaderCompact({ root: rootRef, text: textRef, actions: actionsRef }, Boolean(actions));
   return (
     <Box
+      ref={rootRef}
       px={PAGE_GUTTER_PX}
       className={clsx(classes.root, hasLeading ? classes.withLeading : undefined)}
       data-page-header
@@ -61,7 +68,7 @@ export function PageHeader({
           {leading}
         </div>
       ) : null}
-      <div className={classes.text}>
+      <div ref={textRef} className={classes.text}>
         <Title
           order={titleOrder}
           size="h2"
@@ -84,8 +91,8 @@ export function PageHeader({
         ) : null}
       </div>
       {actions ? (
-        <Group gap={4} wrap="nowrap" justify="flex-end" className={classes.actions}>
-          {actions}
+        <Group ref={actionsRef} gap={4} wrap="nowrap" justify="flex-end" className={classes.actions}>
+          <CompactToolbarContext value={compact}>{actions}</CompactToolbarContext>
         </Group>
       ) : null}
       {below ? <div className={classes.below}>{below}</div> : null}

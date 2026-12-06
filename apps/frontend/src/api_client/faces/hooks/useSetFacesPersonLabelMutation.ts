@@ -16,14 +16,14 @@ export const useSetFacesPersonLabelMutation = () => {
   const queryClient = useQueryClient();
   // The toast's Undo gives the faces back their people (#127); older servers send no `previous`
   const { mutateAsync: restoreLabels } = useRestoreFaceLabelsMutation();
-  const undoOf = (previous: FaceLabels[] | undefined) =>
-    previous && previous.length > 0 ? () => restoreLabels(previous) : undefined;
+  const undoOf = (previous: FaceLabels[] | undefined, labelledAs: number | null) =>
+    previous && previous.length > 0 ? () => restoreLabels({ previous, labelledAs }) : undefined;
 
   return useMutation({
     mutationFn: setFacesPersonLabel,
     // The toast waits for the server: "not this person" used to claim success before it answered.
     onSuccess: (data, { faceIds, personName }) => {
-      const undo = undoOf(data.previous);
+      const undo = undoOf(data.previous, data.results[0]?.person ?? null);
       if (personName === UNKNOWN_PERSON_NAME) {
         // Who training no longer suggests for the faces (#2747); older servers do not say
         const rejectedNames = (data.rejected_people ?? []).map(person => person.name);

@@ -26,6 +26,9 @@ from pathlib import Path
 
 import requests
 
+from librephotos import release_layout
+from librephotos.release_layout import ReleaseLayout
+
 from . import signature
 from .download import (
     GITHUB,
@@ -38,17 +41,18 @@ from .download import (
     parse_checksums,
     sha256_file,
 )
-from .extract import EXECUTABLE, check_release, extract_release
+from .extract import check_release, extract_release
 
-ZIP_NAME = "librephotos-windows-x64.zip"
-CHECKSUMS_NAME = "SHA256SUMS"
+LAYOUT = release_layout.current()
+ZIP_NAME = LAYOUT.archive_name
+CHECKSUMS_NAME = LAYOUT.checksums_name
 # The 1.4.0 zip is 450 MB.
 MAX_ZIP_BYTES = 2 * 2**30
 MAX_SMALL_FILE_BYTES = 64 * 2**10
 # The zip plus the unpacked folder (1.1 GB), with room to spare.
 REQUIRED_FREE_BYTES = 3 * 2**30
 # In a prepared release folder: written once every check passed.
-MARKER_NAME = ".librephotos-update.json"
+MARKER_NAME = release_layout.MARKER_NAME
 
 # phase(name): what stage_release is doing now (VERIFYING, EXTRACTING).
 VERIFYING = "verifying"
@@ -76,6 +80,7 @@ class ProgramFolder:
     """The running program folder and the folders an update puts next to it."""
 
     path: Path
+    layout: ReleaseLayout = LAYOUT
 
     def _sibling(self, suffix: str) -> Path:
         return self.path.parent / f"{self.path.name}{suffix}"
@@ -87,43 +92,63 @@ class ProgramFolder:
         return self._sibling(f"-{version}.partial")
 
 
-def read_marker(folder: Path) -> dict[str, object] | None:
+def read_marker(
+    folder: Path, layout: ReleaseLayout = LAYOUT
+) -> dict[str, object] | None:
     try:
-        marker = json.loads((folder / MARKER_NAME).read_text(encoding="utf-8"))
+        marker = json.loads(layout.marker(folder).read_text(encoding="utf-8"))
     except OSError, ValueError:
         return None
     return marker if isinstance(marker, dict) else None
 
 
-def is_staged(folder: Path, version: str) -> bool:
-    """``folder`` holds release ``version``, downloaded and checked before."""
-    marker = read_marker(folder)
+def is_staged(folder: Path, version: str, layout: ReleaseLayout = LAYOUT) -> bool:
+    marker = read_marker(folder, layout)
     return (
         marker is not None
         and marker.get("version") == version
-        and (folder / EXECUTABLE).is_file()
+        and layout.binary(folder).is_file()
     )
 
 
-def _check_free_space(folder: Path) -> None:
-    if shutil.disk_usage(folder).free < REQUIRED_FREE_BYTES:
+def check_free_space(folder: Path, required: int = REQUIRED_FREE_BYTES) -> None:
+    if shutil.disk_usage(folder).free < required:
         raise DownloadError("disk_full")
 
 
-def _expected_sha256(
+def _fetch_listed(
     session: requests.Session,
     source: ReleaseSource,
     version: str,
-    public_key: str | None,
+    name: str,
+    missing: str,
+) -> bytes:
+    try:
+        return fetch_small(session, source, version, name, MAX_SMALL_FILE_BYTES)
+    except DownloadError as error:
+        if error.code.startswith("missing_"):
+            raise DownloadError(missing) from error
+        raise
+
+
+def expected_sha256(
+    session: requests.Session,
+    source: ReleaseSource,
+    version: str,
+    name: str,
+    layout: ReleaseLayout = LAYOUT,
 ) -> str:
-    """The zip's SHA-256 from the release's SHA256SUMS, whose signature is
-    checked first when a public key is built in."""
-    checksums = fetch_small(
-        session, source, version, CHECKSUMS_NAME, MAX_SMALL_FILE_BYTES
+    public_key = signature.PUBLIC_KEY
+    checksums = _fetch_listed(
+        session, source, version, layout.checksums_name, "missing_sha256sums"
     )
     if public_key:
-        signed = fetch_small(
-            session, source, version, signature.SIGNATURE_NAME, MAX_SMALL_FILE_BYTES
+        signed = _fetch_listed(
+            session,
+            source,
+            version,
+            layout.signature_name,
+            "missing_sha256sums_minisig",
         )
         try:
             signature.verify_minisign(
@@ -131,23 +156,23 @@ def _expected_sha256(
             )
         except signature.SignatureError as error:
             raise DownloadError("bad_signature") from error
-    return parse_checksums(checksums.decode("utf-8", "replace"), ZIP_NAME)
+    return parse_checksums(checksums.decode("utf-8", "replace"), name)
 
 
-def _verify(archive: Path, expected: str) -> None:
+def verify_download(archive: Path, expected: str) -> None:
     if sha256_file(archive) != expected:
         # Corrupt, or a resumed file the server changed meanwhile: start over.
         archive.unlink()
         raise DownloadError("checksum_mismatch")
 
 
-def _unpack(archive: Path, partial: Path, version: str) -> Path:
+def _unpack(archive: Path, partial: Path, version: str, layout: ReleaseLayout) -> Path:
     unpacked = partial / "unpacked"
     if unpacked.exists():
         shutil.rmtree(unpacked)
     unpacked.mkdir()
-    program = extract_release(archive, unpacked)
-    check_release(program, version)
+    program = extract_release(archive, unpacked, layout)
+    check_release(program, version, layout)
     return program
 
 
@@ -160,28 +185,36 @@ def stage_release(
 ) -> Path:
     """Download, check and unpack release ``version`` next to the program
     folder; returns the prepared folder. Raises DownloadError (or OSError)."""
+    layout = folder.layout
     staged = folder.staged(version)
-    if is_staged(staged, version):
+    if is_staged(staged, version, layout):
         return staged
     if staged.exists():
         # Not one this updater finished: someone else's folder.
         raise DownloadError("folder_in_the_way")
     partial = folder.partial(version)
     partial.mkdir(exist_ok=True)
-    _check_free_space(partial)
+    check_free_space(partial)
     public_key = signature.PUBLIC_KEY
-    expected = _expected_sha256(session, source, version, public_key)
-    archive = partial / f"{ZIP_NAME}.part"
-    url = source.asset_url(version, ZIP_NAME)
+    zip_name = layout.archive_name
+    expected = expected_sha256(session, source, version, zip_name, layout)
+    archive = partial / f"{zip_name}.part"
+    url = source.asset_url(version, zip_name)
     download_asset(
         session, source, url, Target(archive, MAX_ZIP_BYTES, reporter.progress)
     )
     reporter.phase(VERIFYING)
-    _verify(archive, expected)
+    verify_download(archive, expected)
     reporter.phase(EXTRACTING)
-    program = _unpack(archive, partial, version)
+    program = _unpack(archive, partial, version, layout)
     marker = {"version": version, "sha256": expected, "signed": bool(public_key)}
-    (program / MARKER_NAME).write_text(json.dumps(marker), encoding="utf-8")
-    program.rename(staged)
+    marked = layout.marker(program if layout.marker_inside else staged)
+    marked.write_text(json.dumps(marker), encoding="utf-8")
+    try:
+        program.rename(staged)
+    except OSError:
+        if not layout.marker_inside:
+            marked.unlink(missing_ok=True)
+        raise
     shutil.rmtree(partial, ignore_errors=True)
     return staged

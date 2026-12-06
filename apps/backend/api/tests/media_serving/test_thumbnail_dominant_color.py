@@ -13,6 +13,7 @@ from unittest import mock
 from django.test import TestCase, override_settings
 from PIL import Image
 
+from api.tests.photos.static_thumbnails import fake_clip
 from api.tests.utils import create_test_photo, create_test_user
 from api.thumbnails import render
 
@@ -35,9 +36,11 @@ class DominantColorTest(TestCase):
         return path
 
     def _still(self, field_file, color):
-        Image.new("RGB", (64, 48), color).save(
-            self._path(field_file), "WEBP", lossless=True
-        )
+        self._save_still(self._path(field_file), color)
+
+    @staticmethod
+    def _save_still(path, color):
+        Image.new("RGB", (64, 48), color).save(path, "WEBP", lossless=True)
 
     @staticmethod
     def _rgb(thumbnail):
@@ -68,23 +71,20 @@ class DominantColorTest(TestCase):
         self.assertEqual(RED, self._rgb(thumbnail))
 
     def _rebuild_with(self, thumbnail, make=None):
-        """``regenerate_thumbnails`` with an ffmpeg whose poster is ``make``'s.
-
-        No ``make``: an ffmpeg that fails.
-        """
-
-        def generate(instance):
+        def first_frame(output_path, hash, **kwargs):
             if make is None:
                 raise RuntimeError("ffmpeg failed")
-            make(instance.thumbnail_big)
-            instance.save()
+            make(os.path.join(self.media_root, output_path, hash + ".webp"))
 
-        with mock.patch(
-            "api.thumbnails.render.generate_thumbnail",
-            autospec=True,
-            side_effect=generate,
+        with (
+            mock.patch.object(
+                render, "create_thumbnail_for_video", side_effect=first_frame
+            ),
+            mock.patch.object(
+                render, "create_animated_thumbnail", side_effect=fake_clip
+            ),
         ):
-            render.regenerate_thumbnails(thumbnail, keep_old_on_failure=True)
+            render.regenerate_thumbnails(thumbnail, new_colors=True)
 
     def test_a_rebuilt_video_samples_its_colour_again(self):
         thumbnail = create_test_photo(
@@ -92,7 +92,7 @@ class DominantColorTest(TestCase):
         ).thumbnail
         self._still(thumbnail.thumbnail_big, BLUE)
 
-        self._rebuild_with(thumbnail, lambda big: self._still(big, RED))
+        self._rebuild_with(thumbnail, lambda big: self._save_still(big, RED))
 
         self.assertEqual(RED, self._rgb(thumbnail))
 
@@ -115,7 +115,7 @@ class DominantColorTest(TestCase):
         self._still(thumbnail.thumbnail_big, BLUE)
 
         def unreadable(big):
-            with open(self._path(big), "wb") as poster:
+            with open(big, "wb") as poster:
                 poster.write(b"not a picture")
 
         self._rebuild_with(thumbnail, unreadable)

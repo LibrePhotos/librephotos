@@ -11,7 +11,6 @@ from unittest import mock
 
 from django.test import TestCase
 from django.utils import timezone
-from django_q.models import Schedule
 
 from api.faces.classify import ClusterPlan, cluster_all_faces
 from api.faces.clustering_gate import (
@@ -29,6 +28,7 @@ from api.jobs.upload_followups import (
     run_upload_followups,
 )
 from api.models import Face, LongRunningJob, UploadFollowupState
+from api.models.task_queue import TaskSchedule as Schedule
 from api.tests.utils import (
     create_test_cluster,
     create_test_face,
@@ -187,11 +187,12 @@ class QuietPeriodTest(ClusterNewFacesTestBase):
         self._library(old=0, new=25)
         face = Face.objects.owned_by(self.user).first()
 
-        relabel_faces(
-            self.user,
-            Face.objects.owned_by(self.user).filter(pk=face.pk),
-            create_test_person(cluster_owner=self.user, name="Alice"),
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            relabel_faces(
+                self.user,
+                Face.objects.owned_by(self.user).filter(pk=face.pk),
+                create_test_person(cluster_owner=self.user, name="Alice"),
+            )
         self._step()
 
         self.assertRearmedFor(_state(self.user).last_face_label_at + LABEL_QUIET)
@@ -345,7 +346,8 @@ class FaceLabellingIsRecordedTest(TestCase):
         self.face = _add_faces(self.user, 1)
 
     def test_deleting_faces_counts_as_labelling(self):
-        delete_faces(self.user, [self.face.pk])
+        with self.captureOnCommitCallbacks(execute=True):
+            delete_faces(self.user, [self.face.pk])
 
         self.assertIsNotNone(_state(self.user).last_face_label_at)
 

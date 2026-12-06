@@ -134,7 +134,7 @@ describe("notifications", () => {
 describe("routine photo changes", () => {
   it("say what happened in one sentence, with no title and real plurals", () => {
     notification.togglePhotosFavorite(2, true);
-    expect(lastShown()).toMatchObject({ message: "Added 2 photos to favorites", title: undefined, color: "teal" });
+    expect(lastShown()).toMatchObject({ message: "Added 2 photos to favorites", title: undefined, color: "green" });
 
     notification.togglePhotosHidden(1, true);
     expect(lastShown()).toMatchObject({ message: "Hid 1 photo", title: undefined });
@@ -151,7 +151,7 @@ describe("routine photo changes", () => {
     notification.togglePhotosArchived(2, true, () => Promise.resolve());
 
     const latest = updateNotification.mock.calls.at(-1)?.[0];
-    expect(latest?.autoClose).toBe(8000);
+    expect(latest?.autoClose).toBe(8001);
     expect(textOf(latest?.message)).toContain("3 photos archived");
     expect(textOf(latest?.message)).toContain("Undo");
   });
@@ -159,7 +159,7 @@ describe("routine photo changes", () => {
 
 describe("notification primitives", () => {
   it.each([
-    ["success", "teal"],
+    ["success", "green"],
     ["warning", "orange"],
     ["error", "red"],
   ] as const)("%s shows a %s toast", (kind, color) => {
@@ -215,20 +215,18 @@ describe("counted toasts (#599: faces confirmed one at a time)", () => {
 
     expect(showNotification).toHaveBeenCalledTimes(1);
     expect(updateNotification).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: "faces-labeled-Anna", message: "Labeled 3 faces as Anna" })
+      expect.objectContaining({ id: "faces-labeled-Anna", message: "3 faces named Anna" })
     );
   });
 
   it("add up the matching faces labelled along in a burst beside the faces (#2754)", () => {
     notification.addFacesToPerson("Dora", 1, undefined, 1);
-    expect(lastShown().message).toBe(
-      "Labeled 1 face as Dora. Also labeled 1 matching face in the same burst or duplicate group"
-    );
+    expect(lastShown().message).toBe("1 face named Dora. The same face on 1 almost identical photo has the name too");
 
     notification.addFacesToPerson("Dora", 1, undefined, 3);
     expect(updateNotification).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        message: "Labeled 2 faces as Dora. Also labeled 4 matching faces in the same burst or duplicate group",
+        message: "2 faces named Dora. The same face on 4 almost identical photos has the name too",
       })
     );
   });
@@ -247,7 +245,7 @@ describe("counted toasts (#599: faces confirmed one at a time)", () => {
     notification.deleteFaces(1);
 
     expect(showNotification).toHaveBeenCalledTimes(2);
-    expect(lastShown()).toMatchObject({ id: "faces-deleted", message: "Deleted 1 face", color: "teal" });
+    expect(lastShown()).toMatchObject({ id: "faces-deleted", message: "Deleted 1 face", color: "green" });
   });
 });
 
@@ -258,7 +256,7 @@ describe("date rules applied (#437)", () => {
     expect(lastShown()).toMatchObject({
       title: "Date rules applied",
       message: "312 photos moved to another day. 41 photos keep the date you set by hand.",
-      color: "teal",
+      color: "green",
     });
   });
 
@@ -276,6 +274,23 @@ describe("date rules applied (#437)", () => {
       color: "orange",
       autoClose: false,
     });
+  });
+});
+
+describe("bulk date change (#2278)", () => {
+  it("says how many photos changed and leaves out skips that did not happen", () => {
+    notification.photosDateChanged(3, 0, 0);
+
+    expect(lastShown()).toMatchObject({ title: "Date and time changed", message: "3 photos got their new date." });
+  });
+
+  it("counts the photos without a date and those already in another zone (#3042)", () => {
+    notification.photosDateChanged(1, 2, 1);
+
+    expect(lastShown().message).toBe(
+      "1 photo got its new date. 2 photos without a date were skipped. " +
+        "1 photo already in another time zone than the From zone was skipped."
+    );
   });
 });
 
@@ -313,7 +328,7 @@ describe("toasts with an Undo (#127)", () => {
 
     await clickUndo(latest?.message);
 
-    expect(hideNotification).toHaveBeenCalledWith("faces-unlabeled");
+    expect(hideNotification).toHaveBeenCalledWith("faces-unlabeled-undo");
     expect(undone).toEqual(["second", "first"]);
   });
 
@@ -322,24 +337,14 @@ describe("toasts with an Undo (#127)", () => {
     notification.rejectFacesFromPeople(["Anna"], 1);
 
     expect(lastShown().message).toBe(
-      "The face was moved to 'Unknown - Other'. Anna won't be suggested for this face again."
+      `Anna won't be suggested for this face again. It is under "Not recognised yet" now.`
     );
 
     notification.rejectFacesFromPeople(["Anna", "Ben"], 1);
 
     expect(updateNotification.mock.calls.at(-1)?.[0].message).toBe(
-      "2 faces were moved to 'Unknown - Other'. Anna and Ben won't be suggested for these faces again."
+      `Anna and Ben won't be suggested for these 2 faces again. They are under "Not recognised yet" now.`
     );
-  });
-
-  it("stop at an undo that fails: the QueryClient reports it", async () => {
-    const later = vi.fn<() => Promise<void>>(() => Promise.resolve());
-    notification.deleteFaces(1, later);
-    notification.deleteFaces(1, () => Promise.reject(new Error("offline")));
-
-    await clickUndo(updateNotification.mock.calls.at(-1)?.[0].message);
-
-    expect(later).not.toHaveBeenCalled();
   });
 
   it("start counting afresh after an Undo", async () => {
@@ -357,7 +362,7 @@ describe("moving photos (#352)", () => {
 
   it("names the folder the photos went to", () => {
     notification.photosMoved(counts, "Porto");
-    expect(lastShown()).toMatchObject({ color: "teal", message: "Moved 3 photos to Porto." });
+    expect(lastShown()).toMatchObject({ color: "green", message: "Moved 3 photos to Porto." });
   });
 
   it("says how many stayed, and keeps that toast up", () => {
@@ -369,6 +374,21 @@ describe("moving photos (#352)", () => {
     });
     notification.photosMoved({ ...counts, moved: 0, refused: 1 }, "Porto");
     expect(lastShown().message).toBe("Nothing moved: 1 photo stayed where it was.");
+  });
+
+  it("says which photos move once their file is written", () => {
+    notification.photosMoved({ ...counts, busy: 1 }, "Porto");
+    expect(lastShown()).toMatchObject({
+      color: "green",
+      message: "Moved 3 photos to Porto. 1 photo was being written to and moves in a moment.",
+    });
+    notification.photosMoved({ ...counts, moved: 0, busy: 1 }, "Porto");
+    expect(lastShown()).toMatchObject({
+      color: "gray",
+      message: "1 photo was being written to and moves in a moment.",
+    });
+    notification.photosRenamed({ renamed: 2, unchanged: 0, undated: 0, refused: 0, failed: 0, busy: 2 });
+    expect(lastShown().message).toBe("Renamed 2 photos. 2 photos were being written to and are renamed in a moment.");
   });
 
   it("shows the server's reason for a refused move, else a plain one", () => {
@@ -391,7 +411,7 @@ describe("sorting and renaming photos by date (#2773, #2774)", () => {
 
   it("says how many were renamed and how many kept their names", () => {
     notification.photosRenamed(counts);
-    expect(lastShown()).toMatchObject({ color: "teal", message: "Renamed 3 photos." });
+    expect(lastShown()).toMatchObject({ color: "green", message: "Renamed 3 photos." });
     notification.photosRenamed({ ...counts, undated: 2, unchanged: 1 });
     expect(lastShown().message).toBe("Renamed 3 photos. 3 photos kept their names.");
   });

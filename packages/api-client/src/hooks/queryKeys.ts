@@ -8,6 +8,7 @@ import type {
   MetadataValueField,
   Photoset,
   ReviewStatus,
+  SearchSort,
   UploadStatusParams,
 } from "../schemas";
 
@@ -123,11 +124,30 @@ export const photoGridKeys = {
   /** Every view of one tag's album. */
   tagAlbum: (id: string) => [...gridKind("tagAlbum"), id] as const,
   tagAlbumView: (id: string, mediaType: MediaType) => [...photoGridKeys.tagAlbum(id), mediaType] as const,
-  search: (term: string, mediaType: MediaType, mode: "semantic" | "grouped") =>
-    [...gridKind("search"), term, mediaType, mode] as const,
+  search: (term: string, mediaType: MediaType, mode: "semantic" | "grouped", sort?: SearchSort, language?: string) =>
+    [
+      ...gridKind("search"),
+      term,
+      mediaType,
+      mode,
+      ...(sort === undefined ? [] : [sort]),
+      ...(language ? [language] : []),
+    ] as const,
   /** A search narrowed by the structured filters: under the same search, so it refreshes with it. */
-  filteredSearch: (term: string, mediaType: MediaType, mode: "semantic" | "grouped", filters: SearchFilters) =>
-    [...photoGridKeys.search(term, mediaType, mode), filters] as const,
+  filteredSearch: (
+    term: string,
+    mediaType: MediaType,
+    mode: "semantic" | "grouped",
+    filters: SearchFilters,
+    sort?: SearchSort,
+    language?: string
+  ) =>
+    [
+      ...photoGridKeys.search(term, mediaType, mode),
+      filters,
+      ...(sort === undefined ? [] : [sort]),
+      ...(language ? [language] : []),
+    ] as const,
   withoutTimestamp: (page: number, mediaType: MediaType) => [...gridKind("withoutTimestamp"), page, mediaType] as const,
   withoutLocation: (page: number, mediaType: MediaType) => [...gridKind("withoutLocation"), page, mediaType] as const,
   /** One of my places' photos (#1365). */
@@ -263,7 +283,10 @@ export const authKeys = {
   /** Whether the web has a session (its cookie, or a login in this tab). */
   isAuthenticated: () => [...authRoot, "isAuthenticated"] as const,
   firstTimeSetup: () => [...authRoot, "firstTimeSetup"] as const,
+  setupStep: () => [...authRoot, "setupStep"] as const,
   ssoConfig: () => [...authRoot, "ssoConfig"] as const,
+  ownComputer: () => [...authRoot, "ownComputer"] as const,
+  otherDevices: () => [...authRoot, "otherDevices"] as const,
 };
 
 const duplicateRoot = ["duplicates"] as const;
@@ -332,6 +355,9 @@ const folderRoot = ["folders"] as const;
 export const folderKeys = {
   all: folderRoot,
   dirTree: (path: string) => [...folderRoot, "dirTree", path] as const,
+  openedDirTrees: [...folderRoot, "openedDirTree"] as const,
+  dirTreeOpenedTo: (path: string) => [...folderRoot, "openedDirTree", "to", path] as const,
+  folderListing: (path: string) => [...folderRoot, "openedDirTree", "in", path] as const,
   nextcloudDirs: () => [...folderRoot, "nextcloudDirs"] as const,
   /** One level of the folders a move can go to (#352); null: the library folders themselves. */
   moveTargets: (path: string | null) => [...folderRoot, "moveTargets", path] as const,
@@ -361,6 +387,7 @@ export const jobKeys = {
   lookup: (jobId: string) => ["jobLookup", jobId] as const,
   /** The Library page's processing status (#2741): under `all`, so a job change refreshes it. */
   processingStatus: () => [...jobRoot, "processingStatus"] as const,
+  preparation: () => [...jobRoot, "preparation"] as const,
   /** The Finish the upgrade card's tasks (#2322): under `all`, so a job change refreshes them. */
   upgradeTasks: () => [...jobRoot, "upgradeTasks"] as const,
   /** The caller's upload imports and follow-ups (#2739), with the jobs and photos the upload card follows. */
@@ -401,8 +428,11 @@ export const serverKeys = {
   logs: (lines: number) => [...serverRoot, "logs", lines] as const,
   stats: () => [...serverRoot, "stats"] as const,
   storageStats: () => [...serverRoot, "storageStats"] as const,
+  photoDrive: () => [...serverRoot, "photoDrive"] as const,
   /** The update check's result (admins, #2311). */
   updates: () => [...serverRoot, "updates"] as const,
+  parallelWorkers: () => [...serverRoot, "parallelWorkers"] as const,
+  desktopApp: () => [...serverRoot, "desktopApp"] as const,
 };
 
 const errorReportRoot = ["errorReports"] as const;
@@ -431,6 +461,7 @@ export const settingsKeys = {
   emailConfig: () => [...settingsRoot, "emailConfig"] as const,
   predefinedBurstRules: () => [...settingsRoot, "predefinedBurstRules"] as const,
   predefinedRules: () => [...settingsRoot, "predefinedRules"] as const,
+  userSettingDefaults: () => [...settingsRoot, "userSettingDefaults"] as const,
   dateRuleOptions: () => [...settingsRoot, "dateRuleOptions"] as const,
   /** What the saved date rules read from one photo ("Why this date?"). */
   dateRulesTest: (photoId: string) => [...settingsRoot, "dateRulesTest", photoId] as const,
@@ -457,7 +488,9 @@ const statsRoot = ["stats"] as const;
 export const statsKeys = {
   all: statsRoot,
   counts: () => [...statsRoot, "counts"] as const,
+  cameraStats: () => [...statsRoot, "cameraStats"] as const,
   photoMonthCounts: () => [...statsRoot, "photoMonthCounts"] as const,
+  photoDayCounts: () => [...statsRoot, "photoDayCounts"] as const,
   locationTree: () => [...statsRoot, "locationTree"] as const,
   socialGraph: () => [...statsRoot, "socialGraph"] as const,
   wordCloud: () => [...statsRoot, "wordCloud"] as const,

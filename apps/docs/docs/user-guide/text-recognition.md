@@ -4,7 +4,7 @@ description: "Make the text on your photos searchable, select it in the photo vi
 sidebar_position: 9.5
 ---
 
-## What is text recognition?
+## What is text recognition? {#what-is-text-recognition}
 
 Text recognition (OCR, optical character recognition) reads the text it can find on your photos: receipts, letters, signs, screenshots, whiteboards, book pages. LibrePhotos stores that text with the photo, so you can [search for it](#searching-for-text) and [select and copy it](#selecting-text-in-the-photo-viewer) in the photo viewer. It also helps LibrePhotos tell [documents](#documents) apart from ordinary photos.
 
@@ -52,9 +52,23 @@ Both start an **Extract text (OCR)** job, which you can follow under **Account m
 
 <Since version="1.5.0" /> While a model is selected, the job also starts by itself after a scan and a few minutes after an upload, for the photos still without text. Selecting a model therefore reads your whole library after the next scan or upload, a little at a time. Up to 1.4.0, it only ran when you clicked **Extract**.
 
-A photo the text recognition service failed on three times is no longer read by these automatic runs. <Since version="1.7.0" /> **Extract** tries it again, and so does **Extract text again for all photos**. Up to 1.6.0, only **Extract text again for all photos** did. When the service could not be reached at all, that does not count as a failure.
+A photo the text recognition service failed on three times is no longer read by these automatic runs. <Since version="1.7.0" /> **Extract** tries it again, and so does **Extract text again for all photos**. Up to 1.6.0, only **Extract text again for all photos** did. When the service could not be reached at all, that does not count as a failure. <Since version="1.7.0" /> A photo the service fails on is a warning in the log, not an [error report](./error-reporting.md), and the job's errors say what the service ran into (for example `Failed to process image: MemoryError: ...`); up to 1.6.0 they said only `Failed to process image`.
 
 If the administrator changes the model later, **Extract** also reads again the photos that were read with the previous model.
+
+<Since version="1.8.0" /> Your photos are read with the model the administrator picked. Up to 1.7.0, PP-OCRv6 Small read them whichever model was picked, and when only another model was on the server, every photo failed. After the update, a server set to **PP-OCRv6 Tiny** or **PP-OCRv6 Medium** therefore reads its photos again with that model, after the next scan or upload or when you click **Extract**; photos that had failed three times are tried again, too. A job whose model is not on the server fails with "The text recognition model ... is not downloaded." instead of trying every photo.
+
+<Since version="1.8.0" /> Long lines of text are read in full. Up to 1.7.0, letters went missing in lines longer than about 20 characters, and more of them with the larger models.
+
+:::tip Text read by 1.7.0 or earlier
+
+Photos that were read before the update keep the text they have, also when its long lines are garbled. If you use text recognition since 1.7.0 or earlier with **PP-OCRv6 Small**, open the arrow next to **Extract** and choose **Extract text again for all photos** once after the update. With Tiny or Medium selected, the photos are read again by themselves, as described above.
+
+:::
+
+How long it takes depends on the machine and on how much text a photo holds. On a desktop processor with four threads, a photo with a few lines took about half a second with Tiny, one second with Small and five seconds with Medium, and a full page of text about one, three and twelve seconds. A page of small print, 32 lines across its whole width, took about 3, 7 and 30 seconds. The `ocr` service used up to about 400 MB, 550 MB and 950 MB of memory, also for that page.
+
+<Since version="1.8.0" /> A page with more text than the service reads in half a minute is read in several steps, so a dense page does not run into the time limit of a photo (three minutes) on a slow server. If the photo is rotated or its file is changed between two steps, the page is started over, up to three times; after that it counts as a failure of the photo. Cancelling the job also stops it between two steps of a page.
 
 When no model is selected, the buttons are disabled. Administrators then see "Choose a text recognition model in the admin area to enable this.", and other users see "Text recognition is turned off on this server. Ask your administrator to choose a text recognition model."
 
@@ -80,6 +94,6 @@ Without text recognition, LibrePhotos has nothing to go on and no photo is detec
 
 Set **Text recognition (OCR) model** back to **None**. The `ocr` service stops being started within about a minute, and **Extract** is disabled for everyone.
 
-This only stops reading new text. **The text that was already read stays in the database, and search keeps finding it.** If you turned text recognition off for privacy reasons, keep this in mind. LibrePhotos has no button to delete the stored text yet.
+This only stops reading new text. <Since version="1.8.0" /> Text that a job is reading at that moment is not stored either. **The text that was already read stays in the database, and search keeps finding it.** If you turned text recognition off for privacy reasons, keep this in mind. LibrePhotos has no button to delete the stored text yet.
 
 For the other switches that live in Site settings rather than in environment variables, see [Feature Toggles](./feature-toggles.md#switches-in-site-settings).

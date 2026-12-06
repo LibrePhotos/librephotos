@@ -579,6 +579,9 @@ ANONYMOUS_VIEWS: dict[str, str] = {
     "api.views.health.HealthzPostgresqlView": "health probe",
     "api.views.health.HealthzQueueView": "health probe",
     "api.views.health.HealthzReadyView": "health probe",
+    "api.views.own_computer.OwnComputerView": "read before sign-in",
+    "api.views.own_computer.OpenWindowView": "opens a window on this computer",
+    "api.views.own_computer.EnterView": "the key of that window is the credential",
     "api.views.password_reset.PasswordResetView": "requests a reset mail",
     "api.views.password_reset.PasswordResetConfirmView": "sets the new password",
     "api.views.public_albums.PublicAlbumBySlug": "public album links",
@@ -616,6 +619,8 @@ STAFF_ONLY_VIEWS = {
     "api.views.dataviz.ServerLogsView",
     "api.views.dataviz.ServerLogsViewerView",
     "api.views.dataviz.ServerStatsView",
+    "api.views.desktop_app.QuitDesktopAppView",
+    "api.views.desktop_app.StartWithComputerView",
     "api.views.email_config.EmailConfigView",
     "api.views.email_config.EmailTestView",
     "api.views.error_reports.ErrorReportDetailView",
@@ -625,6 +630,8 @@ STAFF_ONLY_VIEWS = {
     "api.views.error_reports.ErrorReportSendView",
     "api.views.library_folders.ManageLibraryFolderView",
     "api.views.library_folders.ManageLibraryFoldersView",
+    "api.views.own_computer.AskingView",
+    "api.views.photo_drive.PhotoDriveView",
     "api.views.scan_triggers.DeduplicateFacesView",
     "api.views.scan_triggers.CheckFileContentsView",
     "api.views.scan_triggers.LookUpPlacesView",
@@ -635,9 +642,11 @@ STAFF_ONLY_VIEWS = {
     "api.views.site_settings.TrashRetentionPreviewView",
     "api.views.gallery.GalleryPreviewView",
     "api.views.updates.InstallUpdateView",
+    "api.views.updates.MoveToInstalledView",
     "api.views.updates.RestartToUpdateView",
     "api.views.updates.SkipReleaseView",
     "api.views.updates.SnoozeUpdateNoticeView",
+    "api.views.parallel_workers.ParallelWorkersView",
     "api.views.updates.UpdateStatusView",
     "api.views.upgrade_tasks.UpgradeTaskDismissView",
     "api.views.upgrade_tasks.UpgradeTaskListView",
@@ -648,6 +657,7 @@ STAFF_ONLY_VIEWS = {
     "api.views.user.ManageUserViewSet",
     "api.views.user.RootPathTreeView",
     "api.views.user.ScanDirectoryImpactView",
+    "api.views.user.SetupStepView",
 }
 
 # Unauthenticated endpoints that accept credentials or send mail. Each one sets
@@ -1285,7 +1295,7 @@ class AccessByRoleTest(TestCase):
         ]
         self.assertEqual(
             [qualname(view) for view, _ in superuser_only],
-            ["api.views.user.DeleteUserViewSet"],
+            ["api.views.user.DeleteUserViewSet", "api.views.own_computer.AskingView"],
         )
         for _view, route in superuser_only:
             for method in sorted(route.methods):

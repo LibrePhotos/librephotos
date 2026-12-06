@@ -24,6 +24,14 @@ function detectFacesAgainFailed(message: string) {
   toast.error(message, { title: i18n.t("toasts.detectfacestitle") });
 }
 
+function confirmAllFailed(name: string) {
+  toast.error(i18n.t("toasts.confirmallfailed", { name }));
+}
+
+function selectAllFailed(name: string) {
+  toast.error(i18n.t("toasts.selectallfailed", { name }));
+}
+
 function rescanFacesFailed() {
   toast.error(i18n.t("toasts.rescanfacesfailed"), { title: i18n.t("toasts.rescanfacestitle") });
 }
@@ -79,7 +87,7 @@ function removeFacesFromPerson(numberOfFaces: number, undo?: Undo) {
   toast.successCounted(
     "faces-unlabeled",
     numberOfFaces,
-    total => i18n.t("toasts.removefacestoperson", { count: total, numberOfFaces: total }),
+    total => i18n.t("toasts.facesmoved", { count: total, group: i18n.t("settings.unknown") }),
     { undo }
   );
 }
@@ -92,7 +100,8 @@ function rejectFacesFromPeople(names: readonly string[], numberOfFaces: number, 
   toast.successCounted(
     "faces-unlabeled",
     numberOfFaces,
-    total => i18n.t("toasts.removefacesnotsuggested", { names: listNames(names), count: total }),
+    total =>
+      i18n.t("toasts.facesrejected", { names: listNames(names), count: total, group: i18n.t("settings.unknown") }),
     { undo }
   );
 }
@@ -114,12 +123,19 @@ function restoreFaceLabels(numberOfFaces: number) {
   );
 }
 
+function keepNewerFaceLabels(numberOfFaces: number) {
+  toast.info(i18n.t("toasts.keepnewerfacelabels", { count: numberOfFaces }));
+}
+
 export const faces = {
   addFacesToPerson,
+  confirmAllFailed,
+  selectAllFailed,
   deleteFaces,
   detectFacesAgain,
   detectFacesAgainFailed,
   faceFoundInBox,
+  keepNewerFaceLabels,
   rejectFacesFromPeople,
   removeFacesFromPerson,
   rescanFaces,

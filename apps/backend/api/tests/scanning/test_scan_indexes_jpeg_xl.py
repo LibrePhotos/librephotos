@@ -25,7 +25,7 @@ from PIL import Image
 from api.directory_watcher import scan_photos
 from api.models import LongRunningJob, Photo
 from api.tests.scanning.test_sidecar_association_on_scan import SlowIngestQueue
-from api.tests.utils import create_test_user
+from api.tests.utils import create_test_user, pieces_added_by
 
 
 def no_metadata(media_file: str, tags: list[str], *args: object, **kwargs: object):
@@ -70,8 +70,8 @@ class ScanIndexesJpegXlTest(TestCase):
                 "api.metadata.photo_datetime.get_metadata",
             ):
                 stack.enter_context(patch(target, no_metadata))
-            stack.enter_context(patch("api.jobs.queue.AsyncTask", queue))
-            stack.enter_context(patch("django_q.tasks.count_group", queue.count_group))
+            stack.enter_context(patch("api.jobs.store.add", queue))
+            stack.enter_context(pieces_added_by(queue))
             yield queue
 
     def scan(self) -> LongRunningJob:

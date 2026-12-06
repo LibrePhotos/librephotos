@@ -20,15 +20,18 @@ from api.directory_watcher.processing_jobs import (
     generate_captions,
     photos_to_caption,
 )
-from api.jobs.queue import Task
-from api.models import LongRunningJob
+from api.jobs.queue import JobStep
+from api.models import LongRunningJob, QueuedTask
 from api.models.photo_caption import PhotoCaption
 from api.runtime.ml_models import download_models
+from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import (
     api_error,
+    cancelled_while_queuing,
     create_test_job,
     create_test_photo,
     create_test_user,
+    queued_pieces,
 )
 
 GENERATE_CAPTION = "api.classification.captioning.generate_caption"
@@ -96,7 +99,7 @@ class GenerateCaptionsTest(TestCase):
 
     def _run(self, full_scan=False):
         job = create_test_job(self.user, LongRunningJob.JOB_GENERATE_CAPTIONS)
-        with patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             generate_captions(self.user, job.job_id, full_scan=full_scan)
         job.refresh_from_db()
         return job, enqueue
@@ -148,23 +151,15 @@ class GenerateCaptionsTest(TestCase):
         self.assertTrue(job.failed)
         self.assertIn("captioning model", job.result["error"])
 
-    def test_cancelling_stops_queueing(self, _exists):
+    def test_cancelling_while_it_queues_leaves_nothing_queued(self, _exists):
         for _ in range(3):
             create_test_photo(owner=self.user)
         job = create_test_job(self.user, LongRunningJob.JOB_GENERATE_CAPTIONS)
 
-        def cancel_after_first(*args):
-            LongRunningJob.objects.get(pk=job.pk).cancel()
-
-        with (
-            patch.object(processing_jobs, "CANCELLATION_CHECK_INTERVAL", 1),
-            patch.object(
-                processing_jobs, "enqueue_task", side_effect=cancel_after_first
-            ) as enqueue,
-        ):
+        with cancelled_while_queuing(job):
             generate_captions(self.user, job.job_id)
 
-        self.assertEqual(enqueue.call_count, 1)
+        self.assertFalse(QueuedTask.objects.exists())
 
     def test_an_error_fails_the_job(self, _exists):
         create_test_photo(owner=self.user)
@@ -271,12 +266,11 @@ class GenerateCaptionsViewTest(TestCase):
 
     def _post(self, body=None):
         with (
-            patch("api.jobs.queue.AsyncTask") as async_task,
-            patch("api.jobs.queue.Chain") as chain,
+            patch("api.jobs.store.add", new_callable=QueueRecorder) as async_task,
             self.captureOnCommitCallbacks(execute=True),
         ):
             response = self.client.post(self.URL, body or {}, format="json")
-        return response, async_task, chain
+        return response, async_task, async_task
 
     def test_starts_the_job_on_the_requesters_photos(self, _prerequisites):
         response, async_task, _ = self._post()
@@ -296,14 +290,15 @@ class GenerateCaptionsViewTest(TestCase):
         self.assertEqual(async_task.call_args.kwargs["full_scan"], True)
 
     def test_a_missing_model_is_downloaded_first(self, prerequisites):
-        prerequisites.side_effect = lambda user: [Task(download_models, (user,))]
+        prerequisites.side_effect = lambda user: [
+            JobStep(LongRunningJob.JOB_DOWNLOAD_MODELS, download_models, (user,))
+        ]
 
         response, async_task, chain = self._post()
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["downloads_model"])
-        async_task.assert_not_called()
-        appended = [call.args[0] for call in chain.return_value.append.call_args_list]
+        appended = [call.args[0] for call in chain.call_args_list]
         self.assertEqual(appended, [download_models, generate_captions])
 
     @override_config(IMAGE_CAPTIONING_ENABLED=False)

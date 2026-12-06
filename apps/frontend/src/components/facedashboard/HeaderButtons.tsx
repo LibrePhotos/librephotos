@@ -1,16 +1,11 @@
 import type { PersonGroup } from "@librephotos/api-client";
-import { ActionIcon, Button, Group, Menu, Pill, Tooltip, useMantineTheme } from "@mantine/core";
-import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import { ActionIcon, Button, Group, Menu, Pill, Tooltip } from "@mantine/core";
 import {
   IconChevronsDown as ChevronsDown,
   IconChevronsUp as ChevronsUp,
   IconDots as Dots,
   IconFaceId as FaceId,
-  IconRestore as Restore,
-  IconTag as Tag,
-  IconTrash as Trash,
-  IconUserOff as UserOff,
-  IconX as X,
+  IconHelp as Help,
 } from "@tabler/icons-react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import React from "react";
@@ -19,23 +14,14 @@ import { useTrainFacesMutation } from "../../api_client/faces";
 import { ICON_SIZE, TOOLBAR_ACTION_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
 import { toolbarLook } from "../common/toolbarLook";
-import { ConfirmModal } from "../modals/ConfirmModal";
+import { useCompactToolbar } from "../common/useCompactToolbar";
 import { ConfidenceLegend } from "./ConfidenceLegend";
 import { TILE_FACES } from "./faceGridRows";
 import { FacesFilterPopover } from "./FacesFilterPopover";
 import { FacesSortMenu } from "./FacesSortMenu";
-import classes from "./FacesToolbar.module.css";
-import type { FaceSelection } from "./hooks/useVirtualizedGrid";
 
 type Props = Readonly<{
-  selectMode: boolean;
-  selectedFaces: readonly FaceSelection[];
-  changeSelectMode: () => void;
-  addFaces: () => void;
-  deleteFaces: () => void;
-  notThisPerson: () => void;
-  /** The Deleted tab's action on the selection (#127). */
-  restoreFaces: () => void;
+  selection: React.ReactNode;
   allCollapsed: boolean;
   toggleAllCollapsed: () => void;
   canCollapse: boolean;
@@ -44,31 +30,10 @@ type Props = Readonly<{
   groupId: number | undefined;
   /** The name of the one person the page shows (a person page's "Review faces"), if any. */
   personFilter?: string;
+  showGuide: (() => void) | undefined;
 }>;
 
 const routeApi = getRouteApi("/_protected/faces");
-
-/** One icon action of the toolbar, named by its tooltip text. */
-function ToolbarAction({
-  label,
-  onClick,
-  children,
-  color,
-}: Readonly<{ label: string; onClick: () => void; children: React.ReactNode; color?: string }>) {
-  return (
-    <Tooltip label={label}>
-      <ActionIcon
-        {...toolbarLook()}
-        color={color ?? "gray"}
-        size={TOOLBAR_ACTION_SIZE}
-        aria-label={label}
-        onClick={onClick}
-      >
-        {children}
-      </ActionIcon>
-    </Tooltip>
-  );
-}
 
 /**
  * The right side of the faces toolbar. Nothing selected: Sort, Filter, Train faces and a ⋯ menu
@@ -76,69 +41,22 @@ function ToolbarAction({
  * so the selection's actions only show when they can be used.
  */
 export function HeaderButtons({
-  selectMode,
-  selectedFaces,
-  changeSelectMode,
-  addFaces,
-  deleteFaces,
-  notThisPerson,
-  restoreFaces,
+  selection,
   allCollapsed,
   toggleAllCollapsed,
   canCollapse,
   personGroups,
   groupId,
   personFilter,
+  showGuide,
 }: Props) {
-  const [deleteDialogOpen, { open: openDeleteDialog, close: closeDeleteDialog }] = useDisclosure(false);
   const navigate = useNavigate();
   const trainFacesMutation = useTrainFacesMutation();
   const { t } = useTranslation();
-  const theme = useMantineTheme();
-  const compact = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`, undefined, { getInitialValueInEffect: false });
+  const compact = useCompactToolbar();
   const search = routeApi.useSearch();
   const { tab: activeTab, method: analysisMethod, orderBy, minConfidence, personOrder } = search;
   const collapseLabel = allCollapsed ? t("facesdashboard.expandall") : t("facesdashboard.collapseall");
-  const count = selectedFaces.length;
-
-  const selection = (
-    <Group gap={4} wrap="nowrap">
-      <Button
-        {...toolbarLook(true)}
-        h={TOOLBAR_CONTROL_HEIGHT}
-        leftSection={<X size={ICON_SIZE.inline} />}
-        onClick={changeSelectMode}
-        className={classes.count}
-      >
-        {t("selectionbar.count", { count })}
-      </Button>
-      {activeTab === "deleted" ? (
-        // Labelled, not an icon: the one thing to do with a deleted face is to bring it back
-        <Tooltip label={t("facesdashboard.restoreexplanation")}>
-          <Button
-            {...toolbarLook()}
-            h={TOOLBAR_CONTROL_HEIGHT}
-            leftSection={<Restore size={ICON_SIZE.toolbar} />}
-            onClick={restoreFaces}
-          >
-            {t("facesdashboard.restoreselected", { count })}
-          </Button>
-        </Tooltip>
-      ) : (
-        <>
-          <ToolbarAction label={t("facesdashboard.explanationadding")} onClick={addFaces}>
-            <Tag size={ICON_SIZE.toolbar} />
-          </ToolbarAction>
-          <ToolbarAction label={t("facesdashboard.notthisperson")} onClick={notThisPerson}>
-            <UserOff size={ICON_SIZE.toolbar} />
-          </ToolbarAction>
-          <ToolbarAction label={t("facesdashboard.explanationdeleting")} onClick={openDeleteDialog} color="red">
-            <Trash size={ICON_SIZE.toolbar} />
-          </ToolbarAction>
-        </>
-      )}
-    </Group>
-  );
 
   const tools = (
     <Group gap={4} wrap="nowrap">
@@ -171,8 +89,8 @@ export function HeaderButtons({
         compact={compact}
       />
       {/* The page's one action: tonal, labelled where there is room */}
-      <Tooltip label={t("facesdashboard.explanationtraining")}>
-        {compact ? (
+      <Tooltip label={t("facesdashboard.findmorehint", { tab: t("settings.inferred") })}>
+        {compact && personFilter !== undefined ? (
           <ActionIcon
             variant="light"
             radius="xl"
@@ -190,9 +108,10 @@ export function HeaderButtons({
             h={TOOLBAR_CONTROL_HEIGHT}
             leftSection={<FaceId size={ICON_SIZE.toolbar} />}
             loading={trainFacesMutation.isPending}
+            aria-label={t("facesdashboard.train")}
             onClick={() => trainFacesMutation.mutate()}
           >
-            {t("facesdashboard.train")}
+            {compact ? t("facesdashboard.trainshort") : t("facesdashboard.train")}
           </Button>
         )}
       </Tooltip>
@@ -215,6 +134,11 @@ export function HeaderButtons({
               {collapseLabel}
             </Menu.Item>
           </DisabledReason>
+          {showGuide && (
+            <Menu.Item leftSection={<Help size={ICON_SIZE.menu} />} onClick={showGuide}>
+              {t("facesdashboard.guide.title")}
+            </Menu.Item>
+          )}
           {/* How sure a suggestion is only means something for a suggestion */}
           {activeTab === "inferred" && (
             <>
@@ -227,23 +151,5 @@ export function HeaderButtons({
     </Group>
   );
 
-  return (
-    <>
-      {selectMode ? selection : tools}
-      <ConfirmModal
-        opened={deleteDialogOpen}
-        onClose={closeDeleteDialog}
-        onConfirm={() => {
-          deleteFaces();
-          closeDeleteDialog();
-        }}
-        title={t("confirmdialog.deletefaces.title", { count })}
-        // Deleted faces can be restored from the Deleted tab (#127)
-        message={`${t("confirmdialog.deletefaces.message", { count })} ${t("confirmdialog.deletefaces.restorable", {
-          count,
-        })}`}
-        confirmLabel={t("confirmdialog.deletefaces.confirm", { count })}
-      />
-    </>
-  );
+  return selection ?? tools;
 }

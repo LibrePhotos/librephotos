@@ -19,15 +19,17 @@ from api.directory_watcher.processing_jobs import (
     photos_to_tag,
 )
 from api.directory_watcher.utils import item_key
-from api.jobs.queue import Task
+from api.jobs.queue import JobStep
 from api.models import LongRunningJob
 from api.runtime.ml_models import download_models
 from api.search.semantic import OPENCLIP
+from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import (
     api_error,
     create_test_job,
     create_test_photo,
     create_test_user,
+    queued_pieces,
 )
 
 
@@ -52,6 +54,7 @@ class PhotosToTagTest(TestCase):
         )
 
 
+@patch("api.directory_watcher.processing_jobs.search_model_exists", new=lambda: True)
 class GenerateTagsFullScanTest(TestCase):
     def setUp(self):
         self.user = create_test_user()
@@ -62,7 +65,7 @@ class GenerateTagsFullScanTest(TestCase):
         )
 
     def _queued(self, **kwargs):
-        with patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             generate_tags(self.user, self.job_id, **kwargs)
         return {call.args[1]: call.kwargs["force"] for call in enqueue.call_args_list}
 
@@ -108,12 +111,11 @@ class FindThingsViewTest(TestCase):
 
     def _post(self, body=None):
         with (
-            patch("api.jobs.queue.AsyncTask") as async_task,
-            patch("api.jobs.queue.Chain") as chain,
+            patch("api.jobs.store.add", new_callable=QueueRecorder) as async_task,
             self.captureOnCommitCallbacks(execute=True),
         ):
             response = self.client.post(self.URL, body or {}, format="json")
-        return response, async_task, chain
+        return response, async_task, async_task
 
     def test_starts_the_job_on_the_requesters_photos(self, _prerequisites):
         response, async_task, _ = self._post()
@@ -131,13 +133,14 @@ class FindThingsViewTest(TestCase):
         self.assertEqual(async_task.call_args.kwargs["full_scan"], True)
 
     def test_missing_models_are_downloaded_first(self, prerequisites):
-        prerequisites.side_effect = lambda user: [Task(download_models, (user,))]
+        prerequisites.side_effect = lambda user: [
+            JobStep(LongRunningJob.JOB_DOWNLOAD_MODELS, download_models, (user,))
+        ]
 
         response, async_task, chain = self._post()
 
         self.assertEqual(response.status_code, 200)
-        async_task.assert_not_called()
-        appended = [call.args[0] for call in chain.return_value.append.call_args_list]
+        appended = [call.args[0] for call in chain.call_args_list]
         self.assertEqual(appended, [download_models, generate_tags])
 
     @override_config(SCENE_CLASSIFICATION_ENABLED=False)

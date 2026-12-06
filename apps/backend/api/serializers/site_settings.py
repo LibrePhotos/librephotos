@@ -95,6 +95,11 @@ class SiteSettingsRequest(serializers.Serializer[None]):
         help_text="Days a photo stays in the trash before it and its files are"
         " deleted for good; 0 keeps it until its owner empties the trash.",
     )
+    library_watch = JsonBooleanField(
+        required=False,
+        help_text="New photos appear by themselves: photos added, changed or moved"
+        " in the library folders are noticed without a scan.",
+    )
     # The automatic library scan (#235).
     auto_scan = serializers.ChoiceField(
         choices=FREQUENCIES,
@@ -357,6 +362,17 @@ class SiteSettingsSerializer(serializers.Serializer[None]):
 
     allow_registration = serializers.BooleanField()
     allow_upload = serializers.BooleanField()
+    demo_site = serializers.BooleanField(
+        help_text="The server runs as a view-only demo (DEMO_SITE): every change"
+        " is refused. Sent to everyone."
+    )
+    demo_username = serializers.CharField(
+        help_text="The demo account the login page fills in; empty unless demo_site."
+    )
+    demo_password = serializers.CharField(
+        help_text="The demo account's password, which is public on a demo site;"
+        " empty unless demo_site."
+    )
     skip_patterns = serializers.CharField()
     heavyweight_process = serializers.IntegerField()
     map_api_provider = serializers.CharField()
@@ -406,6 +422,16 @@ class SiteSettingsSerializer(serializers.Serializer[None]):
         " (FRONTEND_BASE_URL). Staff only.",
     )
     features = SiteFeaturesSerializer(required=False)
+    library_watch = serializers.BooleanField(
+        required=False,
+        help_text="Whether new photos appear by themselves. Staff only.",
+    )
+    library_watch_limited = serializers.BooleanField(
+        required=False,
+        help_text="The system lets too few folders be watched"
+        " (fs.inotify.max_user_watches), so new photos are looked for every hour."
+        " Staff only.",
+    )
     auto_scan = serializers.CharField(
         required=False, help_text="off, hourly, daily or custom. Staff only."
     )

@@ -3,7 +3,7 @@ import type { ComboboxRenderPillInput } from "@mantine/core";
 import { ActionIcon, Badge, Group, Pill, Stack, TagsInput, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconCheck, IconFileImport, IconPencil, IconX } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchPhotoMetadataQuery } from "../../api_client/photos/hooks";
 import {
@@ -104,7 +104,6 @@ function TagBadge({ tag, fromFile }: { tag: Tag; fromFile: boolean }) {
       component="button"
       type="button"
       className="mantine-focus-auto"
-      color="teal"
       variant="light"
       style={{ cursor: "pointer" }}
       leftSection={fromFile ? <FromFileIcon /> : undefined}
@@ -130,6 +129,9 @@ function TagsEditor({ photoDetail, heading, startEditing = false }: TagsSectionP
   // Only ever started on a photo without tags, so the empty draft is right.
   const [editing, setEditing] = useState(startEditing);
   const [draftTags, setDraftTags] = useState<string[]>([]);
+  const newestDraft = useRef<string[]>(draftTags);
+  const typing = useRef("");
+  const [draftBase, setDraftBase] = useState<readonly Tag[]>([]);
   // Set for the whole save, every request included: a hook's isPending only follows its newest call.
   const [isSaving, setIsSaving] = useState(false);
 
@@ -141,17 +143,23 @@ function TagsEditor({ photoDetail, heading, startEditing = false }: TagsSectionP
   const isFromFile = useIsFromFile(photoDetail.id);
 
   const tags = photoTags ?? [];
-  const dirty = editing && draftDiffers(draftTags, tags);
+  const dirty = editing && draftDiffers(draftTags, draftBase);
   useRegisterDraft("tags", dirty);
 
+  const changeDraft = (names: string[]) => {
+    newestDraft.current = names;
+    setDraftTags(names);
+  };
+
   const handleEditOpen = () => {
-    setDraftTags(tags.map(tag => tag.name));
+    setDraftBase(tags);
+    changeDraft(tags.map(tag => tag.name));
     setEditing(true);
   };
 
   const handleCancel = () => {
     setEditing(false);
-    setDraftTags([]);
+    changeDraft([]);
   };
 
   const addTag = async (name: string) => {
@@ -161,23 +169,22 @@ function TagsEditor({ photoDetail, heading, startEditing = false }: TagsSectionP
     const existing = allTags?.find(tag => tag.name === name);
     const tag = existing ?? (await createTag({ name }));
     await addPhotos({ id: tag.id, name, photos: [photoDetail.id] });
+    setDraftBase(base => [...base, tag]);
+  };
+
+  const removeTag = async (tag: Tag) => {
+    await removePhotos({ id: tag.id, name: tag.name, photos: [photoDetail.id] });
+    setDraftBase(base => base.filter(known => known.id !== tag.id));
   };
 
   const handleSave = async () => {
     if (isSaving) return;
     const wanted = draftTags.map(name => name.trim()).filter(name => name.length > 0);
-    const removed = tags.filter(tag => !wanted.includes(tag.name));
-    const added = wanted.filter(name => !tags.some(tag => tag.name === name));
+    const removed = draftBase.filter(tag => !wanted.includes(tag.name));
+    const added = wanted.filter(name => !draftBase.some(tag => tag.name === name));
 
-    // Every change is tried and every request settles before the editor says anything: one
-    // refused removal no longer skips the additions or leaves the others running unseen. The
-    // photo's tags are fetched again after each change that went through, so Save again sends
-    // only what is still missing.
     setIsSaving(true);
-    const settled = await Promise.allSettled([
-      ...removed.map(tag => removePhotos({ id: tag.id, name: tag.name, photos: [photoDetail.id] })),
-      ...added.map(addTag),
-    ]);
+    const settled = await Promise.allSettled([...removed.map(removeTag), ...added.map(addTag)]);
     setIsSaving(false);
     if (settled.some(result => result.status === "rejected")) {
       // Keep the editor open so the edit is not silently lost, and say so:
@@ -186,8 +193,10 @@ function TagsEditor({ photoDetail, heading, startEditing = false }: TagsSectionP
       return;
     }
 
+    if (newestDraft.current !== draftTags || typing.current.trim()) return;
+
     setEditing(false);
-    setDraftTags([]);
+    changeDraft([]);
   };
 
   // The same pill TagsInput draws, with the file marker in front of a file keyword.
@@ -233,7 +242,6 @@ function TagsEditor({ photoDetail, heading, startEditing = false }: TagsSectionP
             <Tooltip label={t("lightbox.sidebar.save")}>
               <ActionIcon
                 variant="subtle"
-                color="blue"
                 size="sm"
                 aria-label={t("lightbox.sidebar.save")}
                 onClick={handleSave}
@@ -250,7 +258,10 @@ function TagsEditor({ photoDetail, heading, startEditing = false }: TagsSectionP
         <>
           <TagsInput
             value={draftTags}
-            onChange={setDraftTags}
+            onChange={changeDraft}
+            onSearchChange={text => {
+              typing.current = text;
+            }}
             data={(allTags ?? []).map(tag => tag.name)}
             filter={tagOptionsFilter}
             limit={TAG_SUGGESTION_LIMIT}

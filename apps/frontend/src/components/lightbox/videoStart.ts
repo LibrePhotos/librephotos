@@ -7,7 +7,7 @@ import type { LightboxItem } from "./lightbox.types";
  */
 
 /** Where to start a video, and whose face is there (empty or absent for an unnamed face). */
-export type VideoStart = { seconds: number; name?: string };
+export type VideoStart = { seconds: number; name?: string; hold?: boolean };
 
 /** Seconds the player starts early, so the person is not caught half-way through a turn. */
 const LEAD_SECONDS = 1;
@@ -18,6 +18,10 @@ export const START_NOTICE_MS = 5000;
 /** The playhead position for a start at `seconds`: a second early, never before the beginning. */
 export function startPosition(seconds: number): number {
   return Math.max(0, seconds - LEAD_SECONDS);
+}
+
+export function seekPosition(start: VideoStart): number {
+  return start.hold ? start.seconds : startPosition(start.seconds);
 }
 
 /** A start for a face's `video_time`, or undefined for a face on the first frame or a photo. */

@@ -19,11 +19,12 @@ import { z } from "zod";
 /** Envelope wrapper: parametrised over the per-entity item schema. */
 export function syncEnvelope<T extends z.ZodType>(item: T) {
   return z.looseObject({
-    v: z.literal(1),
+    v: z.union([z.literal(1), z.literal(2)]),
     items: z.array(item),
     // Backend emits `str(entity_id)`; accept numbers too and coerce to string.
     tombstones: z.array(z.coerce.string()).default([]),
     next_cursor: z.string().nullable(),
+    resume_cursor: z.string().optional(),
     total: z.number().optional(),
     server_time: z.string(),
   });
@@ -58,6 +59,7 @@ export const SyncPhotoItem = z.looseObject({
   /** "" without a place name. */
   search_location: z.string(),
   dominant_color: z.string().nullable(),
+  thumbhash: z.string().nullish(),
 });
 export type SyncPhotoItem = z.infer<typeof SyncPhotoItem>;
 
@@ -162,10 +164,11 @@ export type SyncSharingResponse = z.infer<typeof SyncSharingResponse>;
 
 /** Generic envelope shape (for code that is polymorphic over entity). */
 export type SyncEnvelope<T> = {
-  v: 1;
+  v: 1 | 2;
   items: T[];
   tombstones: string[];
   next_cursor: string | null;
+  resume_cursor?: string;
   total?: number;
   server_time: string;
 };

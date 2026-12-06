@@ -102,10 +102,6 @@ export const PigPhoto = z.object({
   // The tile's placeholder until its thumbnail loads: a base64 ThumbHash. Null for a photo scanned
   // before the backend made them, absent from backends that predate them (the dominant colour shows).
   thumbhash: z.string().nullish(),
-  // Which thumbnails of the photo's edit the grid shows: twice the edit's version, plus one once its
-  // full-size rendition is ready; 0 without an edit. It only grows, through reverts too. The grid
-  // folds it into its thumbnail addresses with the ThumbHash, which a subtle edit may leave as it
-  // was. Optional: older servers do not send it.
   thumbnail_version: z.number().int().nonnegative().optional(),
   // Legacy: the backend still sends the image hash here; read `image_hash`.
   url: z.string().optional(),
@@ -147,6 +143,7 @@ export const PigPhoto = z.object({
   // and 8 render swapped, #2595). Optional:
   // backends before 1.3 do not send it.
   local_orientation: z.number().optional(),
+  size: z.number().optional(),
   // A 360° photo sphere gets a badge on its tile (#483).
   projection_type: ProjectionType,
 });

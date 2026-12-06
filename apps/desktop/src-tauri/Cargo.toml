@@ -27,16 +27,18 @@ flashraw = "0.3.1"
 fast_image_resize = "6"
 jpeg-encoder = { version = "0.7", features = ["simd"] }
 png = "0.18"
+crc32fast = "1"
+flate2 = "1"
 trash = "5"
 arboard = { version = "3", default-features = false, features = ["image-data"] }
-rusqlite = { version = "0.40", features = ["bundled", "hooks"] }
+rusqlite = { version = "0.43", features = ["bundled", "hooks"] }
 base64 = "0.23"
 itoa = "1"
 notify = "8"
 md-5 = "0.10"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
 keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native"] }
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+jiff = { version = "1", default-features = false, features = ["std"] }
 tokio = { version = "1", features = ["time", "sync", "rt", "macros"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -44,6 +46,8 @@ windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Graphics_Gdi",
   "Win32_Graphics_Imaging",
+  "Win32_Storage_FileSystem",
+  "Win32_Storage_Packaging_Appx",
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",
   "Win32_System_Registry",
@@ -54,6 +58,10 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell_Common",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSString", "NSURL"] }
 
 [profile.dev]
 opt-level = 2

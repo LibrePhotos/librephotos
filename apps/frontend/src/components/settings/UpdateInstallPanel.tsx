@@ -78,10 +78,10 @@ function RestartControls({ install, version }: PanelProps) {
         </Alert>
       ) : null}
       {jobRunning ? (
-        <Alert color="yellow" variant="light">
+        <Alert color="orange" variant="light">
           <Stack gap="xs" align="flex-start">
             <Text size="sm">{jobRunning}</Text>
-            <Button size="xs" color="yellow" onClick={() => restart.mutate(true)} loading={restart.isPending}>
+            <Button size="xs" color="orange" onClick={() => restart.mutate(true)} loading={restart.isPending}>
               {t("updates.install.restartanyway")}
             </Button>
           </Stack>
@@ -126,7 +126,13 @@ const VIEWS: Partial<Record<string, (props: PanelProps) => React.ReactNode>> = {
  * The Windows app's built-in updater on the Update available card (#2788): Download update, its
  * progress, then Restart to update. A state a later server adds shows Download update.
  */
+function MovingNotice() {
+  const { t } = useTranslation();
+  return <Text size="sm">{t("updates.install.duringmove")}</Text>;
+}
+
 export function UpdateInstallPanel({ install, latest }: Readonly<{ install: InstallState; latest: string }>) {
-  const View = VIEWS[install.state] ?? DownloadControls;
+  const moving = install.kind === "move" && install.state !== "idle" && install.state !== "failed";
+  const View = moving ? MovingNotice : (VIEWS[install.state] ?? DownloadControls);
   return <View install={install} version={install.version ?? latest} latest={latest} />;
 }

@@ -15,8 +15,10 @@ constance's ``config_updated`` signal; other processes, the django-q workers
 among them, see it within ``CACHE_SECONDS``.
 """
 
+import threading
 import time
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from typing import Literal, get_args
 
 from django.conf import settings
@@ -46,6 +48,24 @@ CACHE_SECONDS = 60.0
 class _SiteSwitches:
     values: dict[str, bool] | None = None
     read_at: float = 0.0
+    changes: int = 0
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def fresh(self, now: float) -> tuple[dict[str, bool] | None, int]:
+        with self.lock:
+            if now - self.read_at >= CACHE_SECONDS:
+                self.values = None
+            return self.values, self.changes
+
+    def keep(self, values: dict[str, bool], now: float, changes_seen: int) -> None:
+        with self.lock:
+            if self.changes == changes_seen:
+                self.values, self.read_at = values, now
+
+    def drop(self) -> None:
+        with self.lock:
+            self.values = None
+            self.changes += 1
 
 
 _cache = _SiteSwitches()
@@ -85,7 +105,7 @@ def forget_site_switches(**kwargs: object) -> None:
     at its end: it calls this in a cleanup, or uses ``override_config``, which
     writes the old value back.
     """
-    _cache.values = None
+    _cache.drop()
 
 
 def register() -> None:
@@ -106,28 +126,31 @@ def _site_switches() -> dict[str, bool]:
     and the next call tries again. Only a database error fails open.
     """
     now = time.monotonic()
-    if _cache.values is not None and now - _cache.read_at < CACHE_SECONDS:
-        return _cache.values
+    kept, changes = _cache.fresh(now)
+    if kept is not None:
+        return kept
     try:
         values = _read_site_switches()
     except DatabaseError:
         return {}
-    _cache.values, _cache.read_at = values, now
+    _cache.keep(values, now, changes)
     return values
 
 
-def _read_site_switches() -> dict[str, bool]:
-    """All the site switches in one query; an unsaved one is its default (on)."""
-    from constance import config as site_config
+def site_config_values(keys: Sequence[str]) -> dict[str, object]:
     from constance import settings as constance_settings
+    from constance.utils import get_values_for_keys
 
-    keys = [site_setting_key(feature) for feature in FEATURES]
-    stored = site_config._backend.mget(keys)
+    values = get_values_for_keys(list(keys))
     return {
-        feature: bool(
-            stored[key]
-            if stored.get(key) is not None
-            else constance_settings.CONFIG[key][0]
-        )
-        for feature, key in zip(FEATURES, keys, strict=True)
+        key: constance_settings.CONFIG[key][0] if values[key] is None else values[key]
+        for key in keys
+    }
+
+
+def _read_site_switches() -> dict[str, bool]:
+    keys = [site_setting_key(feature) for feature in FEATURES]
+    values = site_config_values(keys)
+    return {
+        feature: bool(values[key]) for feature, key in zip(FEATURES, keys, strict=True)
     }

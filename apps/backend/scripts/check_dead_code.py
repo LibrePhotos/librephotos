@@ -86,6 +86,7 @@ FRAMEWORK_METHODS = frozenset(
         "authenticate",
         "authenticate_header",
         "get_cache_key",  # throttles
+        "allow_request",
         "get_page_number",  # pagination
         "list",
         "retrieve",
@@ -259,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"\ncheck_dead_code: {len(findings)} unused definition(s). Delete them; "
         f"whitelist one in {WHITELIST} only if something outside the scanned "
-        "code calls it (a dotted path in settings, a django_q schedule)."
+        "code calls it (a dotted path in settings, a task schedule)."
     )
     return 1
 
