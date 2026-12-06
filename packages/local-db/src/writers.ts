@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "./batch";
 import { reapplyAlbumEditsSql, reapplyPersonEditsSql } from "./queries/album-edits";
-import { photoEditKept, reapplyPhotoEditsSql, refreshPhotoEditBaseSql } from "./queries/photo-edits";
+import { liveEditsOf, photoEditKept, reapplyPhotoEditsSql, refreshPhotoEditBaseSql } from "./queries/photo-edits";
 import type { AppDatabase } from "./types";
 
 export const BATCH_SIZE = 1000;
@@ -53,33 +53,43 @@ async function chunked<T>(db: AppDatabase, rows: readonly T[], build: (batch: T[
   return rows.length;
 }
 
-export function upsertRemotePhotosSql(rows: readonly RemotePhotoInput[]): SQL[] {
+const REMOTE_PHOTO_COLUMNS = [
+  "id", "image_hash", "owner_id", "timestamp", "added_on", "last_modified", "type", "video_length_ms",
+  "rating", "is_favorite", "hidden", "archived", "is_screenshot", "is_document", "in_trashcan", "removed",
+  "is_public", "aspect_ratio", "latitude", "longitude", "search_location", "dominant_color", "bucket_day",
+  "bucket_month",
+] as const;
+
+function remotePhotoValues(r: RemotePhotoInput): unknown[] {
   return [
-    ...rows.map(
-      (r) =>
-        sql`INSERT INTO remote_photo
-          (id, image_hash, owner_id, timestamp, added_on, last_modified, type, video_length_ms,
-           rating, is_favorite, hidden, archived, is_screenshot, is_document, in_trashcan, removed,
-           is_public, aspect_ratio, latitude, longitude, search_location, dominant_color, bucket_day,
-           bucket_month)
-          VALUES (${r.id}, ${r.imageHash}, ${r.ownerId}, ${r.timestamp}, ${r.addedOn}, ${r.lastModified},
-           ${r.type}, ${r.videoLengthMs}, ${r.rating}, ${b(r.isFavorite)}, ${b(r.hidden)}, ${b(r.archived)},
-           ${b(r.isScreenshot)}, ${b(r.isDocument)}, ${b(r.inTrashcan)},
-           ${b(r.removed)}, ${b(r.isPublic)}, ${r.aspectRatio}, ${r.latitude}, ${r.longitude},
-           ${r.searchLocation}, ${r.dominantColor}, ${r.bucketDay}, ${r.bucketMonth})
-          ON CONFLICT(id) DO UPDATE SET
-            image_hash = excluded.image_hash, owner_id = excluded.owner_id, timestamp = excluded.timestamp,
-            added_on = excluded.added_on, last_modified = excluded.last_modified, type = excluded.type,
-            video_length_ms = excluded.video_length_ms, rating = ${photoEditKept("rating")},
-            is_favorite = ${photoEditKept("is_favorite")}, hidden = ${photoEditKept("hidden")},
-            archived = ${photoEditKept("archived")},
-            is_screenshot = excluded.is_screenshot, is_document = excluded.is_document,
-            in_trashcan = ${photoEditKept("in_trashcan")},
-            removed = excluded.removed, is_public = excluded.is_public, aspect_ratio = excluded.aspect_ratio,
-            latitude = excluded.latitude, longitude = excluded.longitude,
-            search_location = excluded.search_location, dominant_color = excluded.dominant_color,
-            bucket_day = excluded.bucket_day, bucket_month = excluded.bucket_month`
-    ),
+    r.id, r.imageHash, r.ownerId, r.timestamp, r.addedOn, r.lastModified, r.type, r.videoLengthMs,
+    r.rating, b(r.isFavorite), b(r.hidden), b(r.archived), b(r.isScreenshot), b(r.isDocument), b(r.inTrashcan),
+    b(r.removed), b(r.isPublic), r.aspectRatio, r.latitude, r.longitude, r.searchLocation, r.dominantColor,
+    r.bucketDay, r.bucketMonth,
+  ];
+}
+
+export function upsertRemotePhotosSql(rows: readonly RemotePhotoInput[]): SQL[] {
+  if (rows.length === 0) return [];
+  const page = JSON.stringify(rows.map(remotePhotoValues));
+  const names = sql.raw(REMOTE_PHOTO_COLUMNS.join(", "));
+  const picks = sql.raw(REMOTE_PHOTO_COLUMNS.map((_, i) => `json_extract(row.value, '$[${i}]')`).join(", "));
+  return [
+    sql`WITH ${liveEditsOf(sql`SELECT json_extract(value, '$[1]') FROM json_each(${page})`)}
+        INSERT INTO remote_photo (${names})
+        SELECT ${picks} FROM json_each(${page}) row WHERE true
+        ON CONFLICT(id) DO UPDATE SET
+          image_hash = excluded.image_hash, owner_id = excluded.owner_id, timestamp = excluded.timestamp,
+          added_on = excluded.added_on, last_modified = excluded.last_modified, type = excluded.type,
+          video_length_ms = excluded.video_length_ms, rating = ${photoEditKept("rating")},
+          is_favorite = ${photoEditKept("is_favorite")}, hidden = ${photoEditKept("hidden")},
+          archived = ${photoEditKept("archived")},
+          is_screenshot = excluded.is_screenshot, is_document = excluded.is_document,
+          in_trashcan = ${photoEditKept("in_trashcan")},
+          removed = excluded.removed, is_public = excluded.is_public, aspect_ratio = excluded.aspect_ratio,
+          latitude = excluded.latitude, longitude = excluded.longitude,
+          search_location = excluded.search_location, dominant_color = excluded.dominant_color,
+          bucket_day = excluded.bucket_day, bucket_month = excluded.bucket_month`,
     ...reapplyPhotoEditsSql(rows),
     ...refreshPhotoEditBaseSql(rows),
   ];

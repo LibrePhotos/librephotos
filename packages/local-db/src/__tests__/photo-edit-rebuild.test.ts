@@ -4,7 +4,7 @@ import { META_FAVORITE_MIN_RATING, setMetaNumber } from "../queries/app-meta";
 import { reapplyPhotoEditsSql, refreshPhotoEditBaseSql, revertPhotoEditSql } from "../queries/photo-edits";
 import { clearEntity, clearMirror } from "../reset";
 import { createTestDb, remotePhoto, type TestDb } from "../testing";
-import { upsertRemotePhotos } from "../writers";
+import { upsertRemotePhotos, upsertRemotePhotosSql } from "../writers";
 
 describe("pending photo edits during a mirror rebuild", () => {
   let t: TestDb;
@@ -80,5 +80,24 @@ describe("pending photo edits during a mirror rebuild", () => {
       const plan = await t.db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${statement}`);
       expect(plan.map((step) => step.detail)).not.toContainEqual(expect.stringContaining("CORRELATED"));
     }
+  });
+
+  it("keeps a large queued edit on a normal pull, reading it once per page", async () => {
+    const photos = Array.from({ length: 1000 }, (_, i) => remotePhoto({ imageHash: `pull${i}`, rating: 1 }));
+    const elsewhere = Array.from({ length: 2000 }, (_, i) => `elsewhere${i}`);
+    await upsertRemotePhotos(t.db, photos);
+    await queue("trash", { imageHashes: [...photos.map((p) => p.imageHash), ...elsewhere], deleted: true });
+    await t.db.run(sql`UPDATE remote_photo SET in_trashcan = 1`);
+
+    const pulled = photos.map((p) => ({ ...p, rating: 4 }));
+    await upsertRemotePhotos(t.db, pulled);
+    expect(await t.db.get(sql`SELECT COUNT(*) AS kept FROM remote_photo WHERE in_trashcan = 1 AND rating = 4`)).toEqual({
+      kept: 1000,
+    });
+
+    const statements = upsertRemotePhotosSql(pulled);
+    expect(statements).toHaveLength(4);
+    const plan = await t.db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${statements[0]}`);
+    expect(plan.map((step) => step.detail)).not.toContainEqual(expect.stringContaining("CORRELATED"));
   });
 });
