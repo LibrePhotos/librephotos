@@ -57,8 +57,9 @@ class SweepTest(SimpleTestCase):
         )
 
     def test_finds_a_renamed_standalone_binary(self):
-        tags = _process(21, "Photos.exe", ["C:\\P\\Photos.exe", "service", "tags"])
-        found = self.sweep(tags, executable="C:\\P\\Photos.exe")
+        binary = os.path.join(os.sep, "P", "Photos.exe")
+        tags = _process(21, "Photos.exe", [binary, "service", "tags"])
+        found = self.sweep(tags, executable=binary)
         self.assertEqual(found, {"tags": {0: [tags]}})
 
     def test_skips_itself_and_processes_that_ended_meanwhile(self):
