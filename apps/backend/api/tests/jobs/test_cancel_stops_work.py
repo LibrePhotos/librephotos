@@ -14,6 +14,7 @@ import tempfile
 import uuid
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pyvips
 from django.test import TestCase
 from django.utils import timezone
@@ -242,21 +243,18 @@ class StackDetectionCancelTest(CancelTestCase):
 class FaceJobsCancelTest(CancelTestCase):
     job_type = LongRunningJob.JOB_TRAIN_FACES
 
-    def test_cancel_while_splitting_faces_stops_training(self):
-        def split(user):
+    def test_cancel_while_reading_faces_stops_training(self):
+        def read(user):
             self.cancel()
-            return {"encoding": [], "id": []}, {"encoding": [], "id": []}
+            return classify._EncodingRows(0), 0
 
         with (
-            patch.object(classify, "split_faces_by_label", side_effect=split),
-            patch.object(classify, "add_cluster_centroids") as centroids,
+            patch.object(classify, "known_encodings", side_effect=read),
             patch.object(classify, "fit_mlp") as fit,
-            patch.object(classify, "filter_data", return_value=([], [])),
         ):
             self.assertFalse(classify.train_faces(self.user, self.job_id))
 
         fit.assert_not_called()
-        centroids.assert_not_called()
         self.assert_cancelled()
 
     def test_cancel_between_pages_stops_training(self):
@@ -266,23 +264,20 @@ class FaceJobsCancelTest(CancelTestCase):
             pages.append(ids)
             self.cancel()
 
-        unknown = {"encoding": [[0.0]] * 150, "id": list(range(150))}
+        known = classify._EncodingRows(1)
+        known.add(1, np.zeros(1))
+        unlabelled = MagicMock()
+        unlabelled.count.return_value = 150
+        two_pages = [
+            ([np.zeros(1)] * 100, list(range(100))),
+            ([np.zeros(1)] * 50, list(range(100, 150))),
+        ]
         with (
             patch.object(LongRunningJob, "CANCEL_CHECK_SECONDS", 0),
-            patch.object(
-                classify,
-                "split_faces_by_label",
-                # One labelled face: with no class at all, there is nothing
-                # to train and no page to classify.
-                return_value=({"encoding": [[0.0]], "id": [1]}, unknown),
-            ),
-            patch.object(classify, "add_cluster_centroids"),
+            patch.object(classify, "known_encodings", return_value=(known, 1)),
             patch.object(classify, "fit_mlp"),
-            patch.object(
-                classify,
-                "filter_data",
-                side_effect=lambda enc, ids: (enc, ids),
-            ),
+            patch.object(classify, "unlabelled_faces", return_value=unlabelled),
+            patch.object(classify, "unlabelled_pages", return_value=iter(two_pages)),
             patch.object(classify, "get_unknown_cluster"),
             patch.object(classify, "classify_face_page", side_effect=classify_page),
         ):

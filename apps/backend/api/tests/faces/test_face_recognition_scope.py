@@ -24,7 +24,8 @@ from api.faces.classify import (
     create_all_clusters,
     delete_clustered_people,
     delete_clusters,
-    split_faces_by_label,
+    known_encodings,
+    unlabelled_pages,
 )
 from api.models import Face, LongRunningJob, Person, Photo
 from api.models.cluster import Cluster
@@ -58,12 +59,13 @@ class FaceSetup(TestCase):
         return set(collect_face_encodings(self.user)["id"])
 
     def trained_unknown_ids(self) -> set[int]:
-        _, unknown = split_faces_by_label(self.user)
-        return set(unknown["id"])
+        return {
+            face_id for _, ids in unlabelled_pages(self.user, 128) for face_id in ids
+        }
 
     def trained_known_ids(self) -> list[int]:
-        known, _ = split_faces_by_label(self.user)
-        return known["id"]
+        rows, labelled = known_encodings(self.user)
+        return rows.ids[:labelled]
 
 
 class DeletedFacesAreNotClusteredTest(FaceSetup):

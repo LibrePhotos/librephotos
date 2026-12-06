@@ -248,6 +248,30 @@ Promise: a job that looks at faces first and changes them later never deletes th
 | FaceLabelsTrainFirstRead | TRUE | FALSE | LabelledNotSuggested | mutation: the code before 1.8.0 | LabelledNotSuggested |
 | FaceLabelsTrainRejected | TRUE | FALSE | RejectedNotSuggested | mutation: the code before 1.8.0 | RejectedNotSuggested |
 
+## ClusterWrite
+
+Promise: the write step of a face cluster rebuild files every face of a group that is still there (`EveryFaceFiled`) by the label it has when the rebuild commits (`FiledByItsLabel`), and the cluster's mean covers exactly the faces filed under it (`MeanOfItsFaces`), although it reads the group in pages. HDBSCAN put three faces into one group; the user labels and deletes faces while the rebuild runs.
+
+| Action | Backend |
+|---|---|
+| `Plan` | `apps/backend/api/faces/classify.py` `plan_clusters`: HDBSCAN outside any transaction |
+| `Lock` | `create_all_clusters`: the transaction under the clustering lock; with `Locked`, `lock_rebuilt_rows` locks every face the rebuild reads (on SQLite the write transaction holds the database) |
+| `Read` | `write_clusters` -> `apps/backend/api/faces/cluster_manager.py` `faces_to_file`: ids and people of the group's faces still there, `PageSize` faces a query (`FACE_PAGE`) |
+| `File` | `ClusterManager.try_add_cluster`: `_split_by_person` and `_join_main_person` for a group with a labelled face, `_create_cluster_person` otherwise; the UPDATEs in pages (`_file_faces`) |
+| `Sum` | `encoding_sum`: the encodings of the faces filed under the cluster's person, `PageSize` faces a query |
+| `Label`, `Delete` | `apps/backend/api/faces/labels.py` `relabel_faces`, a face deleted with its photo |
+
+| Config | Locked | PageSize | Kind | Expected |
+|---|---|---|---|---|
+| ClusterWrite | TRUE | 1 | current code | ok |
+| ClusterWriteOneQuery | TRUE | 3 | current code, a group that fits one page | ok |
+| ClusterWriteUnlocked | FALSE | 1 | mutation: pages read without the faces locked | FiledByItsLabel |
+| ClusterWriteUnlockedDelete | FALSE | 1 | mutation: pages read without the faces locked | MeanOfItsFaces |
+
+- Since 1.8.0 the write step reads a group's ids and people, and then its encodings, in pages of 2,000 faces instead of loading every face row of the group at once (#3257): the unknown group of a large library held most of its faces, and loading it whole took more memory than a worker may use. The pages are safe because the rebuild holds the faces' locks from `lock_rebuilt_rows` to its commit; the mutations show what reading in pages would do without them.
+- Training reads its faces in pages too since 1.8.0 (`known_encodings`, `unlabelled_pages`); each page of predictions is written under the rows' locks and checked again, which FaceLabels models (`TrainRead`, `TrainStore`).
+- Not modelled: a face whose encoding is replaced while the rebuild runs; the face scan holds the photo, not the rebuild's locks.
+
 ## FaceCrops
 
 Promise: every crop a face names is on disk (`NamedCropIsThere`), no crop stays without a face (`NoCropWithoutFace`), a face that has none gets one (`FaceGetsItsCrop`), and one face deleted meanwhile does not end the job for the others (`JobGoesOn`).

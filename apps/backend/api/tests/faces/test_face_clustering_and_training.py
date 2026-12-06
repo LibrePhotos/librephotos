@@ -1,9 +1,5 @@
 """Characterization tests for ``api.faces.classify`` (unit 10).
 
-Pins the CURRENT behaviour of ``create_all_clusters`` and ``train_faces``
-(plus the small helper ``filter_data`` they share) before those functions are
-refactored.
-
 Everything heavy is mocked: ``HDBSCAN`` and ``MLPClassifier`` are patched out
 in most tests so the clustering / training outcome is deterministic and no real
 model fitting happens.  A couple of tests deliberately let the *real*
@@ -29,7 +25,6 @@ from api.faces import classify
 from api.faces.classify import (
     cluster_all_faces,
     create_all_clusters,
-    filter_data,
     train_faces,
 )
 from api.models import Face, LongRunningJob, Person
@@ -95,35 +90,6 @@ def fake_hdbscan(labels):
     instance.labels_ = np.array(labels)
     cls = MagicMock(return_value=instance)
     return cls, instance
-
-
-# ---------------------------------------------------------------------------
-# filter_data
-# ---------------------------------------------------------------------------
-
-
-class FilterDataTest(TestCase):
-    def test_keeps_entries_matching_first_shape(self):
-        encodings = [[1.0, 2.0], [3.0, 4.0]]
-        enc, ids = filter_data(encodings, [10, 11])
-        self.assertEqual(enc.shape, (2, 2))
-        self.assertEqual(list(ids), [10, 11])
-
-    def test_discards_entries_with_a_different_length(self):
-        encodings = [[1.0, 2.0], [3.0], [5.0, 6.0]]
-        enc, ids = filter_data(encodings, [10, 11, 12])
-        # The *first* entry defines the expected shape; mismatches are dropped.
-        self.assertEqual(enc.shape, (2, 2))
-        self.assertEqual(list(ids), [10, 12])
-
-    def test_empty_input_yields_empty_arrays(self):
-        enc, ids = filter_data([], [])
-        self.assertEqual(enc.size, 0)
-        self.assertEqual(ids.size, 0)
-
-    def test_zip_truncates_to_the_shorter_list(self):
-        enc, ids = filter_data([[1.0], [2.0]], [10])
-        self.assertEqual(list(ids), [10])
 
 
 # ---------------------------------------------------------------------------
@@ -435,7 +401,7 @@ class FaceJobsLetInterruptsThroughTest(TestCase):
             self.user, LongRunningJob.JOB_TRAIN_FACES, job_id=self.job_id
         )
         with (
-            patch.object(classify, "split_faces_by_label", side_effect=SystemExit),
+            patch.object(classify, "known_encodings", side_effect=SystemExit),
             self.assertRaises(SystemExit),
         ):
             train_faces(self.user, self.job_id)
