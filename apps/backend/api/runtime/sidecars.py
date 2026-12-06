@@ -191,7 +191,13 @@ failover = _Client(connect_retries=0)
 
 
 def _checked(response: requests.Response) -> requests.Response:
-    response.raise_for_status()
+    try:
+        response.raise_for_status()
+    except requests.HTTPError as error:
+        detail = error_detail(error)
+        if detail == str(error):
+            raise
+        raise requests.HTTPError(f"{error}: {detail}", response=response) from None
     return response
 
 

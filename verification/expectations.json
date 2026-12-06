@@ -9363,6 +9363,38 @@
       "mutation": "Two processes may listen on one port (SO_REUSEPORT), so an admin's Start and the watchdog leave two sidecars serving"
     },
     {
+      "spec": "platform/ReplicaScale.tla",
+      "config": "platform/ReplicaScale.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ReplicaScale.tla",
+      "config": "platform/ReplicaScaleBrokenNoReplicaFlag.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "ServesDemand"
+      },
+      "mutation": "the code before 1.8.0: the standalone binary's service command takes no --replica, so every extra face replica exits with code 2 while starting and is started again every round"
+    },
+    {
+      "spec": "platform/ReplicaScale.tla",
+      "config": "platform/ReplicaScaleBrokenUsualNamesOnly.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "RetiresIdle"
+      },
+      "mutation": "The sweep reads command lines only of processes with the usual names, so a replica of a renamed binary is never seen and never retired"
+    },
+    {
+      "spec": "platform/ReplicaScale.tla",
+      "config": "platform/ReplicaScaleBrokenUsualNamesOnlyServes.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "ServesDemand"
+      },
+      "mutation": "The sweep reads command lines only of processes with the usual names, so a serving replica of a renamed binary is never seen and every round starts a duplicate of it that exits on the taken port"
+    },
+    {
       "spec": "platform/SetupResume.tla",
       "config": "platform/SetupResume.cfg",
       "expect": "ok"

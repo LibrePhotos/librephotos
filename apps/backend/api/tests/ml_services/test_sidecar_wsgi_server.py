@@ -158,7 +158,7 @@ class RequestsAndAnswersTest(ServerTestCase):
 
     def test_one_access_log_line_per_request(self):
         session = self.session()
-        with self.assertLogs("wsgi-test", "INFO") as logs:
+        with self.assertLogs("wsgi-test", "DEBUG") as logs:
             session.get(f"{self.url}/health")
             session.post(f"{self.url}/echo", json={})
             # The server logs once the answer is out, so the last line may
@@ -169,6 +169,8 @@ class RequestsAndAnswersTest(ServerTestCase):
         lines = [line for line in logs.output if "HTTP/1.1" in line]
         self.assertEqual(len(lines), 2)
         self.assertIn('"GET /health HTTP/1.1" 200', lines[0])
+        self.assertTrue(lines[0].startswith("DEBUG:"))
+        self.assertTrue(lines[1].startswith("INFO:"))
 
     def test_a_stalled_client_is_dropped_and_the_others_answered(self):
         with patch.object(_wsgi_server._Connection, "timeout", 0.5):
