@@ -384,11 +384,13 @@ describe("bulk photo mutations", () => {
     await endpoints.deletePhotos(all.client, [], selectAll, {
       expectedCount: 3,
       trashedBefore: "2026-12-01T10:00:00Z",
+      expectedDigest: "d1",
     });
     expect(defined(all.requests[0]).body).toEqual({
       ...selectAllBody,
       expected_count: 3,
       trashed_before: "2026-12-01T10:00:00Z",
+      expected_digest: "d1",
     });
     const hashes = fakeServer({ status: true, results: [], deleted: [], not_deleted: [] });
     await endpoints.deletePhotos(hashes.client, ["h1"], undefined, { expectedCount: 1 });

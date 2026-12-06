@@ -47,8 +47,21 @@ describe("reportPurge", () => {
 describe("trashNowOf", () => {
   it("reads the count and the snapshot of a 409 selection_changed", () => {
     expect(
+      trashNowOf(
+        refusal(409, {
+          code: "selection_changed",
+          count: "3",
+          snapshot_at: "2026-12-01T10:00:00Z",
+          snapshot_digest: "d2",
+        })
+      )
+    ).toEqual({ count: 3, snapshot: { at: "2026-12-01T10:00:00Z", digest: "d2" } });
+  });
+
+  it("reads a 409 of a server without the digest", () => {
+    expect(
       trashNowOf(refusal(409, { code: "selection_changed", count: "3", snapshot_at: "2026-12-01T10:00:00Z" }))
-    ).toEqual({ count: 3, snapshotAt: "2026-12-01T10:00:00Z" });
+    ).toEqual({ count: 3, snapshot: { at: "2026-12-01T10:00:00Z", digest: null } });
   });
 
   it("is null for any other failure", () => {
