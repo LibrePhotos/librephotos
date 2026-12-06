@@ -1,6 +1,7 @@
 import datetime
 import importlib
 import os
+from unittest import skipUnless
 from unittest.mock import patch
 
 from constance.test import override_config
@@ -102,6 +103,49 @@ class PhotoLinkUniqueIndexesTest(TestCase):
             add_the_unique_indexes()
 
         delete.assert_not_called()
+
+    def index_every_link(self, sql):
+        for index, table, column in migration.UNIQUE_LINKS:
+            with connection.cursor() as cursor:
+                cursor.execute(sql.format(index=index, table=table, column=column))
+
+    def assert_repaired(self):
+        self.assertEqual((1, 1), (self.files.count(), self.shares.count()))
+        self.assertEqual([True, True], self.unique())
+
+    def test_a_partial_unique_index_does_not_count(self):
+        self.link_again()
+        self.index_every_link(
+            'CREATE UNIQUE INDEX "{table}_some" ON "{table}" ("photo_id", "{column}")'
+            ' WHERE "id" < 0'
+        )
+
+        add_the_unique_indexes()
+
+        self.assert_repaired()
+
+    @skipUnless(connection.vendor == "postgresql", "only PostgreSQL has invalid indexes")
+    def test_an_invalid_unique_index_does_not_count(self):
+        self.index_every_link(
+            'CREATE UNIQUE INDEX "{table}_repair" ON "{table}" ("photo_id", "{column}")'
+        )
+        self.index_every_link(
+            "UPDATE pg_index SET indisvalid = false, indisready = false"
+            " WHERE indexrelid = '{table}_repair'::regclass"
+        )
+        self.link_again()
+
+        add_the_unique_indexes()
+
+        self.assert_repaired()
+
+    def test_a_plain_index_under_its_name_stops_it(self):
+        self.index_every_link(
+            'CREATE INDEX "{index}" ON "{table}" ("photo_id", "{column}")'
+        )
+
+        with self.assertRaisesMessage(RuntimeError, "DROP INDEX"):
+            add_the_unique_indexes()
 
     @override_config(TRASH_RETENTION_DAYS=30)
     def test_the_retention_deletes_a_photo_it_failed_on(self):

@@ -98,6 +98,23 @@ UNIQUE_INDEXES = [
 ]
 
 
+def unusable_indexes(connection, table):
+    with connection.cursor() as cursor:
+        if connection.vendor == "sqlite":
+            cursor.execute(f'PRAGMA index_list("{table}")')
+            return {row[1] for row in cursor.fetchall() if row[4]}
+        if connection.vendor != "postgresql":
+            return set()
+        cursor.execute(
+            "SELECT found.relname FROM pg_index"
+            " JOIN pg_class found ON found.oid = pg_index.indexrelid"
+            " WHERE pg_index.indrelid = %s::regclass"
+            " AND (NOT pg_index.indisvalid OR pg_index.indpred IS NOT NULL)",
+            [table],
+        )
+        return {name for (name,) in cursor.fetchall()}
+
+
 def has_unique_constraint(connection, table, album_column):
     """Whether *table* already enforces uniqueness over the two link columns.
 
@@ -105,12 +122,14 @@ def has_unique_constraint(connection, table, album_column):
     only missing where 0099's PostgreSQL path dropped Django's, and Django's
     carries a generated name we cannot predict.
     """
+    unusable = unusable_indexes(connection, table)
     with connection.cursor() as cursor:
         constraints = connection.introspection.get_constraints(cursor, table)
     wanted = {album_column, "photo_id"}
     return any(
         details.get("unique") and set(details.get("columns") or ()) == wanted
-        for details in constraints.values()
+        for name, details in constraints.items()
+        if name not in unusable
     )
 
 

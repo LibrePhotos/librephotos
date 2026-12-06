@@ -35,6 +35,26 @@ def _has_foreign_key(field: Field[Any, Any]) -> bool:
     return isinstance(field, ForeignKey) and field.db_constraint
 
 
+def _unusable_indexes(
+    connection: BaseDatabaseWrapper, table: str
+) -> tuple[set[str], set[str]]:
+    with connection.cursor() as cursor:
+        if connection.vendor == "sqlite":
+            cursor.execute(f'PRAGMA index_list("{table}")')
+            return {row[1] for row in cursor.fetchall() if row[4]}, set()
+        if connection.vendor != "postgresql":
+            return set(), set()
+        cursor.execute(
+            "SELECT found.relname, pg_index.indisvalid FROM pg_index"
+            " JOIN pg_class found ON found.oid = pg_index.indexrelid"
+            " WHERE pg_index.indrelid = %s::regclass"
+            " AND (NOT pg_index.indisvalid OR pg_index.indpred IS NOT NULL)",
+            [table],
+        )
+        rows = cursor.fetchall()
+    return {name for name, _ in rows}, {name for name, valid in rows if not valid}
+
+
 def _drift_of(
     model: type[Model], connection: BaseDatabaseWrapper
 ) -> Iterator[tuple[str, str]]:
@@ -44,6 +64,7 @@ def _drift_of(
         for entry in (*model._meta.constraints, *model._meta.indexes)
         if getattr(entry, "condition", None) is not None
     }
+    unusable, invalid = _unusable_indexes(connection, table)
     with connection.cursor() as cursor:
         constraints = connection.introspection.get_constraints(cursor, table)
         columns = {
@@ -53,7 +74,10 @@ def _drift_of(
     found = [
         entry
         for name, entry in constraints.items()
-        if entry["columns"] and None not in entry["columns"] and name not in partial
+        if entry["columns"]
+        and None not in entry["columns"]
+        and name not in partial
+        and name not in unusable
     ]
     enforced = [entry for entry in found if entry["unique"] or entry["primary_key"]]
     unique = {tuple(sorted(entry["columns"])) for entry in enforced}
@@ -70,6 +94,8 @@ def _drift_of(
     for name in _named(model):
         if name not in constraints:
             yield table, f"no constraint or index {name}"
+    for name in sorted(invalid):
+        yield table, f"index {name} is invalid"
     for field in model._meta.local_fields:
         column = columns.get(field.column)
         if column is None:
