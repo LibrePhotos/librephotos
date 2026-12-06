@@ -24,6 +24,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.accounts.user_locks import lock_account
 from api.directory_watcher import generate_face_embeddings, scan_faces
 from api.drf.exceptions import Conflict
 from api.drf.pagination import DefaultPagination
@@ -45,6 +46,7 @@ from api.faces.labels import (
     restore_faces,
     restore_labels,
 )
+from api.faces.people import person_named
 from api.faces.photo_faces import (
     DetectedFace,
     overlaps_existing_face,
@@ -451,9 +453,7 @@ class SetFacePersonLabel(APIView):
                         )
                     }
                 )
-            person = get_or_create_person(
-                name=person_name, owner=user, kind=Person.KIND_USER
-            )
+            person = person_named(person_name, user, Person.KIND_USER)
 
         # Only the requester's own faces are relabelled (relabel_faces scopes
         # them again): a foreign face id must not come back serialized in
@@ -496,7 +496,7 @@ def _relabel_as(
         return person, relabel_faces(user, faces, person)
     except PersonGoneError:
         assert person is not None
-        again = get_or_create_person(name=person.name, owner=user, kind=person.kind)
+        again = person_named(person.name, user, person.kind)
         return again, relabel_faces(user, faces, again)
 
 
@@ -614,6 +614,7 @@ class AddFaceView(APIView):
                 found.encoding if found is not None else None,
             )
         with transaction.atomic():
+            lock_account(user)
             if picture is None or not lock_picture(picture):
                 raise _picture_changed()
             # A face from a later video frame is in another picture (#2761).

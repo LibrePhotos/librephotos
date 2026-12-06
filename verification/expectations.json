@@ -7608,6 +7608,38 @@
       "mutation": "A link request that does not check the owner again under the row lock"
     },
     {
+      "spec": "sharing/DeletedAccountWrites.tla",
+      "config": "sharing/DeletedAccountWrites.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/DeletedAccountWrites.tla",
+      "config": "sharing/DeletedAccountWritesBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoServerError"
+      },
+      "mutation": "The code before this fix: a request adds a row of the account without locking it, and the delete collects its rows before it locks the account"
+    },
+    {
+      "spec": "sharing/DeletedAccountWrites.tla",
+      "config": "sharing/DeletedAccountWritesBrokenNoWriterLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoServerError"
+      },
+      "mutation": "A request adds a row of the account without locking the account first"
+    },
+    {
+      "spec": "sharing/DeletedAccountWrites.tla",
+      "config": "sharing/DeletedAccountWritesBrokenCollectFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DeletedTheFirstTime"
+      },
+      "mutation": "The delete collects the rows of the account before it locks the account"
+    },
+    {
       "spec": "sharing/CopyBudget.tla",
       "config": "sharing/CopyBudget.cfg",
       "expect": "ok"
@@ -7832,6 +7864,22 @@
         "status": "deadlock"
       },
       "mutation": "The code before this fix: the first share of a person locks the photos it approves after the person, a replaced file locks the photo first"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenDeleteForUpdate.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The delete takes the accounts it deletes FOR UPDATE, the writers FOR KEY SHARE and job starts FOR NO KEY UPDATE: a person merge waits at its commit for the key lock of the account the delete holds"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenClusterKeyShare.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The clustering takes its account FOR KEY SHARE: it then waits for the clustering lock the delete holds, and the delete of the account row waits for it"
     },
     {
       "spec": "sharing/DeletedLibraries.tla",
