@@ -504,7 +504,8 @@ Left out: the albums, tags and the import of uploads, which have rules of their 
 
 - **A shared photo that is hidden, trashed or removed, a share that ends**: every read asks for the photo and the
   share as they are (`Photo.visible`, `visible_to`, `received_library_shares`); nothing about it is stored on the
-  share.
+  share. `VisiblePhotoManager.get_queryset` builds its `PhotoQuerySet` directly and filters it with
+  `visible_photo_q`, the same query as before.
 - **A library share while the owner's library is scanned**: a scan writes photos and never a share, and the recipient
   sees what is there. `api/sharing/{gallery,grants,library_photos,library_search,indirect}.py` only read.
 - **The expiry of a link**: each request compares it with the clock (`active_q`, `is_active`); no job ends a link.
