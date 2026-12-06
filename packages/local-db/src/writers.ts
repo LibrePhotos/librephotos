@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "./batch";
 import { reapplyAlbumEditsSql, reapplyPersonEditsSql } from "./queries/album-edits";
-import { photoEditKept, refreshPhotoEditBaseSql } from "./queries/photo-edits";
+import { photoEditKept, reapplyPhotoEditsSql, refreshPhotoEditBaseSql } from "./queries/photo-edits";
 import type { AppDatabase } from "./types";
 
 export const BATCH_SIZE = 1000;
@@ -80,6 +80,7 @@ export function upsertRemotePhotosSql(rows: readonly RemotePhotoInput[]): SQL[] 
             search_location = excluded.search_location, dominant_color = excluded.dominant_color,
             bucket_day = excluded.bucket_day, bucket_month = excluded.bucket_month`
     ),
+    ...reapplyPhotoEditsSql(rows),
     ...refreshPhotoEditBaseSql(rows),
   ];
 }

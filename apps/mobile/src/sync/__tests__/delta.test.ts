@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import { sql } from "drizzle-orm";
+import { favoritePhotos } from "@/mutations/actions";
 import type { SyncPhotosResponse, SyncUserAlbumsResponse } from "@librephotos/api-client";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 import { getSyncState } from "@librephotos/local-db";
@@ -129,9 +130,15 @@ describe("delta pull loop", () => {
     await pullEntity(t.db, source, "photo");
     expect(await photoCount(t)).toBe(4);
 
+    await favoritePhotos(t.db, { imageHashes: ["hash-p1"], favorite: true });
+
     // Next run: the stored cursor is expired once, forcing a clean reseed.
     const expiring = new FakeSource(store, { expireOnce: { photo: true } });
     const res = await pullEntity(t.db, expiring, "photo");
+    expect(await t.db.get(sql`SELECT rating, is_favorite FROM remote_photo WHERE id = 'p1'`)).toEqual({
+      rating: 4,
+      is_favorite: 1,
+    });
     expect(res.seeded).toBe(true);
     expect(await photoCount(t)).toBe(4);
     expect((await getSyncState(t.db, "photo"))?.status).toBe("done");

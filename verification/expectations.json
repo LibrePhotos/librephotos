@@ -5272,6 +5272,29 @@
       "mutation": "logout keeps the outbox, so the next account replays the old account's edits"
     },
     {
+      "spec": "mobile-sync/PhotoEditRebuild.tla",
+      "config": "mobile-sync/PhotoEditRebuild.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/PhotoEditRebuild.tla",
+      "config": "mobile-sync/PhotoEditRebuildOverwritten.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "WaitingEditShown"
+      },
+      "mutation": "A page inserted after a mirror clear shows the server value over an edit still in the outbox"
+    },
+    {
+      "spec": "mobile-sync/PhotoEditRebuild.tla",
+      "config": "mobile-sync/PhotoEditRebuildNoBase.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "WaitingEditShown"
+      },
+      "mutation": "A page inserted after a mirror clear stores no server values, so a rejected edit stays on screen"
+    },
+    {
       "spec": "mobile-sync/AlbumEdits.tla",
       "config": "mobile-sync/AlbumEdits.cfg",
       "expect": "ok"
