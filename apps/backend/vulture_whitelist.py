@@ -63,8 +63,8 @@ _.get_page_size  # method in api/drf/pagination.py (DefaultPagination)
 _.deduplicate_faces  # method in api/admin.py (PhotoAdmin.actions)
 
 # ModelAdmin hooks django.contrib.admin calls by name.
-_.has_add_permission  # method in api/admin.py (LongRunningJobAdmin)
-_.has_change_permission  # method in api/admin.py (LongRunningJobAdmin)
+_.has_add_permission  # method in api/admin.py (ReadOnlyAdmin)
+_.has_change_permission  # method in api/admin.py (ReadOnlyAdmin)
 _.save_model  # method in api/admin.py (UserAdmin)
 _.get_readonly_fields  # method in api/admin.py (UserAdmin)
 _.has_view_permission  # method in api/admin.py (UserAdmin)

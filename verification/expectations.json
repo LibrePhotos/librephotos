@@ -6639,6 +6639,20 @@
       "mutation": "The card checks only that the cover is in the album"
     },
     {
+      "spec": "organize/AdminForm.tla",
+      "config": "organize/AdminForm.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/AdminForm.tla",
+      "config": "organize/AdminFormEditable.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewerKept"
+      },
+      "mutation": "The code before 1.8.0: the Django admin saves a change form opened before the app wrote the row, and the older values replace the newer ones"
+    },
+    {
       "spec": "organize/ShareTombstone.tla",
       "config": "organize/ShareTombstone.cfg",
       "expect": "ok"
