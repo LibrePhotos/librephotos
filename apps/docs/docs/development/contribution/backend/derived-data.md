@@ -14,6 +14,20 @@ The web lightbox sends one `POST /api/photosedit/rotate/` per click without wait
 2. **Write-back.** With media-file write-back on, `write_orientation_to_disk` folds the rotation into the file's own EXIF Orientation under the per-photo file claim. `write_rotation` reads `local_orientation` again under the claim, and `_adopt_written_orientation` then sets it, under the Photo and Thumbnail row locks, to what is left on top of the fold (`render.local_orientation_after`): 1 when nothing was turned meanwhile, the newer turn otherwise. The shown picture does not change. A fold that moved `local_orientation` requests a render and renders the thumbnails itself; a Write Metadata job or a queued retry folds the same way.
 3. **Thumbnails.** `render.rotate_thumbnails` renders the thumbnails to `thumbnails_staged/` outside any transaction (`stage_thumbnails`), then `publish_thumbnails` locks the Photo and Thumbnail rows and moves them into place only while `render_version` is still the one they were rendered for; otherwise it drops them. `rotate_photo` renders in a `finally`, after the write-back, unless its fold already did.
 
+### Turning from a known state
+
+<Since version="1.8.0" /> A request may name the turn it starts from: `from_turn_state`, the photo's `turn_state`
+from its details or from the answer to the last turn (`api/photos/turn_state.py`). It is `render-<n>` with
+`Thumbnail.render_version` for a photo shown without an edit, which every turn, fold, re-key and rebuild moves, and
+`edit-<n>` with the edit's version for a photo shown with an edit. `_turn` compares it under the PhotoEdit, Photo and
+Thumbnail row locks before it composes, and `rotate_edit` before it saves on that edit version. When it differs nothing
+is turned and the answer is 409 `turn_moved_on`, whose entry carries the current `turn_state` and `local_orientation`.
+So a request sent again after its answer was lost, or a turn from a device that has not seen the last one, does not
+turn the photo a second time. `local_orientation` alone cannot tell turns apart: with media-file write-back it is 1
+again once a turn is folded into the file. Without the field every request turns, as before. The answer also carries
+`thumbnail_revision` and `picture_pending`, which is true while a newer render than the published picture is
+requested and not published yet. The model is `RotateRepeat` in `verification/derived`.
+
 ### Render requests, publishing and the repair task
 
 Every change that needs new thumbnails of a photo goes through the same steps: a turn, a fold, a re-key, a rescan rebuild, a probe repair and an editor save (`regenerate_thumbnails`), and the first render of a photo the scan finds (`generate_thumbnail`, which requests nothing and only fills in missing files).

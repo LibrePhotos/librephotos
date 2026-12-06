@@ -59,6 +59,27 @@ Constants: `Turn1`, `Turn2`; `Fold`, `LibraryFold`, `Rescan` (which processes ru
 
 - #1 (fixed): two quick rotate clicks lost a turn or left the grid square a turn behind the big thumbnail, with media-file write-back two folds counted one turn twice, and a rebuild that rendered in place could overwrite a rotation that completed meanwhile. Kills are modelled as `RenderFail`; video thumbnails, which no rotation or fold changes, go the same way (`VideoRebuild`).
 
+## RotateRepeat
+
+Promise: one turn the user asked for turns the photo at most once (`TurnedOnce`), whatever reaches
+`POST /api/photosedit/rotate/` for it: the request, the same request sent again after its answer was lost, and a turn
+from another device that loaded the photo at the same moment. Each names the turn it starts from (`from_turn_state`).
+
+| Action | Backend |
+|---|---|
+| `Receive(r)` | `RotatePhotoView.post` -> `rotate_photo`: `_turn` compares `from_turn_state` with `turn_state` (`api/photos/turn_state.py`: `Thumbnail.render_version`, read under the PhotoEdit, Photo and Thumbnail row locks) before it composes, `rotate_edit` with the edit's version before it saves on that version; otherwise 409 `turn_moved_on` and nothing is turned |
+| `FoldIntoFile` | `_adopt_written_orientation`: the turn moves into the file, `local_orientation` goes back to 1, and a render is requested (`render_version + 1`) |
+
+| Config | Guard | Fold | Kind | Expected |
+|---|---|---|---|---|
+| RotateRepeat | "state" | TRUE | current code | ok |
+| RotateRepeatNoGuard | "none" | TRUE | mutation (the code before 1.8.0) | TurnedOnce |
+| RotateRepeatOrientation | "orientation" | TRUE | mutation | TurnedOnce |
+
+`RotateRepeatOrientation` is why the request does not name `local_orientation`: once media-file write-back has folded
+the turn into the file, `local_orientation` is 1 again and the request sent again matches it. A request without
+`from_turn_state` turns whatever the photo shows, as before (#3267).
+
 ## RowLockOrder
 
 Promise: the transactions around a photo's thumbnails cannot deadlock on PostgreSQL. Each takes its rows in its order and holds them until its commit; the order since 1.8.0 is PhotoEdit, then Photo, then File, then Thumbnail everywhere.

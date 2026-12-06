@@ -135,6 +135,12 @@ Full-resolution originals are fetched on demand when you open a photo, so
 viewing an original still needs a connection unless it is a photo already on
 your device.
 
+<Since version="1.8.0" /> Rotating a photo needs a connection. If the answer
+to a rotation is lost and you rotate the photo again, or the photo was turned
+on another device since you opened it, the app does not turn it a second time:
+it says the photo was already turned or changed and shows it as it is on the
+server. Up to 1.7.0 the second try turned the photo by 180°.
+
 <Since version="1.8.0" /> The grid thumbnails stay within the cache size set in
 Settings, and when the cache is full the app removes the thumbnails you have
 not looked at for the longest time. **Clear cache** in Settings deletes the

@@ -15,6 +15,7 @@ import { getPhotoDetail, putPhotoDetail } from "@librephotos/local-db";
 import { captionPhoto } from "@/mutations/actions";
 import { deleteOutboxRow } from "@/mutations/outbox";
 import { useAuthStore } from "@/stores/auth";
+import { useToastStore } from "@/stores/toasts";
 import { runSync } from "@/sync/run";
 import { notifyOutboxWrite } from "@/sync/triggers";
 import { Alert, Dimensions, type AlertButton } from "react-native";
@@ -589,6 +590,56 @@ describe("PhotoViewerScreen", () => {
       await waitFor(() => expect(bodies).toHaveLength(1));
       // Clockwise is a negative angle for the server (#2595).
       expect(JSON.parse(bodies[0])).toEqual({ image_hash: "hashA", angle: -90 });
+      await waitFor(() => expect(imageUri(utils, "viewer-image-hashA")).toMatch(/\?v=\d+$/));
+    });
+
+    it("does not turn a photo twice when it is turned again after a lost answer (#3267)", async () => {
+      const bodies: string[] = [];
+      let answers = 0;
+      const client = makeMockClient(async (url, init) => {
+        if (url.includes("/photosedit/rotate/")) {
+          bodies.push(String(init?.body));
+          answers += 1;
+          if (answers === 1) throw new TypeError("Network request failed");
+          return jsonResponse(
+            {
+              errors: [
+                {
+                  field: "detail",
+                  message: "turned elsewhere",
+                  code: "turn_moved_on",
+                  turn_state: "render-4",
+                  local_orientation: "8",
+                },
+              ],
+            },
+            409
+          );
+        }
+        if (url.includes("/photos/hashA/")) return jsonResponse({ ...PHOTO_DETAIL, turn_state: "render-3" });
+        return jsonResponse({}, 404);
+      });
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, client);
+      const turnRight = async () => {
+        fireEvent.press(utils.getByTestId("viewer-edit"));
+        await settleDb();
+        fireEvent.press(utils.getByTestId("viewer-menu-rotate-right"));
+        await settleDb();
+      };
+
+      await turnRight();
+      await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.message).toBe("Could not rotate the photo"));
+      await turnRight();
+
+      await waitFor(() =>
+        expect(useToastStore.getState().toasts.at(-1)?.message).toBe(
+          "This photo was already turned or changed. It now shows how it is on the server."
+        )
+      );
+      expect(bodies.map((body): unknown => JSON.parse(body))).toEqual([
+        { image_hash: "hashA", angle: -90, from_turn_state: "render-3" },
+        { image_hash: "hashA", angle: -90, from_turn_state: "render-3" },
+      ]);
       await waitFor(() => expect(imageUri(utils, "viewer-image-hashA")).toMatch(/\?v=\d+$/));
     });
 

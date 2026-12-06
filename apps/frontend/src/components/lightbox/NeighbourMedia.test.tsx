@@ -12,7 +12,7 @@ vi.mock("./MediaDisplay", () => ({
 }));
 
 const taken = {
-  send: async () => undefined,
+  send: async () => ({ picturePending: false }),
   failureOf: () => "refused" as const,
   shownRevision: undefined,
   askRevision: async () => undefined,
