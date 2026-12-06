@@ -172,12 +172,24 @@ fi
 echo "Running backend server..."
 
 workers_pid=""
+web_pid=""
+stop_backend() {
+    local pid
+    for pid in "$startup_page_pid" "$web_pid" "$workers_pid"; do
+        if [[ -n "$pid" ]]; then
+            kill -TERM "$pid" 2>/dev/null
+        fi
+    done
+    wait "$startup_page_pid" ${web_pid:+"$web_pid"} ${workers_pid:+"$workers_pid"} 2>/dev/null
+}
+trap 'stop_backend; exit 143' TERM INT
+
 if [[ "$demo_site" == false ]]; then
     python manage.py run_workers > >(tee "$logs_dir/workers.log") 2>&1 &
     workers_pid=$!
 fi
 
-args=(librephotos.asgi:application --host 0.0.0.0 --port 8001 --log-level info --workers "${WEB_CONCURRENCY:-1}")
+args=(librephotos.asgi:application --host 0.0.0.0 --port 8001 --log-level info --workers "${WEB_CONCURRENCY:-1}" --timeout-graceful-shutdown 20)
 if [[ "$DEBUG" = 1 ]]; then
     echo "development backend starting"
     args+=(--reload)
@@ -193,19 +205,10 @@ fi
 stop_startup_page
 rm -f "$startup_status_file"
 
-web_pid=""
-shutdown_backend() {
-    if [[ -n "$web_pid" ]]; then
-        kill -TERM "$web_pid" 2>/dev/null
-    fi
-    if [[ -n "$workers_pid" ]]; then
-        kill -TERM "$workers_pid" 2>/dev/null
-    fi
-    wait ${web_pid:+"$web_pid"} ${workers_pid:+"$workers_pid"} 2>/dev/null
-    exit 0
-}
-trap shutdown_backend TERM INT
-
 python -m librephotos.web_server "${args[@]}" > >(tee "$logs_dir/uvicorn_django.log") 2>&1 &
 web_pid=$!
 wait "$web_pid"
+web_status=$?
+web_pid=""
+stop_backend
+exit "$web_status"
