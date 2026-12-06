@@ -13,8 +13,11 @@ import i18n from "../../i18n";
 import { calculateFaceGridCells } from "../../util/gridUtils";
 import type { VirtualGridHandle } from "../virtual/VirtualGrid";
 import type { FaceActionHandlers } from "./faceActionRules";
+import { faceGridLayout } from "./faceGridRows";
 import type { GridRows } from "./hooks/useVirtualizedGrid";
 import { VirtualizedGridComponent } from "./VirtualizedGridComponent";
+
+const TEST_LAYOUT = { ...faceGridLayout(1184), columns: 4, faceSize: 96 };
 
 const noopMutation = vi.hoisted(() => ({ mutate: () => {} }));
 
@@ -101,7 +104,7 @@ beforeEach(async () => {
         <VirtualizedGridComponent
           containerRef={null}
           gridRef={createRef<VirtualGridHandle>()}
-          layout={{ columns: 4, faceSize: 96 }}
+          layout={TEST_LAYOUT}
           gridHeight={ROWS.length * 131}
           getCellContentsForTab={() => ROWS}
           getScrollPositions={() => []}

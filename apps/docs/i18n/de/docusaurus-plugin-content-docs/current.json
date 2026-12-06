@@ -1,0 +1,42 @@
+{
+  "version.label": {
+    "message": "Next",
+    "description": "The label for version current"
+  },
+  "sidebar.userguide.category.Installation": {
+    "message": "Installation",
+    "description": "The label for category 'Installation' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.User guide": {
+    "message": "Benutzung",
+    "description": "The label for category 'User guide' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Settings": {
+    "message": "Einstellungen",
+    "description": "The label for category 'Settings' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Mobile apps": {
+    "message": "Apps fürs Handy",
+    "description": "The label for category 'Mobile apps' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Desktop app": {
+    "message": "Programm für den Computer",
+    "description": "The label for category 'Desktop app' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Development": {
+    "message": "Entwicklung",
+    "description": "The label for category 'Development' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Contribution": {
+    "message": "Mitmachen",
+    "description": "The label for category 'Contribution' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Backend": {
+    "message": "Backend",
+    "description": "The label for category 'Backend' in sidebar 'userguide'"
+  },
+  "sidebar.userguide.category.Frontend": {
+    "message": "Frontend",
+    "description": "The label for category 'Frontend' in sidebar 'userguide'"
+  }
+}

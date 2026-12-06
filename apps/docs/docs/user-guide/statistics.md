@@ -4,9 +4,9 @@ description: "Explore your photo library through interactive visualizations"
 sidebar_position: 10
 ---
 
-LibrePhotos includes a **Statistics** section with several interactive visualizations that help you explore patterns in your photo library. It is not in the sidebar: open it with **View statistics** at the top right of the **Library** page (**Account menu > Library**), or press `Ctrl+K` (`Cmd+K` on macOS) and search for "Statistics". You can also go straight to `/statistics`. The page starts with the same counts as the Library page, then a tab bar to switch between the six views: **Timeline** (where it opens), **Cameras**, **Place tree**, **Word clouds**, **Social graph** and **Face clusters**.
+LibrePhotos includes a **Statistics** section with several interactive visualizations that help you explore patterns in your photo library. It is not in the sidebar: open it with **View statistics** at the top right of the **Library** page (**Account menu > Library**), or press `Ctrl+K` (`Cmd+K` on macOS) and search for "Statistics". You can also go straight to `/statistics`. The page starts with the same counts as the Library page, then a tab bar to switch between the six views: **Timeline** (where it opens), **Cameras**, **Place tree**, **Word clouds**, **Social graph** and **Similar faces**.
 
-## Place Tree
+## Place Tree {#place-tree}
 
 The Place Tree shows all your photo locations organized in a hierarchical tree — from countries down to regions and cities. This gives you a bird's-eye view of everywhere you've taken photos.
 
@@ -17,15 +17,15 @@ The Place Tree shows all your photo locations organized in a hierarchical tree �
 - **Zoom** — Scroll to zoom, or use the zoom in / out / reset buttons; the keyboard shortcuts `+`, `-` and `0` (reset) also work
 - **Hover** — Hover over a node to see its full name and photo count
 
-## Timeline
+## Timeline {#timeline}
 
 The Timeline view provides three charts that show how your photo-taking habits have changed over time:
 
-### Photo Count per Month
+### Photo Count per Month {#photo-count-per-month}
 
 A bar chart showing how many photos you took each month. This makes it easy to spot busy months (vacations, events) vs. quieter periods.
 
-### Photos per day
+### Photos per day {#photos-per-day}
 
 <Since version="1.7.0" />
 
@@ -35,11 +35,11 @@ Only the photos you see in your library count: hidden photos, photos in the tras
 
 Hover or focus a cell to see the date and its count, and click a day (or press `Enter` on it) to open that day's photos in the search view. With the keyboard, the left and right arrow keys move by a week, up and down by a day, and `Home` and `End` jump to the first and the last day. On a narrow screen the cells keep a size you can tap and the year scrolls sideways, starting at its latest week, while the weekday names stay in place on the left.
 
-### Location Duration
+### Location Duration {#location-duration}
 
 A single horizontal stacked bar spanning your whole library, laid out chronologically. Each colored segment is one continuous stay at a location, and the segment's **width** shows how long that stay lasted. Hover over a segment to see the location name and the month-and-year range it covers; the color legend underneath lists every segment. Note that each stay gets its own color, so a place you visited more than once appears more than once. This is great for seeing travel patterns at a glance.
 
-## Cameras
+## Cameras {#cameras}
 
 <Since version="1.7.0" />
 
@@ -52,7 +52,7 @@ Every row and every bar opens the search its count comes from. A camera row sear
 
 `GET /api/camera-stats/` answers the same lists for your own photos (not hidden, trashed or missing ones). Each camera and lens has a `label`, the `value` to search for and its `count`, a camera also the `make` to search with (empty when the row counts the model with any maker). Each exposure bar has a `label`, its `count`, and the `min` and `max` value of its photos, ready for the `iso_min`/`iso_max`, `aperture_min`/`aperture_max`, `focal_min`/`focal_max`, `focal35_min`/`focal35_max` and `shutter_min`/`shutter_max` search filters (shutter speeds in seconds).
 
-## Word Clouds
+## Word Clouds {#word-clouds}
 
 Three interactive word clouds generated from your photo library:
 
@@ -64,7 +64,7 @@ Three interactive word clouds generated from your photo library:
 
 Each cloud shows at most the top 100 terms, and larger words appear more frequently in your library. **Click on any word** to search for photos matching that term.
 
-## Social Graph
+## Social Graph {#social-graph}
 
 A force-directed graph showing the relationships between people in your photos. Each node represents a person, and edges connect people who appear together in the same photos.
 
@@ -75,7 +75,7 @@ A force-directed graph showing the relationships between people in your photos. 
 
 This is a fun way to see who shows up in photos together.
 
-## Face Clusters
+## Similar faces {#face-clusters}
 
 A scatter plot of every detected face in your library. Each dot is one face, positioned by a projection of its face embedding, so faces that look alike land close together — this gives you an overview of how well face recognition has separated people.
 

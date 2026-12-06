@@ -37,7 +37,7 @@ A network drive does not tell LibrePhotos about changes that another computer ma
 
 A USB drive can be ejected at any time. LibrePhotos lets go of it when Windows asks. When you plug it in again, LibrePhotos looks for new photos on it.
 
-### Switch it on or off
+### Switch it on or off {#switch-it-on-or-off}
 
 An admin finds the switch **New photos appear by themselves** in **Account menu > Admin area > Site settings**. It applies to everybody.
 
@@ -56,7 +56,7 @@ sudo sysctl --system
 
 LibrePhotos tries again every 5 minutes, so new photos appear by themselves a few minutes after you raised the limit.
 
-## Scan on a schedule
+## Scan on a schedule {#scan-on-a-schedule}
 
 <Since version="1.4.0" />
 
@@ -71,7 +71,7 @@ Open **Account menu > Admin area > Site settings** and pick a schedule under **S
 
 The setting is saved as you change it, like the other site settings. Nothing needs a restart.
 
-### What a run does
+### What a run does {#what-a-run-does}
 
 Each run starts, for every user with a scan directory, the same scan the **Scan** button on the Library page starts: an incremental scan of their scan directory, followed by the usual face detection, things and places. While the [Nextcloud integration](./library.md#nextcloud-integration) is on, a user's Nextcloud folder is scanned too, right after their scan directory. The scans show up in the job list like any other **Scan photos** job, started by the user whose library they scan.
 
@@ -79,13 +79,13 @@ A run never stacks a scan on top of another one. A user whose scan is still queu
 
 A user whose scan directory does not exist, or whose Nextcloud address is not allowed, is counted as failed for that run, and no job is started for them.
 
-### Times and time zones
+### Times and time zones {#times-and-time-zones}
 
 The time you enter is in the server's time zone, which the row names. The Docker images run on UTC, so **Every day** at `03:00` is 03:00 UTC: 05:00 in Berlin in summer, 23:00 the evening before in New York. The status line shows the next run in your own time zone, so you can check what you set.
 
 A **Custom** run that had to wait in a busy queue past midnight still counts as a run for the day it was due.
 
-### The status line
+### The status line {#the-status-line}
 
 Under the setting, one line says what the last run did and when the next one is, for example:
 
@@ -94,7 +94,7 @@ Under the setting, one line says what the last run did and when the next one is,
 - _Skipped bob: a scan was still running._
 - _Could not scan carla; see Worker logs._ Her library could not be scanned, or her scan failed. The job in **Worker logs** says why, for example that the scan directory looks unmounted (see [Missing Photos](./missing-photos.md#when-a-scan-asks-is-the-library-mounted)).
 
-### Why a scan every hour is cheap
+### Why a scan every hour is cheap {#why-a-scan-every-hour-is-cheap}
 
 An incremental scan only reads files that are new or changed since a scan last read them. A file LibrePhotos wrote metadata into itself does not count as changed (see [How a rescan treats your edits](./exif-data.md#how-a-rescan-treats-your-edits)). On a library where nothing changed, a run walks the folders, compares each file's modification time with the one it recorded, and finishes.
 
@@ -102,7 +102,7 @@ Only a scan that went through the whole library is what the next scan compares a
 
 A scan that stops making progress, for example because a worker died, is marked failed after a while ([`STUCK_JOB_HOURS`](../installation/environment-variables.md#stuck-jobs), 24 hours by default) and no longer counts as running, so the schedule picks that library up again. A long scan that is still making progress is left alone.
 
-## Tell LibrePhotos about new files
+## Tell LibrePhotos about new files {#tell-librephotos-about-new-files}
 
 <Since version="1.4.0" />
 
@@ -128,7 +128,7 @@ The call starts a **Scan photos** job for those files and answers at once:
 - While a scan of yours runs, the answer is a 409 (`job_already_running`) with that job's `job_id`. Nothing is queued or changed then: send the paths again later. The next scheduled scan picks the files up too.
 - Such a scan never counts as the scan of the whole library that the next **Scan** compares against, so it cannot make a later scan miss a file.
 
-### Tell LibrePhotos about deleted files
+### Tell LibrePhotos about deleted files {#tell-librephotos-about-deleted-files}
 
 <Since version="1.5.0" />
 
@@ -146,7 +146,7 @@ curl -u myuser:mypassword -H 'Content-Type: application/json' \
 - The checks of the scan's missing-file check apply. When your scan directory looks unmounted, or more photos than the missing photos limit in Site settings allows would lose all their files, the answer is a 409 with the code `library_unavailable`, its message says why, and nothing is changed. Send the paths again once the library is back. <Since version="1.8.0" /> This includes a removed file that cannot be read, or one on a disk or share in your library that looks unmounted (see [When a share in your library drops](./missing-photos.md#when-a-share-in-your-library-drops)).
 - `paths` and `removed_paths` are separate lists on purpose: a typo in `paths` is ignored, never read as "this file is gone".
 
-### A folder watcher
+### A folder watcher {#a-folder-watcher}
 
 This script watches the library on the host with `inotifywait` (package `inotify-tools`, plus `curl` and `jq`). It collects what changed and sends it once nothing has changed for 30 seconds, so a burst of uploads is one call. New and changed files and folders go into `paths`, deleted and moved-away ones into `removed_paths`. A batch is kept when the answer is a 409 and sent again with the next one.
 
@@ -190,7 +190,7 @@ inotifywait -m -r -q -e close_write -e moved_to -e create -e delete -e moved_fro
 
 To keep a quiet library from being called every 30 seconds, the script only sends when it has something.
 
-#### Run it as a service
+#### Run it as a service {#run-it-as-a-service}
 
 Save the script as `/usr/local/bin/librephotos-watcher` and make it executable (`chmod +x`). Put your credentials into `/etc/librephotos-watcher.env`, readable by root only (`chmod 600`):
 
@@ -219,7 +219,7 @@ WantedBy=multi-user.target
 
 Start it with `sudo systemctl enable --now librephotos-watcher`, and read what it reports with `journalctl -u librephotos-watcher`.
 
-#### Limits
+#### Limits {#limits}
 
 <Since version="1.5.0" />
 
@@ -237,7 +237,7 @@ A folder watcher only hears about the changes its own machine sees. Keep the [sc
 - **Containers.** Run the watcher on the host, not in a container with the library bind-mounted into it. With Docker Desktop on macOS or Windows, and for a library on a Windows drive under WSL (`/mnt/c/...`), changes made on the host often produce no events inside the container.
 - **Downtime.** Nothing is reported while the watcher is not running, for example during a reboot.
 
-## With a cron job on the host
+## With a cron job on the host {#with-a-cron-job-on-the-host}
 
 You can also start a scan from the host, for example when you want a different schedule per user or already manage your jobs with cron:
 

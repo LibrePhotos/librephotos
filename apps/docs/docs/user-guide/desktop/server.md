@@ -6,11 +6,11 @@ sidebar_position: 4
 
 The desktop app works on its own. Connecting it to your LibrePhotos server adds backup, the server's search, and what the server knows about a picture.
 
-## Signing in
+## Signing in {#signing-in}
 
 Open **LibrePhotos** in the sidebar, enter the **Server address** (`photos.example.com`; `https://` is assumed, `http://` for `localhost` and addresses in your home network), your **Username** and **Password**, and click **Sign in**. Your password is sent to your server only. The app keeps the sign-in in the Windows Credential Manager (on a Mac, in the login Keychain), so it stays signed in after a restart. **Sign out** on the same page forgets it.
 
-## Backup
+## Backup {#backup}
 
 **Back up this library to** *your server* on the **LibrePhotos** page uploads every picture and video of your library folders that the server does not have yet, and new ones as they arrive. The app recognises a picture by its content (an MD5 checksum, the same the server uses), so pictures already on the server, uploaded from your phone or scanned from a server folder, are not uploaded again.
 
@@ -22,11 +22,11 @@ To upload one picture, also one outside the library, choose **Upload to LibrePho
 
 Uploading must be allowed on the server (**Allow uploads** in the admin settings), and your user needs a scan directory.
 
-## What the server adds to the viewer
+## What the server adds to the viewer {#what-the-server-adds-to-the-viewer}
 
 For a picture that is on the server, the [info panel](./viewer.md#the-info-panel) also shows:
 
-![The desktop viewer's Info panel for a picture that is on the server: under the keywords, the Albums section lists the server album the picture is in, with an Add to album button](../../../static/img/shots/desktop/server-sections.webp)
+![The desktop viewer's Info panel for a picture that is on the server: under the keywords, the Albums section lists the server album the picture is in, with an Add to album button](/img/shots/desktop/server-sections.webp)
 
 - **People**: the names of the people the server recognised in it.
 - **Albums**: the albums it is in, and **Add to album**, which adds it to one of your albums or makes a new one.

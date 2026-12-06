@@ -1,57 +1,101 @@
 import React, { type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "@docusaurus/Link";
+import Translate, { translate } from "@docusaurus/Translate";
 import Layout from "@theme/Layout";
 import { CHOOSER_PATH } from "@site/src/data/whichProgram";
 import { ChevronIcon, GROUPS } from "./_shared/groups";
 import styles from "./use-cases.module.css";
 
-const DESCRIPTION =
-  "Who LibrePhotos is for: photographers, archivists and family historians, families, and self-hosters. What it does for each group today, and who it is not for yet.";
-
 type NotFor = { title: string; body: string; detail: ReactNode };
 
 const NOT_FOR: NotFor[] = [
   {
-    title: "Phone-first households",
-    body: "If what you need most is automatic backup from every phone in the family, LibrePhotos does not have a released app of its own for that yet.",
+    title: translate({ id: "useCases.notFor.phones", message: "Phone-first households" }),
+    body: translate({
+      id: "useCases.notFor.phones.body",
+      message:
+        "If what you need most is automatic backup from every phone in the family, LibrePhotos does not have a released app of its own for that yet.",
+    }),
     detail: (
-      <>
-        The official app is not published, and the third-party UhuruPhotos app for Android is in beta. See{" "}
-        <Link to="/docs/user-guide/mobile">Mobile apps</Link>.
-      </>
+      <Translate
+        id="useCases.notFor.phones.detail"
+        values={{
+          mobile: (
+            <Link to="/docs/user-guide/mobile">
+              <Translate id="useCases.notFor.phones.detail.link">Mobile apps</Translate>
+            </Link>
+          ),
+        }}
+      >
+        {"The official app is not published, and the third-party UhuruPhotos app for Android is in beta. See {mobile}."}
+      </Translate>
     ),
   },
   {
-    title: "Schools, newsrooms and companies",
-    body: "Organisations that need several editors on one collection, roles beyond admin and user, two-factor sign-in or storage quotas will miss them today.",
+    title: translate({ id: "useCases.notFor.organisations", message: "Schools, newsrooms and companies" }),
+    body: translate({
+      id: "useCases.notFor.organisations.body",
+      message:
+        "Organisations that need several editors on one collection, roles beyond admin and user, two-factor sign-in or storage quotas will miss them today.",
+    }),
     detail: (
-      <>
-        Every photo has one owner (<Link href="https://github.com/LibrePhotos/librephotos/issues/395">#395</Link>). A
-        club archive run from one shared account can work; see the{" "}
-        <Link to="/use-cases/archivists">archivists page</Link>.
-      </>
+      <Translate
+        id="useCases.notFor.organisations.detail"
+        values={{
+          issue: <Link href="https://github.com/LibrePhotos/librephotos/issues/395">#395</Link>,
+          archivists: (
+            <Link to="/use-cases/archivists">
+              <Translate id="useCases.notFor.organisations.detail.link">archivists page</Translate>
+            </Link>
+          ),
+        }}
+      >
+        {
+          "Every photo has one owner ({issue}). A club archive run from one shared account can work; see the {archivists}."
+        }
+      </Translate>
     ),
   },
   {
-    title: "End-to-end encryption",
-    body: "The server reads your photos to make thumbnails, find faces and search them, so whoever runs the server can see them.",
-    detail: <>LibrePhotos has no end-to-end encryption. Run it on hardware you trust.</>,
+    title: translate({ id: "useCases.notFor.e2e", message: "End-to-end encryption" }),
+    body: translate({
+      id: "useCases.notFor.e2e.body",
+      message:
+        "The server reads your photos to make thumbnails, find faces and search them, so whoever runs the server can see them.",
+    }),
+    detail: translate({
+      id: "useCases.notFor.e2e.detail",
+      message: "LibrePhotos has no end-to-end encryption. Run it on hardware you trust.",
+    }),
   },
 ];
 
 export default function UseCases(): ReactNode {
   return (
-    <Layout title="Use cases" description={DESCRIPTION}>
+    <Layout
+      title={translate({ id: "useCases.title", message: "Use cases" })}
+      description={translate({
+        id: "useCases.description",
+        message:
+          "Who LibrePhotos is for: photographers, archivists and family historians, families, and self-hosters. What it does for each group today, and who it is not for yet.",
+      })}
+    >
       <header className={styles.hero}>
         <div className={clsx("container", styles.heroInner, styles.heroInnerSingle)}>
           <div className={styles.heroCopyWide}>
-            <p className={styles.eyebrow}>Use cases</p>
-            <h1 className={styles.title}>Who LibrePhotos is for, and what it does for them today.</h1>
+            <p className={styles.eyebrow}>
+              <Translate id="useCases.eyebrow">Use cases</Translate>
+            </p>
+            <h1 className={styles.title}>
+              <Translate id="useCases.heading">Who LibrePhotos is for, and what it does for them today.</Translate>
+            </h1>
             <p className={styles.lead}>
-              LibrePhotos is a self-hosted photo server for the library you already have. These pages look at it from
-              four kinds of people who use it, with the problems they bring, the features that answer them, and the
-              things it does not do yet.
+              <Translate id="useCases.lead">
+                LibrePhotos is a self-hosted photo server for the library you already have. These pages look at it from
+                four kinds of people who use it, with the problems they bring, the features that answer them, and the
+                things it does not do yet.
+              </Translate>
             </p>
           </div>
         </div>
@@ -71,7 +115,9 @@ export default function UseCases(): ReactNode {
                     ))}
                   </ul>
                   <span className={styles.groupCta}>
-                    LibrePhotos for {g.name.toLowerCase()}
+                    <Translate id="useCases.groupCta" values={{ group: g.audience }}>
+                      {"LibrePhotos for {group}"}
+                    </Translate>
                     <ChevronIcon className={styles.chevron} />
                   </span>
                 </Link>
@@ -82,10 +128,14 @@ export default function UseCases(): ReactNode {
         <section className={clsx(styles.section, styles.sectionChrome)}>
           <div className="container">
             <div className={styles.sectionHead}>
-              <h2 className={styles.h2}>Who it is not for yet</h2>
+              <h2 className={styles.h2}>
+                <Translate id="useCases.notFor.title">Who it is not for yet</Translate>
+              </h2>
               <p className={styles.sectionLead}>
-                Saying so now saves you a migration later. Each of these may change; the issue tracker and the release
-                notes say when.
+                <Translate id="useCases.notFor.lead">
+                  Saying so now saves you a migration later. Each of these may change; the issue tracker and the release
+                  notes say when.
+                </Translate>
               </p>
             </div>
             <div className={styles.notForGrid}>
@@ -102,18 +152,22 @@ export default function UseCases(): ReactNode {
         <section className={styles.section}>
           <div className={clsx("container", styles.start)}>
             <div>
-              <h2 className={styles.h2}>Not sure yet?</h2>
+              <h2 className={styles.h2}>
+                <Translate id="useCases.unsure.title">Not sure yet?</Translate>
+              </h2>
               <p className={styles.sectionLead}>
-                The feature comparison puts LibrePhotos next to fifteen other photo apps, feature by feature, with what
-                each one does not have.
+                <Translate id="useCases.unsure.lead">
+                  The feature comparison puts LibrePhotos next to fifteen other photo apps, feature by feature, with
+                  what each one does not have.
+                </Translate>
               </p>
             </div>
             <div className={styles.actions}>
               <Link className={clsx(styles.button, styles.buttonFilled)} to="/docs/user-guide/features">
-                Compare features
+                <Translate id="useCases.unsure.compare">Compare features</Translate>
               </Link>
               <Link className={clsx(styles.button, styles.buttonDefault)} to={CHOOSER_PATH}>
-                Install LibrePhotos
+                <Translate id="useCases.unsure.install">Install LibrePhotos</Translate>
               </Link>
             </div>
           </div>
