@@ -579,3 +579,57 @@ class AppPageTest(SimpleTestCase):
             with self.subTest(page=page):
                 text = (DOCS / f"{page}.md").read_text(encoding="utf-8")
                 self.assertIn(f"{{#{anchor}}}", text)
+
+
+ICON_BYTES = {"/favicon.ico": b"ico", "/icons/icon-192x192.png": b"png"}
+
+
+class IconTest(SimpleTestCase):
+    def test_the_page_names_and_serves_the_icons_it_has(self) -> None:
+        options = PageOptions(True, icons=ICON_BYTES)
+        for path, kind in (
+            ("/favicon.ico", "image/x-icon"),
+            ("/icons/icon-192x192.png", "image/png"),
+        ):
+            with self.subTest(path=path):
+                result = answer(path, phase(STARTING), options)
+                self.assertEqual(result.status, 200)
+                self.assertEqual(result.content_type, kind)
+                self.assertEqual(result.body, ICON_BYTES[path])
+                self.assertEqual(result.headers["X-Content-Type-Options"], "nosniff")
+        page = answer("/", phase(STARTING), options).body.decode("utf-8")
+        self.assertIn(
+            '<link rel="icon" type="image/x-icon" sizes="32x32" href="/favicon.ico">',
+            page,
+        )
+        self.assertIn('href="/icons/icon-192x192.png"', page)
+
+    def test_without_icons_the_page_names_none(self) -> None:
+        options = PageOptions(True, icons={"/favicon.ico": b"ico"})
+        page = answer("/", phase(STARTING), options).body.decode("utf-8")
+        self.assertNotIn("icon-192x192", page)
+        bare = answer("/favicon.ico", phase(STARTING), PageOptions(True))
+        self.assertEqual(bare.content_type, "text/html; charset=utf-8")
+        self.assertNotIn(b'rel="icon"', bare.body)
+
+    def test_without_the_web_app_no_icon_is_served(self) -> None:
+        result = answer("/favicon.ico", phase(STARTING), PageOptions(icons=ICON_BYTES))
+        self.assertEqual(result.status, 503)
+        self.assertEqual(result.content_type, "application/json")
+
+    def test_images_may_only_come_from_this_server(self) -> None:
+        self.assertIn("img-src 'self';", startup_page.CONTENT_SECURITY_POLICY)
+
+    def test_the_icons_come_from_the_first_folder_that_has_them(self) -> None:
+        missing = temporary_file(self, "missing")
+        folder = os.path.dirname(temporary_file(self, "favicon.ico", "ico"))
+        self.assertEqual(
+            startup_page.read_icons([missing, folder]), {"/favicon.ico": b"ico"}
+        )
+        self.assertEqual(startup_page.read_icons([missing]), {})
+
+    def test_the_program_finds_the_icons_of_the_web_app(self) -> None:
+        from librephotos import standalone
+
+        icons = startup_page.read_icons(standalone.frontend_folders())
+        self.assertEqual(set(icons), {icon.path for icon in startup_page.ICONS})

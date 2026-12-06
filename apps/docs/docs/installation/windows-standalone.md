@@ -16,9 +16,12 @@ There is also a zip without an installer, see [Running it from the zip](#running
 LibrePhotos for Windows is a program for your own PC. It reads your photos, recognises what is in them, and lets
 you search them, for example for "dog" or "beach".
 
-You use LibrePhotos in your web browser. The browser is only its window: your photos stay on your PC, and
-LibrePhotos does not upload them. The program itself has no window. It has a small icon in the tray, at the bottom
-right of the screen, see [Where is LibrePhotos?](#tray)
+You use LibrePhotos in a window of its own. The window shows LibrePhotos the way a web browser does: your photos stay
+on your PC, and LibrePhotos does not upload them. When you close the window, LibrePhotos goes on running in the
+background with a small icon in the tray, at the bottom right of the screen, see [Where is LibrePhotos?](#tray)
+
+<Since version="1.8.0" /> Up to 1.7.0 LibrePhotos opened in a tab of your web browser, see [Why a window of its
+own?](#app-window)
 
 If you only want to look at the pictures in your folders, and not search them by what is in them, [LibrePhotos
 Viewer](../user-guide/desktop/index.md) is enough. [Which program do I need?](/download) helps you choose.
@@ -33,7 +36,7 @@ rights and changes nothing for the other users of the PC.
    signed yet: click **More info**, then **Run anyway**.
 3. Choose how you want to open LibrePhotos. **Put a LibrePhotos icon on the desktop** is ticked,
    **Open LibrePhotos by itself when the computer starts** is not. Click **Install**.
-4. Leave **Open LibrePhotos now** ticked and click **Finish**. LibrePhotos opens in your browser, see [What happens
+4. Leave **Open LibrePhotos now** ticked and click **Finish**. LibrePhotos opens in its window, see [What happens
    when I open it the first time?](#first-start)
 
 <Since version="1.8.0" /> Up to 1.7.0 the desktop icon was off unless you ticked it, and the two choices were called
@@ -42,7 +45,7 @@ of Windows, in English or German so far; up to 1.7.0 it was only in English.
 
 ## What happens when I open it the first time? {#first-start}
 
-LibrePhotos opens in your browser by itself. The first start takes a minute or two. The page says **LibrePhotos is
+LibrePhotos opens by itself. The first start takes a minute or two. The page says **LibrePhotos is
 getting ready** and turns into LibrePhotos when it is done. <Since version="1.8.0" /> Up to 1.7.0 it said
 "LibrePhotos is updating".
 
@@ -80,7 +83,8 @@ Click the icon to open your photos. Right-click it for its menu:
 | Menu item | What it does |
 |---|---|
 | The greyed first line | What LibrePhotos is doing |
-| **Open my photos** (also a plain click) | Opens LibrePhotos in your browser |
+| **Open my photos** (also a plain click) | Opens the [window of LibrePhotos](#app-window), or brings it to the front |
+| <Since version="1.8.0" /> **Open in browser** | Opens LibrePhotos in a tab of your web browser instead |
 | An update, when there is one | [Updates from LibrePhotos](#update-from-the-app) |
 | **Start when the computer starts** | Ticked when LibrePhotos starts by itself after you sign in to Windows |
 | **Help** | Opens this page |
@@ -95,6 +99,21 @@ menu says what it is doing: **Starting...**, **Updating the database (3 of 7)** 
 services...**, and finally **LibrePhotos is running**. The first start after an update also shows a notification,
 because updating the database can take a few minutes.
 
+## Why a window of its own? {#app-window}
+
+<Since version="1.8.0" /> LibrePhotos opens in a window of its own, with the LibrePhotos icon in the taskbar and without
+the address bar, tabs and bookmarks of a browser. The window is an app window of Microsoft Edge, which comes with
+Windows. Without Edge, LibrePhotos uses Google Chrome or Brave, and without any of them a tab of your web browser, as
+up to 1.7.0.
+
+The window keeps its own sign-in and settings, apart from your browser. It does not change your browser, its
+bookmarks or its history, and it does not become your default browser. Closing the window does not quit LibrePhotos:
+click the tray icon to open it again. Quitting LibrePhotos closes the window too.
+
+To use LibrePhotos in a tab of your browser once, choose **Open in browser** in the [menu of the tray icon](#tray).
+To always get a tab, start `librephotos.exe run --browser-tab`, or set the environment variable
+`LIBREPHOTOS_OPEN_IN` to `browser`, see [Options](#options).
+
 ## How do I quit LibrePhotos? {#quitting}
 
 <Since version="1.8.0" /> Click the round button with your initials at the top right of LibrePhotos and choose
@@ -108,7 +127,7 @@ photos are still being uploaded. Only admins, such as the person who set up Libr
 a browser on this PC.
 
 **Quit LibrePhotos** in the [menu of the tray icon](#tray) does the same. Up to 1.7.0 that was the only way.
-Closing the browser does not quit LibrePhotos.
+Closing the window or the browser does not quit LibrePhotos.
 
 Quitting can take up to half a minute while LibrePhotos is working on a photo. The tray icon says **Closing...**
 until it is done, and LibrePhotos goes on with that work at the next start. <Since version="1.8.0" /> Up to 1.7.0
@@ -117,7 +136,7 @@ the icon disappeared at once, while LibrePhotos was still closing.
 ## How do I open it again? {#opening-again}
 
 Double-click the LibrePhotos icon on your desktop, or open the Start menu, type `LibrePhotos` and press Enter. It
-opens your photos in the browser. This also works while LibrePhotos is open already. Opening it while it closes
+opens the window with your photos, or brings it to the front. This also works while LibrePhotos is open already. Opening it while it closes
 waits for that and then starts it.
 
 ### What if I open a bookmark while LibrePhotos is closed? {#bookmark}
@@ -700,8 +719,8 @@ keeps the data folder.
 
 ### Starting it again {#starting-again}
 
-Only one LibrePhotos runs per data folder. Starting it again while it runs just opens the browser
-on the running one. <Since version="1.4.0" /> A start while the first one is still starting shows the
+Only one LibrePhotos runs per data folder. Starting it again while it runs just opens the window
+of the running one. <Since version="1.4.0" /> A start while the first one is still starting shows the
 notification "One moment, please", waits for it and then opens the browser; nothing
 else happens (up to 1.7.0 it said "LibrePhotos is already starting"). Once the first one shows its start-up page, a second start opens the browser on that
 page at once. <Since version="1.8.0" /> A start that failed no longer blocks the next one while its message box is
@@ -733,6 +752,11 @@ In a terminal, a second Ctrl-C skips that wait.
 Up to 1.7.0 the machine learning processes stopped first, so quitting during **Scan Faces** could
 fail the job with "Face service unreachable".
 
+<Since version="1.8.0" /> Quitting also closes the [window](#app-window). LibrePhotos asks the browser process it
+started for that window to close, and ends it when it is still there after five seconds. It ends nothing else: not
+your own browser, and not a process it did not start. A restart to update leaves the window open, and the window
+goes on with the new release.
+
 ### What the processes are {#what-the-processes-are}
 
 LibrePhotos runs as a handful of processes, each under its own name in Task Manager's **Details**
@@ -756,6 +780,10 @@ they take no additional disk space. If the folder is read-only they cannot be cr
 process simply shows up as `librephotos.exe`. The machine learning processes only listen on
 `127.0.0.1`.
 
+<Since version="1.8.0" /> The [window](#app-window) is an `msedge.exe` (or `chrome.exe`, `brave.exe`) started with
+`--app` and a `--user-data-dir` in the data folder. It is not a child of `librephotos.exe`, so ending LibrePhotos
+from Task Manager leaves the window open.
+
 ### Where things go {#where-things-go}
 
 | What | Where |
@@ -767,6 +795,7 @@ process simply shows up as `librephotos.exe`. The machine learning processes onl
 | Logs | `%LOCALAPPDATA%\LibrePhotos\logs` (tray: **More** > **Open logs**) |
 | <Since version="1.8.0" /> The port it uses when 8000 is taken | `%LOCALAPPDATA%\LibrePhotos\web-port.json` (see [Using another port](#using-another-port)) |
 | <Since version="1.8.0" /> What opens LibrePhotos in your browser without a password; new at every start | `%LOCALAPPDATA%\LibrePhotos\open.key` (see [Without a password](../user-guide/other-devices.md#without-a-password)) |
+| <Since version="1.8.0" /> The sign-in and settings of the [window](#app-window) | `%LOCALAPPDATA%\LibrePhotos\app-window`, and `app-window.json` next to it while the window is open |
 | Photos | Stay where they are, see [Choosing your photo folder](#photo-folder) (`--photos D:\Pictures` allows only that folder) |
 
 To open the data folder, choose **More** > **Open data folder** in the tray menu, or type
@@ -777,11 +806,16 @@ To open the data folder, choose **More** > **Open data folder** in the tray menu
 ```
 librephotos.exe --help
 librephotos.exe run --port 8080 --no-browser
+librephotos.exe run --browser-tab
 librephotos.exe --data-dir D:\LibrePhotos --photos D:\Pictures
 librephotos.exe --data-dir D:\LibrePhotos run --port 8080
 librephotos.exe manage createadmin -u admin admin@example.com
 librephotos.exe manage <any manage.py command>
 ```
+
+<Since version="1.8.0" /> `run --browser-tab`, or the environment variable `LIBREPHOTOS_OPEN_IN=browser`, opens
+LibrePhotos in a tab of your web browser instead of [a window of its own](#app-window). `--no-browser` opens
+nothing.
 
 `--data-dir` and `--photos` belong to `librephotos.exe` itself, so they come before `run` or
 `manage`: `librephotos.exe run --data-dir D:\LibrePhotos` is refused, and after `manage` they are

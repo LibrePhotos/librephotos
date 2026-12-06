@@ -42,7 +42,7 @@ import socket
 import socketserver
 import sys
 import threading
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -78,6 +78,19 @@ _VERSION = re.compile(r"^[A-Za-z0-9._+-]{1,64}$")
 _API_PREFIXES = ("/api/", "/media/")
 _LIVENESS = "/api/healthz"
 HTML = "text/html"
+
+
+@dataclass(frozen=True)
+class Icon:
+    path: str
+    content_type: str
+    sizes: str
+
+
+ICONS = (
+    Icon("/favicon.ico", "image/x-icon", "32x32"),
+    Icon("/icons/icon-192x192.png", "image/png", "192x192"),
+)
 
 Phase = dict[str, str]
 
@@ -453,7 +466,7 @@ CONTENT_SECURITY_POLICY = (
     "default-src 'none'; "
     f"style-src {_csp_hash(_STYLE)}; "
     f"script-src {_csp_hash(_SCRIPT)}; "
-    "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    "connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 
 _PAGE = """<!doctype html>
@@ -463,7 +476,7 @@ _PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>{tab}</title>
-<noscript><meta http-equiv="refresh" content="10"></noscript>
+{icons}<noscript><meta http-equiv="refresh" content="10"></noscript>
 <style>{style}</style>
 </head>
 <body data-name="{name}" data-state="{state}" data-reason="{reason}" data-patience="{patience}">
@@ -496,7 +509,32 @@ def _json_block(value: object) -> str:
     return json.dumps(value).replace("</", "<\\/")
 
 
-def render_page(current: Phase, app: App | None = None) -> str:
+def read_icons(folders: Iterable[str]) -> dict[str, bytes]:
+    for folder in folders:
+        found = {}
+        for icon in ICONS:
+            try:
+                with open(os.path.join(folder, *icon.path.split("/")), "rb") as handle:
+                    found[icon.path] = handle.read()
+            except OSError:
+                continue
+        if found:
+            return found
+    return {}
+
+
+def _icon_links(icons: Collection[str]) -> str:
+    return "".join(
+        f'<link rel="icon" type="{icon.content_type}" sizes="{icon.sizes}" '
+        f'href="{icon.path}">\n'
+        for icon in ICONS
+        if icon.path in icons
+    )
+
+
+def render_page(
+    current: Phase, app: App | None = None, icons: Collection[str] = ()
+) -> str:
     failed = current["status"] == FAILED
     all_texts = page_texts(app)
     words = page_words(app)
@@ -531,6 +569,7 @@ def render_page(current: Phase, app: App | None = None) -> str:
         waiting_hidden=" hidden" if failed else "",
         failure_hidden="" if failed else " hidden",
         logo=_LOGO,
+        icons=_icon_links(icons),
         style=_STYLE,
         script=_SCRIPT,
         texts=_json_block(all_texts),
@@ -572,6 +611,7 @@ class PageOptions:
     app: App | None = None
     on_failure_read: Callable[[], None] | None = None
     on_page_asked: Callable[[], None] | None = None
+    icons: Mapping[str, bytes] = field(default_factory=dict)
 
 
 def answer(path: str, current: Phase, options: PageOptions) -> Answer:
@@ -581,8 +621,11 @@ def answer(path: str, current: Phase, options: PageOptions) -> Answer:
             health["failed"] = True
         return _json(200, health, {})
     retry = {"Retry-After": str(RETRY_AFTER_SECONDS)}
+    if options.serve_frontend and path in options.icons:
+        kind = next(icon.content_type for icon in ICONS if icon.path == path)
+        return Answer(200, kind, bytes(options.icons[path]), dict(_NO_STORE))
     if options.serve_frontend and not _is_api(path):
-        page = render_page(current, options.app).encode("utf-8")
+        page = render_page(current, options.app, options.icons).encode("utf-8")
         headers = {
             **_NO_STORE,
             **retry,

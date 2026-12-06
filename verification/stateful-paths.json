@@ -19,7 +19,7 @@
     "apps/backend/chunked_upload/{models,views,cleanup}.py",
     "apps/backend/chunked_upload/management/**/*.py",
     "apps/backend/nextcloud/{models,views,directory_watcher,webdav}.py",
-    "apps/backend/librephotos/{first_start,open_key,home_network,owner_check,windows_owner,macos_owner,web_port,instance_lock,root_watch,standalone,tray,autostart,startup_page,secret_key,updater,move_to_installed,macos_app,login_item,web_server}.py",
+    "apps/backend/librephotos/{first_start,open_key,home_network,owner_check,windows_owner,macos_owner,web_port,instance_lock,root_watch,standalone,tray,autostart,startup_page,secret_key,updater,move_to_installed,macos_app,login_item,web_server,app_window,macos_window}.py",
     "apps/backend/librephotos/sqlite_backend/**/*.py",
     "apps/backend/librephotos/settings/{_sqlite,production,standalone,dev_windows}.py",
     "apps/frontend/src/components/upload/**/*.{ts,tsx}",
