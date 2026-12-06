@@ -20,7 +20,10 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("../../api_client/settings/hooks", () => ({
   useGetSettingsQuery: () => ({ data: { public_gallery: stubs.stage } }),
 }));
-vi.mock("./SettingsSection", () => ({ SectionLink: () => null }));
+vi.mock("./SettingsSection", () => ({
+  SectionLink: () => null,
+  SettingsSection: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 const DEFAULTS = {
   share_timestamps: false,

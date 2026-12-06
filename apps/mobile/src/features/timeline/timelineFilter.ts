@@ -38,6 +38,7 @@ type TimelineFilterState = {
   setFilter: (filter: TimelineFilter) => void;
   /** Adopt the saved default, unless the user already picked something. */
   adoptDefault: (filter: TimelineFilter) => void;
+  reset: () => void;
 };
 
 /**
@@ -51,4 +52,5 @@ export const useTimelineFilterStore = create<TimelineFilterState>((set, get) => 
   adoptDefault: (filter) => {
     if (!get().touched) set({ filter });
   },
+  reset: () => set({ filter: NO_TIMELINE_FILTER, touched: false }),
 }));

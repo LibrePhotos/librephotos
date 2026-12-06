@@ -21,7 +21,7 @@ from service.onnx_session import inference_session
 
 from .config import OCRConfig
 from .crop import get_rotate_crop_image
-from .detect import detect, polygon_area, read_image
+from .detect import detect, picture_stamp, polygon_area, read_image
 from .recognize import Recognizer
 
 if TYPE_CHECKING:
@@ -31,6 +31,11 @@ if TYPE_CHECKING:
 # at least this many characters (junk suppression).  Both are overridable per
 # request via min_confidence; MIN_BLOCK_CHARS is fixed policy.
 MIN_BLOCK_CHARS = 2
+MAX_RESTARTS = 3
+
+
+class PictureChangedError(RuntimeError):
+    pass
 
 
 class TextBlock(TypedDict):
@@ -39,6 +44,24 @@ class TextBlock(TypedDict):
     text: str
     box: list[list[int]]
     confidence: float
+
+
+class Unfinished(TypedDict):
+    blocks: list[TextBlock]
+    unread: list[list[list[int]]]
+    text_area_fraction: float
+    picture: list[int]
+    restarts: int
+
+
+def _still_to_read(resume: Unfinished, picture: list[int]) -> Unfinished | None:
+    if resume["picture"] == picture:
+        return resume
+    if resume["restarts"] >= MAX_RESTARTS:
+        raise PictureChangedError(
+            f"The picture changed {MAX_RESTARTS + 1} times while its text was read"
+        )
+    return None
 
 
 class _Placed(TypedDict):
@@ -217,6 +240,7 @@ class PPOCREngine:
         min_confidence: float = 0.6,
         max_side: int | None = None,
         det_only: bool = False,
+        resume: Unfinished | None = None,
     ) -> dict[str, object]:
         """Run the pipeline on one image.
 
@@ -236,13 +260,26 @@ class PPOCREngine:
         if max_side is None:
             max_side = self.config.det_max_side
 
+        picture = picture_stamp(image_path)
         image = read_image(image_path)
         height, width = image.shape[:2]
 
-        boxes, _ = detect(
-            self.det_session, self.det_input_name, image, self.config, max_side
-        )
-        area_fraction = text_area_fraction(boxes, height, width)
+        blocks: list[TextBlock] = []
+        restarts = 0
+        rest = None
+        if resume is not None:
+            rest = _still_to_read(resume, picture_stamp(image_path))
+            restarts = resume["restarts"] + (rest is None)
+        if rest is not None:
+            boxes = [np.array(box, dtype=np.int32) for box in rest["unread"]]
+            blocks = rest["blocks"]
+            area_fraction = rest["text_area_fraction"]
+            picture = rest["picture"]
+        else:
+            boxes, _ = detect(
+                self.det_session, self.det_input_name, image, self.config, max_side
+            )
+            area_fraction = text_area_fraction(boxes, height, width)
 
         if det_only:
             return {
@@ -253,9 +290,23 @@ class PPOCREngine:
             }
 
         crops = [get_rotate_crop_image(image, box) for box in boxes]
-        recognized = self.recognizer.recognize(crops)
+        recognized = list(zip(boxes, self.recognizer.recognize(crops)))
+        read = [(box, result) for box, result in recognized if result is not None]
+        blocks = blocks + build_blocks(
+            [box for box, _ in read], [result for _, result in read], min_confidence
+        )
+        unread = [box.tolist() for box, result in recognized if result is None]
+        if unread:
+            unfinished: Unfinished = {
+                "blocks": blocks,
+                "unread": unread,
+                "text_area_fraction": area_fraction,
+                "picture": picture,
+                "restarts": restarts,
+            }
+            return {"resume": unfinished}
 
-        ordered = reading_order_sort(build_blocks(boxes, recognized, min_confidence))
+        ordered = reading_order_sort(blocks)
 
         return {
             "text": "\n".join(block["text"] for block in ordered),

@@ -8,6 +8,8 @@ import threading
 import time
 from collections.abc import Callable, Mapping
 
+from librephotos import instance_lock
+
 ROOT_PID_ENV = "LIBREPHOTOS_ROOT_PID"
 ROOT_POLL_SECONDS = 2.0
 ROOT_GONE_GRACE_SECONDS = 20.0
@@ -35,6 +37,12 @@ def watch_root() -> threading.Thread | None:
     pid = root_pid(os.environ)
     if pid is None:
         return None
+    if not instance_lock.hold_shared(os.environ.get("BASE_DATA", "")):
+        logger.warning("Another LibrePhotos holds the data folder now; exiting")
+        os._exit(1)
+    if not root_alive(pid):
+        logger.warning("Process %s that started this one is gone; exiting", pid)
+        os._exit(1)
     thread = threading.Thread(
         target=exit_with_root, args=(pid,), daemon=True, name="root-watch"
     )

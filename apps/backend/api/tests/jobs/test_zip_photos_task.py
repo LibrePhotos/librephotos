@@ -22,7 +22,7 @@ from django.test import TestCase, override_settings
 
 from api.models.file import File
 from api.models.long_running_job import LongRunningJob
-from api.photos.zip_downloads import zip_photos_task
+from api.photos.zip_downloads import FILES_NOT_FOUND, zip_photos_task
 from api.tests.utils import create_test_user
 
 
@@ -80,6 +80,7 @@ class FakeStacks:
 class FakePhoto:
     def __init__(self, main_file=None, files=None, stacks=None):
         self.image_hash = "fakehash"
+        self.owner_id = None
         self.main_file = main_file
         self.files = FakeRelated(files)
         self.stacks = stacks if stacks is not None else FakeStacks()
@@ -190,15 +191,12 @@ class ZipPhotosTaskHappyPathTest(ZipPhotosTaskTestBase):
 
         self.assertEqual(self.zip_names(result), ["f.jpg"])
 
-    def test_empty_photo_list_writes_an_empty_archive(self):
+    def test_an_empty_photo_list_fails_and_leaves_no_archive(self):
         result, job = self.run_task([], filename="empty.zip")
 
-        self.assertTrue(os.path.exists(result))
-        # It used to be a zero-byte file that was not a zip archive at all.
-        self.assertTrue(zipfile.is_zipfile(result))
-        self.assertEqual(self.zip_names(result), [])
-        self.assertTrue(job.finished)
-        self.assertEqual(job.progress_target, 0)
+        self.assertIsNone(result)
+        self.assertTrue(job.failed)
+        self.assertEqual(os.listdir(os.path.join(self.media_root, "zip")), [])
 
     def test_leaves_no_partial_file_behind(self):
         photo = FakePhoto(main_file=FakeFile(self.write_source("a.jpg")))
@@ -207,16 +205,15 @@ class ZipPhotosTaskHappyPathTest(ZipPhotosTaskTestBase):
 
         self.assertEqual(os.listdir(os.path.dirname(result)), ["out.zip"])
 
-    def test_removes_a_partial_archive_left_by_a_killed_worker(self):
-        """Only a day-old one: a younger one may be another job's, still running."""
+    def test_removes_day_old_archives_left_by_a_killed_worker(self):
         zip_dir = os.path.join(self.media_root, "zip")
         os.makedirs(zip_dir)
         two_days_ago = time.time() - 2 * 24 * 60 * 60
         for name, modified in (
             ("killed.zip.part", two_days_ago),
             ("running.zip.part", None),
-            # Finished: its own scheduled delete_zip_file removes it.
-            ("finished.zip", two_days_ago),
+            ("killed_before_its_delete_was_scheduled.zip", two_days_ago),
+            ("just_finished.zip", None),
         ):
             path = os.path.join(zip_dir, name)
             with open(path, "wb") as handle:
@@ -229,7 +226,7 @@ class ZipPhotosTaskHappyPathTest(ZipPhotosTaskTestBase):
 
         self.assertEqual(
             sorted(os.listdir(zip_dir)),
-            ["finished.zip", "out.zip", "running.zip.part"],
+            ["just_finished.zip", "out.zip", "running.zip.part"],
         )
 
 
@@ -355,9 +352,83 @@ class ZipPhotosTaskSkipTest(ZipPhotosTaskTestBase):
         self.assertEqual(self.zip_names(result), ["present.jpg"])
         self.assertTrue(self.mock_logger.warning.called)
         self.assertIn("File not found", self.mock_logger.warning.call_args[0][0])
-        # The job still completes successfully.
         self.assertTrue(job.finished)
         self.assertFalse(job.failed)
+        self.assertEqual(job.result["files_included"], 1)
+        self.assertEqual(job.result["files_total"], 2)
+        self.assertEqual(job.result["error_count"], 1)
+        self.assertEqual(job.result["status"], "partial_failure")
+        self.assertIn("gone.jpg", job.result["errors"][0])
+
+    def test_a_complete_archive_reports_its_files_and_no_error(self):
+        photo = FakePhoto(main_file=FakeFile(self.write_source("a.jpg")))
+        self.write_source("a.jpg.xmp")
+
+        _, job = self.run_task([photo])
+
+        self.assertEqual(job.result, {"files_included": 2, "files_total": 2})
+
+    def test_a_missing_file_two_photos_share_counts_once(self):
+        missing = FakeFile(os.path.join(self.source_dir, "gone.jpg"))
+        present = FakePhoto(main_file=FakeFile(self.write_source("a.jpg")))
+
+        _, job = self.run_task(
+            [present, FakePhoto(main_file=missing), FakePhoto(main_file=missing)]
+        )
+
+        self.assertEqual(job.result["files_total"], 2)
+
+    def test_a_photo_whose_files_were_detached_counts_as_missing(self):
+        present = FakePhoto(main_file=FakeFile(self.write_source("a.jpg")))
+
+        _, job = self.run_task([present, FakePhoto()])
+
+        self.assertEqual(job.result["files_included"], 1)
+        self.assertEqual(job.result["files_total"], 2)
+
+    def test_no_file_at_all_fails_with_the_reason_and_leaves_no_archive(self):
+        gone = [
+            FakePhoto(main_file=FakeFile(os.path.join(self.source_dir, name)))
+            for name in ("a.jpg", "b.jpg")
+        ]
+
+        result, job = self.run_task(gone)
+
+        self.assertIsNone(result)
+        self.assertTrue(job.failed)
+        self.assertEqual(job.result["reason"], FILES_NOT_FOUND)
+        self.assertEqual(job.result["files_included"], 0)
+        self.assertEqual(job.result["files_total"], 2)
+        self.assertEqual(os.listdir(os.path.join(self.media_root, "zip")), [])
+        self.mock_schedule.assert_not_called()
+
+    def test_the_end_is_not_stored_without_its_reason(self):
+        gone = FakePhoto(main_file=FakeFile(os.path.join(self.source_dir, "a.jpg")))
+        store = LongRunningJob._merge_result
+        ended = []
+
+        def break_off_once(job, update):
+            ended.append(update)
+            if len(ended) == 1:
+                raise OperationalError("connection lost")
+            store(job, update)
+
+        with patch.object(LongRunningJob, "_merge_result", break_off_once):
+            _, job = self.run_task([gone])
+
+        self.assertEqual(ended[0]["reason"], FILES_NOT_FOUND)
+        self.assertTrue(job.failed)
+        self.assertEqual(job.result["status"], "failed")
+        self.assertEqual(job.result["error"], "connection lost")
+
+    def test_a_sidecar_without_its_photo_is_not_a_download(self):
+        sidecar = FakeFile(self.write_source("a.xmp"), type=File.METADATA_FILE)
+        gone = FakeFile(os.path.join(self.source_dir, "a.jpg"))
+
+        _, job = self.run_task([FakePhoto(main_file=gone, files=[sidecar])])
+
+        self.assertTrue(job.failed)
+        self.assertEqual(job.result["reason"], FILES_NOT_FOUND)
 
     def test_file_with_empty_path_is_skipped(self):
         photo = FakePhoto(

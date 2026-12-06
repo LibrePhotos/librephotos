@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import inspect
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import NamedTuple
+from uuid import UUID
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -12,6 +13,7 @@ from django.utils import timezone
 
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
 from api.jobs import store
+from api.jobs.payload import Queueable
 from api.models.long_running_job import LongRunningJob
 from api.models.task_queue import (
     DEFAULT_QUEUE,
@@ -21,23 +23,26 @@ from api.models.task_queue import (
     TaskSchedule,
 )
 from api.models.user import User
+from api.runtime.db_locks import hold_until_commit
 
 logger = logging.getLogger(__name__)
+
+SCHEDULES_LOCK_KEY = 0x4C505344
 
 TaskFunc = Callable[..., object]
 
 
 class Task(NamedTuple):
     func: TaskFunc
-    args: tuple[object, ...] = ()
-    kwargs: Mapping[str, object] | None = None
+    args: tuple[Queueable, ...] = ()
+    kwargs: Mapping[str, Queueable] | None = None
 
 
 class JobStep(NamedTuple):
     job_type: int
     func: TaskFunc
-    args: tuple[object, ...] = ()
-    kwargs: Mapping[str, object] | None = None
+    args: tuple[Queueable, ...] = ()
+    kwargs: Mapping[str, Queueable] | None = None
 
 
 def _check_call(step: JobStep) -> None:
@@ -59,6 +64,10 @@ def _refused_types(job_types: Sequence[int]) -> set[int]:
     for side, other in (
         (LongRunningJob.SCAN_JOB_TYPES, LongRunningJob.PATH_CHANGE_JOB_TYPES),
         (LongRunningJob.PATH_CHANGE_JOB_TYPES, LongRunningJob.SCAN_JOB_TYPES),
+        (
+            LongRunningJob.PATH_CHANGE_JOB_TYPES,
+            LongRunningJob.PATH_CHANGE_JOB_TYPES,
+        ),
     ):
         if types.intersection(side):
             types.update(other)
@@ -97,17 +106,23 @@ def _refuse_running(user: User, job_types: Sequence[int]) -> None:
 
 
 def _add_in_order(
-    prerequisites: Sequence[Task],
+    user: User,
+    prerequisites: Sequence[JobStep],
     steps: Sequence[JobStep],
     jobs: Sequence[LongRunningJob],
     continue_on_error: bool,
 ) -> None:
     previous: QueuedTask | None = None
     for prerequisite in prerequisites:
+        already_open = store.lock_open(prerequisite.func)
+        if already_open is not None:
+            previous = already_open
+            continue
+        job = LongRunningJob.create_job(user=user, job_type=prerequisite.job_type)
         previous = store.add(
             prerequisite.func,
             prerequisite.args,
-            prerequisite.kwargs,
+            {**(prerequisite.kwargs or {}), "job_id": job.job_id},
             store.Placement(
                 status=WAITING if previous else QUEUED,
                 after=previous,
@@ -133,13 +148,13 @@ def enqueue_chain(
     user: User,
     steps: Sequence[JobStep],
     *,
-    prerequisites: Sequence[Task] = (),
+    prerequisites: Sequence[JobStep] = (),
     exclusive: bool = True,
     continue_on_error: bool = False,
 ) -> list[LongRunningJob]:
     if not steps:
         raise ValueError("enqueue_chain needs at least one step")
-    for step in steps:
+    for step in (*prerequisites, *steps):
         _check_call(step)
 
     with transaction.atomic():
@@ -151,7 +166,7 @@ def enqueue_chain(
             LongRunningJob.create_job(user=user, job_type=step.job_type)
             for step in steps
         ]
-        _add_in_order(prerequisites, steps, jobs, continue_on_error)
+        _add_in_order(user, prerequisites, steps, jobs, continue_on_error)
     return jobs
 
 
@@ -159,10 +174,10 @@ def enqueue_job(
     user: User,
     job_type: int,
     func: TaskFunc,
-    *args: object,
-    prerequisites: Sequence[Task] = (),
+    *args: Queueable,
+    prerequisites: Sequence[JobStep] = (),
     exclusive: bool = True,
-    **kwargs: object,
+    **kwargs: Queueable,
 ) -> LongRunningJob:
     [job] = enqueue_chain(
         user,
@@ -177,9 +192,9 @@ def enqueue_followup(
     user: User,
     job_type: int,
     func: TaskFunc,
-    *args: object,
-    prerequisites: Sequence[Task] = (),
-    **kwargs: object,
+    *args: Queueable,
+    prerequisites: Sequence[JobStep] = (),
+    **kwargs: Queueable,
 ) -> LongRunningJob:
     return enqueue_job(
         user,
@@ -193,7 +208,11 @@ def enqueue_followup(
 
 
 def enqueue_group(
-    tasks: Sequence[Task], *, then: Task, queue: str = DEFAULT_QUEUE
+    job_id: UUID | str,
+    tasks: Sequence[Task],
+    *,
+    then: Task,
+    queue: str = DEFAULT_QUEUE,
 ) -> None:
     with transaction.atomic():
         group = store.new_group(len(tasks))
@@ -210,6 +229,7 @@ def enqueue_group(
             then.kwargs,
             store.Placement(status=WAITING, group=group, is_group_followup=True),
         )
+        store.leave_to_pieces(str(job_id))
 
 
 def followup_key(user: User, job_type: int) -> str:
@@ -260,8 +280,46 @@ def reserve_job(user: User, job_type: int) -> LongRunningJob:
         return LongRunningJob.create_job(user=user, job_type=job_type)
 
 
-def enqueue_task(func: TaskFunc, *args: object, **kwargs: object) -> None:
+def enqueue_task(func: TaskFunc, *args: Queueable, **kwargs: Queueable) -> None:
     store.add(func, args, kwargs)
+
+
+def enqueue_pieces(job_id: UUID | str, pieces: Iterable[Task]) -> int:
+    return store.add_pieces(
+        str(job_id), ((piece.func, piece.args, piece.kwargs or {}) for piece in pieces)
+    )
+
+
+def enqueue_task_at(
+    func: TaskFunc, *args: Queueable, at: datetime, dedupe_key: str = ""
+) -> None:
+    store.add(
+        func, args, placement=store.Placement(run_after=at, dedupe_key=dedupe_key)
+    )
+
+
+def has_open_tasks(func: TaskFunc) -> bool:
+    return (
+        QueuedTask.objects.open()
+        .filter(func=store.func_path(func), dedupe_key="")
+        .exists()
+    )
+
+
+def open_dedupe_keys(prefix: str) -> set[str]:
+    return set(
+        QueuedTask.objects.open()
+        .filter(dedupe_key__startswith=prefix)
+        .values_list("dedupe_key", flat=True)
+    )
+
+
+def waiting_dedupe_keys(prefix: str) -> set[str]:
+    return set(
+        QueuedTask.objects.filter(status__in=(WAITING, QUEUED))
+        .filter(dedupe_key__startswith=prefix)
+        .values_list("dedupe_key", flat=True)
+    )
 
 
 def schedule_once(func: str, *args: object, at: datetime) -> None:
@@ -297,12 +355,25 @@ def next_scheduled_run(name: str, func: str) -> datetime | None:
     )
 
 
+def hold_schedules() -> None:
+    hold_until_commit(SCHEDULES_LOCK_KEY)
+
+
 def ensure_schedule(
     func: str, *, schedule_type: str, minutes: int | None = None
 ) -> bool:
-    if TaskSchedule.objects.filter(func=func).exists():
-        return False
-    TaskSchedule.objects.create(func=func, schedule_type=schedule_type, minutes=minutes)
+    with transaction.atomic():
+        hold_schedules()
+        existing = TaskSchedule.objects.filter(func=func)
+        if existing.exists():
+            same = existing.filter(schedule_type=schedule_type)
+            kept = same.order_by("next_run", "pk").first()
+            if kept is not None:
+                same.exclude(pk=kept.pk).delete()
+            return False
+        TaskSchedule.objects.create(
+            func=func, schedule_type=schedule_type, minutes=minutes
+        )
     return True
 
 
@@ -314,10 +385,11 @@ def replace_schedule(
     next_run: datetime | None = None,
     intended_date_kwarg: str | None = None,
 ) -> bool:
-    existing = TaskSchedule.objects.filter(func=func)
-    if existing.filter(name=name).exists():
-        return False
     with transaction.atomic():
+        hold_schedules()
+        existing = TaskSchedule.objects.filter(func=func)
+        if existing.filter(name=name).exists():
+            return False
         existing.delete()
         TaskSchedule.objects.filter(name=name).delete()
         TaskSchedule.objects.create(

@@ -6,7 +6,9 @@ import { useKeyedState } from "../../hooks/useKeyedState";
 
 /** Where marking a face is: not at all, a box being dragged, or a box waiting for its name. */
 type FaceDrawing =
-  Readonly<{ step: "idle" }> | Readonly<{ step: "drawing" }> | Readonly<{ step: "naming"; box: NormalizedFaceBox }>;
+  | Readonly<{ step: "idle" }>
+  | Readonly<{ step: "drawing" }>
+  | Readonly<{ step: "naming"; box: NormalizedFaceBox; thumbnailRevision?: number }>;
 
 const IDLE: FaceDrawing = { step: "idle" };
 
@@ -19,7 +21,11 @@ const IDLE: FaceDrawing = { step: "idle" };
  * starts idle from its first render, so a box half drawn or not yet named
  * never lands on it.
  */
-export function useFaceDrawing(imageHash: string | undefined, onStart?: () => void) {
+export function useFaceDrawing(
+  imageHash: string | undefined,
+  thumbnailRevision: number | undefined,
+  onStart?: () => void
+) {
   const [drawing, setDrawing] = useKeyedState(imageHash ?? "", () => IDLE);
   const { mutate: addFace } = useAddFaceMutation();
 
@@ -32,16 +38,20 @@ export function useFaceDrawing(imageHash: string | undefined, onStart?: () => vo
 
   const cancel = useCallback(() => setDrawing(() => IDLE), [setDrawing]);
 
-  const onDrawn = useCallback((box: NormalizedFaceBox) => setDrawing(() => ({ step: "naming", box })), [setDrawing]);
+  const onDrawn = useCallback(
+    (box: NormalizedFaceBox) => setDrawing(() => ({ step: "naming", box, thumbnailRevision })),
+    [setDrawing, thumbnailRevision]
+  );
 
   const drawnBox = drawing.step === "naming" ? drawing.box : null;
+  const drawnOn = drawing.step === "naming" ? drawing.thumbnailRevision : undefined;
   const onPersonChosen = useCallback(
     (personName: string) => {
       if (!drawnBox || !imageHash) return;
-      addFace({ photo: imageHash, personName, box: drawnBox, fit: true });
+      addFace({ photo: imageHash, personName, box: drawnBox, fit: true, thumbnailRevision: drawnOn });
       setDrawing(() => IDLE);
     },
-    [addFace, drawnBox, imageHash, setDrawing]
+    [addFace, drawnBox, drawnOn, imageHash, setDrawing]
   );
 
   return { isDrawing: drawing.step === "drawing", drawnBox, start, cancel, onDrawn, onPersonChosen };

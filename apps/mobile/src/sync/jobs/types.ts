@@ -146,7 +146,7 @@ export type JobPayloads = {
    * One entity's next delta page. The cursor itself lives in `sync_state`;
    * `page` only numbers the pages of a pass (page 0 restarts its progress).
    */
-  remote_delta: { entity: string; page?: number };
+  remote_delta: { entity: string; page?: number; reseeded?: boolean };
   /** Chunk index, for observability only — the watermark lives in `app_meta`. */
   device_scan: { chunk: number };
   hash_batch: Record<string, never>;
@@ -222,6 +222,7 @@ const JOB_PAYLOAD_SCHEMAS: { [K in JobKind]: z.ZodType<Partial<JobPayloads[K]>, 
   remote_delta: z.object({
     entity: z.string().optional().catch(undefined),
     page: z.number().optional().catch(undefined),
+    reseeded: z.boolean().optional().catch(undefined),
   }),
   device_scan: z.object({ chunk: z.number().optional().catch(undefined) }),
   hash_batch: EmptyPayload,

@@ -7,7 +7,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { defined } from "../util/defined.test-utils";
-import { draftReducer, useServerDraft, type DraftState } from "./useServerDraft";
+import { draftReducer, rebaseFields, useServerDraft, type DraftState } from "./useServerDraft";
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -87,11 +87,11 @@ describe("useServerDraft", () => {
     const { save, calls } = manualSave();
     const draft = await renderDraft("off", save);
     await act(async () => void draft.current().commit("on"));
-    // Back to the server's value while the first save runs: it is sent too, as the server may hold "on" by now.
     await act(async () => void draft.current().commit("off"));
-    expect(calls.map(call => call.value)).toEqual(["on", "off"]);
+    expect(calls.map(call => call.value)).toEqual(["on"]);
 
     await act(async () => defined(calls[0]).settle(true));
+    expect(calls.map(call => call.value)).toEqual(["on", "off"]);
     expect(draft.current()).toMatchObject({ status: "saving", value: "off" });
     await act(async () => defined(calls[1]).settle(true));
     expect(draft.current().status).toBe("clean");
@@ -103,7 +103,21 @@ describe("useServerDraft", () => {
     await act(async () => void draft.current().commit("b"));
     await act(async () => draft.current().edit("a"));
     await act(async () => void draft.current().commit());
+    await act(async () => defined(calls[0]).settle(true));
     expect(calls.map(call => call.value)).toEqual(["b", "a"]);
+  });
+
+  it("sends a save only once the one before it answered, so the server stores the newest value last", async () => {
+    const { save, calls } = manualSave();
+    const draft = await renderDraft("a", save);
+    await act(async () => void draft.current().commit("b"));
+    await act(async () => void draft.current().commit("c"));
+    expect(calls).toHaveLength(1);
+
+    await act(async () => defined(calls[0]).settle(false));
+    expect(calls.map(call => call.value)).toEqual(["b", "c"]);
+    await act(async () => defined(calls[1]).settle(true));
+    expect(draft.current().status).toBe("clean");
   });
 
   it("shows the server's value again after a refused save", async () => {
@@ -126,11 +140,21 @@ describe("useServerDraft", () => {
 
 describe("draftReducer", () => {
   it("ignores a save that settles after the draft was edited again", () => {
-    const saving: DraftState<string> = { status: "saving", draft: "b", seq: 1 };
-    const edited = draftReducer(saving, { type: "edit", draft: "c" });
+    const saving: DraftState<string> = { status: "saving", draft: "b", base: "a", seq: 1 };
+    const edited = draftReducer(saving, { type: "edit", draft: "c", server: "a" });
     expect(draftReducer(edited, { type: "settled", seq: 1, outcome: "saved" })).toEqual({
       status: "editing",
       draft: "c",
+      base: "a",
     });
+  });
+});
+
+describe("rebaseFields", () => {
+  it("keeps the edited fields and takes every other field from the server", () => {
+    const base = { name: "Ada", order: "newest", scale: 1 };
+    const draft = { ...base, name: "Grace" };
+    const server = { ...base, order: "oldest" };
+    expect(rebaseFields(server, base, draft)).toEqual({ name: "Grace", order: "oldest", scale: 1 });
   });
 });

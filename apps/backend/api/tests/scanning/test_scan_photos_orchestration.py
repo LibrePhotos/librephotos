@@ -11,8 +11,14 @@ from api.directory_watcher import scan_jobs
 from api.directory_watcher.scan_jobs import scan_photos
 from api.directory_watcher.utils import update_scan_counter
 from api.jobs.store import add as real_add
-from api.models import LongRunningJob, Photo
-from api.tests.utils import create_test_job, create_test_photo, create_test_user
+from api.models import LongRunningJob, Photo, QueuedTask
+from api.runtime.ml_models import download_models
+from api.tests.utils import (
+    create_test_job,
+    create_test_photo,
+    create_test_user,
+    pieces_added_by,
+)
 
 
 class Chained:
@@ -74,6 +80,7 @@ class ScanPhotosCharacterizationBase(TestCase):
         flags=None,
         finish_work=False,
         force_files=False,
+        models_exist=True,
     ):
         """Run ``scan_photos`` with every external effect recorded/mocked.
 
@@ -112,6 +119,11 @@ class ScanPhotosCharacterizationBase(TestCase):
         with override_settings(**settings_overrides):
             with (
                 patch("api.jobs.store.add", recorder),
+                pieces_added_by(recorder),
+                patch(
+                    "api.runtime.ml_models.do_all_models_exist",
+                    return_value=models_exist,
+                ),
                 self.captureOnCommitCallbacks(execute=True),
                 patch.object(
                     scan_jobs, "walk_directory", side_effect=fake_walk
@@ -119,7 +131,6 @@ class ScanPhotosCharacterizationBase(TestCase):
                 patch.object(
                     scan_jobs, "walk_files", side_effect=fake_walk
                 ) as walk_files,
-                patch.object(scan_jobs, "photo_scanner") as photo_scanner,
                 patch.object(scan_jobs, "backfill_missing_aspect_ratios") as backfill,
                 patch.object(scan_jobs.db.connections, "close_all"),
                 select_patch as select_mock,
@@ -139,7 +150,6 @@ class ScanPhotosCharacterizationBase(TestCase):
             "tasks": recorder,
             "walk_directory": walk_directory,
             "walk_files": walk_files,
-            "photo_scanner": photo_scanner,
             "backfill": backfill,
             "select": select_mock,
             "chain": recorder.chain(),
@@ -204,12 +214,13 @@ class GroupingAndQueueingTest(ScanPhotosCharacterizationBase):
             self.assertIs(args[0], self.user)
             self.assertEqual(args[2], self.job_id)
 
-    def test_metadata_only_scan_calls_photo_scanner_directly(self):
+    def lone_files(self, res):
+        return [args[1] for _, args, _ in res["tasks"].find(scan_jobs.handle_new_image)]
+
+    def test_metadata_only_scan_queues_each_file_by_itself(self):
         res = self.run_scan(walk_result=["/p/a.xmp", "/p/b.XMP"])
-        self.assertEqual(res["photo_scanner"].call_count, 2)
         self.assertEqual(res["tasks"].find(scan_jobs.handle_file_group), [])
-        called_paths = sorted(c[0][3] for c in res["photo_scanner"].call_args_list)
-        self.assertEqual(called_paths, ["/p/a.xmp", "/p/b.XMP"])
+        self.assertEqual(self.lone_files(res), ["/p/a.xmp", "/p/b.XMP"])
 
     def test_sidecars_ride_in_their_photos_file_group(self):
         """A sidecar is ingested with its photo, never raced against it."""
@@ -223,7 +234,7 @@ class GroupingAndQueueingTest(ScanPhotosCharacterizationBase):
                 "/p/C.XMP",
             ]
         )
-        res["photo_scanner"].assert_not_called()
+        self.assertEqual(self.lone_files(res), [])
         queued = sorted(
             sorted(call[1][1])
             for call in res["tasks"].find(scan_jobs.handle_file_group)
@@ -264,14 +275,11 @@ class GroupingAndQueueingTest(ScanPhotosCharacterizationBase):
         """A sidecar whose photo is not in this scan has nothing to wait for."""
         res = self.run_scan(walk_result=["/p/a.jpg", "/p/elsewhere.xmp"])
         self.assertEqual(len(res["tasks"].find(scan_jobs.handle_file_group)), 1)
-        self.assertEqual(
-            [c[0][3] for c in res["photo_scanner"].call_args_list],
-            ["/p/elsewhere.xmp"],
-        )
+        self.assertEqual(self.lone_files(res), ["/p/elsewhere.xmp"])
 
     def test_images_without_metadata_scan_no_metadata(self):
         res = self.run_scan(walk_result=["/p/a.jpg"])
-        res["photo_scanner"].assert_not_called()
+        self.assertEqual(self.lone_files(res), [])
 
     def test_skipped_group_skips_its_sidecar_too(self):
         """When the selector drops a group, its unchanged sidecar is not rescanned."""
@@ -280,7 +288,7 @@ class GroupingAndQueueingTest(ScanPhotosCharacterizationBase):
             select_groups=lambda *a, **kw: [],
         )
         self.assertEqual(res["tasks"].find(scan_jobs.handle_file_group), [])
-        res["photo_scanner"].assert_not_called()
+        self.assertEqual(self.lone_files(res), [])
 
 
 class ProgressAndCompletionTest(ScanPhotosCharacterizationBase):
@@ -478,6 +486,43 @@ class FollowUpTasksTest(ScanPhotosCharacterizationBase):
             chain_funcs,
             [scan_jobs.batch_calculate_clip_embedding, scan_jobs.scan_faces],
         )
+
+    def test_recognition_waits_for_the_missing_models(self):
+        res = self.run_scan(
+            walk_result=["/p/a.jpg"],
+            finish_work=True,
+            models_exist=False,
+            flags={
+                "FEATURE_SCENE_CLASSIFICATION": True,
+                "FEATURE_REVERSE_GEOCODING": True,
+                "FEATURE_FACE_DETECTION": True,
+            },
+        )
+
+        self.assertEqual(
+            [entry[0] for entry in res["chain"].appended],
+            [
+                download_models,
+                scan_jobs.generate_tags,
+                scan_jobs.batch_calculate_clip_embedding,
+                scan_jobs.scan_faces,
+            ],
+        )
+        self.assertEqual(len(res["tasks"].find(scan_jobs.generate_tags)), 1)
+        self.assertEqual(len(res["tasks"].find(scan_jobs.add_geolocation)), 1)
+
+    def test_recognition_still_runs_after_a_failed_download(self):
+        with (
+            patch("api.runtime.ml_models.do_all_models_exist", return_value=False),
+            override_settings(FEATURE_FACE_DETECTION=True),
+        ):
+            scan_jobs._queue_followup_jobs(self.user, False, False)
+
+        waiting = QueuedTask.objects.filter(status="waiting")
+        self.assertEqual(
+            {True}, set(waiting.values_list("continue_on_error", flat=True))
+        )
+        self.assertGreaterEqual(waiting.count(), 2)
 
     def test_clip_embedding_job_runs_even_on_empty_scan(self):
         res = self.run_scan(walk_result=[])

@@ -34,6 +34,7 @@ from api.directory_watcher.processing_jobs import (
 )
 from api.directory_watcher.scan_jobs import _known_paths
 from api.models import Face, LongRunningJob, Photo, Thumbnail
+from api.tests.ocr.installed_models import every_ocr_model_installed
 from api.tests.ocr.test_ocr_job_and_model import ACTIVE_MODEL, _error_response
 from api.tests.ocr.test_ocr_job_and_model import _run_now as run_now
 from api.tests.queue_recorder import run_queued
@@ -42,6 +43,7 @@ from api.tests.utils import (
     create_test_job,
     create_test_photo,
     create_test_user,
+    queued_pieces,
 )
 
 
@@ -89,6 +91,7 @@ class ThumbnailNotReadyTest(TestCase):
 @override_config(OCR_MODEL=ACTIVE_MODEL)
 class OcrGivenUpRetryTest(TestCase):
     def setUp(self):
+        every_ocr_model_installed(self)
         self.user = create_test_user()
         self.photo = create_test_photo(owner=self.user)
         Photo.objects.filter(pk=self.photo.pk).update(ocr_failures=OCR_MAX_FAILURES)
@@ -96,7 +99,7 @@ class OcrGivenUpRetryTest(TestCase):
     def _run(self, **kwargs: bool) -> LongRunningJob:
         job_id = uuid.uuid4()
         with (
-            patch.object(processing_jobs, "enqueue_task", side_effect=run_now),
+            queued_pieces(run_now),
             patch("api.runtime.sidecars.http.post") as post,
         ):
             post.return_value = _error_response(500)

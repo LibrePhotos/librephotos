@@ -7,6 +7,7 @@ never hardcoded.
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 import cv2
@@ -192,6 +193,14 @@ def to_bgr_3channel(img: MatLike) -> MatLike:
     if conversion is not None:
         return cv2.cvtColor(img, conversion)
     return np.ascontiguousarray(img[:, :, :3])
+
+
+def picture_stamp(image_path: str) -> list[int]:
+    try:
+        found = os.stat(image_path)
+    except OSError as exc:
+        raise OCRDecodeError(f"could not read image at {image_path}: {exc}") from exc
+    return [found.st_size, found.st_mtime_ns]
 
 
 def read_image(image_path: str, max_pixels: int = MAX_INPUT_PIXELS) -> MatLike:

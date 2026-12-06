@@ -9,7 +9,7 @@ How LibrePhotos compares to other photo managers, feature by feature. Search for
 
 <FeatureComparison />
 
-## How this table is made
+## How this table is made {#how-this-table-is-made}
 
 Each app's source code, documentation and release notes were read on 2026-11-13; for the closed-source apps (Google Photos, Synology Photos, PhotoStructure) only their official help pages were used. The version that was looked at is in the tooltip of each app's name. Cells with an <i>i</i> carry a note: hover over them, or turn on **Show notes**.
 

@@ -48,7 +48,6 @@ from api.directory_watcher.repair_jobs import (
     repair_ungrouped_file_variants,
 )
 from api.directory_watcher.scan_jobs import (
-    photo_scanner,
     scan_missing_photos,
     scan_photos,
 )
@@ -69,7 +68,6 @@ __all__ = [
     # Scan jobs
     "scan_photos",
     "scan_missing_photos",
-    "photo_scanner",
     # File handling
     "create_new_image",
     "create_file_record",

@@ -15,13 +15,27 @@ The SSO bridge never sets the claim: single sign-on keeps session cookies.
 """
 
 import datetime
-from typing import cast
+from typing import Any, cast
 
+from constance import config as site_config
 from django.conf import settings
-from rest_framework_simplejwt.exceptions import TokenError
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.utils.crypto import constant_time_compare
+from drf_spectacular.utils import extend_schema_serializer
+from rest_framework import serializers
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken, Token
 
+from api.accounts.asking import is_still_here
+from api.models import User
+
 REMEMBER_UNTIL_CLAIM = "remember_until"
+PASSWORD_CLAIM = "password_fingerprint"
+SESSION_UNTIL_CLAIM = "session_until"
+SIGNED_IN_CLAIM = "signed_in_at"
+SESSION_CLAIM = "sign_in_id"
 
 
 def remember_me_days() -> int:
@@ -62,3 +76,83 @@ def remembered_max_age(access: str) -> int | None:
         return None
     now = datetime.datetime.now(tz=datetime.UTC)
     return max(0, remember_until - int(now.timestamp()))
+
+
+def _token_class(remember: bool, until: int | None) -> type[RefreshToken]:
+    if until is None:
+        return RememberMeRefreshToken if remember else RefreshToken
+
+    class RenewedRefreshToken(RefreshToken):
+        def __init__(self, token: Token | None = None, verify: bool = True) -> None:
+            super().__init__(token, verify)
+            if token is None:
+                self["exp"] = until
+                if remember:
+                    self[REMEMBER_UNTIL_CLAIM] = until
+
+    return RenewedRefreshToken
+
+
+def session_token_for(
+    user: User,
+    remember: bool = False,
+    until: int | None = None,
+    signed_in_at: int | None = None,
+) -> RefreshToken:
+    token = _token_class(remember, until).for_user(user)
+    token["name"] = user.get_username()
+    token["is_admin"] = user.is_superuser
+    token["first_name"] = user.first_name
+    token["last_name"] = user.last_name
+    token["scan_directory"] = user.scan_directory
+    token["confidence"] = user.confidence
+    token["semantic_search_topk"] = user.semantic_search_topk
+    if site_config.NEXTCLOUD_ENABLED:
+        token["nextcloud_server_address"] = user.nextcloud_server_address
+        token["nextcloud_username"] = user.nextcloud_username
+    token[PASSWORD_CLAIM] = user.get_session_auth_hash()
+    token[SESSION_UNTIL_CLAIM] = token["exp"]
+    token[SIGNED_IN_CLAIM] = signed_in_at or int(token.current_time.timestamp())
+    token[SESSION_CLAIM] = str(token["jti"])
+    return token
+
+
+def sign_in_of(auth: object) -> str:
+    if not isinstance(auth, Token):
+        return "unknown"
+    session = auth.get(SESSION_CLAIM, auth.get(SIGNED_IN_CLAIM))
+    return "unknown" if session is None else str(session)
+
+
+def fingerprint_matches(token: Token, user: AbstractBaseUser) -> bool:
+    fingerprint = token.get(PASSWORD_CLAIM)
+    return fingerprint is None or constant_time_compare(
+        str(fingerprint), user.get_session_auth_hash()
+    )
+
+
+def session_still_valid(token: Token) -> bool:
+    user = (
+        User.objects.filter(pk=token.get(api_settings.USER_ID_CLAIM))
+        .only("pk", "password")
+        .first()
+    )
+    return (
+        user is not None
+        and fingerprint_matches(token, user)
+        and is_still_here(user, sign_in_of(token))
+    )
+
+
+@extend_schema_serializer(component_name="TokenRefresh")
+class PasswordCheckedRefreshSerializer(TokenRefreshSerializer):
+    refresh = serializers.CharField(write_only=True)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, str]:
+        refresh = RefreshToken(cast(Token, attrs["refresh"]))
+        if not session_still_valid(refresh):
+            raise InvalidToken("This sign-in is no longer valid.")
+        try:
+            return super().validate(attrs)
+        except User.DoesNotExist as error:
+            raise InvalidToken("This sign-in is no longer valid.") from error

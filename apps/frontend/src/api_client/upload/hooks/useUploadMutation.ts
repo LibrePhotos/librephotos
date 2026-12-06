@@ -1,8 +1,9 @@
 import { endpoints, type UploadOptions } from "@librephotos/api-client";
 import { useMutation } from "@tanstack/react-query";
-import { apiClient } from "../../api";
+import { clientFor, type UploadOwner } from "../ownerClient";
 
-const upload = (options: UploadOptions) => endpoints.uploadChunk(apiClient, options);
+const upload = ({ owner, ...options }: UploadOptions & UploadOwner) =>
+  endpoints.uploadChunk(clientFor({ owner }), options);
 
 export const useUploadMutation = () =>
   useMutation({

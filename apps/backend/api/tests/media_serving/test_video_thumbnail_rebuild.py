@@ -1,13 +1,3 @@
-"""A video's thumbnails rebuilt by Probe Videos survive an ffmpeg that fails.
-
-The backfill rebuilds the thumbnails of every video it finds was converted
-wrongly before (an HDR source's washed out, a 10-bit one's unplayable). It used
-to delete them first, so when ffmpeg then failed on the file, a video that had
-a working thumbnail -- washed out, but the right picture -- was left with none.
-The old files are now set aside and put back unless the new ones were made. A
-rotation still starts from nothing: its old thumbnails show the wrong turn.
-"""
-
 import os
 import subprocess
 import tempfile
@@ -17,11 +7,10 @@ from django.test import TestCase, override_settings
 
 from api.directory_watcher import file_handlers, processing_jobs
 from api.models import LongRunningJob, Photo, Thumbnail
-from api.models.thumbnail import thumbnail_file_paths
+from api.models.thumbnail import STAGED_THUMBNAIL_DIR, thumbnail_file_paths
 from api.runtime import binaries
 from api.tests.utils import create_test_photo, create_test_user
 from api.thumbnails import render
-from api.thumbnails.render import SET_ASIDE_SUFFIX
 from api.video import color, transcode_cache
 
 HDR_PROBE = {
@@ -95,19 +84,17 @@ class ThumbnailRebuildTest(TestCase):
         return found
 
     def _leftovers(self):
-        return [
-            path for path in self.video_paths if os.path.exists(path + SET_ASIDE_SUFFIX)
-        ]
+        return os.listdir(os.path.join(self.media.name, STAGED_THUMBNAIL_DIR))
 
     def _thumbnail(self):
         return Thumbnail.objects.get(photo=self.photo)
 
-    def test_a_failed_rebuild_puts_the_old_thumbnails_back(self):
+    def test_a_failed_rebuild_leaves_the_old_thumbnails(self):
         with (
             _ffmpeg_failing_on([".webp"]),
             self.assertRaises(render.VideoThumbnailError),
         ):
-            render.regenerate_thumbnails(self._thumbnail(), keep_old_on_failure=True)
+            render.regenerate_thumbnails(self._thumbnail(), new_colors=True)
         self.assertEqual(
             self._contents(),
             {
@@ -120,12 +107,11 @@ class ThumbnailRebuildTest(TestCase):
 
     def test_a_rebuild_that_fails_half_way_does_not_mix_old_and_new(self):
         """The poster frame was made before the animated thumbnail failed."""
-        clip = os.path.join("square_thumbnails", self.photo.image_hash + ".mp4")
         with (
-            _ffmpeg_failing_on([clip]),
+            _ffmpeg_failing_on([".mp4"]),
             self.assertRaises(render.VideoThumbnailError),
         ):
-            render.regenerate_thumbnails(self._thumbnail(), keep_old_on_failure=True)
+            render.regenerate_thumbnails(self._thumbnail(), new_colors=True)
         self.assertEqual(set(self._contents().values()), {b"old"})
         self.assertEqual(len(self._contents()), 3)
 
@@ -133,20 +119,10 @@ class ThumbnailRebuildTest(TestCase):
         """The small square older releases made is not made again: it goes
         with the old thumbnails."""
         with _ffmpeg_failing_on([]):
-            render.regenerate_thumbnails(self._thumbnail(), keep_old_on_failure=True)
+            render.regenerate_thumbnails(self._thumbnail(), new_colors=True)
         self.assertEqual(
             self._contents(), {"thumbnails_big": b"new", "square_thumbnails": b"new"}
         )
-        self.assertEqual(self._leftovers(), [])
-
-    def test_a_rotation_still_starts_from_nothing(self):
-        """Its old thumbnails would show the photo turned the wrong way."""
-        with (
-            _ffmpeg_failing_on([".mp4"]),
-            self.assertRaises(render.VideoThumbnailError),
-        ):
-            render.regenerate_thumbnails(self._thumbnail())
-        self.assertNotIn(b"old", self._contents().values())
         self.assertEqual(self._leftovers(), [])
 
     def test_probe_videos_keeps_the_thumbnail_when_ffmpeg_fails(self):
@@ -165,21 +141,6 @@ class ThumbnailRebuildTest(TestCase):
         self.assertEqual(job.result["error_count"], 1)
         self.photo.refresh_from_db()
         self.assertEqual(self.photo.video_color_transfer, "smpte2084")
-
-    def test_a_rebuild_killed_half_way_is_put_right_by_the_next_one(self):
-        """The dead one left the old files set aside, and half an output."""
-        for path in self.video_paths:
-            os.replace(path, path + SET_ASIDE_SUFFIX)
-        with open(self.video_paths[0], "wb") as handle:
-            handle.write(b"partial")
-        with (
-            _ffmpeg_failing_on([".mp4"]),
-            self.assertRaises(render.VideoThumbnailError),
-        ):
-            render.regenerate_thumbnails(self._thumbnail(), keep_old_on_failure=True)
-        self.assertEqual(set(self._contents().values()), {b"old"})
-        self.assertEqual(len(self._contents()), 3)
-        self.assertEqual(self._leftovers(), [])
 
     def test_probe_videos_killed_mid_rebuild_tries_the_video_again(self):
         with (

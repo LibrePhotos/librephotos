@@ -11,6 +11,7 @@ const REFUSAL_KEYS: Readonly<Record<MoveRefusalReason, ParseKeys>> = {
   nextcloud: "movephotos.refused.nextcloud",
   shared_file: "movephotos.refused.shared_file",
   not_on_disk: "movephotos.refused.not_on_disk",
+  in_trash: "movephotos.refused.in_trash",
 };
 
 type Props = Readonly<{

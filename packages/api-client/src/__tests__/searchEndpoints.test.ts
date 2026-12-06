@@ -68,6 +68,13 @@ describe("search", () => {
     expect(result.count).toBe(1);
   });
 
+  it("reads the count of filters without words in semantic mode", async () => {
+    const { client } = fakeServer({ results: [pigPhoto], count: 6200 });
+    const result = await endpoints.searchPhotos(client, "", true, { rating_min: 4 });
+    expect(result.photosFlat).toHaveLength(1);
+    expect(result.count).toBe(6200);
+  });
+
   it("has no count for a semantic answer", async () => {
     const { client } = fakeServer({ results: [pigPhoto] });
     const result = await endpoints.searchPhotos(client, "beach", true);

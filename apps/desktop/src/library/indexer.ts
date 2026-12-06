@@ -4,6 +4,7 @@ import {
   enqueueBackups,
   folderRoots,
   getMeta,
+  knownFilesIn,
   knownFolderFiles,
   libraryProgress,
   markHashUnreadable,
@@ -20,11 +21,24 @@ import {
   switchFolderAccount,
   upsertWalkedFiles,
   type FileMetadata,
+  type FileVersion,
+  upsertLooseFile,
   type FolderRoot,
   type WalkedFile,
 } from "@librephotos/local-db";
 import { db } from "../db/database";
-import { md5File, onFsChanged, readMetadata, unwatchRoot, walkRoot, watchRoot, type FsChanges, type FsEntry } from "../db/seams";
+import {
+  md5File,
+  onFsChanged,
+  readMetadata,
+  statPaths,
+  unwatchRoot,
+  walkRoot,
+  watchRoot,
+  type DirStamp,
+  type FsChanges,
+  type FsEntry,
+} from "../db/seams";
 import { inTauri } from "../ipc";
 
 const META_BATCH = 256;
@@ -33,6 +47,7 @@ const HASH_CONCURRENCY = 4;
 const ACCOUNT_KEY = "folder_account";
 const META_READER_KEY = "desktop_meta_reader";
 const META_READER_VERSION = "xmp-1";
+const STAT_CHUNK = 4096;
 
 export type LibraryProgress = { walking: boolean; files: number; pending: number };
 
@@ -56,6 +71,52 @@ export function isWithin(path: string, dir: string): boolean {
 const titleOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
 const walked = (f: FsEntry): WalkedFile => f;
+
+let lane: Promise<unknown> = Promise.resolve();
+
+function inLane<T>(step: () => Promise<T>): Promise<T> {
+  const run = lane.then(step);
+  lane = run.catch(() => undefined);
+  return run;
+}
+
+async function restat(paths: readonly string[]): Promise<{ present: FsEntry[]; gone: string[] }> {
+  const present: FsEntry[] = [];
+  const gone: string[] = [];
+  const unique = [...new Set(paths)];
+  for (let i = 0; i < unique.length; i += STAT_CHUNK) {
+    const part = unique.slice(i, i + STAT_CHUNK);
+    const stats = await statPaths(part);
+    part.forEach((path, j) => {
+      const entry = stats[j];
+      if (entry) present.push(entry);
+      else gone.push(path);
+    });
+  }
+  return { present, gone };
+}
+
+async function syncPaths(root: FolderRoot, paths: readonly string[]): Promise<void> {
+  const unique = [...new Set(paths)];
+  const { present, gone } = await restat(unique);
+  const asked = new Set(unique);
+  const renames = present
+    .filter(entry => !asked.has(entry.path))
+    .flatMap(entry => {
+      const from = unique.find(p => p !== entry.path && p.toLowerCase() === entry.path.toLowerCase());
+      return from === undefined ? [] : [{ from, to: entry.path, dir: false }];
+    });
+  if (renames.length > 0) await renameLocalPaths(db, root, renames);
+  if (gone.length > 0) await removeLocalPaths(db, gone);
+  if (present.length > 0) await upsertWalkedFiles(db, root, present.map(walked));
+}
+
+export function writeLooseFile(entry: FsEntry): Promise<string> {
+  return inLane(() => upsertLooseFile(db, entry));
+}
+
+const versionsOf = (rows: readonly ({ uri: string } & FileVersion)[]): Map<string, FileVersion> =>
+  new Map(rows.map(r => [r.uri, { size_bytes: r.size_bytes, modified_at: r.modified_at, sidecar_modified_at: r.sidecar_modified_at }]));
 
 const walking = new Set<string>();
 const progressListeners = new Set<(p: LibraryProgress) => void>();
@@ -117,7 +178,7 @@ async function metadataPass(): Promise<boolean> {
     if (m) read.push(m);
     else if (paths[i] !== undefined) failed.push(paths[i]);
   });
-  await applyFileMetadata(db, read, failed);
+  await applyFileMetadata(db, read, failed, versionsOf(batch));
   return true;
 }
 
@@ -147,7 +208,7 @@ async function hashPass(): Promise<boolean> {
     }
   };
   await Promise.all(Array.from({ length: HASH_CONCURRENCY }, lane));
-  await setFileHashes(db, hashes, userId);
+  await setFileHashes(db, hashes, userId, Date.now(), versionsOf(batch));
   if (unreadable.length > 0) await markHashUnreadable(db, unreadable);
   if ((await enqueueBackups(db)) > 0) afterHashes();
   return userId === hashUser;
@@ -180,29 +241,116 @@ async function roots(): Promise<FolderRoot[]> {
   return rootsCache;
 }
 
+const rescans = new Set<string>();
+const RESCAN_FIRST_MS = 30_000;
+const RESCAN_MAX_MS = 15 * 60_000;
+const SAFETY_WALK_MS = 15 * 60_000;
+const lastLoss = new Map<string, { at: number; wait: number }>();
+
+function rescan(root: FolderRoot): void {
+  if (walking.has(root.id)) rescans.add(root.id);
+  else void scan(root);
+}
+
+export function lossBackoff(rootId: string, now: number): number {
+  const before = lastLoss.get(rootId);
+  const wait =
+    before === undefined || now - before.at > RESCAN_MAX_MS * 2 ? 0 : Math.min(Math.max(before.wait * 2, RESCAN_FIRST_MS), RESCAN_MAX_MS);
+  lastLoss.set(rootId, { at: now + wait, wait });
+  return wait;
+}
+
+async function recover(root: FolderRoot): Promise<void> {
+  await watchRoot(root.path).catch((e: unknown) => console.warn(`[library] can't watch ${root.path} again:`, e));
+  rescan(root);
+}
+
+const dirStamps = new Map<string, Map<string, number>>();
+
+const recordDirs = (into: Map<string, number>, changed?: string[]) => (dirs: DirStamp[]) => {
+  for (const d of dirs) {
+    into.set(d.path, d.mtimeMs);
+    if (!d.skipped) changed?.push(d.path);
+  }
+};
+
+type KnownFile = { uri: string; size_bytes: number | null; modified_at: number | null; sidecar_modified_at: number | null };
+
+const isFresh = (known: ReadonlyMap<string, KnownFile>, f: FsEntry) => {
+  const k = known.get(f.path);
+  return !k || k.size_bytes !== f.size || k.modified_at !== f.mtimeMs || k.sidecar_modified_at !== f.sidecarMs;
+};
+
+export async function safetyWalk(root: FolderRoot): Promise<"skipped" | "full" | "changed folders"> {
+  if (walking.has(root.id)) return "skipped";
+  const before = dirStamps.get(root.id);
+  if (!before || before.size === 0) {
+    await scan(root);
+    return "full";
+  }
+  walking.add(root.id);
+  try {
+    const files: FsEntry[] = [];
+    const now = new Map<string, number>();
+    const changed: string[] = [];
+    await walkRoot(
+      root.path,
+      batch => {
+        files.push(...batch);
+      },
+      { since: Object.fromEntries(before), onDirs: recordDirs(now, changed) },
+    );
+    const removed = [...before.keys()].filter(d => !now.has(d));
+    await inLane(async () => {
+      const known = new Map((await knownFilesIn(db, root.id, changed)).map(f => [f.uri, f]));
+      const seen = new Set(files.map(f => f.path));
+      const gone = [...known.keys()].filter(uri => !seen.has(uri));
+      const under =
+        removed.length === 0
+          ? []
+          : (await knownFolderFiles(db, root.id)).map(f => f.uri).filter(uri => removed.some(d => isWithin(uri, d)));
+      await syncPaths(root, [...files.filter(f => isFresh(known, f)).map(f => f.path), ...gone, ...under]);
+    });
+    if (now.size > 0) dirStamps.set(root.id, now);
+  } catch (e) {
+    console.warn(`[library] can't read ${root.path}:`, e);
+  } finally {
+    walking.delete(root.id);
+    if (rescans.delete(root.id)) void scan(root);
+    wakeMetadata();
+    wakeHashes();
+    reportProgress();
+  }
+  return "changed folders";
+}
+
 async function scan(root: FolderRoot): Promise<void> {
   walking.add(root.id);
   reportProgress();
   const t0 = performance.now();
   try {
-    const known = new Map((await knownFolderFiles(db, root.id)).map(f => [f.uri, f]));
-    const seen = new Set<string>();
+    const known = new Map((await inLane(() => knownFolderFiles(db, root.id))).map(f => [f.uri, f]));
+    const walked = new Map<string, FsEntry>();
+    const stamps = new Map<string, number>();
     let written = 0;
     const total = await walkRoot(root.path, async files => {
-      const fresh = files.filter(f => {
-        seen.add(f.path);
-        const k = known.get(f.path);
-        return !k || k.size_bytes !== f.size || k.modified_at !== f.mtimeMs;
-      });
+      for (const f of files) walked.set(f.path, f);
+      const fresh = files.filter(f => isFresh(known, f));
       if (fresh.length > 0) {
-        await upsertWalkedFiles(db, root, fresh.map(walked));
+        await inLane(() => syncPaths(root, fresh.map(f => f.path)));
         written += fresh.length;
         wakeMetadata();
         reportProgress();
       }
+    }, { onDirs: recordDirs(stamps) });
+    const gone = await inLane(async () => {
+      const rows = new Map((await knownFolderFiles(db, root.id)).map(f => [f.uri, f]));
+      const missing = [...rows.keys()].filter(uri => !walked.has(uri));
+      const stale = [...walked.values()].filter(f => isFresh(rows, f)).map(f => f.path);
+      if (missing.length + stale.length > 0) await syncPaths(root, [...stale, ...missing]);
+      return missing;
     });
-    const gone = [...known.keys()].filter(uri => !seen.has(uri));
-    if (gone.length > 0) await removeLocalPaths(db, gone);
+    dirStamps.set(root.id, stamps);
     if (localStorage.getItem("lpLibraryTrace")) {
       console.info(`[library] walked ${root.path}: ${total} files, ${written} new/changed, ${gone.length} gone in ${Math.round(performance.now() - t0)} ms`);
     }
@@ -210,6 +358,7 @@ async function scan(root: FolderRoot): Promise<void> {
     console.warn(`[library] can't read ${root.path}:`, e);
   } finally {
     walking.delete(root.id);
+    if (rescans.delete(root.id)) void scan(root);
     wakeMetadata();
     wakeHashes();
     reportProgress();
@@ -219,10 +368,16 @@ async function scan(root: FolderRoot): Promise<void> {
 async function applyChanges(c: FsChanges): Promise<void> {
   const root = rootsCache.find(r => samePath(r.path, c.root)) ?? (await roots()).find(r => samePath(r.path, c.root));
   if (!root) return;
-  if (c.removed.length > 0) await removeLocalPaths(db, c.removed);
-  if (c.renamed.length > 0) await renameLocalPaths(db, root, c.renamed);
-  const files = [...c.created, ...c.modified];
-  if (files.length > 0) await upsertWalkedFiles(db, root, files.map(walked));
+  if (c.rescan) {
+    const wait = lossBackoff(root.id, Date.now());
+    if (wait === 0) await recover(root);
+    else window.setTimeout(() => void recover(root), wait);
+  }
+  await inLane(async () => {
+    if (c.renamed.length > 0) await renameLocalPaths(db, root, c.renamed);
+    const files = c.renamed.filter(r => !r.dir).flatMap(r => [r.from, r.to]);
+    await syncPaths(root, [...c.removed, ...c.created.map(f => f.path), ...c.modified.map(f => f.path), ...files]);
+  });
   wakeMetadata();
   wakeHashes();
   reportProgress();
@@ -283,4 +438,15 @@ export function startLibrary(): void {
     wakeMetadata();
     for (const r of all) await scan(r);
   })();
+  if (isWindows) {
+    window.setInterval(() => {
+      void roots().then(async all => {
+        for (const r of all) {
+          if (walking.has(r.id)) continue;
+          await watchRoot(r.path).catch((e: unknown) => console.warn(`[library] can't watch ${r.path} again:`, e));
+          await safetyWalk(r);
+        }
+      });
+    }, SAFETY_WALK_MS);
+  }
 }

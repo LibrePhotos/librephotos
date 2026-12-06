@@ -81,13 +81,16 @@ export function applyTrashToggleToGrids(queryClient: QueryClient, selection: Pho
   const leaves = (photoset: unknown) => (photoset === Photoset.IN_TRASHCAN) !== deleted;
   const changedFrom = new Map<string, number>();
   const dayKey = (photoset: unknown, day: unknown) => `${String(photoset)}|${String(day)}`;
+  const fetching: Query[] = [];
 
   queryClient
     .getQueryCache()
     .findAll({ queryKey: dateListKind })
     .forEach(query => {
       const data = query.state.data;
-      if (!leaves(photosetOf(query)) || !isDayGroupList(data)) return;
+      if (!leaves(photosetOf(query))) return;
+      if (query.state.fetchStatus === "fetching") fetching.push(query);
+      if (!isDayGroupList(data)) return;
       let changed = false;
       const next: DayGroup[] = [];
       data.forEach(group => {
@@ -116,6 +119,10 @@ export function applyTrashToggleToGrids(queryClient: QueryClient, selection: Pho
       return isDayGroup(data) && data.items.some(item => hashes.has(item.image_hash));
     },
   });
+
+  fetching.forEach(
+    query => void queryClient.refetchQueries({ queryKey: query.queryKey, exact: true }, { cancelRefetch: true })
+  );
 
   void queryClient.invalidateQueries({
     queryKey: photoGridKeys.all,

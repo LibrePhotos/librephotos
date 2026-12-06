@@ -79,5 +79,17 @@
     "alt": "Admin area with the Site settings: switches for user registration, uploads, the Nextcloud integration, a folder for each new user and release checks",
     "width": 1600,
     "height": 1000
+  },
+  {
+    "id": "search-results",
+    "alt": "Search results for mountain: three photos with mountains in them, found by what is in them, with the Mountain tag above them",
+    "width": 1600,
+    "height": 1000
+  },
+  {
+    "id": "account-menu",
+    "alt": "The account menu, opened from the round button with your initials at the top right: Profile, Settings, Admin area, Log out and, in the Windows and Mac programs, Quit LibrePhotos",
+    "width": 240,
+    "height": 416
   }
 ]

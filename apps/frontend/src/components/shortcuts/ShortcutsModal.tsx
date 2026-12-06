@@ -5,6 +5,14 @@ import { DIALOG_SIZE } from "../modals/dialogSize";
 import { modalTitleStyles } from "../modals/modalTitleStyles";
 import { CHORD_KEY, goToShortcuts, HELP_KEY } from "./goToShortcuts";
 
+const FACE_KEYS = [
+  { label: "shortcuts.faceconfirm", keys: ["C"] },
+  { label: "facesdashboard.notthisperson", keys: ["X"] },
+  { label: "shortcuts.faceselect", keys: ["Space"] },
+  { label: "facesdashboard.showphoto", keys: ["P", "Enter"] },
+  { label: "shortcuts.facemove", keys: ["←", "↑", "→", "↓"] },
+] as const;
+
 type Props = Readonly<{
   opened: boolean;
   onClose: () => void;
@@ -85,6 +93,22 @@ export function ShortcutsModal({ opened, onClose, isAdmin }: Props) {
               }
             />
             <KeyRow label={t("shortcuts.thislist")} keys={<Kbd>{HELP_KEY}</Kbd>} />
+          </Table.Tbody>
+        </Table>
+        <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+          {t("shortcuts.onaface")}
+        </Text>
+        <Table>
+          <Table.Tbody>
+            {FACE_KEYS.map(row => (
+              <KeyRow
+                key={row.label}
+                label={t(row.label)}
+                keys={row.keys.map(key => (
+                  <Kbd key={key}>{key}</Kbd>
+                ))}
+              />
+            ))}
           </Table.Tbody>
         </Table>
         <Text size="xs" c="dimmed">

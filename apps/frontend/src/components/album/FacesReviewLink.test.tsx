@@ -68,18 +68,18 @@ function render(count: number | undefined, group?: number) {
 describe("FacesReviewLink", () => {
   it("counts the faces waiting, in the accent colour", () => {
     const link = render(25);
-    expect(link.textContent).toBe("25 faces to review");
+    expect(link.textContent).toBe("25 faces to name or check");
     expect(link.hasAttribute("data-waiting")).toBe(true);
   });
 
   it("says a backlog over 999 without the exact number", () => {
-    expect(render(1500).textContent).toBe("999+ faces to review");
+    expect(render(1500).textContent).toBe("999+ faces to name or check");
   });
 
   it("stays as a quiet link with nothing waiting or while the count loads", () => {
     for (const count of [0, undefined]) {
       const link = render(count);
-      expect(link.textContent).toBe("Review faces");
+      expect(link.textContent).toBe("Name people");
       expect(link.hasAttribute("data-waiting")).toBe(false);
       act(() => root?.unmount());
       container.remove();

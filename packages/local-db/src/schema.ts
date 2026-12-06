@@ -228,6 +228,8 @@ export const localAsset = sqliteTable(
     keywords: text("keywords"),
     editedAt: integer("edited_at"),
     appOnlyFields: text("app_only_fields"),
+    sidecarModifiedAt: integer("sidecar_modified_at"),
+    uploadedHash: text("uploaded_hash"),
   },
   (t) => [
     index("idx_local_asset_hash").on(t.hash),
@@ -266,6 +268,7 @@ export const localAlbumAsset = sqliteTable(
   {
     albumId: text("album_id").notNull(),
     assetId: text("asset_id").notNull(),
+    seenRound: integer("seen_round"),
   },
   (t) => [
     primaryKey({ columns: [t.albumId, t.assetId] }),
@@ -286,7 +289,17 @@ export const syncState = sqliteTable("sync_state", {
   status: text("status"), // 'idle' | 'running' | 'done' | 'error'
   progressCurrent: integer("progress_current").notNull().default(0),
   progressTotal: integer("progress_total").notNull().default(0),
+  sweep: integer("sweep", { mode: "boolean" }).notNull().default(false),
 });
+
+export const syncSeen = sqliteTable(
+  "sync_seen",
+  {
+    entity: text("entity").notNull(),
+    id: text("id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.entity, t.id] })]
+);
 
 /** Offline mutations (doc 03 §6). Survives a wipe-and-reseed. */
 export const outbox = sqliteTable(
@@ -303,9 +316,20 @@ export const outbox = sqliteTable(
     inflightAt: integer("inflight_at"),
     /** Earliest ms-epoch a failed row may be retried (exponential backoff). */
     nextAttemptAt: integer("next_attempt_at"),
+    retries: integer("retries").notNull().default(0),
   },
   (t) => [index("idx_outbox_state").on(t.state)]
 );
+
+export const photoEditBase = sqliteTable("photo_edit_base", {
+  photoId: text("photo_id").primaryKey(),
+  imageHash: text("image_hash").notNull(),
+  rating: integer("rating").notNull(),
+  isFavorite: integer("is_favorite", { mode: "boolean" }).notNull(),
+  hidden: integer("hidden", { mode: "boolean" }).notNull(),
+  archived: integer("archived", { mode: "boolean" }).notNull(),
+  inTrashcan: integer("in_trashcan", { mode: "boolean" }).notNull(),
+});
 
 /** Upload queue (doc 03 §5). Survives a wipe-and-reseed. */
 export const uploadQueue = sqliteTable(

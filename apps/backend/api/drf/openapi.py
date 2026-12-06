@@ -89,6 +89,10 @@ class ThrottledBasicScheme(BasicScheme):
     target_class = "api.accounts.authentication.ThrottledBasicAuthentication"
 
 
+class PasswordCheckedJWTScheme(SimpleJWTScheme):
+    target_class = "api.accounts.authentication.PasswordCheckedJWTAuthentication"
+
+
 class JWTCookieScheme(SimpleJWTScheme):
     """The bearer header, or else the access token in the ``jwt`` cookie.
 

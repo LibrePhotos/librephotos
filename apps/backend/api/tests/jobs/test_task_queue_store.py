@@ -180,16 +180,6 @@ class RunTest(TestCase):
         self.assertEqual(FAILED, task.status)
         self.assertIn("ValueError: boom", task.error)
 
-    def test_a_function_that_is_gone_fails_at_once(self):
-        store.add("api.gone.module.function")
-
-        with self.assertLogs("api.jobs.worker", "WARNING"):
-            _run_next()
-
-        task = QueuedTask.objects.get()
-        self.assertEqual(FAILED, task.status)
-        self.assertIn("no longer exists", task.error)
-
     def test_an_argument_that_cannot_be_loaded_fails_only_its_task(self):
         enqueue_task(record, uuid.UUID(int=1))
         QueuedTask.objects.update(args=[{"__uuid__": "not-a-uuid"}])

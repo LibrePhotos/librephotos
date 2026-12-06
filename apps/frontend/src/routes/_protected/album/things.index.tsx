@@ -9,10 +9,10 @@ import { AlbumSortMenu } from "../../../components/album/AlbumSortMenu";
 import { cardTitle } from "../../../components/album/cardTitle";
 import { useAlbumSort } from "../../../components/album/useAlbumSort";
 import { CollectionCard } from "../../../components/common/CollectionCard";
-import { EmptyState } from "../../../components/common/EmptyState";
 import { ErrorState } from "../../../components/common/ErrorState";
 import { useListFailure } from "../../../components/common/useListFailure";
 import { PageHeader } from "../../../components/PageHeader";
+import { LibraryEmptyState } from "../../../components/preparation/LibraryEmptyState";
 import { TileGrid } from "../../../components/virtual/TileGrid";
 import { useAlbumListGridConfig } from "../../../hooks/useAlbumListGridConfig";
 import { useThingLabel } from "../../../hooks/useThingLabel";
@@ -54,7 +54,7 @@ function AlbumThing() {
       {listFailure ? (
         <ErrorState failure={listFailure} />
       ) : !isFetching && !hasAlbums ? (
-        <EmptyState
+        <LibraryEmptyState
           icon={<Tags size={40} />}
           title={t("emptystate.things.title")}
           description={t("emptystate.things.description")}

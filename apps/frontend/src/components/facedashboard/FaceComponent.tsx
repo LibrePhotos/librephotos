@@ -2,15 +2,16 @@ import { Avatar, Box, Flex, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconPlayerPlayFilled, IconUser as User } from "@tabler/icons-react";
 import type { TFunction } from "i18next";
-import React, { memo } from "react";
+import React, { memo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CompletePersonFace } from "../../api_client/faces/types";
 import { formatVideoTime } from "../../util/dateUtils";
 import type { FaceActionHandlers } from "./faceActionRules";
-import { FaceActions } from "./FaceActions";
+import { bottomButtonsWidth, FaceActions } from "./FaceActions";
 import classes from "./FaceComponent.module.css";
 import type { FacesTab } from "./facesTab";
 import { FaceTooltip } from "./FaceTooltip";
+import { groupName } from "./groupName";
 import type { FaceCell } from "./hooks/useVirtualizedGrid";
 import { faceImageUrl } from "./personCover";
 
@@ -29,14 +30,31 @@ type Props = Readonly<{
   isSelected: boolean;
   handleClick: (e: React.MouseEvent, cell: FaceCell) => void;
   handleShowClick: (e: React.MouseEvent, cell: FaceCell) => void;
+  onKey: FaceKeyHandler;
 }>;
 
-/** The corner radius of a face, as of the photo tiles' rounded cards. */
+export type FaceKeyHandler = (
+  event: React.KeyboardEvent<HTMLElement>,
+  face: FaceCell,
+  group: CompletePersonFace | undefined
+) => void;
+
 const FACE_RADIUS = 12;
-/** How far a selected face draws in from its tinted cell, on each side. */
 const SELECTED_INSET = 6;
-/** A suggestion at most this sure is drawn faded (the toolbar's ⋯ menu explains it). */
 export const UNSURE_PROBABILITY = 0.8;
+export const FACE_KEYS_HINT_ID = "faces-keys-hint";
+export const FACE_SELECT_HINT_ID = "faces-select-hint";
+const FACE_HINT_IDS = `${FACE_KEYS_HINT_ID} ${FACE_SELECT_HINT_ID}`;
+const CORNER_INSET = 6;
+const BADGE_ROOM = 4;
+
+export function badgeCrowdsButtons(time: string, faceSize: number, buttonsWidth: number): boolean {
+  if (buttonsWidth === 0) return false;
+  const digits = time.replaceAll(/\D/g, "").length;
+  const colons = time.length - digits;
+  const width = 20 + digits * 6.2 + colons * 3;
+  return CORNER_INSET + width + BADGE_ROOM > faceSize - CORNER_INSET - buttonsWidth;
+}
 
 export const calculateProbabiltyColor = (labelProbability: number) => {
   if (labelProbability > 0.9) return "green";
@@ -73,7 +91,8 @@ function sameFaceProps(prev: Props, next: Props): boolean {
     prev.faceSize === next.faceSize &&
     prev.isSelected === next.isSelected &&
     prev.handleClick === next.handleClick &&
-    prev.handleShowClick === next.handleShowClick
+    prev.handleShowClick === next.handleShowClick &&
+    prev.onKey === next.onKey
   );
 }
 
@@ -91,16 +110,23 @@ function FaceComponentView({
   isSelected,
   handleClick,
   handleShowClick,
+  onKey,
 }: Props) {
   const { t } = useTranslation();
-  const [tooltipOpened, { open: openTooltip, close: closeTooltip }] = useDisclosure(false);
-  const [menuOpened, { set: setMenuOpened, open: openMenu }] = useDisclosure(false);
-  // The face fills its cell; a selected one draws in a little, inside its tinted cell
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [menuOpened, menu] = useDisclosure(false);
+  const faceButton = useRef<HTMLButtonElement>(null);
+  const changeMenu = (opened: boolean) => {
+    if (opened) {
+      menu.open();
+      return;
+    }
+    menu.close();
+    faceButton.current?.focus();
+  };
   const entrySize = faceSize - (isSelected ? 2 * SELECTED_INSET : 0);
-  // The face list always sends it; only a placeholder could lack it.
   const probability = cell.person_label_probability ?? 0;
-  // A confidence only means something for a suggestion: an unsure one is faded, not dotted
-  // (the Inferred tab's, as its tooltip's score; "Unknown - Other" suggests no one)
   const unsure = tab === "inferred" && probability <= UNSURE_PROBABILITY;
 
   if (isScrollingFast) {
@@ -110,48 +136,59 @@ function FaceComponentView({
   return (
     <Box
       className={classes.box}
+      onPointerEnter={event => setHovered(event.pointerType !== "touch")}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={event => {
+        if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)))
+          setFocused(false);
+      }}
+      onKeyDown={event => {
+        if (event.target instanceof Node && event.currentTarget.contains(event.target)) onKey(event, cell, group);
+      }}
       data-selected={isSelected}
       data-pending={pending || undefined}
       data-unsure={unsure || undefined}
+      data-menu-open={menuOpened || undefined}
+      data-naming={(tab === "unknown" && !selectMode) || undefined}
       w="100%"
       h="100%"
     >
       <div className={classes.face}>
-        <FaceTooltip tooltipOpened={tooltipOpened} probability={probability} timestamp={cell.timestamp}>
-          {/* A button, so a keyboard reaches and selects every face, not only its photo (#2228) */}
+        <FaceTooltip probability={probability} timestamp={cell.timestamp} position="bottom">
           <UnstyledButton
+            ref={faceButton}
             className={classes.faceButton}
             data-focus-key="face"
-            aria-label={faceLabel(t, cell, group?.name ?? cell.person_name ?? "")}
+            data-face-id={cell.id}
+            aria-keyshortcuts="C X P Enter Space"
+            aria-describedby={FACE_HINT_IDS}
+            aria-label={faceLabel(t, cell, groupName(t, group ?? { name: cell.person_name ?? "" }))}
             aria-pressed={isSelected}
             onClick={e => handleClick(e, cell)}
-            onFocus={openTooltip}
-            onBlur={closeTooltip}
-            onMouseEnter={openTooltip}
-            onMouseLeave={closeTooltip}
-            // Right click, and a long press on Android, open the face's menu
             onContextMenu={e => {
+              if (tab === "deleted") return;
               e.preventDefault();
-              openMenu();
+              if (window.matchMedia("(hover: none)").matches) handleClick(e, cell);
+              else menu.open();
             }}
           >
             {cell.image ? (
               <Avatar radius={FACE_RADIUS} src={faceImageUrl(cell.image)} size={entrySize} />
             ) : (
-              // A face whose crop is missing still gets a tile, so it can be relabelled or deleted
-              // (#2636). The placeholder is the one of a thing album without a cover (#2234).
               <Flex className={classes.noThumbnail} align="center" justify="center" w={entrySize} h={entrySize}>
                 <User size={40} stroke={1.5} />
               </Flex>
             )}
-            {typeof cell.video_time === "number" && (
-              <span className={classes.videoTime} aria-hidden="true">
-                <IconPlayerPlayFilled size={10} />
-                {formatVideoTime(cell.video_time)}
-              </span>
-            )}
           </UnstyledButton>
         </FaceTooltip>
+        {typeof cell.video_time === "number" && (
+          <VideoTime
+            seconds={cell.video_time}
+            faceSize={entrySize}
+            buttonsWidth={bottomButtonsWidth(tab, group, selectMode)}
+          />
+        )}
         {group && (
           <FaceActions
             face={cell}
@@ -160,12 +197,32 @@ function FaceComponentView({
             actions={actions}
             onShowPhoto={handleShowClick}
             selectMode={selectMode}
+            isSelected={isSelected}
             pending={pending}
+            shown={hovered || focused || menuOpened}
             menuOpened={menuOpened}
-            onMenuChange={setMenuOpened}
+            onMenuChange={changeMenu}
           />
         )}
       </div>
     </Box>
+  );
+}
+
+function VideoTime({
+  seconds,
+  faceSize,
+  buttonsWidth,
+}: Readonly<{ seconds: number; faceSize: number; buttonsWidth: number }>) {
+  const time = formatVideoTime(seconds);
+  return (
+    <span
+      className={classes.videoTime}
+      aria-hidden="true"
+      data-compact={badgeCrowdsButtons(time, faceSize, buttonsWidth) || undefined}
+    >
+      <IconPlayerPlayFilled size={10} />
+      <span className={classes.videoTimeText}>{time}</span>
+    </span>
   );
 }

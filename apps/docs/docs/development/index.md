@@ -34,7 +34,7 @@ We use a reverse proxy to handle traffic from outside to the frontend and backen
 
 ### Desktop app
 
-The desktop app (`apps/desktop`, not released yet) is a Tauri 2 app with its own Rust core for pictures and files that runs the shared `packages/api-client` and `packages/local-db` in its UI. [Desktop app](./desktop.md) explains how it is built.
+The desktop app (`apps/desktop`) is a Tauri 2 app with its own Rust core for pictures and files that runs the shared `packages/api-client` and `packages/local-db` in its UI. [Desktop app](./desktop.md) explains how it is built.
 
 ### Database
 

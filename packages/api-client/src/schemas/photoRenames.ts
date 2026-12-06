@@ -46,6 +46,7 @@ export const RenamePhotosResponse = z.object({
   undated: z.number(),
   refused: z.number(),
   failed: z.number(),
+  busy: z.number().optional(),
 });
 export type RenamePhotosResponse = z.infer<typeof RenamePhotosResponse>;
 

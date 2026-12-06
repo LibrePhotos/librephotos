@@ -12,6 +12,7 @@ from unittest import mock
 from django.test import TestCase
 
 from api.models import Thumbnail
+from api.tests.photos.staged_writer import placeholder_writer
 from api.tests.utils import create_test_photo, create_test_user
 from api.thumbnails import render
 
@@ -44,7 +45,10 @@ class ThumbnailNamingTest(TestCase):
         self.assertNotIn(str(photo.id), thumbnail.thumbnail_big.name)
         self.assertNotIn(str(photo.id), thumbnail.square_thumbnail.name)
 
-    @mock.patch("api.thumbnails.render.create_static_thumbnails")
+    @mock.patch(
+        "api.thumbnails.render._write_static_thumbnails",
+        side_effect=placeholder_writer(),
+    )
     @mock.patch("api.thumbnails.render.does_static_thumbnail_exist")
     def test_generate_thumbnail_uses_image_hash(self, mock_exists, mock_create):
         """Verify that generate_thumbnail uses image_hash.
@@ -63,12 +67,11 @@ class ThumbnailNamingTest(TestCase):
 
         # One call renders every missing size, named after image_hash, not UUID
         mock_create.assert_called_once()
-        kwargs = mock_create.call_args.kwargs
-        self.assertEqual(kwargs["hash"], photo.image_hash)
-        self.assertNotEqual(kwargs["hash"], str(photo.id))
-        self.assertEqual(
-            kwargs["output_paths"], ["thumbnails_big", "square_thumbnails"]
-        )
+        targets = mock_create.call_args.args[1]
+        self.assertEqual(list(targets), ["thumbnails_big", "square_thumbnails"])
+        for path in targets.values():
+            self.assertTrue(os.path.basename(path).startswith(photo.image_hash))
+            self.assertNotIn(str(photo.id), path)
         thumbnail.refresh_from_db()
         self.assertEqual(
             thumbnail.square_thumbnail.name,

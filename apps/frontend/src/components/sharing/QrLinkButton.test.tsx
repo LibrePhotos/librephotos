@@ -85,6 +85,18 @@ describe("QrLinkButton", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
   });
 
+  it.each([
+    ["http://127.0.0.1:3000/public/p/abc", "sharing.reach.computerqr"],
+    ["http://192.168.1.5:3000/public/p/abc", "sharing.reach.homeqr"],
+  ] as const)("says how far the code of %s reaches", async (url, note) => {
+    const button = await renderButton({ url });
+    await act(async () => button.click());
+
+    const dialog = defined(qrDialog());
+    expect(dialog.textContent).toContain(i18n.t(note));
+    expect(dialog.textContent).not.toContain(i18n.t("sharing.qrCodeHint"));
+  });
+
   it("downloads the same code as an SVG file", async () => {
     const button = await renderButton();
 

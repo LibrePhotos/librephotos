@@ -15,6 +15,7 @@ export function TextPromptModal({
   initialValue = "",
   submitLabel,
   multiline = false,
+  secure = false,
   onSubmit,
   onCancel,
   testID = "text-prompt",
@@ -25,6 +26,7 @@ export function TextPromptModal({
   initialValue?: string;
   submitLabel: string;
   multiline?: boolean;
+  secure?: boolean;
   onSubmit: (value: string) => void;
   onCancel: () => void;
   testID?: string;
@@ -37,10 +39,20 @@ export function TextPromptModal({
     if (visible) setValue(initialValue);
   }, [visible, initialValue]);
 
+  const cancel = () => {
+    setValue("");
+    onCancel();
+  };
+  const submitted = secure ? value : value.trim();
+  const submit = () => {
+    setValue("");
+    onSubmit(submitted);
+  };
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={cancel}>
       <Pressable
-        onPress={onCancel}
+        onPress={cancel}
         style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 24 }}
       >
         <Pressable
@@ -53,6 +65,7 @@ export function TextPromptModal({
             testID={`${testID}-input`}
             value={value}
             onChangeText={setValue}
+            secureTextEntry={secure}
             placeholder={placeholder}
             placeholderTextColor={theme.muted}
             multiline={multiline}
@@ -69,16 +82,16 @@ export function TextPromptModal({
             }}
           />
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 16 }}>
-            <Pressable testID={`${testID}-cancel`} onPress={onCancel} hitSlop={8}>
+            <Pressable testID={`${testID}-cancel`} onPress={cancel} hitSlop={8}>
               <Text style={{ color: theme.muted, fontWeight: "600" }}>{t("mutations.cancel")}</Text>
             </Pressable>
             <Pressable
               testID={`${testID}-submit`}
-              onPress={() => onSubmit(value.trim())}
-              disabled={value.trim().length === 0}
+              onPress={submit}
+              disabled={submitted.length === 0}
               hitSlop={8}
             >
-              <Text style={{ color: value.trim().length === 0 ? theme.muted : theme.brand, fontWeight: "700" }}>
+              <Text style={{ color: submitted.length === 0 ? theme.muted : theme.brand, fontWeight: "700" }}>
                 {submitLabel}
               </Text>
             </Pressable>

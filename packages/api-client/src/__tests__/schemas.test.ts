@@ -415,8 +415,15 @@ describe("loose objects keep the fields a newer server adds", () => {
     ).toBe(false);
   });
 
+  it("reads a sync page's resume cursor, absent on older servers", () => {
+    const page = { v: 1, items: [], next_cursor: null, server_time: "" };
+    expect(SyncPhotosResponse.parse({ ...page, v: 2, resume_cursor: "Mnxy" }).resume_cursor).toBe("Mnxy");
+    expect(SyncPhotosResponse.parse(page).resume_cursor).toBeUndefined();
+    expect(SyncPhotosResponse.safeParse({ ...page, resume_cursor: null }).success).toBe(false);
+  });
+
   it("still rejects a sync payload with the wrong version", () => {
-    expect(() => SyncPhotosResponse.parse({ v: 2, items: [], next_cursor: null, server_time: "" })).toThrow();
+    expect(() => SyncPhotosResponse.parse({ v: 3, items: [], next_cursor: null, server_time: "" })).toThrow();
   });
 
   it("reads a photo's media type, defaults it to image and rejects an unknown one", () => {

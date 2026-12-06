@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, createApiClient, runningJobId, serverFieldErrors } from "../transport";
+import {
+  ApiError,
+  createApiClient,
+  forUser,
+  isNetworkFailure,
+  retryAfterMs,
+  runningJobId,
+  serverFieldErrors,
+} from "../transport";
 import type { TokenSupplier } from "../transport";
 import { defined } from "./defined";
 
@@ -126,6 +134,577 @@ describe("createApiClient transport", () => {
   });
 });
 
+function jwtExpiringAt(exp: number): string {
+  return "eyJhbGciOiJIUzI1NiJ9." + Buffer.from(JSON.stringify({ exp, user_id: 1 })).toString("base64url") + ".sig";
+}
+
+function deferredResponse() {
+  let resolve: (response: Response) => void = () => undefined;
+  let reject: (error: unknown) => void = () => undefined;
+  const promise = new Promise<Response>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+}
+
+function authOf(init: RequestInit | undefined): string | null {
+  return new Headers(init?.headers).get("Authorization");
+}
+
+describe("createApiClient refresh across a session change", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  function clientWithPendingRefresh(onAuthError = vi.fn<() => void>()) {
+    const { tokens, store } = makeTokens();
+    const refreshReply = deferredResponse();
+    const sent: (string | null)[] = [];
+    const fetchMock = mockFetch(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/auth/token/refresh/")) return refreshReply.promise;
+      sent.push(authOf(init));
+      return sent.length === 1 ? jsonResponse({ detail: "expired" }, 401) : jsonResponse({ ok: true });
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onAuthError });
+    return { client, tokens, store, refreshReply, sent, onAuthError };
+  }
+
+  it("stores nothing and sends nothing more when the tokens are cleared while the refresh is in flight", async () => {
+    const { client, tokens, store, refreshReply, sent, onAuthError } = clientWithPendingRefresh();
+    const request = client.post("/photosedit/favorite/", { image_hashes: ["x"] });
+    await settle();
+
+    store.access = null;
+    store.refresh = null;
+    refreshReply.resolve(jsonResponse({ access: "minted-before-logout" }));
+
+    await expect(request).rejects.toMatchObject({ status: 401 });
+    expect(tokens.setAccessToken).not.toHaveBeenCalled();
+    expect(store.access).toBeNull();
+    expect(sent).toEqual([`Bearer ${FUTURE_JWT}`]);
+    expect(onAuthError).toHaveBeenCalled();
+  });
+
+  it("leaves another session's tokens alone when they replaced the refresh token mid-flight", async () => {
+    const { client, tokens, store, refreshReply, sent, onAuthError } = clientWithPendingRefresh();
+    const request = client.get("/sync/photos/");
+    await settle();
+
+    store.access = "access-of-the-next-account";
+    store.refresh = "refresh-of-the-next-account";
+    refreshReply.resolve(jsonResponse({ access: "access-of-the-old-account" }));
+
+    await expect(request).rejects.toMatchObject({ status: 401 });
+    expect(tokens.setAccessToken).not.toHaveBeenCalled();
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+    expect(onAuthError).not.toHaveBeenCalled();
+    expect(store).toEqual({ access: "access-of-the-next-account", refresh: "refresh-of-the-next-account" });
+    expect(sent).toEqual([`Bearer ${FUTURE_JWT}`]);
+  });
+
+  it("does not send a request whose proactive refresh another session superseded", async () => {
+    const { tokens, store } = makeTokens();
+    store.access = EXPIRED_JWT;
+    const refreshReply = deferredResponse();
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) return refreshReply.promise;
+      return jsonResponse({ ok: true });
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+    const request = client.get("/photos/recentlyadded/");
+    await settle();
+
+    store.refresh = "refresh-of-the-next-account";
+    refreshReply.resolve(jsonResponse({ access: FUTURE_JWT }));
+
+    await expect(request).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://demo.example.com/api/auth/token/refresh/",
+    ]);
+    expect(tokens.setAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("does not start a refresh for a 401 that arrives after the tokens were cleared", async () => {
+    const { tokens, store } = makeTokens();
+    const onAuthError = vi.fn<() => void>();
+    const reply = deferredResponse();
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) return jsonResponse({ access: "minted-after-logout" });
+      return reply.promise;
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onAuthError });
+    const request = client.get("/photos/1/");
+    await settle();
+
+    store.access = null;
+    store.refresh = null;
+    reply.resolve(jsonResponse({ detail: "expired" }, 401));
+
+    await expect(request).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["https://demo.example.com/api/photos/1/"]);
+    expect(onAuthError).toHaveBeenCalled();
+  });
+
+  it("starts no refresh when the tokens are cleared between the 401 check and the refresh's own check", async () => {
+    const { tokens, store } = makeTokens();
+    const onAuthError = vi.fn<() => void>();
+    let reads = 0;
+    vi.mocked(tokens.getRefreshToken).mockImplementation(() => {
+      reads += 1;
+      const stored = store.refresh;
+      if (reads === 2) {
+        store.access = null;
+        store.refresh = null;
+      }
+      return stored;
+    });
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) return jsonResponse({ access: "minted-after-logout" });
+      return jsonResponse({ detail: "expired" }, 401);
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onAuthError });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401 });
+
+    expect(reads).toBeGreaterThanOrEqual(3);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["https://demo.example.com/api/photos/1/"]);
+    expect(tokens.setAccessToken).not.toHaveBeenCalled();
+    expect(store).toEqual({ access: null, refresh: null });
+  });
+
+  it("does not sign the next account out when an old refresh call answers 401", async () => {
+    const { tokens, store } = makeTokens();
+    const onAuthError = vi.fn<() => void>();
+    const refreshReply = deferredResponse();
+    const fetchMock = mockFetch(async () => refreshReply.promise);
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onAuthError });
+    const oldRefresh = client.post("/auth/token/refresh/", { refresh: "refresh-1" });
+    await settle();
+
+    store.access = "access-of-the-next-account";
+    store.refresh = "refresh-of-the-next-account";
+    refreshReply.resolve(jsonResponse({ detail: "Token is blacklisted" }, 401));
+
+    await expect(oldRefresh).rejects.toMatchObject({ status: 401 });
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+    expect(onAuthError).not.toHaveBeenCalled();
+    expect(store.refresh).toBe("refresh-of-the-next-account");
+  });
+
+  it("never retries a request of the old session with the next account's token", async () => {
+    const { tokens, store } = makeTokens();
+    const onAuthError = vi.fn<() => void>();
+    const reply = deferredResponse();
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) return jsonResponse({ access: "minted-for-the-next-account" });
+      return reply.promise;
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onAuthError });
+    const request = client.get("/sync/photos/");
+    await settle();
+
+    store.access = "access-of-the-next-account";
+    store.refresh = "refresh-of-the-next-account";
+    reply.resolve(jsonResponse({ detail: "expired" }, 401));
+
+    await expect(request).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+    expect(onAuthError).not.toHaveBeenCalled();
+  });
+
+  it("never lets a request of the next session share the old session's refresh", async () => {
+    const { tokens, store } = makeTokens();
+    const onAuthError = vi.fn<() => void>();
+    const oldRefresh = deferredResponse();
+    const sentRefreshTokens: unknown[] = [];
+    const fetchMock = mockFetch(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/auth/token/refresh/")) {
+        const body: unknown = JSON.parse(String(init?.body));
+        const refresh = typeof body === "object" && body !== null && "refresh" in body ? body.refresh : null;
+        sentRefreshTokens.push(refresh);
+        return refresh === "refresh-1" ? oldRefresh.promise : jsonResponse({ access: "access-of-the-next-account" });
+      }
+      return authOf(init) === "Bearer access-of-the-next-account"
+        ? jsonResponse({ ok: true })
+        : jsonResponse({ detail: "expired" }, 401);
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onAuthError });
+    const oldRequest = client.get("/sync/photos/");
+    await settle();
+
+    store.access = "expired-access-of-the-next-account";
+    store.refresh = "refresh-of-the-next-account";
+    const nextRequest = client.get("/photos/recentlyadded/");
+    await settle();
+    oldRefresh.resolve(jsonResponse({ detail: "Token is blacklisted" }, 401));
+
+    await expect(nextRequest).resolves.toEqual({ ok: true });
+    await expect(oldRequest).rejects.toMatchObject({ status: 401 });
+    expect(sentRefreshTokens).toEqual(["refresh-1", "refresh-of-the-next-account"]);
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+    expect(onAuthError).not.toHaveBeenCalled();
+    expect(store.refresh).toBe("refresh-of-the-next-account");
+  });
+
+  it("prefers the supplier's own check-and-set, so nothing can run between the check and the write", async () => {
+    const { tokens, store } = makeTokens();
+    const setAccessTokenFor = vi.fn((refresh: string, token: string) => {
+      if (store.refresh !== refresh) return false;
+      store.access = token;
+      return true;
+    });
+    const refreshReply = deferredResponse();
+    let calls = 0;
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) return refreshReply.promise;
+      calls += 1;
+      return calls === 1 ? jsonResponse({ detail: "expired" }, 401) : jsonResponse({ ok: true });
+    });
+    const client = createApiClient({
+      baseUrl: "https://demo.example.com",
+      tokens: { ...tokens, setAccessTokenFor },
+      fetch: fetchMock,
+    });
+    const request = client.get("/user/1/");
+    await settle();
+    refreshReply.resolve(jsonResponse({ access: "fresh" }));
+
+    await expect(request).resolves.toEqual({ ok: true });
+    expect(setAccessTokenFor).toHaveBeenCalledWith("refresh-1", "fresh");
+    expect(tokens.setAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("still stores the answer and retries when the refresh token did not change", async () => {
+    const { client, tokens, refreshReply, sent } = clientWithPendingRefresh();
+    const request = client.get("/user/1/");
+    await settle();
+
+    refreshReply.resolve(jsonResponse({ access: "fresh" }));
+
+    await expect(request).resolves.toEqual({ ok: true });
+    expect(tokens.setAccessToken).toHaveBeenCalledWith("fresh");
+    expect(sent).toEqual([`Bearer ${FUTURE_JWT}`, "Bearer fresh"]);
+  });
+});
+
+describe("createApiClient refresh cancelled by a logout", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  function clientWithStuckRefresh() {
+    const { tokens, store } = makeTokens();
+    const onAuthError = vi.fn<() => void>();
+    const refreshReply = deferredResponse();
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const fetchMock = mockFetch(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/auth/token/refresh/")) {
+        signals.push(init?.signal);
+        return refreshReply.promise;
+      }
+      return jsonResponse({ detail: "expired" }, 401);
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onAuthError });
+    return { client, tokens, store, refreshReply, signals, onAuthError, fetchMock };
+  }
+
+  it("settles at once, even with a fetch that ignores the signal, and stores nothing that answers later", async () => {
+    const { client, tokens, store, refreshReply, signals, onAuthError, fetchMock } = clientWithStuckRefresh();
+    const request = client.post("/photosedit/favorite/", { image_hashes: ["x"] });
+    await settle();
+    expect(signals).toHaveLength(1);
+
+    await client.cancelRefreshes?.();
+    refreshReply.resolve(jsonResponse({ access: "minted-too-late" }));
+
+    await expect(request).rejects.toThrow("cancelled");
+    expect(defined(signals[0]).aborted).toBe(true);
+    await settle();
+    expect(tokens.setAccessToken).not.toHaveBeenCalled();
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+    expect(onAuthError).not.toHaveBeenCalled();
+    expect(store.refresh).toBe("refresh-1");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves no refresh in flight after a cancel, whatever its fetch does later", async () => {
+    const { client, refreshReply } = clientWithStuckRefresh();
+    const first = client.get("/photos/1/").catch((error: unknown) => error);
+    await settle();
+    await client.cancelRefreshes?.();
+    await first;
+    refreshReply.resolve(jsonResponse({ access: FUTURE_JWT }));
+
+    await expect(client.refreshSettled?.()).resolves.toBeUndefined();
+  });
+});
+
+describe("createApiClient 401 and the end of the session", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("marks a 401 whose refresh was refused as the end of the session", async () => {
+    const { tokens } = makeTokens();
+    const fetchMock = mockFetch(async (url: string) =>
+      url.endsWith("/auth/token/refresh/") ? jsonResponse({ detail: "blacklisted" }, 401) : jsonResponse({}, 401)
+    );
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401, sessionEnded: true });
+  });
+
+  it("marks a 401 that arrives after the tokens were cleared as the end of the session", async () => {
+    const { tokens, store } = makeTokens();
+    store.refresh = null;
+    const client = createApiClient({
+      baseUrl: "https://demo.example.com",
+      tokens,
+      fetch: mockFetch(async () => jsonResponse({}, 401)),
+    });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401, sessionEnded: true });
+  });
+
+  it("does not mark a 401 that a freshly refreshed token got too", async () => {
+    const { tokens } = makeTokens();
+    const fetchMock = mockFetch(async (url: string) =>
+      url.endsWith("/auth/token/refresh/") ? jsonResponse({ access: FUTURE_JWT }) : jsonResponse({}, 401)
+    );
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401, sessionEnded: false });
+  });
+
+  it("marks a request whose proactive refresh another session superseded", async () => {
+    const { tokens, store } = makeTokens();
+    store.access = EXPIRED_JWT;
+    const fetchMock = mockFetch(async () => {
+      store.refresh = "refresh-of-the-next-account";
+      return jsonResponse({ access: FUTURE_JWT });
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401, sessionEnded: true });
+  });
+});
+
+describe("createApiClient requests that need no session", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const endpoints = [
+    "/auth/token/obtain/",
+    "/auth/password/reset/",
+    "/auth/password/reset/confirm/",
+    "/auth/sso/config/",
+    "/firsttimesetup/",
+  ];
+
+  it.each(endpoints)("sends %s without the stored token", async endpoint => {
+    const { tokens } = makeTokens();
+    const fetchMock = mockFetch(async () => jsonResponse({}));
+    const client = createApiClient({ baseUrl: "https://b.example", tokens, fetch: fetchMock });
+
+    await client.post(endpoint, {});
+
+    expect(new Headers(defined(fetchMock.mock.lastCall)[1]?.headers).has("Authorization")).toBe(false);
+  });
+
+  it.each(endpoints)("does not refresh a stored session for %s, before it or after its 401", async endpoint => {
+    const { tokens, store } = makeTokens();
+    store.access = EXPIRED_JWT;
+    const fetchMock = mockFetch(async () => jsonResponse({}, 401));
+    const client = createApiClient({ baseUrl: "https://b.example", tokens, fetch: fetchMock });
+
+    await expect(client.post(endpoint, {})).rejects.toMatchObject({ status: 401, sessionEnded: false });
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([`https://b.example/api${endpoint}`]);
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+  });
+});
+
+describe("createApiClient 401 after another request's refresh", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("retries with the access token a finished refresh stored, without refreshing the same token again", async () => {
+    const { tokens } = makeTokens();
+    const answers = new Map<string, (response: Response) => void>();
+    let refreshes = 0;
+    const fetchMock = mockFetch((url: string, init?: RequestInit) => {
+      if (url.endsWith("/auth/token/refresh/")) {
+        refreshes += 1;
+        return Promise.resolve(jsonResponse({ access: `fresh-${refreshes}` }));
+      }
+      if (new Headers(init?.headers).get("Authorization") !== `Bearer ${FUTURE_JWT}`) {
+        return Promise.resolve(jsonResponse({ ok: true }));
+      }
+      return new Promise<Response>(resolve => answers.set(url, resolve));
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    const first = client.get("/jobs/worker/");
+    const second = client.get("/photos/days/");
+    await vi.waitFor(() => expect(answers.size).toBe(2));
+    defined(answers.get("https://demo.example.com/api/jobs/worker/"))(jsonResponse({}, 401));
+    await expect(first).resolves.toEqual({ ok: true });
+    defined(answers.get("https://demo.example.com/api/photos/days/"))(jsonResponse({}, 401));
+
+    await expect(second).resolves.toEqual({ ok: true });
+    expect(refreshes).toBe(1);
+    const retry = defined(fetchMock.mock.calls[fetchMock.mock.calls.length - 1]);
+    expect(retry[0]).toBe("https://demo.example.com/api/photos/days/");
+    expect(new Headers(defined(retry[1]).headers).get("Authorization")).toBe("Bearer fresh-1");
+  });
+
+  it("does not retry with another session's access token stored between the session check and its read", async () => {
+    const { tokens, store } = makeTokens();
+    let accessReads = 0;
+    tokens.getAccessToken = vi.fn(() => {
+      accessReads += 1;
+      if (accessReads === 2) {
+        store.refresh = "refresh-of-the-next-account";
+        store.access = "access-of-the-next-account";
+      }
+      return store.access;
+    });
+    const onUnauthorized = vi.fn<(endpoint: string, response: Response, session: string | null) => void>();
+    const fetchMock = mockFetch(async () => jsonResponse({}, 401));
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onUnauthorized });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401, sessionEnded: true });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const authorizations = fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get("Authorization"));
+    expect(authorizations).toEqual([`Bearer ${FUTURE_JWT}`]);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("refreshes when the access token is still the one the refused request was sent with", async () => {
+    const { tokens } = makeTokens();
+    let refreshes = 0;
+    const fetchMock = mockFetch(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/auth/token/refresh/")) {
+        refreshes += 1;
+        return jsonResponse({ access: "fresh" });
+      }
+      return new Headers(init?.headers).get("Authorization") === "Bearer fresh"
+        ? jsonResponse({ ok: true })
+        : jsonResponse({}, 401);
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await expect(client.get("/photos/1/")).resolves.toEqual({ ok: true });
+    expect(refreshes).toBe(1);
+  });
+});
+
+describe("createApiClient refresh that cannot reach the server", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  function clientWhoseRefresh(answer: () => Promise<Response>) {
+    const { tokens, store } = makeTokens();
+    const onAuthError = vi.fn<() => void>();
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) return answer();
+      return jsonResponse({ detail: "expired" }, 401);
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onAuthError });
+    return { client, tokens, store, onAuthError };
+  }
+
+  it.each([
+    [502, 502],
+    [503, 503],
+    [429, 429],
+    [403, 503],
+    [404, 503],
+  ])("keeps the session and rejects with a retryable %i as %i", async (status, surfaced) => {
+    const { client, tokens, store, onAuthError } = clientWhoseRefresh(async () => jsonResponse({}, status));
+
+    await expect(client.get("/user/1/")).rejects.toMatchObject({ status: surfaced, endpoint: "/user/1/" });
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+    expect(onAuthError).not.toHaveBeenCalled();
+    expect(store.refresh).toBe("refresh-1");
+  });
+
+  it("keeps the session on a dropped connection and rejects with the network error", async () => {
+    const offline = new TypeError("Network request failed");
+    const { client, tokens, store, onAuthError } = clientWhoseRefresh(async () => Promise.reject(offline));
+
+    await expect(client.get("/user/1/")).rejects.toBe(offline);
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+    expect(onAuthError).not.toHaveBeenCalled();
+    expect(store.refresh).toBe("refresh-1");
+  });
+
+  it("keeps the session when the refresh answers without a token", async () => {
+    const { client, tokens, onAuthError } = clientWhoseRefresh(async () => jsonResponse({}));
+
+    await expect(client.get("/user/1/")).rejects.toThrow("without a token");
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+    expect(onAuthError).not.toHaveBeenCalled();
+  });
+
+  it.each([400])("signs out when the refresh endpoint answers %i", async status => {
+    const { client, tokens, onAuthError } = clientWhoseRefresh(async () => jsonResponse({ detail: "no" }, status));
+
+    await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 401 });
+    expect(tokens.clearTokens).toHaveBeenCalled();
+    expect(onAuthError).toHaveBeenCalled();
+  });
+
+  it("ends the session once the refresh has failed, without a break, for longer than the token had left", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    try {
+      const start = Date.now();
+      const { client, tokens, store, onAuthError } = clientWhoseRefresh(async () => jsonResponse({}, 500));
+      store.refresh = jwtExpiringAt(Math.floor(start / 1000) + 60);
+
+      await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 500 });
+      vi.setSystemTime(start + 2 * 3600_000);
+      await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 500 });
+      expect(tokens.clearTokens).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(30_000);
+      await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 500 });
+      expect(tokens.clearTokens).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(31_000);
+      await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 401 });
+      expect(tokens.clearTokens).toHaveBeenCalled();
+      expect(onAuthError).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never ends the session on one failure, even when the client clock says the token expired", async () => {
+    const { client, tokens, store } = clientWhoseRefresh(async () => jsonResponse({}, 500));
+    store.refresh = jwtExpiringAt(Math.floor(Date.now() / 1000) - 3600);
+
+    await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 500 });
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+  });
+
+  it("refreshes once per request: a 401 after a failed proactive refresh reuses its answer", async () => {
+    const { tokens, store } = makeTokens();
+    store.access = EXPIRED_JWT;
+    let refreshes = 0;
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) {
+        refreshes += 1;
+        return jsonResponse({}, 503);
+      }
+      return jsonResponse({ detail: "expired" }, 401);
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 503 });
+    expect(refreshes).toBe(1);
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+  });
+});
+
 describe("createApiClient errors", () => {
   const client = (response: Response, extra: Partial<Parameters<typeof createApiClient>[0]> = {}) =>
     createApiClient({
@@ -182,6 +761,33 @@ describe("createApiClient errors", () => {
     );
     expect(error.serverMessage).toBeNull();
     expect(error.serverCode).toBe("job_start_failed");
+  });
+
+  it("reads Retry-After as seconds or as a date, and leaves it null when absent or unreadable", async () => {
+    const after = (value: string) =>
+      rejection(client(new Response(null, { status: 503, headers: { "retry-after": value } })).get("/x/"));
+    expect((await after("120")).retryAfterMs).toBe(120_000);
+    expect((await after("soon")).retryAfterMs).toBeNull();
+    expect((await rejection(client(new Response(null, { status: 503 })).get("/x/"))).retryAfterMs).toBeNull();
+    expect(retryAfterMs("Wed, 21 Oct 2015 07:28:30 GMT", Date.parse("Wed, 21 Oct 2015 07:28:00 GMT"))).toBe(30_000);
+    expect(retryAfterMs("Wed, 21 Oct 2015 07:28:00 GMT", Date.parse("Wed, 21 Oct 2015 07:29:00 GMT"))).toBe(0);
+    expect(retryAfterMs("9".repeat(400))).toBeNull();
+    expect(retryAfterMs("Infinity")).toBeNull();
+  });
+
+  it("marks a request that got no answer as a network failure, and nothing else", async () => {
+    const offline = createApiClient({
+      baseUrl: "https://demo.example.com",
+      tokens: makeTokens().tokens,
+      fetch: mockFetch(async () => {
+        throw new TypeError("Network request failed");
+      }),
+    });
+    const failure: unknown = await offline.get("/x/").catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(TypeError);
+    expect(isNetworkFailure(failure)).toBe(true);
+    expect(isNetworkFailure(new TypeError("Network request failed"))).toBe(false);
+    expect(isNetworkFailure(await rejection(client(new Response(null, { status: 503 })).get("/x/")))).toBe(false);
   });
 
   it("leaves serverCode null without an errors[] code", async () => {
@@ -274,6 +880,21 @@ describe("createApiClient errors", () => {
     expect(onAuthError).not.toHaveBeenCalled();
   });
 
+  it("hands onUnauthorized the refresh token the refused request was sent with", async () => {
+    const { tokens, store } = makeTokens();
+    const onUnauthorized = vi.fn<(endpoint: string, response: Response, session: string | null) => void>();
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) return jsonResponse({ detail: "blacklisted" }, 401);
+      store.refresh = null;
+      return jsonResponse({}, 401);
+    });
+    const api = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onUnauthorized });
+
+    await rejection(api.get("/photos/1/"));
+
+    expect(onUnauthorized).toHaveBeenCalledExactlyOnceWith("/photos/1/", expect.any(Response), "refresh-1");
+  });
+
   it("rejects with the error onUnauthorized throws", async () => {
     const boom = new Error("logged out");
     const api = client(jsonResponse({}, 401), {
@@ -343,5 +964,108 @@ describe("createApiClient bodies and response types", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+function jwtFor(claims: { exp: number; user_id: number | string }): string {
+  return "eyJhbGciOiJIUzI1NiJ9." + Buffer.from(JSON.stringify(claims)).toString("base64url") + ".sig";
+}
+
+describe("forUser", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const guarded = (tokens: TokenSupplier, fetchMock: typeof fetch) =>
+    forUser(createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock }), 1);
+
+  it("sends while the bearer token is the user's", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens } = makeTokens();
+
+    await guarded(tokens, fetchMock).post("/upload/complete/", { upload_id: "u1" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = defined(fetchMock.mock.calls[0]);
+    expect(defined(init).method).toBe("POST");
+    expect(new Headers(defined(init).headers).get("Authorization")).toBe(`Bearer ${FUTURE_JWT}`);
+    expect(Object.keys(defined(init))).not.toContain("onlyForUser");
+  });
+
+  it("keeps sending after the same user's session was renewed, with the new token", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens, store } = makeTokens();
+    const renewed = jwtFor({ exp: 9999999998, user_id: "1" });
+    store.refresh = "refresh-after-password-change";
+    store.access = renewed;
+
+    await guarded(tokens, fetchMock).request("/upload/", { method: "POST", body: "chunk" });
+
+    const [, init] = defined(fetchMock.mock.calls[0]);
+    expect(new Headers(defined(init).headers).get("Authorization")).toBe(`Bearer ${renewed}`);
+  });
+
+  it("sends nothing once another user's token is stored", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens, store } = makeTokens();
+    store.refresh = "refresh-bob";
+    store.access = jwtFor({ exp: 9999999999, user_id: 2 });
+
+    const error = await guarded(tokens, fetchMock)
+      .get("/exists/abc7")
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401, sessionEnded: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing once the user signed out", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens, store } = makeTokens();
+    store.refresh = null;
+    store.access = null;
+
+    await expect(guarded(tokens, fetchMock).get("/exists/abc7")).rejects.toMatchObject({ sessionEnded: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not send with a refreshed token of another user", async () => {
+    const { tokens, store } = makeTokens();
+    store.access = EXPIRED_JWT;
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/"))
+        return jsonResponse({ access: jwtFor({ exp: 9999999999, user_id: 2 }) });
+      return jsonResponse({ ok: true });
+    });
+
+    await expect(guarded(tokens, fetchMock).get("/exists/abc7")).rejects.toMatchObject({ sessionEnded: true });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://demo.example.com/api/auth/token/refresh/",
+    ]);
+  });
+
+  it("reads each token once per request, guarded or not", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens } = makeTokens();
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await client.get("/user/1/");
+    expect(tokens.getRefreshToken).toHaveBeenCalledTimes(1);
+    expect(tokens.getAccessToken).toHaveBeenCalledTimes(1);
+
+    await forUser(client, 1).get("/user/1/");
+    expect(tokens.getRefreshToken).toHaveBeenCalledTimes(2);
+    expect(tokens.getAccessToken).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves requests outside it unguarded", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens, store } = makeTokens();
+    store.access = jwtFor({ exp: 9999999999, user_id: 2 });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await client.get("/user/1/");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

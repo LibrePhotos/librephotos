@@ -1,22 +1,26 @@
 ---
 title: "Standard Docker setup"
 description: "Traditional multi-container deployment with nginx proxy."
-sidebar_position: 2
+sidebar_position: 11
 ---
 
-## Docker Compose
+:::info For administrators
+This page is about Docker. To use LibrePhotos on your own Windows PC or Mac, install [LibrePhotos for Windows](windows-standalone.md) or [LibrePhotos for Mac](macos.md) instead.
+:::
+
+## Docker Compose {#docker-compose}
 
 We recommend you use docker compose as this matches the demo and development environment the most.
 
-### Compatibility
+### Compatibility {#compatibility}
 
 You need an x86 or ARM64 processor, and it is recommended to have 4GBs of RAM. Due to limited memory & processing power, ARM64 will not be as fast.
 
-### Size
+### Size {#size}
 
 You will need at least 10 GB of HDD Space for the docker images, thumbnails, database and machine learning models.
 
-### 🚀 Installation
+### 🚀 Installation {#-installation}
 
 Clone the repo: `git clone https://github.com/LibrePhotos/librephotos.git`
 
@@ -42,17 +46,13 @@ Start LibrePhotos with `docker compose up -d`
 
 You should have LibrePhotos accessible after a few minutes of boot-up on [localhost:3000](http://localhost:3000)
 
-## Next Steps
+## Next Steps {#next-steps}
 
-Once LibrePhotos is running, you'll be guided through a **First Time Setup Wizard** that will help you:
-
-1. Create your admin account
-2. Configure site settings (uploads, user registration)
-3. Set up your photo scan directory
+Open LibrePhotos in your browser. It asks three questions: what you would like to do, your name and a password, and the folder with your photos. The first account is the admin, so do this right after the installation. Uploads, sign-ups and everything else are in the **Admin area**.
 
 For more details, see the [first steps guide](../user-guide/first-steps.md).
 
-### Updating
+### Updating {#updating}
 
 To update LibrePhotos when using Docker Compose, first refresh your checkout so you also pick up changes to `docker-compose.yml`, then update the running containers. From the `librephotos/deploy/compose` folder that was created when you installed LibrePhotos, run:
 

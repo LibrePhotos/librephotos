@@ -32,11 +32,12 @@ import {
   type SyncLogRow,
   type SyncStateRow,
 } from "@librephotos/local-db";
-import { EMPTY_OUTBOX_SUMMARY, outboxSummary } from "@/mutations/outbox";
+import { discardParkedOutbox, EMPTY_OUTBOX_SUMMARY, outboxSummary, retryParkedOutbox } from "@/mutations/outbox";
 import { useAuthStore } from "@/stores/auth";
 import { useSyncStore } from "@/stores/sync";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
+import { repair, runSync } from "@/sync/run";
 import { retryFailedJobs } from "@/sync/jobs/queue";
 import { EMPTY_JOB_QUEUE_SNAPSHOT, jobQueueSnapshot, syncStages, type StageProgress } from "@/sync/jobs/status";
 import type { JobKind } from "@/sync/jobs/types";
@@ -104,7 +105,26 @@ export function SyncStatusScreen() {
     await retryFailedJobs(db);
     setBusy(true);
     try {
-      const { runSync } = await import("@/sync/run");
+      await runSync(db, { userId, reason: "manual" });
+    } finally {
+      setBusy(false);
+    }
+  }, [db, userId]);
+
+  const onRetryOutbox = useCallback(async () => {
+    await retryParkedOutbox(db);
+    setBusy(true);
+    try {
+      await runSync(db, { userId, reason: "manual" });
+    } finally {
+      setBusy(false);
+    }
+  }, [db, userId]);
+
+  const onDiscardOutbox = useCallback(async () => {
+    await discardParkedOutbox(db);
+    setBusy(true);
+    try {
       await runSync(db, { userId, reason: "manual" });
     } finally {
       setBusy(false);
@@ -114,7 +134,6 @@ export function SyncStatusScreen() {
   const onRepair = useCallback(async () => {
     setBusy(true);
     try {
-      const { repair } = await import("@/sync/run");
       await repair(db, userId);
     } finally {
       setBusy(false);
@@ -124,7 +143,6 @@ export function SyncStatusScreen() {
   const onSyncNow = useCallback(async () => {
     setBusy(true);
     try {
-      const { runSync } = await import("@/sync/run");
       await runSync(db, { userId, reason: "manual" });
     } finally {
       setBusy(false);
@@ -307,6 +325,28 @@ export function SyncStatusScreen() {
               : t("sync.pendingCount", { count: outbox.total }) +
                 (outbox.failed > 0 ? ` · ${t("backup.stateFailed")}: ${outbox.failed}` : "")}
           </Text>
+          {outbox.parked > 0 ? (
+            <View testID="outbox-parked" style={{ gap: 6 }}>
+              <Text style={{ color: "#dc2626", fontSize: 12 }}>{t("sync.outboxParked", { count: outbox.parked })}</Text>
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <ActionButton
+                  testID="outbox-parked-retry"
+                  label={t("common.retry")}
+                  onPress={onRetryOutbox}
+                  disabled={busy || running}
+                  theme={theme}
+                />
+                <ActionButton
+                  testID="outbox-parked-discard"
+                  label={t("sync.outboxDiscard")}
+                  onPress={onDiscardOutbox}
+                  disabled={busy || running}
+                  theme={theme}
+                  danger
+                />
+              </View>
+            </View>
+          ) : null}
         </View>
 
         {/* Per-entity table */}

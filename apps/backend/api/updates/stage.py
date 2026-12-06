@@ -208,10 +208,13 @@ def stage_release(
     reporter.phase(EXTRACTING)
     program = _unpack(archive, partial, version, layout)
     marker = {"version": version, "sha256": expected, "signed": bool(public_key)}
-    if layout.marker_inside:
-        layout.marker(program).write_text(json.dumps(marker), encoding="utf-8")
-    program.rename(staged)
-    if not layout.marker_inside:
-        layout.marker(staged).write_text(json.dumps(marker), encoding="utf-8")
+    marked = layout.marker(program if layout.marker_inside else staged)
+    marked.write_text(json.dumps(marker), encoding="utf-8")
+    try:
+        program.rename(staged)
+    except OSError:
+        if not layout.marker_inside:
+            marked.unlink(missing_ok=True)
+        raise
     shutil.rmtree(partial, ignore_errors=True)
     return staged

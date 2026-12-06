@@ -2,10 +2,6 @@
  * https://github.com/LibrePhotos/librephotos/issues/599
  *
  *   "confirm", "wrong match" and "delete face" buttons per face in the "inferred" view.
- *
- * Each face gets a one-click Confirm (only where its group is a named person) and a ⋮ menu with
- * the wrong match, Label as…, Show photo and Delete. The face itself is a button, so the keyboard
- * reaches every face (#2228).
  */
 import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
@@ -45,6 +41,7 @@ let container: HTMLDivElement;
 let actions: { [K in keyof FaceActionHandlers]: ReturnType<typeof vi.fn<FaceActionHandlers[K]>> };
 let handleClick: ReturnType<typeof vi.fn<Props["handleClick"]>>;
 let handleShowClick: ReturnType<typeof vi.fn<Props["handleShowClick"]>>;
+let onKey: ReturnType<typeof vi.fn<Props["onKey"]>>;
 
 beforeAll(async () => {
   // jsdom has no matchMedia, MantineProvider needs it
@@ -75,6 +72,7 @@ beforeEach(() => {
   };
   handleClick = vi.fn<Props["handleClick"]>();
   handleShowClick = vi.fn<Props["handleShowClick"]>();
+  onKey = vi.fn<Props["onKey"]>();
 });
 
 afterEach(async () => {
@@ -113,6 +111,7 @@ async function renderFace({
           isSelected={isSelected}
           handleClick={handleClick}
           handleShowClick={handleShowClick}
+          onKey={onKey}
         />
       </MantineProvider>
     );
@@ -138,30 +137,65 @@ async function openMenu(groupName = "Anna") {
   await click(buttonLabelled(`Face actions (${groupName})`));
 }
 
-describe("issue 599 - per-face actions", () => {
+async function reveal() {
+  const face = container.querySelector<HTMLElement>("[data-face-id]");
+  if (!face) throw new Error("no face button");
+  await act(async () => face.focus());
+}
+
+describe("issue 599 and #3265 - the answers on a face", () => {
+  it("shows its buttons only while the face is pointed at or has the focus", async () => {
+    await renderFace();
+    expect(buttonLabelled("Confirm as Anna")).toBeNull();
+
+    await reveal();
+
+    expect(buttonLabelled("Confirm as Anna")).not.toBeNull();
+    expect(buttonLabelled("Not Anna")).not.toBeNull();
+    expect(buttonLabelled("Show photo")).not.toBeNull();
+  });
+
   it("confirms an inferred face as its group's person in one click", async () => {
     await renderFace();
+    await reveal();
 
     await click(buttonLabelled("Confirm as Anna"));
 
     expect(actions.confirm).toHaveBeenCalledWith(FACE, "Anna");
   });
 
-  it("offers the wrong match, Label as…, Show photo and Delete in the face's menu", async () => {
+  it("says it is not this person in one click", async () => {
     await renderFace();
-    await openMenu();
+    await reveal();
 
-    expect(menuItems()).toEqual(["Not Anna", "Label as…", "Show photo", "Delete face"]);
+    await click(buttonLabelled("Not Anna"));
 
-    await click(menuItem("Not Anna"));
     expect(actions.rejectMatch).toHaveBeenCalledWith(FACE);
   });
 
+  it("names the keys in the tooltips of the answers", async () => {
+    await renderFace();
+    await reveal();
+
+    expect(buttonLabelled("Confirm as Anna")?.getAttribute("aria-keyshortcuts")).toBe("C");
+    expect(buttonLabelled("Not Anna")?.getAttribute("aria-keyshortcuts")).toBe("X");
+    expect(buttonLabelled("Show photo")?.getAttribute("aria-keyshortcuts")).toBe("P");
+  });
+
+  it("offers Say who this is…, Show photo and Delete in the face's menu", async () => {
+    await renderFace();
+    await reveal();
+    await openMenu();
+
+    expect(menuItems()).toEqual(["Say who this is…", "Show photo", "Delete face"]);
+  });
+
   it.each([
-    ["Label as…", "labelAs"],
+    ["Say who this is…", "labelAs"],
     ["Delete face", "remove"],
   ] as const)("%s acts on this one face", async (item, action) => {
     await renderFace();
+    await reveal();
     await openMenu();
 
     await click(menuItem(item));
@@ -169,52 +203,72 @@ describe("issue 599 - per-face actions", () => {
     expect(actions[action]).toHaveBeenCalledWith(FACE);
   });
 
-  it("opens the photo from the menu", async () => {
+  it("opens the photo from the magnifier and from the menu", async () => {
     await renderFace();
-    await openMenu();
+    await reveal();
 
+    await click(buttonLabelled("Show photo"));
+    await openMenu();
     await click(menuItem("Show photo"));
 
+    expect(handleShowClick).toHaveBeenCalledTimes(2);
     expect(handleShowClick).toHaveBeenCalledWith(expect.anything(), FACE);
   });
 
-  it("has no Confirm for a cluster, and moves its face to Unknown - Other instead of naming anyone", async () => {
+  it("has no Confirm for a cluster, and moves its face to Not recognised yet instead of naming anyone", async () => {
     await renderFace({ of: group("Unknown 001", "CLUSTER") });
+    await reveal();
 
-    expect(buttonLabelled("Confirm as Unknown 001")).toBeNull();
-    await openMenu("Unknown 001");
-    expect(menuItems()).toEqual(["Move to Unknown - Other", "Label as…", "Show photo", "Delete face"]);
+    expect(container.querySelector("button[aria-label^='Confirm']")).toBeNull();
+    expect(container.querySelector("button[aria-label^='Move to']")?.getAttribute("aria-label")).toBe(
+      'Move to "Not recognised yet"'
+    );
   });
 
   it("has neither Confirm nor a wrong match for a face already in Unknown - Other", async () => {
     await renderFace({ of: group("Unknown - Other", "Unknown - Other") });
+    await reveal();
 
     expect(container.querySelector("button[aria-label^='Confirm']")).toBeNull();
-    await openMenu("Unknown - Other");
-    expect(menuItems()).toEqual(["Label as…", "Show photo", "Delete face"]);
+    expect(container.querySelector("button[aria-label^='Move to']")).toBeNull();
+    await openMenu("Not recognised yet");
+    expect(menuItems()).toEqual(["Say who this is…", "Show photo", "Delete face"]);
+  });
+
+  it("names a face that is not recognised yet with one button on the face", async () => {
+    await renderFace({ of: group("Unknown - Other", "Unknown - Other"), tab: "unknown" });
+    await click(buttonLabelled("Say who this is…"));
+    expect(actions.labelAs).toHaveBeenCalledWith(FACE);
+
+    await renderFace();
+    expect(buttonLabelled("Say who this is…")).toBeNull();
+    await renderFace({ of: group("Unknown - Other", "Unknown - Other"), tab: "unknown", selectMode: true });
+    expect(buttonLabelled("Say who this is…")).toBeNull();
   });
 
   it("has no Confirm on the Labeled tab, but can still undo a label", async () => {
     await renderFace({ tab: "labeled" });
+    await reveal();
 
     expect(buttonLabelled("Confirm as Anna")).toBeNull();
-    await openMenu();
-    expect(menuItems()).toContain("Not Anna");
+    expect(buttonLabelled("Not Anna")).not.toBeNull();
   });
 
-  it("leaves only Show photo while faces are selected: the toolbar acts on the selection", async () => {
-    await renderFace({ selectMode: true });
+  it("keeps only the magnifier while faces are selected: the toolbar acts on the selection", async () => {
+    await renderFace({ selectMode: true, isSelected: true });
 
+    expect(buttonLabelled("Show photo")).not.toBeNull();
+    await reveal();
     expect(buttonLabelled("Confirm as Anna")).toBeNull();
-    await openMenu();
-    expect(menuItems()).toEqual(["Show photo"]);
+    expect(buttonLabelled("Not Anna")).toBeNull();
+    expect(buttonLabelled("Face actions (Anna)")).toBeNull();
   });
 
   it("disables the buttons of a face an action was already sent for, without dropping focus", async () => {
     await renderFace({ pending: true });
+    await reveal();
     const confirm = buttonLabelled("Confirm as Anna");
 
-    // aria-disabled, not disabled: a disabled button would lose keyboard focus to the page
     expect(confirm?.getAttribute("aria-disabled")).toBe("true");
     expect(confirm?.disabled).toBe(false);
     await click(confirm);
@@ -234,7 +288,7 @@ describe("issue 599 - per-face actions", () => {
     expect(handleClick).toHaveBeenCalledWith(expect.anything(), FACE);
   });
 
-  it("opens the menu on a right click or a long press", async () => {
+  it("opens the menu on a right click", async () => {
     await renderFace();
     const face = buttonLabelled("Face in Anna");
     if (!face) throw new Error("no face button");
@@ -245,19 +299,24 @@ describe("issue 599 - per-face actions", () => {
     expect(contextMenu.defaultPrevented).toBe(true);
     expect(menuItems()).toContain("Delete face");
   });
+
+  it("hands the keys pressed on the face to the page, with the face and its group", async () => {
+    await renderFace();
+    const face = buttonLabelled("Face in Anna");
+    if (!face) throw new Error("no face button");
+
+    await act(async () => face.dispatchEvent(new KeyboardEvent("keydown", { key: "c", bubbles: true })));
+
+    expect(onKey).toHaveBeenCalledWith(expect.objectContaining({ key: "c" }), FACE, ANNA);
+  });
 });
 
 /**
  * https://github.com/LibrePhotos/librephotos/issues/2228
  *
  *   Selecting faces (the core of labelling people) worked with a mouse only.
- *
- * The face is a native button, so the browser turns Enter and Space into a click on it, carrying
- * the Shift key along: Shift+Enter extends the selection like Shift+click. jsdom has no such
- * activation, so these tests send the click the browser would.
  */
 describe("issue 2228 - selecting faces from the keyboard", () => {
-  /** The click a browser fires for Enter or Space on a button: no pointer, so detail is 0. */
   const keyboardClick = (shiftKey: boolean) =>
     new MouseEvent("click", { bubbles: true, cancelable: true, detail: 0, shiftKey });
 
@@ -267,7 +326,7 @@ describe("issue 2228 - selecting faces from the keyboard", () => {
     return face;
   }
 
-  it("is a native button in the tab order, which Enter and Space activate", async () => {
+  it("is a native button in the tab order, which Space activates", async () => {
     await renderFace();
     const face = faceButton();
 
@@ -278,8 +337,8 @@ describe("issue 2228 - selecting faces from the keyboard", () => {
   });
 
   it.each([
-    ["Enter or Space", false],
-    ["Shift+Enter", true],
+    ["Space", false],
+    ["Shift+Space", true],
   ])("passes the Shift key of %s on, so it toggles or extends the selection", async (_keys, shiftKey) => {
     await renderFace();
 

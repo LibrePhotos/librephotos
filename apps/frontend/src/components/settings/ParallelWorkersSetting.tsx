@@ -70,7 +70,7 @@ function RunningLine({ status }: Readonly<{ status: ParallelWorkers }>) {
   );
 }
 
-export function ParallelWorkersSetting({ showRunning = true }: Readonly<{ showRunning?: boolean }>) {
+export function ParallelWorkersSetting() {
   const { t } = useTranslation();
   const { data: status } = useParallelWorkersQuery({ enabled: true });
   const setIntention = useSetWorkerIntentionMutation();
@@ -107,8 +107,8 @@ export function ParallelWorkersSetting({ showRunning = true }: Readonly<{ showRu
         {t(`sitesettings.workers_${chosen}_description`)}
       </Text>
       {plan ? <PlanLines plan={plan} status={status} /> : null}
-      {showRunning ? <RunningLine status={status} /> : null}
-      {showRunning ? <FaceServicesRunning status={status} /> : null}
+      <RunningLine status={status} />
+      <FaceServicesRunning status={status} />
     </Stack>
   );
 }

@@ -56,7 +56,7 @@ export function PhotoEditor({ photo, onClose }: PhotoEditorProps) {
 function EditorLoader({ photo, onClose }: PhotoEditorProps) {
   const { t } = useTranslation();
   const editQuery = usePhotoEditQuery(photo.id);
-  const { source, failed, retry } = useEditSource(photo.id);
+  const { source, failed, drive, retry } = useEditSource(photo.id);
   // Only an answer fetched for this opening: a cached edit may be older than a rotation (which the
   // server composes into the edit) or a save from another tab.
   const edit = editQuery.isFetchedAfterMount ? editQuery.data : undefined;
@@ -73,6 +73,7 @@ function EditorLoader({ photo, onClose }: PhotoEditorProps) {
                 if (failed) retry();
               },
               retrying: editQuery.isFetching,
+              description: drive ? t(`editor.${drive}`) : undefined,
             }}
           />
           <Button variant="subtle" color="gray" onClick={onClose}>

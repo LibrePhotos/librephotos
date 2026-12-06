@@ -4,7 +4,7 @@ import { IconTrash as Trash } from "@tabler/icons-react";
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useDateAlbumDayPages, useFetchDateAlbumsQuery } from "../../api_client/albums/hooks";
+import { useDateAlbumDayPages, useDayListSnapshot, useFetchDateAlbumsQuery } from "../../api_client/albums/hooks";
 import { useGetSettingsQuery } from "../../api_client/settings/hooks";
 import { useListFailure } from "../../components/common/useListFailure";
 import { mediaTypeToBulkQuery, validateMediaSearch } from "../../components/photolist/mediaTypeFilter";
@@ -27,6 +27,7 @@ function DeletedPhotos() {
 
   const photosQuery = useFetchDateAlbumsQuery({ photosetType: Photoset.IN_TRASHCAN, mediaType });
   const { data: photosGroupedByDate, isLoading } = photosQuery;
+  const snapshotAt = useDayListSnapshot({ photosetType: Photoset.IN_TRASHCAN, mediaType });
   const listFailure = useListFailure(photosQuery);
   const trash = useTrashCounts();
   // The media filter only where it can narrow something: a trash without videos is all photos. A
@@ -73,6 +74,7 @@ function DeletedPhotos() {
       error={listFailure}
       mediaType={mediaFilter}
       photosetQuery={{ in_trashcan: true, ...mediaTypeToBulkQuery(mediaType) }}
+      trashSnapshotAt={snapshotAt}
     />
   );
 }

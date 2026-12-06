@@ -179,6 +179,20 @@ class StackUserIsolationTestCase(APITestCase):
         )
         self.assertIn(response.status_code, [403, 404])
 
+    def test_another_users_stack_is_not_found_whatever_is_sent(self):
+        stack = create_test_stack(
+            owner=self.user2, stack_type=PhotoStack.StackType.MANUAL
+        )
+        stack.photos.add(*[create_test_photo(owner=self.user2) for _ in range(2)])
+        self.client.force_authenticate(user=self.user1)
+
+        for action in ("add", "remove", "primary"):
+            with self.subTest(action=action):
+                response = self.client.post(
+                    f"/api/stacks/{stack.id}/{action}", {}, format="json"
+                )
+                self.assertEqual(response.status_code, 404)
+
     def test_user_cannot_delete_other_user_stack(self):
         """Test that users cannot delete other users' stacks."""
         photos = [create_test_photo(owner=self.user2) for _ in range(2)]

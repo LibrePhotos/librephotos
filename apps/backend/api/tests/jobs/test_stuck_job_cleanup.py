@@ -102,6 +102,7 @@ class StuckJobCleanupTest(TestCase):
         self.assertEqual(fail_stuck_jobs(), 0)
         self.assert_running(job)
 
+        hold(task_id)
         store.succeed(QueuedTask.objects.get(pk=task_id))
         self.assertEqual(fail_stuck_jobs(), 1)
         self.assert_failed(job)
@@ -158,6 +159,7 @@ class StuckJobCleanupTest(TestCase):
     def test_a_failed_task_keeps_no_job_alive(self) -> None:
         job = self.silent_job()
         task_id = queue_task(self.user.pk, job_id=job.job_id)
+        hold(task_id)
         store.fail(QueuedTask.objects.get(pk=task_id), "boom")
 
         self.assertEqual(fail_stuck_jobs(), 1)

@@ -43,7 +43,7 @@ export async function localSearchTerms(db: AppDatabase, assetId: string): Promis
 
 export function rebuildLocalSearchSql(): SQL[] {
   return [
-    sql`DELETE FROM local_asset_fts`,
+    sql`DELETE FROM local_asset_fts WHERE true`,
     sql`INSERT INTO local_asset_fts(rowid, terms) SELECT asset_rowid, terms FROM local_asset_search_terms`,
   ];
 }

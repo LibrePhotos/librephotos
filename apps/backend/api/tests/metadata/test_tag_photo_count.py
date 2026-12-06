@@ -164,16 +164,18 @@ class TagPhotoCountStaysTrueTest(TestCase):
         other_tag.refresh_from_db()
         self.assertEqual(other_tag.photo_count, 1)
 
-    def test_the_refresh_is_one_statement_however_many_tags_it_touches(self):
+    def test_the_refresh_costs_the_same_however_many_tags_it_touches(self):
         for name in ("holiday", "sunset", "family"):
             tag = create_test_tag(name=name, owner=self.user)
             tag.photos.add(*self.photos)
         tag_ids = list(Tag.objects.filter(owner=self.user).values_list("pk", flat=True))
 
+        with CaptureQueriesContext(connection) as one:
+            refresh_tag_photo_counts(tag_ids[:1])
         with CaptureQueriesContext(connection) as queries:
             refresh_tag_photo_counts(tag_ids)
 
-        self.assertEqual(len(queries.captured_queries), 1)
+        self.assertEqual(len(one.captured_queries), len(queries.captured_queries))
         for tag in Tag.objects.filter(pk__in=tag_ids):
             self.assertEqual(tag.photo_count, 2)
 

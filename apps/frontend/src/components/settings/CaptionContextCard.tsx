@@ -1,6 +1,6 @@
 import { Stack, Switch, Title } from "@mantine/core";
 import React from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { SettingsCard } from "./SettingsCard";
 import { SectionLink } from "./SettingsSection";
 import type { UserSettingsCardProps } from "./userSettingsCard";
@@ -38,22 +38,23 @@ export function CaptionContextCard({ user, onChange }: UserSettingsCardProps) {
     <SettingsCard>
       <Stack>
         <Title order={4}>
-          <Trans i18nKey="settings.captioncontext" />
+          {t("usersettings.recognition.captions")}
           <SectionLink />
         </Title>
         <Switch
-          label={t("settings.captioncontextenable")}
+          label={t("usersettings.recognition.captionsknow")}
+          description={t("usersettings.recognition.captionsknowhint")}
           checked={llmEnabled}
           onChange={event => setSwitch("enabled", event.currentTarget.checked)}
         />
         <Switch
-          label={t("settings.addperson")}
+          label={t("usersettings.recognition.captionspeople")}
           checked={llmSwitchOf(user.llm_settings, "add_person")}
           disabled={!llmEnabled}
           onChange={event => setSwitch("add_person", event.currentTarget.checked)}
         />
         <Switch
-          label={t("settings.addlocation")}
+          label={t("usersettings.recognition.captionsplace")}
           checked={llmSwitchOf(user.llm_settings, "add_location")}
           disabled={!llmEnabled}
           onChange={event => setSwitch("add_location", event.currentTarget.checked)}

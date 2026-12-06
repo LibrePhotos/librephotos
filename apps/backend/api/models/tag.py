@@ -1,7 +1,7 @@
 from collections.abc import Collection, Iterable
 from typing import Any
 
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Count, IntegerField, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Coalesce
 from django.db.models.signals import m2m_changed
@@ -65,10 +65,12 @@ def update_tag_photo_count(
 ) -> None:
     if action not in ("post_add", "post_remove"):
         return
-    tags = Tag.objects.filter(pk__in=pk_set or []) if reverse else [instance]
-    for tag in tags:
+    pks = (pk_set or set()) if reverse else {instance.pk}
+    for tag in Tag.objects.select_for_update().filter(pk__in=pks).order_by("pk"):
         tag.photo_count = tag.photos.filter(**VISIBLE_PHOTO_FILTER).count()
         tag.save(update_fields=["photo_count"])
+        if not reverse:
+            instance.photo_count = tag.photo_count
 
 
 def register() -> None:
@@ -116,9 +118,18 @@ def refresh_tag_photo_counts(tag_ids: Collection[int]) -> int:
         .annotate(total=Count("pk"))
         .values("total")
     )
-    return Tag.objects.filter(pk__in=tag_ids).update(
-        photo_count=Coalesce(Subquery(visible_count, output_field=IntegerField()), 0)
-    )
+    with transaction.atomic():
+        locked = list(
+            Tag.objects.select_for_update()
+            .filter(pk__in=tag_ids)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+        return Tag.objects.filter(pk__in=locked).update(
+            photo_count=Coalesce(
+                Subquery(visible_count, output_field=IntegerField()), 0
+            )
+        )
 
 
 def get_tag(name: str, owner: User) -> Tag:
