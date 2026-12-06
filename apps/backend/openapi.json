@@ -12902,6 +12902,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "username",
+            "schema": {
+              "type": "string",
+              "default": ""
+            },
+            "description": "When set, the album must belong to this account"
           }
         ],
         "tags": [
