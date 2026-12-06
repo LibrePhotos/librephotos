@@ -614,11 +614,11 @@ Promises (`apps/backend/librephotos/app_window.py` `ChromiumWindow`, `AppWindow.
 | `Settle` | `ChromiumWindow.settle` after `HANDOVER_SECONDS`: drops a browser that handed its window over or failed |
 | `SecondCheck`, `SecondLaunch`, `SecondRecheck` | a double-click while it runs: `_wait_for_other_instance` finds it answering, `show_for_other` shows or starts the window and notes it, then asks `_already_running` again and calls `end_launched` when the server stopped meanwhile |
 | `CloseWindow`, `BrowserEnds` | the person closes a window; the browser ends with its last one or stays in the background |
-| `Quit`, `QuitClose` | `Startup.quit` starts the thread of `ChromiumWindow.close`: `closed`, then `end_process` of every noted browser that is still the app window |
+| `Quit`, `QuitClose` | `Startup.quit` starts the thread of `AppWindow.close` in the program that holds the data folder's lock (`Startup.owns_window`): its `ChromiumWindow`, or one read from `app-window.json` when no Open ran (a start with `--no-browser`), sets `closed`, then `end_process` of every noted browser that is still the app window |
 | `ServerStops` | uvicorn stops answering |
 | `Exit` | `Startup.close` in `run_app`'s `finally` closes again, then the process ends; a server that stopped by itself (Ctrl-C) counts as a Quit there (`Startup.stopped`) |
 
-Constants: `MaxOpens` clicks, `MaxLaunch` browser starts; `RecordAtLaunch`, `Recheck`, `FinalClose` as above. Left out: a crash of LibrePhotos (the window stays and says LibrePhotos is not open, as a tab does), and a restart to update, which keeps the window on purpose (`handed_over`).
+Constants: `MaxOpens` clicks, `MaxLaunch` browser starts; `RecordAtLaunch`, `Recheck`, `FinalClose`, `NotedClose` as above. `opened`: an Open of this program ran; the model starts without one, as a start with `--no-browser` does. Left out: a crash of LibrePhotos (the window stays and says LibrePhotos is not open, as a tab does), and a restart to update, which keeps the window on purpose (`handed_over`).
 
 | Config | Kind | Expected |
 |---|---|---|
@@ -626,6 +626,7 @@ Constants: `MaxOpens` clicks, `MaxLaunch` browser starts; `RecordAtLaunch`, `Rec
 | AppWindowWindowsBrokenRecordLate | mutation: noted only after the handover wait | QuitLeavesNothing |
 | AppWindowWindowsBrokenNoRecheck | mutation: a second start does not ask again | QuitLeavesNothing |
 | AppWindowWindowsBrokenNoFinalClose | mutation: `Startup.close` does not close again | QuitLeavesNothing |
+| AppWindowWindowsBrokenOpenerOnly | mutation `NotedClose = FALSE`: Quit closes only a window this program opened | QuitLeavesNothing |
 
 - 1: retrying a failed `migrate` backed up the half-migrated database each time and pruned, so the copy the docs say to restore was the half-migrated one, and after three retries none from before the update was left.
 - 2: one error raised in two processes made two new reports, and both were shared.

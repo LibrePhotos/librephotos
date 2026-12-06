@@ -9910,6 +9910,15 @@
       "mutation": "Startup.close does not close again: a window a second start opened after the close thread ran, while the server still answered, stays"
     },
     {
+      "spec": "platform/AppWindowWindows.tla",
+      "config": "platform/AppWindowWindowsBrokenOpenerOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitLeavesNothing"
+      },
+      "mutation": "Quit closes only a window this program opened: after a start with --no-browser, the window a double-click opened stays"
+    },
+    {
       "spec": "web-ui/FolderPicker.tla",
       "config": "web-ui/FolderPicker.cfg",
       "expect": "ok"

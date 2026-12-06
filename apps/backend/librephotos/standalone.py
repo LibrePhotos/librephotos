@@ -980,9 +980,13 @@ class Startup:
                 self._child.terminate()
             if self.server is not None:
                 self.server.should_exit = True
-        if first and not self.handed_over:
+        if first and self.owns_window:
             threading.Thread(target=self.window.close, name="close-window").start()
         self.show_closing()
+
+    @property
+    def owns_window(self) -> bool:
+        return self.lock is not None and not self.handed_over
 
     def stopped(self) -> None:
         self._cancelled.set()
@@ -1004,7 +1008,7 @@ class Startup:
     def close(self) -> None:
         self.close_page()
         self.free_port()
-        if self.cancelled and not self.handed_over:
+        if self.cancelled and self.owns_window:
             self.window.close()
         if self.tray is not None:
             self.tray.stop()

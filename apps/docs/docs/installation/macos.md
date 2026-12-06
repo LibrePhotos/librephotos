@@ -106,8 +106,8 @@ is in front.
 
 To use LibrePhotos in a tab of your browser once, choose **Open in browser** in the menu bar menu. To always get a tab,
 start the app with `run --browser-tab` or with the environment variable `LIBREPHOTOS_OPEN_IN` set to `browser`, see
-[Running a command](#running-a-command). If the window cannot open, LibrePhotos uses an app window of Google Chrome,
-Microsoft Edge or Brave, and without any of them a tab of your web browser.
+[Running a command](#running-a-command). If the window cannot open, LibrePhotos uses an app window of Microsoft Edge,
+Google Chrome or Brave, and without any of them a tab of your web browser.
 
 ## How do I quit LibrePhotos? {#quitting}
 
