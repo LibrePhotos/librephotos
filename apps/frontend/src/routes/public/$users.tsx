@@ -9,6 +9,7 @@ import { validatePhotoSearch } from "../../components/photolist/photoSearch";
 import { useGroupedPhotos } from "../../components/photolist/useGroupedPhotos";
 import { isUndatedShare } from "../../components/sharing/publicAlbum";
 import { usePublicPageTitle } from "../../components/sharing/usePublicPageTitle";
+import { sameUsername } from "../../util/usernames";
 import { getPhotosFlatFromGroupedByDate } from "../../util/util";
 
 export const Route = createFileRoute("/public/$users")({
@@ -39,11 +40,11 @@ function UserPublicPage() {
   // album's id alone opens nothing for a visitor.
   const params = new URLSearchParams(window.location.search);
   const albumSlug = params.get("album") ?? "";
-  const { data: publicAlbum } = usePublicAlbumQuery(albumSlug);
-  const userAlbum = publicAlbum && publicAlbum.owner.username === users ? publicAlbum : undefined;
+  const { data: publicAlbum } = usePublicAlbumQuery(albumSlug, users);
+  const userAlbum = publicAlbum ?? undefined;
 
-  const pageTitle =
-    currentUser?.username === users ? t("sidemenu.mypublicphotos") : t("sharing.publicPhotosOf", { name: users });
+  const mine = currentUser?.username !== undefined && sameUsername(currentUser.username, users);
+  const pageTitle = mine ? t("sidemenu.mypublicphotos") : t("sharing.publicPhotosOf", { name: users });
   usePublicPageTitle(albumSlug && userAlbum ? userAlbum.title : pageTitle);
 
   // If a specific album is requested and loaded, render it directly
@@ -69,7 +70,7 @@ function UserPublicPage() {
       loading={isLoading}
       photoset={groups}
       idx2hash={photosFlat}
-      isPublic={currentUser?.username !== users}
+      isPublic={!mine}
       updateGroups={getAlbums}
       selectable
     />

@@ -10,13 +10,15 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.accounts.usernames import active_account_named
 from api.drf.exceptions import Conflict
-from api.drf.params import parse_body
+from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
 from api.models import AlbumUser, AlbumUserPhoto, Photo
 from api.models.album_user_share import AlbumUserShare
 from api.serializers.album_user import (
     AlbumUserPublicSerializer,
+    PublicAlbumBySlugQuery,
     SetUserAlbumPublicRequest,
     album_user_card,
 )
@@ -130,17 +132,21 @@ class PublicAlbumBySlug(APIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
-        parameters=[OpenApiParameter("slug", OpenApiTypes.STR)],
+        parameters=[
+            OpenApiParameter("slug", OpenApiTypes.STR),
+            PublicAlbumBySlugQuery,
+        ],
         description="Returns a public user album by slug if active",
         responses=PublicAlbumResponseSerializer,
     )
     def get(self, request: Request, slug: str) -> Response:
-        album = (
-            AlbumUser.objects.filter(share__slug=slug)
-            .filter(AlbumUserShare.active_q("share__"))
-            .select_related("share", "owner")
-            .first()
+        username = parse_query(request, PublicAlbumBySlugQuery)["username"]
+        albums = AlbumUser.objects.filter(share__slug=slug).filter(
+            AlbumUserShare.active_q("share__")
         )
+        if username:
+            albums = albums.owned_by(active_account_named(username))
+        album = albums.select_related("share", "owner").first()
         if not album:
             raise NotFound()
 

@@ -49,6 +49,7 @@ from api.photos.media_files import calculate_hash
 from api.photos.missing_library import missing_library
 from api.photos.no_replace import discard, stage_beside
 from api.photos.upload_copies import (
+    UPLOAD_DEVICE,
     NoFreeNameError,
     candidate_names,
     discard_unheld,
@@ -499,7 +500,7 @@ class UploadPhotosChunkedComplete(UploaderScopedMixin, ChunkedUploadCompleteView
         filename = get_valid_filename(str(request.POST.get("filename")))
 
         # To-Do: Get origin device
-        device = "web"
+        device = UPLOAD_DEVICE
 
         os.makedirs(os.path.join(user.upload_root(), device), exist_ok=True)
 

@@ -110,6 +110,16 @@ class AlbumUserMember(models.Model):
 
 
 class AlbumUserPhotoQuerySet(QuerySet["AlbumUserPhoto"]):
+    def vouching(self) -> Self:
+        contributor = AlbumUserMember.objects.filter(
+            albumuser_id=OuterRef("albumuser_id"),
+            user_id=OuterRef("photo__owner_id"),
+            role=AlbumRole.CONTRIBUTOR,
+        )
+        by_owner = Q(photo__owner_id=F("albumuser__owner_id"))
+        by_contributor = Q(added_by_id=F("photo__owner_id")) & Exists(contributor)
+        return self.filter(by_owner | by_contributor)
+
     def vouched(self) -> Self:
         """Links through which the album's share may reach the photo.
 
@@ -120,14 +130,7 @@ class AlbumUserPhotoQuerySet(QuerySet["AlbumUserPhoto"]):
         made before #2008) never does. Hidden, trashed and removed photos are
         never shown through an album.
         """
-        contributor = AlbumUserMember.objects.filter(
-            albumuser_id=OuterRef("albumuser_id"),
-            user_id=OuterRef("photo__owner_id"),
-            role=AlbumRole.CONTRIBUTOR,
-        )
-        by_owner = Q(photo__owner_id=F("albumuser__owner_id"))
-        by_contributor = Q(added_by_id=F("photo__owner_id")) & Exists(contributor)
-        return self.filter(by_owner | by_contributor).filter(
+        return self.vouching().filter(
             photo__hidden=False, photo__in_trashcan=False, photo__removed=False
         )
 
