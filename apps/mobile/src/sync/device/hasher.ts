@@ -26,7 +26,13 @@
  * (selection, batching, composition, invalidation) is Node-tested with a fake.
  */
 import { sql } from "drizzle-orm";
-import { HASH_STATE_ICLOUD, type AppDatabase, type SyncLogEntry } from "@librephotos/local-db";
+import {
+  deferAssetHash,
+  HASH_STATE_ICLOUD,
+  storeAssetHash,
+  type AppDatabase,
+  type SyncLogEntry,
+} from "@librephotos/local-db";
 import { HASH_BATCH_SIZE } from "@/sync/jobs/types";
 import type { AssetHasher, AssetHashResult, LocalMediaType } from "./types";
 
@@ -144,10 +150,7 @@ export async function selectUnhashed(
  * `hash_state` too: whatever was once deferred has now been read.
  */
 export async function storeHash(db: AppDatabase, assetId: string, md5: string, userId: number, now: number): Promise<void> {
-  await db.run(
-    sql`UPDATE local_asset SET hash = ${md5 + String(userId)}, hashed_at = ${now}, hash_state = NULL
-        WHERE id = ${assetId}`
-  );
+  await storeAssetHash(db, assetId, md5 + String(userId), now);
 }
 
 export { HASH_STATE_ICLOUD };
@@ -159,7 +162,7 @@ export { HASH_STATE_ICLOUD };
  * from iCloud), while `hash_state` keeps it out of the current pass.
  */
 export async function deferHash(db: AppDatabase, assetId: string): Promise<void> {
-  await db.run(sql`UPDATE local_asset SET hash_state = ${HASH_STATE_ICLOUD} WHERE id = ${assetId}`);
+  await deferAssetHash(db, assetId);
 }
 
 /**

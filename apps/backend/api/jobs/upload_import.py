@@ -441,7 +441,7 @@ def import_uploaded_photo(
     photo_id: str,
     path: str,
     job_id: str,
-    device_time: CaptureTime | None = None,
+    device_time: tuple[datetime, int | None] | None = None,
     album_id: int | None = None,
 ) -> None:
     """Process one upload whose photo row exists, then count it on ``job_id``.
@@ -454,5 +454,6 @@ def import_uploaded_photo(
         logger.info("job %s: photo %s is gone, nothing to import", job_id, photo_id)
         record_upload(job_id, UploadOutcome(str(photo_id), path))
         return
-    upload = UploadedPhoto(photo, path, job_id, device_time, album_id)
+    taken = CaptureTime(*device_time) if device_time else None
+    upload = UploadedPhoto(photo, path, job_id, taken, album_id)
     record_upload(job_id, run_upload_steps(upload))

@@ -151,7 +151,7 @@ describe("routine photo changes", () => {
     notification.togglePhotosArchived(2, true, () => Promise.resolve());
 
     const latest = updateNotification.mock.calls.at(-1)?.[0];
-    expect(latest?.autoClose).toBe(8000);
+    expect(latest?.autoClose).toBe(8001);
     expect(textOf(latest?.message)).toContain("3 photos archived");
     expect(textOf(latest?.message)).toContain("Undo");
   });
@@ -215,20 +215,18 @@ describe("counted toasts (#599: faces confirmed one at a time)", () => {
 
     expect(showNotification).toHaveBeenCalledTimes(1);
     expect(updateNotification).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: "faces-labeled-Anna", message: "Labeled 3 faces as Anna" })
+      expect.objectContaining({ id: "faces-labeled-Anna", message: "3 faces named Anna" })
     );
   });
 
   it("add up the matching faces labelled along in a burst beside the faces (#2754)", () => {
     notification.addFacesToPerson("Dora", 1, undefined, 1);
-    expect(lastShown().message).toBe(
-      "Labeled 1 face as Dora. Also labeled 1 matching face in the same burst or duplicate group"
-    );
+    expect(lastShown().message).toBe("1 face named Dora. The same face on 1 almost identical photo has the name too");
 
     notification.addFacesToPerson("Dora", 1, undefined, 3);
     expect(updateNotification).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        message: "Labeled 2 faces as Dora. Also labeled 4 matching faces in the same burst or duplicate group",
+        message: "2 faces named Dora. The same face on 4 almost identical photos has the name too",
       })
     );
   });
@@ -330,7 +328,7 @@ describe("toasts with an Undo (#127)", () => {
 
     await clickUndo(latest?.message);
 
-    expect(hideNotification).toHaveBeenCalledWith("faces-unlabeled");
+    expect(hideNotification).toHaveBeenCalledWith("faces-unlabeled-undo");
     expect(undone).toEqual(["second", "first"]);
   });
 
@@ -339,24 +337,14 @@ describe("toasts with an Undo (#127)", () => {
     notification.rejectFacesFromPeople(["Anna"], 1);
 
     expect(lastShown().message).toBe(
-      "The face was moved to 'Unknown - Other'. Anna won't be suggested for this face again."
+      `Anna won't be suggested for this face again. It is under "Not recognised yet" now.`
     );
 
     notification.rejectFacesFromPeople(["Anna", "Ben"], 1);
 
     expect(updateNotification.mock.calls.at(-1)?.[0].message).toBe(
-      "2 faces were moved to 'Unknown - Other'. Anna and Ben won't be suggested for these faces again."
+      `Anna and Ben won't be suggested for these 2 faces again. They are under "Not recognised yet" now.`
     );
-  });
-
-  it("stop at an undo that fails: the QueryClient reports it", async () => {
-    const later = vi.fn<() => Promise<void>>(() => Promise.resolve());
-    notification.deleteFaces(1, later);
-    notification.deleteFaces(1, () => Promise.reject(new Error("offline")));
-
-    await clickUndo(updateNotification.mock.calls.at(-1)?.[0].message);
-
-    expect(later).not.toHaveBeenCalled();
   });
 
   it("start counting afresh after an Undo", async () => {

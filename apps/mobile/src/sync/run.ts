@@ -9,9 +9,18 @@
  * Each seam below is one *job's worth* of work, not one pipeline stage: a scan
  * chunk, a hash batch, a single upload. The queue decides what runs next.
  */
+import { AppState } from "react-native";
 import { endpoints, userIdFromAccessToken } from "@librephotos/api-client";
-import { enqueueBackups, getBackupConfig, queueSummary, type AppDatabase } from "@librephotos/local-db";
+import {
+  enqueueBackups,
+  getBackupConfig,
+  isSharedUpload,
+  queueSummary,
+  requestMediaDiff,
+  type AppDatabase,
+} from "@librephotos/local-db";
 import { apiClient } from "@/lib/apiClient";
+import { runClient } from "@/lib/requests";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { useSettingsStore } from "@/stores/settings";
 import { useSyncStore } from "@/stores/sync";
@@ -20,11 +29,12 @@ import {
   repairSync,
   syncAll,
   syncBackupOnly,
+  syncDueJobs,
   type SyncAllOptions,
   type SyncReason,
   type SyncResult,
 } from "./orchestrator";
-import { createApiSyncSource, type RemoteSyncSource } from "./remote/source";
+import { createApiSyncSource } from "./remote/source";
 import { replayOutbox } from "./outbox/executor";
 import { prefetchNewThumbs } from "./thumb-prefetch";
 import { syncDeviceMedia } from "./device/media-sync";
@@ -32,19 +42,20 @@ import { runHashPass } from "./device/hasher";
 import { createExpoMediaProvider } from "./device/expo-media-provider";
 import { createExpoAssetHasher } from "./device/expo-asset-hasher";
 import type { MediaProvider, AssetHasher, AssetMaterializer } from "./device/types";
+import { createExcludedAlbumCheck } from "./upload/selection";
 import { runUploadItem } from "./upload/worker";
 import { makeUploadGate, type DeviceProbe } from "./upload/gate";
 import { createExpoUploadTransport } from "./upload/expo-transport";
 import { createExpoDeviceProbe } from "./upload/expo-probe";
 import { jobQueueSnapshot } from "./jobs/status";
 import { createAdaptiveYield } from "./activity";
+import { createPause } from "./pause";
 import type { UploadTransport } from "./upload/transport";
 import { accountKey, activeAccount, isActiveAccount, type Account } from "./account";
+import { createDrainWake } from "./drain-wake";
+import { createMediaChangeGate } from "./media-change";
 
-let source: RemoteSyncSource | null = null;
-function getSource(): RemoteSyncSource {
-  return (source ??= createApiSyncSource(apiClient));
-}
+const sourceFor = (signal: AbortSignal) => createApiSyncSource(runClient(apiClient, signal));
 
 // Lazy app singletons for the device/upload seams (each pulls an expo native
 // module, so they are created on first use, never at import time).
@@ -79,6 +90,14 @@ function getDeviceProbe(): DeviceProbe {
   return (deviceProbe ??= createExpoDeviceProbe());
 }
 
+const drainWake = createDrainWake((db) => {
+  void runDueJobs(db);
+});
+
+async function armDrainWake(db: AppDatabase, overdue: boolean): Promise<void> {
+  await drainWake.arm(db, { overdue }).catch(() => null);
+}
+
 /** Push the current queue snapshot to the UI store after every job settles. */
 async function publishQueue(db: AppDatabase): Promise<void> {
   useSyncStore.getState().setQueue(await jobQueueSnapshot(db));
@@ -90,7 +109,14 @@ async function publishQueue(db: AppDatabase): Promise<void> {
  * between "a scan is running" and "the app is unresponsive". One instance, so
  * every run (full sync, backup-only, repair) shares the same policy.
  */
-const adaptiveYield = createAdaptiveYield();
+const pause = createPause({
+  isActive: () => AppState.currentState === "active",
+  onChange: (listener) => {
+    AppState.addEventListener("change", listener);
+  },
+});
+const adaptiveYield = createAdaptiveYield({ sleep: pause });
+const yieldBriefly = () => pause(0);
 
 /** Build the seams shared by every app-side run. */
 function appSeams(account: Account): SyncAllOptions {
@@ -98,9 +124,9 @@ function appSeams(account: Account): SyncAllOptions {
   return {
     yield: adaptiveYield,
     onProgress: (p) => useSyncStore.getState().setProgress(p),
-    getFavoriteMinRating: async () => {
+    getFavoriteMinRating: async (ctx) => {
       try {
-        const user = await endpoints.fetchUserSelfDetails(apiClient, userId);
+        const user = await endpoints.fetchUserSelfDetails(runClient(apiClient, ctx.signal), userId);
         return user.favorite_min_rating;
       } catch {
         return null;
@@ -119,9 +145,15 @@ function appSeams(account: Account): SyncAllOptions {
           signal: ctx.signal,
           log: ctx.log,
           maxAssetsPerRun: budget,
+          yield: yieldBriefly,
           onProgress: (p) => useSyncStore.getState().setDeviceProgress(p),
         });
-        return { complete: result.complete, added: result.added, scanned: result.scanned };
+        return {
+          complete: result.complete,
+          added: result.added,
+          scanned: result.scanned,
+          diffDue: result.diffDue,
+        };
       } finally {
         useSyncStore.getState().setDeviceProgress(null);
       }
@@ -136,6 +168,7 @@ function appSeams(account: Account): SyncAllOptions {
         log: ctx.log,
         maxAssets: budget,
         batchSize: budget,
+        yield: yieldBriefly,
       });
       // Materialise upload_queue rows for whatever just became hashable; the
       // handler then opens an upload window over them. iCloud-deferred assets
@@ -153,7 +186,7 @@ function appSeams(account: Account): SyncAllOptions {
 
     uploadAsset: async (ctx, assetId) => {
       const config = await getBackupConfig(ctx.db);
-      if (!config.enabled) return { uploaded: false, skipped: true };
+      if (!config.enabled && !(await isSharedUpload(ctx.db, assetId))) return { uploaded: false, skipped: true };
 
       const gate = makeUploadGate(
         { wifiOnly: config.wifiOnly, chargingOnly: config.chargingOnly },
@@ -168,6 +201,8 @@ function appSeams(account: Account): SyncAllOptions {
       const result = await runUploadItem(ctx.db, assetId, {
         userId,
         transport: getUploadTransport(account),
+        gate,
+        inExcludedAlbum: createExcludedAlbumCheck(ctx.db, getMediaProvider()),
         // The single sanctioned iCloud download. It is reached only here, i.e.
         // only with backup on and the gate satisfied, and it returns the md5 of
         // the bytes it fetched so nothing downloads twice.
@@ -189,6 +224,7 @@ function appSeams(account: Account): SyncAllOptions {
         uploaded: result.uploaded,
         skipped: result.skipped,
         gated: result.gated,
+        held: result.held,
         failed: result.failed,
         error: result.error,
       };
@@ -215,18 +251,31 @@ export async function backupQueueSummary(db: AppDatabase) {
   return await queueSummary(db);
 }
 
-/**
- * Subscribe to camera-roll changes; a change nudges a foreground sync while the
- * app is open (doc 03 §4). Returns an unsubscribe handle. App-only.
- */
 export function registerDeviceMediaListener(
   db: AppDatabase,
   getUserId: () => number | null
 ): () => void {
-  const sub = getMediaProvider().addChangeListener(() => {
-    void runSync(db, { userId: getUserId(), reason: "foreground" });
-  });
-  return () => sub.remove();
+  void requestMediaDiff(db).catch(() => undefined);
+  const gate = createMediaChangeGate(
+    {
+      requestDiff: () => {
+        void requestMediaDiff(db).catch(() => undefined);
+      },
+      runScan: () => {
+        void runBackupNow(db, getUserId());
+      },
+    },
+    {
+      now: () => Date.now(),
+      setTimeout: (fire, ms) => setTimeout(fire, ms),
+      clearTimeout: (handle) => clearTimeout(handle),
+    }
+  );
+  const sub = getMediaProvider().addChangeListener(() => gate.onChange());
+  return () => {
+    gate.cancel();
+    sub.remove();
+  };
 }
 
 export type RunSyncOptions = {
@@ -246,13 +295,34 @@ function accountFor(userId: number | null | undefined): Account | null {
   return account && (userId == null || userId === account.userId) ? account : null;
 }
 
+async function runDueJobs(db: AppDatabase): Promise<void> {
+  const account = accountFor(null);
+  if (!account) return;
+  useSyncStore.getState().setRunning(true, "wake");
+  try {
+    await syncDueJobs(db, sourceFor, {
+      ...appSeams(account),
+      reason: "wake",
+      onWorkerProgress: () => {
+        publishQueue(db).catch(() => undefined);
+      },
+    });
+  } catch (err) {
+    useSyncStore.getState().setError(err instanceof Error ? err.message : String(err));
+  } finally {
+    await publishQueue(db);
+    useSyncStore.getState().setRunning(false);
+    await armDrainWake(db, true);
+  }
+}
+
 /** Run a full sync (single-flight in the orchestrator), updating the UI store. */
 export async function runSync(db: AppDatabase, opts: RunSyncOptions): Promise<SyncResult | null> {
   const account = accountFor(opts.userId);
   if (!account) return null;
   useSyncStore.getState().setRunning(true, opts.reason);
   try {
-    const result = await syncAll(db, getSource(), {
+    const result = await syncAll(db, sourceFor, {
       ...appSeams(account),
       reason: opts.reason,
       signal: opts.signal,
@@ -272,6 +342,7 @@ export async function runSync(db: AppDatabase, opts: RunSyncOptions): Promise<Sy
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
+    await armDrainWake(db, opts.maxJobs === undefined);
   }
 }
 
@@ -290,7 +361,7 @@ export async function runBackupNow(
   if (!account) return await queueSummary(db);
   useSyncStore.getState().setRunning(true, "manual");
   try {
-    await syncBackupOnly(db, getSource(), {
+    await syncBackupOnly(db, sourceFor, {
       ...appSeams(account),
       reason: "manual",
       maxJobs: opts.maxJobs,
@@ -303,6 +374,7 @@ export async function runBackupNow(
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
+    await armDrainWake(db, opts.maxJobs === undefined);
   }
   return await queueSummary(db);
 }
@@ -313,7 +385,7 @@ export async function repair(db: AppDatabase, userId?: number | null): Promise<S
   if (!account) return null;
   useSyncStore.getState().setRunning(true, "manual");
   try {
-    const result = await repairSync(db, getSource(), {
+    const result = await repairSync(db, sourceFor, {
       ...appSeams(account),
       onWorkerProgress: () => {
         publishQueue(db).catch(() => undefined);
@@ -330,5 +402,6 @@ export async function repair(db: AppDatabase, userId?: number | null): Promise<S
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
+    await armDrainWake(db, true);
   }
 }

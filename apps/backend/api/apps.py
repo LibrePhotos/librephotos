@@ -24,11 +24,9 @@ SIGNAL_MODULES = (
     "api.models.album_thing",
     "api.models.tag",
     # File clean-up (face crops, thumbnails), deferred to on_commit.
-    "api.photos.file_cleanup",
+    "api.photos.file_removal",
     # The copies of a library share's owner, when their last share goes.
     "api.sharing.copies",
-    # A photo's edit files, when its edit or the photo goes.
-    "api.editing.cleanup",
     # Delta-sync bookkeeping: last_modified bumps + tombstone writers
     # (mobile v2, doc 04).
     "api.sync_signals",

@@ -1,10 +1,14 @@
 ---
 title: "Unraid"
 description: "How to install LibrePhotos on Unraid using Docker Compose."
-sidebar_position: 3
+sidebar_position: 12
 ---
 
-## Docker Compose
+:::info For administrators
+This page is about Docker. To use LibrePhotos on your own Windows PC or Mac, install [LibrePhotos for Windows](windows-standalone.md) or [LibrePhotos for Mac](macos.md) instead.
+:::
+
+## Docker Compose {#docker-compose}
 
 You have to download docker-compose. You can add the following to your /boot/config/go file to make sure it's always available:
 
@@ -95,12 +99,12 @@ If your install is on 2025w44 or older, go through release 1.1.0 first; see [Upg
 
 Coming from 1.2.1 or older, run the thumbnail cleanup once after the update; see [After upgrading from 1.2.1 or older](upgrading.md#strip-thumbnail-metadata).
 
-## docker-compose issues when rebooting
+## docker-compose issues when rebooting {#docker-compose-issues-when-rebooting}
 
 After a reboot, docker-compose is not installed anymore, since unRAID loads everything from ram. Someone created a Docker Compose Manager app in the Apps catalog for unRAID. This makes sure docker-compose is installed every time you reboot unRAID, and they are currently working on a Web GUI.
 
 Thanks to [u/Tusc00](https://old.reddit.com/user/Tusc00) and Martijn (Spiek90) for this [write-up](https://old.reddit.com/r/unRAID/comments/knaniy/librephotos/goeyy4l/)!
 
-## Next Steps
+## Next Steps {#next-steps}
 
 Next, take a look at the [first steps after setup](../user-guide/first-steps.md).

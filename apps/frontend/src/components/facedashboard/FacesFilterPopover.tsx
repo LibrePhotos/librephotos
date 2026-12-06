@@ -122,10 +122,15 @@ export function FacesFilterPopover({
                     if (next.success) onMethod(next.data);
                   }}
                   data={[
-                    { value: FaceAnalysisMethod.enum.clustering, label: t("facesdashboard.clusters") },
-                    { value: FaceAnalysisMethod.enum.classification, label: t("facesdashboard.classifications") },
+                    { value: FaceAnalysisMethod.enum.clustering, label: t("facesdashboard.everyone") },
+                    { value: FaceAnalysisMethod.enum.classification, label: t("facesdashboard.peopleyounamed") },
                   ]}
                 />
+                {tab === "inferred" && (
+                  <Text size="xs" c="dimmed">
+                    {t("facesdashboard.everyonehint")}
+                  </Text>
+                )}
                 <NumberInput
                   label={t("facesdashboard.minconfidence")}
                   value={minConfidence * 100}

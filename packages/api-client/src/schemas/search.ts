@@ -28,6 +28,7 @@ export type SearchPhotos = z.infer<typeof SearchPhotos>;
 
 export const SemanticSearchPhotos = z.object({
   results: z.array(PigPhoto),
+  count: z.number().optional(),
 });
 export type SemanticSearchPhotos = z.infer<typeof SemanticSearchPhotos>;
 

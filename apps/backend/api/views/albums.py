@@ -19,6 +19,7 @@ from rest_framework.permissions import (
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api.accounts.usernames import active_account_named
 from api.albums.collections import set_album_collections
 from api.drf.pagination import (
     DefaultPagination,
@@ -418,7 +419,7 @@ class AlbumUserViewSet(
                 AlbumUserShare.active_q("share__"), share__slug=query["slug"]
             )
             if username:
-                base_qs = base_qs.filter(owner__username=username)
+                base_qs = base_qs.owned_by(active_account_named(username))
             return base_qs.order_by("-id")
 
         user = self.request.user

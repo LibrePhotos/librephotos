@@ -1,6 +1,7 @@
 import { ApiError, ResponseParseError } from "@librephotos/api-client";
 import type { Mutation, MutationMeta } from "@tanstack/react-query";
 import { notification } from "../service/notifications";
+import { LinkWriteDroppedError } from "./linkWrites";
 
 /** The options of a mutation hook whose callers may show a failure themselves. */
 export type MutationErrorOptions = {
@@ -22,7 +23,7 @@ export function mutationErrorMeta({ reportsErrors = false }: MutationErrorOption
 /** Whether someone other than the MutationCache already tells the user about this failure. */
 function reportedElsewhere(error: unknown, mutation: Mutation<unknown, unknown, unknown>): boolean {
   // A schema mismatch has its own "please report" toast (notifyParseError).
-  if (error instanceof ResponseParseError) return true;
+  if (error instanceof ResponseParseError || error instanceof LinkWriteDroppedError) return true;
   // The transport toasts a 500 and logs a 401 out.
   if (error instanceof ApiError && (error.status === 500 || error.status === 401)) return true;
   // The hook handles its failures (useCancelJobMutation, useSetPhotosCategoryMutation, ...).

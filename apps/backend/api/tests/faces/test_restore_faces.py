@@ -195,6 +195,51 @@ class RestoreFaceLabelsTest(FaceRestoreTestCase):
         self.assertEqual((0, None), (self.anna.face_count, self.anna.cover_face_id))
         self.assertNotIn("Zebulon Anna", _captions(self.face))
 
+    def test_undoing_an_older_label_keeps_the_label_given_since(self) -> None:
+        second = create_test_face(photo=self.other_photo)
+        previous = self._post(
+            "/api/labelfaces",
+            {"face_ids": [self.face.pk, second.pk], "person_name": "Zebulon Anna"},
+        )["previous"]
+        self._label("Ben")
+
+        body = self._post(
+            "/api/restore-face-labels/",
+            {"faces": previous, "labelled_as": self.anna.pk},
+        )
+
+        self.assertEqual([second.pk], body["restored_ids"])
+        self.face.refresh_from_db()
+        second.refresh_from_db()
+        assert self.face.person is not None
+        self.assertEqual("Ben", self.face.person.name)
+        self.assertIsNone(second.person_id)
+
+    def test_undoing_not_this_person_keeps_the_label_given_since(self) -> None:
+        self.face.person = self.anna
+        self.face.save()
+        previous = self._label(Person.UNKNOWN_PERSON_NAME)
+        self._label("Ben")
+
+        body = self._post(
+            "/api/restore-face-labels/", {"faces": previous, "labelled_as": None}
+        )
+
+        self.assertEqual([], body["restored_ids"])
+        self.face.refresh_from_db()
+        assert self.face.person is not None
+        self.assertEqual("Ben", self.face.person.name)
+
+    def test_undoing_without_the_label_given_puts_every_face_back(self) -> None:
+        previous = self._label("Zebulon Anna")
+        self._label("Ben")
+
+        body = self._post("/api/restore-face-labels/", {"faces": previous})
+
+        self.assertEqual([self.face.pk], body["restored_ids"])
+        self.face.refresh_from_db()
+        self.assertIsNone(self.face.person_id)
+
     def test_undoing_not_this_person_gives_the_person_back(self) -> None:
         self.face.person = self.anna
         self.face.save()

@@ -39,10 +39,10 @@
                 the revision (RegenBump).
    RepairStart  repair_thumbnails(version): nothing when rendered >= version,
                 else render for the row as it is now.
-   Render(p)    stage_static_thumbnails, outside any transaction.
+   Render(p)    stage_thumbnails, outside any transaction.
    RenderFail(p) the render raises or the worker dies (CanFail): nothing is
                 published; the repair task is still queued.
-   Publish(p)   publish_static_thumbnails: Photo, then Thumbnail row locked;
+   Publish(p)   publish_thumbnails: Photo, then Thumbnail row locked;
                 only while render_version is the one rendered for (Fenced;
                 FenceOnOrient compares local_orientation instead) replace
                 the files, set rendered_version and move ?v=; else drop.

@@ -24,6 +24,7 @@ from api.faces import extractor
 from api.faces.photo_faces import extract_faces
 from api.metadata.datetime_rules import _extract_no_tz_datetime_from_str
 from api.photos.zip_downloads import delete_zip_file
+from api.tests.photos.static_thumbnails import create_static_thumbnails
 from api.tests.utils import create_test_photo, create_test_user
 from api.thumbnails import render
 
@@ -75,9 +76,7 @@ class ReRaisedErrorsAreLoggedOnceTest(TestCase):
             self.assertNoLogs("api.thumbnails.render", "ERROR"),
             self.assertRaises(OSError),
         ):
-            render.create_static_thumbnails(
-                "/data/photos/a.jpg", "abc", ["thumbnails_big"]
-            )
+            create_static_thumbnails("/data/photos/a.jpg", "abc", ["thumbnails_big"])
 
     def test_a_failed_video_thumbnail_is_left_to_its_caller(self) -> None:
         with (

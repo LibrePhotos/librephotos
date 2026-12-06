@@ -18,6 +18,7 @@ from rest_framework.test import APIClient
 
 from api.models import LongRunningJob
 from api.runtime import binaries
+from api.tests.photos.static_thumbnails import create_static_thumbnails
 from api.tests.photos.test_thumbnail_metadata import ALL_SIZES, _gps_jpeg, _leaky_webp
 from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import api_error, create_test_job, create_test_user
@@ -27,7 +28,6 @@ from api.thumbnails.metadata import (
     strip_thumbnail_metadata_job,
     webp_has_metadata,
 )
-from api.thumbnails.render import create_static_thumbnails
 
 URL = "/api/strip-thumbnail-metadata/"
 

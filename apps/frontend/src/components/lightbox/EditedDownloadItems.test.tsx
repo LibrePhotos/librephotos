@@ -8,12 +8,15 @@ import { MantineProvider, Menu } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api_client/apiError";
 import "../../i18n";
+import { notification } from "../../service/notifications";
+import { DownloadItems } from "./DownloadItems";
 import { EditedDownloadItems } from "./EditedDownloadItems";
 import { makePhoto } from "./photoFixture.test-utils";
 
 const save = vi.hoisted(() => vi.fn<(url: string, name: string) => Promise<void>>(() => Promise.resolve()));
-vi.mock("../../api_client/media/saveMedia", () => ({ saveMediaFile: save }));
+vi.mock("../../api_client/media/saveMedia", () => ({ saveMediaFile: save, saveLargeMediaFile: save }));
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,7 +38,7 @@ afterEach(async () => {
   save.mockClear();
 });
 
-async function renderItems(photo: Partial<Photo>) {
+async function renderItems(photo: Partial<Photo>, Items: typeof EditedDownloadItems = EditedDownloadItems) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -47,7 +50,7 @@ async function renderItems(photo: Partial<Photo>) {
             <button type="button">menu</button>
           </Menu.Target>
           <Menu.Dropdown>
-            <EditedDownloadItems photo={makePhoto({ image_hash: "h1", image_path: ["/photos/niaz.jpg"], ...photo })} />
+            <Items photo={makePhoto({ image_hash: "h1", image_path: ["/photos/niaz.jpg"], ...photo })} />
           </Menu.Dropdown>
         </Menu>
       </MantineProvider>
@@ -88,5 +91,43 @@ describe("EditedDownloadItems", { timeout: 15000 }, () => {
   it("adds nothing for a photo without an edit, which downloads as before", async () => {
     const { container } = await renderItems({ edit: null });
     expect(container.querySelectorAll('[role="menuitem"]')).toHaveLength(0);
+  });
+});
+
+describe("DownloadItems", { timeout: 15000 }, () => {
+  it("saves the photo's own file under its own name", async () => {
+    const { container, item } = await renderItems({ edit: null }, DownloadItems);
+    expect(container.querySelectorAll('[role="menuitem"]')).toHaveLength(1);
+    await act(async () => item("Download")?.click());
+    expect(save.mock.lastCall?.slice(0, 2)).toEqual([
+      expect.stringMatching(/\/media\/photos\/h1\?original=1$/),
+      "niaz.jpg",
+    ]);
+  });
+
+  it("offers the edited picture and the original of an edited photo", async () => {
+    const { item } = await renderItems(
+      { edit: { version: 3, rendition: "ready", width: 4, height: 3 } },
+      DownloadItems
+    );
+    expect(item("Download")).toBeUndefined();
+    expect(item("Download edited")).toBeDefined();
+    expect(item("Download original")).toBeDefined();
+  });
+
+  it("says when the file could not be found, and that another failure is one", async () => {
+    const notFound = vi.spyOn(notification, "downloadNotFound").mockImplementation(() => {});
+    const failed = vi.spyOn(notification, "downloadFailed").mockImplementation(() => {});
+    const { item } = await renderItems({ edit: null }, DownloadItems);
+
+    save.mockRejectedValueOnce(new ApiError("gone", 404, null, "/media/photos/h1"));
+    await act(async () => item("Download")?.click());
+    expect(notFound).toHaveBeenCalledWith(1);
+    expect(failed).not.toHaveBeenCalled();
+
+    save.mockRejectedValueOnce(new ApiError("broken", 500, null, "/media/photos/h1"));
+    await act(async () => item("Download")?.click());
+    expect(notFound).toHaveBeenCalledOnce();
+    expect(failed).toHaveBeenCalledOnce();
   });
 });

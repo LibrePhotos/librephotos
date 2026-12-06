@@ -34,7 +34,7 @@ vi.mock("../editor/LazyPhotoEditor", () => ({
     </button>
   ),
 }));
-vi.mock("../../api_client/media/saveMedia", () => ({ saveMediaFile: stubs.saved }));
+vi.mock("../../api_client/media/saveMedia", () => ({ saveMediaFile: stubs.saved, saveLargeMediaFile: stubs.saved }));
 // The real module loads i18n, and these tests read the keys.
 vi.mock("../../service/notifications", () => ({ notification: { error: () => {} } }));
 
@@ -173,9 +173,8 @@ describe("photo action tiles", () => {
 
   it("downloads the original straight away when the photo has one file", async () => {
     const { container } = await renderTiles();
-    const download = byText(container, "a", "photopage.tiles.download");
-    expect(download.getAttribute("href")).toContain("h1");
-    expect(download.getAttribute("download")).toBe("IMG_1.jpg");
+    await act(async () => byText(container, "button", "photopage.tiles.download").click());
+    expect(stubs.saved.mock.lastCall?.slice(0, 2)).toEqual(["/media/photos/h1?original=1", "IMG_1.jpg"]);
   });
 
   it("offers an edited photo as edited or original, each under a name that fits its bytes", async () => {
@@ -190,10 +189,10 @@ describe("photo action tiles", () => {
     expect(container.querySelector("a[download]")).toBeNull();
     await act(async () => byText(container, "button", "photopage.tiles.download").click());
     await act(async () => byText(document, '[role="menuitem"]', "lightbox.download.original").click());
-    expect(stubs.saved).toHaveBeenLastCalledWith("/media/photos/h1?original=1", "IMG_1.CR2");
+    expect(stubs.saved.mock.lastCall?.slice(0, 2)).toEqual(["/media/photos/h1?original=1", "IMG_1.CR2"]);
     await act(async () => byText(container, "button", "photopage.tiles.download").click());
     await act(async () => byText(document, '[role="menuitem"]', "lightbox.download.edited").click());
-    expect(stubs.saved).toHaveBeenLastCalledWith("/media/photos/h1?v=2", "IMG_1-edited.jpg");
+    expect(stubs.saved.mock.lastCall?.slice(0, 2)).toEqual(["/media/photos/h1?v=2", "IMG_1-edited.jpg"]);
   });
 
   it("opens the photo editor on a still photo, and has no Edit for a video", async () => {
@@ -220,8 +219,10 @@ describe("photo action tiles", () => {
     });
     const { container } = await renderTiles({ photo });
     await act(async () => byText(container, "button", "photopage.tiles.download").click());
-    const items = [...document.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]')];
-    expect(items.map(item => item.getAttribute("download"))).toEqual(["IMG_1.jpg", "IMG_1.RAF"]);
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.map(item => item.getAttribute("download"))).toEqual([null, "IMG_1.RAF"]);
+    await act(async () => items[0]?.click());
+    expect(stubs.saved.mock.lastCall?.slice(0, 2)).toEqual(["/media/photos/h1?original=1", "IMG_1.jpg"]);
   });
 
   it("keeps copy, rotation, hiding, archiving, the viewer and the trash under More", async () => {

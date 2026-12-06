@@ -143,7 +143,7 @@ describe("FaceOptionsCard: minimum face size (#2749)", () => {
     expect(minFaceSizeRadios().map(radio => radio.value)).toEqual(["0", "0.02", "0.04", "0.08"]);
     expect(minFaceSizeRadios().map(radio => labelOf(radio))).toEqual(["settings.size.off", "2%", "4%", "8%"]);
     expect(checkedLabel(minFaceSizeRadios())).toBe("settings.size.off");
-    expect(container.textContent).toContain("settings.min_face_size_off_caption");
+    expect(container.textContent).toContain("usersettings.recognition.smallfacesoff");
     expect(skippedFaces()).toBe(0);
   });
 
@@ -154,7 +154,7 @@ describe("FaceOptionsCard: minimum face size (#2749)", () => {
   ])("marks the faces %s skips in the example photo", async (minFaceSize, skipped) => {
     await render(0.95, minFaceSize);
     expect(skippedFaces()).toBe(skipped);
-    expect(container.textContent).toContain("settings.min_face_size_caption");
+    expect(container.textContent).toContain("usersettings.recognition.smallfaceshint");
   });
 
   it("saves the share of the chosen option", async () => {

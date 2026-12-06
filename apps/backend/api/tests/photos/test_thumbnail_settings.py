@@ -20,6 +20,7 @@ from PIL import Image
 
 from api.models import Face
 from api.tests.photos.staged_writer import placeholder_writer
+from api.tests.photos.static_thumbnails import create_static_thumbnails
 from api.tests.utils import create_test_face, create_test_photo, create_test_user
 from api.thumbnails import face_boxes, render
 from librephotos.settings import production
@@ -108,7 +109,7 @@ class BigThumbnailSettingsTest(SimpleTestCase):
             "api.thumbnails.render.decoding.thumbnail",
             wraps=render.decoding.thumbnail,
         ) as decode:
-            render.create_static_thumbnails(self.source, "h", ALL_SIZES)
+            create_static_thumbnails(self.source, "h", ALL_SIZES)
 
         decode.assert_called_once_with(self.source, 600)
         self.assertEqual(_size(self.path("thumbnails_big")), (800, 600))
@@ -125,7 +126,7 @@ class BigThumbnailSettingsTest(SimpleTestCase):
             return real_write(image, path, **options)
 
         with mock.patch.object(pyvips.Image, "write_to_file", record):
-            render.create_static_thumbnails(self.source, "h", ALL_SIZES)
+            create_static_thumbnails(self.source, "h", ALL_SIZES)
 
         self.assertEqual(written, {"thumbnails_big": 70, "square_thumbnails": 60})
 
@@ -137,7 +138,7 @@ class BigThumbnailSettingsTest(SimpleTestCase):
             mock.patch.object(render.sidecars, "post") as post,
         ):
             post.return_value.json.return_value = {"thumbnail": "x"}
-            render.create_static_thumbnails(raw, "h", ["thumbnails_big"])
+            create_static_thumbnails(raw, "h", ["thumbnails_big"])
 
         payload = post.call_args.kwargs["json"]
         self.assertEqual(payload["height"], 700)
@@ -319,7 +320,7 @@ class RegenerateKeepsFaceBoxesOnTheFacesTest(TestCase):
         self.assertEqual(self.face.location_right, 600)
 
     def test_a_rebuild_that_keeps_the_old_files_on_failure_scales_them_too(self):
-        self._regenerate((720, 540), keep_old_on_failure=True)
+        self._regenerate((720, 540), new_colors=True)
 
         self.assertEqual(self.face.location_bottom, 100)
         self.assertEqual(self.face.location_left, 75)

@@ -144,27 +144,27 @@ describe("faces tabs' counters (#2236)", () => {
 
   it("shows each tab's face count, the same faces the tab's grid shows", async () => {
     await renderTabs();
-    expect(tab("Inferred").textContent).toContain("41");
-    expect(tab("Unknown").textContent).toContain("25");
-    expect(tab("Labeled").textContent).toContain("310");
+    expect(tab("Suggestions").textContent).toContain("41");
+    expect(tab("Not recognised yet").textContent).toContain("25");
+    expect(tab("Named").textContent).toContain("310");
     expect(tab("Deleted").textContent).toContain("3");
   });
 
   it("counts the inferred tab's hover card from the page's list, the unknown group apart", async () => {
     await renderTabs();
-    const text = await hover("Inferred");
-    expect(text).toContain("3 inferred persons (41 faces)");
-    expect(text).toContain("4 clusters (66 faces)");
+    const text = await hover("Suggestions");
+    expect(text).toContain("3 people suggested (41 faces)");
+    expect(text).toContain("4 groups in all (66 faces)");
   });
 
   it("counts labeled people without the unknown group", async () => {
     await renderTabs();
-    expect(await hover("Labeled")).toContain("2 persons (310 faces)");
+    expect(await hover("Named")).toContain("2 people (310 faces)");
   });
 
   it("counts the unknown faces", async () => {
     await renderTabs();
-    expect(await hover("Unknown")).toContain("25 unknown faces");
+    expect(await hover("Not recognised yet")).toContain("25 faces not recognised yet");
   });
 
   it("counts the deleted faces, of every person and of no one (#127)", async () => {

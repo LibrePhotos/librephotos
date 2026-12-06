@@ -25,7 +25,7 @@ export function SelectionBar(props: Readonly<Props>) {
 
   // Without a server-side query, select all can only take the loaded photos. On a page that
   // still shows placeholders, say so instead of claiming the whole set (#2227).
-  const selectsLoadedOnly = !photosetQuery && idx2hash.some(item => item.isTemp);
+  const selectsLoadedOnly = !photosetQuery && (totalCount > idx2hash.length || idx2hash.some(item => item.isTemp));
 
   // "5 selected", "All 120 selected", "All 120 selected (3 excluded)", or "5 of 120 selected"
   // while placeholders keep select all to the loaded photos

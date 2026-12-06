@@ -1,7 +1,10 @@
 import React, { type ReactNode } from "react";
 import Link from "@docusaurus/Link";
+import Translate from "@docusaurus/Translate";
 import releases from "@site/src/data/releases.json";
 import styles from "./landing.module.css";
+
+const POST_LANGUAGE = "en";
 
 /** The release title without its "1.3.0: " prefix, which the label above it already says. */
 function headline(title: string, release: string): string {
@@ -21,23 +24,41 @@ export default function WhatsNew(): ReactNode {
   }
   return (
     <div className={styles.whatsNew}>
-      <p className={styles.whatsNewLabel}>New in {latest.release}</p>
-      <h2 className={styles.whatsNewTitle}>{headline(latest.title, latest.release)}</h2>
-      <p className={styles.whatsNewLead}>{latest.summary}</p>
+      <p className={styles.whatsNewLabel}>
+        <Translate id="whatsNew.label" values={{ release: latest.release }}>
+          {"New in {release}"}
+        </Translate>
+      </p>
+      <h2 className={styles.whatsNewTitle} lang={POST_LANGUAGE}>
+        {headline(latest.title, latest.release)}
+      </h2>
+      <p className={styles.whatsNewLead} lang={POST_LANGUAGE}>
+        {latest.summary}
+      </p>
       <ul className={styles.whatsNewList}>
         {latest.highlights.map((h) => (
           <li key={h.id}>
             <Link to={h.learn_more} className={styles.whatsNewCard}>
-              {h.audience === "admin" && <span className={styles.whatsNewAudience}>For admins</span>}
-              <strong>{h.title}</strong>
-              <span>{h.body}</span>
+              {h.audience === "admin" && (
+                <span className={styles.whatsNewAudience}>
+                  <Translate id="whatsNew.admins">For admins</Translate>
+                </span>
+              )}
+              <strong lang={POST_LANGUAGE}>{h.title}</strong>
+              <span lang={POST_LANGUAGE}>{h.body}</span>
             </Link>
           </li>
         ))}
       </ul>
       <p className={styles.whatsNewLinks}>
-        <Link to={latest.permalink}>Read the {latest.release} release notes →</Link>
-        <Link to="/blog">All releases</Link>
+        <Link to={latest.permalink}>
+          <Translate id="whatsNew.readNotes" values={{ release: latest.release }}>
+            {"Read the {release} release notes →"}
+          </Translate>
+        </Link>
+        <Link to="/blog">
+          <Translate id="whatsNew.allReleases">All releases</Translate>
+        </Link>
       </p>
     </div>
   );

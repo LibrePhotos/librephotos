@@ -23,9 +23,8 @@ vi.mock("../../api_client/auth/hooks", () => ({
 }));
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserSelfDetailsQuery: () => ({ data: { scan_directory: route.scanDirectory } }),
-  useFetchUserListQuery: () => ({ data: [] }),
 }));
-vi.mock("../modals/ModalUserEdit", () => ({ ModalUserEdit: () => null }));
+vi.mock("../setup/PhotoFolderModal", () => ({ PhotoFolderModal: () => null }));
 vi.mock("../../api_client/duplicates", () => ({ useDuplicateStatsQuery: () => ({ data: undefined }) }));
 
 let root: Root | null = null;

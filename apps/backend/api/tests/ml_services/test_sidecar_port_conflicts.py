@@ -22,7 +22,7 @@ from api.runtime import sidecars, supervisor
 from api.runtime.ports import PortOwner
 from api.tests.stubs import load_backend_file, unique_module_name
 from api.tests.utils import api_error, create_test_user
-from librephotos import standalone
+from librephotos import standalone, web_port
 from librephotos.env import EnvError
 from service import _common
 
@@ -454,7 +454,9 @@ class StandalonePreflightTest(SimpleTestCase):
             patch.object(standalone, "_already_running", return_value=False),
             patch.object(standalone.instance_lock, "acquire", return_value=MagicMock()),
             patch.object(standalone, "_capture_console_output"),
-            patch.object(standalone, "check_port"),
+            patch.object(
+                standalone, "claim_port", return_value=web_port.Claim(8000, [])
+            ),
             patch.object(standalone, "_take_children_down_with_us"),
             patch.object(standalone, "prepare_database"),
             patch("django.setup"),

@@ -153,7 +153,7 @@ enable_error_code = ["ignore-without-code", "truthy-bool", "redundant-expr"]
 module = ["allauth.*", "constance.*",
           "geopy.*", "onnxruntime.*", "onnxruntime_ep_webgpu",
           "pyclipper.*", "pystray.*", "pyvips.*", "tokenizers.*",
-          "AppKit", "Foundation", "objc", "PyObjCTools.*",
+          "AppKit", "Foundation", "LocalAuthentication", "objc", "PyObjCTools.*",
           "lfm2_vl", "openclip.*", "ppocr.*", "retrieval_index", "utils", "vulture"]
 ignore_missing_imports = true
 

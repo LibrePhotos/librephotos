@@ -42,6 +42,7 @@ export function useProcessingStatusUntil(enabled: boolean, done: (status: Proces
     queryKey: jobKeys.processingStatus(),
     queryFn: () => endpoints.fetchProcessingStatus(apiClient),
     enabled,
+    staleTime: 0,
     refetchInterval: query => (query.state.data && done(query.state.data) ? false : POLL_SLOW_MS),
     refetchOnWindowFocus: true,
   });

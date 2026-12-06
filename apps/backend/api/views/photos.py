@@ -90,6 +90,7 @@ from api.serializers.photos import (
     PhotoSummarySerializer,
     PurgePhotosRequest,
     RecentlyAddedPhotosSerializer,
+    RestorePhotoRatingsRequest,
     RotatePhotoRequest,
     RotatePhotoResponse,
     SaveMetadataRequest,
@@ -412,12 +413,12 @@ class BulkPhotoMutationView(APIView):
         keys = PhotoKeys(image_hashes)
         owned = Photo.objects.owned_by(user).filter(keys.q())
         found = keys.keys_of(owned.values_list("pk", "image_hash"))
-        changing = keys.keys_of(
-            owned.filter(self.differs(user, value)).values_list("pk", "image_hash")
-        )
+        differing = owned.filter(self.differs(user, value))
+        changing = keys.keys_of(differing.values_list("pk", "image_hash"))
         requested = keys.keys
         updated_hashes = [h for h in requested if h in changing]
         not_updated_hashes = [h for h in requested if h in found - changing]
+        undo = self.undo_fields(user, value, keys, differing)
 
         if updated_hashes:
             self.apply(
@@ -448,8 +449,14 @@ class BulkPhotoMutationView(APIView):
                 # Released clients (UhuruPhotos) require the key that held
                 # the changed photos before 1.2.0.
                 "results": [],
+                **undo,
             }
         )
+
+    def undo_fields(
+        self, user: User, value: object, keys: PhotoKeys, photos: QuerySet[Photo]
+    ) -> dict[str, object]:
+        return {}
 
 
 class SetPhotosDeleted(BulkPhotoMutationView):
@@ -492,6 +499,52 @@ class SetPhotosFavorite(RatingMutationView):
 
     def new_values(self, user: User, value: object) -> dict[str, object]:
         return {"rating": user.favorite_min_rating if value else 0}
+
+    def undo_fields(
+        self, user: User, value: object, keys: PhotoKeys, photos: QuerySet[Photo]
+    ) -> dict[str, object]:
+        return {
+            "new_rating": self.new_values(user, value)["rating"],
+            "previous_ratings": {
+                keys.key_of(pk, image_hash): rating
+                for pk, image_hash, rating in photos.values_list(
+                    "pk", "image_hash", "rating"
+                )
+            },
+        }
+
+
+class RestorePhotoRatings(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        request=RestorePhotoRatingsRequest, responses=BulkPhotoMutationResponse
+    )
+    def post(self, request: Request, format: str | None = None) -> Response:
+        user = request_user(request)
+        data = parse_body(request, RestorePhotoRatingsRequest)
+        keys = PhotoKeys(data["ratings"])
+        owned = Photo.objects.owned_by(user)
+        key_of = {
+            pk: keys.key_of(pk, image_hash)
+            for pk, image_hash in owned.filter(keys.q()).values_list("pk", "image_hash")
+        }
+        restored = edits.restore_ratings(
+            owned,
+            {pk: data["ratings"][key] for pk, key in key_of.items()},
+            user,
+            rated_as=data["rated_as"],
+        )
+        return Response(
+            {
+                "status": True,
+                "count": len(restored),
+                "updated_hashes": [key_of[pk] for pk in key_of if pk in restored],
+                "not_updated_hashes": [
+                    key_of[pk] for pk in key_of if pk not in restored
+                ],
+            }
+        )
 
 
 class SetPhotosRating(RatingMutationView):
@@ -1118,6 +1171,8 @@ class DeletePhotos(APIView):
                     "status": True,
                     "count": removal.removed,
                     "failed_count": len(removal.failed),
+                    "drive_away_count": len(removal.drive_away),
+                    "unrecognised_count": len(removal.unrecognised),
                 }
             )
 
@@ -1133,7 +1188,12 @@ class DeletePhotos(APIView):
         removal = remove_photos(photos)
         failed = {
             keys.key_of(photo.pk, photo.image_hash)
-            for photo in [*removal.failed, *removal.skipped]
+            for photo in [
+                *removal.failed,
+                *removal.skipped,
+                *removal.drive_away,
+                *removal.unrecognised,
+            ]
         }
         deleted = [h for h in image_hashes if h in found and h not in failed]
         not_deleted = [h for h in image_hashes if h not in found or h in failed]
@@ -1144,6 +1204,8 @@ class DeletePhotos(APIView):
                 "results": deleted,
                 "not_deleted": not_deleted,
                 "deleted": deleted,
+                "drive_away_count": len(removal.drive_away),
+                "unrecognised_count": len(removal.unrecognised),
             }
         )
 

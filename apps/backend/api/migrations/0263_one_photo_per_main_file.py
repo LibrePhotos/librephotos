@@ -201,6 +201,7 @@ def merge_photos_sharing_a_main_file(apps, schema_editor):
 
     groups = list(
         Photo.objects.filter(main_file__isnull=False)
+        .exclude(owner__username="deleted")
         .values("owner_id", "main_file_id")
         .annotate(n=Count("id"))
         .filter(n__gt=1)
@@ -315,13 +316,5 @@ class Migration(migrations.Migration):
     operations = [
         migrations.RunPython(
             merge_photos_sharing_a_main_file, migrations.RunPython.noop
-        ),
-        migrations.AddConstraint(
-            model_name="photo",
-            constraint=models.UniqueConstraint(
-                condition=models.Q(main_file__isnull=False),
-                fields=("owner", "main_file"),
-                name="one_photo_per_main_file",
-            ),
         ),
     ]

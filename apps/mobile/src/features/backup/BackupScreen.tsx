@@ -6,7 +6,7 @@
  * pulls expo native modules) on press, keeping the static module graph
  * test-friendly — same pattern as the Sync status screen.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -23,9 +23,12 @@ import {
   listBackupAlbums,
   queueList,
   queueSummary,
+  releaseHeldUploads,
+  requestMediaDiff,
   retryFailed,
   setAlbumBackupSelection,
   setBackupConfig,
+  withdrawUnselectedUploads,
   type AlbumBackupRow,
   type QueueListRow,
 } from "@librephotos/local-db";
@@ -68,6 +71,10 @@ export function BackupScreen() {
 
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    void requestMediaDiff(db).catch(() => undefined);
+  }, [db]);
+
   const onToggleEnabled = useCallback(
     async (value: boolean) => {
       await setBackupConfig(db, { enabled: value });
@@ -76,10 +83,15 @@ export function BackupScreen() {
     [db, userId]
   );
 
-  const onBackupNow = useCallback(() => backupNow(db, userId, setBusy), [db, userId]);
+  const onBackupNow = useCallback(async () => {
+    await requestMediaDiff(db);
+    await releaseHeldUploads(db);
+    await backupNow(db, userId, setBusy);
+  }, [db, userId]);
 
   const onRetry = useCallback(async () => {
     await retryFailed(db);
+    await releaseHeldUploads(db);
     // Un-park the iCloud-deferred assets too: "Retry" is also the only way to
     // tell the app that "Optimise iPhone Storage" is off now, or that iOS has
     // pulled the originals back down. Re-checking costs one no-network lookup
@@ -95,6 +107,8 @@ export function BackupScreen() {
     async (album: AlbumBackupRow) => {
       const next = cycleAlbumSelection(album.backup_selection);
       await setAlbumBackupSelection(db, album.id, next);
+      await withdrawUnselectedUploads(db);
+      await releaseHeldUploads(db);
       // Picking an album *is* the user asking for it to be backed up. The
       // master toggle defaults to off, so on the device run selecting an album
       // did precisely nothing and said nothing about why. Turning backup on
@@ -380,6 +394,8 @@ function blockerText(t: Translate, blocker: BackupBlocker): string {
     case "failed":
     default:
       return t("backup.blockerFailed", { count: blocker.count });
+    case "album_unknown":
+      return t("backup.blockerAlbumUnknown", { count: blocker.count });
   }
 }
 

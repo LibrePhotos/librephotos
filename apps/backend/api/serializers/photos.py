@@ -352,8 +352,9 @@ class SearchResultsSerializer(serializers.Serializer[None]):
     results = GroupedPhotosSerializer(many=True)
     count = serializers.IntegerField(
         required=False,
-        help_text="sort=largest or sort=smallest only: the number of all matches, "
-        "of which results holds the first ones",
+        help_text="With sort=largest or sort=smallest, and for filters without words "
+        "when results is a flat list: the number of all matches, of which results "
+        "holds the first ones",
     )
 
 
@@ -695,6 +696,10 @@ class PhotoSerializer(serializers.ModelSerializer):
     square_thumbnail_url = serializers.SerializerMethodField()
     big_thumbnail_url = serializers.SerializerMethodField()
     small_square_thumbnail_url = serializers.SerializerMethodField()
+    thumbnail_revision = serializers.SerializerMethodField(
+        help_text="How often the thumbnails were made again (a rotation, an edit, a "
+        "rebuild): what the big thumbnail shows changed when it did"
+    )
     similar_photos = serializers.SerializerMethodField()
     captions_json = serializers.SerializerMethodField()
     search_captions = serializers.SerializerMethodField()
@@ -772,6 +777,7 @@ class PhotoSerializer(serializers.ModelSerializer):
             "search_captions",
             "search_location",
             "big_thumbnail_url",
+            "thumbnail_revision",
             "square_thumbnail_url",
             "small_square_thumbnail_url",
             "geolocation_json",
@@ -1122,6 +1128,10 @@ class PhotoSerializer(serializers.ModelSerializer):
 
     def get_big_thumbnail_url(self, obj: Photo) -> str:
         return obj.thumbnail.thumbnail_big.url if obj.thumbnail.thumbnail_big else ""
+
+    def get_thumbnail_revision(self, obj: Photo) -> int:
+        thumbnail = thumbnail_of(obj)
+        return thumbnail.revision if thumbnail else 0
 
     def get_people(self, obj: Photo) -> list:
         """The faces on the photo the requester may see (``faces_shown_to``).
@@ -1614,6 +1624,28 @@ class SetPhotosRatingRequest(PhotoSelectionRequest):
     rating = JsonIntegerField(min_value=0, max_value=5, help_text="0 (none) to 5")
 
 
+class RestorePhotoRatingsRequest(serializers.Serializer[None]):
+    ratings = serializers.DictField(
+        child=JsonIntegerField(min_value=-(2**31), max_value=2**31 - 1),
+        help_text=(
+            "The previous_ratings of a change of favorites: the rating each photo "
+            "had, by its hash or id. A file can hold another one than 0 to 5, such "
+            "as -1 for a rejected photo"
+        ),
+    )
+    rated_as = JsonIntegerField(
+        help_text=(
+            "The new_rating of that change. A photo with another rating by now was "
+            "rated again and is left alone"
+        ),
+    )
+
+    def validate_ratings(self, value: dict[str, int]) -> dict[str, int]:
+        for name in value:
+            JsonStringField().run_validation(name)
+        return value
+
+
 class SetPhotosCategoryRequest(PhotoSelectionRequest):
     category = serializers.ChoiceField(
         choices=["photo", "screenshot", "document", "auto"],
@@ -1740,6 +1772,16 @@ class BulkPhotoMutationResponse(serializers.Serializer[None]):
         help_text="The photos that already had the value; for image_hashes, "
         "not for select_all or sharing",
     )
+    previous_ratings = serializers.DictField(
+        child=serializers.IntegerField(),
+        required=False,
+        help_text="The star rating each changed photo had, by its key in "
+        "updated_hashes; for /api/photosedit/favorite/ with image_hashes only",
+    )
+    new_rating = serializers.IntegerField(
+        required=False,
+        help_text="The star rating the changed photos got; with previous_ratings",
+    )
     results = serializers.ListField(
         child=serializers.CharField(),
         required=False,
@@ -1773,6 +1815,14 @@ class DeletePhotosResponse(serializers.Serializer[None]):
     failed_count = serializers.IntegerField(
         required=False,
         help_text="select_all only: the photos whose files could not be removed",
+    )
+    drive_away_count = serializers.IntegerField(
+        help_text="The photos kept in the trash because the drive with their files"
+        " is not connected",
+    )
+    unrecognised_count = serializers.IntegerField(
+        help_text="The photos kept in the trash because the files at their paths are"
+        " not the ones LibrePhotos knows",
     )
 
 

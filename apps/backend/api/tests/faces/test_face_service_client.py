@@ -157,7 +157,11 @@ class GenerateEncodingTest(SimpleTestCase):
 
         with (
             patch("api.faces.photo_faces.get_face_encodings", return_value=[None]),
-            patch("api.faces.photo_faces.face_model_name", return_value="buffalo_sc"),
+            patch("api.faces.photo_faces.load_photo"),
+            patch(
+                "api.faces.photo_faces.picture_of",
+                return_value=MagicMock(face_model="buffalo_sc"),
+            ),
             patch(
                 "api.faces.photo_faces._store_encoding_result", return_value=True
             ) as store,

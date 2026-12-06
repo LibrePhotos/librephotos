@@ -1,0 +1,38 @@
+.row {
+  padding-block: 3px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.row:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.row[data-selected] {
+  background-color: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-light-color);
+  font-weight: 600;
+}
+
+.chevron {
+  display: flex;
+  flex: none;
+  color: var(--mantine-color-dimmed);
+  transition: transform 120ms ease;
+}
+
+.chevron[data-expanded] {
+  transform: rotate(90deg);
+}
+
+.chevron[data-empty] {
+  visibility: hidden;
+}
+
+.icon {
+  flex: none;
+  color: var(--app-folder);
+}
+
+.name {
+  overflow-wrap: anywhere;
+}

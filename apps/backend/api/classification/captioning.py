@@ -6,8 +6,10 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 import requests
+from django.db import transaction
 
 from api.models.user import User
+from api.photos.loaded_picture import still_the_loaded_picture
 from api.runtime import sidecars
 from api.runtime.features import feature_enabled
 from api.runtime.http_timeouts import CAPTION
@@ -84,7 +86,7 @@ def captioning_available() -> bool:
     return feature_enabled("IMAGE_CAPTIONING") and captioning_model_selected()
 
 
-def caption_photo(caption: PhotoCaption) -> str:
+def caption_photo(caption: PhotoCaption) -> str | None:
     """Caption the photo with the captioning sidecar and store it; the caption.
 
     The prompt carries the recognised person and the place when the user's
@@ -94,19 +96,27 @@ def caption_photo(caption: PhotoCaption) -> str:
     the sidecar answers without a caption; connection errors propagate.
     Does not check whether captioning is on: see ``captioning_available``.
     """
-    image_hash = caption.photo.image_hash
+    photo = caption.photo
+    image_hash = photo.image_hash
     image_path = caption.resolve_thumbnail_path()
     if image_path is None:
         raise CaptionError(f"photo {image_hash} has no thumbnail to caption")
 
-    llm_settings = User.objects.get(username=caption.photo.owner).llm_settings
+    llm_settings = User.objects.get(username=photo.owner).llm_settings
     prompt = caption.caption_prompt(caption.caption_context(llm_settings))
     logger.debug("Caption prompt: %s", prompt)
 
     text = generate_caption(image_path=image_path, prompt=prompt)
     text = text.replace("<start>", "").replace("<end>", "").strip()
 
-    caption.store_generated_caption(text)
+    with transaction.atomic():
+        if not still_the_loaded_picture(photo):
+            logger.info(
+                "caption of photo %s dropped: its picture was replaced meanwhile",
+                image_hash,
+            )
+            return None
+        caption.store_generated_caption(text)
 
     logger.info("generated a caption for photo %s", image_hash)
     logger.debug("caption for photo %s: %s", image_hash, text)
@@ -124,10 +134,9 @@ def generate_photo_caption(caption: PhotoCaption) -> bool:
         return False
 
     try:
-        caption_photo(caption)
+        return caption_photo(caption) is not None
     except Exception:
         logger.exception(
             "could not generate a caption for photo %s", caption.photo.image_hash
         )
         return False
-    return True

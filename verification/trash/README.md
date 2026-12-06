@@ -1,6 +1,6 @@
 # trash
 
-TLA+ models of the permanent delete of a photo (with its stacks, duplicate groups and files), the trash retention, and **Remove missing photos** racing a scan.
+TLA+ models of the permanent delete of a photo (with its stacks, duplicate groups and files), the trash retention, **Remove missing photos** racing a scan, the job that trashes the photos outside a library, and the files made from a photo after its row is gone.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 0c8dafef0 plus the fix of 1.8.0 (`fix/race-trash`).
+Last confirmed against the code at 0c8dafef0 plus the fix of 1.8.0 (`fix/race-trash`); DerivedFiles and OutsideLibrary at 2b0bc57f1, EditFiles at e0729769b, each plus their fixes.
 
 ## RemoveGroups
 
@@ -26,7 +26,7 @@ One process per photo in `Removers` runs `remove_photo` for it, each in its own 
 |---|---|
 | `Journal` | `_journal_staging`: one `StagedDeletion` row per file (original path, staged path, photo and file ids, token), committed before the transaction |
 | `Mark` | `transaction.atomic()`, `_claim_journal` (`select_for_update` of the attempt's rows; one missing raises `StagingNotJournaledError`) and `_mark_removed`: the conditional `UPDATE` (in the trash, not removed). SQLite takes the write lock here |
-| `Dissolve` | `_dissolve_groups`: with `Fix`, `select_for_update` of the stacks the photo is in (no lock when it is in none); `photo.stacks.clear()`; `group.photos.filter(removed=False).count() <= 1` dissolves; with `Fix`, `auto_select_primary()` when the removed photo was the primary, among the members out of the trash first (`LivePrimary`) |
+| `Dissolve` | `dissolve_groups`: with `Fix`, `select_for_update` of the stacks the photo is in (no lock when it is in none); `photo.stacks.clear()`; `group.photos.filter(removed=False).count() <= 1` dissolves; with `Fix`, `auto_select_primary()` when the removed photo was the primary, among the members out of the trash first (`LivePrimary`) |
 | `Unlink` | `_unlink_files`: with `Fix`, `select_for_update` of the photo's `File` rows by pk; the `shared` check; `file.delete()` for an unshared file |
 | `Stage` | `_stage_for_deletion`: `os.replace(path, staged_path)` with the journaled staged path |
 | `Commit` | the commit of the atomic block |
@@ -78,6 +78,34 @@ Constants: `Backend` (`"pg"`: READ COMMITTED, each statement sees committed rows
 - 7: the first fix walked the library roots at start-up and assumed no other process was still removing; it could put back the file of a removal that then committed (the orphan came back as a new photo), and on Windows it rebuilt nested paths differently from `File.path`. The journal records the exact paths, and the sweep's row locks wait for a running removal.
 - 8: the second fix let a scan index a staged file: after a kill the photo's `File` row took the staged file over, and the sweep, which looked for the row at its original path only, deleted the photo's only copy; a staged file left after a commit came back as a new photo and the sweep deleted its file. Scans now skip staged files, and the sweep deletes only a file nothing references (`ScannedFileKept`: a file a scan indexed at its staged path stays).
 - 9: the third fix restored a staged file on any reference to its hash, so a committed permanent delete whose staged file survived (a kill, a failed `os.remove`) came back once an exact copy in another folder was indexed. Only a row at the original path restores now; same-hash rows elsewhere whose file is on disk let it be deleted.
+
+## TrashDriveAway
+
+Promise (user guide `trash.md`): a photo is deleted for good only with its files. While the drive with them is unplugged, or another drive has its letter or name, the photo stays in the trash with its files where they were (`DeletedWithItsFiles`, `KeptWithItsFiles`), and the other drive is left alone (`OtherDriveUntouched`).
+
+| Action | Backend |
+|---|---|
+| `PreCheck` | `apps/backend/api/photos/files.py` `remove_photos` -> `_first_look`: `_refuse_any_away`, then `known_files.recognise` for the files on an undecided drive |
+| `Stage` | `_stage_for_deletion`: one rename after `_refuse_unrecognised`, or a file that is not there (`_refuse_vanished`) |
+| `Recheck` | `_refuse_away` after a file that is not there |
+| `PutBack` | `_put_back`; when the drive is out, `sweep_staged_deletions` later, whose journal row waits for the drive |
+| `Commit` | the transaction's commit; then the renamed files are deleted |
+| `Pull`, `PlugIn` | the drive pulled out and plugged in |
+| `Swap`, `TakeOut` | another drive plugged in at its place, and taken out again |
+
+Constants: `Files`, `Gone` (deleted by the user), `Copies` (files the other drive holds at the same paths), `Same` (those of them with the very same content), `Changed` (files another program changed on the right drive), `Rule` (`library_drives.away`: `"known"`, the code for a remembered drive; `"unread"`, the code for a drive whose identity was never read; `"connected"`, only a drive that is not connected; `"none"`, the code up to 1.7.0), `PreChecks`, `Rechecks`, `Contents` (a file on an undecided drive is compared with the known content first), `States` (only the file that was read is renamed, and one that was read and is gone now is not taken as deleted), `MaxPulls`, `MaxSwaps`. Assumptions: a drive that went away after a file was not found stays away until it is looked at again; a remembered drive is not swapped for another one between the first look and the end of the transaction (with `"unread"`, where files are read in between, it may be); the right drive comes back some day.
+
+| Config | Kind | Expected |
+|---|---|---|
+| TrashDriveAway | current code | ok |
+| TrashDriveAwayBefore | mutation: the code up to 1.7.0 | DeletedWithItsFiles |
+| TrashDriveAwayConnectedOnly | mutation: another drive is not told apart | OtherDriveUntouched |
+| TrashDriveAwayNoRecheck | mutation: only the look before the first file | DeletedWithItsFiles |
+| TrashDriveAwayUnread | current code, the identity never read, the drive pulled out or swapped at any step | ok |
+| TrashDriveAwayUnreadChanged | current code, another program changed a file: the photo stays | ok |
+| TrashDriveAwayUnreadNoContents | mutation: a file at the path is deleted whatever it holds (the first version) | OtherDriveUntouched |
+| TrashDriveAwayUnreadNoStates | mutation: the file is not looked at again before the rename | OtherDriveUntouched |
+| TrashDriveAwayUnreadExactCopy | accepted gap: the other drive holds the very same file at the same path | OtherDriveUntouched |
 
 ## TrashRetention
 
@@ -145,8 +173,75 @@ Promise: **Delete permanently** on a select-all in the trash deletes as many pho
 - 7 (fixed): up to 1.7.0 a photo moved to the trash while the dialog was open was purged with the others. The count alone missed a restore and a trash elsewhere that keep the number the same; the snapshot cutoff spares a photo trashed (or restored and trashed again) after the listing.
 - The model takes the server's read and the purge as one step; in the code each removal re-checks `trashed_at <= trashed_before` in its conditional update, so a photo trashed again between the two is spared too.
 
+## DerivedFiles
+
+Promise: a file in use is never deleted (`FilesInUseKept`): thumbnails, edit files and face crops of a photo in the library, whatever database the server was started with in between. The files of a photo whose row is gone leave the disk (`NothingLeftBehind`), also when the process dies between the commit and the unlink. They are named after `Photo.image_hash`, and the same file added to the library again gets the same names. Thumbnails can be made again; a rendition marked ready and a face crop cannot.
+
+| Action | Backend |
+|---|---|
+| `Delete` | a commit that takes the row: `cleanup_deleted_photos`, `delete_missing_photos`, or a re-key to a new picture (`_become_new_picture`). With `Record` the same transaction writes `DerivedFileRemoval` rows (`apps/backend/api/photos/file_removal.py` `remove_files_named_after`, `remove_file`) |
+| `SettleOne` | `settle_removal`, an `on_commit` hook. Edit files: `_remove_unless_edited` with the PhotoEdit and Photo rows locked. A crop or an extracted motion video: only the file that was recorded, by size and modification time, and in a replay not one a Face or File row names |
+| `SettleThumb`, `UnlinkThumb`, `Again` | `_remove_unused_thumbnails`: no photo and no Thumbnail row uses the hash; the unlink; `_render_again_if_taken` requests a render for a photo that took the hash meanwhile, and a replay does the same for one it finds without thumbnails |
+| `Kill`, `Replay` | the process dies; `replay_file_removals`, every 10 minutes, settles records older than 10 minutes |
+| `SwitchDb` | the server runs on an empty or older database, or one still being restored, with the same media folder, and later on the right one again. Records are rows of the right database |
+| `Insert`, `Make` | `_insert_photo`, then its thumbnails (kept or rendered), edit and crops |
+| `AbsenceSweep` | mutation: an earlier version of this fix deleted files no row knows |
+
+| Config | Record | AskAgain | ByAbsence | CanKill | AddAgain | OtherDb | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| DerivedFiles | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | code | ok |
+| DerivedFilesNoRecheck | TRUE | FALSE | FALSE | FALSE | TRUE | FALSE | mutation: the code before 1.8.0 | FilesInUseKept |
+| DerivedFilesNoRecord | FALSE | TRUE | FALSE | TRUE | FALSE | FALSE | mutation: the code before 1.8.0 | liveness NothingLeftBehind |
+| DerivedFilesByAbsence | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | mutation | FilesInUseKept |
+
+- The model found one more step in the fix itself: killed between the unlink and the second look, a photo added meanwhile had no thumbnails, and the replay saw its hash in use and did nothing. The replay now asks for a render when the thumbnails are missing. Tests: `api/tests/photos/test_derived_file_cleanup.py`.
+- Files left behind by a release before 1.8.0 have no record and stay. A record in a restored backup removes nothing the restored database uses; files that only the newer, lost database used can go, as that database's photos are gone too.
+
+## OutsideLibrary
+
+Promise: the job an admin starts after changing a user's library folder (`apps/backend/api/photos/outside_library.py` `trash_photos_outside_library_job`) only trashes photos that are outside the library at that moment and not on their way into it (`OnlyPhotosOutside`), and it ends (`JobEnds`). Meanwhile the folder is set back or added again, photos are moved into the library, restored, or deleted permanently.
+
+| Action | Backend |
+|---|---|
+| `Pass` | the photos outside, listed once for the progress; the job goes over the list twice |
+| `StepCheck`, `StepTrash` | `_trash_still_outside`, one transaction per step of 500: `share_library_folders`, the owner's row again, `lock_photos` (`FOR NO KEY UPDATE`), then the locked photos that are outside, whose file nobody claims (`file_free`) and that have no interrupted move (`SkipBusy`), `trash_photos` |
+| `SetBack` | a folder change, which holds `hold_library_folders` |
+| `MoveBegin`, `MoveCommit` | `_holding_file`: the claim, an UPDATE of the Photo row that waits for the step, then `_refuse_gone`; `Journal.end` and `record_new_paths` |
+| `Restore`, `Remove` | `restore_photos`, `remove_photo` |
+
+| Config | Recheck | StepLock | SkipBusy | Kind | Expected |
+|---|---|---|---|---|---|
+| OutsideLibrary | TRUE | TRUE | TRUE | code | ok |
+| OutsideLibraryListedOnce | FALSE | FALSE | FALSE | mutation: the code before 1.8.0 | OnlyPhotosOutside |
+| OutsideLibraryUnlocked | TRUE | FALSE | TRUE | mutation | OnlyPhotosOutside |
+| OutsideLibraryDuringMove | TRUE | TRUE | FALSE | mutation: an earlier version of the fix | OnlyPhotosOutside |
+
+- An admin who set the folder back while the job ran still saw the rest of the photos go to the trash, a photo moved into the library meanwhile went with them, and a photo deleted permanently was marked as trashed again. A photo that is busy in both passes (a move that takes longer than the job) stays where it is, and the job's result counts it (`still_outside_count`). Both passes stop on a cancel. Tests: `api/tests/photos/test_outside_library.py`, and on PostgreSQL `test_library_trash_postgres.py`.
+- The step takes the Photo rows `FOR NO KEY UPDATE`, so that giving a things album a cover of a photo it holds does not wait for it.
+
+## EditFiles
+
+Promise: an edit keeps its files (`EditKeepsItsFiles`), and those of a photo whose row goes are removed (`OldFilesGo`). A photo removed more than 30 days ago is purged while the same file, added again under the same `image_hash`, is edited. With `RowStays` the photo is not purged but forgets its edit, because its picture was replaced or a video stands in for it (`apps/backend/api/editing/renditions.py` `forget_edit`, from `rekey_replaced_file` and `follow_main_file`), or because the user reverts it (`reset_edit`); its edit row stays and shows nothing.
+
+| Action | Backend |
+|---|---|
+| `Check`, `Commit` | `apps/backend/api/photos/file_removal.py` `remove_files_of_deleted_edit` in the purge's transaction, and its commit |
+| `Remove` | `_remove_unless_edited` (`Locked`): the PhotoEdit rows, then the Photo rows with the hash locked (`lock_shown_edits`), and the files go only when no edit is left; `_after_store` does the same after a revert; before 1.8.0 they went when `Check` had found none |
+| `SaveStart`, `SaveCommit`, `Rendition` | `api/editing/renditions.py` `_store` under its Photo row lock, then `render_rendition` |
+
+| Config | Locked | RowStays | Unchecked | CountsEmpty | Kind | Expected |
+|---|---|---|---|---|---|---|
+| EditFiles | TRUE | FALSE | FALSE | FALSE | code | ok |
+| EditFilesForgotten | TRUE | TRUE | FALSE | FALSE | code | ok |
+| EditFilesCheckedInside | FALSE | FALSE | FALSE | FALSE | mutation: the code before 1.8.0 | EditKeepsItsFiles |
+| EditFilesForgottenUnchecked | TRUE | TRUE | TRUE | FALSE | mutation: the code before 1.8.0 | EditKeepsItsFiles |
+| EditFilesForgottenCountsEmpty | TRUE | TRUE | FALSE | TRUE | mutation | OldFilesGo |
+
+- Replacing the picture of one photo, or reverting its edit, removed the edit files another edited photo with the same hash still showed (`EditFilesForgottenUnchecked`). The check leaves out edits that show nothing, or the forgotten edit itself would keep the files for good.
+- An edit saved between the check and the commit lost its full-size rendition, and the photo was served at preview size from then on.
+
 ## Not modelled
 
 `ScanFinds` reaches a staged file only when the process that staged it has died, and never between the sweep's reference check and its delete. These are assumptions of the model, not guards in the code: they stand for a scanner of 1.7.0 during a rolling deploy, since a scan of 1.8.0 never reads a staged file. Without them the model finds the sweep deleting, or leaving stale, the staged file such a scan indexed (the reviewer's mutations of both guards). The residual risk is a removed photo's file, indexed by an old scanner at its staged path, being deleted or going stale; never a live photo's file. Also not modelled: `restore_photos` picking a new primary for a stack whose primary is in the trash, and the sweep restoring when the same-hash rows elsewhere all point at missing files.
 
-Thumbnail and face-crop clean-up, rendition files, stored album and tag counts after a removal, PostgreSQL lock waits and deadlocks, and the exact copies (`FileCopy`) a permanent delete leaves on disk, which is by design: the copy in the other folder stays and comes back as a photo of its own on the next scan.
+The edit files of a revert or a changed main file when the process dies before their unlink (they go with the photo), a pg_restore that is running while a replay settles a record of a photo not restored yet, stored album and tag counts after a removal, PostgreSQL lock waits and deadlocks, and the exact copies (`FileCopy`) a permanent delete leaves on disk, which is by design: the copy in the other folder stays and comes back as a photo of its own on the next scan.

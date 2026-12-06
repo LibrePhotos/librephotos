@@ -278,6 +278,10 @@ export const en = {
     blockerWifi: 'Waiting for Wi‑Fi. Turn off "Wi‑Fi only" to upload over cellular.',
     blockerCharging: "Waiting until this phone is charging.",
     blockerFailed: "{{count}} upload(s) failed. Tap “Retry failed” to try again.",
+    blockerAlbumUnknown:
+      "{{count}} photo waits: the phone did not say which album it is in, and you excluded one. Tap “Back up now” to ask again.",
+    blockerAlbumUnknown_other:
+      "{{count}} photos wait: the phone did not say which album they are in, and you excluded one. Tap “Back up now” to ask again.",
     blockerJobFailed: "Backup stopped: {{message}}. Tap “Retry failed” to try again.",
     // Per-stage detail lines, each against its own denominator.
     scanProgress: "Found {{done}} of {{total}}",

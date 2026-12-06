@@ -46,6 +46,7 @@ from api.models import LongRunningJob, Photo
 from api.models.album_user import AlbumUser
 from api.models.user import User
 from api.photos.media_files import calculate_hash
+from api.photos.missing_library import missing_library
 from api.photos.no_replace import discard, stage_beside
 from api.photos.upload_copies import (
     NoFreeNameError,
@@ -263,14 +264,9 @@ def _staged_path(uploaded_file: UploadedFile) -> str:
 
 
 def validate_scan_directory(user: User) -> None:
-    if not user.scan_directory or user.scan_directory.strip() == "":
-        raise _bad_request(
-            "Upload failed: No scan directory configured. Please contact your administrator to set up a scan directory for your account."
-        )
-    if not os.path.exists(user.scan_directory):
-        raise _bad_request(
-            f"Upload failed: Scan directory '{user.scan_directory}' does not exist. Please contact your administrator."
-        )
+    problem = missing_library(user, for_admin=user.is_staff)
+    if problem is not None:
+        raise _bad_request(problem.message)
 
 
 class UploadPhotoExists(viewsets.ViewSet):
@@ -445,7 +441,9 @@ class UploadPhotosChunkedComplete(UploaderScopedMixin, ChunkedUploadCompleteView
                 str(photo.pk),
                 photo_path,
                 job.job_id,
-                device_time=device_time,
+                device_time=(device_time.local_time, device_time.utc_offset)
+                if device_time
+                else None,
                 album_id=album.id if album else None,
             )
         self.import_job_id = job.job_id

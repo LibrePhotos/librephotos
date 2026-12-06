@@ -1,7 +1,7 @@
 import { PublicSharingDefaults } from "@librephotos/api-client";
 import { Stack, Switch, Text, Title } from "@mantine/core";
 import React from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { SettingsCard } from "./SettingsCard";
 import { SectionLink } from "./SettingsSection";
 import type { UserSettingsCardProps } from "./userSettingsCard";
@@ -27,11 +27,11 @@ export function PublicSharingDefaultsCard({ user, onChange }: UserSettingsCardPr
     <SettingsCard>
       <Stack>
         <Title order={4}>
-          <Trans i18nKey="settings.publicsharingdefaults" />
+          {t("usersettings.sharing.links")}
           <SectionLink />
         </Title>
         <Text size="sm" c="dimmed">
-          {t("settings.publicsharingdefaultsdesc")}
+          {t("usersettings.sharing.linkshint")}
         </Text>
         {sharingSwitch("share_timestamps", t("sharing.shareTimestamps"), t("sharing.shareTimestampsDesc"))}
         {sharingSwitch("share_location", t("sharing.shareLocation"), t("sharing.shareLocationDesc"))}

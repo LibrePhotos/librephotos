@@ -34,6 +34,7 @@ import {
   type AppDatabase,
   type SyncLogEntry,
 } from "@librephotos/local-db";
+import { expireRequests } from "@/lib/requests";
 import type { RemoteSyncSource } from "./remote/source";
 import { SyncAbortedError, type PullOptions, type SyncProgress } from "./remote/delta";
 import type { IntegrityReport } from "./integrity";
@@ -48,7 +49,7 @@ import {
   type OutboxReplayResult,
 } from "./jobs/handlers";
 
-export type SyncReason = "login" | "foreground" | "refresh" | "connectivity" | "outbox" | "manual";
+export type SyncReason = "login" | "foreground" | "refresh" | "connectivity" | "outbox" | "manual" | "wake";
 
 export type { OutboxReplayResult };
 
@@ -82,6 +83,8 @@ export type SyncResult = {
 export async function needsInitialSeed(db: AppDatabase): Promise<boolean> {
   return (await getSyncState(db, "photo"))?.status !== "done";
 }
+
+export type RunSource = RemoteSyncSource | ((signal: AbortSignal) => RemoteSyncSource);
 
 type JobList = () => JobSpec[];
 
@@ -123,6 +126,14 @@ export async function stopSync(): Promise<void> {
   }
 }
 
+export function syncDueJobs(
+  db: AppDatabase,
+  source: RunSource,
+  opts: SyncAllOptions = {}
+): Promise<SyncResult> {
+  return startRun(db, source, { ...opts, skipIntegrity: true }, () => []);
+}
+
 /**
  * Enqueue a full sync and drain the queue. Single-flight: concurrent callers
  * share the one in-flight drain (the jobs themselves are deduped by key, so an
@@ -131,7 +142,7 @@ export async function stopSync(): Promise<void> {
  */
 export function syncAll(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions = {}
 ): Promise<SyncResult> {
   return startRun(db, source, opts, () => fullSyncJobs({ skipIntegrity: opts.skipIntegrity }));
@@ -144,7 +155,7 @@ export function syncAll(
  */
 export function syncBackupOnly(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions = {}
 ): Promise<SyncResult> {
   return startRun(db, source, { ...opts, skipIntegrity: true }, backupJobs);
@@ -152,11 +163,12 @@ export function syncBackupOnly(
 
 function startRun(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions,
   jobs: JobList,
   prepare?: () => Promise<void>
 ): Promise<SyncResult> {
+  expireRequests();
   if (inFlight && !prepare && current && !current.closed) {
     current.requests.push(jobs);
     return inFlight;
@@ -184,7 +196,7 @@ function startRun(
       if (signal.aborted) throw new SyncAbortedError();
       await prepare();
     }
-    return await drain(db, source, { ...opts, signal }, jobs, state);
+    return await drain(db, typeof source === "function" ? source(signal) : source, { ...opts, signal }, jobs, state);
   })();
   const tracked: Promise<SyncResult> = run.finally(() => {
     state.closed = true;
@@ -235,7 +247,8 @@ async function drain(
     appendSyncLog(db, entry, Date.now()).catch(() => undefined);
   };
 
-  log({ op: "run", level: "info", message: `start:${reason}` });
+  const wake = reason === "wake";
+  if (!wake) log({ op: "run", level: "info", message: `start:${reason}` });
 
   // Results the handlers report back out of band — they belong to the *run*,
   // not to any single job. Held in one object rather than three `let`s so
@@ -269,6 +282,10 @@ async function drain(
     },
   };
 
+  const takeRequests = async (): Promise<void> => {
+    for (const list of state.requests.splice(0)) await enqueueJobs(db, list(), now);
+  };
+
   let stats: WorkerStats | null = null;
   let pending: JobList[] = [jobs];
   while (pending.length > 0) {
@@ -279,6 +296,7 @@ async function drain(
       handlers: createJobHandlers(seams),
       signal: opts.signal,
       log,
+      takeRequests,
       yield: opts.yield,
       maxJobs: opts.maxJobs === undefined ? undefined : opts.maxJobs - (stats?.processed ?? 0),
       onProgress: opts.onWorkerProgress,
@@ -286,9 +304,7 @@ async function drain(
     stats = stats ? mergeStats(stats, pass) : pass;
     pending = pass.stoppedReason === "drained" ? state.requests.splice(0) : [];
   }
-  while (state.requests.length > 0) {
-    for (const list of state.requests.splice(0)) await enqueueJobs(db, list(), now);
-  }
+  while (state.requests.length > 0) await takeRequests();
   state.closed = true;
   if (!stats) throw new SyncAbortedError();
 
@@ -307,6 +323,7 @@ async function drain(
     durationMs: Date.now() - wallStart,
     jobs: stats,
   };
+  if (wake && stats.applied === 0 && stats.deleted === 0 && stats.failed === 0) return result;
   log({
     op: "run",
     level: stats.failed > 0 ? "warn" : "info",
@@ -330,7 +347,7 @@ async function drain(
  */
 export function repairSync(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions = {}
 ): Promise<SyncResult> {
   return startRun(

@@ -83,9 +83,25 @@ describe("sign-up and first-time setup", () => {
   });
 
   it("reads whether the instance has an admin yet", async () => {
-    const { client, requests } = fakeServer({ isFirstTimeSetup: true });
-    await expect(endpoints.fetchIsFirstTimeSetup(client)).resolves.toEqual({ isFirstTimeSetup: true });
+    const { client, requests } = fakeServer({ isFirstTimeSetup: true, installation: "macos" });
+    await expect(endpoints.fetchIsFirstTimeSetup(client)).resolves.toEqual({
+      isFirstTimeSetup: true,
+      installation: "macos",
+    });
     expect(defined(requests[0]).url).toBe("https://demo.example.com/api/firsttimesetup/");
+  });
+
+  it("reads and saves the step the setup goes on with", async () => {
+    const { client, requests } = fakeServer({ next_step: "library" });
+    await expect(endpoints.fetchSetupStep(client)).resolves.toEqual({ next_step: "library" });
+    await endpoints.saveSetupStep(client, "library");
+    await endpoints.saveSetupStep(client, null);
+    const url = "https://demo.example.com/api/firsttimesetup/step/";
+    expect(requests.map(request => [request.url, request.method, request.body])).toEqual([
+      [url, "GET", undefined],
+      [url, "PATCH", { next_step: "library" }],
+      [url, "PATCH", { next_step: null }],
+    ]);
   });
 });
 
@@ -101,6 +117,54 @@ describe("single sign-on config", () => {
   it("parses SSO switched off", async () => {
     const { client } = fakeServer({ enabled: false, label: "Single sign-on", providers: [] });
     await expect(endpoints.fetchSsoConfig(client)).resolves.toMatchObject({ enabled: false, providers: [] });
+  });
+});
+
+describe("the program on the own computer", () => {
+  const root = "https://demo.example.com/api/own-computer/";
+
+  it("reads how to get in", async () => {
+    const answer = { here: true, entry: "window", asks: true };
+    const { client, requests } = fakeServer(answer);
+    await expect(endpoints.fetchOwnComputer(client)).resolves.toEqual(answer);
+    expect(defined(requests[0]).url).toBe(root);
+  });
+
+  it("asks the program for a window, which answers without a key", async () => {
+    const { client, requests } = fakeServer({ answer: "opened" });
+    await expect(endpoints.openOwnWindow(client, "password")).resolves.toEqual({ answer: "opened" });
+    expect(defined(requests[0])).toEqual({ url: `${root}open/`, method: "POST", body: { page: "password" } });
+  });
+
+  it("exchanges the window's key for the tokens of a sign-in", async () => {
+    const tokens = { refresh: "r1", access: "a1" };
+    const { client, requests } = fakeServer(tokens);
+    await expect(endpoints.enterOwnComputer(client, "1.2.3")).resolves.toEqual(tokens);
+    expect(defined(requests[0])).toEqual({ url: `${root}enter/`, method: "POST", body: { key: "1.2.3" } });
+  });
+
+  it("lets the computer ask each time", async () => {
+    const { client, requests } = fakeServer("");
+    await endpoints.saveAskEachTime(client, true);
+    expect(defined(requests[0])).toEqual({ url: `${root}asking/`, method: "POST", body: { ask: true } });
+  });
+
+  it("reads and changes whether other devices can connect", async () => {
+    const answer = {
+      state: "home_network",
+      can_change: true,
+      address: "http://192.168.1.20:8000",
+      needs_password: false,
+    };
+    const { client, requests } = fakeServer(answer);
+    await expect(endpoints.fetchOtherDevices(client)).resolves.toEqual(answer);
+    await endpoints.saveOtherDevices(client, { allow: true, password: "a new one" });
+    await endpoints.saveOtherDevices(client, { allow: false });
+    expect(requests.map(request => [request.url, request.method, request.body])).toEqual([
+      [`${root}devices/`, "GET", undefined],
+      [`${root}devices/`, "POST", { allow: true, password: "a new one" }],
+      [`${root}devices/`, "POST", { allow: false }],
+    ]);
   });
 });
 

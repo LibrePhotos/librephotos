@@ -37,6 +37,7 @@ from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from allauth.socialaccount.models import SocialLogin
 from allauth.socialaccount.providers.base import AuthError, Provider
 from constance import config as site_config
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.forms import BaseForm
 from django.http import HttpRequest, HttpResponseRedirect
@@ -44,6 +45,7 @@ from django.http import HttpRequest, HttpResponseRedirect
 from api.accounts.directories import auto_create_user_directory
 from api.accounts.mail import email_is_configured
 from api.accounts.signup_lock import hold_signups
+from api.accounts.usernames import folded, is_taken
 from api.models import User
 
 logger = logging.getLogger(__name__)
@@ -172,6 +174,19 @@ class NoLocalSignupAccountAdapter(DefaultAccountAdapter):
 
     def is_open_for_signup(self, request: HttpRequest) -> bool:
         return False
+
+    def clean_username(self, username: str, shallow: bool = False) -> str:
+        cleaned: str = super().clean_username(folded(username), shallow=True)
+        if not shallow and is_taken(cleaned):
+            raise self.validation_error("username_taken")
+        return cleaned
+
+    def populate_username(self, request: HttpRequest, user: User) -> None:
+        try:
+            user.username = self.clean_username(user.username)
+        except ValidationError:
+            user.username = ""
+        super().populate_username(request, user)
 
 
 class SSOSocialAccountAdapter(DefaultSocialAccountAdapter):

@@ -16,9 +16,12 @@ import { defined } from "../../util/defined.test-utils";
 import { calculateFaceGridCells } from "../../util/gridUtils";
 import type { VirtualGridHandle } from "../virtual/VirtualGrid";
 import type { FaceActionHandlers } from "./faceActionRules";
+import { faceGridLayout } from "./faceGridRows";
 import { useFaceSelection } from "./hooks/useFaceSelection";
 import type { FaceCell, FaceSelection, GridCell, GridRows } from "./hooks/useVirtualizedGrid";
 import { VirtualizedGridComponent } from "./VirtualizedGridComponent";
+
+const TEST_LAYOUT = { ...faceGridLayout(1184), columns: 4, faceSize: 96 };
 
 const noopMutation = vi.hoisted(() => ({ mutate: () => {} }));
 
@@ -83,7 +86,7 @@ function Harness() {
     <VirtualizedGridComponent
       containerRef={null}
       gridRef={createRef<VirtualGridHandle>()}
-      layout={{ columns: 4, faceSize: 96 }}
+      layout={TEST_LAYOUT}
       gridHeight={ROWS.length * 131}
       getCellContentsForTab={() => ROWS}
       getScrollPositions={() => []}
@@ -101,6 +104,7 @@ function Harness() {
       faceActions={actions}
       pendingFaceIds={new Set()}
       showScrubber
+      onKey={() => {}}
     />
   );
 }
@@ -147,19 +151,21 @@ const faceButtons = (name: string) =>
   Array.from(container.querySelectorAll<HTMLButtonElement>(`button[aria-label^='Face in ${name}']`));
 
 describe("a face without a crop on the faces dashboard", () => {
-  it("is a face tile with its buttons, like a face with a crop", () => {
+  it("is a face tile with its buttons, like a face with a crop", async () => {
     expect(faceButtons("Anna").map(button => button.getAttribute("aria-label"))).toEqual([
       "Face in Anna",
       "Face in Anna (no face thumbnail)",
       "Face in Anna (no face thumbnail)",
     ]);
-    expect(faceButtons(UNKNOWN_PERSON_NAME)).toHaveLength(1);
-    expect(container.querySelectorAll("button[aria-label^='Face actions']")).toHaveLength(4);
+    expect(faceButtons("Not recognised yet")).toHaveLength(1);
+    await act(async () => defined(faceButtons("Anna")[1]).focus());
+    expect(container.querySelectorAll("button[aria-label='Face actions (Anna)']")).toHaveLength(1);
   });
 
   it("can be deleted from its menu", async () => {
-    const menus = container.querySelectorAll<HTMLButtonElement>("button[aria-label='Face actions (Anna)']");
-    await act(async () => defined(menus[1]).click());
+    await act(async () => defined(faceButtons("Anna")[1]).focus());
+    const menu = container.querySelector<HTMLButtonElement>("button[aria-label='Face actions (Anna)']");
+    await act(async () => defined(menu).click());
     const deleteItem = Array.from(container.querySelectorAll<HTMLButtonElement>("[role=menuitem]")).find(
       item => item.textContent === "Delete face"
     );
@@ -180,7 +186,7 @@ describe("a face without a crop on the faces dashboard", () => {
 
   it("is part of a shift-click range", async () => {
     const [withImage] = faceButtons("Anna");
-    const [unknown] = faceButtons(UNKNOWN_PERSON_NAME);
+    const [unknown] = faceButtons("Not recognised yet");
     await act(async () => defined(withImage).click());
     await act(async () => defined(unknown).dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })));
 

@@ -7,7 +7,7 @@ const BACKEND_JOB_TYPES: ReadonlyArray<[number, string]> = [
   [1, "Scan photos"],
   [2, "Generate event albums"],
   [3, "Regenerate event titles"],
-  [4, "Train faces"],
+  [4, "Find more photos of the people you named"],
   [5, "Delete missing photos"],
   [6, "Calculate CLIP embeddings"],
   [7, "Scan faces"],

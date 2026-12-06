@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import i18n from "../../../i18n";
 import { notification } from "../../../service/notifications";
 import { apiClient, queryClient } from "../../api";
+import { inTurn } from "../../inTurn";
 import { selectionArgs, type PhotoSelection } from "../photoSelection";
 
 type CategoryFields = {
@@ -30,7 +31,9 @@ export const useSetPhotosCategoryMutation = () =>
   useMutation({
     mutationFn: async ({ notify = true, ...request }: SetPhotosCategoryRequest) => {
       const [imageHashes, selectAll] = selectionArgs(request);
-      const data = await endpoints.setPhotosCategory(apiClient, imageHashes, request.category, selectAll);
+      const data = await inTurn("photo-category", () =>
+        endpoints.setPhotosCategory(apiClient, imageHashes, request.category, selectAll)
+      );
       if (notify && request.category !== "auto") {
         notification.setPhotosCategory(data.count ?? 0, request.category);
       }

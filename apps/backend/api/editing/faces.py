@@ -29,6 +29,7 @@ from api.editing.geometry import Box, Frame, box_to_output, box_to_source, make_
 from api.editing.recipe import changes_geometry, recipe_from_json
 from api.models import Face, Photo, PhotoEdit
 from api.thumbnails import face_boxes
+from api.thumbnails.face_turns import turn_face_boxes
 
 logger = logging.getLogger(__name__)
 
@@ -152,7 +153,11 @@ def _shown_box(entry: Entry, after: Placement) -> PixelBox:
 
 
 def place_face_boxes(
-    photo: Photo, edit: PhotoEdit | None, before: Placement, after: Placement
+    photo: Photo,
+    edit: PhotoEdit | None,
+    frame_before: Frame | None,
+    size_before: Size | None,
+    after: Placement,
 ) -> None:
     """Move ``photo``'s face boxes from the big thumbnail of ``before`` to the one of ``after``.
 
@@ -163,16 +168,21 @@ def place_face_boxes(
     Entries of faces that are gone are dropped.
     """
     stored: Mapping[str, object] = edit.face_boxes if edit is not None else {}
-    if before.frame is None and after.frame is None:
-        face_boxes.rescale_face_boxes(photo, before.size, after.size)
+    if frame_before is None and after.frame is None:
+        face_boxes.rescale_face_boxes(photo, size_before, after.size)
         if stored and edit is not None:
             _store(edit, {})
         return
+    before = Placement(frame_before, size_before) if size_before is not None else None
     kept: dict[str, Entry] = {}
     changed: list[Face] = []
-    for face in Face.objects.filter(photo=photo):
+    for face in face_boxes.locked_faces(photo):
         shown = _face_box(face)
-        entry = _tracked(stored.get(str(face.pk)), shown) or _first_seen(shown, before)
+        entry = _tracked(stored.get(str(face.pk)), shown)
+        if entry is None and before is not None:
+            entry = _first_seen(shown, before)
+        if entry is None:
+            continue
         new = _shown_box(entry, after)
         if after.frame is not None:
             kept[str(face.pk)] = {**entry, SHOWN: list(new)}
@@ -192,6 +202,18 @@ def _store(edit: PhotoEdit, entries: dict[str, Entry]) -> None:
     PhotoEdit.objects.filter(pk=edit.pk).update(face_boxes=entries)
 
 
+def place_on_new_thumbnail(
+    photo: Photo,
+    edit: PhotoEdit | None,
+    frame_before: Frame | None,
+    size_before: Size | None,
+    after: Placement,
+) -> None:
+    shows_original = edit is None or not edit.shown
+    turned = turn_face_boxes(photo, after.size if shows_original else None)
+    place_face_boxes(photo, edit, frame_before, turned or size_before, after)
+
+
 def place_after_regeneration(
     photo: Photo, size_before: Size | None, size_after: Size | None
 ) -> None:
@@ -200,12 +222,12 @@ def place_after_regeneration(
     The size may change (BIG_THUMBNAIL_HEIGHT, the rendition replacing a
     smaller first render); the framing stays the edit's.
     """
-    if size_before is None or size_after is None:
+    if size_after is None:
         return
     edit = PhotoEdit.objects.filter(pk=photo.pk).first()
     frame = geometry_frame(edit)
-    place_face_boxes(
-        photo, edit, Placement(frame, size_before), Placement(frame, size_after)
+    place_on_new_thumbnail(
+        photo, edit, frame, size_before, Placement(frame, size_after)
     )
 
 

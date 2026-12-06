@@ -77,9 +77,10 @@ let root: Root;
 let container: HTMLDivElement;
 
 let lists: ReturnType<typeof useFaceDataFetching>["lists"] | undefined;
+let requestViewerPages: ReturnType<typeof useFaceDataFetching>["requestViewerPages"] | undefined;
 
 function Harness({ groups, personOrder, person }: { groups: Group[]; personOrder: FacesPersonOrder; person?: number }) {
-  lists = useFaceDataFetching(
+  const fetching = useFaceDataFetching(
     groups,
     FacesTab.enum.inferred,
     "clustering",
@@ -88,7 +89,9 @@ function Harness({ groups, personOrder, person }: { groups: Group[]; personOrder
     personOrder,
     undefined,
     person
-  ).lists;
+  );
+  lists = fetching.lists;
+  requestViewerPages = fetching.requestViewerPages;
   return null;
 }
 
@@ -219,6 +222,27 @@ describe("useFaceDataFetching", () => {
 
     const people = queryClient.getQueryData<CompletePersonFaceList>(INFERRED_KEY);
     expect(people?.[0]?.faces.some(face => !face.isTemp)).toBe(false);
+  });
+
+  it("keeps loading the page the photo viewer waits for when the grid asks for its pages again (#3265)", async () => {
+    seedPerson(250);
+    await render([page(1)]);
+    let answer: (faces: PersonFaceList) => void = () => {};
+    stubs.fetchFaces.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)));
+
+    await act(async () => defined(requestViewerPages)([page(3)]));
+    await render([page(1)]);
+    await act(async () => {
+      answer(Array.from({ length: 50 }, (_, i) => ({ id: 7000 + i, photo: "hash" })));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const faces = queryClient.getQueryData<CompletePersonFaceList>(INFERRED_KEY)?.[0]?.faces ?? [];
+    expect(faces[200]?.id).toBe(7000);
+    expect(faces[249]?.isTemp).toBeUndefined();
   });
 
   it("orders the people by face count on a copy of the cached list (#764)", async () => {

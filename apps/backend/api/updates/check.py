@@ -30,8 +30,10 @@ from typing import TypedDict
 import requests
 from constance import config as site_config
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
+from api.runtime.db_locks import hold_until_commit
 from librephotos import release_layout
 
 from .install import InstallState, install_state
@@ -63,6 +65,8 @@ HOW_TO_UPDATE_URLS = {
 }
 # How long closing the Update available card hides it.
 SNOOZE = datetime.timedelta(days=7)
+
+RESULT_LOCK_KEY = 0x4C505543
 
 # What the status says, for the line under the site setting.
 LOCKED = "locked"
@@ -220,8 +224,7 @@ def _run_check(session: requests.Session) -> CheckResult:
         releases = fetch_releases(session)
     except CheckFailedError as failure:
         logger.warning("Update check: GitHub did not answer (%s)", failure.code)
-        previous = stored_result() or CheckResult(checked_at=checked_at)
-        return dataclasses.replace(previous, checked_at=checked_at, error=failure.code)
+        return CheckResult(checked_at=checked_at, error=failure.code)
     newest = newest_release(releases, STANDALONE_ASSETS.get(install_type()))
     if newest is None:
         return CheckResult(checked_at=checked_at)
@@ -233,6 +236,18 @@ def _run_check_in_new_session() -> CheckResult:
         return _run_check(session)
 
 
+def _keep_result(found: CheckResult) -> CheckResult:
+    with transaction.atomic():
+        hold_until_commit(RESULT_LOCK_KEY)
+        previous = stored_result() if found.error is not None else None
+        if previous is not None:
+            found = dataclasses.replace(
+                previous, checked_at=found.checked_at, error=found.error
+            )
+        site_config.UPDATE_CHECK_RESULT = found.to_json()
+    return found
+
+
 def check_for_updates(session: requests.Session | None = None) -> UpdateStatus:
     """Ask GitHub for the newest release now and keep the answer.
 
@@ -240,8 +255,9 @@ def check_for_updates(session: requests.Session | None = None) -> UpdateStatus:
     while the check is off or this is a development build.
     """
     if update_check_enabled() and parse_version(current_version()) is not None:
-        result = _run_check(session) if session else _run_check_in_new_session()
-        site_config.UPDATE_CHECK_RESULT = result.to_json()
+        result = _keep_result(
+            _run_check(session) if session else _run_check_in_new_session()
+        )
         if result.error is None:
             logger.info("Update check: newest release %s", result.latest or "none")
     return update_status()

@@ -17,6 +17,8 @@ const stubs = vi.hoisted(() => ({
   delete: vi.fn<(endpoint: string, data?: unknown) => Promise<unknown>>(),
   downloadFailed: vi.fn<() => void>(),
   downloadCompleted: vi.fn<() => void>(),
+  downloadNotFound: vi.fn<(count: number) => void>(),
+  downloadIncomplete: vi.fn<(included: number, total: number) => void>(),
 }));
 
 vi.mock("../../api", () => ({
@@ -28,6 +30,8 @@ vi.mock("../../../service/notifications", () => ({
     downloadStarting: () => {},
     downloadFailed: stubs.downloadFailed,
     downloadCompleted: stubs.downloadCompleted,
+    downloadNotFound: stubs.downloadNotFound,
+    downloadIncomplete: stubs.downloadIncomplete,
   },
 }));
 
@@ -43,7 +47,9 @@ function Harness() {
 
 const ZIP_HEADERS = new Headers({ "Content-Type": "application/x-zip-compressed" });
 // Stands in for fetch: the hook reads only ok, the type in headers and blob() of the archive response.
-const fetchMock = vi.fn<(input: string, init?: RequestInit) => Promise<Pick<Response, "ok" | "blob" | "headers">>>();
+type Answer = Pick<Response, "ok" | "blob" | "headers"> & Partial<Pick<Response, "status">>;
+const fetchMock = vi.fn<(input: string, init?: RequestInit) => Promise<Answer>>();
+const MISSING = { ok: false, status: 404, headers: new Headers(), blob: async () => new Blob([]) };
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -83,9 +89,9 @@ async function advance(ms: number) {
 }
 
 /** Starts a download and returns its promise, with a flag that says whether it has settled. */
-function startDownload() {
+function startDownload(imageHashes = ["a"]) {
   const outcome = { settled: false, error: undefined as unknown };
-  const promise = mutate({ image_hashes: ["a"], userId: 7 }).then(
+  const promise = mutate({ image_hashes: imageHashes, userId: 7 }).then(
     () => {
       outcome.settled = true;
     },
@@ -193,6 +199,127 @@ describe("useDownloadPhotosMutation", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(stubs.downloadFailed).not.toHaveBeenCalled();
     expect(stubs.downloadCompleted).not.toHaveBeenCalled();
+  });
+
+  it("says how many files are in the ZIP when some were missing, instead of calling it completed", async () => {
+    stubs.get.mockResolvedValue({ status: "SUCCESS", files_included: 18, files_total: 20 });
+    const { promise } = startDownload(["a", "b"]);
+    await advance(POLL_ARCHIVE_MS);
+    await promise;
+
+    expect(stubs.downloadIncomplete).toHaveBeenCalledWith(18, 20);
+    expect(stubs.downloadCompleted).not.toHaveBeenCalled();
+    expect(stubs.delete).toHaveBeenCalledWith(`/delete/zip/${UUID}`);
+  });
+
+  it("calls a ZIP with every file completed", async () => {
+    stubs.get.mockResolvedValue({ status: "SUCCESS", files_included: 20, files_total: 20 });
+    const { promise } = startDownload(["a", "b"]);
+    await advance(POLL_ARCHIVE_MS);
+    await promise;
+
+    expect(stubs.downloadCompleted).toHaveBeenCalledOnce();
+    expect(stubs.downloadIncomplete).not.toHaveBeenCalled();
+  });
+
+  it("says that no file could be found, and saves no empty ZIP", async () => {
+    stubs.get.mockResolvedValue({ status: "FAILURE", files_not_found: true });
+    const { promise } = startDownload(["a", "b"]);
+    await advance(POLL_ARCHIVE_MS);
+    await promise;
+
+    expect(stubs.downloadNotFound).toHaveBeenCalledWith(2);
+    expect(stubs.downloadFailed).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe("for one photo with one file", () => {
+    const SINGLE = { job_id: null, url: null, file: { image_hash: "a", name: "IMG_1.jpg", video: false } };
+    const IMAGE = {
+      ok: true,
+      headers: new Headers({ "Content-Type": "image/jpeg" }),
+      blob: async () => new Blob(["x"]),
+    };
+
+    it("saves the file itself under its own name, without a ZIP job", async () => {
+      stubs.post.mockResolvedValue(SINGLE);
+      fetchMock.mockResolvedValue(IMAGE);
+      const names: string[] = [];
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+      await startDownload().promise;
+
+      expect(stubs.post.mock.lastCall?.[1]).toMatchObject({ image_hashes: ["a"], allow_single_file: true });
+      expect(fetchMock.mock.lastCall?.[0]).toBe("/media/photos/a?original=1");
+      expect(names).toEqual(["IMG_1.jpg"]);
+      expect(stubs.get).not.toHaveBeenCalled();
+      expect(stubs.delete).not.toHaveBeenCalled();
+      expect(stubs.downloadCompleted).toHaveBeenCalledOnce();
+    });
+
+    const JOB = { job_id: "job-1", url: UUID };
+    const REFUSED = { ...MISSING, status: 403 };
+    function expectStarts(...allowSingleFile: boolean[]) {
+      expect(stubs.post).toHaveBeenCalledTimes(allowSingleFile.length);
+      allowSingleFile.forEach((allowed, index) =>
+        expect(stubs.post.mock.calls[index]?.[1]).toMatchObject({ allow_single_file: allowed })
+      );
+    }
+
+    it("packs a file the proxy may not read, which the job can", async () => {
+      stubs.post.mockResolvedValueOnce(SINGLE).mockResolvedValueOnce(JOB);
+      stubs.get.mockResolvedValue({ status: "SUCCESS", files_included: 1, files_total: 1 });
+      fetchMock.mockResolvedValueOnce(REFUSED);
+      const { promise, outcome } = startDownload();
+      await advance(POLL_ARCHIVE_MS);
+      await promise;
+
+      expect(outcome.error).toBeUndefined();
+      expectStarts(true, false);
+      expect(stubs.downloadCompleted).toHaveBeenCalledOnce();
+      expect(stubs.downloadFailed).not.toHaveBeenCalled();
+    });
+
+    it("says that the file could not be found when the job does not find it either", async () => {
+      stubs.post.mockResolvedValueOnce(SINGLE).mockResolvedValueOnce(JOB);
+      stubs.get.mockResolvedValue({ status: "FAILURE", files_included: 0, files_total: 1, files_not_found: true });
+      fetchMock.mockResolvedValueOnce(MISSING);
+      const { promise, outcome } = startDownload();
+      await advance(POLL_ARCHIVE_MS);
+      await promise;
+
+      expect(outcome.error).toBeInstanceOf(Error);
+      expectStarts(true, false);
+      expect(stubs.downloadNotFound).toHaveBeenCalledWith(1);
+      expect(stubs.downloadCompleted).not.toHaveBeenCalled();
+      expect(stubs.downloadFailed).not.toHaveBeenCalled();
+    });
+
+    it("tries the archive once only, and not after a broken connection", async () => {
+      stubs.post.mockResolvedValue(SINGLE);
+      fetchMock.mockResolvedValue(REFUSED);
+      await startDownload().promise;
+      expectStarts(true, false);
+      expect(stubs.downloadFailed).toHaveBeenCalledOnce();
+
+      stubs.post.mockClear();
+      fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+      await startDownload().promise;
+      expectStarts(true);
+    });
+
+    it("does not start again when the download was cancelled", async () => {
+      stubs.post.mockResolvedValue(SINGLE);
+      fetchMock.mockImplementation(async () => {
+        cancelPhotoDownloads();
+        return REFUSED;
+      });
+      await startDownload().promise;
+
+      expectStarts(true);
+      expect(stubs.downloadFailed).not.toHaveBeenCalled();
+    });
   });
 
   it("cancelPhotoDownloads with nothing running does nothing", () => {

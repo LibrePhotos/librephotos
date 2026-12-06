@@ -18,6 +18,14 @@ class HealthCheckSerializer(serializers.Serializer[None]):
     )
 
 
+class HealthzSerializer(serializers.Serializer[None]):
+    status = serializers.ChoiceField(choices=("ok",))
+    closing = serializers.BooleanField(
+        required=False,
+        help_text="The desktop program was asked to quit and is about to stop.",
+    )
+
+
 class HealthChecksSerializer(serializers.Serializer[None]):
     postgresql = HealthCheckSerializer()
     queue = HealthCheckSerializer()
