@@ -178,7 +178,7 @@ async function main() {
   console.log(`verification: ${selected.length - failed.length} of ${selected.length} configurations as expected, ${problems.length} problem(s) in the expectations`);
   if (failed.length > 0 || problems.length > 0) {
     console.log(
-      "AGENTS.md: a change to stateful code is modelled under verification/<area>/ and its result recorded in verification/expectations.json. A fix flips its bug entry to \"ok\"; never weaken a model to change a result.",
+      "A change to stateful code is modelled under verification/<area>/ and its result recorded in verification/expectations.json. A fix flips its bug entry to \"ok\"; never weaken a model to change a result.",
     );
     return 1;
   }

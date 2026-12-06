@@ -20,7 +20,6 @@ REPO = BACKEND.parent.parent
 HAS_REPO = (REPO / "apps" / "frontend" / "package.json").is_file()
 
 BACKEND_DOCS = [
-    "AGENTS.md",
     "CONTRIBUTING.md",
     "scripts/setup_test_env.sh",
     *(
@@ -30,7 +29,6 @@ BACKEND_DOCS = [
 ]
 REPO_DOCS = [
     "AGENTS.md",
-    "apps/frontend/AGENTS.md",
     "README.md",
     "apps/frontend/README.md",
     "apps/docs/docs/development/glossary.md",

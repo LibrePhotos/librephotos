@@ -13,23 +13,23 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const USAGE = `Usage: node scripts/check-conventions.mjs [--base <rev>] [--head <rev>] [--only comments|docs|verification|locales] [--json]
 
 Checks the change between the merge base of <rev> (default origin/dev) and the
-working tree (or --head) against the AGENTS.md rules: no comments on added lines,
+working tree (or --head) against the repository rules: no comments on added lines,
 a docs change with every app or package source change, and a verification/ change
 with every change to stateful code (${STATEFUL_PATHS_FILE}), and no edit to a
 translated locale outside Weblate.`;
 
 const COMMENTS_HINT =
-  "AGENTS.md: new or changed code carries no comments. Say it with names, types and tests; put the why in the commit message, the PR or the docs.";
+  "New or changed code carries no comments. Say it with names, types and tests; put the why in the commit message, the PR or the docs.";
 
 const DOCS_HINT = [
-  "AGENTS.md: every change to an app or package is reflected in apps/docs/docs or apps/docs/blog in the same PR.",
+  "Every change to an app or package is reflected in apps/docs/docs or apps/docs/blog in the same PR.",
   "What users see goes in apps/docs/docs/user-guide/, deploy, settings and env vars in apps/docs/docs/installation/,",
   "internal changes in apps/docs/docs/development/. Tests, workflows, lockfiles, translations and",
   "version-only dependency bumps are exempt.",
 ].join("\n");
 
 const VERIFICATION_HINT = [
-  "AGENTS.md: every change to stateful code (listed in verification/stateful-paths.json) is formally verified with TLA+.",
+  "Every change to stateful code (listed in verification/stateful-paths.json) is formally verified with TLA+.",
   "Model the steps it changes under verification/<area>/, run node scripts/check-verification.mjs and record the",
   "result in verification/expectations.json in the same PR. Tests, workflows, lockfiles, translations and",
   "version-only dependency bumps are exempt. See apps/docs/docs/development/contribution/formal-verification.md.",
