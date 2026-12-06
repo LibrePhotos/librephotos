@@ -3,6 +3,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+from constance import config as site_config
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import (
@@ -36,8 +37,9 @@ from api.accounts.directories import (
 )
 from api.accounts.first_setup import INSTALLATION_KINDS, SETUP_STEPS, begin_setup
 from api.accounts.own_computer import (
-    chooses_first_password,
+    ask_before_first_account,
     may_go_without_password,
+    owns_without_password,
     refuse_second_account,
 )
 from api.accounts.permissions import may_create_account
@@ -62,6 +64,7 @@ from api.accounts.usernames import (
 )
 from api.albums.timeline_filter import validate_default_timeline_filter
 from api.drf.exceptions import JobAlreadyRunning
+from api.drf.params import JsonBooleanField
 from api.jobs.queue import enqueue_job
 from api.metadata.date_rule_checks import changed_rule_problem
 from api.models import LongRunningJob, Photo, User
@@ -72,6 +75,7 @@ from api.models.user import (
     public_sharing_settings,
 )
 from api.runtime.ml_models import missing_models_prerequisites
+from api.runtime.own_computer import Reason
 from api.search.embedding_jobs import batch_calculate_clip_embedding
 from api.serializers.fields import declare_fields, loaded, loaded_count, loaded_list
 from api.serializers.simple import PhotoSuperSimpleSerializer
@@ -313,8 +317,10 @@ def require_current_password(
         return None
     if instance.has_usable_password():
         check_current_password(instance, current, request)
-    elif not chooses_first_password(request, instance):
-        require_recent_sign_in(request)
+    else:
+        reason: Reason = "first_password" if validated_data.get("password") else "email"
+        if not owns_without_password(request, instance, reason):
+            require_recent_sign_in(request)
     signed_in = request.user
     return signed_in.password if isinstance(signed_in, User) else instance.password
 
@@ -828,11 +834,20 @@ def is_free_for_signup(username: str) -> bool:
 
 
 class SignupUserSerializer(serializers.ModelSerializer):
+    _asks_each_time = False
+
     open_key = serializers.CharField(
         write_only=True,
         required=False,
         max_length=200,
         help_text="From the address of the window the Windows or Mac program opened",
+    )
+    ask_each_time = JsonBooleanField(
+        write_only=True,
+        required=False,
+        help_text="Without a password: Windows or the Mac asks who it is now, and"
+        " each time LibrePhotos is opened. 409 not_confirmed, cannot_ask or"
+        " already_asking make no account",
     )
 
     class Meta:
@@ -864,6 +879,7 @@ class SignupUserSerializer(serializers.ModelSerializer):
             "last_name",
             "is_superuser",
             "open_key",
+            "ask_each_time",
         )
 
     def validate_username(self, value: str) -> str:
@@ -876,15 +892,18 @@ class SignupUserSerializer(serializers.ModelSerializer):
         if "username" not in attrs and not attrs["first_name"]:
             raise ValidationError({"first_name": "Enter a name."}, code="blank")
         key = attrs.pop("open_key", "")
-        if "password" not in attrs and not self._may_go_without_password(key):
+        asks = attrs.pop("ask_each_time", False)
+        if "password" in attrs:
+            return attrs
+        request = self.context.get("request")
+        if request is None or not may_go_without_password(request, key):
             raise ValidationError(
                 {"password": "Choose a password."}, code="password_needed"
             )
+        if asks:
+            ask_before_first_account(request, key)
+        self._asks_each_time = asks
         return attrs
-
-    def _may_go_without_password(self, key: str) -> bool:
-        request = self.context.get("request")
-        return request is not None and may_go_without_password(request, key)
 
     def create(self, validated_data: dict[str, Any]) -> User:
         # One INSERT, with the password already hashed. The row used to be
@@ -923,6 +942,7 @@ class SignupUserSerializer(serializers.ModelSerializer):
             user.save()
             if should_be_superuser:
                 begin_setup()
+                site_config.ASK_EACH_TIME = self._asks_each_time
         auto_create_user_directory(user)
         return user
 

@@ -536,6 +536,7 @@ urlpatterns = [
     path("api/own-computer/", own_computer.OwnComputerView.as_view()),
     path("api/own-computer/open/", own_computer.OpenWindowView.as_view()),
     path("api/own-computer/enter/", own_computer.EnterView.as_view()),
+    path("api/own-computer/asking/", own_computer.AskingView.as_view()),
     path("api/own-computer/devices/", own_computer.OtherDevicesView.as_view()),
     re_path(r"^api/dirtree/?$", user.RootPathTreeView.as_view()),
     path("api/dirtree/folders/", user.CreateFolderView.as_view()),
@@ -708,6 +709,10 @@ urlpatterns = [
     path("api/parallel-workers/", parallel_workers.ParallelWorkersView.as_view()),
     path("api/desktop-app/", desktop_app.DesktopAppView.as_view()),
     path("api/desktop-app/quit/", desktop_app.QuitDesktopAppView.as_view()),
+    path(
+        "api/desktop-app/start-with-computer/",
+        desktop_app.StartWithComputerView.as_view(),
+    ),
     path("api/updates/", updates.UpdateStatusView.as_view()),
     path("api/updates/skip/", updates.SkipReleaseView.as_view()),
     path("api/updates/snooze/", updates.SnoozeUpdateNoticeView.as_view()),
@@ -776,6 +781,10 @@ urlpatterns = [
     ),
     # A photo's non-destructive edit (apps/docs/docs/development/photo-editing.md)
     path("api/photos/<uuid:photo_id>/edit/", photo_edits.PhotoEditView.as_view()),
+    path(
+        "api/photos/<uuid:photo_id>/show-in-folder/",
+        desktop_app.ShowInFolderView.as_view(),
+    ),
     path(
         "api/photos/<uuid:photo_id>/edit/source/",
         photo_edits.PhotoEditSourceView.as_view(),
@@ -963,6 +972,11 @@ if getattr(settings, "SERVE_FRONTEND", False):
             r"^(?P<path>manifest\.json)$",
             static_serve,
             {"document_root": frontend_build_path},
+        ),
+        path(
+            "closed-page.js",
+            static_serve,
+            {"path": "closed-page.js", "document_root": frontend_build_path},
         ),
         re_path(
             r"^(?P<path>favicon\.ico)$",

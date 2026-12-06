@@ -73,7 +73,8 @@ class WindowsAutostartTest(SimpleTestCase):
         script = (BACKEND_ROOT / "installer" / "librephotos.iss").read_text(
             encoding="utf-8"
         )
-        self.assertIn(f'Subkey: "{autostart.RUN_KEY}"', script)
+        self.assertIn(f'#define RunKey "{autostart.RUN_KEY}"', script)
+        self.assertIn(f'#define ApprovedKey "{autostart.APPROVED_KEY}"', script)
         self.assertIn(f'ValueName: "{autostart.VALUE_NAME}"', script)
         self.assertIn("' run --no-browser'", script)
 

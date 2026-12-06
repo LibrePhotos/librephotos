@@ -9,12 +9,14 @@ from api.drf.params import JsonBooleanField
 
 ENTRIES = ("password", "window", "password_first")
 PAGES = ("photos", "password")
+WINDOW_ANSWERS = ("opened", "not_opened", "cancelled", "unavailable", "busy")
 DEVICE_STATES = ("this_computer", "home_network", "given", "server")
 
 
 class OwnComputerInfo(TypedDict):
     here: bool
     entry: str
+    asks: bool
 
 
 class OwnComputerSerializer(serializers.Serializer[OwnComputerInfo]):
@@ -28,6 +30,16 @@ class OwnComputerSerializer(serializers.Serializer[OwnComputerInfo]):
         " program opens, because the only account has no password; or only after a"
         " password was chosen. Always password for another device.",
     )
+    asks = serializers.BooleanField(
+        help_text="Windows or the Mac asks who it is before the window shows the"
+        " photos."
+    )
+
+
+class AskingRequest(serializers.Serializer[None]):
+    ask = JsonBooleanField(
+        help_text="Let Windows or the Mac ask who it is each time LibrePhotos opens."
+    )
 
 
 class OpenWindowRequest(serializers.Serializer[None]):
@@ -39,12 +51,16 @@ class OpenWindowRequest(serializers.Serializer[None]):
 
 
 class OpenedWindow(TypedDict):
-    opened: bool
+    answer: str
 
 
 class OpenedWindowSerializer(serializers.Serializer[OpenedWindow]):
-    opened = serializers.BooleanField(
-        help_text="False when the program found no browser to open."
+    answer = serializers.ChoiceField(
+        choices=WINDOW_ANSWERS,
+        help_text="not_opened: the program found no browser to open. cancelled: the"
+        " person did not confirm who they are. unavailable: the computer cannot"
+        " check that, for example because the account has no password in Windows."
+        " busy: it already asks.",
     )
 
 

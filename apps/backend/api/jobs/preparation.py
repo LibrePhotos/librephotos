@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal, TypedDict
 
+from constance import config as site_config
 from django.db.models import F
 from rest_framework.response import Response
 
+from api.directory_watcher.event_places import Place
 from api.directory_watcher.processing_jobs import MISSING_BIG_THUMBNAIL
 from api.directory_watcher.scan_jobs import recognition_steps, tag_steps
 from api.jobs.queue import enqueue_chain
 from api.jobs.start import start_jobs
-from api.models import LongRunningJob, Photo, User
+from api.models import LibraryLook, LongRunningJob, Photo, User
 from api.models.long_running_job import LongRunningJobQuerySet
 from api.photos.allowed_folders import FolderProblem
 from api.photos.folder_answer import problem_without_waiting
@@ -53,11 +56,19 @@ class ModelDownload(TypedDict):
     total_bytes: int
 
 
+class WatchPreparation(TypedDict):
+    on: bool
+    network: bool
+    limited: bool
+    looked_at: datetime | None
+
+
 class LibraryPreparation(TypedDict):
     scan: ScanPreparation
     folder_problem: FolderProblem | None
     recognition: RecognitionPreparation
     download: ModelDownload | None
+    watch: WatchPreparation
 
 
 def _first_open(jobs: LongRunningJobQuerySet) -> LongRunningJob | None:
@@ -141,6 +152,23 @@ def library_preparation(user: User) -> LibraryPreparation:
         "folder_problem": _folder_problem(user),
         "recognition": _recognition(user, downloading),
         "download": _download() if downloading else None,
+        "watch": _watch(user),
+    }
+
+
+def _watch(user: User) -> WatchPreparation:
+    on = bool(site_config.LIBRARY_WATCH and user.scan_directory)
+    look = (
+        LibraryLook.objects.owned_by(user).values("looked_at", "places").first()
+        if on
+        else None
+    )
+    places = look["places"] if look and isinstance(look["places"], dict) else {}
+    return {
+        "on": on,
+        "network": str(Place.NETWORK) in places.values(),
+        "limited": str(Place.LIMITED) in places.values(),
+        "looked_at": look["looked_at"] if look else None,
     }
 
 

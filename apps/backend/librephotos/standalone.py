@@ -46,6 +46,7 @@ from librephotos import (
     installation,
     instance_lock,
     open_key,
+    owner_check,
     release_layout,
     root_watch,
     startup_page,
@@ -373,10 +374,30 @@ def prepare_environment(
     return data
 
 
+def with_account(argv: list[str]) -> list[str]:
+    if argv != ["changepassword"]:
+        return argv
+    import django
+
+    django.setup()
+    from api.accounts.usernames import active_usernames
+
+    names = active_usernames()
+    if not names:
+        raise SystemExit("There is no account yet. Open LibrePhotos to make one.")
+    if len(names) > 1:
+        raise SystemExit(
+            "There are several accounts. Add the name of one, for example:"
+            f" manage changepassword {names[0]}\n\n" + "\n".join(names)
+        )
+    return [*argv, *names]
+
+
 def run_manage(argv: list[str]) -> None:
     """Run a manage.py command in this process."""
     from django.core.management import execute_from_command_line
 
+    argv = with_account(argv)
     worker = named_executable("worker") if argv[:1] == ["run_workers"] else None
     if worker is None:
         execute_from_command_line(["manage.py", *argv])
@@ -739,6 +760,10 @@ class Startup:
             # pystray missing, no desktop session: LibrePhotos runs anyway.
             print(f"No notification area icon: {error!r}", flush=True)
 
+    def refresh_tray(self) -> None:
+        if self.tray is not None:
+            self.tray.refresh()
+
     def _menu_bar(self) -> MenuBar | None:
         if self.main_thread is None:
             return None
@@ -854,6 +879,7 @@ class Startup:
             self.tray.set_status(text)
 
     def show_closing(self) -> None:
+        installation.mark_closing()
         tray = self.tray
         if tray is not None:
             tray.close_down(STATUS_RESTARTING if self.handed_over else STATUS_CLOSING)
@@ -1307,6 +1333,7 @@ def offer_own_computer(url: str, startup: Startup) -> None:
             open_password_window=lambda token: webbrowser.open(
                 f"{own_url}#{PASSWORD_FRAGMENT}={token}"
             ),
+            confirm_owner=owner_check.OwnerCheck(lambda: startup.closing).confirm,
             home_address=lambda: home_network.address_for_others(url),
         )
     )
@@ -1829,9 +1856,13 @@ def autostart(launch: Launch | None) -> Autostart | None:
 
 
 def offer_desktop_app(startup: Startup) -> None:
-    from api.runtime import desktop_app
-    from librephotos import ways_to_open
+    from django.utils import timezone
 
+    from api.runtime import desktop_app
+    from librephotos import file_manager, ways_to_open
+    from librephotos.autostart import ShownAutostart
+
+    starts = autostart(startup.launch)
     desktop_app.register(
         desktop_app.DesktopApp(
             platform="macos" if sys.platform == "darwin" else "windows",
@@ -1839,6 +1870,11 @@ def offer_desktop_app(startup: Startup) -> None:
             is_closing=lambda: startup.closing,
             opens_with=lambda: ways_to_open.best(
                 program_folder() if standalone_executable() is not None else None
+            ),
+            started_at=timezone.now(),
+            autostart=starts and ShownAutostart(starts, startup.refresh_tray),
+            show_files=lambda paths: file_manager.show_files(
+                paths, startup.main_thread
             ),
         )
     )

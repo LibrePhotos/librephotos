@@ -82,14 +82,14 @@ describe("the session boundary across tabs", () => {
   });
 
   it.each([
-    ["a logout", () => beginLogout()],
-    ["a session that ran out", (refresh: string) => void expireSession(async () => {}, refresh)],
-  ])("tells the other tabs about %s as signed out", async (_name, boundary) => {
+    ["a logout", true, () => beginLogout()],
+    ["a session that ran out", false, (refresh: string) => void expireSession(async () => {}, refresh)],
+  ])("tells the other tabs about %s as signed out", async (_name, loggedOut, boundary) => {
     const refresh = signedInAs(ALICE);
     const tab = otherTab();
     boundary(refresh);
     await tab.next();
-    expect(tab.heard).toEqual([{ user: null }]);
+    expect(tab.heard).toEqual([{ user: null, loggedOut }]);
   });
 
   it("ends this tab's session and loads the page again when another tab signs in as someone else", async () => {
@@ -112,29 +112,42 @@ describe("the session boundary across tabs", () => {
     expect(stubs.reloads.count).toBe(1);
   });
 
-  it("keeps no key to come in again once another tab signed out", () => {
+  it("keeps no key to come in again once another tab logged out", () => {
     thisTabShows(ALICE);
     writeOpenKey("unused");
 
-    sessionChangedElsewhere(BOB);
+    sessionChangedElsewhere({ user: BOB });
     expect(readOpenKey()).toBe("unused");
 
-    sessionChangedElsewhere(null);
+    sessionChangedElsewhere({ user: null, loggedOut: true });
+    expect(readOpenKey()).toBeNull();
+  });
+
+  it("keeps the key of a window LibrePhotos just opened when the old sign-in of another tab runs out", () => {
+    thisTabShows(ALICE);
+    writeOpenKey("new window");
+
+    sessionChangedElsewhere({ user: null, loggedOut: false });
+    expect(stubs.reloads.count).toBe(1);
+    expect(readOpenKey()).toBe("new window");
+
+    sessionChangedElsewhere({ user: null, loggedOut: true });
+    expect(stubs.reloads.count).toBe(1);
     expect(readOpenKey()).toBeNull();
   });
 
   it("keeps this tab as it is when the same user signs in again in another tab", () => {
     const { crossed } = thisTabShows(ALICE);
 
-    sessionChangedElsewhere(ALICE);
+    sessionChangedElsewhere({ user: ALICE });
     expect(crossed).not.toHaveBeenCalled();
     expect(stubs.reloads.count).toBe(0);
 
-    sessionChangedElsewhere(BOB);
+    sessionChangedElsewhere({ user: BOB });
     expect(crossed).toHaveBeenCalledTimes(1);
     expect(stubs.reloads.count).toBe(1);
 
-    sessionChangedElsewhere(BOB);
+    sessionChangedElsewhere({ user: BOB });
     expect(crossed).toHaveBeenCalledTimes(1);
   });
   it("does not answer its own message", async () => {

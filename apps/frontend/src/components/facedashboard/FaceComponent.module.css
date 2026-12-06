@@ -21,27 +21,70 @@
   }
 }
 
-/* The face and its buttons: the buttons sit on the face's corners, not the cell's */
 .face {
   position: relative;
+
+  &::before,
+  &::after {
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+  }
+
+  &::before {
+    top: 0;
+    height: 32px;
+    border-radius: 12px 12px 0 0;
+    background: linear-gradient(var(--app-scrim-black-40), transparent);
+  }
+
+  &::after {
+    bottom: 0;
+    height: 36px;
+    border-radius: 0 0 12px 12px;
+    background: linear-gradient(transparent, var(--app-scrim-black-40));
+  }
+
+  @media (hover: hover) {
+    .box:hover &::before,
+    .box:hover &::after {
+      opacity: 1;
+    }
+  }
+
+  .box:has(:focus-visible) &::before,
+  .box:has(:focus-visible) &::after,
+  .box[data-menu-open] &::before,
+  .box[data-menu-open] &::after {
+    opacity: 1;
+  }
 }
 
 .faceButton {
   display: block;
   border-radius: 12px;
-  transition: filter 120ms ease;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition:
+    outline-color 120ms ease,
+    opacity 120ms ease;
 
-  &:hover {
-    filter: brightness(0.92);
+  @media (hover: hover) {
+    .box:hover & {
+      outline-color: light-dark(var(--mantine-primary-color-filled), var(--mantine-primary-color-4));
+    }
   }
 
-  /* An unsure suggestion (FaceComponent's UNSURE_PROBABILITY) is faded until it is pointed at,
-   * focused or selected; the toolbar's ⋯ menu explains it */
+  .box[data-menu-open] & {
+    outline-color: light-dark(var(--mantine-primary-color-filled), var(--mantine-primary-color-4));
+  }
+
   .box[data-unsure] & {
     opacity: 0.5;
-    transition:
-      filter 120ms ease,
-      opacity 120ms ease;
   }
 
   .box[data-unsure]:hover &,
@@ -50,76 +93,79 @@
     opacity: 1;
   }
 
-  /*
-   * A primary ring between two body-coloured ones, lighter in dark mode: a plain primary outline
-   * vanished into the selected cell's blue there (#2228). The transparent outline is what
-   * forced-colors mode draws instead of the shadows.
-   */
   &:focus-visible {
-    outline: 2px solid transparent;
-    outline-offset: 2px;
-    box-shadow:
-      0 0 0 2px var(--mantine-color-body),
-      0 0 0 5px light-dark(var(--mantine-primary-color-filled), var(--mantine-primary-color-4)),
-      0 0 0 7px var(--mantine-color-body);
+    outline: 3px solid light-dark(var(--mantine-primary-color-filled), var(--mantine-primary-color-4));
+    outline-offset: 1px;
   }
 }
 
-/*
- * A face without a crop (#2636): a person icon on a plain square, like a thing album without a
- * cover (#2234), one step darker so it stands out from the page's gray-0 background.
- */
 .noThumbnail {
   border-radius: 12px;
   background-color: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
   color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-2));
 }
 
-/*
- * Shown on hover and while anything in the face has keyboard focus, so tabbing reaches them;
- * always shown where there is no hover (touch screens).
- */
-.actions {
-  opacity: 0;
-  transition: opacity 120ms ease;
+.action {
+  z-index: 2;
+  border: 0;
+  background-color: var(--app-scrim-black-60);
+  color: var(--mantine-color-white);
+  visibility: hidden;
+  transition: background-color 120ms ease;
 
-  .box:hover &,
-  .box:focus-within &,
-  &[data-menu-opened] {
-    opacity: 1;
+  &:hover {
+    background-color: var(--app-scrim-black-90);
+    color: var(--mantine-color-white);
   }
 
-  @media (hover: none) {
-    opacity: 1;
+  @media (hover: hover) {
+    .box:hover & {
+      visibility: visible;
+    }
   }
+
+  .box:has(:focus-visible) &,
+  .box[data-menu-open] & {
+    visibility: visible;
+  }
+}
+
+.confirm {
+  background-color: light-dark(var(--mantine-color-green-7), var(--mantine-color-green-6));
+  box-shadow: 0 1px 3px var(--app-scrim-black-40);
+
+  &:hover {
+    background-color: light-dark(var(--mantine-color-green-8), var(--mantine-color-green-7));
+  }
+}
+
+.reject:hover {
+  background-color: var(--mantine-color-red-7);
 }
 
 .menuButton {
   position: absolute;
   top: 6px;
   left: 6px;
+}
 
-  /* Always shown on a touch screen: a small glyph on a scrim, so a grid of faces is not a grid of
-   * buttons (a long press opens the menu too). Two classes: Mantine sizes the button with one. */
-  @media (hover: none) {
-    .actions & {
-      top: 4px;
-      left: 4px;
-      width: 24px;
-      min-width: 24px;
-      height: 24px;
-      min-height: 24px;
-      border: 0;
-      background-color: var(--app-scrim-black-40);
-      color: var(--mantine-color-white);
-    }
+.showButton {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+
+  .box[data-selected="true"] & {
+    visibility: visible;
   }
 }
 
-.confirmButton {
+.answers {
   position: absolute;
+  z-index: 2;
   right: 6px;
   bottom: 6px;
+  display: flex;
+  gap: 6px;
 }
 
 .nameButton {
@@ -128,19 +174,66 @@
   bottom: 6px;
 }
 
-/* "▶ 0:42" on a face from a later frame of a video (#2762): where the video opens. */
+.tick {
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--mantine-color-white);
+  background-color: var(--mantine-primary-color-filled);
+  color: var(--mantine-color-white);
+  pointer-events: none;
+}
+
 .videoTime {
   position: absolute;
+  z-index: 2;
   left: 6px;
   bottom: 6px;
   display: flex;
   align-items: center;
   gap: 2px;
+  height: 18px;
   padding: 0 4px;
   border-radius: var(--mantine-radius-sm);
   background: var(--app-scrim-black-65);
   color: var(--mantine-color-white);
   font-size: 11px;
-  line-height: 16px;
+  line-height: 18px;
   pointer-events: none;
+}
+
+@media (hover: hover) {
+  .box:hover .videoTime[data-compact] .videoTimeText {
+    display: none;
+  }
+}
+
+.box:has(:focus-visible) .videoTime[data-compact] .videoTimeText,
+.box[data-menu-open] .videoTime[data-compact] .videoTimeText {
+  display: none;
+}
+
+@media (hover: none) {
+  .box[data-naming] .videoTime[data-compact] .videoTimeText {
+    display: none;
+  }
+
+  .menuButton,
+  .answers {
+    display: none;
+  }
+
+  .nameButton {
+    visibility: visible;
+  }
+
+  .box:not([data-selected="true"]) .showButton {
+    display: none;
+  }
 }

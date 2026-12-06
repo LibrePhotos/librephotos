@@ -124,14 +124,15 @@ describe("the program on the own computer", () => {
   const root = "https://demo.example.com/api/own-computer/";
 
   it("reads how to get in", async () => {
-    const { client, requests } = fakeServer({ here: true, entry: "window" });
-    await expect(endpoints.fetchOwnComputer(client)).resolves.toEqual({ here: true, entry: "window" });
+    const answer = { here: true, entry: "window", asks: true };
+    const { client, requests } = fakeServer(answer);
+    await expect(endpoints.fetchOwnComputer(client)).resolves.toEqual(answer);
     expect(defined(requests[0]).url).toBe(root);
   });
 
   it("asks the program for a window, which answers without a key", async () => {
-    const { client, requests } = fakeServer({ opened: true });
-    await expect(endpoints.openOwnWindow(client, "password")).resolves.toEqual({ opened: true });
+    const { client, requests } = fakeServer({ answer: "opened" });
+    await expect(endpoints.openOwnWindow(client, "password")).resolves.toEqual({ answer: "opened" });
     expect(defined(requests[0])).toEqual({ url: `${root}open/`, method: "POST", body: { page: "password" } });
   });
 
@@ -140,6 +141,12 @@ describe("the program on the own computer", () => {
     const { client, requests } = fakeServer(tokens);
     await expect(endpoints.enterOwnComputer(client, "1.2.3")).resolves.toEqual(tokens);
     expect(defined(requests[0])).toEqual({ url: `${root}enter/`, method: "POST", body: { key: "1.2.3" } });
+  });
+
+  it("lets the computer ask each time", async () => {
+    const { client, requests } = fakeServer("");
+    await endpoints.saveAskEachTime(client, true);
+    expect(defined(requests[0])).toEqual({ url: `${root}asking/`, method: "POST", body: { ask: true } });
   });
 
   it("reads and changes whether other devices can connect", async () => {

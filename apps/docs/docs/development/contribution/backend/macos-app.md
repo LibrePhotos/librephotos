@@ -176,7 +176,8 @@ framework, works with an ad hoc signature, and `launchctl` can prove it in CI.
   checks the root was started by launchd, the data folder is `~/Library/Application Support/LibrePhotos`,
   every migration ran, creates the admin, checks every always-on service through the API and on its port,
   computes a perceptual hash, scans the three sample photos in `deploy/e2e/photos`, waits for their
-  thumbnails, lists them through the API, and verifies the signature again after running;
+  thumbnails, lists them through the API, shows one of them in Finder <Since version="1.8.0" /> (the runner's
+  screenshot `show-in-finder` is in the artifact), and verifies the signature again after running;
 - **update**: offers 98.0.1 with `UPDATE_RELEASE_SOURCE`, downloads it through `POST /api/updates/install/`,
   checks the prepared app's signature, restarts through `POST /api/updates/restart/`, and checks 98.0.1
   runs from the same path, `LibrePhotos Server.app-old` holds 98.0.0, both pass `codesign --verify --deep
@@ -191,7 +192,8 @@ framework, works with an ad hoc signature, and `launchctl` can prove it in CI.
 - **failure** <Since version="1.8.0" />: a start that fails shows the failure on its page, ends once the page was read, and
   does not block the next start;
 - **quit**: SIGTERM ends every process and uvicorn shuts down cleanly; <Since version="1.8.0" /> so does **Quit
-  LibrePhotos** of the web app, which must know that the app is in the Applications folder; the quit Apple Event (where the
+  LibrePhotos** of the web app, which must know that the app is in the Applications folder and can turn the login item
+  on and off; the quit Apple Event (where the
   runner lets `osascript` send it); `kill -9` of the root ends its children;
 - **uninstall**: `uninstall.sh` quits the app and removes it, its rollback and the login item, and keeps the
   library;

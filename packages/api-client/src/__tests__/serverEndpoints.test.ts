@@ -413,7 +413,13 @@ describe("fetchBackendReadiness", () => {
 });
 
 describe("the desktop program", () => {
-  const onWindows = { available: true, platform: "windows", opens_with: "desktop_icon" };
+  const onWindows = {
+    available: true,
+    platform: "windows",
+    opens_with: "desktop_icon",
+    starts_with_computer: false,
+    ask_to_start_with_computer: true,
+  };
 
   it("asks whether this is the desktop program on this computer", async () => {
     const { client, requests } = fakeServer(onWindows);
@@ -422,7 +428,13 @@ describe("the desktop program", () => {
   });
 
   it("reads an installation that is not the desktop program", async () => {
-    const nothing = { available: false, platform: null, opens_with: null };
+    const nothing = {
+      available: false,
+      platform: null,
+      opens_with: null,
+      starts_with_computer: null,
+      ask_to_start_with_computer: false,
+    };
     expect(await endpoints.fetchDesktopApp(fakeServer(nothing).client)).toEqual(nothing);
   });
 
@@ -433,6 +445,26 @@ describe("the desktop program", () => {
     expect(request.url).toBe(`${API}/desktop-app/quit/`);
     expect(request.method).toBe("POST");
     expect(request.body).toEqual({ force });
+  });
+
+  it.each([true, false, null])("answers whether it starts with the computer (%s)", async on => {
+    const { client, requests } = fakeServer(onWindows);
+    expect(await endpoints.startWithComputer(client, on)).toEqual(onWindows);
+    const request = defined(requests[0]);
+    expect(request.url).toBe(`${API}/desktop-app/start-with-computer/`);
+    expect(request.method).toBe("POST");
+    expect(request.body).toEqual({ on });
+  });
+
+  it.each([
+    [true, 200],
+    [false, 202],
+  ])("shows a photo in its folder (shown: %s)", async (shown, status) => {
+    const { client, requests } = fakeServer({ shown }, status);
+    expect(await endpoints.showInFolder(client, "a1")).toEqual({ shown });
+    const request = defined(requests[0]);
+    expect(request.url).toBe(`${API}/photos/a1/show-in-folder/`);
+    expect(request.method).toBe("POST");
   });
 });
 

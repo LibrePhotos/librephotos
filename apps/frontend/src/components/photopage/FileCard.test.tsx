@@ -34,6 +34,9 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
 vi.mock("../allmetadata/AllMetadataButton", () => ({
   AllMetadataButton: ({ variant }: { variant: string }) => <button type="button">all metadata {variant}</button>,
 }));
+vi.mock("../desktopapp/ShowInFolder", () => ({
+  ShowInFolderLink: ({ photoId }: { photoId: string }) => <span data-show-in-folder={photoId} />,
+}));
 vi.mock("../lightbox/CategoryBadge", () => ({ CategoryBadge: () => <span>category</span> }));
 vi.mock("../lightbox/StackSection", () => ({
   StackSection: (props: React.ComponentProps<typeof StackSection>) => {

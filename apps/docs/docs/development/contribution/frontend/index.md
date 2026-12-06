@@ -142,6 +142,14 @@ yarn screens:unit                      # the helpers, without a running LibrePho
 - The e2e stack has the eight sample photos and no machine learning, so it has no faces, places or
   events: take `timeline`, `lightbox`, `timeline-filter` and `category-badge` there. The committed
   landing page shots come from a bigger sample library.
+- <Since version="1.8.0" /> Every shot gets the same Storage card: `openShot` in `screens.spec.ts` answers
+  `/api/storagestats/` with `STORAGE` (120 GB of 500 GB used), so no shot shows the disk of the machine
+  that took it. Shots taken before 1.8.0 can still show the real disk; take them again to change that.
+- <Since version="1.8.0" /> `search-results` and `account-menu` need the Windows or Mac program, not the e2e
+  stack: `account-menu` waits for **Quit LibrePhotos**, which only the programs show, and `search-results`
+  needs search by what is in a photo, which needs the models. Run the program, or
+  `python librephotos_standalone.py run` in `apps/backend`, with a library of free sample photos and a user
+  with a password, and point `E2E_BASE_URL`, `E2E_USERNAME` and `E2E_PASSWORD` at it.
 
 Commit only shots made inside the Playwright Linux container (`mcr.microsoft.com/playwright`, the
 version of `@playwright/test` in `e2e/package.json`): fonts and rendering differ between operating

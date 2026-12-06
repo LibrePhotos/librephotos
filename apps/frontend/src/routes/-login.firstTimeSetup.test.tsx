@@ -15,6 +15,7 @@ type User = {
   last_name: string;
   scan_directory: string;
   has_password?: boolean;
+  is_superuser?: boolean;
 };
 
 const stubs = vi.hoisted(() => ({
@@ -35,6 +36,7 @@ const stubs = vi.hoisted(() => ({
   askUserAgain: vi.fn<() => Promise<{ data: User | undefined; isSuccess: boolean }>>(),
   isFirstTimeSetup: true,
   installation: "server" as Installation,
+  opensWith: null as string | null,
   pendingStep: null as SetupStep | null,
   chooseFolder: undefined as ((folder: string) => void) | undefined,
   shownFolder: undefined as string | undefined,
@@ -62,6 +64,12 @@ vi.mock("../api_client/auth", () => ({
   useEnterOwnComputerMutation: () => ({ mutate: stubs.enter, isPending: false }),
   useLoginMutation: () => ({ mutate: stubs.login, isPending: false }),
   useSignUpMutation: () => ({ mutate: stubs.signup, isPending: false }),
+}));
+vi.mock("../api_client/server", async importOriginal => ({
+  ...(await importOriginal<typeof import("../api_client/server")>()),
+  useDesktopAppQuery: ({ enabled }: { enabled: boolean }) => ({
+    data: enabled ? { opens_with: stubs.opensWith } : undefined,
+  }),
 }));
 vi.mock("../api_client/jobs", () => ({
   useScanPhotosMutation: () => ({ mutate: stubs.startScan, isPending: false }),
@@ -131,6 +139,7 @@ beforeEach(() => {
   stubs.navigate.mockResolvedValue();
   stubs.isFirstTimeSetup = true;
   stubs.installation = "server";
+  stubs.opensWith = null;
   stubs.pendingStep = null;
   stubs.currentUser = undefined;
   stubs.userFailed = false;
@@ -334,7 +343,7 @@ describe("without a password", () => {
     });
     await reachName();
     shows("LibrePhotos opens your photos on this computer without a password.");
-    shows("Anyone who uses your account on this computer can see your photos. A password does not change that.");
+    shows("Anyone who uses your account on this computer can see your photos.");
     shows("Give other people their own account in Windows.");
     expect([...container.querySelectorAll("input")].map(input => input.name)).toEqual(["name"]);
     await answerName({ name: "Heinz Müller" });
@@ -350,16 +359,53 @@ describe("without a password", () => {
     showsNot("You also need your password.");
   });
 
-  it("one can still be chosen", async () => {
+  async function answerAsking() {
     await reachName();
-    await press("I want a password");
-    await answerName();
+    await press("Let Windows ask who I am each time");
+    shows("LibrePhotos opens your photos once your computer knows that it is you.");
+    shows("Windows asks for your PIN or password when LibrePhotos was closed for 15 minutes");
+    await answerName({ name: "Heinz Müller" });
+  }
+
+  async function refuseWith(code: string) {
+    const { ApiError } = await import("../api_client/api");
+    stubs.signup.mockImplementation((_variables, options) =>
+      options.onError?.(new ApiError("refused", 409, null, "/user/", { errors: [{ code }] }))
+    );
+  }
+
+  it("Windows can ask who it is each time", async () => {
+    await answerAsking();
 
     expect(stubs.signup).toHaveBeenCalledWith(
+      { first_name: "Heinz", last_name: "Müller", open_key: "a.good.key", ask_each_time: true },
+      expect.anything()
+    );
+    expect(stubs.enter).toHaveBeenCalledWith("a.good.key", expect.anything());
+    shows("Where are your photos?");
+  });
+
+  it("a question nobody confirmed can be asked again or left out", async () => {
+    await refuseWith("not_confirmed");
+    await answerAsking();
+
+    expect(stubs.enter).not.toHaveBeenCalled();
+    shows("What is your name?");
+    await press("Do not ask me");
+    shows("Anyone who uses your account on this computer can see your photos.");
+  });
+
+  it("a computer that cannot ask offers a password", async () => {
+    await refuseWith("cannot_ask");
+    await answerAsking();
+    shows("This computer cannot ask who you are");
+    stubs.signup.mockImplementation((_variables, options) => options.onSuccess?.({ username: "heinz" }));
+    await answerName();
+
+    expect(stubs.signup).toHaveBeenLastCalledWith(
       { first_name: "Heinz", last_name: "Müller", password: "strandhund" },
       expect.anything()
     );
-    expect(stubs.enter).not.toHaveBeenCalled();
   });
 
   it("is not for the phone and the family", async () => {
@@ -380,6 +426,7 @@ describe("without a password", () => {
     await act(async () => defined(root).unmount());
     writeOpenKey("a.good.key");
     stubs.installation = "server";
+    stubs.opensWith = null;
     await reachName();
 
     expect(container.querySelector('input[name="password"]')).not.toBeNull();
@@ -500,6 +547,18 @@ describe("the end", () => {
   ] as const)("knows how %s is opened", async (installation, text) => {
     await reachEnd("Find my photos", installation);
     shows(text);
+  });
+
+  it("names the icon on the desktop when there is one", async () => {
+    stubs.opensWith = "desktop_icon";
+    stubs.signup.mockImplementation((_variables, options) => {
+      stubs.currentUser = { ...HEINZ, is_superuser: true };
+      options.onSuccess?.({ username: "heinz" });
+    });
+    await reachEnd("Find my photos", "windows_installed");
+
+    shows("Double-click the LibrePhotos icon on your desktop. That also works when LibrePhotos is already open.");
+    showsNot("Open the Start menu");
   });
 
   it("has a hint about the phone for the one who wants it", async () => {

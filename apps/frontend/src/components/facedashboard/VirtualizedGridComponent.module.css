@@ -11,3 +11,7 @@
 .grid {
   overflow-x: hidden;
 }
+
+.frame {
+  position: relative;
+}

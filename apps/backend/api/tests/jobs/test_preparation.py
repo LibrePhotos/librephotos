@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 
 from api.jobs import store
 from api.jobs.preparation import start_recognition
-from api.models import LongRunningJob, QueuedTask, User
+from api.models import LibraryLook, LongRunningJob, QueuedTask, User
 from api.runtime.ml_models import (
     ML_MODELS,
     SEARCH_MODEL_MISSING,
@@ -66,9 +66,69 @@ class PreparationTest(TestCase):
                 "folder_problem": None,
                 "recognition": {"state": "ready", "current": 0, "target": 0},
                 "download": None,
+                "watch": {
+                    "on": False,
+                    "network": False,
+                    "limited": False,
+                    "looked_at": None,
+                },
             },
             self.status(),
         )
+
+    @override_config(LIBRARY_WATCH=True)
+    def test_it_says_whether_new_photos_appear_by_themselves(self):
+        self.assertEqual(
+            {"on": True, "network": False, "limited": False, "looked_at": None},
+            self.status()["watch"],
+        )
+
+        looked_at = timezone.now()
+        LibraryLook.objects.create(
+            owner=self.user,
+            looked_at=looked_at,
+            places={self.library.name: "local", "/mnt/nas": "network"},
+        )
+        watch = self.status()["watch"]
+
+        self.assertTrue(watch["network"])
+        self.assertFalse(watch["limited"])
+        self.assertEqual(
+            looked_at.isoformat(), watch["looked_at"].replace("Z", "+00:00")
+        )
+
+        with override_config(LIBRARY_WATCH=False):
+            self.assertFalse(self.status()["watch"]["on"])
+
+    @override_config(LIBRARY_WATCH=True)
+    def test_it_says_when_too_few_folders_can_be_watched(self):
+        LibraryLook.objects.create(
+            owner=self.user, places={self.library.name: "limited"}
+        )
+
+        watch = self.status()["watch"]
+
+        self.assertTrue(watch["limited"])
+        self.assertFalse(watch["network"])
+
+    @override_config(LIBRARY_WATCH=True)
+    def test_the_watch_of_another_user_says_nothing_about_mine(self):
+        other = create_test_user()
+        LibraryLook.objects.create(
+            owner=other, looked_at=timezone.now(), places={"/mnt/nas": "network"}
+        )
+
+        self.assertEqual(
+            {"on": True, "network": False, "limited": False, "looked_at": None},
+            self.status()["watch"],
+        )
+
+    @override_config(LIBRARY_WATCH=True)
+    def test_without_a_scan_directory_nothing_appears_by_itself(self):
+        self.user.scan_directory = ""
+        self.user.save()
+
+        self.assertFalse(self.status()["watch"]["on"])
 
     def test_a_scan_is_queued_then_runs_then_ends(self):
         job = create_test_job(self.user)
@@ -210,6 +270,7 @@ class PreparationTest(TestCase):
                 self.status()
             return len(captured)
 
+        self.status()
         create_test_photo(owner=self.user)
         few = queries()
         for minutes in range(20):

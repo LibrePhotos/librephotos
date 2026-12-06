@@ -6,6 +6,7 @@ from allauth.socialaccount.models import SocialAccount
 from constance import config as site_config
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from api.accounts import own_computer as own_rules
@@ -66,6 +67,8 @@ class OwnComputerTestCase(TestCase):
         self.keys = OpenKeys(b"s" * 32)
         self.devices = FakeDevices()
         self.windows: list[str] = []
+        self.confirmation = "confirmed"
+        self.asked: list[str] = []
         self.client = APIClient(HTTP_HOST=HERE)
         self.start()
         self.addCleanup(own_computer.register, None)
@@ -77,11 +80,16 @@ class OwnComputerTestCase(TestCase):
                 other_devices=None if given else self.devices,
                 open_window=lambda: self.windows.append("photos") is None,
                 open_password_window=lambda token: self.windows.append(token) is None,
+                confirm_owner=self.confirm_owner,
                 home_address=lambda: "http://192.168.1.20:8000",
             )
         )
 
-    def sign_up(self, **more: str):
+    def confirm_owner(self, reason: str) -> str:
+        self.asked.append(reason)
+        return self.confirmation
+
+    def sign_up(self, **more: str | bool):
         return self.client.post(
             "/api/user/",
             {"first_name": "Heinz", "last_name": "Müller", **more},
@@ -112,12 +120,16 @@ class QuitTest(OwnComputerTestCase):
     def setUp(self):
         super().setUp()
         self.quit = MagicMock()
+        self.autostart = MagicMock(is_on=MagicMock(return_value=False))
         desktop_app.register(
             desktop_app.DesktopApp(
                 platform="windows",
                 quit=self.quit,
                 is_closing=lambda: False,
                 opens_with=lambda: "start_menu",
+                started_at=timezone.now(),
+                show_files=MagicMock(),
+                autostart=self.autostart,
             )
         )
         self.addCleanup(desktop_app.register, None)
@@ -130,12 +142,26 @@ class QuitTest(OwnComputerTestCase):
         self.assertEqual(202, mine.post("/api/desktop-app/quit/").status_code)
         self.quit.assert_called_once_with()
 
+    def test_the_person_without_a_password_says_if_it_starts_with_the_computer(self):
+        self.make_owner()
+        mine = self.signed_in(self.enter())
+
+        answer = mine.post(
+            "/api/desktop-app/start-with-computer/", {"on": True}, format="json"
+        )
+
+        self.assertEqual(200, answer.status_code)
+        self.autostart.set.assert_called_once_with(True)
+
     def test_nobody_else_on_the_computer_can(self):
         self.make_owner()
 
         self.assertEqual(401, self.client.get("/api/desktop-app/").status_code)
-        self.assertEqual(401, self.client.post("/api/desktop-app/quit/").status_code)
+        for action in ("quit", "start-with-computer"):
+            answer = self.client.post(f"/api/desktop-app/{action}/")
+            self.assertEqual(401, answer.status_code)
         self.quit.assert_not_called()
+        self.autostart.set.assert_not_called()
 
 
 class FirstAccountTest(OwnComputerTestCase):
@@ -243,7 +269,8 @@ class EnterTest(OwnComputerTestCase):
 
         self.assertNoEntry()
         self.assertEqual(
-            {"here": False, "entry": "password"}, self.client.get(OWN).json()
+            {"here": False, "entry": "password", "asks": False},
+            self.client.get(OWN).json(),
         )
 
     def test_not_on_a_demo_site(self):
@@ -252,7 +279,8 @@ class EnterTest(OwnComputerTestCase):
         with override_settings(DEMO_SITE=True):
             self.assertEqual(403, self.enter().status_code)
             self.assertEqual(
-                {"here": False, "entry": "password"}, self.client.get(OWN).json()
+                {"here": False, "entry": "password", "asks": False},
+                self.client.get(OWN).json(),
             )
 
     def test_not_into_an_account_with_a_password(self):
@@ -317,12 +345,16 @@ class WindowTest(OwnComputerTestCase):
 
     def test_the_program_opens_it_and_the_answer_holds_no_key(self):
         self.make_owner()
-        self.assertEqual({"here": True, "entry": "window"}, self.client.get(OWN).json())
+        self.assertEqual(
+            {"here": True, "entry": "window", "asks": False},
+            self.client.get(OWN).json(),
+        )
 
         answer = self.ask("photos")
 
-        self.assertEqual({"opened": True}, answer.json())
+        self.assertEqual({"answer": "opened"}, answer.json())
         self.assertEqual(["photos"], self.windows)
+        self.assertEqual([], self.asked)
 
     def test_nobody_else_can_ask(self):
         self.make_owner()
@@ -332,18 +364,28 @@ class WindowTest(OwnComputerTestCase):
                     self.ask("password", **headers), 403, "not_this_computer"
                 )
                 self.assertEqual(
-                    {"here": False, "entry": "password"},
+                    {"here": False, "entry": "password", "asks": False},
                     self.client.get(OWN, **headers).json(),
                 )
         own_computer.register(None)
         self.assertRefused(self.ask("password"), 409, "not_supported")
         self.assertEqual([], self.windows)
+        self.assertEqual([], self.asked)
 
     def test_it_is_limited(self):
         self.make_owner()
-        statuses = [self.ask("photos").status_code for _ in range(11)]
+        statuses = [self.ask("photos").status_code for _ in range(6)]
 
-        self.assertEqual([200] * 10 + [429], statuses)
+        self.assertEqual([200] * 5 + [429], statuses)
+
+    def test_no_password_window_without_a_confirmation(self):
+        create_test_user(is_admin=True, password=PASSWORD)
+        for answer in ("cancelled", "unavailable", "busy"):
+            with self.subTest(answer):
+                self.confirmation = answer
+                self.assertEqual({"answer": answer}, self.ask("password").json())
+        self.assertEqual([], self.windows)
+        self.assertEqual(["new_password"] * 3, self.asked)
 
     def reset(self, window: str, **headers: str):
         uid, token = window.split(".")

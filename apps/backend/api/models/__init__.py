@@ -22,6 +22,7 @@ from api.models.face import Face
 from api.models.file import File, FileCopy
 from api.models.library_drive import LibraryDrive
 from api.models.library_folder import LibraryFolder
+from api.models.library_look import LibraryLook
 from api.models.library_mount import LibraryMount
 from api.models.library_share import LibraryShare
 from api.models.long_running_job import LongRunningJob
@@ -78,6 +79,7 @@ __all__ = [
     "Face",
     "LibraryDrive",
     "LibraryFolder",
+    "LibraryLook",
     "NextcloudFolder",
     "LibraryMount",
     "LibraryShare",

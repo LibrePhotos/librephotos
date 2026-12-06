@@ -182,7 +182,10 @@ class Tray:
         autostart = self._setup_with.autostart
         if autostart is not None:
             autostart.set(not autostart.is_on())
-            self._ui(self.icon.update_menu)
+            self.refresh()
+
+    def refresh(self) -> None:
+        self._ui(self.icon.update_menu)
 
     def _help(self) -> None:
         _in_background("tray-help", lambda: _open_page(self._setup_with.help_url))

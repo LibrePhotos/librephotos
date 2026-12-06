@@ -3799,7 +3799,7 @@
     "/api/desktop-app/": {
       "get": {
         "operationId": "api_desktop_app_retrieve",
-        "description": "Whether LibrePhotos runs as the desktop program on the computer this request comes from, and where its user opens it again. Admins only; never available through a proxy or from another device.",
+        "description": "Whether LibrePhotos runs as the desktop program on the computer this request comes from, where its user opens it again, and which file manager shows the files. Never available through a proxy or from another device.",
         "tags": [
           "api"
         ],
@@ -3858,6 +3858,51 @@
         ],
         "responses": {
           "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopApp"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/desktop-app/start-with-computer/": {
+      "post": {
+        "operationId": "api_desktop_app_start_with_computer_create",
+        "description": "Whether the desktop program opens by itself when the computer starts, and the answer to the question asked once. Only for an admin, only with a bearer token, and only from a browser on the same computer (403 otherwise). 409 not_supported outside the installed desktop program; 503 not_changed when the computer refuses it.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartWithComputerRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/StartWithComputerRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/StartWithComputerRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6535,7 +6580,7 @@
     "/api/library/preparation/": {
       "get": {
         "operationId": "api_library_preparation_retrieve",
-        "description": "What is still being done before the caller's photos can be seen and found: reading the library, downloading the models once, recognising the photos. Reads job rows only, so it can be polled.",
+        "description": "What is still being done before the caller's photos can be seen and found: reading the library, downloading the models once, recognising the photos, and whether new photos appear by themselves. Reads job rows and one record of the watch only, so it can be polled.",
         "tags": [
           "api"
         ],
@@ -7393,6 +7438,45 @@
         }
       }
     },
+    "/api/own-computer/asking/": {
+      "post": {
+        "operationId": "api_own_computer_asking_create",
+        "description": "Whether Windows or the Mac asks who it is each time LibrePhotos opens, for the only account while it has no password (409 has_password). It asks once before either change: 409 not_confirmed, cannot_ask or already_asking change nothing.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
     "/api/own-computer/devices/": {
       "get": {
         "operationId": "api_own_computer_devices_retrieve",
@@ -7466,7 +7550,7 @@
     "/api/own-computer/enter/": {
       "post": {
         "operationId": "api_own_computer_enter_create",
-        "description": "A remembered sign-in for the window the program opened: only with its key, once, on the same computer, while no other device can connect and the only account has no password. 403 key_refused otherwise.",
+        "description": "A sign-in for the window the program opened: only with its key, once, on the same computer, while no other device can connect and the only account has no password. 403 key_refused otherwise. With ask_each_time, Windows or the Mac asks who it is first (409 not_confirmed, cannot_ask or already_asking), and the sign-in ends after 15 minutes without a request and with the program.",
         "tags": [
           "api"
         ],
@@ -7507,7 +7591,7 @@
     "/api/own-computer/open/": {
       "post": {
         "operationId": "api_own_computer_open_create",
-        "description": "The program opens a window in the browser of the person whose desktop it runs on. The answer holds nothing to sign in with. 403 not_this_computer for every other device, proxy or website.",
+        "description": "The program opens a window in the browser of the person whose desktop it runs on. The answer holds nothing to sign in with. Before the window for a new password, Windows or the Mac asks that person who they are, and the answer comes after that. 403 not_this_computer for every other device, proxy or website.",
         "tags": [
           "api"
         ],
@@ -9300,6 +9384,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PhotoMetadata"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/photos/{photo_id}/show-in-folder/": {
+      "post": {
+        "operationId": "api_photos_show_in_folder_create",
+        "description": "**Show in Finder** and **Show in File Explorer** of the desktop program: opens the folder of the photo's original file with the file selected, together with the photo's other files in that folder. Only for the photo's owner, with a bearer token, and from a browser on the same computer (403 otherwise). 202 while the drive has not answered. 404 drive_not_connected, another_drive or file_missing; 403 folder_unreadable or folder_blocked_by_macos when LibrePhotos may not read the folder; 409 not_in_library, not_opened, or not_supported outside the desktop program; 429 also while several drives have not answered yet.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShownInFolder"
+                }
+              }
+            },
+            "description": ""
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShownInFolder"
                 }
               }
             },
@@ -18032,6 +18163,17 @@
           "title"
         ]
       },
+      "AnswerEnum": {
+        "enum": [
+          "opened",
+          "not_opened",
+          "cancelled",
+          "unavailable",
+          "busy"
+        ],
+        "type": "string",
+        "description": "* `opened` - opened\n* `not_opened` - not_opened\n* `cancelled` - cancelled\n* `unavailable` - unavailable\n* `busy` - busy"
+      },
       "ApiHelp": {
         "type": "object",
         "description": "``GET /api/help``: how to sign in to the API, with absolute URLs.",
@@ -18190,6 +18332,18 @@
             "description": "What the change leaves alone: 'any' value a photo has (only empty fields are filled), the values its 'file' gives, or 'none'\n\n* `any` - any\n* `file` - file\n* `none` - none"
           }
         }
+      },
+      "AskingRequestRequest": {
+        "type": "object",
+        "properties": {
+          "ask": {
+            "type": "boolean",
+            "description": "Let Windows or the Mac ask who it is each time LibrePhotos opens."
+          }
+        },
+        "required": [
+          "ask"
+        ]
       },
       "AutoScanEnum": {
         "enum": [
@@ -19901,18 +20055,29 @@
           "platform": {
             "type": "string",
             "nullable": true,
-            "description": "windows or macos; null when not available."
+            "description": "windows or macos, which names the file manager; null when not available."
           },
           "opens_with": {
             "type": "string",
             "nullable": true,
             "description": "Where the user finds LibrePhotos to open it again: desktop_icon, start_menu, dock, applications or same_way (none of them is known); null when not available."
+          },
+          "starts_with_computer": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "LibrePhotos opens by itself when the computer starts; null when this program cannot change it."
+          },
+          "ask_to_start_with_computer": {
+            "type": "boolean",
+            "description": "Ask this admin once whether LibrePhotos should open by itself when the computer starts: nobody answered yet, it is off, they have photos, and this is not the start they created their account in."
           }
         },
         "required": [
+          "ask_to_start_with_computer",
           "available",
           "opens_with",
-          "platform"
+          "platform",
+          "starts_with_computer"
         ]
       },
       "DetectDuplicatesQueued": {
@@ -23610,13 +23775,17 @@
             ],
             "nullable": true,
             "description": "The model download that is queued or running"
+          },
+          "watch": {
+            "$ref": "#/components/schemas/WatchPreparation"
           }
         },
         "required": [
           "download",
           "folder_problem",
           "recognition",
-          "scan"
+          "scan",
+          "watch"
         ]
       },
       "LibraryShare": {
@@ -24845,13 +25014,17 @@
       "OpenedWindow": {
         "type": "object",
         "properties": {
-          "opened": {
-            "type": "boolean",
-            "description": "False when the program found no browser to open."
+          "answer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerEnum"
+              }
+            ],
+            "description": "not_opened: the program found no browser to open. cancelled: the person did not confirm who they are. unavailable: the computer cannot check that, for example because the account has no password in Windows. busy: it already asks.\n\n* `opened` - opened\n* `not_opened` - not_opened\n* `cancelled` - cancelled\n* `unavailable` - unavailable\n* `busy` - busy"
           }
         },
         "required": [
-          "opened"
+          "answer"
         ]
       },
       "OutcomeEnum": {
@@ -24877,9 +25050,14 @@
               }
             ],
             "description": "How to get in: with a name and a password; with a window the program opens, because the only account has no password; or only after a password was chosen. Always password for another device.\n\n* `password` - password\n* `window` - window\n* `password_first` - password_first"
+          },
+          "asks": {
+            "type": "boolean",
+            "description": "Windows or the Mac asks who it is before the window shows the photos."
           }
         },
         "required": [
+          "asks",
           "entry",
           "here"
         ]
@@ -32454,6 +32632,18 @@
           "sharing_settings"
         ]
       },
+      "ShownInFolder": {
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "boolean",
+            "description": "The file manager shows the photo's file. false: the drive has not answered yet; the folder opens if it answers within half a minute."
+          }
+        },
+        "required": [
+          "shown"
+        ]
+      },
       "SignupUser": {
         "type": "object",
         "properties": {
@@ -32544,6 +32734,11 @@
             "minLength": 1,
             "description": "From the address of the window the Windows or Mac program opened",
             "maxLength": 200
+          },
+          "ask_each_time": {
+            "type": "boolean",
+            "writeOnly": true,
+            "description": "Without a password: Windows or the Mac asks who it is now, and each time LibrePhotos is opened. 409 not_confirmed, cannot_ask or already_asking make no account"
           }
         },
         "required": [
@@ -32859,6 +33054,14 @@
           "features": {
             "$ref": "#/components/schemas/SiteFeatures"
           },
+          "library_watch": {
+            "type": "boolean",
+            "description": "Whether new photos appear by themselves. Staff only."
+          },
+          "library_watch_limited": {
+            "type": "boolean",
+            "description": "The system lets too few folders be watched (fs.inotify.max_user_watches), so new photos are looked for every hour. Staff only."
+          },
           "auto_scan": {
             "type": "string",
             "description": "off, hourly, daily or custom. Staff only."
@@ -33014,6 +33217,10 @@
             "maximum": 36500,
             "minimum": 0,
             "description": "Days a photo stays in the trash before it and its files are deleted for good; 0 keeps it until its owner empties the trash."
+          },
+          "library_watch": {
+            "type": "boolean",
+            "description": "New photos appear by themselves: photos added, changed or moved in the library folders are noticed without a scan."
           },
           "auto_scan": {
             "allOf": [
@@ -33382,6 +33589,16 @@
         ],
         "type": "string",
         "description": "* `burst` - Burst Sequence\n* `bracket` - Exposure Bracket\n* `manual` - Manual Stack\n* `raw_jpeg` - RAW + JPEG Pair (Deprecated)\n* `live_photo` - Live Photo (Deprecated)"
+      },
+      "StartWithComputerRequestRequest": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Whether LibrePhotos opens by itself when the computer starts; null leaves it as it is. Every answer ends ask_to_start_with_computer."
+          }
+        }
       },
       "StatusResponse": {
         "type": "object",
@@ -35478,6 +35695,35 @@
           "places",
           "things",
           "total_file_size_in_mb"
+        ]
+      },
+      "WatchPreparation": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "New photos in the caller's folders appear by themselves: the switch in Site settings is on and the caller has a scan directory"
+          },
+          "network": {
+            "type": "boolean",
+            "description": "A folder of the caller's library is on a network drive, which is looked at every 6 hours instead"
+          },
+          "limited": {
+            "type": "boolean",
+            "description": "The system allows too few watched folders, so the caller's folders are looked at every hour instead"
+          },
+          "looked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the watch last compared the whole library with the folders by itself; a scan started by hand does not count"
+          }
+        },
+        "required": [
+          "limited",
+          "looked_at",
+          "network",
+          "on"
         ]
       },
       "WebServerIds": {

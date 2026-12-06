@@ -51,6 +51,7 @@ from smoke_installer import (
 from smoke_standalone import (
     ADMIN_USERNAME,
     SAMPLE_NAMES,
+    Api,
     App,
     Layout,
     SmokeError,
@@ -58,6 +59,7 @@ from smoke_standalone import (
     check_migrations,
     check_perceptual_hash,
     check_service,
+    check_show_in_folder,
     describe,
     dump_logs,
     enabled_services,
@@ -85,6 +87,7 @@ ORPHAN_TIMEOUT_SECONDS = 90.0
 FINISH_TIMEOUT_SECONDS = 600.0
 UPDATE_TIMEOUT_SECONDS = 600.0
 SERVICE_TIMEOUT_SECONDS = 180.0
+FINDER_SECONDS = 3.0
 SCENARIOS = (
     "fresh",
     "update",
@@ -461,6 +464,9 @@ def fresh_install(context: Context) -> None:
         "the scanned photos are missing from the API",
     )
     step(f"the API lists {len(context.instance.photos())} photos with thumbnails")
+    check_show_in_folder(context.instance.api)
+    time.sleep(FINDER_SECONDS)
+    screenshot(context, "show-in-finder")
     browser_screenshots(context)
     codesign_verify(APP)
     check(not agent_path().exists(), "the login item is on although nobody chose it")
@@ -756,6 +762,14 @@ def wait_all_gone(timeout: float, what: str) -> None:
     wait_until(lambda: not app_processes(), timeout, what)
 
 
+def start_with_computer(api: Api, on: bool) -> None:
+    changed = api.json("POST", "/api/desktop-app/start-with-computer/", json={"on": on})
+    check(
+        isinstance(changed, dict) and changed.get("starts_with_computer") is on,
+        f"opening at login is not {on}: {changed!r}",
+    )
+
+
 def quit_from_the_web_app(context: Context) -> None:
     step("quitting from the account menu of the web app")
     context.app.open()
@@ -764,11 +778,19 @@ def quit_from_the_web_app(context: Context) -> None:
     api = context.instance.api
     offered = api.json("GET", "/api/desktop-app/")
     step(f"the web app knows {offered}")
+    expected = {
+        "available": True,
+        "platform": "macos",
+        "opens_with": "applications",
+        "starts_with_computer": False,
+    }
     check(
-        offered
-        == {"available": True, "platform": "macos", "opens_with": "applications"},
+        isinstance(offered, dict) and expected.items() <= offered.items(),
         "Quit LibrePhotos is not offered, or says the wrong place to open it again",
     )
+    for on in (True, False):
+        start_with_computer(api, on)
+        check(agent_path().exists() == on, f"the login item is not {on}")
     response = api.request("POST", "/api/desktop-app/quit/", json={"force": True})
     check(response.status_code == 202, f"quit answered {response.status_code}")
     wait_all_gone(

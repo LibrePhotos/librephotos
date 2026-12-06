@@ -6,7 +6,7 @@ sidebar_position: 11
 
 The **Library** page is your central hub for managing your photo library. Open it with **Account menu > Library** (on a phone, tap your picture at the right end of the bottom bar), or via the spotlight search (`Ctrl+K` → "Library"). **View statistics** at the top right of the page opens the [Statistics](./statistics.md) charts.
 
-## Overview Stats
+## Overview Stats {#overview-stats}
 
 At the top of the Library page, you'll see quick stats about your library:
 
@@ -15,7 +15,7 @@ At the top of the Library page, you'll see quick stats about your library:
 - **Events** — Number of events (photos grouped by when they were taken)
 - **Places** — Number of places your photos were taken in
 
-## Processing status
+## Processing status {#processing-status}
 
 <Since version="1.5.0" />
 
@@ -42,11 +42,13 @@ If your photos only come from uploads (you have no scan directory), photos uploa
 
 For scripts: the card reads `GET /api/library/processing-status/`, and **Run now** is `POST /api/library/processing-status/run/` with the stage's key, for example `{"stage": "places"}` (keys: `thumbnails`, `things`, `search`, `places`, `face_detection`, `face_recognition`, `text`, `captions`). A stage that is off is a 403; its job already running is a 409 that names the job.
 
-## Scanning
+## Scanning {#scanning}
 
-### Scan Photos (File System)
+<Since version="1.8.0" /> New photos in your folders [appear by themselves](./auto-scan.md#by-themselves), so you rarely need a scan. Start one when you do not want to wait, or when an admin switched that off.
 
-In the **Scan library** row, click **Scan** to scan your configured scan directory for new photos. The scan process:
+### Scan Photos (File System) {#scan-photos-file-system}
+
+In the **Scan library** row, click **Scan** to scan your configured scan directory for new photos. <Since version="1.8.0" /> While [new photos appear by themselves](./auto-scan.md#by-themselves), the button is called **Look for new photos now** and starts the same scan. The scan process:
 
 1. Discovers new image and video files
 2. Groups related files (RAW+JPEG pairs, Live Photos) as [file variants](./stacks-and-file-variants.md). A RAW and a JPEG with the same name in the same folder become one photo with a RAW variant; there is no setting for this.
@@ -67,7 +69,7 @@ A **Scan** processes new and changed files, and also every photo whose metadata 
 
 To re-process all existing photos, open the dropdown next to **Scan** (the chevron) and choose **Rescan**.
 
-### Library folders
+### Library folders {#library-folders}
 
 <Since version="1.5.0" /> A library can have more than one folder. The **Library folders** card above **Photos** lists them: the scan directory (marked **Main folder**), the further folders an admin added, and the upload folder when it lies outside them. Each row says how many of your photos are in it, and its menu (⋮) opens the folder on the Folders page. A **Scan** reads every folder of the library.
 
@@ -96,7 +98,7 @@ LibrePhotos knows a drive by the number and the name it got when it was formatte
 
 **When another drive has the letter or name of your photo drive**, for example a camera card, LibrePhotos does not scan it. It does not add its pictures, and your own photos stay as they are, also when the pictures have the same names. It does not show, change, move or download them as yours. The scan button then says *This looks like another drive, not the one with your photos. Plug in the drive with your photos and try again.* If it is your photo drive all the same, see [When an external drive is unplugged](./missing-photos.md#when-an-external-drive-is-unplugged).
 
-### Leaving subfolders out
+### Leaving subfolders out {#leaving-subfolders-out}
 
 <Since version="1.5.0" /> You can leave folders inside your library folders out of your library, for example the trips of a relative in a shared family folder. Choose **Leave out subfolders…** in a folder's menu (⋮): the dialog shows its subfolders with a checkbox each and how many of your photos are in them. Untick a folder to leave it, and everything in it, out; open a folder with the arrow to get to the folders inside it. **Save** applies the change to every folder at once.
 
@@ -114,7 +116,7 @@ Only one job runs at a time, for all users together. While one runs, the job but
 AI *captions* are not generated during a scan — they are created per photo on demand. Open a photo, show the details panel, and use the wand icon in the **Caption** section. See [Image Captioning](./image-captioning.md).
 :::
 
-### Files replaced in place
+### Files replaced in place {#files-replaced-in-place}
 
 If you overwrite a file with a different picture but keep the same name, the next scan picks the change up and re-indexes it: the thumbnails are rebuilt from the new picture and the photo goes back into the queue for face detection, things and geocoding. It keeps its album membership, its sharing and its link, so anything pointing at it still works.
 
@@ -134,7 +136,7 @@ For a video, and for a photo you have rotated inside LibrePhotos, the two cannot
 The first scan after upgrading may re-key files LibrePhotos had previously written metadata into. That is bookkeeping with no visible change to your library, and it happens only once per file.
 :::
 
-### Rescan some photos
+### Rescan some photos {#rescan-some-photos}
 
 <Since version="1.4.0" />
 
@@ -147,11 +149,11 @@ A rescan reads every file of the photo again, also when it did not change: the m
 
 The items are only shown for your own photos, not for photos someone shared with you. Like every job, a rescan waits while another job runs. It is never what the next **Scan** compares the library against, so a file changed elsewhere in the library is still picked up then.
 
-### Scan Progress
+### Scan Progress {#scan-progress}
 
 Scan progress is shown in the [Job System](./job-system.md). The scan is split into smaller tasks, prioritizing thumbnail creation so photos appear in the UI quickly while heavier processing (faces, things) happens in the background.
 
-## Moving photos to another folder
+## Moving photos to another folder {#moving-photos-to-another-folder}
 
 <Since version="1.4.0" />
 
@@ -183,7 +185,7 @@ A file in the folder is never overwritten.
 
 Albums, faces, tags, ratings and sharing stay with the photo, and the folder views show it in its new folder right away. The next scan does not read a moved photo again. A selection of more than 100 photos moves in the background as a **Move photos** job (see [Job System](./job-system.md)); a move cannot start while a scan of your library runs.
 
-### Sorting into folders by date
+### Sorting into folders by date {#sorting-into-folders-by-date}
 
 <Since version="1.5.0" />
 
@@ -191,7 +193,7 @@ Turn on **Sort into folders by date** in the same dialog to give each photo a fo
 
 The dialog lists the folders the photos go to, how many photos each one gets and where a name is taken, and shows an example path with the date folders in colour. Photos without a capture date stay where they are; **Change date and time…** next to their count gives them a date without leaving the dialog. Everything else works as for one folder: taken names, the photos that stay, and the job for more than 100 photos. A date folder that the scan would skip is refused.
 
-## Renaming photos by their date
+## Renaming photos by their date {#renaming-photos-by-their-date}
 
 <Since version="1.5.0" />
 
@@ -217,15 +219,15 @@ A photo is renamed with all its files, as for a move: its RAW or JPEG variant, a
 
 A selection of more than 100 photos is renamed in the background as a **Rename photos** job; a rename cannot start while a scan of your library runs.
 
-## Nextcloud Integration
+## Nextcloud Integration {#nextcloud-integration}
 
 If you have a Nextcloud instance, you can scan photos directly from it without manually transferring files.
 
-### Enabling the integration
+### Enabling the integration {#enabling-the-integration}
 
-The integration is off by default, and the **Nextcloud** section is hidden on the Library page until an admin turns it on. Open **Account menu > Admin area** → `Site settings` and enable the `Enable Nextcloud integration` switch. On a fresh install you can also pre-enable it by setting `nextcloudEnabled=true` in `librephotos.env` before the first start.
+The integration is off by default, and the **Nextcloud** section is hidden on the Library page until an admin turns it on. Open **Account menu > Admin area** → **Site settings** and enable the **Enable Nextcloud integration** switch. On a fresh install you can also pre-enable it by setting `nextcloudEnabled=true` in `librephotos.env` before the first start.
 
-### Setup
+### Setup {#setup}
 
 1. On the Library page, find the **Nextcloud** section
 2. Enter your Nextcloud server URL, username, and password
@@ -238,7 +240,7 @@ A Nextcloud scan shows up as a **Scan photos** job that counts the new and chang
 
 <Since version="1.8.0" /> Cancelling a Nextcloud scan also stops its downloads, after the file it is on. Up to 1.7.0, it downloaded every new and changed file before it noticed. Saving another server address, account or directory while a scan runs does not change that scan; the next one uses them.
 
-### Nextcloud with a self-signed certificate
+### Nextcloud with a self-signed certificate {#nextcloud-with-a-self-signed-certificate}
 
 LibrePhotos checks the certificate of an `https://` Nextcloud server, and refuses a server whose certificate it does not trust. A Nextcloud with a self-signed certificate (for example the default certificate of TrueNAS) or one from your own certificate authority then shows **Disconnected**. LibrePhotos has no switch that turns this check off. <Since version="1.4.0" /> Instead, an admin tells it which certificate to trust:
 
@@ -274,7 +276,7 @@ Things to know:
 - With `NEXTCLOUD_CA_BUNDLE` set, every Nextcloud server is checked against that file only, not against the public certificate authorities. If other users of your LibrePhotos connect to a Nextcloud with a public certificate (for example from Let's Encrypt), make the file a copy of a public bundle such as `/etc/ssl/certs/ca-certificates.crt` with your certificate added at the end.
 - If the file is missing or holds no PEM certificate, LibrePhotos does not connect at all: the Nextcloud section shows **Disconnected**, and **Scan** answers with a message that names `NEXTCLOUD_CA_BUNDLE`.
 
-### Scanning from Nextcloud
+### Scanning from Nextcloud {#scanning-from-nextcloud}
 
 In the **Nextcloud** section, click **Scan** to download and scan photos from your configured Nextcloud directory. Files are copied to the local filesystem under `nextcloud_media/<username>/` before being processed. <Since version="1.8.0" /> Each account has a folder of its own and keeps it, also when it is renamed. When a folder of that name is there already, the new one is called `nextcloud_media/<username>~<number>/`.
 
@@ -304,13 +306,13 @@ Nextcloud scanning indexes the same media as a local scan: images, videos, RAW f
 <Since version="1.4.0" /> Up to version 1.3.0, every Nextcloud scan added another copy of each photo it had already imported. The first start after upgrading merges those copies into one photo per file. The merged photo keeps the albums, tags, faces, shares and edit history of every copy and the highest rating among them; its caption, date and location come from a single copy: one that is not in the trash, preferring the copy you edited most, then the oldest.
 :::
 
-## Library Actions
+## Library Actions {#library-actions}
 
 The Library page provides quick access to common maintenance actions:
 
 | Row | Button | Description |
 |-----|--------|-------------|
-| **Scan library** | **Scan** | Scan for new photos in the file system |
+| **Scan library** | **Scan** (**Look for new photos now** while new photos appear by themselves) | Scan for new photos in the file system |
 | **Scan library** (dropdown) | **Rescan** | Re-process all existing photos |
 | **Generate event albums** | **Generate** | Group photos into events by when they were taken |
 | **Regenerate event titles** | **Generate** | Regenerate the titles of existing events |
@@ -323,7 +325,7 @@ The Library page provides quick access to common maintenance actions:
 
 If LibrePhotos detects photos that are no longer on disk, a red **N Missing Photos** badge appears next to the **Photos** heading. Click it to open the **Remove missing photos** dialog and confirm removal of those database entries. The badge is hidden when nothing is missing.
 
-## Service Management
+## Service Management {#service-management}
 
 LibrePhotos runs several background ML services. Administrators can monitor and control them from the **Admin area**:
 
@@ -343,9 +345,9 @@ For each service, you can:
 - **Start** or **stop** the service; stopping asks first, because the service stops for every user of the server
 - Services are automatically started with Django and monitored by a cron job
 
-## Server Information
+## Server Information {#server-information}
 
-### Server Stats
+### Server Stats {#server-stats}
 
 Administrators can download a server-stats report from the Admin area (**Admin tools** → **Download server stats**), which saves a `serverstats.json` file containing:
 
@@ -362,19 +364,19 @@ host's.
 
 The stats are not rendered in the UI — download the JSON to inspect them. Per-user photo counts are also shown directly in the Admin area's user table.
 
-### Storage Display
+### Storage Display {#storage-display}
 
 A **Storage** card at the bottom of the sidebar shows a bar for the disk holding your LibrePhotos data directory (`/data` in the default Docker setup), with `<used> of <total> used` under it. The bar turns orange at 75% and red at 90%. It reports how full that whole volume is, so it includes the operating system and anything else on the same disk, not just your photos.
 
-### Server Logs
+### Server Logs {#server-logs}
 
 The Admin area shows a **Server logs** panel with the most recent log lines (1–1000, default 100) and a **Refresh** button. The download icon saves the full `librephotos.log` file (`ownphotos.log` in 1.3.0 and older).
 
-### Image Version
+### Image Version {#image-version}
 
 The bottom of the sidebar shows the version as **Version: _tag_** (`dev` when `IMAGE_TAG` is unset), next to the **Documentation** and **Support us** links. Hover over it to see the backend git hash.
 
-## Management Commands
+## Management Commands {#management-commands}
 
 For advanced users with shell access, LibrePhotos provides several management commands:
 

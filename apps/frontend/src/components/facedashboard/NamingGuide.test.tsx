@@ -61,7 +61,7 @@ describe("the guide to naming people", () => {
 
   it("starts where the faces without a name are", async () => {
     const { container: rest } = await renderInMantine(<Page found={{ inferred: [PERSON], unknown: [REST] }} />);
-    expect(rest.textContent).toContain('Under "Not recognised yet", choose the tag on a face ("Say who this is")');
+    expect(rest.textContent).toContain('Under "Not recognised yet", choose the tag on a face ("Say who this is…")');
     expect(rest.textContent).not.toContain("Add a name");
 
     const everywhere = { inferred: [CLUSTER], unknown: [REST] };
