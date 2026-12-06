@@ -142,7 +142,7 @@ class ClusteringOfADeletedAccountTest(TransactionTestCase):
         user = create_test_user()
         job = create_test_job(user, job_type=LongRunningJob.JOB_CLUSTER_ALL_FACES)
 
-        def account_goes_meanwhile(_: User) -> ClusterPlan:
+        def account_goes_meanwhile(_: User, __: int) -> ClusterPlan:
             User.objects.get(pk=user.pk).delete()
             return ClusterPlan([], 1, 0)
 
