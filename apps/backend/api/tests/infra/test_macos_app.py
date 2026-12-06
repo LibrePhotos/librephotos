@@ -453,6 +453,19 @@ class MacBundleScriptTest(SimpleTestCase):
             self.assertEqual(self.bundle.macho_kind(folder / "fat"), "executable")
             self.assertIsNone(self.bundle.macho_kind(folder / "missing"))
 
+    @skipIf(os.name == "nt", "symbolic links need privileges on Windows")
+    def test_library_aliases_become_copies_and_dangling_links_remain(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "libzstd.1.5.7.dylib").write_bytes(thin_header(6))
+            (folder / "libzstd.1.dylib").symlink_to("libzstd.1.5.7.dylib")
+            (folder / "gone.dylib").symlink_to("missing.dylib")
+            remaining = self.bundle.materialize_symlinks(folder)
+            alias = folder / "libzstd.1.dylib"
+            self.assertFalse(alias.is_symlink())
+            self.assertEqual(alias.read_bytes(), thin_header(6))
+            self.assertEqual(remaining, [folder / "gone.dylib"])
+
     def test_signing_goes_inside_out(self):
         with tempfile.TemporaryDirectory() as directory:
             app = Path(directory) / "LibrePhotos Server.app"
