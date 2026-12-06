@@ -30,8 +30,8 @@ from api.models.encrypted_fields import (
 )
 from api.tests.utils import create_test_user
 
-migration_0242 = importlib.import_module("api.migrations.0242_encrypted_fields_fernet")
-legacy_encrypt = migration_0242.legacy_encrypt
+migration_0277 = importlib.import_module("api.migrations.0277_encrypted_fields_fernet")
+legacy_encrypt = migration_0277.legacy_encrypt
 
 FIXTURE = json.loads(
     (
@@ -266,7 +266,7 @@ class ReencryptMigrationTest(TestCase):
         config = EmailConfig.load()
         _store("api_emailconfig", "secret", config.pk, _token(TEXT_VALUE))
 
-        self._run(migration_0242.reencrypt)
+        self._run(migration_0277.reencrypt)
 
         stored = _stored("api_user", "nextcloud_app_password", user.pk)
         self.assertFalse(is_legacy_token(stored))
@@ -280,7 +280,7 @@ class ReencryptMigrationTest(TestCase):
         _store("api_user", "nextcloud_app_password", user.pk, _token(CHAR_VALUE))
 
         with override_settings(SECRET_KEY="new-key", SECRET_KEY_FALLBACKS=[LEGACY_KEY]):
-            self._run(migration_0242.reencrypt)
+            self._run(migration_0277.reencrypt)
         with override_settings(SECRET_KEY="new-key"):
             self.assertEqual(
                 CHAR_VALUE["plaintext"],
@@ -291,7 +291,7 @@ class ReencryptMigrationTest(TestCase):
         user = create_test_user()
         before = _stored("api_user", "nextcloud_app_password", user.pk)
 
-        self._run(migration_0242.reencrypt)
+        self._run(migration_0277.reencrypt)
 
         self.assertEqual(before, _stored("api_user", "nextcloud_app_password", user.pk))
 
@@ -301,7 +301,7 @@ class ReencryptMigrationTest(TestCase):
         _store("api_user", "nextcloud_app_password", user.pk, b"")
         _store("api_emailconfig", "secret", config.pk, "")
 
-        self._run(migration_0242.reencrypt)
+        self._run(migration_0277.reencrypt)
 
         for table, column, pk in (
             ("api_user", "nextcloud_app_password", user.pk),
@@ -317,7 +317,7 @@ class ReencryptMigrationTest(TestCase):
         user.nextcloud_app_password = "app-password"
         user.save(update_fields=["nextcloud_app_password"])
 
-        self._run(migration_0242.restore_legacy_format)
+        self._run(migration_0277.restore_legacy_format)
 
         stored = _stored("api_user", "nextcloud_app_password", user.pk)
         self.assertTrue(is_legacy_token(stored))
@@ -329,7 +329,7 @@ class ReencryptMigrationTest(TestCase):
 
         with override_settings(SECRET_KEY="another-key"):
             with self.assertRaises(UndecryptableValueError) as raised:
-                self._run(migration_0242.reencrypt)
+                self._run(migration_0277.reencrypt)
             message = str(raised.exception)
             self.assertIn(f"api_user.nextcloud_app_password of row {user.pk}", message)
             self.assertTrue(
@@ -338,7 +338,7 @@ class ReencryptMigrationTest(TestCase):
 
             (command,) = re.findall(r'python manage\.py shell -c "(.*)"$', message)
             exec(command, {})
-            self._run(migration_0242.reencrypt)
+            self._run(migration_0277.reencrypt)
 
             self.assertEqual("", User.objects.get(pk=user.pk).nextcloud_app_password)
 
@@ -346,5 +346,5 @@ class ReencryptMigrationTest(TestCase):
         self.assertEqual(
             'python manage.py shell -c "from api.models import EmailConfig; '
             "EmailConfig.objects.filter(pk=1).update(secret='')\"",
-            migration_0242.recovery_command("EmailConfig", "secret", 1),
+            migration_0277.recovery_command("EmailConfig", "secret", 1),
         )

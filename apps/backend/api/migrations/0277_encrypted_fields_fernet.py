@@ -107,6 +107,6 @@ def restore_legacy_format(apps: Apps, schema_editor: BaseDatabaseSchemaEditor) -
 
 
 class Migration(migrations.Migration):
-    dependencies = [("api", "0241_cluster_unique_cluster_id")]
+    dependencies = [("api", "0276_library_look")]
 
     operations = [migrations.RunPython(reencrypt, restore_legacy_format)]
