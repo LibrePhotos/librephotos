@@ -22,7 +22,10 @@ type ChecklistProps = React.ComponentProps<typeof AlbumCollectionsModal>;
 type CardProps = React.ComponentProps<typeof UserAlbumCard>;
 type HeaderProps = React.ComponentProps<typeof PageHeader>;
 type EmptyProps = React.ComponentProps<typeof EmptyState>;
-type GridProps = { items: UserAlbumInfo[]; renderItem: (album: UserAlbumInfo, size: number) => React.ReactNode };
+type GridProps = {
+  items: UserAlbumInfo[];
+  renderItem: (album: UserAlbumInfo, size: number) => React.ReactElement<CardProps>;
+};
 type Search = { collection?: number | "none" };
 
 const stubs = vi.hoisted(() => ({
@@ -67,6 +70,7 @@ vi.mock("../../../components/common/EmptyState", () => ({
     return null;
   },
 }));
+vi.mock("../../../components/common/surfaces/Panel", () => ({ Panel: () => null }));
 vi.mock("../../../components/virtual/TileGrid", () => ({
   TileGrid: (props: GridProps) => {
     stubs.grid = props;
@@ -87,8 +91,10 @@ vi.mock("../../../components/album/AlbumCollectionsModal", () => ({
 }));
 vi.mock("../../../components/album/ManageAlbumCollectionsModal", () => ({ ManageAlbumCollectionsModal: () => null }));
 vi.mock("../../../components/album/UserAlbumModals", () => ({
-  RenameUserAlbumModal: () => null,
+  BulkDeleteUserAlbumsModal: () => null,
   DeleteUserAlbumModal: () => null,
+  MergeUserAlbumsModal: () => null,
+  RenameUserAlbumModal: () => null,
 }));
 vi.mock("../../../components/sharing/ModalAlbumShare", () => ({ ModalAlbumShare: () => null }));
 vi.mock("../../../hooks/useAlbumListGridConfig", () => ({ useAlbumListGridConfig: () => ({}) }));
@@ -196,6 +202,17 @@ describe("My Albums by collection", () => {
     act(() => filter.onChange(undefined));
 
     expect(stubs.navigate.mock.calls).toEqual([[{ search: { collection: 5 } }], [{ search: {} }]]);
+  });
+
+  it("marks a card selected when its checkbox toggles it", async () => {
+    await render();
+
+    const first = defined(stubs.grid).renderItem(defined(defined(stubs.grid).items[0]), 180);
+    expect(first.props.selected).toBe(false);
+    await act(async () => defined(first.props.onToggleSelected)("4"));
+
+    const next = defined(stubs.grid).renderItem(defined(defined(stubs.grid).items[0]), 180);
+    expect(next.props.selected).toBe(true);
   });
 
   it("opens a card's collections checklist with that album's collections", async () => {

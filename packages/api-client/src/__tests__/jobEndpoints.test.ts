@@ -128,6 +128,13 @@ describe("job triggers", () => {
     expect(answer.job_id).toBe("j1");
   });
 
+  it("reads how many photos emptying the trash deletes", async () => {
+    const { client, requests } = fakeServer({ count: 2 });
+    const answer = await endpoints.fetchTrashCount(client);
+    expect(defined(requests[0])).toMatchObject({ url: `${API}/photosedit/empty-trash/`, method: "GET" });
+    expect(answer).toEqual({ count: 2 });
+  });
+
   it("scans another user's library through the admin route (#2037)", async () => {
     const { client, requests } = fakeServer(started);
     const answer = await endpoints.scanUserPhotos(client, 7);

@@ -79,7 +79,7 @@ class Command(BaseCommand):
 
 
 def _existing_admin(username: str) -> User | None:
-    existing = accounts_named(folded(username))
+    existing = accounts_named(username)
     admins = [user for user in existing if user.is_superuser]
     return next(iter(admins or existing), None)
 

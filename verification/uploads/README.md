@@ -117,6 +117,51 @@ Findings:
   The lock is therefore the folder's.
 - A fallback that copies into the reserved name under the lock (`UC_code_broken_stream`) shows a truncated file to scans, and a kill leaves it there. The code renames the finished copy in instead.
 
+## UploadLeftovers
+
+Promise: the hourly sweep never removes a file of a completion that is still running, however long the computer slept (`NoLiveSwept`), never removes the file a File row holds (`PhotoFileKept`), and nothing a killed completion left stays for good (`LeftoversGo`). Two completions into one upload folder, each at a name of its own (UploadComplete models the names they share); the web process may be killed at any step, and the computer may sleep for longer than `LEFTOVER_AGE_SECONDS`.
+
+| Action | Backend |
+|---|---|
+| `Claim` | `apps/backend/chunked_upload/models.py` `claim_completion`: UPLOADING -> COMPLETE in a conditional UPDATE of its own, committed before the completion writes anything to the folder |
+| `Stage` | `apps/backend/api/views/upload.py` `copy_and_import` -> `apps/backend/api/photos/no_replace.py` `stage_beside`: the hidden `.upload-*.part` copy |
+| `Link` | `apps/backend/api/photos/upload_copies.py` `publish` -> `no_replace.place`: `os.link` (`Publish = "link"`) |
+| `Reserve`, `Replace` | `no_replace._reserve_and_replace` where there are no hard links (`Publish = "rename"`): `open(name, "xb")`, then `os.replace` moves the copy onto the empty file |
+| `Lost` | `os.link` or `os.replace` finds the copy gone: `_reserve_and_replace` removes the reserved name, `ChunkedUploadCompleteView._post` reopens the upload |
+| `Commit` | the transaction of `publish_and_import` that writes the File row (`import_photo`) |
+| `Discard` | the `finally` of `copy_and_import`: `discard(temporary)` |
+| `Finish` | `delete_chunked_upload`: the row is gone |
+| `Kill` | the web process dies: no `finally` runs, the row stays COMPLETE and the files stay |
+| `Expire` | `apps/backend/chunked_upload/cleanup.py` `delete_expired_uploads` deletes the row of a killed completion a day later |
+| `Age` | `LEFTOVER_AGE_SECONDS` (6 h) pass for the files nobody works on anymore |
+| `Sleep` | the computer sleeps for longer than that, so the files of a running completion look old too |
+| `List` | `apps/backend/api/photos/upload_leftovers.py` `_leftovers`: the `.upload-*.part` files, and the empty files no File row holds, whose `st_mtime` and `st_ctime` are both older than `LEFTOVER_AGE_SECONDS` |
+| `Ask` | `_sweep_folder` -> `_completing`, after the listing: a COMPLETE upload of a user of the folder leaves the folder for the next run |
+| `Remove`, `Removed` | `_remove`, one listed file at a time while completions run on: it looks at the file again with `_is_leftover` and removes it if it is still a leftover |
+| `Check`, `ListRemove` | the mutation `CheckFirst`: `_completing` asked before the files are listed |
+
+Constants: `C` (completions), `Publish`, `MaxKills`, `MaxSleeps`, and the switches `Sweeps` (FALSE: the code before this sweep), `CheckCompleting` (FALSE: by age alone), `CheckFirst` (TRUE: ask for COMPLETE uploads before listing) and `Recheck` (FALSE: remove what was listed without looking again).
+
+Every config uses `C = {c1, c2}`, `MaxKills = 2` and `MaxSleeps = 1`.
+
+| Config | Publish | Sweeps | CheckCompleting | CheckFirst | Recheck | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| UL_code | link | TRUE | TRUE | FALSE | TRUE | current code | ok |
+| UL_code_rename | rename | TRUE | TRUE | FALSE | TRUE | current code without hard links | ok |
+| UL_broken_nosweep | link | FALSE | TRUE | FALSE | TRUE | mutation (the code before the sweep) | LeftoversGo |
+| UL_broken_agealone | link | TRUE | FALSE | FALSE | TRUE | mutation (the sweep by age alone) | NoLiveSwept |
+| UL_broken_checkfirst | link | TRUE | TRUE | TRUE | TRUE | mutation (`_completing` before `_leftovers`) | NoLiveSwept |
+| UL_broken_norecheck | rename | TRUE | TRUE | FALSE | FALSE | mutation (no second look before `os.remove`) | PhotoFileKept |
+
+The `UL_code*` configs check all three properties, each mutation the one it breaks.
+
+- By age alone (`UL_broken_agealone`): a completion stages its copy, the computer sleeps for more than six hours, and the sweep removes the copy the completion is about to publish. The completion fails and the client sends the file again. The copy is made before the folder lock is taken, so taking `hold_uploads` in the sweep would not keep it either: a COMPLETE upload of a user of the folder is what tells the sweep that a completion still runs.
+- Asking first (`UL_broken_checkfirst`): the sweep finds no COMPLETE upload, a completion claims and stages, the computer sleeps, and the sweep lists and removes the new copy. Listed first, a file of a running completion was made after that completion's row turned COMPLETE, so the check that follows still sees the row.
+- Without the second look (`UL_broken_norecheck`): on a file system without hard links the sweep lists a reserved empty name that looks old after a sleep; the completion moves its copy onto it, commits and finishes, and the sweep removes the photo's file.
+- In this model the age is not needed for the promises: the COMPLETE check alone keeps the files of a running completion. The code keeps it, as the issue asks, as a margin for what the model leaves out.
+
+Left out: the move of a photo into the upload folder (`api/photos/files.py`), which on a file system without hard links reserves an empty name there too, recorded in its journal: a killed move's placeholder that the sweep removes first leaves `finish_pending_moves` the same state it reaches by removing the placeholder itself, and a running move's only after the computer slept for more than six hours between the reservation and its `os.replace`. A completion whose upload folder changed while it ran (an admin set another upload folder), whose files then lie in a folder whose users no longer include its owner, so only the age keeps them. A computer that sleeps for longer than `CHUNKED_UPLOAD_EXPIRATION_DELTA` (a day) in the middle of a completion: `delete_expired_uploads` deletes the upload under it, so the completion answers an error whether or not the sweep runs, and the client's retry ends with the photo in the library. An exception in the middle of a completion: the code removes its own files then (`discard`, `_reserve_and_replace`), leaving at most a reserved name whose removal failed, which the sweep removes like a killed completion's.
+
 ## UploadImportJob
 
 Promise: one sealed Import Uploads job finishes only once each upload was processed or its task failed for good, a finished job has requested its follow-ups, and the job never stays "processing". Each upload is an `import_uploaded_photo` task of the at-least-once queue; workers are hard-killed (memory limit, OOM, deploy) at any point.

@@ -2130,6 +2130,52 @@
       "expect": "ok"
     },
     {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_code.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_code_rename.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_nosweep.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "LeftoversGo"
+      },
+      "mutation": "Nothing removes the .upload-*.part copy or the reserved empty file a killed completion leaves (the code before this sweep)"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_agealone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveSwept"
+      },
+      "mutation": "The sweep goes by age alone: after the computer slept, it removes the copy a running completion is about to publish"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_checkfirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveSwept"
+      },
+      "mutation": "The sweep asks for completing uploads before it lists the files, so a completion that starts in between loses its copy"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_norecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PhotoFileKept"
+      },
+      "mutation": "The sweep removes what it listed without looking again: a reserved name the completion filled and committed meanwhile is removed"
+    },
+    {
       "spec": "metadata/EditorVersions.tla",
       "config": "metadata/EditorVersions.cfg",
       "expect": "ok"
@@ -3579,6 +3625,38 @@
         "name": "PurgeOnlySeen"
       },
       "mutation": "The count without the snapshot cutoff (the first version of this fix): a restore and a trash elsewhere that keep the number the same purge the newly trashed photo"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCount.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountListed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EmptyDeletesConfirmed"
+      },
+      "mutation": "The count taken from the trash day lists (the code before 1.8.0): a trashed photo without a file is deleted but was not counted, and alone in the trash it hides the button"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoPurgeRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "Delete permanently on a selection without refreshing the trash count: the button keeps counting the deleted photos"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoToggleRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "A trash or restore in this tab without refreshing the trash count (a count key under the day lists the toggle patches in place)"
     },
     {
       "spec": "trash/DerivedFiles.tla",
@@ -5788,6 +5866,15 @@
       "mutation": "createuser --update looks up the lower-cased name, so typing Bob sets the password of bob when both accounts exist"
     },
     {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCaseBrokenAdminLookup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AdminUpdateKeepsTheTypedAccount"
+      },
+      "mutation": "createadmin --update looks up the lower-cased name, so typing Bob sets the password of bob when both are superusers"
+    },
+    {
       "spec": "auth/TokenRevocation.tla",
       "config": "auth/TokenRevocation.cfg",
       "expect": "ok"
@@ -6630,6 +6717,20 @@
       "mutation": "The card checks only that the cover is in the album"
     },
     {
+      "spec": "organize/AdminForm.tla",
+      "config": "organize/AdminForm.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/AdminForm.tla",
+      "config": "organize/AdminFormEditable.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewerKept"
+      },
+      "mutation": "The code before 1.8.0: the Django admin saves a change form opened before the app wrote the row, and the older values replace the newer ones"
+    },
+    {
       "spec": "organize/ShareTombstone.tla",
       "config": "organize/ShareTombstone.cfg",
       "expect": "ok"
@@ -7297,6 +7398,53 @@
       "mutation": "The code before this fix: unsharing someone with no membership still writes the tombstone, after the share that runs at the same time cleared it"
     },
     {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMerge.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMergeBrokenAlbumFirst.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Album rows locked before member rows (the first version): a merge waits for the member row a contributor's add holds, the add for the album row"
+    },
+    {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMergeBrokenAlbumFirstRole.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Album rows locked before member rows (the first version): a merge and a change of role wait for each other"
+    },
+    {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMergeBrokenLockOrder.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The target locked before the sources (the first version): two merges in opposite directions wait for each other"
+    },
+    {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMergeBrokenStale.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevivedLink"
+      },
+      "mutation": "Every photo link of a source joins the target (the first version): a link a viewer left behind vouches again in a target where they contribute"
+    },
+    {
+      "spec": "sharing/AlbumMerge.tla",
+      "config": "sharing/AlbumMergeBrokenUpgrade.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevivedLink"
+      },
+      "mutation": "A viewer of the target becomes a contributor without losing their old links (the first version): those links vouch again"
+    },
+    {
       "spec": "sharing/LibraryShareSend.tla",
       "config": "sharing/LibraryShareSend.cfg",
       "expect": "ok"
@@ -7428,7 +7576,21 @@
         "status": "invariant",
         "name": "ServesTheFile"
       },
-      "mutation": "A rotation written into the file leaves the copy: the File row keeps its hash, so the copy of the picture before the turn is served"
+      "mutation": "The code up to 1.7.0 when the copy cannot be deleted after a rotation written into the file (a copy being streamed on Windows): the name has no orientation and the File row keeps its hash, so the copy of the picture before the turn is served"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileStuckCopy.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenStaleKept.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "NoStaleCopy"
+      },
+      "mutation": "The daily cleanup of 1.7.0, which keeps every copy of a photo that is still there: a copy that could not be deleted after a turn stays on disk for good"
     },
     {
       "spec": "sharing/CopyFollowsFile.tla",
@@ -8750,6 +8912,52 @@
         "name": "NewTaskNotLost"
       },
       "mutation": "A worker removes a task whose function it lacks (the code before 1.8.0), also one only the new release has"
+    },
+    {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormat.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormatFrom16.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormatSkip17.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnreadable"
+      },
+      "mutation": "Limit: an update from 1.6.0 straight to 1.8.0 with both containers running: the old one raises BadSignature on every user row after the migration, so every request or task that loads a user fails until it stops; update through 1.7.0 or stop the old container first"
+    },
+    {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormatBrokenNoLegacyRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnreadable"
+      },
+      "mutation": "1.8.0 reads Fernet only: a value the 1.7.0 container writes after the migration cannot be read"
+    },
+    {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormatBrokenNoFallbacks.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverStuck"
+      },
+      "mutation": "Migration 0277 decrypts with SECRET_KEY only: a value saved before the key was rotated stops the upgrade"
+    },
+    {
+      "spec": "platform/EncryptedFieldFormat.tla",
+      "config": "platform/EncryptedFieldFormatBrokenReverseKeeps.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnreadable"
+      },
+      "mutation": "The reverse migration leaves Fernet tokens, so 1.6.0 cannot read them"
     },
     {
       "spec": "platform/SidecarSupervisor.tla",

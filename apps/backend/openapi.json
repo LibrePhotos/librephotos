@@ -1954,6 +1954,54 @@
         }
       }
     },
+    "/api/albums/user/bulk-delete/": {
+      "post": {
+        "operationId": "api_albums_user_bulk_delete_create",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlbumUserBulkDeleteRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AlbumUserBulkDeleteRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AlbumUserBulkDeleteRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumUserBulkDeleteResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/albums/user/edit/": {
       "post": {
         "operationId": "api_albums_user_edit_create",
@@ -2149,6 +2197,54 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginatedAlbumUserListList"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/albums/user/merge/": {
+      "post": {
+        "operationId": "api_albums_user_merge_create",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlbumUserMergeRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AlbumUserMergeRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AlbumUserMergeRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumUserMergeResponse"
                 }
               }
             },
@@ -12259,6 +12355,33 @@
       }
     },
     "/api/photosedit/empty-trash/": {
+      "get": {
+        "operationId": "api_photosedit_empty_trash_retrieve",
+        "description": "How many photos emptying the requester's trash would delete.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashCountResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
       "post": {
         "operationId": "api_photosedit_empty_trash_create",
         "description": "Permanently delete every photo in the requester's trash, as a job (#2203).\n\nDelete permanently on a select-all deletes in the request and runs into\nthe gateway timeout on a large trash. This answers at once with the job;\nthe job deletes the photos and their files. Only the requester's own\nphotos; a second start while one runs is a 409.",
@@ -12902,6 +13025,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "username",
+            "schema": {
+              "type": "string",
+              "default": ""
+            },
+            "description": "When set, the album must belong to this account"
           }
         ],
         "tags": [
@@ -17891,6 +18023,33 @@
           "title"
         ]
       },
+      "AlbumUserBulkDeleteRequestRequest": {
+        "type": "object",
+        "properties": {
+          "album_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 1000
+          }
+        },
+        "required": [
+          "album_ids"
+        ]
+      },
+      "AlbumUserBulkDeleteResponse": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
       "AlbumUserEdit": {
         "type": "object",
         "properties": {
@@ -18108,6 +18267,46 @@
           "public_slug",
           "shared_to",
           "title"
+        ]
+      },
+      "AlbumUserMergeRequestRequest": {
+        "type": "object",
+        "properties": {
+          "target_album_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "source_album_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 1000
+          }
+        },
+        "required": [
+          "source_album_ids",
+          "target_album_id"
+        ]
+      },
+      "AlbumUserMergeResponse": {
+        "type": "object",
+        "properties": {
+          "merged": {
+            "type": "integer"
+          },
+          "photos_moved": {
+            "type": "integer"
+          },
+          "members_moved": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "members_moved",
+          "merged",
+          "photos_moved"
         ]
       },
       "AlbumUserPublic": {
@@ -34606,6 +34805,18 @@
         },
         "required": [
           "refresh"
+        ]
+      },
+      "TrashCountResponse": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "description": "Every photo of the requester's trash, including one whose file is gone"
+          }
+        },
+        "required": [
+          "count"
         ]
       },
       "TrashRetentionPreview": {

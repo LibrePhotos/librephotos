@@ -28,6 +28,7 @@ describe("invalidatePhotoLists", () => {
       photoGridKeys.notInAlbum(1, "videos"),
       photoGridKeys.sharedByMe(),
       photoGridKeys.sharedWithMe(),
+      photoGridKeys.trashCount(),
     ];
     const details = photoKeys.detail("abc");
     [...grids, details].forEach(queryKey => client.setQueryData(queryKey, []));

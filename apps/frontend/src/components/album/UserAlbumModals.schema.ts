@@ -11,3 +11,7 @@ export function makeAlbumTitleSchema(t: TFunction, existingTitles: Iterable<stri
     }),
   });
 }
+
+export function makeMergeTargetSchema(t: TFunction) {
+  return z.object({ targetId: z.string().min(1, t("useralbum.mergetargetrequired")) });
+}

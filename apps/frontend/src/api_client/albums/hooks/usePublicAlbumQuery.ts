@@ -12,14 +12,14 @@ const orderedAlbum = (album: PublicAlbum | null, order: PhotoOrder) => album && 
  * when the slug is unknown or the album is no longer public (404). Its days are in the photo order
  * of a signed-in viewer (#2712), newest first for a visitor.
  */
-export const usePublicAlbumQuery = (slug: string) => {
+export const usePublicAlbumQuery = (slug: string, username?: string) => {
   const { select, ready } = usePhotoOrderSelect(orderedAlbum);
   return useQuery({
-    queryKey: photoGridKeys.publicAlbum(slug),
+    queryKey: photoGridKeys.publicAlbum(slug, username),
     retry: false,
     queryFn: async () => {
       try {
-        return await endpoints.fetchPublicAlbum(apiClient, slug);
+        return await endpoints.fetchPublicAlbum(apiClient, slug, username);
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
