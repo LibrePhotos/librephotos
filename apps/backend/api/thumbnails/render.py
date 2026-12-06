@@ -195,6 +195,17 @@ def local_orientation_after(folded: int, current: int) -> int:
     raise ValueError(f"no local orientation turns {folded} into {current}")
 
 
+_DETAIL_CHARS = 300
+
+
+def _write_webp(image: pyvips.Image, path: str, **options: object) -> None:
+    try:
+        image.write_to_file(path, **options)
+    except pyvips.Error as error:
+        detail = " ".join(str(error.detail or "").split())[:_DETAIL_CHARS]
+        raise pyvips.Error(f"{error.message}: {detail}", error.detail) from error
+
+
 def _media_path(output_path: str, hash: str, file_type: str) -> str:
     return thumbnail_path(output_path, hash, file_type)
 
@@ -205,7 +216,7 @@ def _reorient_file_in_place(complete_path: str, local_orientation: int) -> None:
     x = pyvips.Image.new_from_file(complete_path)
     x = x.copy_memory()
     x = apply_local_orientation(x, local_orientation)
-    x.write_to_file(complete_path, **_big_webp())
+    _write_webp(x, complete_path, **_big_webp())
 
 
 def _request_raw_thumbnail(
@@ -246,7 +257,7 @@ def _resize_big_thumbnail(
     )
     # The big thumbnail already has EXIF auto-rotation and any
     # local_orientation applied, so we only resize here.
-    x.write_to_file(complete_path, **_square_webp())
+    _write_webp(x, complete_path, **_square_webp())
     return complete_path
 
 
@@ -270,7 +281,7 @@ def _render_thumbnail(
     webp: dict[str, object],
 ) -> str:
     x = _decode_thumbnail(input_path, output_height, local_orientation)
-    x.write_to_file(complete_path, **webp)
+    _write_webp(x, complete_path, **webp)
     return complete_path
 
 
@@ -283,7 +294,7 @@ def _render_raw_thumbnail(
         return _request_raw_thumbnail(
             input_path, output_height, complete_path, local_orientation
         )
-    _oriented(preview, local_orientation).write_to_file(complete_path, **_big_webp())
+    _write_webp(_oriented(preview, local_orientation), complete_path, **_big_webp())
     return complete_path
 
 
@@ -300,7 +311,7 @@ def _render_big_thumbnail(
         image = _oriented(image, local_orientation)
     else:
         image = _decode_thumbnail(input_path, height, local_orientation)
-    image.write_to_file(complete_path, **_big_webp())
+    _write_webp(image, complete_path, **_big_webp())
     return image
 
 
@@ -356,7 +367,7 @@ def _render_legacy_big_thumbnail_to(
             quality=LEGACY_BIG_QUALITY,
         )
     image = _decode_thumbnail(input_path, LEGACY_BIG_HEIGHT, local_orientation)
-    image.write_to_file(output_path, Q=LEGACY_BIG_QUALITY, keep=WEBP["keep"])
+    _write_webp(image, output_path, Q=LEGACY_BIG_QUALITY, keep=WEBP["keep"])
     return output_path
 
 
@@ -413,7 +424,7 @@ def _write_static_thumbnails(
             height=SQUARE_THUMBNAIL_HEIGHTS[output_path],
             size=pyvips.enums.Size.DOWN,
         )
-        small.write_to_file(targets[output_path], **_square_webp())
+        _write_webp(small, targets[output_path], **_square_webp())
 
 
 # A five-second clip of a 4K HEVC video takes a slow ARM box well under a

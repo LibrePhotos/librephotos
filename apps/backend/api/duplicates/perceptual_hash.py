@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from PIL import Image
 
 from api.lazy_import import LazyModule
+from api.thumbnails.unreadable import undecodable
 
 # Only the scan and duplicate detection hash, not the API server that imports
 # this module.
@@ -105,9 +106,12 @@ def calculate_perceptual_hash(image_path: str, hash_size: int = 8) -> str | None
             # Calculate pHash - uses DCT (Discrete Cosine Transform)
             # More robust than average hash or difference hash
             return phash(source, hash_size=hash_size)
-    # OSError covers a missing, unreadable or unidentified file; ValueError a
-    # mode or size the conversion or the DCT cannot take.
     except (OSError, ValueError, Image.DecompressionBombError) as e:
+        if not undecodable(e):
+            logger.exception(
+                "could not calculate the perceptual hash of %s", image_path
+            )
+            return None
         logger.warning(
             "could not calculate the perceptual hash of %s: %s", image_path, e
         )

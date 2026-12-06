@@ -1,3 +1,5 @@
+import errno
+import io
 import logging
 import os
 import struct
@@ -5,16 +7,19 @@ import tempfile
 from unittest import mock
 
 import PIL.Image
+import pyvips
+import requests
 from django.test import SimpleTestCase, TestCase
 from PIL import WmfImagePlugin
 
 from api.directory_watcher import processing_jobs
+from api.duplicates import perceptual_hash
 from api.models import Thumbnail
 from api.models.thumbnail import thumbnail_path
 from api.photos.media_files import is_valid_media
 from api.tests.utils import create_test_photo, create_test_user
 from api.thumbnails import decoding, render
-from api.thumbnails.unreadable import UnreadableImageError
+from api.thumbnails.unreadable import UnreadableImageError, undecodable
 
 ORIENTATION = 0x0112
 
@@ -118,6 +123,15 @@ class UnreadableBigThumbnailTest(TestCase):
 
         self.assertEqual([record.levelname for record in logs.records], ["WARNING"])
 
+    def test_a_face_service_error_is_reported(self) -> None:
+        with self.assertLogs(processing_jobs.logger, "WARNING") as logs:
+            try:
+                raise requests.HTTPError("500 Server Error")
+            except requests.HTTPError as error:
+                processing_jobs._record_photo_error(self.photo, error)
+
+        self.assertEqual([record.levelname for record in logs.records], ["ERROR"])
+
     def test_another_failure_of_a_face_scan_is_an_error(self) -> None:
         with self.assertLogs(processing_jobs.logger, "WARNING") as logs:
             try:
@@ -126,3 +140,73 @@ class UnreadableBigThumbnailTest(TestCase):
                 processing_jobs._record_photo_error(self.photo, error)
 
         self.assertEqual([record.levelname for record in logs.records], ["ERROR"])
+
+
+class UndecodableTest(SimpleTestCase):
+    def _raised(self, error: Exception) -> Exception:
+        try:
+            raise error
+        except type(error) as raised:
+            self.assertIsNotNone(raised.__traceback__)
+            return raised
+
+    def test_a_failure_outside_pillow_is_not_undecodable(self) -> None:
+        for error in (
+            requests.HTTPError("500 Server Error"),
+            requests.ConnectionError("refused"),
+            requests.Timeout("read timed out"),
+            TimeoutError("timed out"),
+            FileNotFoundError("gone"),
+            FileNotFoundError(2, "No such file or directory"),
+            ValueError("bad DCT input"),
+            KeyError("missing"),
+        ):
+            with self.subTest(error=type(error).__name__):
+                self.assertFalse(undecodable(self._raised(error)))
+
+    def test_a_decode_failure_inside_pillow_is_undecodable(self) -> None:
+        jpeg = io.BytesIO()
+        PIL.Image.new("RGB", (200, 200), "red").save(jpeg, "JPEG")
+        truncated = io.BytesIO(jpeg.getvalue()[:400])
+
+        try:
+            PIL.Image.open(truncated).load()
+        except OSError as raised:
+            self.assertTrue(undecodable(raised))
+        else:
+            self.fail("Pillow decoded a truncated JPEG")
+        self.assertTrue(undecodable(PIL.UnidentifiedImageError("cannot identify")))
+
+
+class PerceptualHashFailureTest(SimpleTestCase):
+    def test_an_unreadable_picture_is_a_warning(self) -> None:
+        junk = os.path.join(_folder(self), "junk.jpg")
+        with open(junk, "wb") as handle:
+            handle.write(b"not a picture")
+
+        with self.assertLogs(perceptual_hash.logger, "WARNING") as logs:
+            self.assertIsNone(perceptual_hash.calculate_perceptual_hash(junk))
+
+        self.assertEqual([record.levelname for record in logs.records], ["WARNING"])
+
+    def test_a_full_disk_is_an_error(self) -> None:
+        full = OSError(errno.ENOSPC, "No space left on device")
+        with (
+            mock.patch.object(perceptual_hash.Image, "open", side_effect=full),
+            self.assertLogs(perceptual_hash.logger, "WARNING") as logs,
+        ):
+            self.assertIsNone(perceptual_hash.calculate_perceptual_hash("x.jpg"))
+
+        self.assertEqual([record.levelname for record in logs.records], ["ERROR"])
+
+
+class WebpSaveDetailTest(SimpleTestCase):
+    def test_a_failed_save_names_why_on_its_first_line(self) -> None:
+        missing = os.path.join(_folder(self), "no-such-folder", "t.webp")
+
+        with self.assertRaises(pyvips.Error) as raised:
+            render._write_webp(pyvips.Image.black(8, 8), missing, Q=80)
+
+        first_line = str(raised.exception).splitlines()[0]
+        self.assertIn("VipsForeignSaveWebpFile", first_line)
+        self.assertIn("unable to open for write", first_line)
