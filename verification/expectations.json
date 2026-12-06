@@ -3627,6 +3627,56 @@
       "mutation": "The count without the snapshot cutoff (the first version of this fix): a restore and a trash elsewhere that keep the number the same purge the newly trashed photo"
     },
     {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCount.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountListed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EmptyDeletesConfirmed"
+      },
+      "mutation": "The count taken from the trash day lists (the code before 1.8.0): a trashed photo without a file is deleted but was not counted, and alone in the trash it hides the button"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoPurgeRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "Delete permanently on a selection without refreshing the trash count: the button keeps counting the deleted photos"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoToggleRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "A trash or restore in this tab without refreshing the trash count (a count key under the day lists the toggle patches in place)"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoDuplicateRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "Resolving or reverting a duplicate group without refreshing the trash count: the button keeps the count from before the other copies moved"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoRefusalRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "A Delete permanently refused with selection_changed without refreshing the trash count: the tab knows the trash moved but the button keeps the old count"
+    },
+    {
       "spec": "trash/DerivedFiles.tla",
       "config": "trash/DerivedFiles.cfg",
       "expect": "ok"
@@ -7699,7 +7749,21 @@
         "status": "invariant",
         "name": "ServesTheFile"
       },
-      "mutation": "A rotation written into the file leaves the copy: the File row keeps its hash, so the copy of the picture before the turn is served"
+      "mutation": "The code up to 1.7.0 when the copy cannot be deleted after a rotation written into the file (a copy being streamed on Windows): the name has no orientation and the File row keeps its hash, so the copy of the picture before the turn is served"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileStuckCopy.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenStaleKept.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "NoStaleCopy"
+      },
+      "mutation": "The daily cleanup of 1.7.0, which keeps every copy of a photo that is still there: a copy that could not be deleted after a turn stays on disk for good"
     },
     {
       "spec": "sharing/CopyFollowsFile.tla",

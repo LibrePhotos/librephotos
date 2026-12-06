@@ -12355,6 +12355,33 @@
       }
     },
     "/api/photosedit/empty-trash/": {
+      "get": {
+        "operationId": "api_photosedit_empty_trash_retrieve",
+        "description": "How many photos emptying the requester's trash would delete.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashCountResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
       "post": {
         "operationId": "api_photosedit_empty_trash_create",
         "description": "Permanently delete every photo in the requester's trash, as a job (#2203).\n\nDelete permanently on a select-all deletes in the request and runs into\nthe gateway timeout on a large trash. This answers at once with the job;\nthe job deletes the photos and their files. Only the requester's own\nphotos; a second start while one runs is a 409.",
@@ -34782,6 +34809,18 @@
         },
         "required": [
           "refresh"
+        ]
+      },
+      "TrashCountResponse": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "description": "Every photo of the requester's trash, including one whose file is gone"
+          }
+        },
+        "required": [
+          "count"
         ]
       },
       "TrashRetentionPreview": {

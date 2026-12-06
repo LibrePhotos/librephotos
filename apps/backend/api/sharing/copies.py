@@ -38,13 +38,15 @@ from functools import partial
 from itertools import batched
 
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import F, Model, Q, QuerySet
 from django.db.models.signals import post_delete
 from django.utils import timezone
 
+from api.editing.files import picture_on_disk
 from api.jobs.queue import enqueue_task_at
 from api.mime import JPEG_EXTENSION, MP4_EXTENSION, extension
-from api.models import CopyBudget, LibraryShare, Photo, User
+from api.models import CopyBudget, LibraryShare, Photo, PhotoEdit, User
 from api.models.file import content_hash
 from api.photos.right_drive import on_wrong_drive
 from api.runtime import binaries
@@ -88,8 +90,19 @@ def copy_lock_path(owner_id: int | None, image_hash: str) -> str:
     return os.path.join(settings.MEDIA_ROOT, COPY_LOCKS_DIR, f"{stripe}{LOCK_SUFFIX}")
 
 
+def copy_tag(main_file_id: str | None, image_hash: str, orientation: int | None) -> str:
+    tag = content_hash(main_file_id or image_hash)
+    if orientation in (None, 1):
+        return tag
+    return f"{tag}-o{orientation}"
+
+
 def content_tag(photo: Photo) -> str:
-    return content_hash(photo.main_file_id or photo.image_hash)
+    try:
+        orientation = photo.metadata.orientation
+    except ObjectDoesNotExist:
+        orientation = None
+    return copy_tag(photo.main_file_id, photo.image_hash, orientation)
 
 
 def copy_name(photo: Photo, original: str, tag: str) -> str:
@@ -231,23 +244,29 @@ def ensure_copy(
     final = os.path.join(folder, copy_name(photo, original, tag or content_tag(photo)))
     if os.path.exists(final):
         return final
-    os.makedirs(folder, exist_ok=True)
-    with _copy_lock(copy_lock_path(photo.owner_id, photo.image_hash)) as held:
-        if not held:
-            raise CopyUnavailableError(photo.image_hash)
-        if os.path.exists(final):
-            return final
-        if not os.path.exists(original) or on_wrong_drive(photo.owner_id, original):
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with _copy_lock(copy_lock_path(photo.owner_id, photo.image_hash)) as held:
+            if not held:
+                raise CopyUnavailableError(photo.image_hash)
+            if os.path.exists(final):
+                return final
+            if not os.path.exists(original) or on_wrong_drive(photo.owner_id, original):
+                return None
+            made = _make_counted(
+                photo,
+                original,
+                final,
+                allow_new or partial(_allow_new_copy, photo.owner_id, requester_id),
+            )
+            if made is None or allow_new is not None or _shared(photo.owner):
+                return made
+            _remove(made)
             return None
-        made = _make_counted(
-            photo,
-            original,
-            final,
-            allow_new or partial(_allow_new_copy, photo.owner_id, requester_id),
+    except OSError:
+        logger.warning(
+            "No folder for the copy without metadata of %s", photo.image_hash
         )
-        if made is None or allow_new is not None or _shared(photo.owner):
-            return made
-        _remove(made)
         return None
 
 
@@ -304,15 +323,46 @@ def _remove_copies(image_hash: str, owner: str, but: str | None = None) -> None:
 def remove_orphaned_copies(now: float | None = None) -> None:
     cutoff = (time.time() if now is None else now) - ABANDONED_AFTER_SECONDS
     for paths in batched(_copies_older_than(cutoff), PHOTOS_A_QUERY, strict=False):
-        hashes = {_copy_of(path)[1] for path in paths}
-        rows = Photo.objects.filter(image_hash__in=hashes)
-        kept = {
-            (str(owner_id), image_hash)
-            for owner_id, image_hash in rows.values_list("owner_id", "image_hash")
-        }
+        current = _current_tags({_copy_of(path)[1] for path in paths})
         for path in paths:
-            if _copy_of(path) not in kept or _is_part(path) or _is_untagged(path):
+            if _is_part(path) or _is_untagged(path):
                 _remove(path)
+            elif current.get(_copy_of(path)) != _tag_of(path):
+                _remove(path)
+
+
+def _current_tags(hashes: set[str]) -> dict[tuple[str, str], str | None]:
+    rows = list(
+        Photo.objects.filter(image_hash__in=hashes).values_list(
+            "pk",
+            "owner_id",
+            "image_hash",
+            "main_file_id",
+            "metadata__orientation",
+            "video",
+        )
+    )
+    edits = {
+        edit.pk: edit
+        for edit in PhotoEdit.objects.filter(pk__in=[row[0] for row in rows])
+        if edit.shown
+    }
+    current: dict[tuple[str, str], str | None] = {}
+    for pk, owner_id, image_hash, main_file_id, orientation, video in rows:
+        edit = None if video else edits.get(pk)
+        if edit is None:
+            tag: str | None = copy_tag(main_file_id, image_hash, orientation)
+        else:
+            found = picture_on_disk(
+                image_hash, edit.version, edit.rendition == PhotoEdit.Rendition.READY
+            )
+            tag = found[1] if found else None
+        current[(str(owner_id), image_hash)] = tag
+    return current
+
+
+def _tag_of(path: str) -> str:
+    return os.path.splitext(os.path.basename(path).split(".", 1)[1])[0]
 
 
 def _copies_older_than(cutoff: float) -> Iterator[str]:

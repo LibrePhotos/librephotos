@@ -1295,6 +1295,9 @@
       "sleepinghint": "Sleeping until {{time}} · Click or tap to wake",
       "burnin": "Burn-in protection",
       "burnindesc": "Slowly drift the photo a few pixels, so static parts of the screen do not burn in.",
+      "showqr": "Show a QR code",
+      "showqrdesc": "Show a small QR code in the corner that opens the current photo on a phone.",
+      "qrphoto": "QR code opening the current photo on a phone",
       "hidecursor": "Hide the cursor",
       "hidecursordesc": "Hide the pointer after a few seconds without movement while the slideshow plays."
     },
