@@ -11,7 +11,6 @@ reaped.
 """
 
 import time
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import psutil
@@ -154,7 +153,8 @@ class StopServiceTest(SimpleTestCase):
 
     def _process(self, pid, cmdline):
         process = MagicMock()
-        process.info = {"pid": pid, "cmdline": cmdline}
+        process.info = {"pid": pid, "name": cmdline[0]}
+        process.cmdline.return_value = cmdline
         return process
 
     def test_terminates_first_and_kills_only_what_outlives_the_grace(self):
@@ -197,9 +197,7 @@ class StopServiceTest(SimpleTestCase):
     def test_never_itself(self):
         import os
 
-        me = SimpleNamespace(
-            info={"pid": os.getpid(), "cmdline": ["librephotos.exe", "service", "exif"]}
-        )
+        me = self._process(os.getpid(), ["librephotos.exe", "service", "exif"])
         with (
             patch("psutil.process_iter", return_value=[me]),
             patch("psutil.wait_procs", return_value=([], [])),

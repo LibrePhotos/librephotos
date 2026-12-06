@@ -1013,3 +1013,21 @@ class RepairStandardHandlesTest(SimpleTestCase):
             self.skipTest("this runner has no valid stdin to begin with")
         self.assertNotIn("stdin", standalone._repair_standard_handles())
         self.assertEqual(self.kernel32.GetStdHandle(self.STDIN), before)
+
+
+class ServiceCommandTest(SimpleTestCase):
+    def test_the_binary_takes_every_command_line_the_supervisor_starts_a_sidecar_with(
+        self,
+    ):
+        for replica in (0, 1, 7):
+            with (
+                self.subTest(replica=replica),
+                patch.object(
+                    supervisor, "named_executable", return_value="librephotos-faces.exe"
+                ),
+            ):
+                command = supervisor._service_command("face_recognition", replica)
+                args = standalone.parse_args(command[1:])
+            self.assertEqual(args.command, "service")
+            self.assertEqual(args.name, "face_recognition")
+            self.assertEqual(args.replica, replica)
