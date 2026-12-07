@@ -85,7 +85,8 @@ export type IconName =
   | "lock"
   | "unlock"
   | "leave"
-  | "refresh";
+  | "refresh"
+  | "person";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -157,6 +158,7 @@ const GLYPHS: Record<IconName, IoniconName> = {
   unlock: "lock-open-outline",
   leave: "exit-outline",
   refresh: "refresh-outline",
+  person: "person-outline",
 };
 
 export function Icon({

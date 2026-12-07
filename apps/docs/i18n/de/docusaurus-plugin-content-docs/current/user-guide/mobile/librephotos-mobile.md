@@ -330,10 +330,11 @@ andere wartende Änderung diesen Wert betrifft.
 **Places** und **Tags** haben jeweils einen Sortierknopf in der Kopfzeile. My
 Albums merkt sich die Reihenfolge; die anderen Listen beginnen jedes Mal mit
 ihrer üblichen Reihenfolge. In My Albums kennzeichnet ein Schloss ein gesperrtes
-Album, ein Globus eines mit öffentlichem Link und zwei Personen ein geteiltes.
+Album, ein Globus eines mit öffentlichem Link, zwei Personen eines, das du
+geteilt hast, und eine Person eines, das jemand anderes mit dir geteilt hat.
 Schloss und Globus kommen vom Server und erscheinen, solange die App online ist;
-die Markierung für geteilt kommt aus der Kopie auf dem Handy und erscheint auch
-offline.
+die beiden Markierungen für geteilt kommen aus der Kopie auf dem Handy und
+erscheinen auch offline.
 
 Das **⋯**-Menü eines Albums bietet für deine eigenen Alben auch **Lock album**
 und **Unlock album** (Album sperren, entsperren): Ein gesperrtes Album behält

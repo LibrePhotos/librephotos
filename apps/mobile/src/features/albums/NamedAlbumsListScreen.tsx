@@ -6,7 +6,7 @@ import { AlbumsListScreen } from "./AlbumsListScreen";
 import type { AlbumKind } from "./OnlineAlbumDetailScreen";
 import { TagMenu, type TagRef } from "./TagMenu";
 
-const LISTS: Record<AlbumKind, { title: string; list: (db: AppDatabase, sort: NamedAlbumSort) => Promise<NamedAlbumRow[]>; path: string }> = {
+const LISTS: Record<AlbumKind, { title: string; list: (db: AppDatabase, sort: NamedAlbumSort) => Promise<NamedAlbumRow[]>; path: "things" | "places" | "tags" }> = {
   thing: { title: "explore.things", list: thingAlbumsList, path: "things" },
   place: { title: "explore.places", list: placeAlbumsList, path: "places" },
   tag: { title: "explore.tags", list: tagAlbumsList, path: "tags" },

@@ -36,7 +36,8 @@ export function MyAlbumsScreen() {
       const badges: AlbumBadge[] = [];
       if (album?.locked) badges.push("locked");
       if (album?.public) badges.push("public");
-      if (card.shared) badges.push("shared");
+      if (card.sharedWithMe) badges.push("sharedWithMe");
+      else if (card.shared) badges.push("shared");
       return badges;
     };
   }, [online.data]);
@@ -51,7 +52,8 @@ export function MyAlbumsScreen() {
           coverHash: a.cover_hash,
           photoCount: a.photo_count,
           ownerId: a.owner_id,
-          shared: a.shared === 1 || !canManageAlbum(a.owner_id, userId),
+          shared: a.shared === 1,
+          sharedWithMe: !canManageAlbum(a.owner_id, userId),
         }))
       }
       queryKey={["user-albums", sort, userId]}

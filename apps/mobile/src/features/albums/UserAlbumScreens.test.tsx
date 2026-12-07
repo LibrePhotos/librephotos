@@ -171,11 +171,15 @@ describe("My Albums list", () => {
     expect(useToastStore.getState().toasts.map((x) => x.message)).toContain("Album deleted");
   });
 
-  it("badges locked, public and shared albums", async () => {
+  it("badges locked, public and shared albums, and those shared with you apart", async () => {
+    await t.db.run(sql`UPDATE user_album SET shared = 1 WHERE id IN (1, 3)`);
     const { getByTestId, queryByTestId } = await renderList(albumServer());
     await waitFor(() => expect(getByTestId("album-badge-locked-2")).toBeTruthy());
     expect(getByTestId("album-badge-public-1")).toBeTruthy();
-    expect(getByTestId("album-badge-shared-3")).toBeTruthy();
+    expect(getByTestId("album-badge-shared-1")).toBeTruthy();
+    expect(queryByTestId("album-badge-sharedWithMe-1")).toBeNull();
+    expect(getByTestId("album-badge-sharedWithMe-3")).toBeTruthy();
+    expect(queryByTestId("album-badge-shared-3")).toBeNull();
     expect(queryByTestId("album-badge-locked-1")).toBeNull();
     expect(queryByTestId("album-badges-2")).toBeTruthy();
   });

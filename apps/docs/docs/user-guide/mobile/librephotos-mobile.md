@@ -335,10 +335,10 @@ other queued edit affects that value.
 <Since version="1.8.0" /> The lists of **My Albums**, **Events**, **Things**,
 **Places** and **Tags** each have a sort button in the header. My Albums
 remembers its order; the other lists start from their usual order each time.
-In My Albums a lock marks a locked album, a globe one with a public link and two
-people one that is shared. The lock and the globe come from the server and show
-while the app is online; the shared mark comes from the phone's copy and shows
-offline too.
+In My Albums a lock marks a locked album, a globe one with a public link, two
+people one you shared, and one person an album someone else shared with you. The lock and the globe come from the server and show
+while the app is online; the two sharing marks come from the phone's copy and
+show offline too.
 
 An album's **⋯** menu also offers **Lock album** and **Unlock album** for your
 own albums: a locked album keeps its photos as they are. While the app is

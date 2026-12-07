@@ -17,7 +17,7 @@ import { serverAddress } from "@/lib/apiClient";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
 
-export type AlbumBadge = "locked" | "public" | "shared";
+export type AlbumBadge = "locked" | "public" | "shared" | "sharedWithMe";
 
 export type AlbumCard = {
   id: number;
@@ -27,6 +27,7 @@ export type AlbumCard = {
   /** User albums: who owns it (null for one made offline), for what long-press may offer. */
   ownerId?: number | null;
   shared?: boolean;
+  sharedWithMe?: boolean;
 };
 
 export type AlbumListSort = {
@@ -35,12 +36,18 @@ export type AlbumListSort = {
   options: { key: string; label: string; onSelect: () => void }[];
 };
 
-const BADGE_ICONS: Record<AlbumBadge, IconName> = { locked: "lock", public: "public", shared: "people" };
+const BADGE_ICONS: Record<AlbumBadge, IconName> = {
+  locked: "lock",
+  public: "public",
+  shared: "people",
+  sharedWithMe: "person",
+};
 
 const BADGE_LABELS: Record<AlbumBadge, string> = {
   locked: "albumDetail.badgeLocked",
   public: "albumDetail.badgePublic",
   shared: "albumDetail.badgeShared",
+  sharedWithMe: "albumDetail.badgeSharedWithMe",
 };
 
 /** A grid of album cover cards (My Albums, Events), rendered from the mirror. */
