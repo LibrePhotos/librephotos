@@ -59,6 +59,7 @@ const planted = {
   "api-client-timer": `setTimeout(refresh, 1000);`,
   "page-loader-returned": `function PlantedPage() { return <Loader />; }`,
   "page-loader-wrapped": `const plantedLoading = <Center><Loader /></Center>;`,
+  "page-loader-conditional": `const plantedConditional = <Stack>{query.isLoading && <Loader size="sm" />}</Stack>;`,
   "error-boundary": `class PlantedBoundary { componentDidCatch() {} }`,
   "t-default": `const plantedDefault = t("sidemenu.photos", "Photos");`,
   "t-default-value": `const plantedDefaultValue = t("sidemenu.photos", { defaultValue: "Photos" });`,
@@ -511,7 +512,7 @@ describe("eslint.config.mjs size limits", () => {
         if (Math.min(now, allowed) > 0) lowered[file] = { ...lowered[file], [key]: Math.min(now, allowed) };
       }
     }
-    expect(over, "Split the file or function (AGENTS.md, Size); the baseline never grows").toEqual([]);
+    expect(over, "Split the file or function; the baseline never grows").toEqual([]);
     if (process.env.UPDATE_SIZE_BASELINE) {
       writeFileSync(SIZE_BASELINE_PATH, serialise(lowered));
       return;

@@ -111,7 +111,7 @@ class ModelsDoNoIOTest(SimpleTestCase):
             findings,
             "A model module does I/O. Move it to a service module of the "
             "owning domain that takes the instance as its first argument "
-            "(apps/backend/AGENTS.md, #2336).",
+            "(#2336).",
         )
 
 
