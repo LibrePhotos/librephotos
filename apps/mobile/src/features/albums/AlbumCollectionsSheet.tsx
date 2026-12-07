@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { albumKeys, type UserAlbumInfo } from "@librephotos/api-client";
 import { Icon } from "@/components/Icon";
 import { OptionSheet, type SheetOption } from "@/components/OptionSheet";
+import { useSheetSwap } from "@/components/sheetSwap";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useToastStore } from "@/stores/toasts";
@@ -16,8 +17,6 @@ import {
   useAlbumCollectionsQuery,
   useSetAlbumCollections,
 } from "./albumCollections";
-
-const SHEET_SWAP_MS = 300;
 
 export function AlbumCollectionsSheet({
   albumId,
@@ -40,6 +39,7 @@ export function AlbumCollectionsSheet({
   const [checked, setChecked] = useState<number[]>(() => [...collectionIds]);
   const latest = useRef<number[]>([...collectionIds]);
   const [step, setStep] = useState<"list" | "new" | null>("list");
+  const swap = useSheetSwap();
   const collections = collectionsQuery.data ?? [];
   const offlineHint = t("offline.needsConnection");
 
@@ -59,7 +59,7 @@ export function AlbumCollectionsSheet({
 
   const swapTo = (next: "list" | "new") => {
     setStep(null);
-    setTimeout(() => setStep(next), SHEET_SWAP_MS);
+    swap(() => setStep(next));
   };
 
   const createAndFile = async (name: string) => {

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { AlbumCollection } from "@librephotos/api-client";
 import { Icon } from "@/components/Icon";
 import { OptionSheet, type SheetOption } from "@/components/OptionSheet";
+import { useSheetSwap } from "@/components/sheetSwap";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useToastStore } from "@/stores/toasts";
@@ -16,8 +17,6 @@ type Step =
   | { kind: "new" }
   | { kind: "rename"; collection: AlbumCollection }
   | null;
-
-const SHEET_SWAP_MS = 300;
 
 export function ManageCollectionsSheet({
   counts,
@@ -33,12 +32,13 @@ export function ManageCollectionsSheet({
   const collectionsQuery = useAlbumCollectionsQuery();
   const { create, rename, remove } = useAlbumCollectionMutations();
   const [step, setStep] = useState<Step>({ kind: "list" });
+  const swap = useSheetSwap();
   const collections = collectionsQuery.data ?? [];
   const offlineHint = t("offline.needsConnection");
 
   const then = (next: Step | (() => void)) => () => {
     setStep(null);
-    setTimeout(() => (typeof next === "function" ? next() : setStep(next)), SHEET_SWAP_MS);
+    swap(() => (typeof next === "function" ? next() : setStep(next)));
   };
   const backToList = then({ kind: "list" });
 

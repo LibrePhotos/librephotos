@@ -36,7 +36,7 @@ export function useAlbumThread(albumId: number, photoId: string, isOnline: boole
   const album = String(albumId);
   const commentsKey = albumKeys.photoComments(album, photoId);
   const likesKey = albumKeys.photoLikes(album, photoId);
-  const settingsKey = photoGridKeys.userAlbum(album);
+  const settingsKey = [...photoGridKeys.userAlbum(album), "detail"] as const;
 
   const comments = useQuery({
     queryKey: commentsKey,
