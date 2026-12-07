@@ -1,9 +1,13 @@
 import {
   clampY,
   fitView,
+  focalOffset,
   metresPerPixel,
   nearestCopyX,
+  pinchAnchor,
+  pinchCentre,
   project,
+  snapSteps,
   toScreen,
   toWorld,
   unproject,
@@ -88,5 +92,28 @@ describe("map geometry", () => {
   it("knows how many metres a pixel is", () => {
     expect(metresPerPixel(0, 0)).toBeCloseTo(156543.03, 1);
     expect(metresPerPixel(60, 1)).toBeCloseTo(156543.03 / 4, 0);
+  });
+});
+
+describe("pinch around the fingers", () => {
+  it("keeps the world point under the focal point while the scale changes", () => {
+    const centre = { x: 5000, y: 3000 };
+    const focal = focalOffset(320, 120, SIZE);
+    expect(focal).toEqual({ x: 120, y: -180 });
+    const anchor = pinchAnchor(centre, focal, 1);
+    for (const scale of [0.5, 1.5, 2, 3.7]) {
+      const moved = pinchCentre(anchor, focal, scale);
+      expect(moved.x + focal.x / scale).toBeCloseTo(anchor.x, 9);
+      expect(moved.y + focal.y / scale).toBeCloseTo(anchor.y, 9);
+    }
+    expect(pinchCentre(anchor, focal, 1)).toEqual(centre);
+  });
+
+  it("snaps to whole zoom steps inside the tile server's range", () => {
+    expect(snapSteps(1.3, 10)).toBe(0);
+    expect(snapSteps(1.5, 10)).toBe(1);
+    expect(snapSteps(0.3, 10)).toBe(-2);
+    expect(snapSteps(64, 17)).toBe(2);
+    expect(snapSteps(1 / 64, 4)).toBe(-2);
   });
 });

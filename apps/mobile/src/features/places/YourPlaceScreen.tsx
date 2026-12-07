@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -33,9 +33,22 @@ export function YourPlaceScreen({ id }: { id: number }) {
   const items = useMemo(() => flattenGroupedPhotos(photos.data?.grouped_photos), [photos.data]);
   const name = place?.name ?? photos.data?.name ?? "";
 
-  const then = (next: Step | (() => void)) => () => {
+  const swapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (swapTimer.current !== null) clearTimeout(swapTimer.current);
+    },
+    []
+  );
+
+  const swapTo = (next: Step | (() => void)) => {
     setStep(null);
-    setTimeout(() => (typeof next === "function" ? next() : setStep(next)), SHEET_SWAP_MS);
+    if (swapTimer.current !== null) clearTimeout(swapTimer.current);
+    swapTimer.current = setTimeout(() => {
+      swapTimer.current = null;
+      if (typeof next === "function") next();
+      else setStep(next);
+    }, SHEET_SWAP_MS);
   };
 
   const confirmDelete = () =>
@@ -50,13 +63,13 @@ export function YourPlaceScreen({ id }: { id: number }) {
 
   const offline = isOnline ? {} : { disabled: true, hint: t("offline.needsConnection") };
   const menu: SheetOption[] = [
-    { key: "rename", icon: "edit", label: t("places.rename"), onPress: then("rename"), testID: "your-place-rename", ...offline },
+    { key: "rename", icon: "edit", label: t("places.rename"), onPress: () => swapTo("rename"), testID: "your-place-rename", ...offline },
     {
       key: "delete",
       icon: "trash",
       label: t("places.delete"),
       destructive: true,
-      onPress: then(confirmDelete),
+      onPress: () => swapTo(confirmDelete),
       testID: "your-place-delete",
       ...offline,
     },

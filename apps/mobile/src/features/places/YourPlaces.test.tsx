@@ -113,6 +113,20 @@ describe("Your places", () => {
     await waitFor(() => expect(router.back).toHaveBeenCalled());
   });
 
+  it("clears the sheet swap timer when the screen goes away", async () => {
+    const setSpy = jest.spyOn(globalThis, "setTimeout");
+    const clearSpy = jest.spyOn(globalThis, "clearTimeout");
+    const { findByText, getByTestId, unmount } = await renderWithDb(<YourPlaceScreen id={7} />, t.db, server());
+    await findByText("1 photo within 150 m");
+    fireEvent.press(getByTestId("your-place-menu"));
+    setSpy.mockClear();
+    fireEvent.press(getByTestId("your-place-rename"));
+    const swap = setSpy.mock.results.find((_, index) => setSpy.mock.calls[index]?.[1] === 300);
+    expect(swap).toBeDefined();
+    unmount();
+    expect(clearSpy).toHaveBeenCalledWith(swap?.value);
+  });
+
   it("opens the place on the map", async () => {
     const { findByTestId } = await renderWithDb(<YourPlaceScreen id={7} />, t.db, server());
     fireEvent.press(await findByTestId("your-place-map"));

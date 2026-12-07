@@ -9,6 +9,7 @@ export type MapView = { zoom: number; x: number; y: number };
 export type MapSize = { width: number; height: number };
 export type GeoBounds = { south: number; west: number; north: number; east: number };
 export type WorldTile = { key: string; url: string; left: number; top: number };
+export type Point = { x: number; y: number };
 
 const EQUATOR_METRES_PER_PIXEL = 156543.03392;
 
@@ -126,4 +127,25 @@ export function toWorld(point: { x: number; y: number }, view: MapView, size: Ma
 
 export function metresPerPixel(lat: number, zoom: number): number {
   return (EQUATOR_METRES_PER_PIXEL * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
+}
+
+export function focalOffset(focalX: number, focalY: number, size: MapSize): Point {
+  "worklet";
+  return { x: focalX - size.width / 2, y: focalY - size.height / 2 };
+}
+
+export function pinchAnchor(centre: Point, focal: Point, scale: number): Point {
+  "worklet";
+  return { x: centre.x + focal.x / scale, y: centre.y + focal.y / scale };
+}
+
+export function pinchCentre(anchor: Point, focal: Point, scale: number): Point {
+  "worklet";
+  return { x: anchor.x - focal.x / scale, y: anchor.y - focal.y / scale };
+}
+
+export function snapSteps(scale: number, zoom: number): number {
+  "worklet";
+  const steps = Math.round(Math.log2(scale));
+  return Math.max(MIN_MAP_ZOOM - zoom, Math.min(MAX_MAP_ZOOM - zoom, steps));
 }

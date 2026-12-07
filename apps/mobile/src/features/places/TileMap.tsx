@@ -8,8 +8,12 @@ import { Icon } from "@/components/Icon";
 import { useTheme } from "@/theme";
 import {
   clampY,
+  focalOffset,
   MAX_MAP_ZOOM,
   MIN_MAP_ZOOM,
+  pinchAnchor,
+  pinchCentre,
+  snapSteps,
   TILE_SIZE,
   toWorld,
   worldTiles,
@@ -71,10 +75,15 @@ export function TileMap({
   const x = useSharedValue(view.x);
   const y = useSharedValue(view.y);
   const scale = useSharedValue(1);
-  const startX = useSharedValue(view.x);
-  const startY = useSharedValue(view.y);
+  const panLastX = useSharedValue(0);
+  const panLastY = useSharedValue(0);
   const pinchStart = useSharedValue(1);
   const zoom = useSharedValue(view.zoom);
+  const pinching = useSharedValue(false);
+  const anchorX = useSharedValue(view.x);
+  const anchorY = useSharedValue(view.y);
+  const focalX = useSharedValue(0);
+  const focalY = useSharedValue(0);
 
   const tiles = useMemo(() => worldTiles(view, size), [view, size]);
   const [layer, setLayer] = useState<Backdrop>(() => ({ origin: originAt(view), tiles }));
@@ -124,33 +133,57 @@ export function TileMap({
       .withTestId(`${testID}-pan`)
       .minDistance(4)
       .onStart(() => {
-        startX.set(x.get());
-        startY.set(y.get());
+        panLastX.set(0);
+        panLastY.set(0);
       })
       .onUpdate((e) => {
-        x.set(startX.get() - e.translationX / scale.get());
-        y.set(startY.get() - e.translationY / scale.get());
+        const dx = e.translationX - panLastX.get();
+        const dy = e.translationY - panLastY.get();
+        panLastX.set(e.translationX);
+        panLastY.set(e.translationY);
+        if (pinching.get()) return;
+        x.set(x.get() - dx / scale.get());
+        y.set(y.get() - dy / scale.get());
       })
       .onEnd(() => {
-        if (scale.get() === 1) runOnJS(commitPan)(x.get(), y.get());
+        if (!pinching.get() && scale.get() === 1) runOnJS(commitPan)(x.get(), y.get());
       });
     const pinch = Gesture.Pinch()
       .withTestId(`${testID}-pinch`)
-      .onStart(() => {
+      .onStart((e) => {
+        const focal = focalOffset(e.focalX, e.focalY, size);
+        const anchor = pinchAnchor({ x: x.get(), y: y.get() }, focal, scale.get());
+        pinching.set(true);
         pinchStart.set(scale.get());
+        anchorX.set(anchor.x);
+        anchorY.set(anchor.y);
+        focalX.set(focal.x);
+        focalY.set(focal.y);
       })
       .onUpdate((e) => {
         const minScale = 2 ** (MIN_MAP_ZOOM - zoom.get());
         const maxScale = 2 ** (MAX_MAP_ZOOM - zoom.get());
-        scale.set(Math.min(maxScale, Math.max(minScale, pinchStart.get() * e.scale)));
+        const next = Math.min(maxScale, Math.max(minScale, pinchStart.get() * e.scale));
+        const focal = focalOffset(e.focalX, e.focalY, size);
+        const centre = pinchCentre({ x: anchorX.get(), y: anchorY.get() }, focal, next);
+        focalX.set(focal.x);
+        focalY.set(focal.y);
+        scale.set(next);
+        x.set(centre.x);
+        y.set(centre.y);
       })
       .onEnd(() => {
-        const steps = Math.round(Math.log2(scale.get()));
+        const steps = snapSteps(scale.get(), zoom.get());
+        const target = 2 ** steps;
+        const centre = pinchCentre({ x: anchorX.get(), y: anchorY.get() }, { x: focalX.get(), y: focalY.get() }, target);
+        x.set(withTiming(centre.x, { duration: SNAP_MS }));
+        y.set(withTiming(centre.y, { duration: SNAP_MS }));
         scale.set(
-          withTiming(2 ** steps, { duration: SNAP_MS }, (finished) => {
+          withTiming(target, { duration: SNAP_MS }, (finished) => {
+            pinching.set(false);
             if (!finished) return;
-            if (steps !== 0) runOnJS(commitZoom)(steps, x.get(), y.get());
-            else runOnJS(commitPan)(x.get(), y.get());
+            if (steps !== 0) runOnJS(commitZoom)(steps, centre.x, centre.y);
+            else runOnJS(commitPan)(centre.x, centre.y);
           })
         );
       });
@@ -166,7 +199,26 @@ export function TileMap({
         runOnJS(longPressAt)(e.x, e.y);
       });
     return Gesture.Race(Gesture.Simultaneous(pan, pinch), Gesture.Exclusive(longPress, tap));
-  }, [commitPan, commitZoom, longPressAt, pinchStart, scale, startX, startY, tapAt, testID, x, y, zoom]);
+  }, [
+    anchorX,
+    anchorY,
+    commitPan,
+    commitZoom,
+    focalX,
+    focalY,
+    longPressAt,
+    pinchStart,
+    pinching,
+    scale,
+    size,
+    panLastX,
+    panLastY,
+    tapAt,
+    testID,
+    x,
+    y,
+    zoom,
+  ]);
 
   const worldStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.get() }, { translateX: origin.x - x.get() }, { translateY: origin.y - y.get() }],
