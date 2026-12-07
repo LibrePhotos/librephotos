@@ -165,14 +165,11 @@ def run(command, **kwargs):
 
 
 def build_frontend():
-    yarn = shutil.which("yarn") or shutil.which("yarn.cmd")
-    if yarn is None:
-        sys.exit("yarn not found; install Node and Yarn or pass --skip-frontend")
-    run(
-        [yarn, "install", "--frozen-lockfile", "--network-timeout", "600000"],
-        cwd=FRONTEND,
-    )
-    run([yarn, "build"], cwd=FRONTEND)
+    bun = shutil.which("bun")
+    if bun is None:
+        sys.exit("bun not found; install Node and Bun or pass --skip-frontend")
+    run([bun, "install", "--frozen-lockfile"], cwd=FRONTEND)
+    run([bun, "run", "build"], cwd=FRONTEND)
 
 
 def stage_frontend():

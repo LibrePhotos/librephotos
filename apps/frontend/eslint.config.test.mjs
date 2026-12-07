@@ -517,7 +517,7 @@ describe("eslint.config.mjs size limits", () => {
       writeFileSync(SIZE_BASELINE_PATH, serialise(lowered));
       return;
     }
-    expect(stale, "Lower the baseline: UPDATE_SIZE_BASELINE=1 yarn test eslint.config.test.mjs").toEqual([]);
+    expect(stale, "Lower the baseline: UPDATE_SIZE_BASELINE=1 bun test eslint.config.test.mjs").toEqual([]);
     expect(readFileSync(SIZE_BASELINE_PATH, "utf8"), "Largest file first, one line per file").toBe(
       serialise(sizeBaseline)
     );

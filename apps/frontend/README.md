@@ -22,7 +22,7 @@ Built with **React 19**, **TypeScript**, and **Vite**.
 | Charts               | [Recharts](https://recharts.org/)                                                              |
 | Internationalization | [i18next](https://www.i18next.com/)                                                            |
 | Form Validation      | [Zod](https://zod.dev/)                                                                        |
-| Testing              | [Vitest](https://vitest.dev/)                                                                  |
+| Tooling              | [Bun](https://bun.com/): install, `bun fmt`, `bun lint`, `bun check`, `bun test` (Vitest API)  |
 
 ## Development
 
@@ -35,40 +35,48 @@ The easiest way to develop is via Docker Compose, which sets up the full stack (
 If you want to work on the frontend independently:
 
 ```bash
-# Install dependencies
-yarn install
+# Install dependencies (Bun, the version in ../../.bun-version)
+bun install
 
 # Start the development server
-yarn start
+bun run start
 
 # Run tests
-yarn test
+bun run test
 
 # Run tests with coverage
-yarn test:coverage
+bun run test:coverage
+
+# Type check
+bun run typecheck
 
 # Production build
-yarn build
+bun run build
 ```
 
 > **Note:** The frontend expects a running LibrePhotos backend. See the [backend repo](https://github.com/LibrePhotos/librephotos) for setup instructions.
 
 ### Linting & Formatting
 
-The project uses **ESLint** and **Prettier** with pre-commit hooks via Husky and lint-staged.
+`bun lint` runs the ESLint config (`eslint.config.mjs`) and `bun fmt` formats like Prettier with
+`prettier.config.cjs`, import sorting included.
 
 ```bash
 # Check for linting errors
-yarn lint:error
+bun run lint:error
 
 # Auto-fix linting issues
-yarn lint:warning:fix
+bun run lint:error:fix
+
+# Format, or check the formatting
+bun run format
+bun run format:check
 ```
 
 Code style conventions:
 
 - Line length: 120 characters
-- Prettier for formatting (configured in `prettier.config.cjs`)
+- `bun fmt` for formatting (configured in `prettier.config.cjs`)
 - Functional components with hooks
 - TypeScript types preferred over interfaces
 

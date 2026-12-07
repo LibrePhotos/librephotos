@@ -123,7 +123,6 @@ const baselineSchema = z.record(
   z.strictObject({ colours: count, paletteColours: count, important: count, globalCss: count, inlineStyles: count })
 );
 
-// `yarn test` runs from apps/frontend.
 const BASELINE_PATH = resolve("src/architecture/stylesBaseline.json");
 const baseline = baselineSchema.parse(JSON.parse(readFileSync(BASELINE_PATH, "utf8")));
 
@@ -156,7 +155,7 @@ describe("styling ratchet (stylesBaseline.json)", () => {
       return;
     }
     const { stale } = compare(actual, baseline);
-    expect(stale, "Lower the baseline: UPDATE_STYLES_BASELINE=1 yarn test src/architecture/styles.test.ts").toEqual([]);
+    expect(stale, "Lower the baseline: UPDATE_STYLES_BASELINE=1 bun test src/architecture/styles.test.ts").toEqual([]);
   });
 });
 

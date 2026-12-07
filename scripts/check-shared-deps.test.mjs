@@ -8,8 +8,9 @@ import {
   findLocalDbProblems,
   findProblems,
   satisfies,
+  parseBunLock,
+  versionFromBunLock,
   versionFromPackageLock,
-  versionFromYarnLock,
 } from "./check-shared-deps.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -60,24 +61,22 @@ describe("satisfies", () => {
 });
 
 describe("lockfile readers", () => {
-  it("reads the version yarn.lock resolved for one specifier, among several in a header", () => {
-    const lock = [
-      "# yarn lockfile v1",
-      "",
-      '"@tanstack/query-core@5.104.2":',
-      '  version "5.104.2"',
-      "",
-      '"@tanstack/react-query@^5.90.0", "@tanstack/react-query@^5.96.2":',
-      '  version "5.104.2"',
-      '  resolved "https://registry.yarnpkg.com/x"',
-      "",
-      "zod@4.6.6:",
-      '  version "4.6.6"',
-      "",
-    ].join("\n");
-    assert.equal(versionFromYarnLock(lock, "@tanstack/react-query", "^5.96.2"), "5.104.2");
-    assert.equal(versionFromYarnLock(lock, "zod", "4.6.6"), "4.6.6");
-    assert.equal(versionFromYarnLock(lock, "zod", "^3.23.0"), undefined);
+  it("reads the version bun.lock installs at the top of node_modules, trailing commas and all", () => {
+    const lock = parseBunLock(
+      [
+        "{",
+        '  "lockfileVersion": 2,',
+        '  "packages": {',
+        '    "@tanstack/react-query": ["@tanstack/react-query@5.104.2", "", { "dependencies": { "@tanstack/query-core": "5.104.2" } }, "sha512-x"],',
+        '    "zod": ["zod@4.6.6", "", {}, "sha512-y"],',
+        '    "other/zod": ["zod@3.25.76", "", {}, "sha512-z"],',
+        "  },",
+        "}",
+      ].join("\n")
+    );
+    assert.equal(versionFromBunLock(lock, "@tanstack/react-query"), "5.104.2");
+    assert.equal(versionFromBunLock(lock, "zod"), "4.6.6");
+    assert.equal(versionFromBunLock(lock, "react"), undefined);
   });
 
   it("resolves a workspace's import like Node: nested copy first, then the hoisted one", () => {

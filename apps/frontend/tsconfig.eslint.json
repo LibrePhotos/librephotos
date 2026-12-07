@@ -1,5 +1,8 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "allowJs": true },
+  "compilerOptions": {
+    "allowJs": true,
+    "types": ["node", "vite/client", "bun-types", "bun-types/vitest-globals", "geojson"]
+  },
   "include": ["src/**/*.ts", "src/**/*.js", "src/**/*.tsx", "src/**/*.jsx", "public/*.js", "*.js", "*.ts"]
 }

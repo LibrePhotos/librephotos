@@ -223,8 +223,10 @@ jobs:
         if: env.REUSE_BUILD_FROM_RUN == ''
         with:
           node-version: 26
-          cache: yarn
-          cache-dependency-path: apps/frontend/yarn.lock
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: env.REUSE_BUILD_FROM_RUN == ''
+        with:
+          bun-version-file: .bun-version
       - uses: actions/setup-python@v7
         if: env.REUSE_BUILD_FROM_RUN == ''
         with:

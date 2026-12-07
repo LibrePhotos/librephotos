@@ -6,5 +6,5 @@ GIT_HASH=$(git rev-parse --short HEAD 2>/dev/null || echo "dev")
 export GIT_HASH
 
 echo "installing frontend"
-FORCE_COLOR=true yarn install | cat
-FORCE_COLOR=true yarn start | cat
+FORCE_COLOR=true bun install | cat
+FORCE_COLOR=true bun run start | cat

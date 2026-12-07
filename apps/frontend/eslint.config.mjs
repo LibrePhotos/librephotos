@@ -6,7 +6,6 @@ import pluginQuery from "@tanstack/eslint-plugin-query";
 import tseslint from "@typescript-eslint/eslint-plugin";
 import tsparser from "@typescript-eslint/parser";
 import jsxA11y from "eslint-plugin-jsx-a11y";
-import prettier from "eslint-plugin-prettier";
 import react from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
 import { builtinRules } from "eslint/use-at-your-own-risk";
@@ -598,7 +597,6 @@ export default [
   {
     files: ["**/*.{js,jsx,ts,tsx}"],
     plugins: {
-      prettier,
       "@typescript-eslint": tseslint,
       react,
       "react-hooks": reactHooks,
@@ -630,9 +628,6 @@ export default [
     },
 
     rules: {
-      // Prettier integration
-      "prettier/prettier": "error",
-
       // TypeScript rules
       "@typescript-eslint/no-unused-vars": [
         "error",
@@ -687,7 +682,13 @@ export default [
       // Every promise is awaited, returned or discarded with `void`; an event prop gets a sync
       // function (`onClick={() => void navigate(...)}`). Existing findings sit in
       // eslint-suppressions.json and are burned down per directory; never add to it.
-      "@typescript-eslint/no-floating-promises": ["error", { ignoreVoid: true }],
+      "@typescript-eslint/no-floating-promises": [
+        "error",
+        {
+          ignoreVoid: true,
+          allowForKnownSafeCalls: [{ from: "package", package: "bun:test", name: ["mock", "doMock"] }],
+        },
+      ],
       "@typescript-eslint/no-misused-promises": "error",
       "@typescript-eslint/await-thenable": "error",
       // A switch over a union names every member, or its default asserts `never`.
@@ -771,7 +772,6 @@ export default [
     },
   },
   {
-    // The Playwright suite has its own dependencies (e2e/yarn.lock); its types come from there.
     files: ["e2e/**/*.{ts,tsx}"],
     languageOptions: {
       parserOptions: {

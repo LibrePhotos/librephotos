@@ -1,14 +1,9 @@
 import { fileURLToPath } from "node:url";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import { loadEnv, searchForWorkspaceRoot } from "vite";
-import { configDefaults, defineConfig } from "vitest/config";
+import { defineConfig, loadEnv, searchForWorkspaceRoot } from "vite";
 import { localePreloadPlugin } from "./localePreload.ts";
 
-// The shared API client (packages/api-client) ships TypeScript source and is
-// compiled as part of this app, through an alias rather than an installed
-// dependency (tsconfig.json mirrors it under "paths"). This app stays a
-// standalone Yarn project; it is not part of the root npm workspace.
 const apiClientSrc = fileURLToPath(new URL("../../packages/api-client/src", import.meta.url));
 
 export default defineConfig(({ mode }) => {
@@ -32,17 +27,11 @@ export default defineConfig(({ mode }) => {
   return {
     base: publicUrl,
     plugins: [
-      // Code splitting only picks up `component` & co. passed in the
-      // createFileRoute(...)({...}) options, and never an identifier that is
-      // also exported from the route file. Under vitest it is switched off, so
-      // tests that mock @tanstack/react-router get the real component back
-      // rather than a lazyRouteComponent wrapper.
-      //
       // The generated route tree is type-checked like the rest of src: its header leaves out
       // the generator's default `// @ts-nocheck`.
       tanstackRouter({
         target: "react",
-        autoCodeSplitting: !process.env.VITEST,
+        autoCodeSplitting: true,
         routeTreeFileHeader: ["/* eslint-disable */", "// noinspection JSUnusedGlobalSymbols"],
       }),
       react(wdyr ? { jsxImportSource: "@welldone-software/why-did-you-render" } : {}),
@@ -74,40 +63,5 @@ export default defineConfig(({ mode }) => {
     },
     // maplibre-gl 6 starts its worker as a module worker (see util/maplibreWorker.ts).
     worker: { format: "es" },
-    test: {
-      globals: true,
-      projects: [
-        {
-          extends: true,
-          test: {
-            name: "web",
-            environment: "jsdom",
-            setupFiles: "./src/setupTests.ts",
-            // e2e/ is the Playwright suite, run by its own runner against a live stack.
-            exclude: [...configDefaults.exclude, "e2e/**"],
-            css: true,
-          },
-        },
-        {
-          // packages/api-client's own suite (node tests, no React, no jsdom setup),
-          // run against this app's zod and React Query: `resolve.dedupe` above
-          // sends the package's bare imports here. Its own CI job (api-client.yml)
-          // runs the same files against the mobile app's versions.
-          extends: true,
-          test: {
-            name: "api-client",
-            environment: "node",
-            dir: apiClientSrc,
-            include: ["**/*.test.ts"],
-          },
-        },
-      ],
-      reporters: ["verbose"],
-      coverage: {
-        reporter: ["text", "json", "html"],
-        include: ["src/**/*"],
-        exclude: [],
-      },
-    },
   };
 });

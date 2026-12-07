@@ -953,7 +953,7 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python scripts\build_standalone.py --zip
 ```
 
-Das baut das Frontend (Node 26 und Yarn im PATH. `--skip-frontend` verwendet `apps/frontend/dist` wieder), sammelt die
+Das baut das Frontend (Node 26 und Bun im PATH. `--skip-frontend` verwendet `apps/frontend/dist` wieder), sammelt die
 statischen Dateien und kompiliert das Backend. Nuitka braucht die C++-Buildtools von Visual Studio und lädt den Rest
 selbst herunter. Rechne damit, dass der erste Build weit über eine Stunde dauert, spätere sind dank des Caches von
 Nuitka viel schneller. Das Ergebnis landet in `apps\backend\build\standalone\librephotos\`. Pakete, die beim Import ihre eigene Version lesen, etwa django-allauth, bekommen ihre

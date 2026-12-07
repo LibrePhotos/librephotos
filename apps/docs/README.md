@@ -5,13 +5,13 @@ This website is built using [Docusaurus 3](https://docusaurus.io/), a modern sta
 ### Installation
 
 ```
-$ yarn
+$ bun install
 ```
 
 ### Local Development
 
 ```
-$ yarn start
+$ bun run start
 ```
 
 This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
@@ -19,7 +19,7 @@ This command starts a local development server and opens up a browser window. Mo
 ### Build
 
 ```
-$ yarn build
+$ bun run build
 ```
 
 This command generates static content into the `build` directory and can be served using any static contents hosting service.
@@ -35,7 +35,7 @@ $ node scripts/build-releases.mjs           # regenerate src/data/releases.json,
 $ node scripts/check-release-posts.mjs      # front matter, em dashes, required blocks (CI runs it)
 $ node scripts/release-body.mjs 1.3.0       # print the GitHub release body
 $ node scripts/social-cards.mjs             # render the link preview of new posts (needs Chrome or Edge)
-$ node --test "scripts/**/*.test.mjs"       # tests of the scripts
+$ bun run test:scripts                      # tests of the scripts
 ```
 
 Link previews: a link to a release post in Discord, Reddit, Mastodon or a chat app shows
@@ -60,8 +60,8 @@ A version that is not newer than the latest release and has no post fails the bu
 
 ### Languages
 
-The site is English (`/`) and German (`/de/`). `yarn start --locale de` serves the German site;
-`yarn build` builds both. Where things live:
+The site is English (`/`) and German (`/de/`). `bun run start --locale de` serves the German site;
+`bun run build` builds both. Where things live:
 
 - German pages: `i18n/de/docusaurus-plugin-content-docs/current/<same path as in docs/>`. A page without a
   German file shows the English page with a note, `noindex` and a canonical link to the English page
@@ -69,7 +69,7 @@ The site is English (`/`) and German (`/de/`). `yarn start --locale de` serves t
   search. The blog and the pages listed in `src/i18n/englishPages.ts` (untranslated custom pages) get the
   same treatment; remove a page from that list once its German text is in.
 - Strings of the pages and components: wrap them in `<Translate id="...">` or `translate({ id, message })`,
-  then `yarn write-translations --locale de` adds the new ids to `i18n/de/code.json`.
+  then `bun run write-translations --locale de` adds the new ids to `i18n/de/code.json`.
 - Longer content in TSX: one file per language under `src/content/<area>/<locale>/`, picked with
   `useLocalized({ en, de })` (`src/i18n/useLocalized.ts`). The roadmap takes `src/content/roadmap/<locale>.json`.
 - Search: each language has its own index; the German one stems German words and also covers pages not
@@ -81,7 +81,7 @@ The site is English (`/`) and German (`/de/`). `yarn start --locale de` serves t
 
 Every heading below the page title carries an explicit id (`## Upload photos {#upload-photos}`), so links
 and anchors stay the same in every language. Add one to every new heading
-(`yarn write-heading-ids docs/<file>.md`).
+(`bun run write-heading-ids docs/<file>.md`).
 
 ```
 $ node scripts/check-translation.mjs                 # all translations + heading ids (CI runs it)
@@ -96,13 +96,13 @@ or a front matter key other than `title`, `description` and `sidebar_label`, and
 Using SSH:
 
 ```
-$ USE_SSH=true yarn deploy
+$ USE_SSH=true bun run deploy
 ```
 
 Not using SSH:
 
 ```
-$ GIT_USER=<Your GitHub username> yarn deploy
+$ GIT_USER=<Your GitHub username> bun run deploy
 ```
 
 If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.

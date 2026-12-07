@@ -15,7 +15,6 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import translationEn from "./locales/en/translation.json";
 
-// `yarn test` runs from apps/frontend, which is where src/ is.
 const SRC = resolve("src");
 const BASELINE = join(SRC, "locales", "unusedKeysBaseline.txt");
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;

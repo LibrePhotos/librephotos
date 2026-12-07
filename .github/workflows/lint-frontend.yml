@@ -15,6 +15,7 @@ on:
       - 'apps/docs/static/img/shots/**'
       - '.github/workflows/screenshots.yml'
       - '.github/workflows/lint-frontend.yml'
+      - '.bun-version'
   pull_request:
     paths:
       - 'apps/frontend/**'
@@ -28,6 +29,7 @@ on:
       - 'apps/docs/static/img/shots/**'
       - '.github/workflows/screenshots.yml'
       - '.github/workflows/lint-frontend.yml'
+      - '.bun-version'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -49,8 +51,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/frontend/.nvmrc
-          cache: yarn
-          cache-dependency-path: apps/frontend/yarn.lock
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock', 'apps/frontend/e2e/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
       # packages/api-client's peer ranges against the zod, React and React Query
       # this app and the mobile app install (no install needed). api-client.yml
       # runs the same check.
@@ -60,34 +68,28 @@ jobs:
           node --test scripts/check-shared-deps.test.mjs
           node scripts/check-shared-deps.mjs
       - name: install dependencies
-        run: yarn install --frozen-lockfile --network-timeout 1000000
-      # Prettier over the web app and packages/api-client (one config for both).
+        run: bun install --frozen-lockfile
       # Runs before the e2e install so e2e/node_modules does not exist yet.
       - name: format
-        run: yarn run format:check
+        run: bun run format:check
       # lint:error also lints e2e/, whose types come from its own dependencies.
       - name: install e2e dependencies
-        run: yarn --cwd e2e install --frozen-lockfile --network-timeout 1000000
+        run: bun install --cwd e2e --frozen-lockfile
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
       - name: lint
-        run: yarn run lint:error
+        run: bun run lint:error
       # Unused dependencies, files and exports (knip.json). Zero findings; knip is pinned in package.json.
       - name: unused code (knip)
-        run: yarn run knip
-      # tsc over the e2e suite, with the e2e dependencies installed above.
+        run: bun run knip
       - name: typecheck e2e
-        run: yarn run typecheck:e2e
-      # The helpers of the screens run (e2e/screens/*.test.ts, `yarn screens:unit`), without a
-      # running LibrePhotos; one of them decodes WebP images in Chromium.
+        run: bun run typecheck:e2e
       - name: test e2e screens helpers
+        working-directory: apps/frontend/e2e
         run: |
-          yarn --cwd e2e playwright install --with-deps --only-shell chromium
-          yarn --cwd e2e screens:unit
-      # Two vitest projects: the web app's suite, and packages/api-client's
-      # suite under this app's zod and React Query (api-client.yml runs it under
-      # the mobile app's).
+          bun x playwright install --with-deps --only-shell chromium
+          bun run screens:unit
       - name: test
-        run: yarn run test
+        run: bun run test
       - name: build
-        run: yarn run build
+        run: bun run build

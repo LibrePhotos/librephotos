@@ -83,26 +83,14 @@ export function major(version) {
 
 /* ---- lockfiles ------------------------------------------------------------ */
 
-/**
- * The version yarn.lock (v1) resolved for the dependency `name@range`, i.e. the
- * block whose header lists that exact specifier.
- */
-export function versionFromYarnLock(lockText, name, range) {
-  const wanted = `${name}@${range}`;
-  let inBlock = false;
-  for (const line of lockText.split(/\r?\n/)) {
-    if (line && !line.startsWith(" ") && !line.startsWith("#")) {
-      const specifiers = line
-        .replace(/:$/, "")
-        .split(",")
-        .map(s => s.trim().replace(/^"|"$/g, ""));
-      inBlock = specifiers.includes(wanted);
-      continue;
-    }
-    const m = inBlock && /^ {2}version "?([^"\s]+)"?$/.exec(line);
-    if (m) return m[1];
-  }
-  return undefined;
+export function parseBunLock(lockText) {
+  return JSON.parse(lockText.replace(/,(\s*[}\]])/g, "$1"));
+}
+
+export function versionFromBunLock(lock, name) {
+  const resolved = lock.packages?.[name]?.[0];
+  if (typeof resolved !== "string" || !resolved.startsWith(`${name}@`)) return undefined;
+  return resolved.slice(name.length + 1);
 }
 
 /**
@@ -132,7 +120,7 @@ export function collect(repoRoot) {
   const json = path => JSON.parse(readFileSync(join(repoRoot, path), "utf8"));
   const apiClient = json(`${API_CLIENT}/package.json`);
   const web = json("apps/frontend/package.json");
-  const yarnLock = readFileSync(join(repoRoot, "apps/frontend/yarn.lock"), "utf8");
+  const bunLock = parseBunLock(readFileSync(join(repoRoot, "apps/frontend/bun.lock"), "utf8"));
   const packageLock = json("package-lock.json");
   const desktop = json(`${DESKTOP}/package.json`);
   const desktopLock = json(`${DESKTOP}/package-lock.json`);
@@ -140,7 +128,7 @@ export function collect(repoRoot) {
   const installed = { web: {}, mobile: {}, "api-client (dev)": {}, desktop: {} };
   for (const name of SHARED) {
     const webRange = declared(web, name);
-    installed.web[name] = webRange && versionFromYarnLock(yarnLock, name, webRange);
+    installed.web[name] = webRange && versionFromBunLock(bunLock, name);
     installed.mobile[name] = versionFromPackageLock(packageLock, MOBILE, name);
     installed["api-client (dev)"][name] = versionFromPackageLock(packageLock, API_CLIENT, name);
     if (name === "zod" || declared(desktop, name)) {

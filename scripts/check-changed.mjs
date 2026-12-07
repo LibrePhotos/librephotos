@@ -31,19 +31,25 @@ const BACKEND_STATIC = [
 ];
 
 const WEB_STATIC = [
-  ["yarn", "lint:error"],
-  ["yarn", "format:check"],
-  ["yarn", "typecheck"],
-  ["yarn", "knip"],
+  ["bun", "run", "lint:error"],
+  ["bun", "run", "format:check"],
+  ["bun", "run", "typecheck"],
+  ["bun", "run", "knip"],
 ];
 
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 
-function webTests(paths, full) {
-  if (full) return [["yarn", "test"]];
+const AFFECTED_TESTS = ["bun", "test", "--parallel", "--pass-with-no-tests"];
+
+function webTests(paths, full, base) {
+  if (full) return [["bun", "run", "test"]];
   const sources = paths.filter((path) => SOURCE.test(path) && (path.startsWith("apps/frontend/") || path.startsWith("packages/api-client/")));
   if (!sources.length) return [];
-  return [["yarn", "vitest", "related", "--run", "--passWithNoTests", ...sources.map((path) => `../../${path}`)]];
+  const apiClient = sources.some((path) => path.startsWith("packages/api-client/"));
+  return [
+    [...AFFECTED_TESTS, `--changed=${base}`],
+    ...(apiClient ? [[...AFFECTED_TESTS, "--environment=node", `--changed=${base}`, "../../packages/api-client/src"]] : []),
+  ];
 }
 
 const touches = (paths, prefix) => paths.some((path) => path.startsWith(prefix));
@@ -56,7 +62,7 @@ export const AREAS = [
     name: "web",
     match: (path) => path.startsWith("apps/frontend/") || path.startsWith("packages/api-client/"),
     cwd: "apps/frontend",
-    commands: (paths, full) => [...WEB_STATIC, ...webTests(paths, full)],
+    commands: (paths, full, base) => [...WEB_STATIC, ...webTests(paths, full, base)],
   },
   {
     name: "api-client",
@@ -75,7 +81,7 @@ export const AREAS = [
     name: "docs",
     match: (path) => path.startsWith("apps/docs/"),
     cwd: "apps/docs",
-    commands: (paths, full) => [["node", "scripts/check-translation.mjs"], ...(full ? [["yarn", "build"]] : [])],
+    commands: (paths, full) => [["node", "scripts/check-translation.mjs"], ...(full ? [["bun", "run", "build"]] : [])],
   },
   { name: "verification", match: (path) => path.startsWith("verification/"), cwd: ".", commands: [["node", "scripts/check-verification.mjs"]] },
   { name: "scripts", match: (path) => path.startsWith("scripts/"), cwd: ".", commands: [["node", "--test", "scripts/*.test.mjs"]] },
@@ -91,7 +97,7 @@ export function plan(paths, { base, full = false }) {
   const steps = [];
   for (const area of AREAS) {
     if (!paths.some(area.match)) continue;
-    const commands = typeof area.commands === "function" ? area.commands(paths, full) : area.commands;
+    const commands = typeof area.commands === "function" ? area.commands(paths, full, base) : area.commands;
     for (const command of commands) steps.push({ area: area.name, cwd: area.cwd, command });
     if (area.tests) {
       const modules = full ? ["api.tests", "nextcloud"] : ["api.tests.infra", ...backendTestModules(paths).filter((module) => !module.startsWith("api.tests.infra."))];
