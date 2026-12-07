@@ -230,6 +230,19 @@ sent 5,000 photos at a time; if a part fails, a message says how many photos
 were not changed. The phone shows the result after the sync that follows. In the photo info, the line under the date shows whether a
 photo of yours is a photo, a screenshot or a document; tap it to change it.
 
+<Since version="1.8.0" /> **More** in the selection bar also changes the date
+and place of the selected photos, as on the web:
+
+- **Set date and time** gives them all the date and time you pick.
+- **Shift date and time** moves them **Earlier** or **Later** by the days,
+  hours and minutes you enter, for a camera whose clock was wrong. Photos
+  without a date are left as they are, and a message says how many.
+- **Set location** searches for a place by name and gives it to all of them,
+  also to photos that had a location.
+
+Like the actions above, these need a connection and change only your own
+photos.
+
 <Since version="1.8.0" /> The **Trash** view has two buttons at the top:
 **Restore all**, which also works offline (the change is queued like any
 restore), and **Empty trash**, which needs a connection. Both ask first.

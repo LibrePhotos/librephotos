@@ -1,13 +1,24 @@
 import { useCallback, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
-import { endpoints, tagKeys, useApiClient, type PhotoCategory } from "@librephotos/api-client";
+import {
+  endpoints,
+  tagKeys,
+  useApiClient,
+  type DateTimeChange,
+  type GeocodeResult,
+  type PhotoCategory,
+} from "@librephotos/api-client";
 import type { IconName } from "@/components/Icon";
 import { useDb } from "@/db/provider";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { runSync } from "@/sync/run";
+import { LocationEditModal } from "@/features/viewer/LocationEditModal";
+import { TimestampPickerModal } from "@/features/viewer/TimestampPickerModal";
+import { toNaiveTimestamp } from "@/features/viewer/timestamp";
 import { BulkTagSheet, type BulkTagResult } from "./BulkTagSheet";
+import { ShiftDateSheet } from "./ShiftDateSheet";
 import { sendInChunks } from "./sendInChunks";
 
 export type BulkPicked = { photoIds: string[]; imageHashes: string[] };
@@ -32,14 +43,17 @@ export function ownsAny(items: readonly { photoId: string | null; ownerId?: numb
 
 type Tagging = { photos: string[]; done: () => void };
 
+type Dating = { kind: "set-date" | "shift-date" | "set-location"; photos: string[]; done: () => void };
+
 export function useBulkEdits(): { actions: BulkEditAction[]; sheet: ReactElement } {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const client = useApiClient();
   const db = useDb();
   const queryClient = useQueryClient();
   const userId = useAuthStore((s) => s.userId);
   const pushToast = useToastStore((s) => s.push);
   const [tagging, setTagging] = useState<Tagging | null>(null);
+  const [dating, setDating] = useState<Dating | null>(null);
 
   const pullChanges = useCallback(() => {
     if (userId != null) void runSync(db, { userId, reason: "manual" });
@@ -105,8 +119,61 @@ export function useBulkEdits(): { actions: BulkEditAction[]; sheet: ReactElement
           },
         })
       ),
+      ...([
+        ["set-date", "selection.setDate", "calendar"],
+        ["shift-date", "selection.shiftDate", "recent"],
+        ["set-location", "selection.setLocation", "location"],
+      ] as const).map(
+        ([kind, label, icon]): BulkEditAction => ({
+          key: kind,
+          label: t(label),
+          icon,
+          onlineOnly: true,
+          run: ({ imageHashes }, done) => {
+            if (imageHashes.length === 0) return;
+            setDating({ kind, photos: imageHashes, done });
+          },
+        })
+      ),
     ],
     [t, client, send]
+  );
+
+  const changeDates = useCallback(
+    (change: DateTimeChange) => {
+      const current = dating;
+      setDating(null);
+      if (!current) return;
+      current.done();
+      let skipped = 0;
+      void send(
+        current.photos,
+        async (part) => {
+          const answer = await endpoints.setPhotosDateTime(client, part, change);
+          skipped += answer.skipped_without_date;
+          return answer;
+        },
+        "selection.dateDone"
+      ).then(() => {
+        if (skipped > 0) pushToast({ level: "info", message: t("selection.dateSkipped", { count: skipped }) });
+      });
+    },
+    [dating, send, client, pushToast, t]
+  );
+
+  const setLocation = useCallback(
+    (place: GeocodeResult) => {
+      const current = dating;
+      setDating(null);
+      if (!current) return;
+      current.done();
+      void send(
+        current.photos,
+        (part) => endpoints.setPhotosLocation(client, part, { lat: place.lat, lon: place.lon, overwrite: true }),
+        "selection.locationDone"
+      );
+    },
+    [dating, send, client]
   );
 
   const onTagged = useCallback(
@@ -128,7 +195,31 @@ export function useBulkEdits(): { actions: BulkEditAction[]; sheet: ReactElement
     [tagging, pushToast, t, queryClient]
   );
 
-  const sheet = <BulkTagSheet photos={tagging?.photos ?? null} onClose={onTagged} />;
+  const sheet = (
+    <>
+      <BulkTagSheet photos={tagging?.photos ?? null} onClose={onTagged} />
+      <TimestampPickerModal
+        visible={dating?.kind === "set-date"}
+        value={null}
+        locale={i18n.language}
+        onSave={(date) => changeDates({ mode: "set", datetime: toNaiveTimestamp(date) })}
+        onCancel={() => setDating(null)}
+      />
+      <ShiftDateSheet
+        visible={dating?.kind === "shift-date"}
+        count={dating?.photos.length ?? 0}
+        onShift={(seconds) => changeDates({ mode: "shift", seconds })}
+        onCancel={() => setDating(null)}
+      />
+      <LocationEditModal
+        visible={dating?.kind === "set-location"}
+        hasLocation={false}
+        onPick={setLocation}
+        onRemove={() => setDating(null)}
+        onCancel={() => setDating(null)}
+      />
+    </>
+  );
 
   return { actions, sheet };
 }
