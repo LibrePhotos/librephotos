@@ -56,6 +56,32 @@ describe("ShareSheet", () => {
     expect(useToastStore.getState().toasts.at(-1)?.level).toBe("info");
   });
 
+  it("stops sharing selected photos with a chosen user", async () => {
+    const bodies: unknown[] = [];
+    const client = makeMockClient(async (url, init) => {
+      if (url.includes("/user/1/")) return jsonResponse(SELF_USER);
+      if (url.endsWith("/user/")) return jsonResponse(USERS);
+      if (url.includes("/photosedit/share/")) {
+        bodies.push(JSON.parse(String(init?.body ?? "null")));
+        return jsonResponse({ status: true, count: 1 });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const { getByTestId } = await renderWithDb(
+      <ShareSheet visible imageHashes={["h1"]} onClose={jest.fn<void, []>()} />,
+      t.db,
+      client
+    );
+
+    fireEvent.press(getByTestId("unshare-with-person"));
+    await waitFor(() => expect(getByTestId("user-pick-2")).toBeTruthy());
+    fireEvent.press(getByTestId("user-pick-2"));
+
+    await waitFor(() => expect(bodies).toEqual([{ image_hashes: ["h1"], val_shared: false, target_user_id: 2 }]));
+    await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.message).toBe("Stopped sharing"));
+  });
+
   it("makes photos public and copies the gallery link", async () => {
     const client = makeMockClient(async (url) => {
       if (url.includes("/user/1/")) return jsonResponse(SELF_USER);

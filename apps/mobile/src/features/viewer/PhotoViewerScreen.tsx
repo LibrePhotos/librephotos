@@ -48,6 +48,7 @@ import { isMotionType, slideSource, type SlideSource } from "./originalSource";
 import { useOriginalOnZoom } from "./useOriginalOnZoom";
 import { ChromeButton, withVersion } from "./ViewerChrome";
 import { ViewerEditSheet, ViewerMoreSheet } from "./ViewerSheets";
+import { PhotoLinkSheet } from "@/features/links/PhotoLinkSheet";
 import type { ViewerActionBarProps } from "./ViewerActionBar";
 import { TimestampPickerModal } from "./TimestampPickerModal";
 import { LocationEditModal } from "./LocationEditModal";
@@ -120,6 +121,7 @@ export function PhotoViewerScreen() {
   const [editingLocation, setEditingLocation] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [linkPhotoId, setLinkPhotoId] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [renamingPerson, setRenamingPerson] = useState<People | null>(null);
   const [reassigningFace, setReassigningFace] = useState<People | null>(null);
@@ -716,6 +718,14 @@ export function PhotoViewerScreen() {
             onTogglePublic={() => {
               if (hash) void edits.togglePublic(hash, flags.is_public === 0);
             }}
+            onPhotoLink={
+              summary
+                ? () => {
+                    setMoreOpen(false);
+                    setLinkPhotoId(summary.id);
+                  }
+                : undefined
+            }
             onDeletePermanently={deletePermanently}
             onFindSimilar={
               remoteId ? () => router.push(`/(tabs)/search?similar_to=${encodeURIComponent(remoteId)}`) : undefined
@@ -736,6 +746,7 @@ export function PhotoViewerScreen() {
             onEditLocation={() => setEditingLocation(true)}
             onEditTags={() => setEditingTags(true)}
           />
+          {linkPhotoId ? <PhotoLinkSheet photoId={linkPhotoId} onClose={() => setLinkPhotoId(null)} /> : null}
         </>
       ) : null}
     </View>

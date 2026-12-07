@@ -10,6 +10,7 @@ import { useAuthStore } from "@/stores/auth";
 import { runSync } from "@/sync/run";
 import { useToastStore } from "@/stores/toasts";
 import { useTheme } from "@/theme";
+import { usePhotoSharingMutation } from "./unsharePhotos";
 
 /**
  * Share actions for a set of photos (online-only, doc 05). Two paths: share to
@@ -33,17 +34,14 @@ export function ShareSheet({
   const selfId = useAuthStore((s) => s.userId);
   const self = useUserSelfDetailsQuery(selfId ?? undefined);
   const pushToast = useToastStore((s) => s.push);
-  const [pickingUser, setPickingUser] = useState(false);
+  const [picking, setPicking] = useState<"share" | "unshare" | null>(null);
+  const sharing = usePhotoSharingMutation();
 
-  const shareToUser = async (userId: number) => {
-    setPickingUser(false);
+  const pickUser = (userId: number) => {
+    const shared = picking === "share";
+    setPicking(null);
     onClose();
-    try {
-      await endpoints.setPhotosShared(client, imageHashes, userId, true);
-      pushToast({ level: "info", message: t("sharing.shareSuccess") });
-    } catch {
-      pushToast({ level: "error", message: t("sharing.shareError") });
-    }
+    sharing.mutate({ imageHashes, userIds: [userId], shared });
   };
 
   const setPublic = async (isPublic: boolean) => {
@@ -79,7 +77,7 @@ export function ShareSheet({
 
   return (
     <>
-      <Modal visible={visible && !pickingUser} transparent animationType="slide" onRequestClose={onClose}>
+      <Modal visible={visible && picking == null} transparent animationType="slide" onRequestClose={onClose}>
         <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
           <Pressable
             testID="share-sheet"
@@ -89,10 +87,17 @@ export function ShareSheet({
             <Text style={{ color: theme.text, fontWeight: "700", fontSize: 16, marginBottom: 8 }}>{t("sharing.share")}</Text>
             <Pressable
               testID="share-with-person"
-              onPress={() => setPickingUser(true)}
+              onPress={() => setPicking("share")}
               style={{ paddingVertical: 14, borderBottomColor: theme.border, borderBottomWidth: 1 }}
             >
               <Text style={{ color: theme.text }}>{t("sharing.shareWith")}</Text>
+            </Pressable>
+            <Pressable
+              testID="unshare-with-person"
+              onPress={() => setPicking("unshare")}
+              style={{ paddingVertical: 14, borderBottomColor: theme.border, borderBottomWidth: 1 }}
+            >
+              <Text style={{ color: theme.text }}>{t("sharing.unshareWith")}</Text>
             </Pressable>
             <Pressable testID="share-public-link" onPress={makePublicAndCopy} style={{ paddingVertical: 14, borderBottomColor: theme.border, borderBottomWidth: 1 }}>
               <Text style={{ color: theme.text }}>{t("sharing.makePublic")}</Text>
@@ -109,11 +114,11 @@ export function ShareSheet({
       </Modal>
 
       <UserPickerSheet
-        visible={pickingUser}
-        title={t("sharing.chooseUser")}
-        onPick={(u) => void shareToUser(u.id)}
+        visible={picking != null}
+        title={t(picking === "unshare" ? "sharing.chooseUserToUnshare" : "sharing.chooseUser")}
+        onPick={(u) => pickUser(u.id)}
         onCancel={() => {
-          setPickingUser(false);
+          setPicking(null);
           onClose();
         }}
       />

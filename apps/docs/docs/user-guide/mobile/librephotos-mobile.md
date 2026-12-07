@@ -701,6 +701,41 @@ yet, and photos of other people, are left out, and the app says how many. Before
 again; if it changed since you saw it, nothing is moved to the trash and the card
 shows the group as it is now.
 
+## Sharing {#sharing}
+
+<Since version="1.8.0" /> **Share album** in the **⋯** menu of one of your
+albums opens its sharing. **Public link** turns the album's link on or off
+(turning it off asks first, and the old link never works again); while it is
+on, **Copy link** and **Share link** hand it on, the latter through the phone's
+own share sheet, and **Custom link** sets the end of the address, such as
+`summer-2026`. Under **People**, **Add people** shares the album with another
+user of the server, who can then view it; tap a member to change them to **Can
+add photos** or back to **Can view**, or to remove them. Taking **Can add
+photos** away from someone takes the photos they added out of the album, so the
+app asks first. **What members see** sets which details of the photos members
+may see, and whether they can comment and like.
+
+The **Sharing** screen (under **More** on the Collections tab) shows what you shared and what others
+shared with you. On **Shared by me**, long-press a photo to select photos, then
+**More › Stop sharing**: with one person the app asks to confirm, with several
+it asks with whom, or with everyone. **Share** in the selection bar of any grid
+also offers **Stop sharing with…**.
+
+**Public links** lists your albums with a public link (tap one to change its
+sharing) and your photo links. Each photo link can be copied, shared, given an
+expiry (in 7, 30 or 90 days, or never), replaced by a new link, or revoked. To
+make a link for one photo, open it and choose **More › Photo link**.
+
+**Library sharing** shares your whole library, read-only, with another user:
+**Share my library**, then choose what they see (location, people names,
+camera information, captions, original files). Tap a person to change that or
+to **Stop sharing**. The libraries others share with you are listed below it:
+tap one to browse it, or tap the exit icon to leave it.
+
+On **Shared with me**, the people, places and things of the photos others
+shared with you come before the albums and photos; tap one to see its photos.
+All of sharing needs a connection.
+
 ## Memories reminder {#memories-reminder}
 
 The app can remind you about your **memories** — photos from this day in

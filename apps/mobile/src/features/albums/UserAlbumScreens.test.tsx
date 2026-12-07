@@ -265,7 +265,7 @@ describe("Album detail menu", () => {
     const { getByTestId, queryByTestId } = await renderAlbum(3, albumServer(sent));
     fireEvent.press(getByTestId("album-menu-button"));
     await settleDb();
-    for (const key of ["rename", "cover", "lock", "delete"]) expect(queryByTestId(`album-menu-${key}`)).toBeNull();
+    for (const key of ["rename", "cover", "share", "lock", "delete"]) expect(queryByTestId(`album-menu-${key}`)).toBeNull();
     fireEvent.press(getByTestId("album-menu-leave"));
     await settleDb();
     expect(alert).toHaveBeenCalledWith("Leave “Theirs”?", expect.any(String), expect.any(Array));
@@ -276,6 +276,17 @@ describe("Album detail menu", () => {
     expect(calls(sent)).toEqual([{ call: "POST /api/useralbum/leave/", body: { album_id: "3" } }]);
     expect(mockRunSync).toHaveBeenCalledWith(t.db, { userId: 1, reason: "manual" });
     expect(useToastStore.getState().toasts.map((x) => x.message)).toContain("You left the album");
+  });
+
+  it("opens the share sheet from your album's menu", async () => {
+    globalThis.__mockNetworkConnected = true;
+    const { getByTestId } = await renderAlbum(1, albumServer());
+    fireEvent.press(getByTestId("album-menu-button"));
+    await waitFor(() =>
+      expect(getByTestId("album-menu-share").props.accessibilityState).toMatchObject({ disabled: false })
+    );
+    fireEvent.press(getByTestId("album-menu-share"));
+    await waitFor(() => expect(getByTestId("album-share-done")).toBeTruthy());
   });
 
   it("locks your album from the menu", async () => {

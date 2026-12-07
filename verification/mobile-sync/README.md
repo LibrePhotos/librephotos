@@ -1,6 +1,6 @@
 # mobile-sync
 
-TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, a person rename the server refuses, the single-flight sync drain, Restore all and Empty trash with large selections, and the remap of an album made on the phone.
+TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, a person rename the server refuses, the single-flight sync drain, Restore all and Empty trash with large selections, the remap of an album made on the phone, and the Sharing screen's list after the phone shares or stops sharing photos.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer and HungRequest against d01d7ec55 with fix/foreign-answers applied. PersonRename against 93ceba4b9 with feat/mobile-people-faces applied.
+Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer and HungRequest against d01d7ec55 with fix/foreign-answers applied. PersonRename against 93ceba4b9 with feat/mobile-people-faces applied; SharedListRefresh against the code of feat/mobile-sharing-parity (on top of 456955013).
 
 The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #2, #3, #4, #5 and #7 are fixed in 1.8.0 (MigrationBoot, OutboxReplay and SyncDrain last confirmed against the code of those fixes), and every configuration that recorded one of them is now a mutation of the code before it.
 
@@ -421,3 +421,31 @@ fetched server value when the queue is empty.
 `offlineSearch` in `packages/local-db/src/queries/search.ts` runs `SELECT`s over the mirror and writes nothing, so no
 spec covers it. Its type, date and order options (#3403) narrow and order one `SELECT`; the rows it reads are the ones
 the specs above already govern. Checked against 2cb83e8ba with the #3403 review applied.
+
+## SharedListRefresh
+
+The Sharing screen's "Shared by me" list (a TanStack query kept fresh for five minutes) while the phone shares
+photos with users or stops sharing them: one request per user, a loop that may fail half way, reads that start
+before, during and after the change, and the screen opening and closing.
+
+Promise: once the change is settled and no read is on its way, the open screen shows who the photo is shared
+with on the server (`Fresh`, invariant). Other devices changing the sharing are left out.
+
+| Action | Code (`apps/mobile/src`) |
+|---|---|
+| `Start`, `Send`, `Fail`, `Done` | `usePhotoSharingMutation` in `features/sharing/unsharePhotos.ts`: `setPhotosShared` once per user; called by `ShareSheet` (share / stop sharing with one user) and `SharingScreen` (stop sharing with one recipient or everyone) |
+| `Settle` | its `onSettled`: `invalidateQueries(photoGridKeys.sharedByMe(), refetchType "all")` |
+| `Refetch`, `Read`, `Land` | `useSharedPhotosByMeQuery`; a read lands and clears the stale mark, whenever it started |
+| `Show`, `Expire` | the screen mounting a stale list, and `staleTime` (`providers/AppProviders.tsx`) running out |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| SharedListRefresh | | current code | ok |
+| SharedListRefreshNever | `InvalidateOn = "never"` | mutation: the code before 1.8.0, the share sheet never refreshed the list | Fresh |
+| SharedListRefreshSuccessOnly | `InvalidateOn = "success"` | mutation: refresh on success only, so a loop that fails after its first user leaves the list stale | Fresh |
+| SharedListRefreshNoCancel | `CancelRefetch = FALSE` | mutation: a read that started before the change is taken as the refresh | Fresh |
+| SharedListRefreshActiveOnly | `RefetchInactive = FALSE` | mutation: TanStack's default `refetchType "active"`; a read in flight while the screen is closed lands after the change and counts as fresh | Fresh |
+
+Bounds: two users, two changes. Left out: the Sharing screen keeps the list mounted but disabled on its
+"Shared with me" tab, and TanStack refetches no disabled query; a read in flight when the user switches tab
+lands, but no change can be made from that tab.

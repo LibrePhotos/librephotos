@@ -6293,6 +6293,47 @@
       "mutation": "a refused create leaves the rows on its temporary id, which are then sent with that id (before #3404)"
     },
     {
+      "spec": "mobile-sync/SharedListRefresh.tla",
+      "config": "mobile-sync/SharedListRefresh.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/SharedListRefresh.tla",
+      "config": "mobile-sync/SharedListRefreshNever.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Fresh"
+      },
+      "mutation": "The code before 1.8.0: sharing or stopping sharing from the share sheet never refreshed the Sharing screen's list, which stayed fresh for five minutes"
+    },
+    {
+      "spec": "mobile-sync/SharedListRefresh.tla",
+      "config": "mobile-sync/SharedListRefreshSuccessOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Fresh"
+      },
+      "mutation": "The list is refreshed on success only: a loop over the users that fails after its first request leaves the list stale"
+    },
+    {
+      "spec": "mobile-sync/SharedListRefresh.tla",
+      "config": "mobile-sync/SharedListRefreshNoCancel.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Fresh"
+      },
+      "mutation": "invalidateQueries keeps the read in flight: a read that started before the change lands as the refresh"
+    },
+    {
+      "spec": "mobile-sync/SharedListRefresh.tla",
+      "config": "mobile-sync/SharedListRefreshActiveOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Fresh"
+      },
+      "mutation": "TanStack's default refetchType \"active\": a read in flight while the Sharing screen is closed lands after the change and clears the stale mark"
+    },
+    {
       "spec": "auth/SsoLink.tla",
       "config": "auth/SsoLinkCapture.cfg",
       "expect": "ok"

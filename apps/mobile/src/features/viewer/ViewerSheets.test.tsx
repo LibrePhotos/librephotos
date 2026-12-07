@@ -122,6 +122,16 @@ describe("ViewerMoreSheet", () => {
     expect(onFindSimilar).not.toHaveBeenCalled();
   });
 
+  it("offers a photo link when the photo is on the server, online only", () => {
+    expect(more().queryByTestId("viewer-menu-photo-link")).toBeNull();
+    const onPhotoLink = jest.fn<void, []>();
+    const { getByTestId } = more({ onPhotoLink });
+    fireEvent.press(getByTestId("viewer-menu-photo-link"));
+    expect(onPhotoLink).toHaveBeenCalled();
+    const offline = more({ onPhotoLink, isOnline: false });
+    expect(offline.getByTestId("viewer-menu-photo-link").props.accessibilityState).toHaveProperty("disabled", true);
+  });
+
   it("renders nothing while closed", () => {
     expect(more({ visible: false }).queryByTestId("viewer-more-sheet")).toBeNull();
   });
