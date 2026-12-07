@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { YourPlacesRow } from "@/features/places/YourPlacesRow";
 import { useTranslation } from "react-i18next";
 import { firstCoverHash, placeAlbumsList, tagAlbumsList, thingAlbumsList, type AppDatabase, type NamedAlbumRow } from "@librephotos/local-db";
 import { DEFAULT_NAMED_ALBUM_SORT, NAMED_ALBUM_SORTS, PLACE_SORTS, type NamedAlbumSort } from "@/lib/albumSort";
@@ -39,6 +40,7 @@ export function NamedAlbumsListScreen({ kind }: { kind: AlbumKind }) {
           isDefault: sort === DEFAULT_NAMED_ALBUM_SORT,
           options: sorts.map((key) => ({ key, label: t(`albumSort.${key}`), onSelect: () => setSort(key) })),
         }}
+        listHeader={kind === "place" ? <YourPlacesRow /> : undefined}
         onLongPressItem={kind === "tag" ? (album) => setMenuTag({ id: album.id, name: album.title }) : undefined}
       />
       {menuTag ? <TagMenu key={menuTag.id} tag={menuTag} onClose={() => setMenuTag(null)} /> : null}
