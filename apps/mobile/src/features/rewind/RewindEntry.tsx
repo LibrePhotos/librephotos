@@ -4,8 +4,9 @@ import { useRouter } from "expo-router";
 import { Icon } from "@/components/Icon";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useTheme } from "@/theme";
-import { rewindSeasonYear } from "./rewindSeason";
+import { rewindSeasonYear, rewindWorthShowing } from "./rewindSeason";
 import { openRewind } from "./rewindOpen";
+import { useRewindQuery } from "./RewindScreen";
 
 export function RewindEntry({ today = new Date() }: { today?: Date }) {
   const { t } = useTranslation();
@@ -13,7 +14,8 @@ export function RewindEntry({ today = new Date() }: { today?: Date }) {
   const router = useRouter();
   const online = useOnlineStatus();
   const year = rewindSeasonYear(today);
-  if (year === null) return null;
+  const rewind = useRewindQuery(year);
+  if (year === null || !rewindWorthShowing(rewind.data)) return null;
 
   return (
     <Pressable

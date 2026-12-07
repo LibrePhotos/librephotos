@@ -10,6 +10,24 @@ export function coverUrl(base: string, photo: Pick<PigPhoto, "image_hash" | "typ
   return photo.type === Media.VIDEO ? bigThumbnailUrl(base, photo.image_hash) : squareThumbnailUrl(base, photo.image_hash);
 }
 
+const SCRIM_BANDS = 12;
+const SCRIM_DARKEST = 0.6;
+
+export function scrimBands(count = SCRIM_BANDS, darkest = SCRIM_DARKEST): number[] {
+  return Array.from({ length: count }, (_, band) => Number((darkest * ((band + 1) / count) ** 2).toFixed(3)));
+}
+
+function Scrim({ height }: { height: number }) {
+  const bands = scrimBands();
+  return (
+    <View testID="memory-card-scrim" pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height }}>
+      {bands.map((alpha) => (
+        <View key={alpha} style={{ flex: 1, backgroundColor: `rgba(0,0,0,${alpha})` }} />
+      ))}
+    </View>
+  );
+}
+
 export function MemoryCard({
   memory,
   width,
@@ -42,17 +60,14 @@ export function MemoryCard({
         contentFit="cover"
         cachePolicy="disk"
       />
-      <View
-        pointerEvents="none"
-        style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: height * 0.55, backgroundColor: "rgba(0,0,0,0.35)" }}
-      />
+      <Scrim height={Math.round(height * 0.6)} />
       <View pointerEvents="none" style={{ position: "absolute", left: 10, right: 10, bottom: 10 }}>
         <Text numberOfLines={2} style={{ color: "#ffffff", fontSize: 17, fontWeight: "800" }}>
           {title}
         </Text>
         {details ? (
           <Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.85)", fontSize: 11, fontWeight: "600", marginTop: 2 }}>
-            {details.toUpperCase()}
+            {details}
           </Text>
         ) : null}
       </View>

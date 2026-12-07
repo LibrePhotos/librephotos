@@ -35,9 +35,15 @@ describe("RewindEntry", () => {
 
   it("opens this season's Rewind from the account screen", async () => {
     const { getByTestId, getByText } = renderWithProviders(<RewindEntry today={CHRISTMAS} />, client());
-    expect(getByText("Your 2026 Rewind")).toBeTruthy();
+    await waitFor(() => expect(getByText("Your 2026 Rewind")).toBeTruthy());
     fireEvent.press(getByTestId("account-rewind-link"));
     expect(mockRouter().push).toHaveBeenCalledWith({ pathname: "/rewind", params: { year: "2026" } });
+  });
+
+  it("is not offered for a year with too few photos", async () => {
+    const { queryByTestId } = renderWithProviders(<RewindEntry today={CHRISTMAS} />, client({ photos: 3 }));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(queryByTestId("account-rewind-link")).toBeNull();
   });
 
   it("is not there outside the season", () => {
@@ -82,6 +88,7 @@ describe("RewindAutoOpen", () => {
 
   it("does not open a second Rewind over one opened from the account screen", async () => {
     const entry = renderWithProviders(<RewindEntry today={CHRISTMAS} />, client());
+    await waitFor(() => expect(entry.getByTestId("account-rewind-link")).toBeTruthy());
     fireEvent.press(entry.getByTestId("account-rewind-link"));
     renderWithProviders(<RewindAutoOpen today={CHRISTMAS} />, client());
     await new Promise((resolve) => setTimeout(resolve, 200));

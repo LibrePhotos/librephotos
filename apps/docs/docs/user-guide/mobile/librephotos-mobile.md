@@ -407,8 +407,8 @@ end; one that cannot play shows as a still. Tap the right side to go on, the
 left side to go back, hold anywhere to pause, and swipe down or tap ✕ to close.
 The memory also pauses while the app is in the background.
 
-<Since version="1.8.0" /> From 20 December to 6 January the account screen has
-**Your Rewind**: your year in photos as a few slides (how many photos you took,
+<Since version="1.8.0" /> From 20 December to 6 January, when the year has at
+least 10 photos, the account screen has **Your Rewind**: your year in photos as a few slides (how many photos you took,
 the people and places you photographed most, your busiest month). Tap the right
 side to go on and the left side to go back. The last slide shows what the
 cheapest cloud plan for your library would have cost this year and a button

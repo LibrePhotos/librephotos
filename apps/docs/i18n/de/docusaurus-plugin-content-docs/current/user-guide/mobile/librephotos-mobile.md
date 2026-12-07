@@ -408,7 +408,7 @@ erscheint als Standbild. Tippe rechts, um weiterzugehen, links, um zurückzugehe
 um anzuhalten, und wische nach unten oder tippe auf ✕, um zu schließen.
 Die Erinnerung hält auch an, solange die App im Hintergrund ist.
 
-<Since version="1.8.0" /> Vom 20. Dezember bis 6. Januar hat der Kontobildschirm **Your Rewind**
+<Since version="1.8.0" /> Vom 20. Dezember bis 6. Januar hat der Kontobildschirm, wenn das Jahr mindestens 10 Fotos hat, **Your Rewind**
 (Dein Rückblick): dein Jahr in Fotos als ein paar Folien (wie viele Fotos du gemacht hast, die Personen
 und Orte, die du am meisten fotografiert hast, dein geschäftigster Monat). Tippe rechts, um weiterzugehen,
 und links, um zurückzugehen. Die letzte Folie zeigt, was der günstigste Cloud-Tarif für deine Bibliothek
