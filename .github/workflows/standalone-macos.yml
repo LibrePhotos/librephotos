@@ -8,7 +8,6 @@ on:
       - 'apps/backend/requirements.txt'
       - 'apps/backend/requirements.nodeps.txt'
       - 'apps/backend/requirements.standalone.txt'
-      - 'apps/backend/requirements.unified.txt'
       - 'apps/backend/scripts/build_standalone.py'
       - 'apps/backend/scripts/macos_bundle.py'
       - 'apps/backend/scripts/smoke_standalone.py'
@@ -47,7 +46,6 @@ on:
       - 'apps/backend/requirements.txt'
       - 'apps/backend/requirements.nodeps.txt'
       - 'apps/backend/requirements.standalone.txt'
-      - 'apps/backend/requirements.unified.txt'
       - 'apps/backend/scripts/build_standalone.py'
       - 'apps/backend/scripts/macos_bundle.py'
       - 'apps/backend/scripts/smoke_macos.py'
@@ -151,7 +149,6 @@ jobs:
             apps/backend/requirements.txt
             apps/backend/requirements.nodeps.txt
             apps/backend/requirements.standalone.txt
-            apps/backend/requirements.unified.txt
       - uses: actions/download-artifact@v8
         with:
           name: ffmpeg-bin-macos-arm64
@@ -230,7 +227,6 @@ jobs:
             apps/backend/requirements.txt
             apps/backend/requirements.nodeps.txt
             apps/backend/requirements.standalone.txt
-            apps/backend/requirements.unified.txt
       - uses: actions/download-artifact@v8
         if: env.REUSE_BUILD_FROM_RUN == ''
         with:
