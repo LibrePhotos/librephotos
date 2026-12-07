@@ -132,7 +132,7 @@ export function TileMap({
         y.set(startY.get() - e.translationY / scale.get());
       })
       .onEnd(() => {
-        runOnJS(commitPan)(x.get(), y.get());
+        if (scale.get() === 1) runOnJS(commitPan)(x.get(), y.get());
       });
     const pinch = Gesture.Pinch()
       .withTestId(`${testID}-pinch`)
@@ -148,7 +148,9 @@ export function TileMap({
         const steps = Math.round(Math.log2(scale.get()));
         scale.set(
           withTiming(2 ** steps, { duration: SNAP_MS }, (finished) => {
-            if (finished && steps !== 0) runOnJS(commitZoom)(steps, x.get(), y.get());
+            if (!finished) return;
+            if (steps !== 0) runOnJS(commitZoom)(steps, x.get(), y.get());
+            else runOnJS(commitPan)(x.get(), y.get());
           })
         );
       });
