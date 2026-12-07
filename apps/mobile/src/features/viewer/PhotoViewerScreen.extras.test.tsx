@@ -263,6 +263,16 @@ describe("PhotoViewerScreen extras", () => {
       expect(utils.queryByTestId("viewer-motion-clip")).toBeNull();
     });
 
+    it("needs a connection to play", async () => {
+      globalThis.__mockNetworkConnected = false;
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db);
+      await settleDb();
+      expect(utils.getByTestId("viewer-motion")).toBeDisabled();
+      fireEvent(utils.getByTestId("viewer-image-hashA"), "longPress");
+      await settleDb();
+      expect(utils.queryByTestId("viewer-motion-clip")).toBeNull();
+    });
+
     it("has no Live button for a still photo", async () => {
       await t.db.run(`UPDATE remote_photo SET type = 'image' WHERE id = '${PHOTO_ID}'`);
       const { client } = serverWith(DETAIL);

@@ -380,7 +380,7 @@ export function PhotoViewerScreen() {
         active && highlightedFace != null
           ? detail.detail?.people?.find((p) => p.face_id === highlightedFace)
           : undefined;
-      const motionHere = active && isMotion;
+      const motionHere = active && isMotion && isOnline;
       const clip = motionHere && motion.playing && item.image_hash;
       const textHere = active && liveText && hasOcr && !clip && item.image_hash;
 
@@ -453,6 +453,7 @@ export function PhotoViewerScreen() {
       onLoad,
       onError,
       isMotion,
+      isOnline,
       motion.playing,
       motion.hold,
       motion.release,
@@ -473,6 +474,7 @@ export function PhotoViewerScreen() {
           icon="motion"
           label={motion.playing ? t("viewer.motionStop") : t("viewer.motionPlay")}
           active={motion.playing}
+          disabled={!isOnline}
           onPress={motion.toggle}
         />
       ) : null}
