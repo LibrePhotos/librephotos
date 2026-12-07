@@ -133,6 +133,15 @@ describe("Library sharing", () => {
     await waitFor(() => expect(getByTestId("shared-library-grid")).toBeTruthy());
   });
 
+  it("says it needs a connection while offline", async () => {
+    globalThis.__mockNetworkConnected = false;
+    const seen: string[] = [];
+    const { getByTestId, queryByTestId } = await renderWithDb(<SharedLibraryScreen ownerId={3} />, t.db, server([], seen));
+    await waitFor(() => expect(getByTestId("shared-library-grid-offline")).toBeTruthy());
+    expect(queryByTestId("shared-library-gone")).toBeNull();
+    expect(seen.filter((path) => path.startsWith("/days/"))).toEqual([]);
+  });
+
   it("says so when the library is not shared with me", async () => {
     const { getByTestId } = await renderWithDb(<SharedLibraryScreen ownerId={2} />, t.db, server([]));
     await waitFor(() => expect(getByTestId("shared-library-gone")).toBeTruthy());

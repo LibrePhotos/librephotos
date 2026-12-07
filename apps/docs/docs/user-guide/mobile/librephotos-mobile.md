@@ -724,7 +724,8 @@ also offers **Stop sharing with…**.
 **Public links** lists your albums with a public link (tap one to change its
 sharing) and your photo links. Each photo link can be copied, shared, given an
 expiry (in 7, 30 or 90 days, or never), replaced by a new link, or revoked. To
-make a link for one photo, open it and choose **More › Photo link**.
+make a link for one of your own photos, open it and choose **More › Photo link**.
+A link that expired says so under its address.
 
 **Library sharing** shares your whole library, read-only, with another user:
 **Share my library**, then choose what they see (location, people names,

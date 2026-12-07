@@ -108,6 +108,7 @@ export function PhotoViewerScreen() {
   const base = serverAddress();
   const mutations = useMutations();
   const isOnline = useOnlineStatus();
+  const userId = useAuthStore((s) => s.userId);
   const insets = useSafeAreaInsets();
   const pushToast = useToastStore((s) => s.push);
   const { width, height } = useWindowDimensions();
@@ -719,7 +720,7 @@ export function PhotoViewerScreen() {
               if (hash) void edits.togglePublic(hash, flags.is_public === 0);
             }}
             onPhotoLink={
-              summary
+              summary && summary.owner_id === userId
                 ? () => {
                     setMoreOpen(false);
                     setLinkPhotoId(summary.id);

@@ -776,8 +776,8 @@ oder mit allen. **Share** in der Auswahlleiste jedes Rasters bietet außerdem
 seine Freigabe zu ändern) und deine Foto-Links. Jeden Foto-Link kannst du
 kopieren, teilen, mit einem Ablaufdatum versehen (in 7, 30 oder 90 Tagen oder
 nie), durch einen neuen Link ersetzen oder widerrufen. Einen Link für ein
-einzelnes Foto erstellst du, indem du es öffnest und **More › Photo link**
-wählst.
+einzelnes eigenes Foto erstellst du, indem du es öffnest und **More › Photo link**
+wählst. Ein abgelaufener Link sagt das unter seiner Adresse.
 
 **Library sharing** teilt deine ganze Bibliothek schreibgeschützt mit einem
 anderen Benutzer: **Share my library**, dann wählst du, was er sieht (Ort, Namen

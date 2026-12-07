@@ -17,10 +17,14 @@ export function serverLinkUrl(base: string, path: string): string {
   return `${base}${path.startsWith("/") ? "" : "/"}${path}`;
 }
 
-export function memberRoleOf(album: UserAlbum | undefined, userId: number): MemberRole {
-  const member = album?.members.find((m) => m.user.id === userId);
-  if (member) return member.role;
-  return album?.shared_to?.some((shared) => shared.id === userId) ? "viewer" : "none";
+export function isServerUrl(base: string, url: string): boolean {
+  const root = base.replace(/\/+$/, "");
+  return root !== "" && (url === root || url.startsWith(`${root}/`));
+}
+
+export function ownsAlbum(album: Pick<UserAlbum, "my_role" | "owner">, userId: number | null): boolean {
+  if (album.my_role !== undefined) return album.my_role === "owner";
+  return userId != null && album.owner.id === userId;
 }
 
 export function contributedCount(album: UserAlbum | undefined, userId: number): number {
@@ -49,8 +53,8 @@ export function expiryInDays(days: number, now: number = Date.now()): string {
   return new Date(now + days * DAY_MS).toISOString();
 }
 
-export const SLUG_PATTERN = /^[a-z0-9-]{3,64}$/;
+export const SLUG_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function normalizeSlug(value: string): string {
-  return value.trim().toLowerCase();
+  return value.trim();
 }

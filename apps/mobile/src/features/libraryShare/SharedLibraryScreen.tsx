@@ -22,7 +22,7 @@ export function SharedLibraryScreen({ ownerId }: { ownerId: number }) {
   const isOnline = useOnlineStatus();
   const { query, received } = useLibraryShares(isOnline);
   const share = received.find((row) => row.owner.id === ownerId);
-  const photos = useDateAlbumPhotoChunksQuery(Photoset.NONE, { library: ownerId }, { enabled: share !== undefined });
+  const photos = useDateAlbumPhotoChunksQuery(Photoset.NONE, { library: ownerId }, { enabled: isOnline && share !== undefined });
   const confirmLeave = useLeaveLibrary();
 
   const items = useMemo(() => photos.data?.pages.flatMap((page) => page.photos.map(pigPhotoToItem)) ?? [], [photos.data]);

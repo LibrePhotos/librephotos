@@ -631,6 +631,23 @@ describe("PhotoViewerScreen", () => {
       expect(router.push).toHaveBeenCalledWith(`/(tabs)/search?similar_to=${PHOTO_ID}`);
     });
 
+    it("offers a photo link only for the user's own photo", async () => {
+      useAuthStore.setState({ userId: 1 });
+      const own = await renderWithDb(<PhotoViewerScreen />, t.db, onlineClient());
+      fireEvent.press(own.getByTestId("viewer-more"));
+      await settleDb();
+      expect(own.getByTestId("viewer-menu-photo-link")).toBeTruthy();
+      own.unmount();
+
+      useAuthStore.setState({ userId: 2 });
+      const theirs = await renderWithDb(<PhotoViewerScreen />, t.db, onlineClient());
+      fireEvent.press(theirs.getByTestId("viewer-more"));
+      await settleDb();
+      expect(theirs.getByTestId("viewer-more-sheet")).toBeTruthy();
+      expect(theirs.queryByTestId("viewer-menu-photo-link")).toBeNull();
+      useAuthStore.setState({ userId: null });
+    });
+
     it("rates from the more sheet", async () => {
       const utils = await renderWithDb(<PhotoViewerScreen />, t.db);
       fireEvent.press(utils.getByTestId("viewer-more"));

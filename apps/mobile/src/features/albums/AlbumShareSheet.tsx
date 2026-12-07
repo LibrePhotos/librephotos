@@ -6,20 +6,25 @@ import { useTranslation } from "react-i18next";
 import { ApiError, endpoints, useApiClient, type UserAlbum } from "@librephotos/api-client";
 import { LinkRow } from "@/components/LinkRow";
 import { serverAddress } from "@/lib/apiClient";
-import { normalizeSlug, publicAlbumUrl, SLUG_PATTERN } from "@/lib/sharing";
+import { expiryCaption, isLinkClosed } from "@/features/links/PhotoLinkControls";
+import { isLinkExpired, normalizeSlug, ownsAlbum, publicAlbumUrl, SLUG_PATTERN } from "@/lib/sharing";
+import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { useTheme } from "@/theme";
 import { AlbumMembersSection } from "./AlbumMembersSection";
 import { useAlbumShareQuery, useInvalidateAlbumSharing } from "./albumShareQueries";
 
-function slugError(error: unknown): "sharing.urlTaken" | "sharing.customUrlError" | "sharing.saveLinkError" {
+type SlugErrorKey = "sharing.linkClosedElsewhere" | "sharing.urlTaken" | "sharing.customUrlError" | "sharing.saveLinkError";
+
+function slugError(error: unknown): SlugErrorKey {
+  if (isLinkClosed(error)) return "sharing.linkClosedElsewhere";
   if (error instanceof ApiError && error.status === 409) return "sharing.urlTaken";
   if (error instanceof ApiError && error.status === 400) return "sharing.customUrlError";
   return "sharing.saveLinkError";
 }
 
 function PublicLinkSection({ album }: { album: UserAlbum }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const client = useApiClient();
   const pushToast = useToastStore((s) => s.push);
@@ -36,14 +41,18 @@ function PublicLinkSection({ album }: { album: UserAlbum }) {
   });
 
   const saveSlug = useMutation({
-    mutationFn: (value: string) => endpoints.setUserAlbumPublic(client, { albumId: album.id, isPublic: true, slug: value }),
+    mutationFn: (value: string) =>
+      endpoints.setUserAlbumPublic(client, { albumId: album.id, isPublic: true, slug: value, onlyIfOpen: true }),
     onSuccess: () => {
       setError(null);
       setDraft(null);
       pushToast({ level: "info", message: t("albumShare.linkSaved") });
       invalidate();
     },
-    onError: (err) => setError(t(slugError(err))),
+    onError: (err) => {
+      setError(t(slugError(err)));
+      if (isLinkClosed(err)) invalidate();
+    },
   });
 
   const confirmOff = () =>
@@ -73,7 +82,12 @@ function PublicLinkSection({ album }: { album: UserAlbum }) {
       </View>
       {isPublic && album.public_slug ? (
         <>
-          <LinkRow testID="album-public-link" url={publicAlbumUrl(serverAddress(), album.public_slug)} />
+          <LinkRow
+            testID="album-public-link"
+            url={publicAlbumUrl(serverAddress(), album.public_slug)}
+            caption={album.public_expires_at ? expiryCaption(t, album.public_expires_at, i18n.language) : null}
+            captionWarning={isLinkExpired(album.public_expires_at)}
+          />
           <Text style={{ color: theme.muted, fontSize: 12 }}>{t("albumShare.ownPhotosOnly")}</Text>
           <Text style={{ color: theme.text, fontWeight: "600", marginTop: 4 }}>{t("albumShare.customLink")}</Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -81,7 +95,7 @@ function PublicLinkSection({ album }: { album: UserAlbum }) {
               testID="album-slug-input"
               value={slug}
               onChangeText={(value) => {
-                setDraft(value.toLowerCase());
+                setDraft(value);
                 setError(null);
               }}
               autoCapitalize="none"
@@ -129,6 +143,7 @@ export function AlbumShareSheet({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const userId = useAuthStore((s) => s.userId);
   const query = useAlbumShareQuery(albumId, visible);
   const album = query.data;
 
@@ -148,10 +163,18 @@ export function AlbumShareSheet({
         </View>
         {album ? (
           <ScrollView testID="album-share-sheet" contentContainerStyle={{ padding: 16, gap: 24 }}>
-            <View style={{ backgroundColor: theme.card, borderRadius: 12, padding: 14 }}>
-              <PublicLinkSection album={album} />
-            </View>
-            <AlbumMembersSection album={album} />
+            {ownsAlbum(album, userId) ? (
+              <>
+                <View style={{ backgroundColor: theme.card, borderRadius: 12, padding: 14 }}>
+                  <PublicLinkSection album={album} />
+                </View>
+                <AlbumMembersSection album={album} />
+              </>
+            ) : (
+              <Text testID="album-share-not-owner" style={{ color: theme.muted, textAlign: "center" }}>
+                {t("albumShare.notOwner")}
+              </Text>
+            )}
           </ScrollView>
         ) : (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32 }}>

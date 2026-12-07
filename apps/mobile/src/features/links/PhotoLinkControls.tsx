@@ -3,7 +3,7 @@ import { Alert } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { endpoints, photoKeys, useApiClient, type PhotoShare, type PhotoShareAction } from "@librephotos/api-client";
+import { ApiError, endpoints, photoKeys, useApiClient, type PhotoShare, type PhotoShareAction } from "@librephotos/api-client";
 import { LinkButton, LinkRow } from "@/components/LinkRow";
 import { OptionSheet } from "@/components/OptionSheet";
 import { serverAddress } from "@/lib/apiClient";
@@ -15,25 +15,41 @@ export type PhotoLinkChange = {
   photoId: string;
   action: PhotoShareAction;
   expiresAt?: string | null;
-  onlyIfOpen?: boolean;
 };
 
-export function usePhotoLinkMutation(onDone?: (share: PhotoShare, change: PhotoLinkChange) => void) {
+export function changesOpenLink(change: PhotoLinkChange): boolean {
+  if (change.action === "disable") return false;
+  return change.action === "rotate" || change.expiresAt !== undefined;
+}
+
+export function isLinkClosed(error: unknown): boolean {
+  return error instanceof ApiError && error.serverCode === "link_closed";
+}
+
+export function usePhotoLinkMutation(
+  onDone?: (share: PhotoShare, change: PhotoLinkChange) => void,
+  onClosed?: () => void
+) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   return useMutation({
     mutationFn: (change: PhotoLinkChange) =>
-      endpoints.setPhotoShareLink(client, change.photoId, change.action, change.expiresAt, change.onlyIfOpen ?? false),
+      endpoints.setPhotoShareLink(client, change.photoId, change.action, change.expiresAt, changesOpenLink(change)),
     onSuccess: (share, change) => {
       void queryClient.invalidateQueries({ queryKey: photoKeys.shares() });
-      if (change.action !== "disable" && !share.enabled) {
-        pushToast({ level: "error", message: t("photoLinks.closedElsewhere") });
-      }
       onDone?.(share, change);
     },
-    onError: () => pushToast({ level: "error", message: t("photoLinks.failed") }),
+    onError: (error) => {
+      if (!isLinkClosed(error)) {
+        pushToast({ level: "error", message: t("photoLinks.failed") });
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: photoKeys.shares() });
+      pushToast({ level: "error", message: t("sharing.linkClosedElsewhere") });
+      onClosed?.();
+    },
   });
 }
 
@@ -53,24 +69,24 @@ export function PhotoLinkControls({
   photoId,
   url,
   expiresAt,
-  onlyIfOpen = false,
   testID = "photo-link",
   onChanged,
+  onClosed,
 }: {
   photoId: string;
   url: string;
   expiresAt: string | null | undefined;
-  onlyIfOpen?: boolean;
   testID?: string;
   onChanged?: (share: PhotoShare, change: PhotoLinkChange) => void;
+  onClosed?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [choosingExpiry, setChoosingExpiry] = useState(false);
-  const mutation = usePhotoLinkMutation(onChanged);
+  const mutation = usePhotoLinkMutation(onChanged, onClosed);
 
   const setExpiry = (value: string | null) => {
     setChoosingExpiry(false);
-    mutation.mutate({ photoId, action: "enable", expiresAt: value, onlyIfOpen });
+    mutation.mutate({ photoId, action: "enable", expiresAt: value });
   };
 
   const confirm = (title: string, message: string, label: string, action: PhotoShareAction) =>

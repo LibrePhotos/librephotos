@@ -1,6 +1,6 @@
 import type { UserAlbum } from "@librephotos/api-client";
 import { recipientsOf } from "@/features/sharing/unsharePhotos";
-import { albumMembers, contributedCount, isLinkExpired, memberRoleOf, publicAlbumUrl, serverLinkUrl, SLUG_PATTERN } from "./sharing";
+import { albumMembers, contributedCount, isLinkExpired, isServerUrl, ownsAlbum, publicAlbumUrl, serverLinkUrl, SLUG_PATTERN } from "./sharing";
 
 const BEN = { id: 2, username: "ben", first_name: "Ben", last_name: "" };
 const ANA = { id: 3, username: "ana", first_name: "", last_name: "" };
@@ -24,11 +24,16 @@ describe("sharing helpers", () => {
       [ANA.id, "viewer"],
       [BEN.id, "contributor"],
     ]);
-    expect(memberRoleOf(ALBUM, 2)).toBe("contributor");
-    expect(memberRoleOf(ALBUM, 3)).toBe("viewer");
-    expect(memberRoleOf(ALBUM, 9)).toBe("none");
     expect(contributedCount(ALBUM, 2)).toBe(4);
     expect(contributedCount(ALBUM, 3)).toBe(0);
+  });
+
+  it("tells an album the user owns, by role or by owner on an older server", () => {
+    expect(ownsAlbum({ ...ALBUM, my_role: "owner" }, 2)).toBe(true);
+    expect(ownsAlbum({ ...ALBUM, my_role: "contributor" }, 1)).toBe(false);
+    expect(ownsAlbum(ALBUM, 1)).toBe(true);
+    expect(ownsAlbum(ALBUM, 2)).toBe(false);
+    expect(ownsAlbum(ALBUM, null)).toBe(false);
   });
 
   it("builds public addresses", () => {
@@ -37,14 +42,24 @@ describe("sharing helpers", () => {
     expect(serverLinkUrl("https://x.test", "https://y.test/p")).toBe("https://y.test/p");
   });
 
+  it("knows which addresses are the server's own", () => {
+    expect(isServerUrl("https://x.test/", "https://x.test/media/faces/1.jpg")).toBe(true);
+    expect(isServerUrl("https://x.test", "https://x.test.evil/p")).toBe(false);
+    expect(isServerUrl("https://x.test", "https://y.test/p")).toBe(false);
+    expect(isServerUrl("", "https://y.test/p")).toBe(false);
+  });
+
   it("tells expired links and valid slugs", () => {
     const now = Date.parse("2026-12-07T00:00:00Z");
     expect(isLinkExpired("2026-12-06T00:00:00Z", now)).toBe(true);
     expect(isLinkExpired("2026-12-08T00:00:00Z", now)).toBe(false);
     expect(isLinkExpired(null, now)).toBe(false);
     expect(SLUG_PATTERN.test("summer-2026")).toBe(true);
-    expect(SLUG_PATTERN.test("ab")).toBe(false);
-    expect(SLUG_PATTERN.test("Summer")).toBe(false);
+    expect(SLUG_PATTERN.test("Summer_2026")).toBe(true);
+    expect(SLUG_PATTERN.test("ab")).toBe(true);
+    expect(SLUG_PATTERN.test("")).toBe(false);
+    expect(SLUG_PATTERN.test("a b")).toBe(false);
+    expect(SLUG_PATTERN.test("x".repeat(65))).toBe(false);
   });
 
   it("finds the recipients of the selected photos once each", () => {

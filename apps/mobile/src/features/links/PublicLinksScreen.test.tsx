@@ -26,11 +26,14 @@ const LINK = {
   image_hash: "hash-a",
 };
 
-function server(sent: Sent[], share: Record<string, unknown> = LINK): ApiClient {
+const CLOSED = { errors: [{ code: "link_closed", message: "This link was turned off." }] };
+
+function server(sent: Sent[], share: Record<string, unknown> = LINK, closed = false): ApiClient {
   return makeMockClient(async (url, init) => {
     const method = init?.method ?? "GET";
     const path = url.replace(/^.*?\/api/, "");
     if (method !== "GET") sent.push({ method, path, body: JSON.parse(String(init?.body ?? "null")) });
+    if (method !== "GET" && closed) return jsonResponse(CLOSED, 409);
     if (path.startsWith("/albums/user/list/")) {
       return jsonResponse({
         results: [
@@ -97,6 +100,55 @@ describe("Public links", () => {
         { method: "POST", path: "/photo/share", body: { photo_id: PHOTO, action: "enable", expires_at: null, only_if_open: true } },
       ])
     );
+  });
+
+  it("replaces a link only while it is open", async () => {
+    const sent: Sent[] = [];
+    const alert: AlertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const { getByTestId } = await renderWithDb(<PublicLinksScreen />, t.db, server(sent));
+    await waitFor(() => expect(getByTestId(`photo-link-${PHOTO}-rotate`)).toBeTruthy());
+    fireEvent.press(getByTestId(`photo-link-${PHOTO}-rotate`));
+    pressDestructive(alert);
+    await waitFor(() =>
+      expect(sent).toEqual([{ method: "POST", path: "/photo/share", body: { photo_id: PHOTO, action: "rotate", only_if_open: true } }])
+    );
+  });
+
+  it("says so when the link was turned off elsewhere", async () => {
+    const sent: Sent[] = [];
+    const { getByTestId } = await renderWithDb(<PublicLinksScreen />, t.db, server(sent, LINK, true));
+    await waitFor(() => expect(getByTestId(`photo-link-${PHOTO}-expiry`)).toBeTruthy());
+    fireEvent.press(getByTestId(`photo-link-${PHOTO}-expiry`));
+    fireEvent.press(getByTestId(`photo-link-${PHOTO}-expiry-sheet-days-7`));
+    await waitFor(() =>
+      expect(useToastStore.getState().toasts.at(-1)).toMatchObject({
+        level: "error",
+        message: "Nothing changed: this link was turned off on another device.",
+      })
+    );
+  });
+
+  it("changes the viewer's link expiry only while it is open, and closes on a link closed elsewhere", async () => {
+    const sent: Sent[] = [];
+    const onClose = jest.fn<void, []>();
+    let closed = false;
+    const client = makeMockClient(async (url, init) => {
+      const method = init?.method ?? "GET";
+      const path = url.replace(/^.*?\/api/, "");
+      if (method !== "GET") sent.push({ method, path, body: JSON.parse(String(init?.body ?? "null")) });
+      if (closed) return jsonResponse(CLOSED, 409);
+      return jsonResponse({ status: true, share: LINK });
+    });
+    const { getByTestId } = await renderWithDb(<PhotoLinkSheet photoId={PHOTO} onClose={onClose} />, t.db, client);
+    await waitFor(() => expect(getByTestId("photo-link-expiry")).toBeTruthy());
+    closed = true;
+    fireEvent.press(getByTestId("photo-link-expiry"));
+    fireEvent.press(getByTestId("photo-link-expiry-sheet-never"));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(sent).toEqual([
+      { method: "POST", path: "/photo/share", body: { photo_id: PHOTO, action: "enable" } },
+      { method: "POST", path: "/photo/share", body: { photo_id: PHOTO, action: "enable", expires_at: null, only_if_open: true } },
+    ]);
   });
 
   it("makes a photo link from the viewer and shows it", async () => {

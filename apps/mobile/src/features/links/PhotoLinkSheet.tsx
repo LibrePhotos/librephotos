@@ -44,7 +44,7 @@ export function PhotoLinkSheet({ photoId, onClose }: { photoId: string; onClose:
           <Text style={{ color: theme.text, fontWeight: "700", fontSize: 16 }}>{t("photoLinks.title")}</Text>
           <Text style={{ color: theme.muted, fontSize: 12 }}>{t("photoLinks.explanation")}</Text>
           {link ? (
-            <PhotoLinkControls photoId={photoId} url={link.url} expiresAt={link.expiresAt} onChanged={onChanged} />
+            <PhotoLinkControls photoId={photoId} url={link.url} expiresAt={link.expiresAt} onChanged={onChanged} onClosed={onClose} />
           ) : create.isError ? (
             <Text testID="photo-link-failed" style={{ color: theme.muted }}>
               {t("photoLinks.failed")}

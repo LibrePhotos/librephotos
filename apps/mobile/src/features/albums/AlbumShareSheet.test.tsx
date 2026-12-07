@@ -47,7 +47,9 @@ const CARD = {
   favorited: false,
 };
 
-function server(sent: Sent[], options: { slugStatus?: number; detail?: Record<string, unknown> } = {}): ApiClient {
+type SlugAnswer = { status: number; body?: Record<string, unknown> };
+
+function server(sent: Sent[], options: { slug?: SlugAnswer; detail?: Record<string, unknown> } = {}): ApiClient {
   return makeMockClient(async (url, init) => {
     const method = init?.method ?? "GET";
     const path = url.replace(/^.*?\/api/, "");
@@ -58,7 +60,7 @@ function server(sent: Sent[], options: { slugStatus?: number; detail?: Record<st
     if (path === "/albums/user/5/" && method === "GET") return jsonResponse(album(options.detail));
     if (path === "/albums/user/5/" && method === "PATCH") return jsonResponse({ id: 5 });
     if (path.startsWith("/useralbum/makepublic")) {
-      return options.slugStatus ? jsonResponse({}, options.slugStatus) : jsonResponse({ status: true, album: CARD });
+      return options.slug ? jsonResponse(options.slug.body ?? {}, options.slug.status) : jsonResponse({ status: true, album: CARD });
     }
     if (path.startsWith("/useralbum/share/")) return jsonResponse(CARD);
     return jsonResponse({}, 404);
@@ -98,14 +100,52 @@ describe("AlbumShareSheet", () => {
 
   it("saves a custom link and reports a taken one", async () => {
     const sent: Sent[] = [];
-    const { getByTestId } = await render(server(sent, { slugStatus: 409 }));
+    const { getByTestId } = await render(server(sent, { slug: { status: 409 } }));
     await waitFor(() => expect(getByTestId("album-slug-input")).toBeTruthy());
-    fireEvent.changeText(getByTestId("album-slug-input"), "Summer-2026");
+    expect(getByTestId("album-slug-save")).toBeDisabled();
+    fireEvent.changeText(getByTestId("album-slug-input"), "Summer_2026");
     fireEvent.press(getByTestId("album-slug-save"));
     await waitFor(() => expect(getByTestId("album-slug-error")).toHaveTextContent("This link is already taken."));
     expect(sent).toEqual([
-      { method: "POST", path: "/useralbum/makepublic", body: { album_id: "5", val_public: true, slug: "summer-2026" } },
+      {
+        method: "POST",
+        path: "/useralbum/makepublic",
+        body: { album_id: "5", val_public: true, slug: "Summer_2026", only_if_open: true },
+      },
     ]);
+  });
+
+  it("keeps Save off until the link is edited, and off for an invalid one", async () => {
+    const { getByTestId, queryByTestId } = await render(server([], { detail: { public_slug: "Zoo_Trip" } }));
+    await waitFor(() => expect(getByTestId("album-slug-input")).toBeTruthy());
+    expect(getByTestId("album-slug-save")).toBeDisabled();
+    expect(queryByTestId("album-slug-hint")).toBeNull();
+    fireEvent.changeText(getByTestId("album-slug-input"), "zoo trip");
+    expect(getByTestId("album-slug-save")).toBeDisabled();
+    expect(getByTestId("album-slug-hint")).toBeTruthy();
+  });
+
+  it("says so when the link was turned off elsewhere while saving", async () => {
+    const closed = { status: 409, body: { errors: [{ code: "link_closed", message: "Closed." }] } };
+    const { getByTestId } = await render(server([], { slug: closed }));
+    await waitFor(() => expect(getByTestId("album-slug-input")).toBeTruthy());
+    fireEvent.changeText(getByTestId("album-slug-input"), "summer");
+    fireEvent.press(getByTestId("album-slug-save"));
+    await waitFor(() =>
+      expect(getByTestId("album-slug-error")).toHaveTextContent("Nothing changed: this link was turned off on another device.")
+    );
+  });
+
+  it("marks an expired album link", async () => {
+    const { getByTestId } = await render(server([], { detail: { public_expires_at: "2020-01-02T00:00:00Z" } }));
+    await waitFor(() => expect(getByTestId("album-public-link")).toHaveTextContent(/Expired/));
+  });
+
+  it("shows no sharing controls to someone who does not own the album", async () => {
+    const { getByTestId, queryByTestId } = await render(server([], { detail: { my_role: "contributor" } }));
+    await waitFor(() => expect(getByTestId("album-share-not-owner")).toBeTruthy());
+    expect(queryByTestId("album-public-switch")).toBeNull();
+    expect(queryByTestId("album-add-member")).toBeNull();
   });
 
   it("turns the public link off after asking", async () => {

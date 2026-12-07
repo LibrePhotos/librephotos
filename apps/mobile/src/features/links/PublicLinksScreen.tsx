@@ -133,7 +133,6 @@ export function PublicLinksScreen() {
                     photoId={link.photo_id}
                     url={link.url}
                     expiresAt={link.expires_at}
-                    onlyIfOpen
                   />
                 </View>
               </View>

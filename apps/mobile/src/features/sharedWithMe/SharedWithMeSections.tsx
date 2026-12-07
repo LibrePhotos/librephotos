@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { albumKeys, endpoints, mediaHeaders, squareThumbnailUrl, useApiClient } from "@librephotos/api-client";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
-import { serverLinkUrl, userDisplayName } from "@/lib/sharing";
+import { isServerUrl, serverLinkUrl, userDisplayName } from "@/lib/sharing";
 import { useTheme } from "@/theme";
 
 const CARD = 96;
@@ -15,6 +15,10 @@ const CARD = 96;
 export type SharedGroupRoute = { kind: "people" | "places" | "things"; id: string; title: string };
 
 type Card = SharedGroupRoute & { cover: string | null; subtitle: string; round: boolean };
+
+function coverSource(cover: string, headers: Record<string, string>) {
+  return isServerUrl(serverAddress(), cover) ? { uri: cover, headers } : { uri: cover };
+}
 
 export function useSharedGroupsQuery(kind: "places" | "things", enabled: boolean) {
   const client = useApiClient();
@@ -60,7 +64,7 @@ function GroupRow({ title, cards, testID }: { title: string; cards: Card[]; test
           >
             <Image
               style={{ width: CARD, height: CARD, borderRadius: card.round ? CARD / 2 : 10, backgroundColor: theme.card }}
-              source={card.cover ? { uri: card.cover, headers } : undefined}
+              source={card.cover ? coverSource(card.cover, headers) : undefined}
               contentFit="cover"
             />
             <Text numberOfLines={1} style={{ color: theme.text, fontSize: 12, marginTop: 4 }}>
