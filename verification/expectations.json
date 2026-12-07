@@ -8543,6 +8543,20 @@
       "mutation": "Every answer about a failed load counts: the late one about the photo before replaces the state of the photo on screen"
     },
     {
+      "spec": "web-ui/ZoomSteps.tla",
+      "config": "web-ui/ZoomSteps.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/ZoomSteps.tla",
+      "config": "web-ui/ZoomStepsFromCommitted.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastAskStays"
+      },
+      "mutation": "The zoom bar steps from the committed zoom, not the one shown: during a wheel zoom's 150 ms it steps from the old scale and the step is lost"
+    },
+    {
       "spec": "web-ui/SlideshowStep.tla",
       "config": "web-ui/SlideshowStep.cfg",
       "expect": "ok"

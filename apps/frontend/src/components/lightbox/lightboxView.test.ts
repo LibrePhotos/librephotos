@@ -4,6 +4,7 @@ import {
   MAX_SCALE,
   panView,
   pinchView,
+  steppedScale,
   swipeTarget,
   toggledView,
   UNZOOMED,
@@ -15,6 +16,19 @@ const box = { width: 1000, height: 800 };
 const landscape = { width: 1000, height: 600 };
 
 describe("lightbox view", () => {
+  it("steps the zoom through 150, 200, 300 and 400 percent and back to fitted", () => {
+    const up = [1, 1.5, 2, 3].map(scale => steppedScale(scale, 1));
+    expect(up).toEqual([1.5, 2, 3, MAX_SCALE]);
+    expect(steppedScale(MAX_SCALE, 1)).toBe(MAX_SCALE);
+    expect([MAX_SCALE, 3, 2, 1.5].map(scale => steppedScale(scale, -1))).toEqual([3, 2, 1.5, 1]);
+  });
+
+  it("steps from a wheel zoom between the stops to the next stop on", () => {
+    expect(steppedScale(1.7, 1)).toBe(2);
+    expect(steppedScale(1.7, -1)).toBe(1.5);
+    expect(steppedScale(1.2, -1)).toBe(1);
+  });
+
   it("keeps a zoomed photo over the stage: it pans only as far as it overhangs", () => {
     expect(clampView({ scale: 2, x: 900, y: -900 }, box, landscape)).toEqual({ scale: 2, x: 500, y: -200 });
     expect(clampView({ scale: 1, x: 40, y: 40 }, box, landscape)).toEqual(UNZOOMED);

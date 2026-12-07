@@ -7,6 +7,7 @@ import {
   MIN_KEPT_SCALE,
   panView,
   pinchView,
+  steppedScale,
   swipeTarget,
   toggledView,
   UNZOOMED,
@@ -106,6 +107,10 @@ export function useLightboxGestures(args: Args) {
     live.current = view;
     latest.current.zoom.setView(() => view);
   };
+  const stepZoom = (direction: 1 | -1) => {
+    const scale = steppedScale(live.current.scale, direction);
+    commit(scale < MIN_KEPT_SCALE ? UNZOOMED : zoomAround(live.current, scale, { x: 0, y: 0 }, box(), content()));
+  };
 
   const finishSwipe = (direction: -1 | 0 | 1) => {
     const { nextSrc, prevSrc, onMoveNextRequest, onMovePrevRequest } = latest.current;
@@ -192,5 +197,5 @@ export function useLightboxGestures(args: Args) {
     enabled
   );
 
-  return { swipedTo };
+  return { swipedTo, stepZoom };
 }

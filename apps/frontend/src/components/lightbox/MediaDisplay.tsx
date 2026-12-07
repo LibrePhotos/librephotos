@@ -257,10 +257,10 @@ function PhotoMedia(props: ResolvedProps) {
           style={imageStyle(isMainContent, !props.fullHeight, motion)}
         />
         {isMainContent && <PhotoOverlays {...props} motion={motion} naturalSize={naturalSize} />}
-        {zoom.chip && (
+        {isMainContent && (
           <ResolutionChip
             state={zoom.chip}
-            visible={scale > 1}
+            scale={scale}
             onRetry={zoom.retry}
             edited={zoom.edited}
             downloadUrl={zoom.downloadUrl}
