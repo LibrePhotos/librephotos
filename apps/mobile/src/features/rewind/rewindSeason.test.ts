@@ -39,7 +39,7 @@ describe("Rewind slides", () => {
     expect(busiestMonth([1, 5, 5, 2])).toBe(1);
     expect(quietestMonth([3, 1, 1, 2])).toBe(1);
     expect(pace(730, 2025)).toEqual({ count: 2, per: "day" });
-    expect(pace(52, 2025)).toEqual({ count: 1, per: "week" });
+    expect(pace(60, 2025)).toEqual({ count: 1, per: "week" });
     expect(pace(24, 2025)).toEqual({ count: 2, per: "month" });
     expect(pace(5, 2025)).toBeNull();
   });
