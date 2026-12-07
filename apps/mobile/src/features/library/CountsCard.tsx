@@ -2,52 +2,57 @@ import { useState } from "react";
 import { ActivityIndicator, Alert, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { endpoints, useApiClient, type CountStats } from "@librephotos/api-client";
-import { formatBytes } from "@/lib/format";
 import { useToastStore } from "@/stores/toasts";
 import { useTheme } from "@/theme";
-import { useCountStats } from "./libraryQueries";
+import { useArchivedPhotoCount, useCountStats } from "./libraryQueries";
 import { LibraryCard, SmallButton } from "./parts";
 
-type CountKey = "num_photos" | "num_people" | "num_faces" | "num_albumauto" | "num_albumuser" | "num_places";
+type Tile = { key: string; label: string; value: number; detail?: string };
 
-const CELLS: readonly { key: CountKey; label: string }[] = [
-  { key: "num_photos", label: "libraryScreen.count.photos" },
-  { key: "num_people", label: "libraryScreen.count.people" },
-  { key: "num_faces", label: "libraryScreen.count.faces" },
-  { key: "num_albumauto", label: "libraryScreen.count.events" },
-  { key: "num_albumuser", label: "libraryScreen.count.albums" },
-  { key: "num_places", label: "libraryScreen.count.places" },
-];
+function tiles(stats: CountStats, archived: number, t: (key: string) => string): Tile[] {
+  const list: Tile[] = [
+    {
+      key: "photos",
+      label: t("libraryScreen.count.photos"),
+      value: Math.max(0, stats.num_photos - archived),
+      detail: `/ ${stats.num_albumdate} ${t("libraryScreen.count.days")}`,
+    },
+    {
+      key: "people",
+      label: t("libraryScreen.count.people"),
+      value: stats.num_people,
+      detail: `/ ${stats.num_faces} ${t("libraryScreen.count.faces")}`,
+    },
+    { key: "events", label: t("libraryScreen.count.events"), value: stats.num_albumauto },
+  ];
+  if (stats.num_places !== undefined) list.push({ key: "places", label: t("libraryScreen.count.places"), value: stats.num_places });
+  return list;
+}
 
 export function CountsCard({ enabled, blockedReason, onStarted }: { enabled: boolean; blockedReason: string | null; onStarted: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const counts = useCountStats(enabled);
+  const archived = useArchivedPhotoCount(enabled);
   const stats = counts.data;
 
   return (
-    <LibraryCard
-      title={t("libraryScreen.countsTitle")}
-      testID="library-counts"
-      right={
-        stats?.library_bytes !== undefined ? (
-          <Text style={{ color: theme.muted, fontSize: 12 }}>{formatBytes(stats.library_bytes)}</Text>
-        ) : null
-      }
-    >
+    <LibraryCard title={t("libraryScreen.countsTitle")} testID="library-counts">
       {counts.isLoading ? <ActivityIndicator color={theme.brand} /> : null}
       {counts.isError ? <Text style={{ color: theme.muted }}>{t("common.offlineHint")}</Text> : null}
       {stats ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-          {CELLS.map((cell) => {
-            const value = stats[cell.key];
-            return value === undefined ? null : (
-              <View key={cell.key} testID={`count-${cell.key}`} style={{ width: "33%", paddingVertical: 6 }}>
-                <Text style={{ color: theme.text, fontSize: 20, fontWeight: "700" }}>{value}</Text>
-                <Text style={{ color: theme.muted, fontSize: 12 }}>{t(cell.label)}</Text>
-              </View>
-            );
-          })}
+          {tiles(stats, archived.data ?? 0, t).map((tile) => (
+            <View key={tile.key} testID={`count-${tile.key}`} style={{ width: "50%", paddingVertical: 6 }}>
+              <Text style={{ color: theme.muted, fontSize: 12 }}>{tile.label}</Text>
+              <Text style={{ color: theme.text }}>
+                <Text testID={`count-${tile.key}-value`} style={{ fontSize: 20, fontWeight: "700" }}>
+                  {tile.value}
+                </Text>
+                {tile.detail ? <Text style={{ color: theme.muted, fontSize: 12 }}>{` ${tile.detail}`}</Text> : null}
+              </Text>
+            </View>
+          ))}
         </View>
       ) : null}
       {stats && stats.num_missing_photos > 0 ? (

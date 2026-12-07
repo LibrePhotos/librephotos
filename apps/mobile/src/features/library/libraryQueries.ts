@@ -43,6 +43,15 @@ export function useProcessingStatus(enabled: boolean) {
   });
 }
 
+export function useArchivedPhotoCount(enabled: boolean) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: [...statsKeys.all, "archived-photos"],
+    queryFn: async () => (await endpoints.fetchDays(client, { archived: true })).reduce((sum, day) => sum + day.numberOfItems, 0),
+    enabled,
+  });
+}
+
 export function useCountStats(enabled: boolean) {
   const client = useApiClient();
   return useQuery({ queryKey: statsKeys.counts(), queryFn: () => endpoints.fetchCountStats(client), enabled });

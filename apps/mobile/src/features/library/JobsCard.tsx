@@ -131,6 +131,7 @@ export function JobsCard({
         title={open?.job_type_str ?? ""}
         options={open ? options(open) : []}
         onClose={() => setOpen(null)}
+        closeLabel={t("common.close")}
         testID="job-options"
       />
     </LibraryCard>

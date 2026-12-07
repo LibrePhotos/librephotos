@@ -1,6 +1,7 @@
 import { useMemo } from "react";
-import { ActivityIndicator, FlatList, Modal, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Modal, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { mediaHeaders, usePeopleAlbumsQuery } from "@librephotos/api-client";
 import { faceImageUrl } from "@/features/faces/faceImage";
@@ -9,6 +10,10 @@ import { serverAddress } from "@/lib/apiClient";
 import { useTheme } from "@/theme";
 
 export type PickedFace = { url: string; name: string };
+
+const COLUMNS = 3;
+const GAP = 12;
+const SHEET_PADDING = 16;
 
 export function AvatarFacePicker({
   visible,
@@ -25,6 +30,9 @@ export function AvatarFacePicker({
   const token = useAccessToken();
   const headers = useMemo(() => mediaHeaders(token), [token]);
   const base = serverAddress();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const cellWidth = Math.floor((width - SHEET_PADDING * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
   const faces = useMemo(
     () =>
       (people.data ?? []).flatMap((person) => {
@@ -35,9 +43,9 @@ export function AvatarFacePicker({
   );
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.4)" }}>
-        <View testID="avatar-face-picker" style={{ backgroundColor: theme.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, maxHeight: "80%" }}>
+        <View testID="avatar-face-picker" style={{ backgroundColor: theme.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: SHEET_PADDING, paddingBottom: SHEET_PADDING + insets.bottom, maxHeight: "80%" }}>
           <Text style={{ color: theme.text, fontWeight: "700", fontSize: 17 }}>{t("profileEdit.facePickerTitle")}</Text>
           <Text style={{ color: theme.muted, fontSize: 13, marginTop: 4, marginBottom: 12 }}>{t("profileEdit.facePickerHint")}</Text>
           {people.isLoading ? (
@@ -49,10 +57,10 @@ export function AvatarFacePicker({
           ) : (
             <FlatList
               data={faces}
-              numColumns={3}
+              numColumns={COLUMNS}
               keyExtractor={(face) => String(face.id)}
-              columnWrapperStyle={{ gap: 12 }}
-              contentContainerStyle={{ gap: 12 }}
+              columnWrapperStyle={{ gap: GAP }}
+              contentContainerStyle={{ gap: GAP }}
               ListEmptyComponent={
                 <Text testID="avatar-face-picker-empty" style={{ color: theme.muted, padding: 24, textAlign: "center" }}>
                   {t("profileEdit.facePickerEmpty")}
@@ -64,7 +72,7 @@ export function AvatarFacePicker({
                   accessibilityRole="button"
                   accessibilityLabel={t("profileEdit.facePickerPick", { name: item.name })}
                   onPress={() => onPick({ url: item.url, name: item.name })}
-                  style={{ flex: 1 / 3, alignItems: "center" }}
+                  style={{ width: cellWidth, alignItems: "center" }}
                 >
                   <Image source={{ uri: item.url, headers }} style={{ width: 88, height: 88, borderRadius: 44 }} contentFit="cover" />
                   <Text numberOfLines={1} style={{ color: theme.text, fontSize: 12, marginTop: 4 }}>

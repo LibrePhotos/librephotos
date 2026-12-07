@@ -28,11 +28,13 @@ import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useToastStore } from "@/stores/toasts";
 import { formatBytes } from "@/lib/format";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { ChoiceChips } from "@/components/ChoiceChips";
 import { UserPreferences } from "./UserPreferences";
 import { useTheme, type ThemeColors } from "@/theme";
 
 /** GB choices for the thumbnail-cache cap. */
 const CAP_CHOICES_GB = [1, 2, 5, 10];
+const FAVORITE_RATINGS = [1, 2, 3, 4, 5] as const;
 
 /**
  * Settings (doc 05 §5). App preferences (theme, language, thumb cache, backup
@@ -279,24 +281,15 @@ export function SettingsScreen() {
         {/* Server preferences (online) */}
         <Section title={t("settings.server")} theme={theme}>
           {!isOnline ? <Text style={{ color: theme.muted, fontSize: 12, marginBottom: 8 }}>{t("settings.savingOffline")}</Text> : null}
-          <Text style={{ color: theme.muted, fontSize: 13 }}>{t("settings.favoriteMinRating")}</Text>
-          <Text style={{ color: theme.muted, fontSize: 11, marginBottom: 6 }}>{t("settings.favoriteMinRatingHint")}</Text>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {[1, 2, 3, 4, 5].map((r) => {
-              const active = favoriteMinRating === r;
-              return (
-                <Pressable
-                  key={r}
-                  testID={`fav-rating-${r}`}
-                  disabled={!isOnline || ratingBusy}
-                  onPress={() => void setFavoriteMinRating(r)}
-                  style={{ width: 44, height: 44, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: active ? theme.brand : theme.border, backgroundColor: active ? theme.brand : "transparent", opacity: isOnline ? 1 : 0.5 }}
-                >
-                  <Text style={{ color: active ? "#fff" : theme.text, fontWeight: "700" }}>{r}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <ChoiceChips
+            testID="fav-rating"
+            label={t("settings.favoriteMinRating")}
+            hint={t("settings.favoriteMinRatingHint")}
+            choices={FAVORITE_RATINGS.map((r) => ({ value: r, label: String(r) }))}
+            selected={favoriteMinRating}
+            onSelect={(r) => void setFavoriteMinRating(r)}
+            disabled={!isOnline || ratingBusy}
+          />
           <UserPreferences user={user.data} isOnline={isOnline} />
         </Section>
 

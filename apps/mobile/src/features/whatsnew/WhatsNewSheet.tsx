@@ -27,6 +27,9 @@ export function WhatsNewSheet({
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 16 }}>
+          <Text testID="whats-new-web-note" style={{ color: theme.muted, fontSize: 13 }}>
+            {t("whatsNew.wholeReleaseNote")}
+          </Text>
           {releases.length === 0 ? (
             <Text testID="whats-new-nothing" style={{ color: theme.muted }}>
               {t("whatsNew.nothing")}

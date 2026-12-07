@@ -442,25 +442,29 @@ app switches back to English.
 <Since version="1.8.0" /> **Library** on the Account screen is there for every
 user, not only for admins. It shows:
 
-- the counts on the server (photos, people, faces, events, albums and places),
-  with the photos whose files are missing and a **Remove** button for them, which
-  asks before it deletes them;
+- the counts the web app's Library page shows (photos and days, people and faces,
+  events and places), with the photos whose files are missing and a **Remove**
+  button for them, which asks before it deletes them;
 - **Scan** and **Full rescan**, with the progress of the scan you started;
 - the **Processing status**: what each stage (thumbnails, things, search, places,
-  faces, text, captions) still has to do, with **Run now**;
+  faces, text, captions) still has to do, with **Run now**, the failures of its
+  last run, and **Try again** for face regions with no face match. When every
+  stage is done, the card is one line with **Show details**;
 - the library actions: generate events, regenerate event titles, find more photos
   of the people you named, and rescan faces;
 - your jobs, with **Cancel job** for a job that runs and **Remove entry** for any
   job but the scan the next scan builds on. Admins can switch to everyone's jobs.
 
-While a job runs or the phone is offline, the buttons that start a job are off,
-and the top of the screen says why. Without a photo folder, scanning waits for
-an admin to set one.
+While a job runs, the top of the screen shows it with its progress, as the
+progress ring around the avatar does in the web app. While a job runs or the phone
+is offline, the buttons that start a job are off, and the top of the screen says
+why. Without a photo folder, scanning waits for an admin to set one.
 
 <Since version="1.8.0" /> After the server was updated, the app shows once what
 is new in the versions since you last looked, like the web app does. **What's new**
-on the Account screen shows them at any time. Turn it off with **Show what's new
-after updates** in Settings.
+on the Account screen shows them at any time. The notes describe the whole
+release, so some of their steps are for the web app. Turn it off with **Show
+what's new after updates** in Settings.
 
 ## Sync status and repair {#sync-status-and-repair}
 

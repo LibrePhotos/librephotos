@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import { useUserSelfDetailsQuery, useWorkerAvailabilityQuery } from "@librephotos/api-client";
+import { useUserSelfDetailsQuery, useWorkerAvailabilityQuery, type JobDetail } from "@librephotos/api-client";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useAuthStore } from "@/stores/auth";
@@ -12,6 +12,7 @@ import { JobsCard } from "./JobsCard";
 import { LibraryActionsCard } from "./LibraryActionsCard";
 import { ProcessingCard } from "./ProcessingCard";
 import { ScanCard } from "./ScanCard";
+import { ProgressBar } from "./parts";
 import { useLibraryJobs, useRefreshJobs } from "./libraryQueries";
 
 export function LibraryScreen() {
@@ -28,9 +29,7 @@ export function LibraryScreen() {
   const worker = useWorkerAvailabilityQuery({ enabled: isOnline });
   const refresh = useRefreshJobs();
 
-  const workerKnown = isOnline && worker.data !== undefined;
-  const workerUp = worker.data?.status === true;
-  const busy = workerKnown && worker.data?.queue_can_accept_job === false;
+  const busy = isOnline && worker.data !== undefined && !worker.data.queue_can_accept_job;
   let blockedReason: string | null = null;
   if (!isOnline) blockedReason = t("libraryScreen.offline");
   else if (busy) blockedReason = t("libraryScreen.busy");
@@ -40,29 +39,11 @@ export function LibraryScreen() {
     scanNote = isAdmin ? t("libraryScreen.noScanDirectoryAdmin") : t("libraryScreen.noScanDirectory");
   }
 
-  let workerColor = theme.muted;
-  let workerText = t("libraryScreen.workerUnknown");
-  if (workerKnown && !workerUp) {
-    workerColor = "#dc2626";
-    workerText = t("libraryScreen.workerDown");
-  } else if (workerKnown && busy) {
-    workerColor = "#eab308";
-    workerText = t("libraryScreen.workerBusy");
-  } else if (workerKnown) {
-    workerColor = "#16a34a";
-    workerText = t("libraryScreen.workerUp");
-  }
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
       <ScreenHeader title={t("libraryScreen.title")} fallback="/profile" testID="library" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 12 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <View testID="worker-indicator" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: workerColor }} />
-          <Text testID="worker-status" style={{ color: theme.text }}>
-            {workerText}
-          </Text>
-        </View>
+        {busy ? <RunningJob job={worker.data?.job_detail ?? null} /> : null}
         {blockedReason ? (
           <Text testID="library-blocked" style={{ color: theme.muted, fontSize: 13 }}>
             {blockedReason}
@@ -70,7 +51,7 @@ export function LibraryScreen() {
         ) : null}
         <CountsCard enabled={isOnline} blockedReason={blockedReason} onStarted={refresh} />
         <ScanCard jobs={mineJobs.data?.results ?? []} disabled={blockedReason !== null || scanNote !== null} note={scanNote} onStarted={refresh} />
-        <ProcessingCard enabled={isOnline} blockedReason={blockedReason} onStarted={refresh} />
+        <ProcessingCard enabled={isOnline} blockedReason={blockedReason} uploadOnly={user.data !== undefined && !user.data.scan_directory} onStarted={refresh} />
         <LibraryActionsCard blockedReason={blockedReason} onStarted={refresh} />
         <JobsCard
           jobs={shownJobs.data?.results ?? []}
@@ -84,5 +65,31 @@ export function LibraryScreen() {
         />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function RunningJob({ job }: { job: JobDetail | null }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <View testID="worker-job" style={{ backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 12, gap: 6 }}>
+      {job ? (
+        <>
+          <Text testID="worker-status" style={{ color: theme.text, fontWeight: "600" }}>
+            {t("libraryScreen.workerRunning", { job: job.job_type_str })}
+          </Text>
+          <ProgressBar current={job.progress_current} target={job.progress_target} />
+          {job.progress_target > 0 ? (
+            <Text style={{ color: theme.muted, fontSize: 12 }}>
+              {t("libraryScreen.workerProgress", { current: job.progress_current, target: job.progress_target })}
+            </Text>
+          ) : null}
+        </>
+      ) : (
+        <Text testID="worker-status" style={{ color: theme.text }}>
+          {t("libraryScreen.workerBusy")}
+        </Text>
+      )}
+    </View>
   );
 }

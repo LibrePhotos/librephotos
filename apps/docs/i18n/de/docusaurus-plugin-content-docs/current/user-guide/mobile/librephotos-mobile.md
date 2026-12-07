@@ -456,14 +456,16 @@ wechselt die App zurück zu Englisch.
 <Since version="1.8.0" /> **Library** (Bibliothek) auf dem Konto-Bildschirm gibt es
 für alle, nicht nur für Admins. Dort siehst du:
 
-- die Zahlen auf dem Server (Fotos, Personen, Gesichter, Ereignisse, Alben und
-  Orte), dazu die Fotos, deren Dateien fehlen, mit einem Knopf **Remove**
-  (Entfernen), der vor dem Löschen nachfragt;
+- die Zahlen, die auch die Seite Bibliothek der Web-App zeigt (Fotos und Tage,
+  Personen und Gesichter, Ereignisse und Orte), dazu die Fotos, deren Dateien
+  fehlen, mit einem Knopf **Remove** (Entfernen), der vor dem Löschen nachfragt;
 - **Scan** und **Full rescan** (Alles neu einlesen), mit dem Fortschritt des Scans,
   den du gestartet hast;
 - den **Processing status** (Verarbeitungsstand): was jede Stufe (Vorschaubilder,
   Dinge, Suche, Orte, Gesichter, Text, Bildbeschreibungen) noch zu tun hat, mit
-  **Run now** (Jetzt ausführen);
+  **Run now** (Jetzt ausführen), den Fehlern des letzten Laufs und **Try again**
+  (Erneut versuchen) für Gesichtsbereiche ohne passendes Gesicht. Ist jede Stufe
+  fertig, ist die Karte eine Zeile mit **Show details** (Details zeigen);
 - die Aktionen der Bibliothek: Ereignisse erzeugen, Titel der Ereignisse neu
   erzeugen, weitere Fotos der benannten Personen finden und Gesichter neu suchen;
 - deine Aufträge, mit **Cancel job** (Auftrag abbrechen) für einen laufenden
@@ -471,14 +473,17 @@ für alle, nicht nur für Admins. Dort siehst du:
   Scan, auf dem der nächste Scan aufbaut. Admins können auf die Aufträge aller
   umschalten.
 
-Solange ein Auftrag läuft oder das Handy offline ist, sind die Knöpfe, die einen
-Auftrag starten, aus, und oben auf dem Bildschirm steht, warum. Ohne Fotoordner wartet das Einlesen darauf, dass ein Admin einen
-festlegt.
+Läuft ein Auftrag, zeigt ihn der Bildschirm oben mit seinem Fortschritt, wie der
+Fortschrittsring um das Profilbild in der Web-App. Solange ein Auftrag läuft oder
+das Handy offline ist, sind die Knöpfe, die einen Auftrag starten, aus, und oben
+auf dem Bildschirm steht, warum. Ohne Fotoordner wartet das Einlesen darauf, dass
+ein Admin einen festlegt.
 
 <Since version="1.8.0" /> Nachdem der Server aktualisiert wurde, zeigt die App einmal,
 was in den Versionen seit deinem letzten Blick neu ist, wie die Web-App. **What's
-new** (Neuigkeiten) auf dem Konto-Bildschirm zeigt sie jederzeit. Abschalten kannst
-du das mit **Show what's new after updates** in den Einstellungen.
+new** (Neuigkeiten) auf dem Konto-Bildschirm zeigt sie jederzeit. Die Hinweise
+beschreiben die ganze Version, daher sind manche Schritte für die Web-App gedacht.
+Abschalten kannst du das mit **Show what's new after updates** in den Einstellungen.
 
 ## Synchronisierungsstatus und Reparatur {#sync-status-and-repair}
 
