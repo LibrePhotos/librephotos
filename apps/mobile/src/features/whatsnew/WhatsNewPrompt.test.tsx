@@ -1,4 +1,4 @@
-import { fireEvent, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, waitFor } from "@testing-library/react-native";
 import { jsonResponse, makeMockClient, renderWithProviders } from "@/test/test-utils";
 import { useAuthStore } from "@/stores/auth";
 import SELF_USER from "../../../../../packages/api-client/src/__tests__/fixtures/user.json";
@@ -42,7 +42,9 @@ describe("WhatsNewPrompt", () => {
     const patches: unknown[] = [];
     const user = { show_whats_new: false, last_seen_release: oldest?.versions[0] };
     const { queryByTestId } = renderWithProviders(<WhatsNewPrompt />, client(user, patches));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
     expect(queryByTestId("whats-new")).toBeNull();
     expect(patches).toEqual([]);
   });
