@@ -1,4 +1,4 @@
-import type { AlbumRole, SimpleUser, UserAlbum } from "@librephotos/api-client";
+import { bigThumbnailUrl, squareThumbnailUrl, type AlbumRole, type SimpleUser, type UserAlbum } from "@librephotos/api-client";
 
 export type MemberRole = "none" | AlbumRole;
 
@@ -15,6 +15,10 @@ export function publicAlbumUrl(base: string, slug: string): string {
 export function serverLinkUrl(base: string, path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
   return `${base}${path.startsWith("/") ? "" : "/"}${path}`;
+}
+
+export function stillThumbnailUrl(base: string, imageHash: string, video: boolean | undefined): string {
+  return video ? bigThumbnailUrl(base, imageHash) : squareThumbnailUrl(base, imageHash);
 }
 
 export function isServerUrl(base: string, url: string): boolean {

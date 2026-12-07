@@ -29208,6 +29208,10 @@
           },
           "image_hash": {
             "type": "string"
+          },
+          "video": {
+            "type": "boolean",
+            "description": "Whether the photo is a video, whose square thumbnail is a clip"
           }
         },
         "required": [
@@ -29217,7 +29221,8 @@
           "image_hash",
           "photo_id",
           "slug",
-          "url"
+          "url",
+          "video"
         ]
       },
       "PhotoSimple": {

@@ -43,7 +43,7 @@ function client(sent: Sent[] = [], byMe = [{ user_id: 2, user: OWNER, photo: PIG
       return jsonResponse({ results: [{ id: 4, name: "Ana", owner: OWNER, photo_count: 2, face_url: "/media/faces/4.jpg" }] });
     }
     if (path.startsWith("/photos/shared/tome/places/")) {
-      return jsonResponse({ results: [{ title: "Rome", photo_count: 3, cover_photos: [{ image_hash: "h-rome", video: false }] }] });
+      return jsonResponse({ results: [{ title: "Rome", photo_count: 3, cover_photos: [{ image_hash: "h-rome", video: true }] }] });
     }
     if (path.startsWith("/photos/shared/tome/things/")) return jsonResponse({ results: [] });
     if (path.startsWith("/photos/shared/tome/")) return jsonResponse({ results: [PIG("withme1")] });
@@ -98,6 +98,9 @@ describe("SharingScreen", () => {
     fireEvent.press(getByTestId("sharing-tab-withMe"));
     await waitFor(() => expect(getByTestId("shared-people-4")).toBeTruthy());
     expect(getByTestId("shared-places-Rome")).toBeTruthy();
+    expect(getByTestId("shared-places-Rome-cover").props.source).toMatchObject({
+      uri: "https://demo.local/media/thumbnails_big/h-rome",
+    });
     expect(queryByTestId("shared-things")).toBeNull();
     fireEvent.press(getByTestId("shared-places-Rome"));
     expect(mockRouter().push).toHaveBeenCalledWith({

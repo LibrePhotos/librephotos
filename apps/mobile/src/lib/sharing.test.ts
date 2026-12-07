@@ -1,6 +1,6 @@
 import type { UserAlbum } from "@librephotos/api-client";
 import { recipientsOf } from "@/features/sharing/unsharePhotos";
-import { albumMembers, contributedCount, isLinkExpired, isServerUrl, ownsAlbum, publicAlbumUrl, serverLinkUrl, SLUG_PATTERN } from "./sharing";
+import { albumMembers, contributedCount, isLinkExpired, isServerUrl, ownsAlbum, publicAlbumUrl, serverLinkUrl, SLUG_PATTERN, stillThumbnailUrl } from "./sharing";
 
 const BEN = { id: 2, username: "ben", first_name: "Ben", last_name: "" };
 const ANA = { id: 3, username: "ana", first_name: "", last_name: "" };
@@ -40,6 +40,12 @@ describe("sharing helpers", () => {
     expect(publicAlbumUrl("https://x.test", "zoo")).toBe("https://x.test/public/s/zoo");
     expect(serverLinkUrl("https://x.test", "/public/p/a")).toBe("https://x.test/public/p/a");
     expect(serverLinkUrl("https://x.test", "https://y.test/p")).toBe("https://y.test/p");
+  });
+
+  it("uses a still for a video's thumbnail", () => {
+    expect(stillThumbnailUrl("https://x.test", "h", true)).toBe("https://x.test/media/thumbnails_big/h");
+    expect(stillThumbnailUrl("https://x.test", "h", false)).toBe("https://x.test/media/square_thumbnails/h");
+    expect(stillThumbnailUrl("https://x.test", "h", undefined)).toBe("https://x.test/media/square_thumbnails/h");
   });
 
   it("knows which addresses are the server's own", () => {

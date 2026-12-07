@@ -102,6 +102,7 @@ describe("AlbumShareSheet", () => {
     const sent: Sent[] = [];
     const { getByTestId } = await render(server(sent, { slug: { status: 409 } }));
     await waitFor(() => expect(getByTestId("album-slug-input")).toBeTruthy());
+    expect(getByTestId("album-share-sheet").props.keyboardShouldPersistTaps).toBe("handled");
     expect(getByTestId("album-slug-save")).toBeDisabled();
     fireEvent.changeText(getByTestId("album-slug-input"), "Summer_2026");
     fireEvent.press(getByTestId("album-slug-save"));

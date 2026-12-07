@@ -4,10 +4,10 @@ import { Image } from "expo-image";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { albumKeys, endpoints, mediaHeaders, squareThumbnailUrl, useApiClient } from "@librephotos/api-client";
+import { albumKeys, endpoints, mediaHeaders, useApiClient } from "@librephotos/api-client";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
-import { isServerUrl, serverLinkUrl, userDisplayName } from "@/lib/sharing";
+import { isServerUrl, serverLinkUrl, stillThumbnailUrl, userDisplayName } from "@/lib/sharing";
 import { useTheme } from "@/theme";
 
 const CARD = 96;
@@ -63,6 +63,7 @@ function GroupRow({ title, cards, testID }: { title: string; cards: Card[]; test
             style={{ width: CARD }}
           >
             <Image
+              testID={`shared-${card.kind}-${card.id}-cover`}
               style={{ width: CARD, height: CARD, borderRadius: card.round ? CARD / 2 : 10, backgroundColor: theme.card }}
               source={card.cover ? coverSource(card.cover, headers) : undefined}
               contentFit="cover"
@@ -101,7 +102,7 @@ export function SharedWithMeSections({ enabled }: { enabled: boolean }) {
       id: group.title,
       title: group.title,
       subtitle: t("sharing.photoCount", { count: group.photo_count }),
-      cover: group.cover_photos[0] ? squareThumbnailUrl(base, group.cover_photos[0].image_hash) : null,
+      cover: group.cover_photos[0] ? stillThumbnailUrl(base, group.cover_photos[0].image_hash, group.cover_photos[0].video) : null,
       round: false,
     }));
 

@@ -77,6 +77,20 @@ describe("Public links", () => {
     expect(getByTestId(`photo-link-${PHOTO}`)).toHaveTextContent(/Never expires/);
   });
 
+  it("shows a still for a shared video, not its clip", async () => {
+    const client = makeMockClient(async (url) => {
+      const path = url.replace(/^.*?\/api/, "");
+      if (path.startsWith("/albums/user/list/")) return jsonResponse({ results: [] });
+      if (path.startsWith("/photo/share/list")) return jsonResponse({ results: [{ ...LINK, video: true }] });
+      return jsonResponse({}, 404);
+    });
+    const { getByTestId } = await renderWithDb(<PublicLinksScreen />, t.db, client);
+    await waitFor(() => expect(getByTestId(`photo-link-thumb-${PHOTO}`)).toBeTruthy());
+    expect(getByTestId(`photo-link-thumb-${PHOTO}`).props.source).toMatchObject({
+      uri: "https://demo.local/media/thumbnails_big/hash-a",
+    });
+  });
+
   it("revokes a photo link after asking", async () => {
     const sent: Sent[] = [];
     const alert: AlertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);

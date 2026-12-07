@@ -162,7 +162,7 @@ export function AlbumShareSheet({
           </Pressable>
         </View>
         {album ? (
-          <ScrollView testID="album-share-sheet" contentContainerStyle={{ padding: 16, gap: 24 }}>
+          <ScrollView testID="album-share-sheet" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 24 }}>
             {ownsAlbum(album, userId) ? (
               <>
                 <View style={{ backgroundColor: theme.card, borderRadius: 12, padding: 14 }}>

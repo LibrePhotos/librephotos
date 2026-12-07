@@ -21,6 +21,7 @@ import { photoRoute } from "@/features/viewer/route";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
+import { stillThumbnailUrl } from "@/lib/sharing";
 import { useTheme } from "@/theme";
 import { PhotoLinkControls } from "./PhotoLinkControls";
 
@@ -122,8 +123,9 @@ export function PublicLinksScreen() {
                   onPress={() => router.push(photoRoute({ key: link.photo_id, photoId: link.photo_id, imageHash: link.image_hash }))}
                 >
                   <Image
+                    testID={`photo-link-thumb-${link.photo_id}`}
                     style={{ width: THUMB, height: THUMB, borderRadius: 8, backgroundColor: theme.card }}
-                    source={{ uri: squareThumbnailUrl(base, link.image_hash), headers }}
+                    source={{ uri: stillThumbnailUrl(base, link.image_hash, link.video), headers }}
                     contentFit="cover"
                   />
                 </Pressable>
