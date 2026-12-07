@@ -145,6 +145,29 @@ Vorschaubild-Dateien vom Handy, nicht nur die Liste der App darüber, und wartet
 ein Vorschaubild, das in diesem Moment gespeichert wird. Ein Vorschaubild, bei dem die App mitten im Speichern oder Entfernen beendet wurde, wird bei der
 nächsten Synchronisierung aufgeräumt, sodass keine Kachel im Raster leer bleibt, und ein Update der App behält den Cache.
 
+## In der Fotoansicht {#viewer-extras}
+
+<Since version="1.8.0" /> Während du eine Bildbeschreibung bearbeitest, bittet
+**Beschreibung vorschlagen** den Server, das Foto zu beschreiben; der Vorschlag
+erscheint dann unter dem Textfeld und wird mit einem Tippen übernommen. Die
+Schaltfläche gibt es nur, wenn Bildbeschreibungen auf deinem Server eingeschaltet
+sind, und sie braucht eine Verbindung.
+
+<Since version="1.8.0" /> Ein Foto mit Text darin bekommt oben eine
+Text-Schaltfläche. Sie markiert jeden Text auf dem Foto, auch beim Zoomen; ein
+Tippen darauf kopiert ihn. **Alles anzeigen** listet den ganzen Text des Fotos
+auf, um einen Teil davon auszuwählen oder alles zu kopieren.
+
+<Since version="1.8.0" /> Ein Bewegungsfoto bekommt oben die Schaltfläche
+**Bewegungsfoto abspielen**, die sein Video einmal abspielt. Hältst du den Finger auf
+das Foto, läuft das Video, solange du hältst. Das Video kommt vom Server und
+braucht deshalb eine Verbindung.
+
+<Since version="1.8.0" /> Für ein Foto, das du im Web bearbeitet hast, bietet
+**Mehr** statt **Auf dem Gerät speichern** die Einträge **Bearbeitete Version
+speichern** und **Original speichern**. Solange die bearbeitete Version noch
+erstellt wird, steht das in ihrer Zeile.
+
 ## Suche {#search}
 
 <Since version="1.8.0" /> **Filters** (Filter) unter dem Suchfeld öffnet ein Blatt mit

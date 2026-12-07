@@ -58,6 +58,8 @@ export type IconName =
   | "rotateRight"
   | "download"
   | "deleteForever"
+  | "liveText"
+  | "motion"
   // grid tiles
   | "processing"
   // main screens / account
@@ -135,6 +137,8 @@ const GLYPHS: Record<IconName, IoniconName> = {
   rotateRight: "return-up-forward-outline",
   download: "download-outline",
   deleteForever: "trash-bin-outline",
+  liveText: "scan-outline",
+  motion: "radio-button-on-outline",
   processing: "hourglass-outline",
   filter: "options-outline",
   select: "checkmark-circle-outline",

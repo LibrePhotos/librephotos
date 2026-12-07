@@ -2,11 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { View, useWindowDimensions } from "react-native";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { Image } from "expo-image";
+import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   bigThumbnailUrl,
+  embeddedMediaUrl,
   mediaHeaders,
   photoUrl,
   squareThumbnailUrl,
@@ -41,7 +43,7 @@ import { VideoSlide } from "./VideoSlide";
 import { FaceOverlay } from "./FaceOverlay";
 import { slideSource, type SlideSource } from "./originalSource";
 import { useOriginalOnZoom } from "./useOriginalOnZoom";
-import { withVersion } from "./ViewerChrome";
+import { ChromeButton, withVersion } from "./ViewerChrome";
 import { ViewerEditSheet, ViewerMoreSheet } from "./ViewerSheets";
 import type { ViewerActionBarProps } from "./ViewerActionBar";
 import { TimestampPickerModal } from "./TimestampPickerModal";
@@ -51,6 +53,13 @@ import { usePhotoTags } from "./usePhotoTags";
 import { useViewerEdits } from "./useViewerEdits";
 import { filenameFromPaths } from "./exif";
 import type { TagsState } from "./InfoSections";
+import { useGenerateCaption } from "./useGenerateCaption";
+import { OcrOverlay } from "./OcrOverlay";
+import { LiveTextBar, OcrTextSheet } from "./OcrTextSheet";
+import { MotionPhotoClip } from "./MotionPhotoClip";
+import { useMotionPhoto } from "./useMotionPhoto";
+import { saveOptions, variantUrl } from "./saveFileToDevice";
+import { useSaveVariant } from "./useSaveVariant";
 
 /**
  * Full-screen viewer — the mobile answer to the web lightbox (see
@@ -109,6 +118,8 @@ export function PhotoViewerScreen() {
   const [editOpen, setEditOpen] = useState(false);
   const [renamingPerson, setRenamingPerson] = useState<People | null>(null);
   const [highlightedFace, setHighlightedFace] = useState<number | null>(null);
+  const [liveText, setLiveText] = useState(false);
+  const [ocrSheetOpen, setOcrSheetOpen] = useState(false);
 
   const listRef = useRef<FlashListRef<ViewerSlide>>(null);
   const ready = useAfterFirstPaint();
@@ -156,7 +167,10 @@ export function PhotoViewerScreen() {
 
   /* ---- data ------------------------------------------------------------ */
 
-  const { hash, flags, summary, local, albums, detail, mapsDisabled, timestamp } = useViewerData(current, ready);
+  const { hash, flags, summary, local, albums, detail, mapsDisabled, captioningAvailable, timestamp } = useViewerData(
+    current,
+    ready
+  );
   const remoteId = current?.remote_id ?? null;
   // Zooming into the active slide loads its original (#2743).
   const zoom = useOriginalOnZoom(current?.key);
@@ -165,6 +179,30 @@ export function PhotoViewerScreen() {
   const versions = edits.thumbnailVersions;
   // Tags are not mirrored: read them only while the sheet that shows them is open.
   const tagsQuery = usePhotoTags(summary?.id ?? null, ready && isOnline && detent !== "hidden");
+  const generateCaption = useGenerateCaption();
+  const saveVariant = useSaveVariant();
+  const motion = useMotionPhoto(current?.key);
+
+  const ocrText = detail.detail?.ocr?.text ?? "";
+  const ocrBlocks = useMemo(() => detail.detail?.ocr?.blocks ?? [], [detail.detail]);
+  const hasOcr = ocrBlocks.length > 0 && current?.type !== "video";
+  const isMotion =
+    !!current?.image_hash &&
+    !current.local_uri &&
+    (current.type === "motion_photo" || (detail.detail?.embedded_media.length ?? 0) > 0);
+
+  const copyText = useCallback(
+    async (text: string) => {
+      await Clipboard.setStringAsync(text);
+      pushToast({ level: "info", message: t("viewer.liveTextCopied") });
+    },
+    [pushToast, t]
+  );
+  const { stop: stopMotion } = motion;
+  const motionFailed = useCallback(() => {
+    stopMotion();
+    pushToast({ level: "error", message: t("viewer.motionError") });
+  }, [stopMotion, pushToast, t]);
 
   /* ---- neighbour preloading -------------------------------------------- */
 
@@ -342,6 +380,9 @@ export function PhotoViewerScreen() {
         active && highlightedFace != null
           ? detail.detail?.people?.find((p) => p.face_id === highlightedFace)
           : undefined;
+      const motionHere = active && isMotion;
+      const clip = motionHere && motion.playing && item.image_hash;
+      const textHere = active && liveText && hasOcr && !clip && item.image_hash;
 
       return (
         <ZoomableImage
@@ -355,19 +396,43 @@ export function PhotoViewerScreen() {
           onProgress={zoomOriginal ? (event) => onProgress(item.key, event) : undefined}
           onLoad={zoomOriginal ? (event) => onLoad(item.key, event) : undefined}
           onError={zoomOriginal ? () => onError(item.key) : undefined}
+          onLongPress={motionHere ? motion.hold : undefined}
+          onPressOut={motionHere ? motion.release : undefined}
+          overlayInteractive={!!textHere}
           overlay={
-            face && item.image_hash ? (
-              <FaceOverlay
-                testID="viewer-face-overlay"
-                location={face.location}
-                faceSpace={{
-                  uri: withVersion(bigThumbnailUrl(base, item.image_hash), versions[item.image_hash]),
-                  headers,
-                }}
-                boxWidth={width}
-                boxHeight={height}
-              />
-            ) : null
+            <>
+              {face && item.image_hash ? (
+                <FaceOverlay
+                  testID="viewer-face-overlay"
+                  location={face.location}
+                  faceSpace={{
+                    uri: withVersion(bigThumbnailUrl(base, item.image_hash), versions[item.image_hash]),
+                    headers,
+                  }}
+                  boxWidth={width}
+                  boxHeight={height}
+                />
+              ) : null}
+              {clip ? (
+                <MotionPhotoClip
+                  uri={embeddedMediaUrl(base, clip)}
+                  headers={headers}
+                  width={width}
+                  height={height}
+                  onEnd={motion.stop}
+                  onError={motionFailed}
+                />
+              ) : null}
+              {textHere ? (
+                <OcrOverlay
+                  blocks={ocrBlocks}
+                  textSpace={{ uri: withVersion(bigThumbnailUrl(base, textHere), versions[textHere]), headers }}
+                  boxWidth={width}
+                  boxHeight={height}
+                  onCopy={(text) => void copyText(text)}
+                />
+              ) : null}
+            </>
           }
         />
       );
@@ -387,7 +452,40 @@ export function PhotoViewerScreen() {
       onProgress,
       onLoad,
       onError,
+      isMotion,
+      motion.playing,
+      motion.hold,
+      motion.release,
+      motion.stop,
+      motionFailed,
+      liveText,
+      hasOcr,
+      ocrBlocks,
+      copyText,
     ]
+  );
+
+  const topActions = (
+    <>
+      {isMotion ? (
+        <ChromeButton
+          testID="viewer-motion"
+          icon="motion"
+          label={motion.playing ? t("viewer.motionStop") : t("viewer.motionPlay")}
+          active={motion.playing}
+          onPress={motion.toggle}
+        />
+      ) : null}
+      {hasOcr ? (
+        <ChromeButton
+          testID="viewer-live-text"
+          icon="liveText"
+          label={liveText ? t("viewer.liveTextOff") : t("viewer.liveText")}
+          active={liveText}
+          onPress={() => setLiveText((on) => !on)}
+        />
+      ) : null}
+    </>
   );
 
   return (
@@ -420,6 +518,7 @@ export function PhotoViewerScreen() {
         headers={headers}
         thumbnailVersions={versions}
         actionBar={actionBar}
+        topActions={topActions}
         zoom={{
           source: current ? slideSource(current, true, zoomedOnce, detail.detail) : null,
           load: zoom.load,
@@ -435,6 +534,10 @@ export function PhotoViewerScreen() {
         }}
       />
 
+      {chromeVisible && liveText && hasOcr && !sheetOpen ? (
+        <LiveTextBar top={insets.top + 60} onShowAll={() => setOcrSheetOpen(true)} />
+      ) : null}
+
       <PhotoInfoSheet
         detent={detent}
         onDetentChange={setDetent}
@@ -449,6 +552,11 @@ export function PhotoViewerScreen() {
         isOnline={isOnline}
         mapsDisabled={mapsDisabled}
         onSaveCaption={saveCaption}
+        captionSuggest={
+          captioningAvailable && hash
+            ? { onPress: () => generateCaption.mutate(hash), pending: generateCaption.isPending }
+            : undefined
+        }
         onEditTimestamp={() => setEditingTimestamp(true)}
         onEditLocation={() => setEditingLocation(true)}
         tags={tags}
@@ -489,6 +597,13 @@ export function PhotoViewerScreen() {
           if (hash) void edits.removeLocation(hash);
         }}
         onCancel={() => setEditingLocation(false)}
+      />
+
+      <OcrTextSheet
+        visible={ocrSheetOpen}
+        text={ocrText}
+        onCopy={(text) => void copyText(text)}
+        onClose={() => setOcrSheetOpen(false)}
       />
 
       <TagsEditModal visible={editingTags} photoId={summary?.id ?? null} onClose={() => setEditingTags(false)} />
@@ -536,9 +651,13 @@ export function PhotoViewerScreen() {
             isPublic={flags.is_public === 1}
             inTrashcan={flags.in_trashcan === 1}
             canSaveToDevice={!current?.local_uri}
+            saveOptions={saveOptions(detail.detail)}
             onRate={rate}
             onSaveToDevice={() => {
               if (hash) void edits.saveToDevice(hash);
+            }}
+            onSaveVariant={(variant) => {
+              if (hash) void saveVariant(variantUrl(base, hash, variant, detail.detail));
             }}
             onAddToAlbum={() => setPickingAlbum(true)}
             onToggleArchive={toggleArchive}

@@ -58,7 +58,8 @@ export function useViewerData(current: ViewerSlide | undefined, ready: boolean) 
   // `map_tile_provider === "none"` switch the web frontend honours.
   const settings = useSiteSettingsQuery();
   const mapsDisabled = settings.data?.map_tile_provider === "none";
+  const captioningAvailable = settings.data?.captioning_available !== false;
 
   const timestamp = summary?.timestamp ?? local?.created_at ?? null;
-  return { hash, flags, summary, local, albums, detail, mapsDisabled, timestamp };
+  return { hash, flags, summary, local, albums, detail, mapsDisabled, captioningAvailable, timestamp };
 }

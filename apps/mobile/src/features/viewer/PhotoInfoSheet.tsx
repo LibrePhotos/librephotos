@@ -52,6 +52,7 @@ export type PhotoInfoSheetProps = {
   isOnline: boolean;
   mapsDisabled: boolean;
   onSaveCaption: (caption: string) => void;
+  captionSuggest?: { onPress: () => void; pending: boolean };
   onEditTimestamp: () => void;
   onEditLocation: () => void;
   /** The photo's own tags, fetched online only (they are not mirrored). */
@@ -161,6 +162,7 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
               photoKey={props.summary?.image_hash ?? null}
               editable={!isLocalOnly}
               onSave={props.onSaveCaption}
+              suggest={props.captionSuggest && { ...props.captionSuggest, isOnline: props.isOnline }}
             />
             <TagsSection
               state={props.tags}
