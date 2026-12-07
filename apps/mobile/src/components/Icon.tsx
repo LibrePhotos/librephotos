@@ -45,6 +45,7 @@ export type IconName =
   | "album"
   | "similar"
   | "public"
+  | "private"
   | "copy"
   | "expand"
   | "collapse"
@@ -121,6 +122,7 @@ const GLYPHS: Record<IconName, IoniconName> = {
   album: "albums-outline",
   similar: "copy-outline",
   public: "globe-outline",
+  private: "lock-closed-outline",
   copy: "clipboard-outline",
   expand: "chevron-down",
   collapse: "chevron-up",

@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { endpoints, tagKeys, useApiClient } from "@librephotos/api-client";
+import { endpoints, tagKeys, useApiClient, type ApiClient } from "@librephotos/api-client";
 
 /**
  * A photo's tags (the user's own labels, `/tags/?photo=`), and adding and
@@ -30,6 +30,16 @@ export function useAllTags(enabled: boolean) {
   return query.data ?? [];
 }
 
+export async function tagPhotos(
+  client: ApiClient,
+  name: string,
+  known: readonly { id: number; name: string }[],
+  photos: string[]
+): Promise<void> {
+  const tag = known.find((k) => k.name === name) ?? (await endpoints.createTag(client, name));
+  await endpoints.addPhotosToTag(client, tag.id, photos);
+}
+
 export function useTagEdits(photoId: string | null) {
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -40,10 +50,7 @@ export function useTagEdits(photoId: string | null) {
   const addTag = useCallback(
     async (name: string, known: { id: number; name: string }[]) => {
       if (!photoId) return;
-      // Creating a tag that exists answers that tag, so the list is a shortcut
-      // past a request, not the check.
-      const tag = known.find((k) => k.name === name) ?? (await endpoints.createTag(client, name));
-      await endpoints.addPhotosToTag(client, tag.id, [photoId]);
+      await tagPhotos(client, name, known, [photoId]);
       await refresh();
     },
     [client, photoId, refresh]

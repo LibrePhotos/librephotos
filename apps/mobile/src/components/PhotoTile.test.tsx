@@ -46,6 +46,14 @@ describe("PhotoTile badges", () => {
     expect(queryByTestId("local-badge-k1")).toBeNull();
   });
 
+  it("stars a favorite and leaves other photos bare", async () => {
+    const fav = await render({ photoId: "p1", isFavorite: true });
+    expect(fav.getByTestId("favorite-badge-k1").props.accessibilityLabel).toBe("Favorite");
+    fav.unmount();
+    const plain = await render({ photoId: "p1" });
+    expect(plain.queryByTestId("favorite-badge-k1")).toBeNull();
+  });
+
   it("keeps the arrow on a photo that is only on this phone", async () => {
     const { getByTestId, queryByTestId } = await render({});
     expect(getByTestId("local-badge-k1")).toBeTruthy();

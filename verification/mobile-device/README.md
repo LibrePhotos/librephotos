@@ -361,6 +361,29 @@ Promise (liveness): once the phone stays on Wi-Fi, a photo waiting for Wi-Fi is 
 | GateResumeDropDiff | FALSE | TRUE | FALSE | FALSE | 2 | 2 | mutation (the change gate drops a request inside the window) | EveryChangeDiffed (liveness) |
 | GateResumeStranded | FALSE | TRUE | FALSE | TRUE | 2 | 2 | mutation (a diff requested during a pass waits for some later trigger) | EveryChangeDiffed (liveness) |
 
+## GridSelection
+
+Promise: selection mode shows exactly while something is selected, also after Select all on a grid a sync has changed; every server-side bulk edit names the photos selected when it was picked; and the tag a user is choosing for the selection is never thrown away by the grid.
+
+| Action | Code |
+|---|---|
+| `Change` | the grid's live query re-runs after a sync commit (`useReactiveQuery`); the selection keeps its keys |
+| `Enter`, `Toggle`, `Cancel` | `selectionReducer` (`features/selection/reducer.ts`): `enter`, `toggle`, `clear` |
+| `SelectAll` | the bar's Select all: `selectAll` with the grid's items (`useGridSelection`'s `viewItems`); with `NormalizeSelectAll` it leaves selection mode when the grid is empty |
+| `Direct` | mark as photo, screenshot or document, make public or private (`useBulkEdits.tsx`): the bar reads the selection, ends selection mode and the edit sends what it read; with `ReadAfterDone` it reads after |
+| `OpenSheet`, `Tag`, `Dismiss` | Add a tag: the hashes are kept for `BulkTagSheet`, which `useGridSelection` draws inside its overlay; tagging ends selection mode, closing keeps it. With `DoneAtPick` selection mode ends as the sheet opens |
+| `SheetGone` | the overlay unmounts with nothing selected, taking an open sheet with it |
+
+| Config | Photos | ReadAfterDone | DoneAtPick | NormalizeSelectAll | Kind | Expected |
+|---|---|---|---|---|---|---|
+| GridSelection | 2 | FALSE | FALSE | TRUE | current code | ok |
+| GridSelectionBig | 3 | FALSE | FALSE | TRUE | current code, three photos | ok |
+| GridSelectionReadAfterDone | 2 | TRUE | FALSE | TRUE | mutation | SentNonEmpty |
+| GridSelectionDoneAtPick | 2 | FALSE | TRUE | TRUE | mutation | NoLostSheet |
+| GridSelectionSelectAllEmpty | 2 | FALSE | FALSE | FALSE | mutation | ActiveIffSelected |
+
+The server's answer to an edit is not modelled: each is one request, then a sync pulls the change. Empty trash is one job on the server followed by a sync once the trash count reads zero; Restore all is one outbox row (`OutboxReplay` in mobile-sync). Last confirmed against the code at feat/mobile-selection-views.
+
 ## Needs no model
 
 - **Reading a thumbnail or the original** (`useThumbSource`, `originalSource`) picks a file that is there and stores nothing; which file the cache keeps is `ThumbCache`.

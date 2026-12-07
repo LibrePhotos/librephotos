@@ -4,6 +4,8 @@ import { ExploreScreen } from "./ExploreScreen";
 import { mockRouter, renderWithDb, settleDb } from "@/test/test-utils";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 import { SYNC_ENTITIES, upsertSyncState, type AppDatabase } from "@librephotos/local-db";
+import { remotePhoto, seedRemotePhotos } from "@librephotos/local-db/testing";
+import { useAuthStore } from "@/stores/auth";
 
 function setOnline(v: boolean) {
   globalThis.__mockNetworkConnected = v;
@@ -155,6 +157,22 @@ describe("ExploreScreen", () => {
 
     await settleDb();
     expect(router.push).toHaveBeenCalledWith("/albums/places/4");
+  });
+
+  it("lists Without location and Not in an album with the signed-in user's counts", async () => {
+    await markSeeded(t.db);
+    useAuthStore.setState({ userId: 1 });
+    await seedRemotePhotos(t.db, [
+      remotePhoto({ id: "mine" }),
+      remotePhoto({ id: "placed", latitude: 1, longitude: 2 }),
+      remotePhoto({ id: "theirs", ownerId: 2 }),
+    ]);
+    const { getByTestId } = await renderWithDb(<ExploreScreen />, t.db);
+    expect(getByTestId("collections-more-nolocation")).toHaveTextContent(/Without location\s*1/);
+    expect(getByTestId("collections-more-noalbum")).toHaveTextContent(/Not in an album\s*2/);
+    fireEvent.press(getByTestId("collections-more-noalbum"));
+    await settleDb();
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/albums/library/[filter]", params: { filter: "noalbum" } });
   });
 
   it("still renders every section while offline (mirror-backed)", async () => {

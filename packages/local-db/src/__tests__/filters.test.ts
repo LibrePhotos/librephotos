@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { createTestDb, type TestDb } from "../testing";
-import { filterPhotos } from "../queries/filters";
+import { filterCounts, filterPhotos } from "../queries/filters";
 import { userAlbums, userAlbumPhotos, autoAlbums } from "../queries/albums";
 import { people } from "../queries/people";
 import { remotePhoto, seedRemotePhotos } from "../fixtures";
@@ -55,6 +55,66 @@ describe("flag filters", () => {
   it("recent: visible rows ordered by added_on desc", async () => {
     const ids = (await filterPhotos(t.db, "recent", { limit: 3 })).map((r) => r.id);
     expect(ids[0]).toBe("recent"); // most-recently added despite old timestamp
+  });
+});
+
+describe("nolocation and noalbum views", () => {
+  let t: TestDb;
+  beforeEach(async () => {
+    t = createTestDb();
+    await seedRemotePhotos(t.db, [
+      remotePhoto({ id: "here", latitude: 52.5, longitude: 13.4, addedOn: D(2024, 1, 1) }),
+      remotePhoto({ id: "nowhere", addedOn: D(2024, 1, 3) }),
+      remotePhoto({ id: "halfway", latitude: 52.5, addedOn: D(2024, 1, 2) }),
+      remotePhoto({ id: "nowhereHidden", hidden: true }),
+      remotePhoto({ id: "nowhereTrashed", inTrashcan: true }),
+      remotePhoto({ id: "theirs", ownerId: 2 }),
+    ]);
+    await upsertUserAlbums(t.db, [
+      {
+        id: 1,
+        title: "Mine",
+        ownerId: 1,
+        shared: false,
+        favorited: false,
+        coverHash: null,
+        photoCount: 1,
+        createdOn: null,
+        lastModified: null,
+        photoIds: ["here"],
+      },
+      {
+        id: 2,
+        title: "Shared with me",
+        ownerId: 2,
+        shared: true,
+        favorited: false,
+        coverHash: null,
+        photoCount: 1,
+        createdOn: null,
+        lastModified: null,
+        photoIds: ["nowhere"],
+      },
+    ]);
+  });
+  afterEach(() => t.close());
+
+  it("nolocation: own visible photos missing a coordinate, newest added first", async () => {
+    expect((await filterPhotos(t.db, "nolocation", { ownerId: 1 })).map((r) => r.id)).toEqual(["nowhere", "halfway"]);
+  });
+
+  it("noalbum: own visible photos in none of the owner's albums; a shared album does not count", async () => {
+    expect((await filterPhotos(t.db, "noalbum", { ownerId: 1 })).map((r) => r.id).sort()).toEqual(["halfway", "nowhere"]);
+  });
+
+  it("lists nothing for either view before the signed-in user is known", async () => {
+    expect(await filterPhotos(t.db, "nolocation")).toEqual([]);
+    expect(await filterPhotos(t.db, "noalbum", { ownerId: null })).toEqual([]);
+  });
+
+  it("counts both views for the owner", async () => {
+    const counts = await filterCounts(t.db, ["nolocation", "noalbum", "favorites"], { ownerId: 1 });
+    expect(counts).toEqual(expect.objectContaining({ nolocation: 2, noalbum: 2, favorites: 0, notimestamp: 0 }));
   });
 });
 

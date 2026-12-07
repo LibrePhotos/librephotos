@@ -182,6 +182,38 @@ only the type (photos or videos) and the date taken apply there; the others
 are greyed out with "Needs a connection", and searching by filters alone waits
 for a connection.
 
+## Selecting photos and library views {#selecting-and-views}
+
+<Since version="1.8.0" /> **Collections** → **More** has two more views:
+**Without location** lists your photos with no GPS position, and **Not in an
+album** lists your photos that are in none of your own albums. An album
+someone shared with you does not count, and photos other users share with you
+are not listed. Both views are read from the copy on the phone, so they work
+offline. Grid tiles show a small star on your favorites.
+
+<Since version="1.8.0" /> Long-press a photo to start selecting. In a view
+from **Collections** (favorites, trash, without location and the others),
+**Select all** next to **Cancel** selects every photo of the view. **More**
+in the selection bar now also has:
+
+- **Add a tag**: type a tag or pick one of yours; a new name creates the tag.
+- **Mark as photo**, **Mark as screenshot**, **Mark as document**: fixes a
+  wrong automatic category, as on the web. Rescans keep your choice.
+- **Make public** and **Make private**: the photos show in, or leave, your
+  public gallery.
+
+These talk to the server directly, so they need a connection and are greyed
+out offline. Only your own photos change; the phone shows the result after the
+sync that follows. In the photo info, the line under the date shows whether a
+photo of yours is a photo, a screenshot or a document; tap it to change it.
+
+<Since version="1.8.0" /> The **Trash** view has two buttons at the top:
+**Restore all**, which also works offline (the change is queued like any
+restore), and **Empty trash**, which needs a connection. Both ask first.
+Emptying the trash deletes every photo in your trash on the server, files
+included, and can't be undone; the photos leave the phone once the server is
+done.
+
 ## Backup setup {#backup-setup}
 
 The app can back up new photos and videos from your phone's camera roll to your

@@ -4831,6 +4831,43 @@
       "mutation": "the code before this fix: Clear cache deletes the rows and leaves the files"
     },
     {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelection.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionReadAfterDone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SentNonEmpty"
+      },
+      "mutation": "A bulk edit reads the selection after ending selection mode, so it sends no photos"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionDoneAtPick.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLostSheet"
+      },
+      "mutation": "Add a tag ends selection mode as its sheet opens, and the sheet, drawn in the selection overlay, goes with it"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionSelectAllEmpty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ActiveIffSelected"
+      },
+      "mutation": "Select all on a grid a sync has emptied keeps selection mode with nothing selected"
+    },
+    {
       "spec": "mobile-device/MobileSession.tla",
       "config": "mobile-device/MobileSession.cfg",
       "expect": "ok"
