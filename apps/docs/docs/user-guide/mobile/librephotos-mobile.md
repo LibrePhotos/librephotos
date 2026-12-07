@@ -499,6 +499,36 @@ least 10 photos by itself once, when you are on the Photos tab with nothing
 open on top of it. Opening it from the app or the web during the season counts
 as seen on both. Rewind needs a connection.
 
+## Duplicates and stacks {#duplicates-and-stacks}
+
+<Since version="1.8.0" /> **Collections** has an **Organizing** list with
+**Duplicates** and **Stacks**, as on the web (see
+[Duplicate detection](../duplicate-detection.md) and
+[Stacks and file variants](../stacks-and-file-variants.md)). Both need a
+connection.
+
+**Duplicates** shows one group of duplicates at a time, as a card: its photos
+side by side with resolution, file size, date, camera and path. Tap the photo to
+keep (the app picks the one kept before, the server's suggestion or the
+largest), then **Keep selected, trash the rest**, or **Not duplicates**, or
+**Skip**. Swipe to move between groups. After you keep a photo, **Undo** brings
+the others back from the trash. The **Resolved** and **Not duplicates** tabs
+show the groups you already reviewed; a resolved group can be undone or
+resolved again with another photo. **Find duplicates** in the **⋯** menu starts
+looking for duplicates on the server.
+
+**Stacks** lists your bursts, exposure brackets and stacks you made. Open one to
+see its photos; tap a photo to open it, make it the stack's cover, or take it out
+of the stack. A stack left with one photo goes away. **Unstack** in the **⋯**
+menu removes the stack and keeps its photos; **Find stacks** looks for bursts.
+
+A photo's info shows its stacks with their other photos: tap one to open it,
+**Open stack** to see the whole stack, and on your own photos **Make cover** and
+**Remove from stack**. In the timeline, select photos and use **More** for
+**Create stack**, **Merge stacks** (merges the stacks you made that the photos
+are in) and **Break apart stacks** (takes the photos out of the stacks you
+made). Merging and breaking apart work on up to 100 selected photos at a time.
+
 ## Memories reminder {#memories-reminder}
 
 The app can remind you about your **memories** — photos from this day in

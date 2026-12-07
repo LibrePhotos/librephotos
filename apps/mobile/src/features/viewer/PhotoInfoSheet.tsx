@@ -22,6 +22,8 @@ import {
   TimestampRow,
   type TagsState,
 } from "./InfoSections";
+import { StackSection } from "./StackSection";
+import type { StackPhotoTarget } from "@/features/organize/useStackActions";
 
 /**
  * The viewer's info surface: a draggable bottom sheet standing in for the web
@@ -70,6 +72,11 @@ export type PhotoInfoSheetProps = {
   highlightedFace: number | null;
   onSearch: (term: string) => void;
   onOpenPhoto: (imageHash: string) => void;
+  canEditStacks: boolean;
+  stackBusy: boolean;
+  onOpenStack: (stackId: string) => void;
+  onSetStackCover: (target: StackPhotoTarget) => void;
+  onRemoveFromStack: (target: StackPhotoTarget) => void;
 };
 
 export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
@@ -206,6 +213,19 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
               headers={props.headers}
               onOpen={props.onOpenPhoto}
               isCached={hasDetail}
+            />
+            <StackSection
+              detail={props.detail}
+              isCached={hasDetail}
+              isOnline={props.isOnline}
+              canEdit={props.canEditStacks}
+              busy={props.stackBusy}
+              serverAddress={props.serverAddress}
+              headers={props.headers}
+              onOpenPhoto={props.onOpenPhoto}
+              onOpenStack={props.onOpenStack}
+              onSetCover={props.onSetStackCover}
+              onRemove={props.onRemoveFromStack}
             />
             <DeferredNote />
           </>

@@ -17,6 +17,7 @@ import { MemoriesCard } from "@/features/memories/MemoriesCard";
 import { RewindAutoOpen } from "@/features/rewind/RewindAutoOpen";
 import { useMirrorTimeline, useTimelineBuckets } from "./useMirrorTimeline";
 import { useGridSelection } from "@/features/selection/useGridSelection";
+import { useStackSelectionActions } from "@/features/organize/useStackSelectionActions";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
 import { useDb } from "@/db/provider";
@@ -88,7 +89,8 @@ export function TimelineScreen() {
     [buckets, loadAtLeast]
   );
   const clearScrollTarget = useCallback(() => setScrollTarget(null), []);
-  const selection = useGridSelection();
+  const stackActions = useStackSelectionActions();
+  const selection = useGridSelection({}, undefined, stackActions);
   const [refreshing, setRefreshing] = useState(false);
   const topInset = useTopBarInset();
 

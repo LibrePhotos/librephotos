@@ -32,6 +32,8 @@ import { goBackOr } from "@/lib/navigation";
 import { formatFullDate } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
+import { useAuthStore } from "@/stores/auth";
+import { useStackActions } from "@/features/organize/useStackActions";
 import { useViewerData } from "./useViewerData";
 import { useAfterFirstPaint } from "./useAfterFirstPaint";
 import { useViewerWindow } from "./useViewerWindow";
@@ -178,6 +180,8 @@ export function PhotoViewerScreen() {
   const { zoomedOnce, attempt, onZoomChange, onProgress, onLoad, onError } = zoom;
   const edits = useViewerEdits();
   const versions = edits.thumbnailVersions;
+  const userId = useAuthStore((s) => s.userId);
+  const stackActions = useStackActions();
   // Tags are not mirrored: read them only while the sheet that shows them is open.
   const tagsQuery = usePhotoTags(summary?.id ?? null, ready && isOnline && detent !== "hidden");
   const userId = useAuthStore((s) => s.userId);
@@ -572,6 +576,11 @@ export function PhotoViewerScreen() {
         highlightedFace={highlightedFace}
         onSearch={(term) => router.push(`/(tabs)/search?q=${encodeURIComponent(term)}`)}
         onOpenPhoto={openPhoto}
+        canEditStacks={userId != null && detail.detail?.owner.id === userId}
+        stackBusy={stackActions.busy}
+        onOpenStack={(stackId) => router.push({ pathname: "/albums/stacks/[id]", params: { id: stackId } })}
+        onSetStackCover={(target) => stackActions.setPrimary.mutate(target)}
+        onRemoveFromStack={(target) => stackActions.remove.mutate(target)}
       />
 
       <TimestampPickerModal

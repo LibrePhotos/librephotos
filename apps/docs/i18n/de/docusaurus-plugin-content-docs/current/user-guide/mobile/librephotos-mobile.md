@@ -513,6 +513,44 @@ Solange der Server es erlaubt (die Website-Einstellung **Show Rewind around
 Christmas**), öffnet die App ein Jahr mit mindestens 10 Fotos einmal von selbst, wenn du auf dem Tab Photos bist und
 nichts darüber geöffnet ist. Ihn während der Saison in der App oder im Web zu öffnen, zählt auf beiden als gesehen. Der Rückblick braucht eine Verbindung.
 
+## Duplikate und Stapel {#duplicates-and-stacks}
+
+<Since version="1.8.0" /> **Collections** hat eine Liste **Organizing**
+(Organisieren) mit **Duplicates** (Duplikate) und **Stacks** (Stapel), wie im
+Web (siehe [Duplikaterkennung](../duplicate-detection.md) und
+[Stapel und Dateivarianten](../stacks-and-file-variants.md)). Beides braucht
+eine Verbindung.
+
+**Duplicates** zeigt jeweils eine Gruppe von Duplikaten als Karte: ihre Fotos
+nebeneinander mit Auflösung, Dateigröße, Datum, Kamera und Pfad. Tippe auf das
+Foto, das du behalten willst (die App wählt vorher das zuvor behaltene, den
+Vorschlag des Servers oder das größte), dann auf **Keep selected, trash the
+rest** (Auswahl behalten, Rest in den Papierkorb), **Not duplicates** (keine
+Duplikate) oder **Skip** (Überspringen). Wische, um zwischen den Gruppen zu
+wechseln. Nachdem du ein Foto behalten hast, holt **Undo** (Rückgängig) die
+anderen aus dem Papierkorb zurück. Die Reiter **Resolved** (Erledigt) und **Not
+duplicates** zeigen die Gruppen, die du schon geprüft hast; eine erledigte
+Gruppe lässt sich rückgängig machen oder mit einem anderen Foto neu erledigen.
+**Find duplicates** (Duplikate suchen) im **⋯**-Menü startet die Suche nach
+Duplikaten auf dem Server.
+
+**Stacks** listet deine Serienaufnahmen, Belichtungsreihen und selbst
+angelegten Stapel. Öffne einen, um seine Fotos zu sehen; tippe auf ein Foto, um
+es zu öffnen, es zum Titelbild des Stapels zu machen oder es aus dem Stapel zu
+nehmen. Ein Stapel mit nur noch einem Foto verschwindet. **Unstack** (Stapel
+auflösen) im **⋯**-Menü entfernt den Stapel und behält seine Fotos; **Find
+stacks** (Stapel suchen) sucht nach Serienaufnahmen.
+
+Die Infos eines Fotos zeigen seine Stapel mit ihren anderen Fotos: Tippe auf
+eines, um es zu öffnen, auf **Open stack** (Stapel öffnen), um den ganzen
+Stapel zu sehen, und bei deinen eigenen Fotos auf **Make cover** (Zum Titelbild
+machen) und **Remove from stack** (Aus dem Stapel nehmen). Wähle in der
+Zeitleiste Fotos aus und nutze unter **More** die Punkte **Create stack**
+(Stapel anlegen), **Merge stacks** (führt die selbst angelegten Stapel der
+Fotos zusammen) und **Break apart stacks** (nimmt die Fotos aus ihren selbst
+angelegten Stapeln). Zusammenführen und Auflösen gehen mit bis zu 100
+ausgewählten Fotos auf einmal.
+
 ## Erinnerung an Erinnerungen {#memories-reminder}
 
 Die App kann dich an deine **Erinnerungen** erinnern: Fotos von diesem Tag in
