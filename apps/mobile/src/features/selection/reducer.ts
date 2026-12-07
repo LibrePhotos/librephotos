@@ -14,6 +14,7 @@ export type SelectableItem = {
    * timeline knows; server-only grids leave it unset). "Save to phone" skips it.
    */
   localUri?: string | null;
+  ownerId?: number;
 };
 
 export type SelectionState = {

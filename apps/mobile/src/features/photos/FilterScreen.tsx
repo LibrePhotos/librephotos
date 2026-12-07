@@ -43,6 +43,7 @@ export function tileRowToItem(r: PhotoTileRow): GridItem {
     dominantColor: r.dominant_color,
     localUri: null,
     isFavorite: r.is_favorite === 1,
+    ownerId: r.owner_id,
   };
 }
 
@@ -122,7 +123,7 @@ function TrashHeaderActions({ items }: { items: GridItem[] }) {
   );
   const trash = useTrashActions(hashes);
   const onEmpty = isOnline
-    ? trash.emptyTrash
+    ? () => void trash.emptyTrash()
     : () => pushToast({ level: "error", message: t("offline.needsConnection") });
   return (
     <View style={{ flexDirection: "row", alignItems: "center" }}>

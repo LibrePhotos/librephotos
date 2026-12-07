@@ -5453,6 +5453,29 @@
       "mutation": "a refused edit only resets the cursor and queues nothing that reads the albums again: a deletion the server refused keeps the album off the screen until the next full sync"
     },
     {
+      "spec": "mobile-sync/BulkChunks.tla",
+      "config": "mobile-sync/BulkChunks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/BulkChunks.tla",
+      "config": "mobile-sync/BulkChunksNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRestoredPurged"
+      },
+      "mutation": "Empty trash runs while a restore waits in the outbox, so the server deletes the restored photo for good (PR #3404 before review)"
+    },
+    {
+      "spec": "mobile-sync/BulkChunks.tla",
+      "config": "mobile-sync/BulkChunksSplitTx.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnqueuedChange"
+      },
+      "mutation": "the local edit and its outbox rows are two transactions, so a crash between them leaves a restore that is never sent"
+    },
+    {
       "spec": "mobile-sync/CaptionDetail.tla",
       "config": "mobile-sync/CaptionDetail.cfg",
       "expect": "ok"

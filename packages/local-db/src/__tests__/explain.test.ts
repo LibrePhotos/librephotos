@@ -71,6 +71,12 @@ describe("EXPLAIN QUERY PLAN budget (100k rows)", () => {
     expect(text).not.toMatch(/SCAN remote_photo\b(?!.*USING INDEX)/);
   });
 
+  it("Not in an album reads the owner's album membership once, not once per photo", async () => {
+    const text = plansText(await explainFilter(t.db, "noalbum", { ownerId: 1 }));
+    expect(text).not.toMatch(/CORRELATED/);
+    expect(text).toMatch(/LIST SUBQUERY|USING INDEX/);
+  });
+
   it("favorites filter uses the partial favorite index", async () => {
     const text = plansText(await explainFilter(t.db, "favorites"));
     expect(text).toMatch(/USING INDEX idx_remote_photo_favorite/);

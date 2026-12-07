@@ -69,6 +69,13 @@ export async function pendingOutboxCount(db: AppDatabase): Promise<number> {
   return row.c;
 }
 
+export async function liveOutboxCount(db: AppDatabase, kind: OutboxKind): Promise<number> {
+  const row = await db.get<{ c: number }>(
+    sql`SELECT COUNT(*) AS c FROM outbox WHERE kind = ${kind} AND state IN ('pending', 'failed', 'inflight')`
+  );
+  return row.c;
+}
+
 export type OutboxSummary = { pending: number; inflight: number; failed: number; parked: number; total: number };
 
 export const EMPTY_OUTBOX_SUMMARY: OutboxSummary = Object.freeze({ pending: 0, inflight: 0, failed: 0, parked: 0, total: 0 });

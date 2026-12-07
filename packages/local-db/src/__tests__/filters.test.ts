@@ -99,8 +99,8 @@ describe("nolocation and noalbum views", () => {
   });
   afterEach(() => t.close());
 
-  it("nolocation: own visible photos missing a coordinate, newest added first", async () => {
-    expect((await filterPhotos(t.db, "nolocation", { ownerId: 1 })).map((r) => r.id)).toEqual(["nowhere", "halfway"]);
+  it("nolocation: own visible photos missing a coordinate, oldest added first as on the server", async () => {
+    expect((await filterPhotos(t.db, "nolocation", { ownerId: 1 })).map((r) => r.id)).toEqual(["halfway", "nowhere"]);
   });
 
   it("noalbum: own visible photos in none of the owner's albums; a shared album does not count", async () => {

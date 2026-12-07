@@ -9,7 +9,7 @@ import { tagPhotos, useAllTags } from "@/features/viewer/usePhotoTags";
 
 const MAX_SUGGESTIONS = 12;
 
-export type BulkTagResult = { kind: "tagged"; name: string; count: number } | { kind: "failed" };
+export type BulkTagResult = { kind: "tagged"; name: string; sent: number; failed: number } | { kind: "failed" };
 
 export function BulkTagSheet({
   photos,
@@ -50,8 +50,12 @@ function BulkTagEditor({ photos, onClose }: { photos: string[]; onClose: (result
     if (!trimmed || busy) return;
     setBusy(true);
     try {
-      await tagPhotos(client, trimmed, allTags, photos);
-      onClose({ kind: "tagged", name: trimmed, count: photos.length });
+      const outcome = await tagPhotos(client, trimmed, allTags, photos);
+      onClose(
+        outcome.sent > 0
+          ? { kind: "tagged", name: trimmed, sent: outcome.sent, failed: outcome.failed }
+          : { kind: "failed" }
+      );
     } catch {
       onClose({ kind: "failed" });
     }

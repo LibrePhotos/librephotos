@@ -18,6 +18,7 @@ export type GridItem = {
    */
   processing?: boolean;
   isFavorite?: boolean;
+  ownerId?: number;
 };
 
 /** Which corner badge a tile carries. */

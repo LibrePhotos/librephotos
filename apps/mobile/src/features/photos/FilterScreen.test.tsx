@@ -8,6 +8,7 @@ import { useSettingsStore } from "@/stores/settings";
 import { useToastStore } from "@/stores/toasts";
 import { jsonResponse, makeMockClient, mockRouter, renderWithDb, settleDb } from "@/test/test-utils";
 import type * as ApiClientModule from "@librephotos/api-client";
+import { trashPhotos } from "@/mutations/actions";
 import { FilterScreen } from "./FilterScreen";
 
 const mockRunSync = jest.fn<Promise<null>, [unknown, { userId: number | null; reason: string }]>();
@@ -116,31 +117,104 @@ describe("FilterScreen library views", () => {
     expect(rows.map((r) => r.kind)).toEqual(["trash"]);
   });
 
-  it("empties the trash on the server after asking, then syncs once it is empty", async () => {
-    await seedRemotePhotos(t.db, [remotePhoto({ id: "t1", inTrashcan: true })]);
+  function trashServer(result: Record<string, number>, onServer = 3) {
     const sent: string[] = [];
+    const job = {
+      id: 41,
+      job_id: "j1",
+      queued_at: "2026-12-07T10:00:00Z",
+      started_at: "2026-12-07T10:00:01Z",
+      finished_at: "2026-12-07T10:00:02Z",
+      finished: true,
+      failed: false,
+      cancelled: false,
+      job_type: 12,
+      job_type_str: "Empty Trash",
+      started_by: { id: 1, username: "me", first_name: "", last_name: "" },
+      progress_current: 1,
+      progress_target: 1,
+      result,
+    };
     const client = makeMockClient(async (url, init) => {
-      sent.push(`${init?.method ?? "GET"} ${url}`);
-      if (init?.method === "POST") return jsonResponse({ status: true, job_id: "j1" }, 202);
-      return jsonResponse({ count: 0 });
+      const method = init?.method ?? "GET";
+      sent.push(`${method} ${url.replace("https://test.local/api", "")}`);
+      if (method === "POST") return jsonResponse({ status: true, job_id: "j1" }, 202);
+      if (url.includes("/jobs/41/")) return jsonResponse(job);
+      if (url.includes("/jobs/")) return jsonResponse({ count: 1, next: null, previous: null, results: [job] });
+      return jsonResponse({ count: onServer });
     });
+    return { client, sent };
+  }
+
+  async function confirmEmptyTrash(client: ReturnType<typeof makeMockClient>) {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     const { getByTestId } = await renderWithDb(<FilterScreen filter="deleted" title="Trash" />, t.db, client);
     await settleDb();
-    fireEvent.press(getByTestId("trash-empty"));
+    await act(async () => fireEvent.press(getByTestId("trash-empty")));
+    await waitFor(() => expect(alert).toHaveBeenCalled());
     const [title, message, buttons] = alert.mock.calls[0] ?? [];
-    expect(title).toBe("Empty the trash?");
-    expect(message).toContain("1 item and its file");
-    expect(sent).toEqual([]);
     const confirm = (buttons ?? []).find((b: AlertButton) => b.style === "destructive");
     await act(async () => confirm?.onPress?.());
-    await waitFor(() => expect(messages()).toContain("Emptying the trash…"));
+    return { title, message };
+  }
+
+  it("asks with the server's trash count, follows the job and reports what it deleted", async () => {
+    await seedRemotePhotos(t.db, [remotePhoto({ id: "t1", inTrashcan: true })]);
+    const { client, sent } = trashServer({ deleted: 3 });
+    const { title, message } = await confirmEmptyTrash(client);
+    expect(title).toBe("Empty the trash?");
+    expect(message).toContain("3 items and their files");
     await waitFor(() => expect(mockRunSync).toHaveBeenCalledWith(t.db, { userId: 1, reason: "manual" }));
-    expect(messages()).toContain("The trash is empty");
+    expect(messages()).toEqual(["Emptying the trash…", "3 photos were deleted for good"]);
     expect(sent).toEqual([
-      "POST https://test.local/api/photosedit/empty-trash/",
-      "GET https://test.local/api/photosedit/empty-trash/",
+      "GET /photosedit/empty-trash/",
+      "POST /photosedit/empty-trash/",
+      "GET /jobs/?page=1&page_size=100&mine=true",
+      "GET /jobs/41/",
     ]);
+  });
+
+  it("says which photos stayed in the trash because their drive is not connected", async () => {
+    await seedRemotePhotos(t.db, [remotePhoto({ id: "t1", inTrashcan: true })]);
+    const { client } = trashServer({ deleted: 0, drive_away_count: 2 });
+    await confirmEmptyTrash(client);
+    await waitFor(() => expect(mockRunSync).toHaveBeenCalled());
+    expect(messages()).toEqual([
+      "Emptying the trash…",
+      "2 photos stay in the trash. The drive with their files is not connected. Plug it in and try again.",
+    ]);
+  });
+
+  it("does not empty the trash while restored photos wait to be sent", async () => {
+    await seedRemotePhotos(t.db, [
+      remotePhoto({ id: "t1", inTrashcan: true }),
+      remotePhoto({ id: "t2", inTrashcan: true }),
+    ]);
+    await trashPhotos(t.db, { imageHashes: ["hash-t1"], deleted: false });
+    const { client, sent } = trashServer({ deleted: 1 });
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const { getByTestId } = await renderWithDb(<FilterScreen filter="deleted" title="Trash" />, t.db, client);
+    await settleDb();
+    await act(async () => fireEvent.press(getByTestId("trash-empty")));
+    await waitFor(() =>
+      expect(messages()).toEqual([
+        "Restored photos are still waiting to be sent to the server. Try again once they are sent.",
+      ])
+    );
+    expect(alert).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+  });
+
+  it("says so when the trash on the server is already empty", async () => {
+    await seedRemotePhotos(t.db, [remotePhoto({ id: "t1", inTrashcan: true })]);
+    const { client, sent } = trashServer({ deleted: 0 }, 0);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const { getByTestId } = await renderWithDb(<FilterScreen filter="deleted" title="Trash" />, t.db, client);
+    await settleDb();
+    await act(async () => fireEvent.press(getByTestId("trash-empty")));
+    await waitFor(() => expect(messages()).toEqual(["The trash on the server is already empty"]));
+    expect(alert).not.toHaveBeenCalled();
+    expect(sent).toEqual(["GET /photosedit/empty-trash/"]);
   });
 
   it("says Empty trash needs a connection while offline", async () => {

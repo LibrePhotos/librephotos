@@ -8,6 +8,7 @@ import { useSettingsStore } from "@/stores/settings";
 import { useToastStore } from "@/stores/toasts";
 import { jsonResponse, makeMockClient, renderWithDb, settleDb } from "@/test/test-utils";
 import type { SelectableItem } from "./reducer";
+import type { SelectionDirections } from "./useGridSelection";
 import { useGridSelection } from "./useGridSelection";
 
 const mockRunSync = jest.fn<Promise<null>, [unknown, { userId: number | null; reason: string }]>();
@@ -20,8 +21,8 @@ const a: SelectableItem = { key: "a", photoId: "id-a", imageHash: "hash-a", loca
 const b: SelectableItem = { key: "b", photoId: "id-b", imageHash: "hash-b", localUri: null };
 const c: SelectableItem = { key: "c", photoId: "id-c", imageHash: "hash-c", localUri: null };
 
-function Grid({ items }: { items: SelectableItem[] }) {
-  const selection = useGridSelection({}, undefined, undefined, items);
+function Grid({ items, directions = {} }: { items: SelectableItem[]; directions?: SelectionDirections }) {
+  const selection = useGridSelection(directions, undefined, undefined, items);
   return (
     <View>
       {items.map((item) => (
@@ -201,6 +202,21 @@ describe("selection: select all and server-side bulk edits", () => {
       }
     } finally {
       globalThis.__mockNetworkConnected = true;
+    }
+  });
+
+  it.each([
+    ["in the Trash", [a], { deleted: false }],
+    ["for photos someone else owns", [{ ...a, ownerId: 2 }], {}],
+  ])("offers no server-side edits %s", async (_, items: SelectableItem[], directions: SelectionDirections) => {
+    const { getByTestId, queryByTestId } = await renderGrid(<Grid items={items} directions={directions} />, t.db);
+    fireEvent.press(getByTestId("pick-a"));
+    await settleDb();
+    fireEvent.press(getByTestId("action-more"));
+    await settleDb();
+    expect(getByTestId("action-favorite")).toBeTruthy();
+    for (const id of ["action-add-tag", "action-mark-photo", "action-make-public"]) {
+      expect(queryByTestId(id)).toBeNull();
     }
   });
 });

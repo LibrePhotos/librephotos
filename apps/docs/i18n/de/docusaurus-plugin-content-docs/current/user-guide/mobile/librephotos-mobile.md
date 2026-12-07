@@ -205,18 +205,30 @@ Ansicht aus. **More** in der Auswahlleiste hat jetzt außerdem:
   öffentlichen Galerie oder verschwinden daraus.
 
 Diese Aktionen gehen direkt an den Server. Sie brauchen also eine Verbindung
-und sind offline ausgegraut. Nur deine eigenen Fotos ändern sich; das Handy
-zeigt das Ergebnis nach der folgenden Synchronisierung. In den Fotoinfos steht
+und sind offline ausgegraut. Im **Trash** (Papierkorb) und wenn keines der
+ausgewählten Fotos dir gehört, gibt es sie nicht, und nur deine eigenen Fotos
+ändern sich. Eine große Auswahl wird in Teilen von 5.000 Fotos gesendet; schlägt
+ein Teil fehl, sagt eine Meldung, wie viele Fotos nicht geändert wurden. Das
+Handy zeigt das Ergebnis nach der folgenden Synchronisierung. In den Fotoinfos steht
 unter dem Datum, ob ein Foto von dir ein Foto, ein Screenshot oder ein Dokument
 ist; tippe darauf, um es zu ändern.
 
 <Since version="1.8.0" /> Die Ansicht **Trash** (Papierkorb) hat oben zwei Knöpfe:
 **Restore all** (Alle wiederherstellen), das auch offline funktioniert (die Änderung wird wie
 jedes Wiederherstellen vorgemerkt), und **Empty trash** (Papierkorb leeren), das eine
-Verbindung braucht. Beide fragen vorher nach. Das Leeren löscht jedes Foto in
-deinem Papierkorb auf dem Server, mitsamt den Dateien, und lässt sich nicht
-rückgängig machen; die Fotos verschwinden vom Handy, sobald der Server fertig
-ist.
+Verbindung braucht. Beide fragen vorher nach. **Empty trash** nennt dabei die
+Zahl der Fotos in deinem Papierkorb auf dem Server; sie kann vom Handy abweichen,
+wenn seit der letzten Synchronisierung Fotos im Web in den Papierkorb kamen. Das
+Leeren löscht jedes Foto in deinem Papierkorb auf dem Server, mitsamt den
+Dateien, und lässt sich nicht rückgängig machen. Solange Fotos, die du auf dem
+Handy in den Papierkorb gelegt oder daraus wiederhergestellt hast, noch auf das
+Senden warten, sagt **Empty trash** das und tut nichts, damit ein
+wiederhergestelltes Foto nie gelöscht wird. Solange die Ansicht **Trash** offen
+bleibt, verfolgt die App den Auftrag und sagt, wie er ausging: wie viele Fotos
+gelöscht wurden und welche im Papierkorb bleiben, weil ihr Laufwerk nicht
+angeschlossen ist oder ihre Dateien nicht erkannt werden. Danach synchronisiert
+sie, und die gelöschten Fotos verschwinden vom Handy. Verlässt du die Ansicht
+vorher, verschwinden sie mit der nächsten Synchronisierung.
 
 ## Sicherung einrichten {#backup-setup}
 

@@ -203,16 +203,25 @@ in the selection bar now also has:
   public gallery.
 
 These talk to the server directly, so they need a connection and are greyed
-out offline. Only your own photos change; the phone shows the result after the
-sync that follows. In the photo info, the line under the date shows whether a
+out offline. They are not offered in the **Trash** or when none of the
+selected photos is yours, and only your own photos change. A large selection is
+sent 5,000 photos at a time; if a part fails, a message says how many photos
+were not changed. The phone shows the result after the sync that follows. In the photo info, the line under the date shows whether a
 photo of yours is a photo, a screenshot or a document; tap it to change it.
 
 <Since version="1.8.0" /> The **Trash** view has two buttons at the top:
 **Restore all**, which also works offline (the change is queued like any
 restore), and **Empty trash**, which needs a connection. Both ask first.
-Emptying the trash deletes every photo in your trash on the server, files
-included, and can't be undone; the photos leave the phone once the server is
-done.
+**Empty trash** asks with the number of photos in your trash on the server,
+which can differ from the phone when photos were moved to the trash on the web
+since the last sync. Emptying the trash deletes every photo in your trash on
+the server, files included, and can't be undone. While photos you moved to or
+from the trash on the phone still wait to be sent, **Empty trash** says so and
+does nothing, so a photo you restored is never deleted. While the **Trash**
+view stays open, the app follows the job and says how it went: how many photos
+were deleted, and which stay in the trash because their drive is not connected
+or their files are not recognised. Then it syncs, and the deleted photos leave
+the phone. If you leave the view first, they leave with the next sync.
 
 ## Backup setup {#backup-setup}
 

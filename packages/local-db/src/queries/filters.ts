@@ -23,9 +23,10 @@ export type PhotoTileRow = {
   is_favorite: number;
   dominant_color: string | null;
   bucket_day: string;
+  owner_id: number;
 };
 
-const COLS = sql`id, image_hash, timestamp, added_on, type, aspect_ratio, is_favorite, dominant_color, bucket_day`;
+const COLS = sql`id, image_hash, timestamp, added_on, type, aspect_ratio, is_favorite, dominant_color, bucket_day, owner_id`;
 
 export type PhotoFilter =
   | "favorites"
@@ -99,13 +100,13 @@ function spec(filter: PhotoFilter, scope: FilterScope = {}): { where: SQL; order
     case "nolocation":
       return {
         where: sql`(latitude IS NULL OR longitude IS NULL) AND ${ownedBy(scope)} AND hidden = 0 AND in_trashcan = 0 AND removed = 0`,
-        orderBy: sql`added_on DESC, id DESC`,
+        orderBy: sql`added_on ASC, id ASC`,
       };
     case "noalbum":
       return {
         where: sql`${ownedBy(scope)} AND hidden = 0 AND in_trashcan = 0 AND removed = 0
-          AND NOT EXISTS (SELECT 1 FROM user_album_photo uap JOIN user_album ua ON ua.id = uap.album_id
-            WHERE uap.photo_id = remote_photo.id AND ua.owner_id = remote_photo.owner_id)`,
+          AND id NOT IN (SELECT uap.photo_id FROM user_album_photo uap JOIN user_album ua ON ua.id = uap.album_id
+            WHERE ua.owner_id = ${scope.ownerId ?? null})`,
         orderBy: sql`timestamp IS NULL, timestamp DESC, added_on DESC, id DESC`,
       };
   }
@@ -156,8 +157,12 @@ export async function filterCounts(
 }
 
 /** EXPLAIN QUERY PLAN for a flag filter (test-only budget assertions). */
-export async function explainFilter(db: AppDatabase, filter: PhotoFilter): Promise<{ detail: string }[]> {
-  const { where, orderBy } = spec(filter);
+export async function explainFilter(
+  db: AppDatabase,
+  filter: PhotoFilter,
+  scope: FilterScope = {}
+): Promise<{ detail: string }[]> {
+  const { where, orderBy } = spec(filter, scope);
   return await db.all<{ detail: string }>(
     sql`EXPLAIN QUERY PLAN SELECT ${COLS} FROM remote_photo WHERE ${where} ORDER BY ${orderBy} LIMIT 200`
   );

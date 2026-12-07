@@ -8,6 +8,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { runSync } from "@/sync/run";
 import { BulkTagSheet, type BulkTagResult } from "./BulkTagSheet";
+import { sendInChunks } from "./sendInChunks";
 
 export type BulkPicked = { photoIds: string[]; imageHashes: string[] };
 
@@ -25,6 +26,10 @@ const CATEGORIES: readonly { category: PhotoCategory; icon: IconName }[] = [
   { category: "document", icon: "document" },
 ];
 
+export function ownsAny(items: readonly { photoId: string | null; ownerId?: number }[], userId: number | null): boolean {
+  return items.some((item) => item.photoId !== null && (item.ownerId === undefined || item.ownerId === userId));
+}
+
 type Tagging = { photos: string[]; done: () => void };
 
 export function useBulkEdits(): { actions: BulkEditAction[]; sheet: ReactElement } {
@@ -41,14 +46,17 @@ export function useBulkEdits(): { actions: BulkEditAction[]; sheet: ReactElement
   }, [db, userId]);
 
   const send = useCallback(
-    async (request: () => Promise<{ count?: number }>, doneKey: string) => {
-      try {
-        const answer = await request();
-        pushToast({ level: "info", message: t(doneKey, { count: answer.count ?? 0 }) });
-        pullChanges();
-      } catch {
+    async (imageHashes: string[], request: (part: string[]) => Promise<{ count?: number }>, doneKey: string) => {
+      const outcome = await sendInChunks(imageHashes, async (part) => (await request(part)).count ?? 0);
+      if (outcome.sent === 0) {
         pushToast({ level: "error", message: t("selection.editFailed") });
+        return;
       }
+      pushToast({ level: "info", message: t(doneKey, { count: outcome.changed }) });
+      if (outcome.failed > 0) {
+        pushToast({ level: "error", message: t("selection.editPartlyFailed", { count: outcome.failed }) });
+      }
+      pullChanges();
     },
     [pushToast, t, pullChanges]
   );
@@ -73,7 +81,11 @@ export function useBulkEdits(): { actions: BulkEditAction[]; sheet: ReactElement
         run: ({ imageHashes }, done) => {
           done();
           if (imageHashes.length === 0) return;
-          void send(() => endpoints.setPhotosCategory(client, imageHashes, category), "selection.categoryDone");
+          void send(
+            imageHashes,
+            (part) => endpoints.setPhotosCategory(client, part, category),
+            "selection.categoryDone"
+          );
         },
       })),
       ...([true, false] as const).map(
@@ -86,7 +98,8 @@ export function useBulkEdits(): { actions: BulkEditAction[]; sheet: ReactElement
             done();
             if (imageHashes.length === 0) return;
             void send(
-              () => endpoints.setPhotosPublic(client, imageHashes, isPublic),
+              imageHashes,
+              (part) => endpoints.setPhotosPublic(client, part, isPublic),
               isPublic ? "selection.madePublic" : "selection.madePrivate"
             );
           },
@@ -106,7 +119,10 @@ export function useBulkEdits(): { actions: BulkEditAction[]; sheet: ReactElement
         pushToast({ level: "error", message: t("viewer.tagsError") });
         return;
       }
-      pushToast({ level: "info", message: t("selection.tagged", { count: result.count, name: result.name }) });
+      pushToast({ level: "info", message: t("selection.tagged", { count: result.sent, name: result.name }) });
+      if (result.failed > 0) {
+        pushToast({ level: "error", message: t("selection.editPartlyFailed", { count: result.failed }) });
+      }
       void queryClient.invalidateQueries({ queryKey: tagKeys.all });
     },
     [tagging, pushToast, t, queryClient]

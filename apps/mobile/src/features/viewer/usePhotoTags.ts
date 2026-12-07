@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { endpoints, tagKeys, useApiClient, type ApiClient } from "@librephotos/api-client";
+import { sendInChunks, type ChunkedOutcome } from "@/features/selection/sendInChunks";
 
 /**
  * A photo's tags (the user's own labels, `/tags/?photo=`), and adding and
@@ -34,10 +35,13 @@ export async function tagPhotos(
   client: ApiClient,
   name: string,
   known: readonly { id: number; name: string }[],
-  photos: string[]
-): Promise<void> {
+  photos: readonly string[]
+): Promise<ChunkedOutcome> {
   const tag = known.find((k) => k.name === name) ?? (await endpoints.createTag(client, name));
-  await endpoints.addPhotosToTag(client, tag.id, photos);
+  return await sendInChunks(photos, async (part) => {
+    await endpoints.addPhotosToTag(client, tag.id, part);
+    return part.length;
+  });
 }
 
 export function useTagEdits(photoId: string | null) {
@@ -50,8 +54,9 @@ export function useTagEdits(photoId: string | null) {
   const addTag = useCallback(
     async (name: string, known: { id: number; name: string }[]) => {
       if (!photoId) return;
-      await tagPhotos(client, name, known, [photoId]);
+      const outcome = await tagPhotos(client, name, known, [photoId]);
       await refresh();
+      if (outcome.failed > 0) throw new Error("the tag was not added");
     },
     [client, photoId, refresh]
   );

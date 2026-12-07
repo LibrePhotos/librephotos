@@ -1,14 +1,14 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Alert } from "react-native";
 import { useTranslation } from "react-i18next";
-import { endpoints, pollUntil, useApiClient } from "@librephotos/api-client";
+import { endpoints, useApiClient } from "@librephotos/api-client";
 import { useDb } from "@/db/provider";
+import { liveOutboxCount } from "@/mutations/outbox";
 import { useMutations } from "@/mutations/useMutations";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { runSync } from "@/sync/run";
-
-const EMPTY_TRASH_TIMEOUT_MS = 10 * 60 * 1000;
+import { emptyTrashToasts, followJob } from "./followJob";
 
 export function useTrashActions(imageHashes: readonly string[]) {
   const { t } = useTranslation();
@@ -17,20 +17,65 @@ export function useTrashActions(imageHashes: readonly string[]) {
   const mutations = useMutations();
   const userId = useAuthStore((s) => s.userId);
   const pushToast = useToastStore((s) => s.push);
+  const following = useRef<AbortController | null>(null);
   const count = imageHashes.length;
+
+  useEffect(
+    () => () => {
+      following.current?.abort();
+      following.current = null;
+    },
+    []
+  );
+
+  const sync = useCallback(() => {
+    if (userId != null) void runSync(db, { userId, reason: "manual" });
+  }, [db, userId]);
 
   const restoreAll = useCallback(() => {
     if (count === 0) return;
     const hashes = [...imageHashes];
+    const restore = () =>
+      mutations.trash(hashes, false).catch(() => {
+        pushToast({ level: "error", message: t("selection.changeFailed") });
+      });
     Alert.alert(t("library.restoreAllTitle", { count }), t("library.restoreAllMessage"), [
       { text: t("selection.cancel"), style: "cancel" },
-      { text: t("library.restoreAllConfirm"), onPress: () => void mutations.trash(hashes, false) },
+      { text: t("library.restoreAllConfirm"), onPress: () => void restore() },
     ]);
-  }, [count, imageHashes, mutations, t]);
+  }, [count, imageHashes, mutations, pushToast, t]);
+
+  const restoresWaiting = useCallback(async () => {
+    if ((await liveOutboxCount(db, "trash")) === 0) return false;
+    pushToast({ level: "info", message: t("library.emptyTrashWaiting") });
+    sync();
+    return true;
+  }, [db, pushToast, sync, t]);
+
+  const follow = useCallback(
+    async (jobId: string) => {
+      following.current?.abort();
+      const controller = new AbortController();
+      following.current = controller;
+      try {
+        const ended = await followJob(client, jobId, controller.signal);
+        for (const toast of emptyTrashToasts(ended, t)) pushToast(toast);
+        sync();
+      } catch {
+        if (!controller.signal.aborted) pushToast({ level: "error", message: t("library.emptyTrashFailed") });
+      } finally {
+        if (following.current === controller) following.current = null;
+      }
+    },
+    [client, pushToast, sync, t]
+  );
 
   const startEmptying = useCallback(async () => {
+    if (await restoresWaiting()) return;
+    let jobId: string;
     try {
       const started = await endpoints.emptyTrash(client);
+      jobId = started.job_id;
       pushToast({
         level: "info",
         message: "already_running" in started ? t("library.emptyTrashRunning") : t("library.emptyTrashStarted"),
@@ -39,24 +84,28 @@ export function useTrashActions(imageHashes: readonly string[]) {
       pushToast({ level: "error", message: t("library.emptyTrashFailed") });
       return;
     }
-    const emptied = await pollUntil(() => endpoints.fetchTrashCount(client), {
-      isDone: (answer) => answer.count === 0,
-      timeoutMs: EMPTY_TRASH_TIMEOUT_MS,
-    }).then(
-      () => true,
-      () => false
-    );
-    if (emptied) pushToast({ level: "info", message: t("library.emptyTrashDone") });
-    if (userId != null) void runSync(db, { userId, reason: "manual" });
-  }, [client, db, userId, pushToast, t]);
+    await follow(jobId);
+  }, [client, follow, pushToast, restoresWaiting, t]);
 
-  const emptyTrash = useCallback(() => {
-    if (count === 0) return;
-    Alert.alert(t("library.emptyTrashTitle"), t("library.emptyTrashMessage", { count }), [
+  const emptyTrash = useCallback(async () => {
+    if (await restoresWaiting()) return;
+    let onServer: number;
+    try {
+      onServer = (await endpoints.fetchTrashCount(client)).count;
+    } catch {
+      pushToast({ level: "error", message: t("library.emptyTrashFailed") });
+      return;
+    }
+    if (onServer === 0) {
+      pushToast({ level: "info", message: t("library.emptyTrashAlreadyEmpty") });
+      sync();
+      return;
+    }
+    Alert.alert(t("library.emptyTrashTitle"), t("library.emptyTrashMessage", { count: onServer }), [
       { text: t("selection.cancel"), style: "cancel" },
       { text: t("library.emptyTrashConfirm"), style: "destructive", onPress: () => void startEmptying() },
     ]);
-  }, [count, startEmptying, t]);
+  }, [client, pushToast, restoresWaiting, startEmptying, sync, t]);
 
   return { restoreAll, emptyTrash };
 }

@@ -82,7 +82,25 @@ export const en = {
     emptyTrashConfirm: "Empty trash",
     emptyTrashStarted: "Emptying the trash…",
     emptyTrashRunning: "The trash is already being emptied",
-    emptyTrashDone: "The trash is empty",
+    emptyTrashAlreadyEmpty: "The trash on the server is already empty",
+    emptyTrashWaiting: "Restored photos are still waiting to be sent to the server. Try again once they are sent.",
+    emptyTrashDone: "{{count}} photo was deleted for good",
+    emptyTrashDone_other: "{{count}} photos were deleted for good",
+    emptyTrashWithErrors:
+      "{{deleted}} deleted. {{count}} photo could not be removed from disk and is still in the trash; the job list has the details.",
+    emptyTrashWithErrors_other:
+      "{{deleted}} deleted. {{count}} photos could not be removed from disk and are still in the trash; the job list has the details.",
+    emptyTrashKeptDriveAway:
+      "{{count}} photo stays in the trash. The drive with its file is not connected. Plug it in and try again.",
+    emptyTrashKeptDriveAway_other:
+      "{{count}} photos stay in the trash. The drive with their files is not connected. Plug it in and try again.",
+    emptyTrashKeptUnrecognised:
+      "{{count}} photo stays in the trash. LibrePhotos does not recognise its file. Plug in the drive with your photos, scan your photos and try again.",
+    emptyTrashKeptUnrecognised_other:
+      "{{count}} photos stay in the trash. LibrePhotos does not recognise their files. Plug in the drive with your photos, scan your photos and try again.",
+    emptyTrashJobFailed: "The trash could not be emptied. The job list has the details.",
+    emptyTrashCancelled: "Emptying the trash was cancelled",
+    emptyTrashLost: "The job emptying the trash is no longer listed. Pull down to refresh the trash.",
     emptyTrashFailed: "Could not empty the trash. Check your connection and try again.",
     unknown: "Not found",
     empty: "Nothing here yet.",
@@ -440,6 +458,9 @@ export const en = {
     madePrivate: "Made {{count}} item private",
     madePrivate_other: "Made {{count}} items private",
     editFailed: "Could not save the change. Check your connection and try again.",
+    editPartlyFailed: "{{count}} item was not changed. Check your connection and try again.",
+    editPartlyFailed_other: "{{count}} items were not changed. Check your connection and try again.",
+    changeFailed: "Could not save the change on this phone",
     selectDay: "Select day",
     share: "Share",
     more: "More",
