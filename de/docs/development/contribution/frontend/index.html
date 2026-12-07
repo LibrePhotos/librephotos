@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.ef08c73b.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.88d107c2.js" defer="defer"></script>
 <script src="/de/assets/js/main.e3216d57.js" defer="defer"></script>
 </head>
 <body>
@@ -161,7 +161,9 @@ the running instance — see <a class="" href="/de/docs/development/dev-install"
 pages. Routing is file-based: the path of a file determines its URL. Routes under <code>_protected</code>
 require a logged-in user, routes under <code>public</code> do not, and <code>__root.tsx</code> is the shell they all
 render into. <code>routeTree.gen.ts</code> is generated from this folder by the TanStack Router plugin —
-never edit it by hand.</li>
+never edit it by hand.
+<span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> It is committed exactly as the plugin writes it and Prettier skips it,
+so running the tests or the dev server no longer leaves it changed.</li>
 <li class="">Pages should be split up into React components, which you can find in
 <a href="https://github.com/LibrePhotos/librephotos/tree/dev/apps/frontend/src/components" target="_blank" rel="noopener noreferrer" class="">components</a>,
 grouped by feature.</li>
