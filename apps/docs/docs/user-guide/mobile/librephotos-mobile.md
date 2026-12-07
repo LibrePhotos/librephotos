@@ -330,6 +330,29 @@ favorite, hidden, archived, trash or rating changes still waiting to be sent.
 If the server rejects a change, the app restores the server's value once no
 other queued edit affects that value.
 
+## Albums, events and tags {#albums-events-and-tags}
+
+<Since version="1.8.0" /> The lists of **My Albums**, **Events**, **Things**,
+**Places** and **Tags** each have a sort button in the header. My Albums
+remembers its order; the other lists start from their usual order each time.
+In My Albums a lock marks a locked album, a globe one with a public link and two
+people one that is shared.
+
+An album's **⋯** menu also offers **Lock album** and **Unlock album** for your
+own albums: a locked album keeps its photos as they are. On an album someone
+shared with you, the menu offers only **Leave album**, which takes the album off
+your albums after you confirm; the owner can share it with you
+again. **Remove** and **Set as cover**, in the selection bar and in a photo's
+info, are only there in your own albums.
+
+An event's **⋯** sets its cover from its photos (or back to the automatic cover)
+and deletes the event, after asking; its photos stay. The **⋯** on the Events
+list starts **Regenerate events** on the server; new events show up after the
+next sync. A tag's **⋯** renames it, merges another tag into it, or deletes it
+(its photos stay); long-press a tag in the Tags list for the same menu. In
+Things, Places and Tags, long-press a photo to select photos, as in the
+timeline. All of these need a connection.
+
 ## Memories reminder {#memories-reminder}
 
 The app can remind you about your **memories** — photos from this day in

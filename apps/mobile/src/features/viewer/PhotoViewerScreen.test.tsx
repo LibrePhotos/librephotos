@@ -287,6 +287,7 @@ describe("PhotoViewerScreen", () => {
       );
       await t.db.run(sql`INSERT INTO user_album_photo (album_id, photo_id, ordering) VALUES (3, ${PHOTO_ID}, 0)`);
       globalThis.__mockNetworkConnected = false;
+      useAuthStore.setState({ userId: 1 });
 
       const utils = await renderWithDb(<PhotoViewerScreen />, t.db);
       await openSheet(utils);

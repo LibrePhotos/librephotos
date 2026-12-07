@@ -21,6 +21,7 @@ export function AlbumCoverPicker({
   visible,
   photos,
   currentCoverHash,
+  automaticHint,
   onPick,
   onClose,
 }: {
@@ -28,6 +29,7 @@ export function AlbumCoverPicker({
   photos: CoverCandidate[];
   /** The explicit cover in use; null while it is automatic. */
   currentCoverHash: string | null;
+  automaticHint?: string;
   /** `null` = automatic. */
   onPick: (photo: CoverCandidate | null) => void;
   onClose: () => void;
@@ -72,7 +74,7 @@ export function AlbumCoverPicker({
           >
             <View style={{ flex: 1 }}>
               <Text style={{ color: theme.text, fontSize: 15 }}>{t("albumDetail.automaticCover")}</Text>
-              <Text style={{ color: theme.muted, fontSize: 12 }}>{t("albumDetail.automaticCoverHint")}</Text>
+              <Text style={{ color: theme.muted, fontSize: 12 }}>{automaticHint ?? t("albumDetail.automaticCoverHint")}</Text>
             </View>
             {automatic ? <Icon name="check" size={20} color={theme.brand} /> : null}
           </Pressable>

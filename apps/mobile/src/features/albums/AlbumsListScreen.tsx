@@ -9,11 +9,15 @@ import { mediaHeaders, squareThumbnailUrl } from "@librephotos/api-client";
 import { useReactiveQuery, type ReactiveQueryKey } from "@/db/provider";
 import type { AppDatabase } from "@librephotos/local-db";
 import { TextPromptModal } from "@/components/TextPromptModal";
+import { Icon, type IconName } from "@/components/Icon";
+import { OptionSheet } from "@/components/OptionSheet";
 import { useMutations } from "@/mutations/useMutations";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
+
+export type AlbumBadge = "locked" | "public" | "shared";
 
 export type AlbumCard = {
   id: number;
@@ -22,6 +26,21 @@ export type AlbumCard = {
   photoCount: number;
   /** User albums: who owns it (null for one made offline), for what long-press may offer. */
   ownerId?: number | null;
+  shared?: boolean;
+};
+
+export type AlbumListSort = {
+  value: string;
+  isDefault: boolean;
+  options: { key: string; label: string; onSelect: () => void }[];
+};
+
+const BADGE_ICONS: Record<AlbumBadge, IconName> = { locked: "lock", public: "public", shared: "people" };
+
+const BADGE_LABELS: Record<AlbumBadge, string> = {
+  locked: "albumDetail.badgeLocked",
+  public: "albumDetail.badgePublic",
+  shared: "albumDetail.badgeShared",
 };
 
 /** A grid of album cover cards (My Albums, Events), rendered from the mirror. */
@@ -32,6 +51,8 @@ export function AlbumsListScreen({
   creatable = false,
   queryKey,
   headerActions,
+  sort,
+  badgesFor,
   onLongPressItem,
   testID = "albums-list",
 }: {
@@ -43,6 +64,8 @@ export function AlbumsListScreen({
   creatable?: boolean;
   /** Extra header buttons, before "New album" (My Albums: the sort menu). */
   headerActions?: ReactNode;
+  sort?: AlbumListSort;
+  badgesFor?: (album: AlbumCard) => AlbumBadge[];
   /** My Albums: long-press a card to delete the album. */
   onLongPressItem?: (album: AlbumCard) => void;
   testID?: string;
@@ -58,6 +81,8 @@ export function AlbumsListScreen({
   const headers = useMemo(() => mediaHeaders(token), [token]);
   const { data: albums, loading } = useReactiveQuery(queryKey, query, [] as AlbumCard[]);
   const [creating, setCreating] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
+  const selectedSort = sort?.options.find((option) => option.key === sort.value);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
@@ -65,9 +90,21 @@ export function AlbumsListScreen({
         title={title}
         fallback="/albums"
         right={
-          headerActions || creatable ? (
+          headerActions || sort || creatable ? (
             <View style={{ flexDirection: "row", alignItems: "center" }}>
               {headerActions}
+              {sort ? (
+                <Pressable
+                  testID="albums-sort-button"
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t("albumSort.button")}: ${selectedSort?.label ?? ""}`}
+                  onPress={() => setSortOpen(true)}
+                  hitSlop={8}
+                  style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+                >
+                  <Icon name="sort" size={22} color={sort.isDefault ? theme.text : theme.brand} />
+                </Pressable>
+              ) : null}
               {creatable ? (
                 <Pressable testID="album-create-button" onPress={() => setCreating(true)} hitSlop={8} style={{ paddingHorizontal: 8 }}>
                   <Text style={{ color: theme.brand, fontWeight: "700" }}>+ {t("mutations.newAlbum")}</Text>
@@ -89,7 +126,9 @@ export function AlbumsListScreen({
             <Text style={{ color: theme.muted }}>{t("explore.noAlbums")}</Text>
           </View>)
           }
-        renderItem={({ item }) => (
+        renderItem={({ item }) => {
+          const badges = badgesFor?.(item) ?? [];
+          return (
           <Pressable
             testID={`album-${item.id}`}
             onPress={() => router.push(hrefFor(item.id))}
@@ -103,6 +142,24 @@ export function AlbumsListScreen({
               contentFit="cover"
               cachePolicy="disk"
             />
+            {badges.length > 0 ? (
+              <View
+                testID={`album-badges-${item.id}`}
+                style={{ position: "absolute", top: 6, right: 6, flexDirection: "row", gap: 4 }}
+              >
+                {badges.map((badge) => (
+                  <View
+                    key={badge}
+                    testID={`album-badge-${badge}-${item.id}`}
+                    accessible
+                    accessibilityLabel={t(BADGE_LABELS[badge])}
+                    style={{ backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 10, padding: 3 }}
+                  >
+                    <Icon name={BADGE_ICONS[badge]} size={14} color="#fff" />
+                  </View>
+                ))}
+              </View>
+            ) : null}
             <Text numberOfLines={1} style={{ color: theme.text, fontWeight: "600", marginTop: 6 }}>
               {item.title}
             </Text>
@@ -110,8 +167,26 @@ export function AlbumsListScreen({
               {t("explore.photoCount", { count: item.photoCount })}
             </Text>
           </Pressable>
-        )}
+          );
+        }}
       />
+      {sort ? (
+        <OptionSheet
+          visible={sortOpen}
+          title={t("albumSort.title")}
+          testID="albums-sort-sheet"
+          onClose={() => setSortOpen(false)}
+          options={sort.options.map((option) => ({
+            key: option.key,
+            label: option.label,
+            selected: option.key === sort.value,
+            onPress: () => {
+              setSortOpen(false);
+              option.onSelect();
+            },
+          }))}
+        />
+      ) : null}
       {creatable ? (
         <TextPromptModal
           visible={creating}

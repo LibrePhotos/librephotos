@@ -324,6 +324,32 @@ Server hat.
 Lehnt der Server eine Änderung ab, stellt die App den Wert des Servers wieder her, sobald keine
 andere wartende Änderung diesen Wert betrifft.
 
+## Alben, Ereignisse und Tags {#albums-events-and-tags}
+
+<Since version="1.8.0" /> Die Listen **My Albums**, **Events**, **Things**,
+**Places** und **Tags** haben jeweils einen Sortierknopf in der Kopfzeile. My
+Albums merkt sich die Reihenfolge; die anderen Listen beginnen jedes Mal mit
+ihrer üblichen Reihenfolge. In My Albums kennzeichnet ein Schloss ein gesperrtes
+Album, ein Globus eines mit öffentlichem Link und zwei Personen ein geteiltes.
+
+Das **⋯**-Menü eines Albums bietet für deine eigenen Alben auch **Lock album**
+und **Unlock album** (Album sperren, entsperren): Ein gesperrtes Album behält
+seine Fotos, wie sie sind. Bei einem Album, das jemand mit dir geteilt hat,
+bietet das Menü nur **Leave album** (Album verlassen), das das Album nach einer
+Rückfrage aus deinen Alben nimmt; der Eigentümer kann
+es wieder mit dir teilen. **Remove** und **Set as cover** in der Auswahlleiste
+und in den Infos eines Fotos gibt es nur in deinen eigenen Alben.
+
+Das **⋯** eines Ereignisses setzt sein Titelbild aus seinen Fotos (oder zurück
+auf das automatische) und löscht das Ereignis nach einer Rückfrage; seine Fotos
+bleiben. Das **⋯** der Events-Liste startet **Regenerate events** (Ereignisse
+neu erzeugen) auf dem Server; neue Ereignisse erscheinen nach der nächsten
+Synchronisierung. Das **⋯** eines Tags benennt es um, führt ein anderes Tag
+damit zusammen oder löscht es (seine Fotos bleiben); langes Drücken auf ein Tag
+in der Tags-Liste öffnet dasselbe Menü. In Things, Places und Tags wählst du mit
+langem Drücken auf ein Foto Fotos aus, wie in der Zeitleiste. All das braucht
+eine Verbindung.
+
 ## Erinnerung an Erinnerungen {#memories-reminder}
 
 Die App kann dich an deine **Erinnerungen** erinnern: Fotos von diesem Tag in
