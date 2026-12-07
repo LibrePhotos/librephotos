@@ -21,6 +21,8 @@ const job = (overrides: Record<string, unknown> = {}) => ({
 
 const page = (results: unknown[], next: string | null = null) => ({ count: results.length, next, previous: null, results });
 
+const fast = { intervalMs: 1 };
+
 const t = (key: string, options?: Record<string, number>) => `${key}${options ? JSON.stringify(options) : ""}`;
 
 describe("followJob", () => {
@@ -32,17 +34,36 @@ describe("followJob", () => {
       jsonResponse(job({ finished: true, result: { deleted: 2 } })),
     ];
     const client = makeMockClient(async () => answers.shift() ?? jsonResponse({}, 500));
-    const ended = await followJob(client, "j1", new AbortController().signal, 1);
+    const ended = await followJob(client, "j1", new AbortController().signal, fast);
     expect(ended?.result).toEqual({ deleted: 2 });
     expect(answers).toEqual([]);
   });
 
   it("gives up when the job is not listed on the last page or is gone", async () => {
     const unlisted = makeMockClient(async () => jsonResponse(page([job({ job_id: "other" })])));
-    expect(await followJob(unlisted, "j1", new AbortController().signal, 1)).toBeNull();
+    expect(await followJob(unlisted, "j1", new AbortController().signal, fast)).toBeNull();
     const answers = [jsonResponse(page([job()])), jsonResponse({ detail: "Not found." }, 404)];
     const removed = makeMockClient(async () => answers.shift() ?? jsonResponse({}, 500));
-    expect(await followJob(removed, "j1", new AbortController().signal, 1)).toBeNull();
+    expect(await followJob(removed, "j1", new AbortController().signal, fast)).toBeNull();
+  });
+
+  it("keeps polling through a dropped connection or a server error", async () => {
+    const answers = [
+      () => Promise.reject(new TypeError("Network request failed")),
+      () => Promise.resolve(jsonResponse(page([job()]))),
+      () => Promise.resolve(jsonResponse({ detail: "unavailable" }, 503)),
+      () => Promise.resolve(jsonResponse(job({ finished: true, result: { deleted: 1 } }))),
+    ];
+    const client = makeMockClient(() => (answers.shift() ?? (() => Promise.resolve(jsonResponse({}, 500))))());
+    const ended = await followJob(client, "j1", new AbortController().signal, fast);
+    expect(ended?.result).toEqual({ deleted: 1 });
+  });
+
+  it("gives up with an unknown outcome once its time is over", async () => {
+    const notListed = makeMockClient(async () => jsonResponse(page([job({ job_id: "other" })], "next")));
+    expect(await followJob(notListed, "j1", new AbortController().signal, { ...fast, lookupTimeoutMs: 5 })).toBeNull();
+    const running = makeMockClient(async (url) => jsonResponse(url.includes("/jobs/41/") ? job() : page([job()])));
+    expect(await followJob(running, "j1", new AbortController().signal, { ...fast, timeoutMs: 5 })).toBeNull();
   });
 
   it("stops when it is aborted", async () => {
@@ -51,13 +72,13 @@ describe("followJob", () => {
       controller.abort(new Error("left the trash"));
       return jsonResponse(page([job()]));
     });
-    await expect(followJob(client, "j1", controller.signal, 1)).rejects.toThrow("left the trash");
+    await expect(followJob(client, "j1", controller.signal, fast)).rejects.toThrow("left the trash");
   });
 });
 
 describe("emptyTrashToasts", () => {
   it("reports deleted, failed and kept photos like the web app", () => {
-    expect(emptyTrashToasts(null, t)).toEqual([{ level: "info", message: "library.emptyTrashLost" }]);
+    expect(emptyTrashToasts(null, t)).toEqual([{ level: "info", message: "library.emptyTrashUnknown" }]);
     expect(emptyTrashToasts({ cancelled: true, failed: false, result: null }, t)).toEqual([
       { level: "info", message: "library.emptyTrashCancelled" },
     ]);

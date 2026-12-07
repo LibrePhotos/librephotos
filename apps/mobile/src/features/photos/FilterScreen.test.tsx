@@ -9,6 +9,7 @@ import { useToastStore } from "@/stores/toasts";
 import { jsonResponse, makeMockClient, mockRouter, renderWithDb, settleDb } from "@/test/test-utils";
 import type * as ApiClientModule from "@librephotos/api-client";
 import { trashPhotos } from "@/mutations/actions";
+import { MAX_ATTEMPTS } from "@/mutations/outbox";
 import { FilterScreen } from "./FilterScreen";
 
 const mockRunSync = jest.fn<Promise<null>, [unknown, { userId: number | null; reason: string }]>();
@@ -28,7 +29,7 @@ jest.mock("@librephotos/api-client", () => {
   };
 });
 
-mockRouter();
+const router = mockRouter();
 
 function messages(): string[] {
   return useToastStore.getState().toasts.map((toast) => toast.message);
@@ -202,6 +203,25 @@ describe("FilterScreen library views", () => {
       ])
     );
     expect(alert).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+  });
+
+  it("points to Sync status when a trash change could not be sent", async () => {
+    await seedRemotePhotos(t.db, [remotePhoto({ id: "t1", inTrashcan: true }), remotePhoto({ id: "t2" })]);
+    await trashPhotos(t.db, { imageHashes: ["hash-t2"], deleted: true });
+    await t.db.run(sql`UPDATE outbox SET state = 'failed', attempts = ${MAX_ATTEMPTS} WHERE true`);
+    const { client, sent } = trashServer({ deleted: 1 });
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const { getByTestId } = await renderWithDb(<FilterScreen filter="deleted" title="Trash" />, t.db, client);
+    await settleDb();
+    await act(async () => fireEvent.press(getByTestId("trash-empty")));
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    const [title, message, buttons] = alert.mock.calls[0] ?? [];
+    expect(title).toBe("Changes couldn't be sent");
+    expect(message).toContain("Retry or discard it under Sync status");
+    const open = (buttons ?? []).find((b: AlertButton) => b.style !== "cancel");
+    act(() => open?.onPress?.());
+    expect(router.push).toHaveBeenCalledWith("/profile/sync");
     expect(sent).toEqual([]);
   });
 

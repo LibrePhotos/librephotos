@@ -382,7 +382,7 @@ Promise: selection mode shows exactly while something is selected, also after Se
 | GridSelectionDoneAtPick | 2 | FALSE | TRUE | TRUE | mutation | NoLostSheet |
 | GridSelectionSelectAllEmpty | 2 | FALSE | FALSE | FALSE | mutation | ActiveIffSelected |
 
-The server's answer to an edit is not modelled: an edit is sent in requests of at most 5,000 photos, one after the other (`sendInChunks.ts`), then a sync pulls the change. The server-side edits are not offered in the Trash or when the user owns none of the selected photos; which actions the More sheet lists does not change the selection. Restore all and Empty trash are modelled in `BulkChunks` in mobile-sync. Last confirmed against the code at feat/mobile-selection-views.
+The server's answer to an edit is not modelled: an edit is sent in requests of at most 5,000 photos, one after the other (`sendInChunks.ts`), then a sync pulls the change. The server-side edits are not offered in the Trash or when the user owns none of the selected photos (a photo whose owner the grid does not know counts as not theirs); which actions the More sheet lists does not change the selection. Restore all and Empty trash are modelled in `BulkChunks` in mobile-sync. Last confirmed against the code at feat/mobile-selection-views.
 
 ## Needs no model
 

@@ -1,6 +1,6 @@
 # mobile-sync
 
-TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, the single-flight sync drain, and Restore all and Empty trash with large selections.
+TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, the single-flight sync drain, Restore all and Empty trash with large selections, and the remap of an album made on the phone.
 
 Run one model from this folder:
 
@@ -336,6 +336,31 @@ Constants: `MaxEdits`, `MaxPages`, `MaxUploads`, `FixMode` (`"none"`: code; `"en
 | SyncDrainEnqueue | "enqueue" | TRUE | NoStranded | mutation: enqueue instead of rerun | NoStranded |
 | SyncDrainBehindBackup | "rerun" | TRUE | NoStranded, NoClobber, EditGoesFirst | mutation: the edit waits for the whole backup | EditGoesFirst |
 | SyncDrainFixed | "intake" | TRUE | NoStranded, NoClobber, EditGoesFirst | current code | ok |
+
+## TempAlbumRemap
+
+An album made on the phone with a selection larger than one outbox row: an `album_create` row with the first 5,000 photos and `album_add` rows for the rest, all on the album's temporary id, and a crash after the server answers the create.
+
+Promises:
+
+- `NotSplit`: every chunk goes to the album the last create made, so the photos are never split over two server albums.
+- `NoTempSent`: no row is sent with the temporary id.
+
+| Action | Code |
+|---|---|
+| `SendCreate` | `execRow` in `apps/mobile/src/sync/outbox/replay.ts` |
+| `Settle` | `reconcileTempAlbumSql` (move the album, `json_set` the queued rows to the server id) and the delete of the create row, one `runBatch` in `deleteOutboxRow` (`mutations/outbox.ts`) |
+| `Crash` | the app dies before that batch commits; `reclaimStaleInflight` sends the create again |
+| `Refuse` | a 4xx: `dropOutboxRow` deletes the rows on the temporary id in the same batch, so one toast |
+| `SendAdd` | the `album_add` rows, in FIFO order after the create |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| TempAlbumRemap | | current code | ok |
+| TempAlbumRemapSplitTx | `OneTx = FALSE` | mutation: rewrite and delete as separate statements (before #3404) | NotSplit |
+| TempAlbumRemapKeepEdits | `DropDependents = FALSE` | mutation: a refused create leaves its edits queued (before #3404) | NoTempSent |
+
+Left out: a crash between the server's answer and the batch still sends the create again, so the server keeps a second album with the first chunk; the create has no idempotency key. `NotSplit` holds there: every later chunk goes to the album made last.
 
 ## PhotoEditRebuild
 

@@ -83,6 +83,12 @@ export const en = {
     emptyTrashStarted: "Emptying the trash…",
     emptyTrashRunning: "The trash is already being emptied",
     emptyTrashAlreadyEmpty: "The trash on the server is already empty",
+    emptyTrashParkedTitle: "Changes couldn't be sent",
+    emptyTrashParked:
+      "{{count}} change to the trash couldn't be sent. Retry or discard it under Sync status, then empty the trash.",
+    emptyTrashParked_other:
+      "{{count}} changes to the trash couldn't be sent. Retry or discard them under Sync status, then empty the trash.",
+    openSyncStatus: "Open Sync status",
     emptyTrashWaiting: "Restored photos are still waiting to be sent to the server. Try again once they are sent.",
     emptyTrashDone: "{{count}} photo was deleted for good",
     emptyTrashDone_other: "{{count}} photos were deleted for good",
@@ -100,7 +106,7 @@ export const en = {
       "{{count}} photos stay in the trash. LibrePhotos does not recognise their files. Plug in the drive with your photos, scan your photos and try again.",
     emptyTrashJobFailed: "The trash could not be emptied. The job list has the details.",
     emptyTrashCancelled: "Emptying the trash was cancelled",
-    emptyTrashLost: "The job emptying the trash is no longer listed. Pull down to refresh the trash.",
+    emptyTrashUnknown: "Could not follow the job emptying the trash. The job list shows how it went.",
     emptyTrashFailed: "Could not empty the trash. Check your connection and try again.",
     unknown: "Not found",
     empty: "Nothing here yet.",

@@ -6160,6 +6160,29 @@
       "mutation": "requests are taken only once the worker is done: an edit made during a first backup waits for the whole backup"
     },
     {
+      "spec": "mobile-sync/TempAlbumRemap.tla",
+      "config": "mobile-sync/TempAlbumRemap.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/TempAlbumRemap.tla",
+      "config": "mobile-sync/TempAlbumRemapSplitTx.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotSplit"
+      },
+      "mutation": "the queued rows are rewritten and the create row deleted in separate statements, so a crash between them sends the create again and splits the photos over two server albums (before #3404)"
+    },
+    {
+      "spec": "mobile-sync/TempAlbumRemap.tla",
+      "config": "mobile-sync/TempAlbumRemapKeepEdits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTempSent"
+      },
+      "mutation": "a refused create leaves the rows on its temporary id, which are then sent with that id (before #3404)"
+    },
+    {
       "spec": "auth/SsoLink.tla",
       "config": "auth/SsoLinkCapture.cfg",
       "expect": "ok"

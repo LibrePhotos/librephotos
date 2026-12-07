@@ -27,7 +27,7 @@ const CATEGORIES: readonly { category: PhotoCategory; icon: IconName }[] = [
 ];
 
 export function ownsAny(items: readonly { photoId: string | null; ownerId?: number }[], userId: number | null): boolean {
-  return items.some((item) => item.photoId !== null && (item.ownerId === undefined || item.ownerId === userId));
+  return userId !== null && items.some((item) => item.photoId !== null && item.ownerId === userId);
 }
 
 type Tagging = { photos: string[]; done: () => void };

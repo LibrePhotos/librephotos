@@ -17,9 +17,9 @@ jest.mock("@/sync/run", () => ({
 }));
 jest.mock("@/features/sharing/ShareSheet", () => ({ ShareSheet: () => null }));
 
-const a: SelectableItem = { key: "a", photoId: "id-a", imageHash: "hash-a", localUri: null };
-const b: SelectableItem = { key: "b", photoId: "id-b", imageHash: "hash-b", localUri: null };
-const c: SelectableItem = { key: "c", photoId: "id-c", imageHash: "hash-c", localUri: null };
+const a: SelectableItem = { key: "a", photoId: "id-a", imageHash: "hash-a", localUri: null, ownerId: 1 };
+const b: SelectableItem = { key: "b", photoId: "id-b", imageHash: "hash-b", localUri: null, ownerId: 1 };
+const c: SelectableItem = { key: "c", photoId: "id-c", imageHash: "hash-c", localUri: null, ownerId: 1 };
 
 function Grid({ items, directions = {} }: { items: SelectableItem[]; directions?: SelectionDirections }) {
   const selection = useGridSelection(directions, undefined, undefined, items);
@@ -208,6 +208,7 @@ describe("selection: select all and server-side bulk edits", () => {
   it.each([
     ["in the Trash", [a], { deleted: false }],
     ["for photos someone else owns", [{ ...a, ownerId: 2 }], {}],
+    ["for photos whose owner is unknown, as in a shared library", [{ ...a, ownerId: undefined }], {}],
   ])("offers no server-side edits %s", async (_, items: SelectableItem[], directions: SelectionDirections) => {
     const { getByTestId, queryByTestId } = await renderGrid(<Grid items={items} directions={directions} />, t.db);
     fireEvent.press(getByTestId("pick-a"));

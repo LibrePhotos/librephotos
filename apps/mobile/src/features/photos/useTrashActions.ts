@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef } from "react";
 import { Alert } from "react-native";
 import { useTranslation } from "react-i18next";
+import { useRouter } from "expo-router";
 import { endpoints, useApiClient } from "@librephotos/api-client";
 import { useDb } from "@/db/provider";
-import { liveOutboxCount } from "@/mutations/outbox";
+import { liveOutboxCount, parkedOutboxCount } from "@/mutations/outbox";
 import { useMutations } from "@/mutations/useMutations";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
@@ -15,6 +16,7 @@ export function useTrashActions(imageHashes: readonly string[]) {
   const client = useApiClient();
   const db = useDb();
   const mutations = useMutations();
+  const router = useRouter();
   const userId = useAuthStore((s) => s.userId);
   const pushToast = useToastStore((s) => s.push);
   const following = useRef<AbortController | null>(null);
@@ -47,10 +49,18 @@ export function useTrashActions(imageHashes: readonly string[]) {
 
   const restoresWaiting = useCallback(async () => {
     if ((await liveOutboxCount(db, "trash")) === 0) return false;
+    const parked = await parkedOutboxCount(db, "trash");
+    if (parked > 0) {
+      Alert.alert(t("library.emptyTrashParkedTitle"), t("library.emptyTrashParked", { count: parked }), [
+        { text: t("selection.cancel"), style: "cancel" },
+        { text: t("library.openSyncStatus"), onPress: () => router.push("/profile/sync") },
+      ]);
+      return true;
+    }
     pushToast({ level: "info", message: t("library.emptyTrashWaiting") });
     sync();
     return true;
-  }, [db, pushToast, sync, t]);
+  }, [db, pushToast, router, sync, t]);
 
   const follow = useCallback(
     async (jobId: string) => {
@@ -58,11 +68,10 @@ export function useTrashActions(imageHashes: readonly string[]) {
       const controller = new AbortController();
       following.current = controller;
       try {
-        const ended = await followJob(client, jobId, controller.signal);
+        const ended = await followJob(client, jobId, controller.signal).catch(() => null);
+        if (controller.signal.aborted) return;
         for (const toast of emptyTrashToasts(ended, t)) pushToast(toast);
         sync();
-      } catch {
-        if (!controller.signal.aborted) pushToast({ level: "error", message: t("library.emptyTrashFailed") });
       } finally {
         if (following.current === controller) following.current = null;
       }

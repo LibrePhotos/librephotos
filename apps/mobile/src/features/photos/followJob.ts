@@ -1,39 +1,67 @@
-import { ApiError, endpoints, pollUntil, POLL_ACTIVE_MS, type ApiClient, type JobDetail } from "@librephotos/api-client";
+import {
+  ApiError,
+  endpoints,
+  isNetworkFailure,
+  pollUntil,
+  PollTimeoutError,
+  POLL_ACTIVE_MS,
+  type ApiClient,
+  type JobDetail,
+} from "@librephotos/api-client";
 import type { Toast } from "@/stores/toasts";
 
 const LOOKUP_PAGE_SIZE = 100;
+export const LOOKUP_TIMEOUT_MS = 60_000;
+export const FOLLOW_TIMEOUT_MS = 30 * 60_000;
 
 type JobLookup = { state: "found"; id: number } | { state: "gone" } | { state: "notYet" };
+
+const NOT_YET: JobLookup = { state: "notYet" };
 
 async function findOwnJob(client: ApiClient, jobId: string): Promise<JobLookup> {
   const page = await endpoints.fetchJobs(client, 1, LOOKUP_PAGE_SIZE, { mine: true });
   const job = page.results.find((candidate) => candidate.job_id === jobId);
   if (job) return { state: "found", id: job.id };
-  return page.next === null ? { state: "gone" } : { state: "notYet" };
+  return page.next === null ? { state: "gone" } : NOT_YET;
 }
 
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
+
+const isTransient = (error: unknown) => isNetworkFailure(error) || (error instanceof ApiError && error.status >= 500);
+
+async function retrying<T>(check: () => Promise<T>, meanwhile: T): Promise<T> {
+  try {
+    return await check();
+  } catch (error) {
+    if (isTransient(error)) return meanwhile;
+    throw error;
+  }
+}
+
+export type FollowOptions = { intervalMs?: number; lookupTimeoutMs?: number; timeoutMs?: number };
 
 export async function followJob(
   client: ApiClient,
   jobId: string,
   signal: AbortSignal,
-  intervalMs: number = POLL_ACTIVE_MS
+  { intervalMs = POLL_ACTIVE_MS, lookupTimeoutMs = LOOKUP_TIMEOUT_MS, timeoutMs = FOLLOW_TIMEOUT_MS }: FollowOptions = {}
 ): Promise<JobDetail | null> {
-  const lookup = await pollUntil(() => findOwnJob(client, jobId), {
-    isDone: (found) => found.state !== "notYet",
-    intervalMs,
-    signal,
-  });
-  if (lookup.state !== "found") return null;
   try {
-    return await pollUntil(() => endpoints.fetchJob(client, lookup.id), {
-      isDone: (job) => job.finished,
+    const lookup = await pollUntil(() => retrying(() => findOwnJob(client, jobId), NOT_YET), {
+      isDone: (found) => found.state !== "notYet",
       intervalMs,
       signal,
+      timeoutMs: lookupTimeoutMs,
+    });
+    if (lookup.state !== "found") return null;
+    return await pollUntil(() => retrying<JobDetail | null>(() => endpoints.fetchJob(client, lookup.id), null), {
+      isDone: (job) => job?.finished === true,
+      intervalMs,
+      signal,
+      timeoutMs,
     });
   } catch (error) {
-    if (isGone(error)) return null;
+    if (error instanceof PollTimeoutError || isGone(error)) return null;
     throw error;
   }
 }
@@ -49,7 +77,7 @@ export function emptyTrashToasts(
   job: Pick<JobDetail, "cancelled" | "failed" | "result"> | null,
   t: Translate
 ): Omit<Toast, "id">[] {
-  if (job === null) return [{ level: "info", message: t("library.emptyTrashLost") }];
+  if (job === null) return [{ level: "info", message: t("library.emptyTrashUnknown") }];
   if (job.cancelled) return [{ level: "info", message: t("library.emptyTrashCancelled") }];
   const deleted = countIn(job.result, "deleted");
   const failed = countIn(job.result, "failed_count");

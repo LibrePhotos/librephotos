@@ -223,10 +223,13 @@ Leeren löscht jedes Foto in deinem Papierkorb auf dem Server, mitsamt den
 Dateien, und lässt sich nicht rückgängig machen. Solange Fotos, die du auf dem
 Handy in den Papierkorb gelegt oder daraus wiederhergestellt hast, noch auf das
 Senden warten, sagt **Empty trash** das und tut nichts, damit ein
-wiederhergestelltes Foto nie gelöscht wird. Solange die Ansicht **Trash** offen
+wiederhergestelltes Foto nie gelöscht wird. Ließ sich eine solche Änderung gar
+nicht senden, bietet die App **Open Sync status** (Sync-Status öffnen) an, wo du
+sie erneut senden oder verwerfen kannst. Solange die Ansicht **Trash** offen
 bleibt, verfolgt die App den Auftrag und sagt, wie er ausging: wie viele Fotos
 gelöscht wurden und welche im Papierkorb bleiben, weil ihr Laufwerk nicht
-angeschlossen ist oder ihre Dateien nicht erkannt werden. Danach synchronisiert
+angeschlossen ist oder ihre Dateien nicht erkannt werden. Verliert sie den
+Auftrag aus den Augen, sagt sie das. Danach synchronisiert
 sie, und die gelöschten Fotos verschwinden vom Handy. Verlässt du die Ansicht
 vorher, verschwinden sie mit der nächsten Synchronisierung.
 

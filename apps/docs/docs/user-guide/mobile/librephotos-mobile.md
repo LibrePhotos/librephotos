@@ -217,10 +217,13 @@ which can differ from the phone when photos were moved to the trash on the web
 since the last sync. Emptying the trash deletes every photo in your trash on
 the server, files included, and can't be undone. While photos you moved to or
 from the trash on the phone still wait to be sent, **Empty trash** says so and
-does nothing, so a photo you restored is never deleted. While the **Trash**
+does nothing, so a photo you restored is never deleted. If such a change
+could not be sent at all, it offers **Open Sync status**, where you can retry
+or discard it. While the **Trash**
 view stays open, the app follows the job and says how it went: how many photos
 were deleted, and which stay in the trash because their drive is not connected
-or their files are not recognised. Then it syncs, and the deleted photos leave
+or their files are not recognised. If it loses track of the job, it says so.
+Then it syncs, and the deleted photos leave
 the phone. If you leave the view first, they leave with the next sync.
 
 ## Backup setup {#backup-setup}

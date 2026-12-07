@@ -172,7 +172,7 @@ function remotePageSql(opts: TimelinePageOptions): SQL {
   const { limit, cursor = null, direction = "older", inclusive = false } = opts;
   const dir = order(direction);
   return sql`SELECT id AS remote_id, NULL AS local_id, timestamp, type, aspect_ratio, is_favorite,
-               bucket_day, image_hash, NULL AS local_uri, dominant_color, 0 AS processing, id AS sort_id
+               bucket_day, image_hash, NULL AS local_uri, dominant_color, 0 AS processing, owner_id, id AS sort_id
         FROM remote_photo
         WHERE ${VISIBLE}${remoteFilter(opts.filter ?? NO_TIMELINE_FILTER, "")}
           AND ${keyset("timestamp", "id", cursor, direction, inclusive)}
@@ -218,7 +218,7 @@ const REMOTE_ARM = `
          rp.timestamp AS timestamp, rp.type AS type, rp.aspect_ratio AS aspect_ratio,
          rp.is_favorite AS is_favorite, rp.bucket_day AS bucket_day, rp.image_hash AS image_hash,
          (SELECT la.uri FROM local_asset la WHERE la.hash = rp.image_hash LIMIT 1) AS local_uri,
-         rp.dominant_color AS dominant_color, 0 AS processing, rp.id AS sort_id
+         rp.dominant_color AS dominant_color, 0 AS processing, rp.owner_id AS owner_id, rp.id AS sort_id
   FROM remote_photo rp`;
 
 /**
@@ -237,7 +237,7 @@ const LOCAL_ARM = `
          la.hash AS image_hash, la.uri AS local_uri, NULL AS dominant_color,
          EXISTS (SELECT 1 FROM upload_queue uq
                  WHERE uq.asset_id = la.id AND ${PROCESSING_ON_SERVER}) AS processing,
-         la.id AS sort_id
+         NULL AS owner_id, la.id AS sort_id
   FROM local_asset la`;
 
 /*
@@ -303,7 +303,7 @@ function mergedPageSql(opts: TimelinePageOptions): SQL {
   const dir = order(direction);
   return sql`
     SELECT remote_id, local_id, timestamp, type, aspect_ratio, is_favorite,
-           bucket_day, image_hash, local_uri, dominant_color, processing, sort_id
+           bucket_day, image_hash, local_uri, dominant_color, processing, owner_id, sort_id
     FROM (
       SELECT * FROM (
         ${sql.raw(REMOTE_ARM)}
