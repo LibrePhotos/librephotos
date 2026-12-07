@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { AppState, type AppStateStatus } from "react-native";
+import { useIsFocused } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { endpoints, jobKeys, POLL_IDLE_MS, pollWhile, useApiClient } from "@librephotos/api-client";
@@ -11,8 +13,20 @@ export type PendingSearch = SearchPreparation & {
 
 const followPreparation = pollWhile(isPreparing, POLL_IDLE_MS);
 
-export function useSearchPreparation(enabled: boolean, refetch: () => Promise<unknown>): PendingSearch | undefined {
+function useAppInForeground(): boolean {
+  const [state, setState] = useState<AppStateStatus>(AppState.currentState);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", setState);
+    return () => subscription.remove();
+  }, []);
+  return state !== "background" && state !== "inactive";
+}
+
+export function useSearchPreparation(wanted: boolean, refetch: () => Promise<unknown>): PendingSearch | undefined {
   const { t } = useTranslation();
+  const focused = useIsFocused();
+  const foreground = useAppInForeground();
+  const enabled = wanted && focused && foreground;
   const client = useApiClient();
   const queryClient = useQueryClient();
   const { data: preparation } = useQuery({

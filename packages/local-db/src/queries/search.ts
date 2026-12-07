@@ -39,13 +39,31 @@ export function datePrefixFor(term: string): string | null {
   return null;
 }
 
+export type OfflineSearchOptions = {
+  limit?: number;
+  media?: "image" | "video";
+  takenAfter?: string;
+  takenBefore?: string;
+  order?: "newest" | "oldest";
+};
+
+function photoFilters(opts: OfflineSearchOptions) {
+  const media =
+    opts.media === "video" ? sql`AND type = 'video'` : opts.media === "image" ? sql`AND type <> 'video'` : sql``;
+  const dated = opts.takenAfter !== undefined || opts.takenBefore !== undefined ? sql`AND timestamp IS NOT NULL` : sql``;
+  const after = opts.takenAfter !== undefined ? sql`AND bucket_day >= ${opts.takenAfter}` : sql``;
+  const before = opts.takenBefore !== undefined ? sql`AND bucket_day <= ${opts.takenBefore}` : sql``;
+  return sql`${media} ${dated} ${after} ${before}`;
+}
+
 /** Run the offline search. `limit` caps each section. */
-export async function offlineSearch(db: AppDatabase, rawQuery: string, opts: { limit?: number } = {}): Promise<OfflineSearchResult> {
+export async function offlineSearch(db: AppDatabase, rawQuery: string, opts: OfflineSearchOptions = {}): Promise<OfflineSearchResult> {
   const q = rawQuery.trim();
   if (q.length === 0) return { photos: [], people: [], albums: [] };
   const limit = opts.limit ?? 60;
   const like = `%${q}%`;
   const datePrefix = datePrefixFor(q);
+  const order = opts.order === "oldest" ? sql`ORDER BY timestamp ASC, id ASC` : sql`ORDER BY timestamp DESC, id DESC`;
 
   const photos = await db.all<PhotoTileRow>(
     sql`SELECT ${PHOTO_COLS} FROM remote_photo
@@ -54,7 +72,8 @@ export async function offlineSearch(db: AppDatabase, rawQuery: string, opts: { l
             (search_location IS NOT NULL AND search_location LIKE ${like})
             ${datePrefix ? sql`OR bucket_day LIKE ${datePrefix}` : sql``}
           )
-        ORDER BY timestamp DESC, id DESC
+          ${photoFilters(opts)}
+        ${order}
         LIMIT ${limit}`
   );
 

@@ -1,7 +1,5 @@
-import type { PhotoTileRow } from "@librephotos/local-db";
 import {
   activePreset,
-  applyOfflineFilters,
   availableSorts,
   countFilters,
   effectiveSort,
@@ -9,27 +7,16 @@ import {
   hasFilters,
   MAX_PEOPLE,
   offlineFilterGaps,
+  offlineSearchOptions,
+  offlineSort,
   presetRange,
   togglePerson,
   withMediaChoice,
   withRating,
   withTaken,
   withValue,
+  withoutSimilar,
 } from "./searchFilter";
-
-function row(id: string, day: string, type = "image"): PhotoTileRow {
-  return {
-    id,
-    image_hash: `${id}-hash`,
-    timestamp: day ? Date.parse(`${day}T12:00:00Z`) : null,
-    added_on: 0,
-    type,
-    aspect_ratio: 1,
-    is_favorite: 0,
-    dominant_color: null,
-    bucket_day: day,
-  };
-}
 
 describe("search filters", () => {
   it("toggles people and caps them at the server's limit", () => {
@@ -85,12 +72,22 @@ describe("search filters", () => {
     expect(effectiveSort("largest", false)).toBe("largest");
   });
 
-  it("applies the date span, type and oldest-first sort to offline matches", () => {
-    const photos = [row("a", "2024-06-01"), row("b", "2023-02-01", "video"), row("c", "2024-01-15"), row("d", "")];
-    const span = withTaken({}, "2024-01-01", "2024-12-31");
-    expect(applyOfflineFilters(photos, span, "newest").map((p) => p.id)).toEqual(["a", "c"]);
-    expect(applyOfflineFilters(photos, { file_type: "video" }, "newest").map((p) => p.id)).toEqual(["b"]);
-    expect(applyOfflineFilters(photos, { file_type: "image" }, "oldest").map((p) => p.id)).toEqual(["d", "c", "a"]);
+  it("turns the type, date span and order into offline search options", () => {
+    const filters = withTaken({ file_type: "video", person: [1] }, "2024-01-01", "2024-12-31");
+    expect(offlineSearchOptions(filters, "oldest")).toEqual({
+      order: "oldest",
+      media: "video",
+      takenAfter: "2024-01-01",
+      takenBefore: "2024-12-31",
+    });
+    expect(offlineSearchOptions({ file_type: "raw" }, "largest")).toEqual({ order: "newest" });
+    expect(offlineSort("relevance")).toBe("newest");
+  });
+
+  it("drops a similar-photo search and keeps the other filters", () => {
+    expect(withoutSimilar({ similar_to: "abc", camera: "X-T5" })).toEqual({ camera: "X-T5" });
+    const plain = { camera: "X-T5" };
+    expect(withoutSimilar(plain)).toBe(plain);
   });
 
   it("says which filters the offline matches cannot apply", () => {

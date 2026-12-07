@@ -1,5 +1,5 @@
 import type { SearchFilters, SearchSort } from "@librephotos/api-client";
-import type { PhotoTileRow } from "@librephotos/local-db";
+import type { OfflineSearchOptions } from "@librephotos/local-db";
 
 export type MediaChoice = "all" | "image" | "video" | "raw";
 
@@ -162,17 +162,18 @@ export function offlineFilterGaps(filters: SearchFilters): boolean {
   );
 }
 
-function matchesOffline(photo: PhotoTileRow, filters: SearchFilters): boolean {
-  if (filters.file_type === "video" && photo.type !== "video") return false;
-  if (filters.file_type === "image" && photo.type === "video") return false;
-  if (filters.taken_after === undefined && filters.taken_before === undefined) return true;
-  if (photo.timestamp === null || !/^\d{4}-\d{2}-\d{2}$/.test(photo.bucket_day)) return false;
-  if (filters.taken_after !== undefined && photo.bucket_day < filters.taken_after) return false;
-  return !(filters.taken_before !== undefined && photo.bucket_day > filters.taken_before);
+export function offlineSort(sort: SearchSort): "newest" | "oldest" {
+  return sort === "oldest" ? "oldest" : "newest";
 }
 
-export function applyOfflineFilters(photos: PhotoTileRow[], filters: SearchFilters, sort: SearchSort): PhotoTileRow[] {
-  const kept = photos.filter((photo) => matchesOffline(photo, filters));
-  if (sort !== "oldest") return kept;
-  return [...kept].sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0) || a.id.localeCompare(b.id));
+export function offlineSearchOptions(filters: SearchFilters, sort: SearchSort): OfflineSearchOptions {
+  const options: OfflineSearchOptions = { order: offlineSort(sort) };
+  if (filters.file_type === "image" || filters.file_type === "video") options.media = filters.file_type;
+  if (filters.taken_after !== undefined) options.takenAfter = filters.taken_after;
+  if (filters.taken_before !== undefined) options.takenBefore = filters.taken_before;
+  return options;
+}
+
+export function withoutSimilar(filters: SearchFilters): SearchFilters {
+  return filters.similar_to === undefined ? filters : without(filters, ["similar_to"]);
 }

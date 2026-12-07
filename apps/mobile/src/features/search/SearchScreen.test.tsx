@@ -334,6 +334,120 @@ describe("SearchScreen", () => {
       expect(getByTestId("selection-count")).toHaveTextContent("1 selected");
     });
 
+    it("sends the chosen sort with a similar-photo search while semantic search is off", async () => {
+      globalThis.__mockSearchParams = { similar_to: PHOTO_ID };
+      const { client, searches } = recordingClient();
+      const { getByTestId } = await renderWithDb(<SearchScreen />, t.db, client);
+      await waitFor(() => expect(getByTestId("search-sort-open")).toHaveTextContent("Best match"));
+
+      fireEvent.press(getByTestId("search-sort-open"));
+      fireEvent.press(getByTestId("search-sort-sheet-newest"));
+
+      await settleDb();
+      await waitFor(() =>
+        expect(searches().some((url) => url.includes(`similar_to=${PHOTO_ID}`) && url.includes("sort=newest"))).toBe(true)
+      );
+    });
+
+    it("clears the similar_to link once read, and a later term drops it", async () => {
+      setOnline(false);
+      router.setParams.mockClear();
+      globalThis.__mockSearchParams = { similar_to: PHOTO_ID };
+      const { getByTestId, queryByTestId, rerender } = await renderWithDb(<SearchScreen />, t.db);
+
+      expect(getByTestId("search-chip-similar")).toBeTruthy();
+      await waitFor(() => expect(router.setParams).toHaveBeenCalledWith({ similar_to: undefined }));
+
+      globalThis.__mockSearchParams = { q: "berlin" };
+      rerender(<SearchScreen />);
+
+      expect(getByTestId("search-input").props.value).toBe("berlin");
+      expect(queryByTestId("search-chip-similar")).toBeNull();
+    });
+
+    it("runs Find similar on the same photo again after its chip was removed", async () => {
+      const { client, searches } = recordingClient();
+      globalThis.__mockSearchParams = { similar_to: PHOTO_ID };
+      const { getByTestId, queryByTestId, rerender } = await renderWithDb(<SearchScreen />, t.db, client);
+      await waitFor(() => expect(getByTestId("search-chip-similar")).toBeTruthy());
+
+      globalThis.__mockSearchParams = {};
+      rerender(<SearchScreen />);
+      fireEvent.press(getByTestId("search-chip-similar-remove"));
+      await settleDb();
+      expect(queryByTestId("search-chip-similar")).toBeNull();
+
+      globalThis.__mockSearchParams = { similar_to: PHOTO_ID };
+      rerender(<SearchScreen />);
+
+      expect(getByTestId("search-chip-similar")).toBeTruthy();
+      await waitFor(() => expect(getByTestId("search-banner-online")).toHaveTextContent("Photos like this one"));
+      expect(searches().some((url) => url.includes(`similar_to=${PHOTO_ID}`))).toBe(true);
+    });
+
+    it("ends the selection when the search changes", async () => {
+      const { client } = recordingClient();
+      const { getByTestId, queryByTestId } = await renderWithDb(<SearchScreen />, t.db, client);
+
+      fireEvent.changeText(getByTestId("search-input"), "berlin");
+      await settleDb();
+      fireEvent(await waitFor(() => getByTestId("tile-00000000-0000-4000-8000-000000000001")), "longPress");
+      await waitFor(() => expect(getByTestId("selection-action-bar")).toBeTruthy());
+
+      fireEvent.changeText(getByTestId("search-input"), "oslo");
+      await settleDb();
+
+      await waitFor(() => expect(queryByTestId("selection-action-bar")).toBeNull());
+    });
+
+    it("says the server refused the filters and offers to clear them", async () => {
+      let asked = 0;
+      const client = makeMockClient(async (url) => {
+        if (url.includes("/photos/searchlist/")) {
+          asked += 1;
+          return jsonResponse({ detail: "Unknown camera." }, 400);
+        }
+        return jsonResponse({}, 404);
+      });
+      const { getByTestId } = await renderWithDb(<SearchScreen />, t.db, client);
+
+      fireEvent.press(getByTestId("search-filters-open"));
+      fireEvent.press(getByTestId("search-filter-media-video"));
+      fireEvent.press(getByTestId("search-filter-done"));
+
+      await settleDb();
+      await waitFor(() => expect(getByTestId("search-server-grid-rejected")).toHaveTextContent(/did not accept these filters/));
+      expect(asked).toBe(1);
+
+      fireEvent.press(getByTestId("search-server-grid-clear-filters"));
+      await settleDb();
+      await waitFor(() => expect(getByTestId("search-intro")).toBeTruthy());
+    });
+
+    it("sorts offline matches oldest first in the database", async () => {
+      setOnline(false);
+      await seedRemotePhotos(t.db, [
+        remotePhoto({ id: "p1", imageHash: "new-hash", timestamp: Date.UTC(2024, 0, 1), searchLocation: "Berlin, DE" }),
+        remotePhoto({ id: "p2", imageHash: "old-hash", timestamp: Date.UTC(2010, 0, 1), searchLocation: "Berlin, DE" }),
+      ]);
+      const { getByTestId, getAllByTestId } = await renderWithDb(<SearchScreen />, t.db);
+
+      fireEvent.changeText(getByTestId("search-input"), "berlin");
+      await settleDb();
+      await waitFor(() => expect(getByTestId("search-offline-photo-new-hash")).toBeTruthy());
+      expect(getAllByTestId(/^search-offline-photo-/)[0]).toHaveProp("testID", "search-offline-photo-new-hash");
+
+      fireEvent.press(getByTestId("search-sort-open"));
+      expect(getByTestId("search-sort-sheet-largest")).toBeDisabled();
+      fireEvent.press(getByTestId("search-sort-sheet-oldest"));
+
+      await settleDb();
+      await waitFor(() =>
+        expect(getAllByTestId(/^search-offline-photo-/)[0]).toHaveProp("testID", "search-offline-photo-old-hash")
+      );
+      expect(getByTestId("search-sort-open")).toHaveTextContent("Oldest first");
+    });
+
     it("applies the type filter to offline matches and needs a connection for filters alone", async () => {
       setOnline(false);
       await seedRemotePhotos(t.db, [

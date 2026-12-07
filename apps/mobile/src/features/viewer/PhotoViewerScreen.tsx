@@ -157,6 +157,7 @@ export function PhotoViewerScreen() {
   /* ---- data ------------------------------------------------------------ */
 
   const { hash, flags, summary, local, albums, detail, mapsDisabled, timestamp } = useViewerData(current, ready);
+  const remoteId = current?.remote_id ?? null;
   // Zooming into the active slide loads its original (#2743).
   const zoom = useOriginalOnZoom(current?.key);
   const { zoomedOnce, attempt, onZoomChange, onProgress, onLoad, onError } = zoom;
@@ -547,12 +548,7 @@ export function PhotoViewerScreen() {
             }}
             onDeletePermanently={deletePermanently}
             onFindSimilar={
-              hash
-                ? async () => {
-                    const photoId = await remotePhotoIdByHash(db, hash);
-                    if (photoId) router.push(`/(tabs)/search?similar_to=${encodeURIComponent(photoId)}`);
-                  }
-                : undefined
+              remoteId ? () => router.push(`/(tabs)/search?similar_to=${encodeURIComponent(remoteId)}`) : undefined
             }
           />
           <ViewerEditSheet

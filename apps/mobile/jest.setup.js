@@ -186,9 +186,11 @@ const mockRouter = {
   canGoBack: jest.fn(() => globalThis.__mockCanGoBack ?? true),
   dismissTo: jest.fn(),
   navigate: jest.fn(),
+  setParams: jest.fn(),
 };
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
+  useIsFocused: () => true,
   useLocalSearchParams: () => globalThis.__mockSearchParams ?? {},
   Redirect: () => null,
   Link: ({ children }) => children,

@@ -62,6 +62,7 @@ export function SearchFilterSheet({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [picking, setPicking] = useState<DayEnd | null>(null);
+  if (!visible && picking !== null) setPicking(null);
   const androidDialog = Platform.OS === "android" && picking !== null;
 
   const setDay = (end: DayEnd, day: string | undefined) => {
