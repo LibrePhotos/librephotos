@@ -4,7 +4,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchTimezonesQuery } from "../../api_client/settings";
 import { listFields, WRITTEN_FIELDS, type WriteMode } from "./metadataWrite";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsPart } from "./SettingsPart";
 import { SectionLink } from "./SettingsSection";
 import type { UserSettingsCardProps } from "./userSettingsCard";
 import { WriteExistingEditsRow } from "./WriteExistingEditsRow";
@@ -49,8 +49,8 @@ export function MetadataOptionsCard({ user, saved, onChange }: MetadataOptionsCa
   const { data: timezoneList = [] } = useFetchTimezonesQuery();
 
   return (
-    <SettingsCard>
-      <Title order={4} mb={16}>
+    <SettingsPart>
+      <Title order={5} mb={16}>
         {t("usersettings.photos.files")}
         <SectionLink />
       </Title>
@@ -84,6 +84,6 @@ export function MetadataOptionsCard({ user, saved, onChange }: MetadataOptionsCa
           data={timezoneList}
         />
       </Flex>
-    </SettingsCard>
+    </SettingsPart>
   );
 }

@@ -25,6 +25,8 @@ These settings belong to you. They change what you see, and how LibrePhotos read
 
 <Since version="1.8.0" /> The page has five parts: **Language and look**, **Account and photo folder**, **Photos**, **People, things and search** and **Sharing**. Each part starts with what people change most often. The rest is behind **Advanced** in the same part, closed when you open the page. Most people never need it. Nothing was removed, and what you had chosen stays as it is.
 
+**Advanced** opens inside the card of its part, so it is clear which part a setting belongs to. Each group of settings in it has its own heading, and **Hide advanced** at its end closes it again.
+
 Under **Advanced**, the page lists what you set differently from the standard, for example **Different from the standard: Time zone**. So you can see it without opening the part. The standard is what a new account gets, and `GET /api/user-setting-defaults/` sends it.
 
 ### Finding a section {#finding-a-section}
