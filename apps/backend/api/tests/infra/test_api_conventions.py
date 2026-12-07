@@ -75,6 +75,7 @@ from api.tests.utils import (
 )
 from api.views.albums import AlbumThingViewSet
 from api.views.password_reset import PasswordResetConfirmView, PasswordResetView
+from api.views.sso import MobileSSOTokenView
 from api.views.user import UserViewSet
 from librephotos import urls as project_urls
 from librephotos.urls import (
@@ -599,6 +600,8 @@ ANONYMOUS_VIEWS: dict[str, str] = {
     "api.views.server_info.ApiHelpView": "API overview",
     "api.views.site_settings.SiteSettingsView": "GET: read before sign-in",
     "api.views.sso.SSOConfigView": "which SSO buttons the sign-in page shows",
+    "api.views.sso.MobileSSOStartView": "starts the mobile app's single sign-on",
+    "api.views.sso.MobileSSOTokenView": "the one-time code is the credential",
     "api.views.user.IsFirstTimeSetupView": "read before sign-in",
     "api.views.user.UserViewSet": (
         "list/retrieve of public users; create for first-time setup and sign-up"
@@ -669,6 +672,7 @@ THROTTLED_AUTH_VIEWS: tuple[type[APIView], ...] = (
     CustomTokenRefreshView,
     PasswordResetView,
     PasswordResetConfirmView,
+    MobileSSOTokenView,
     UserViewSet,  # create: sign-up and first-time setup
 )
 

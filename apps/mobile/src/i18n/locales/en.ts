@@ -36,6 +36,26 @@ export const en = {
     dataNotRemoved: "Logged out. Some data on this phone could not be removed yet; the app tries again when it starts.",
     dataLeftBehind: "Logged out, but some data on this phone could not be removed. Sign in and log out again to remove it.",
     dataNotChecked: "The data on this phone could not be checked, so you were signed out. Sign in again.",
+    sso: {
+      divider: "or",
+      button: "Sign in with SSO",
+      errorTitle: "Could not sign in with single sign-on",
+      cancelled:
+        "Sign-in was not finished. If the browser showed an error, ask your administrator to allow this app address for single sign-on: {{address}}",
+      signupDisabled: "That account is not known to LibrePhotos. Ask an administrator to create it, or to allow sign-ups over SSO.",
+      emailNotVerified: "Your identity provider has not verified that email address, so it cannot be used to sign in.",
+      notAuthenticated: "The sign-in did not complete. Please try again.",
+      publicUrlNotConfigured:
+        "Single sign-on is not fully configured: the administrator needs to set this server's public URL (FRONTEND_BASE_URL).",
+      emailAmbiguous: "More than one LibrePhotos account uses this email address. Ask an administrator to fix it.",
+      emailNotTrusted:
+        "The LibrePhotos account with this email address has not been confirmed for single sign-on. Ask an administrator to set the address in the user editor.",
+      accountInactive: "This LibrePhotos account is turned off. Ask an administrator to turn it back on.",
+      providerCancelled: "Sign-in was cancelled at your identity provider.",
+      providerError: "Your identity provider could not complete the sign-in. Check the server logs for details.",
+      providerUnreachable: "LibrePhotos could not reach your identity provider. Try again later, or sign in with your password.",
+      unknown: "Single sign-on failed. Please try again or use your password.",
+    },
   },
   tabs: {
     photos: "Photos",
@@ -1213,6 +1233,10 @@ export const en = {
     count_other: "{{count}} items ready to upload",
     upload: "Upload",
     queued: "Added to upload queue",
+    queuedToAlbum: "Added to upload queue; they go into \"{{title}}\" once uploaded",
+    addToAlbum: "Add to album",
+    noAlbum: "Only to the library",
+    newAlbumNamed: "New album: {{title}}",
     empty: "Nothing to upload",
     error: "Could not read the shared items",
   },

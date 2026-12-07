@@ -50,6 +50,45 @@ describe("ShareIntentScreen", () => {
     expect(useToastStore.getState().toasts.at(-1)?.level).toBe("info");
   });
 
+  it("remembers the album the uploads go into", async () => {
+    await t.db.run(
+      sql`INSERT INTO user_album (id, title, owner_id, shared, favorited, cover_hash, photo_count, created_on, last_modified)
+          VALUES (7, 'Trip', 1, 0, 0, NULL, 0, 0, 0), (-1, 'Not yet on the server', 1, 0, 0, NULL, 0, 0, 0)`
+    );
+    setParams([{ uri: "content://a", name: "a.jpg" }]);
+    const screen = await renderWithDb(<ShareIntentScreen />, t.db);
+
+    fireEvent.press(await screen.findByTestId("share-album"));
+    await waitFor(() => expect(screen.getByTestId("album-pick-7")).toBeTruthy());
+    expect(screen.queryByTestId("album-pick--1")).toBeNull();
+    fireEvent.press(screen.getByTestId("album-pick-7"));
+    expect(screen.getByTestId("share-album-choice").props.children).toBe("Trip");
+    fireEvent.press(screen.getByTestId("share-upload"));
+    await settleDb();
+
+    const filing = await t.db.get<{ value: string }>(
+      sql`SELECT value FROM app_meta WHERE key LIKE 'share_album_filing:%'`
+    );
+    expect(JSON.parse(filing.value)).toMatchObject({ albumId: 7, title: "Trip", assetIds: ["shared:content://a:0"] });
+  });
+
+  it("uploads only to the library once the album is cleared", async () => {
+    setParams([{ uri: "content://a" }]);
+    const screen = await renderWithDb(<ShareIntentScreen />, t.db);
+
+    fireEvent.press(await screen.findByTestId("share-album"));
+    fireEvent.press(await screen.findByTestId("album-picker-new"));
+    fireEvent.changeText(await screen.findByTestId("new-album-prompt-input"), "Party");
+    fireEvent.press(screen.getByTestId("new-album-prompt-submit"));
+    await waitFor(() => expect(screen.getByTestId("share-album-clear")).toBeTruthy());
+    fireEvent.press(screen.getByTestId("share-album-clear"));
+    fireEvent.press(screen.getByTestId("share-upload"));
+    await settleDb();
+
+    const count = await t.db.get<{ c: number }>(sql`SELECT COUNT(*) AS c FROM app_meta WHERE key LIKE 'share_album_filing:%'`);
+    expect(count.c).toBe(0);
+  });
+
   it("shows an empty state when nothing was shared", async () => {
     setParams([]);
     const { getByTestId } = await renderWithDb(<ShareIntentScreen />, t.db);

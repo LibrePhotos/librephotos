@@ -853,6 +853,11 @@ urlpatterns = [
     # sso_finish is the JWT bridge it lands on; sso/config feeds the login screen.
     re_path(r"^api/auth/sso/finish/?$", sso.sso_finish),
     re_path(r"^api/auth/sso/config/?$", sso.SSOConfigView.as_view()),
+    path("api/auth/sso/mobile/token/", sso.MobileSSOTokenView.as_view()),
+    path(
+        "api/auth/sso/mobile/start/<str:provider_id>/",
+        sso.MobileSSOStartView.as_view(),
+    ),
     # These two shadow allauth's own oidc login/callback views (same paths) so the
     # flow runs against LibrePhotosOIDCAdapter, which knows the public callback
     # URL. Deliberately listed before the allauth include: URL resolution takes

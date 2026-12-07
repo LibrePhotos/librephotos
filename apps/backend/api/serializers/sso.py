@@ -5,6 +5,7 @@ Only for the OpenAPI schema: the view builds the dict.
 
 from rest_framework import serializers
 
+from api.accounts.mobile_sso import allowed_redirect
 from api.serializers.fields import declare_fields
 
 
@@ -27,3 +28,34 @@ declare_fields(
     SSOConfigSerializer,
     label=serializers.CharField(allow_blank=True, help_text="The button's label"),
 )
+
+
+class MobileSSOStartQuery(serializers.Serializer[None]):
+    redirect_uri = serializers.CharField(
+        max_length=500,
+        help_text="Where the browser hands the app its one-time code."
+        " Must match MOBILE_SSO_REDIRECTS.",
+    )
+    code_challenge = serializers.RegexField(
+        r"^[A-Za-z0-9_-]{43}$",
+        help_text="base64url SHA-256 of the app's code_verifier, without padding.",
+    )
+
+    def validate_redirect_uri(self, value: str) -> str:
+        if not allowed_redirect(value):
+            raise serializers.ValidationError(
+                "This app address is not allowed for single sign-on on this server."
+                " The administrator can add it to MOBILE_SSO_REDIRECTS.",
+                code="redirect_not_allowed",
+            )
+        return value
+
+
+class MobileSSOTokenRequest(serializers.Serializer[None]):
+    code = serializers.CharField(
+        max_length=4000, help_text="The one-time code from the redirect."
+    )
+    code_verifier = serializers.RegexField(
+        r"^[A-Za-z0-9._~-]{43,128}$",
+        help_text="The secret whose SHA-256 the sign-in started with.",
+    )

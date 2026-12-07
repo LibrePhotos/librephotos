@@ -4719,6 +4719,61 @@
       "expect": "ok"
     },
     {
+      "spec": "mobile-device/SsoSignIn.tla",
+      "config": "mobile-device/SsoSignIn.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/SsoSignIn.tla",
+      "config": "mobile-device/SsoSignInBrokenFieldServer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TokensWithTheirServer"
+      },
+      "mutation": "exchange and store at the server field's value when the browser comes back, not the server the sign-in started on"
+    },
+    {
+      "spec": "mobile-device/SsoSignIn.tla",
+      "config": "mobile-device/SsoSignInBrokenStoreField.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TokensWithTheirServer"
+      },
+      "mutation": "store the tokens with the server field's value instead of result.serverUrl"
+    },
+    {
+      "spec": "mobile-device/SsoSignIn.tla",
+      "config": "mobile-device/SsoSignInBrokenNoPkce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyOwnAccount"
+      },
+      "mutation": "the server redeems a code without the verifier: a code another app sends to the return address signs the phone in to that account"
+    },
+    {
+      "spec": "mobile-device/SharedUploadAlbum.tla",
+      "config": "mobile-device/SharedUploadAlbum.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/SharedUploadAlbum.tla",
+      "config": "mobile-device/SharedUploadAlbumBrokenNoClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FiledAtMostOnce"
+      },
+      "mutation": "write to the outbox first and delete the filing after: two overlapping runs create the album twice"
+    },
+    {
+      "spec": "mobile-device/SharedUploadAlbum.tla",
+      "config": "mobile-device/SharedUploadAlbumBrokenNoWait.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoneLeftBehind"
+      },
+      "mutation": "file as soon as one upload is done: the later uploads never reach the album"
+    },
+    {
       "spec": "mobile-device/MobileLogout.tla",
       "config": "mobile-device/MobileLogoutNotDurable.cfg",
       "expect": {
@@ -6599,6 +6654,50 @@
       "spec": "auth/UserRowSave.tla",
       "config": "auth/UserRowSaveRevert.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "auth/MobileSsoHandoff.tla",
+      "config": "auth/MobileSsoHandoff.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/MobileSsoHandoff.tla",
+      "config": "auth/MobileSsoHandoffBrokenOpenRedirect.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AttackerHasNoSession"
+      },
+      "mutation": "allowed_redirect accepts any redirect_uri: the attacker's sign-in hands the victim's code to the attacker's address"
+    },
+    {
+      "spec": "auth/MobileSsoHandoff.tla",
+      "config": "auth/MobileSsoHandoffBrokenNoPkce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AttackerHasNoSession"
+      },
+      "mutation": "redeem_code skips the code_verifier check: an app that intercepts the redirect exchanges the victim's code"
+    },
+    {
+      "spec": "auth/MobileSsoHandoff.tla",
+      "config": "auth/MobileSsoHandoffBrokenReplay.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneSessionPerCode"
+      },
+      "mutation": "redeem_code does not burn the code: one code gives two sessions"
+    },
+    {
+      "spec": "auth/MobileSsoHandoff.tla",
+      "config": "auth/MobileSsoHandoffMaliciousApp.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AttackerHasNoSession"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Accepted: a malicious app on the victim's own phone that registers the librephotos:// scheme and opens the attacker's sign-in there receives the code for its own verifier; a custom URL scheme cannot be claimed (RFC 8252, 8.6)"
+      }
     },
     {
       "spec": "organize/AutoAlbumCover.tla",

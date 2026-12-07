@@ -69,6 +69,14 @@ LibrePhotos läuft.
 Adresse, die die App zuletzt benutzt hat, auch nach einer Abmeldung. Der Augen-Knopf
 neben dem Passwort zeigt, was du eingetippt hast, und verbirgt es wieder.
 
+<Since version="1.9.0" /> Bietet dein Server [Single Sign-on](../settings/single-sign-on.md#mobile-app) an,
+erscheinen seine Schaltflächen unter **Sign in** (Anmelden), sobald die Adresse des Servers eingegeben ist.
+Eine Schaltfläche öffnet deinen Identitätsanbieter in einem Browser in der App. Nachdem du dich dort
+angemeldet hast, schließt sich der Browser und die App ist angemeldet. Lehnt der Anbieter oder der Server
+ab, sagt die App warum, mit denselben Meldungen wie im Web. Wurde der Browser geschlossen, bevor die
+Anmeldung fertig war, zeigt die App ihre eigene Adresse: Hat der Browser einen Fehler gezeigt, muss dein
+Administrator diese Adresse erst erlauben.
+
 <Since version="1.9.0" /> **Change password** (Passwort ändern) in der Karte **Account** (Konto) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.
 
 Deine Anmeldung wird sicher auf dem Gerät gespeichert. Nach der ersten Anmeldung
@@ -776,3 +784,11 @@ Schalter **Backup** gilt nur für die Kamerarolle. Sie warten trotzdem auf WLAN 
 das Ladegerät, wenn **Wi-Fi only** oder **Charging only** an ist. Dieselbe
 Datei noch einmal zu teilen, nachdem sie hochgeladen wurde, prüft sie noch einmal: Eine geänderte Datei wird
 hochgeladen, und eine unveränderte wird als schon auf dem Server angezeigt.
+
+<Since version="1.8.0" /> **Add to album** (Zu Album hinzufügen) im Teilen-Bildschirm wählt eines deiner
+Alben oder benennt ein neues, wie das Ablegen von Dateien auf einem Album im Web. Die Fotos kommen hinein,
+sobald jeder Upload des Teilens fertig ist, auch die, die schon auf dem Server waren. Ein neues Album wird
+dann angelegt, mit den Fotos darin, und keines, wenn kein Upload gelang. Ein Foto, dessen Upload endgültig
+fehlschlug oder das erneut versucht wird, nachdem die anderen ins Album kamen, bleibt nur in deiner
+Bibliothek. Lösche die Auswahl mit dem Kreuz, um nur in die Bibliothek hochzuladen. Offline angelegte
+Alben, die der Server noch nicht kennt, werden nicht angeboten.

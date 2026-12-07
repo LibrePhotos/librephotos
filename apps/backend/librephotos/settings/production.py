@@ -1000,3 +1000,5 @@ SOCIALACCOUNT_STORE_TOKENS = False
 # username/password login is our own simplejwt endpoint and is untouched, so
 # hybrid login still works as the maintainer asked.
 SOCIALACCOUNT_ONLY = True
+
+MOBILE_SSO_REDIRECTS = env_list("MOBILE_SSO_REDIRECTS", ["librephotos://"])
