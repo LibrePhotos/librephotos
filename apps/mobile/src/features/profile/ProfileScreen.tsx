@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useRouter, type Href } from "expo-router";
 import { useApiClient, useUserSelfDetailsQuery } from "@librephotos/api-client";
 import { StatsCard } from "./StatsCard";
+import { RewindEntry } from "@/features/rewind/RewindEntry";
 import { AccountButton } from "@/features/account/AccountButton";
 import { backupRing } from "@/features/account/backupRing";
 import { stageText, useBackupState } from "@/features/backup/backupStatus";
@@ -79,6 +80,8 @@ export function ProfileScreen() {
           </View>
           <Icon name="viewAll" size={18} color={theme.muted} />
         </Pressable>
+
+        <RewindEntry />
 
         <StatsCard />
 

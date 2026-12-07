@@ -391,6 +391,32 @@ in der Tags-Liste öffnet dasselbe Menü. In Things, Places und Tags wählst du 
 langem Drücken auf ein Foto Fotos aus, wie in der Zeitleiste. All das braucht
 eine Verbindung.
 
+## Erinnerungen und Rückblick {#memories-and-rewind}
+
+<Since version="1.8.0" /> Über der Zeitleiste **Photos** zeigt **Memories** (Erinnerungen) dieselben
+Erinnerungen wie die Web-App: eine Story-Karte für jedes frühere Jahr mit Fotos von
+rund um heute („vor 2 Jahren“), oder, an einem Tag ohne solche, den Monat in früheren
+Jahren („August 2019“). **See all** (Alle ansehen) listet sie auf, mit **Play all** (Alle abspielen),
+um alle Jahre nacheinander abzuspielen. Ohne Verbindung, oder mit einem Server, der zu alt ist, um
+Erinnerungen zu schicken, zeigt die App stattdessen die synchronisierten Fotos von diesem Tag in früheren
+Jahren, und ein Tippen öffnet sie in der Ansicht.
+
+Ein Tippen auf eine Karte spielt die Erinnerung im Vollbild ab, wie eine Story. Jedes Foto bleibt
+so lange wie das Diashow-Intervall deines Kontos (5 Sekunden, wenn du es im Web nicht geändert hast),
+und der Balken oben zeigt, wie weit es ist. Videos laufen stumm bis zum Ende; eines, das nicht abspielt,
+erscheint als Standbild. Tippe rechts, um weiterzugehen, links, um zurückzugehen, halte irgendwo gedrückt,
+um anzuhalten, und wische nach unten oder tippe auf ✕, um zu schließen.
+Die Erinnerung hält auch an, solange die App im Hintergrund ist.
+
+<Since version="1.8.0" /> Vom 20. Dezember bis 6. Januar hat der Kontobildschirm, wenn das Jahr mindestens 10 Fotos hat, **Your Rewind**
+(Dein Rückblick): dein Jahr in Fotos als ein paar Folien (wie viele Fotos du gemacht hast, die Personen
+und Orte, die du am meisten fotografiert hast, dein geschäftigster Monat). Tippe rechts, um weiterzugehen,
+und links, um zurückzugehen. Die letzte Folie zeigt, was der günstigste Cloud-Tarif für deine Bibliothek
+dieses Jahr gekostet hätte, und einen Knopf, der LibrePhotos auf GitHub öffnet, um einen Stern zu vergeben.
+Solange der Server es erlaubt (die Website-Einstellung **Show Rewind around
+Christmas**), öffnet die App ein Jahr mit mindestens 10 Fotos einmal von selbst, wenn du auf dem Tab Photos bist und
+nichts darüber geöffnet ist. Ihn während der Saison in der App oder im Web zu öffnen, zählt auf beiden als gesehen. Der Rückblick braucht eine Verbindung.
+
 ## Erinnerung an Erinnerungen {#memories-reminder}
 
 Die App kann dich an deine **Erinnerungen** erinnern: Fotos von diesem Tag in
