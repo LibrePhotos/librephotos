@@ -35,19 +35,27 @@ const DAY = {
 type Sent = { url: string; method: string; body: unknown };
 
 /** A server that knows person 7's photos and accepts every person edit. */
-function server(sent: Sent[] = []) {
+const ADA = { id: 7, name: "Ada", face_url: null, face_count: 3, face_photo_url: "hash-a" };
+
+function server(sent: Sent[] = [], birthDate: string | null = null) {
+  let born = birthDate;
   return makeMockClient(async (url, init) => {
     const method = init?.method ?? "GET";
-    if (method !== "GET") sent.push({ url, method, body: JSON.parse(String(init?.body ?? "null")) });
+    const body: unknown = JSON.parse(String(init?.body ?? "null"));
+    if (method !== "GET") sent.push({ url, method, body });
     if (url.includes("/api/days/?")) return jsonResponse(LIST);
     if (url.includes("/api/days/1/photos/")) return jsonResponse(DAY);
     if (url.includes("/remove-photos/")) return jsonResponse({ removed: 1, photo_count: 1, write_error: null });
     if (url.includes("/merge/")) return jsonResponse({ moved: 3, photo_count: 2, write_queued: false });
     if (url.endsWith("/persons/7/") && method === "DELETE") return new Response(null, { status: 204 });
-    if (url.endsWith("/persons/7/") && method === "PATCH") return jsonResponse({ id: 7, name: "Ada" });
-    if (url.endsWith("/persons/7/")) {
-      return jsonResponse({ id: 7, name: "Ada", face_url: null, face_count: 3, face_photo_url: "hash-a" });
+    if (url.endsWith("/persons/7/") && method === "PATCH") {
+      if (typeof body === "object" && body !== null && "birth_date" in body) {
+        born = typeof body.birth_date === "string" ? body.birth_date : null;
+        return jsonResponse({ ...ADA, birth_date: born });
+      }
+      return jsonResponse({ id: 7, name: "Ada" });
     }
+    if (url.endsWith("/persons/7/")) return jsonResponse({ ...ADA, birth_date: born });
     return jsonResponse({}, 404);
   });
 }
@@ -236,5 +244,60 @@ describe("PersonScreen", () => {
       { url: "https://test.local/api/persons/7/remove-photos/", method: "POST", body: { photo_ids: [PHOTO_A] } },
     ]);
     expect(queryByTestId("selection-action-bar")).toBeNull();
+  });
+
+  it("shows the birth date and the age under the name", async () => {
+    await seedPeople(t.db);
+    const { getByTestId } = await renderWithDb(<PersonScreen id={7} />, t.db, server([], "2000-01-01"));
+    const years = new Date().getFullYear() - 2000;
+    await waitFor(() =>
+      expect(getByTestId("person-birth-date-text")).toHaveTextContent(`Born January 1, 2000 · ${years} years old`)
+    );
+  });
+
+  it("sets the birth date from the person menu", async () => {
+    await seedPeople(t.db);
+    const sent: Sent[] = [];
+    const { getByTestId } = await renderWithDb(<PersonScreen id={7} />, t.db, server(sent));
+    await waitFor(() => expect(getByTestId("person-birth-date-text")).toHaveTextContent("Add birth date"));
+
+    fireEvent.press(getByTestId("person-menu-button"));
+    await settleDb();
+    fireEvent.press(getByTestId("person-action-birth-date"));
+    await settleDb();
+    await waitFor(() => expect(getByTestId("person-birth-date-wheel")).toBeTruthy());
+    fireEvent(getByTestId("person-birth-date-wheel"), "valueChange", { type: "set" }, new Date(2019, 4, 3));
+    await settleDb();
+    fireEvent.press(getByTestId("person-birth-date-save"));
+    await settleDb();
+
+    await waitFor(() => expect(messages()).toContain("Birth date saved"));
+    expect(sent).toEqual([{ url: "https://test.local/api/persons/7/", method: "PATCH", body: { birth_date: "2019-05-03" } }]);
+    await waitFor(() => expect(getByTestId("person-birth-date-text")).toHaveTextContent(/^Born May 3, 2019 · /));
+  });
+
+  it("removes the birth date from the person menu", async () => {
+    await seedPeople(t.db);
+    const sent: Sent[] = [];
+    const { getByTestId } = await renderWithDb(<PersonScreen id={7} />, t.db, server(sent, "2019-05-03"));
+    await waitFor(() => expect(getByTestId("person-birth-date-text")).toHaveTextContent(/^Born May 3, 2019/));
+
+    fireEvent.press(getByTestId("person-menu-button"));
+    await settleDb();
+    fireEvent.press(getByTestId("person-action-birth-date-remove"));
+    await settleDb();
+
+    await waitFor(() => expect(messages()).toContain("Birth date removed"));
+    expect(sent).toEqual([{ url: "https://test.local/api/persons/7/", method: "PATCH", body: { birth_date: null } }]);
+    await waitFor(() => expect(getByTestId("person-birth-date-text")).toHaveTextContent("Add birth date"));
+  });
+
+  it("opens the person's faces from the menu", async () => {
+    await seedPeople(t.db);
+    const { getByTestId } = await renderWithDb(<PersonScreen id={7} />, t.db, server());
+    fireEvent.press(getByTestId("person-menu-button"));
+    await settleDb();
+    fireEvent.press(getByTestId("person-action-review-faces"));
+    expect(mockRouter().push).toHaveBeenCalledWith("/profile/faces?tab=labeled&person=7");
   });
 });

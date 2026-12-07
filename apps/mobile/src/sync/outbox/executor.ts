@@ -5,10 +5,12 @@
  * is never pulled into the Node test project — the pure `drainOutbox` core in
  * ./replay is what the unit tests exercise.
  */
+import { t } from "i18next";
 import { endpoints, serverAnswers } from "@librephotos/api-client";
 import type { AppDatabase } from "@librephotos/local-db";
 import { apiClient } from "@/lib/apiClient";
 import { runClient } from "@/lib/requests";
+import { refusalMessage } from "@/lib/refusalMessage";
 import { useToastStore } from "@/stores/toasts";
 import { drainOutbox, type DrainOptions, type OutboxExecutor, type OutboxReplayResult } from "./replay";
 
@@ -69,6 +71,6 @@ export async function replayOutbox(
 ): Promise<OutboxReplayResult> {
   return drainOutbox(db, createApiOutboxExecutor(runClient(apiClient, opts.signal)), {
     ...opts,
-    onToast: (t) => useToastStore.getState().push({ level: t.level, message: t.message }),
+    onToast: (toast) => useToastStore.getState().push({ level: toast.level, message: refusalMessage(toast, t) }),
   });
 }
