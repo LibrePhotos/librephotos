@@ -72,11 +72,13 @@ beforeEach(() => {
   FakeImage.instances = [];
   vi.stubGlobal("Image", FakeImage);
   container = document.createElement("div");
+  document.body.appendChild(container);
   root = createRoot(container);
 });
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  document.body.innerHTML = "";
   vi.unstubAllGlobals();
 });
 
@@ -127,6 +129,13 @@ async function imgLoaded(width: number, height: number) {
 
 function chipText(): string | null {
   return container.querySelector('[role="status"]')?.textContent ?? null;
+}
+
+async function whyText(): Promise<string> {
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="lightbox.original.why"]')?.click()
+  );
+  return document.body.textContent ?? "";
 }
 
 describe("MediaDisplay loads the original when zoomed", () => {
@@ -196,8 +205,9 @@ describe("MediaDisplay loads the original when zoomed", () => {
 
     expect(FakeImage.instances).toHaveLength(0);
     expect(photo().getAttribute("src")).toBe(THUMBNAIL);
-    expect(chipText()).toContain("lightbox.original.reason.raw");
-    expect(container.querySelector("a")?.getAttribute("href")).toBe(ORIGINAL);
+    expect(chipText()).toBe("lightbox.original.preview");
+    expect(await whyText()).toContain("lightbox.original.reason.raw");
+    expect(document.querySelector("a[download]")?.getAttribute("href")).toBe(ORIGINAL);
   });
 
   it("versions every picture of an edit by its rendition too, and calls the full size Edited", async () => {
@@ -209,9 +219,9 @@ describe("MediaDisplay loads the original when zoomed", () => {
     // The thumbnails are made again when the rendition turns ready (a tight crop): a new URL then.
     expect(photo().getAttribute("src")).toBe(`${THUMBNAIL}?v=e3-pending`);
     await render({ scale: 2, photoDetails: pending });
-    expect(chipText()).toContain("lightbox.original.reason.rendering");
+    expect(await whyText()).toContain("lightbox.original.reason.rendering");
     // No link to the original that would say "Original" on an edited photo.
-    expect(container.querySelector("a")).toBeNull();
+    expect(document.querySelector("a[download]")).toBeNull();
 
     const ready: MediaDisplayDetails = {
       ...pending,
@@ -251,7 +261,7 @@ describe("MediaDisplay loads the original when zoomed", () => {
 
     expect(FakeImage.instances).toHaveLength(0);
     expect(photo().getAttribute("src")).toBe(`${THUMBNAIL}?v=42`);
-    expect(chipText()).toContain("lightbox.original.reason.rotated");
+    expect(await whyText()).toContain("lightbox.original.reason.rotated");
   });
 
   it("loads the original of a photo turned here and back again, once the details are in", async () => {

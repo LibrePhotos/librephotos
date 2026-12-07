@@ -1,24 +1,64 @@
-/* The resolution chip sits on the photo, so it is the same in both colour schemes, like the
-   video's seek overlay: white text on a dark scrim, which reads on any picture. */
-.chip {
+.bar {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
+  left: 50%;
+  bottom: 16px;
   z-index: 1;
+  display: flex;
+  align-items: center;
   max-width: calc(100% - 24px);
-  padding: 4px 10px;
+  height: 40px;
+  padding: 0 12px 0 4px;
+  overflow: hidden;
+  border: 1px solid var(--app-scrim-white-12);
   border-radius: var(--mantine-radius-xl);
-  background-color: var(--app-scrim-black-65);
+  background-color: var(--app-scrim-black-60);
   color: var(--mantine-color-white);
-  backdrop-filter: blur(4px);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
-.dot {
+.zoom {
   flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background-color: var(--mantine-color-green-5);
+}
+
+.percent {
+  min-width: 40px;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.divider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 8px 0 6px;
+  background-color: var(--app-scrim-white-20);
+}
+
+.bar:not(:has(.zoom)) {
+  padding-left: 12px;
+}
+
+.status {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.shrink {
+  min-width: 0;
+}
+
+.muted {
+  color: var(--app-scrim-white-80);
+}
+
+.check {
+  flex: none;
+  color: var(--mantine-color-green-4);
 }
 
 .warning {
@@ -28,9 +68,7 @@
 
 .action {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
+  margin-left: 4px;
   font-size: var(--mantine-font-size-xs);
   font-weight: 600;
   color: var(--mantine-primary-color-3);
@@ -39,4 +77,43 @@
 .action:hover,
 .action:focus-visible {
   text-decoration: underline;
+}
+
+.download {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.track {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  overflow: hidden;
+}
+
+.sweep {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--mantine-primary-color-3), transparent);
+  animation: sweep 1.2s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sweep {
+    width: 100%;
+    animation: none;
+    opacity: 0.6;
+  }
 }

@@ -6,6 +6,7 @@ import classes from "./LightboxStage.module.css";
 import { SlideTransition } from "./SlideTransition";
 import { useLightboxGestures } from "./useLightboxGestures";
 import type { LightboxZoom } from "./useLightboxZoom";
+import { ZoomStepContext } from "./zoomStep";
 
 type Props = Readonly<{
   mainSrc: string;
@@ -27,7 +28,7 @@ export function LightboxStage(props: Props) {
   const media = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const mainSlide = useRef<HTMLDivElement>(null);
-  const { swipedTo } = useLightboxGestures({
+  const { swipedTo, stepZoom } = useLightboxGestures({
     mainSrc: props.mainSrc,
     media,
     track,
@@ -51,7 +52,7 @@ export function LightboxStage(props: Props) {
           </div>
           <div ref={mainSlide} className={classes.slide}>
             <SlideTransition slideKey={props.mainSrc} fade={swipedTo !== props.mainSrc}>
-              {props.main}
+              <ZoomStepContext value={stepZoom}>{props.main}</ZoomStepContext>
             </SlideTransition>
           </div>
           <div className={classes.slide} aria-hidden inert>

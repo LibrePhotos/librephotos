@@ -1251,6 +1251,7 @@
       "retry": "Try again",
       "preview": "Preview",
       "download": "Download the original",
+      "why": "Why?",
       "edited": {
         "loading": "Loading the edited photo",
         "shown": "Edited",
@@ -1273,6 +1274,7 @@
       "exitfullscreen": "Exit fullscreen",
       "zoomin": "Zoom in",
       "zoomout": "Zoom out",
+      "zoompercent": "{{percent}}%",
       "close": "Close (Escape)",
       "slideshow": "Slideshow",
       "stopslideshow": "Stop slideshow",
