@@ -149,6 +149,28 @@ a thumbnail that is being saved at that moment. A thumbnail the app was killed
 in the middle of saving or removing is cleaned up the next time it syncs, so no
 grid tile stays blank, and an app update keeps the cache.
 
+## In the photo viewer {#viewer-extras}
+
+<Since version="1.8.0" /> While you edit a caption, **Suggest a caption** asks
+the server to describe the photo; the suggestion then shows under the text field
+and a tap puts it in. The button is there only on your own photos and when image
+captioning is on for your server, and it needs a connection. Captions of photos
+other people share with you can't be edited.
+
+<Since version="1.8.0" /> A photo of yours with text in it gets a text button in
+the top bar. It marks each piece of text on the photo, also while you zoom in; tapping
+one copies it. **Show all** lists all the text of the photo, to select a part of
+it or copy all of it.
+
+<Since version="1.8.0" /> A motion photo gets a **Play motion photo** button in
+the top bar that plays its video once. Holding a finger on the photo plays it for as long as
+you hold. The video comes from the server, so it needs a connection.
+
+<Since version="1.8.0" /> For a photo you edited on the web, **More** offers
+**Save edited to device** and **Save original to device** instead of one
+**Save to device**. While the edited picture is still being made, its row says
+so.
+
 ## Search {#search}
 
 <Since version="1.8.0" /> **Filters** under the search field opens a sheet
@@ -208,6 +230,19 @@ selected photos is yours, and only your own photos change. A large selection is
 sent 5,000 photos at a time; if a part fails, a message says how many photos
 were not changed. The phone shows the result after the sync that follows. In the photo info, the line under the date shows whether a
 photo of yours is a photo, a screenshot or a document; tap it to change it.
+
+<Since version="1.8.0" /> **More** in the selection bar also changes the date
+and place of the selected photos, as on the web:
+
+- **Set date and time** gives them all the date and time you pick.
+- **Shift date and time** moves them **Earlier** or **Later** by the days,
+  hours and minutes you enter, for a camera whose clock was wrong. Photos
+  without a date are left as they are, and a message says how many.
+- **Set location** searches for a place by name and gives it to all of them,
+  also to photos that had a location.
+
+Like the actions above, these need a connection and change only your own
+photos.
 
 <Since version="1.8.0" /> The **Trash** view has two buttons at the top:
 **Restore all**, which also works offline (the change is queued like any

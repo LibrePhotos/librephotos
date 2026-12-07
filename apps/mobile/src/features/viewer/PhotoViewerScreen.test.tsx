@@ -151,6 +151,7 @@ describe("PhotoViewerScreen", () => {
   let t: TestDb;
   beforeEach(async () => {
     useSettingsStore.setState({ serverUrl: "https://test.local" });
+    useAuthStore.setState({ userId: 1 });
     globalThis.__mockSearchParams = { id: "hashA" };
     t = createTestDb();
     await seedRemotePhotos(t.db, [

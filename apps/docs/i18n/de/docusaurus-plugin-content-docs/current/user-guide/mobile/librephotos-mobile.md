@@ -145,6 +145,32 @@ Vorschaubild-Dateien vom Handy, nicht nur die Liste der App darüber, und wartet
 ein Vorschaubild, das in diesem Moment gespeichert wird. Ein Vorschaubild, bei dem die App mitten im Speichern oder Entfernen beendet wurde, wird bei der
 nächsten Synchronisierung aufgeräumt, sodass keine Kachel im Raster leer bleibt, und ein Update der App behält den Cache.
 
+## In der Fotoansicht {#viewer-extras}
+
+<Since version="1.8.0" /> Während du eine Bildbeschreibung bearbeitest, bittet
+**Suggest a caption** (Beschreibung vorschlagen) den Server, das Foto zu
+beschreiben; der Vorschlag erscheint dann unter dem Textfeld und wird mit einem
+Tippen übernommen. Die Schaltfläche gibt es nur bei deinen eigenen Fotos und
+wenn Bildbeschreibungen auf deinem Server eingeschaltet sind, und sie braucht
+eine Verbindung. Beschreibungen von Fotos, die andere mit dir teilen, lassen sich
+nicht bearbeiten.
+
+<Since version="1.8.0" /> Ein Foto von dir mit Text darin bekommt oben eine
+Text-Schaltfläche. Sie markiert jeden Text auf dem Foto, auch beim Zoomen; ein
+Tippen darauf kopiert ihn. **Show all** (Alles anzeigen) listet den ganzen Text
+des Fotos auf, um einen Teil davon auszuwählen oder alles zu kopieren.
+
+<Since version="1.8.0" /> Ein Bewegungsfoto bekommt oben die Schaltfläche
+**Play motion photo** (Bewegungsfoto abspielen), die sein Video einmal
+abspielt. Hältst du den Finger auf das Foto, läuft das Video, solange du hältst.
+Das Video kommt vom Server und braucht deshalb eine Verbindung.
+
+<Since version="1.8.0" /> Für ein Foto, das du im Web bearbeitet hast, bietet
+**More** (Mehr) statt **Save to device** (Auf dem Gerät speichern) die Einträge
+**Save edited to device** (bearbeitete Version speichern) und **Save original
+to device** (Original speichern). Solange die bearbeitete Version noch erstellt
+wird, steht das in ihrer Zeile.
+
 ## Suche {#search}
 
 <Since version="1.8.0" /> **Filters** (Filter) unter dem Suchfeld öffnet ein Blatt mit
@@ -212,6 +238,21 @@ ein Teil fehl, sagt eine Meldung, wie viele Fotos nicht geändert wurden. Das
 Handy zeigt das Ergebnis nach der folgenden Synchronisierung. In den Fotoinfos steht
 unter dem Datum, ob ein Foto von dir ein Foto, ein Screenshot oder ein Dokument
 ist; tippe darauf, um es zu ändern.
+
+<Since version="1.8.0" /> **More** in der Auswahlleiste ändert auch Datum und
+Ort der ausgewählten Fotos, wie im Web:
+
+- **Set date and time** (Datum und Uhrzeit festlegen) gibt allen das Datum und
+  die Uhrzeit, die du wählst.
+- **Shift date and time** (Datum und Uhrzeit verschieben) verschiebt sie um die
+  eingegebenen Tage, Stunden und Minuten **Earlier** (früher) oder **Later**
+  (später), etwa für eine Kamera mit falsch gestellter Uhr. Fotos ohne Datum
+  bleiben, wie sie sind, und eine Meldung sagt, wie viele.
+- **Set location** (Ort festlegen) sucht einen Ort nach Namen und gibt ihn
+  allen, auch Fotos, die schon einen Ort hatten.
+
+Wie die Aktionen oben brauchen sie eine Verbindung und ändern nur deine eigenen
+Fotos.
 
 <Since version="1.8.0" /> Die Ansicht **Trash** (Papierkorb) hat oben zwei Knöpfe:
 **Restore all** (Alle wiederherstellen), das auch offline funktioniert (die Änderung wird wie

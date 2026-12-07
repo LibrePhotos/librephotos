@@ -53,6 +53,7 @@ export function CaptionSection({
   photoKey,
   editable,
   onSave,
+  suggest,
   testID = "viewer-caption-section",
 }: {
   detail: Photo | null;
@@ -65,6 +66,7 @@ export function CaptionSection({
   photoKey: string | null;
   editable: boolean;
   onSave: (caption: string) => void;
+  suggest?: { onPress: () => void; pending: boolean; isOnline: boolean };
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -126,6 +128,14 @@ export function CaptionSection({
               label={suggestion}
               onPress={() => setDraft(suggestion)}
               leading={<Icon name="sparkle" size={14} color={theme.brand} />}
+            />
+          ) : null}
+          {suggest ? (
+            <OnlineOnlyButton
+              testID="viewer-caption-generate"
+              label={suggest.pending ? t("viewer.captionSuggesting") : t("viewer.captionSuggest")}
+              onPress={suggest.pending ? undefined : suggest.onPress}
+              isOnline={suggest.isOnline}
             />
           ) : null}
           <View style={{ flexDirection: "row", gap: 16 }}>
