@@ -6,6 +6,7 @@ on:
     paths:
       - 'apps/mobile/**'
       - 'packages/**'
+      - 'apps/frontend/src/components/whatsnew/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/mobile.yml'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'apps/mobile/**'
       - 'packages/**'
+      - 'apps/frontend/src/components/whatsnew/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/mobile.yml'

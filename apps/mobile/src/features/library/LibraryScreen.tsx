@@ -28,38 +28,48 @@ export function LibraryScreen() {
   const worker = useWorkerAvailabilityQuery({ enabled: isOnline });
   const refresh = useRefreshJobs();
 
+  const workerKnown = isOnline && worker.data !== undefined;
   const workerUp = worker.data?.status === true;
-  const busy = worker.data?.queue_can_accept_job === false;
+  const busy = workerKnown && worker.data?.queue_can_accept_job === false;
   let blockedReason: string | null = null;
   if (!isOnline) blockedReason = t("libraryScreen.offline");
   else if (busy) blockedReason = t("libraryScreen.busy");
 
-  const hasScanDirectory = Boolean(user.data?.scan_directory);
-  let scanBlocked = blockedReason;
-  if (scanBlocked === null && user.data && !hasScanDirectory) {
-    scanBlocked = isAdmin ? t("libraryScreen.noScanDirectoryAdmin") : t("libraryScreen.noScanDirectory");
+  let scanNote: string | null = null;
+  if (user.data && !user.data.scan_directory) {
+    scanNote = isAdmin ? t("libraryScreen.noScanDirectoryAdmin") : t("libraryScreen.noScanDirectory");
+  }
+
+  let workerColor = theme.muted;
+  let workerText = t("libraryScreen.workerUnknown");
+  if (workerKnown && !workerUp) {
+    workerColor = "#dc2626";
+    workerText = t("libraryScreen.workerDown");
+  } else if (workerKnown && busy) {
+    workerColor = "#eab308";
+    workerText = t("libraryScreen.workerBusy");
+  } else if (workerKnown) {
+    workerColor = "#16a34a";
+    workerText = t("libraryScreen.workerUp");
   }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
       <ScreenHeader title={t("libraryScreen.title")} fallback="/profile" testID="library" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 12 }}>
-        {!isOnline ? (
-          <Text testID="library-offline" style={{ color: theme.muted, fontSize: 13 }}>
-            {t("libraryScreen.offline")}
-          </Text>
-        ) : null}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <View
-            testID="worker-indicator"
-            style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: workerUp ? (busy ? "#eab308" : "#16a34a") : "#dc2626" }}
-          />
+          <View testID="worker-indicator" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: workerColor }} />
           <Text testID="worker-status" style={{ color: theme.text }}>
-            {workerUp ? (busy ? t("libraryScreen.workerBusy") : t("libraryScreen.workerUp")) : t("libraryScreen.workerDown")}
+            {workerText}
           </Text>
         </View>
+        {blockedReason ? (
+          <Text testID="library-blocked" style={{ color: theme.muted, fontSize: 13 }}>
+            {blockedReason}
+          </Text>
+        ) : null}
         <CountsCard enabled={isOnline} blockedReason={blockedReason} onStarted={refresh} />
-        <ScanCard jobs={mineJobs.data?.results ?? []} blockedReason={scanBlocked} onStarted={refresh} />
+        <ScanCard jobs={mineJobs.data?.results ?? []} disabled={blockedReason !== null || scanNote !== null} note={scanNote} onStarted={refresh} />
         <ProcessingCard enabled={isOnline} blockedReason={blockedReason} onStarted={refresh} />
         <LibraryActionsCard blockedReason={blockedReason} onStarted={refresh} />
         <JobsCard

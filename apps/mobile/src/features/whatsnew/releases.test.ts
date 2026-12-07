@@ -1,6 +1,6 @@
 import { User } from "@librephotos/api-client";
 import SELF_USER from "../../../../../packages/api-client/src/__tests__/fixtures/user.json";
-import { promptMayShow, releasesForMenu, selectUnseen, WHATS_NEW_RELEASES, type WhatsNewRelease } from "./releases";
+import { parseReleases, promptMayShow, releasesForMenu, selectUnseen, WHATS_NEW_RELEASES, type WhatsNewRelease } from "./releases";
 
 function release(version: string, date: string, audience: "all" | "admin" = "all"): WhatsNewRelease {
   return {
@@ -70,4 +70,10 @@ describe("promptMayShow", () => {
 
 it("bundles the web app's release list", () => {
   expect(WHATS_NEW_RELEASES.length).toBeGreaterThan(0);
+});
+
+it("falls back to no releases when the release list changes shape", () => {
+  expect(parseReleases({ releases: [{ release: "2026w50" }] })).toEqual([]);
+  expect(parseReleases(null)).toEqual([]);
+  expect(parseReleases({ releases: [release("2026w50", "2026-12-10")] })).toHaveLength(1);
 });

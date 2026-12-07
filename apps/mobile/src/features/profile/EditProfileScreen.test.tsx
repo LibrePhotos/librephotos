@@ -88,6 +88,6 @@ describe("EditProfileScreen", () => {
     expect(queryByTestId("avatar-face-12")).toBeNull();
     fireEvent.press(getByTestId("avatar-face-11"));
     fireEvent.press(getByTestId("avatar-upload"));
-    await waitFor(() => expect(uploadFaceAsAvatar).toHaveBeenCalledWith("https://test.local/media/faces/11.jpg", 1));
+    await waitFor(() => expect(uploadFaceAsAvatar).toHaveBeenCalledWith(expect.anything(), "https://test.local/media/faces/11.jpg", 1));
   });
 });

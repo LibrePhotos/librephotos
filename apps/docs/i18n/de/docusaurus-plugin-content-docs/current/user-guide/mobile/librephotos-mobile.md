@@ -450,7 +450,8 @@ ob die Leute, mit denen du teilst, die Namen der Personen auf deinen Fotos sehen
 und ob nach einem Update die Neuerungen der neuen Version erscheinen. Jede davon
 wird auf dem Server gespeichert, sobald du sie wählst. Die Liste **Language**
 (Sprache) zeigt nur die Sprachen, für die die App eine Übersetzung hat, also
-vorerst Englisch.
+vorerst Englisch. Hast du in einer früheren Version eine andere Sprache gewählt,
+wechselt die App zurück zu Englisch.
 
 <Since version="1.8.0" /> **Library** (Bibliothek) auf dem Konto-Bildschirm gibt es
 für alle, nicht nur für Admins. Dort siehst du:
@@ -470,8 +471,8 @@ für alle, nicht nur für Admins. Dort siehst du:
   Scan, auf dem der nächste Scan aufbaut. Admins können auf die Aufträge aller
   umschalten.
 
-Solange ein Auftrag läuft, sind die Knöpfe, die einen weiteren starten, aus und
-sagen warum. Ohne Fotoordner wartet das Einlesen darauf, dass ein Admin einen
+Solange ein Auftrag läuft oder das Handy offline ist, sind die Knöpfe, die einen
+Auftrag starten, aus, und oben auf dem Bildschirm steht, warum. Ohne Fotoordner wartet das Einlesen darauf, dass ein Admin einen
 festlegt.
 
 <Since version="1.8.0" /> Nachdem der Server aktualisiert wurde, zeigt die App einmal,

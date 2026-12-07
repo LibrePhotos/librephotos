@@ -120,8 +120,20 @@ describe("LibraryScreen", () => {
     const { api } = client({ busy: true });
     const { getByTestId } = renderWithProviders(<LibraryScreen />, api);
     await waitFor(() => expect(getByTestId("worker-status")).toHaveTextContent("Working on a job"));
+    expect(getByTestId("library-blocked")).toHaveTextContent("A job is running. Wait until it has finished.");
     expect(getByTestId("library-action-events")).toBeDisabled();
     expect(getByTestId("library-scan-button")).toBeDisabled();
+  });
+
+  it("shows the worker as unknown and says why everything is off while offline", async () => {
+    globalThis.__mockNetworkConnected = false;
+    const { api, sent } = client();
+    const { getByTestId } = renderWithProviders(<LibraryScreen />, api);
+    await waitFor(() => expect(getByTestId("library-blocked")).toHaveTextContent("Connect to see and run the jobs of your library."));
+    expect(getByTestId("worker-status")).toHaveTextContent("Worker status unknown");
+    expect(getByTestId("library-scan-button")).toBeDisabled();
+    expect(getByTestId("library-action-events")).toBeDisabled();
+    expect(sent.some((r) => r.url.includes("/rqavailable/") || r.url.includes("/jobs/"))).toBe(false);
   });
 
   it("runs a processing stage and a library action", async () => {

@@ -25,7 +25,12 @@ export type WhatsNewRelease = z.infer<typeof Release>;
 
 export const WhatsNewData = z.object({ releases: Release.array() });
 
-export const WHATS_NEW_RELEASES: readonly WhatsNewRelease[] = WhatsNewData.parse(data).releases;
+export function parseReleases(raw: unknown): readonly WhatsNewRelease[] {
+  const parsed = WhatsNewData.safeParse(raw);
+  return parsed.success ? parsed.data.releases : [];
+}
+
+export const WHATS_NEW_RELEASES: readonly WhatsNewRelease[] = parseReleases(data);
 
 export const MAX_SHOWN_RELEASES = 3;
 

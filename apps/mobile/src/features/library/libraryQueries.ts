@@ -7,7 +7,6 @@ import {
   statsKeys,
   useApiClient,
   type Job,
-  type JobTriggerResponse,
   type ProcessingStatus,
 } from "@librephotos/api-client";
 
@@ -57,5 +56,3 @@ export function useRefreshJobs(): () => void {
     void queryClient.invalidateQueries({ queryKey: statsKeys.all });
   };
 }
-
-export type StartedJob = Pick<JobTriggerResponse, "job_id" | "already_running">;

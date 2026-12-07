@@ -19,11 +19,13 @@ const OUTCOME_KEY: Record<JobOutcome, string> = {
 
 export function ScanCard({
   jobs,
-  blockedReason,
+  disabled,
+  note,
   onStarted,
 }: {
   jobs: readonly Job[];
-  blockedReason: string | null;
+  disabled: boolean;
+  note: string | null;
   onStarted: () => void;
 }) {
   const { t } = useTranslation();
@@ -51,14 +53,12 @@ export function ScanCard({
     }
   };
 
-  const disabled = blockedReason !== null;
-
   return (
     <LibraryCard title={t("libraryScreen.scanTitle")} testID="library-scan">
       <Text style={{ color: theme.muted, fontSize: 13 }}>{t("libraryScreen.scanDescription")}</Text>
-      {blockedReason ? (
+      {note ? (
         <Text testID="library-scan-blocked" style={{ color: "#d97706", fontSize: 12 }}>
-          {blockedReason}
+          {note}
         </Text>
       ) : null}
       <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>

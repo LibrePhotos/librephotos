@@ -436,7 +436,8 @@ searched for a search shows, whether the people you share with see the names of
 the people in your photos, and whether the highlights of a new version show after
 an update. Each one is saved on the server as soon as you pick it. The
 **Language** list shows only the languages the app has a translation for, which
-is English for now.
+is English for now. If you picked another language in an earlier version, the
+app switches back to English.
 
 <Since version="1.8.0" /> **Library** on the Account screen is there for every
 user, not only for admins. It shows:
@@ -452,8 +453,9 @@ user, not only for admins. It shows:
 - your jobs, with **Cancel job** for a job that runs and **Remove entry** for any
   job but the scan the next scan builds on. Admins can switch to everyone's jobs.
 
-While a job runs, the buttons that start another one are off and say why. Without
-a photo folder, scanning waits for an admin to set one.
+While a job runs or the phone is offline, the buttons that start a job are off,
+and the top of the screen says why. Without a photo folder, scanning waits for
+an admin to set one.
 
 <Since version="1.8.0" /> After the server was updated, the app shows once what
 is new in the versions since you last looked, like the web app does. **What's new**

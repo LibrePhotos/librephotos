@@ -1,9 +1,10 @@
 import { File, Paths, UploadType } from "expo-file-system";
-import { mediaHeaders } from "@librephotos/api-client";
+import { endpoints, mediaHeaders, type ApiClient } from "@librephotos/api-client";
 import { serverAddress } from "@/lib/apiClient";
 import { tokenStorage } from "@/lib/tokenStorage";
 
-export async function uploadFaceAsAvatar(faceUrl: string, userId: number): Promise<void> {
+export async function uploadFaceAsAvatar(client: ApiClient, faceUrl: string, userId: number): Promise<void> {
+  await endpoints.fetchUserSelfDetails(client, userId);
   const headers = mediaHeaders(await tokenStorage.getAccessToken());
   const file = await File.downloadFileAsync(faceUrl, Paths.cache, { headers, idempotent: true });
   try {

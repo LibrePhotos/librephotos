@@ -908,6 +908,7 @@ export const en = {
     workerUp: "Ready for jobs",
     workerBusy: "Working on a job",
     workerDown: "The worker is not running",
+    workerUnknown: "Worker status unknown",
     noScanDirectory: "You have no photo folder yet. Ask an admin to set one.",
     noScanDirectoryAdmin: "You have no photo folder yet. Set one in the web app's Admin area.",
     started: "Started",

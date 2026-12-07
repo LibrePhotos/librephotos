@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
-import { ApiError, mediaHeaders, useUserSelfDetailsQuery, type User } from "@librephotos/api-client";
+import { ApiError, mediaHeaders, useApiClient, useUserSelfDetailsQuery, type User } from "@librephotos/api-client";
 import { avatarSource } from "@/features/account/AccountButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { TextPromptModal } from "@/components/TextPromptModal";
@@ -35,6 +35,7 @@ export function EditProfileScreen() {
   const isOnline = useOnlineStatus();
   const pushToast = useToastStore((s) => s.push);
   const save = useSaveUser();
+  const client = useApiClient();
   const token = useAccessToken();
   const headers = useMemo(() => mediaHeaders(token), [token]);
 
@@ -90,7 +91,7 @@ export function EditProfileScreen() {
     if (!picked || userId == null) return;
     setUploading(true);
     try {
-      await uploadFaceAsAvatar(picked.url, userId);
+      await uploadFaceAsAvatar(client, picked.url, userId);
       await user.refetch();
       setPicked(null);
       pushToast({ level: "info", message: t("profileEdit.avatarSaved") });

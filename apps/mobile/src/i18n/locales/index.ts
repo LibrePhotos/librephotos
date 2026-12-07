@@ -54,3 +54,7 @@ const RTL_CODES = new Set(AVAILABLE_LOCALES.filter((l) => l.rtl).map((l) => l.co
 export function isRTL(code: string): boolean {
   return RTL_CODES.has(code);
 }
+
+export function pickableLocale(code: string): string {
+  return PICKABLE_LOCALES.some((l) => l.code === code) ? code : "en";
+}
