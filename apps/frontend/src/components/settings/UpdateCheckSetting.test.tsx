@@ -75,7 +75,7 @@ describe("UpdateCheckSetting", () => {
     expect(toggle(container).checked).toBe(true);
     expect(container.textContent).toContain("Check for new releases");
     expect(container.textContent).toContain(
-      "It asks github.com, or stats.librephotos.app when Count this server is on."
+      "It asks stats.librephotos.app while Count this server is on, github.com otherwise."
     );
     expect(container.textContent).toContain("No photos, user data or settings are sent.");
     expect(container.textContent).toContain("Up to date: 1.5.0 is the newest release. Checked 2 hours ago.");

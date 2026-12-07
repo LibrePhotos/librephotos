@@ -33328,15 +33328,11 @@
           },
           "update_check_count": {
             "type": "boolean",
-            "description": "Whether an admin agreed that the update check counts this server at stats.librephotos.app. Staff only."
-          },
-          "update_check_count_asked": {
-            "type": "boolean",
-            "description": "Whether an admin answered if this server is counted, or closed the question. Staff only."
+            "description": "Whether the update check counts this server at stats.librephotos.app. Staff only."
           },
           "update_check_count_locked": {
             "type": "boolean",
-            "description": "UPDATE_CHECK=false or UPDATE_CHECK_COUNT=false in the environment: the server is never counted and nobody is asked. Staff only."
+            "description": "UPDATE_CHECK=false or UPDATE_CHECK_COUNT=false in the environment: the server is never counted. Staff only."
           },
           "model_download": {
             "allOf": [
@@ -33539,11 +33535,7 @@
           },
           "update_check_count": {
             "type": "boolean",
-            "description": "Let the update check ask stats.librephotos.app with a random id, this server's version and install type, so the project can count active servers. Setting it answers update_check_count_asked too."
-          },
-          "update_check_count_asked": {
-            "type": "boolean",
-            "description": "true: an admin answered whether this server is counted, or closed the question; it is not asked again. false changes nothing."
+            "description": "Let the update check ask stats.librephotos.app with a random id, this server's version and install type, so the project can count active servers; off asks github.com without them."
           },
           "whats_new_enabled": {
             "type": "boolean",

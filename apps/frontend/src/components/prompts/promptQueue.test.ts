@@ -13,12 +13,6 @@ describe("nextDialog", () => {
     expect(nextDialog(null, waiting("rewind", "errorReporting"), true)).toBe("errorReporting");
   });
 
-  it("asks whether the server is counted after the error reporting question and before Rewind", () => {
-    expect(nextDialog(null, waiting("rewind", "serverCount", "errorReporting"), true)).toBe("errorReporting");
-    expect(nextDialog(null, waiting("rewind", "serverCount"), true)).toBe("serverCount");
-    expect(nextDialog(null, waiting("serverCount"), false)).toBeNull();
-  });
-
   it("asks whether LibrePhotos opens by itself before the other questions, and alone", async () => {
     expect(nextDialog(null, waiting("rewind", "errorReporting", "thankYou", "startWithComputer"), true)).toBe(
       "startWithComputer"

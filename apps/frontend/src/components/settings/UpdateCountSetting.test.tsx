@@ -33,25 +33,25 @@ beforeAll(async () => {
 beforeEach(() => {
   document.body.innerHTML = "";
   vi.clearAllMocks();
-  stubs.settings = { update_check: true, update_check_count: false, update_check_count_locked: false };
+  stubs.settings = { update_check: true, update_check_count: true, update_check_count_locked: false };
 });
 
 describe("UpdateCountSetting", () => {
-  it("is off until an admin says yes, and says what it sends", async () => {
+  it("is on, and says what it sends", async () => {
     const container = await render();
-    expect(toggle(container).checked).toBe(false);
+    expect(toggle(container).checked).toBe(true);
     expect(container.textContent).toContain(i18n.t("sitesettings.updatecount"));
     expect(container.textContent).toContain("random ID for this server");
   });
 
-  it("turns counting on and off with one click", async () => {
+  it("turns counting off and on with one click", async () => {
     const container = await render();
     await click(toggle(container));
-    expect(stubs.save).toHaveBeenLastCalledWith({ update_check_count: true });
-    stubs.settings = { update_check: true, update_check_count: true, update_check_count_locked: false };
-    const on = await render();
-    await click(toggle(on));
     expect(stubs.save).toHaveBeenLastCalledWith({ update_check_count: false });
+    stubs.settings = { update_check: true, update_check_count: false, update_check_count_locked: false };
+    const off = await render();
+    await click(toggle(off));
+    expect(stubs.save).toHaveBeenLastCalledWith({ update_check_count: true });
   });
 
   it.each([

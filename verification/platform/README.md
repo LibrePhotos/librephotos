@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them.
 
 ## BackupPrune
 
@@ -189,24 +189,22 @@ The row starts missing, empty or holding something that is not an id. `Checkers`
 | UpdateCheckId | code | ok | |
 | UpdateCheckIdBroken | the obvious plain write | SentIsStored | |
 
-## UpdateCheckConsent
+## UpdateCheckOptOut
 
-Promise (`apps/backend/api/updates/check.py` `update_check_counts`, `api/views/site_settings.py` `post`; docs `installation/environment-variables.md`): a check counts the server at stats.librephotos.app only after an admin said yes (`CountedOnlyAfterYes`); a question closed or answered no counts nothing (`ClosedIsNo`); a check that read the switch off sends no id (`OffSendsNoId`).
+Promise (`apps/backend/api/updates/check.py` `update_check_counts`, `fetch_counted`; docs `installation/environment-variables.md`): a check that starts while **Count this server** is off sends no id to stats.librephotos.app (`OffSendsNoId`), and one that starts while it is on counts the server (`OnCounts`).
 
 | Action | Code |
 |---|---|
-| `Load` | the web app reads `/api/sitesettings`; `ServerCountPrompt` shows while `update_check_count_asked` is false |
-| `Answer`, `Close` | **Yes, count it** and **No, thanks** post `update_check_count`; closing the dialog posts `update_check_count_asked` |
-| `Count`, `Asked` | the view writes `UPDATE_CHECK_COUNT`, then `UPDATE_CHECK_COUNT_ASKED = True`; `Crash` stops between the two |
-| `Flip` | the **Count this server** switch posts the other value |
-| `Read`, `Send` | `fetch_counted`: `update_check_counts()`, then stats.librephotos.app with the id or github.com without it |
+| `Flip` | the **Count this server** switch posts `update_check_count`; the site settings view writes `UPDATE_CHECK_COUNT` |
+| `Read` | `update_check_counts()` reads `config.UPDATE_CHECK_COUNT`, constance's database row, on every check |
+| `Send` | stats.librephotos.app with the id, or github.com without it |
 
-Two admins can both see the question; the last answer stays. `DefaultYes` is the constance default of `UPDATE_CHECK_COUNT`.
+The switch starts on (the constance default). `Cached` is the mutation: a copy of the switch each worker keeps from its start.
 
 | Config | Kind | Expected | Finding |
 |---|---|---|---|
-| UpdateCheckConsent | code | ok | |
-| UpdateCheckConsentBroken | counted by default, as in the first draft | CountedOnlyAfterYes | |
+| UpdateCheckOptOut | code | ok | |
+| UpdateCheckOptOutBroken | a per-worker copy of the switch | OffSendsNoId | |
 
 ## SwitchCache
 

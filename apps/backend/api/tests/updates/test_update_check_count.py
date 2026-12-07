@@ -41,8 +41,8 @@ def answering_after_stats_fails(
     UPDATE_CHECK_COUNT_ALLOWED=True,
 )
 class CountedCheckTest(TestCase):
-    def setUp(self):
-        site_config.UPDATE_CHECK_COUNT = True
+    def test_a_new_server_is_counted(self):
+        self.assertTrue(site_config.UPDATE_CHECK_COUNT)
 
     def test_asks_stats_with_the_id_version_and_install_type(self):
         session = session_answering()
@@ -135,17 +135,12 @@ class UncountedCheckTest(TestCase):
         self.assertEqual(site_config.UPDATE_CHECK_ID, "")
         self.assertEqual(status["latest"], "1.5.0")
 
-    def test_a_server_nobody_answered_for_is_not_counted(self):
-        self.assertFalse(site_config.UPDATE_CHECK_COUNT)
-        self.assert_asks_github_only()
-
-    def test_an_admin_who_said_no_is_not_counted(self):
+    def test_the_switch_off_sends_no_id(self):
         site_config.UPDATE_CHECK_COUNT = False
-        site_config.UPDATE_CHECK_COUNT_ASKED = True
         self.assert_asks_github_only()
 
     @override_settings(UPDATE_CHECK_COUNT_ALLOWED=False)
-    def test_update_check_count_false_wins_over_a_yes(self):
+    def test_update_check_count_false_wins_over_the_switch(self):
         site_config.UPDATE_CHECK_COUNT = True
         self.assert_asks_github_only()
 

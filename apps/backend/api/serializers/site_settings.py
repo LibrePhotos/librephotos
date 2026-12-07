@@ -28,8 +28,6 @@ from api.runtime.features import (
 )
 from api.updates.check import update_check_count_locked, update_check_locked
 
-ASKED_FIELDS = ("error_reporting_asked", "update_check_count_asked")
-
 
 def feature_field(feature: Feature) -> str:
     """The request field of a feature's site switch: its constance key, lower case."""
@@ -154,12 +152,7 @@ class SiteSettingsRequest(serializers.Serializer[None]):
         required=False,
         help_text="Let the update check ask stats.librephotos.app with a random id,"
         " this server's version and install type, so the project can count"
-        " active servers. Setting it answers update_check_count_asked too.",
-    )
-    update_check_count_asked = JsonBooleanField(
-        required=False,
-        help_text="true: an admin answered whether this server is counted, or"
-        " closed the question; it is not asked again. false changes nothing.",
+        " active servers; off asks github.com without them.",
     )
 
     # The What's new card after an update (#2305).
@@ -270,9 +263,13 @@ class SiteSettingsRequest(serializers.Serializer[None]):
         return stored_days(value)
 
     def validate(self, attrs: Mapping[str, object]) -> Mapping[str, object]:
-        unasked = {key for key in ASKED_FIELDS if attrs.get(key) is False}
-        if unasked:
-            attrs = {key: value for key, value in attrs.items() if key not in unasked}
+        if attrs.get("error_reporting_asked") is False:
+            # A client posting back what GET answered must not ask again.
+            attrs = {
+                key: value
+                for key, value in attrs.items()
+                if key != "error_reporting_asked"
+            }
             if not attrs:
                 return attrs
         if not attrs:
@@ -469,18 +466,13 @@ class SiteSettingsSerializer(serializers.Serializer[None]):
     )
     update_check_count = serializers.BooleanField(
         required=False,
-        help_text="Whether an admin agreed that the update check counts this"
-        " server at stats.librephotos.app. Staff only.",
-    )
-    update_check_count_asked = serializers.BooleanField(
-        required=False,
-        help_text="Whether an admin answered if this server is counted, or closed"
-        " the question. Staff only.",
+        help_text="Whether the update check counts this server at"
+        " stats.librephotos.app. Staff only.",
     )
     update_check_count_locked = serializers.BooleanField(
         required=False,
         help_text="UPDATE_CHECK=false or UPDATE_CHECK_COUNT=false in the"
-        " environment: the server is never counted and nobody is asked. Staff only.",
+        " environment: the server is never counted. Staff only.",
     )
     model_download = SiteModelDownloadSerializer(required=False, allow_null=True)
     error_reporting = serializers.CharField(

@@ -54,10 +54,10 @@ const USE_CASE: UseCase = {
             Modell-Downloads von Hugging Face, oder keine, wenn du die Modelle von Hand hineinkopierst.
           </li>
           <li>
-            Eine tägliche Prüfung auf github.com, ob es eine neue Version gibt. Sie sendet nichts über deinen Server.
-            Schalte sie in den Seiteneinstellungen aus oder mit <code>UPDATE_CHECK=false</code>. Nur wenn ein Admin
-            zustimmt, fragt sie stattdessen bei stats.librephotos.app nach, mit einer zufälligen Server-Kennung, damit das
-            Projekt Server zählen kann.
+            Eine tägliche Prüfung auf stats.librephotos.app, ob es eine neue Version gibt. Sie sendet eine zufällige
+            Server-Kennung, die Version und die Installationsart, damit das Projekt Server zählen kann. Mit{" "}
+            <strong>Diesen Server zählen</strong> in den Seiteneinstellungen fragt sie stattdessen ohne diese Werte bei
+            github.com nach. Die ganze Prüfung schaltest du dort aus oder mit <code>UPDATE_CHECK=false</code>.
           </li>
           <li>
             Kartenkacheln, standardmäßig vom Kachelserver von PhotoPrism. Wähle OpenStreetMap oder <strong>Keine</strong>,
@@ -277,11 +277,12 @@ const USE_CASE: UseCase = {
       q: "Sendet LibrePhotos Telemetrie?",
       a: (
         <p>
-          Nur wenn ein Admin zustimmt: LibrePhotos fragt einmal, ob die tägliche Versionsprüfung eine zufällige
-          Server-Kennung, die Version und die Installationsart an stats.librephotos.app senden darf, das Server zählt.
-          Bis ein Admin Ja sagt, wird nichts gesendet, und der Schalter <strong>Diesen Server zählen</strong> nimmt es
-          jederzeit zurück; siehe{" "}
-          <Link to="/docs/installation/environment-variables#update-check-count">Diesen Server zählen</Link>. ONNX Runtime, das die Modelle ausführt, sendet ab seiner Version 1.29
+          Eine Zählung, die du ausschalten kannst: Die tägliche Versionsprüfung sendet eine zufällige Server-Kennung, die
+          Version und die Installationsart an stats.librephotos.app. Dort wird keine IP-Adresse gespeichert, und nur
+          Summen werden veröffentlicht. Schalte <strong>Diesen Server zählen</strong> in den Seiteneinstellungen aus oder
+          setze <code>UPDATE_CHECK_COUNT=false</code>; siehe{" "}
+          <Link to="/docs/installation/environment-variables#update-check-count">Diesen Server zählen</Link>. ONNX
+          Runtime, das die Modelle ausführt, sendet ab seiner Version 1.29
           Nutzungsdaten an Microsoft. LibrePhotos schaltet das ab 1.6.0 standardmäßig mit{" "}
           <code>ORT_DISABLE_TELEMETRY</code> aus. Siehe{" "}
           <Link to="/docs/installation/environment-variables#onnx-runtime-telemetry">Telemetrie von ONNX Runtime</Link>.

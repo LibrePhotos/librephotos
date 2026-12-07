@@ -1,6 +1,6 @@
 ---
 title: "Update check"
-description: "How the daily update check finds the newest release, where it asks, and how it counts servers whose admin agreed without identifying them"
+description: "How the daily update check finds the newest release, where it asks, and how it counts servers without identifying them"
 sidebar_position: 20
 ---
 
@@ -16,19 +16,14 @@ The result is kept in the `UPDATE_CHECK_RESULT` site setting. The Admin page, th
 
 <Since version="1.8.0" />
 
-1. Only while counting is on (`update_check_counts`): `GET https://stats.librephotos.app/api/releases` with `instance`, `version` and `install` (`count_params`). The stats app answers with GitHub's 30 newest releases, trimmed to the fields below, and counts the server once for the day.
+1. While counting is on (`update_check_counts`): `GET https://stats.librephotos.app/api/releases` with `instance`, `version` and `install` (`count_params`). The stats app answers with GitHub's 30 newest releases, trimmed to the fields below, and counts the server once for the day.
 2. Otherwise, or when that fails (no answer, an error status, an answer that is not a list), `GET https://api.github.com/repos/LibrePhotos/librephotos/releases?per_page=30` with nothing about the server.
 
-## Counting is opt-in {#opt-in}
+Up to 1.7.0 only the second step existed.
 
-Counting is on only while the `UPDATE_CHECK_COUNT` site setting is true (default false) and neither `UPDATE_CHECK=false` nor `UPDATE_CHECK_COUNT=false` is set (`update_check_count_locked`). An admin turns it on in one of two places:
+## Turning counting off {#count-switch}
 
-- `ServerCountPrompt` (`apps/frontend/src/components/servercount`) asks a superuser once while `update_check_count_asked` is false, the check is on and counting is not locked. It waits its turn in the prompt queue, after the error reporting question. **Yes, count it** and **No, thanks** post `update_check_count`; closing the dialog posts `update_check_count_asked: true`.
-- **Count this server** in Site settings (`UpdateCountSetting`) posts `update_check_count`.
-
-The site settings view sets `UPDATE_CHECK_COUNT_ASKED` whenever `update_check_count` is posted, so either place answers the question for every admin. A posted `update_check_count_asked: false` is dropped, as for `error_reporting_asked`. The view writes the two settings one after the other; a crash between them only asks again. `verification/platform/UpdateCheckConsent.tla` models the question, the switch and checks running at the same time: a check sends the id only after a yes.
-
-Up to 1.7.0 only GitHub was asked. In the first 1.8.0 builds (#3354) counting was on by default; it never shipped that way.
+Counting is on while the `UPDATE_CHECK_COUNT` site setting is true (the default) and neither `UPDATE_CHECK=false` nor `UPDATE_CHECK_COUNT=false` is set (`update_check_count_locked`). Admins turn it off with **Count this server** in Site settings (`UpdateCountSetting`), which posts `update_check_count`; while it is locked, turning it on is a 400 `update_check_count_locked`. The check reads the setting from the database on every run, never from a per-process copy, so a check that starts after an admin turned it off sends no id. `verification/platform/UpdateCheckOptOut.tla` models the switch against checks running at the same time.
 
 ## Which release is newest {#newest}
 

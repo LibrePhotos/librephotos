@@ -9138,18 +9138,18 @@
       "mutation": "The server id is written with a plain config.UPDATE_CHECK_ID = new: a second check that found no id at the same time replaces the one the first already sent, so the server is counted twice"
     },
     {
-      "spec": "platform/UpdateCheckConsent.tla",
-      "config": "platform/UpdateCheckConsent.cfg",
+      "spec": "platform/UpdateCheckOptOut.tla",
+      "config": "platform/UpdateCheckOptOut.cfg",
       "expect": "ok"
     },
     {
-      "spec": "platform/UpdateCheckConsent.tla",
-      "config": "platform/UpdateCheckConsentBroken.cfg",
+      "spec": "platform/UpdateCheckOptOut.tla",
+      "config": "platform/UpdateCheckOptOutBroken.cfg",
       "expect": {
         "status": "invariant",
-        "name": "CountedOnlyAfterYes"
+        "name": "OffSendsNoId"
       },
-      "mutation": "UPDATE_CHECK_COUNT defaults to true, as in the first draft: a server whose admin never answered, or closed the question, is counted"
+      "mutation": "Each worker keeps the Count this server switch from its start: after an admin turns it off, checks keep sending the id until the workers restart"
     },
     {
       "spec": "platform/SettingsSync.tla",

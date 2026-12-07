@@ -2289,9 +2289,9 @@
     "workers_faces_running_one": "Face services running now: {{count}}, using {{memory}} GB.",
     "workers_faces_running_other": "Face services running now: {{count}}, using {{memory}} GB.",
     "updatecheck": "Check for new releases",
-    "updatecheck_release_description": "Once a day LibrePhotos asks which release is the newest and tells admins about a newer one. It asks github.com, or stats.librephotos.app when Count this server is on. No photos, user data or settings are sent.",
+    "updatecheck_release_description": "Once a day LibrePhotos asks which release is the newest and tells admins about a newer one. It asks stats.librephotos.app while Count this server is on, github.com otherwise. No photos, user data or settings are sent.",
     "updatecount": "Count this server",
-    "updatecount_description": "The daily release check also sends a random ID for this server, its version and how it was installed to stats.librephotos.app, so the project knows how many servers run LibrePhotos. No photos, user data or settings are sent, and no IP address is kept.",
+    "updatecount_description": "The daily release check sends a random ID for this server, its version and how it was installed to stats.librephotos.app, so the project knows how many servers run LibrePhotos. No photos, user data or settings are sent, and no IP address is kept. Off, it asks github.com without them.",
     "updatecount_unavailable": "Works only while Check for new releases is on. UPDATE_CHECK_COUNT=false in the server configuration turns it off for good.",
     "whatsnew": "Show users what's new after an update",
     "whatsnew_description": "After an update, each user sees a small card with the highlights of the new version once. Users can also turn it off for themselves in their settings.",
@@ -4783,15 +4783,6 @@
     "open": "Open the public gallery",
     "linkMembers": "Every signed-in user of this server can see it. Visitors without an account cannot, yet.",
     "linkEveryone": "Anyone who opens this server's address sees it, without signing in."
-  },
-  "servercount": {
-    "title": "Count this server?",
-    "why": "LibrePhotos has no investors and no ads. Knowing how many servers run it helps plan the work and shows sponsors that it is used.",
-    "what": "If you say yes, the daily release check also sends a random ID for this server, its version and how it was installed to stats.librephotos.app. No photos, user data or settings are sent, and no IP address is kept.",
-    "privacy": "What is kept, and for how long",
-    "yes": "Yes, count it",
-    "no": "No, thanks",
-    "later": "You can change this at any time in Site settings under Count this server."
   },
   "errorreports": {
     "setting": "Error reporting",

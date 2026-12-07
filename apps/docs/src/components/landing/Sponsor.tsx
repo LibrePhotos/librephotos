@@ -82,7 +82,7 @@ export function Sponsor() {
               </li>
               <li>
                 <strong>0</strong>
-                <Translate id="sponsor.fact.trackers">trackers, and nothing is sent home without your yes</Translate>
+                <Translate id="sponsor.fact.trackers">ads, trackers or data sold</Translate>
               </li>
               <li>
                 <strong>0</strong>
