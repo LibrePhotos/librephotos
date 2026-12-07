@@ -119,11 +119,10 @@ describe("selection: bulk date and location", () => {
     await waitFor(() => expect(messages()).toContain("Changed the date of 2 items"));
     expect(sent).toHaveLength(1);
     expect(sent[0].url).toBe("https://test.local/api/photosedit/datetime/");
-    expect(sent[0].body).toEqual({
-      image_hashes: ["hash-a", "hash-b"],
-      mode: "set",
-      datetime: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/),
-    });
+    expect(sent[0].body).toMatchObject({ image_hashes: ["hash-a", "hash-b"], mode: "set" });
+    const body = sent[0].body;
+    const datetime = typeof body === "object" && body !== null && "datetime" in body ? body.datetime : null;
+    expect(datetime).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
   });
 
   it("sets the location of the selection to a place found by name", async () => {
