@@ -1169,7 +1169,6 @@ export const en = {
     foldersOnline: "Browse your library the way it is stored on disk.",
     foldersOffline: "Folders live on the server — reconnect to browse them.",
   },
-  /** The Places map and your places (web `yourplaces.*`, `placealbum.*`). */
   places: {
     mapTitle: "Map",
     mapCardHint: "See where your photos were taken",
