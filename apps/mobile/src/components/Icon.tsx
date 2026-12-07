@@ -81,7 +81,12 @@ export type IconName =
   | "sort"
   | "check"
   // person page
-  | "merge";
+  | "merge"
+  | "lock"
+  | "unlock"
+  | "leave"
+  | "refresh"
+  | "person";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -149,6 +154,11 @@ const GLYPHS: Record<IconName, IoniconName> = {
   sort: "swap-vertical-outline",
   check: "checkmark",
   merge: "git-merge-outline",
+  lock: "lock-closed-outline",
+  unlock: "lock-open-outline",
+  leave: "exit-outline",
+  refresh: "refresh-outline",
+  person: "person-outline",
 };
 
 export function Icon({

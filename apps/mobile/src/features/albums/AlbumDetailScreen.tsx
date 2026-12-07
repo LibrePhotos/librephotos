@@ -1,28 +1,38 @@
 import { useCallback, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { sql } from "drizzle-orm";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "expo-router";
+import { albumKeys, endpoints, useApiClient, useUserAlbumsQuery } from "@librephotos/api-client";
 import { MirrorGrid, type GridItem } from "@/components/MirrorGrid";
 import { Icon } from "@/components/Icon";
 import { OptionSheet, type SheetOption } from "@/components/OptionSheet";
 import { TextPromptModal } from "@/components/TextPromptModal";
-import { useReactiveQuery, type ReactiveQueryKey } from "@/db/provider";
-import type { AppDatabase, PhotoTileRow } from "@librephotos/local-db";
+import { useDb, useReactiveQuery, type ReactiveQueryKey } from "@/db/provider";
+import { autoAlbumById, type AppDatabase, type PhotoTileRow } from "@librephotos/local-db";
 import { tileRowToItem } from "@/features/photos/FilterScreen";
 import { useGridSelection } from "@/features/selection/useGridSelection";
 import { useMutations } from "@/mutations/useMutations";
 import { goBackOr } from "@/lib/navigation";
+import { formatFullDate } from "@/lib/format";
+import { useOnlineStatus } from "@/hooks/use-online-status";
+import { runSync } from "@/sync/run";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { AlbumCoverPicker, type CoverCandidate } from "./AlbumCoverPicker";
 import { canManageAlbum, useConfirmDeleteAlbum } from "./useDeleteAlbum";
+import { EventMenu } from "./EventMenu";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
 import { photoRoute } from "@/features/viewer/route";
+
+function explicitEventCover(coverHash: string | null, items: GridItem[]): string | null {
+  return coverHash === items[0]?.imageHash ? null : coverHash;
+}
 
 /** One album's photos (user or auto), rendered from mirrored membership. */
 export function AlbumDetailScreen({
@@ -37,14 +47,18 @@ export function AlbumDetailScreen({
   /** When present + kind==='user', unlocks rename, cover, delete + remove-from-album. */
   album?: { id: number; kind: "user" | "auto" };
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
+  const client = useApiClient();
+  const db = useDb();
+  const queryClient = useQueryClient();
+  const isOnline = useOnlineStatus();
   const token = useAccessToken();
   const base = serverAddress();
   const mutations = useMutations();
-  // Only a user album has the ⋯ menu (rename, cover, delete) and remove-from-album.
   const userAlbumId = album?.kind === "user" ? album.id : undefined;
+  const eventId = album?.kind === "auto" ? album.id : undefined;
 
   const { data: items, loading } = useReactiveQuery(
     queryKey,
@@ -56,27 +70,64 @@ export function AlbumDetailScreen({
     ["user-album-row", userAlbumId ?? null],
     async (db) =>
       userAlbumId !== undefined
-        ? await db.get<{ title: string; owner_id: number | null; cover_hash: string | null } | undefined>(
+        ? ((await db.get<{ title: string; owner_id: number | null; cover_hash: string | null } | undefined>(
             sql`SELECT title, owner_id, cover_hash FROM user_album WHERE id = ${userAlbumId}`
-          )
-        : undefined,
-    undefined,
+          )) ?? null)
+        : null,
+    null,
     { tables: ["user_album"] }
   );
-  const liveTitle = albumRow?.title ?? title;
+  const { data: eventRow } = useReactiveQuery(
+    ["auto-album-row", eventId ?? null],
+    async (d) => (eventId !== undefined ? await autoAlbumById(d, eventId) : null),
+    null,
+    { tables: ["auto_album"] }
+  );
+  const liveTitle = albumRow?.title ?? eventRow?.title ?? title;
+  const eventDate = eventRow?.timestamp != null ? formatFullDate(eventRow.timestamp, { locale: i18n.language, withTime: false }) : "";
   const userId = useAuthStore((s) => s.userId);
   // Someone else's album (shared with you) is theirs to change.
-  const manageable = albumRow !== undefined && canManageAlbum(albumRow.owner_id, userId);
+  const manageable = albumRow != null && canManageAlbum(albumRow.owner_id, userId);
+  const sharedWithMe = albumRow != null && !manageable;
   const confirmDelete = useConfirmDeleteAlbum();
   const pushToast = useToastStore((s) => s.push);
+  const onlineAlbums = useUserAlbumsQuery();
+  const locked = onlineAlbums.data?.find((a) => a.id === userAlbumId)?.locked;
 
   const selection = useGridSelection(
     {},
-    userAlbumId !== undefined ? { albumId: userAlbumId, title: liveTitle } : undefined
+    userAlbumId !== undefined && manageable && locked !== true ? { albumId: userAlbumId, title: liveTitle } : undefined
   );
   const [renaming, setRenaming] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickingCover, setPickingCover] = useState(false);
+
+  const toggleLock = useMutation({
+    mutationFn: (change: { albumId: number; locked: boolean }) =>
+      endpoints.setUserAlbumLocked(client, change.albumId, change.locked),
+    onSuccess: (_, change) => {
+      pushToast({ level: "info", message: t(change.locked ? "albumDetail.locked" : "albumDetail.unlocked") });
+      void queryClient.invalidateQueries({ queryKey: albumKeys.userAlbums() });
+    },
+    onError: () => pushToast({ level: "error", message: t("albumDetail.lockFailed") }),
+  });
+
+  const leave = useMutation({
+    mutationFn: (albumId: number) => endpoints.leaveSharedAlbum(client, albumId),
+    onSuccess: () => {
+      pushToast({ level: "info", message: t("albumDetail.left") });
+      void queryClient.invalidateQueries({ queryKey: albumKeys.sharedWithMe() });
+      if (userId != null) void runSync(db, { userId, reason: "manual" });
+      goBackOr(router, "/albums/user/all");
+    },
+    onError: () => pushToast({ level: "error", message: t("albumDetail.leaveFailed") }),
+  });
+
+  const confirmLeave = (albumId: number) =>
+    Alert.alert(t("albumDetail.leaveTitle", { title: liveTitle }), t("albumDetail.leaveMessage"), [
+      { text: t("common.cancel"), style: "cancel" },
+      { text: t("albumDetail.leaveConfirm"), style: "destructive", onPress: () => leave.mutate(albumId) },
+    ]);
 
   const coverCandidates: CoverCandidate[] = items.flatMap((item) =>
     item.photoId && item.imageHash ? [{ photoId: item.photoId, imageHash: item.imageHash }] : []
@@ -88,10 +139,27 @@ export function AlbumDetailScreen({
     pushToast({ level: "info", message: t("albumDetail.coverSet") });
   };
 
+  const offlineHint = isOnline ? undefined : t("offline.needsConnection");
+  const leaveMenu = (albumId: number): SheetOption[] => [
+    {
+      key: "leave",
+      icon: "leave",
+      label: t("albumDetail.leaveAlbum"),
+      destructive: true,
+      disabled: !isOnline || leave.isPending,
+      hint: offlineHint,
+      onPress: () => {
+        setMenuOpen(false);
+        confirmLeave(albumId);
+      },
+    },
+  ];
   const menu: SheetOption[] =
     userAlbumId === undefined
       ? []
-      : [
+      : sharedWithMe
+        ? leaveMenu(userAlbumId)
+        : [
           {
             key: "rename",
             icon: "edit",
@@ -110,6 +178,17 @@ export function AlbumDetailScreen({
             onPress: () => {
               setMenuOpen(false);
               setPickingCover(true);
+            },
+          },
+          {
+            key: "lock",
+            icon: locked ? "unlock" : "lock",
+            label: t(locked ? "albumDetail.unlockAlbum" : "albumDetail.lockAlbum"),
+            disabled: !manageable || !isOnline || locked === undefined || toggleLock.isPending,
+            hint: offlineHint,
+            onPress: () => {
+              setMenuOpen(false);
+              toggleLock.mutate({ albumId: userAlbumId, locked: !locked });
             },
           },
           {
@@ -148,7 +227,7 @@ export function AlbumDetailScreen({
         fallback="/albums"
         testID="album-detail-title"
         right={
-          userAlbumId !== undefined ? (
+          album !== undefined ? (
             <Pressable
               testID="album-menu-button"
               accessibilityRole="button"
@@ -162,6 +241,11 @@ export function AlbumDetailScreen({
           ) : null
         }
       />
+      {eventDate ? (
+        <Text testID="event-date" style={{ color: theme.muted, paddingHorizontal: 16, marginTop: -4, marginBottom: 8 }}>
+          {eventDate}
+        </Text>
+      ) : null}
       <View style={{ flex: 1 }}>
         <MirrorGrid
           items={items}
@@ -192,6 +276,14 @@ export function AlbumDetailScreen({
             if (value && value !== liveTitle) void mutations.renameAlbum(userAlbumId, value);
           }}
           onCancel={() => setRenaming(false)}
+        />
+      ) : null}
+      {eventId !== undefined && menuOpen ? (
+        <EventMenu
+          event={{ id: eventId, title: liveTitle, coverHash: explicitEventCover(eventRow?.cover_hash ?? null, items) }}
+          photos={coverCandidates}
+          onClose={() => setMenuOpen(false)}
+          onDeleted={() => goBackOr(router, "/albums/events/all")}
         />
       ) : null}
       {userAlbumId !== undefined ? (

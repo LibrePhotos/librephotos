@@ -198,17 +198,18 @@ export type PhotoAlbumRow = {
   kind: "user" | "auto";
   photo_count: number;
   cover_hash: string | null;
+  owner_id: number | null;
 };
 
 export async function albumsContainingPhoto(db: AppDatabase, photoId: string): Promise<PhotoAlbumRow[]> {
   return await db.all<PhotoAlbumRow>(
     sql`SELECT ua.id AS id, ua.title AS title, 'user' AS kind,
-               ua.photo_count AS photo_count, ua.cover_hash AS cover_hash
+               ua.photo_count AS photo_count, ua.cover_hash AS cover_hash, ua.owner_id AS owner_id
         FROM user_album_photo uap JOIN user_album ua ON ua.id = uap.album_id
         WHERE uap.photo_id = ${photoId}
         UNION ALL
         SELECT aa.id AS id, aa.title AS title, 'auto' AS kind,
-               aa.photo_count AS photo_count, aa.cover_hash AS cover_hash
+               aa.photo_count AS photo_count, aa.cover_hash AS cover_hash, NULL AS owner_id
         FROM auto_album_photo aap JOIN auto_album aa ON aa.id = aap.album_id
         WHERE aap.photo_id = ${photoId}
         ORDER BY kind ASC, title ASC`

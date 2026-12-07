@@ -86,12 +86,29 @@ export async function userAlbumPhotos(db: AppDatabase, albumId: number): Promise
   );
 }
 
+export type AutoAlbumSort = "date_desc" | "date_asc" | "name" | "count_desc";
+
+const AUTO_ALBUM_ORDER: Record<AutoAlbumSort, SQL> = {
+  date_desc: sql`timestamp IS NULL, timestamp DESC, id DESC`,
+  date_asc: sql`timestamp IS NULL, timestamp ASC, id ASC`,
+  name: sql`title COLLATE NOCASE ASC, id ASC`,
+  count_desc: sql`photo_count DESC, timestamp DESC, id DESC`,
+};
+
 /** All auto (event) albums, newest event first. */
-export async function autoAlbums(db: AppDatabase): Promise<AutoAlbumRow[]> {
+export async function autoAlbums(db: AppDatabase, sort: AutoAlbumSort = "date_desc"): Promise<AutoAlbumRow[]> {
   return await db.all<AutoAlbumRow>(
     sql`SELECT id, title, timestamp, favorited, photo_count, cover_hash, last_modified
-        FROM auto_album ORDER BY timestamp DESC, id DESC`
+        FROM auto_album ORDER BY ${AUTO_ALBUM_ORDER[sort]}`
   );
+}
+
+export async function autoAlbumById(db: AppDatabase, albumId: number): Promise<AutoAlbumRow | null> {
+  const row = await db.get<AutoAlbumRow | undefined>(
+    sql`SELECT id, title, timestamp, favorited, photo_count, cover_hash, last_modified
+        FROM auto_album WHERE id = ${albumId}`
+  );
+  return row ?? null;
 }
 
 /** Photos in one auto album. */
@@ -125,24 +142,35 @@ export function firstCoverHash(coverHashes: string | null): string | null {
   return null;
 }
 
-async function namedAlbums(db: AppDatabase, table: "thing_album" | "place_album" | "tag_album"): Promise<NamedAlbumRow[]> {
+export type NamedAlbumSort = "count_desc" | "name" | "level";
+
+const NAMED_ALBUM_ORDER: Record<NamedAlbumSort, string> = {
+  count_desc: "photo_count DESC, title ASC",
+  name: "title COLLATE NOCASE ASC, id ASC",
+  level: "geolocation_level IS NULL, geolocation_level ASC, photo_count DESC, title ASC",
+};
+
+async function namedAlbums(
+  db: AppDatabase,
+  table: "thing_album" | "place_album" | "tag_album",
+  sort: NamedAlbumSort
+): Promise<NamedAlbumRow[]> {
+  const order = table !== "place_album" && sort === "level" ? NAMED_ALBUM_ORDER.count_desc : NAMED_ALBUM_ORDER[sort];
   return await db.all<NamedAlbumRow>(
-    sql.raw(
-      `SELECT id, title, cover_hashes, photo_count FROM ${table} ORDER BY photo_count DESC, title ASC`
-    )
+    sql.raw(`SELECT id, title, cover_hashes, photo_count FROM ${table} ORDER BY ${order}`)
   );
 }
 
-export async function thingAlbumsList(db: AppDatabase): Promise<NamedAlbumRow[]> {
-  return namedAlbums(db, "thing_album");
+export async function thingAlbumsList(db: AppDatabase, sort: NamedAlbumSort = "count_desc"): Promise<NamedAlbumRow[]> {
+  return namedAlbums(db, "thing_album", sort);
 }
 
-export async function placeAlbumsList(db: AppDatabase): Promise<NamedAlbumRow[]> {
-  return namedAlbums(db, "place_album");
+export async function placeAlbumsList(db: AppDatabase, sort: NamedAlbumSort = "count_desc"): Promise<NamedAlbumRow[]> {
+  return namedAlbums(db, "place_album", sort);
 }
 
-export async function tagAlbumsList(db: AppDatabase): Promise<NamedAlbumRow[]> {
-  return namedAlbums(db, "tag_album");
+export async function tagAlbumsList(db: AppDatabase, sort: NamedAlbumSort = "count_desc"): Promise<NamedAlbumRow[]> {
+  return namedAlbums(db, "tag_album", sort);
 }
 
 export function forgetTempAlbumSql(tempId: number): SQL[] {

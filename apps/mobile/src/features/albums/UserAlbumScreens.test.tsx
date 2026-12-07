@@ -1,5 +1,5 @@
 import { Alert, type AlertButton } from "react-native";
-import { act, fireEvent } from "@testing-library/react-native";
+import { act, fireEvent, waitFor } from "@testing-library/react-native";
 import { sql } from "drizzle-orm";
 import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
 import { userAlbumPhotos } from "@librephotos/local-db";
@@ -7,7 +7,8 @@ import { DEFAULT_USER_ALBUM_SORT } from "@/lib/albumSort";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
 import { useToastStore } from "@/stores/toasts";
-import { mockRouter, renderWithDb, settleDb } from "@/test/test-utils";
+import { jsonResponse, makeMockClient, mockRouter, renderWithDb, settleDb } from "@/test/test-utils";
+import type { ApiClient } from "@librephotos/api-client";
 import { AlbumDetailScreen } from "./AlbumDetailScreen";
 import { MyAlbumsScreen } from "./MyAlbumsScreen";
 
@@ -15,6 +16,52 @@ import { MyAlbumsScreen } from "./MyAlbumsScreen";
 jest.mock("@/features/sharing/ShareSheet", () => ({ ShareSheet: () => null }));
 // Outbox writes would kick a sync against the (closed) test DB; replay is tested elsewhere.
 jest.mock("@/sync/triggers", () => ({ notifyOutboxWrite: () => undefined }));
+const mockRunSync = jest.fn<Promise<null>, [unknown, { userId: number | null; reason: string }]>();
+jest.mock("@/sync/run", () => ({
+  runSync: (db: unknown, opts: { userId: number | null; reason: string }) => mockRunSync(db, opts),
+}));
+
+type Sent = { url: string; method: string; body: unknown };
+
+function calls(sent: Sent[]): { call: string; body: unknown }[] {
+  return sent.map((s) => ({ call: `${s.method} ${s.url.replace(/^.*?\/api\//, "/api/")}`, body: s.body }));
+}
+
+const OWNER = { id: 1, username: "alice", first_name: "Alice", last_name: "" };
+
+function albumCard(id: number, title: string, flags: { locked: boolean; public: boolean }) {
+  return {
+    id,
+    title,
+    cover_photo: null,
+    photo_count: 0,
+    owner: OWNER,
+    shared_to: [],
+    created_on: "2026-09-01T08:00:00Z",
+    favorited: false,
+    ...flags,
+  };
+}
+
+function albumServer(sent: Sent[] = []): ApiClient {
+  return makeMockClient(async (url, init) => {
+    const method = init?.method ?? "GET";
+    if (method !== "GET") sent.push({ url, method, body: JSON.parse(String(init?.body ?? "null")) });
+    if (url.includes("/albums/user/list/")) {
+      return jsonResponse({
+        count: 2,
+        next: null,
+        previous: null,
+        results: [albumCard(1, "Zoo", { locked: false, public: true }), albumCard(2, "Alps", { locked: true, public: false })],
+      });
+    }
+    if (url.includes("/albums/user/edit/1/")) {
+      return jsonResponse({ id: 1, title: "Zoo", photos: [], created_on: "2026-09-01T08:00:00Z", favorited: false, locked: true, cover_photo: null });
+    }
+    if (url.includes("/useralbum/leave/")) return new Response(null, { status: 204 });
+    return jsonResponse({}, 404);
+  });
+}
 
 const router = mockRouter();
 const D = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d);
@@ -71,8 +118,8 @@ describe("My Albums list", () => {
   });
 
   /** Render, then let the token check settle (it sets state once it answers). */
-  const renderList = async () => {
-    const utils = await renderWithDb(<MyAlbumsScreen />, t.db);
+  const renderList = async (client?: ApiClient) => {
+    const utils = await renderWithDb(<MyAlbumsScreen />, t.db, client);
     await act(async () => {});
     return utils;
   };
@@ -124,6 +171,19 @@ describe("My Albums list", () => {
     expect(useToastStore.getState().toasts.map((x) => x.message)).toContain("Album deleted");
   });
 
+  it("badges locked, public and shared albums, and those shared with you apart", async () => {
+    await t.db.run(sql`UPDATE user_album SET shared = 1 WHERE id IN (1, 3)`);
+    const { getByTestId, queryByTestId } = await renderList(albumServer());
+    await waitFor(() => expect(getByTestId("album-badge-locked-2")).toBeTruthy());
+    expect(getByTestId("album-badge-public-1")).toBeTruthy();
+    expect(getByTestId("album-badge-shared-1")).toBeTruthy();
+    expect(queryByTestId("album-badge-sharedWithMe-1")).toBeNull();
+    expect(getByTestId("album-badge-sharedWithMe-3")).toBeTruthy();
+    expect(queryByTestId("album-badge-shared-3")).toBeNull();
+    expect(queryByTestId("album-badge-locked-1")).toBeNull();
+    expect(queryByTestId("album-badges-2")).toBeTruthy();
+  });
+
   it("does not offer to delete someone else's album", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     const { getByTestId } = await renderList();
@@ -149,10 +209,11 @@ describe("Album detail menu", () => {
   });
 
   /** Render, then let the token and connectivity checks settle (they set state once they answer). */
-  const renderAlbum = async (id: number) => {
+  const renderAlbum = async (id: number, client?: ApiClient) => {
     const utils = await renderWithDb(
       <AlbumDetailScreen title="Album" queryKey={["album-photos", "user", id]} query={(db) => userAlbumPhotos(db, id)} album={{ id, kind: "user" }} />,
-      t.db
+      t.db,
+      client
     );
     await act(async () => {});
     return utils;
@@ -196,12 +257,65 @@ describe("Album detail menu", () => {
     expect(router.back).toHaveBeenCalled();
   });
 
-  it("disables rename, cover and delete on someone else's album", async () => {
-    const { getByTestId } = await renderAlbum(3);
+  it("offers only Leave on someone else's album, and leaves after asking", async () => {
+    globalThis.__mockNetworkConnected = true;
+    mockRunSync.mockClear();
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const sent: Sent[] = [];
+    const { getByTestId, queryByTestId } = await renderAlbum(3, albumServer(sent));
     fireEvent.press(getByTestId("album-menu-button"));
     await settleDb();
-    for (const key of ["rename", "cover", "delete"]) {
-      expect(getByTestId(`album-menu-${key}`).props.accessibilityState).toMatchObject({ disabled: true });
-    }
+    for (const key of ["rename", "cover", "lock", "delete"]) expect(queryByTestId(`album-menu-${key}`)).toBeNull();
+    fireEvent.press(getByTestId("album-menu-leave"));
+    await settleDb();
+    expect(alert).toHaveBeenCalledWith("Leave “Theirs”?", expect.any(String), expect.any(Array));
+    expect(sent).toEqual([]);
+
+    confirmLastAlert(alert);
+    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    expect(calls(sent)).toEqual([{ call: "POST /api/useralbum/leave/", body: { album_id: "3" } }]);
+    expect(mockRunSync).toHaveBeenCalledWith(t.db, { userId: 1, reason: "manual" });
+    expect(useToastStore.getState().toasts.map((x) => x.message)).toContain("You left the album");
+  });
+
+  it("locks your album from the menu", async () => {
+    globalThis.__mockNetworkConnected = true;
+    const sent: Sent[] = [];
+    const { getByTestId } = await renderAlbum(1, albumServer(sent));
+    fireEvent.press(getByTestId("album-menu-button"));
+    await waitFor(() =>
+      expect(getByTestId("album-menu-lock").props.accessibilityState).toMatchObject({ disabled: false })
+    );
+    fireEvent.press(getByTestId("album-menu-lock"));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(calls(sent)).toEqual([{ call: "PATCH /api/albums/user/edit/1/", body: { locked: true } }]);
+  });
+
+  it("offers remove-from-album and set-as-cover only in your own album", async () => {
+    const own = await renderAlbum(1);
+    fireEvent(own.getByTestId("tile-p-old"), "longPress");
+    await settleDb();
+    expect(own.getByTestId("action-remove-album")).toBeTruthy();
+    own.unmount();
+
+    await t.db.run(sql`INSERT INTO user_album_photo (album_id, photo_id, ordering) VALUES (3, 'p-old', 0)`);
+    const theirs = await renderAlbum(3);
+    fireEvent(theirs.getByTestId("tile-p-old"), "longPress");
+    await settleDb();
+    expect(theirs.getByTestId("selection-action-bar")).toBeTruthy();
+    expect(theirs.queryByTestId("action-remove-album")).toBeNull();
+  });
+
+  it("offers no remove-from-album in your album while it is locked", async () => {
+    globalThis.__mockNetworkConnected = true;
+    await t.db.run(sql`INSERT INTO user_album_photo (album_id, photo_id, ordering) VALUES (2, 'p-old', 0)`);
+    const { getByTestId, queryByTestId } = await renderAlbum(2, albumServer());
+    fireEvent.press(getByTestId("album-menu-button"));
+    await waitFor(() => expect(getByTestId("album-menu-lock")).toHaveTextContent(/Unlock album/));
+    fireEvent.press(getByTestId("album-menu-cancel"));
+    fireEvent(getByTestId("tile-p-old"), "longPress");
+    await settleDb();
+    expect(getByTestId("selection-action-bar")).toBeTruthy();
+    expect(queryByTestId("action-remove-album")).toBeNull();
   });
 });
