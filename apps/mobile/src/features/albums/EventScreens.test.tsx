@@ -28,10 +28,16 @@ function calls(sent: Sent[]): { call: string; body: unknown }[] {
   return sent.map((s) => ({ call: `${s.method} ${s.url.replace(/^.*?\/api\//, "/api/")}`, body: s.body }));
 }
 
-function server(sent: Sent[]): ApiClient {
+function server(sent: Sent[], { alreadyRunning = false } = {}): ApiClient {
   return makeMockClient(async (url, init) => {
     const method = init?.method ?? "GET";
     if (method !== "GET") sent.push({ url, method, body: JSON.parse(String(init?.body ?? "null")) });
+    if (url.includes("/autoalbumgen/") && alreadyRunning) {
+      return jsonResponse(
+        { errors: [{ field: "detail", message: "Already running.", code: "job_already_running", job_id: "job-0" }] },
+        409
+      );
+    }
     if (url.includes("/autoalbumgen/")) return jsonResponse({ status: true, job_id: "job-1" });
     if (url.includes("/albums/auto/5/") && method === "PATCH") return jsonResponse({ id: 5, cover_photo: PHOTO_B });
     if (url.includes("/albums/auto/5/") && method === "DELETE") return new Response(null, { status: 204 });
@@ -92,6 +98,17 @@ describe("Events", () => {
     );
   });
 
+  it("says when generating events is already running", async () => {
+    const { getByTestId } = await renderWithDb(<EventsListScreen />, t.db, server([], { alreadyRunning: true }));
+    await act(async () => {});
+    fireEvent.press(getByTestId("events-menu-button"));
+    fireEvent.press(getByTestId("events-menu-regenerate"));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((x) => x.message)).toContain("Already running"));
+    expect(useToastStore.getState().toasts.map((x) => x.message)).not.toContain(
+      "Generating events. New ones show up after the next sync."
+    );
+  });
+
   const renderEvent = async (sent: Sent[]) => {
     const utils = await renderWithDb(
       <AlbumDetailScreen title="Event" queryKey={["album-photos", "auto", 5]} query={(db) => autoAlbumPhotos(db, 5)} album={{ id: 5, kind: "auto" }} />,
@@ -120,6 +137,23 @@ describe("Events", () => {
     );
     await waitFor(() => expect(mockRunSync).toHaveBeenCalledWith(t.db, { userId: 1, reason: "manual" }));
     expect(useToastStore.getState().toasts.map((x) => x.message)).toContain("Cover updated");
+  });
+
+  it("marks the automatic cover as chosen while the event shows its first photo", async () => {
+    const { getByTestId } = await renderEvent([]);
+    fireEvent.press(getByTestId("album-menu-button"));
+    fireEvent.press(getByTestId("event-menu-cover"));
+    await waitFor(() => expect(getByTestId("album-cover-automatic").props.accessibilityState).toMatchObject({ selected: true }));
+    expect(getByTestId(`album-cover-option-${PHOTO_A}`).props.accessibilityState).toMatchObject({ selected: false });
+  });
+
+  it("marks a picked cover as chosen", async () => {
+    await t.db.run(sql`UPDATE auto_album SET cover_hash = 'h-b' WHERE id = 5`);
+    const { getByTestId } = await renderEvent([]);
+    fireEvent.press(getByTestId("album-menu-button"));
+    fireEvent.press(getByTestId("event-menu-cover"));
+    await waitFor(() => expect(getByTestId(`album-cover-option-${PHOTO_B}`).props.accessibilityState).toMatchObject({ selected: true }));
+    expect(getByTestId("album-cover-automatic").props.accessibilityState).toMatchObject({ selected: false });
   });
 
   it("deletes the event after asking, then leaves the page", async () => {

@@ -331,10 +331,14 @@ andere wartende Änderung diesen Wert betrifft.
 Albums merkt sich die Reihenfolge; die anderen Listen beginnen jedes Mal mit
 ihrer üblichen Reihenfolge. In My Albums kennzeichnet ein Schloss ein gesperrtes
 Album, ein Globus eines mit öffentlichem Link und zwei Personen ein geteiltes.
+Schloss und Globus kommen vom Server und erscheinen, solange die App online ist;
+die Markierung für geteilt kommt aus der Kopie auf dem Handy und erscheint auch
+offline.
 
 Das **⋯**-Menü eines Albums bietet für deine eigenen Alben auch **Lock album**
 und **Unlock album** (Album sperren, entsperren): Ein gesperrtes Album behält
-seine Fotos, wie sie sind. Bei einem Album, das jemand mit dir geteilt hat,
+seine Fotos, wie sie sind. Solange die App online ist, bietet ein gesperrtes
+Album kein **Remove** an und lässt sich in **Add to album** nicht auswählen. Bei einem Album, das jemand mit dir geteilt hat,
 bietet das Menü nur **Leave album** (Album verlassen), das das Album nach einer
 Rückfrage aus deinen Alben nimmt; der Eigentümer kann
 es wieder mit dir teilen. **Remove** und **Set as cover** in der Auswahlleiste

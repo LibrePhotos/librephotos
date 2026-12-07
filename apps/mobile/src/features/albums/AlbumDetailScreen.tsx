@@ -30,6 +30,10 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
 import { photoRoute } from "@/features/viewer/route";
 
+function explicitEventCover(coverHash: string | null, items: GridItem[]): string | null {
+  return coverHash === items[0]?.imageHash ? null : coverHash;
+}
+
 /** One album's photos (user or auto), rendered from mirrored membership. */
 export function AlbumDetailScreen({
   title,
@@ -92,7 +96,7 @@ export function AlbumDetailScreen({
 
   const selection = useGridSelection(
     {},
-    userAlbumId !== undefined && manageable ? { albumId: userAlbumId, title: liveTitle } : undefined
+    userAlbumId !== undefined && manageable && locked !== true ? { albumId: userAlbumId, title: liveTitle } : undefined
   );
   const [renaming, setRenaming] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -276,7 +280,7 @@ export function AlbumDetailScreen({
       ) : null}
       {eventId !== undefined && menuOpen ? (
         <EventMenu
-          event={{ id: eventId, title: liveTitle, coverHash: eventRow?.cover_hash ?? null }}
+          event={{ id: eventId, title: liveTitle, coverHash: explicitEventCover(eventRow?.cover_hash ?? null, items) }}
           photos={coverCandidates}
           onClose={() => setMenuOpen(false)}
           onDeleted={() => goBackOr(router, "/albums/events/all")}

@@ -336,10 +336,14 @@ other queued edit affects that value.
 **Places** and **Tags** each have a sort button in the header. My Albums
 remembers its order; the other lists start from their usual order each time.
 In My Albums a lock marks a locked album, a globe one with a public link and two
-people one that is shared.
+people one that is shared. The lock and the globe come from the server and show
+while the app is online; the shared mark comes from the phone's copy and shows
+offline too.
 
 An album's **⋯** menu also offers **Lock album** and **Unlock album** for your
-own albums: a locked album keeps its photos as they are. On an album someone
+own albums: a locked album keeps its photos as they are. While the app is
+online, a locked album offers no **Remove** and cannot be picked in **Add to
+album**. On an album someone
 shared with you, the menu offers only **Leave album**, which takes the album off
 your albums after you confirm; the owner can share it with you
 again. **Remove** and **Set as cover**, in the selection bar and in a photo's

@@ -301,4 +301,17 @@ describe("Album detail menu", () => {
     expect(theirs.getByTestId("selection-action-bar")).toBeTruthy();
     expect(theirs.queryByTestId("action-remove-album")).toBeNull();
   });
+
+  it("offers no remove-from-album in your album while it is locked", async () => {
+    globalThis.__mockNetworkConnected = true;
+    await t.db.run(sql`INSERT INTO user_album_photo (album_id, photo_id, ordering) VALUES (2, 'p-old', 0)`);
+    const { getByTestId, queryByTestId } = await renderAlbum(2, albumServer());
+    fireEvent.press(getByTestId("album-menu-button"));
+    await waitFor(() => expect(getByTestId("album-menu-lock")).toHaveTextContent(/Unlock album/));
+    fireEvent.press(getByTestId("album-menu-cancel"));
+    fireEvent(getByTestId("tile-p-old"), "longPress");
+    await settleDb();
+    expect(getByTestId("selection-action-bar")).toBeTruthy();
+    expect(queryByTestId("action-remove-album")).toBeNull();
+  });
 });

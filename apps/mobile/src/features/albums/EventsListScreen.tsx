@@ -23,7 +23,11 @@ export function EventsListScreen() {
 
   const regenerate = useMutation({
     mutationFn: () => endpoints.generateEventAlbums(client),
-    onSuccess: () => pushToast({ level: "info", message: t("event.regenerateStarted") }),
+    onSuccess: (result) =>
+      pushToast({
+        level: "info",
+        message: result.already_running ? t("common.jobAlreadyRunning") : t("event.regenerateStarted"),
+      }),
     onError: () => pushToast({ level: "error", message: t("event.regenerateFailed") }),
   });
 
