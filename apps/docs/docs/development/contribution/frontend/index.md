@@ -20,10 +20,10 @@ debugging, and how the source tree is laid out.
 
 <Since version="1.8.0" /> The frontend, its e2e package and this docs site use [Bun](https://bun.com/) for
 every tool: installing, formatting, linting, type checking and the unit tests. Node still runs Vite (the dev
-server and the build) and Docusaurus. The Bun version is pinned in `.bun-version` at the repository root, and the
-CI workflows (`oven-sh/setup-bun`) and the Docker builds use exactly that one. Until Bun 1.4.6 is released it
-names a canary build, because `bun lint` and the Vitest API of `bun test` (`vi.hoisted`, `vi.stubGlobal`, ...)
-are not in 1.4.5: install a canary with `bun upgrade --canary`.
+server and the build) and Docusaurus. The Bun version is pinned in `.bun-version` at the repository root as an npm
+version of the `bun` package, and the CI workflows and the Docker builds install exactly that one from npm. Install
+the same one with `npm install -g bun@<the version in .bun-version>`. Until Bun 1.4.6 is released it names a canary
+build, because `bun lint` and the Vitest API of `bun test` (`vi.hoisted`, `vi.stubGlobal`, ...) are not in 1.4.5.
 
 | Command (in `apps/frontend`) | What it runs |
 | --- | --- |

@@ -223,10 +223,11 @@ jobs:
         if: env.REUSE_BUILD_FROM_RUN == ''
         with:
           node-version: 26
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: install bun
         if: env.REUSE_BUILD_FROM_RUN == ''
-        with:
-          bun-version-file: .bun-version
+        working-directory: .
+        shell: bash
+        run: npm install -g "bun@$(cat .bun-version)"
       - uses: actions/setup-python@v7
         if: env.REUSE_BUILD_FROM_RUN == ''
         with:
