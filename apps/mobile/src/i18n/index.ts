@@ -1,11 +1,10 @@
 import { I18nManager } from "react-native";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import { en } from "./locales/en";
-import { isRTL } from "./locales";
+import { BUNDLED_TRANSLATIONS, isRTL } from "./locales";
 import { useSettingsStore } from "@/stores/settings";
 
-export { AVAILABLE_LOCALES, isRTL } from "./locales";
+export { AVAILABLE_LOCALES, PICKABLE_LOCALES, isRTL } from "./locales";
 
 /**
  * i18next scaffold. Only English is bundled today; additional locales are
@@ -19,7 +18,7 @@ export const defaultNS = "translation";
 if (!i18n.isInitialized) {
   // eslint-disable-next-line import/no-named-as-default-member
   void i18n.use(initReactI18next).init({
-    resources: { en: { translation: en } },
+    resources: Object.fromEntries(Object.entries(BUNDLED_TRANSLATIONS).map(([code, translation]) => [code, { translation }])),
     lng: useSettingsStore.getState().locale,
     fallbackLng: "en",
     defaultNS,

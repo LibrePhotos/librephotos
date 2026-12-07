@@ -100,4 +100,22 @@ describe("LoginScreen", () => {
     expect(getByTestId("login-password")).toBeTruthy();
     expect(getByTestId("login-submit")).toBeTruthy();
   });
+
+  it("starts from the server the app used last", () => {
+    act(() => useSettingsStore.getState().setServerUrl("https://photos.example"));
+    const client = makeMockClient(async () => new Response("{}", { status: 200 }));
+    const { getByTestId } = renderWithProviders(<LoginScreen />, client);
+    expect(getByTestId("login-server").props.value).toBe("https://photos.example");
+    act(() => useSettingsStore.setState({ serverUrl: null }));
+  });
+
+  it("shows and hides the password", () => {
+    const client = makeMockClient(async () => new Response("{}", { status: 200 }));
+    const { getByTestId } = renderWithProviders(<LoginScreen />, client);
+    expect(getByTestId("login-password").props.secureTextEntry).toBe(true);
+    fireEvent.press(getByTestId("login-password-toggle"));
+    expect(getByTestId("login-password").props.secureTextEntry).toBe(false);
+    fireEvent.press(getByTestId("login-password-toggle"));
+    expect(getByTestId("login-password").props.secureTextEntry).toBe(true);
+  });
 });

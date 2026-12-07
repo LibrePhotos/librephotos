@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied; ServerAddress against e0729769b with verify/mobile-actions-settings applied. ScanResume, DeletedOnServer and BackupSetup against b910fd554 with fix/mobile-backup-completeness applied. ChunkedUpload against 99ec36825 with fix/mobile-upload-chunks applied.
+Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied; ServerAddress against 93ceba4b95 with feat/mobile-account-library applied (the login form starts with the stored address and has a show-password switch; neither writes anything, so `Submit` is unchanged). ScanResume, DeletedOnServer and BackupSetup against b910fd554 with fix/mobile-backup-completeness applied. ChunkedUpload against 99ec36825 with fix/mobile-upload-chunks applied.
 
 ## ThumbCache
 
@@ -129,7 +129,7 @@ Promises:
 |---|---|
 | `Launch`, `Open`, `Kill` | the OS runs `sync/background/tasks.ts` in a process without a screen; a tap opens it |
 | `BootRead`, `BootDone` | `features/auth/useSessionBootstrap.ts` and `bootstrap` in `stores/auth.ts`; the keychain refuses while the phone is locked |
-| `Submit`, `Refused` | `LoginScreen` sends the credentials to the typed address through `signInClient` (`lib/apiClient.ts`), which has no tokens; the shared transport (`packages/api-client/src/transport/client.ts`, `needsNoSession`) sends none with a login either. `Refused` is also a keychain write that fails during the steps below |
+| `Submit`, `Refused` | `LoginScreen`, whose server field starts with the address the app holds (`serverUrl`), sends the credentials to the typed address through `signInClient` (`lib/apiClient.ts`), which has no tokens; the shared transport (`packages/api-client/src/transport/client.ts`, `needsNoSession`) sends none with a login either. `Refused` is also a keychain write that fails during the steps below |
 | `Forget`, `Move`, `Accepted` | `onLoggedIn` and `startSession`: `setTokens` (`lib/tokenStorage.ts`) deletes the old tokens, `moveToServer` stores the address and moves the app to it, then the new tokens are stored. `Kill` can fall between any two |
 | `Written` | mutation: the address written on its own when the form is sent |
 | `SignOut`, `CheckFails` | a logout (modelled in MobileLogout); `DatabaseGate` signs out on the phone and the tokens stay stored |

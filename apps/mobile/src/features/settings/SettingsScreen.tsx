@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { endpoints, useApiClient, useUserSelfDetailsQuery } from "@librephotos/api-client";
-import { changeAppLanguage, AVAILABLE_LOCALES } from "@/i18n";
+import { changeAppLanguage, PICKABLE_LOCALES } from "@/i18n";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { renewalApiClient } from "@/lib/apiClient";
 import { holdSessionWhile } from "@/lib/sessionGate";
@@ -28,6 +28,7 @@ import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useToastStore } from "@/stores/toasts";
 import { formatBytes } from "@/lib/format";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { UserPreferences } from "./UserPreferences";
 import { useTheme, type ThemeColors } from "@/theme";
 
 /** GB choices for the thumbnail-cache cap. */
@@ -140,15 +141,6 @@ export function SettingsScreen() {
     }
   };
 
-  const scan = async () => {
-    try {
-      const result = await endpoints.scanPhotos(client);
-      pushToast({ level: "info", message: result.already_running ? t("common.jobAlreadyRunning") : t("settings.scanQueued") });
-    } catch {
-      pushToast({ level: "error", message: t("settings.saveError") });
-    }
-  };
-
   const clearCache = async () => {
     await clearThumbCacheFiles(db);
     pushToast({ level: "info", message: t("settings.cacheCleared") });
@@ -162,7 +154,7 @@ export function SettingsScreen() {
   };
 
   const localeLabel = useMemo(
-    () => AVAILABLE_LOCALES.find((l) => l.code === locale)?.label ?? locale,
+    () => (PICKABLE_LOCALES.find((l) => l.code === locale) ?? PICKABLE_LOCALES[0])?.label ?? locale,
     [locale]
   );
 
@@ -199,8 +191,11 @@ export function SettingsScreen() {
           </Pressable>
           {langOpen ? (
             <View testID="language-list" style={{ maxHeight: 240 }}>
+              <Text testID="language-note" style={{ color: theme.muted, fontSize: 12, paddingBottom: 6 }}>
+                {t("settings.languageNote")}
+              </Text>
               <ScrollView>
-                {AVAILABLE_LOCALES.map((l) => (
+                {PICKABLE_LOCALES.map((l) => (
                   <Pressable
                     key={l.code}
                     testID={`language-${l.code}`}
@@ -302,9 +297,7 @@ export function SettingsScreen() {
               );
             })}
           </View>
-          <Pressable testID="settings-scan" disabled={!isOnline} onPress={() => void scan()} style={{ marginTop: 16, opacity: isOnline ? 1 : 0.5 }}>
-            <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("settings.scanNow")}</Text>
-          </Pressable>
+          <UserPreferences user={user.data} isOnline={isOnline} />
         </Section>
 
         {/* Account (online) */}

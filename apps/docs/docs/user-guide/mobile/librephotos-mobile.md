@@ -65,6 +65,10 @@ LibrePhotos lives.
 2. Wait for the connection check to succeed.
 3. Sign in with your LibrePhotos **username and password**.
 
+<Since version="1.8.0" /> After you have signed in once, the **Server URL** field
+starts with the address the app used last, also after a logout. The eye button
+next to the password shows what you typed, and hides it again.
+
 <Since version="1.8.0" /> **Change password** in the app's settings asks for your current password first, then the new one, and signs the app in again with the new password; the app waits with everything else until it has, for at most a minute. Your other devices and browsers are signed out. If signing in again fails, the app says that the password changed and asks you to sign in. Signing out while the change is still running signs you out for good: the app does not sign itself in again afterwards.
 
 Your login is stored securely on the device. After the first sign-in the app
@@ -416,6 +420,45 @@ the app, the part in flight can still finish, and the next part goes out when
 the app runs again. If the proxy refuses even one part as too large (HTTP 413),
 the app stops trying that photo and the Backup tab says so. Raise the proxy's
 limit (`client_max_body_size` in nginx), for example to `2m`, then tap **Retry failed**.
+
+## Account and library {#account-and-library}
+
+<Since version="1.8.0" /> Tap your name at the top of the **Account** screen to
+edit your profile: first name, last name, email address and **Public sharing**.
+Changing the email address asks for your current password first. **Choose from a
+face** lists the people with a face, and **Upload** makes the face you picked your
+profile picture. These changes need a connection.
+
+<Since version="1.8.0" /> **Settings** also holds the preferences the web app keeps
+for your account: how you mark your best photos (favorites or stars), how many
+things LibrePhotos names in a photo, how many photos that only look like what you
+searched for a search shows, whether the people you share with see the names of
+the people in your photos, and whether the highlights of a new version show after
+an update. Each one is saved on the server as soon as you pick it. The
+**Language** list shows only the languages the app has a translation for, which
+is English for now.
+
+<Since version="1.8.0" /> **Library** on the Account screen is there for every
+user, not only for admins. It shows:
+
+- the counts on the server (photos, people, faces, events, albums and places),
+  with the photos whose files are missing and a **Remove** button for them, which
+  asks before it deletes them;
+- **Scan** and **Full rescan**, with the progress of the scan you started;
+- the **Processing status**: what each stage (thumbnails, things, search, places,
+  faces, text, captions) still has to do, with **Run now**;
+- the library actions: generate events, regenerate event titles, find more photos
+  of the people you named, and rescan faces;
+- your jobs, with **Cancel job** for a job that runs and **Remove entry** for any
+  job but the scan the next scan builds on. Admins can switch to everyone's jobs.
+
+While a job runs, the buttons that start another one are off and say why. Without
+a photo folder, scanning waits for an admin to set one.
+
+<Since version="1.8.0" /> After the server was updated, the app shows once what
+is new in the versions since you last looked, like the web app does. **What's new**
+on the Account screen shows them at any time. Turn it off with **Show what's new
+after updates** in Settings.
 
 ## Sync status and repair {#sync-status-and-repair}
 

@@ -65,6 +65,10 @@ LibrePhotos läuft.
 2. Warte, bis die Verbindungsprüfung gelingt.
 3. Melde dich mit deinem LibrePhotos-**Benutzernamen und Passwort** an.
 
+<Since version="1.8.0" /> Nach der ersten Anmeldung steht im Feld **Server URL** die
+Adresse, die die App zuletzt benutzt hat, auch nach einer Abmeldung. Der Augen-Knopf
+neben dem Passwort zeigt, was du eingetippt hast, und verbirgt es wieder.
+
 <Since version="1.8.0" /> **Change password** (Passwort ändern) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.
 
 Deine Anmeldung wird sicher auf dem Gerät gespeichert. Nach der ersten Anmeldung
@@ -428,6 +432,52 @@ laufende Teil noch fertig werden, und der nächste Teil geht hinaus, wenn die Ap
 Lehnt der Proxy schon einen Teil als zu groß ab (HTTP 413), versucht die App dieses Foto nicht
 weiter, und der Tab Backup sagt das. Erhöhe die Grenze des Proxys (`client_max_body_size` in nginx),
 zum Beispiel auf `2m`, und tippe dann auf **Retry failed**.
+
+## Konto und Bibliothek {#account-and-library}
+
+<Since version="1.8.0" /> Tippe oben auf dem Bildschirm **Account** (Konto) auf deinen
+Namen, um dein Profil zu bearbeiten: Vorname, Nachname, E-Mail-Adresse und **Public
+sharing** (Öffentliches Teilen). Wenn du die E-Mail-Adresse änderst, fragt die App
+zuerst nach deinem aktuellen Passwort. **Choose from a face** (Aus einem Gesicht
+wählen) zeigt die Personen mit einem Gesicht, und **Upload** (Hochladen) macht das
+gewählte Gesicht zu deinem Profilbild. Diese Änderungen brauchen eine Verbindung.
+
+<Since version="1.8.0" /> In den **Settings** (Einstellungen) stehen auch die
+Einstellungen, die die Web-App für dein Konto speichert: wie du deine besten Fotos
+markierst (Favoriten oder Sterne), wie viele Dinge LibrePhotos in einem Foto
+benennt, wie viele Fotos eine Suche zeigt, die nur so aussehen wie das Gesuchte,
+ob die Leute, mit denen du teilst, die Namen der Personen auf deinen Fotos sehen,
+und ob nach einem Update die Neuerungen der neuen Version erscheinen. Jede davon
+wird auf dem Server gespeichert, sobald du sie wählst. Die Liste **Language**
+(Sprache) zeigt nur die Sprachen, für die die App eine Übersetzung hat, also
+vorerst Englisch.
+
+<Since version="1.8.0" /> **Library** (Bibliothek) auf dem Konto-Bildschirm gibt es
+für alle, nicht nur für Admins. Dort siehst du:
+
+- die Zahlen auf dem Server (Fotos, Personen, Gesichter, Ereignisse, Alben und
+  Orte), dazu die Fotos, deren Dateien fehlen, mit einem Knopf **Remove**
+  (Entfernen), der vor dem Löschen nachfragt;
+- **Scan** und **Full rescan** (Alles neu einlesen), mit dem Fortschritt des Scans,
+  den du gestartet hast;
+- den **Processing status** (Verarbeitungsstand): was jede Stufe (Vorschaubilder,
+  Dinge, Suche, Orte, Gesichter, Text, Bildbeschreibungen) noch zu tun hat, mit
+  **Run now** (Jetzt ausführen);
+- die Aktionen der Bibliothek: Ereignisse erzeugen, Titel der Ereignisse neu
+  erzeugen, weitere Fotos der benannten Personen finden und Gesichter neu suchen;
+- deine Aufträge, mit **Cancel job** (Auftrag abbrechen) für einen laufenden
+  Auftrag und **Remove entry** (Eintrag entfernen) für jeden Auftrag außer dem
+  Scan, auf dem der nächste Scan aufbaut. Admins können auf die Aufträge aller
+  umschalten.
+
+Solange ein Auftrag läuft, sind die Knöpfe, die einen weiteren starten, aus und
+sagen warum. Ohne Fotoordner wartet das Einlesen darauf, dass ein Admin einen
+festlegt.
+
+<Since version="1.8.0" /> Nachdem der Server aktualisiert wurde, zeigt die App einmal,
+was in den Versionen seit deinem letzten Blick neu ist, wie die Web-App. **What's
+new** (Neuigkeiten) auf dem Konto-Bildschirm zeigt sie jederzeit. Abschalten kannst
+du das mit **Show what's new after updates** in den Einstellungen.
 
 ## Synchronisierungsstatus und Reparatur {#sync-status-and-repair}
 

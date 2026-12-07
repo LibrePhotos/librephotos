@@ -4,6 +4,8 @@
  * back to English for any key not yet translated (i18next fallbackLng), and are
  * populated from Weblate over time.
  */
+import { en } from "./en";
+
 export type LocaleMeta = { code: string; label: string; rtl?: boolean };
 
 export const AVAILABLE_LOCALES: LocaleMeta[] = [
@@ -41,6 +43,10 @@ export const AVAILABLE_LOCALES: LocaleMeta[] = [
   { code: "zh_Hans", label: "简体中文" },
   { code: "zh_Hant", label: "繁體中文" },
 ];
+
+export const BUNDLED_TRANSLATIONS: Readonly<Record<string, typeof en>> = { en };
+
+export const PICKABLE_LOCALES: LocaleMeta[] = AVAILABLE_LOCALES.filter((l) => Object.hasOwn(BUNDLED_TRANSLATIONS, l.code));
 
 const RTL_CODES = new Set(AVAILABLE_LOCALES.filter((l) => l.rtl).map((l) => l.code));
 
