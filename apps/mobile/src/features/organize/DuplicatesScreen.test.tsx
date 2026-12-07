@@ -38,8 +38,9 @@ const group = (id: string, status: string) => ({
   created_at: "2024-05-02T10:00:00Z",
 });
 
-function server(sent: Sent[], options: { alreadyRunning?: boolean; groups?: string[] } = {}): ApiClient {
+function server(sent: Sent[], options: { alreadyRunning?: boolean; groups?: string[]; grows?: boolean } = {}): ApiClient {
   const groups = options.groups ?? ["g1", "g2"];
+  let detailReads = 0;
   return makeMockClient(async (url, init) => {
     const method = init?.method ?? "GET";
     const path = url.replace(/^.*?\/api\//, "/api/");
@@ -60,12 +61,14 @@ function server(sent: Sent[], options: { alreadyRunning?: boolean; groups?: stri
     }
     const detail = /\/api\/duplicates\/(\w+)$/.exec(path);
     if (detail) {
+      detailReads += 1;
+      const extra = options.grows && detailReads > 1 ? [photo(`${detail[1]}c`)] : [];
       return jsonResponse({
         ...group(detail[1], "pending"),
         updated_at: "2024-05-02T10:00:00Z",
         kept_photo_hash: null,
         suggested_photo_hash: null,
-        photos: [photo(`${detail[1]}a`, { width: 4000, height: 3000 }), photo(`${detail[1]}b`)],
+        photos: [photo(`${detail[1]}a`, { width: 4000, height: 3000 }), photo(`${detail[1]}b`), ...extra],
       });
     }
     return jsonResponse({}, 404);
@@ -94,6 +97,8 @@ describe("DuplicatesScreen", () => {
     fireEvent.press(screen.getAllByTestId("duplicate-resolve")[0]);
     await waitFor(() => expect(sent).toEqual([{ call: "POST /api/duplicates/g1/resolve", body: { keep_photo_id: "g1a", trash_others: true } }]));
     await waitFor(() => expect(screen.queryByTestId("duplicate-card-g1")).toBeNull());
+    expect(screen.getAllByTestId("duplicate-resolve")[0]).toBeDisabled();
+    await waitFor(() => expect(screen.getAllByTestId("duplicate-resolve")[0]).toBeEnabled(), { timeout: 3000 });
     expect(screen.getByTestId("duplicates-outcome")).toHaveTextContent(/^Kept one photo and moved 1 other to the trash\.Undo$/);
 
     fireEvent.press(screen.getByTestId("duplicates-undo"));
@@ -112,6 +117,18 @@ describe("DuplicatesScreen", () => {
     await waitFor(() => expect(sent).toEqual([{ call: "POST /api/duplicates/g1/dismiss", body: {} }]));
     await waitFor(() => expect(screen.getByTestId("duplicates-outcome")).toHaveTextContent("Marked as not duplicates."));
     expect(screen.queryByTestId("duplicates-undo")).toBeNull();
+  });
+
+  it("does not resolve a group that changed since it was shown", async () => {
+    const sent: Sent[] = [];
+    const screen = await renderWithDb(<DuplicatesScreen />, t.db, server(sent, { groups: ["g1"], grows: true }));
+    await waitFor(() => expect(screen.getByTestId("duplicate-resolve")).toBeEnabled());
+    fireEvent.press(screen.getByTestId("duplicate-resolve"));
+    await waitFor(() =>
+      expect(toasts()).toContain("This group changed since it was shown. Check it again before you keep a photo.")
+    );
+    expect(sent).toEqual([]);
+    await waitFor(() => expect(screen.getByTestId("duplicate-photo-g1c")).toBeTruthy());
   });
 
   it("starts finding duplicates and says when it is already running", async () => {

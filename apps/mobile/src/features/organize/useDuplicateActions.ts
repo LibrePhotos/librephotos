@@ -12,6 +12,21 @@ export type DuplicateOutcome =
   | { kind: "dismissed"; id: string }
   | { kind: "reverted"; id: string; restored: number };
 
+export type ResolveRequest = { id: string; keepPhotoId: string; shownPhotoIds: readonly string[] };
+
+export class GroupChangedError extends Error {
+  constructor() {
+    super("the duplicate group changed since it was shown");
+    this.name = "GroupChangedError";
+  }
+}
+
+export function samePhotos(a: readonly string[], b: readonly string[]): boolean {
+  const left = new Set(a);
+  const right = new Set(b);
+  return left.size === right.size && [...left].every((id) => right.has(id));
+}
+
 export function useDuplicateActions(onDone: (outcome: DuplicateOutcome) => void) {
   const { t } = useTranslation();
   const client = useApiClient();
@@ -30,13 +45,25 @@ export function useDuplicateActions(onDone: (outcome: DuplicateOutcome) => void)
   const failed = useCallback(() => pushToast({ level: "error", message: t("duplicates.actionFailed") }), [pushToast, t]);
 
   const resolve = useMutation({
-    mutationFn: ({ id, keepPhotoId }: { id: string; keepPhotoId: string }) =>
-      endpoints.resolveDuplicate(client, id, keepPhotoId, true),
+    mutationFn: async ({ id, keepPhotoId, shownPhotoIds }: ResolveRequest) => {
+      const fresh = await queryClient.fetchQuery({
+        queryKey: duplicateKeys.detail(id),
+        queryFn: () => endpoints.fetchDuplicate(client, id),
+        staleTime: 0,
+      });
+      if (!samePhotos(fresh.photos.map((photo) => photo.id), shownPhotoIds) || !shownPhotoIds.includes(keepPhotoId)) {
+        throw new GroupChangedError();
+      }
+      return endpoints.resolveDuplicate(client, id, keepPhotoId, true);
+    },
     onSuccess: (result, { id }) => {
       settle(result.trashed_count > 0);
       onDone({ kind: "resolved", id, trashed: result.trashed_count });
     },
-    onError: failed,
+    onError: (error) => {
+      if (error instanceof GroupChangedError) pushToast({ level: "info", message: t("duplicates.changed") });
+      else failed();
+    },
   });
 
   const dismiss = useMutation({

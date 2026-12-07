@@ -15,6 +15,7 @@ import { Icon } from "@/components/Icon";
 import { formatBytes, formatFullDate } from "@/lib/format";
 import { useTheme, type ThemeColors } from "@/theme";
 import { fileName, initialKeep } from "./duplicateChoice";
+import type { ResolveRequest } from "./useDuplicateActions";
 
 export type DuplicateCardProps = {
   groupId: string;
@@ -22,7 +23,7 @@ export type DuplicateCardProps = {
   serverAddress: string;
   headers: Record<string, string>;
   busy: boolean;
-  onResolve: (groupId: string, keepPhotoId: string) => void;
+  onResolve: (request: ResolveRequest) => void;
   onDismiss: (groupId: string) => void;
   onRevert: (groupId: string) => void;
   onSkip: () => void;
@@ -39,7 +40,10 @@ export function DuplicateCard(props: DuplicateCardProps) {
   });
   const group = query.data;
   const [picked, setKeep] = useState<string | null>(null);
-  const keep = picked ?? (group ? initialKeep(group) : null);
+  const keep = group ? (picked && group.photos.some((photo) => photo.id === picked) ? picked : initialKeep(group)) : null;
+  const resolve = () => {
+    if (group && keep) props.onResolve({ id: group.id, keepPhotoId: keep, shownPhotoIds: group.photos.map((photo) => photo.id) });
+  };
 
   if (!group) {
     return (
@@ -81,11 +85,11 @@ export function DuplicateCard(props: DuplicateCardProps) {
         {group.review_status === "resolved" ? (
           <>
             <CardButton testID="duplicate-revert" label={t("duplicates.undo")} onPress={() => props.onRevert(group.id)} disabled={props.busy} primary theme={theme} />
-            <CardButton testID="duplicate-resolve" label={t("duplicates.keepInstead")} onPress={() => keep && props.onResolve(group.id, keep)} disabled={off || group.photos.some((p) => p.id === keep && p.is_kept === true)} theme={theme} />
+            <CardButton testID="duplicate-resolve" label={t("duplicates.keepInstead")} onPress={resolve} disabled={off || group.photos.some((p) => p.id === keep && p.is_kept === true)} theme={theme} />
           </>
         ) : (
           <>
-            <CardButton testID="duplicate-resolve" label={t("duplicates.keep")} onPress={() => keep && props.onResolve(group.id, keep)} disabled={off} primary theme={theme} />
+            <CardButton testID="duplicate-resolve" label={t("duplicates.keep")} onPress={resolve} disabled={off} primary theme={theme} />
             <View style={{ flexDirection: "row", gap: 8 }}>
               {group.review_status === "pending" ? (
                 <CardButton testID="duplicate-dismiss" label={t("duplicates.notDuplicates")} onPress={() => props.onDismiss(group.id)} disabled={props.busy} theme={theme} />

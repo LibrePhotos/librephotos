@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import { DuplicateCard } from "./DuplicateCard";
 import { useDuplicateActions, type DuplicateOutcome } from "./useDuplicateActions";
 
 const PAGE_SIZE = 20;
+export const SETTLE_MS = 800;
 const TABS: readonly ReviewStatus[] = ["pending", "resolved", "dismissed"];
 
 export function DuplicatesScreen() {
@@ -44,12 +45,30 @@ export function DuplicatesScreen() {
     enabled: isOnline,
   });
 
-  const fetched = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.results.map((group) => group.id)), [query.data]);
+  const fetched = useMemo(
+    () => [...new Set((query.data?.pages ?? []).flatMap((page) => page.results.map((group) => group.id)))],
+    [query.data]
+  );
   const ids = useMemo(() => fetched.filter((id) => !done.has(id)), [fetched, done]);
   const total = Math.max(0, (query.data?.pages[0]?.count ?? 0) - (fetched.length - ids.length));
 
+  const [settling, setSettling] = useState(false);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const settle = useCallback(() => {
+    setSettling(true);
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(() => setSettling(false), SETTLE_MS);
+  }, []);
+  useEffect(
+    () => () => {
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+    },
+    []
+  );
+
   const onDone = useCallback(
     (next: DuplicateOutcome) => {
+      settle();
       setOutcome(next);
       setDone((current) => {
         const updated = new Set(current);
@@ -58,7 +77,7 @@ export function DuplicatesScreen() {
         return updated;
       });
     },
-    [tab]
+    [tab, settle]
   );
   const actions = useDuplicateActions(onDone);
 
@@ -71,11 +90,17 @@ export function DuplicatesScreen() {
 
   const skip = () => {
     const next = index + 1;
-    if (next < ids.length) listRef.current?.scrollToIndex({ index: next, animated: true });
+    if (next >= ids.length) return;
+    settle();
+    setIndex(next);
+    listRef.current?.scrollToIndex({ index: next, animated: true });
   };
 
   const onScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (width > 0) setIndex(Math.round(event.nativeEvent.contentOffset.x / width));
+    if (width <= 0) return;
+    const next = Math.round(event.nativeEvent.contentOffset.x / width);
+    if (next !== index) settle();
+    setIndex(next);
   };
 
   const openPhoto = useCallback((imageHash: string) => router.push(`/photo/${imageHash}`), [router]);
@@ -162,8 +187,8 @@ export function DuplicatesScreen() {
                 width={width}
                 serverAddress={base}
                 headers={headers}
-                busy={actions.busy}
-                onResolve={(id, keepPhotoId) => actions.resolve.mutate({ id, keepPhotoId })}
+                busy={actions.busy || settling}
+                onResolve={(request) => actions.resolve.mutate(request)}
                 onDismiss={(id) => actions.dismiss.mutate(id)}
                 onRevert={(id) => actions.revert.mutate(id)}
                 onSkip={skip}

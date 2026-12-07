@@ -330,6 +330,7 @@ export const en = {
     reverted: "Undone. {{count}} photo is back from the trash.",
     reverted_other: "Undone. {{count}} photos are back from the trash.",
     actionFailed: "Could not save your choice",
+    changed: "This group changed since it was shown. Check it again before you keep a photo.",
   },
   stacks: {
     title: "Stacks",
@@ -369,7 +370,9 @@ export const en = {
     merge: "Merge stacks",
     breakApart: "Break apart stacks",
     pickTwo: "Pick at least two photos to stack.",
-    tooMany: "Pick at most {{count}} photos for this.",
+    tooMany: "Pick at most {{count}} photos to break apart at once.",
+    skippedLocal: "Left out {{count}} photo that is only on this phone",
+    skippedLocal_other: "Left out {{count}} photos that are only on this phone",
     noManualStack: "None of these photos is in a stack you made.",
     nothingToMerge: "These photos are already in one stack.",
     created: "Stacked {{count}} photo",

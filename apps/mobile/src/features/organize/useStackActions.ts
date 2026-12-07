@@ -1,8 +1,10 @@
 import { useCallback } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { endpoints, photoKeys, stackKeys, useApiClient } from "@librephotos/api-client";
+import { endpoints, useApiClient } from "@librephotos/api-client";
+import { useDb } from "@/db/provider";
 import { useToastStore } from "@/stores/toasts";
+import { refreshStackPhotos } from "./refreshStackPhotos";
 
 export type StackPhotoTarget = {
   stackId: string;
@@ -16,12 +18,10 @@ export function useStackActions(onRemoved?: (target: StackPhotoTarget, stackDele
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
 
+  const db = useDb();
   const refresh = useCallback(
-    (hashes: readonly string[]) => {
-      void queryClient.invalidateQueries({ queryKey: stackKeys.all });
-      for (const hash of hashes) void queryClient.invalidateQueries({ queryKey: photoKeys.detail(hash) });
-    },
-    [queryClient]
+    (hashes: readonly string[]) => void refreshStackPhotos({ queryClient, client, db }, hashes),
+    [queryClient, client, db]
   );
 
   const setPrimary = useMutation({

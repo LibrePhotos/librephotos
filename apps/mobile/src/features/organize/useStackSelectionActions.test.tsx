@@ -1,35 +1,76 @@
 import { Pressable, Text } from "react-native";
 import { fireEvent, waitFor } from "@testing-library/react-native";
-import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
+import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
+import { putPhotoDetail } from "@librephotos/local-db";
 import type { ApiClient, PhotoStackDetail } from "@librephotos/api-client";
 import { useToastStore } from "@/stores/toasts";
 import { jsonResponse, makeMockClient, renderWithDb } from "@/test/test-utils";
 import { useStackSelectionActions } from "./useStackSelectionActions";
 
 const mockStacks: Record<string, PhotoStackDetail[]> = {};
+const mockFetched: string[] = [];
 jest.mock("@/features/viewer/usePhotoDetail", () => ({
-  fetchIntoCache: async (_client: unknown, _db: unknown, hash: string) => ({ image_hash: hash, stacks: mockStacks[hash] ?? [] }),
+  fetchIntoCache: async (_client: unknown, _db: unknown, hash: string) => {
+    mockFetched.push(hash);
+    return { image_hash: hash, stacks: mockStacks[hash] ?? [] };
+  },
 }));
 
 type Sent = { call: string; body: unknown };
 
-const manual = (id: string): PhotoStackDetail => ({
+const manual = (id: string, members: string[] = []): PhotoStackDetail => ({
   id,
   type: "manual",
   type_display: "Manual",
-  photo_count: 2,
+  photo_count: members.length,
   is_primary: false,
-  photos: [],
+  photos: members.map((hash) => ({ id: `id-${hash}`, image_hash: hash, is_primary: false, thumbnail_url: null, size: 1, width: 1, height: 1 })),
 });
 
-function server(sent: Sent[]): ApiClient {
+const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+
+function server(sent: Sent[], merge: "merged" | "no_merge_needed" | "refused" = "merged"): ApiClient {
   return makeMockClient(async (url, init) => {
     const method = init?.method ?? "GET";
     const path = url.replace(/^.*?\/api\//, "/api/");
     if (method !== "GET") sent.push({ call: `${method} ${path}`, body: JSON.parse(String(init?.body ?? "null")) });
     if (path === "/api/stacks/manual/") return jsonResponse({ status: "created", stack_id: "s9", photo_count: 2 }, 201);
-    if (path === "/api/stacks/merge/") return jsonResponse({ status: "merged", stack_id: "s1", photo_count: 4, merged_count: 1 });
+    if (path === "/api/stacks/merge/") {
+      if (merge === "refused") {
+        return jsonResponse({ errors: [{ field: "detail", message: "No manual stacks found containing selected photos", code: "invalid" }] }, 400);
+      }
+      return jsonResponse({ status: merge, stack_id: "s1", photo_count: 4, merged_count: 1 });
+    }
     if (path.endsWith("/remove/")) return jsonResponse({ status: "updated", removed_count: 1, total_count: 2 });
+    if (/^\/api\/stacks\/s\d\/$/.test(path)) {
+      return jsonResponse({
+        id: "s1",
+        stack_type: "manual",
+        stack_type_display: "Manual",
+        photo_count: 1,
+        sequence_start: null,
+        sequence_end: null,
+        created_at: "2024-05-01T10:00:00Z",
+        updated_at: "2024-05-01T10:00:00Z",
+        primary_photo_hash: "z",
+        photos: [
+          {
+            id: "id-z",
+            image_hash: "z",
+            thumbnail_url: null,
+            thumbnail_big_url: null,
+            width: 1,
+            height: 1,
+            size: 1,
+            exif_timestamp: null,
+            camera: null,
+            file_path: null,
+            file_type: null,
+            is_primary: true,
+          },
+        ],
+      });
+    }
     return jsonResponse({}, 404);
   });
 }
@@ -49,34 +90,42 @@ function Harness({ hashes, done }: { hashes: string[]; done: () => void }) {
 
 describe("useStackSelectionActions", () => {
   let t: TestDb;
-  beforeEach(() => {
+  beforeEach(async () => {
     t = createTestDb();
     useToastStore.setState({ toasts: [] });
     for (const key of Object.keys(mockStacks)) delete mockStacks[key];
+    mockFetched.length = 0;
+    await seedRemotePhotos(t.db, [
+      remotePhoto({ id: ID(1), imageHash: "a" }),
+      remotePhoto({ id: ID(2), imageHash: "b" }),
+      remotePhoto({ id: ID(3), imageHash: "c" }),
+      remotePhoto({ id: ID(4), imageHash: "z" }),
+    ]);
+    await putPhotoDetail(t.db, ID(4), JSON.stringify({ image_hash: "z" }), Date.now());
   });
   afterEach(() => t.close());
 
   const toasts = () => useToastStore.getState().toasts.map((toast) => toast.message);
 
-  it("creates a stack of the selection, and asks for two photos first", async () => {
+  it("creates a stack of the server photos and leaves out camera-roll-only ones", async () => {
     const sent: Sent[] = [];
     const done = jest.fn();
-    const one = await renderWithDb(<Harness hashes={["a"]} done={done} />, t.db, server(sent));
+    const one = await renderWithDb(<Harness hashes={["a", "local"]} done={done} />, t.db, server(sent));
     expect(one.getByTestId("stack-create")).toHaveTextContent("Create stack");
     fireEvent.press(one.getByTestId("stack-create"));
-    expect(toasts()).toContain("Pick at least two photos to stack.");
+    await waitFor(() => expect(toasts()).toContain("Pick at least two photos to stack."));
+    expect(toasts()).toContain("Left out 1 photo that is only on this phone");
+    expect(sent).toEqual([]);
     one.unmount();
 
-    const two = await renderWithDb(<Harness hashes={["a", "b"]} done={done} />, t.db, server(sent));
+    const two = await renderWithDb(<Harness hashes={["a", "local", "b"]} done={done} />, t.db, server(sent));
     fireEvent.press(two.getByTestId("stack-create"));
     await waitFor(() => expect(done).toHaveBeenCalled());
     expect(sent).toEqual([{ call: "POST /api/stacks/manual/", body: { photo_hashes: ["a", "b"] } }]);
     expect(toasts()).toContain("Stacked 2 photos");
   });
 
-  it("merges the manual stacks of the selection", async () => {
-    mockStacks.a = [manual("s1")];
-    mockStacks.b = [manual("s2")];
+  it("merges through the server, which finds the stacks, and refreshes every photo of the merged stack", async () => {
     const sent: Sent[] = [];
     const done = jest.fn();
     const screen = await renderWithDb(<Harness hashes={["a", "b"]} done={done} />, t.db, server(sent));
@@ -84,28 +133,27 @@ describe("useStackSelectionActions", () => {
     await waitFor(() => expect(done).toHaveBeenCalled());
     expect(sent).toEqual([{ call: "POST /api/stacks/merge/", body: { photo_hashes: ["a", "b"] } }]);
     expect(toasts()).toContain("Merged into one stack of 4 photos");
+    await waitFor(() => expect(mockFetched).toContain("z"));
   });
 
-  it("does not merge photos that share one stack or none", async () => {
-    mockStacks.a = [manual("s1")];
-    mockStacks.b = [manual("s1")];
-    const sent: Sent[] = [];
+  it("says when the photos already share one stack, or none", async () => {
     const done = jest.fn();
-    const screen = await renderWithDb(<Harness hashes={["a", "b", "c"]} done={done} />, t.db, server(sent));
-    fireEvent.press(screen.getByTestId("stack-merge"));
+    const same = await renderWithDb(<Harness hashes={["a", "b"]} done={done} />, t.db, server([], "no_merge_needed"));
+    fireEvent.press(same.getByTestId("stack-merge"));
     await waitFor(() => expect(toasts()).toContain("These photos are already in one stack."));
-    screen.unmount();
+    same.unmount();
 
-    const none = await renderWithDb(<Harness hashes={["c"]} done={done} />, t.db, server(sent));
+    const none = await renderWithDb(<Harness hashes={["c"]} done={done} />, t.db, server([], "refused"));
+    fireEvent.press(none.getByTestId("stack-merge"));
+    await waitFor(() => expect(toasts()).toContain("No manual stacks found containing selected photos"));
     fireEvent.press(none.getByTestId("stack-break"));
     await waitFor(() => expect(toasts()).toContain("None of these photos is in a stack you made."));
-    expect(sent).toEqual([]);
     expect(done).not.toHaveBeenCalled();
   });
 
-  it("breaks the selection out of its manual stacks", async () => {
-    mockStacks.a = [manual("s1")];
-    mockStacks.b = [manual("s2")];
+  it("breaks the selection out of its manual stacks and refreshes their other photos", async () => {
+    mockStacks.a = [manual("s1", ["a", "z"])];
+    mockStacks.b = [manual("s2", ["b", "c"])];
     const sent: Sent[] = [];
     const done = jest.fn();
     const screen = await renderWithDb(<Harness hashes={["a", "b"]} done={done} />, t.db, server(sent));
@@ -116,5 +164,6 @@ describe("useStackSelectionActions", () => {
       { call: "POST /api/stacks/s2/remove/", body: { photo_hashes: ["b"] } },
     ]);
     expect(toasts()).toContain("Took 2 photos out of their stacks");
+    await waitFor(() => expect(mockFetched).toContain("z"));
   });
 });

@@ -548,8 +548,12 @@ machen) und **Remove from stack** (Aus dem Stapel nehmen). Wähle in der
 Zeitleiste Fotos aus und nutze unter **More** die Punkte **Create stack**
 (Stapel anlegen), **Merge stacks** (führt die selbst angelegten Stapel der
 Fotos zusammen) und **Break apart stacks** (nimmt die Fotos aus ihren selbst
-angelegten Stapeln). Zusammenführen und Auflösen gehen mit bis zu 100
-ausgewählten Fotos auf einmal.
+angelegten Stapeln). Auflösen geht mit bis zu 100 ausgewählten Fotos auf
+einmal. Fotos, die nur auf diesem Handy und noch nicht gesichert sind, bleiben
+außen vor, und die App sagt, wie viele. Bevor du ein Foto einer
+Duplikat-Gruppe behältst, prüft die App die Gruppe noch einmal; hat sie sich
+geändert, seit du sie gesehen hast, kommt nichts in den Papierkorb, und die
+Karte zeigt die Gruppe, wie sie jetzt ist.
 
 ## Erinnerung an Erinnerungen {#memories-reminder}
 

@@ -58,6 +58,7 @@ describe("StackSection", () => {
 
     const shared = renderSection({ canEdit: false });
     expect(shared.screen.queryByTestId("viewer-stack-remove-s1")).toBeNull();
+    expect(shared.screen.queryByTestId("viewer-stack-open-s1")).toBeNull();
   });
 
   it("names the empty, unsynced and offline states", () => {

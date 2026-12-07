@@ -53,7 +53,9 @@ function OneStack({ stack, ...props }: StackSectionProps & { stack: PhotoStackDe
         <Text style={{ color: theme.text, fontSize: 13, flex: 1 }}>
           {`${t(`stacks.type.${stack.type}`)} · ${t("stacks.photoCount", { count: stack.photo_count })}`}
         </Text>
-        <LinkButton testID={`viewer-stack-open-${stack.id}`} label={t("viewer.openStack")} onPress={() => props.onOpenStack(stack.id)} disabled={!props.isOnline} />
+        {props.canEdit ? (
+          <LinkButton testID={`viewer-stack-open-${stack.id}`} label={t("viewer.openStack")} onPress={() => props.onOpenStack(stack.id)} disabled={!props.isOnline} />
+        ) : null}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {stack.photos.map((photo) => {

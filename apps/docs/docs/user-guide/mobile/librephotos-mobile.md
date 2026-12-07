@@ -527,7 +527,11 @@ A photo's info shows its stacks with their other photos: tap one to open it,
 **Remove from stack**. In the timeline, select photos and use **More** for
 **Create stack**, **Merge stacks** (merges the stacks you made that the photos
 are in) and **Break apart stacks** (takes the photos out of the stacks you
-made). Merging and breaking apart work on up to 100 selected photos at a time.
+made). Breaking apart works on up to 100 selected photos at a time. Photos that
+are only on this phone and not backed up yet are left out, and the app says how
+many. Before you keep a photo of a duplicate group, the app checks the group
+again; if it changed since you saw it, nothing is moved to the trash and the card
+shows the group as it is now.
 
 ## Memories reminder {#memories-reminder}
 
