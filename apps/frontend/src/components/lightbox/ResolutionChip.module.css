@@ -1,7 +1,7 @@
 .bar {
   position: absolute;
   left: 50%;
-  bottom: 16px;
+  bottom: max(16px, calc(var(--lightbox-video-bottom, 96px) + 8px - (100cqh - 100%) / 2));
   z-index: 1;
   display: flex;
   align-items: center;
