@@ -5302,6 +5302,7 @@
   "usersettings": {
     "advanced": "Advanced",
     "changed": "Different from the standard: {{settings}}",
+    "hideadvanced": "Hide advanced",
     "look": {
       "title": "Language and look",
       "languagehint": "Also used for the names of the things LibrePhotos finds in your photos.",
