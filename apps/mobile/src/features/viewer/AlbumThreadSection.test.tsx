@@ -1,6 +1,6 @@
 import { Alert, type AlertButton } from "react-native";
 import { act, fireEvent, waitFor } from "@testing-library/react-native";
-import type { ApiClient } from "@librephotos/api-client";
+import type { AlbumComment, ApiClient, SimpleUser } from "@librephotos/api-client";
 import { useToastStore } from "@/stores/toasts";
 import { jsonResponse, makeMockClient, renderWithProviders } from "@/test/test-utils";
 import { AlbumThreadSection } from "./AlbumThreadSection";
@@ -12,7 +12,7 @@ const ME = { id: 1, username: "alice", first_name: "Alice", last_name: "" };
 const ANNA = { id: 2, username: "anna", first_name: "Anna", last_name: "Berg" };
 const THREAD = "/api/albums/user/5/photos/p1/";
 
-function comment(id: number, author: typeof ME, text: string, own: boolean) {
+function comment(id: number, author: SimpleUser, text: string, own: boolean): AlbumComment {
   return {
     id,
     author,
@@ -24,7 +24,7 @@ function comment(id: number, author: typeof ME, text: string, own: boolean) {
   };
 }
 
-type Options = { commentsEnabled?: boolean; comments?: ReturnType<typeof comment>[]; addFails?: string };
+type Options = { commentsEnabled?: boolean; comments?: AlbumComment[]; addFails?: string };
 
 function server(sent: Sent[], options: Options = {}): ApiClient {
   let comments = options.comments ?? [comment(1, ANNA, "Lovely light", false), comment(2, ME, "Thanks!", true)];

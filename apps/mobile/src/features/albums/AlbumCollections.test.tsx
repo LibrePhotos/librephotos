@@ -1,5 +1,6 @@
 import { Alert, type AlertButton } from "react-native";
 import { act, fireEvent, waitFor } from "@testing-library/react-native";
+import type { ReactTestInstance } from "react-test-renderer";
 import { sql } from "drizzle-orm";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 import { userAlbumPhotos } from "@librephotos/local-db";
@@ -243,7 +244,7 @@ describe("Collections from an album's menu", () => {
     return utils;
   };
 
-  const openSheet = async (getByTestId: (id: string) => { props: { accessibilityState?: object } }) => {
+  const openSheet = async (getByTestId: (id: string) => ReactTestInstance) => {
     fireEvent.press(getByTestId("album-menu-button"));
     await waitFor(() =>
       expect(getByTestId("album-menu-collections").props.accessibilityState).toMatchObject({ disabled: false })
