@@ -22,6 +22,7 @@ import { runSync } from "@/sync/run";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { AlbumCoverPicker, type CoverCandidate } from "./AlbumCoverPicker";
+import { AlbumCollectionsSheet } from "./AlbumCollectionsSheet";
 import { canManageAlbum, useConfirmDeleteAlbum } from "./useDeleteAlbum";
 import { EventMenu } from "./EventMenu";
 import { useAccessToken } from "@/hooks/use-access-token";
@@ -93,6 +94,8 @@ export function AlbumDetailScreen({
   const pushToast = useToastStore((s) => s.push);
   const onlineAlbums = useUserAlbumsQuery();
   const locked = onlineAlbums.data?.find((a) => a.id === userAlbumId)?.locked;
+  const collectionIds = onlineAlbums.data?.find((a) => a.id === userAlbumId)?.collection_ids;
+  const [filing, setFiling] = useState(false);
 
   const selection = useGridSelection(
     {},
@@ -192,6 +195,17 @@ export function AlbumDetailScreen({
             },
           },
           {
+            key: "collections",
+            icon: "folders",
+            label: t("albumCollections.menuItem"),
+            disabled: !manageable || !isOnline || collectionIds === undefined,
+            hint: offlineHint,
+            onPress: () => {
+              setMenuOpen(false);
+              setFiling(true);
+            },
+          },
+          {
             key: "delete",
             icon: "trash",
             label: t("albumDetail.deleteAlbum"),
@@ -215,9 +229,9 @@ export function AlbumDetailScreen({
       // press so the viewer looked unimplemented. The viewer resolves a remote
       // id, an image hash, or a local asset id — and the tile it already has
       // rides along so the viewer can paint before it queries anything.
-      router.push(photoRoute(item));
+      router.push(photoRoute(item, userAlbumId !== undefined && userAlbumId > 0 ? { albumId: userAlbumId } : undefined));
     },
-    [router, selection]
+    [router, selection, userAlbumId]
   );
 
   return (
@@ -302,6 +316,14 @@ export function AlbumDetailScreen({
             onPick={pickCover}
             onClose={() => setPickingCover(false)}
           />
+          {filing && collectionIds !== undefined ? (
+            <AlbumCollectionsSheet
+              albumId={userAlbumId}
+              title={liveTitle}
+              collectionIds={collectionIds}
+              onClose={() => setFiling(false)}
+            />
+          ) : null}
         </>
       ) : null}
     </SafeAreaView>

@@ -526,6 +526,38 @@ next sync. A tag's **⋯** renames it, merges another tag into it, or deletes it
 Things, Places and Tags, long-press a photo to select photos, as in the
 timeline. All of these need a connection.
 
+### Collections {#collections}
+
+<Since version="1.8.0" /> [Collections](../albums.md#grouping-albums-into-collections)
+are your own groups of albums, the same ones as on the web. They are not the
+**Collections** tab at the bottom of the app. Once you have one, **My Albums**
+shows a row above the albums: **All**, one entry for each collection and **Not
+in a collection**, each with the number of its albums. Tap one to show only its
+albums. The folder button in the header opens **Manage collections**, which
+makes a new collection, and renames or deletes one when you tap it. Deleting a
+collection asks first and keeps its albums. On one of your albums, **⋯** →
+**Collections…** lists your collections with a check at the ones that hold the
+album: tap a collection to put the album in or take it out. The change is saved
+at once, and **New collection** makes one and puts the album in it. An album
+someone else shared with you has no **Collections…**. Collections need a
+connection: offline the row does not show until the app has loaded them once,
+and changing them says *Needs a connection*.
+
+### Comments and likes {#comments-and-likes}
+
+<Since version="1.8.0" /> A photo opened from one of your albums, or from an
+album someone shared with you, shows **Comments** at the end of its details,
+the same thread as on the web (see
+[Comments and likes](../sharing.md#comments-and-likes)). The heart next to the
+title likes the photo or takes the like back, with how many people liked it and
+who. Under it are the comments, with who wrote them and when, and a field to
+write one; **Send** posts it. The **⋯** on a comment offers **Edit** on your own
+comments and **Delete** on your own, or on any comment in an album you own.
+Deleting asks first. When the album's owner turned comments off, the details say
+so and offer no field and no heart. The thread belongs to the photo in that
+album: a photo you swipe to that is not in the album shows none. Comments and
+likes need a connection; offline the section says so.
+
 ## Places map and your places {#places-map-and-your-places}
 
 <Since version="1.9.0" /> The **Places** list starts with a **Map** card. The
