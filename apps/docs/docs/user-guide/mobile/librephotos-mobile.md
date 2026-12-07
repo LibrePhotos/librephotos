@@ -149,6 +149,39 @@ a thumbnail that is being saved at that moment. A thumbnail the app was killed
 in the middle of saving or removing is cleaned up the next time it syncs, so no
 grid tile stays blank, and an app update keeps the cache.
 
+## Search {#search}
+
+<Since version="1.8.0" /> **Filters** under the search field opens a sheet
+with the same filters as the web's search: the type (photos, videos or RAW),
+the date taken (this year, last year, the last 12 months, or a day to start
+and end on), people, a minimum star rating, the camera maker, model and lens
+your server suggests, and whether the photo has a location. Filters apply at
+once and show as chips under the search field; tap the cross on a chip to
+remove it. With filters set, the search field can stay empty.
+
+Next to **Filters**, a button shows the current order, such as **Newest
+first**. Tapping it opens **Sort by**: newest or oldest first, or largest or
+smallest first. A search by meaning and a search for similar photos also offer
+**Best match**, their default. Offline, only newest and oldest first apply, and
+the button shows the order the offline results are in.
+
+**Find similar photos** in the viewer's **More** sheet opens search with the
+photos that look most like the one you are viewing. It needs a connection, and
+a photo that is only on your phone does not offer it.
+
+While the server is still reading or recognizing your photos, search says so
+above the results and searches again once it is done. When the server first has
+to download what it needs to recognize photos, the notice offers to start that
+download.
+
+Online, press and hold a result to select it, then tap more results to act on
+them together, as in the timeline.
+
+Offline, the app searches its local copy by place and date. Of the filters,
+only the type (photos or videos) and the date taken apply there; the others
+are greyed out with "Needs a connection", and searching by filters alone waits
+for a connection.
+
 ## Backup setup {#backup-setup}
 
 The app can back up new photos and videos from your phone's camera roll to your

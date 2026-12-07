@@ -157,6 +157,7 @@ export function PhotoViewerScreen() {
   /* ---- data ------------------------------------------------------------ */
 
   const { hash, flags, summary, local, albums, detail, mapsDisabled, timestamp } = useViewerData(current, ready);
+  const remoteId = current?.remote_id ?? null;
   // Zooming into the active slide loads its original (#2743).
   const zoom = useOriginalOnZoom(current?.key);
   const { zoomedOnce, attempt, onZoomChange, onProgress, onLoad, onError } = zoom;
@@ -546,6 +547,9 @@ export function PhotoViewerScreen() {
               if (hash) void edits.togglePublic(hash, flags.is_public === 0);
             }}
             onDeletePermanently={deletePermanently}
+            onFindSimilar={
+              remoteId ? () => router.push(`/(tabs)/search?similar_to=${encodeURIComponent(remoteId)}`) : undefined
+            }
           />
           <ViewerEditSheet
             visible={editOpen}

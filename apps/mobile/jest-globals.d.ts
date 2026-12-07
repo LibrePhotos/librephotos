@@ -24,5 +24,6 @@ declare var __mockRouter:
       canGoBack: jest.Mock<boolean, [], unknown>;
       dismissTo: jest.Mock<void, unknown[], unknown>;
       navigate: jest.Mock<void, unknown[], unknown>;
+      setParams: jest.Mock<void, unknown[], unknown>;
     }
   | undefined;

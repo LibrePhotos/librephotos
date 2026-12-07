@@ -110,6 +110,7 @@ export type MenuItem = {
   onPress: () => void;
   /** When given, availability follows the offline policy (online-only rows disable offline). */
   action?: ViewerAction;
+  requiresOnline?: boolean;
   destructive?: boolean;
 };
 
@@ -138,7 +139,7 @@ export function MenuSheet({
       <ScrollView>
         {header}
         {items.map((item) => {
-          const available = item.action ? isViewerActionAvailable(item.action, isOnline) : true;
+          const available = item.action ? isViewerActionAvailable(item.action, isOnline) : !item.requiresOnline || isOnline;
           const color = item.destructive ? DESTRUCTIVE : theme.text;
           return (
             <Pressable
@@ -222,6 +223,7 @@ export type ViewerMoreSheetProps = {
   onToggleHide: () => void;
   onTogglePublic: () => void;
   onDeletePermanently: () => void;
+  onFindSimilar?: () => void;
 };
 
 /** Everything after the bar's five actions. */
@@ -261,6 +263,15 @@ export function ViewerMoreSheet(props: ViewerMoreSheetProps) {
       onPress: props.onTogglePublic,
     }
   );
+  if (props.onFindSimilar) {
+    items.push({
+      key: "find-similar",
+      icon: "similar",
+      label: t("search.findSimilar"),
+      requiresOnline: true,
+      onPress: props.onFindSimilar,
+    });
+  }
   // Only a trashed item can be deleted for good, as on the web's Trash.
   if (props.inTrashcan) {
     items.push({

@@ -2,7 +2,7 @@ import { fireEvent, waitFor, type RenderResult } from "@testing-library/react-na
 import { sql } from "drizzle-orm";
 import { PhotoViewerScreen } from "./PhotoViewerScreen";
 import { useSettingsStore } from "@/stores/settings";
-import { jsonResponse, makeMockClient, renderWithDb, settleDb } from "@/test/test-utils";
+import { jsonResponse, makeMockClient, mockRouter, renderWithDb, settleDb } from "@/test/test-utils";
 import {
   createTestDb,
   insertLocalAlbum,
@@ -557,6 +557,17 @@ describe("PhotoViewerScreen", () => {
       expect(notifyOutboxWrite).toHaveBeenCalled();
       // The sheet closed itself.
       expect(utils.queryByTestId("viewer-more-sheet")).toBeNull();
+    });
+
+    it("opens a search for similar photos from the more sheet", async () => {
+      const router = mockRouter();
+      router.push.mockClear();
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db);
+      fireEvent.press(utils.getByTestId("viewer-more"));
+      await settleDb();
+      fireEvent.press(utils.getByTestId("viewer-menu-find-similar"));
+      await settleDb();
+      expect(router.push).toHaveBeenCalledWith(`/(tabs)/search?similar_to=${PHOTO_ID}`);
     });
 
     it("rates from the more sheet", async () => {

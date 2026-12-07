@@ -335,3 +335,9 @@ forgets the base.
 
 `WaitingEditShown`: a displayed row shows the latest waiting edit, or the last
 fetched server value when the queue is empty.
+
+## Not modelled: read-only queries
+
+`offlineSearch` in `packages/local-db/src/queries/search.ts` runs `SELECT`s over the mirror and writes nothing, so no
+spec covers it. Its type, date and order options (#3403) narrow and order one `SELECT`; the rows it reads are the ones
+the specs above already govern. Checked against 2cb83e8ba with the #3403 review applied.

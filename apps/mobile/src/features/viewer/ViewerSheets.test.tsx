@@ -103,6 +103,25 @@ describe("ViewerMoreSheet", () => {
     expect(getAllByText("Needs a connection")).toHaveLength(3);
   });
 
+  it("offers find similar photos for a server photo", () => {
+    expect(more().queryByTestId("viewer-menu-find-similar")).toBeNull();
+    const onFindSimilar = jest.fn<void, []>();
+    const { getByTestId, props } = more({ onFindSimilar });
+    expect(getByTestId("viewer-menu-find-similar")).toHaveTextContent("Find similar photos");
+    fireEvent.press(getByTestId("viewer-menu-find-similar"));
+    expect(props.onClose).toHaveBeenCalled();
+    expect(onFindSimilar).toHaveBeenCalled();
+  });
+
+  it("disables find similar photos offline", () => {
+    const onFindSimilar = jest.fn<void, []>();
+    const { getByTestId } = more({ onFindSimilar, isOnline: false });
+    const row = getByTestId("viewer-menu-find-similar");
+    expect(row.props.accessibilityState).toHaveProperty("disabled", true);
+    fireEvent.press(row);
+    expect(onFindSimilar).not.toHaveBeenCalled();
+  });
+
   it("renders nothing while closed", () => {
     expect(more({ visible: false }).queryByTestId("viewer-more-sheet")).toBeNull();
   });

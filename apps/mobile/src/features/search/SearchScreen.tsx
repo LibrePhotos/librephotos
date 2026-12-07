@@ -10,11 +10,16 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
+  ApiError,
   mediaHeaders,
+  searchPhotosQueryOptions,
   squareThumbnailUrl,
-  useSearchPhotosQuery,
+  useApiClient,
   useUserSelfDetailsQuery,
+  type SearchFilters,
+  type SearchSort,
 } from "@librephotos/api-client";
 import { Image } from "expo-image";
 import { Icon } from "@/components/Icon";
@@ -28,7 +33,9 @@ import {
   getRecentSearches,
   NO_OFFLINE_RESULTS,
   offlineSearch,
+  people as mirrorPeople,
   pushRecentSearch,
+  type PersonRow,
   type OfflineSearchResult,
   type SearchAlbumHit,
   type SearchPersonHit,
@@ -39,6 +46,21 @@ import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
 import { useTheme, type ThemeColors } from "@/theme";
 import { photoRoute } from "@/features/viewer/route";
+import { useGridSelection } from "@/features/selection/useGridSelection";
+import type { GridItem } from "@/components/MirrorGrid";
+import { SearchFilterBar, SearchSortSheet } from "./SearchFilterBar";
+import { SearchFilterSheet } from "./SearchFilterSheet";
+import {
+  availableSorts,
+  effectiveSort,
+  hasFilters,
+  isRanked,
+  offlineFilterGaps,
+  offlineSearchOptions,
+  offlineSort,
+  withoutSimilar,
+} from "./searchFilter";
+import { useSearchPreparation, type PendingSearch } from "./useSearchPreparation";
 
 /** Debounce a changing value by `delayMs`. */
 function useDebounced<T>(value: T, delayMs: number): T {
@@ -53,6 +75,21 @@ function useDebounced<T>(value: T, delayMs: number): T {
 /** A route param as one string: the first of a repeated param, "" when absent. */
 function firstParam(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+function searchRejection(error: Error | null): string | undefined {
+  if (!(error instanceof ApiError) || error.status !== 400) return undefined;
+  return (error.serverMessage ?? "").trim().replace(/\.$/, "");
+}
+
+function retryUnlessRejected(queryClient: QueryClient) {
+  const fallback = queryClient.getDefaultOptions().queries?.retry;
+  return (failureCount: number, error: Error): boolean => {
+    if (searchRejection(error) !== undefined) return false;
+    if (typeof fallback === "function") return fallback(failureCount, error);
+    if (typeof fallback === "number") return failureCount < fallback;
+    return fallback ?? failureCount < 3;
+  };
 }
 
 const ALBUM_HREF: Record<SearchAlbumHit["kind"], (id: number) => Href> = {
@@ -88,6 +125,7 @@ function groupAlbumHits(albums: SearchAlbumHit[]) {
  */
 export function SearchScreen() {
   const { t, i18n } = useTranslation();
+  const router = useRouter();
   const theme = useTheme();
   const db = useDb();
   const isOnline = useOnlineStatus();
@@ -95,31 +133,82 @@ export function SearchScreen() {
   // `?q=` from links elsewhere in the app (the viewer's scene tags and people).
   // The first value seeds the field and, as the debounce's initial value,
   // searches at once; a later navigation with a different `q` replaces it.
-  const q = firstParam(useLocalSearchParams<{ q?: string | string[] }>().q);
+  const params = useLocalSearchParams<{ q?: string | string[]; similar_to?: string | string[] }>();
+  const q = firstParam(params.q);
+  const similarTo = firstParam(params.similar_to);
   const [text, setText] = useState(q);
-  const query = useDebounced(text.trim(), 300);
+  const debounced = useDebounced(text.trim(), 300);
+  const query = text.trim() === "" ? "" : debounced;
+  const [filters, setFilters] = useState<SearchFilters>(() => (similarTo ? { similar_to: similarTo } : {}));
+  const [chosenSort, setChosenSort] = useState<SearchSort | undefined>(undefined);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
 
   // Adjust state while rendering (not in an effect) so the new term shows up
   // in the same frame as the navigation that carried it.
   const [routeQ, setRouteQ] = useState(q);
   if (q !== routeQ) {
     setRouteQ(q);
-    if (q) setText(q);
+    if (q) {
+      setText(q);
+      setFilters(withoutSimilar);
+    }
+  }
+  const [routeSimilar, setRouteSimilar] = useState(similarTo);
+  if (similarTo !== routeSimilar) {
+    setRouteSimilar(similarTo);
+    if (similarTo) {
+      setText("");
+      setFilters({ similar_to: similarTo });
+    }
   }
 
   const { data: recent } = useReactiveQuery(["recent-searches"], (d) => getRecentSearches(d), [] as string[], { tables: ["app_meta"] });
-  const { data: offline, loading: offlineLoading } = useReactiveQuery(
-    ["offline-search", query],
-    (d) => offlineSearch(d, query),
-    NO_OFFLINE_RESULTS,
-    { keepPrevious: true }
-  );
-
   const userId = useAuthStore((s) => s.userId);
   const user = useUserSelfDetailsQuery(userId ?? undefined);
   const semantic = (user.data?.semantic_search_topk ?? 0) > 0;
   const userKnown = userId == null || user.data !== undefined || user.isError;
-  const server = useSearchPhotosQuery(userKnown ? query : "", semantic, {}, undefined, i18n.language);
+  const filtered = hasFilters(filters);
+  const searching = query.length > 0 || filtered;
+  const ranked = isRanked(semantic, query, filters);
+  const sort = effectiveSort(chosenSort, ranked);
+  const shownSort = isOnline ? sort : offlineSort(sort);
+  const offlineOptions = offlineSearchOptions(filters, sort);
+  const { data: offline, loading: offlineLoading } = useReactiveQuery(
+    ["offline-search", query, offlineOptions],
+    (d) => offlineSearch(d, query, offlineOptions),
+    NO_OFFLINE_RESULTS,
+    { keepPrevious: true }
+  );
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const serverFilters = userKnown ? filters : {};
+  const server = useQuery({
+    ...searchPhotosQueryOptions(
+      client,
+      userKnown ? query : "",
+      semantic || serverFilters.similar_to !== undefined,
+      serverFilters,
+      sort,
+      i18n.language
+    ),
+    retry: retryUnlessRejected(queryClient),
+  });
+  const rejection = searchRejection(server.error);
+  const { data: persons } = useReactiveQuery(["people"], (d) => mirrorPeople(d), [] as PersonRow[], { tables: ["person"] });
+  const refetchServer = server.refetch;
+  const pending = useSearchPreparation(isOnline && searching, refetchServer);
+  const selection = useGridSelection();
+  const selectionScope = JSON.stringify([query, filters, sort, isOnline]);
+  const [scope, setScope] = useState(selectionScope);
+  if (scope !== selectionScope) {
+    setScope(selectionScope);
+    if (selection.active) selection.clear();
+  }
+
+  useEffect(() => {
+    if (similarTo) router.setParams({ similar_to: undefined });
+  }, [similarTo, router]);
 
   // Remember a term once it yields something (either surface).
   useEffect(() => {
@@ -148,20 +237,62 @@ export function SearchScreen() {
         <AccountButton />
       </View>
 
-      {query.length === 0 ? (
+      <SearchFilterBar
+        filters={filters}
+        people={persons}
+        locale={i18n.language}
+        sort={shownSort}
+        showSort={searching}
+        onOpenFilters={() => setFilterOpen(true)}
+        onOpenSort={() => setSortOpen(true)}
+        onChange={setFilters}
+      />
+
+      {!searching ? (
         <SearchIntro recent={recent} onPick={setText} onClear={async () => await clearRecentSearches(db)} />
       ) : isOnline ? (
         <OnlineResults
           query={query}
+          filters={filters}
           offline={offline}
           items={serverItems}
+          total={server.data?.count ?? serverItems.length}
           isLoading={server.isLoading}
           isError={server.isError}
           onRetry={() => void server.refetch()}
+          rejection={rejection}
+          onClearFilters={() => setFilters({})}
+          pending={pending}
+          selection={selection}
         />
+      ) : query.length > 0 ? (
+        <OfflineResults query={query} offline={offline} filters={filters} />
       ) : (
-        <OfflineResults query={query} offline={offline} />
+        <View testID="search-filters-offline" style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 6 }}>
+          <Icon name="offline" size={32} color={theme.muted} />
+          <Text style={{ color: theme.text, fontWeight: "600" }}>{t("common.offline")}</Text>
+          <Text style={{ color: theme.muted, textAlign: "center" }}>{t("search.filtersNeedConnection")}</Text>
+        </View>
       )}
+
+      <SearchFilterSheet
+        visible={filterOpen}
+        filters={filters}
+        people={persons}
+        isOnline={isOnline}
+        locale={i18n.language}
+        onChange={setFilters}
+        onClose={() => setFilterOpen(false)}
+      />
+      <SearchSortSheet
+        visible={sortOpen}
+        sort={shownSort}
+        options={availableSorts(ranked)}
+        isOnline={isOnline}
+        onPick={setChosenSort}
+        onClose={() => setSortOpen(false)}
+      />
+      {selection.overlay}
     </SafeAreaView>
   );
 }
@@ -247,20 +378,40 @@ function SearchIntro({
 
 /* ---- results ------------------------------------------------------------ */
 
+type GridSelection = ReturnType<typeof useGridSelection>;
+
+function onlineTitle(query: string, filters: SearchFilters, t: ReturnType<typeof useTranslation>["t"]): string {
+  if (filters.similar_to !== undefined) return t("search.similarTitle");
+  if (query.length > 0) return t("search.resultsFor", { query });
+  return t("search.filteredResults");
+}
+
 function OnlineResults({
   query,
+  filters,
   offline,
   items,
+  total,
   isLoading,
   isError,
   onRetry,
+  rejection,
+  onClearFilters,
+  pending,
+  selection,
 }: {
   query: string;
+  filters: SearchFilters;
   offline: OfflineSearchResult;
   items: ReturnType<typeof pigPhotoToItem>[];
+  total: number;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
+  rejection: string | undefined;
+  onClearFilters: () => void;
+  pending: PendingSearch | undefined;
+  selection: GridSelection;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -271,32 +422,89 @@ function OnlineResults({
         testID="search-banner-online"
         icon="search"
         color={theme.muted}
-        title={t("search.resultsFor", { query })}
+        title={onlineTitle(query, filters, t)}
       />
+      {pending ? <PreparationNotice pending={pending} /> : null}
       <MirrorMatches offline={offline} />
       <View style={{ flex: 1 }}>
-        <SectionLabel title={t("search.sectionPhotos")} />
+        <SectionLabel
+          testID="search-photos-label"
+          title={t("search.sectionPhotos")}
+          count={isLoading || items.length === 0 ? undefined : total}
+        />
         <PhotoResults
           testID="search-server-grid"
           items={items}
           isLoading={isLoading}
           isError={isError}
           onRetry={onRetry}
-          emptyMessage={t("search.noResults", { query })}
+          rejection={rejection}
+          onClearFilters={hasFilters(filters) ? onClearFilters : undefined}
+          emptyMessage={query.length > 0 ? t("search.noResults", { query }) : t("search.noFilteredResults")}
+          selection={selection}
         />
       </View>
     </View>
   );
 }
 
-function OfflineResults({ query, offline }: { query: string; offline: OfflineSearchResult }) {
+function PreparationNotice({ pending }: { pending: PendingSearch }) {
+  const theme = useTheme();
+  return (
+    <View
+      testID="search-preparation"
+      style={{
+        marginHorizontal: 16,
+        marginVertical: 6,
+        padding: 12,
+        borderRadius: 12,
+        backgroundColor: theme.card,
+        borderWidth: 1,
+        borderColor: theme.border,
+        gap: 4,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Icon name="processing" size={15} color={theme.brand} />
+        <Text style={{ color: theme.text, fontWeight: "700", fontSize: 14, flexShrink: 1 }}>{pending.title}</Text>
+      </View>
+      <Text style={{ color: theme.muted, fontSize: 13 }}>{pending.description}</Text>
+      {pending.onAction && pending.actionLabel ? (
+        <Pressable
+          testID="search-preparation-action"
+          accessibilityRole="button"
+          disabled={pending.actionLoading}
+          onPress={pending.onAction}
+          style={{ alignSelf: "flex-start", minHeight: 44, justifyContent: "center" }}
+        >
+          {pending.actionLoading ? (
+            <ActivityIndicator color={theme.brand} />
+          ) : (
+            <Text style={{ color: theme.brand, fontWeight: "600" }}>{pending.actionLabel}</Text>
+          )}
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function OfflineResults({
+  query,
+  offline,
+  filters,
+}: {
+  query: string;
+  offline: OfflineSearchResult;
+  filters: SearchFilters;
+}) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const token = useAccessToken();
   const base = serverAddress();
   const headers = useMemo(() => mediaHeaders(token), [token]);
-  const empty = offline.photos.length + offline.people.length + offline.albums.length === 0;
+  const photos = offline.photos;
+  const empty = photos.length + offline.people.length + offline.albums.length === 0;
 
   return (
     <View testID="search-offline" style={{ flex: 1 }}>
@@ -307,6 +515,11 @@ function OfflineResults({ query, offline }: { query: string; offline: OfflineSea
         title={t("search.offlineResults")}
         subtitle={t("search.offlineNote")}
       />
+      {offlineFilterGaps(filters) ? (
+        <Text testID="search-offline-filter-note" style={{ color: theme.muted, fontSize: 12, paddingHorizontal: 16, paddingBottom: 4 }}>
+          {t("search.offlineFilterNote")}
+        </Text>
+      ) : null}
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         {empty ? (
           <View testID="search-offline-empty" style={{ padding: 32, alignItems: "center", gap: 6 }}>
@@ -317,14 +530,14 @@ function OfflineResults({ query, offline }: { query: string; offline: OfflineSea
 
         <MirrorMatches offline={offline} capHeight={false} />
 
-        {offline.photos.length > 0 ? (
+        {photos.length > 0 ? (
           <View>
-            <SectionLabel title={t("search.sectionPhotos")} count={offline.photos.length} />
+            <SectionLabel title={t("search.sectionPhotos")} count={photos.length} />
             <View
               testID="search-offline-grid"
               style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 14, gap: 4 }}
             >
-              {offline.photos.map(p => (
+              {photos.map(p => (
                 <Pressable
                   key={p.id}
                   testID={`search-offline-photo-${p.image_hash}`}
@@ -493,13 +706,19 @@ function PhotoResults({
   onRetry,
   emptyMessage,
   testID,
+  selection,
+  rejection,
+  onClearFilters,
 }: {
   items: ReturnType<typeof pigPhotoToItem>[];
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
+  rejection: string | undefined;
+  onClearFilters: (() => void) | undefined;
   emptyMessage: string;
   testID: string;
+  selection: GridSelection;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -512,6 +731,37 @@ function PhotoResults({
       <View testID={`${testID}-loading`} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 8 }}>
         <ActivityIndicator color={theme.brand} />
         <Text style={{ color: theme.muted, fontSize: 13 }}>{t("search.searching")}</Text>
+      </View>
+    );
+  }
+
+  if (rejection !== undefined && items.length === 0) {
+    return (
+      <View
+        testID={`${testID}-rejected`}
+        style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 10 }}
+      >
+        <Text style={{ color: theme.muted, textAlign: "center" }}>
+          {rejection ? t("search.rejectedWith", { reason: rejection }) : t("search.rejected")}
+        </Text>
+        {onClearFilters ? (
+          <Pressable
+            testID={`${testID}-clear-filters`}
+            accessibilityRole="button"
+            onPress={onClearFilters}
+            style={{
+              minHeight: 44,
+              justifyContent: "center",
+              paddingHorizontal: 20,
+              borderRadius: 22,
+              backgroundColor: theme.card,
+              borderWidth: 1,
+              borderColor: theme.border,
+            }}
+          >
+            <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("search.filters.clear")}</Text>
+          </Pressable>
+        ) : null}
       </View>
     );
   }
@@ -550,7 +800,13 @@ function PhotoResults({
       items={items}
       serverAddress={base}
       accessToken={token}
-      onPressItem={item => item.imageHash && router.push(photoRoute(item))}
+      onPressItem={(item: GridItem) => {
+        if (selection.active) selection.toggle(item);
+        else if (item.imageHash) router.push(photoRoute(item));
+      }}
+      onLongPressItem={selection.enter}
+      selectionActive={selection.active}
+      isSelected={selection.isSelected}
       ListEmptyComponent={
         <View testID={`${testID}-empty`} style={{ padding: 32, alignItems: "center", gap: 6 }}>
           <Icon name="search" size={32} color={theme.muted} />
@@ -563,10 +819,10 @@ function PhotoResults({
 
 /* ---- small presentational bits ------------------------------------------ */
 
-function SectionLabel({ title, count }: { title: string; count?: number }) {
+function SectionLabel({ title, count, testID }: { title: string; count?: number; testID?: string }) {
   const theme = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingVertical: 8 }}>
+    <View testID={testID} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingVertical: 8 }}>
       <Text style={{ color: theme.text, fontWeight: "700", fontSize: 14 }}>{title}</Text>
       {count != null ? <Text style={{ color: theme.muted, fontSize: 12 }}>{count}</Text> : null}
     </View>
