@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { sql } from "drizzle-orm";
 import { photoKeys, stackKeys, type ApiClient, type Photo } from "@librephotos/api-client";
 import { getPhotoDetail, remotePhotoIdByHash, type AppDatabase } from "@librephotos/local-db";
 import { fetchIntoCache } from "@/features/viewer/usePhotoDetail";
@@ -38,7 +39,24 @@ export function stackPhotoHashes(details: readonly Pick<Photo, "image_hash" | "s
   return details.flatMap((detail) => [detail.image_hash, ...(detail.stacks ?? []).flatMap((stack) => stack.photos.map((photo) => photo.image_hash))]);
 }
 
-export async function serverHashes(db: AppDatabase, imageHashes: readonly string[]): Promise<string[]> {
-  const known = await Promise.all(imageHashes.map(async (hash) => ((await remotePhotoIdByHash(db, hash)) ? hash : null)));
-  return known.filter((hash): hash is string => hash !== null);
+const OWNED_CHUNK = 400;
+
+export async function ownedServerHashes(
+  db: AppDatabase,
+  imageHashes: readonly string[],
+  userId: number | null
+): Promise<string[]> {
+  if (userId === null) return [];
+  const owned = new Set<string>();
+  for (let start = 0; start < imageHashes.length; start += OWNED_CHUNK) {
+    const part = imageHashes.slice(start, start + OWNED_CHUNK);
+    const rows = await db.all<{ image_hash: string }>(
+      sql`SELECT DISTINCT image_hash FROM remote_photo WHERE owner_id = ${userId} AND image_hash IN (${sql.join(
+        part.map((hash) => sql`${hash}`),
+        sql`, `
+      )})`
+    );
+    for (const row of rows) owned.add(row.image_hash);
+  }
+  return imageHashes.filter((hash) => owned.has(hash));
 }

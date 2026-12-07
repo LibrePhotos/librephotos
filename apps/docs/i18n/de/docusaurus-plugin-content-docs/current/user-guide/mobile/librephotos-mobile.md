@@ -544,13 +544,17 @@ stacks** (Stapel suchen) sucht nach Serienaufnahmen.
 Die Infos eines Fotos zeigen seine Stapel mit ihren anderen Fotos: Tippe auf
 eines, um es zu öffnen, auf **Open stack** (Stapel öffnen), um den ganzen
 Stapel zu sehen, und bei deinen eigenen Fotos auf **Make cover** (Zum Titelbild
-machen) und **Remove from stack** (Aus dem Stapel nehmen). Wähle in der
-Zeitleiste Fotos aus und nutze unter **More** die Punkte **Create stack**
-(Stapel anlegen), **Merge stacks** (führt die selbst angelegten Stapel der
-Fotos zusammen) und **Break apart stacks** (nimmt die Fotos aus ihren selbst
-angelegten Stapeln). Auflösen geht mit bis zu 100 ausgewählten Fotos auf
-einmal. Fotos, die nur auf diesem Handy und noch nicht gesichert sind, bleiben
-außen vor, und die App sagt, wie viele. Bevor du ein Foto einer
+machen) und **Remove from stack** (Aus dem Stapel nehmen). Wähle in einem
+beliebigen Fotoraster (Zeitleiste, Ansichten in Collections, Alben, Personen,
+Ordner und Suchergebnisse) Fotos aus und nutze unter **More** die Punkte
+**Create stack** (Stapel anlegen), **Merge stacks** (führt die selbst
+angelegten Stapel der Fotos zusammen) und **Break apart stacks** (nimmt die
+Fotos aus ihren selbst angelegten Stapeln). Wie die anderen Änderungen auf dem
+Server gibt es sie nicht im Papierkorb und nicht, wenn keines der ausgewählten
+Fotos dir gehört. Die Auswahl endet, sobald die Änderung startet, und eine
+Meldung sagt, wie sie ausging. Auflösen geht mit bis zu 100 ausgewählten Fotos
+auf einmal. Fotos, die nur auf diesem Handy und noch nicht gesichert sind, und
+Fotos anderer Leute bleiben außen vor, und die App sagt, wie viele. Bevor du ein Foto einer
 Duplikat-Gruppe behältst, prüft die App die Gruppe noch einmal; hat sie sich
 geändert, seit du sie gesehen hast, kommt nichts in den Papierkorb, und die
 Karte zeigt die Gruppe, wie sie jetzt ist.

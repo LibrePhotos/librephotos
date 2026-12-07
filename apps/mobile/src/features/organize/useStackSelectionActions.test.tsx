@@ -3,6 +3,7 @@ import { fireEvent, waitFor } from "@testing-library/react-native";
 import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
 import { putPhotoDetail } from "@librephotos/local-db";
 import type { ApiClient, PhotoStackDetail } from "@librephotos/api-client";
+import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { jsonResponse, makeMockClient, renderWithDb } from "@/test/test-utils";
 import { useStackSelectionActions } from "./useStackSelectionActions";
@@ -93,6 +94,7 @@ describe("useStackSelectionActions", () => {
   beforeEach(async () => {
     t = createTestDb();
     useToastStore.setState({ toasts: [] });
+    useAuthStore.setState({ userId: 1 });
     for (const key of Object.keys(mockStacks)) delete mockStacks[key];
     mockFetched.length = 0;
     await seedRemotePhotos(t.db, [
@@ -100,6 +102,7 @@ describe("useStackSelectionActions", () => {
       remotePhoto({ id: ID(2), imageHash: "b" }),
       remotePhoto({ id: ID(3), imageHash: "c" }),
       remotePhoto({ id: ID(4), imageHash: "z" }),
+      remotePhoto({ id: ID(5), imageHash: "theirs", ownerId: 2 }),
     ]);
     await putPhotoDetail(t.db, ID(4), JSON.stringify({ image_hash: "z" }), Date.now());
   });
@@ -107,22 +110,33 @@ describe("useStackSelectionActions", () => {
 
   const toasts = () => useToastStore.getState().toasts.map((toast) => toast.message);
 
-  it("creates a stack of the server photos and leaves out camera-roll-only ones", async () => {
-    const sent: Sent[] = [];
+  it("keeps the selection when fewer than two photos are picked", async () => {
     const done = jest.fn();
-    const one = await renderWithDb(<Harness hashes={["a", "local"]} done={done} />, t.db, server(sent));
+    const one = await renderWithDb(<Harness hashes={["a"]} done={done} />, t.db, server([]));
     expect(one.getByTestId("stack-create")).toHaveTextContent("Create stack");
     fireEvent.press(one.getByTestId("stack-create"));
+    expect(toasts()).toContain("Pick at least two photos to stack.");
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it("creates a stack of my server photos and leaves out phone-only and other people's photos", async () => {
+    const sent: Sent[] = [];
+    const lonely = jest.fn();
+    const one = await renderWithDb(<Harness hashes={["a", "local"]} done={lonely} />, t.db, server(sent));
+    fireEvent.press(one.getByTestId("stack-create"));
+    expect(lonely).toHaveBeenCalled();
     await waitFor(() => expect(toasts()).toContain("Pick at least two photos to stack."));
-    expect(toasts()).toContain("Left out 1 photo that is only on this phone");
+    expect(toasts()).toContain("Left out 1 photo that is only on this phone or is not yours");
     expect(sent).toEqual([]);
     one.unmount();
 
-    const two = await renderWithDb(<Harness hashes={["a", "local", "b"]} done={done} />, t.db, server(sent));
+    const done = jest.fn();
+    const two = await renderWithDb(<Harness hashes={["a", "local", "theirs", "b"]} done={done} />, t.db, server(sent));
     fireEvent.press(two.getByTestId("stack-create"));
-    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(done).toHaveBeenCalled();
+    await waitFor(() => expect(toasts()).toContain("Stacked 2 photos"));
     expect(sent).toEqual([{ call: "POST /api/stacks/manual/", body: { photo_hashes: ["a", "b"] } }]);
-    expect(toasts()).toContain("Stacked 2 photos");
+    expect(toasts()).toContain("Left out 2 photos that are only on this phone or are not yours");
   });
 
   it("merges through the server, which finds the stacks, and refreshes every photo of the merged stack", async () => {
@@ -130,9 +144,9 @@ describe("useStackSelectionActions", () => {
     const done = jest.fn();
     const screen = await renderWithDb(<Harness hashes={["a", "b"]} done={done} />, t.db, server(sent));
     fireEvent.press(screen.getByTestId("stack-merge"));
-    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(done).toHaveBeenCalled();
+    await waitFor(() => expect(toasts()).toContain("Merged into one stack of 4 photos"));
     expect(sent).toEqual([{ call: "POST /api/stacks/merge/", body: { photo_hashes: ["a", "b"] } }]);
-    expect(toasts()).toContain("Merged into one stack of 4 photos");
     await waitFor(() => expect(mockFetched).toContain("z"));
   });
 
@@ -148,6 +162,14 @@ describe("useStackSelectionActions", () => {
     await waitFor(() => expect(toasts()).toContain("No manual stacks found containing selected photos"));
     fireEvent.press(none.getByTestId("stack-break"));
     await waitFor(() => expect(toasts()).toContain("None of these photos is in a stack you made."));
+  });
+
+  it("keeps the selection when too many photos are picked to break apart", async () => {
+    const done = jest.fn();
+    const many = Array.from({ length: 101 }, (_, index) => `h${index}`);
+    const screen = await renderWithDb(<Harness hashes={many} done={done} />, t.db, server([]));
+    fireEvent.press(screen.getByTestId("stack-break"));
+    expect(toasts()).toContain("Pick at most 100 photos to break apart at once.");
     expect(done).not.toHaveBeenCalled();
   });
 
@@ -158,7 +180,8 @@ describe("useStackSelectionActions", () => {
     const done = jest.fn();
     const screen = await renderWithDb(<Harness hashes={["a", "b"]} done={done} />, t.db, server(sent));
     fireEvent.press(screen.getByTestId("stack-break"));
-    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(done).toHaveBeenCalled();
+    await waitFor(() => expect(toasts()).toContain("Took 2 photos out of their stacks"));
     expect(sent).toEqual([
       { call: "POST /api/stacks/s1/remove/", body: { photo_hashes: ["a"] } },
       { call: "POST /api/stacks/s2/remove/", body: { photo_hashes: ["b"] } },

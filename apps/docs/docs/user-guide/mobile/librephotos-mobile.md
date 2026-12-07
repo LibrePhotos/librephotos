@@ -524,12 +524,15 @@ menu removes the stack and keeps its photos; **Find stacks** looks for bursts.
 
 A photo's info shows its stacks with their other photos: tap one to open it,
 **Open stack** to see the whole stack, and on your own photos **Make cover** and
-**Remove from stack**. In the timeline, select photos and use **More** for
+**Remove from stack**. Select photos in any photo grid (the timeline, the views
+in Collections, albums, people, folders and search results) and use **More** for
 **Create stack**, **Merge stacks** (merges the stacks you made that the photos
 are in) and **Break apart stacks** (takes the photos out of the stacks you
-made). Breaking apart works on up to 100 selected photos at a time. Photos that
-are only on this phone and not backed up yet are left out, and the app says how
-many. Before you keep a photo of a duplicate group, the app checks the group
+made). Like the other edits on the server, they are not offered in the Trash or
+when none of the selected photos is yours. Selection mode ends as the change
+starts, and a message says how it went. Breaking apart works on up to 100
+selected photos at a time. Photos that are only on this phone and not backed up
+yet, and photos of other people, are left out, and the app says how many. Before you keep a photo of a duplicate group, the app checks the group
 again; if it changed since you saw it, nothing is moved to the trash and the card
 shows the group as it is now.
 

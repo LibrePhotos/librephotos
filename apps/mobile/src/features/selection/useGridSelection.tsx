@@ -8,6 +8,7 @@ import { ShareSheet } from "@/features/sharing/ShareSheet";
 import { useToastStore } from "@/stores/toasts";
 import { useOnlineSelectionActions } from "./useOnlineSelectionActions";
 import { ownsAny, useBulkEdits } from "./useBulkEdits";
+import { useStackSelectionActions } from "@/features/organize/useStackSelectionActions";
 import { useAuthStore } from "@/stores/auth";
 import {
   emptySelection,
@@ -66,6 +67,7 @@ export function useGridSelection(
   const online = useOnlineSelectionActions();
   const userId = useAuthStore((s) => s.userId);
   const bulk = useBulkEdits();
+  const stackActions = useStackSelectionActions();
   const isOnline = useOnlineStatus();
   const [state, dispatch] = useReducer(selectionReducer, emptySelection);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -195,11 +197,11 @@ export function useGridSelection(
   const offerBulk = !inTrash && ownsAny(selectedItems(state), userId);
   const extras = useMemo<SelectionExtraAction[]>(
     () =>
-      [...(offerBulk ? bulk.actions : []), ...(extraActions ?? [])].map(({ run, ...action }) => ({
+      [...(offerBulk ? [...bulk.actions, ...stackActions] : []), ...(extraActions ?? [])].map(({ run, ...action }) => ({
         ...action,
         onPress: () => run({ photoIds: selectedPhotoIds(state), imageHashes: selectedImageHashes(state) }, clear),
       })),
-    [offerBulk, bulk.actions, extraActions, state, clear]
+    [offerBulk, bulk.actions, stackActions, extraActions, state, clear]
   );
 
   const count = selectionCount(state);

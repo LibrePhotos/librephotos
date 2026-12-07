@@ -363,7 +363,7 @@ Promise (liveness): once the phone stays on Wi-Fi, a photo waiting for Wi-Fi is 
 
 ## GridSelection
 
-Promise: selection mode shows exactly while something is selected, also after Select all on a grid a sync has changed; every server-side bulk edit names the photos selected when it was picked; and the tag a user is choosing for the selection is never thrown away by the grid.
+Promise: selection mode shows exactly while something is selected, also after Select all on a grid a sync has changed; every server-side bulk edit names the photos selected when it was picked; the tag a user is choosing for the selection is never thrown away by the grid; and the answer to a stack action never clears photos selected after it was picked.
 
 | Action | Code |
 |---|---|
@@ -373,16 +373,18 @@ Promise: selection mode shows exactly while something is selected, also after Se
 | `Direct` | mark as photo, screenshot or document, make public or private (`useBulkEdits.tsx`): the bar reads the selection, ends selection mode and the edit sends what it read; with `ReadAfterDone` it reads after |
 | `OpenSheet`, `Tag`, `Dismiss` | Add a tag: the hashes are kept for `BulkTagSheet`, which `useGridSelection` draws inside its overlay; tagging ends selection mode, closing keeps it. With `DoneAtPick` selection mode ends as the sheet opens |
 | `SheetGone` | the overlay unmounts with nothing selected, taking an open sheet with it |
+| `StackPick`, `StackReply` | Create, Merge and Break apart stacks (`features/organize/useStackSelectionActions.ts`, offered with the bulk edits): the hashes are read and selection mode ends as the request starts; the answer only shows a toast. With `DoneOnReply` selection mode ends when the answer comes |
 
-| Config | Photos | ReadAfterDone | DoneAtPick | NormalizeSelectAll | Kind | Expected |
-|---|---|---|---|---|---|---|
-| GridSelection | 2 | FALSE | FALSE | TRUE | current code | ok |
-| GridSelectionBig | 3 | FALSE | FALSE | TRUE | current code, three photos | ok |
-| GridSelectionReadAfterDone | 2 | TRUE | FALSE | TRUE | mutation | SentNonEmpty |
-| GridSelectionDoneAtPick | 2 | FALSE | TRUE | TRUE | mutation | NoLostSheet |
-| GridSelectionSelectAllEmpty | 2 | FALSE | FALSE | FALSE | mutation | ActiveIffSelected |
+| Config | Photos | ReadAfterDone | DoneAtPick | NormalizeSelectAll | DoneOnReply | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| GridSelection | 2 | FALSE | FALSE | TRUE | FALSE | current code | ok |
+| GridSelectionBig | 3 | FALSE | FALSE | TRUE | FALSE | current code, three photos | ok |
+| GridSelectionReadAfterDone | 2 | TRUE | FALSE | TRUE | FALSE | mutation | SentNonEmpty |
+| GridSelectionDoneAtPick | 2 | FALSE | TRUE | TRUE | FALSE | mutation | NoLostSheet |
+| GridSelectionSelectAllEmpty | 2 | FALSE | FALSE | FALSE | FALSE | mutation | ActiveIffSelected |
+| GridSelectionDoneOnReply | 2 | FALSE | FALSE | TRUE | TRUE | mutation | NoClobberedSelection |
 
-The server's answer to an edit is not modelled: an edit is sent in requests of at most 5,000 photos, one after the other (`sendInChunks.ts`), then a sync pulls the change. The server-side edits are not offered in the Trash or when the user owns none of the selected photos (a photo whose owner the grid does not know counts as not theirs); which actions the More sheet lists does not change the selection. Restore all and Empty trash are modelled in `BulkChunks` in mobile-sync. Last confirmed against the code at feat/mobile-selection-views.
+The server's answer to an edit is not modelled: an edit is sent in requests of at most 5,000 photos, one after the other (`sendInChunks.ts`), then a sync pulls the change. The server-side edits are not offered in the Trash or when the user owns none of the selected photos (a photo whose owner the grid does not know counts as not theirs); which actions the More sheet lists does not change the selection. Restore all and Empty trash are modelled in `BulkChunks` in mobile-sync. Last confirmed against the code at feat/mobile-duplicates-stacks.
 
 ## Needs no model
 
