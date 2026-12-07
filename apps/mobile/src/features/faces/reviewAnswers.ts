@@ -30,8 +30,14 @@ export function rejectLabel(t: TFunction, answers: FaceAnswers, group: FaceGroup
   return null;
 }
 
-export function withNewFaces(queue: readonly PersonFace[], faces: readonly PersonFace[]): readonly PersonFace[] {
-  const known = new Set(queue.map((face) => face.id));
-  const added = faces.filter((face) => !known.has(face.id));
+export type QueuedFace<F extends { id: number } = PersonFace> = { face: F; group: FaceGroup | null };
+
+export function withNewFaces<F extends { id: number }>(
+  queue: readonly QueuedFace<F>[],
+  faces: readonly F[],
+  group: FaceGroup | null
+): readonly QueuedFace<F>[] {
+  const known = new Set(queue.map((queued) => queued.face.id));
+  const added = faces.filter((face) => !known.has(face.id)).map((face) => ({ face, group }));
   return added.length === 0 ? queue : [...queue, ...added];
 }

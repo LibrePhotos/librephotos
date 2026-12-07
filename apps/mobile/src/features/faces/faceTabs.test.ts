@@ -49,8 +49,13 @@ describe("the review's swipes", () => {
   });
 
   it("keeps the faces already in the queue and adds the new ones at the end", () => {
-    const queue = [{ id: 1 }, { id: 2 }];
-    expect(withNewFaces(queue, [{ id: 2 }])).toBe(queue);
-    expect(withNewFaces(queue, [{ id: 2 }, { id: 3 }]).map((face) => face.id)).toEqual([1, 2, 3]);
+    const queue = withNewFaces([], [{ id: 1 }, { id: 2 }], ALICE);
+    expect(withNewFaces(queue, [{ id: 2 }], ALICE)).toBe(queue);
+    expect(withNewFaces(queue, [{ id: 2 }, { id: 3 }], ALICE).map((queued) => queued.face.id)).toEqual([1, 2, 3]);
+  });
+
+  it("keeps each queued face with the person it was fetched for", () => {
+    const queue = withNewFaces(withNewFaces([], [{ id: 1 }], ALICE), [{ id: 2 }], EMPTY);
+    expect(queue.map((queued) => queued.group?.name)).toEqual(["Alice", "Bob"]);
   });
 });

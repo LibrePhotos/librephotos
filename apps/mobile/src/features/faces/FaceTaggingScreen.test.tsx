@@ -56,6 +56,58 @@ function server(sent: Sent[] = [], counts: Record<string, number> = {}) {
   });
 }
 
+function previousOf(id: number) {
+  return [{ id, person: null, cluster_person: 3, classification_person: null }];
+}
+
+function reviewServer(aliceFaces: number[]) {
+  let gate: Promise<void> | null = null;
+  let open = () => {};
+  const labelled: unknown[] = [];
+  const restored: unknown[] = [];
+  const live: { groups: (typeof ALICE)[]; groupFetches: number } = { groups: [ALICE, BOB], groupFetches: 0 };
+  const client = makeMockClient(async (url, init) => {
+    if (url.endsWith("/labelfaces")) {
+      const body: unknown = JSON.parse(String(init?.body));
+      labelled.push(body);
+      const id = aliceFaces[labelled.length - 1] ?? 0;
+      const wait = gate;
+      gate = null;
+      if (wait) await wait;
+      return jsonResponse({ status: true, results: [{ id, person: 3 }], updated: [], not_updated: [], previous: previousOf(id) });
+    }
+    if (url.endsWith("/restore-face-labels/")) {
+      restored.push(JSON.parse(String(init?.body)));
+      return jsonResponse({ restored_ids: [], write_error: null });
+    }
+    if (url.includes("/faces/review-count/")) return jsonResponse({ suggested: 1 });
+    if (url.includes("/faces/incomplete/")) {
+      live.groupFetches += 1;
+      return jsonResponse(live.groups);
+    }
+    if (url.includes("/faces/?")) {
+      const ids = url.includes("person=4") ? [41] : aliceFaces;
+      return jsonResponse(facesResponse(ids.map((id) => ({ id, face_url: `/media/faces/${id}.jpg`, person: null }))));
+    }
+    return jsonResponse({}, 404);
+  });
+  const holdNext = () => {
+    gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+  };
+  const release = () => open();
+  return { live, labelled, restored, holdNext, release, client };
+}
+
+async function startReview(getByTestId: Awaited<ReturnType<typeof renderWithDb>>["getByTestId"]) {
+  await waitFor(() => expect(getByTestId("faces-review-start")).toBeTruthy());
+  await waitFor(() => expect(getByTestId("face-accept-10")).toBeTruthy());
+  fireEvent.press(getByTestId("faces-review-start"));
+  await settleDb();
+  expect(getByTestId("face-review-question")).toHaveTextContent("Is this Alice?");
+}
+
 function confirmButton(alert: jest.SpyInstance<void, Parameters<typeof Alert.alert>>): AlertButton {
   const buttons = alert.mock.calls.at(-1)?.[2] ?? [];
   return defined(buttons.find((b) => b.style === "destructive"), "the confirm button");
@@ -218,6 +270,63 @@ describe("FaceTaggingScreen", () => {
     fireEvent.press(getByTestId("face-review-finish"));
     await settleDb();
     await waitFor(() => expect(queryByTestId("face-review")).toBeNull());
+  });
+
+  it("ends the review when the reviewed person leaves the list instead of moving on to someone else", async () => {
+    const review = reviewServer([10]);
+    const { getByTestId, queryByTestId } = await renderWithDb(<FaceTaggingScreen />, t.db, review.client);
+    await startReview(getByTestId);
+
+    review.live.groups = [BOB];
+    fireEvent.press(getByTestId("face-review-confirm"));
+    await settleDb();
+    await waitFor(() => expect(review.live.groupFetches).toBeGreaterThan(1));
+    await waitFor(() => expect(getByTestId("faces-person-4")).toBeTruthy());
+    await settleDb();
+
+    expect(getByTestId("face-review-finish")).toBeTruthy();
+    expect(queryByTestId("face-review-face-41")).toBeNull();
+    expect(review.labelled).toEqual([{ face_ids: [10], person_name: "Alice" }]);
+  });
+
+  it("answers a face once when its button is pressed twice", async () => {
+    const review = reviewServer([10, 11]);
+    const { getByTestId } = await renderWithDb(<FaceTaggingScreen />, t.db, review.client);
+    await startReview(getByTestId);
+
+    const confirm = getByTestId("face-review-confirm");
+    act(() => {
+      fireEvent.press(confirm);
+      fireEvent.press(confirm);
+    });
+    await settleDb();
+
+    expect(getByTestId("face-review-position")).toHaveTextContent("2 of 2");
+    expect(getByTestId("face-review-face-11")).toBeTruthy();
+    await waitFor(() => expect(review.labelled).toEqual([{ face_ids: [10], person_name: "Alice" }]));
+  });
+
+  it("undoes the newest answer even when an older one finishes later", async () => {
+    const review = reviewServer([10, 11]);
+    const { getByTestId } = await renderWithDb(<FaceTaggingScreen />, t.db, review.client);
+    await startReview(getByTestId);
+
+    review.holdNext();
+    fireEvent.press(getByTestId("face-review-confirm"));
+    await settleDb();
+    fireEvent.press(getByTestId("face-review-confirm"));
+    await settleDb();
+    await waitFor(() => expect(review.labelled).toHaveLength(2));
+    await act(async () => review.release());
+    await settleDb();
+    await waitFor(() => expect(useToastStore.getState().toasts.filter((toast) => toast.message === "Assigned to Alice")).toHaveLength(2));
+
+    await waitFor(() => expect(getByTestId("face-review-undo").props.accessibilityState).toHaveProperty("disabled", false));
+    fireEvent.press(getByTestId("face-review-undo"));
+    await settleDb();
+
+    await waitFor(() => expect(review.restored).toEqual([{ faces: previousOf(11), labelled_as: 3 }]));
+    await waitFor(() => expect(getByTestId("face-review-face-11")).toBeTruthy());
   });
 
   it("shows an offline state when disconnected", async () => {

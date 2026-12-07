@@ -313,10 +313,26 @@ Die Gesichtszuordnung hat vier Tabs:
   **Restore** (Wiederherstellen), um sie ihrer Person zurückzugeben.
 
 Tippe auf Gesichter, um mehrere auszuwählen. **Review one by one** (einzeln prüfen) zeigt ein
-Gesicht nach dem anderen mit großen Schaltflächen: bestätigen, verwerfen,
-benennen oder überspringen. Du kannst das Gesicht auch wischen: nach rechts
-bestätigt, nach links verwirft. **Undo** (Rückgängig) nimmt den zuletzt vergebenen
-Namen zurück.
+Gesicht nach dem anderen mit großen Schaltflächen, und du kannst das Gesicht
+stattdessen wischen:
+
+- **Suggested** (Vorgeschlagen), für eine benannte Person: **Confirm**
+  (Bestätigen) oder **Not** *Name* (Nicht *Name*). Wische nach rechts zum
+  Bestätigen, nach links für **Not** *Name*.
+- **Suggested**, für eine unbenannte Gruppe von Gesichtern: Es gibt kein
+  **Confirm**, nur **Name…** (Benennen) oder **Move to Unknown** (Zu Unbekannt
+  verschieben). Wische nach links, um das Gesicht zu Unknown zu verschieben,
+  nach rechts, um es zu überspringen.
+- **Unknown** (Unbekannt): **Name…** oder **Skip** (Überspringen). Beide
+  Richtungen überspringen.
+- **Named** (Benannt): **Not** *Name* oder **Name…**. Wische nach links für
+  **Not** *Name*, nach rechts zum Überspringen.
+- **Deleted** (Gelöscht): **Restore** (Wiederherstellen). Wische nach rechts zum
+  Wiederherstellen, nach links zum Überspringen.
+
+**Undo** (Rückgängig) nimmt deine letzte Antwort zurück, die die Person eines
+Gesichts geändert hat: **Confirm**, **Not** *Name*, **Move to Unknown** oder
+einen neuen Namen.
 
 Im Fotobetrachter kann der Abschnitt **People** (Personen) des Infoblatts ein Gesicht
 auch einer anderen Person geben (**Change person**) oder vom Foto nehmen

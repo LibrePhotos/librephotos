@@ -103,28 +103,32 @@ Left out: the second check and the `POST` are two steps in the code, modelled as
 
 ## PersonRename
 
-A person renamed on the phone to a name the user already has for another person (#3228): since 1.8.0 the server refuses it with 400 `unique`.
+A person renamed on the phone to a name the user already has for another person (#3228): since 1.8.0 the server refuses it with 400 `unique`. The outbox also holds album renames, whose refusals carry codes of their own.
 
 Promises:
 
-- `NoTwoPeopleOneName`: the server never stores the taken name for this person.
-- `RefusalExplained`: the message of a refused rename says that the name is already used, not the server's raw text.
+- `RefusalWorded`: a refusal's message says that the name is already used exactly when the refused row renamed a person and the server answered `unique`; every other refusal shows the server's text.
 - `RefusedNameLeaves`: while the phone shows a name the server refused and nothing else waits to be sent, a read of the people is queued.
+
+Assumption, not a promise: the server stores a person's new name only when no other person has it (`SendOk` needs a name other than `Taken`), so the spec does not check that.
 
 | Action | Code |
 |---|---|
 | `Rename` | `apps/mobile/src/mutations/actions.ts` `renamePerson`: the mirror write and the outbox row in one batch |
+| `RenameAlbum`, `SendAlbumOk` | an album rename queued meanwhile, and its answer 200 |
 | `SendOk` | `sync/outbox/replay.ts` `drainOutbox` and `executor.ts` `personRename` |
-| `SendRefused` | a 400 `unique`: `dropOutboxRow`, and `onToast` with the error's `serverCode`; `replayOutbox` in `executor.ts` words it with `lib/refusalMessage.ts`, and the `outbox_replay` handler queues a `remote_delta` for the people |
+| `SendRefused` | a refusal: `dropOutboxRow`, and `onToast` with the row's kind and the error's `serverCode`; `replayOutbox` in `executor.ts` words it with `lib/refusalMessage.ts` (`Message`), and the `outbox_replay` handler queues a `remote_delta` for the people |
 | `Pull` | the `person` step of `remote_delta`: `upsertPersonsSql` ends with `reapplyPersonEditsSql` |
 
 | Config | Differs from the code | Kind | Expected |
 |---|---|---|---|
 | PersonRename | | current code | ok |
-| PersonRenameRawText | `ExplainTaken = FALSE` | mutation: the raw server text (before #3228) | RefusalExplained |
+| PersonRenameRawText | `ExplainTaken = FALSE` | mutation: the raw server text (before #3228) | RefusalWorded |
+| PersonRenameNoKindCheck | `CheckKind = FALSE` | mutation: `refusalMessage` ignores the row's kind, so an album's `unique` reads as a person's | RefusalWorded |
+| PersonRenameNoCodeCheck | `CheckCode = FALSE` | mutation: `refusalMessage` ignores the code, so any refused person rename reads as a taken name | RefusalWorded |
 | PersonRenameNoReread | `Reread = FALSE` | mutation: the refused name stays until the next full sync | RefusedNameLeaves |
 
-Bounds: three names, one of them taken by another person, three renames. Left out: the web renaming either person meanwhile (AlbumEdits models that rule for album titles), and the server's comparison of names, which is exact (the case-insensitive half of #3228 is a server change).
+Bounds: three names, one of them taken by another person, three renames of people or albums, the codes `unique` and `other`. Left out: the web renaming either person meanwhile (AlbumEdits models that rule for album titles), and the server's comparison of names, which is exact (the case-insensitive half of #3228 is a server change).
 
 ## CaptionDetail
 

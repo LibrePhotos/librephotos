@@ -296,8 +296,20 @@ Face tagging has four tabs:
   to their person.
 
 Tap faces to select several at once. **Review one by one** shows one face at a
-time with large buttons: confirm, reject, name or skip. You can also swipe the
-face: right confirms, left rejects. **Undo** takes back the last name you gave.
+time with large buttons, and you can swipe the face instead:
+
+- **Suggested**, for a named person: **Confirm** or **Not** *name*. Swipe right
+  to confirm, left for **Not** *name*.
+- **Suggested**, for an unnamed group of faces: there is no **Confirm**, only
+  **Name…** or **Move to Unknown**. Swipe left to move the face to Unknown,
+  right to skip it.
+- **Unknown**: **Name…** or **Skip**. Both swipes skip.
+- **Named**: **Not** *name* or **Name…**. Swipe left for **Not** *name*, right
+  to skip.
+- **Deleted**: **Restore**. Swipe right to restore, left to skip.
+
+**Undo** takes back your last answer that changed a face's person: **Confirm**,
+**Not** *name*, **Move to Unknown** or a new name.
 
 In the photo viewer, the **People** section of the info sheet can also give a
 face to another person (**Change person**) or take it off the photo

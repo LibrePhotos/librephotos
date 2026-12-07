@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, BackHandler, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
@@ -9,7 +9,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { useTheme } from "@/theme";
 import { AssignNameSheet } from "./AssignNameSheet";
 import { faceImageUrl } from "./faceImage";
-import { rejectLabel, reviewQuestion, swipeAnswer, withNewFaces, type ReviewAnswer } from "./reviewAnswers";
+import { rejectLabel, reviewQuestion, swipeAnswer, withNewFaces, type QueuedFace, type ReviewAnswer } from "./reviewAnswers";
 import { answersFor, type FaceGroup, type FaceTab } from "./faceTabs";
 import type { FaceEdits } from "./useFaceEdits";
 
@@ -17,11 +17,13 @@ const CONFIRM_COLOR = "#16a34a";
 const REJECT_COLOR = "#dc2626";
 
 type LastLabel = { answer: SetFacesLabelResponse; index: number };
+type Naming = { at: number; entry: QueuedFace };
 
 export function FaceReview({
   tab,
   group,
   faces,
+  gone,
   hasMore,
   onLoadMore,
   edits,
@@ -32,6 +34,7 @@ export function FaceReview({
   tab: FaceTab;
   group: FaceGroup | null;
   faces: readonly PersonFace[];
+  gone: boolean;
   hasMore: boolean;
   onLoadMore: () => void;
   edits: FaceEdits;
@@ -43,26 +46,27 @@ export function FaceReview({
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const size = Math.min(width - 64, 360);
-  const [queue, setQueue] = useState<readonly PersonFace[]>(faces);
+  const [queue, setQueue] = useState<readonly QueuedFace[]>(() => withNewFaces([], faces, group));
   const [queuedFrom, setQueuedFrom] = useState(faces);
   const [index, setIndex] = useState(0);
   const [last, setLast] = useState<LastLabel | null>(null);
-  const [naming, setNaming] = useState(false);
-  const offset = useSharedValue(0);
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const position = useRef(0);
+  const labelSeq = useRef(0);
 
   if (queuedFrom !== faces) {
     setQueuedFrom(faces);
-    setQueue(withNewFaces(queue, faces));
+    setQueue(withNewFaces(queue, faces, group));
   }
 
-  const face = queue[index] ?? null;
-  const answers = answersFor(tab, group);
-  const reject = rejectLabel(t, answers, group);
-  const done = face === null;
+  const entry = gone ? null : (queue[index] ?? null);
+  const answers = answersFor(tab, entry?.group ?? group);
+  const reject = rejectLabel(t, answers, entry?.group ?? group);
+  const done = entry === null;
 
   useEffect(() => {
-    if (done && hasMore) onLoadMore();
-  }, [done, hasMore, onLoadMore]);
+    if (done && hasMore && !gone) onLoadMore();
+  }, [done, hasMore, gone, onLoadMore]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -72,61 +76,90 @@ export function FaceReview({
     return () => subscription.remove();
   }, [onClose]);
 
-  const label = (current: PersonFace, at: number, personName: string) => {
-    void edits.label([current.id], personName).then((answer) => {
-      if (answer) setLast({ answer, index: at });
+  const moveTo = (at: number) => {
+    position.current = at;
+    setIndex(at);
+  };
+
+  const label = (queued: QueuedFace, at: number, personName: string) => {
+    labelSeq.current += 1;
+    const seq = labelSeq.current;
+    setLast(null);
+    void edits.label([queued.face.id], personName).then((answer) => {
+      if (answer && seq === labelSeq.current) setLast({ answer, index: at });
     });
   };
 
-  const answer = (kind: ReviewAnswer) => {
-    if (!face) return;
+  const answer = (kind: ReviewAnswer, at: number) => {
+    const queued = queue[at];
+    if (!queued || gone || position.current !== at) return;
+    const allowed = answersFor(tab, queued.group);
     if (kind === "name") {
-      setNaming(true);
+      if (allowed.naming) setNaming({ at, entry: queued });
       return;
     }
-    if (kind === "confirm" && answers.confirmAs !== null) label(face, index, answers.confirmAs);
-    if (kind === "reject") label(face, index, UNKNOWN_PERSON_NAME);
-    if (kind === "restore") void edits.restore([face.id]);
-    setIndex((i) => i + 1);
+    if (kind === "confirm") {
+      if (allowed.confirmAs === null) return;
+      label(queued, at, allowed.confirmAs);
+    }
+    if (kind === "reject") {
+      if (allowed.reject === null) return;
+      label(queued, at, UNKNOWN_PERSON_NAME);
+    }
+    if (kind === "restore") {
+      if (!allowed.restore) return;
+      void edits.restore([queued.face.id]);
+    }
+    moveTo(at + 1);
   };
 
-  const swiped = (dx: number) => {
-    const kind = swipeAnswer(dx, answers);
-    if (kind) answer(kind);
+  const named = (name: string) => {
+    const pending = naming;
+    setNaming(null);
+    if (!pending || position.current !== pending.at || queue[pending.at]?.face.id !== pending.entry.face.id) return;
+    label(pending.entry, pending.at, name);
+    moveTo(pending.at + 1);
   };
 
-  const swipe = Gesture.Pan()
-    .activeOffsetX([-12, 12])
-    .failOffsetY([-24, 24])
-    .onUpdate((event) => {
-      offset.value = event.translationX;
-    })
-    .onEnd((event) => {
-      offset.value = withSpring(0);
-      runOnJS(swiped)(event.translationX);
-    });
-
-  const cardStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: offset.value }, { rotate: `${Math.max(-8, Math.min(8, offset.value / 25))}deg` }],
-  }));
+  const swiped = (dx: number, at: number) => {
+    const queued = queue[at];
+    const kind = queued ? swipeAnswer(dx, answersFor(tab, queued.group)) : null;
+    if (kind) answer(kind, at);
+  };
 
   const undo = () => {
     if (!last) return;
     const target = last;
+    labelSeq.current += 1;
     setLast(null);
     void edits.undoLabel(target.answer).then((ok) => {
-      if (ok) setIndex(target.index);
+      if (ok) moveTo(target.index);
     });
   };
 
-  const uri = face ? faceImageUrl(base, face) : null;
+  const uri = entry ? faceImageUrl(base, entry.face) : null;
 
   return (
     <View
       testID="face-review"
-      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.background, padding: 16, gap: 16 }}
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: theme.background,
+        padding: 16,
+        gap: 16,
+      }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
         <Pressable testID="face-review-close" onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.close")}>
           <Icon name="close" size={26} color={theme.text} />
         </Pressable>
@@ -141,13 +174,28 @@ export function FaceReview({
           accessibilityRole="button"
           accessibilityState={{ disabled: !last || edits.busy }}
         >
-          <Text style={{ color: last ? theme.brand : theme.muted, fontWeight: "600" }}>{t("faces.undo")}</Text>
+          <Text
+            style={{
+              color: last ? theme.brand : theme.muted,
+              fontWeight: "600",
+            }}
+          >
+            {t("faces.undo")}
+          </Text>
         </Pressable>
       </View>
 
       {done ? (
-        <View testID="face-review-done" style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16 }}>
-          {hasMore ? (
+        <View
+          testID="face-review-done"
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 16,
+          }}
+        >
+          {hasMore && !gone ? (
             <ActivityIndicator color={theme.brand} />
           ) : (
             <>
@@ -155,7 +203,12 @@ export function FaceReview({
               <Pressable
                 testID="face-review-finish"
                 onPress={onClose}
-                style={{ backgroundColor: theme.brand, borderRadius: 24, paddingHorizontal: 24, paddingVertical: 12 }}
+                style={{
+                  backgroundColor: theme.brand,
+                  borderRadius: 24,
+                  paddingHorizontal: 24,
+                  paddingVertical: 12,
+                }}
               >
                 <Text style={{ color: "#fff", fontWeight: "700" }}>{t("faces.reviewFinish")}</Text>
               </Pressable>
@@ -163,21 +216,39 @@ export function FaceReview({
           )}
         </View>
       ) : (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16 }}>
-          <Text testID="face-review-question" style={{ color: theme.text, fontSize: 20, fontWeight: "700", textAlign: "center" }}>
-            {reviewQuestion(t, tab, group)}
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 16,
+          }}
+        >
+          <Text
+            testID="face-review-question"
+            style={{
+              color: theme.text,
+              fontSize: 20,
+              fontWeight: "700",
+              textAlign: "center",
+            }}
+          >
+            {reviewQuestion(t, tab, entry.group)}
           </Text>
-          <GestureDetector gesture={swipe}>
-            <Animated.View testID="face-review-card" style={cardStyle}>
-              <Image
-                testID={`face-review-face-${face.id}`}
-                style={{ width: size, height: size, borderRadius: 16, backgroundColor: theme.card }}
-                source={uri ? { uri, headers } : undefined}
-                contentFit="cover"
-                cachePolicy="disk"
-              />
-            </Animated.View>
-          </GestureDetector>
+          <SwipeCard at={index} onSwipe={swiped}>
+            <Image
+              testID={`face-review-face-${entry.face.id}`}
+              style={{
+                width: size,
+                height: size,
+                borderRadius: 16,
+                backgroundColor: theme.card,
+              }}
+              source={uri ? { uri, headers } : undefined}
+              contentFit="cover"
+              cachePolicy="disk"
+            />
+          </SwipeCard>
           {answers.reject !== null ? (
             <Text style={{ color: theme.muted, fontSize: 12, textAlign: "center" }}>
               {answers.confirmAs !== null ? t("faces.swipeHint") : t("faces.swipeHintSkip")}
@@ -187,39 +258,76 @@ export function FaceReview({
       )}
 
       {done ? null : (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10, paddingBottom: 16 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            gap: 10,
+            paddingBottom: 16,
+          }}
+        >
           {reject ? (
-            <ReviewButton testID="face-review-reject" icon="close" label={reject} color={REJECT_COLOR} onPress={() => answer("reject")} />
+            <ReviewButton testID="face-review-reject" icon="close" label={reject} color={REJECT_COLOR} onPress={() => answer("reject", index)} />
           ) : null}
           {answers.naming ? (
-            <ReviewButton testID="face-review-name" icon="edit" label={t("faces.nameIt")} color={theme.text} onPress={() => answer("name")} />
+            <ReviewButton testID="face-review-name" icon="edit" label={t("faces.nameIt")} color={theme.text} onPress={() => answer("name", index)} />
           ) : null}
-          <ReviewButton testID="face-review-skip" icon="back" label={t("faces.skip")} color={theme.muted} onPress={() => answer("skip")} flip />
+          <ReviewButton
+            testID="face-review-skip"
+            icon="back"
+            label={t("faces.skip")}
+            color={theme.muted}
+            onPress={() => answer("skip", index)}
+            flip
+          />
           {answers.confirmAs !== null ? (
             <ReviewButton
               testID="face-review-confirm"
               icon="check"
               label={t("faces.confirm")}
               color={CONFIRM_COLOR}
-              onPress={() => answer("confirm")}
+              onPress={() => answer("confirm", index)}
             />
           ) : null}
           {answers.restore ? (
-            <ReviewButton testID="face-review-restore" icon="restore" label={t("faces.restore")} color={CONFIRM_COLOR} onPress={() => answer("restore")} />
+            <ReviewButton
+              testID="face-review-restore"
+              icon="restore"
+              label={t("faces.restore")}
+              color={CONFIRM_COLOR}
+              onPress={() => answer("restore", index)}
+            />
           ) : null}
         </View>
       )}
 
-      <AssignNameSheet
-        visible={naming}
-        onAssign={(name) => {
-          setNaming(false);
-          if (face) label(face, index, name);
-          setIndex((i) => i + 1);
-        }}
-        onCancel={() => setNaming(false)}
-      />
+      <AssignNameSheet visible={naming !== null} onAssign={named} onCancel={() => setNaming(null)} />
     </View>
+  );
+}
+
+function SwipeCard({ at, onSwipe, children }: { at: number; onSwipe: (dx: number, at: number) => void; children: ReactNode }) {
+  const offset = useSharedValue(0);
+  const swipe = Gesture.Pan()
+    .activeOffsetX([-12, 12])
+    .failOffsetY([-24, 24])
+    .onUpdate((event) => {
+      offset.value = event.translationX;
+    })
+    .onEnd((event) => {
+      offset.value = withSpring(0);
+      runOnJS(onSwipe)(event.translationX, at);
+    });
+  const cardStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: offset.value }, { rotate: `${Math.max(-8, Math.min(8, offset.value / 25))}deg` }],
+  }));
+  return (
+    <GestureDetector gesture={swipe}>
+      <Animated.View testID="face-review-card" style={cardStyle}>
+        {children}
+      </Animated.View>
+    </GestureDetector>
   );
 }
 

@@ -28,6 +28,10 @@ const TAB_LABEL_KEYS: Record<FaceTab, string> = {
   deleted: "faces.deletedTab",
 };
 
+const NO_FACES: readonly PersonFace[] = [];
+
+type ReviewScope = { group: FaceGroup | null };
+
 const EMPTY_KEYS: Record<FaceTab, string> = {
   inferred: "faces.noInferred",
   unknown: "faces.noUnknown",
@@ -58,7 +62,7 @@ export function FaceTaggingScreen({
   );
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [assigning, setAssigning] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
+  const [review, setReview] = useState<ReviewScope | null>(null);
   const [training, setTraining] = useState(false);
 
   const reviewCount = useFacesReviewCount(isOnline);
@@ -68,6 +72,10 @@ export function FaceTaggingScreen({
   const pages = useFacePages(tab, group?.id ?? null, isOnline);
   const faces = pages.faces;
   const answers = answersFor(tab, group);
+  const reviewedGroup = review?.group ?? null;
+  const reviewHere = review !== null && reviewedGroup?.id === group?.id;
+  const reviewGone =
+    reviewedGroup !== null && !groupsLoading && !groups.some((g) => g.id === reviewedGroup.id);
 
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
   const loadMore = useCallback(() => {
@@ -223,7 +231,8 @@ export function FaceTaggingScreen({
                 testID="faces-review-start"
                 onPress={() => {
                   clearSelection();
-                  setReviewing(true);
+                  if (group) setPersonByTab((prev) => ({ ...prev, [tab]: group.id }));
+                  setReview({ group });
                 }}
                 hitSlop={8}
                 accessibilityRole="button"
@@ -284,17 +293,18 @@ export function FaceTaggingScreen({
         />
       ) : null}
 
-      {reviewing ? (
+      {review ? (
         <FaceReview
           tab={tab}
-          group={group}
-          faces={faces}
-          hasMore={!!hasNextPage}
+          group={reviewedGroup}
+          faces={reviewHere ? faces : NO_FACES}
+          gone={reviewGone}
+          hasMore={reviewHere && !!hasNextPage}
           onLoadMore={loadMore}
           edits={edits}
           base={base}
           headers={headers}
-          onClose={() => setReviewing(false)}
+          onClose={() => setReview(null)}
         />
       ) : null}
 

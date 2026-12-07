@@ -5526,9 +5526,27 @@
       "config": "mobile-sync/PersonRenameRawText.cfg",
       "expect": {
         "status": "invariant",
-        "name": "RefusalExplained"
+        "name": "RefusalWorded"
       },
       "mutation": "the toast of a rename refused for a name already used shows the server's raw text (the code before #3228)"
+    },
+    {
+      "spec": "mobile-sync/PersonRename.tla",
+      "config": "mobile-sync/PersonRenameNoKindCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RefusalWorded"
+      },
+      "mutation": "refusalMessage ignores the row's kind: an album rename refused with unique reads as a person's taken name"
+    },
+    {
+      "spec": "mobile-sync/PersonRename.tla",
+      "config": "mobile-sync/PersonRenameNoCodeCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RefusalWorded"
+      },
+      "mutation": "refusalMessage ignores the server's code: a person rename refused for another reason reads as a taken name"
     },
     {
       "spec": "mobile-sync/PersonRename.tla",
