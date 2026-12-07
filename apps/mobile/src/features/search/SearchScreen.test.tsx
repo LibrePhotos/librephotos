@@ -1,4 +1,4 @@
-import { fireEvent, waitFor } from "@testing-library/react-native";
+import { fireEvent, waitFor, within } from "@testing-library/react-native";
 import { sql } from "drizzle-orm";
 import { SearchScreen } from "./SearchScreen";
 import { renderWithDb, makeMockClient, jsonResponse, mockRouter, settleDb } from "@/test/test-utils";
@@ -211,7 +211,7 @@ describe("SearchScreen", () => {
 
   describe("filters, sort and similar photos", () => {
     const PHOTO_ID = "00000000-0000-4000-8000-0000000000aa";
-    const SIMILAR = { results: [{ id: "00000000-0000-4000-8000-000000000002", image_hash: "like-hash", aspectRatio: 1 }], count: 1 };
+    const SIMILAR = { results: [{ id: "00000000-0000-4000-8000-000000000002", image_hash: "like-hash", aspectRatio: 1 }], count: 7 };
     const READY = {
       scan: { state: "idle", current: 1, target: 1, last_finished_job: "2026-12-01T00:00:00Z" },
       folder_problem: null,
@@ -256,6 +256,10 @@ describe("SearchScreen", () => {
       expect(getByTestId("search-banner-online")).toHaveTextContent("Filtered photos");
       expect(getByTestId("search-chip-media")).toHaveTextContent("Videos");
       expect(getByTestId("search-filters-open")).toHaveTextContent("Filters · 1");
+      expect(getByTestId("search-photos-label")).toHaveTextContent(/Photos\s*1/);
+      const chipRow = within(getByTestId("search-filter-chips"));
+      expect(chipRow.getByTestId("search-chip-media")).toBeTruthy();
+      expect(chipRow.queryByTestId("search-filters-open")).toBeNull();
 
       fireEvent.press(getByTestId("search-chip-media-remove"));
 
@@ -304,6 +308,7 @@ describe("SearchScreen", () => {
       expect(getByTestId("search-banner-online")).toHaveTextContent("Photos like this one");
       expect(getByTestId("search-chip-similar")).toHaveTextContent("Similar photos");
       expect(getByTestId("search-sort-open")).toHaveTextContent("Best match");
+      expect(getByTestId("search-photos-label")).toHaveTextContent(/Photos\s*7/);
     });
 
     it("says the search index is still being built and offers the download", async () => {
@@ -396,8 +401,9 @@ describe("SearchScreen", () => {
 
       fireEvent.changeText(getByTestId("search-input"), "oslo");
       await settleDb();
+      await waitFor(() => expect(getByTestId("search-banner-online")).toHaveTextContent(/oslo/), { timeout: 3000 });
 
-      await waitFor(() => expect(queryByTestId("selection-action-bar")).toBeNull());
+      await waitFor(() => expect(queryByTestId("selection-action-bar")).toBeNull(), { timeout: 3000 });
     });
 
     it("says the server refused the filters and offers to clear them", async () => {

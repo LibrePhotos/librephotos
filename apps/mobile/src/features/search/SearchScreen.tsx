@@ -256,6 +256,7 @@ export function SearchScreen() {
           filters={filters}
           offline={offline}
           items={serverItems}
+          total={server.data?.count ?? serverItems.length}
           isLoading={server.isLoading}
           isError={server.isError}
           onRetry={() => void server.refetch()}
@@ -390,6 +391,7 @@ function OnlineResults({
   filters,
   offline,
   items,
+  total,
   isLoading,
   isError,
   onRetry,
@@ -402,6 +404,7 @@ function OnlineResults({
   filters: SearchFilters;
   offline: OfflineSearchResult;
   items: ReturnType<typeof pigPhotoToItem>[];
+  total: number;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
@@ -424,7 +427,11 @@ function OnlineResults({
       {pending ? <PreparationNotice pending={pending} /> : null}
       <MirrorMatches offline={offline} />
       <View style={{ flex: 1 }}>
-        <SectionLabel title={t("search.sectionPhotos")} />
+        <SectionLabel
+          testID="search-photos-label"
+          title={t("search.sectionPhotos")}
+          count={isLoading || items.length === 0 ? undefined : total}
+        />
         <PhotoResults
           testID="search-server-grid"
           items={items}
@@ -812,10 +819,10 @@ function PhotoResults({
 
 /* ---- small presentational bits ------------------------------------------ */
 
-function SectionLabel({ title, count }: { title: string; count?: number }) {
+function SectionLabel({ title, count, testID }: { title: string; count?: number; testID?: string }) {
   const theme = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingVertical: 8 }}>
+    <View testID={testID} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingVertical: 8 }}>
       <Text style={{ color: theme.text, fontWeight: "700", fontSize: 14 }}>{title}</Text>
       {count != null ? <Text style={{ color: theme.muted, fontSize: 12 }}>{count}</Text> : null}
     </View>

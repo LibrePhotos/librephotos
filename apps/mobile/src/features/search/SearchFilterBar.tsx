@@ -62,13 +62,7 @@ export function SearchFilterBar({
   const chips = filterChips(filters);
 
   return (
-    <ScrollView
-      testID="search-filter-bar"
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0 }}
-      contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8, gap: 8, alignItems: "center" }}
-    >
+    <View testID="search-filter-bar" style={{ flexDirection: "row", alignItems: "center", paddingLeft: 12, paddingBottom: 8, gap: 8 }}>
       <BarButton
         testID="search-filters-open"
         icon="filter"
@@ -85,38 +79,46 @@ export function SearchFilterBar({
           onPress={onOpenSort}
         />
       ) : null}
-      {chips.map((chip) => (
-        <View
-          key={chip.key}
-          testID={`search-chip-${chip.key}`}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            minHeight: 36,
-            paddingLeft: 12,
-            borderRadius: 18,
-            backgroundColor: theme.card,
-            borderWidth: 1,
-            borderColor: theme.brand,
-          }}
-        >
-          {chip.kind === "similar" ? <Icon name="similar" size={14} color={theme.brand} /> : null}
-          <Text numberOfLines={1} style={{ color: theme.text, fontSize: 13, maxWidth: 200, marginLeft: chip.kind === "similar" ? 4 : 0 }}>
-            {chipLabel(chip, filters, names, locale, t)}
-          </Text>
-          <Pressable
-            testID={`search-chip-${chip.key}-remove`}
-            accessibilityRole="button"
-            accessibilityLabel={t("search.filters.remove", { name: chipLabel(chip, filters, names, locale, t) })}
-            hitSlop={8}
-            onPress={() => onChange(chip.remove(filters))}
-            style={{ paddingHorizontal: 8, minHeight: 36, justifyContent: "center" }}
+      <ScrollView
+        testID="search-filter-chips"
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingRight: 12, gap: 8, alignItems: "center" }}
+      >
+        {chips.map((chip) => (
+          <View
+            key={chip.key}
+            testID={`search-chip-${chip.key}`}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              minHeight: 36,
+              paddingLeft: 12,
+              borderRadius: 18,
+              backgroundColor: theme.card,
+              borderWidth: 1,
+              borderColor: theme.brand,
+            }}
           >
-            <Icon name="close" size={14} color={theme.muted} />
-          </Pressable>
-        </View>
-      ))}
-    </ScrollView>
+            {chip.kind === "similar" ? <Icon name="similar" size={14} color={theme.brand} /> : null}
+            <Text numberOfLines={1} style={{ color: theme.text, fontSize: 13, maxWidth: 140, marginLeft: chip.kind === "similar" ? 4 : 0 }}>
+              {chipLabel(chip, filters, names, locale, t)}
+            </Text>
+            <Pressable
+              testID={`search-chip-${chip.key}-remove`}
+              accessibilityRole="button"
+              accessibilityLabel={t("search.filters.remove", { name: chipLabel(chip, filters, names, locale, t) })}
+              hitSlop={8}
+              onPress={() => onChange(chip.remove(filters))}
+              style={{ paddingHorizontal: 8, minHeight: 36, justifyContent: "center" }}
+            >
+              <Icon name="close" size={14} color={theme.muted} />
+            </Pressable>
+          </View>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 

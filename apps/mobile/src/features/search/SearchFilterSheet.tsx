@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -72,69 +72,68 @@ export function SearchFilterSheet({
 
   return (
     <>
-      <Modal
-        visible={visible && !androidDialog}
-        transparent
-        animationType="slide"
-        statusBarTranslucent
-        navigationBarTranslucent
-        onRequestClose={onClose}
-      >
-        <Pressable testID="search-filter-backdrop" onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }} />
-        <View
-          testID="search-filter-sheet"
-          style={{
-            backgroundColor: theme.background,
-            borderTopLeftRadius: 20,
-            borderTopRightRadius: 20,
-            paddingHorizontal: 20,
-            paddingTop: 10,
-            paddingBottom: insets.bottom + 16,
-            maxHeight: "88%",
-            gap: 12,
-          }}
-        >
-          <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: theme.border }} />
-          <Text style={{ color: theme.text, fontSize: 18, fontWeight: "700" }}>{t("search.filters.title")}</Text>
-          {picking !== null && Platform.OS !== "android" ? (
-            <IosDayPicker
-              end={picking}
-              filters={filters}
-              locale={locale}
-              onDone={(day) => {
-                setDay(picking, day);
-                setPicking(null);
-              }}
-              onCancel={() => setPicking(null)}
-            />
-          ) : (
-            <FilterBody
-              filters={filters}
-              people={people}
-              isOnline={isOnline}
-              visible={visible}
-              locale={locale}
-              onChange={onChange}
-              onPickDay={setPicking}
-            />
-          )}
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Pressable
-              testID="search-filter-reset"
-              accessibilityRole="button"
-              onPress={() => onChange({})}
-              style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: "center", backgroundColor: theme.card }}
-            >
-              <Text style={{ color: theme.text, fontWeight: "600" }}>{t("search.filters.reset")}</Text>
-            </Pressable>
-            <Pressable
-              testID="search-filter-done"
-              accessibilityRole="button"
-              onPress={onClose}
-              style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: "center", backgroundColor: theme.brand }}
-            >
-              <Text style={{ color: "#fff", fontWeight: "600" }}>{t("search.filters.done")}</Text>
-            </Pressable>
+      <Modal visible={visible && !androidDialog} transparent animationType="slide" onRequestClose={onClose}>
+        <View style={{ flex: 1, justifyContent: "flex-end" }}>
+          <Pressable
+            testID="search-filter-backdrop"
+            onPress={onClose}
+            style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.5)" }]}
+          />
+          <View
+            testID="search-filter-sheet"
+            style={{
+              backgroundColor: theme.background,
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              paddingHorizontal: 20,
+              paddingTop: 10,
+              paddingBottom: insets.bottom + 16,
+              maxHeight: "88%",
+              gap: 12,
+            }}
+          >
+            <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: theme.border }} />
+            <Text style={{ color: theme.text, fontSize: 18, fontWeight: "700" }}>{t("search.filters.title")}</Text>
+            {picking !== null && Platform.OS !== "android" ? (
+              <IosDayPicker
+                end={picking}
+                filters={filters}
+                locale={locale}
+                onDone={(day) => {
+                  setDay(picking, day);
+                  setPicking(null);
+                }}
+                onCancel={() => setPicking(null)}
+              />
+            ) : (
+              <FilterBody
+                filters={filters}
+                people={people}
+                isOnline={isOnline}
+                visible={visible}
+                locale={locale}
+                onChange={onChange}
+                onPickDay={setPicking}
+              />
+            )}
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <Pressable
+                testID="search-filter-reset"
+                accessibilityRole="button"
+                onPress={() => onChange({})}
+                style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: "center", backgroundColor: theme.card }}
+              >
+                <Text style={{ color: theme.text, fontWeight: "600" }}>{t("search.filters.reset")}</Text>
+              </Pressable>
+              <Pressable
+                testID="search-filter-done"
+                accessibilityRole="button"
+                onPress={onClose}
+                style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: "center", backgroundColor: theme.brand }}
+              >
+                <Text style={{ color: "#fff", fontWeight: "600" }}>{t("search.filters.done")}</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
