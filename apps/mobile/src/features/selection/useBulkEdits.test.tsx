@@ -1,8 +1,9 @@
-import { Pressable, View } from "react-native";
+import { Modal, Pressable, View } from "react-native";
 import { act, fireEvent, waitFor } from "@testing-library/react-native";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 import type { ApiClient } from "@librephotos/api-client";
 import type { ReactElement } from "react";
+import type { ReactTestInstance } from "react-test-renderer";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
 import { useToastStore } from "@/stores/toasts";
@@ -52,6 +53,13 @@ async function renderGrid(ui: ReactElement, db: TestDb["db"], client?: ApiClient
   const utils = await renderWithDb(ui, db, client);
   await act(async () => {});
   return utils;
+}
+
+function inModal(node: ReactTestInstance): boolean {
+  for (let at: ReactTestInstance | null = node; at; at = at.parent) {
+    if (at.type === Modal) return true;
+  }
+  return false;
 }
 
 function messages(): string[] {
@@ -158,7 +166,7 @@ describe("selection: select all and server-side bulk edits", () => {
     fireEvent.press(getByTestId("action-add-tag"));
     await settleDb();
 
-    expect(getByTestId("bulk-tag-sheet")).toBeTruthy();
+    expect(inModal(getByTestId("bulk-tag-sheet"))).toBe(true);
     expect(getByTestId("selection-action-bar")).toBeTruthy();
     fireEvent.changeText(getByTestId("bulk-tag-input"), "Beach");
     fireEvent.press(getByTestId("bulk-tag-add"));

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useApiClient } from "@librephotos/api-client";
 import { useTheme } from "@/theme";
 import { Chip, chipRowStyle } from "@/features/viewer/InfoPrimitives";
-import { OverlaySheet } from "@/features/viewer/ViewerSheets";
+import { ModalSheet } from "@/features/viewer/ViewerSheets";
 import { tagPhotos, useAllTags } from "@/features/viewer/usePhotoTags";
 
 const MAX_SUGGESTIONS = 12;
@@ -20,14 +20,14 @@ export function BulkTagSheet({
 }) {
   const { t } = useTranslation();
   return (
-    <OverlaySheet
+    <ModalSheet
       visible={photos !== null}
       title={t("selection.addTagTitle", { count: photos?.length ?? 0 })}
       onClose={() => onClose(null)}
       testID="bulk-tag-sheet"
     >
       {photos !== null ? <BulkTagEditor photos={photos} onClose={onClose} /> : null}
-    </OverlaySheet>
+    </ModalSheet>
   );
 }
 
