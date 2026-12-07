@@ -5,6 +5,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useDateAlbumDayPages, useFetchDateAlbumsQuery } from "../../api_client/albums/hooks";
+import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks";
 import { useListFailure } from "../../components/common/useListFailure";
 import { TimelineLibrariesNote } from "../../components/libraryShare/TimelineLibrariesNote";
 import { MemoriesStrip } from "../../components/memories/MemoriesStrip";
@@ -39,6 +40,7 @@ export const Route = createFileRoute("/_protected/")({
 
 function TimestampPhotos() {
   const { t } = useTranslation();
+  const { data: user } = useCurrentUserSelfDetailsQuery();
   // Uploads still being imported (#2739): the photos are on their way, like a running scan's.
   const openImports = useOptionalUploadProcessing()?.openImports;
   // Only an admin can set a user's scan folder, so "Go to Library" would be a
@@ -171,8 +173,8 @@ function TimestampPhotos() {
     [filter, savedFilter, setFilter, resetFilter, saveAsDefault, savingDefault, filterReady]
   );
 
-  // Stable, so the memoised PhotoListView does not re-render for it.
-  const memoriesStrip = useMemo(() => <MemoriesStrip />, []);
+  const showMemories = user?.show_memories_in_timeline !== false;
+  const memoriesStrip = useMemo(() => (showMemories ? <MemoriesStrip /> : undefined), [showMemories]);
 
   return (
     <PhotoListView

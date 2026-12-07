@@ -252,6 +252,8 @@
     "experimentalupdate": "Update",
     "showwhatsnew": "Show what's new after updates",
     "showwhatsnewdesc": "After LibrePhotos is updated, a small card shows the highlights of the new version once. Account menu > What's new shows them at any time.",
+    "showmemoriesintimeline": "Show memories above the timeline",
+    "showmemoriesintimelinedesc": "Display the row of memories at the top of the Photos page. The dedicated Memories page is always available.",
     "sensitivity": {
       "strict": "Strict",
       "normal": "Normal",

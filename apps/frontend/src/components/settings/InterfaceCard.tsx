@@ -34,6 +34,14 @@ export function InterfaceCard({ user, onChange }: UserSettingsCardProps) {
           onChange={event => onChange({ show_whats_new: event.currentTarget.checked })}
         />
       )}
+      {user.show_memories_in_timeline === undefined ? null : (
+        <Switch
+          label={t("settings.showmemoriesintimeline")}
+          description={t("settings.showmemoriesintimelinedesc")}
+          checked={user.show_memories_in_timeline}
+          onChange={event => onChange({ show_memories_in_timeline: event.currentTarget.checked })}
+        />
+      )}
     </SettingsArea>
   );
 }
