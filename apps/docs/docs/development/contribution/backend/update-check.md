@@ -1,6 +1,6 @@
 ---
 title: "Update check"
-description: "How the daily update check finds the newest release, where it asks and how it counts servers without identifying them"
+description: "How the daily update check finds the newest release, where it asks, and how it counts servers without identifying them"
 sidebar_position: 20
 ---
 
@@ -16,10 +16,14 @@ The result is kept in the `UPDATE_CHECK_RESULT` site setting. The Admin page, th
 
 <Since version="1.8.0" />
 
-1. `GET https://stats.librephotos.app/api/releases` with `instance`, `version` and `install` (`count_params`). The stats app answers with GitHub's 30 newest releases, trimmed to the fields below, and counts the server once for the day.
-2. When that fails (no answer, an error status, an answer that is not a list), `GET https://api.github.com/repos/LibrePhotos/librephotos/releases?per_page=30` with nothing about the server.
+1. While counting is on (`update_check_counts`): `GET https://stats.librephotos.app/api/releases` with `instance`, `version` and `install` (`count_params`). The stats app answers with GitHub's 30 newest releases, trimmed to the fields below, and counts the server once for the day.
+2. Otherwise, or when that fails (no answer, an error status, an answer that is not a list), `GET https://api.github.com/repos/LibrePhotos/librephotos/releases?per_page=30` with nothing about the server.
 
-`UPDATE_CHECK_COUNT=false` (`UPDATE_CHECK_COUNT_ALLOWED`) skips the first step. Up to 1.7.0 only the second step existed.
+Up to 1.7.0 only the second step existed.
+
+## Turning counting off {#count-switch}
+
+Counting is on while the `UPDATE_CHECK_COUNT` site setting is true (the default) and neither `UPDATE_CHECK=false` nor `UPDATE_CHECK_COUNT=false` is set (`update_check_count_locked`). Admins turn it off with **Count this server** in Site settings (`UpdateCountSetting`), which posts `update_check_count`; while it is locked, turning it on is a 400 `update_check_count_locked`. The check reads the setting from the database on every run, never from a per-process copy, so a check that starts after an admin turned it off sends no id. `verification/platform/UpdateCheckOptOut.tla` models the switch against checks running at the same time.
 
 ## Which release is newest {#newest}
 

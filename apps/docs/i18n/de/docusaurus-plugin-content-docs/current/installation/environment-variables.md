@@ -370,12 +370,16 @@ Sonst nichts: keine Anmeldung, kein Cookie, kein Benutzer, kein Foto, keine Eins
 
 <Since version="1.8.0" /> Bis 1.7.0 fragte die Prüfung direkt bei GitHub nach und sendete keine Kennung.
 
-Admins können die Suche unter **Administration > Seiteneinstellungen > Nach neuen Versionen suchen** ausschalten. Um sie dauerhaft auszuschalten, zum Beispiel auf einem Server ohne Internetzugang, setze `UPDATE_CHECK` unten. Der Schalter ist dann auf aus gesperrt. Um die Suche zu behalten, aber nicht gezählt zu werden, setze `UPDATE_CHECK_COUNT`.
+#### Diesen Server zählen {#update-check-count}
+
+<Since version="1.8.0" /> Um die Suche zu behalten, aber nicht gezählt zu werden, schalte **Administration > Seiteneinstellungen > Diesen Server zählen** aus. Die Suche fragt dann direkt bei GitHub nach, ohne die drei Werte, und die Kennung wird nie erzeugt. Um das Zählen dauerhaft auszuschalten, setze `UPDATE_CHECK_COUNT` unten. Der Schalter ist dann auf aus gesperrt.
+
+Admins können die ganze Suche unter **Administration > Seiteneinstellungen > Nach neuen Versionen suchen** ausschalten. Um sie dauerhaft auszuschalten, zum Beispiel auf einem Server ohne Internetzugang, setze `UPDATE_CHECK`. Dann ist auch dieser Schalter auf aus gesperrt.
 
 | Variable | `.env`-Schlüssel | Standard | Was sie macht |
 | --- | --- | --- | --- |
 | `UPDATE_CHECK` | `updateCheck` | `true` | `false` sendet überhaupt keine Anfrage und sperrt **Nach neuen Versionen suchen** auf aus. Setze sie in der Windows-App in einer kleinen `.cmd`-Datei, die LibrePhotos startet, wie [Einen anderen Port benutzen](windows-standalone.md#using-another-port) es für die Ports der Dienste zeigt. |
-| `UPDATE_CHECK_COUNT` | `updateCheckCount` | `true` | <Since version="1.8.0" /> `false` behält die Suche, fragt aber direkt bei GitHub nach, ohne Kennung, Version und Installationsart, sodass dein Server nicht gezählt wird. |
+| `UPDATE_CHECK_COUNT` | `updateCheckCount` | `true` | <Since version="1.8.0" /> `false` behält die Suche, fragt aber direkt bei GitHub nach, ohne Kennung, Version und Installationsart, sodass dein Server nicht gezählt wird. Sperrt **Diesen Server zählen** auf aus. |
 
 ### Fehlerberichte senden {#error-reporting}
 

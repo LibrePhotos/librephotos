@@ -9138,6 +9138,20 @@
       "mutation": "The server id is written with a plain config.UPDATE_CHECK_ID = new: a second check that found no id at the same time replaces the one the first already sent, so the server is counted twice"
     },
     {
+      "spec": "platform/UpdateCheckOptOut.tla",
+      "config": "platform/UpdateCheckOptOut.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/UpdateCheckOptOut.tla",
+      "config": "platform/UpdateCheckOptOutBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OffSendsNoId"
+      },
+      "mutation": "Each worker keeps the Count this server switch from its start: after an admin turns it off, checks keep sending the id until the workers restart"
+    },
+    {
       "spec": "platform/SettingsSync.tla",
       "config": "platform/SettingsSync.cfg",
       "expect": "ok"

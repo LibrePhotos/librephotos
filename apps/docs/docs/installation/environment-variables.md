@@ -370,12 +370,16 @@ Nothing else: no login, cookie, user, photo, setting or address of your server. 
 
 <Since version="1.8.0" /> Up to 1.7.0 the check asked GitHub directly and sent no id.
 
-Admins can turn the check off in **Admin area > Site settings > Check for new releases**. To turn it off for good, for example on a server without internet access, set `UPDATE_CHECK` below; the switch is then locked off. To keep the check but not be counted, set `UPDATE_CHECK_COUNT`.
+#### Counting this server {#update-check-count}
+
+<Since version="1.8.0" /> To keep the check but not be counted, turn off **Admin area > Site settings > Count this server**. The check then asks GitHub directly, without the three values, and the id is never made. To turn it off for good, set `UPDATE_CHECK_COUNT` below; the switch is then locked off.
+
+Admins can turn the whole check off in **Admin area > Site settings > Check for new releases**. To turn it off for good, for example on a server without internet access, set `UPDATE_CHECK`; that switch is then locked off too.
 
 | Variable | `.env` key | Default | What it does |
 | --- | --- | --- | --- |
 | `UPDATE_CHECK` | `updateCheck` | `true` | `false` sends no request at all and locks **Check for new releases** off. On the Windows app, set it in a small `.cmd` file that starts LibrePhotos, as [Using another port](windows-standalone.md#using-another-port) shows for the service ports. |
-| `UPDATE_CHECK_COUNT` | `updateCheckCount` | `true` | <Since version="1.8.0" /> `false` keeps the check but asks GitHub directly, without the id, version and install type, so your server is not counted. |
+| `UPDATE_CHECK_COUNT` | `updateCheckCount` | `true` | <Since version="1.8.0" /> `false` keeps the check but asks GitHub directly, without the id, version and install type, so your server is not counted. It locks **Count this server** off. |
 
 ### Error reporting {#error-reporting}
 
