@@ -62,8 +62,8 @@ describe("slideSource", () => {
     expect(slideSource(remote, false, false, { image_path: ["/photos/a.gif"] })).toEqual({ kind: "thumbnail" });
   });
 
-  it("shows a motion photo's original on every slide, as before", () => {
-    expect(slideSource({ ...remote, type: "motion_photo" }, false, false, null)).toEqual({
+  it.each(["motion", "motion_photo"])("shows a motion photo's original on every slide (%s)", (type) => {
+    expect(slideSource({ ...remote, type }, false, false, null)).toEqual({
       kind: "original",
       zoom: false,
     });

@@ -153,11 +153,12 @@ grid tile stays blank, and an app update keeps the cache.
 
 <Since version="1.8.0" /> While you edit a caption, **Suggest a caption** asks
 the server to describe the photo; the suggestion then shows under the text field
-and a tap puts it in. The button is there only when image captioning is on for
-your server, and it needs a connection.
+and a tap puts it in. The button is there only on your own photos and when image
+captioning is on for your server, and it needs a connection. Captions of photos
+other people share with you can't be edited.
 
-<Since version="1.8.0" /> A photo with text in it gets a text button in the top
-bar. It marks each piece of text on the photo, also while you zoom in; tapping
+<Since version="1.8.0" /> A photo of yours with text in it gets a text button in
+the top bar. It marks each piece of text on the photo, also while you zoom in; tapping
 one copies it. **Show all** lists all the text of the photo, to select a part of
 it or copy all of it.
 

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { View, useWindowDimensions } from "react-native";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { Image } from "expo-image";
-import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,6 +30,7 @@ import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
 import { goBackOr } from "@/lib/navigation";
 import { formatFullDate } from "@/lib/format";
+import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { useViewerData } from "./useViewerData";
 import { useAfterFirstPaint } from "./useAfterFirstPaint";
@@ -41,7 +41,7 @@ import { ViewerChromeLayer } from "./ViewerChromeLayer";
 import { ZoomableImage } from "./ZoomableImage";
 import { VideoSlide } from "./VideoSlide";
 import { FaceOverlay } from "./FaceOverlay";
-import { slideSource, type SlideSource } from "./originalSource";
+import { isMotionType, slideSource, type SlideSource } from "./originalSource";
 import { useOriginalOnZoom } from "./useOriginalOnZoom";
 import { ChromeButton, withVersion } from "./ViewerChrome";
 import { ViewerEditSheet, ViewerMoreSheet } from "./ViewerSheets";
@@ -60,6 +60,7 @@ import { MotionPhotoClip } from "./MotionPhotoClip";
 import { useMotionPhoto } from "./useMotionPhoto";
 import { saveOptions, variantUrl } from "./saveFileToDevice";
 import { useSaveVariant } from "./useSaveVariant";
+import { useCopyText } from "./useCopyText";
 
 /**
  * Full-screen viewer — the mobile answer to the web lightbox (see
@@ -179,6 +180,8 @@ export function PhotoViewerScreen() {
   const versions = edits.thumbnailVersions;
   // Tags are not mirrored: read them only while the sheet that shows them is open.
   const tagsQuery = usePhotoTags(summary?.id ?? null, ready && isOnline && detent !== "hidden");
+  const userId = useAuthStore((s) => s.userId);
+  const ownsPhoto = summary !== null && userId !== null && summary.owner_id === userId;
   const generateCaption = useGenerateCaption();
   const saveVariant = useSaveVariant();
   const motion = useMotionPhoto(current?.key);
@@ -189,15 +192,9 @@ export function PhotoViewerScreen() {
   const isMotion =
     !!current?.image_hash &&
     !current.local_uri &&
-    (current.type === "motion_photo" || (detail.detail?.embedded_media.length ?? 0) > 0);
+    (isMotionType(current.type) || (detail.detail?.embedded_media.length ?? 0) > 0);
 
-  const copyText = useCallback(
-    async (text: string) => {
-      await Clipboard.setStringAsync(text);
-      pushToast({ level: "info", message: t("viewer.liveTextCopied") });
-    },
-    [pushToast, t]
-  );
+  const copyText = useCopyText();
   const { stop: stopMotion } = motion;
   const motionFailed = useCallback(() => {
     stopMotion();
@@ -554,8 +551,9 @@ export function PhotoViewerScreen() {
         isOnline={isOnline}
         mapsDisabled={mapsDisabled}
         onSaveCaption={saveCaption}
+        ownsPhoto={ownsPhoto}
         captionSuggest={
-          captioningAvailable && hash
+          captioningAvailable && ownsPhoto && hash
             ? { onPress: () => generateCaption.mutate(hash), pending: generateCaption.isPending }
             : undefined
         }

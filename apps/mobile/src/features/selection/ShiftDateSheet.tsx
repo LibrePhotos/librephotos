@@ -4,10 +4,11 @@ import { useTranslation } from "react-i18next";
 import { useTheme } from "@/theme";
 import { Chip, LinkButton } from "@/features/viewer/InfoPrimitives";
 import { ModalSheet } from "@/features/viewer/ViewerSheets";
-import { shiftSeconds, type ShiftDirection, type ShiftFields } from "./dateShift";
+import { shiftOf, type ShiftDirection, type ShiftFields } from "./dateShift";
 
 const EMPTY: ShiftFields = { direction: "later", days: "", hours: "", minutes: "" };
 const UNITS = ["days", "hours", "minutes"] as const;
+const PROBLEM = "#dc2626";
 
 export function ShiftDateSheet({
   visible,
@@ -37,7 +38,9 @@ function ShiftFieldsForm({ onShift, onCancel }: { onShift: (seconds: number) => 
   const { t } = useTranslation();
   const theme = useTheme();
   const [fields, setFields] = useState<ShiftFields>(EMPTY);
-  const seconds = shiftSeconds(fields);
+  const shift = shiftOf(fields);
+  const problem =
+    shift.kind === "tooFar" ? t("selection.shift.tooFar") : shift.kind === "invalid" ? t("selection.shift.wholeNumbers") : null;
   const direction = (value: ShiftDirection) => (
     <Chip
       testID={`selection-shift-${value}`}
@@ -76,14 +79,19 @@ function ShiftFieldsForm({ onShift, onCancel }: { onShift: (seconds: number) => 
           </View>
         ))}
       </View>
+      {problem ? (
+        <Text testID="selection-shift-problem" style={{ color: PROBLEM, fontSize: 13 }}>
+          {problem}
+        </Text>
+      ) : null}
       <View style={{ flexDirection: "row", gap: 16, justifyContent: "flex-end" }}>
         <LinkButton testID="selection-shift-cancel" label={t("common.cancel")} onPress={onCancel} />
         <LinkButton
           testID="selection-shift-save"
           label={t("selection.shift.apply")}
-          disabled={seconds === null}
+          disabled={shift.kind !== "shift"}
           onPress={() => {
-            if (seconds !== null) onShift(seconds);
+            if (shift.kind === "shift") onShift(shift.seconds);
           }}
         />
       </View>

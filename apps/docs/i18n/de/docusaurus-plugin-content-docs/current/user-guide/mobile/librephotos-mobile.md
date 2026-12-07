@@ -150,10 +150,12 @@ nächsten Synchronisierung aufgeräumt, sodass keine Kachel im Raster leer bleib
 <Since version="1.8.0" /> Während du eine Bildbeschreibung bearbeitest, bittet
 **Suggest a caption** (Beschreibung vorschlagen) den Server, das Foto zu
 beschreiben; der Vorschlag erscheint dann unter dem Textfeld und wird mit einem
-Tippen übernommen. Die Schaltfläche gibt es nur, wenn Bildbeschreibungen auf
-deinem Server eingeschaltet sind, und sie braucht eine Verbindung.
+Tippen übernommen. Die Schaltfläche gibt es nur bei deinen eigenen Fotos und
+wenn Bildbeschreibungen auf deinem Server eingeschaltet sind, und sie braucht
+eine Verbindung. Beschreibungen von Fotos, die andere mit dir teilen, lassen sich
+nicht bearbeiten.
 
-<Since version="1.8.0" /> Ein Foto mit Text darin bekommt oben eine
+<Since version="1.8.0" /> Ein Foto von dir mit Text darin bekommt oben eine
 Text-Schaltfläche. Sie markiert jeden Text auf dem Foto, auch beim Zoomen; ein
 Tippen darauf kopiert ihn. **Show all** (Alles anzeigen) listet den ganzen Text
 des Fotos auf, um einen Teil davon auszuwählen oder alles zu kopieren.

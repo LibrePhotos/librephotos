@@ -2,18 +2,21 @@ import { useCallback, useState } from "react";
 
 export type MotionPlayback = "still" | "held" | "playing";
 
+type Entry = { key: string | undefined; playback: MotionPlayback };
+
 export function useMotionPhoto(slideKey: string | undefined) {
-  const [entry, setEntry] = useState<{ key: string | undefined; playback: MotionPlayback }>({
-    key: undefined,
-    playback: "still",
-  });
+  const [entry, setEntry] = useState<Entry>({ key: slideKey, playback: "still" });
+  if (entry.key !== slideKey) setEntry({ key: slideKey, playback: "still" });
   const playback: MotionPlayback = entry.key === slideKey ? entry.playback : "still";
 
   const toggle = useCallback(
-    () => setEntry({ key: slideKey, playback: playback === "still" ? "playing" : "still" }),
-    [slideKey, playback]
+    () => setEntry((e) => ({ key: slideKey, playback: e.key === slideKey && e.playback !== "still" ? "still" : "playing" })),
+    [slideKey]
   );
-  const hold = useCallback(() => setEntry({ key: slideKey, playback: "held" }), [slideKey]);
+  const hold = useCallback(
+    () => setEntry((e) => (e.key === slideKey && e.playback === "playing" ? e : { key: slideKey, playback: "held" })),
+    [slideKey]
+  );
   const release = useCallback(
     () => setEntry((e) => (e.key === slideKey && e.playback === "held" ? { key: slideKey, playback: "still" } : e)),
     [slideKey]

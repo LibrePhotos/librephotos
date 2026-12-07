@@ -109,6 +109,16 @@ describe("selection: bulk date and location", () => {
     expect(utils.getByTestId("selection-action-bar")).toBeTruthy();
   });
 
+  it("refuses a shift of more than 100 years with a message of its own", async () => {
+    const { client, sent } = recordingClient(() => ({}));
+    const utils = await pickBothAndOpen(<Grid items={[a, b]} />, t.db, client, "action-shift-date");
+    fireEvent.changeText(utils.getByTestId("selection-shift-days"), "36601");
+    await settleDb();
+    expect(utils.getByTestId("selection-shift-problem")).toHaveTextContent("A shift can be at most 100 years");
+    expect(utils.getByTestId("selection-shift-save")).toBeDisabled();
+    expect(sent).toEqual([]);
+  });
+
   it("gives the selection one date and time", async () => {
     const { client, sent } = recordingClient(() => ({ count: 2, skipped_without_date: 0, skipped_other_zone: 0 }));
     const utils = await pickBothAndOpen(<Grid items={[a, b]} />, t.db, client, "action-set-date");

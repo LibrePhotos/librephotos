@@ -146,6 +146,7 @@ export async function photoFlagsByHash(db: AppDatabase, imageHash: string): Prom
 export type PhotoSummary = {
   id: string;
   image_hash: string;
+  owner_id: number;
   timestamp: number | null;
   added_on: number;
   type: string;
@@ -156,7 +157,7 @@ export type PhotoSummary = {
 
 export async function photoSummaryByHash(db: AppDatabase, imageHash: string): Promise<PhotoSummary | null> {
   const row = await db.get<PhotoSummary | undefined>(
-    sql`SELECT id, image_hash, timestamp, added_on, type, search_location, latitude, longitude
+    sql`SELECT id, image_hash, owner_id, timestamp, added_on, type, search_location, latitude, longitude
         FROM remote_photo WHERE image_hash = ${imageHash} LIMIT 1`
   );
   return row ?? null;

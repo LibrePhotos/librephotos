@@ -2,6 +2,7 @@ import { act, fireEvent, waitFor } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import { useVideoPlayer } from "expo-video";
 import { PhotoViewerScreen } from "./PhotoViewerScreen";
+import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
 import { useToastStore } from "@/stores/toasts";
 import { jsonResponse, makeMockClient, renderWithDb, settleDb } from "@/test/test-utils";
@@ -125,6 +126,10 @@ function listenerOf(event: string): () => void {
 
 type Request = { url: string; body: unknown };
 
+function messages(): string[] {
+  return useToastStore.getState().toasts.map((toast) => toast.message);
+}
+
 function serverWith(detail: object, settings: object = {}) {
   const requests: Request[] = [];
   const client = makeMockClient(async (url, init) => {
@@ -142,6 +147,7 @@ describe("PhotoViewerScreen extras", () => {
   beforeEach(async () => {
     useSettingsStore.setState({ serverUrl: "https://test.local" });
     useToastStore.setState({ toasts: [] });
+    useAuthStore.setState({ userId: 1 });
     globalThis.__mockSearchParams = { id: "hashA" };
     jest.mocked(Clipboard.setStringAsync).mockClear();
     mockDownloadAsync.mockClear();
@@ -157,7 +163,7 @@ describe("PhotoViewerScreen extras", () => {
 
   describe("caption suggestion", () => {
     it("asks the server for a caption and reads the photo again", async () => {
-      const { client, requests } = serverWith(DETAIL);
+      const { client, requests } = serverWith(DETAIL, { ...SITE_SETTINGS, captioning_available: true });
       const utils = await renderWithDb(<PhotoViewerScreen />, t.db, client);
       fireEvent.press(utils.getByTestId("viewer-info"));
       await waitFor(() => expect(utils.getByTestId("viewer-caption-empty")).toBeTruthy());
@@ -187,6 +193,26 @@ describe("PhotoViewerScreen extras", () => {
       await settleDb();
       expect(utils.queryByTestId("viewer-caption-generate")).toBeNull();
     });
+
+    it("is not offered by a server that does not say it can write captions", async () => {
+      const { client } = serverWith(DETAIL, SITE_SETTINGS);
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, client);
+      fireEvent.press(utils.getByTestId("viewer-info"));
+      await waitFor(() => expect(utils.getByTestId("viewer-caption-empty")).toBeTruthy());
+      fireEvent.press(utils.getByTestId("viewer-caption-edit"));
+      await waitFor(() => expect(utils.getByTestId("viewer-caption-input")).toBeTruthy());
+      await settleDb();
+      expect(utils.queryByTestId("viewer-caption-generate")).toBeNull();
+    });
+
+    it("leaves the caption of someone else's photo alone", async () => {
+      useAuthStore.setState({ userId: 2 });
+      const { client } = serverWith(DETAIL, { ...SITE_SETTINGS, captioning_available: true });
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, client);
+      fireEvent.press(utils.getByTestId("viewer-info"));
+      await waitFor(() => expect(utils.getByTestId("viewer-caption-empty")).toBeTruthy());
+      expect(utils.queryByTestId("viewer-caption-edit")).toBeNull();
+    });
   });
 
   describe("live text", () => {
@@ -201,7 +227,21 @@ describe("PhotoViewerScreen extras", () => {
       expect(utils.getByTestId("viewer-ocr-block-1")).toBeTruthy();
 
       fireEvent.press(utils.getByTestId("viewer-ocr-block-0"));
+      fireEvent.press(utils.getByTestId("viewer-ocr-block-0"));
       await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledWith("OPEN 9-5"));
+      expect(Clipboard.setStringAsync).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(messages()).toContain("Text copied"));
+    });
+
+    it("says so when the text could not be copied", async () => {
+      jest.mocked(Clipboard.setStringAsync).mockRejectedValueOnce(new Error("denied"));
+      const { client } = serverWith({ ...DETAIL, ocr: OCR });
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, client);
+      await waitFor(() => expect(utils.getByTestId("viewer-live-text")).toBeTruthy());
+      fireEvent.press(utils.getByTestId("viewer-live-text"));
+      await settleDb();
+      fireEvent.press(utils.getByTestId("viewer-ocr-block-1"));
+      await waitFor(() => expect(messages()).toContain("Could not copy the text"));
     });
 
     it("shows all the text to select and copies it", async () => {
@@ -228,7 +268,7 @@ describe("PhotoViewerScreen extras", () => {
 
   describe("motion photos", () => {
     beforeEach(async () => {
-      await t.db.run(`UPDATE remote_photo SET type = 'motion_photo' WHERE id = '${PHOTO_ID}'`);
+      await t.db.run(`UPDATE remote_photo SET type = 'motion' WHERE id = '${PHOTO_ID}'`);
     });
 
     it("plays the embedded clip from the Live button until it ends", async () => {
@@ -271,6 +311,13 @@ describe("PhotoViewerScreen extras", () => {
       fireEvent(utils.getByTestId("viewer-image-hashA"), "longPress");
       await settleDb();
       expect(utils.queryByTestId("viewer-motion-clip")).toBeNull();
+    });
+
+    it("plays a photo whose details carry an embedded clip", async () => {
+      await t.db.run(`UPDATE remote_photo SET type = 'image' WHERE id = '${PHOTO_ID}'`);
+      const { client } = serverWith({ ...DETAIL, embedded_media: [{ id: "clip", type: "video" }] });
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, client);
+      await waitFor(() => expect(utils.getByTestId("viewer-motion")).toBeTruthy());
     });
 
     it("has no Live button for a still photo", async () => {
