@@ -75,7 +75,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 
 The first startup takes 10-20 minutes:
 - The image build downloads the base images and installs the Python dependencies.
-- On first start the frontend container runs `yarn install`. It does this on every start, so the first start is the slowest.
+- On first start the frontend container runs `bun install`. It does this on every start, so the first start is the slowest.
 
 ML models are **not** downloaded during this step. They are fetched in the background the first time something needs them — saving ML settings, starting a photo scan, or running face recognition — and total several GB.
 
@@ -111,8 +111,8 @@ In a second shell:
 ```powershell
 cd apps\frontend
 Copy-Item .env.development.example .env.development   # then set VITE_BACKEND_URL=http://localhost:8000
-yarn install
-yarn start                                            # http://localhost:3000
+bun install
+bun run start                                         # http://localhost:3000
 ```
 
 Create a user with `python manage.py createadmin <user> <email>` in the backend venv. ML features (faces, captions, tags, semantic search) are off in this stack; see `apps/backend/CLAUDE.md`.
@@ -160,8 +160,8 @@ CI runs `ruff check apps/backend` and `ruff format --check apps/backend` on ever
 docker exec -it frontend sh
 
 # Now inside the container:
-yarn lint:error
-yarn test
+bun run lint:error
+bun run test
 ```
 
 ### Rebuilding After Dependency Changes
@@ -175,7 +175,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d backend
 
 A plain `build` already re-runs `pip install`, because copying the changed source invalidates the cache; add `--no-cache` only if you suspect a stale layer.
 
-**Frontend (`package.json`)** — no image rebuild is needed. The dev image contains no `node_modules`; the entrypoint runs `yarn install` into the bind-mounted `apps/frontend` every time the container starts. Just restart it:
+**Frontend (`package.json`)** — no image rebuild is needed. The dev image contains no `node_modules`; the entrypoint runs `bun install` into the bind-mounted `apps/frontend` every time the container starts. Just restart it:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml restart frontend
@@ -215,8 +215,7 @@ VS Code with the Remote Containers extension provides the best experience:
    - Pylance
    - Docker
    - Remote - Containers
-   - ESLint
-   - Prettier
+   - ESLint (it reads the `eslint.config.mjs` that `bun lint` runs; format with `bun run format`)
 
 2. Attach to the backend container:
    - Open Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`)

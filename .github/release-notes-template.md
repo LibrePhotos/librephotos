@@ -171,7 +171,7 @@ Do them in this order, so the docs and their pictures are live before the releas
    **What's new** card shows after the update (`summary`, `after_update` and the `highlights`, the 5
    newest releases). Then run `node scripts/social-cards.mjs` and commit
    `apps/docs/static/img/social/<slug>.jpg`, the picture a shared link to the post shows.
-4. Run `node scripts/check-release-posts.mjs`, `yarn build` and `node scripts/check-release-posts.mjs --build build`.
+4. Run `node scripts/check-release-posts.mjs`, `bun run build` and `node scripts/check-release-posts.mjs --build build`.
 5. Merge the PR. The docs deploy from that push to `dev`.
 6. Generate the body and check how GitHub renders it, without creating anything:
    `node scripts/release-body.mjs <tag> > body.md`, then `gh api markdown -f mode=gfm -F text=@body.md > body.html`.

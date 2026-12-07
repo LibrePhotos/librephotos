@@ -4,28 +4,27 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint:error": "eslint --cache --max-warnings 0 .",
-    "lint:error:fix": "eslint --max-warnings 0 . --fix",
-    "format": "prettier --config ./prettier.config.cjs --write . ../../packages/api-client",
-    "format:check": "prettier --config ./prettier.config.cjs --check . ../../packages/api-client",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
-    "typecheck:e2e": "tsc --noEmit -p e2e/tsconfig.json",
+    "lint:error": "bun lint --max-warnings 0 .",
+    "lint:error:fix": "bun lint --max-warnings 0 --fix .",
+    "format": "bun fmt --config ./prettier.config.cjs . ../../packages/api-client",
+    "format:check": "bun fmt --check --config ./prettier.config.cjs . ../../packages/api-client",
+    "typecheck": "bun check -p tsconfig.json && bun check -p tsconfig.node.json",
+    "typecheck:e2e": "bun check -p e2e/tsconfig.json",
     "knip": "knip",
     "start": "vite",
     "build": "vite build",
-    "test": "vitest --watch=false",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage --watch=false",
-    "prepare": "husky",
-    "eslint-fix-interactive": "eslint-nibble --fixable-only \"./src/**/*.{js,jsx,ts,tsx}\""
+    "test": "bun test --parallel && bun test --parallel --environment=node ../../packages/api-client/src",
+    "test:watch": "bun test --watch",
+    "test:coverage": "bun test --parallel --coverage",
+    "prepare": "husky"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": [
-      "yarn prettier --config ./prettier.config.cjs --write",
-      "yarn eslint --cache --max-warnings 0 -c ./eslint.config.mjs"
+      "bun fmt --config ./prettier.config.cjs",
+      "bun lint --max-warnings 0"
     ],
     "*.{json,css,scss,md}": [
-      "yarn prettier --config ./prettier.config.cjs  --write"
+      "bun fmt --config ./prettier.config.cjs"
     ]
   },
   "browserslist": [
@@ -70,7 +69,6 @@
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint/js": "^10.0.0",
-    "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "@tanstack/eslint-plugin-query": "5.107.1",
     "@tanstack/router-plugin": "^1.167.12",
     "@types/d3-drag": "3.0.7",
@@ -86,12 +84,10 @@
     "@typescript-eslint/eslint-plugin": "^8.58.0",
     "@typescript-eslint/parser": "^8.58.0",
     "@vitejs/plugin-react": "^6.0.0",
-    "@vitest/coverage-v8": "^5.0.0",
     "@welldone-software/why-did-you-render": "^10.0.1",
+    "bun-types": "1.4.5-canary.20261206T141019",
     "eslint": "10.15.0",
-    "eslint-nibble": "9.1.1",
     "eslint-plugin-jsx-a11y": "6.10.2",
-    "eslint-plugin-prettier": "^5.5.5",
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "^7.0.0",
     "globals": "^17.4.0",
@@ -99,10 +95,8 @@
     "jsdom": "^31.0.0",
     "knip": "6.44.2",
     "lint-staged": "^17.0.0",
-    "prettier": "^3.8.1",
     "typescript": "6.0.3",
-    "vite": "^8.0.0",
-    "vitest": "^5.0.0"
+    "vite": "^8.0.0"
   },
   "resolutions": {
     "react-i18next": "^18.0.0",

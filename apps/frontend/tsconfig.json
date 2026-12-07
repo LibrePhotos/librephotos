@@ -7,7 +7,7 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "lib": ["dom", "dom.iterable", "esnext"],
-    "types": ["node", "vite/client", "vitest/globals", "geojson"],
+    "types": ["node", "vite/client", "bun-types/vitest-globals", "geojson"],
     "allowSyntheticDefaultImports": true,
     "strict": true,
     "moduleResolution": "bundler",

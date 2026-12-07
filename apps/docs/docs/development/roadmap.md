@@ -26,4 +26,4 @@ Add an entry with `status: "planned"` (or `in-progress` once a pull request is o
 
 ## Checks
 
-`node --test "scripts/**/*.test.mjs"` (CI: `docs.yml`) runs `scripts/roadmap.test.mjs`: ids are unique, every `version` is either released or newer than the latest release, planned entries name their issue or pull request, and links point to the docs, the blog or the LibrePhotos repository. `yarn build` fails on a link to a page that does not exist, but not on a wrong `#anchor`, so open the links you changed.
+`bun run test:scripts` (CI: `docs.yml`) runs `scripts/roadmap.test.mjs`: ids are unique, every `version` is either released or newer than the latest release, planned entries name their issue or pull request, and links point to the docs, the blog or the LibrePhotos repository. `bun run build` fails on a link to a page that does not exist, but not on a wrong `#anchor`, so open the links you changed.

@@ -1,10 +1,5 @@
 name: typecheck-frontend
 
-# `vite build` does not type-check. This runs plain `tsc --noEmit` over src/ and
-# vite.config.ts (`yarn typecheck`): the frontend has zero errors and no baseline,
-# so any error fails the job. The e2e suite is checked in lint-frontend.yml, after
-# its dependencies are installed.
-
 on:
   push:
     branches: [dev]
@@ -13,12 +8,14 @@ on:
       # The frontend compiles the shared API client from source.
       - 'packages/api-client/**'
       - '.github/workflows/typecheck-frontend.yml'
+      - '.bun-version'
   pull_request:
     paths:
       - 'apps/frontend/**'
       # The frontend compiles the shared API client from source.
       - 'packages/api-client/**'
       - '.github/workflows/typecheck-frontend.yml'
+      - '.bun-version'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -38,12 +35,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version-file: apps/frontend/.nvmrc
-          cache: yarn
-          cache-dependency-path: apps/frontend/yarn.lock
+          bun-version-file: .bun-version
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('apps/frontend/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
       - name: install dependencies
-        run: yarn install --frozen-lockfile --network-timeout 1000000
+        run: bun install --frozen-lockfile
       - name: typecheck (zero errors)
-        run: yarn run typecheck
+        run: bun run typecheck

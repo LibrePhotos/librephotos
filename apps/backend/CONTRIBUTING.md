@@ -20,7 +20,7 @@ Thank you for your interest in contributing to LibrePhotos! This guide will help
 
 - **Git** - for version control
 - **Docker** and **Docker Compose** - for running the development environment
-- **Node.js 26** (the version in `apps/frontend/.nvmrc`) and **Yarn** - for frontend development (optional, if developing outside Docker)
+- **Node.js 26** (the version in `apps/frontend/.nvmrc`) and **Bun** (the version in `.bun-version`) - for frontend development (optional, if developing outside Docker)
 - **Python** - for backend development (optional, if developing outside Docker): the version in `requires-python` in `pyproject.toml` (3.14), the one the images, the Windows build and the prebuilt wheels (cp314) use
 
 ### Step 1: Clone the Monorepo
@@ -166,7 +166,6 @@ VS Code is the recommended IDE with excellent Docker and Python support.
 - **Docker** - Docker container management
 - **Remote - Containers** - Develop inside Docker containers
 - **ESLint** - JavaScript/TypeScript linting
-- **Prettier** - Code formatting
 
 **Workspace Settings:**
 
@@ -195,7 +194,7 @@ PyCharm Professional supports Docker interpreters natively:
 
 Any IDE with Python and TypeScript support will work. Key requirements:
 - A Python interpreter in the supported range (`requires-python` in `apps/backend/pyproject.toml`)
-- ESLint/Prettier integration for frontend
+- ESLint integration for the frontend (`bun lint` runs the same config)
 - Docker integration (optional but helpful)
 
 ---
@@ -262,13 +261,14 @@ pre-commit install
 
 ```bash
 # Inside frontend container or locally
-yarn lint:error        # Check for errors
-yarn lint:warning:fix  # Fix linting issues
+bun run lint:error      # Check for errors
+bun run lint:error:fix  # Fix linting issues
+bun run format          # Format
 ```
 
 **Code Style:**
 - Line length: 120 characters
-- Use Prettier for formatting (configured in `prettier.config.cjs`)
+- Use `bun fmt` for formatting (configured in `prettier.config.cjs`)
 - Use functional components with hooks
 
 ### Pull Request Checklist

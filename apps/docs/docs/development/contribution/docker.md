@@ -112,7 +112,7 @@ Compiling Mesa takes about an hour per architecture on a GitHub runner, so both 
 
 The frontend has two Dockerfiles:
 
-- `deploy/docker/frontend/Dockerfile` - Production build (multi-stage: `node:26-slim` builds `dist/` with Yarn 1 installed through npm, since Node 26 images no longer bundle Yarn, `golang` builds [static-file-server](https://github.com/halverneus/static-file-server) from source, and the `scratch` image serves `dist/` with it on port 3000 behind the nginx proxy; see [Vulnerability scanning](../vulnerability-scanning.md#the-frontend-and-proxy-images))
+- `deploy/docker/frontend/Dockerfile` - Production build (multi-stage: `node:26-slim` builds `dist/` with the Bun of `.bun-version` installed through npm (`bun install --frozen-lockfile`, `bun run build`), `golang` builds [static-file-server](https://github.com/halverneus/static-file-server) from source, and the `scratch` image serves `dist/` with it on port 3000 behind the nginx proxy; see [Vulnerability scanning](../vulnerability-scanning.md#the-frontend-and-proxy-images))
 - `deploy/docker/frontend/Dockerfile.dev` - Development build (hot reload)
 
 ### Modifying the Proxy (Nginx)

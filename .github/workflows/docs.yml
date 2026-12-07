@@ -8,6 +8,7 @@ on:
       # Generated from the release posts; the check below fails when it is out of date.
       - 'apps/frontend/src/components/whatsnew/releases.json'
       - '.github/workflows/docs.yml'
+      - '.bun-version'
   # PRs only build, so onBrokenLinks: throw fails the PR instead of the deploy.
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       # Generated from the release posts; the check below fails when it is out of date.
       - 'apps/frontend/src/components/whatsnew/releases.json'
       - '.github/workflows/docs.yml'
+      - '.bun-version'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -38,20 +40,26 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/docs/.nvmrc
-          cache: yarn
-          cache-dependency-path: apps/docs/yarn.lock
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('apps/docs/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: bun install --frozen-lockfile
       - name: Test the release post scripts
-        run: node --test "scripts/**/*.test.mjs"
+        run: bun run test:scripts
       # Front matter (zod), em dashes, required blocks, shot ids, releases.json in sync.
       - name: Check release posts
         run: node scripts/check-release-posts.mjs
       - name: Check translations
         run: node scripts/check-translation.mjs
       - name: Build website
-        run: yarn build
+        run: bun run build
       # learn_more links and their anchors, and every <Since> badge against releases.json.
       - name: Check release posts against the build
         run: node scripts/check-release-posts.mjs --build build
@@ -73,15 +81,21 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/docs/.nvmrc
-          cache: yarn
-          cache-dependency-path: apps/docs/yarn.lock
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('apps/docs/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: bun install --frozen-lockfile
       - name: Check release posts
         run: node scripts/check-release-posts.mjs
       - name: Build website
-        run: yarn build
+        run: bun run build
 
       # https://github.com/peaceiris/actions-gh-pages#%EF%B8%8F-docusaurus
       - name: Deploy to GitHub Pages

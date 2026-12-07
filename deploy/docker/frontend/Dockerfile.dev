@@ -3,7 +3,7 @@ FROM node:26-slim
 RUN mkdir -p /usr/src/app/apps/frontend
 WORKDIR /usr/src/app/apps/frontend
 RUN apt-get update && apt-get install git curl -y
-RUN npm install -g yarn@1.22.22
+RUN npm install -g bun@1.4.5-canary.20261206.1
 EXPOSE 3000
 COPY deploy/docker/frontend/entrypoint.sh /entrypoint.sh
 CMD ["/entrypoint.sh"]

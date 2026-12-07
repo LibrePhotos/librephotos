@@ -15,7 +15,6 @@ function badNames(paths: string[]): string[] {
   });
 }
 
-// `yarn test` runs from apps/frontend, which is where src/ is.
 const SRC = resolve("src");
 const srcFiles = readdirSync(SRC, { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile())

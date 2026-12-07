@@ -640,7 +640,7 @@ Weil sie angewendet wird, wenn das Frontend **gebaut** wird, werden die vorgebau
 
 ```bash
 # building the frontend directly
-VITE_PUBLIC_URL=/photos yarn build
+VITE_PUBLIC_URL=/photos bun run build
 ```
 
 :::note
