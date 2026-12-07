@@ -390,6 +390,30 @@ next sync. A tag's **⋯** renames it, merges another tag into it, or deletes it
 Things, Places and Tags, long-press a photo to select photos, as in the
 timeline. All of these need a connection.
 
+## Memories and Rewind {#memories-and-rewind}
+
+<Since version="1.8.0" /> Above the **Photos** timeline, **Memories** shows the
+same memories as the web app: one story card per earlier year with photos from
+around today ("2 years ago"), or, on a day without any, the month in earlier
+years ("August 2019"). **See all** lists them, with **Play all** to play every
+year in a row. Without a connection, or with a server too old to send
+memories, the app shows the photos it has synced from this day in earlier
+years instead, and a tap opens them in the viewer.
+
+A tap on a card plays the memory full screen, like a story. Each photo stays for
+the slideshow interval of your account (5 seconds unless you changed it on the
+web), and the bar on top shows how far along it is. Videos play muted until they
+end; one that cannot play shows as a still. Tap the right side to go on, the
+left side to go back, hold anywhere to pause, and swipe down or tap ✕ to close.
+
+<Since version="1.8.0" /> From 20 December to 6 January the account screen has
+**Your Rewind**: your year in photos as a few slides (how many photos you took,
+the people and places you photographed most, your busiest month). Tap the right
+side to go on and the left side to go back. While the server allows it (the
+**Show Rewind around Christmas** site setting), the app opens a year with at
+least 10 photos by itself once; opening it from the app or the web counts as
+seen on both. Rewind needs a connection.
+
 ## Memories reminder {#memories-reminder}
 
 The app can remind you about your **memories** — photos from this day in
