@@ -7,6 +7,7 @@ import { useTheme } from "@/theme";
 import { formatFullDate } from "@/lib/format";
 import type { LocalAssetSummary, PhotoAlbumRow, PhotoSummary } from "@librephotos/local-db";
 import { Note } from "./InfoPrimitives";
+import { CategoryBadge } from "./CategoryBadge";
 import {
   AlbumsSection,
   CameraInfoSection,
@@ -123,6 +124,7 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
               {placeName}
             </Text>
           ) : null}
+          <CategoryBadge detail={props.detail} />
           {props.fromCache ? (
             <Note testID="viewer-from-cache" tone="offline" text={t("viewer.cachedDetails")} />
           ) : null}

@@ -11,6 +11,7 @@ export type MergedTimelineRow = {
   local_uri: string | null;
   dominant_color: string | null;
   processing: number;
+  owner_id: number | null;
 };
 
 export type TimelineBucket = {

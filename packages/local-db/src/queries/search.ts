@@ -20,7 +20,7 @@ export type OfflineSearchResult = {
   albums: SearchAlbumHit[];
 };
 
-const PHOTO_COLS = sql`id, image_hash, timestamp, added_on, type, aspect_ratio, is_favorite, dominant_color, bucket_day`;
+const PHOTO_COLS = sql`id, image_hash, timestamp, added_on, type, aspect_ratio, is_favorite, dominant_color, bucket_day, owner_id`;
 
 /** A date-ish query term ("2024", "2024-06", "2024-06-15") → a bucket_day LIKE prefix. */
 export const NO_OFFLINE_RESULTS: OfflineSearchResult = Object.freeze({ photos: [], people: [], albums: [] });

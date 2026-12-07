@@ -67,6 +67,47 @@ export const en = {
     documents: "Documents",
     hidden: "Hidden",
     noTimestamp: "Without a date",
+    noLocation: "Without location",
+    noAlbum: "Not in an album",
+    restoreAll: "Restore all",
+    restoreAllTitle: "Restore {{count}} item?",
+    restoreAllTitle_other: "Restore {{count}} items?",
+    restoreAllMessage: "Everything in the trash goes back to where it was.",
+    restoreAllConfirm: "Restore all",
+    emptyTrash: "Empty trash",
+    emptyTrashTitle: "Empty the trash?",
+    emptyTrashMessage: "{{count}} item and its file will be deleted from the server. This can't be undone.",
+    emptyTrashMessage_other:
+      "{{count}} items and their files will be deleted from the server. This can't be undone.",
+    emptyTrashConfirm: "Empty trash",
+    emptyTrashStarted: "Emptying the trash…",
+    emptyTrashRunning: "The trash is already being emptied",
+    emptyTrashAlreadyEmpty: "The trash on the server is already empty",
+    emptyTrashParkedTitle: "Changes couldn't be sent",
+    emptyTrashParked:
+      "{{count}} change to the trash couldn't be sent. Retry or discard it under Sync status, then empty the trash.",
+    emptyTrashParked_other:
+      "{{count}} changes to the trash couldn't be sent. Retry or discard them under Sync status, then empty the trash.",
+    openSyncStatus: "Open Sync status",
+    emptyTrashWaiting: "Restored photos are still waiting to be sent to the server. Try again once they are sent.",
+    emptyTrashDone: "{{count}} photo was deleted for good",
+    emptyTrashDone_other: "{{count}} photos were deleted for good",
+    emptyTrashWithErrors:
+      "{{deleted}} deleted. {{count}} photo could not be removed from disk and is still in the trash; the job list has the details.",
+    emptyTrashWithErrors_other:
+      "{{deleted}} deleted. {{count}} photos could not be removed from disk and are still in the trash; the job list has the details.",
+    emptyTrashKeptDriveAway:
+      "{{count}} photo stays in the trash. The drive with its file is not connected. Plug it in and try again.",
+    emptyTrashKeptDriveAway_other:
+      "{{count}} photos stay in the trash. The drive with their files is not connected. Plug it in and try again.",
+    emptyTrashKeptUnrecognised:
+      "{{count}} photo stays in the trash. LibrePhotos does not recognise its file. Plug in the drive with your photos, scan your photos and try again.",
+    emptyTrashKeptUnrecognised_other:
+      "{{count}} photos stay in the trash. LibrePhotos does not recognise their files. Plug in the drive with your photos, scan your photos and try again.",
+    emptyTrashJobFailed: "The trash could not be emptied. The job list has the details.",
+    emptyTrashCancelled: "Emptying the trash was cancelled",
+    emptyTrashUnknown: "Could not follow the job emptying the trash. The job list shows how it went.",
+    emptyTrashFailed: "Could not empty the trash. Check your connection and try again.",
     unknown: "Not found",
     empty: "Nothing here yet.",
   },
@@ -101,6 +142,13 @@ export const en = {
    * equivalent exists, so mobile and web name the same concept the same way.
    */
   viewer: {
+    category: {
+      title: "What is this?",
+      change: "Change what this is",
+      photo: "Photo",
+      screenshot: "Screenshot",
+      document: "Document",
+    },
     details: "Details",
     date: "Date",
     location: "Location",
@@ -227,6 +275,7 @@ export const en = {
     error: "Could not load your timeline",
     // Tile badge (#2740): uploaded, but not in the timeline until the server is done.
     processingOnServer: "Uploaded, the server is still processing it",
+    favoriteBadge: "Favorite",
   },
   backup: {
     title: "Backup",
@@ -395,6 +444,29 @@ export const en = {
     deletePermanentSkipped_other: "{{count}} items could not be deleted",
     deletePermanentFailed: "Could not delete. Check your connection and try again.",
     cancel: "Cancel",
+    selectAll: "Select all",
+    addTag: "Add a tag",
+    addTagTitle: "Tag {{count}} item",
+    addTagTitle_other: "Tag {{count}} items",
+    tagged: "Tagged {{count}} item with {{name}}",
+    tagged_other: "Tagged {{count}} items with {{name}}",
+    markAs: {
+      photo: "Mark as photo",
+      screenshot: "Mark as screenshot",
+      document: "Mark as document",
+    },
+    categoryDone: "Changed the category of {{count}} item",
+    categoryDone_other: "Changed the category of {{count}} items",
+    makePublic: "Make public",
+    makePrivate: "Make private",
+    madePublic: "Made {{count}} item public",
+    madePublic_other: "Made {{count}} items public",
+    madePrivate: "Made {{count}} item private",
+    madePrivate_other: "Made {{count}} items private",
+    editFailed: "Could not save the change. Check your connection and try again.",
+    editPartlyFailed: "{{count}} item was not changed. Check your connection and try again.",
+    editPartlyFailed_other: "{{count}} items were not changed. Check your connection and try again.",
+    changeFailed: "Could not save the change on this phone",
     selectDay: "Select day",
     share: "Share",
     more: "More",

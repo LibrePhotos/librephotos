@@ -17,6 +17,8 @@ export type GridItem = {
    * merged timeline knows; every other grid leaves it unset.
    */
   processing?: boolean;
+  isFavorite?: boolean;
+  ownerId?: number;
 };
 
 /** Which corner badge a tile carries. */
@@ -74,6 +76,26 @@ export function PhotoTile({
         cachePolicy="disk"
         transition={120}
       />
+      {item.isFavorite ? (
+        <View
+          testID={`favorite-badge-${item.key}`}
+          accessible
+          accessibilityLabel={t("timeline.favoriteBadge")}
+          style={{
+            position: "absolute",
+            left: 3,
+            top: 3,
+            width: 18,
+            height: 18,
+            borderRadius: 9,
+            backgroundColor: "rgba(0,0,0,0.35)",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon name="star" size={11} color="#fff" />
+        </View>
+      ) : null}
       {item.type === "video" ? (
         <View
           testID={`video-badge-${item.key}`}

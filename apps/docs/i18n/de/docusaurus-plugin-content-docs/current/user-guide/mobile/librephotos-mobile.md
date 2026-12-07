@@ -181,6 +181,58 @@ Filtern gelten dort nur die Art (Fotos oder Videos) und das Aufnahmedatum; die
 anderen sind ausgegraut mit „Needs a connection“ (braucht eine Verbindung), und eine Suche nur nach
 Filtern wartet auf eine Verbindung.
 
+## Fotos auswählen und Ansichten der Mediathek {#selecting-and-views}
+
+<Since version="1.8.0" /> Unter **Collections** → **More** (Sammlungen → Mehr) gibt es zwei weitere
+Ansichten: **Without location** (Ohne Ort) listet deine Fotos ohne GPS-Position, und **Not in an
+album** (Nicht in einem Album) listet deine Fotos, die in keinem deiner eigenen Alben sind. Ein
+Album, das jemand mit dir teilt, zählt nicht, und Fotos, die andere Benutzer
+mit dir teilen, stehen nicht in der Liste. Beide Ansichten kommen aus der Kopie
+auf dem Handy und funktionieren daher auch offline. Kacheln im Raster zeigen
+bei deinen Favoriten einen kleinen Stern.
+
+<Since version="1.8.0" /> Halte ein Foto gedrückt, um mit der Auswahl zu
+beginnen. In einer Ansicht aus **Collections** (Favoriten, Papierkorb, ohne Ort
+und die anderen) wählt **Select all** (Alle auswählen) neben **Cancel** jedes Foto der
+Ansicht aus. **More** in der Auswahlleiste hat jetzt außerdem:
+
+- **Add a tag** (Tag hinzufügen): tippe einen Tag ein oder wähle einen deiner Tags; ein
+  neuer Name legt den Tag an.
+- **Mark as photo**, **Mark as screenshot**, **Mark as document** (als Foto,
+  Screenshot oder Dokument markieren): korrigiert eine falsche automatische Kategorie, wie im Web.
+  Neue Scans behalten deine Wahl.
+- **Make public** und **Make private** (öffentlich oder privat machen): Die Fotos erscheinen in deiner
+  öffentlichen Galerie oder verschwinden daraus.
+
+Diese Aktionen gehen direkt an den Server. Sie brauchen also eine Verbindung
+und sind offline ausgegraut. Im **Trash** (Papierkorb) und wenn keines der
+ausgewählten Fotos dir gehört, gibt es sie nicht, und nur deine eigenen Fotos
+ändern sich. Eine große Auswahl wird in Teilen von 5.000 Fotos gesendet; schlägt
+ein Teil fehl, sagt eine Meldung, wie viele Fotos nicht geändert wurden. Das
+Handy zeigt das Ergebnis nach der folgenden Synchronisierung. In den Fotoinfos steht
+unter dem Datum, ob ein Foto von dir ein Foto, ein Screenshot oder ein Dokument
+ist; tippe darauf, um es zu ändern.
+
+<Since version="1.8.0" /> Die Ansicht **Trash** (Papierkorb) hat oben zwei Knöpfe:
+**Restore all** (Alle wiederherstellen), das auch offline funktioniert (die Änderung wird wie
+jedes Wiederherstellen vorgemerkt), und **Empty trash** (Papierkorb leeren), das eine
+Verbindung braucht. Beide fragen vorher nach. **Empty trash** nennt dabei die
+Zahl der Fotos in deinem Papierkorb auf dem Server; sie kann vom Handy abweichen,
+wenn seit der letzten Synchronisierung Fotos im Web in den Papierkorb kamen. Das
+Leeren löscht jedes Foto in deinem Papierkorb auf dem Server, mitsamt den
+Dateien, und lässt sich nicht rückgängig machen. Solange Fotos, die du auf dem
+Handy in den Papierkorb gelegt oder daraus wiederhergestellt hast, noch auf das
+Senden warten, sagt **Empty trash** das und tut nichts, damit ein
+wiederhergestelltes Foto nie gelöscht wird. Ließ sich eine solche Änderung gar
+nicht senden, bietet die App **Open Sync status** (Sync-Status öffnen) an, wo du
+sie erneut senden oder verwerfen kannst. Solange die Ansicht **Trash** offen
+bleibt, verfolgt die App den Auftrag und sagt, wie er ausging: wie viele Fotos
+gelöscht wurden und welche im Papierkorb bleiben, weil ihr Laufwerk nicht
+angeschlossen ist oder ihre Dateien nicht erkannt werden. Verliert sie den
+Auftrag aus den Augen, sagt sie das. Danach synchronisiert
+sie, und die gelöschten Fotos verschwinden vom Handy. Verlässt du die Ansicht
+vorher, verschwinden sie mit der nächsten Synchronisierung.
+
 ## Sicherung einrichten {#backup-setup}
 
 Die App kann neue Fotos und Videos aus der Kamerarolle deines Handys auf deinen

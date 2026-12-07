@@ -182,6 +182,50 @@ only the type (photos or videos) and the date taken apply there; the others
 are greyed out with "Needs a connection", and searching by filters alone waits
 for a connection.
 
+## Selecting photos and library views {#selecting-and-views}
+
+<Since version="1.8.0" /> **Collections** → **More** has two more views:
+**Without location** lists your photos with no GPS position, and **Not in an
+album** lists your photos that are in none of your own albums. An album
+someone shared with you does not count, and photos other users share with you
+are not listed. Both views are read from the copy on the phone, so they work
+offline. Grid tiles show a small star on your favorites.
+
+<Since version="1.8.0" /> Long-press a photo to start selecting. In a view
+from **Collections** (favorites, trash, without location and the others),
+**Select all** next to **Cancel** selects every photo of the view. **More**
+in the selection bar now also has:
+
+- **Add a tag**: type a tag or pick one of yours; a new name creates the tag.
+- **Mark as photo**, **Mark as screenshot**, **Mark as document**: fixes a
+  wrong automatic category, as on the web. Rescans keep your choice.
+- **Make public** and **Make private**: the photos show in, or leave, your
+  public gallery.
+
+These talk to the server directly, so they need a connection and are greyed
+out offline. They are not offered in the **Trash** or when none of the
+selected photos is yours, and only your own photos change. A large selection is
+sent 5,000 photos at a time; if a part fails, a message says how many photos
+were not changed. The phone shows the result after the sync that follows. In the photo info, the line under the date shows whether a
+photo of yours is a photo, a screenshot or a document; tap it to change it.
+
+<Since version="1.8.0" /> The **Trash** view has two buttons at the top:
+**Restore all**, which also works offline (the change is queued like any
+restore), and **Empty trash**, which needs a connection. Both ask first.
+**Empty trash** asks with the number of photos in your trash on the server,
+which can differ from the phone when photos were moved to the trash on the web
+since the last sync. Emptying the trash deletes every photo in your trash on
+the server, files included, and can't be undone. While photos you moved to or
+from the trash on the phone still wait to be sent, **Empty trash** says so and
+does nothing, so a photo you restored is never deleted. If such a change
+could not be sent at all, it offers **Open Sync status**, where you can retry
+or discard it. While the **Trash**
+view stays open, the app follows the job and says how it went: how many photos
+were deleted, and which stay in the trash because their drive is not connected
+or their files are not recognised. If it loses track of the job, it says so.
+Then it syncs, and the deleted photos leave
+the phone. If you leave the view first, they leave with the next sync.
+
 ## Backup setup {#backup-setup}
 
 The app can back up new photos and videos from your phone's camera roll to your

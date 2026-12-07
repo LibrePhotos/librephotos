@@ -23,9 +23,10 @@ export type PhotoTileRow = {
   is_favorite: number;
   dominant_color: string | null;
   bucket_day: string;
+  owner_id: number;
 };
 
-const COLS = sql`id, image_hash, timestamp, added_on, type, aspect_ratio, is_favorite, dominant_color, bucket_day`;
+const COLS = sql`id, image_hash, timestamp, added_on, type, aspect_ratio, is_favorite, dominant_color, bucket_day, owner_id`;
 
 export type PhotoFilter =
   | "favorites"
@@ -36,10 +37,18 @@ export type PhotoFilter =
   | "documents"
   | "videos"
   | "recent"
-  | "notimestamp";
+  | "notimestamp"
+  | "nolocation"
+  | "noalbum";
+
+export type FilterScope = { ownerId?: number | null };
+
+function ownedBy(scope: FilterScope): SQL {
+  return scope.ownerId == null ? sql`0` : sql`owner_id = ${scope.ownerId}`;
+}
 
 /** The WHERE predicate + ORDER BY column for each filter. */
-function spec(filter: PhotoFilter): { where: SQL; orderBy: SQL } {
+function spec(filter: PhotoFilter, scope: FilterScope = {}): { where: SQL; orderBy: SQL } {
   switch (filter) {
     case "favorites":
       // Undated favorites count too (as on the web, which filters on rating
@@ -88,6 +97,18 @@ function spec(filter: PhotoFilter): { where: SQL; orderBy: SQL } {
         where: sql`timestamp IS NULL AND hidden = 0 AND in_trashcan = 0 AND removed = 0`,
         orderBy: sql`added_on DESC, id DESC`,
       };
+    case "nolocation":
+      return {
+        where: sql`(latitude IS NULL OR longitude IS NULL) AND ${ownedBy(scope)} AND hidden = 0 AND in_trashcan = 0 AND removed = 0`,
+        orderBy: sql`added_on ASC, id ASC`,
+      };
+    case "noalbum":
+      return {
+        where: sql`${ownedBy(scope)} AND hidden = 0 AND in_trashcan = 0 AND removed = 0
+          AND id NOT IN (SELECT uap.photo_id FROM user_album_photo uap JOIN user_album ua ON ua.id = uap.album_id
+            WHERE ua.owner_id = ${scope.ownerId ?? null})`,
+        orderBy: sql`timestamp IS NULL, timestamp DESC, added_on DESC, id DESC`,
+      };
   }
 }
 
@@ -95,18 +116,17 @@ function spec(filter: PhotoFilter): { where: SQL; orderBy: SQL } {
 export async function filterPhotos(
   db: AppDatabase,
   filter: PhotoFilter,
-  opts: { limit?: number } = {}
+  opts: { limit?: number } & FilterScope = {}
 ): Promise<PhotoTileRow[]> {
-  const { where, orderBy } = spec(filter);
+  const { where, orderBy } = spec(filter, opts);
   const limit = opts.limit ? sql`LIMIT ${opts.limit}` : sql``;
   return await db.all<PhotoTileRow>(
     sql`SELECT ${COLS} FROM remote_photo WHERE ${where} ORDER BY ${orderBy} ${limit}`
   );
 }
 
-/** How many rows each flag filter matches (the Collections tiles). */
-export async function filterCounts(db: AppDatabase, filters: readonly PhotoFilter[]): Promise<Record<PhotoFilter, number>> {
-  const counts: Record<PhotoFilter, number> = {
+export function emptyFilterCounts(): Record<PhotoFilter, number> {
+  return {
     favorites: 0,
     hidden: 0,
     deleted: 0,
@@ -116,17 +136,33 @@ export async function filterCounts(db: AppDatabase, filters: readonly PhotoFilte
     videos: 0,
     recent: 0,
     notimestamp: 0,
+    nolocation: 0,
+    noalbum: 0,
   };
+}
+
+export async function filterCounts(
+  db: AppDatabase,
+  filters: readonly PhotoFilter[],
+  scope: FilterScope = {}
+): Promise<Record<PhotoFilter, number>> {
+  const counts = emptyFilterCounts();
   for (const filter of filters) {
-    const row = await db.get<{ c: number } | undefined>(sql`SELECT COUNT(*) AS c FROM remote_photo WHERE ${spec(filter).where}`);
+    const row = await db.get<{ c: number } | undefined>(
+      sql`SELECT COUNT(*) AS c FROM remote_photo WHERE ${spec(filter, scope).where}`
+    );
     counts[filter] = row?.c ?? 0;
   }
   return counts;
 }
 
 /** EXPLAIN QUERY PLAN for a flag filter (test-only budget assertions). */
-export async function explainFilter(db: AppDatabase, filter: PhotoFilter): Promise<{ detail: string }[]> {
-  const { where, orderBy } = spec(filter);
+export async function explainFilter(
+  db: AppDatabase,
+  filter: PhotoFilter,
+  scope: FilterScope = {}
+): Promise<{ detail: string }[]> {
+  const { where, orderBy } = spec(filter, scope);
   return await db.all<{ detail: string }>(
     sql`EXPLAIN QUERY PLAN SELECT ${COLS} FROM remote_photo WHERE ${where} ORDER BY ${orderBy} LIMIT 200`
   );

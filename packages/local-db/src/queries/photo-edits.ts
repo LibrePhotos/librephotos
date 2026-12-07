@@ -107,7 +107,8 @@ export function reapplyPhotoEditsSql(rows: readonly RemotePhotoInput[]): SQL[] {
 
 export function capturePhotoEditBaseSql(imageHashes: readonly string[]): SQL {
   return sql`INSERT OR IGNORE INTO photo_edit_base (photo_id, image_hash, ${columns})
-             SELECT id, image_hash, ${columns} FROM remote_photo WHERE image_hash IN (${list(imageHashes)})`;
+             SELECT id, image_hash, ${columns} FROM remote_photo
+             WHERE image_hash IN (SELECT value FROM json_each(${JSON.stringify(imageHashes)}))`;
 }
 
 export function refreshPhotoEditBaseSql(rows: readonly RemotePhotoInput[]): SQL[] {
