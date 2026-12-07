@@ -21,7 +21,7 @@ export function StoryVideo({
   uri,
   headers,
   paused,
-  onLoaded,
+  onPosition,
   onEnded,
   onFailed,
   testID,
@@ -29,7 +29,7 @@ export function StoryVideo({
   uri: string;
   headers: Record<string, string>;
   paused: boolean;
-  onLoaded: (ms: number) => void;
+  onPosition: (ms: number, durationMs: number) => void;
   onEnded: () => void;
   onFailed: () => void;
   testID?: string;
@@ -38,12 +38,15 @@ export function StoryVideo({
   const player = useVideoPlayer({ uri, headers }, (instance) => {
     instance.muted = true;
     instance.loop = false;
-    instance.play();
+    instance.timeUpdateEventInterval = 0.1;
   });
 
   useEffect(() => {
+    const report = (seconds: number) => onPosition(seconds * 1000, (player.duration || 0) * 1000);
+    report(player.currentTime || 0);
     const subscriptions = [
-      player.addListener("sourceLoad", ({ duration }) => onLoaded(duration * 1000)),
+      player.addListener("sourceLoad", ({ duration }) => onPosition((player.currentTime || 0) * 1000, duration * 1000)),
+      player.addListener("timeUpdate", ({ currentTime }) => report(currentTime)),
       player.addListener("playToEnd", onEnded),
       player.addListener("statusChange", ({ status }) => {
         if (status === "error") onFailed();
@@ -52,7 +55,7 @@ export function StoryVideo({
     return () => {
       for (const subscription of subscriptions) subscription.remove();
     };
-  }, [player, onLoaded, onEnded, onFailed]);
+  }, [player, onPosition, onEnded, onFailed]);
 
   useEffect(() => {
     if (paused) player.pause();

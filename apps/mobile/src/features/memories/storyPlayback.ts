@@ -7,10 +7,12 @@ export type StoryPlan = Readonly<{
 
 export type StoryState = Readonly<{
   index: number;
+  play: number;
   elapsed: number;
   duration: number | null;
   still: boolean;
-  paused: boolean;
+  held: boolean;
+  away: boolean;
   finished: boolean;
 }>;
 
@@ -19,9 +21,10 @@ export type StoryAction =
   | Readonly<{ type: "next" }>
   | Readonly<{ type: "previous" }>
   | Readonly<{ type: "hold"; held: boolean }>
-  | Readonly<{ type: "loaded"; ms: number }>
-  | Readonly<{ type: "ended" }>
-  | Readonly<{ type: "failed" }>;
+  | Readonly<{ type: "away"; away: boolean }>
+  | Readonly<{ type: "position"; play: number; ms: number; duration: number }>
+  | Readonly<{ type: "ended"; play: number }>
+  | Readonly<{ type: "failed"; play: number }>;
 
 function durationAt(plan: StoryPlan, index: number): number | null {
   return plan.kinds[index] === "video" ? null : plan.photoMs;
@@ -30,24 +33,44 @@ function durationAt(plan: StoryPlan, index: number): number | null {
 export function startStory(plan: StoryPlan): StoryState {
   return {
     index: 0,
+    play: 0,
     elapsed: 0,
     duration: durationAt(plan, 0),
     still: plan.kinds[0] !== "video",
-    paused: false,
+    held: false,
+    away: false,
     finished: plan.kinds.length === 0,
   };
+}
+
+export function storyPaused(state: StoryState): boolean {
+  return state.held || state.away;
 }
 
 function moveTo(state: StoryState, plan: StoryPlan, index: number): StoryState {
   if (index >= plan.kinds.length) return { ...state, finished: true };
   const target = Math.max(0, index);
-  return { ...state, index: target, elapsed: 0, duration: durationAt(plan, target), still: plan.kinds[target] !== "video" };
+  return {
+    ...state,
+    index: target,
+    play: state.play + 1,
+    elapsed: 0,
+    duration: durationAt(plan, target),
+    still: plan.kinds[target] !== "video",
+  };
 }
 
 function tick(state: StoryState, plan: StoryPlan, ms: number): StoryState {
-  if (state.paused || state.duration === null) return state;
+  if (!state.still || storyPaused(state) || state.duration === null) return state;
   const elapsed = Math.min(state.elapsed + ms, state.duration);
   return elapsed >= state.duration ? moveTo(state, plan, state.index + 1) : { ...state, elapsed };
+}
+
+function position(state: StoryState, ms: number, duration: number): StoryState {
+  if (state.still) return state;
+  const length = duration > 0 ? duration : state.duration;
+  const elapsed = length === null ? ms : Math.min(ms, length);
+  return length === state.duration && elapsed === state.elapsed ? state : { ...state, duration: length, elapsed };
 }
 
 export function storyStep(state: StoryState, action: StoryAction, plan: StoryPlan): StoryState {
@@ -56,16 +79,19 @@ export function storyStep(state: StoryState, action: StoryAction, plan: StoryPla
     case "tick":
       return tick(state, plan, action.ms);
     case "next":
-    case "ended":
       return moveTo(state, plan, state.index + 1);
     case "previous":
       return moveTo(state, plan, state.index - 1);
     case "hold":
-      return { ...state, paused: action.held };
-    case "loaded":
-      return state.duration === null ? { ...state, duration: action.ms > 0 ? action.ms : plan.photoMs } : state;
+      return { ...state, held: action.held };
+    case "away":
+      return { ...state, away: action.away };
+    case "position":
+      return action.play === state.play ? position(state, action.ms, action.duration) : state;
+    case "ended":
+      return action.play === state.play && !state.still ? moveTo(state, plan, state.index + 1) : state;
     case "failed":
-      return { ...state, duration: plan.photoMs, still: true };
+      return action.play === state.play && !state.still ? { ...state, elapsed: 0, duration: plan.photoMs, still: true } : state;
   }
 }
 

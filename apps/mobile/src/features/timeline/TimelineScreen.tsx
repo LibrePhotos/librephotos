@@ -189,7 +189,7 @@ export function TimelineScreen() {
         onClose={() => setFilterOpen(false)}
       />
       {selection.overlay}
-      <RewindAutoOpen />
+      <RewindAutoOpen enabled={!selection.active && !filterOpen} />
     </View>
   );
 }

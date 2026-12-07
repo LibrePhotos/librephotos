@@ -1,10 +1,15 @@
 import type { ReactNode } from "react";
-import { Text, View, type TextStyle } from "react-native";
+import { Linking, Pressable, Text, View, type TextStyle } from "react-native";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
 import { Media, squareThumbnailUrl, bigThumbnailUrl, type PigPhoto, type Rewind } from "@librephotos/api-client";
+import { Icon } from "@/components/Icon";
+import { faceImageUrl } from "@/features/faces/faceImage";
 import { intlLocale } from "@/lib/format";
+import { usd } from "./cloudPrices";
 import { busiestMonth, pace, quietestMonth, type RewindSlideKey } from "./slidePlan";
+
+export const GITHUB_REPO_LINK = "https://github.com/LibrePhotos/librephotos";
 
 export const SLIDE_COLORS: Record<RewindSlideKey, { background: string; text: string }> = {
   intro: { background: "#0b4f8a", text: "#ffffff" },
@@ -18,7 +23,7 @@ export const SLIDE_COLORS: Record<RewindSlideKey, { background: string; text: st
 const PACE_KEYS = { day: "rewind.perDay", week: "rewind.perWeek", month: "rewind.perMonth" } as const;
 
 type MediaSource = Readonly<{ base: string; headers: Record<string, string> }>;
-type SlideProps = Readonly<{ rewind: Rewind; media: MediaSource; color: string }>;
+type SlideProps = Readonly<{ rewind: Rewind; media: MediaSource; color: string; saving: number }>;
 
 function Line({ children, color, style }: { children: ReactNode; color: string; style?: TextStyle }) {
   return <Text style={[{ color, fontSize: 16, lineHeight: 22 }, style]}>{children}</Text>;
@@ -107,6 +112,7 @@ function CountSlide({ rewind, media, color }: SlideProps) {
 }
 
 function Face({ url, name, size, media }: { url: string | null; name: string; size: number; media: MediaSource }) {
+  const source = faceImageUrl(media.base, { face_url: url, image: null });
   return (
     <View
       style={{
@@ -121,8 +127,8 @@ function Face({ url, name, size, media }: { url: string | null; name: string; si
         justifyContent: "center",
       }}
     >
-      {url ? (
-        <Image source={{ uri: `${media.base}${url}`, headers: media.headers }} style={{ width: size, height: size }} contentFit="cover" />
+      {source ? (
+        <Image source={{ uri: source, headers: media.headers }} style={{ width: size, height: size }} contentFit="cover" />
       ) : (
         <Text style={{ color: "#ffffff", fontSize: size / 2.5, fontWeight: "700" }}>{name.slice(0, 1)}</Text>
       )}
@@ -258,22 +264,56 @@ function MonthsSlide({ rewind, color }: SlideProps) {
   );
 }
 
-function EndSlide({ color }: SlideProps) {
-  const { t } = useTranslation();
+function EndSlide({ color, saving }: SlideProps) {
+  const { t, i18n } = useTranslation();
   return (
     <Slide testID="rewind-slide-end">
-      <Line color={color} style={{ fontSize: 30, lineHeight: 36, fontWeight: "800", marginTop: "auto" }}>
+      <Line color={color} style={{ fontSize: 30, lineHeight: 36, fontWeight: "800" }}>
         {t("rewind.stayedHome")}
       </Line>
-      <Line color={color} style={{ marginBottom: "auto" }}>
-        {t("rewind.private")}
-      </Line>
+      <Line color={color}>{t("rewind.private")}</Line>
+      {saving > 0 ? (
+        <View testID="rewind-saving" style={{ backgroundColor: "#ebfbee", borderRadius: 12, padding: 14, gap: 2 }}>
+          <Text style={{ color: "#2b8a3e", fontSize: 26, fontWeight: "800" }}>{usd(saving, intlLocale(i18n.language))}</Text>
+          <Text style={{ color: "#2b8a3e", fontSize: 12 }}>{t("rewind.saved")}</Text>
+        </View>
+      ) : null}
+      <View style={{ marginTop: "auto", gap: 12 }}>
+        <Line color={color}>{t("rewind.askStar")}</Line>
+        <Pressable
+          testID="rewind-star"
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(GITHUB_REPO_LINK)}
+          style={{
+            backgroundColor: "#212529",
+            borderRadius: 10,
+            paddingVertical: 12,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+          }}
+        >
+          <Icon name="star" size={16} color="#ffffff" />
+          <Text style={{ color: "#ffffff", fontWeight: "700" }}>{t("rewind.star")}</Text>
+        </Pressable>
+      </View>
     </Slide>
   );
 }
 
-export function RewindSlide({ slide, rewind, media }: { slide: RewindSlideKey; rewind: Rewind; media: MediaSource }) {
-  const props = { rewind, media, color: SLIDE_COLORS[slide].text };
+export function RewindSlide({
+  slide,
+  rewind,
+  media,
+  saving,
+}: {
+  slide: RewindSlideKey;
+  rewind: Rewind;
+  media: MediaSource;
+  saving: number;
+}) {
+  const props = { rewind, media, saving, color: SLIDE_COLORS[slide].text };
   switch (slide) {
     case "intro":
       return <IntroSlide {...props} />;

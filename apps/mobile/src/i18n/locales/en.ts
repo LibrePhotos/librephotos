@@ -644,6 +644,9 @@ export const en = {
     quietestMonth: "Your quietest month was {{month}}.",
     stayedHome: "All of this stayed at home.",
     private: "Every face, place and caption was worked out on your own server. No ads, and nobody trained an AI on your memories.",
+    saved: "saved this year compared to the cheapest cloud plan that fits your library",
+    askStar: "A star on GitHub helps other people find LibrePhotos. It takes a second.",
+    star: "Star on GitHub",
   },
   sharing: {
     title: "Sharing",

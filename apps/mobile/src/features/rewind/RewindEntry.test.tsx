@@ -4,6 +4,7 @@ import { RewindAutoOpen } from "./RewindAutoOpen";
 import { jsonResponse, makeMockClient, mockRouter, renderWithProviders } from "@/test/test-utils";
 import { rewindJson } from "@/test/memories";
 import { useAuthStore } from "@/stores/auth";
+import { markRewindOpen } from "./rewindOpen";
 import SELF_USER from "../../../../../packages/api-client/src/__tests__/fixtures/user.json";
 import SITE_SETTINGS from "../../../../../packages/api-client/src/__tests__/fixtures/siteSettings.json";
 
@@ -19,11 +20,17 @@ function client({ seen = 2025, enabled = true, photos = 120 } = {}) {
   });
 }
 
+afterEach(() => {
+  globalThis.__mockPathname = undefined;
+});
+
 describe("RewindEntry", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ userId: 1 });
     globalThis.__mockNetworkConnected = true;
+    globalThis.__mockPathname = "/photos";
+    markRewindOpen(false);
   });
 
   it("opens this season's Rewind from the account screen", async () => {
@@ -44,6 +51,8 @@ describe("RewindAutoOpen", () => {
     jest.clearAllMocks();
     useAuthStore.setState({ userId: 1 });
     globalThis.__mockNetworkConnected = true;
+    globalThis.__mockPathname = "/photos";
+    markRewindOpen(false);
   });
 
   it("opens an unseen Rewind once in the season", async () => {
@@ -61,5 +70,21 @@ describe("RewindAutoOpen", () => {
     renderWithProviders(<RewindAutoOpen today={SUMMER} />, client());
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(mockRouter().push).not.toHaveBeenCalled();
+  });
+
+  it("waits while something is on top of the Photos tab", async () => {
+    globalThis.__mockPathname = "/photo/abc";
+    renderWithProviders(<RewindAutoOpen today={CHRISTMAS} />, client());
+    renderWithProviders(<RewindAutoOpen today={CHRISTMAS} enabled={false} />, client());
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(mockRouter().push).not.toHaveBeenCalled();
+  });
+
+  it("does not open a second Rewind over one opened from the account screen", async () => {
+    const entry = renderWithProviders(<RewindEntry today={CHRISTMAS} />, client());
+    fireEvent.press(entry.getByTestId("account-rewind-link"));
+    renderWithProviders(<RewindAutoOpen today={CHRISTMAS} />, client());
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(mockRouter().push).toHaveBeenCalledTimes(1);
   });
 });

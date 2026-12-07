@@ -405,14 +405,18 @@ the slideshow interval of your account (5 seconds unless you changed it on the
 web), and the bar on top shows how far along it is. Videos play muted until they
 end; one that cannot play shows as a still. Tap the right side to go on, the
 left side to go back, hold anywhere to pause, and swipe down or tap ✕ to close.
+The memory also pauses while the app is in the background.
 
 <Since version="1.8.0" /> From 20 December to 6 January the account screen has
 **Your Rewind**: your year in photos as a few slides (how many photos you took,
 the people and places you photographed most, your busiest month). Tap the right
-side to go on and the left side to go back. While the server allows it (the
+side to go on and the left side to go back. The last slide shows what the
+cheapest cloud plan for your library would have cost this year and a button
+that opens LibrePhotos on GitHub to give it a star. While the server allows it (the
 **Show Rewind around Christmas** site setting), the app opens a year with at
-least 10 photos by itself once; opening it from the app or the web counts as
-seen on both. Rewind needs a connection.
+least 10 photos by itself once, when you are on the Photos tab with nothing
+open on top of it. Opening it from the app or the web during the season counts
+as seen on both. Rewind needs a connection.
 
 ## Memories reminder {#memories-reminder}
 

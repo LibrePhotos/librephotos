@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useTheme } from "@/theme";
 import { rewindSeasonYear } from "./rewindSeason";
-import { rewindRoute } from "./RewindScreen";
+import { openRewind } from "./rewindOpen";
 
 export function RewindEntry({ today = new Date() }: { today?: Date }) {
   const { t } = useTranslation();
@@ -21,7 +21,7 @@ export function RewindEntry({ today = new Date() }: { today?: Date }) {
       accessibilityRole="button"
       accessibilityState={{ disabled: !online }}
       disabled={!online}
-      onPress={() => router.push(rewindRoute(year))}
+      onPress={() => openRewind(router, year)}
       style={{
         backgroundColor: theme.card,
         borderRadius: 14,

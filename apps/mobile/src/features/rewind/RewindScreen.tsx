@@ -13,11 +13,9 @@ import { useAuthStore } from "@/stores/auth";
 import { rewindSeasonYear, rewindStillUnseen } from "./rewindSeason";
 import { RewindSlide, SLIDE_COLORS } from "./RewindSlides";
 import { rewindSlides } from "./slidePlan";
+import { yearlySaving } from "./cloudPrices";
+import { markRewindOpen } from "./rewindOpen";
 import { useMarkRewindSeen } from "./useMarkRewindSeen";
-
-export function rewindRoute(year: number) {
-  return { pathname: "/rewind", params: { year: String(year) } } as const;
-}
 
 export function useRewindQuery(year: number | null) {
   const client = useApiClient();
@@ -31,8 +29,15 @@ export function useRewindQuery(year: number | null) {
   });
 }
 
+function useLibraryBytes(): number {
+  const client = useApiClient();
+  const stats = useQuery({ queryKey: statsKeys.counts(), queryFn: () => endpoints.fetchCountStats(client) });
+  return stats.data?.library_bytes ?? 0;
+}
+
 function RewindStory({ rewind, onClose }: { rewind: Rewind; onClose: () => void }) {
   const token = useAccessToken();
+  const saving = yearlySaving(useLibraryBytes());
   const media = useMemo(() => ({ base: serverAddress(), headers: mediaHeaders(token) }), [token]);
   const slides = useMemo(() => rewindSlides(rewind), [rewind]);
   const [index, setIndex] = useState(0);
@@ -47,11 +52,12 @@ function RewindStory({ rewind, onClose }: { rewind: Rewind; onClose: () => void 
       index={index}
       progress={1}
       background={colors.background}
+      foreground={colors.text}
       onPrevious={() => setIndex((current) => Math.max(0, current - 1))}
       onNext={() => (index >= last ? onClose() : setIndex(index + 1))}
       onClose={onClose}
     >
-      <RewindSlide slide={slide} rewind={rewind} media={media} />
+      <RewindSlide slide={slide} rewind={rewind} media={media} saving={saving} />
     </StoryFrame>
   );
 }
@@ -61,11 +67,16 @@ function parseYear(value: string | undefined): number | null {
   return Number.isInteger(year) && year > 1900 ? year : null;
 }
 
-export function RewindScreen() {
+export function rewindToMarkSeen(year: number | null, today: Date): year is number {
+  return year !== null && year === rewindSeasonYear(today);
+}
+
+export function RewindScreen({ today = new Date() }: { today?: Date }) {
   const { t } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams<{ year?: string }>();
-  const year = parseYear(params.year) ?? rewindSeasonYear(new Date());
+  const year = parseYear(params.year) ?? rewindSeasonYear(today);
+  const inSeason = rewindToMarkSeen(year, today);
   const online = useOnlineStatus();
   const query = useRewindQuery(year);
   const userId = useAuthStore((s) => s.userId);
@@ -73,7 +84,12 @@ export function RewindScreen() {
   const markSeen = useMarkRewindSeen();
   const close = useCallback(() => goBackOr(router, "/photos"), [router]);
 
-  const unseen = year !== null && query.data !== undefined && rewindStillUnseen(user.data, year);
+  useEffect(() => {
+    markRewindOpen(true);
+    return () => markRewindOpen(false);
+  }, []);
+
+  const unseen = inSeason && query.data !== undefined && rewindStillUnseen(user.data, year);
   const seenUserId = user.data?.id;
   const { mutate } = markSeen;
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -10,33 +10,47 @@ import { serverAddress } from "@/lib/apiClient";
 import { goBackOr } from "@/lib/navigation";
 import { useAuthStore } from "@/stores/auth";
 import { memoryText } from "./memoryLabels";
-import { storyProgress, type StoryKind } from "./storyPlayback";
+import { storyPaused, storyProgress, type StoryKind } from "./storyPlayback";
 import { StoryStill, StoryVideo } from "./StoryMedia";
 import { storyItems, useMemoriesQuery, type StoryItem } from "./useServerMemories";
 import { useStoryPlayback } from "./useStoryPlayback";
 
 const DEFAULT_SECONDS = 5;
 
-function MemoryStory({ items, photoMs, onClose }: { items: readonly StoryItem[]; photoMs: number; onClose: () => void }) {
+export function MemoryStory({
+  items: opened,
+  photoMs,
+  onClose,
+}: {
+  items: readonly StoryItem[];
+  photoMs: number;
+  onClose: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const token = useAccessToken();
   const base = serverAddress();
   const headers = useMemo(() => mediaHeaders(token), [token]);
+  const [items] = useState(opened);
   const kinds = useMemo<StoryKind[]>(
     () => items.map((item) => (item.photo.type === Media.VIDEO ? "video" : "photo")),
     [items]
   );
   const { state, dispatch } = useStoryPlayback(kinds, photoMs);
+  const current = items[state.index];
+  const finished = state.finished || current === undefined;
 
   useEffect(() => {
-    if (state.finished) onClose();
-  }, [state.finished, onClose]);
+    if (finished) onClose();
+  }, [finished, onClose]);
 
-  const onLoaded = useCallback((ms: number) => dispatch({ type: "loaded", ms }), [dispatch]);
-  const onEnded = useCallback(() => dispatch({ type: "ended" }), [dispatch]);
-  const onFailed = useCallback(() => dispatch({ type: "failed" }), [dispatch]);
+  const play = state.play;
+  const onPosition = useCallback(
+    (ms: number, duration: number) => dispatch({ type: "position", play, ms, duration }),
+    [dispatch, play]
+  );
+  const onEnded = useCallback(() => dispatch({ type: "ended", play }), [dispatch, play]);
+  const onFailed = useCallback(() => dispatch({ type: "failed", play }), [dispatch, play]);
 
-  const current = items[state.index];
   if (!current) return null;
   const { title, details } = memoryText(current.memory, (count) => t("memories.yearsAgo", { count }), i18n.language);
   const hash = current.photo.image_hash;
@@ -62,15 +76,15 @@ function MemoryStory({ items, photoMs, onClose }: { items: readonly StoryItem[];
     >
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
         {state.still ? (
-          <StoryStill key={`still-${state.index}`} testID={`memory-story-photo-${hash}`} uri={bigThumbnailUrl(base, hash)} headers={headers} />
+          <StoryStill key={`still-${state.play}`} testID={`memory-story-photo-${hash}`} uri={bigThumbnailUrl(base, hash)} headers={headers} />
         ) : (
           <StoryVideo
-            key={`video-${state.index}`}
+            key={`video-${state.play}`}
             testID={`memory-story-video-${hash}`}
             uri={videoUrl(base, hash)}
             headers={headers}
-            paused={state.paused}
-            onLoaded={onLoaded}
+            paused={storyPaused(state)}
+            onPosition={onPosition}
             onEnded={onEnded}
             onFailed={onFailed}
           />

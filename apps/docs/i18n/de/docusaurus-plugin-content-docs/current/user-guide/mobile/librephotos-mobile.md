@@ -406,13 +406,16 @@ so lange wie das Diashow-Intervall deines Kontos (5 Sekunden, wenn du es im Web 
 und der Balken oben zeigt, wie weit es ist. Videos laufen stumm bis zum Ende; eines, das nicht abspielt,
 erscheint als Standbild. Tippe rechts, um weiterzugehen, links, um zurückzugehen, halte irgendwo gedrückt,
 um anzuhalten, und wische nach unten oder tippe auf ✕, um zu schließen.
+Die Erinnerung hält auch an, solange die App im Hintergrund ist.
 
 <Since version="1.8.0" /> Vom 20. Dezember bis 6. Januar hat der Kontobildschirm **Your Rewind**
 (Dein Rückblick): dein Jahr in Fotos als ein paar Folien (wie viele Fotos du gemacht hast, die Personen
 und Orte, die du am meisten fotografiert hast, dein geschäftigster Monat). Tippe rechts, um weiterzugehen,
-und links, um zurückzugehen. Solange der Server es erlaubt (die Website-Einstellung **Show Rewind around
-Christmas**), öffnet die App ein Jahr mit mindestens 10 Fotos einmal von selbst; ihn in der App oder im Web
-zu öffnen, zählt auf beiden als gesehen. Der Rückblick braucht eine Verbindung.
+und links, um zurückzugehen. Die letzte Folie zeigt, was der günstigste Cloud-Tarif für deine Bibliothek
+dieses Jahr gekostet hätte, und einen Knopf, der LibrePhotos auf GitHub öffnet, um einen Stern zu vergeben.
+Solange der Server es erlaubt (die Website-Einstellung **Show Rewind around
+Christmas**), öffnet die App ein Jahr mit mindestens 10 Fotos einmal von selbst, wenn du auf dem Tab Photos bist und
+nichts darüber geöffnet ist. Ihn während der Saison in der App oder im Web zu öffnen, zählt auf beiden als gesehen. Der Rückblick braucht eine Verbindung.
 
 ## Erinnerung an Erinnerungen {#memories-reminder}
 

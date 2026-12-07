@@ -24,7 +24,24 @@ export function segmentFills(count: number, index: number, progress: number): nu
   return Array.from({ length: count }, (_, i) => (i < index ? 1 : i === index ? progress : 0));
 }
 
-export function StoryProgress({ count, index, progress }: { count: number; index: number; progress: number }) {
+export function translucent(hex: string, alpha: number): string {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!match) return hex;
+  const [red, green, blue] = [match[1], match[2], match[3]].map((part) => parseInt(part ?? "0", 16));
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+}
+
+export function StoryProgress({
+  count,
+  index,
+  progress,
+  foreground = "#ffffff",
+}: {
+  count: number;
+  index: number;
+  progress: number;
+  foreground?: string;
+}) {
   const fills = segmentFills(count, index, progress);
   return (
     <View testID="story-progress" style={{ flexDirection: "row", gap: 4, paddingHorizontal: 8, paddingTop: 6 }}>
@@ -32,9 +49,9 @@ export function StoryProgress({ count, index, progress }: { count: number; index
         <View
           key={i}
           testID={`story-segment-${i}`}
-          style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.35)", overflow: "hidden" }}
+          style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: translucent(foreground, 0.35), overflow: "hidden" }}
         >
-          <View style={{ width: `${Math.round(fill * 100)}%`, height: 3, backgroundColor: "#ffffff" }} />
+          <View testID={`story-fill-${i}`} style={{ width: `${Math.round(fill * 100)}%`, height: 3, backgroundColor: foreground }} />
         </View>
       ))}
     </View>
@@ -51,6 +68,7 @@ export function StoryFrame({
   onClose,
   header,
   background = "#000000",
+  foreground = "#ffffff",
   children,
   testID,
 }: {
@@ -63,6 +81,7 @@ export function StoryFrame({
   onClose: () => void;
   header?: ReactNode;
   background?: string;
+  foreground?: string;
   children: ReactNode;
   testID?: string;
 }) {
@@ -99,7 +118,7 @@ export function StoryFrame({
   return (
     <GestureDetector gesture={swipeDown}>
       <Animated.View testID={testID} style={[{ flex: 1, backgroundColor: background }, moved]}>
-        <StatusBar style="light" />
+        <StatusBar style={foreground.toLowerCase() === "#ffffff" ? "light" : "dark"} />
         <Pressable
           testID={testID ? `${testID}-stage` : "story-stage"}
           accessibilityRole="button"
@@ -120,7 +139,7 @@ export function StoryFrame({
           {children}
         </Pressable>
         <SafeAreaView pointerEvents="box-none" edges={["top"]} style={{ position: "absolute", top: 0, left: 0, right: 0 }}>
-          <StoryProgress count={count} index={index} progress={progress} />
+          <StoryProgress count={count} index={index} progress={progress} foreground={foreground} />
           <View pointerEvents="box-none" style={{ flexDirection: "row", alignItems: "flex-start", paddingHorizontal: 12, paddingTop: 8 }}>
             <View pointerEvents="none" style={{ flex: 1 }}>
               {header}
@@ -133,7 +152,7 @@ export function StoryFrame({
               hitSlop={10}
               style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}
             >
-              <Icon name="close" size={26} color="#ffffff" />
+              <Icon name="close" size={26} color={foreground} />
             </Pressable>
           </View>
         </SafeAreaView>

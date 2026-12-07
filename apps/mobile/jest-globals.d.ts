@@ -12,6 +12,8 @@ declare var __mockNetworkConnected: boolean | undefined;
 /** Returned by the expo-router mock's `useLocalSearchParams` (default `{}`). */
 declare var __mockSearchParams: Record<string, string | string[]> | undefined;
 
+declare var __mockPathname: string | undefined;
+
 /** Returned by the expo-router mock's `router.canGoBack()` (default true). */
 declare var __mockCanGoBack: boolean | undefined;
 
