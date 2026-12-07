@@ -145,6 +145,37 @@ Vorschaubild-Dateien vom Handy, nicht nur die Liste der App darüber, und wartet
 ein Vorschaubild, das in diesem Moment gespeichert wird. Ein Vorschaubild, bei dem die App mitten im Speichern oder Entfernen beendet wurde, wird bei der
 nächsten Synchronisierung aufgeräumt, sodass keine Kachel im Raster leer bleibt, und ein Update der App behält den Cache.
 
+## Suche {#search}
+
+<Since version="1.8.0" /> **Filters** (Filter) unter dem Suchfeld öffnet ein Blatt mit
+denselben Filtern wie die Suche im Web: die Art (Fotos, Videos oder RAW), das
+Aufnahmedatum (dieses Jahr, letztes Jahr, die letzten 12 Monate oder ein Tag
+für Anfang und Ende), Personen, eine Mindestzahl an Sternen, Kamerahersteller,
+Modell und Objektiv, die dein Server vorschlägt, und ob das Foto einen Ort hat.
+Filter gelten sofort und erscheinen als Chips unter dem Suchfeld; tippe auf
+das Kreuz eines Chips, um ihn zu entfernen. Mit Filtern darf das Suchfeld leer
+bleiben.
+
+**Sort** (Sortieren) ordnet die Ergebnisse nach neuesten oder ältesten zuerst, oder
+nach größten oder kleinsten zuerst. Eine Suche nach Bedeutung und eine Suche
+nach ähnlichen Fotos bieten zusätzlich **Best match** (beste Treffer), ihre Voreinstellung.
+
+**Find similar photos** (ähnliche Fotos finden) im Blatt **More** (Mehr) des Betrachters öffnet die Suche
+mit den Fotos, die dem angezeigten am ähnlichsten sind.
+
+Solange der Server deine Fotos noch einliest oder erkennt, sagt die Suche das
+über den Ergebnissen und sucht noch einmal, sobald er fertig ist. Muss der
+Server zuerst herunterladen, was er zum Erkennen braucht, bietet der Hinweis
+an, diesen Download zu starten.
+
+Halte ein Ergebnis gedrückt, um es auszuwählen, und tippe dann weitere
+Ergebnisse an, um sie gemeinsam zu bearbeiten, wie in der Zeitleiste.
+
+Offline durchsucht die App ihre lokale Kopie nach Ort und Datum. Von den
+Filtern gelten dort nur die Art (Fotos oder Videos) und das Aufnahmedatum; die
+anderen sind ausgegraut mit „Needs a connection“ (braucht eine Verbindung), und eine Suche nur nach
+Filtern wartet auf eine Verbindung.
+
 ## Sicherung einrichten {#backup-setup}
 
 Die App kann neue Fotos und Videos aus der Kamerarolle deines Handys auf deinen

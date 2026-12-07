@@ -222,6 +222,7 @@ export type ViewerMoreSheetProps = {
   onToggleHide: () => void;
   onTogglePublic: () => void;
   onDeletePermanently: () => void;
+  onFindSimilar?: () => void;
 };
 
 /** Everything after the bar's five actions. */
@@ -261,6 +262,9 @@ export function ViewerMoreSheet(props: ViewerMoreSheetProps) {
       onPress: props.onTogglePublic,
     }
   );
+  if (props.onFindSimilar) {
+    items.push({ key: "find-similar", icon: "similar", label: t("search.findSimilar"), onPress: props.onFindSimilar });
+  }
   // Only a trashed item can be deleted for good, as on the web's Trash.
   if (props.inTrashcan) {
     items.push({

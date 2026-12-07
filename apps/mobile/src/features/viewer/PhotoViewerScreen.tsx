@@ -546,6 +546,14 @@ export function PhotoViewerScreen() {
               if (hash) void edits.togglePublic(hash, flags.is_public === 0);
             }}
             onDeletePermanently={deletePermanently}
+            onFindSimilar={
+              hash
+                ? async () => {
+                    const photoId = await remotePhotoIdByHash(db, hash);
+                    if (photoId) router.push(`/(tabs)/search?similar_to=${encodeURIComponent(photoId)}`);
+                  }
+                : undefined
+            }
           />
           <ViewerEditSheet
             visible={editOpen}

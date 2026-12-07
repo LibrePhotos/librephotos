@@ -15,6 +15,8 @@ import {
   squareThumbnailUrl,
   useSearchPhotosQuery,
   useUserSelfDetailsQuery,
+  type SearchFilters,
+  type SearchSort,
 } from "@librephotos/api-client";
 import { Image } from "expo-image";
 import { Icon } from "@/components/Icon";
@@ -28,7 +30,9 @@ import {
   getRecentSearches,
   NO_OFFLINE_RESULTS,
   offlineSearch,
+  people as mirrorPeople,
   pushRecentSearch,
+  type PersonRow,
   type OfflineSearchResult,
   type SearchAlbumHit,
   type SearchPersonHit,
@@ -39,6 +43,19 @@ import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
 import { useTheme, type ThemeColors } from "@/theme";
 import { photoRoute } from "@/features/viewer/route";
+import { useGridSelection } from "@/features/selection/useGridSelection";
+import type { GridItem } from "@/components/MirrorGrid";
+import { SearchFilterBar, SearchSortSheet } from "./SearchFilterBar";
+import { SearchFilterSheet } from "./SearchFilterSheet";
+import {
+  applyOfflineFilters,
+  availableSorts,
+  effectiveSort,
+  hasFilters,
+  isRanked,
+  offlineFilterGaps,
+} from "./searchFilter";
+import { useSearchPreparation, type PendingSearch } from "./useSearchPreparation";
 
 /** Debounce a changing value by `delayMs`. */
 function useDebounced<T>(value: T, delayMs: number): T {
@@ -95,9 +112,16 @@ export function SearchScreen() {
   // `?q=` from links elsewhere in the app (the viewer's scene tags and people).
   // The first value seeds the field and, as the debounce's initial value,
   // searches at once; a later navigation with a different `q` replaces it.
-  const q = firstParam(useLocalSearchParams<{ q?: string | string[] }>().q);
+  const params = useLocalSearchParams<{ q?: string | string[]; similar_to?: string | string[] }>();
+  const q = firstParam(params.q);
+  const similarTo = firstParam(params.similar_to);
   const [text, setText] = useState(q);
-  const query = useDebounced(text.trim(), 300);
+  const debounced = useDebounced(text.trim(), 300);
+  const query = text.trim() === "" ? "" : debounced;
+  const [filters, setFilters] = useState<SearchFilters>(() => (similarTo ? { similar_to: similarTo } : {}));
+  const [chosenSort, setChosenSort] = useState<SearchSort | undefined>(undefined);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
 
   // Adjust state while rendering (not in an effect) so the new term shows up
   // in the same frame as the navigation that carried it.
@@ -105,6 +129,14 @@ export function SearchScreen() {
   if (q !== routeQ) {
     setRouteQ(q);
     if (q) setText(q);
+  }
+  const [routeSimilar, setRouteSimilar] = useState(similarTo);
+  if (similarTo !== routeSimilar) {
+    setRouteSimilar(similarTo);
+    if (similarTo) {
+      setText("");
+      setFilters({ similar_to: similarTo });
+    }
   }
 
   const { data: recent } = useReactiveQuery(["recent-searches"], (d) => getRecentSearches(d), [] as string[], { tables: ["app_meta"] });
@@ -119,7 +151,21 @@ export function SearchScreen() {
   const user = useUserSelfDetailsQuery(userId ?? undefined);
   const semantic = (user.data?.semantic_search_topk ?? 0) > 0;
   const userKnown = userId == null || user.data !== undefined || user.isError;
-  const server = useSearchPhotosQuery(userKnown ? query : "", semantic, {}, undefined, i18n.language);
+  const filtered = hasFilters(filters);
+  const searching = query.length > 0 || filtered;
+  const ranked = isRanked(semantic, query, filters);
+  const sort = effectiveSort(chosenSort, ranked);
+  const server = useSearchPhotosQuery(
+    userKnown ? query : "",
+    semantic,
+    userKnown ? filters : {},
+    sort,
+    i18n.language
+  );
+  const { data: persons } = useReactiveQuery(["people"], (d) => mirrorPeople(d), [] as PersonRow[], { tables: ["person"] });
+  const refetchServer = server.refetch;
+  const pending = useSearchPreparation(isOnline && searching, refetchServer);
+  const selection = useGridSelection();
 
   // Remember a term once it yields something (either surface).
   useEffect(() => {
@@ -148,20 +194,59 @@ export function SearchScreen() {
         <AccountButton />
       </View>
 
-      {query.length === 0 ? (
+      <SearchFilterBar
+        filters={filters}
+        people={persons}
+        locale={i18n.language}
+        sort={sort}
+        showSort={searching}
+        onOpenFilters={() => setFilterOpen(true)}
+        onOpenSort={() => setSortOpen(true)}
+        onChange={setFilters}
+      />
+
+      {!searching ? (
         <SearchIntro recent={recent} onPick={setText} onClear={async () => await clearRecentSearches(db)} />
       ) : isOnline ? (
         <OnlineResults
           query={query}
+          filters={filters}
           offline={offline}
           items={serverItems}
           isLoading={server.isLoading}
           isError={server.isError}
           onRetry={() => void server.refetch()}
+          pending={pending}
+          selection={selection}
         />
+      ) : query.length > 0 ? (
+        <OfflineResults query={query} offline={offline} filters={filters} sort={sort} />
       ) : (
-        <OfflineResults query={query} offline={offline} />
+        <View testID="search-filters-offline" style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 6 }}>
+          <Icon name="offline" size={32} color={theme.muted} />
+          <Text style={{ color: theme.text, fontWeight: "600" }}>{t("common.offline")}</Text>
+          <Text style={{ color: theme.muted, textAlign: "center" }}>{t("search.filtersNeedConnection")}</Text>
+        </View>
       )}
+
+      <SearchFilterSheet
+        visible={filterOpen}
+        filters={filters}
+        people={persons}
+        isOnline={isOnline}
+        locale={i18n.language}
+        onChange={setFilters}
+        onClose={() => setFilterOpen(false)}
+      />
+      <SearchSortSheet
+        visible={sortOpen}
+        sort={sort}
+        options={availableSorts(ranked)}
+        isOnline={isOnline}
+        onPick={setChosenSort}
+        onClose={() => setSortOpen(false)}
+      />
+      {selection.overlay}
     </SafeAreaView>
   );
 }
@@ -247,20 +332,34 @@ function SearchIntro({
 
 /* ---- results ------------------------------------------------------------ */
 
+type GridSelection = ReturnType<typeof useGridSelection>;
+
+function onlineTitle(query: string, filters: SearchFilters, t: ReturnType<typeof useTranslation>["t"]): string {
+  if (filters.similar_to !== undefined) return t("search.similarTitle");
+  if (query.length > 0) return t("search.resultsFor", { query });
+  return t("search.filteredResults");
+}
+
 function OnlineResults({
   query,
+  filters,
   offline,
   items,
   isLoading,
   isError,
   onRetry,
+  pending,
+  selection,
 }: {
   query: string;
+  filters: SearchFilters;
   offline: OfflineSearchResult;
   items: ReturnType<typeof pigPhotoToItem>[];
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
+  pending: PendingSearch | undefined;
+  selection: GridSelection;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -271,8 +370,9 @@ function OnlineResults({
         testID="search-banner-online"
         icon="search"
         color={theme.muted}
-        title={t("search.resultsFor", { query })}
+        title={onlineTitle(query, filters, t)}
       />
+      {pending ? <PreparationNotice pending={pending} /> : null}
       <MirrorMatches offline={offline} />
       <View style={{ flex: 1 }}>
         <SectionLabel title={t("search.sectionPhotos")} />
@@ -282,21 +382,73 @@ function OnlineResults({
           isLoading={isLoading}
           isError={isError}
           onRetry={onRetry}
-          emptyMessage={t("search.noResults", { query })}
+          emptyMessage={query.length > 0 ? t("search.noResults", { query }) : t("search.noFilteredResults")}
+          selection={selection}
         />
       </View>
     </View>
   );
 }
 
-function OfflineResults({ query, offline }: { query: string; offline: OfflineSearchResult }) {
+function PreparationNotice({ pending }: { pending: PendingSearch }) {
+  const theme = useTheme();
+  return (
+    <View
+      testID="search-preparation"
+      style={{
+        marginHorizontal: 16,
+        marginVertical: 6,
+        padding: 12,
+        borderRadius: 12,
+        backgroundColor: theme.card,
+        borderWidth: 1,
+        borderColor: theme.border,
+        gap: 4,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Icon name="processing" size={15} color={theme.brand} />
+        <Text style={{ color: theme.text, fontWeight: "700", fontSize: 14, flexShrink: 1 }}>{pending.title}</Text>
+      </View>
+      <Text style={{ color: theme.muted, fontSize: 13 }}>{pending.description}</Text>
+      {pending.onAction && pending.actionLabel ? (
+        <Pressable
+          testID="search-preparation-action"
+          accessibilityRole="button"
+          disabled={pending.actionLoading}
+          onPress={pending.onAction}
+          style={{ alignSelf: "flex-start", minHeight: 44, justifyContent: "center" }}
+        >
+          {pending.actionLoading ? (
+            <ActivityIndicator color={theme.brand} />
+          ) : (
+            <Text style={{ color: theme.brand, fontWeight: "600" }}>{pending.actionLabel}</Text>
+          )}
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function OfflineResults({
+  query,
+  offline,
+  filters,
+  sort,
+}: {
+  query: string;
+  offline: OfflineSearchResult;
+  filters: SearchFilters;
+  sort: SearchSort;
+}) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const token = useAccessToken();
   const base = serverAddress();
   const headers = useMemo(() => mediaHeaders(token), [token]);
-  const empty = offline.photos.length + offline.people.length + offline.albums.length === 0;
+  const photos = useMemo(() => applyOfflineFilters(offline.photos, filters, sort), [offline.photos, filters, sort]);
+  const empty = photos.length + offline.people.length + offline.albums.length === 0;
 
   return (
     <View testID="search-offline" style={{ flex: 1 }}>
@@ -307,6 +459,11 @@ function OfflineResults({ query, offline }: { query: string; offline: OfflineSea
         title={t("search.offlineResults")}
         subtitle={t("search.offlineNote")}
       />
+      {offlineFilterGaps(filters) ? (
+        <Text testID="search-offline-filter-note" style={{ color: theme.muted, fontSize: 12, paddingHorizontal: 16, paddingBottom: 4 }}>
+          {t("search.offlineFilterNote")}
+        </Text>
+      ) : null}
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         {empty ? (
           <View testID="search-offline-empty" style={{ padding: 32, alignItems: "center", gap: 6 }}>
@@ -317,14 +474,14 @@ function OfflineResults({ query, offline }: { query: string; offline: OfflineSea
 
         <MirrorMatches offline={offline} capHeight={false} />
 
-        {offline.photos.length > 0 ? (
+        {photos.length > 0 ? (
           <View>
-            <SectionLabel title={t("search.sectionPhotos")} count={offline.photos.length} />
+            <SectionLabel title={t("search.sectionPhotos")} count={photos.length} />
             <View
               testID="search-offline-grid"
               style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 14, gap: 4 }}
             >
-              {offline.photos.map(p => (
+              {photos.map(p => (
                 <Pressable
                   key={p.id}
                   testID={`search-offline-photo-${p.image_hash}`}
@@ -493,6 +650,7 @@ function PhotoResults({
   onRetry,
   emptyMessage,
   testID,
+  selection,
 }: {
   items: ReturnType<typeof pigPhotoToItem>[];
   isLoading: boolean;
@@ -500,6 +658,7 @@ function PhotoResults({
   onRetry: () => void;
   emptyMessage: string;
   testID: string;
+  selection: GridSelection;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -550,7 +709,13 @@ function PhotoResults({
       items={items}
       serverAddress={base}
       accessToken={token}
-      onPressItem={item => item.imageHash && router.push(photoRoute(item))}
+      onPressItem={(item: GridItem) => {
+        if (selection.active) selection.toggle(item);
+        else if (item.imageHash) router.push(photoRoute(item));
+      }}
+      onLongPressItem={selection.enter}
+      selectionActive={selection.active}
+      isSelected={selection.isSelected}
       ListEmptyComponent={
         <View testID={`${testID}-empty`} style={{ padding: 32, alignItems: "center", gap: 6 }}>
           <Icon name="search" size={32} color={theme.muted} />
