@@ -12,6 +12,16 @@ import {
 
 export const JOB_PAGE_SIZE = 20;
 
+type QueryState = { data: unknown; isError: boolean; isFetching: boolean };
+
+export function isWaiting(query: QueryState): boolean {
+  return query.data === undefined && query.isFetching;
+}
+
+export function hasFailed(query: QueryState): boolean {
+  return query.isError && !query.isFetching;
+}
+
 export type JobOutcome = "queued" | "running" | "failed" | "cancelled" | "completed";
 
 export function jobOutcome(job: Pick<Job, "finished" | "failed" | "cancelled" | "started_at">): JobOutcome {

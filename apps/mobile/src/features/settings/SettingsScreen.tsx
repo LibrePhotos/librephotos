@@ -294,7 +294,7 @@ export function SettingsScreen() {
         </Section>
 
         {/* Account (online) */}
-        <Section title={t("profile.settings")} theme={theme}>
+        <Section title={t("settings.account")} theme={theme} testID="settings-account">
           <Pressable testID="change-password" disabled={!isOnline} onPress={() => setAskingCurrentPassword(true)} style={{ paddingVertical: 8, opacity: isOnline ? 1 : 0.5 }}>
             <Text style={{ color: theme.text }}>{t("profile.changePassword")}</Text>
           </Pressable>
@@ -344,9 +344,9 @@ export function SettingsScreen() {
   );
 }
 
-function Section({ title, theme, children }: { title: string; theme: ThemeColors; children: React.ReactNode }) {
+function Section({ title, theme, children, testID }: { title: string; theme: ThemeColors; children: React.ReactNode; testID?: string }) {
   return (
-    <View style={{ backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 16 }}>
+    <View testID={testID} style={{ backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 16 }}>
       <Text style={{ color: theme.text, fontWeight: "700", fontSize: 15, marginBottom: 10 }}>{title}</Text>
       {children}
     </View>

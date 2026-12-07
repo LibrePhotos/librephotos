@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 import { endpoints, useApiClient, type CountStats } from "@librephotos/api-client";
 import { useToastStore } from "@/stores/toasts";
 import { useTheme } from "@/theme";
-import { useArchivedPhotoCount, useCountStats } from "./libraryQueries";
-import { LibraryCard, SmallButton } from "./parts";
+import { hasFailed, isWaiting, useArchivedPhotoCount, useCountStats } from "./libraryQueries";
+import { LibraryCard, LoadFailed, SmallButton } from "./parts";
 
 type Tile = { key: string; label: string; value: number; detail?: string };
 
@@ -29,17 +29,26 @@ function tiles(stats: CountStats, archived: number, t: (key: string) => string):
   return list;
 }
 
-export function CountsCard({ enabled, blockedReason, onStarted }: { enabled: boolean; blockedReason: string | null; onStarted: () => void }) {
+export function CountsCard({ isOnline, blockedReason, onStarted }: { isOnline: boolean; blockedReason: string | null; onStarted: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const counts = useCountStats(enabled);
-  const archived = useArchivedPhotoCount(enabled);
+  const counts = useCountStats(isOnline);
+  const archived = useArchivedPhotoCount(isOnline);
   const stats = counts.data;
 
   return (
     <LibraryCard title={t("libraryScreen.countsTitle")} testID="library-counts">
-      {counts.isLoading ? <ActivityIndicator color={theme.brand} /> : null}
-      {counts.isError ? <Text style={{ color: theme.muted }}>{t("common.offlineHint")}</Text> : null}
+      {isWaiting(counts) ? <ActivityIndicator testID="library-counts-loading" color={theme.brand} /> : null}
+      {hasFailed(counts) ? (
+        <LoadFailed
+          testID="library-counts-failed"
+          isOnline={isOnline}
+          onRetry={() => {
+            void counts.refetch();
+            void archived.refetch();
+          }}
+        />
+      ) : null}
       {stats ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
           {tiles(stats, archived.data ?? 0, t).map((tile) => (

@@ -69,7 +69,7 @@ LibrePhotos lives.
 starts with the address the app used last, also after a logout. The eye button
 next to the password shows what you typed, and hides it again.
 
-<Since version="1.8.0" /> **Change password** in the app's settings asks for your current password first, then the new one, and signs the app in again with the new password; the app waits with everything else until it has, for at most a minute. Your other devices and browsers are signed out. If signing in again fails, the app says that the password changed and asks you to sign in. Signing out while the change is still running signs you out for good: the app does not sign itself in again afterwards.
+<Since version="1.8.0" /> **Change password** in the **Account** card of the app's settings asks for your current password first, then the new one, and signs the app in again with the new password; the app waits with everything else until it has, for at most a minute. Your other devices and browsers are signed out. If signing in again fails, the app says that the password changed and asks you to sign in. Signing out while the change is still running signs you out for good: the app does not sign itself in again afterwards.
 
 Your login is stored securely on the device. After the first sign-in the app
 begins downloading a copy of your library in the background (see
@@ -454,11 +454,17 @@ user, not only for admins. It shows:
   of the people you named, and rescan faces;
 - your jobs, with **Cancel job** for a job that runs and **Remove entry** for any
   job but the scan the next scan builds on. Admins can switch to everyone's jobs.
+  Jobs that wait come first; each job shows when it started, or when it was queued
+  while it waits, as in the web app's job list.
 
 While a job runs, the top of the screen shows it with its progress, as the
-progress ring around the avatar does in the web app. While a job runs or the phone
-is offline, the buttons that start a job are off, and the top of the screen says
-why. Without a photo folder, scanning waits for an admin to set one.
+progress ring around the avatar does in the web app. A job that has not started
+yet shows as **Waiting to start**, at the top and in the processing stage it
+belongs to. While a job runs or waits, or the phone is offline, the buttons that
+start a job are off, and the top of the screen says why. Without a photo folder,
+scanning waits for an admin to set one. When a card cannot reach the server while
+the phone is online, it says **Couldn't load this.** with **Retry**; offline it
+asks you to connect.
 
 <Since version="1.8.0" /> After the server was updated, the app shows once what
 is new in the versions since you last looked, like the web app does. **What's new**

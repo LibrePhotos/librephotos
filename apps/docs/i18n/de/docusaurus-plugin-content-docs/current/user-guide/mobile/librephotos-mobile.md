@@ -69,7 +69,7 @@ LibrePhotos läuft.
 Adresse, die die App zuletzt benutzt hat, auch nach einer Abmeldung. Der Augen-Knopf
 neben dem Passwort zeigt, was du eingetippt hast, und verbirgt es wieder.
 
-<Since version="1.8.0" /> **Change password** (Passwort ändern) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.
+<Since version="1.8.0" /> **Change password** (Passwort ändern) in der Karte **Account** (Konto) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.
 
 Deine Anmeldung wird sicher auf dem Gerät gespeichert. Nach der ersten Anmeldung
 beginnt die App, im Hintergrund eine Kopie deiner Bibliothek herunterzuladen (siehe
@@ -471,13 +471,19 @@ für alle, nicht nur für Admins. Dort siehst du:
 - deine Aufträge, mit **Cancel job** (Auftrag abbrechen) für einen laufenden
   Auftrag und **Remove entry** (Eintrag entfernen) für jeden Auftrag außer dem
   Scan, auf dem der nächste Scan aufbaut. Admins können auf die Aufträge aller
-  umschalten.
+  umschalten. Wartende Aufträge stehen oben; jeder Auftrag zeigt, wann er
+  gestartet ist, oder, solange er wartet, wann er eingereiht wurde, wie die
+  Auftragsliste der Web-App.
 
 Läuft ein Auftrag, zeigt ihn der Bildschirm oben mit seinem Fortschritt, wie der
-Fortschrittsring um das Profilbild in der Web-App. Solange ein Auftrag läuft oder
-das Handy offline ist, sind die Knöpfe, die einen Auftrag starten, aus, und oben
-auf dem Bildschirm steht, warum. Ohne Fotoordner wartet das Einlesen darauf, dass
-ein Admin einen festlegt.
+Fortschrittsring um das Profilbild in der Web-App. Ein Auftrag, der noch nicht
+gestartet ist, steht als **Waiting to start** (Wartet auf den Start) oben und in
+der Verarbeitungsstufe, zu der er gehört. Solange ein Auftrag läuft oder wartet
+oder das Handy offline ist, sind die Knöpfe, die einen Auftrag starten, aus, und
+oben auf dem Bildschirm steht, warum. Ohne Fotoordner wartet das Einlesen darauf,
+dass ein Admin einen festlegt. Erreicht eine Karte den Server nicht, obwohl das
+Handy online ist, steht dort **Couldn't load this.** (Konnte nicht geladen werden)
+mit **Retry** (Erneut versuchen); offline bittet sie dich, dich zu verbinden.
 
 <Since version="1.8.0" /> Nachdem der Server aktualisiert wurde, zeigt die App einmal,
 was in den Versionen seit deinem letzten Blick neu ist, wie die Web-App. **What's

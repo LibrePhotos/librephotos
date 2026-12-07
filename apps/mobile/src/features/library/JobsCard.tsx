@@ -7,7 +7,7 @@ import { OptionSheet, type SheetOption } from "@/components/OptionSheet";
 import { useToastStore } from "@/stores/toasts";
 import { useTheme } from "@/theme";
 import { jobOutcome, type JobOutcome } from "./libraryQueries";
-import { LibraryCard, ProgressBar } from "./parts";
+import { LibraryCard, LoadFailed, ProgressBar } from "./parts";
 
 const OUTCOME_COLOR: Record<JobOutcome, string> = {
   queued: "#eab308",
@@ -26,6 +26,7 @@ export function JobsCard({
   onEveryoneChange,
   isOnline,
   onChanged,
+  onRetry,
 }: {
   jobs: readonly Job[];
   loading: boolean;
@@ -35,6 +36,7 @@ export function JobsCard({
   onEveryoneChange: (value: boolean) => void;
   isOnline: boolean;
   onChanged: () => void;
+  onRetry: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -117,7 +119,7 @@ export function JobsCard({
       }
     >
       {loading ? <ActivityIndicator color={theme.brand} /> : null}
-      {failed ? <Text style={{ color: theme.muted }}>{t("common.offlineHint")}</Text> : null}
+      {failed ? <LoadFailed testID="library-jobs-failed" isOnline={isOnline} onRetry={onRetry} /> : null}
       {!loading && !failed && jobs.length === 0 ? (
         <Text testID="library-jobs-empty" style={{ color: theme.muted }}>
           {t("libraryScreen.noJobs")}
@@ -152,7 +154,7 @@ function JobRow({ job, showUser, onMore }: { job: Job; showUser: boolean; onMore
             {job.job_type_str}
           </Text>
           <Text style={{ color: theme.muted, fontSize: 12 }} numberOfLines={1}>
-            {[new Date(job.queued_at).toLocaleString(), showUser ? job.started_by.username : null].filter(Boolean).join(" · ")}
+            {[new Date(job.started_at ?? job.queued_at).toLocaleString(), showUser ? job.started_by.username : null].filter(Boolean).join(" · ")}
           </Text>
         </View>
         <Text testID={`job-${job.id}-status`} style={{ color: OUTCOME_COLOR[outcome], fontWeight: "700", fontSize: 12 }}>

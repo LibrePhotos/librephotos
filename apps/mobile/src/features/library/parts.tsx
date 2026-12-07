@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { useTheme } from "@/theme";
 
 export function LibraryCard({ title, right, children, testID }: { title: string; right?: ReactNode; children: ReactNode; testID: string }) {
@@ -11,6 +12,24 @@ export function LibraryCard({ title, right, children, testID }: { title: string;
         {right}
       </View>
       {children}
+    </View>
+  );
+}
+
+export function LoadFailed({ isOnline, onRetry, testID }: { isOnline: boolean; onRetry: () => void; testID: string }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  if (!isOnline) {
+    return (
+      <Text testID={testID} style={{ color: theme.muted }}>
+        {t("common.offlineHint")}
+      </Text>
+    );
+  }
+  return (
+    <View testID={testID} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <Text style={{ color: theme.muted, flex: 1 }}>{t("common.loadFailed")}</Text>
+      <SmallButton testID={`${testID}-retry`} label={t("common.retry")} onPress={onRetry} disabled={false} />
     </View>
   );
 }

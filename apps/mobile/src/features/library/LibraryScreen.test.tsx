@@ -1,10 +1,13 @@
 import { Alert, type AlertButton } from "react-native";
-import { fireEvent, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { I18nextProvider } from "react-i18next";
+import i18n from "@/i18n";
 import { jsonResponse, makeMockClient, renderWithProviders } from "@/test/test-utils";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import SELF_USER from "../../../../../packages/api-client/src/__tests__/fixtures/user.json";
 import { LibraryScreen } from "./LibraryScreen";
+import { LoadFailed } from "./parts";
 
 function job(id: number, overrides: object = {}) {
   return {
@@ -56,11 +59,17 @@ function client({
   busy = false,
   running = null,
   status = STATUS,
-}: { user?: object; jobs?: object[]; busy?: boolean; running?: object | null; status?: object } = {}) {
+  statsFailures = 0,
+}: { user?: object; jobs?: object[]; busy?: boolean; running?: object | null; status?: object; statsFailures?: number } = {}) {
   const sent: Request[] = [];
+  let failuresLeft = statsFailures;
   const api = makeMockClient(async (url, init) => {
     const method = init?.method ?? "GET";
     if (method !== "GET") sent.push({ url, method });
+    if (url.includes("/stats/") && failuresLeft > 0) {
+      failuresLeft -= 1;
+      throw new TypeError("Network request failed");
+    }
     if (url.includes("/user/1/")) return jsonResponse({ ...SELF_USER, is_superuser: false, ...user });
     if (url.includes("/rqavailable/")) return jsonResponse({ status: true, queue_can_accept_job: !busy, job_detail: running });
     if (url.includes("/days/")) return jsonResponse({ results: [{ id: 20260101, date: "2026-01-01", location: "", numberOfItems: 20 }] });
@@ -156,6 +165,59 @@ describe("LibraryScreen", () => {
     const { getByTestId } = renderWithProviders(<LibraryScreen />, api);
     await waitFor(() => expect(getByTestId("worker-status")).toHaveTextContent("Running Generate Thumbnails"));
     expect(getByTestId("worker-job")).toHaveTextContent(/3 \/ 8/);
+  });
+
+  it("says a job that holds the queue but has not started is waiting, without a progress bar", async () => {
+    const { api } = client({ busy: true, running: { ...job(12), started_at: null, progress_current: 0, progress_target: 0 } });
+    const { getByTestId, queryByRole } = renderWithProviders(<LibraryScreen />, api);
+    await waitFor(() => expect(getByTestId("worker-status")).toHaveTextContent("Waiting to start: Scan Photos"));
+    expect(getByTestId("library-blocked")).toHaveTextContent("A job is waiting to start. Wait until it has run.");
+    expect(queryByRole("progressbar")).toBeNull();
+  });
+
+  it("shows a stage whose job is still queued as waiting to start, and a started one as starting", async () => {
+    const status = {
+      photo_count: 120,
+      stages: [
+        { key: "thumbnails", remaining: 8, unmatched: 0, running_job: { job_id: "job-21", progress_current: 0, progress_target: 0 }, last_run: null },
+        { key: "search", remaining: 8, unmatched: 0, running_job: { job_id: "job-22", progress_current: 0, progress_target: 0 }, last_run: null },
+      ],
+    };
+    const jobs = [job(21, { started_at: null, progress_current: 0, progress_target: 0 }), job(22, { progress_current: 0, progress_target: 0 })];
+    const { getByTestId } = renderWithProviders(<LibraryScreen />, client({ status, jobs }).api);
+    await waitFor(() => expect(getByTestId("stage-thumbnails-status")).toHaveTextContent("Waiting to start"));
+    expect(getByTestId("stage-search-status")).toHaveTextContent("Starting");
+  });
+
+  it("says the server could not be reached while online and loads again on retry", async () => {
+    const { api } = client({ statsFailures: 1 });
+    const { getByTestId, queryByText } = renderWithProviders(<LibraryScreen />, api);
+    await waitFor(() => expect(getByTestId("library-counts-failed")).toHaveTextContent("Couldn't load this.Retry"));
+    expect(queryByText("Connect to the internet to load this.")).toBeNull();
+    fireEvent.press(getByTestId("library-counts-failed-retry"));
+    await waitFor(() => expect(getByTestId("count-photos-value")).toHaveTextContent("100"));
+    expect(queryByText("Couldn't load this.")).toBeNull();
+  });
+
+  it("keeps the offline hint for a load that failed while offline", () => {
+    const retry = jest.fn();
+    const offline = render(
+      <I18nextProvider i18n={i18n}>
+        <LoadFailed testID="failed" isOnline={false} onRetry={retry} />
+      </I18nextProvider>
+    );
+    expect(offline.getByTestId("failed")).toHaveTextContent("Connect to the internet to load this.");
+    expect(offline.queryByTestId("failed-retry")).toBeNull();
+  });
+
+  it("shows the time each job is sorted by: its start, else when it was queued", async () => {
+    const started = "2026-12-01T08:44:41Z";
+    const queued = "2026-12-01T09:30:00Z";
+    const jobs = [job(31, { started_at: null, queued_at: queued }), job(32, { queued_at: "2026-12-01T08:00:00Z", started_at: started })];
+    const { getByTestId } = renderWithProviders(<LibraryScreen />, client({ jobs }).api);
+    await waitFor(() => expect(getByTestId("job-32")).toHaveTextContent(new Date(started).toLocaleString(), { exact: false }));
+    expect(getByTestId("job-32")).not.toHaveTextContent(new Date("2026-12-01T08:00:00Z").toLocaleString(), { exact: false });
+    expect(getByTestId("job-31")).toHaveTextContent(new Date(queued).toLocaleString(), { exact: false });
   });
 
   it("shows a stage's failures and faces without a match, and folds a finished library into one line", async () => {

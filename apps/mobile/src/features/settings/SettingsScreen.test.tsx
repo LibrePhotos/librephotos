@@ -124,6 +124,13 @@ describe("SettingsScreen", () => {
     await waitFor(() => expect(body).toEqual({ favorite_min_rating: 2 }));
   });
 
+  it("keeps the password change in an Account card, as the web does", async () => {
+    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, client());
+    const card = getByTestId("settings-account");
+    expect(card).toHaveTextContent(/^Account/);
+    expect(card).toHaveTextContent(/Change password/);
+  });
+
   it("changes the password with the current one and signs in again with the new one", async () => {
     let body: unknown;
     const onLoggedIn = jest.fn<Promise<void>, [string, string]>(async () => {});

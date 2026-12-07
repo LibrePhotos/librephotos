@@ -13,8 +13,8 @@ import {
 import { Icon } from "@/components/Icon";
 import { useToastStore } from "@/stores/toasts";
 import { useTheme } from "@/theme";
-import { useProcessingStatus } from "./libraryQueries";
-import { LibraryCard, ProgressBar, SmallButton } from "./parts";
+import { hasFailed, isWaiting, useProcessingStatus } from "./libraryQueries";
+import { LibraryCard, LoadFailed, ProgressBar, SmallButton } from "./parts";
 
 type KnownStage = ProcessingStage & { key: ProcessingStageKey };
 
@@ -48,19 +48,21 @@ function useStart(onStarted: () => void): [boolean, (start: () => Promise<JobSta
 }
 
 export function ProcessingCard({
-  enabled,
+  isOnline,
   blockedReason,
   uploadOnly,
+  queuedJobIds,
   onStarted,
 }: {
-  enabled: boolean;
+  isOnline: boolean;
   blockedReason: string | null;
   uploadOnly: boolean;
+  queuedJobIds: ReadonlySet<string>;
   onStarted: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const status = useProcessingStatus(enabled);
+  const status = useProcessingStatus(isOnline);
   const [expanded, setExpanded] = useState(false);
   const stages = (status.data?.stages ?? []).filter(isKnownStage);
   const done = stages.filter(isStageDone).length;
@@ -80,8 +82,8 @@ export function ProcessingCard({
         ) : null
       }
     >
-      {status.isLoading ? <ActivityIndicator color={theme.brand} /> : null}
-      {status.isError ? <Text style={{ color: theme.muted }}>{t("common.offlineHint")}</Text> : null}
+      {isWaiting(status) ? <ActivityIndicator color={theme.brand} /> : null}
+      {hasFailed(status) ? <LoadFailed testID="library-processing-failed" isOnline={isOnline} onRetry={() => void status.refetch()} /> : null}
       {status.data && allDone && !expanded ? (
         <AllDoneLine stages={stages} onShow={() => setExpanded(true)} />
       ) : null}
@@ -89,7 +91,7 @@ export function ProcessingCard({
         <>
           <Text style={{ color: theme.muted, fontSize: 13 }}>{t("libraryScreen.processingIntro")}</Text>
           {stages.map((stage) => (
-            <StageRow key={stage.key} stage={stage} blockedReason={blockedReason} uploadOnly={uploadOnly} onStarted={onStarted} />
+            <StageRow key={stage.key} stage={stage} queued={stage.running_job !== null && queuedJobIds.has(stage.running_job.job_id)} blockedReason={blockedReason} uploadOnly={uploadOnly} onStarted={onStarted} />
           ))}
           {allDone ? <SmallButton testID="processing-hide-details" label={t("libraryScreen.hideDetails")} onPress={() => setExpanded(false)} disabled={false} /> : null}
         </>
@@ -115,8 +117,9 @@ function AllDoneLine({ stages, onShow }: { stages: readonly KnownStage[]; onShow
   );
 }
 
-function stageStatus(stage: KnownStage, t: (key: string, options?: Record<string, unknown>) => string): string {
+function stageStatus(stage: KnownStage, queued: boolean, t: (key: string, options?: Record<string, unknown>) => string): string {
   const running = stage.running_job;
+  if (running && queued) return t("libraryScreen.stageQueued");
   if (running) {
     return running.progress_target === 0
       ? t("libraryScreen.stageStarting")
@@ -135,11 +138,13 @@ function lastRunFailure(stage: KnownStage, t: (key: string, options?: Record<str
 
 function StageRow({
   stage,
+  queued,
   blockedReason,
   uploadOnly,
   onStarted,
 }: {
   stage: KnownStage;
+  queued: boolean;
   blockedReason: string | null;
   uploadOnly: boolean;
   onStarted: () => void;
@@ -165,7 +170,7 @@ function StageRow({
             testID={`stage-${stage.key}-status`}
             style={{ color: running ? theme.brand : stage.remaining === 0 ? theme.muted : theme.text, fontSize: 12, marginTop: 2, fontWeight: running || stage.remaining === 0 ? "400" : "600" }}
           >
-            {stageStatus(stage, t)}
+            {stageStatus(stage, queued, t)}
           </Text>
           {stage.unmatched > 0 && !running ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
