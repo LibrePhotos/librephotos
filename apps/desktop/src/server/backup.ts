@@ -1,7 +1,9 @@
 import {
+  adoptServerInstance,
   checkClaim,
   claimExistenceChecks,
   claimNextUpload,
+  enqueueBackups,
   forgetUploadProgress,
   markAbsent,
   markDone,
@@ -41,6 +43,7 @@ const UPLOAD_CONCURRENCY = 2;
 const IDLE_MS = 5_000;
 const OFFLINE_MS = 15_000;
 const RATE_WINDOW_MS = 8_000;
+const SERVER_INSTANCE_CHECK_MS = 10 * 60_000;
 
 export function localIso(ms: number): string {
   const d = new Date(ms);
@@ -167,6 +170,34 @@ function userId(): number {
 
 const md5Of = (hash: string) => hash.slice(0, 32);
 
+export async function checkServerInstance(force = false): Promise<boolean> {
+  if (!isSignedIn()) return false;
+  if (!force && lastInstanceCheck > 0 && Date.now() - lastInstanceCheck < SERVER_INSTANCE_CHECK_MS) {
+    return false;
+  }
+  if (instanceCheckInFlight) return await instanceCheckInFlight;
+  const account = { url: serverUrl(), user: userId() };
+  lastInstanceCheck = Date.now();
+  const run = (async () => {
+    try {
+      const counts = await serverCall(() => endpoints.syncCounts(forUser(client, account.user)));
+      if (!sameAccount(account) || !counts.database_id) return false;
+      const changed = await adoptServerInstance(db, counts.database_id);
+      if (changed) {
+        await enqueueBackups(db);
+        wakeBackup();
+      }
+      return changed;
+    } catch {
+      return false;
+    }
+  })().finally(() => {
+    if (instanceCheckInFlight === run) instanceCheckInFlight = null;
+  });
+  instanceCheckInFlight = run;
+  return await run;
+}
+
 export async function runCheck(item: ClaimedCheck): Promise<void> {
   const claim = checkClaim(item);
   try {
@@ -190,6 +221,7 @@ async function checkLoop(): Promise<void> {
       await idle(IDLE_MS);
       continue;
     }
+    await checkServerInstance().catch(() => false);
     const items = await claimExistenceChecks(db, CHECK_BATCH).catch(() => []);
     if (items.length === 0) {
       await idle(IDLE_MS);
@@ -373,6 +405,8 @@ async function uploadLoop(): Promise<void> {
 }
 
 let started = false;
+let lastInstanceCheck = 0;
+let instanceCheckInFlight: Promise<boolean> | null = null;
 
 export function startBackup(): void {
   if (started || !inTauri) return;
@@ -382,6 +416,7 @@ export function startBackup(): void {
     await readPaused();
     await resetInFlightUploads(db).catch(() => undefined);
     onSessionChange(() => {
+      lastInstanceCheck = 0;
       stopJobsOfOtherAccounts();
       wakeBackup();
     });

@@ -511,6 +511,10 @@ nothing is lost on a restart or a reloaded UI. Rust only hashes (`fs_md5`) and r
   30 s x 2^attempts, at most 5 attempts; "Retry" is `retryFailed`); network errors, 5xx, 429 and
   401 do not count (the row goes back to pending).
 - `resetInFlightUploads` (at engine start): checks in flight are asked again, uploads resume.
+- Server reinstall: the checker reads `database_id` from `syncCounts` (`checkServerInstance`) at
+  start, after a session change and at most every 10 minutes; when it changed,
+  `adoptServerInstance` forgets the finished uploads and `enqueueBackups` queues the files again.
+  A failed request, a missing `database_id` or an answer for another account changes nothing.
 - Accounts: a check or an upload sends its requests for the user it was claimed under
   (`forUser`), and writes its answer with the claim (`checkClaim`, `uploadClaim`): only the row
   it claimed, in the state it claimed it in, with the same `enqueued_at`. If that user is no
