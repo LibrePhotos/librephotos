@@ -226,55 +226,66 @@ describe("AlbumCollectionsModal", () => {
     expect(checkbox("City").checked).toBe(false);
   });
 
-  it("gives up on a save that never answers, says so, refetches and saves the next tick", async () => {
+  it("says so when a save never answers and shows what the server kept", async () => {
     vi.useFakeTimers();
     try {
-      stubs.refresh.mockResolvedValue([travel.id]);
+      stubs.refresh.mockResolvedValue([travel.id, family.id]);
       await renderChecklist();
       await click(checkbox("Family"));
       expect(stubs.puts).toHaveLength(1);
 
       await act(async () => vi.advanceTimersByTime(30_000));
+
       expect(stubs.saveNotice).toHaveBeenCalledTimes(1);
       expect(stubs.refresh).toHaveBeenCalledTimes(1);
-      await act(async () => Promise.resolve());
-
-      expect(checkbox("Family").checked).toBe(false);
+      expect(checkbox("Family").checked).toBe(true);
 
       await click(checkbox("Family"));
+      expect(stubs.puts.map(put => put.ids)).toEqual([[3, 5], [3]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a tick made while the server is read again after a timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      let answerRefresh: (ids: readonly number[]) => void = () => undefined;
+      stubs.refresh.mockImplementation(() => new Promise<readonly number[]>(resolve => (answerRefresh = resolve)));
+      stubs.collections = [family, travel, city];
+      await renderChecklist();
+      await click(checkbox("Family"));
+      await act(async () => vi.advanceTimersByTime(30_000));
+      expect(checkbox("Family").checked).toBe(false);
+
+      await click(checkbox("City"));
+      expect(stubs.puts).toHaveLength(1);
+      await act(async () => answerRefresh([travel.id]));
+
+      expect(checkbox("City").checked).toBe(true);
       expect(stubs.puts.map(put => put.ids)).toEqual([
         [3, 5],
-        [3, 5],
+        [3, 8],
       ]);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("keeps a newer tick when the timeout refetch answers while it is being saved", async () => {
+  it("reads the server again when a save that timed out answers late", async () => {
     vi.useFakeTimers();
     try {
-      let answerRefresh: (ids: readonly number[]) => void = () => undefined;
-      stubs.refresh.mockImplementation(
-        () =>
-          new Promise<readonly number[]>(resolve => {
-            answerRefresh = resolve;
-          })
-      );
-      stubs.collections = [family, travel, city];
+      stubs.refresh.mockResolvedValueOnce([travel.id]).mockResolvedValueOnce([travel.id, family.id]);
       await renderChecklist();
       await click(checkbox("Family"));
       await act(async () => vi.advanceTimersByTime(30_000));
+      expect(checkbox("Family").checked).toBe(false);
 
-      await click(checkbox("City"));
-      expect(stubs.puts.map(put => put.ids)).toEqual([
-        [3, 5],
-        [3, 5, 8],
-      ]);
+      await act(async () => defined(stubs.puts[0]).resolve());
 
-      await act(async () => answerRefresh([travel.id]));
+      expect(stubs.refresh).toHaveBeenCalledTimes(2);
       expect(checkbox("Family").checked).toBe(true);
-      expect(checkbox("City").checked).toBe(true);
+      expect(stubs.puts).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }

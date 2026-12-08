@@ -18,10 +18,7 @@ const stubs = vi.hoisted(() => ({
   notice: vi.fn<() => void>(),
 }));
 
-vi.mock("../../api_client/settings/hooks", () => ({
-  useGetSettingsQuery: () => stubs.query,
-  useRefreshSiteSettings: () => stubs.query.refetch,
-}));
+vi.mock("../../api_client/settings/hooks", () => ({ useGetSettingsQuery: () => stubs.query }));
 vi.mock("../../service/notifications", async importOriginal => {
   const actual = await importOriginal<typeof import("../../service/notifications")>();
   return { ...actual, notification: { ...actual.notification, saveUnconfirmed: stubs.notice } };

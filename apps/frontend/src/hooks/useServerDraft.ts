@@ -18,6 +18,8 @@ export type DraftState<T> =
 /** What a settled save leaves: the server's value, or the draft to fix and save again. */
 type Outcome = "saved" | "reverted" | "kept";
 
+type SaveOutcome = "saved" | "refused" | "timedOut";
+
 export type DraftAction<T> =
   | { type: "edit"; draft: T; server: T }
   | { type: "update"; update: (current: T) => T; server: T }
@@ -91,12 +93,17 @@ export function useServerDraft<T>(
     dispatch({ type: "save", draft: next, seq, server });
     inFlight.current += 1;
     const run = queue.current.then(async () => {
-      const stored = await settleWithin(save(next, known.current), SAVE_TIMEOUT_MS, false, () => {
+      const answer = save(next, known.current).then(
+        (saved): SaveOutcome => (saved ? "saved" : "refused"),
+        (): SaveOutcome => "refused"
+      );
+      const outcome = await settleWithin(answer, SAVE_TIMEOUT_MS, "timedOut");
+      if (outcome === "timedOut") {
         notification.saveUnconfirmed();
         void refreshAfterTimeout?.();
-      });
-      if (stored) known.current = next;
-      return stored;
+      }
+      if (outcome === "saved") known.current = next;
+      return outcome === "saved";
     });
     queue.current = run;
     const saved = await run;

@@ -8380,12 +8380,35 @@
     },
     {
       "spec": "web-ui/ChecklistSave.tla",
-      "config": "web-ui/ChecklistSaveNoTimeoutRefetch.cfg",
+      "config": "web-ui/ChecklistSaveTimeout.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/ChecklistSave.tla",
+      "config": "web-ui/ChecklistSaveNoTimeoutRead.cfg",
       "expect": {
         "status": "invariant",
-        "name": "TimeoutNoticed"
+        "name": "ShownIsStored"
       },
-      "mutation": "A timed-out PUT counted as refused without the warning or targeted read (the code before this fix): the checklist rolls back silently"
+      "mutation": "A timed-out PUT counts as refused and nothing is read again (the code before #3385): the server took the PUT, its answer never came, and the dialog shows the older list"
+    },
+    {
+      "spec": "web-ui/ChecklistSave.tla",
+      "config": "web-ui/ChecklistSaveNoLateRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownIsStored"
+      },
+      "mutation": "The server is read only at the timeout: the timed-out PUT lands after that read and its late answer is ignored, so the dialog shows the older list"
+    },
+    {
+      "spec": "web-ui/ChecklistSave.tla",
+      "config": "web-ui/ChecklistSaveNoReadGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TicksKept"
+      },
+      "mutation": "The read after a timeout always replaces the list on screen: a box ticked while the read ran is unticked again"
     },
     {
       "spec": "web-ui/ChecklistSave.tla",
@@ -8443,9 +8466,9 @@
       "config": "web-ui/DraftSeqNoTimeoutRefetch.cfg",
       "expect": {
         "status": "invariant",
-        "name": "TimeoutNoticed"
+        "name": "CacheMatchesServer"
       },
-      "mutation": "A timed-out save counted as refused without the warning or targeted profile read (the code before this fix)"
+      "mutation": "A timed-out save counts as refused and nothing is read again (the code before #3385): the server took it, its answer never came, and the old value shows"
     },
     {
       "spec": "web-ui/DraftSeq.tla",

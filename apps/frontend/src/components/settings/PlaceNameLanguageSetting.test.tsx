@@ -16,10 +16,7 @@ const mocks = vi.hoisted(() => ({
   settingsQuery: { dataUpdatedAt: 1, data: { geocode_language: "" } },
 }));
 
-vi.mock("../../api_client/settings/hooks", () => ({
-  useGetSettingsQuery: () => mocks.settingsQuery,
-  useRefreshSiteSettings: () => () => Promise.resolve(),
-}));
+vi.mock("../../api_client/settings/hooks", () => ({ useGetSettingsQuery: () => mocks.settingsQuery }));
 vi.mock("../../api_client/jobs/hooks", () => ({
   useLookUpPlacesMutation: () => ({ mutate: mocks.lookUpPlaces, isPending: false }),
 }));

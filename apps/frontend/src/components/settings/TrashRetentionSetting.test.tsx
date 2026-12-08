@@ -23,7 +23,6 @@ const stubs = vi.hoisted(() => ({
 
 vi.mock("../../api_client/settings/hooks", () => ({
   useGetSettingsQuery: () => stubs.query,
-  useRefreshSiteSettings: () => () => Promise.resolve(),
   useTrashRetentionPreviewQuery: (days: number | null) => {
     stubs.previewDays.push(days);
     return stubs.preview;

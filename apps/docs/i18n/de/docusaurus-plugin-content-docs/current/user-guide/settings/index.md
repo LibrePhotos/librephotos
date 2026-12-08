@@ -23,7 +23,7 @@ Hier kannst du deinen Namen, dein Foto, deine E-Mail-Adresse, dein Passwort und 
 
 Diese Einstellungen gehören dir. Sie ändern, was du siehst und wie LibrePhotos deine Fotos liest und speichert. Bei allen anderen ändert sich nichts.
 
-<Since version="1.8.0" /> Bekommt das Speichern dieser Einstellungen innerhalb von 30 Sekunden keine Antwort, sagt LibrePhotos das und liest deine Einstellungen erneut. Deine Änderungen bleiben, während du sie machst.
+<Since version="1.8.0" /> Bekommt das Speichern dieser Einstellungen innerhalb von 30 Sekunden keine Antwort, sagt LibrePhotos das und liest deine Einstellungen erneut. Deine Änderungen bleiben, sodass du sie noch einmal speichern kannst.
 
 <Since version="1.8.0" /> Die Seite hat fünf Teile: **Sprache und Aussehen**, **Konto und Fotoordner**, **Fotos**, **Personen, Dinge und Suche** und **Teilen**. Jeder Teil beginnt mit dem, was die Leute am häufigsten ändern. Der Rest liegt im selben Teil hinter **Erweitert** und ist geschlossen, wenn du die Seite öffnest. Die meisten brauchen ihn nie. Nichts wurde entfernt, und was du gewählt hattest, bleibt, wie es ist.
 

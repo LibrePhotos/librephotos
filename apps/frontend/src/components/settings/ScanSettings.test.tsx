@@ -31,10 +31,7 @@ const stubs = vi.hoisted(() => ({
 }));
 const save = stubs.save;
 
-vi.mock("../../api_client/settings/hooks", () => ({
-  useGetSettingsQuery: () => stubs.query,
-  useRefreshSiteSettings: () => () => Promise.resolve(),
-}));
+vi.mock("../../api_client/settings/hooks", () => ({ useGetSettingsQuery: () => stubs.query }));
 vi.mock("./useSaveSiteSettings", () => ({ useSaveSiteSettingsAsync: () => stubs.save }));
 let root: ReturnType<typeof createRoot>;
 let container: HTMLDivElement;

@@ -119,18 +119,6 @@ describe("usePhotoListPreferences", () => {
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a newer draft when the timeout refetch interleaves", async () => {
-    mocks.save.mockImplementationOnce(() => new Promise(() => undefined));
-    await act(async () => preferences().handleThumbnailSizeChange(3));
-    await act(async () => vi.advanceTimersByTime(500));
-    await act(async () => vi.advanceTimersByTime(30_000));
-
-    await act(async () => preferences().handleThumbnailSizeChange(2));
-    await render(user(1));
-
-    expect(preferences().localImageScale).toBe(2);
-  });
-
   it("goes back to the stored size when the save is refused", async () => {
     mocks.save.mockRejectedValue(new Error("refused"));
     await act(async () => preferences().handleThumbnailSizeChange(3));

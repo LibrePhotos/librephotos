@@ -36,10 +36,11 @@ An album's collections and a person's groups are checklists saved on every tick
 the list changed meanwhile, the newest list is sent next. A refused PUT shows the last stored list again. **Add**
 files the new collection or group into the list as it is when the create answers, not as it was when Add was
 clicked. Two PUTs can therefore never reach the server out of order. A PUT that has not answered after 30 seconds
-(`settleWithin` in `src/util/settleWithin.ts`) lets the next one go, shows the save warning once and reads the album or
-person again. When that read answers, the list is what the server keeps unless the user ticked it again meanwhile; a newer
-tick stays and is saved in turn. The request is not aborted, so one that still lands later can overwrite a newer list until
-a later answer or refresh reads the server again.
+(`settleWithin` in `src/util/settleWithin.ts`) shows the last stored list and the save warning, and reads the album or
+person again. The read waits its turn like a PUT, so it never runs while one of the dialog's PUTs is out. When it answers,
+the list on screen is what the server keeps, unless the user ticked meanwhile: then that newer list is sent. The timed-out
+request is not aborted; if it answers after all, the album or person is read once more, so a PUT that landed late does
+not stay hidden behind a newer list.
 
 ## A trash while a list loads
 
@@ -106,9 +107,9 @@ preferences, first-time setup):
 
 - **One save at a time.** `commit()` queues its `save()` behind the saves before it, so the server stores the values
   in the order they were committed. Only the newest save settles the draft. A save that has not answered after
-  30 seconds lets the next one go, shows the save warning once and starts `refreshAfterTimeout` (the profile read for
-  user settings and photo list preferences). Its request is not aborted, so in the rare case it still lands later it can
-  overwrite a newer value until the next fetch shows it.
+  30 seconds counts as refused, lets the next one go, shows the save warning and calls `refreshAfterTimeout` (the
+  profile read for user settings and photo list preferences, the site settings read for site settings). Its request is
+  not aborted; if it still lands later, the mutation's own answer handling reads the value again.
 - **Rebase.** The draft keeps the server value it started from (`base`). With the `rebase` option the value shown is
   the server's current value with the edited fields on top; `rebaseFields(server, base, draft)` does that for an
   object field by field. The Settings page (`useUserSettingsDraft`) uses it and sends only the fields that differ

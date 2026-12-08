@@ -23,7 +23,7 @@ Here you can change your name, photo, e-mail address, password and language. You
 
 These settings belong to you. They change what you see, and how LibrePhotos reads and saves your photos. Nobody else's LibrePhotos changes.
 
-<Since version="1.8.0" /> If saving these settings does not answer within 30 seconds, LibrePhotos says so and reads your settings again. Your edits stay in place while you make them.
+<Since version="1.8.0" /> If saving these settings does not answer within 30 seconds, LibrePhotos says so and reads your settings again. Your edits stay, so you can save them again.
 
 <Since version="1.8.0" /> The page has five parts: **Language and look**, **Account and photo folder**, **Photos**, **People, things and search** and **Sharing**. Each part starts with what people change most often. The rest is behind **Advanced** in the same part, closed when you open the page. Most people never need it. Nothing was removed, and what you had chosen stays as it is.
 
