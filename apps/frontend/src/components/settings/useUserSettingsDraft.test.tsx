@@ -6,9 +6,11 @@ import { defined } from "../../util/defined.test-utils";
 import { useUserSettingsDraft } from "./useUserSettingsDraft";
 
 const patches = vi.hoisted(() => [] as unknown[]);
+const timeout = vi.hoisted(() => ({ refresh: vi.fn<() => Promise<unknown>>(), notice: vi.fn<() => void>() }));
 const held = vi.hoisted(() => ({ answers: [] as (() => void)[], hold: false }));
 
 vi.mock("../../api_client/user/hooks", () => ({
+  useRefreshUserSelfDetails: () => timeout.refresh,
   useUpdateUserMutation: () => ({
     mutateAsync: (patch: unknown) => {
       patches.push(patch);
@@ -17,6 +19,11 @@ vi.mock("../../api_client/user/hooks", () => ({
     },
   }),
 }));
+
+vi.mock("../../service/notifications", async importOriginal => {
+  const actual = await importOriginal<typeof import("../../service/notifications")>();
+  return { ...actual, notification: { ...actual.notification, saveUnconfirmed: timeout.notice } };
+});
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -27,6 +34,9 @@ afterEach(() => {
   patches.length = 0;
   held.answers.length = 0;
   held.hold = false;
+  timeout.refresh.mockReset().mockResolvedValue({});
+  timeout.notice.mockReset();
+  vi.useRealTimers();
 });
 
 const stored = User.parse({
@@ -109,4 +119,19 @@ it("sends a field set back while the save of its change was out, so the server k
     { id: 1, first_name: "Grace" },
     { id: 1, first_name: "Ada" },
   ]);
+});
+
+it("says when a save never answers, refetches the profile and keeps the edits", async () => {
+  vi.useFakeTimers();
+  held.hold = true;
+  const draft = await mount();
+  await act(async () => draft.current().edit(user => ({ ...user, first_name: "Grace" })));
+  await act(async () => void draft.current().save());
+
+  await act(async () => vi.advanceTimersByTime(30_000));
+
+  expect(timeout.notice).toHaveBeenCalledTimes(1);
+  expect(timeout.refresh).toHaveBeenCalledTimes(1);
+  expect(draft.current().user).toMatchObject({ first_name: "Grace" });
+  expect(draft.current().pending).toBe(true);
 });

@@ -2899,6 +2899,7 @@
     "restorefacelabels_other": "{{count}} faces are back as they were",
     "restorefacelabelstitle": "Undone",
     "undounconfirmed": "The server has not confirmed the undo yet. Reload the page in a while to see whether everything is back.",
+    "saveunconfirmed": "A save did not answer. Checking what the server kept.",
     "keepnewerratings_one": "{{count}} photo was rated again since and keeps its rating",
     "keepnewerratings_other": "{{count}} photos were rated again since and keep their ratings",
     "keepnewerfacelabels_one": "{{count}} face was named again since and stays as it is",

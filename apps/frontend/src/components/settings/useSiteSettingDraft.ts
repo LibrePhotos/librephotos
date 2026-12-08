@@ -1,4 +1,5 @@
 import type { SiteSettingsUpdate } from "@librephotos/api-client";
+import { useGetSettingsQuery } from "../../api_client/settings/hooks";
 import { useServerDraft } from "../../hooks/useServerDraft";
 import { useSaveSiteSettingsAsync } from "./useSaveSiteSettings";
 
@@ -13,5 +14,6 @@ export function useSiteSettingDraft<T>(
   isEqual?: (a: T, b: T) => boolean
 ) {
   const save = useSaveSiteSettingsAsync();
-  return useServerDraft(stored, { save: value => save(toUpdate(value)), isEqual });
+  const { refetch } = useGetSettingsQuery();
+  return useServerDraft(stored, { save: value => save(toUpdate(value)), isEqual, refreshAfterTimeout: refetch });
 }

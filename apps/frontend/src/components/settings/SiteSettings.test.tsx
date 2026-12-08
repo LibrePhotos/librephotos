@@ -31,7 +31,10 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("react-i18next", () => ({
+  initReactI18next: { type: "3rdParty", init: () => undefined },
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
 vi.mock("../../api_client/settings/hooks", () => ({ useGetSettingsQuery: () => mocks.settingsQuery }));
 vi.mock("./useSaveSiteSettings", () => ({
   useSaveSiteSettingsAsync: () => mocks.save,

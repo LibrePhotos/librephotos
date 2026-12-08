@@ -76,23 +76,36 @@ Every configuration sets the constants to TRUE but the one its mutation names.
 ## ChecklistSave
 
 Promises: once nothing is in flight, the dialog shows what the server stores (`ShownIsStored`), and without a refusal
-every tick the user made is stored (`TicksKept`). The checklists are an album's collections
-(`AlbumCollectionsModal.tsx`) and a person's groups (`PersonGroupsModal.tsx`), both on `album/useChecklistSave.ts`.
+every tick the user made is stored (`TicksKept`; after a timeout, the list the dialog showed then plus the ticks since).
+The checklists are an album's collections (`AlbumCollectionsModal.tsx`) and a person's groups (`PersonGroupsModal.tsx`),
+both on `album/useChecklistSave.ts`.
 
 | Action | Code |
 |---|---|
 | `Tick(c)` | `toggle(id)`: the list on screen changes; with `Fixed` it is sent by `Flush`, otherwise a PUT per tick |
-| `Flush` | `flush()`: one PUT at a time, of the newest list, while it differs from the stored one |
+| `Flush` | `next()` then `send()`: one PUT or read at a time; a PUT of the newest list while it differs from the stored one |
 | `CreateStart`, `CreateDone` | `createAndFile`: `await createCollection.mutateAsync`, then `add(created.id)` to the list as it is then (`Fixed`), or to the list of the render it started in |
 | `Apply(r)`, `Refuse(r)` | the server stores or refuses a PUT; with `Reorder` two PUTs are applied in any order |
 | `Answer(r)` | the answer reaches the dialog: a refusal shows the stored list (`Fixed`) or the list before that tick, with `LatestOnly` only for the newest `mutate()` |
+| `Timeout(r)` | `settleWithin` gives up after 30 seconds (`CanTimeout`): the stored list shows, the warning toast, and with `TimeoutRead` a read of the album or person is due |
+| `LateAnswer(r)`, `Lose(r)` | the timed-out PUT answers after all, which with `LateRead` makes another read due; or its answer never comes (only if the server handled it before the timeout) |
+| `ReadStart`, `ReadServe`, `ReadAnswer` | `read()`: the read goes out in the PUTs' queue, the server answers with its list, which becomes the stored list and, unless a tick came meanwhile (`ReadGuard`) or one not yet sent was on screen when it went out (`UnsentGuard`), the list on screen |
 
-| Config | Reorder | LatestOnly | CreateRace | CanFail | Fixed | Kind | Expected |
-|---|---|---|---|---|---|---|---|
-| ChecklistSave | TRUE | FALSE | TRUE | TRUE | TRUE | current code | ok |
-| ChecklistSaveBothFail | FALSE | TRUE | FALSE | TRUE | FALSE | mutation (the code before 1.8.0) | ShownIsStored |
-| ChecklistSaveReorder | TRUE | TRUE | FALSE | FALSE | FALSE | mutation (the code before 1.8.0) | TicksKept |
-| ChecklistSaveCreate | FALSE | TRUE | TRUE | FALSE | FALSE | mutation (the code before 1.8.0) | TicksKept |
+| Config | Coll | Reorder | LatestOnly | CreateRace | CanFail | Fixed | CanTimeout | TimeoutRead | LateRead | ReadGuard | UnsentGuard | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ChecklistSave | c1, c2 | TRUE | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| ChecklistSaveTimeout | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| ChecklistSaveNoTimeoutRead | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | mutation (the code before #3385) | ShownIsStored |
+| ChecklistSaveNoLateRead | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation: read only at the timeout | ShownIsStored |
+| ChecklistSaveNoReadGuard | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation: the read always replaces the list | TicksKept |
+| ChecklistSaveNoUnsentGuard | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation: a late answer's read drops a tick not yet sent | TicksKept |
+| ChecklistSaveBothFail | c1, c2 | FALSE | TRUE | FALSE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | ShownIsStored |
+| ChecklistSaveReorder | c1, c2 | TRUE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | TicksKept |
+| ChecklistSaveCreate | c1, c2 | FALSE | TRUE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | TicksKept |
+
+The timeout configurations use one collection: with two the state space grows past what CI checks in minutes. A read
+that fails or itself times out is outside the model: the dialog then keeps the stored list until it is opened again. A
+timed-out PUT whose answer never comes and that the server takes only after the read is the same case.
 
 ## TrashListPatch
 
@@ -244,17 +257,21 @@ one (`CacheMatchesServer`), and the newest committed value is the one the server
 | `Commit` | `commit()`: skipped when nothing runs and the draft equals the server's value; else a new `seq`, status `saving`, and `save(next, known)` queued behind the saves before it (`OneInFlight`) |
 | `Apply(r)`, `Refuse(r)` | the server stores or refuses request `r`; with `Reorder` in any order the transport delivers them, with `OneInFlight` only once every earlier request has answered (or timed out after 30 s, `settleWithin`). With `DiffPatch` the request carries only what differs from its base, nothing when the draft equals it: the cache at commit time, or with `DiffAtSend` `known`, the value last answered by a save or a fetch when the request is sent |
 | `Answer(r)` | `save()` resolves; `settled(seq)` is ignored unless `seq` is the state's (`SeqGuard`) |
-| `Refetch` | the invalidation each answer starts reads the server again |
+| `Timeout(r)` | `settleWithin` gives up 30 seconds after the save was sent: the save settles as refused, the next one may go, the warning toasts, and with `TimeoutRefetch` `refreshAfterTimeout` reads the server again |
+| `Lose(r)` | the answer of a timed-out request the server handled before the timeout never comes; a request it takes later answers late through `Answer(r)`, which runs the mutation's cache update and invalidation but settles nothing |
+| `Refetch` | the invalidation each answer or timeout starts reads the server again |
 
-| Config | Reorder | SeqGuard | OneInFlight | DiffPatch | DiffAtSend | Kind | Expected |
-|---|---|---|---|---|---|---|---|
-| DraftSeq | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
-| DraftSeqLastWins | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
-| DraftSeqLastWinsConcurrent | TRUE | TRUE | FALSE | FALSE | FALSE | mutation (the code before 1.8.0) | LastDraftWins |
-| DraftSeqNoSeqGuard | TRUE | FALSE | TRUE | FALSE | FALSE | mutation | NewestSettles |
-| DraftSeqDiffPatch | TRUE | TRUE | TRUE | TRUE | FALSE | mutation (a diff against the cache at commit time) | LastDraftWins |
+| Config | Reorder | SeqGuard | OneInFlight | DiffPatch | DiffAtSend | TimeoutRefetch | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| DraftSeq | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DraftSeqLastWins | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DraftSeqNoTimeoutRefetch | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation (the code before #3385) | CacheMatchesServer |
+| DraftSeqLastWinsConcurrent | TRUE | TRUE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | LastDraftWins |
+| DraftSeqNoSeqGuard | TRUE | FALSE | TRUE | FALSE | FALSE | TRUE | mutation | NewestSettles |
+| DraftSeqDiffPatch | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation (a diff against the cache at commit time) | LastDraftWins |
 
-A save that has not answered after 30 seconds counts as refused and lets the next one go (`settleWithin`); the request itself is not aborted, so one that still lands later can be applied after a newer one. The model does not take that late landing.
+A save that has not answered after 30 seconds is not aborted: the model lets the server take it later, after a newer
+one, and `CacheMatchesServer` holds because its late answer reads the value again.
 
 ## DraftRebase
 

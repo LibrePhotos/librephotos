@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import {
   useCreateAlbumCollectionMutation,
   useFetchAlbumCollectionsQuery,
+  useRefreshUserAlbumCollections,
   useSetUserAlbumCollectionsMutation,
 } from "../../api_client/albums/hooks";
 import { ICON_SIZE } from "../../uiConstants";
@@ -29,9 +30,12 @@ function Checklist({ albumId, collectionIds, onClose }: Omit<Props, "opened" | "
   const collectionsQuery = useFetchAlbumCollectionsQuery();
   const listFailure = useListFailure(collectionsQuery);
   const setCollections = useSetUserAlbumCollectionsMutation();
+  const refreshCollections = useRefreshUserAlbumCollections(albumId);
   const createCollection = useCreateAlbumCollectionMutation({ reportsErrors: true });
-  const { checked, toggle, add } = useChecklistSave(collectionIds, ids =>
-    setCollections.mutateAsync({ albumId, collectionIds: ids })
+  const { checked, toggle, add } = useChecklistSave(
+    collectionIds,
+    ids => setCollections.mutateAsync({ albumId, collectionIds: ids }),
+    refreshCollections
   );
   const collections = collectionsQuery.data ?? [];
 

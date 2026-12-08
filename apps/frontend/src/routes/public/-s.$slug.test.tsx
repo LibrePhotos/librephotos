@@ -69,6 +69,7 @@ vi.mock("../../api_client/auth/hooks", () => ({ useAccessToken: () => ({ data: u
 vi.mock("../../api_client/user/hooks", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: undefined, isLoading: false }),
   useUpdateUserMutation: () => ({ mutate: () => {} }),
+  useRefreshUserSelfDetails: () => () => Promise.resolve(),
 }));
 vi.mock("../../components/react-pig", () => ({ default: () => <div data-testid="pig" /> }));
 vi.mock("../../components/scrollscrubber/ScrollScrubber", () => ({
