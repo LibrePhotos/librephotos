@@ -9,15 +9,18 @@ from librephotos.urls import _serve_frontend_asset
 
 
 class FrontendJsMimeTypeTestCase(SimpleTestCase):
-    def test_js_and_mjs_assets_served_as_text_javascript_despite_registry_override(self):
+    def test_js_and_mjs_assets_served_as_text_javascript_despite_registry_override(
+        self,
+    ):
         factory = RequestFactory()
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
-            (root / "index.js").write_text("export const ok = true;\n", encoding="utf-8")
+            (root / "index.js").write_text(
+                "export const ok = true;\n", encoding="utf-8"
+            )
             (root / "chunk.mjs").write_text("export default 1;\n", encoding="utf-8")
             (root / "styles.css").write_text("body {}\n", encoding="utf-8")
 
-            # Simulate Windows HKCU\Software\Classes\.js -> text/plain override
             with patch.object(
                 mimetypes,
                 "guess_type",
@@ -34,7 +37,9 @@ class FrontendJsMimeTypeTestCase(SimpleTestCase):
                     factory.get("/assets/chunk.mjs"), "chunk.mjs", document_root=tmpdir
                 )
                 css_resp = _serve_frontend_asset(
-                    factory.get("/assets/styles.css"), "styles.css", document_root=tmpdir
+                    factory.get("/assets/styles.css"),
+                    "styles.css",
+                    document_root=tmpdir,
                 )
                 try:
                     self.assertEqual(js_resp["Content-Type"], "text/javascript")

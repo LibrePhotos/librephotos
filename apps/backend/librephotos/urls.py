@@ -23,7 +23,7 @@ from typing import Any
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseBase
 from django.urls import include, path, re_path
 from django.views.generic import TemplateView
 from rest_framework import routers, serializers
@@ -954,8 +954,14 @@ if settings.DEBUG:
         re_path(r"^api/help$", server_info.ApiHelpView.as_view()),
     ]
 
+
 # Configure media and frontend serving for no-proxy (SERVE_FRONTEND) mode
-def _serve_frontend_asset(request, path, document_root=None, show_indexes=False):
+def _serve_frontend_asset(
+    request: HttpRequest,
+    path: str,
+    document_root: str | None = None,
+    show_indexes: bool = False,
+) -> HttpResponseBase:
     from django.views.static import serve as static_serve
 
     response = static_serve(
