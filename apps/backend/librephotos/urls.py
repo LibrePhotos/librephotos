@@ -955,6 +955,17 @@ if settings.DEBUG:
     ]
 
 # Configure media and frontend serving for no-proxy (SERVE_FRONTEND) mode
+def _serve_frontend_asset(request, path, document_root=None, show_indexes=False):
+    from django.views.static import serve as static_serve
+
+    response = static_serve(
+        request, path, document_root=document_root, show_indexes=show_indexes
+    )
+    if path.lower().endswith((".js", ".mjs")) and response.status_code == 200:
+        response["Content-Type"] = "text/javascript"
+    return response
+
+
 if getattr(settings, "SERVE_FRONTEND", False):
     # Serve frontend assets and manifest directly
     from django.views.static import serve as static_serve
@@ -965,7 +976,7 @@ if getattr(settings, "SERVE_FRONTEND", False):
     urlpatterns += [
         re_path(
             r"^assets/(?P<path>.*)$",
-            static_serve,
+            _serve_frontend_asset,
             {"document_root": os.path.join(frontend_build_path, "assets")},
         ),
         re_path(
@@ -975,7 +986,7 @@ if getattr(settings, "SERVE_FRONTEND", False):
         ),
         path(
             "closed-page.js",
-            static_serve,
+            _serve_frontend_asset,
             {"path": "closed-page.js", "document_root": frontend_build_path},
         ),
         re_path(
