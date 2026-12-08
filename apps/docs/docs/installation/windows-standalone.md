@@ -193,7 +193,8 @@ an external drive](../user-guide/library.md#external-drive).
 ## What if it does not start? {#if-it-does-not-start}
 
 <Since version="1.8.0" /> The page in your browser says what happened. Your photos are safe in all of
-these cases.
+these cases. LibrePhotos marks its own JavaScript files correctly even when Windows records another type for
+them, so such a Windows entry no longer leaves a blank page. You do not need to change the registry.
 
 | The page says | What to do |
 |---|---|
