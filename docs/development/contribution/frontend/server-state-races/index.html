@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.5c329095.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.310f0b93.js" defer="defer"></script>
 <script src="/assets/js/main.7a2dff43.js" defer="defer"></script>
 </head>
 <body>
@@ -44,7 +44,11 @@ answered;</li>
 the list changed meanwhile, the newest list is sent next. A refused PUT shows the last stored list again. <strong>Add</strong>
 files the new collection or group into the list as it is when the create answers, not as it was when Add was
 clicked. Two PUTs can therefore never reach the server out of order. A PUT that has not answered after 30 seconds
-(<code>settleWithin</code> in <code>src/util/settleWithin.ts</code>) counts as refused, so a lost request cannot block the list for good.</p>
+(<code>settleWithin</code> in <code>src/util/settleWithin.ts</code>) shows the last stored list and the save warning, and reads the album or
+person again. The read waits its turn like a PUT, so it never runs while one of the dialog&#x27;s PUTs is out. When it answers,
+the list on screen is what the server keeps, unless the user ticked meanwhile: then that newer list is sent. The timed-out
+request is not aborted; if it answers after all, the album or person is read once more, so a PUT that landed late does
+not stay hidden behind a newer list.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-trash-while-a-list-loads">A trash while a list loads<a href="#a-trash-while-a-list-loads" class="hash-link" aria-label="Direct link to A trash while a list loads" title="Direct link to A trash while a list loads" translate="no">​</a></h2>
 <p><code>applyTrashToggleToGrids</code> (<code>src/api_client/photos/removeFromDateAlbums.ts</code>) takes a trashed photo out of the cached
 day lists in place. A day list that is being fetched at that moment is fetched again with <code>cancelRefetch</code>: React
@@ -97,8 +101,9 @@ preferences, first-time setup):</p>
 <ul>
 <li class=""><strong>One save at a time.</strong> <code>commit()</code> queues its <code>save()</code> behind the saves before it, so the server stores the values
 in the order they were committed. Only the newest save settles the draft. A save that has not answered after
-30 seconds counts as refused and lets the next one go; its request is not aborted, so in the rare case it still
-lands later it can overwrite a newer value until the next fetch shows it.</li>
+30 seconds counts as refused, lets the next one go, shows the save warning and calls <code>refreshAfterTimeout</code> (the
+profile read for user settings and photo list preferences, the site settings read for site settings). Its request is
+not aborted; if it still lands later, the mutation&#x27;s own answer handling reads the value again.</li>
 <li class=""><strong>Rebase.</strong> The draft keeps the server value it started from (<code>base</code>). With the <code>rebase</code> option the value shown is
 the server&#x27;s current value with the edited fields on top; <code>rebaseFields(server, base, draft)</code> does that for an
 object field by field. The Settings page (<code>useUserSettingsDraft</code>) uses it and sends only the fields that differ

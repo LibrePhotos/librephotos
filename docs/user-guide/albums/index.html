@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.5c329095.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.310f0b93.js" defer="defer"></script>
 <script src="/assets/js/main.7a2dff43.js" defer="defer"></script>
 </head>
 <body>
@@ -45,7 +45,7 @@
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="groups-of-people">Groups of people<a href="#groups-of-people" class="hash-link" aria-label="Direct link to Groups of people" title="Direct link to Groups of people" translate="no">​</a></h4>
 <p>Groups gather people, for example &quot;Family&quot;, &quot;Work&quot; or &quot;Climbing club&quot;, so you can look at one circle at a time. A person can be in several groups, and only you see your groups.</p>
 <ul>
-<li class="">To put a person in groups, open the <strong>⋮</strong> on their tile on the People page (or on their page) and choose <strong>Groups…</strong>. Tick the groups they belong to; every tick is saved at once. Type a name under the list and click <strong>Add</strong> to make a new group with this person in it.</li>
+<li class="">To put a person in groups, open the <strong>⋮</strong> on their tile on the People page (or on their page) and choose <strong>Groups…</strong>. Tick the groups they belong to; every tick is saved at once. Type a name under the list and click <strong>Add</strong> to make a new group with this person in it. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> If a save does not answer within 30 seconds, LibrePhotos says so and reads the person again; a tick you make meanwhile stays.</li>
 <li class="">To show only one group, use the group button in the People header (it says <strong>All people</strong> until you pick one). On a phone it is in the header&#x27;s <strong>⋮</strong>, under <strong>Groups</strong>. The list shows each group with how many people are in it. The page keeps the choice in its address, so <strong>Back</strong> from a person returns to the same group.</li>
 <li class=""><strong>Manage groups…</strong> at the bottom of that list renames and deletes groups and adds new ones. Deleting a group keeps its people.</li>
 </ul>
@@ -187,7 +187,7 @@
 <ol>
 <li class="">Open the album card&#x27;s <strong>⋮</strong> menu on <strong>My albums</strong>, or the <strong>⋮</strong> (<strong>Album actions</strong>) at the right of the album&#x27;s own header.</li>
 <li class="">Choose <strong>Collections…</strong>.</li>
-<li class="">Tick the collections the album belongs in, and untick the ones it does not. Each tick is saved right away.</li>
+<li class="">Tick the collections the album belongs in, and untick the ones it does not. Each tick is saved right away. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> If a save does not answer within 30 seconds, LibrePhotos says so and reads the album again; a tick you make meanwhile stays.</li>
 <li class="">To make a new collection, type its name in <strong>New collection</strong> and click <strong>Add</strong>: it is created and the album is put in it.</li>
 <li class="">Click <strong>Done</strong>.</li>
 </ol>
