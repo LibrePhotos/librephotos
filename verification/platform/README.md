@@ -665,6 +665,8 @@ Email settings are not modelled: each save is one `UPDATE` of the columns it was
 
 The SQLite backend's query compiler (`apps/backend/librephotos/sqlite_backend/compiler.py`) is not modelled: since 1.8.0 it writes an `IN` list longer than a quarter of SQLite's bound-variable limit as one JSON array read through `json_each`, instead of one variable per value. That changes how the statement is written, not which rows it reads or writes, nor when or in which transaction (`api/tests/infra/test_sqlite_long_in_lists.py` compares a long list with a short one).
 
+How the backend serves its static files is not modelled: since 1.8.0 `production.py` puts WhiteNoise right after `SecurityMiddleware` and serves `STATIC_URL` (`/api/static/`) from `STATIC_ROOT`, which the entrypoint's `collectstatic` fills before uvicorn starts. WhiteNoise only reads those files, and no request writes or orders anything there.
+
 The commands `clear_cache`, `createadmin` and `createuser` are one statement each on data nobody else writes at that moment. The record of a moved standalone install is written once, whole, and read at the next start.
 
 **Show in Finder** / **Show in File Explorer** (`apps/backend/api/photos/show_in_folder.py`, `librephotos/file_manager.py`, `ShowInFolderView`): nothing is saved, the files are only read, and no request depends on another one. The only shared state is the semaphore that counts the threads waiting for a drive, which each thread gives back in `finally`. The tests cover it (`test_show_in_folder`).

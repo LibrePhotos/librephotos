@@ -561,11 +561,13 @@ The counters are kept in the memory of each backend process. With `WEB_CONCURREN
 csrfTrustedOrigins=https://photos.example.com,https://photos.internal.lan
 ```
 
-Each entry must match the address in the browser exactly, scheme and port included. The photo app itself authenticates with JWT and is not affected by this setting. <Since version="1.8.0" /> The backend image serves the Django admin's static files under `/api/static/` through WhiteNoise, so the admin works in the split-container setup without extra proxy rules.
+Each entry must match the address in the browser exactly, scheme and port included. The photo app itself authenticates with JWT and is not affected by this setting.
 
 :::note
 Releases before 1.2.0 treated the whole value as a single origin, so a comma-separated list only worked with the [unified image](unified-deployment.md).
 :::
+
+<Since version="1.8.0" /> The backend image serves the Django admin's styles and scripts itself, under `/api/static/`, so the admin looks right in the Compose and Kubernetes setups without extra proxy rules. Up to 1.7.0 only the [unified image](unified-deployment.md) served them, and the admin of the other setups showed up without its styles.
 
 ### Secure auth cookies {#secure-auth-cookies}
 

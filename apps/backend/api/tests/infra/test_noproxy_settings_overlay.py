@@ -54,7 +54,10 @@ print(json.dumps({
     "prod_databases": repr(prod.DATABASES),
     "noproxy_databases": repr(noproxy.DATABASES),
     "serve_frontend": noproxy.SERVE_FRONTEND,
+    "prod_middleware": list(prod.MIDDLEWARE),
     "middleware": list(noproxy.MIDDLEWARE),
+    "prod_static_url": prod.STATIC_URL,
+    "noproxy_static_url": noproxy.STATIC_URL,
     "installed_apps": list(noproxy.INSTALLED_APPS),
     "engine": noproxy.DATABASES["default"]["ENGINE"],
     "email_backend": noproxy.MAILERS["default"]["BACKEND"],
@@ -122,12 +125,27 @@ class NoProxySettingsTest(SimpleTestCase):
         self.assertTrue(loaded["serve_frontend"])
         self.assertEqual(loaded["allowed_hosts"], ["*"])
 
-    def test_whitenoise_follows_the_security_middleware(self):
-        middleware = load_noproxy_settings()["middleware"]
-        security = middleware.index("django.middleware.security.SecurityMiddleware")
-        self.assertEqual(
-            middleware[security + 1], "whitenoise.middleware.WhiteNoiseMiddleware"
-        )
+    def test_whitenoise_follows_the_security_middleware_exactly_once(self):
+        loaded = load_noproxy_settings()
+        for key in ("prod_middleware", "middleware"):
+            with self.subTest(key):
+                middleware = loaded[key]
+                security = middleware.index(
+                    "django.middleware.security.SecurityMiddleware"
+                )
+                self.assertEqual(
+                    middleware[security + 1],
+                    "whitenoise.middleware.WhiteNoiseMiddleware",
+                )
+                self.assertEqual(
+                    middleware.count("whitenoise.middleware.WhiteNoiseMiddleware"),
+                    1,
+                )
+
+    def test_static_files_sit_under_the_api_prefix_behind_the_proxy(self):
+        loaded = load_noproxy_settings()
+        self.assertEqual(loaded["prod_static_url"], "/api/static/")
+        self.assertEqual(loaded["noproxy_static_url"], "/static/")
 
     def test_sqlite_is_the_default_and_drops_the_postgres_app(self):
         loaded = load_noproxy_settings()
