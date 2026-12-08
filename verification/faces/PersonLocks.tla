@@ -258,7 +258,8 @@ MCommit ==
   /\ UNCHANGED <<alive, refs, rej, seen, wRej>>
 
 \* ---------------- cluster rebuild ----------------
-\* lock_rebuilt_rows: U FOR UPDATE (nobody else locks U here), then the faces.
+\* lock_rebuilt_rows: U FOR UPDATE (unlabel and store_predictions also lock U,
+\* in the same person-before-face order, which is safe), then the faces.
 CLockF1 == LockFace("C", 1, "start", "lockF2")
 CLockF2 == LockFace("C", 2, "lockF2", "deletePeople")
 CStart == IF ClusterLocksFaces THEN CLockF1 ELSE
