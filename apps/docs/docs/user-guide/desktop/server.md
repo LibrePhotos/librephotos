@@ -20,6 +20,8 @@ The page shows how many files are on the server, how many are **Only on this com
 
 <Since version="1.8.0" /> The app sends each file in parts of at most 1 MB, so uploads get through a reverse proxy with the default limit of nginx (`client_max_body_size 1m`), which the proxy of the LibrePhotos Docker setup keeps. Before, it sent 8 MB parts, and such a proxy refused every file over 1 MB. If the proxy refuses even one part as too large (HTTP 413), the app stops trying that file and the **Backup** card says so: raise the proxy's limit (`client_max_body_size` in nginx), for example to `2m`, then retry the failed files. An upload the server dropped after a day, also one whose last part had already arrived, starts again from the beginning instead of failing on every try.
 
+<Since version="1.8.0" /> When the app notices that the server has a new database, for example because you reinstalled it, it checks all pictures it backed up against the server again on its own and uploads the ones the server does not have. It notices within ten minutes while it is open, or the next time it starts.
+
 To upload one picture, also one outside the library, choose **Upload to LibrePhotos** in the viewer's **⋮** menu or in the info panel.
 
 Uploading must be allowed on the server (**Allow uploads** in the admin settings), and your user needs a scan directory.

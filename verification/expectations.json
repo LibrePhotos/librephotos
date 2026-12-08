@@ -4316,6 +4316,15 @@
       "mutation": "adoptServerInstance deletes done rows without calling enqueueBackups, leaving already-hashed photos unqueued until the next folder hash pass"
     },
     {
+      "spec": "desktop-io/BackupReinstall.tla",
+      "config": "desktop-io/BackupReinstallAdoptNoId.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ForgetsOnlyOnNewDatabase"
+      },
+      "mutation": "checkServerInstance adopts a failed or id-less counts answer as a database_id, so an unreachable server makes the app check every photo again"
+    },
+    {
       "spec": "desktop-io/DesktopSession.tla",
       "config": "desktop-io/DesktopSession.cfg",
       "expect": "ok"

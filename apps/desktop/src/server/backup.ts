@@ -43,7 +43,7 @@ const UPLOAD_CONCURRENCY = 2;
 const IDLE_MS = 5_000;
 const OFFLINE_MS = 15_000;
 const RATE_WINDOW_MS = 8_000;
-const SERVER_INSTANCE_CHECK_MS = 60_000;
+const SERVER_INSTANCE_CHECK_MS = 10 * 60_000;
 
 export function localIso(ms: number): string {
   const d = new Date(ms);
@@ -177,12 +177,11 @@ export async function checkServerInstance(force = false): Promise<boolean> {
   }
   if (instanceCheckInFlight) return await instanceCheckInFlight;
   const account = { url: serverUrl(), user: userId() };
+  lastInstanceCheck = Date.now();
   const run = (async () => {
     try {
       const counts = await serverCall(() => endpoints.syncCounts(forUser(client, account.user)));
-      if (!sameAccount(account)) return false;
-      lastInstanceCheck = Date.now();
-      if (!counts.database_id) return false;
+      if (!sameAccount(account) || !counts.database_id) return false;
       const changed = await adoptServerInstance(db, counts.database_id);
       if (changed) {
         await enqueueBackups(db);
@@ -416,7 +415,6 @@ export function startBackup(): void {
     await loadSession().catch(() => undefined);
     await readPaused();
     await resetInFlightUploads(db).catch(() => undefined);
-    await checkServerInstance(true).catch(() => false);
     onSessionChange(() => {
       lastInstanceCheck = 0;
       stopJobsOfOtherAccounts();
