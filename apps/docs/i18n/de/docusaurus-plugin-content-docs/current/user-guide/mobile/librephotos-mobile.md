@@ -158,7 +158,10 @@ nicht bearbeiten.
 <Since version="1.8.0" /> Ein Foto von dir mit Text darin bekommt oben eine
 Text-Schaltfläche. Sie markiert jeden Text auf dem Foto, auch beim Zoomen; ein
 Tippen darauf kopiert ihn. **Show all** (Alles anzeigen) listet den ganzen Text
-des Fotos auf, um einen Teil davon auszuwählen oder alles zu kopieren.
+des Fotos auf, um einen Teil davon auszuwählen oder alles zu kopieren. Das ist
+der Text, den die [Texterkennung](../text-recognition.md#selecting-text-in-the-photo-viewer)
+auf dem Server gefunden hat, derselbe, den **Text im Foto auswählen** in der
+Web-App zeigt.
 
 <Since version="1.8.0" /> Ein Bewegungsfoto bekommt oben die Schaltfläche
 **Play motion photo** (Bewegungsfoto abspielen), die sein Video einmal

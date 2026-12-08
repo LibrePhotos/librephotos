@@ -160,7 +160,9 @@ other people share with you can't be edited.
 <Since version="1.8.0" /> A photo of yours with text in it gets a text button in
 the top bar. It marks each piece of text on the photo, also while you zoom in; tapping
 one copies it. **Show all** lists all the text of the photo, to select a part of
-it or copy all of it.
+it or copy all of it. This is the text that [text
+recognition](../text-recognition.md#selecting-text-in-the-photo-viewer) found on
+the server, the same that **Select text in photo** shows in the web app.
 
 <Since version="1.8.0" /> A motion photo gets a **Play motion photo** button in
 the top bar that plays its video once. Holding a finger on the photo plays it for as long as

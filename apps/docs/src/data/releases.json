@@ -1,6 +1,90 @@
 {
-  "latest": "1.7.0",
+  "latest": "1.8.0",
   "releases": [
+    {
+      "release": "1.8.0",
+      "versions": [
+        "1.8.0"
+      ],
+      "date": "2026-12-08T12:00:00.000Z",
+      "title": "1.8.0: New photos by themselves, faces in plain words, and a LibrePhotos anyone can set up",
+      "permalink": "/blog/1-8-0",
+      "summary": "New photos appear by themselves, the Faces page speaks plain words, Settings is simpler, and the Windows and Mac apps need no password on your own computer. Everyone should update.",
+      "highlights": [
+        {
+          "id": "new-photos-by-themselves",
+          "audience": "all",
+          "title": "New photos appear by themselves",
+          "body": "Copy photos into your photo folder and they appear after about half a minute. Moved and renamed photos keep their albums and people, and deleted ones are marked missing.",
+          "learn_more": "/docs/user-guide/auto-scan#by-themselves",
+          "open_in_app": "/library"
+        },
+        {
+          "id": "faces-in-plain-words",
+          "audience": "all",
+          "title": "Name faces in plain words",
+          "body": "The Faces page has Suggestions and Not recognised yet. Point at a face to confirm it or say it is someone else. Show photo opens the face on its photo and moves on to the next one.",
+          "learn_more": "/docs/user-guide/face-recognition#how-naming-works",
+          "open_in_app": "/faces"
+        },
+        {
+          "id": "own-computer-and-phone",
+          "audience": "all",
+          "title": "No password on your own computer",
+          "body": "The Windows and Mac apps ask three short questions at the first start, then show your photos. Phone and other devices in the Admin area opens LibrePhotos for your phone with a QR code.",
+          "learn_more": "/docs/user-guide/other-devices#open-for-others"
+        },
+        {
+          "id": "simpler-settings",
+          "audience": "all",
+          "title": "A simpler Settings page",
+          "body": "Settings has five parts, each starting with what people change most. The rest is behind Advanced in the same part, and the page names what you set differently.",
+          "learn_more": "/docs/user-guide/settings#settings",
+          "open_in_app": "/settings"
+        },
+        {
+          "id": "download-and-merge-albums",
+          "audience": "all",
+          "title": "Download one photo, merge albums",
+          "body": "More actions in the photo viewer starts with Download, and one photo comes as itself, not as a ZIP file. Tick albums on My albums to merge them or delete them at once.",
+          "learn_more": "/docs/user-guide/viewing-photos#downloading-photos",
+          "open_in_app": "/album/user"
+        }
+      ],
+      "after_update": [
+        {
+          "id": "sign-in-in-the-window",
+          "audience": "all",
+          "title": "Windows and Mac apps: sign in once",
+          "body": "LibrePhotos now opens in a window of its own, with its own sign-in. Sign in there once with your name and password. Open in browser in the tray menu still gives a tab.",
+          "learn_more": "/docs/installation/windows-standalone#app-window"
+        },
+        {
+          "id": "switch-on-new-photos",
+          "audience": "admin",
+          "title": "Docker: switch on New photos appear by themselves",
+          "body": "It is off on a Docker server you updated. Admin area > Site settings > New photos appear by themselves. The Windows and Mac apps and new installs have it on.",
+          "learn_more": "/docs/user-guide/auto-scan#switch-it-on-or-off",
+          "open_in_app": "/admin"
+        },
+        {
+          "id": "sso-trusted-addresses",
+          "audience": "admin",
+          "title": "Single sign-on: check e-mail addresses",
+          "body": "Only with Allow user registration on: single sign-on links a login only to a trusted address. In Edit user, clear the Email of such a user, save, enter it again and save.",
+          "learn_more": "/docs/installation/upgrading#sso-email-trust",
+          "open_in_app": "/admin"
+        },
+        {
+          "id": "count-this-server",
+          "audience": "admin",
+          "title": "The update check counts this server",
+          "body": "The daily update check now counts active servers with a random id. To keep the check without being counted, turn off Count this server in the Site settings.",
+          "learn_more": "/docs/installation/environment-variables#update-check-count",
+          "open_in_app": "/admin"
+        }
+      ]
+    },
     {
       "release": "1.7.0",
       "versions": [
