@@ -567,6 +567,8 @@ Jeder Eintrag muss genau zur Adresse im Browser passen, mit Schema und Port. Die
 Versionen vor 1.2.0 haben den ganzen Wert als einen einzigen Ursprung behandelt, eine Liste mit Kommas hat deshalb nur mit dem [Unified-Image](unified-deployment.md) funktioniert.
 :::
 
+<Since version="1.8.0" /> Das Backend-Image liefert die Styles und Skripte des Django-Admins selbst aus, unter `/api/static/`, sodass der Admin in den Compose- und Kubernetes-Setups ohne zusätzliche Proxy-Regeln richtig aussieht. Bis 1.7.0 hat das nur das [Unified-Image](unified-deployment.md) getan, und der Admin der anderen Setups erschien ohne seine Styles.
+
 ### Sichere Cookies für die Anmeldung {#secure-auth-cookies}
 
 <Since version="1.4.0" /> Bis 1.3.0 waren die Cookies für die Anmeldung nie `Secure`.

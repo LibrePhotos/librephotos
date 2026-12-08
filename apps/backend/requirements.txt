@@ -1,4 +1,5 @@
 Django==6.1.4
+whitenoise==6.12.0
 # socialaccount: the OIDC provider (allauth.socialaccount.providers.openid_connect)
 # needs requests and PyJWT with its crypto extra.
 django-allauth[socialaccount]==65.23.1

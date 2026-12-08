@@ -567,6 +567,8 @@ Each entry must match the address in the browser exactly, scheme and port includ
 Releases before 1.2.0 treated the whole value as a single origin, so a comma-separated list only worked with the [unified image](unified-deployment.md).
 :::
 
+<Since version="1.8.0" /> The backend image serves the Django admin's styles and scripts itself, under `/api/static/`, so the admin looks right in the Compose and Kubernetes setups without extra proxy rules. Up to 1.7.0 only the [unified image](unified-deployment.md) served them, and the admin of the other setups showed up without its styles.
+
 ### Secure auth cookies {#secure-auth-cookies}
 
 <Since version="1.4.0" /> Up to 1.3.0, the auth cookies were never `Secure`.

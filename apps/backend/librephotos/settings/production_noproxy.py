@@ -44,15 +44,6 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [os.path.join(os.path.dirname(BASE_DIR), "frontend_build")]  # noqa
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
-# Directly after SecurityMiddleware, which is where WhiteNoise wants to sit.
-# Derived from production's list rather than restated, so middleware added there
-# arrives here too.
-MIDDLEWARE = list(MIDDLEWARE)  # noqa
-MIDDLEWARE.insert(
-    MIDDLEWARE.index("django.middleware.security.SecurityMiddleware") + 1,
-    "whitenoise.middleware.WhiteNoiseMiddleware",
-)
-
 # Nothing in front of this container rewrites the Host header, and the user
 # reaches it on whatever name their compose file or reverse proxy exposes.
 ALLOWED_HOSTS = ["*"]
