@@ -202,6 +202,10 @@ these cases.
 | **There is not enough free space on this computer** | Delete things you no longer need, empty the Recycle Bin, and open LibrePhotos again. |
 | **Another program is in the way** | Restart the computer and open LibrePhotos before other programs. If it stays, see [Using another port](#using-another-port). |
 
+<Since version="1.8.0" /> LibrePhotos marks its own JavaScript files correctly even when Windows has another
+file type for them, so a wrong `.js` entry in Windows no longer leaves a blank page. You do not need to change
+the registry.
+
 If no page is open, a message box says the same. You can open LibrePhotos again without closing the
 box first.
 
