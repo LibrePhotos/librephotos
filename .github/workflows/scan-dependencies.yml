@@ -48,7 +48,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/resolved"
           python -m pip install --dry-run --ignore-installed --quiet --report "$RUNNER_TEMP/full.json" \
-            -r requirements.txt -r requirements.unified.txt
+            -r requirements.txt
           python -m pip install --dry-run --ignore-installed --quiet --no-deps --report "$RUNNER_TEMP/nodeps.json" \
             -r requirements.nodeps.txt
           python - "$RUNNER_TEMP/full.json" "$RUNNER_TEMP/nodeps.json" > "$RUNNER_TEMP/resolved/requirements.txt" <<'EOF'

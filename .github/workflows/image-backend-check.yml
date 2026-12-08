@@ -11,7 +11,6 @@ on:
     paths:
       - 'apps/backend/requirements.txt'
       - 'apps/backend/requirements.nodeps.txt'
-      - 'apps/backend/requirements.unified.txt'
       - 'deploy/docker/backend/**'
       - '.trivyignore.yaml'
       - '.github/workflows/image-backend-check.yml'
