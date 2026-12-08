@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.332e68a9.js" defer="defer"></script>
-<script src="/de/assets/js/main.80df6b22.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.cc142c19.js" defer="defer"></script>
+<script src="/de/assets/js/main.9d1b07e6.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -76,7 +76,7 @@ mit der übereinstimmt, die der Anbieter meldet:</p>
 die beiden werden verknüpft, und von da an erkennt die stabile Benutzer-ID des Anbieters
 diese Person, solange der Adresse des Kontos vertraut wird (siehe unten).</li>
 <li class=""><strong>Der Adresse des passenden Kontos wird nicht vertraut</strong> → abgelehnt, und für die Adresse wird kein neues
-Konto angelegt. <span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Bis 1.7.0 wurde jedes
+Konto angelegt. <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Bis 1.7.0 wurde jedes
 Konto mit der Adresse verknüpft. Wer die Adresse einer anderen Person in sein eigenes Profil eingetragen hatte, bekam bei seiner ersten
 Anmeldung die SSO-Identität dieser Person.</li>
 <li class=""><strong>Der Anbieter hat die Adresse nicht bestätigt</strong> → abgelehnt. Sonst könnte jeder, der deine E-Mail-Adresse
@@ -96,11 +96,11 @@ passend) und lass den Benutzer sich noch einmal anmelden.</li>
 </ul>
 <p>Konten, die über SSO angelegt werden, sind nie Administratoren. Gib dieses Recht
 danach in der Administration, wenn du es willst.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Ein Konto, das über SSO angelegt wurde, hat kein LibrePhotos-Passwort. Um in <strong>Profil</strong> eins festzulegen oder dort seine E-Mail-Adresse zu ändern,
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Ein Konto, das über SSO angelegt wurde, hat kein LibrePhotos-Passwort. Um in <strong>Profil</strong> eins festzulegen oder dort seine E-Mail-Adresse zu ändern,
 muss sich der Benutzer in den letzten 10 Minuten angemeldet haben. Sonst bittet LibrePhotos
 ihn, sich zuerst erneut anzumelden. Konten mit einem Passwort bestätigen so eine Änderung stattdessen mit
 ihrem aktuellen Passwort.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Die erneute Anmeldung läuft auf die übliche Weise über den Identitätsanbieter.
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Die erneute Anmeldung läuft auf die übliche Weise über den Identitätsanbieter.
 LibrePhotos schickt den Browser direkt zum Anbieter
 (<code>SOCIALACCOUNT_LOGIN_ON_GET</code>) und bittet ihn nicht, seine Anmeldeseite noch einmal zu zeigen
 (kein <code>prompt=login</code>). Solange der Anbieter in diesem Browser noch eine Sitzung hat,
@@ -109,7 +109,7 @@ schützt deshalb vor einem LibrePhotos-Token, das kopiert wurde und woanders ben
 ist. Um auch diese Lücke zu schließen, lass den Anbieter wieder nach dem
 Passwort fragen oder halte seine Sitzungen kurz.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="which-addresses-are-trusted">Welchen Adressen vertraut wird<a href="#which-addresses-are-trusted" class="hash-link" aria-label="Direkter Link zur Welchen Adressen vertraut wird" title="Direkter Link zur Welchen Adressen vertraut wird" translate="no">​</a></h3>
-<span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span>
+<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a>
 <p>Der E-Mail-Adresse eines Kontos wird für SSO vertraut, wenn:</p>
 <ul>
 <li class="">ein Admin sie festgelegt hat: im Benutzer-Editor (<strong>Administration &gt; Benutzer</strong>), beim Anlegen
@@ -180,7 +180,7 @@ eingerichtet sein).</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-something-goes-wrong">Wenn etwas schiefgeht<a href="#when-something-goes-wrong" class="hash-link" aria-label="Direkter Link zur Wenn etwas schiefgeht" title="Direkter Link zur Wenn etwas schiefgeht" translate="no">​</a></h2>
 <p>Ein fehlgeschlagener Versuch führt mit einer Erklärung zur Anmeldeseite zurück. Die üblichen Ursachen:</p>
 <table><thead><tr><th>Meldung</th><th>Was zu ändern ist</th></tr></thead><tbody><tr><td>Dieses Konto ist LibrePhotos nicht bekannt. Bitte einen Administrator, es zu erstellen oder Registrierungen über SSO zu erlauben.</td><td>Lege das Konto an oder schalte <code>OIDC_ALLOW_SIGNUP</code> ein</td></tr><tr><td>Dein Identitätsanbieter hat diese E-Mail-Adresse nicht bestätigt, daher kann sie nicht zur Anmeldung verwendet werden.</td><td>Bestätige die Adresse bei deinem Identitätsanbieter</td></tr><tr><td>Mehr als ein LibrePhotos-Konto verwendet diese E-Mail-Adresse. Bitte einen Administrator, das zu beheben.</td><td>Gib jedem LibrePhotos-Konto seine eigene E-Mail-Adresse (oder lösche sie bei denen, die sich nicht über SSO anmelden sollen)</td></tr><tr><td>Das LibrePhotos-Konto mit dieser E-Mail-Adresse wurde für Single Sign-On nicht bestätigt. Bitte einen Administrator, die Adresse im Benutzer-Editor festzulegen.</td><td>Lege die Adresse als Admin im Benutzer-Editor fest (siehe <a href="#which-addresses-are-trusted" class="">Welchen Adressen vertraut wird</a>)</td></tr><tr><td>Die Anmeldung wurde bei deinem Identitätsanbieter abgebrochen.</td><td>Nichts zu beheben: Der Benutzer hat auf Abbrechen gedrückt oder den Zugriff abgelehnt. Versuche es erneut</td></tr><tr><td>Dein Identitätsanbieter konnte die Anmeldung nicht abschließen. Details findest du in den Serverprotokollen.</td><td>Suche im Serverprotokoll die Zeile, die mit <code>SSO login via</code> beginnt. Sie nennt den Grund (zum Beispiel eine abgelaufene Anmeldung oder dass der Anbieter das Client-Secret ablehnt)</td></tr><tr><td>Dieses LibrePhotos-Konto ist ausgeschaltet. Bitte einen Administrator, es wieder einzuschalten.</td><td>Das passende Konto ist deaktiviert: Schalte es wieder ein</td></tr><tr><td>Single Sign-On ist nicht vollständig eingerichtet: Der Administrator muss die öffentliche URL dieses Servers festlegen (FRONTEND_BASE_URL).</td><td>Lege <code>FRONTEND_BASE_URL</code> fest</td></tr><tr><td>Anbieterseitig „invalid redirect URI“ (ungültige Weiterleitungs-URI)</td><td>Die Weiterleitungs-URI bei deinem Anbieter muss genau der Callback-URL oben entsprechen, auch mit dem Schrägstrich am Ende</td></tr></tbody></table>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Wenn LibrePhotos den Identitätsanbieter gar nicht
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Wenn LibrePhotos den Identitätsanbieter gar nicht
 erreicht (er ist ausgefallen, oder seine Adresse lässt sich vom LibrePhotos-Server
 aus nicht auflösen), sagt die Anmeldeseite „LibrePhotos could not reach your
 identity provider. Try again later, or sign in with your password.“ (LibrePhotos

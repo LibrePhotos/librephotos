@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.ec731087.js" defer="defer"></script>
-<script src="/assets/js/main.7a2dff43.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.c8d2c0bf.js" defer="defer"></script>
+<script src="/assets/js/main.18117189.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -52,7 +52,7 @@ the letters django-q2 used), <code>minutes</code>, <code>next_run</code>, <code>
 the instance again when the task runs, so a task works on the row as it is then, not on a copy from when
 it was queued, and call sites keep passing <code>user</code>. Anything else is a <code>TypeError</code> at enqueue time, in the
 request that queued it, not in the worker.
-<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The <code>enqueue_*</code> functions and
+<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The <code>enqueue_*</code> functions and
 <code>start_job</code> take <code>Queueable</code> arguments, so mypy refuses such a call before it runs.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="claiming">Claiming<a href="#claiming" class="hash-link" aria-label="Direct link to Claiming" title="Direct link to Claiming" translate="no">​</a></h2>
 <p>A worker claims one task per transaction. On PostgreSQL:</p>
@@ -69,7 +69,7 @@ run, <code>geocode</code> while none runs. The count and the claim share the tra
 requeues the task of a worker it saw die at once; any supervisor requeues a <code>running</code> row whose lease
 ran out (a host that went away) within a minute. A requeued task with <code>attempts &gt;= max_attempts</code> becomes
 <code>failed</code>, so a photo that kills its worker every time stops after three tries instead of looping.</p>
-<p><strong>Quitting costs no attempt.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> When the workers are asked to stop, a task ends at its next
+<p><strong>Quitting costs no attempt.</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> When the workers are asked to stop, a task ends at its next
 <code>checkpoint()</code> (between two photos, or two pieces of a download) and is put back as if it had not been tried
 (<code>store.put_back</code>); its job starts again with the next worker and goes on with what is left. A worker that reaches no
 checkpoint within <code>STOP_GRACE_SECONDS</code> is killed, and that does not count either (<code>store.put_back_of_worker</code>). A worker that
@@ -81,10 +81,10 @@ it was running, and is a warning, not an error report.</p>
 run more than once: again from the start when its worker process dies or is paused by a stop or a memory drain,
 and beside the first run when a worker is alive but could not renew its lease for ten minutes. A task&#x27;s work has to
 tolerate a second run.
-<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A lease counts from the moment the claim, or the renewal, holds its database lock. Up to
+<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> A lease counts from the moment the claim, or the renewal, holds its database lock. Up to
 1.7.0 the clock was read before the wait for that lock, so on a busy SQLite database the wait, at most the five
 minutes of <code>SQLITE_TIMEOUT_SECONDS</code>, came off the ten.</p>
-<p><strong>A task&#x27;s writes belong to the attempt that holds it.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Every write after the
+<p><strong>A task&#x27;s writes belong to the attempt that holds it.</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Every write after the
 claim (<code>succeed</code>, <code>fail</code>, <code>release</code>, and the requeue of a dead worker&#x27;s or an expired task) is one
 conditional <code>UPDATE</code>/<code>DELETE ... WHERE id AND status = &#x27;running&#x27; AND worker AND started_at</code> of the claim.
 <code>succeed</code> locks that row first (<code>SELECT ... FOR UPDATE</code> on PostgreSQL; on SQLite the <code>IMMEDIATE</code>
@@ -105,24 +105,24 @@ error and were started again (&quot;reincarnated pusher ... after sudden death&q
 <p><strong>Release guard.</strong> Before each claim a worker checks, with one <code>count(*)</code> of <code>django_migrations</code>, whether
 anything was applied since its last look, and only then compares names (<code>unknown_applied_migrations</code>).
 When the database has a migration this code lacks, the worker stops claiming and the old container&#x27;s
-tasks finish under their leases (#2848). <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> It asks again right after a claim and puts the task back
+tasks finish under their leases (#2848). <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> It asks again right after a claim and puts the task back
 (<code>release</code>, the attempt not counted) when the migration came in between, so old code never runs a task the
 new release queued.</p>
 <p><strong>A task this release cannot run</strong>, because it does not have the function, the function takes other arguments, or
-an argument names a model or an encoding it does not know, <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> is queued again in two minutes
+an argument names a model or an encoding it does not know, <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> is queued again in two minutes
 (<code>store.leave_to_another_release</code>, <code>UNKNOWN_FUNCTION_DELAY</code>): while two releases without a migration between
 them share the queue, the one that can run it gets it. Each claim counts as an attempt, so a task
 no release can run ends as <code>failed</code> after <code>max_attempts</code>, four minutes later, with its job. Up to 1.7.0 the
 first worker to claim it removed it (#2945).</p>
-<p><strong>A task that raises takes its job with it.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>store.fail</code> settles the job the task still heads in the
+<p><strong>A task that raises takes its job with it.</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <code>store.fail</code> settles the job the task still heads in the
 same transaction: an exception the job&#x27;s own code did not turn into <code>job.fail()</code> (a user deleted while the task waited, a
 database error) fails the job with the exception&#x27;s last line. Up to
 1.7.0 the task failed and its job stayed running until the stuck-job cleanup, refusing a new start.</p>
-<p><strong>A download in front of a scan has a job row from the start.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>enqueue_chain(prerequisites=...)</code> takes
+<p><strong>A download in front of a scan has a job row from the start.</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <code>enqueue_chain(prerequisites=...)</code> takes
 <code>JobStep</code>s and writes their rows with the chain, in its transaction, so a killed Download Models is taken
 over like any job task (next paragraph). Up to 1.7.0 the task wrote a row when it ran and another one when
 it was retried, and the first stayed running.</p>
-<p><strong>A job task retried after a kill takes over its job.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The first claim of a
+<p><strong>A job task retried after a kill takes over its job.</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The first claim of a
 task with a <code>job_id</code> hands it the job&#x27;s unstarted row (<code>claimed_by_task</code>), which makes it the job&#x27;s head.
 The head holds the job until it returns: <code>store.succeed</code> first lets go of it (<code>claimed_by_task = NULL</code>,
 its own commit), then ends the head row. When a head that still holds its job is lost, <code>_lost</code> settles
@@ -149,7 +149,7 @@ the job to its pieces. A head that queues pieces lets go in the transaction that
 on losing it changes nothing. Up to 1.7.0 every retry got <code>None</code> and returned, its chained step ran, and the job
 stayed running, refusing a new start with <code>job_already_running</code>, until the stuck-job cleanup failed it
 after <code>STUCK_JOB_HOURS</code>.</p>
-<p><strong>A lapsed lease of a worker that still runs its task is renewed.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> After a
+<p><strong>A lapsed lease of a worker that still runs its task is renewed.</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> After a
 laptop or VM suspend, or a database outage longer than the lease, the supervisor&#x27;s reaper (every 30 s)
 often runs before the worker&#x27;s renewal (every minute). <code>Pool.requeue_expired</code> hands <code>store.requeue_expired</code>
 a check (<code>Pool.still_runs</code>) that renews the lease instead of requeueing the task when the holder is one of
@@ -171,7 +171,7 @@ outside Docker (the standalone build, <code>run_workers</code> by hand) goes thr
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">manage.py run_workers  (supervisor: one per host or container)</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">├── scheduler thread     due schedules → tasks, catch_up=False</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">├── reaper thread        expired leases → queued / failed; leases of dead workers at once</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">├── capacity thread      every 30 s: capacity check → width W (shared multiprocessing.Value)</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">└── fork server         Linux: Django and the task modules loaded once (api.jobs.worker_preload)</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">    └── worker 0 .. N_max-1  forked from it; worker i claims only while i &lt; W</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">          └── lease thread, memory watchdog thread</span><br></div></code></pre></div></div>
 <ul>
 <li class="">The supervisor replaces <code>qcluster</code>, its sentinel, pusher and monitor.</li>
-<li class=""><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>run_workers</code> starts without Django&#x27;s system checks (<code>requires_system_checks = ()</code>):
+<li class=""><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <code>run_workers</code> starts without Django&#x27;s system checks (<code>requires_system_checks = ()</code>):
 the URL check imported every view and serializer into the supervisor, about 19 MB it never used.
 <code>migrate</code>, which runs before it, still runs them.</li>
 <li class=""><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/blog/1-7-0">New in 1.7.0</a> On Linux, run from source (the Docker images), workers are started with
@@ -210,7 +210,7 @@ instead of when each worker reached its recycle size. On spawn platforms (Window
 standalone builds) slot 0 stays (<code>keep_warm=1</code>): starting a spawned worker costs two seconds of
 imports, which the minutely upload sweeper would otherwise pay every minute. Up to 1.6.0 and in 1.7.0
 previews, <code>N_max</code> workers ran from the start and idled on a 1 s poll at about 110 MB each.</li>
-<li class=""><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <strong>Free heap back to the system.</strong> glibc keeps the memory a task freed in its heaps
+<li class=""><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <strong>Free heap back to the system.</strong> glibc keeps the memory a task freed in its heaps
 for the next allocation, so a worker&#x27;s resident size only grows during a scan. On Linux the worker calls
 <code>malloc_trim(0)</code> (<code>api/runtime/heap.py</code>) after a task at most every <code>heap_release_seconds</code> (10 s, in
 <code>WorkerSettings</code>) and once when it finds nothing to claim. One worker scanning the 159-file benchmark
@@ -220,7 +220,7 @@ and with a libc that has no <code>malloc_trim</code> (musl).</li>
 <li class=""><strong>Stop.</strong> POSIX: <code>SIGTERM</code>/<code>SIGINT</code>. Windows has no <code>SIGTERM</code>, so the standalone launcher starts the
 supervisor with <code>--stop-file &lt;BASE_DATA&gt;/workers-&lt;pid&gt;.stop</code> and creates that file to stop it; the
 supervisor looks for it every half second. The supervisor sets a shared stop event, workers finish their task, and after 25 s the rest are
-killed and their tasks requeued. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A worker that exited during those 25 s
+killed and their tasks requeued. <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> A worker that exited during those 25 s
 (over its memory limit, a crash) has its task requeued as well; one that outlives its kill keeps its
 task under its lease rather than having its job taken over. Processes are always stopped by PID tree, never by a command-line
 filter.</li>
@@ -240,10 +240,10 @@ job row (&quot;an earlier step did not finish&quot;) and the rest of the chain, 
 chains stop by default. A scan reads no model, so it never waits for a model download: while models are
 missing, <code>_queue_followup_jobs</code> (<code>api/directory_watcher/scan_jobs.py</code>) chains the tags, search, face and
 text jobs behind the download instead (<code>verification/scanning/PhotosBeforeModels.tla</code>).
-<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A prerequisite whose function is already queued or running is not queued again:
+<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> A prerequisite whose function is already queued or running is not queued again:
 the chain waits behind the open task. <code>store.lock_open</code> locks its row until the chain is written, so the
 task cannot end in between and leave the chain waiting for good.</li>
-<li class=""><strong>All pieces or none.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A head that splits its job into pieces (the scan&#x27;s file groups
+<li class=""><strong>All pieces or none.</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> A head that splits its job into pieces (the scan&#x27;s file groups
 and sidecars, the photos of Add Geolocation, Generate Tags, Generate Captions and Extract Text, the batches of
 Apply date rules and Write metadata to files) queues them with <code>enqueue_pieces(job_id, pieces)</code>. The pieces go
 into a temporary table first, 5,000 at a time, which holds no lock of the database. One transaction then locks the
@@ -264,7 +264,7 @@ itself what to do about a cancelled job.</li>
 <code>enqueue_followup(..., dedupe_key=...)</code> inserts the job row and the task in a savepoint; on the
 <code>IntegrityError</code> it rolls both back and returns the existing job. Generate Face Embeddings and Find
 Similar Faces queued by Scan Faces use <code>faces:embeddings:&lt;user&gt;</code> and <code>faces:cluster:&lt;user&gt;</code>.</li>
-<li class=""><strong>Later.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>enqueue_task_at(func, *args, at=..., dedupe_key=&quot;&quot;)</code> writes the
+<li class=""><strong>Later.</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <code>enqueue_task_at(func, *args, at=..., dedupe_key=&quot;&quot;)</code> writes the
 task with <code>run_after = at</code>, so no worker claims it before then. With a <code>dedupe_key</code> it is dropped while
 an open task has the same key, a running one included. The rating write-back queues a job that found
 its photo claimed for the end of that claim this way, with <code>rating:&lt;photo id&gt;</code>
@@ -293,7 +293,7 @@ off: the next run is the first one after now, so a minutely schedule missed for 
 (today&#x27;s <code>&quot;catch_up&quot;: False</code>, #2848). <code>ONCE</code> rows are deleted when they fire. With <code>intended_date_kwarg</code>
 the task gets the run&#x27;s due time in ISO format, as django-q2 passed it. The <code>start_*</code> management
 commands still create the schedules at boot, through the same <code>ensure_schedule</code>/<code>replace_schedule</code>.
-<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Both look and write in one transaction that holds <code>hold_schedules</code> (a PostgreSQL advisory lock until the
+<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Both look and write in one transaction that holds <code>hold_schedules</code> (a PostgreSQL advisory lock until the
 commit; on SQLite the <code>IMMEDIATE</code> transaction is enough), so two servers starting at once make one schedule.
 <code>ensure_schedule</code> also deletes the extra rows of the same function and type that two servers made before that, and
 keeps the one due first.
@@ -309,7 +309,7 @@ one host). Reverse geocoding calls it per provider (Nominatim 1.1 s), and geoloc
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="memory">Memory<a href="#memory" class="hash-link" aria-label="Direct link to Memory" title="Direct link to Memory" translate="no">​</a></h2>
 <ul>
 <li class=""><strong>Hard limit per worker.</strong> The watchdog thread reads the worker&#x27;s RSS every 2 s; above
-<code>hard_limit</code> it exits at once (<code>EXIT_MEMORY</code>). <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The supervisor requeues its
+<code>hard_limit</code> it exits at once (<code>EXIT_MEMORY</code>). <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The supervisor requeues its
 task (an attempt counts) once the process is gone, then starts a new worker and records <code>recycled_for</code>
 (shown in the admin). Up to 1.7.0 the watchdog requeued the task itself while the worker&#x27;s main thread
 could still commit.</li>
@@ -339,7 +339,7 @@ standalone) has its own copy of Django (about 110 MB idle); a forked one on Linu
 <p><strong>Where it shows.</strong> The site settings in the Admin area: what was detected (&quot;4 cores, 8 GB (container
 limit), no GPU&quot;), the three intentions with the resulting workers and memory budget each, and a warning
 when the choice does not fit (&quot;4 workers need about 3 GB, this container has 2 GB; 2 will run&quot;).
-<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The first-time setup no longer asks: a new installation starts with Balanced. The
+<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The first-time setup no longer asks: a new installation starts with Balanced. The
 admin&#x27;s server stats show the running width, the
 budget in use and the recycles.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="scan-faces-in-parallel">Scan Faces in parallel<a href="#scan-faces-in-parallel" class="hash-link" aria-label="Direct link to Scan Faces in parallel" title="Direct link to Scan Faces in parallel" translate="no">​</a></h2>
@@ -362,7 +362,7 @@ is <code>main.py --replica i</code> (<code>service face_recognition --replica i<
 answers its <code>replica</code> and, once a model is loaded, its <code>device</code> (<code>cpu</code>, <code>webgpu</code>, <code>cuda</code>). A port that
 answers as another program, or as another replica, is FOREIGN for that replica alone. Replica 0 is the
 sidecar as before: <code>start_service</code> starts it and the minute watchdog keeps it.
-<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Up to 1.7.0 the standalone build&#x27;s <code>service</code> command did not take
+<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Up to 1.7.0 the standalone build&#x27;s <code>service</code> command did not take
 <code>--replica</code>, so replicas 1.. exited with code 2 while starting and were started again every round.</li>
 <li class=""><strong>Owner.</strong> The <code>run_workers</code> supervisor of each host runs the scaler every 5 s in a thread of its own
 (one run at a time). It starts replicas 1.. while the heavy queue has queued or running tasks, at most
@@ -374,7 +374,7 @@ rather than unloading frees WebGPU memory and glibc&#x27;s heap. On shutdown (si
 supervisor stops them after the workers; a replica left from a killed supervisor is adopted by the
 next one. Start, stop and restart of a replica happen under a <code>SidecarWatchLease</code> keyed by host,
 service and replica.</li>
-<li class=""><strong>Finding the processes.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A round lists the sidecar processes once
+<li class=""><strong>Finding the processes.</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> A round lists the sidecar processes once
 (<code>supervisor.sidecar_processes</code>): it reads the command line only of processes whose name is an
 interpreter (<code>python</code>), a <code>librephotos-*</code> link or the standalone binary&#x27;s own name, and the memory only of
 the sidecars it found. Up to 1.7.0 every round read the command line of every process on the machine two
@@ -420,7 +420,7 @@ signature with <code>SECRET_KEY</code> and the cluster name, unpickles it with t
 <code>broker.py</code>, encodes function, arguments and the remaining chain as a new task, and deletes the old row
 in the same transaction. A payload that cannot be read is dropped with a warning, and its job, if it
 has one that has not started, is failed with &quot;queued before the upgrade; start it again&quot;. So nothing
-runs twice, and nothing is lost silently. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The device date of a waiting upload,
+runs twice, and nothing is lost silently. <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The device date of a waiting upload,
 a <code>CaptureTime</code> in the pickle, is carried over as its local time and offset. An upgrade to 1.7.0
 dropped such an upload, and its photo stayed unprocessed.</li>
 <li class="">django-q2 leaves <code>INSTALLED_APPS</code> and the requirements; its tables stay one release so the step above

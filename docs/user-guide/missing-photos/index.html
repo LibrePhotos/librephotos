@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.ec731087.js" defer="defer"></script>
-<script src="/assets/js/main.7a2dff43.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.c8d2c0bf.js" defer="defer"></script>
+<script src="/assets/js/main.18117189.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -34,7 +34,7 @@ of the people in it and its albums. When the file comes back, even under another
 library, LibrePhotos finds it by its content and connects it again.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-photos-get-marked-as-missing">When is a photo marked missing?<a href="#when-photos-get-marked-as-missing" class="hash-link" aria-label="Direct link to When is a photo marked missing?" title="Direct link to When is a photo marked missing?" translate="no">​</a></h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="future-improvements">Does LibrePhotos notice deleted photos by itself?<a href="#future-improvements" class="hash-link" aria-label="Direct link to Does LibrePhotos notice deleted photos by itself?" title="Direct link to Does LibrePhotos notice deleted photos by itself?" translate="no">​</a></h3>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Yes, while <a class="" href="/docs/user-guide/auto-scan#by-themselves">new photos appear by themselves</a>. This is on in
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Yes, while <a class="" href="/docs/user-guide/auto-scan#by-themselves">new photos appear by themselves</a>. This is on in
 the Windows and Mac programs. A photo you delete from your photo folder is marked missing a little later. Nothing is
 removed from your library by itself.</p>
 <ul>
@@ -61,7 +61,7 @@ at it, unless that is what you want.</p></div></div>
 <p>A missing photo looks like any other photo in your photos and albums. Only its details show the difference: the
 file name says <strong>Unknown filename</strong>, and the folder it was in is not shown.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-an-external-drive-is-unplugged">My external drive is unplugged. Are my photos gone?<a href="#when-an-external-drive-is-unplugged" class="hash-link" aria-label="Direct link to My external drive is unplugged. Are my photos gone?" title="Direct link to My external drive is unplugged. Are my photos gone?" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> No. In the <a class="" href="/docs/installation/windows-standalone">Windows</a> and
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> No. In the <a class="" href="/docs/installation/windows-standalone">Windows</a> and
 <a class="" href="/docs/installation/macos">Mac</a> program your photos can be on an external drive, and you can keep it in the drawer.
 While it is unplugged, its photos are not marked missing, and <strong>Remove missing photos</strong> keeps them. This is also so
 for a folder you used before: when you choose another folder and keep the photos of the old one, the drive with the old
@@ -143,7 +143,7 @@ such as an upload, a <a class="" href="/docs/user-guide/library#rescan-some-phot
 <a class="" href="/docs/user-guide/auto-scan#tell-librephotos-about-new-files">scan of files a watcher reported</a>, unless that scan is a full scan.
 It is also skipped when the scan had to skip a folder it could not read. It looks at the user&#x27;s own photos and marks
 each one whose file can no longer be found on disk.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> When <a class="" href="/docs/user-guide/auto-scan#by-themselves">new photos appear by themselves</a>, photos whose files are
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> When <a class="" href="/docs/user-guide/auto-scan#by-themselves">new photos appear by themselves</a>, photos whose files are
 deleted are marked by themselves too, folder by folder, with the same checks. The missing-photo count changes after
 such a check, or after a scan.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="several-files">Photos made of several files<a href="#several-files" class="hash-link" aria-label="Direct link to Photos made of several files" title="Direct link to Photos made of several files" translate="no">​</a></h3>
@@ -169,13 +169,13 @@ missing. Nothing was changed. Is the library mounted?&quot;.</li>
 </ul>
 <p>Mount the library again and run the scan once more. If most of the photos really were deleted on purpose, raise the
 <strong>Missing photos limit</strong> to the share the error names, or to 100% (which turns the check off), scan, and set it back.
-<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The error says which value is enough, for example &quot;... set the missing photos limit in Site
+<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The error says which value is enough, for example &quot;... set the missing photos limit in Site
 settings to 97% or more and scan again&quot;; for an empty scan directory only 100% does it.</p>
 <p>Deleting photos on purpose works as before: files deleted from a folder that is still there, even every file of a
 folder or of the whole library while other files (such as a <code>notes.txt</code>) are left, are marked missing, up to the
 <strong>Missing photos limit</strong>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-a-share-in-your-library-drops">When a share in the library drops<a href="#when-a-share-in-your-library-drops" class="hash-link" aria-label="Direct link to When a share in the library drops" title="Direct link to When a share in the library drops" translate="no">​</a></h3>
-<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span>
+<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a>
 <p>A library may hold several disks or network shares, for example a folder of its own and a NAS share mounted below it
 (<code>/data/local</code> and <code>/data/nas</code>). When one of them drops, the files on it look deleted, though they are still on the
 share. LibrePhotos tells the two apart by the mounts: each missing-file check remembers which disks and shares are

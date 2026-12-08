@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.ec731087.js" defer="defer"></script>
-<script src="/assets/js/main.7a2dff43.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.c8d2c0bf.js" defer="defer"></script>
+<script src="/assets/js/main.18117189.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -24,7 +24,7 @@ your photos, recognises what is in them, and lets you search them, for example f
 <p>You use LibrePhotos in a window of its own. The window shows LibrePhotos the way a web browser does: your photos stay
 on your Mac, and LibrePhotos does not upload them. When you close the window, the app goes on running with a small
 icon in the menu bar at the top of the screen, see <a href="#menu-bar" class="">Where is LibrePhotos?</a>.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Up to 1.7.0 LibrePhotos opened in your web browser, and the app had no window and no icon in
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Up to 1.7.0 LibrePhotos opened in your web browser, and the app had no window and no icon in
 the Dock, see <a href="#app-window" class="">Why a window of its own?</a></p>
 <p>If you only want to look at the pictures in your folders, and not search them by what is in them, <a class="" href="/docs/user-guide/desktop/">LibrePhotos
 Viewer</a> is enough. <a class="" href="/download">Which program do I need?</a> helps you choose.</p>
@@ -47,11 +47,11 @@ again.</p>
 downloaded.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="running-it">What happens when I open it the first time?<a href="#running-it" class="hash-link" aria-label="Direct link to What happens when I open it the first time?" title="Direct link to What happens when I open it the first time?" translate="no">​</a></h2>
 <p>LibrePhotos opens by itself. The first start takes a minute or two. The page says <strong>LibrePhotos is
-getting ready</strong> and turns into LibrePhotos when it is done. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Up to 1.7.0 it said
+getting ready</strong> and turns into LibrePhotos when it is done. <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Up to 1.7.0 it said
 &quot;LibrePhotos is updating&quot;.</p>
 <p><img decoding="async" loading="lazy" alt="The page LibrePhotos shows at its first start: LibrePhotos is getting ready. This is the first start. It takes a minute or two. LibrePhotos then opens here by itself." src="/assets/images/first-start-getting-ready-81966369f1eda1b2f84b53315d886faf.webp" width="800" height="350" class="img_ev3q"></p>
 <p>If the page says something else, see <a href="#if-it-does-not-start" class="">What if it does not start?</a></p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Then LibrePhotos asks three short questions:</p>
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Then LibrePhotos asks three short questions:</p>
 <p><img decoding="async" loading="lazy" alt="The first question: What would you like to do with your photos? Find my photos again, See them on my phone too, or Share them with my family" src="/assets/images/first-start-question-edfd9f752a56f51162fd4e6d080234fd.webp" width="720" height="680" class="img_ev3q"></p>
 <ol>
 <li class="">What you would like to do with your photos.</li>
@@ -59,7 +59,7 @@ getting ready</strong> and turns into LibrePhotos when it is done. <span class="
 password</a>.</li>
 <li class="">Where your photos are, see <a href="#photo-folder" class="">Which folder do I choose?</a></li>
 </ol>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> LibrePhotos then reads your photos. The first ones appear after a few seconds, and the others follow by themselves.
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> LibrePhotos then reads your photos. The first ones appear after a few seconds, and the others follow by themselves.
 You can look at them while it reads. <a class="" href="/docs/user-guide/first-steps#first-time-setup-wizard">First steps</a> has more
 about the questions.</p>
 <p>To recognise what is in your photos, LibrePhotos downloads about 1 GB once. After that you can type what you are
@@ -71,17 +71,17 @@ screen. Click it to see its menu:</p>
 <ul>
 <li class="">At the top, in grey, what LibrePhotos is doing, for example <strong>LibrePhotos is running</strong>.</li>
 <li class=""><strong>Open my photos</strong> opens the <a href="#app-window" class="">window of LibrePhotos</a>, or brings it to the front.</li>
-<li class=""><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <strong>Open in browser</strong> opens LibrePhotos in a tab of your web browser instead.</li>
+<li class=""><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <strong>Open in browser</strong> opens LibrePhotos in a tab of your web browser instead.</li>
 <li class=""><strong>Start when the computer starts</strong>, see <a href="#open-at-login" class="">Should LibrePhotos start with my Mac?</a></li>
 <li class=""><strong>Help</strong> opens this page.</li>
 <li class=""><strong>More</strong> has <strong>Check for updates</strong>, <strong>Open data folder</strong> and <strong>Open logs</strong>.</li>
 <li class=""><strong>Quit LibrePhotos</strong>.</li>
 </ul>
 <p>When there is an update, the menu also has an item for it, see <a href="#updating" class="">How do I update?</a></p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Up to 1.7.0 <strong>Open my photos</strong> was called <strong>Open LibrePhotos</strong>, <strong>Start when the computer
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Up to 1.7.0 <strong>Open my photos</strong> was called <strong>Open LibrePhotos</strong>, <strong>Start when the computer
 starts</strong> was called <strong>Open at Login</strong>, there was no <strong>Help</strong>, and the items of <strong>More</strong> were in the menu itself.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="app-window">Why a window of its own?<a href="#app-window" class="hash-link" aria-label="Direct link to Why a window of its own?" title="Direct link to Why a window of its own?" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> LibrePhotos opens in a window of its own, made with the engine of Safari. While the window is
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> LibrePhotos opens in a window of its own, made with the engine of Safari. While the window is
 open, LibrePhotos has an icon in the Dock and its own menus, <strong>Edit</strong>, <strong>View</strong> and <strong>Window</strong>: copy and paste, full
 screen and <strong>Cmd+W</strong> work as in other apps. The window remembers its size and place. Downloads go to your Downloads
 folder, and links to other websites open in your web browser.</p>
@@ -94,7 +94,7 @@ start the app with <code>run --browser-tab</code> or with the environment variab
 Google Chrome or Brave, and without any of them a tab of your web browser.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="quitting">How do I quit LibrePhotos?<a href="#quitting" class="hash-link" aria-label="Direct link to How do I quit LibrePhotos?" title="Direct link to How do I quit LibrePhotos?" translate="no">​</a></h2>
 <p>Click the LibrePhotos icon in the menu bar and choose <strong>Quit LibrePhotos</strong>.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> You can also quit it in LibrePhotos itself. Click the round button with your initials at the top right of LibrePhotos
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> You can also quit it in LibrePhotos itself. Click the round button with your initials at the top right of LibrePhotos
 and choose <strong>Quit LibrePhotos</strong>:</p>
 <figure class="figure_iKIn"><div class="frame_DKgi"><img src="/img/shots/account-menu-light.webp" alt="The account menu, opened from the round button with your initials at the top right: Profile, Settings, Admin area, Log out and, in the Windows and Mac programs, Quit LibrePhotos" class="image_yt7U themedComponent_mlkZ themedComponent--light_NVdE" width="240" height="416" loading="lazy" decoding="async"><img src="/img/shots/account-menu-dark.webp" alt="The account menu, opened from the round button with your initials at the top right: Profile, Settings, Admin area, Log out and, in the Windows and Mac programs, Quit LibrePhotos" class="image_yt7U themedComponent_mlkZ themedComponent--dark_xIcU" width="240" height="416" loading="lazy" decoding="async"></div></figure>
 <p>The page then says <strong>LibrePhotos is closed</strong> and how to open it again. LibrePhotos asks first when it is still
@@ -102,25 +102,25 @@ working on your photos or when photos are still being uploaded. Only admins, suc
 LibrePhotos, see the item, and only in a browser on this Mac.</p>
 <p>Closing the window or the browser does not quit LibrePhotos. Logging out of your Mac does.</p>
 <p>Quitting can take up to half a minute while LibrePhotos is working on a photo. The menu bar icon says <strong>Closing...</strong>
-until it is done. LibrePhotos goes on with that work at the next start. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Up to 1.7.0 the
+until it is done. LibrePhotos goes on with that work at the next start. <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Up to 1.7.0 the
 icon disappeared at once.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="opening-again">How do I open it again?<a href="#opening-again" class="hash-link" aria-label="Direct link to How do I open it again?" title="Direct link to How do I open it again?" translate="no">​</a></h2>
 <p>Open <strong>LibrePhotos Server</strong> from Applications, Launchpad, Spotlight or the Dock. It opens the window with your
 photos, or brings it to the front.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> This also works while LibrePhotos is already open, or while it starts. When you open it
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> This also works while LibrePhotos is already open, or while it starts. When you open it
 while it quits, it finishes quitting and then starts again. Up to 1.7.0 nothing happened when you opened the running
 app again.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> When you open a bookmark of LibrePhotos while it is closed, the page says <strong>LibrePhotos is
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> When you open a bookmark of LibrePhotos while it is closed, the page says <strong>LibrePhotos is
 closed</strong> and how to open it. It goes on by itself once LibrePhotos runs again. This works in a browser on this Mac
 in which you have opened LibrePhotos before. Any other browser shows its own error page.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="photo-folder">Which folder do I choose?<a href="#photo-folder" class="hash-link" aria-label="Direct link to Which folder do I choose?" title="Direct link to Which folder do I choose?" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The list shows your Pictures folder, every connected drive with its name, your Desktop,
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The list shows your Pictures folder, every connected drive with its name, your Desktop,
 Documents and Downloads folders, and the other folders of your home folder. Click the folder with your photos. The
 folders inside it are included. Up to 1.7.0 only folders in your home folder could be chosen.</p>
 <p>You can choose another folder later in <strong>Admin area &gt; Users</strong>. That also works while the drive with the old folder
 is not connected.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="external-drive">My photos are on an external drive<a href="#external-drive" class="hash-link" aria-label="Direct link to My photos are on an external drive" title="Direct link to My photos are on an external drive" translate="no">​</a></h3>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Plug the drive in. It appears in the list after a few seconds. Click the folder with your
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Plug the drive in. It appears in the list after a few seconds. Click the folder with your
 photos on it.</p>
 <p>You can unplug the drive afterwards. You can still look through your photos and search them, because LibrePhotos
 keeps smaller copies of them on your Mac. Nothing is deleted. When you plug the drive in again, LibrePhotos notices
@@ -129,12 +129,12 @@ by itself or asks you once: <strong>Your photos are now on Photos 1</strong>, wi
 external drive</a>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="privacy-prompts">Why does macOS ask whether LibrePhotos may open a folder?<a href="#privacy-prompts" class="hash-link" aria-label="Direct link to Why does macOS ask whether LibrePhotos may open a folder?" title="Direct link to Why does macOS ask whether LibrePhotos may open a folder?" translate="no">​</a></h3>
 <p>macOS asks before an app reads your Desktop, Documents and Downloads folders, external drives or network drives.
-Click <strong>Allow</strong>. Other folders, such as <strong>Pictures</strong>, need no question. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> macOS asks when you
+Click <strong>Allow</strong>. Other folders, such as <strong>Pictures</strong>, need no question. <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> macOS asks when you
 open or choose such a folder in the list. Up to 1.7.0 it asked at the first scan.</p>
 <p>If you did not allow it, LibrePhotos says that macOS does not let it read the folder. Open <strong>System Settings &gt;
 Privacy &amp; Security &gt; Files and Folders</strong> and turn the folder on for <strong>LibrePhotos Server</strong>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="open-at-login">Should LibrePhotos start with my Mac?<a href="#open-at-login" class="hash-link" aria-label="Direct link to Should LibrePhotos start with my Mac?" title="Direct link to Should LibrePhotos start with my Mac?" translate="no">​</a></h2>
-<p>That is up to you. It is off unless you turn it on. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> When you open LibrePhotos for the
+<p>That is up to you. It is off unless you turn it on. <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> When you open LibrePhotos for the
 second time and it has photos, it asks you once: <strong>Open LibrePhotos by itself when the computer starts?</strong></p>
 <p>You can change it at any time:</p>
 <ul>
@@ -144,7 +144,7 @@ second time and it has photos, it asks you once: <strong>Open LibrePhotos by its
 <p>When it starts with your Mac, it does not open its window. Open <strong>LibrePhotos Server</strong> when you want to see your
 photos. Up to 1.7.0 the menu item was called <strong>Open at Login</strong> and was the only way.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="if-it-does-not-start">What if it does not start?<a href="#if-it-does-not-start" class="hash-link" aria-label="Direct link to What if it does not start?" title="Direct link to What if it does not start?" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The page in your browser says what happened. Your photos are safe in all of these cases.</p>
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The page in your browser says what happened. Your photos are safe in all of these cases.</p>
 <table><thead><tr><th>The page says</th><th>What to do</th></tr></thead><tbody><tr><td><strong>LibrePhotos could not start</strong></td><td>Open <strong>LibrePhotos Server</strong> again. The same page then goes on by itself. If it says this again, restart the Mac and try once more.</td></tr><tr><td><strong>LibrePhotos is not open any more</strong></td><td>It was closed, or it stopped by itself. Open <strong>LibrePhotos Server</strong> again.</td></tr><tr><td><strong>There is not enough free space on this computer</strong></td><td>Delete things you no longer need, empty the Trash, and open <strong>LibrePhotos Server</strong> again.</td></tr><tr><td><strong>Another program is in the way</strong></td><td>Restart the Mac and open <strong>LibrePhotos Server</strong> before other programs. If it stays, see <a href="#using-another-port" class="">Using another port</a>.</td></tr></tbody></table>
 <p>If no page is open, a message says the same.</p>
 <p>If it still does not start, the reason is in a file named <code>console.log</code>:</p>
@@ -157,7 +157,7 @@ it is in <code>console.previous.log</code>.</li>
 <p>To ask for help, send the end of that file with your question. Read it first: it can hold names of
 your photos and folders.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="other-devices">Can I see my photos on my phone?<a href="#other-devices" class="hash-link" aria-label="Direct link to Can I see my photos on my phone?" title="Direct link to Can I see my photos on my phone?" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> LibrePhotos only opens on this Mac until you let others in. For a phone, a
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> LibrePhotos only opens on this Mac until you let others in. For a phone, a
 tablet or another computer in your home network:</p>
 <ol>
 <li class="">Open <strong>Account menu &gt; Admin area</strong> on this Mac. Under <strong>Phone and other devices</strong>, click <strong>Show
@@ -243,13 +243,13 @@ under the GPL (version 2 or later), the same build the <a class="" href="/docs/i
 <p>The services that need no model choice run from the start, as on Windows: metadata (ExifTool),
 thumbnails, similar photos and the tags, search and similarity model. Faces and captions are on by
 default too. Text recognition starts once you choose a model for it in the <strong>Admin area</strong>.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The menu bar, the notifications, the message boxes and the pages LibrePhotos shows while it starts
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The menu bar, the notifications, the message boxes and the pages LibrePhotos shows while it starts
 or after a failed start use the language of the Mac, in English or German so far; any other language gets English.
 <code>LIBREPHOTOS_LANGUAGE=en</code> or <code>=de</code> overrides it. The language of LibrePhotos itself is in <strong>Settings</strong>, and the logs
 stay in English. Up to 1.7.0 all of these were only in English. How to add a language:
 <a class="" href="/docs/development/contribution/app-texts">Texts outside the web app</a>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="where-things-go">Where things go<a href="#where-things-go" class="hash-link" aria-label="Direct link to Where things go" title="Direct link to Where things go" translate="no">​</a></h3>
-<table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>The app</td><td><code>/Applications/LibrePhotos Server.app</code></td></tr><tr><td>The database, thumbnails, models, secret key</td><td><code>~/Library/Application Support/LibrePhotos</code></td></tr><tr><td>Logs (<code>console.log</code>, <code>update.log</code>, ...)</td><td><code>~/Library/Application Support/LibrePhotos/logs</code></td></tr><tr><td><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The port it uses when 8000 is taken</td><td><code>web-port.json</code> in the data folder (see <a href="#using-another-port" class="">Using another port</a>)</td></tr><tr><td><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> What opens LibrePhotos in your browser without a password; new at every start</td><td><code>open.key</code> in the data folder (see <a class="" href="/docs/user-guide/other-devices#without-a-password">Without a password</a>)</td></tr><tr><td><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The sign-in and website data of the <a href="#app-window" class="">window</a></td><td><code>~/Library/WebKit/com.librephotos.server</code> and <code>~/Library/HTTPStorages/com.librephotos.server</code>, kept by macOS for the app</td></tr><tr><td>Start when the computer starts</td><td><code>~/Library/LaunchAgents/com.librephotos.server.plist</code></td></tr><tr><td>Your photos</td><td>where they are; LibrePhotos does not move or copy them</td></tr></tbody></table>
+<table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>The app</td><td><code>/Applications/LibrePhotos Server.app</code></td></tr><tr><td>The database, thumbnails, models, secret key</td><td><code>~/Library/Application Support/LibrePhotos</code></td></tr><tr><td>Logs (<code>console.log</code>, <code>update.log</code>, ...)</td><td><code>~/Library/Application Support/LibrePhotos/logs</code></td></tr><tr><td><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The port it uses when 8000 is taken</td><td><code>web-port.json</code> in the data folder (see <a href="#using-another-port" class="">Using another port</a>)</td></tr><tr><td><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> What opens LibrePhotos in your browser without a password; new at every start</td><td><code>open.key</code> in the data folder (see <a class="" href="/docs/user-guide/other-devices#without-a-password">Without a password</a>)</td></tr><tr><td><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The sign-in and website data of the <a href="#app-window" class="">window</a></td><td><code>~/Library/WebKit/com.librephotos.server</code> and <code>~/Library/HTTPStorages/com.librephotos.server</code>, kept by macOS for the app</td></tr><tr><td>Start when the computer starts</td><td><code>~/Library/LaunchAgents/com.librephotos.server.plist</code></td></tr><tr><td>Your photos</td><td>where they are; LibrePhotos does not move or copy them</td></tr></tbody></table>
 <p>The app never writes into its own bundle, so its code signature stays valid. <code>--data-dir</code> chooses
 another data folder, for example on an external drive (see <a href="#running-a-command" class="">Running a command</a>).</p>
 <p><strong>Start when the computer starts</strong> is a launch agent, <code>~/Library/LaunchAgents/com.librephotos.server.plist</code>, which
@@ -262,7 +262,7 @@ opening it again, so the window may open.</p>
 <p>Quit the app from the menu bar first when you start it by hand, or use another data folder.
 <code>manage &lt;command&gt;</code> runs any <code>manage.py</code> command against the same data folder; options such as
 <code>--data-dir</code> come before <code>manage</code>. <code>start-at-login</code> takes <code>on</code>, <code>off</code> or <code>status</code>.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>run --browser-tab</code>, or the environment variable <code>LIBREPHOTOS_OPEN_IN=browser</code>, opens
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <code>run --browser-tab</code>, or the environment variable <code>LIBREPHOTOS_OPEN_IN=browser</code>, opens
 LibrePhotos in a tab of your web browser instead of <a href="#app-window" class="">a window of its own</a>. To keep that for every start,
 run <code>launchctl setenv LIBREPHOTOS_OPEN_IN browser</code> and open the app again; it holds until you log out.</p>
 <p>Not offered in the list of folders are the folders of macOS, <code>~/Library</code> and the data folder of LibrePhotos itself.
@@ -270,7 +270,7 @@ A folder in <code>~/Library</code> can still be typed, for example a cloud drive
 folder and what is in it, start the app with <code>--photos</code>, for example <code>--photos &quot;/Volumes/Photos&quot;</code>. Up to 1.7.0 only
 folders in the home folder could be chosen without <code>--photos</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="using-another-port">Using another port<a href="#using-another-port" class="hash-link" aria-label="Direct link to Using another port" title="Direct link to Using another port" translate="no">​</a></h3>
-<p>LibrePhotos shows its pages on port 8000. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> When another program uses that
+<p>LibrePhotos shows its pages on port 8000. <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> When another program uses that
 port, LibrePhotos takes a free one by itself, opens the right address, and keeps that port for the
 next time. Once port 8000 is free again, LibrePhotos answers on both, so every bookmark you saved
 works. <a class="" href="/docs/installation/windows-standalone#using-another-port">How the port is chosen</a> is the same as on Windows. Up to 1.7.0
@@ -296,7 +296,7 @@ the app (in <code>/Applications</code>, or wherever you put it):</p>
 <li class="">The download goes into <code>LibrePhotos Server.app-1.8.0.partial</code> and is unpacked into
 <code>LibrePhotos Server.app-1.8.0</code>, with a small <code>LibrePhotos Server.app-1.8.0.librephotos-update.json</code>
 next to it that says it was checked. Neither is an app to macOS, so neither shows up in Launchpad.
-<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The <code>.librephotos-update.json</code> file is written before the unpacked app gets its
+<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The <code>.librephotos-update.json</code> file is written before the unpacked app gets its
 name, so quitting LibrePhotos at that moment no longer leaves a <code>LibrePhotos Server.app-1.8.0</code> that every
 later try refused as &quot;in the way&quot; until you deleted it by hand (up to 1.7.0).</li>
 <li class="">On <strong>Restart to update</strong>, <code>LibrePhotos Server.app</code> is renamed to <code>LibrePhotos Server.app-old</code> and

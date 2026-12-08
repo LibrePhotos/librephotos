@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.332e68a9.js" defer="defer"></script>
-<script src="/de/assets/js/main.80df6b22.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.cc142c19.js" defer="defer"></script>
+<script src="/de/assets/js/main.9d1b07e6.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -36,12 +36,12 @@ Computer. Der erste Start dauert ein bis zwei Minuten.</p>
 <p><img decoding="async" loading="lazy" alt="Die Seite, die LibrePhotos beim ersten Start zeigt: LibrePhotos wird vorbereitet. Das ist der erste Start. Er dauert ein bis zwei Minuten. Danach öffnet sich LibrePhotos hier von selbst." src="/de/assets/images/first-start-getting-ready-81966369f1eda1b2f84b53315d886faf.webp" width="800" height="350" class="img_ev3q"></p>
 </li>
 <li class="">
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> LibrePhotos fragt, was du tun möchtest, wie du heißt und wo deine Fotos sind. Das sind
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> LibrePhotos fragt, was du tun möchtest, wie du heißt und wo deine Fotos sind. Das sind
 drei kurze Fragen.</p>
 <p><img decoding="async" loading="lazy" alt="Die erste Frage: Was möchtest du mit deinen Fotos tun? Meine Fotos wiederfinden, Auch auf meinem Handy ansehen oder Mit meiner Familie teilen" src="/de/assets/images/first-start-question-edfd9f752a56f51162fd4e6d080234fd.webp" width="720" height="680" class="img_ev3q"></p>
 </li>
 <li class="">
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> LibrePhotos liest deine Fotos ein. Die ersten erscheinen nach ein paar Sekunden, die
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> LibrePhotos liest deine Fotos ein. Die ersten erscheinen nach ein paar Sekunden, die
 anderen folgen von selbst.</p>
 </li>
 </ol>

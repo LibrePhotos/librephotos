@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.ec731087.js" defer="defer"></script>
-<script src="/assets/js/main.7a2dff43.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.c8d2c0bf.js" defer="defer"></script>
+<script src="/assets/js/main.18117189.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -82,7 +82,7 @@ quits. The Python handler does nothing: it runs on the main thread at some point
 such as the click handler that holds the lock quitting needs.
 <code>macos_app.install_quit_handlers</code> answers the quit Apple Event (<code>applicationShouldTerminate:</code> answers
 <code>NSTerminateLater</code> and replies once the server stopped). Both work like <strong>Quit LibrePhotos</strong>.
-<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>macos_app.install_app_handlers</code> adds <code>applicationShouldHandleReopen:hasVisibleWindows:</code>, which
+<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <code>macos_app.install_app_handlers</code> adds <code>applicationShouldHandleReopen:hasVisibleWindows:</code>, which
 macOS calls when someone opens the app that already runs. It calls <code>Startup.open</code>: the browser opens at the
 address in use, or as soon as there is one, or, while the app quits or after a failed start, the app starts
 again once everything stopped. The icon stays with <strong>Quitting...</strong> until then, because AppKit has to run to
@@ -92,7 +92,7 @@ notifications are <code>osascript</code>, started without waiting so a failure n
 and every child (services, workers, start-up commands) watches it (<code>librephotos/root_watch.py</code>, started
 by <code>bootstrap_process</code> and by the services&#x27; <code>serve_forever</code>). When the root is gone, also after
 <code>kill -9</code>, a child ends its own children first (ExifTool&#x27;s Perl) and then itself.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The children also hold the data folder. The root keeps its exclusive <code>flock</code> on
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The children also hold the data folder. The root keeps its exclusive <code>flock</code> on
 <code>librephotos.lock</code> for its whole life, and every child takes a shared <code>flock</code> on a second file,
 <code>librephotos.members.lock</code> (<code>watch_root</code> calls <code>instance_lock.hold_shared</code>; a forked worker shares its parent&#x27;s).
 <code>instance_lock.acquire</code>, once it has the main lock, try-locks the members file exclusively and lets go of both
@@ -106,7 +106,7 @@ root-watch thread noticed. Up to 1.7.0 only the root held a lock, so a start rig
 the old workers still wrote, for up to the half minute <code>root_watch</code> gives them. Model:
 <code>verification/platform/InstanceLock.tla</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-window">The window<a href="#the-window" class="hash-link" aria-label="Direct link to The window" title="Direct link to The window" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>librephotos/app_window.py</code> decides where LibrePhotos opens. On macOS, with the menu bar
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <code>librephotos/app_window.py</code> decides where LibrePhotos opens. On macOS, with the menu bar
 running and WebKit importable, it is <code>macos_window.MacWindow</code>: one <code>NSWindow</code> with a <code>WKWebView</code> inside the AppKit
 process, built on the main thread through <code>MainThread.submit</code>. The first window switches the activation policy to
 Regular (Dock icon, main menu from <code>MAIN_MENU</code>), <code>windowWillClose_</code> switches it back to Accessory. The window is never
@@ -148,7 +148,7 @@ check wants both the launcher and the binary, and <code>finish-update</code> run
 app that Launch Services started (it sets <code>__CFBundleIdentifier</code>) is started again with <code>open -n -a</code>, so it
 is again the app macOS knows, with its privacy permissions; a start from Terminal is repeated as it was.
 The update check offers a Mac only releases that have <code>librephotos-macos-arm64.zip</code>.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>stage_release</code> writes the marker next to the prepared app
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <code>stage_release</code> writes the marker next to the prepared app
 (<code>LibrePhotos Server.app-&lt;version&gt;.librephotos-update.json</code>) before it renames the unpacked app to that
 name, and removes it again when the rename fails. Up to 1.7.0 it wrote the marker after the rename, so a
 quit between the two left a prepared app without a marker, which every later try refused as
@@ -168,25 +168,25 @@ makes releases 98.0.0 (a disk image) and 98.0.1 (zip and checksums in a local fe
 checks the root was started by launchd, the data folder is <code>~/Library/Application Support/LibrePhotos</code>,
 every migration ran, creates the admin, checks every always-on service through the API and on its port,
 computes a perceptual hash, scans the three sample photos in <code>deploy/e2e/photos</code>, waits for their
-thumbnails, lists them through the API, shows one of them in Finder <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> (the runner&#x27;s
+thumbnails, lists them through the API, shows one of them in Finder <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> (the runner&#x27;s
 screenshot <code>show-in-finder</code> is in the artifact), and verifies the signature again after running;</li>
 <li class=""><strong>update</strong>: offers 98.0.1 with <code>UPDATE_RELEASE_SOURCE</code>, downloads it through <code>POST /api/updates/install/</code>,
 checks the prepared app&#x27;s signature, restarts through <code>POST /api/updates/restart/</code>, and checks 98.0.1
 runs from the same path, <code>LibrePhotos Server.app-old</code> holds 98.0.0, both pass <code>codesign --verify --deep --strict</code>, the photos are unchanged and <code>update.log</code> ends with &quot;the update is done&quot;;</li>
 <li class=""><strong>autostart</strong>: off by default, <code>start-at-login on</code> writes the launch agent, <code>launchctl bootstrap</code> loads it
 without a second instance, <code>off</code> removes it;</li>
-<li class=""><strong>reopen</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span>: opens the app again while it starts, while it runs and while it quits, and checks
+<li class=""><strong>reopen</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a>: opens the app again while it starts, while it runs and while it quits, and checks
 with a recorded <code>BROWSER</code> which address each click opened and that one copy runs; then starts it through the
 launch agent, checks that no browser came, clicks, and waits for a real browser to load the page;</li>
-<li class=""><strong>window</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span>: a start without <code>LIBREPHOTOS_OPEN_IN</code> opens one <code>WKWebView</code> window of the root
+<li class=""><strong>window</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a>: a start without <code>LIBREPHOTOS_OPEN_IN</code> opens one <code>WKWebView</code> window of the root
 (counted with <code>CGWindowListCopyWindowInfo</code>), which loads the web app; the screenshot <code>app-window</code> of that window is
 in the artifact. A click on the running app keeps one copy and one window, and quitting leaves no window. The
 scenarios before and after it set <code>LIBREPHOTOS_OPEN_IN=browser</code> with their recorded <code>BROWSER</code>;</li>
-<li class=""><strong>port</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span>: another program holds port 8000, so the app must start, open and reopen on 8020, and
+<li class=""><strong>port</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a>: another program holds port 8000, so the app must start, open and reopen on 8020, and
 answer on both once 8000 is free;</li>
-<li class=""><strong>failure</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span>: a start that fails shows the failure on its page, ends once the page was read, and
+<li class=""><strong>failure</strong> <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a>: a start that fails shows the failure on its page, ends once the page was read, and
 does not block the next start;</li>
-<li class=""><strong>quit</strong>: SIGTERM ends every process and uvicorn shuts down cleanly; <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> so does <strong>Quit
+<li class=""><strong>quit</strong>: SIGTERM ends every process and uvicorn shuts down cleanly; <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> so does <strong>Quit
 LibrePhotos</strong> of the web app, which must know that the app is in the Applications folder and can turn the login item
 on and off; the quit Apple Event (where the
 runner lets <code>osascript</code> send it); <code>kill -9</code> of the root ends its children;</li>

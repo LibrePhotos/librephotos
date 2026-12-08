@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.332e68a9.js" defer="defer"></script>
-<script src="/de/assets/js/main.80df6b22.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.cc142c19.js" defer="defer"></script>
+<script src="/de/assets/js/main.9d1b07e6.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -63,11 +63,11 @@ Protokoll ist optional.</li>
 <li class="">Warte, bis die Verbindungsprüfung gelingt.</li>
 <li class="">Melde dich mit deinem LibrePhotos-<strong>Benutzernamen und Passwort</strong> an.</li>
 </ol>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> <strong>Change password</strong> (Passwort ändern) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.</p>
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> <strong>Change password</strong> (Passwort ändern) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.</p>
 <p>Deine Anmeldung wird sicher auf dem Gerät gespeichert. Nach der ersten Anmeldung
 beginnt die App, im Hintergrund eine Kopie deiner Bibliothek herunterzuladen (siehe
 <a href="#offline-mode" class="">Offline-Modus</a>).</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> <strong>Log out</strong> (Abmelden) entfernt diese Kopie vom Handy, zusammen
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> <strong>Log out</strong> (Abmelden) entfernt diese Kopie vom Handy, zusammen
 mit Änderungen, die du offline gemacht hast und die noch nicht gesendet wurden, der Warteschlange der Sicherung und den zwischengespeicherten
 Vorschaubildern. Es funktioniert auch offline: Die App sagt dann, dass der Server nicht
 informiert werden konnte, und die Anmeldung bleibt auf dem Server gültig, bis sie abläuft. Wird die App
@@ -98,7 +98,7 @@ die App das nächste Mal online ist, sendet sie sie automatisch an den Server. E
 in die Datei des Fotos oder in die XMP-Sidecar-Datei geschrieben, wenn
 <a class="" href="/de/docs/user-guide/exif-data#what-librephotos-writes">Änderungen in Dateien schreiben</a> an ist, genau wie ein Favorit,
 den du im Web setzt.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Die App sendet Änderungen aus der Warteschlange in der Reihenfolge, in der du sie
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Die App sendet Änderungen aus der Warteschlange in der Reihenfolge, in der du sie
 gemacht hast, sodass die letzte Änderung, die du an einem Foto gemacht hast, die ist, die der Server behält. Sie
 versucht es so lange, wie das Handy offline ist oder der Server ausfällt oder aktualisiert wird, und wartet so lange, wie der Server es
 verlangt. Eine Änderung, die der Server ablehnt, wird mit einer Meldung verworfen, und das Foto zeigt wieder, was der Server hat. Eine
@@ -120,40 +120,43 @@ diesem Handy. Setze sie also noch einmal, sobald beides aktualisiert ist.</p></d
 <p>Originale in voller Auflösung werden bei Bedarf geholt, wenn du ein Foto öffnest. Das
 Ansehen eines Originals braucht also eine Verbindung, außer es ist ein Foto, das schon auf
 deinem Gerät liegt.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Zum Drehen eines Fotos braucht die App eine Verbindung. Geht die Antwort
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Zum Drehen eines Fotos braucht die App eine Verbindung. Geht die Antwort
 auf eine Drehung verloren und du drehst das Foto noch einmal, oder wurde das Foto seit dem Öffnen auf
 einem anderen Gerät gedreht, dreht die App es nicht ein zweites Mal: Sie sagt, dass das Foto schon
 gedreht oder geändert wurde, und zeigt es so, wie es auf dem Server ist. Bis 1.7.0 drehte der zweite
 Versuch das Foto um 180°.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Die Vorschaubilder für das Raster bleiben innerhalb der Cachegröße, die in den
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Die Vorschaubilder für das Raster bleiben innerhalb der Cachegröße, die in den
 Einstellungen festgelegt ist, und wenn der Cache voll ist, entfernt die App die Vorschaubilder, die du am längsten
 nicht angesehen hast. <strong>Clear cache</strong> (Cache leeren) in den Einstellungen löscht die
 Vorschaubild-Dateien vom Handy, nicht nur die Liste der App darüber, und wartet auf
 ein Vorschaubild, das in diesem Moment gespeichert wird. Ein Vorschaubild, bei dem die App mitten im Speichern oder Entfernen beendet wurde, wird bei der
 nächsten Synchronisierung aufgeräumt, sodass keine Kachel im Raster leer bleibt, und ein Update der App behält den Cache.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="viewer-extras">In der Fotoansicht<a href="#viewer-extras" class="hash-link" aria-label="Direkter Link zur In der Fotoansicht" title="Direkter Link zur In der Fotoansicht" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Während du eine Bildbeschreibung bearbeitest, bittet
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Während du eine Bildbeschreibung bearbeitest, bittet
 <strong>Suggest a caption</strong> (Beschreibung vorschlagen) den Server, das Foto zu
 beschreiben; der Vorschlag erscheint dann unter dem Textfeld und wird mit einem
 Tippen übernommen. Die Schaltfläche gibt es nur bei deinen eigenen Fotos und
 wenn Bildbeschreibungen auf deinem Server eingeschaltet sind, und sie braucht
 eine Verbindung. Beschreibungen von Fotos, die andere mit dir teilen, lassen sich
 nicht bearbeiten.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Ein Foto von dir mit Text darin bekommt oben eine
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Ein Foto von dir mit Text darin bekommt oben eine
 Text-Schaltfläche. Sie markiert jeden Text auf dem Foto, auch beim Zoomen; ein
 Tippen darauf kopiert ihn. <strong>Show all</strong> (Alles anzeigen) listet den ganzen Text
-des Fotos auf, um einen Teil davon auszuwählen oder alles zu kopieren.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Ein Bewegungsfoto bekommt oben die Schaltfläche
+des Fotos auf, um einen Teil davon auszuwählen oder alles zu kopieren. Das ist
+der Text, den die <a class="" href="/de/docs/user-guide/text-recognition#selecting-text-in-the-photo-viewer">Texterkennung</a>
+auf dem Server gefunden hat, derselbe, den <strong>Text im Foto auswählen</strong> in der
+Web-App zeigt.</p>
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Ein Bewegungsfoto bekommt oben die Schaltfläche
 <strong>Play motion photo</strong> (Bewegungsfoto abspielen), die sein Video einmal
 abspielt. Hältst du den Finger auf das Foto, läuft das Video, solange du hältst.
 Das Video kommt vom Server und braucht deshalb eine Verbindung.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Für ein Foto, das du im Web bearbeitet hast, bietet
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Für ein Foto, das du im Web bearbeitet hast, bietet
 <strong>More</strong> (Mehr) statt <strong>Save to device</strong> (Auf dem Gerät speichern) die Einträge
 <strong>Save edited to device</strong> (bearbeitete Version speichern) und <strong>Save original
 to device</strong> (Original speichern). Solange die bearbeitete Version noch erstellt
 wird, steht das in ihrer Zeile.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="search">Suche<a href="#search" class="hash-link" aria-label="Direkter Link zur Suche" title="Direkter Link zur Suche" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> <strong>Filters</strong> (Filter) unter dem Suchfeld öffnet ein Blatt mit
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> <strong>Filters</strong> (Filter) unter dem Suchfeld öffnet ein Blatt mit
 denselben Filtern wie die Suche im Web: die Art (Fotos, Videos oder RAW), das
 Aufnahmedatum (dieses Jahr, letztes Jahr, die letzten 12 Monate oder ein Tag
 für Anfang und Ende), Personen, eine Mindestzahl an Sternen, Kamerahersteller,
@@ -182,14 +185,14 @@ Filtern gelten dort nur die Art (Fotos oder Videos) und das Aufnahmedatum; die
 anderen sind ausgegraut mit „Needs a connection“ (braucht eine Verbindung), und eine Suche nur nach
 Filtern wartet auf eine Verbindung.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="selecting-and-views">Fotos auswählen und Ansichten der Mediathek<a href="#selecting-and-views" class="hash-link" aria-label="Direkter Link zur Fotos auswählen und Ansichten der Mediathek" title="Direkter Link zur Fotos auswählen und Ansichten der Mediathek" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Unter <strong>Collections</strong> → <strong>More</strong> (Sammlungen → Mehr) gibt es zwei weitere
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Unter <strong>Collections</strong> → <strong>More</strong> (Sammlungen → Mehr) gibt es zwei weitere
 Ansichten: <strong>Without location</strong> (Ohne Ort) listet deine Fotos ohne GPS-Position, und <strong>Not in an
 album</strong> (Nicht in einem Album) listet deine Fotos, die in keinem deiner eigenen Alben sind. Ein
 Album, das jemand mit dir teilt, zählt nicht, und Fotos, die andere Benutzer
 mit dir teilen, stehen nicht in der Liste. Beide Ansichten kommen aus der Kopie
 auf dem Handy und funktionieren daher auch offline. Kacheln im Raster zeigen
 bei deinen Favoriten einen kleinen Stern.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Halte ein Foto gedrückt, um mit der Auswahl zu
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Halte ein Foto gedrückt, um mit der Auswahl zu
 beginnen. In einer Ansicht aus <strong>Collections</strong> (Favoriten, Papierkorb, ohne Ort
 und die anderen) wählt <strong>Select all</strong> (Alle auswählen) neben <strong>Cancel</strong> jedes Foto der
 Ansicht aus. <strong>More</strong> in der Auswahlleiste hat jetzt außerdem:</p>
@@ -210,7 +213,7 @@ ein Teil fehl, sagt eine Meldung, wie viele Fotos nicht geändert wurden. Das
 Handy zeigt das Ergebnis nach der folgenden Synchronisierung. In den Fotoinfos steht
 unter dem Datum, ob ein Foto von dir ein Foto, ein Screenshot oder ein Dokument
 ist; tippe darauf, um es zu ändern.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> <strong>More</strong> in der Auswahlleiste ändert auch Datum und
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> <strong>More</strong> in der Auswahlleiste ändert auch Datum und
 Ort der ausgewählten Fotos, wie im Web:</p>
 <ul>
 <li class=""><strong>Set date and time</strong> (Datum und Uhrzeit festlegen) gibt allen das Datum und
@@ -224,7 +227,7 @@ allen, auch Fotos, die schon einen Ort hatten.</li>
 </ul>
 <p>Wie die Aktionen oben brauchen sie eine Verbindung und ändern nur deine eigenen
 Fotos.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Die Ansicht <strong>Trash</strong> (Papierkorb) hat oben zwei Knöpfe:
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Die Ansicht <strong>Trash</strong> (Papierkorb) hat oben zwei Knöpfe:
 <strong>Restore all</strong> (Alle wiederherstellen), das auch offline funktioniert (die Änderung wird wie
 jedes Wiederherstellen vorgemerkt), und <strong>Empty trash</strong> (Papierkorb leeren), das eine
 Verbindung braucht. Beide fragen vorher nach. <strong>Empty trash</strong> nennt dabei die
@@ -254,7 +257,7 @@ Fotos oder auf eine begrenzte Auswahl erteilen: Die App sichert, was sie sehen d
 <li class="">Lege die Bedingungen mit <strong>Wi-Fi only</strong> (nur über WLAN) und/oder <strong>Charging only</strong> (nur beim Laden) fest.</li>
 <li class="">Schalte <strong>Back up my photos</strong> (Meine Fotos sichern) ein.</li>
 </ol>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Jedes Album hat drei Möglichkeiten: <strong>Off</strong> (Aus),
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Jedes Album hat drei Möglichkeiten: <strong>Off</strong> (Aus),
 <strong>Backed up</strong> (Gesichert) und <strong>Excluded</strong> (Ausgeschlossen). Ein Tippen setzt die,
 die du willst. Ein Foto in einem ausgeschlossenen Album wird nie gesichert, auch
 wenn es in <strong>All photos</strong> (Alle Fotos) oder in einem anderen Album ist, das du
@@ -268,7 +271,7 @@ fünf Sekunden, nachdem du für ein Album <strong>Backed up</strong> gewählt ha
 startet, und jede weitere Wahl in dieser Zeit startet das Warten neu. Der nächste
 Lauf im Hintergrund kann trotzdem früher starten, schließe Alben also aus, bevor du
 ein Album sicherst, in dem sie liegen.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Auf Android fragt die App zusammen mit dem Zugriff auf
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Auf Android fragt die App zusammen mit dem Zugriff auf
 die Fotos nach dem Zugriff auf den Ort, der in deinen Fotos gespeichert ist. Ohne
 ihn entfernt Android den GPS-Ort aus jedem Foto, das die App liest, und gesicherte
 Fotos erschienen auf dem Server ohne Ort.</p>
@@ -285,7 +288,7 @@ des Upload-Ordners, den ein Admin für dich festgelegt hat (siehe
 <a class="" href="/de/docs/user-guide/first-steps#how-to-change-your-scan-directory">Den Fotoordner einer Person ändern</a>.</li>
 </ul>
 <p>Fehlt eines von beiden, lehnt der Server den Upload ab.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Videos werden wie Fotos gesichert. Die App liest ein
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Videos werden wie Fotos gesichert. Die App liest ein
 Video erst direkt vor seinem Upload, wenn <strong>Wi-Fi only</strong> und <strong>Charging only</strong> es
 erlauben, um zu sehen, ob der Server es schon hat. So bremst ein langes Video den
 Scan deiner Kamerarolle nicht.</p>
@@ -300,7 +303,7 @@ Vorschaubilder des Fotos erstellen, bevor es in deiner Zeitleiste erscheint. Bis
 seine Zeile in der Warteschlange sagt <strong>Processing on server</strong> (Wird auf dem Server verarbeitet), und seine Kachel im Raster zeigt eine Sanduhr
 statt des Upload-Pfeils. Der Tab Backup sagt erst, dass alles gesichert ist,
 wenn der Server fertig ist.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Wenn die App startet, wenn du den Tab <strong>Backup</strong> öffnest
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Wenn die App startet, wenn du den Tab <strong>Backup</strong> öffnest
 oder auf <strong>Back up now</strong> (Jetzt sichern) tippst, wenn das Handy eine Änderung an der Fotobibliothek meldet, während die App läuft (höchstens
 einmal alle zehn Minuten. Eine Änderung innerhalb von zehn Minuten nach dem letzten Vergleich
 wird verglichen, wenn sie um sind) und mindestens einmal am Tag, vergleicht der Scan der Sicherung
@@ -314,13 +317,13 @@ auf dem Server gesichert, die Version, die vorher gesichert wurde, bleibt dort. 
 von der Sicherung ausgeschlossen hast, wird nicht noch einmal gesichert. Bei einer großen Kamerarolle liest der
 Vergleich die Bibliothek in kleinen Schritten und macht dort weiter, wo er aufgehört hat, wenn
 die App geschlossen wird, auch bei Tausenden von Fotos, die dasselbe Datum haben oder keines.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Ändert sich das Änderungsdatum eines Fotos, dessen Original
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Ändert sich das Änderungsdatum eines Fotos, dessen Original
 nur in iCloud liegt, lädt die App das Original einmal herunter, um zu sehen, ob sich das
 Foto selbst geändert hat. Auf iOS kann auch eine Änderung nur an seinen Metadaten, zum Beispiel es als
 Favorit zu markieren, das auslösen. Der Download wartet wie ein Upload auf <strong>Wi-Fi only</strong> und
 <strong>Charging only</strong>. Ist das Foto dasselbe, wird es nicht ein zweites Mal
 hochgeladen.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Ein Foto, das die App gesichert hat und das du dann auf dem Server gelöscht hast,
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Ein Foto, das die App gesichert hat und das du dann auf dem Server gelöscht hast,
 bleibt gelöscht: Die App lädt es erst wieder hoch, nachdem du das Foto
 selbst auf dem Handy bearbeitet oder es mit LibrePhotos geteilt hast. Bemerkt die App, dass der
 Server eine neue Datenbank hat, zum Beispiel weil du ihn neu installiert hast, prüft sie von selbst
@@ -328,7 +331,7 @@ alle ihre Fotos noch einmal gegen den Server und sendet die, die der Server nich
 den Server aus einem älteren Backup wiederhergestellt hast, tippe im Tab Backup auf <strong>Check all
 photos again</strong> (Alle Fotos noch einmal prüfen): Die App prüft dann genauso. Beides sendet auch
 Fotos, die du auf dem Server gelöscht hast.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Direkt vor jedem Upload prüft die App deine Albumauswahl noch einmal und fragt das Handy, ob das Foto in einem Album ist, das du ausgeschlossen hast.
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Direkt vor jedem Upload prüft die App deine Albumauswahl noch einmal und fragt das Handy, ob das Foto in einem Album ist, das du ausgeschlossen hast.
 Ein Foto, auf das das zutrifft oder das in keinem gewählten Album mehr ist, verlässt die Warteschlange,
 ohne hochgeladen zu werden, auch wenn es eingereiht wurde, bevor du die Auswahl geändert hast.
 Wähle sein Album wieder aus, dann wird es wieder eingereiht. Sagt das Handy nicht, in welchem
@@ -338,14 +341,14 @@ nächsten Synchronisierung oder wenn du auf <strong>Back up now</strong> tippst.
 ein Foto nicht auf, das schon gesendet wird. Und solange die App auf iOS nur die
 Fotos sehen darf, die du für sie ausgewählt hast, kann sie nicht sehen, in welchen Alben ein Foto ist, sodass
 nur Ausschlüsse zählen, von denen sie vorher erfahren hat.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Verschwindet ein ausgeschlossenes Album vom Handy, zum
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Verschwindet ein ausgeschlossenes Album vom Handy, zum
 Beispiel weil du es gelöscht oder seine Fotos woandershin verschoben hast, werden
 seine Fotos nicht mehr zurückgehalten: Sie werden gesichert, wenn sie in einem
 Album sind, das du sicherst. Die App vergisst die Fotos des Albums erst nach einem
 vollständigen Vergleich mit Zugriff auf alle Fotos und nur, wenn das Handy sagt,
 dass das Album weg ist. Kommt dasselbe Album zurück, zum Beispiel ein Ordner auf
 einer Speicherkarte, die du wieder einsteckst, ist es wieder ausgeschlossen.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> <strong>Wi-Fi only</strong> gilt für den ganzen Upload: Die App
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> <strong>Wi-Fi only</strong> gilt für den ganzen Upload: Die App
 prüft direkt vor dem Senden eines Fotos noch einmal und beendet den Upload, wenn das Handy
 das WLAN verlässt (oder das Ladegerät, bei <strong>Charging only</strong>). Der Tab Backup sagt
 <em>„Waiting for Wi-Fi“</em> (Warten auf WLAN), das Foto geht später ab dem letzten Teil weiter, den der Server
@@ -356,10 +359,10 @@ geöffnet wurde. Zwei Grenzen: Die App bemerkt den Wechsel aus dem WLAN einen Mo
 geschehen ist, das Ende eines Fotos kann also noch über das Mobilfunknetz gehen. Und auf iOS kann ein Upload,
 der weiterläuft, während die App im Hintergrund ist, erst beendet werden, wenn die
 App wieder läuft.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Ein Foto, das der Server fünf Mal abgelehnt hat (zum Beispiel
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Ein Foto, das der Server fünf Mal abgelehnt hat (zum Beispiel
 weil dein Konto kein Scan-Verzeichnis hat), wird nicht mehr bei jeder
 Synchronisierung noch einmal gesendet. Es bleibt als fehlgeschlagen in der Warteschlange, bis du im Tab Backup auf <strong>Retry failed</strong> (Fehlgeschlagene erneut versuchen) tippst.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Nur Antworten deines Servers zählen als fehlgeschlagener Versuch.
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Nur Antworten deines Servers zählen als fehlgeschlagener Versuch.
 Ist der Server nicht erreichbar, oder antwortet statt ihm die Anmeldeseite eines Hotel- oder
 Zug-WLANs, wartet das Foto und wird gesendet, sobald der Server wieder da ist.
 Reißt die Verbindung für dasselbe Foto immer wieder ab, während der Server antwortet,
@@ -367,7 +370,7 @@ zählt jeder Versuch, damit das Foto in der Liste der fehlgeschlagenen landet, s
 Eine solche Seite meldet dich auch nicht ab: Das tut nur die Ablehnung deines eigenen Servers,
 oder deine Anmeldung läuft ab, während der Server nicht erreichbar bleibt.
 <strong>Share</strong> im Viewer sagt <em>Could not share this item</em>, statt die Seite an eine andere App zu geben.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Die App sendet jedes Foto und Video in Teilen von höchstens
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Die App sendet jedes Foto und Video in Teilen von höchstens
 1 MB, damit Uploads durch einen Reverse Proxy mit der Standardgrenze von nginx
 (<code>client_max_body_size 1m</code>) kommen, die auch der Proxy der LibrePhotos-Docker-Installation
 behält. Wenn ein Upload abbricht (die App wird geschlossen, das Handy verlässt das WLAN,
@@ -391,19 +394,19 @@ Zustand immer erholen, indem sie <strong>von Grund auf neu synchronisiert</stron
 App das automatisch ein, und du kannst es selbst auf dem Bildschirm Sync
 status auslösen. Eine erneute Synchronisierung verliert nie Daten vom Server: Sie baut nur die lokale
 Spiegelkopie neu auf.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Die automatische erneute Synchronisierung nach einer Abweichung der Zahlen
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Die automatische erneute Synchronisierung nach einer Abweichung der Zahlen
 entfernt auch die Fotos, Alben und Personen, die der Server nicht mehr hat, sodass die Abweichung
 nicht bei jeder Synchronisierung wieder gemeldet wird. Eine Änderung, die du machst, während eine Synchronisierung läuft, wird
 vor dem Rest dieser Synchronisierung gesendet, sie wartet also nicht auf eine lange erste Sicherung.
 Wenn der Server eine Änderung an einem Album oder einer Person ablehnt, liest die App die
 Alben oder Personen sofort noch einmal vom Server, sodass das Handy zeigt, was der
 Server hat.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Wenn Fotos nach einer erneuten Synchronisierung zurückkommen, zeigen sie
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Wenn Fotos nach einer erneuten Synchronisierung zurückkommen, zeigen sie
 Änderungen an Favoriten, Ausblenden, Archiv, Papierkorb oder Bewertung, die noch auf das Senden warten.
 Lehnt der Server eine Änderung ab, stellt die App den Wert des Servers wieder her, sobald keine
 andere wartende Änderung diesen Wert betrifft.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="albums-events-and-tags">Alben, Ereignisse und Tags<a href="#albums-events-and-tags" class="hash-link" aria-label="Direkter Link zur Alben, Ereignisse und Tags" title="Direkter Link zur Alben, Ereignisse und Tags" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Die Listen <strong>My Albums</strong>, <strong>Events</strong>, <strong>Things</strong>,
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Die Listen <strong>My Albums</strong>, <strong>Events</strong>, <strong>Things</strong>,
 <strong>Places</strong> und <strong>Tags</strong> haben jeweils einen Sortierknopf in der Kopfzeile. My
 Albums merkt sich die Reihenfolge; die anderen Listen beginnen jedes Mal mit
 ihrer üblichen Reihenfolge. In My Albums kennzeichnet ein Schloss ein gesperrtes
@@ -430,7 +433,7 @@ in der Tags-Liste öffnet dasselbe Menü. In Things, Places und Tags wählst du 
 langem Drücken auf ein Foto Fotos aus, wie in der Zeitleiste. All das braucht
 eine Verbindung.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="memories-and-rewind">Erinnerungen und Rückblick<a href="#memories-and-rewind" class="hash-link" aria-label="Direkter Link zur Erinnerungen und Rückblick" title="Direkter Link zur Erinnerungen und Rückblick" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Über der Zeitleiste <strong>Photos</strong> zeigt <strong>Memories</strong> (Erinnerungen) dieselben
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Über der Zeitleiste <strong>Photos</strong> zeigt <strong>Memories</strong> (Erinnerungen) dieselben
 Erinnerungen wie die Web-App: eine Story-Karte für jedes frühere Jahr mit Fotos von
 rund um heute („vor 2 Jahren“), oder, an einem Tag ohne solche, den Monat in früheren
 Jahren („August 2019“). <strong>See all</strong> (Alle ansehen) listet sie auf, mit <strong>Play all</strong> (Alle abspielen),
@@ -443,7 +446,7 @@ und der Balken oben zeigt, wie weit es ist. Videos laufen stumm bis zum Ende; ei
 erscheint als Standbild. Tippe rechts, um weiterzugehen, links, um zurückzugehen, halte irgendwo gedrückt,
 um anzuhalten, und wische nach unten oder tippe auf ✕, um zu schließen.
 Die Erinnerung hält auch an, solange die App im Hintergrund ist.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Vom 20. Dezember bis 6. Januar hat der Kontobildschirm, wenn das Jahr mindestens 10 Fotos hat, <strong>Your Rewind</strong>
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Vom 20. Dezember bis 6. Januar hat der Kontobildschirm, wenn das Jahr mindestens 10 Fotos hat, <strong>Your Rewind</strong>
 (Dein Rückblick): dein Jahr in Fotos als ein paar Folien (wie viele Fotos du gemacht hast, die Personen
 und Orte, die du am meisten fotografiert hast, dein geschäftigster Monat). Tippe rechts, um weiterzugehen,
 und links, um zurückzugehen. Die letzte Folie zeigt, was der günstigste Cloud-Tarif für deine Bibliothek
@@ -468,7 +471,7 @@ hören die Hinweise auf, bis sie wieder geöffnet oder synchronisiert wird.</p>
 LibrePhotos, um Bilder in deine Bibliothek zu schicken. Auf Android funktioniert das in einem
 Entwicklungs-Build (nicht in Expo Go, das sich als eigene App anmeldet). Auf iOS wird die
 Erweiterung zum Teilen noch fertiggestellt.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Geteilte Fotos werden auch hochgeladen, wenn die Sicherung aus ist: Der
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Geteilte Fotos werden auch hochgeladen, wenn die Sicherung aus ist: Der
 Schalter <strong>Backup</strong> gilt nur für die Kamerarolle. Sie warten trotzdem auf WLAN oder
 das Ladegerät, wenn <strong>Wi-Fi only</strong> oder <strong>Charging only</strong> an ist. Dieselbe
 Datei noch einmal zu teilen, nachdem sie hochgeladen wurde, prüft sie noch einmal: Eine geänderte Datei wird

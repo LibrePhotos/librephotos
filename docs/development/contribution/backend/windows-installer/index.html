@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.ec731087.js" defer="defer"></script>
-<script src="/assets/js/main.7a2dff43.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.c8d2c0bf.js" defer="defer"></script>
+<script src="/assets/js/main.18117189.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -47,19 +47,19 @@ folders, <strong>Installed apps</strong> shows the release that runs.</li>
 <code>librephotos-old</code> first, deleting an earlier <code>librephotos-old</code> that holds a release (<code>librephotos.exe</code> and
 <code>build_info.json</code>), or moving one that holds anything else to <code>librephotos-old.superseded-&lt;time&gt;</code>, and then
 copies the new release into an empty <code>librephotos</code>. It refuses while the server runs from any folder, unless
-it is given <code>/SKIPRUNNINGCHECK</code>. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> It asks WMI for the exact names of the server&#x27;s programs
+it is given <code>/SKIPRUNNINGCHECK</code>. <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> It asks WMI for the exact names of the server&#x27;s programs
 (<code>librephotos.exe</code> and the ones in <code>PROCESS_NAMES</code> of <code>librephotos/standalone.py</code>; a test compares the two
 lists), so an open LibrePhotos Viewer (<code>librephotos-viewer.exe</code>) does not count. Up to 1.7.0 it matched
 <code>librephotos%.exe</code>. The uninstaller deletes <code>librephotos</code> and every <code>librephotos-*</code> folder,
 refuses while LibrePhotos runs (in its own folder), and only asks about the data folder (default <strong>No</strong>) when it is the default
 <code>%LOCALAPPDATA%\LibrePhotos</code> and the uninstall is not silent.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A LibrePhotos that is closing is not refused. <code>Startup.show_closing</code> creates the mutex
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> A LibrePhotos that is closing is not refused. <code>Startup.show_closing</code> creates the mutex
 <code>LibrePhotosClosing</code> (<code>mark_closing</code> in <code>librephotos/installation.py</code>), which Windows drops when the process ends. While it
 exists, Setup says &quot;LibrePhotos is closing. One moment, please.&quot; and looks again every second, for up to a minute. The
 uninstaller waits the same way. Without the mutex both refuse at once. Up to 1.7.0 Setup refused in both cases, so quitting
 LibrePhotos and starting Setup right away ended in &quot;LibrePhotos is running&quot;.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-the-user-chooses">What the user chooses<a href="#what-the-user-chooses" class="hash-link" aria-label="Direct link to What the user chooses" title="Direct link to What the user chooses" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A first installation asks one question, how the user wants to open LibrePhotos: the task <code>desktopicon</code>
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> A first installation asks one question, how the user wants to open LibrePhotos: the task <code>desktopicon</code>
 is ticked, <code>autostart</code> is not. Everything after that follows from what is there, not from remembered ticks
 (<code>UsePreviousTasks=no</code>):</p>
 <table><thead><tr><th></th><th>Desktop icon</th><th>Start with the computer</th></tr></thead><tbody><tr><td>First installation</td><td>as ticked; also when silent</td><td>as ticked, pre-ticked when a <code>Run</code> value is there already; silent: as it is</td></tr><tr><td>Update (the uninstall entry exists)</td><td>stays if it is there, does not come back if it is not</td><td>stays as it is, also when it was changed in LibrePhotos or in Windows</td></tr><tr><td><code>/TASKS=</code> or <code>/MERGETASKS=</code> given</td><td>as given</td><td>as given</td></tr></tbody></table>
@@ -73,7 +73,7 @@ switch, so the choice takes effect. An update that asks nothing leaves it alone.
 (<a class="" href="/docs/development/contribution/app-texts">Texts outside the web app</a>). <code>scripts/build_installer.py</code> turns them into an include file for Inno Setup;
 <code>installer.page.*</code> replaces Inno&#x27;s own message of that name. Setup takes the language of Windows and asks nothing.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="icons">Icons<a href="#icons" class="hash-link" aria-label="Direct link to Icons" title="Direct link to Icons" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> LibrePhotos and the LibrePhotos Viewer can both be installed, so they differ at a glance: LibrePhotos
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> LibrePhotos and the LibrePhotos Viewer can both be installed, so they differ at a glance: LibrePhotos
 has white lines on black (<code>installer/librephotos.ico</code>, which the program and Setup use), the Viewer black lines on white
 (<code>apps/desktop/src-tauri/icons</code>). The Start menu entry describes itself as &quot;Your photos on this computer, in your browser&quot;.
 Names, the <code>AppId</code> and the Store identity are as before. Up to 1.7.0 both had the same icon.</p>
@@ -122,7 +122,7 @@ feed served over HTTP on 127.0.0.1, with <code>SHA256SUMS</code>; <code>UPDATE_R
 (plain HTTP only to this machine, <code>api.updates.download.release_source</code>);</li>
 <li class=""><strong>fresh install</strong>: silent install, the files, the uninstall entry (<code>DisplayVersion</code>, <code>Publisher</code>,
 <code>DisplayIcon</code>, <code>InstallLocation</code>, nothing in <code>HKLM</code>), the Start menu shortcut, the desktop icon, no autostart
-by default (<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> up to 1.7.0 no desktop icon either), <code>asInvoker</code> in the installer&#x27;s manifest; then the installed copy starts, an admin is
+by default (<a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> up to 1.7.0 no desktop icon either), <code>asInvoker</code> in the installer&#x27;s manifest; then the installed copy starts, an admin is
 created, three sample photos are scanned and listed, and the start with the computer is turned on and off
 through the API;</li>
 <li class=""><strong>update in place</strong>: the update check is told 98.0.1 is out (<code>UPDATE_CHECK_RESULT</code>), <code>install</code> and
@@ -136,11 +136,11 @@ through the API; the same users and photos, a database backup, 98.0.0 running fr
 with the same <code>--data-dir</code>, both old folders kept with nothing running from them, the move record
 written, the installer deleted; a start of the old copy hands over; the final uninstall keeps the data.</li>
 </ol>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A program named <code>librephotos-viewer.exe</code> stays open during all of it, and a silent install is refused
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> A program named <code>librephotos-viewer.exe</code> stays open during all of it, and a silent install is refused
 while the server runs. The <strong>start</strong> scenario holds port 8000 with another program (LibrePhotos must start on 8020),
 makes a start fail and leaves its message box open (the next start must work at once), and checks that both
 addresses answer once 8000 is free.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>.github/workflows/windows-installer.yml</code> is the quick check of the installer alone, about five minutes. It
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <code>.github/workflows/windows-installer.yml</code> is the quick check of the installer alone, about five minutes. It
 runs when the script, its texts or its build change, without the Nuitka build: <code>scripts/smoke_setup_choices.py</code> wraps a small
 stand-in program, goes through the table in <a href="#what-the-user-chooses" class="">What the user chooses</a> with real installations
 and uninstallations, checks that Setup refuses an open program and waits for a closing one, and photographs every page of

@@ -10,8 +10,8 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.ec731087.js" defer="defer"></script>
-<script src="/assets/js/main.7a2dff43.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.c8d2c0bf.js" defer="defer"></script>
+<script src="/assets/js/main.18117189.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -22,7 +22,7 @@
 <a class="" href="/download">download page</a>. Running LibrePhotos on a server with Docker? The questions are the
 same; what is different is in <a href="#administrators" class="">For administrators</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="first-time-setup-wizard">What does LibrePhotos ask the first time?<a href="#first-time-setup-wizard" class="hash-link" aria-label="Direct link to What does LibrePhotos ask the first time?" title="Direct link to What does LibrePhotos ask the first time?" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Three questions. Nothing else is needed: everything else is already set in a way that fits
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Three questions. Nothing else is needed: everything else is already set in a way that fits
 most people.</p>
 <p><img decoding="async" loading="lazy" alt="The first question: What would you like to do with your photos? Find my photos again, See them on my phone too, or Share them with my family" src="/assets/images/first-start-question-edfd9f752a56f51162fd4e6d080234fd.webp" width="720" height="680" class="img_ev3q"></p>
 <p>You can stop at any point. When you open LibrePhotos again, also after a restart of your computer or an update, it
@@ -78,7 +78,7 @@ none on this computer. Depending on your first answer it also says how to open L
 create accounts for your family. <strong>See my photos</strong> opens your photos.</p>
 <p><img decoding="async" loading="lazy" alt="The last page, Done: LibrePhotos is reading your photos. Find a photo: type what you remember, for example dog on the beach. Open LibrePhotos again: double-click the LibrePhotos icon on your desktop. Sign in: you need no password on this computer. A button See my photos." src="/assets/images/setup-done-665ba687520a0b178618cb22f4cd57b4.webp" width="600" height="585" class="img_ev3q"></p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="while-your-photos-are-being-prepared">What do I see while my photos are read?<a href="#while-your-photos-are-being-prepared" class="hash-link" aria-label="Direct link to What do I see while my photos are read?" title="Direct link to What do I see while my photos are read?" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Your photos page says what is going on from the first second, and the photos appear by
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Your photos page says what is going on from the first second, and the photos appear by
 themselves while LibrePhotos reads them. You can close the window: LibrePhotos goes on reading.</p>
 <p><img decoding="async" loading="lazy" alt="The Photos page while LibrePhotos reads the photos: Reading your photos. 21 of 38 photos are read. The others appear here by themselves." src="/assets/images/reading-your-photos-bbf4025da0e518a961510e3543328187.webp" width="1000" height="277" class="img_ev3q"></p>
 <ul>
@@ -106,7 +106,7 @@ photos only showed after a reload.</p>
 folder and have the same name. See <a class="" href="/docs/user-guide/stacks-and-file-variants#rawjpeg-pairs">Stacks &amp; file variants</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="after-setup">What can I do after the questions?<a href="#after-setup" class="hash-link" aria-label="Direct link to What can I do after the questions?" title="Direct link to What can I do after the questions?" translate="no">​</a></h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-to-start-a-scan">How do new photos get in?<a href="#how-to-start-a-scan" class="hash-link" aria-label="Direct link to How do new photos get in?" title="Direct link to How do new photos get in?" translate="no">​</a></h3>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Copy them into your photo folder. After about half a minute they appear by themselves. You
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Copy them into your photo folder. After about half a minute they appear by themselves. You
 do not have to click anything. On a network drive it can take some hours, see
 <a class="" href="/docs/user-guide/auto-scan#by-themselves-places">How fast it is</a>. This is on in the Windows and Mac programs. Photos you move, rename or delete in your
 folder are noticed by themselves too. A photo you delete from your folder is marked
@@ -139,7 +139,7 @@ of your people. You can still move and zoom it. Click <strong>Upload</strong> to
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="docker-photo-folder">The photo folder in Docker<a href="#docker-photo-folder" class="hash-link" aria-label="Direct link to The photo folder in Docker" title="Direct link to The photo folder in Docker" translate="no">​</a></h3>
 <p>In Docker your photos are under <code>/data</code>, unless you changed the default <code>docker-compose.yml</code>. That is the folder you
 set as <code>scanDirectory</code> in your <code>.env</code> file.</p>
-<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> In Docker, new photos appear by themselves in a new installation. After an update from
+<p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> In Docker, new photos appear by themselves in a new installation. After an update from
 1.7.0 or older, switch on <strong>New photos appear by themselves</strong> in <strong>Admin area &gt; Site settings</strong>.</p>
 <p>On a server, the first person to open the page becomes the admin, so answer the questions right after the
 installation.</p>
@@ -155,7 +155,7 @@ the host first). Once your account uses <code>/data</code> itself, nobody else c
 <li class="">Any user can connect their own Nextcloud account, see <a href="#how-to-import-photos-from-an-external-nextcloud-instance" class="">below</a>.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-to-change-your-scan-directory">Changing someone&#x27;s photo folder<a href="#how-to-change-your-scan-directory" class="hash-link" aria-label="Direct link to Changing someone&#x27;s photo folder" title="Direct link to Changing someone&#x27;s photo folder" translate="no">​</a></h3>
-<p>Open <strong>Admin area &gt; Users</strong>, click <strong>Modify</strong> next to the user and set the photo folder. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span>
+<p>Open <strong>Admin area &gt; Users</strong>, click <strong>Modify</strong> next to the user and set the photo folder. <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a>
 Admins can change their own folder under <strong>Settings &gt; Account and photo folder</strong> too.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="server-defaults">What the last page links to on a server<a href="#server-defaults" class="hash-link" aria-label="Direct link to What the last page links to on a server" title="Direct link to What the last page links to on a server" translate="no">​</a></h3>
 <table><thead><tr><th>What</th><th>Default</th><th>Where to change it</th></tr></thead><tbody><tr><td>Uploads in the browser</td><td>as set by <a class="" href="/docs/installation/environment-variables"><code>allowUpload</code></a></td><td><strong>Site settings &gt; Allow uploads</strong></td></tr><tr><td>People can sign up by themselves</td><td>off</td><td><strong>Site settings</strong></td></tr><tr><td>How hard LibrePhotos may work</td><td><strong>Balanced</strong>: half the cores, at most four workers</td><td><strong>Site settings &gt; Parallel workers</strong>, see <a class="" href="/docs/installation/environment-variables#limiting-cpu-and-memory-usage">Limiting CPU and memory usage</a></td></tr><tr><td>Error reports</td><td>kept on your computer or server, nothing is sent</td><td><strong>Error reporting</strong>, see <a class="" href="/docs/user-guide/error-reporting">Error reporting</a></td></tr></tbody></table>
