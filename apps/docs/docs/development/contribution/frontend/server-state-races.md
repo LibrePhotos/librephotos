@@ -188,13 +188,18 @@ while the save runs keeps the editor open, as an unsaved change.
 `linkWrites` (`api_client/linkWrites.ts`) sends the changes of one public link, of a photo or of an album. To the server
 every change is "open this link, with this expiry or address", so one that arrives after a revoke opens the link again.
 
-- `change` waits for the changes before it and then asks whether the link is still open. If not, it is not sent
-  (`LinkClosedError`), and the dialog says that the link was revoked somewhere else.
+- `change` waits for the changes before it and is then sent with `only_if_open`. The server checks under the lock of
+  the photo or album that the link is still open, and answers 409 `link_closed` if it is not. `change` turns that
+  answer into `LinkClosedError`, and the dialog says that the link was revoked somewhere else. The album dialog keeps
+  saying it after the album shows as private, and **Change expiry** on the list of links shows the listed link
+  instead of sending `enable`.
 - `close` does not wait. It is sent at once, drops the changes that wait (`LinkWriteDroppedError`, which shows no
   message), and is sent once more when the changes already on their way have their answer.
 - `open` is the user's own click on the switch or on **Create link**. It asks nothing.
 
-A link revoked in another window between the question and the change is opened again. Only the server could refuse that.
+Up to 1.7.0 `change` first asked whether the link was open (the album dialog loaded every album for that), so a link
+revoked in another window between the question and the change was opened again (`LinkWritesClientCheck` in
+`verification/sharing`).
 
 ## The caption editor
 

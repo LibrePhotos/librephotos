@@ -73,6 +73,43 @@ describe("shareMedia", () => {
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["a captive portal's sign-in page", "text/html; charset=utf-8"],
+    ["a proxy's error", "application/json"],
+    ["an answer without a type", null],
+  ])("fails without sharing when %s comes back instead of the photo (#3277)", async (_name, mimeType) => {
+    answer(200, mimeType);
+    const result = await shareMedia({
+      target: { kind: "remote", imageHash: "h1", filename: "IMG_0001.JPG" },
+      serverAddress: SERVER,
+      accessToken: "tok",
+    });
+    expect(result).toBe("failed");
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    expect(mockMoveAsync).not.toHaveBeenCalled();
+  });
+
+  it("shares an original the server sends without a media type under its own name", async () => {
+    answer(200, "application/octet-stream");
+    const result = await shareMedia({
+      target: { kind: "remote", imageHash: "h4", filename: "clip.flv" },
+      serverAddress: SERVER,
+      accessToken: "tok",
+    });
+    expect(result).toBe("shared");
+    expect(jest.mocked(Sharing.shareAsync).mock.lastCall?.[0]).toBe("file:///cache/share/clip.flv");
+  });
+
+  it("shares a video", async () => {
+    answer(200, "video/mp4");
+    const result = await shareMedia({
+      target: { kind: "remote", imageHash: "h3", filename: "clip.mp4" },
+      serverAddress: SERVER,
+      accessToken: "tok",
+    });
+    expect(result).toBe("shared");
+  });
+
   it("shares a phone file as is, resolving an iOS ph:// asset first", async () => {
     mockGetAssetInfoAsync.mockResolvedValueOnce({ localUri: "file:///var/IMG_7.HEIC" });
     const result = await shareMedia({

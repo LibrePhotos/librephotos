@@ -15,3 +15,17 @@ export const DEFAULT_USER_ALBUM_SORT: UserAlbumSort = "created_desc";
 export function isUserAlbumSort(value: unknown): value is UserAlbumSort {
   return typeof value === "string" && USER_ALBUM_SORTS.some((sort) => sort === value);
 }
+
+export const EVENT_SORTS = ["date_desc", "date_asc", "name", "count_desc"] as const;
+
+export type EventSort = (typeof EVENT_SORTS)[number];
+
+export const DEFAULT_EVENT_SORT: EventSort = "date_desc";
+
+export const NAMED_ALBUM_SORTS = ["count_desc", "name"] as const;
+
+export const PLACE_SORTS = ["count_desc", "name", "level"] as const;
+
+export type NamedAlbumSort = (typeof PLACE_SORTS)[number];
+
+export const DEFAULT_NAMED_ALBUM_SORT: NamedAlbumSort = "count_desc";

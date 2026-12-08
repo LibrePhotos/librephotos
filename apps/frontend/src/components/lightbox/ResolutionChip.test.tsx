@@ -3,6 +3,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { chipState, ResolutionChip, type ChipState } from "./ResolutionChip";
+import { ZoomStepContext, type ZoomStep } from "./zoomStep";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -25,28 +26,40 @@ beforeAll(() => {
 beforeEach(() => {
   vi.useFakeTimers();
   container = document.createElement("div");
+  document.body.appendChild(container);
   root = createRoot(container);
 });
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  document.body.innerHTML = "";
   vi.useRealTimers();
 });
 
-async function render(state: ChipState, visible = true, edited = false) {
+async function render(state: ChipState | null, visible = true, edited = false, stepZoom: ZoomStep | null = null) {
   await act(async () => {
     root.render(
       <MantineProvider env="test">
-        <ResolutionChip
-          state={state}
-          visible={visible}
-          onRetry={() => {}}
-          edited={edited}
-          downloadUrl={edited ? null : "/media/photos/abc"}
-        />
+        <ZoomStepContext value={stepZoom}>
+          <ResolutionChip
+            state={state}
+            scale={visible ? 2 : 1}
+            onRetry={() => {}}
+            edited={edited}
+            downloadUrl={edited ? null : "/media/photos/abc"}
+          />
+        </ZoomStepContext>
       </MantineProvider>
     );
   });
+}
+
+function button(label: string): HTMLButtonElement | null {
+  return container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+}
+
+async function openWhy() {
+  await act(async () => button("lightbox.original.why")?.click());
 }
 
 /** The chip's words (Mantine adds style tags beside them). */
@@ -79,17 +92,52 @@ describe("ResolutionChip", () => {
     expect(chipText()).toBe("lightbox.original.edited.loading");
   });
 
-  it("links the preview to the original, but not for an edited photo", async () => {
+  it("says Preview and keeps the reason and the original's link behind Why", async () => {
     await render({ kind: "preview", reason: "raw" });
-    expect(container.querySelector("a[download]")?.getAttribute("href")).toBe("/media/photos/abc");
+    expect(chipText()).toBe("lightbox.original.preview");
+    expect(document.body.textContent).not.toContain("lightbox.original.reason.raw");
+    await openWhy();
+    expect(document.body.textContent).toContain("lightbox.original.reason.raw");
+    expect(document.querySelector("a[download]")?.getAttribute("href")).toBe("/media/photos/abc");
+  });
+
+  it("has no link to the original for an edited photo", async () => {
     await render({ kind: "preview", reason: "rendering" }, true, true);
-    expect(container.querySelector("a")).toBeNull();
+    await openWhy();
+    expect(document.body.textContent).toContain("lightbox.original.reason.rendering");
+    expect(document.querySelector("a[download]")).toBeNull();
   });
 
   it.each(["driveaway", "anotherdrive"] as const)("asks for the drive with the original (%s)", async kind => {
     await render({ kind });
-    expect(chipText()).toBe(`lightbox.original.${kind}`);
-    expect(container.querySelector("button")?.textContent).toBe("lightbox.original.retry");
+    expect(chipText()).toBe("lightbox.original.failed");
+    await openWhy();
+    expect(document.body.textContent).toContain(`lightbox.original.${kind}`);
+    expect(container.querySelector("[role=status] button:not([aria-label])")?.textContent).toBe(
+      "lightbox.original.retry"
+    );
+  });
+
+  it("zooms in and out from the bar, and shows the zoom in percent", async () => {
+    const stepZoom = vi.fn<ZoomStep>();
+    await render({ kind: "original", size: null }, true, false, stepZoom);
+    expect(container.textContent).toContain("lightbox.controls.zoompercent");
+    await act(async () => button("lightbox.controls.zoomin")?.click());
+    await act(async () => button("lightbox.controls.zoomout")?.click());
+    expect(stepZoom.mock.calls).toEqual([[1], [-1]]);
+  });
+
+  it("shows only the zoom steps when there is nothing to say about the original", async () => {
+    await render(null, true, false, () => {});
+    expect(chipText()).toBeNull();
+    expect(button("lightbox.controls.zoomin")).not.toBeNull();
+  });
+
+  it("shows nothing without a zoom or a word about the original", async () => {
+    await render(null);
+    expect(container.querySelector("[data-own-gesture]")).toBeNull();
+    await render({ kind: "loading" }, false, false, () => {});
+    expect(container.querySelector("[data-own-gesture]")).toBeNull();
   });
 
   it("says Original without a size it does not know", async () => {

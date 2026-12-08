@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 APP_NAME = "LibrePhotos"
 MENU_OPEN = Text("menu.open")
+MENU_OPEN_IN_BROWSER = Text("menu.open_in_browser")
 MENU_AUTOSTART = Text("menu.start_with_computer")
 MENU_HELP = Text("menu.help")
 MENU_MORE = Text("menu.more")
@@ -69,6 +70,7 @@ class TraySetup:
     help_url: str
     autostart: Autostart | None = None
     menu_bar: MenuBar | None = None
+    on_open_in_browser: Callable[[], None] | None = None
 
 
 class Tray:
@@ -124,6 +126,11 @@ class Tray:
                     MENU_OPEN.shown, lambda icon, item: setup.on_open(), default=True
                 ),
                 pystray.MenuItem(
+                    MENU_OPEN_IN_BROWSER.shown,
+                    lambda icon, item: self._open_in_browser(),
+                    visible=setup.on_open_in_browser is not None,
+                ),
+                pystray.MenuItem(
                     self._update_text,
                     lambda icon, item: self._run_update(),
                     visible=self._update_shown,
@@ -173,6 +180,11 @@ class Tray:
             self._shown.set()
 
         self._ui(show)
+
+    def _open_in_browser(self) -> None:
+        action = self._setup_with.on_open_in_browser
+        if action is not None:
+            action()
 
     def _starts_with_computer(self) -> bool:
         autostart = self._setup_with.autostart

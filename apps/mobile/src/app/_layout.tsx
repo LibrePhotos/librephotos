@@ -83,6 +83,8 @@ function RootNavigator() {
           <Stack.Screen name="profile" options={{ presentation: "modal" }} />
           <Stack.Screen name="sharing" />
           <Stack.Screen name="memories" />
+          <Stack.Screen name="memory/[id]" options={{ presentation: "fullScreenModal", animation: "fade" }} />
+          <Stack.Screen name="rewind" options={{ presentation: "fullScreenModal", animation: "fade" }} />
           <Stack.Screen name="share" options={{ presentation: "modal" }} />
         </Stack.Protected>
         <Stack.Protected guard={!isAuthed}>

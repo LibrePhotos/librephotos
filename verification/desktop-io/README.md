@@ -112,20 +112,23 @@ Left out: that `Server::signed_in` forgets the old tokens itself. The window off
 
 ## SessionTransient
 
-Promise: a refresh token the server still accepts is never deleted from the keychain.
+Promises: a refresh token the server still accepts is never deleted from the keychain (`KeepsValidRefresh`), and one the
+server refused is (`RefusalEnds`). The transport is shared, so the phone and the web app sign out by the same rule.
 
 | Action | Code |
 |---|---|
 | `Revoke` | the refresh token expires or is blacklisted |
 | `Got401` | a request is answered 401 |
-| `RefreshAnswer` | ok, refused, network error, 5xx or 429 |
-| `Settle` | with `Fix` only a refusal clears the tokens |
+| `RefreshAnswer` | ok, refused, a 400 or 401 page of a proxy or a captive portal (`foreign`), network error, 5xx or 429 |
+| `Settle` | with `Fix` only a refusal clears the tokens; with `Refusal = "own"` only a 400 or 401 whose body is the server's error list (`isServerErrorList` in `packages/api-client/src/transport/client.ts`) |
 
-| Config | Fix | MaxRequests | Kind | Expected |
-|---|---|---|---|---|
-| SessionTransient | TRUE | 2 | current code | ok |
-| SessionTransientFixed | TRUE | 3 | fixed model, one more request | ok |
-| SessionTransientClears | FALSE | 2 | mutation | KeepsValidRefresh |
+| Config | Fix | Refusal | MaxRequests | Kind | Expected |
+|---|---|---|---|---|---|
+| SessionTransient | TRUE | "own" | 2 | current code | ok |
+| SessionTransientFixed | TRUE | "own" | 3 | fixed model, one more request | ok |
+| SessionTransientClears | FALSE | "own" | 2 | mutation | KeepsValidRefresh |
+| SessionTransientProxySignsOut | TRUE | "any" | 2 | mutation (the code before #3277) | KeepsValidRefresh |
+| SessionTransientNeverEnds | TRUE | "none" | 2 | mutation | RefusalEnds |
 
 ## RotateWrite
 

@@ -53,6 +53,7 @@ import {
   type QueueItem,
   type SyncLogEntry,
 } from "@librephotos/local-db";
+import { isNetworkFailure, judgeFailure, type Failure } from "@librephotos/api-client";
 import { sql } from "drizzle-orm";
 import { untilStopped } from "@/lib/requests";
 import { storeHash } from "@/sync/device/hasher";
@@ -70,11 +71,14 @@ export class UploadAbortedError extends Error {
 
 class AlbumUnknownError extends Error {}
 
+export const SERVER_UNREACHABLE = "server unreachable";
+
 export type WorkerOptions = {
   userId: number;
   transport: UploadTransport;
   gate?: UploadGate;
   inExcludedAlbum?: ExcludedAlbumCheck;
+  serverAnswers?: () => Promise<boolean>;
   /**
    * Fetches an iCloud-only original and checksums it in one go. Absent, an
    * unhashed item fails with a message the Backup screen can show rather than
@@ -98,9 +102,10 @@ export type WorkerResult = {
   skipped: number;
   failed: number;
   gated?: string;
+  outage?: string;
   held: number;
   /** Set when the run stopped because the gate blocked (not drained). */
-  stoppedReason?: "gated" | "aborted" | "drained" | "budget";
+  stoppedReason?: "gated" | "aborted" | "drained" | "budget" | "outage";
   gateReason?: string;
   /** Message of the most recent per-item failure, for the caller to surface. */
   lastError?: string;
@@ -138,6 +143,10 @@ export async function runUploadQueue(db: AppDatabase, opts: WorkerOptions): Prom
     }
     processed += 1;
     await processItem(db, item, opts, now, base, res);
+    if (res.outage) {
+      res.stoppedReason = "outage";
+      break;
+    }
   }
 
   opts.log?.({
@@ -199,7 +208,8 @@ export async function runUploadItem(
 
   const res: WorkerResult = { uploaded: 0, skipped: 0, failed: 0, held: 0 };
   await processItem(db, item, opts, now, base, res);
-  if (res.gated) return { uploaded: false, skipped: false, failed: false, gated: res.gated };
+  const waitsFor = res.gated ?? res.outage;
+  if (waitsFor) return { uploaded: false, skipped: false, failed: false, gated: waitsFor };
   if (res.held > 0) return { uploaded: false, skipped: false, failed: false, held: true };
   return {
     uploaded: res.uploaded > 0,
@@ -222,6 +232,16 @@ async function withdraw(db: AppDatabase, assetId: string): Promise<void> {
   if (!(await withdrawUnselectedUpload(db, assetId))) await setQueueState(db, assetId, "pending", 0);
 }
 
+async function judgeUploadFailure(
+  err: unknown,
+  answered: boolean,
+  serverAnswers?: () => Promise<boolean>
+): Promise<Failure> {
+  const failure = await judgeFailure(err, serverAnswers ?? (async () => true));
+  if (failure !== "outage" || !answered || !serverAnswers || !isNetworkFailure(err)) return failure;
+  return (await serverAnswers()) ? "counted" : "outage";
+}
+
 async function processItem(
   db: AppDatabase,
   item: QueueItem,
@@ -237,6 +257,7 @@ async function processItem(
     res.lastError = "asset missing uri";
     return;
   }
+  let answered = false;
   try {
     if (!(await stillSelected(db, assetId, opts))) return await withdraw(db, assetId);
 
@@ -283,7 +304,9 @@ async function processItem(
     // 1. Dedup check — a server row will arrive via delta; the join absorbs it.
     await setQueueState(db, assetId, "checking");
     const checked = hash;
-    if (await untilStopped(opts.signal, (signal) => opts.transport.exists(checked, signal))) {
+    const known = await untilStopped(opts.signal, (signal) => opts.transport.exists(checked, signal));
+    answered = true;
+    if (known) {
       await rememberUploadedHash(db, assetId, hash);
       await markSkipped(db, assetId);
       res.skipped += 1;
@@ -319,7 +342,10 @@ async function processItem(
         userId: opts.userId,
         md5: fetchedMd5,
         resume: await uploadResumeOf(db, assetId),
-        onChunk: (saved: UploadResume) => setUploadProgress(db, assetId, saved),
+        onChunk: (saved: UploadResume) => {
+          answered = true;
+          return setUploadProgress(db, assetId, saved);
+        },
         signal: transfer.signal,
       };
       uploaded = await untilStopped(opts.signal, (stop) => {
@@ -383,6 +409,12 @@ async function processItem(
       await refuseUpload(db, assetId);
       res.failed += 1;
       res.lastError = message;
+      return;
+    }
+    if ((await judgeUploadFailure(err, answered, opts.serverAnswers)) === "outage") {
+      await setQueueState(db, assetId, "pending", 0);
+      opts.log?.({ op: "upload", level: "warn", message: `server unreachable, ${assetId} waits: ${message}` });
+      res.outage = SERVER_UNREACHABLE;
       return;
     }
     await markFailed(db, assetId, message, now(), base);

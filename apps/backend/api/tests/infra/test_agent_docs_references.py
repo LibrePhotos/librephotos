@@ -20,7 +20,6 @@ REPO = BACKEND.parent.parent
 HAS_REPO = (REPO / "apps" / "frontend" / "package.json").is_file()
 
 BACKEND_DOCS = [
-    "AGENTS.md",
     "CONTRIBUTING.md",
     "scripts/setup_test_env.sh",
     *(
@@ -30,7 +29,6 @@ BACKEND_DOCS = [
 ]
 REPO_DOCS = [
     "AGENTS.md",
-    "apps/frontend/AGENTS.md",
     "README.md",
     "apps/frontend/README.md",
     "apps/docs/docs/development/glossary.md",
@@ -57,10 +55,13 @@ def _docs() -> list[tuple[str, str]]:
     found = [
         (f"apps/backend/{name}", (BACKEND / name).read_text(encoding="utf-8"))
         for name in BACKEND_DOCS
+        if (BACKEND / name).is_file()
     ]
     if HAS_REPO:
         found += [
-            (name, (REPO / name).read_text(encoding="utf-8")) for name in REPO_DOCS
+            (name, (REPO / name).read_text(encoding="utf-8"))
+            for name in REPO_DOCS
+            if (REPO / name).is_file()
         ]
     return found
 

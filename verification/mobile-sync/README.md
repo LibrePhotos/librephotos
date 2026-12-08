@@ -1,6 +1,6 @@
 # mobile-sync
 
-TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, and the single-flight sync drain.
+TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, the single-flight sync drain, Restore all and Empty trash with large selections, and the remap of an album made on the phone.
 
 Run one model from this folder:
 
@@ -75,6 +75,32 @@ Promises:
 
 The worker runs one job at a time, so a send never falls between the fetch and the apply of a page. A person's name is the same rule with one field (`reapplyPersonEditsSql`) and has no model of its own. The cover is left out: it behaves like the title. Photo flags have their own rule (`photoEditKept`), modelled in SyncDrain and OutboxReplay.
 
+## BulkChunks
+
+Restore all on the phone, the outbox rows it queues, the replay, the pull, a photo moved to the trash on the web, and Empty trash on the server. A selection of any size is one SQL statement over `json_each` with one bound value, and its outbox rows hold at most 5,000 hashes each (`apps/mobile/src/mutations/chunks.ts`); the row size is a resource limit, covered by `mutations/__tests__/large-selection.test.ts` with 40,000 photos, so the model keeps which photos have a queued row.
+
+Promises:
+
+- `NoRestoredPurged`: Empty trash never deletes for good a photo the user restored on the phone.
+- `NoUnqueuedChange`: a photo restored on the phone and still in the server's trash has a queued restore row.
+
+| Action | Code |
+|---|---|
+| `RestoreAll`, `TrashOne` | `trashPhotos` in `apps/mobile/src/mutations/actions.ts`: the mirror write, the edit base and every outbox row in one `db.batch` |
+| `QueueRows`, `Crash` | only with `OneTx = FALSE`: the rows in a transaction of their own |
+| `Replay` | `sync/outbox/replay.ts` `drainOutbox`; a 4xx for a purged photo drops the row |
+| `WebTrash` | a photo moved to the trash on the web |
+| `EmptyTrash` | `useTrashActions` in `apps/mobile/src/features/photos/useTrashActions.ts`: `liveOutboxCount(db, "trash")` before the dialog and again before `POST /photosedit/empty-trash/` |
+| `Sync` | the pull after the outbox is drained |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| BulkChunks | | current code | ok |
+| BulkChunksNoGuard | `Guard = FALSE` | mutation: Empty trash while a restore waits to be sent (the first version of #3404) | NoRestoredPurged |
+| BulkChunksSplitTx | `OneTx = FALSE` | mutation: the rows are written after the local edit | NoUnqueuedChange |
+
+Left out: the second check and the `POST` are two steps in the code, modelled as one; a restore made in the moment between them is not covered. A photo moved to the trash on the web after the count was read is deleted too, as on the web; the dialog shows the server's count, read when the button is pressed. Following the job (`followJob.ts`) only reports its outcome and starts a sync, and ends when the Trash view closes.
+
 ## CaptionDetail
 
 Promises: once a caption is saved on the phone, the viewer never shows an older one (`SavedCaptionStays`), and an answer the app takes for fresh is also the one it shows (`FreshDetailsShown`). `details` stands for everything else in the answer, such as the place.
@@ -141,12 +167,12 @@ Promises:
 - `OutageParksNothing`: the app does not give up on a change the server would take.
 - `Ends` (liveness): once the server stays up, every change is sent, refused or parked, so one that is never taken holds back the others only for its tries.
 
-The rule is shared by the phone's outbox, the desktop app's edits and its backup.
+The rule is shared by the phone's outbox and backup, and the desktop app's edits and backup. In the phone's backup the server's own refusal counts a try like any other failure instead of ending the upload at once (`Refusal = "count"`), and an outage puts the photo back as pending and ends the run (`processItem` in `apps/mobile/src/sync/upload/worker.ts`).
 
 | Action | Code |
 |---|---|
 | `Claim`, `Window` | `nextOutboxRow` (phone, `HeadBlocks`), `claimOutboxEntry` and `claimNextUpload` (desktop), and the wait after a try |
-| `OwnAnswer` | a 2xx that parses, or a 4xx with the server's own error body |
+| `OwnAnswer` | a 2xx that parses, or a 4xx with the server's own error body; the phone's backup reads it in `expo-transport.ts`, which throws an `ApiError` with the body |
 | `ForeignAnswer` | `isForeignAnswer` in `packages/api-client/src/answers.ts`, called by `judgeFailure` and `isUnreachable` |
 | `Asked` | `serverAnswers`: the try counts only when LibrePhotos answers `/api/imagetag/` |
 | `PortalTaken` | a 200 page for a request whose answer has no body; `readBody` in `transport/client.ts` throws a `ForeignAnswerError` for it |
@@ -156,6 +182,9 @@ The rule is shared by the phone's outbox, the desktop app's edits and its backup
 |---|---|---|---|
 | ForeignAnswer | | current code, phone | ok |
 | ForeignAnswerDesktop | `HeadBlocks = FALSE` | current code, desktop app | ok |
+| ForeignAnswerPhoneBackup | `Queued = "backup"`, `HeadBlocks = FALSE`, `Refusal = "count"` | current code, phone's backup, with an upload whose connection is always cut | ok |
+| ForeignAnswerPhoneBackupDropOutage | as above, `Dropped = "outage"` | mutation: a cut connection is an outage even after the server answered for that photo | Ends |
+| ForeignAnswerPhoneBackupCounted | `HeadBlocks = FALSE`, `Refusal = "count"`, `Rule = "count"` | mutation: the phone's backup before #3277 | OutageParksNothing |
 | ForeignAnswerFinal | `Rule = "final"` | mutation: any 4xx refuses the change (before 1.8.0) | OutageRefusesNothing |
 | ForeignAnswerPortalDeletes | `ReadBody = FALSE` | mutation: a portal's 200 deletes the album (before 1.8.0) | DoneIsThere |
 | ForeignAnswerCounted | `Rule = "count"` | mutation: every foreign answer counts | OutageParksNothing |
@@ -308,6 +337,31 @@ Constants: `MaxEdits`, `MaxPages`, `MaxUploads`, `FixMode` (`"none"`: code; `"en
 | SyncDrainBehindBackup | "rerun" | TRUE | NoStranded, NoClobber, EditGoesFirst | mutation: the edit waits for the whole backup | EditGoesFirst |
 | SyncDrainFixed | "intake" | TRUE | NoStranded, NoClobber, EditGoesFirst | current code | ok |
 
+## TempAlbumRemap
+
+An album made on the phone with a selection larger than one outbox row: an `album_create` row with the first 5,000 photos and `album_add` rows for the rest, all on the album's temporary id, and a crash after the server answers the create.
+
+Promises:
+
+- `NotSplit`: every chunk goes to the album the last create made, so the photos are never split over two server albums.
+- `NoTempSent`: no row is sent with the temporary id.
+
+| Action | Code |
+|---|---|
+| `SendCreate` | `execRow` in `apps/mobile/src/sync/outbox/replay.ts` |
+| `Settle` | `reconcileTempAlbumSql` (move the album, `json_set` the queued rows to the server id) and the delete of the create row, one `runBatch` in `deleteOutboxRow` (`mutations/outbox.ts`) |
+| `Crash` | the app dies before that batch commits; `reclaimStaleInflight` sends the create again |
+| `Refuse` | a 4xx: `dropOutboxRow` deletes the rows on the temporary id in the same batch, so one toast |
+| `SendAdd` | the `album_add` rows, in FIFO order after the create |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| TempAlbumRemap | | current code | ok |
+| TempAlbumRemapSplitTx | `OneTx = FALSE` | mutation: rewrite and delete as separate statements (before #3404) | NotSplit |
+| TempAlbumRemapKeepEdits | `DropDependents = FALSE` | mutation: a refused create leaves its edits queued (before #3404) | NoTempSent |
+
+Left out: a crash between the server's answer and the batch still sends the create again, so the server keeps a second album with the first chunk; the create has no idempotency key. `NotSplit` holds there: every later chunk goes to the album made last.
+
 ## PhotoEditRebuild
 
 One photo and one editable field model a mirror clear, a server tombstone,
@@ -332,3 +386,9 @@ forgets the base.
 
 `WaitingEditShown`: a displayed row shows the latest waiting edit, or the last
 fetched server value when the queue is empty.
+
+## Not modelled: read-only queries
+
+`offlineSearch` in `packages/local-db/src/queries/search.ts` runs `SELECT`s over the mirror and writes nothing, so no
+spec covers it. Its type, date and order options (#3403) narrow and order one `SELECT`; the rows it reads are the ones
+the specs above already govern. Checked against 2cb83e8ba with the #3403 review applied.

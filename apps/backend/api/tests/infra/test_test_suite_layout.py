@@ -204,7 +204,12 @@ class TestSuiteLayoutTest(SimpleTestCase):
         self.assertEqual(stale, [], "remove these from REGISTERS_OWN_MODULE")
 
     def test_every_test_module_is_in_a_ci_package(self):
-        self.assertEqual(misplaced_test_modules(backend_files(".py")), [])
+        self.assertEqual(
+            misplaced_test_modules(backend_files(".py")),
+            [],
+            "CI runs only manage.py test api.tests nextcloud: move these under "
+            "api/tests/<area>/ (a package with __init__.py) or nextcloud/.",
+        )
 
     def test_no_backend_module_imports_pytest(self):
         offenders = {

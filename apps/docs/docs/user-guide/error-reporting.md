@@ -16,6 +16,8 @@ A problem with one of your files, rather than with LibrePhotos, is a warning in 
 
 <Since version="1.7.0" /> The Windows app no longer saves a report when a browser drops its connection while the server is still answering, for example a tab closed or reloaded while the page loads. Python's Windows event loop logs that as "Exception in callback _ProactorBasePipeTransport._call_connection_lost()" with a `ConnectionResetError` (WinError 10054) or WinError 10022; nothing was wrong, and the log still shows the line.
 
+<Since version="1.8.0" /> Nor does a failure of the network or the database around LibrePhotos make a report: a database that cannot be reached while LibrePhotos connects to it, for example for the moment its container restarts, an AI model download that still fails after its last attempt or stops because the disk is full, and a [sign-in provider that does not answer](settings/single-sign-on.md#when-something-goes-wrong). The log has a warning, and a job that needed the model fails and says why. A query that fails on a working database connection, and a model server that answers with an error, are still reported.
+
 ## The choices {#the-choices}
 
 **Admin area > Error reporting** decides where new reports go:

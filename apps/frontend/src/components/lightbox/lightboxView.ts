@@ -12,6 +12,14 @@ const PINCH_WHEEL_ZOOM_RATE = 0.01;
 
 export const isMagnifiedView = (view: LightboxView) => view.scale > 1;
 
+const ZOOM_STOPS = [1, 1.5, 2, 3, MAX_SCALE];
+const STOP_SLACK = 0.01;
+
+export function steppedScale(scale: number, direction: 1 | -1): number {
+  if (direction === 1) return ZOOM_STOPS.find(stop => stop > scale + STOP_SLACK) ?? MAX_SCALE;
+  return ZOOM_STOPS.findLast(stop => stop < scale - STOP_SLACK) ?? 1;
+}
+
 function clampAxis(offset: number, box: number, content: number, scale: number): number {
   const slack = Math.max(0, (content * scale - box) / 2);
   return Math.min(slack, Math.max(-slack, offset));

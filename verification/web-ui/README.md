@@ -299,6 +299,23 @@ Promise (user guide `viewing-photos.md`, "Zooming into the original"): the label
 | OriginalLoad | TRUE | code | ok |
 | OriginalLoadAnyAnswer | FALSE | mutation: an answer about a try that is over counts | LabelOfTheLastTry |
 
+## ZoomSteps
+
+Promise (user guide `viewing-photos.md`, "Zooming into the original"): the zoom bar's minus and plus step from the zoom on screen, and once nothing is left to commit the zoom is the last one asked for, by the wheel or by a step (`LastAskStays`); a wheel zoom is committed in the end (`Settles`).
+
+| Action | Code |
+|---|---|
+| `Wheel` | `useLightboxGestures.ts` `onWheel`: `show` and the 150 ms `wheelTimer` |
+| `Commit` | the `wheelTimer` firing: `commit(live.current)`, rendered with the layout effect that writes `zoom.view` to `live` |
+| `Step` | `stepZoom` (the bar's minus and plus in `ResolutionChip.tsx`): `steppedScale` from `live.current`, then `commit` |
+
+Bounds: the five zoom stops (100, 150, 200, 300 and 400 %). A pinch is left out: it commits only when the fingers lift, and the bar is outside the gesture area (`data-own-gesture`).
+
+| Config | FromLive | Kind | Expected |
+|---|---|---|---|
+| ZoomSteps | TRUE | code | ok |
+| ZoomStepsFromCommitted | FALSE | mutation: the step starts from the committed zoom | LastAskStays |
+
 ## SlideshowStep
 
 Promises: a photo's time does not run while it is still loading, up to the longest wait (`PhotosAreSeen`), the

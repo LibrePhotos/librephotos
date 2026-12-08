@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
@@ -73,6 +73,7 @@ export function ViewerTopBar({
   onClose,
   onToggleInfo,
   infoOpen,
+  actions,
   testID = "viewer-top-bar",
 }: {
   title: string;
@@ -81,6 +82,7 @@ export function ViewerTopBar({
   onClose: () => void;
   onToggleInfo: () => void;
   infoOpen: boolean;
+  actions?: ReactNode;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -112,6 +114,7 @@ export function ViewerTopBar({
           </Text>
         ) : null}
       </View>
+      {actions}
       <ChromeButton
         testID="viewer-info"
         icon="info"

@@ -110,6 +110,11 @@ class EditMovedOn(Conflict):
         self.entry_fields = {"version": str(version)}
 
 
+class LinkClosed(Conflict):
+    default_detail = "The link was revoked; nothing was changed."
+    default_code = "link_closed"
+
+
 class TurnMovedOn(Conflict):
     default_detail = "The photo was turned or edited since it was loaded."
     default_code = "turn_moved_on"

@@ -69,6 +69,20 @@ export async function pendingOutboxCount(db: AppDatabase): Promise<number> {
   return row.c;
 }
 
+export async function liveOutboxCount(db: AppDatabase, kind: OutboxKind): Promise<number> {
+  const row = await db.get<{ c: number }>(
+    sql`SELECT COUNT(*) AS c FROM outbox WHERE kind = ${kind} AND state IN ('pending', 'failed', 'inflight')`
+  );
+  return row.c;
+}
+
+export async function parkedOutboxCount(db: AppDatabase, kind: OutboxKind): Promise<number> {
+  const row = await db.get<{ c: number }>(
+    sql`SELECT COUNT(*) AS c FROM outbox WHERE kind = ${kind} AND state = 'failed' AND attempts >= ${MAX_ATTEMPTS}`
+  );
+  return row.c;
+}
+
 export type OutboxSummary = { pending: number; inflight: number; failed: number; parked: number; total: number };
 
 export const EMPTY_OUTBOX_SUMMARY: OutboxSummary = Object.freeze({ pending: 0, inflight: 0, failed: 0, parked: 0, total: 0 });
@@ -192,8 +206,28 @@ export async function markInflight(db: AppDatabase, id: number, now = Date.now()
   await db.run(sql`UPDATE outbox SET state = 'inflight', inflight_at = ${now} WHERE id = ${id}`);
 }
 
-export async function deleteOutboxRow(db: AppDatabase, id: number, now = Date.now()): Promise<void> {
-  await runBatch(db, [captionSentSql(id, now), sql`DELETE FROM outbox WHERE id = ${id}`, forgetSettledPhotoEditsSql()]);
+export async function deleteOutboxRow(
+  db: AppDatabase,
+  id: number,
+  now = Date.now(),
+  settle: readonly SQL[] = []
+): Promise<void> {
+  await runBatch(db, [
+    captionSentSql(id, now),
+    ...settle,
+    sql`DELETE FROM outbox WHERE id = ${id}`,
+    forgetSettledPhotoEditsSql(),
+  ]);
+}
+
+export function outboxAlbumIdIs(albumId: number): SQL {
+  return sql`CASE WHEN json_valid(payload) THEN json_extract(payload, '$.albumId') END = ${albumId}`;
+}
+
+function dropTempAlbumEditsSql(tempId: number): SQL {
+  return sql`DELETE FROM outbox
+             WHERE kind IN ('album_add', 'album_remove', 'album_rename', 'album_delete', 'album_cover')
+               AND ${outboxAlbumIdIs(tempId)}`;
 }
 
 function editedHashes(row: Pick<OutboxRow, "payload">): string[] {
@@ -233,7 +267,8 @@ function revertSql(row: Pick<OutboxRow, "kind" | "payload">): SQL[] {
   if (isPhotoEditKind(row.kind)) return revertPhotoEditSql({ kind: row.kind, imageHashes: hashes });
   const tempId = tempAlbumOf(row);
   const reseeded = RESEEDED_ON_DROP[row.kind];
-  return [...(tempId === null ? [] : forgetTempAlbumSql(tempId)), ...(reseeded ? scheduleReseedSql(reseeded) : [])];
+  const forget = tempId === null ? [] : [dropTempAlbumEditsSql(tempId), ...forgetTempAlbumSql(tempId)];
+  return [...forget, ...(reseeded ? scheduleReseedSql(reseeded) : [])];
 }
 
 export async function dropOutboxRow(

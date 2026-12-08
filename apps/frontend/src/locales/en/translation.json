@@ -1251,6 +1251,7 @@
       "retry": "Try again",
       "preview": "Preview",
       "download": "Download the original",
+      "why": "Why?",
       "edited": {
         "loading": "Loading the edited photo",
         "shown": "Edited",
@@ -1273,6 +1274,7 @@
       "exitfullscreen": "Exit fullscreen",
       "zoomin": "Zoom in",
       "zoomout": "Zoom out",
+      "zoompercent": "{{percent}}%",
       "close": "Close (Escape)",
       "slideshow": "Slideshow",
       "stopslideshow": "Stop slideshow",
@@ -1712,6 +1714,7 @@
       "erroraccountinactive": "This LibrePhotos account is turned off. Ask an administrator to turn it back on.",
       "errorprovidercancelled": "Sign-in was cancelled at your identity provider.",
       "errorprovider": "Your identity provider could not complete the sign-in. Check the server logs for details.",
+      "errorproviderunreachable": "LibrePhotos could not reach your identity provider. Try again later, or sign in with your password.",
       "errorunknown": "Single sign-on failed. Please try again or use your password.",
       "errortitle": "Could not sign in with single sign-on"
     },
@@ -2286,7 +2289,10 @@
     "workers_faces_running_one": "Face services running now: {{count}}, using {{memory}} GB.",
     "workers_faces_running_other": "Face services running now: {{count}}, using {{memory}} GB.",
     "updatecheck": "Check for new releases",
-    "updatecheck_count_description": "Once a day LibrePhotos asks stats.librephotos.app (github.com when that fails) which release is the newest and tells admins about a newer one. The request carries a random ID for this server, its version and how it was installed, so the project can count active servers. No photos, user data or settings are sent.",
+    "updatecheck_release_description": "Once a day LibrePhotos asks which release is the newest and tells admins about a newer one. It asks stats.librephotos.app while Count this server is on, github.com otherwise. No photos, user data or settings are sent.",
+    "updatecount": "Count this server",
+    "updatecount_description": "The daily release check sends a random ID for this server, its version and how it was installed to stats.librephotos.app, so the project knows how many servers run LibrePhotos. No photos, user data or settings are sent, and no IP address is kept. Off, it asks github.com without them.",
+    "updatecount_unavailable": "Works only while Check for new releases is on. UPDATE_CHECK_COUNT=false in the server configuration turns it off for good.",
     "whatsnew": "Show users what's new after an update",
     "whatsnew_description": "After an update, each user sees a small card with the highlights of the new version once. Users can also turn it off for themselves in their settings.",
     "supportprompts": "Ask admins to support LibrePhotos",
@@ -5297,6 +5303,7 @@
   "usersettings": {
     "advanced": "Advanced",
     "changed": "Different from the standard: {{settings}}",
+    "hideadvanced": "Hide advanced",
     "look": {
       "title": "Language and look",
       "languagehint": "Also used for the names of the things LibrePhotos finds in your photos.",

@@ -1,4 +1,4 @@
-import type { Photo } from "@librephotos/api-client";
+import type { Photo, PhotoShare } from "@librephotos/api-client";
 import {
   ActionIcon,
   Button,
@@ -37,6 +37,7 @@ type Props = {
   /** The photo to share; the dialog is open while this is set. */
   photoId: string | null;
   photo?: Photo | null;
+  link?: PhotoShare | null;
   onClose: () => void;
 };
 
@@ -57,7 +58,7 @@ type LinkState =
  * after an awaited request has lost the user's click, and Safari refuses it.
  * The copy button below writes during its own click, so it works everywhere.
  */
-export function PhotoShareLinkModal({ photoId, photo, onClose }: Readonly<Props>) {
+export function PhotoShareLinkModal({ photoId, photo, link, onClose }: Readonly<Props>) {
   const { t } = useTranslation();
   return (
     <Modal size={DIALOG_SIZE.sm} opened={!!photoId} onClose={onClose} title={t("sharing.photoLink")}>
@@ -69,6 +70,7 @@ export function PhotoShareLinkModal({ photoId, photo, onClose }: Readonly<Props>
           key={photoId}
           photoId={photoId}
           photo={photo?.id === photoId ? photo : undefined}
+          listed={link?.url ? { url: link.url, expiresAt: link.expires_at ?? "" } : undefined}
           onClose={onClose}
         />
       )}
@@ -98,13 +100,32 @@ function useLatestExpirySave(save: (expiresAt: string) => Promise<unknown>, onLi
   return { request, failed };
 }
 
-type BodyProps = Readonly<{ photoId: string; photo?: Photo; onClose: () => void }>;
+type BodyProps = Readonly<{
+  photoId: string;
+  photo?: Photo;
+  listed?: { url: string; expiresAt: string };
+  onClose: () => void;
+}>;
 
-function ShareLinkBody({ photoId, photo, onClose }: BodyProps) {
+function useMounted() {
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  return mounted;
+}
+
+function ShareLinkBody({ photoId, photo, listed, onClose }: BodyProps) {
   const { t } = useTranslation();
   const { mutateAsync } = usePhotoShareMutation();
-  const [link, setLink] = useState<LinkState>({ status: "creating" });
-  const requested = useRef(false);
+  const [link, setLink] = useState<LinkState>(
+    listed ? { status: "shown", url: listed.url, expiresAt: listed.expiresAt, replace: "idle" } : { status: "creating" }
+  );
+  const requested = useRef(listed !== undefined);
+  const mounted = useMounted();
   const showRevoked = () => setLink({ status: "revoked" });
   const expirySave = useLatestExpirySave(
     expiresAt => mutateAsync({ photoId, action: "enable", expiresAt: expiresAt || null }),
@@ -173,7 +194,14 @@ function ShareLinkBody({ photoId, photo, onClose }: BodyProps) {
           photo={photo}
           onReplace={() => void replace(link.url, link.expiresAt)}
           onExpiryChange={expiresAt => setExpiry(link, expiresAt)}
-          onRevoke={() => void mutateAsync({ photoId, action: "disable" }).then(onClose, () => {})}
+          onRevoke={() =>
+            void mutateAsync({ photoId, action: "disable" }).then(
+              () => {
+                if (mounted.current) onClose();
+              },
+              () => {}
+            )
+          }
         />
       )}
     </Stack>

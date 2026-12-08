@@ -50,10 +50,12 @@ export function TimelineScrubber({
   const travel = Math.max(trackHeight - THUMB_HEIGHT, 1);
   const fraction = dragFraction ?? fractionOfDay(index, currentDay);
   const dragging = dragFraction != null;
+  const shown = visible || dragging;
 
   const toFraction = (y: number) => Math.min(Math.max((y - THUMB_HEIGHT / 2) / travel, 0), 1);
   const pan = Gesture.Pan()
     .runOnJS(true)
+    .enabled(shown)
     .minDistance(0)
     .onBegin((e) => setDragFraction(toFraction(e.y)))
     .onUpdate((e) => setDragFraction(toFraction(e.y)))
@@ -91,8 +93,9 @@ export function TimelineScrubber({
       <GestureDetector gesture={pan}>
         <View
           testID="timeline-scrubber"
+          pointerEvents={shown ? "auto" : "none"}
           onLayout={(e: LayoutChangeEvent) => setTrackHeight(e.nativeEvent.layout.height)}
-          style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: TOUCH_WIDTH, opacity: visible || dragging ? 1 : 0 }}
+          style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: TOUCH_WIDTH, opacity: shown ? 1 : 0 }}
         >
           <View
             style={{

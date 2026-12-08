@@ -1,3 +1,4 @@
+import { ApiError } from "@librephotos/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SAVE_TIMEOUT_MS } from "../util/settleWithin";
 import { LinkClosedError, LinkWriteDroppedError, linkWrites } from "./linkWrites";
@@ -5,7 +6,6 @@ import { LinkClosedError, LinkWriteDroppedError, linkWrites } from "./linkWrites
 type Sent = { name: string; answer: () => Promise<void>; refuse: () => Promise<void> };
 
 const settled = () => vi.advanceTimersByTimeAsync(0);
-const isOpen = async () => true;
 
 let link = 0;
 let sent: Sent[] = [];
@@ -30,8 +30,8 @@ afterEach(() => void vi.useRealTimers());
 
 describe("linkWrites", () => {
   it("sends changes one after the other", async () => {
-    void linkWrites.change(`${link}`, isOpen, request("7 days"));
-    const second = linkWrites.change(`${link}`, isOpen, request("30 days"));
+    void linkWrites.change(`${link}`, request("7 days"));
+    const second = linkWrites.change(`${link}`, request("30 days"));
     await settled();
     expect(names()).toEqual(["7 days"]);
 
@@ -41,13 +41,13 @@ describe("linkWrites", () => {
   });
 
   it("closes at once, drops what waits, and closes again after the change still on its way", async () => {
-    void linkWrites.change(`${link}`, isOpen, request("7 days"));
-    const waiting = linkWrites.change(`${link}`, isOpen, request("30 days"));
+    void linkWrites.change(`${link}`, request("7 days"));
+    const waiting = linkWrites.change(`${link}`, request("30 days"));
     const dropped = expect(waiting).rejects.toThrow(LinkWriteDroppedError);
     await settled();
 
     const closed = linkWrites.close(`${link}`, request("revoke"));
-    const late = linkWrites.change(`${link}`, isOpen, request("90 days"));
+    const late = linkWrites.change(`${link}`, request("90 days"));
     await expect(late).rejects.toThrow(LinkWriteDroppedError);
     expect(names()).toEqual(["7 days", "revoke"]);
 
@@ -68,7 +68,7 @@ describe("linkWrites", () => {
   });
 
   it("is closed when only the last of the two requests went through", async () => {
-    void linkWrites.change(`${link}`, isOpen, request("7 days"));
+    void linkWrites.change(`${link}`, request("7 days"));
     await settled();
     const closed = linkWrites.close(`${link}`, request("revoke"));
     await sent[1]?.refuse();
@@ -79,7 +79,7 @@ describe("linkWrites", () => {
   });
 
   it("stops waiting for a change that never answers, and closes after it all the same", async () => {
-    void linkWrites.change(`${link}`, isOpen, request("7 days"));
+    void linkWrites.change(`${link}`, request("7 days"));
     await settled();
     const closed = linkWrites.close(`${link}`, request("revoke"));
     await answer(1);
@@ -90,23 +90,22 @@ describe("linkWrites", () => {
     expect(names()).toEqual(["7 days", "revoke", "revoke"]);
   });
 
-  it("drops a change that was still asking whether the link is open when it was closed", async () => {
-    let say: (open: boolean) => void = () => {};
-    const asking = linkWrites.change(`${link}`, () => new Promise(resolve => void (say = resolve)), request("7 days"));
-    const dropped = expect(asking).rejects.toThrow(LinkWriteDroppedError);
-    await settled();
-    void linkWrites.close(`${link}`, request("revoke"));
-    say(true);
-    await dropped;
-
-    expect(names()).toEqual(["revoke"]);
-  });
-
-  it("does not change a link that was closed somewhere else", async () => {
-    const change = linkWrites.change(`${link}`, async () => false, request("7 days"));
+  it("says the link was closed somewhere else when the server refuses the change", async () => {
+    const refused = new ApiError(409, "/photo/share", "conflict", {
+      errors: [{ field: null, message: "The link was revoked; nothing was changed.", code: "link_closed" }],
+    });
+    const change = linkWrites.change(`${link}`, () => Promise.reject(refused));
 
     await expect(change).rejects.toThrow(LinkClosedError);
-    expect(names()).toEqual([]);
+  });
+
+  it("passes on any other refusal", async () => {
+    const taken = new ApiError(409, "/useralbum/makepublic", "conflict", {
+      errors: [{ field: "slug", message: "taken", code: "slug_taken" }],
+    });
+    const change = linkWrites.change(`${link}`, () => Promise.reject(taken));
+
+    await expect(change).rejects.toBe(taken);
   });
 
   it("opens a link again once it is closed", async () => {

@@ -271,15 +271,17 @@ Bis 1.7.0 hatte das offene Foto keinen **Herunterladen**-Befehl, außer du hatte
 
 <Since version="1.5.0" /> Die Fotoansicht zeigt jedes Foto in Anzeigegröße, standardmäßig mit 1080 Pixeln Höhe. Wenn du hineinzoomst (**Vergrößern** im ⋮ der Fotoansicht, ein Doppelklick, `z` oder Zusammenziehen mit zwei Fingern), lädt sie die Originaldatei im Hintergrund. Sobald sie da ist, wechselt sie darauf, damit die Details scharf bleiben. Bis 1.4.0 vergrößerte das Zoomen nur die Version in Anzeigegröße.
 
-Ein kleiner Hinweis unten links am Foto sagt dir, was du gerade siehst, solange du hineingezoomt bist:
+<Since version="1.8.0" /> Solange du hineingezoomt bist, zeigt eine Leiste unten am Foto die Vergrößerung, etwa **200%**, mit **Verkleinern** (−) und **Vergrößern** (+) links und rechts davon. Sie schalten in Stufen von 150, 200, 300 und 400 % um, und **Verkleinern** bei 150 % zeigt wieder das ganze Foto. Neben der Vergrößerung sagt dir die Leiste, was du gerade siehst:
 
-- **Original wird geladen**, solange die Datei unterwegs ist. Bis dahin bleibt die Version in Anzeigegröße auf dem Bildschirm.
-- **Original · 6000 × 4000**, sobald das Original angezeigt wird. Nach zwei Sekunden wird daraus nur noch **Original**. Die Fotoansicht behält das Original, bis du zu einem anderen Foto wechselst.
-- **Vorschau** mit dem Grund, wenn der Browser das Original nicht zeigen kann: bei RAW-, HEIC-, TIFF- und JPEG-XL-Dateien und bei Fotos, die du mit den Drehschaltflächen gedreht hast. Die Datei selbst wird dabei nicht gedreht. Der Link **Original** daneben lädt die Datei herunter.
+- **Original wird geladen**, solange die Datei unterwegs ist, und ein Licht läuft am unteren Rand der Leiste entlang. Bis dahin bleibt die Version in Anzeigegröße auf dem Bildschirm.
+- **Original · 6000 × 4000** mit einem Häkchen, sobald das Original angezeigt wird. Nach zwei Sekunden wird daraus nur noch **Original**. Die Fotoansicht behält das Original, bis du zu einem anderen Foto wechselst.
+- **Vorschau**, wenn der Browser das Original nicht zeigen kann: bei RAW-, HEIC-, TIFF- und JPEG-XL-Dateien und bei Fotos, die du mit den Drehschaltflächen gedreht hast. Die Datei selbst wird dabei nicht gedreht. Die Schaltfläche **ⓘ** daneben nennt den Grund und hat **Original herunterladen**.
 - **Das Original wurde nicht geladen** mit **Erneut versuchen**, wenn das Laden fehlgeschlagen ist.
-- <Since version="1.8.0" /> **Das Laufwerk mit diesem Foto ist nicht angeschlossen** mit **Erneut versuchen**, wenn das Foto auf einer externen Festplatte liegt, die nicht angeschlossen ist. Schließe sie an und klicke auf **Erneut versuchen**.
+- <Since version="1.8.0" /> **Das Original wurde nicht geladen** mit **ⓘ** und **Erneut versuchen**, wenn das Foto auf einer externen Festplatte liegt, die nicht angeschlossen ist: **ⓘ** sagt *Das Laufwerk mit diesem Foto ist nicht angeschlossen*. Schließe sie an und klicke auf **Erneut versuchen**.
 
-<Since version="1.7.0" /> Bei einem Foto, das du [bearbeitet](./editing-photos.md) hast, lädt das Hineinzoomen das bearbeitete Bild in voller Größe, und der Hinweis sagt das: **Das bearbeitete Foto wird geladen**, danach **Bearbeitet · 3000 × 2000**. Danach wird daraus nur noch **Bearbeitet**. Solange der Server es noch erstellt, steht dort **Vorschau** mit *Das bearbeitete Foto wird noch in voller Größe vorbereitet*. Dann gibt es keinen Link **Original**. Die Originaldatei findest du im ⋮ der Fotoansicht unter **Original herunterladen**.
+Bis 1.7.0 war das ein Hinweis unten links am Foto, ohne die Zoom-Schaltflächen, und er nannte den Grund für eine Vorschau im Hinweis selbst.
+
+<Since version="1.7.0" /> Bei einem Foto, das du [bearbeitet](./editing-photos.md) hast, lädt das Hineinzoomen das bearbeitete Bild in voller Größe, und die Leiste sagt das: **Das bearbeitete Foto wird geladen**, danach **Bearbeitet · 3000 × 2000**. Danach wird daraus nur noch **Bearbeitet**. Solange der Server es noch erstellt, steht dort **Vorschau**, und **ⓘ** sagt *Das bearbeitete Foto wird noch in voller Größe vorbereitet*, ohne **Original herunterladen**. Die Originaldatei findest du im ⋮ der Fotoansicht unter **Original herunterladen**.
 
 Fotos, die nicht größer sind als die Version in Anzeigegröße, brauchen nichts weiter. Animierte GIFs zeigen immer das Original. Das Original wird nur geladen, wenn du angemeldet bist und es ohnehin herunterladen darfst. Das sind deine eigenen Fotos und Fotos, die dir geteilt wurden. Besucher eines [öffentlichen Albums](./sharing.md#the-public-album-experience) oder eines öffentlichen Fotolinks sehen weiter die Version in Anzeigegröße.
 

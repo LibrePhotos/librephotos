@@ -136,7 +136,7 @@ function PhotoShareRow({ share, onEditExpiry }: Readonly<{ share: PhotoShareLink
 export function PhotoSharesSection() {
   const { t } = useTranslation();
   const { data: shares, isLoading } = useFetchPhotoSharesQuery();
-  const [expiryPhotoId, setExpiryPhotoId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<PhotoShareLink | null>(null);
 
   if (isLoading || !shares || shares.length === 0) {
     return null;
@@ -155,11 +155,11 @@ export function PhotoSharesSection() {
         <ShareReachNote link={shareAddress} subject="links" />
         <Stack gap="md">
           {shares.map(share => (
-            <PhotoShareRow key={share.photo_id} share={share} onEditExpiry={() => setExpiryPhotoId(share.photo_id)} />
+            <PhotoShareRow key={share.photo_id} share={share} onEditExpiry={() => setEditing(share)} />
           ))}
         </Stack>
       </Stack>
-      <PhotoShareLinkModal photoId={expiryPhotoId} onClose={() => setExpiryPhotoId(null)} />
+      <PhotoShareLinkModal photoId={editing?.photo_id ?? null} link={editing} onClose={() => setEditing(null)} />
     </Panel>
   );
 }

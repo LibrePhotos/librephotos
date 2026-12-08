@@ -556,6 +556,8 @@ class ListQueryCountTest(QueryCountMeasurement):
                 HAND_WRITTEN_LIST_ROUTES,
             ),
             [],
+            "A LIST_ROUTE_FIXTURES or NOT_MEASURED key names a router list route; an APIView that "
+            "lists rows also goes into HAND_WRITTEN_LIST_ROUTES. Drop entries whose route is gone.",
         )
 
     def test_list_query_counts_are_constant(self):

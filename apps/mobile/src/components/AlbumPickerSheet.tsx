@@ -3,6 +3,8 @@ import { FlatList, Modal, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useReactiveQuery } from "@/db/provider";
 import { userAlbums, type UserAlbumRow } from "@librephotos/local-db";
+import { useLockedAlbumIds } from "@/hooks/use-locked-albums";
+import { Icon } from "./Icon";
 import { TextPromptModal } from "./TextPromptModal";
 import { useTheme } from "@/theme";
 
@@ -26,6 +28,7 @@ export function AlbumPickerSheet({
   const theme = useTheme();
   const { data: albums } = useReactiveQuery(["user-albums", "default"], (db) => userAlbums(db), [] as UserAlbumRow[]);
   const [creating, setCreating] = useState(false);
+  const lockedAlbumIds = useLockedAlbumIds(visible);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
@@ -58,18 +61,25 @@ export function AlbumPickerSheet({
                 {t("mutations.noAlbums")}
               </Text>
             }
-            renderItem={({ item }) => (
-              <Pressable
-                testID={`album-pick-${item.id}`}
-                onPress={() => onPick({ id: item.id, title: item.title })}
-                style={{ paddingVertical: 12, flexDirection: "row", justifyContent: "space-between" }}
-              >
-                <Text style={{ color: theme.text }} numberOfLines={1}>
-                  {item.title}
-                </Text>
-                <Text style={{ color: theme.muted, fontSize: 12 }}>{item.photo_count}</Text>
-              </Pressable>
-            )}
+            renderItem={({ item }) => {
+              const locked = lockedAlbumIds.has(item.id);
+              return (
+                <Pressable
+                  testID={`album-pick-${item.id}`}
+                  disabled={locked}
+                  accessibilityState={{ disabled: locked }}
+                  accessibilityHint={locked ? t("albumDetail.badgeLocked") : undefined}
+                  onPress={() => onPick({ id: item.id, title: item.title })}
+                  style={{ paddingVertical: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}
+                >
+                  <Text style={{ color: locked ? theme.muted : theme.text, flex: 1 }} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  {locked ? <Icon testID={`album-pick-locked-${item.id}`} name="lock" size={14} color={theme.muted} /> : null}
+                  <Text style={{ color: theme.muted, fontSize: 12 }}>{item.photo_count}</Text>
+                </Pressable>
+              );
+            }}
           />
         </Pressable>
       </Pressable>

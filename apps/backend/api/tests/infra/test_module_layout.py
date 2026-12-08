@@ -53,7 +53,7 @@ def flat_modules(api_dir: Path) -> set[str]:
 def layout_problems(found: set[str]) -> list[str]:
     problems = [
         f"api/{name}.py is a new flat module: put it in a domain package "
-        "(see 'Layout' in apps/backend/AGENTS.md)"
+        "such as api/albums/, api/dataviz/ or api/faces/, or a new package for a new domain"
         for name in sorted(found - STAYS_FLAT)
     ]
     problems += [

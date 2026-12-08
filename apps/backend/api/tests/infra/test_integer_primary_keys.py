@@ -68,7 +68,13 @@ class IntegerPrimaryKeyFieldTest(SimpleTestCase):
         )
 
     def test_no_serializer_sends_an_integer_pk_as_a_string(self):
-        self.assertEqual(string_id_serializers(api_model_serializers()), [])
+        self.assertEqual(
+            string_id_serializers(api_model_serializers()),
+            [],
+            "Send an integer primary key as a number: drop the SerializerMethodField or "
+            "CharField that returns str(obj.id). Clients read older string ids with "
+            "IntegerId (packages/api-client/src/schemas/common.ts).",
+        )
 
     def test_a_planted_string_id_is_caught(self):
         class StringIdSerializer(serializers.ModelSerializer):

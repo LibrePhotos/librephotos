@@ -9,6 +9,7 @@ import { commentViolations, generatedReason, languageOf, lexComments } from "./c
 import { collectChanges, parseDiff } from "./conventions/diff.mjs";
 import { docsViolation, exemptReason, versionOnly } from "./conventions/docs-rule.mjs";
 import { deadGlobs, globToRegExp, readStatefulPaths, statefulMatcher, verificationViolation } from "./conventions/verification-rule.mjs";
+import { commitMayEditLocales, isTranslatedLocale, localeViolation } from "./conventions/locale-rule.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -544,5 +545,35 @@ describe("collectChanges", () => {
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
+  });
+});
+
+describe("locales", () => {
+  const weblate = { sha: "a".repeat(40), committerEmail: "hosted@weblate.org", subject: "Translated using Weblate (German)", message: "Translated using Weblate (German)" };
+  const person = { sha: "b".repeat(40), committerEmail: "dev@example.com", subject: "Add a German word", message: "Add a German word" };
+  const trailer = { ...person, message: "Complete German\n\nLocale-edit: the maintainer completes German before a release" };
+  const german = { path: "apps/frontend/src/locales/de/translation.json" };
+
+  it("tells translated locales from the English source", () => {
+    assert.equal(isTranslatedLocale("apps/frontend/src/locales/de/translation.json"), true);
+    assert.equal(isTranslatedLocale("apps/frontend/src/locales/en/translation.json"), false);
+    assert.equal(isTranslatedLocale("apps/mobile/src/i18n/locales/fr.ts"), false);
+    assert.equal(isTranslatedLocale("apps/docs/i18n/de/code.json"), false);
+  });
+
+  it("lets Weblate's commits and a Locale-edit trailer through", () => {
+    assert.equal(commitMayEditLocales(weblate), true);
+    assert.equal(commitMayEditLocales(trailer), true);
+    assert.equal(commitMayEditLocales(person), false);
+    assert.equal(localeViolation([german], [weblate, trailer]), null);
+  });
+
+  it("fails on another commit or an uncommitted edit of a translated locale", () => {
+    assert.deepEqual(localeViolation([german], [person])?.commits, [`${"b".repeat(10)} Add a German word`]);
+    assert.deepEqual(localeViolation([german], [], { uncommitted: [german.path] })?.uncommitted, [german.path]);
+  });
+
+  it("ignores changes that touch no translated locale", () => {
+    assert.equal(localeViolation([{ path: "apps/frontend/src/locales/en/translation.json" }], [person]), null);
   });
 });

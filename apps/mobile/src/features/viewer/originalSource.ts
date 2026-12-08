@@ -61,6 +61,12 @@ function zoomedSource(details: OriginalDetails | null): SlideSource {
   return { kind: "original", zoom: true };
 }
 
+const MOTION_TYPES: ReadonlySet<string> = new Set(["motion", "motion_photo"]);
+
+export function isMotionType(type: string | null): boolean {
+  return type !== null && MOTION_TYPES.has(type);
+}
+
 /**
  * Which file `slide` shows. Only the active slide ever gets an original: a
  * pager window holds hundreds of slides, and originals are full-size files.
@@ -74,7 +80,7 @@ export function slideSource(
   // A camera-roll slide renders from its own file already.
   if (slide.local_uri || !slide.image_hash) return { kind: "thumbnail" };
   // A motion photo's still is its original, on every slide (the server's still for it).
-  if (slide.type === "motion_photo") return { kind: "original", zoom: false };
+  if (isMotionType(slide.type)) return { kind: "original", zoom: false };
   if (!active) return { kind: "thumbnail" };
   if (isAnimated(details)) return { kind: "original", zoom: false };
   return zoomedOnce ? zoomedSource(details) : { kind: "thumbnail" };

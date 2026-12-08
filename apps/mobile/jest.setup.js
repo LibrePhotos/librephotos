@@ -167,9 +167,22 @@ jest.mock("expo-video", () => {
   const { View } = require("react-native");
   return {
     useVideoPlayer: jest.fn((source, setup) => {
-      const player = { loop: false, muted: false, play: jest.fn(), pause: jest.fn(), release: jest.fn() };
-      setup?.(player);
-      return player;
+      const ref = React.useRef(null);
+      if (ref.current === null) {
+        const player = {
+          loop: false,
+          muted: false,
+          currentTime: 0,
+          duration: 0,
+          play: jest.fn(),
+          pause: jest.fn(),
+          release: jest.fn(),
+          addListener: jest.fn(() => ({ remove: jest.fn() })),
+        };
+        setup?.(player);
+        ref.current = player;
+      }
+      return ref.current;
     }),
     VideoView: props => React.createElement(View, props),
   };
@@ -186,10 +199,13 @@ const mockRouter = {
   canGoBack: jest.fn(() => globalThis.__mockCanGoBack ?? true),
   dismissTo: jest.fn(),
   navigate: jest.fn(),
+  setParams: jest.fn(),
 };
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
+  useIsFocused: () => true,
   useLocalSearchParams: () => globalThis.__mockSearchParams ?? {},
+  usePathname: () => globalThis.__mockPathname ?? "/",
   Redirect: () => null,
   Link: ({ children }) => children,
   Stack: Object.assign(() => null, { Screen: () => null, Protected: () => null }),

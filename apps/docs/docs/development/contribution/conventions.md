@@ -1,10 +1,10 @@
 ---
 title: "Conventions"
-description: "Three rules every pull request follows: no comments in new code, every change reflected in the docs, and every change to stateful code formally verified. How the conventions check enforces them and how to run it."
+description: "Four rules every pull request follows: no comments in new code, every change reflected in the docs, every change to stateful code formally verified, and the web app's translations left to Weblate. How the conventions check enforces them, how to run every check a change needs, and what the agent instructions hold."
 sidebar_position: 5
 ---
 
-Three rules hold for every pull request, in every app. The `conventions` workflow (`.github/workflows/conventions.yml`) checks them on every pull request, whatever paths it touches, with `scripts/check-conventions.mjs`.
+Four rules hold for every pull request, in every app. The `conventions` workflow (`.github/workflows/conventions.yml`) checks them on every pull request, whatever paths it touches, with `scripts/check-conventions.mjs`.
 
 ## No comments in new code
 
@@ -66,6 +66,18 @@ Files outside those folders, such as `scripts/`, `tools/`, `plans/` or the root 
 
 A pull request that changes stateful code, the paths listed in `verification/stateful-paths.json`, also changes something under `verification/`: the TLA+ model of the steps it changes and its recorded result in `verification/expectations.json`. The same exemptions as for the docs apply (tests, CI, lockfiles, translations, Markdown and version-only bumps). [Formal verification](./formal-verification.md) explains the models, the scope and how to run the model checker.
 
+## Translations come from Weblate {#translations-come-from-weblate}
+
+<Since version="1.8.0" /> The web app's languages other than English (`apps/frontend/src/locales/<lang>/`) change only through [Weblate](https://hosted.weblate.org/engage/librephotos/): a pull request adds or changes the English strings, and translators pick them up from there. The check fails when one of those files changes in a commit that Weblate did not make. A maintainer who completes a language by hand on purpose says so with a `Locale-edit: <reason>` trailer in that commit's message. The mobile app's translations come with the feature pull requests and are not checked.
+
+## Running every check a change needs {#running-every-check-a-change-needs}
+
+<Since version="1.8.0" /> CI is path-filtered: a pull request runs only the pipelines of the apps it touches. `node scripts/check-changed.mjs` runs the same checks locally for every area the working tree changes against `origin/dev`: the backend's ruff, mypy, import layers, dead code, OpenAPI schema and tests (its infra tests plus the test modules you changed, on the SQLite test settings), the web app's lint, format, type and knip scripts and the tests related to the files you changed, the API client's checks, the mobile typecheck (its whole check when the mobile app changed), the docs translation check, the verification and script tests, and this conventions check. Each step prints how long it took. `--full` runs what CI runs instead: the whole backend and web suites, the mobile tests and the docs build. `--list` prints the commands without running them, `--base <rev>` compares with another base, and `PYTHON` names the backend's Python. `node --test scripts/check-changed.test.mjs` tests which checks it picks.
+
+## Agent instructions {#agent-instructions}
+
+<Since version="1.8.0" /> The root `AGENTS.md` holds only what no check can catch: the monorepo layout, `check-changed.mjs`, the TLA+ rule, `<Since>`, the glossary and keeping a pull request to one concern. A rule that a lint, test or CI step can enforce lives in that check instead, and its failure message names the fix. Up to 1.7.0 the backend and the web app each had a guide of over 20 KB. A blinded ablation (18 agent runs on two tasks: the full guides, slim guides, and the root file alone) found no difference of 2 points or more on a 20-point score, so both were removed. The two recurring mistakes it found became checks: `check-changed.mjs` runs the fast checks by default, and lint rejects a first load drawn as `{isLoading && <Loader />}` (it is `<PageLoader />`, which the statistics charts and the shared-photo sidebar now use too). `apps/mobile/AGENTS.md` is unchanged.
+
 ## Running the check
 
 From the repository root, with Node 26, `typescript` installed in a `node_modules` (the root workspace is enough: `npm ci --workspace packages/api-client --ignore-scripts`) and Python 3.12 or newer on `PATH` (or named in `PYTHON`):
@@ -75,4 +87,4 @@ node scripts/check-conventions.mjs
 node --test scripts/check-conventions.test.mjs
 ```
 
-It compares the working tree, untracked files included, with the merge base of `origin/dev`. `--base <rev>` picks another base (CI passes the pull request's base commit), `--head <rev>` checks a commit instead of the working tree, `--only comments`, `--only docs` or `--only verification` runs one rule, and `--json` prints the findings as JSON. Each comment is reported as `path:line` with its text; the docs rule lists the source files that changed without a docs change, and the verification rule the stateful files that changed without a change under `verification/`.
+It compares the working tree, untracked files included, with the merge base of `origin/dev`. `--base <rev>` picks another base (CI passes the pull request's base commit), `--head <rev>` checks a commit instead of the working tree, `--only comments`, `--only docs`, `--only verification` or `--only locales` runs one rule, and `--json` prints the findings as JSON. Each comment is reported as `path:line` with its text; the docs rule lists the source files that changed without a docs change, and the verification rule the stateful files that changed without a change under `verification/`.

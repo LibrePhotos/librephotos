@@ -14,6 +14,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { LinkClosedError } from "../../api_client/linkWrites";
 import { AlbumSlugSection } from "./AlbumSlugSection";
 
 type SaveCallbacks = { onSuccess?: () => void; onError?: (error: unknown) => void };
@@ -89,12 +90,21 @@ let root: Root;
 let container: HTMLDivElement;
 const queryClient = new QueryClient();
 
+const onLinkClosed = vi.fn<() => void>();
+
 async function render(album: UserAlbum) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={queryClient}>
         <MantineProvider>
-          <AlbumSlugSection albumID="867" album={album} isPublic showSettings refetch={() => {}} />
+          <AlbumSlugSection
+            albumID="867"
+            album={album}
+            isPublic
+            showSettings
+            refetch={() => {}}
+            onLinkClosed={onLinkClosed}
+          />
         </MantineProvider>
       </QueryClientProvider>
     );
@@ -112,6 +122,7 @@ const checkbox = (label: string) => {
 beforeEach(() => {
   stubs.mutate.mockReset();
   stubs.copy.mockReset();
+  onLinkClosed.mockReset();
   stubs.slugOwner = undefined;
   queryClient.clear();
   container = document.createElement("div");
@@ -204,6 +215,17 @@ describe("AlbumSlugSection link settings", () => {
       expires_at: undefined,
       sharing_options: undefined,
     });
+  });
+
+  it("tells the dialog when a save finds the link revoked elsewhere (#3296)", async () => {
+    await render(albumWith({}));
+    await typeSlug("summer-2026");
+    act(() => saveButton().click());
+
+    act(() => stubs.mutate.mock.calls[0]?.[1].onError?.(new LinkClosedError()));
+
+    expect(onLinkClosed).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("sharing.linkRevokedElsewhere");
   });
 
   it.each(["ab", "with space", "under_score", "x".repeat(65)])("refuses the slug %j", async slug => {

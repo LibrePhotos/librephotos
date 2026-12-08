@@ -22,7 +22,7 @@ class OwnComputerStartTest(SimpleTestCase):
         self.data = folder.name
         self.startup = standalone.Startup()
         self.addCleanup(own_computer.register, None)
-        browser = patch.object(standalone.webbrowser, "open", return_value=True)
+        browser = patch("webbrowser.open", return_value=True)
         self.browser = browser.start()
         self.addCleanup(browser.stop)
 

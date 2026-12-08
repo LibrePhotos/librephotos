@@ -25,6 +25,8 @@ export const LIBRARY_VIEWS: readonly LibraryView[] = [
   { filter: "documents", icon: "document", titleKey: "library.documents" },
   { filter: "hidden", icon: "hide", titleKey: "library.hidden" },
   { filter: "notimestamp", icon: "calendar", titleKey: "library.noTimestamp" },
+  { filter: "nolocation", icon: "noLocation", titleKey: "library.noLocation" },
+  { filter: "noalbum", icon: "noAlbum", titleKey: "library.noAlbum" },
 ];
 
 /** The four shown as big tiles at the top of Collections; the rest are rows. */
