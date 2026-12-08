@@ -89,6 +89,20 @@ class FrontendAssetServingTest(SimpleTestCase):
             self.assertEqual(response.headers["Content-Type"], "text/plain")
             response.close()
 
+    def test_a_non_windows_install_keeps_the_platform_javascript_type(self) -> None:
+        self.write_asset(
+            "index-synthetic.js", b"export const firstPartyBundle = true;\n"
+        )
+        with (
+            windows_install("windows"),
+            patch.object(sys, "platform", "linux"),
+            patch("mimetypes.guess_type", return_value=("text/plain", None)),
+        ):
+            response = self.asset_response("index-synthetic.js")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["Content-Type"], "text/plain")
+            response.close()
+
     def test_other_bundle_assets_keep_their_response_type(self) -> None:
         self.write_asset("style-synthetic.css", b"html { color: black; }\n")
         with (
