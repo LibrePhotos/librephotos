@@ -193,7 +193,8 @@ an external drive](../user-guide/library.md#external-drive).
 ## What if it does not start? {#if-it-does-not-start}
 
 <Since version="1.8.0" /> The page in your browser says what happened. Your photos are safe in all of
-these cases.
+these cases. LibrePhotos marks its own JavaScript files correctly even when Windows records another type for
+them, so such a Windows entry no longer leaves a blank page. You do not need to change the registry.
 
 | The page says | What to do |
 |---|---|
@@ -201,10 +202,6 @@ these cases.
 | **LibrePhotos is not open any more** | It was closed, or it stopped by itself. Open LibrePhotos again. |
 | **There is not enough free space on this computer** | Delete things you no longer need, empty the Recycle Bin, and open LibrePhotos again. |
 | **Another program is in the way** | Restart the computer and open LibrePhotos before other programs. If it stays, see [Using another port](#using-another-port). |
-
-<Since version="1.8.0" /> LibrePhotos marks its own JavaScript files correctly even when Windows has another
-file type for them, so a wrong `.js` entry in Windows no longer leaves a blank page. You do not need to change
-the registry.
 
 If no page is open, a message box says the same. You can open LibrePhotos again without closing the
 box first.
