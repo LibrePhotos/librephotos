@@ -3,8 +3,8 @@
 TLA+ models of the web app's UI state over server data: the photo editor's session and leave guard, the drafts of
 values the server stores (`hooks/useServerDraft.ts`), the face dashboard's pending faces, the checklists saved on
 every tick, a trashed photo taken out of a cached day list, the toasts with an Undo, the selection of a photo list
-while the list changes, the photo viewer's slideshow and steps, a photo turned in the viewer, its tags editor, and the
-folder picker while drives come and go.
+while the list changes, the photo viewer's slideshow and steps, a photo turned in the viewer, its tags editor, the
+folder picker while drives come and go, and the row of memories on the Photos page behind its switch.
 
 Run one model from this folder:
 
@@ -16,7 +16,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied; UndoToast,
 UndoOrder, UndoLabel, CategoryUndo, ListSelection and SlideshowStep at ab639ef8a with their fixes applied;
-FolderPicker at d01d7ec55 with the fix of the PR that added it; ViewerSteps at fa7a8c8e7 with the coalesced step
+FolderPicker at d01d7ec55 with the fix of the PR that added it; MemoriesStripSwitch at f6e798e64 with the fix of the PR that added it; ViewerSteps at fa7a8c8e7 with the coalesced step
 addresses (fix/web-replacestate-play-abort) applied.
 
 ## FacePending
@@ -472,6 +472,25 @@ phone does to the photo's tags while the editor is open (`OnlyTheUsersChanges`).
 | TagDraft | "moving" | current code | ok |
 | TagDraftLive | "live" | mutation (the code before 1.8.0) | OnlyTheUsersChanges |
 | TagDraftOpening | "opening" | mutation | OnlyTheUsersChanges |
+
+## MemoriesStripSwitch
+
+Promises: a user who turned off **Show memories above the timeline** gets no row of memories, and no memories
+request, on the Photos page, not even while the profile loads (`OffAsksNothing`); once the page has the stored profile,
+the row is there exactly when the switch is on (`FollowsTheSwitch`).
+
+| Action | Code |
+|---|---|
+| `Save(v)` | Settings "Save changes" PATCHes `show_memories_in_timeline` (`InterfaceCard.tsx`); its merge with other writes is DraftRebase |
+| `Load` | `useCurrentUserSelfDetailsQuery` answers: the first fetch, or the refetch a save starts |
+| `Render` | `TimestampPhotos` in `routes/_protected/index.tsx` passes `<MemoriesStrip />` as the list's banner while `Shown`; a strip that mounts runs `useFetchMemoriesQuery` |
+
+The switch starts on or off. A tab whose profile is older than another tab's save keeps the row until its refetch.
+
+| Config | Eager | Kind | Expected |
+|---|---|---|---|
+| MemoriesStripSwitch | FALSE | current code | ok |
+| MemoriesStripSwitchEager | TRUE | mutation (the PR's first version: shown unless the profile says off) | OffAsksNothing |
 
 ## FolderPicker
 

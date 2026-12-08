@@ -226,6 +226,7 @@ class User(AbstractUser):
     # after an update at all. The account menu opens it either way.
     last_seen_release = models.CharField(max_length=32, blank=True, default="")
     show_whats_new = models.BooleanField(default=True)
+    show_memories_in_timeline = models.BooleanField(default=True)
     # Support prompts: whether this admin has seen the one-time thank-you
     # dialog after their library was first processed, and the last year whose
     # Rewind (the year in photos, shown around Christmas) this user saw; 0

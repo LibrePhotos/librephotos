@@ -9070,6 +9070,20 @@
       "mutation": "The draft is compared with the tags at the opening also after a save of which a part failed"
     },
     {
+      "spec": "web-ui/MemoriesStripSwitch.tla",
+      "config": "web-ui/MemoriesStripSwitch.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/MemoriesStripSwitch.tla",
+      "config": "web-ui/MemoriesStripSwitchEager.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OffAsksNothing"
+      },
+      "mutation": "The strip shows unless the profile says off, also before the profile loaded: a user who turned it off still gets the strip and its memories request on every first load"
+    },
+    {
       "spec": "platform/BackupPrune.tla",
       "config": "platform/BackupPruneCode.cfg",
       "expect": "ok"

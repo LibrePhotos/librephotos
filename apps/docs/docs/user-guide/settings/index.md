@@ -45,6 +45,7 @@ You can also search: press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type what you want t
 - <Since version="1.8.0" /> **Light or dark** is the look of LibrePhotos on this device: light, dark, or like the device.
 - **Time per photo in a slideshow** is how long each photo stays in a slideshow. Default 5 seconds.
 - <Since version="1.5.0" /> **Show what's new after updates** After LibrePhotos is updated, a small **What's new** card shows the highlights of the new version once, in the corner of the first page you open. Turn it off to never see the card. **Account menu > What's new** shows the highlights at any time either way. Default **On**. See [The What's new card](../../installation/upgrading.md#whats-new).
+- <Since version="1.8.0" /> **Show memories above the timeline** shows the row of [memories](../memories.md) at the top of the **Photos** page. Turn it off for a timeline without it; the **Memories** page stays where it is. Default **On**.
 
 ### Account and photo folder {#account-and-photo-folder}
 
