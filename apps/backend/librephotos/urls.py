@@ -959,13 +959,15 @@ if getattr(settings, "SERVE_FRONTEND", False):
     # Serve frontend assets and manifest directly
     from django.views.static import serve as static_serve
 
+    from librephotos.frontend_assets import serve_frontend_asset
+
     frontend_build_path = os.path.join(
         os.path.dirname(settings.BASE_DIR), "frontend_build"
     )
     urlpatterns += [
         re_path(
             r"^assets/(?P<path>.*)$",
-            static_serve,
+            serve_frontend_asset,
             {"document_root": os.path.join(frontend_build_path, "assets")},
         ),
         re_path(
@@ -975,7 +977,7 @@ if getattr(settings, "SERVE_FRONTEND", False):
         ),
         path(
             "closed-page.js",
-            static_serve,
+            serve_frontend_asset,
             {"path": "closed-page.js", "document_root": frontend_build_path},
         ),
         re_path(

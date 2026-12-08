@@ -252,6 +252,8 @@
     "experimentalupdate": "Update",
     "showwhatsnew": "Show what's new after updates",
     "showwhatsnewdesc": "After LibrePhotos is updated, a small card shows the highlights of the new version once. Account menu > What's new shows them at any time.",
+    "showmemoriesintimeline": "Show memories above the timeline",
+    "showmemoriesintimelinedesc": "Display the row of memories at the top of the Photos page. The dedicated Memories page is always available.",
     "sensitivity": {
       "strict": "Strict",
       "normal": "Normal",
@@ -2899,6 +2901,7 @@
     "restorefacelabels_other": "{{count}} faces are back as they were",
     "restorefacelabelstitle": "Undone",
     "undounconfirmed": "The server has not confirmed the undo yet. Reload the page in a while to see whether everything is back.",
+    "saveunconfirmed": "A save did not answer. Checking what the server kept.",
     "keepnewerratings_one": "{{count}} photo was rated again since and keeps its rating",
     "keepnewerratings_other": "{{count}} photos were rated again since and keep their ratings",
     "keepnewerfacelabels_one": "{{count}} face was named again since and stays as it is",

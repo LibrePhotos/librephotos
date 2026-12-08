@@ -23,6 +23,8 @@ Here you can change your name, photo, e-mail address, password and language. You
 
 These settings belong to you. They change what you see, and how LibrePhotos reads and saves your photos. Nobody else's LibrePhotos changes.
 
+<Since version="1.8.0" /> If saving these settings does not answer within 30 seconds, LibrePhotos says so and reads your settings again. Your edits stay, so you can save them again.
+
 <Since version="1.8.0" /> The page has five parts: **Language and look**, **Account and photo folder**, **Photos**, **People, things and search** and **Sharing**. Each part starts with what people change most often. The rest is behind **Advanced** in the same part, closed when you open the page. Most people never need it. Nothing was removed, and what you had chosen stays as it is.
 
 **Advanced** opens inside the card of its part, so it is clear which part a setting belongs to. Each group of settings in it has its own heading, and **Hide advanced** at its end closes it again.
@@ -43,6 +45,7 @@ You can also search: press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type what you want t
 - <Since version="1.8.0" /> **Light or dark** is the look of LibrePhotos on this device: light, dark, or like the device.
 - **Time per photo in a slideshow** is how long each photo stays in a slideshow. Default 5 seconds.
 - <Since version="1.5.0" /> **Show what's new after updates** After LibrePhotos is updated, a small **What's new** card shows the highlights of the new version once, in the corner of the first page you open. Turn it off to never see the card. **Account menu > What's new** shows the highlights at any time either way. Default **On**. See [The What's new card](../../installation/upgrading.md#whats-new).
+- <Since version="1.8.0" /> **Show memories above the timeline** shows the row of [memories](../memories.md) at the top of the **Photos** page. Turn it off for a timeline without it; the **Memories** page stays where it is. Default **On**.
 
 ### Account and photo folder {#account-and-photo-folder}
 

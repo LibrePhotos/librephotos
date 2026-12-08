@@ -217,3 +217,27 @@ Promise: the app forgets a bookmark only when its access was revoked for good (`
 | FolderGrantCountsUnplugged | TRUE | TRUE | 0 | mutation | ForgetsOnlyRevoked |
 | FolderGrantEither | FALSE | FALSE | 3 | mutation | ForgetsOnlyRevoked |
 | FolderGrantFirstVersion | TRUE | FALSE | 3 | mutation (the code at 354a9cf4f) | ForgetsOnlyRevoked |
+
+## BackupReinstall
+
+Desktop backup (`apps/desktop/src/server/backup.ts` `checkServerInstance`, `packages/local-db/src/queries/device-backup.ts` `adoptServerInstance`) against a server reinstall at the same address and user id. Confirmed against 2b8802b40 with the review fixes of #3417 applied.
+
+Promises: under weak fairness, and a server that answers now and then, once the server has a new `database_id` the photos uploaded before are queued again and uploaded (`PhotoBackedUp`); the app checks every photo again only when the server really has a new database, never because the server could not be asked (`ForgetsOnlyOnNewDatabase`).
+
+| Action | Code |
+|---|---|
+| `Reinstall` | server restarts on a fresh empty database (`database_id` changes) |
+| `CheckAsk`, `CheckFetchOk`, `CheckFetchFail` | `checkServerInstance` asks `/api/sync/counts/`; the answer carries the `database_id` of the moment the server answered. A network error, an error status, a page that is not the server's, an answer without `database_id` or one that arrives after a sign-in to another account is `NoId` |
+| `CheckAdopt` | with an id, `adoptServerInstance` deletes done rows and `uploaded_hash` in one batch when the id changed; with `EnqueueAfter`, `enqueueBackups` queues the photos again |
+| `RunCheckStart`, `RunCheckFinish` | `claimExistenceChecks` -> `runCheck` |
+| `RunUploadStart`, `RunUploadFinish` | `claimNextUpload` -> `runUpload` |
+| `Crash` | app killed; `resetInFlightUploads` puts checking/uploading rows back to `pending`, the unanswered counts request is lost |
+
+An answer and its local write are one step in `RunCheckFinish` and `RunUploadFinish`: a reinstall takes minutes, the write after an answer milliseconds. An account switch is in `BackupSwitch`; here it only turns an answer into `NoId`.
+
+| Config | Recheck | EnqueueAfter | AdoptNoId | MaxReinstalls | MaxCrashes | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| BackupReinstall | TRUE | TRUE | FALSE | 1 | 2 | current code | ok |
+| BackupReinstallBefore | FALSE | FALSE | FALSE | 1 | 2 | mutation (the code before) | PhotoBackedUp (liveness) |
+| BackupReinstallNoEnqueue | TRUE | FALSE | FALSE | 1 | 2 | mutation (missing `enqueueBackups`) | PhotoBackedUp (liveness) |
+| BackupReinstallAdoptNoId | TRUE | TRUE | TRUE | 1 | 2 | mutation (a failed or id-less answer adopted) | ForgetsOnlyOnNewDatabase |

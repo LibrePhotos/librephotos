@@ -40,6 +40,7 @@ vi.mock("./PhotoFolderRow", () => ({ PhotoFolderRow: () => null }));
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserSelfDetailsQuery: () => ({ data: mocks.user }),
   useUpdateUserMutation: () => ({ mutateAsync: mocks.save, isPending: false }),
+  useRefreshUserSelfDetails: () => () => Promise.resolve(),
 }));
 vi.mock("./ConfigBurstDetection", () => ({ ConfigBurstDetection: () => null }));
 vi.mock("./ConfigDateTime", () => ({ ConfigDateTime: () => null }));

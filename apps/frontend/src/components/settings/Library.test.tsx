@@ -89,6 +89,7 @@ vi.mock("../../api_client/stats/hooks", () => ({ useFetchCountStatsQuery: () => 
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserListQuery: () => ({ data: [] }),
   useUpdateUserMutation: () => ({ mutateAsync: mocks.save, isPending: false }),
+  useRefreshUserSelfDetails: () => () => Promise.resolve(),
 }));
 vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: mocks.user }),

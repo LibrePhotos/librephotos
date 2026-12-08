@@ -27252,6 +27252,9 @@
           "show_whats_new": {
             "type": "boolean"
           },
+          "show_memories_in_timeline": {
+            "type": "boolean"
+          },
           "support_prompt_seen": {
             "type": "boolean"
           },
@@ -35485,6 +35488,9 @@
           "show_whats_new": {
             "type": "boolean"
           },
+          "show_memories_in_timeline": {
+            "type": "boolean"
+          },
           "support_prompt_seen": {
             "type": "boolean"
           },
@@ -35543,6 +35549,7 @@
           "scrubber_style",
           "semantic_search_topk",
           "share_people_names",
+          "show_memories_in_timeline",
           "show_whats_new",
           "skip_raw_files",
           "slideshow_interval",

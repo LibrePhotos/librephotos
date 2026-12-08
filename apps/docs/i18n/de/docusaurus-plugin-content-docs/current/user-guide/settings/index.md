@@ -23,6 +23,8 @@ Hier kannst du deinen Namen, dein Foto, deine E-Mail-Adresse, dein Passwort und 
 
 Diese Einstellungen gehören dir. Sie ändern, was du siehst und wie LibrePhotos deine Fotos liest und speichert. Bei allen anderen ändert sich nichts.
 
+<Since version="1.8.0" /> Bekommt das Speichern dieser Einstellungen innerhalb von 30 Sekunden keine Antwort, sagt LibrePhotos das und liest deine Einstellungen erneut. Deine Änderungen bleiben, sodass du sie noch einmal speichern kannst.
+
 <Since version="1.8.0" /> Die Seite hat fünf Teile: **Sprache und Aussehen**, **Konto und Fotoordner**, **Fotos**, **Personen, Dinge und Suche** und **Teilen**. Jeder Teil beginnt mit dem, was die Leute am häufigsten ändern. Der Rest liegt im selben Teil hinter **Erweitert** und ist geschlossen, wenn du die Seite öffnest. Die meisten brauchen ihn nie. Nichts wurde entfernt, und was du gewählt hattest, bleibt, wie es ist.
 
 **Erweitert** öffnet sich in der Karte seines Teils. So siehst du, zu welchem Teil eine Einstellung gehört. Jede Gruppe von Einstellungen darin hat eine eigene Überschrift, und **Erweitert ausblenden** an ihrem Ende schließt den Teil wieder.
@@ -43,6 +45,7 @@ Du kannst auch suchen: Drücke <kbd>Ctrl</kbd>+<kbd>K</kbd> und tippe, was du ä
 - <Since version="1.8.0" /> **Hell oder dunkel** ist das Aussehen von LibrePhotos auf diesem Gerät: hell, dunkel oder wie das Gerät.
 - **Zeit pro Foto in der Diashow** ist, wie lange jedes Foto in einer Diashow stehen bleibt. Standard: 5 Sekunden.
 - <Since version="1.5.0" /> **Neuigkeiten nach Updates anzeigen**: Nachdem LibrePhotos aktualisiert wurde, zeigt eine kleine Karte **Neuigkeiten** einmal die Höhepunkte der neuen Version, in der Ecke der ersten Seite, die du öffnest. Schalte es aus, wenn du die Karte nie sehen willst. **Kontomenü > Neuigkeiten** zeigt dir die Höhepunkte in jedem Fall jederzeit. Standard: **An**. Siehe [Die Karte „Neuigkeiten“](../../installation/upgrading.md#whats-new).
+- <Since version="1.8.0" /> **Erinnerungen über der Zeitleiste anzeigen** zeigt die Reihe mit [Erinnerungen](../memories.md) oben auf der Seite **Fotos**. Schalte es aus, wenn du die Zeitleiste ohne sie willst; die Seite **Erinnerungen** bleibt, wo sie ist. Standard: **An**.
 
 ### Konto und Fotoordner {#account-and-photo-folder}
 

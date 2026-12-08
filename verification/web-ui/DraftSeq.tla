@@ -14,6 +14,15 @@
 (*            (setQueryData / an awaited invalidate) and dispatch          *)
 (*            settled(seq): ignored unless seq is the state's (SeqGuard).  *)
 (* Refetch    the invalidation each answer starts reads the server again.  *)
+(* Timeout(r) r has not answered 30 s after it was sent (settleWithin):    *)
+(*            the next save may go and r settles as refused; with          *)
+(*            TimeoutRefetch the warning shows and refreshAfterTimeout     *)
+(*            reads the server again. r is not aborted: the server can     *)
+(*            still take it, and its late answer runs the mutation's       *)
+(*            onSuccess (the cache and an invalidation) but settles        *)
+(*            nothing (LateAnswer).                                        *)
+(* Lose(r)    the answer of a timed-out request the server handled before  *)
+(*            the timeout never arrives.                                   *)
 (*                                                                         *)
 (* OneInFlight: commit() chains save() behind the one before it (a FIFO    *)
 (* queue), so a request reaches the server only once every earlier one    *)
@@ -27,7 +36,7 @@
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
-CONSTANTS Vals, MaxReq, Reorder, SeqGuard, OneInFlight, DiffPatch, DiffAtSend
+CONSTANTS Vals, MaxReq, Reorder, SeqGuard, OneInFlight, DiffPatch, DiffAtSend, TimeoutRefetch
 
 VARIABLES status, draft, stSeq, reqs, server, cache, refetchDue, failed, lastCommitted, known
 
@@ -38,7 +47,11 @@ Init ==
   /\ server = 0 /\ cache = 0 /\ refetchDue = FALSE /\ failed = FALSE /\ lastCommitted = 0
   /\ known = 0
 
-InFlight == {i \in 1..Len(reqs) : reqs[i].st # "done"}
+\* A save the hook still waits for: sent and neither answered nor timed out.
+InFlight == {i \in 1..Len(reqs) : reqs[i].st # "done" /\ ~reqs[i].to}
+
+\* Every request has answered, or timed out before the server took it.
+Quiet == \A i \in 1..Len(reqs) : reqs[i].st = "done" \/ (reqs[i].to /\ reqs[i].st = "sent")
 Shown == IF status = "clean" THEN cache ELSE draft
 
 Edit(v) ==
@@ -49,25 +62,26 @@ Commit ==
   /\ status # "clean" /\ Len(reqs) < MaxReq
   /\ IF InFlight = {} /\ draft = cache
        THEN /\ status' = "clean" /\ UNCHANGED <<stSeq, reqs, lastCommitted>>
-       ELSE /\ reqs' = Append(reqs, [val |-> draft, base |-> cache, st |-> "sent", resp |-> 0])
+       ELSE /\ reqs' = Append(reqs, [val |-> draft, base |-> cache, st |-> "sent", resp |-> 0, to |-> FALSE, late |-> FALSE])
             /\ stSeq' = Len(reqs) + 1 /\ status' = "saving" /\ lastCommitted' = draft
   /\ UNCHANGED <<draft, server, cache, refetchDue, failed, known>>
 
 Oldest(i) == \A j \in InFlight : reqs[j].st = "sent" => j >= i
 
-Released(i) == ~OneInFlight \/ \A j \in 1..(i - 1) : reqs[j].st = "done"
+Released(i) == ~OneInFlight \/ \A j \in 1..(i - 1) : reqs[j].st = "done" \/ reqs[j].to
 
 Empty(i) == DiffPatch /\ reqs[i].val = (IF DiffAtSend THEN known ELSE reqs[i].base)
 
 Apply(i) ==
   /\ i \in 1..Len(reqs) /\ reqs[i].st = "sent" /\ (Reorder \/ Oldest(i)) /\ Released(i)
   /\ server' = IF Empty(i) THEN server ELSE reqs[i].val
-  /\ reqs' = [reqs EXCEPT ![i].st = "took", ![i].resp = IF Empty(i) THEN server ELSE reqs[i].val]
+  /\ reqs' = [reqs EXCEPT ![i].st = "took", ![i].resp = IF Empty(i) THEN server ELSE reqs[i].val,
+                          ![i].late = reqs[i].to]
   /\ UNCHANGED <<status, draft, stSeq, cache, refetchDue, failed, lastCommitted, known>>
 
 Refuse(i) ==
   /\ i \in 1..Len(reqs) /\ reqs[i].st = "sent" /\ (Reorder \/ Oldest(i)) /\ Released(i)
-  /\ reqs' = [reqs EXCEPT ![i].st = "refused"] /\ failed' = TRUE
+  /\ reqs' = [reqs EXCEPT ![i].st = "refused", ![i].late = reqs[i].to] /\ failed' = TRUE
   /\ UNCHANGED <<status, draft, stSeq, server, cache, refetchDue, lastCommitted, known>>
 
 Answer(i) ==
@@ -76,10 +90,25 @@ Answer(i) ==
   /\ cache' = IF reqs[i].st = "took" THEN reqs[i].resp ELSE cache
   /\ known' = IF reqs[i].st = "took" THEN reqs[i].resp ELSE known
   /\ refetchDue' = TRUE
-  /\ IF status = "saving" /\ (stSeq = i \/ ~SeqGuard)
+  /\ IF status = "saving" /\ (stSeq = i \/ ~SeqGuard) /\ ~reqs[i].to
        THEN status' = "clean"
        ELSE UNCHANGED status
   /\ UNCHANGED <<draft, stSeq, server, failed, lastCommitted>>
+
+Timeout(i) ==
+  /\ i \in InFlight /\ Released(i)
+  /\ reqs' = [reqs EXCEPT ![i].to = TRUE]
+  /\ failed' = TRUE
+  /\ refetchDue' = (TimeoutRefetch \/ refetchDue)
+  /\ IF status = "saving" /\ (stSeq = i \/ ~SeqGuard)
+       THEN status' = "clean"
+       ELSE UNCHANGED status
+  /\ UNCHANGED <<draft, stSeq, server, cache, lastCommitted, known>>
+
+Lose(i) ==
+  /\ i \in 1..Len(reqs) /\ reqs[i].to /\ reqs[i].st \in {"took", "refused"} /\ ~reqs[i].late
+  /\ reqs' = [reqs EXCEPT ![i].st = "done"]
+  /\ UNCHANGED <<status, draft, stSeq, server, cache, refetchDue, failed, lastCommitted, known>>
 
 Refetch ==
   /\ refetchDue
@@ -92,6 +121,8 @@ Next ==
   \/ \E i \in 1..MaxReq : Apply(i)
   \/ \E i \in 1..MaxReq : Refuse(i)
   \/ \E i \in 1..MaxReq : Answer(i)
+  \/ \E i \in 1..MaxReq : Timeout(i)
+  \/ \E i \in 1..MaxReq : Lose(i)
 
 Spec == Init /\ [][Next]_vars
 
@@ -101,7 +132,7 @@ TypeOK == status \in {"clean", "editing", "saving"} /\ draft \in Vals \cup {0}
 NewestSettles == (stSeq \in InFlight) => status # "clean"
 
 \* Once everything has answered and been read again, the value shown is the stored one.
-CacheMatchesServer == (InFlight = {} /\ ~refetchDue /\ status = "clean") => Shown = server
+CacheMatchesServer == (Quiet /\ ~refetchDue /\ status = "clean") => Shown = server
 
 \* The newest committed value is the one the server keeps.
 LastDraftWins == (InFlight = {} /\ status = "clean" /\ ~failed /\ Len(reqs) > 0) => server = lastCommitted

@@ -1,5 +1,5 @@
 import type { User } from "@librephotos/api-client";
-import { useUpdateUserMutation } from "../../api_client/user/hooks";
+import { useRefreshUserSelfDetails, useUpdateUserMutation } from "../../api_client/user/hooks";
 import { rebaseFields, useServerDraft } from "../../hooks/useServerDraft";
 import { reportUserSaveError } from "../../util/apiErrors";
 import { plainDataEqual } from "../../util/helpers";
@@ -20,6 +20,7 @@ function changedFields(stored: User | undefined, user: User): Partial<User> {
  */
 export function useUserSettingsDraft(stored: User | undefined) {
   const updateUser = useUpdateUserMutation({ reportsErrors: true });
+  const refreshUser = useRefreshUserSelfDetails();
   const draft = useServerDraft(stored, {
     save: async (user, storedNow) => {
       if (!user) return true;
@@ -34,6 +35,7 @@ export function useUserSettingsDraft(stored: User | undefined) {
     rebase: (server, base, edited) => (server && base && edited ? rebaseFields(server, base, edited) : edited),
     isEqual: plainDataEqual,
     keepOnFailure: true,
+    refreshAfterTimeout: refreshUser,
   });
 
   return {

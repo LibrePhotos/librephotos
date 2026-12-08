@@ -46,6 +46,8 @@ The scroll scrubber appears when you point at the right edge or scroll a long wa
 
 Click a year or month label to jump there.
 
+<Since version="1.8.0" /> The view options are saved as you change them. If such a save does not answer within 30 seconds, LibrePhotos says so and reads your saved choices again; a choice you make meanwhile stays.
+
 #### Filtering the timeline {#filtering-the-timeline}
 
 <Since version="1.3.0" />

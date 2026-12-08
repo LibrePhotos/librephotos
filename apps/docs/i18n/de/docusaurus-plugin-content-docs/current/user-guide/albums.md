@@ -47,7 +47,7 @@ Nur du siehst ein Geburtsdatum. Es gehört nicht zu geteilten Alben, öffentlich
 
 Gruppen fassen Personen zusammen, zum Beispiel „Familie“, „Arbeit“ oder „Kletterverein“. So kannst du immer einen Kreis nach dem anderen ansehen. Eine Person kann in mehreren Gruppen sein. Nur du siehst deine Gruppen.
 
-- Um eine Person in Gruppen zu legen, öffne das **⋮** auf ihrer Kachel auf der Seite Personen (oder auf ihrer Seite) und wähle **Gruppen…**. Setze einen Haken bei den Gruppen, zu denen sie gehört. Jeder Haken wird sofort gespeichert. Tippe unter der Liste einen Namen ein und klicke auf **Hinzufügen**, um eine neue Gruppe mit dieser Person anzulegen.
+- Um eine Person in Gruppen zu legen, öffne das **⋮** auf ihrer Kachel auf der Seite Personen (oder auf ihrer Seite) und wähle **Gruppen…**. Setze einen Haken bei den Gruppen, zu denen sie gehört. Jeder Haken wird sofort gespeichert. Tippe unter der Liste einen Namen ein und klicke auf **Hinzufügen**, um eine neue Gruppe mit dieser Person anzulegen. <Since version="1.8.0" /> Bekommt das Speichern innerhalb von 30 Sekunden keine Antwort, sagt LibrePhotos das und liest die Person erneut. Ein Haken, den du inzwischen setzt, bleibt.
 - Um nur eine Gruppe zu zeigen, nutze den Gruppenknopf in der Kopfzeile der Personen. Dort steht **Alle Personen**, bis du eine wählst. Auf dem Handy findest du ihn im **⋮** der Kopfzeile unter **Gruppen**. Die Liste zeigt jede Gruppe mit der Anzahl ihrer Personen. Die Seite merkt sich die Wahl in ihrer Adresse. Mit **Zurück** von einer Person kommst du deshalb zur selben Gruppe zurück.
 - **Gruppen verwalten…** ganz unten in dieser Liste benennt Gruppen um, löscht sie und legt neue an. Beim Löschen einer Gruppe bleiben ihre Personen erhalten.
 
@@ -263,7 +263,7 @@ Sobald du eine Sammlung hast, zeigt **Meine Alben** unter der Kopfzeile eine Rei
 
 1. Öffne das **⋮**-Menü auf der Karte des Albums unter **Meine Alben**. Oder öffne das **⋮** (**Albumaktionen**) rechts in der Kopfzeile des Albums.
 2. Wähle **Sammlungen…**.
-3. Setze Haken bei den Sammlungen, in die das Album gehört, und entferne die Haken bei den anderen. Jeder Haken wird sofort gespeichert.
+3. Setze Haken bei den Sammlungen, in die das Album gehört, und entferne die Haken bei den anderen. Jeder Haken wird sofort gespeichert. <Since version="1.8.0" /> Bekommt das Speichern innerhalb von 30 Sekunden keine Antwort, sagt LibrePhotos das und liest das Album erneut. Ein Haken, den du inzwischen setzt, bleibt.
 4. Um eine neue Sammlung anzulegen, tippe ihren Namen unter **Neue Sammlung** ein und klicke auf **Hinzufügen**. Sie wird angelegt, und das Album kommt hinein.
 5. Klicke auf **Fertig**.
 
