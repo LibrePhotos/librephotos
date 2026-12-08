@@ -10,7 +10,7 @@ Die Seite **Erinnerungen** beantwortet die Frage „Was habe ich vor einem Jahr 
 
 Öffne sie über **Alle ansehen** in der Reihe mit Erinnerungen über der Zeitleiste, über **Erinnerungen** im Auswahlmenü im Titel der Seite **Fotos** oder indem du „Erinnerungen“ in die [Schnellsuche](./search.md) eintippst (die Schnellsuche kennt auch die englischen Wörter „on this day“ und „years ago“). <Since version="1.6.0" /> Damit sie nur einen Klick entfernt ist, heftest du sie an: **Seitenleiste anpassen** unter den Seiten der Seitenleiste. Dann setzt du den Haken bei **Erinnerungen**.
 
-Wenn du eine ruhigere Zeitleiste bevorzugst, schalte **Erinnerungen über der Zeitleiste anzeigen** unter **Einstellungen → Sprache und Aussehen** aus. Die eigene Seite **Erinnerungen** bleibt jederzeit erreichbar.
+<Since version="1.8.0" /> Wenn du eine ruhigere Zeitleiste bevorzugst, schalte **Erinnerungen über der Zeitleiste anzeigen** unter [**Einstellungen → Sprache und Aussehen**](./settings/index.md#interface) aus. Die eigene Seite **Erinnerungen** bleibt jederzeit erreichbar.
 
 ---
 

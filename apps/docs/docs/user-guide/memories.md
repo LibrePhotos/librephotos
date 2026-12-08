@@ -10,7 +10,7 @@ sidebar_position: 5
 
 Open it with **See all** on the row of memories above the timeline, from **Memories** in the dropdown of the **Photos** page title, or type "memories" (or "on this day", "years ago") into the [spotlight search](./search.md). <Since version="1.6.0" /> To keep it one click away, pin it: **Customize sidebar** under the sidebar's pages, then tick **Memories**.
 
-If you prefer a cleaner timeline, turn off **Show memories above the timeline** in **Settings → Language and look**. The dedicated **Memories** page remains available at any time.
+<Since version="1.8.0" /> If you prefer a cleaner timeline, turn off **Show memories above the timeline** in [**Settings → Language and look**](./settings/index.md#interface). The dedicated **Memories** page remains available at any time.
 
 ---
 

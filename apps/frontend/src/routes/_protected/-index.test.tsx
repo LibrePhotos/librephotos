@@ -343,4 +343,10 @@ describe("timeline memories strip preference", () => {
     await renderTimeline();
     expect(listProps().banner).toBeDefined();
   });
+
+  it("waits for the profile before showing the memories strip", async () => {
+    stubs.user = undefined;
+    await renderTimeline();
+    expect(listProps().banner).toBeUndefined();
+  });
 });

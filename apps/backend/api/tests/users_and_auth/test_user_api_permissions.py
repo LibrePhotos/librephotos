@@ -86,6 +86,7 @@ class UserTest(TestCase):
         "in_public_gallery",
         "last_seen_release",
         "show_whats_new",
+        "show_memories_in_timeline",
         "support_prompt_seen",
         "rewind_seen_year",
     ]

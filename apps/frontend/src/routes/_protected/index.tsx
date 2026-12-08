@@ -173,7 +173,7 @@ function TimestampPhotos() {
     [filter, savedFilter, setFilter, resetFilter, saveAsDefault, savingDefault, filterReady]
   );
 
-  const showMemories = user?.show_memories_in_timeline !== false;
+  const showMemories = user !== undefined && user.show_memories_in_timeline !== false;
   const memoriesStrip = useMemo(() => (showMemories ? <MemoriesStrip /> : undefined), [showMemories]);
 
   return (

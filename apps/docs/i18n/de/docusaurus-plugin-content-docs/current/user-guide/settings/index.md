@@ -43,6 +43,7 @@ Du kannst auch suchen: Drücke <kbd>Ctrl</kbd>+<kbd>K</kbd> und tippe, was du ä
 - <Since version="1.8.0" /> **Hell oder dunkel** ist das Aussehen von LibrePhotos auf diesem Gerät: hell, dunkel oder wie das Gerät.
 - **Zeit pro Foto in der Diashow** ist, wie lange jedes Foto in einer Diashow stehen bleibt. Standard: 5 Sekunden.
 - <Since version="1.5.0" /> **Neuigkeiten nach Updates anzeigen**: Nachdem LibrePhotos aktualisiert wurde, zeigt eine kleine Karte **Neuigkeiten** einmal die Höhepunkte der neuen Version, in der Ecke der ersten Seite, die du öffnest. Schalte es aus, wenn du die Karte nie sehen willst. **Kontomenü > Neuigkeiten** zeigt dir die Höhepunkte in jedem Fall jederzeit. Standard: **An**. Siehe [Die Karte „Neuigkeiten“](../../installation/upgrading.md#whats-new).
+- <Since version="1.8.0" /> **Erinnerungen über der Zeitleiste anzeigen** zeigt die Reihe mit [Erinnerungen](../memories.md) oben auf der Seite **Fotos**. Schalte es aus, wenn du die Zeitleiste ohne sie willst; die Seite **Erinnerungen** bleibt, wo sie ist. Standard: **An**.
 
 ### Konto und Fotoordner {#account-and-photo-folder}
 
