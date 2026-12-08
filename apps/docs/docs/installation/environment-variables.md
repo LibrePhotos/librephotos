@@ -618,7 +618,7 @@ The single-container image (see [Unified deployment](unified-deployment.md)) has
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `SERVE_FRONTEND` | _(off)_ | `true` makes the image serve the web app from Django on port 8001, with no proxy in front. Its entrypoint then uses the no-proxy settings, and `/assets/*.js` / `.mjs` responses always force `Content-Type: text/javascript` even when host MIME registries override `.js`. |
+| `SERVE_FRONTEND` | _(off)_ | `true` makes the image serve the web app from Django on port 8001, with no proxy in front. Its entrypoint then uses the no-proxy settings. |
 | `DB_BACKEND` | `sqlite` | `sqlite` keeps the database in `BASE_DATA/db`; `postgresql` connects with the `DB_*` variables above. The Compose stack always uses PostgreSQL. |
 | `DB_BACKUP_KEEP` | `3` | <Since version="1.4.0" /> With SQLite, how many of the database backups made before a migration stay in `BASE_DATA/db/backups`; older ones are deleted. Applies to the [Windows standalone](windows-standalone.md) build too. See [Automatic backups](upgrading.md#sqlite-backups). |
 

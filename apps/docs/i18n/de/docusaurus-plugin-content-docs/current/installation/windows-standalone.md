@@ -203,7 +203,9 @@ Laufwerk](../user-guide/library.md#external-drive).
 ## Was ist, wenn es nicht startet? {#if-it-does-not-start}
 
 <Since version="1.8.0" /> Die Seite in deinem Browser sagt, was passiert ist. Deine Fotos sind in allen diesen Fällen
-sicher.
+sicher. LibrePhotos kennzeichnet seine eigenen JavaScript-Dateien richtig, auch wenn Windows für sie einen
+anderen Typ eingetragen hat, sodass ein solcher Windows-Eintrag keine leere Seite mehr hinterlässt. Du musst
+nichts an der Registry ändern.
 
 | Die Seite sagt | Was du tun kannst |
 |---|---|
