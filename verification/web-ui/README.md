@@ -89,18 +89,19 @@ both on `album/useChecklistSave.ts`.
 | `Answer(r)` | the answer reaches the dialog: a refusal shows the stored list (`Fixed`) or the list before that tick, with `LatestOnly` only for the newest `mutate()` |
 | `Timeout(r)` | `settleWithin` gives up after 30 seconds (`CanTimeout`): the stored list shows, the warning toast, and with `TimeoutRead` a read of the album or person is due |
 | `LateAnswer(r)`, `Lose(r)` | the timed-out PUT answers after all, which with `LateRead` makes another read due; or its answer never comes (only if the server handled it before the timeout) |
-| `ReadStart`, `ReadServe`, `ReadAnswer` | `read()`: the read goes out in the PUTs' queue, the server answers with its list, which becomes the stored list and, unless a tick came meanwhile (`ReadGuard`), the list on screen |
+| `ReadStart`, `ReadServe`, `ReadAnswer` | `read()`: the read goes out in the PUTs' queue, the server answers with its list, which becomes the stored list and, unless a tick came meanwhile (`ReadGuard`) or one not yet sent was on screen when it went out (`UnsentGuard`), the list on screen |
 
-| Config | Coll | Reorder | LatestOnly | CreateRace | CanFail | Fixed | CanTimeout | TimeoutRead | LateRead | ReadGuard | Kind | Expected |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| ChecklistSave | c1, c2 | TRUE | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | current code | ok |
-| ChecklistSaveTimeout | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
-| ChecklistSaveNoTimeoutRead | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | mutation (the code before #3385) | ShownIsStored |
-| ChecklistSaveNoLateRead | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation: read only at the timeout | ShownIsStored |
-| ChecklistSaveNoReadGuard | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation: the read always replaces the list | TicksKept |
-| ChecklistSaveBothFail | c1, c2 | FALSE | TRUE | FALSE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | mutation (the code before 1.8.0) | ShownIsStored |
-| ChecklistSaveReorder | c1, c2 | TRUE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | mutation (the code before 1.8.0) | TicksKept |
-| ChecklistSaveCreate | c1, c2 | FALSE | TRUE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | mutation (the code before 1.8.0) | TicksKept |
+| Config | Coll | Reorder | LatestOnly | CreateRace | CanFail | Fixed | CanTimeout | TimeoutRead | LateRead | ReadGuard | UnsentGuard | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ChecklistSave | c1, c2 | TRUE | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| ChecklistSaveTimeout | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| ChecklistSaveNoTimeoutRead | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | mutation (the code before #3385) | ShownIsStored |
+| ChecklistSaveNoLateRead | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation: read only at the timeout | ShownIsStored |
+| ChecklistSaveNoReadGuard | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation: the read always replaces the list | TicksKept |
+| ChecklistSaveNoUnsentGuard | c1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation: a late answer's read drops a tick not yet sent | TicksKept |
+| ChecklistSaveBothFail | c1, c2 | FALSE | TRUE | FALSE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | ShownIsStored |
+| ChecklistSaveReorder | c1, c2 | TRUE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | TicksKept |
+| ChecklistSaveCreate | c1, c2 | FALSE | TRUE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | TicksKept |
 
 The timeout configurations use one collection: with two the state space grows past what CI checks in minutes. A read
 that fails or itself times out is outside the model: the dialog then keeps the stored list until it is opened again. A

@@ -39,11 +39,12 @@
 (* ReadServe      the server answers the read with the list it stores.     *)
 (* ReadAnswer     the answer reaches the dialog: `stored` is that list; it *)
 (*                shows on screen unless a tick came while the read ran    *)
-(*                (ReadGuard). A newer list is then sent as usual.         *)
+(*                (ReadGuard) or one not yet sent was on screen when it    *)
+(*                went out (UnsentGuard). A newer list is then sent.       *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets, Sequences
 
-CONSTANTS Coll, NewColl, MaxReq, Reorder, LatestOnly, CreateRace, CanFail, Fixed, CanTimeout, TimeoutRead, LateRead, ReadGuard
+CONSTANTS Coll, NewColl, MaxReq, Reorder, LatestOnly, CreateRace, CanFail, Fixed, CanTimeout, TimeoutRead, LateRead, ReadGuard, UnsentGuard
 
 VARIABLES checked, server, intent, reqs, latest, snap, creating, failed, stored, ticked, readDue, read, reads
 
@@ -52,7 +53,7 @@ vars == <<checked, server, intent, reqs, latest, snap, creating, failed, stored,
 All == Coll \cup {NewColl}
 Status == {"sent", "applied", "refused", "done"}
 Toggle(s, c) == IF c \in s THEN s \ {c} ELSE s \cup {c}
-NoRead == [st |-> "none", ids |-> {}]
+NoRead == [st |-> "none", ids |-> {}, unsent |-> FALSE]
 
 Init ==
   /\ checked = {} /\ server = {} /\ intent = {}
@@ -170,7 +171,7 @@ Lose(i) ==
 ReadStart ==
   /\ ReadDue /\ reads < 2 * MaxReq
   /\ readDue' = FALSE
-  /\ read' = [st |-> "asked", ids |-> {}]
+  /\ read' = [st |-> "asked", ids |-> {}, unsent |-> checked # stored]
   /\ ticked' = FALSE
   /\ reads' = reads + 1
   /\ UNCHANGED <<checked, server, intent, reqs, latest, snap, creating, failed, stored>>
@@ -184,9 +185,9 @@ ReadAnswer ==
   /\ read.st = "served"
   /\ read' = NoRead
   /\ stored' = read.ids
-  /\ IF ~ReadGuard \/ ~ticked
-       THEN checked' = read.ids /\ intent' = IF ticked THEN intent ELSE read.ids
-       ELSE UNCHANGED <<checked, intent>>
+  /\ IF ReadGuard /\ (ticked \/ (UnsentGuard /\ read.unsent))
+       THEN UNCHANGED <<checked, intent>>
+       ELSE checked' = read.ids /\ intent' = IF ticked \/ read.unsent THEN intent ELSE read.ids
   /\ UNCHANGED <<server, reqs, latest, snap, creating, failed, ticked, readDue, reads>>
 
 Next ==

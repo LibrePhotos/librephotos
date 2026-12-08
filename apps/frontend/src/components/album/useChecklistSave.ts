@@ -30,12 +30,13 @@ export function useChecklistSave(
   const read = () => {
     readDue.current = false;
     busy.current = true;
+    const unsent = !sameIds(wanted.current, stored.current);
     const before = changes.current;
     void settleWithin(refresh(), SAVE_TIMEOUT_MS, undefined).then(fresh => {
       busy.current = false;
       if (fresh) {
         stored.current = [...fresh];
-        if (changes.current === before) show(stored.current);
+        if (!unsent && changes.current === before) show(stored.current);
       }
       next();
     });

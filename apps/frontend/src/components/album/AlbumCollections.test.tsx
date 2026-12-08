@@ -291,6 +291,32 @@ describe("AlbumCollectionsModal", () => {
     }
   });
 
+  it("keeps a tick not yet sent when the late answer's read comes back", async () => {
+    vi.useFakeTimers();
+    try {
+      stubs.refresh.mockResolvedValueOnce([travel.id]).mockResolvedValueOnce([travel.id, city.id]);
+      stubs.collections = [family, travel, city];
+      await renderChecklist();
+      await click(checkbox("Family"));
+      await act(async () => vi.advanceTimersByTime(30_000));
+      await click(checkbox("City"));
+      await act(async () => defined(stubs.puts[0]).resolve());
+      await click(checkbox("Family"));
+
+      await act(async () => defined(stubs.puts[1]).resolve());
+
+      expect(stubs.refresh).toHaveBeenCalledTimes(2);
+      expect(checkbox("Family").checked).toBe(true);
+      expect(stubs.puts.map(put => put.ids)).toEqual([
+        [3, 5],
+        [3, 8],
+        [3, 8, 5],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps a box ticked while Add created a collection", async () => {
     let created: (collection: AlbumCollection) => void = () => undefined;
     stubs.create.mockImplementation(() => new Promise<AlbumCollection>(resolve => (created = resolve)));

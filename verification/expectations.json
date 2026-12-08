@@ -8412,6 +8412,15 @@
     },
     {
       "spec": "web-ui/ChecklistSave.tla",
+      "config": "web-ui/ChecklistSaveNoUnsentGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TicksKept"
+      },
+      "mutation": "The read a late answer asks for replaces the list on screen though a tick on it was not sent yet: the box is unticked and the tick never saved"
+    },
+    {
+      "spec": "web-ui/ChecklistSave.tla",
       "config": "web-ui/ChecklistSaveBothFail.cfg",
       "expect": {
         "status": "invariant",
