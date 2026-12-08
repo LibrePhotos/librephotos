@@ -145,6 +145,135 @@ Vorschaubild-Dateien vom Handy, nicht nur die Liste der App darüber, und wartet
 ein Vorschaubild, das in diesem Moment gespeichert wird. Ein Vorschaubild, bei dem die App mitten im Speichern oder Entfernen beendet wurde, wird bei der
 nächsten Synchronisierung aufgeräumt, sodass keine Kachel im Raster leer bleibt, und ein Update der App behält den Cache.
 
+## In der Fotoansicht {#viewer-extras}
+
+<Since version="1.8.0" /> Während du eine Bildbeschreibung bearbeitest, bittet
+**Suggest a caption** (Beschreibung vorschlagen) den Server, das Foto zu
+beschreiben; der Vorschlag erscheint dann unter dem Textfeld und wird mit einem
+Tippen übernommen. Die Schaltfläche gibt es nur bei deinen eigenen Fotos und
+wenn Bildbeschreibungen auf deinem Server eingeschaltet sind, und sie braucht
+eine Verbindung. Beschreibungen von Fotos, die andere mit dir teilen, lassen sich
+nicht bearbeiten.
+
+<Since version="1.8.0" /> Ein Foto von dir mit Text darin bekommt oben eine
+Text-Schaltfläche. Sie markiert jeden Text auf dem Foto, auch beim Zoomen; ein
+Tippen darauf kopiert ihn. **Show all** (Alles anzeigen) listet den ganzen Text
+des Fotos auf, um einen Teil davon auszuwählen oder alles zu kopieren.
+
+<Since version="1.8.0" /> Ein Bewegungsfoto bekommt oben die Schaltfläche
+**Play motion photo** (Bewegungsfoto abspielen), die sein Video einmal
+abspielt. Hältst du den Finger auf das Foto, läuft das Video, solange du hältst.
+Das Video kommt vom Server und braucht deshalb eine Verbindung.
+
+<Since version="1.8.0" /> Für ein Foto, das du im Web bearbeitet hast, bietet
+**More** (Mehr) statt **Save to device** (Auf dem Gerät speichern) die Einträge
+**Save edited to device** (bearbeitete Version speichern) und **Save original
+to device** (Original speichern). Solange die bearbeitete Version noch erstellt
+wird, steht das in ihrer Zeile.
+
+## Suche {#search}
+
+<Since version="1.8.0" /> **Filters** (Filter) unter dem Suchfeld öffnet ein Blatt mit
+denselben Filtern wie die Suche im Web: die Art (Fotos, Videos oder RAW), das
+Aufnahmedatum (dieses Jahr, letztes Jahr, die letzten 12 Monate oder ein Tag
+für Anfang und Ende), Personen, eine Mindestzahl an Sternen, Kamerahersteller,
+Modell und Objektiv, die dein Server vorschlägt, und ob das Foto einen Ort hat.
+Filter gelten sofort und erscheinen als Chips unter dem Suchfeld; tippe auf
+das Kreuz eines Chips, um ihn zu entfernen. Mit Filtern darf das Suchfeld leer
+bleiben.
+
+Neben **Filters** zeigt eine Schaltfläche die aktuelle Reihenfolge, etwa
+**Newest first** (neueste zuerst). Ein Tipp darauf öffnet **Sort by**
+(sortieren nach): neueste oder älteste zuerst, oder größte oder kleinste
+zuerst. Eine Suche nach Bedeutung und eine Suche nach ähnlichen Fotos bieten
+zusätzlich **Best match** (beste Treffer), ihre Voreinstellung. Offline gelten
+nur neueste und älteste zuerst, und die Schaltfläche zeigt die Reihenfolge der
+Offline-Ergebnisse.
+
+**Find similar photos** (ähnliche Fotos finden) im Blatt **More** (Mehr) des Betrachters öffnet die Suche
+mit den Fotos, die dem angezeigten am ähnlichsten sind. Das braucht eine
+Verbindung, und ein Foto, das nur auf deinem Handy liegt, bietet es nicht an.
+
+Solange der Server deine Fotos noch einliest oder erkennt, sagt die Suche das
+über den Ergebnissen und sucht noch einmal, sobald er fertig ist. Muss der
+Server zuerst herunterladen, was er zum Erkennen braucht, bietet der Hinweis
+an, diesen Download zu starten.
+
+Online hältst du ein Ergebnis gedrückt, um es auszuwählen, und tippst dann
+weitere Ergebnisse an, um sie gemeinsam zu bearbeiten, wie in der Zeitleiste.
+
+Offline durchsucht die App ihre lokale Kopie nach Ort und Datum. Von den
+Filtern gelten dort nur die Art (Fotos oder Videos) und das Aufnahmedatum; die
+anderen sind ausgegraut mit „Needs a connection“ (braucht eine Verbindung), und eine Suche nur nach
+Filtern wartet auf eine Verbindung.
+
+## Fotos auswählen und Ansichten der Mediathek {#selecting-and-views}
+
+<Since version="1.8.0" /> Unter **Collections** → **More** (Sammlungen → Mehr) gibt es zwei weitere
+Ansichten: **Without location** (Ohne Ort) listet deine Fotos ohne GPS-Position, und **Not in an
+album** (Nicht in einem Album) listet deine Fotos, die in keinem deiner eigenen Alben sind. Ein
+Album, das jemand mit dir teilt, zählt nicht, und Fotos, die andere Benutzer
+mit dir teilen, stehen nicht in der Liste. Beide Ansichten kommen aus der Kopie
+auf dem Handy und funktionieren daher auch offline. Kacheln im Raster zeigen
+bei deinen Favoriten einen kleinen Stern.
+
+<Since version="1.8.0" /> Halte ein Foto gedrückt, um mit der Auswahl zu
+beginnen. In einer Ansicht aus **Collections** (Favoriten, Papierkorb, ohne Ort
+und die anderen) wählt **Select all** (Alle auswählen) neben **Cancel** jedes Foto der
+Ansicht aus. **More** in der Auswahlleiste hat jetzt außerdem:
+
+- **Add a tag** (Tag hinzufügen): tippe einen Tag ein oder wähle einen deiner Tags; ein
+  neuer Name legt den Tag an.
+- **Mark as photo**, **Mark as screenshot**, **Mark as document** (als Foto,
+  Screenshot oder Dokument markieren): korrigiert eine falsche automatische Kategorie, wie im Web.
+  Neue Scans behalten deine Wahl.
+- **Make public** und **Make private** (öffentlich oder privat machen): Die Fotos erscheinen in deiner
+  öffentlichen Galerie oder verschwinden daraus.
+
+Diese Aktionen gehen direkt an den Server. Sie brauchen also eine Verbindung
+und sind offline ausgegraut. Im **Trash** (Papierkorb) und wenn keines der
+ausgewählten Fotos dir gehört, gibt es sie nicht, und nur deine eigenen Fotos
+ändern sich. Eine große Auswahl wird in Teilen von 5.000 Fotos gesendet; schlägt
+ein Teil fehl, sagt eine Meldung, wie viele Fotos nicht geändert wurden. Das
+Handy zeigt das Ergebnis nach der folgenden Synchronisierung. In den Fotoinfos steht
+unter dem Datum, ob ein Foto von dir ein Foto, ein Screenshot oder ein Dokument
+ist; tippe darauf, um es zu ändern.
+
+<Since version="1.8.0" /> **More** in der Auswahlleiste ändert auch Datum und
+Ort der ausgewählten Fotos, wie im Web:
+
+- **Set date and time** (Datum und Uhrzeit festlegen) gibt allen das Datum und
+  die Uhrzeit, die du wählst.
+- **Shift date and time** (Datum und Uhrzeit verschieben) verschiebt sie um die
+  eingegebenen Tage, Stunden und Minuten **Earlier** (früher) oder **Later**
+  (später), etwa für eine Kamera mit falsch gestellter Uhr. Fotos ohne Datum
+  bleiben, wie sie sind, und eine Meldung sagt, wie viele.
+- **Set location** (Ort festlegen) sucht einen Ort nach Namen und gibt ihn
+  allen, auch Fotos, die schon einen Ort hatten.
+
+Wie die Aktionen oben brauchen sie eine Verbindung und ändern nur deine eigenen
+Fotos.
+
+<Since version="1.8.0" /> Die Ansicht **Trash** (Papierkorb) hat oben zwei Knöpfe:
+**Restore all** (Alle wiederherstellen), das auch offline funktioniert (die Änderung wird wie
+jedes Wiederherstellen vorgemerkt), und **Empty trash** (Papierkorb leeren), das eine
+Verbindung braucht. Beide fragen vorher nach. **Empty trash** nennt dabei die
+Zahl der Fotos in deinem Papierkorb auf dem Server; sie kann vom Handy abweichen,
+wenn seit der letzten Synchronisierung Fotos im Web in den Papierkorb kamen. Das
+Leeren löscht jedes Foto in deinem Papierkorb auf dem Server, mitsamt den
+Dateien, und lässt sich nicht rückgängig machen. Solange Fotos, die du auf dem
+Handy in den Papierkorb gelegt oder daraus wiederhergestellt hast, noch auf das
+Senden warten, sagt **Empty trash** das und tut nichts, damit ein
+wiederhergestelltes Foto nie gelöscht wird. Ließ sich eine solche Änderung gar
+nicht senden, bietet die App **Open Sync status** (Sync-Status öffnen) an, wo du
+sie erneut senden oder verwerfen kannst. Solange die Ansicht **Trash** offen
+bleibt, verfolgt die App den Auftrag und sagt, wie er ausging: wie viele Fotos
+gelöscht wurden und welche im Papierkorb bleiben, weil ihr Laufwerk nicht
+angeschlossen ist oder ihre Dateien nicht erkannt werden. Verliert sie den
+Auftrag aus den Augen, sagt sie das. Danach synchronisiert
+sie, und die gelöschten Fotos verschwinden vom Handy. Verlässt du die Ansicht
+vorher, verschwinden sie mit der nächsten Synchronisierung.
+
 ## Sicherung einrichten {#backup-setup}
 
 Die App kann neue Fotos und Videos aus der Kamerarolle deines Handys auf deinen
@@ -323,6 +452,63 @@ Server hat.
 Änderungen an Favoriten, Ausblenden, Archiv, Papierkorb oder Bewertung, die noch auf das Senden warten.
 Lehnt der Server eine Änderung ab, stellt die App den Wert des Servers wieder her, sobald keine
 andere wartende Änderung diesen Wert betrifft.
+
+## Alben, Ereignisse und Tags {#albums-events-and-tags}
+
+<Since version="1.8.0" /> Die Listen **My Albums**, **Events**, **Things**,
+**Places** und **Tags** haben jeweils einen Sortierknopf in der Kopfzeile. My
+Albums merkt sich die Reihenfolge; die anderen Listen beginnen jedes Mal mit
+ihrer üblichen Reihenfolge. In My Albums kennzeichnet ein Schloss ein gesperrtes
+Album, ein Globus eines mit öffentlichem Link, zwei Personen eines, das du
+geteilt hast, und eine Person eines, das jemand anderes mit dir geteilt hat.
+Schloss und Globus kommen vom Server und erscheinen, solange die App online ist;
+die beiden Markierungen für geteilt kommen aus der Kopie auf dem Handy und
+erscheinen auch offline.
+
+Das **⋯**-Menü eines Albums bietet für deine eigenen Alben auch **Lock album**
+und **Unlock album** (Album sperren, entsperren): Ein gesperrtes Album behält
+seine Fotos, wie sie sind. Solange die App online ist, bietet ein gesperrtes
+Album kein **Remove** an und lässt sich in **Add to album** nicht auswählen. Bei einem Album, das jemand mit dir geteilt hat,
+bietet das Menü nur **Leave album** (Album verlassen), das das Album nach einer
+Rückfrage aus deinen Alben nimmt; der Eigentümer kann
+es wieder mit dir teilen. **Remove** und **Set as cover** in der Auswahlleiste
+und in den Infos eines Fotos gibt es nur in deinen eigenen Alben.
+
+Das **⋯** eines Ereignisses setzt sein Titelbild aus seinen Fotos (oder zurück
+auf das automatische) und löscht das Ereignis nach einer Rückfrage; seine Fotos
+bleiben. Das **⋯** der Events-Liste startet **Regenerate events** (Ereignisse
+neu erzeugen) auf dem Server; neue Ereignisse erscheinen nach der nächsten
+Synchronisierung. Das **⋯** eines Tags benennt es um, führt ein anderes Tag
+damit zusammen oder löscht es (seine Fotos bleiben); langes Drücken auf ein Tag
+in der Tags-Liste öffnet dasselbe Menü. In Things, Places und Tags wählst du mit
+langem Drücken auf ein Foto Fotos aus, wie in der Zeitleiste. All das braucht
+eine Verbindung.
+
+## Erinnerungen und Rückblick {#memories-and-rewind}
+
+<Since version="1.8.0" /> Über der Zeitleiste **Photos** zeigt **Memories** (Erinnerungen) dieselben
+Erinnerungen wie die Web-App: eine Story-Karte für jedes frühere Jahr mit Fotos von
+rund um heute („vor 2 Jahren“), oder, an einem Tag ohne solche, den Monat in früheren
+Jahren („August 2019“). **See all** (Alle ansehen) listet sie auf, mit **Play all** (Alle abspielen),
+um alle Jahre nacheinander abzuspielen. Ohne Verbindung, oder mit einem Server, der zu alt ist, um
+Erinnerungen zu schicken, zeigt die App stattdessen die synchronisierten Fotos von diesem Tag in früheren
+Jahren, und ein Tippen öffnet sie in der Ansicht.
+
+Ein Tippen auf eine Karte spielt die Erinnerung im Vollbild ab, wie eine Story. Jedes Foto bleibt
+so lange wie das Diashow-Intervall deines Kontos (5 Sekunden, wenn du es im Web nicht geändert hast),
+und der Balken oben zeigt, wie weit es ist. Videos laufen stumm bis zum Ende; eines, das nicht abspielt,
+erscheint als Standbild. Tippe rechts, um weiterzugehen, links, um zurückzugehen, halte irgendwo gedrückt,
+um anzuhalten, und wische nach unten oder tippe auf ✕, um zu schließen.
+Die Erinnerung hält auch an, solange die App im Hintergrund ist.
+
+<Since version="1.8.0" /> Vom 20. Dezember bis 6. Januar hat der Kontobildschirm, wenn das Jahr mindestens 10 Fotos hat, **Your Rewind**
+(Dein Rückblick): dein Jahr in Fotos als ein paar Folien (wie viele Fotos du gemacht hast, die Personen
+und Orte, die du am meisten fotografiert hast, dein geschäftigster Monat). Tippe rechts, um weiterzugehen,
+und links, um zurückzugehen. Die letzte Folie zeigt, was der günstigste Cloud-Tarif für deine Bibliothek
+dieses Jahr gekostet hätte, und einen Knopf, der LibrePhotos auf GitHub öffnet, um einen Stern zu vergeben.
+Solange der Server es erlaubt (die Website-Einstellung **Show Rewind around
+Christmas**), öffnet die App ein Jahr mit mindestens 10 Fotos einmal von selbst, wenn du auf dem Tab Photos bist und
+nichts darüber geöffnet ist. Ihn während der Saison in der App oder im Web zu öffnen, zählt auf beiden als gesehen. Der Rückblick braucht eine Verbindung.
 
 ## Erinnerung an Erinnerungen {#memories-reminder}
 

@@ -4831,6 +4831,43 @@
       "mutation": "the code before this fix: Clear cache deletes the rows and leaves the files"
     },
     {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelection.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionReadAfterDone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SentNonEmpty"
+      },
+      "mutation": "A bulk edit reads the selection after ending selection mode, so it sends no photos"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionDoneAtPick.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLostSheet"
+      },
+      "mutation": "Add a tag ends selection mode as its sheet opens, and the sheet, drawn in the selection overlay, goes with it"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionSelectAllEmpty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ActiveIffSelected"
+      },
+      "mutation": "Select all on a grid a sync has emptied keeps selection mode with nothing selected"
+    },
+    {
       "spec": "mobile-device/MobileSession.tla",
       "config": "mobile-device/MobileSession.cfg",
       "expect": "ok"
@@ -5414,6 +5451,29 @@
         "name": "RefusedEditsLeave"
       },
       "mutation": "a refused edit only resets the cursor and queues nothing that reads the albums again: a deletion the server refused keeps the album off the screen until the next full sync"
+    },
+    {
+      "spec": "mobile-sync/BulkChunks.tla",
+      "config": "mobile-sync/BulkChunks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/BulkChunks.tla",
+      "config": "mobile-sync/BulkChunksNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRestoredPurged"
+      },
+      "mutation": "Empty trash runs while a restore waits in the outbox, so the server deletes the restored photo for good (PR #3404 before review)"
+    },
+    {
+      "spec": "mobile-sync/BulkChunks.tla",
+      "config": "mobile-sync/BulkChunksSplitTx.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnqueuedChange"
+      },
+      "mutation": "the local edit and its outbox rows are two transactions, so a crash between them leaves a restore that is never sent"
     },
     {
       "spec": "mobile-sync/CaptionDetail.tla",
@@ -6098,6 +6158,29 @@
         "name": "EditGoesFirst"
       },
       "mutation": "requests are taken only once the worker is done: an edit made during a first backup waits for the whole backup"
+    },
+    {
+      "spec": "mobile-sync/TempAlbumRemap.tla",
+      "config": "mobile-sync/TempAlbumRemap.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/TempAlbumRemap.tla",
+      "config": "mobile-sync/TempAlbumRemapSplitTx.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotSplit"
+      },
+      "mutation": "the queued rows are rewritten and the create row deleted in separate statements, so a crash between them sends the create again and splits the photos over two server albums (before #3404)"
+    },
+    {
+      "spec": "mobile-sync/TempAlbumRemap.tla",
+      "config": "mobile-sync/TempAlbumRemapKeepEdits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTempSent"
+      },
+      "mutation": "a refused create leaves the rows on its temporary id, which are then sent with that id (before #3404)"
     },
     {
       "spec": "auth/SsoLink.tla",

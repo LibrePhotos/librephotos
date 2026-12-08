@@ -7,7 +7,7 @@ import { DisabledReason } from "../common/DisabledReason";
 import { LicenseSelect } from "../rights/LicenseSelect";
 import { asLicense } from "../rights/photoLicenses";
 import { ApplyRightsDefaultModal } from "./ApplyRightsDefaultModal";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsPart } from "./SettingsPart";
 import type { UserSettingsCardProps } from "./userSettingsCard";
 
 type Props = UserSettingsCardProps & {
@@ -38,8 +38,8 @@ export function RightsDefaultCard({ user, saved, onChange }: Props) {
   const { t } = useTranslation();
   const [applyOpened, { open: openApply, close: closeApply }] = useDisclosure(false);
   return (
-    <SettingsCard>
-      <Title order={4} mb={4}>
+    <SettingsPart>
+      <Title order={5} mb={4}>
         {t("rights.default.title")}
       </Title>
       <Text size="sm" c="dimmed" mb="md">
@@ -75,6 +75,6 @@ export function RightsDefaultCard({ user, saved, onChange }: Props) {
         </Group>
       </Stack>
       {applyOpened && <ApplyRightsDefaultModal opened onClose={closeApply} />}
-    </SettingsCard>
+    </SettingsPart>
   );
 }

@@ -3,15 +3,65 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "expo-router";
-import { mediaHeaders, squareThumbnailUrl } from "@librephotos/api-client";
+import { mediaHeaders, squareThumbnailUrl, type Memory } from "@librephotos/api-client";
 import { useReactiveQuery } from "@/db/provider";
 import { onThisDay, type MemoryPhoto } from "@librephotos/local-db";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
 import { useTheme } from "@/theme";
 import { photoRoute } from "@/features/viewer/route";
+import { MemoryCard } from "./MemoryCard";
+import { useServerMemories } from "./useServerMemories";
 
-export function MemoriesCard() {
+const CARD_WIDTH = 132;
+
+export function memoryStoryRoute(id: string) {
+  return { pathname: "/memory/[id]", params: { id } } as const;
+}
+
+function StripHeader({ subtitle }: { subtitle: string | null }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const router = useRouter();
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, marginBottom: 8 }}>
+      <View>
+        <Text style={{ color: theme.text, fontSize: 18, fontWeight: "700" }}>{t("memories.title")}</Text>
+        {subtitle ? <Text style={{ color: theme.muted, fontSize: 12 }}>{subtitle}</Text> : null}
+      </View>
+      <Pressable testID="memories-see-all" onPress={() => router.push("/memories")} hitSlop={8}>
+        <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("memories.seeAll")}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function ServerStrip({ memories }: { memories: readonly Memory[] }) {
+  const router = useRouter();
+  const token = useAccessToken();
+  const base = serverAddress();
+  const headers = useMemo(() => mediaHeaders(token), [token]);
+  if (memories.length === 0) return null;
+  return (
+    <View testID="memories-card" style={{ paddingTop: 8, paddingBottom: 4 }}>
+      <StripHeader subtitle={null} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
+        {memories.map((memory) => (
+          <MemoryCard
+            key={memory.id}
+            memory={memory}
+            width={CARD_WIDTH}
+            base={base}
+            headers={headers}
+            onPress={() => router.push(memoryStoryRoute(memory.id))}
+          />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+function LocalStrip() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
@@ -31,17 +81,7 @@ export function MemoriesCard() {
 
   return (
     <View testID="memories-card" style={{ paddingTop: 8, paddingBottom: 4 }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, marginBottom: 8 }}>
-        <View>
-          <Text style={{ color: theme.text, fontSize: 18, fontWeight: "700" }}>{t("memories.title")}</Text>
-          {yearsAgo > 0 ? (
-            <Text style={{ color: theme.muted, fontSize: 12 }}>{t("memories.subtitle", { count: yearsAgo })}</Text>
-          ) : null}
-        </View>
-        <Pressable testID="memories-see-all" onPress={() => router.push("/memories")} hitSlop={8}>
-          <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("memories.seeAll")}</Text>
-        </Pressable>
-      </View>
+      <StripHeader subtitle={yearsAgo > 0 ? t("memories.subtitle", { count: yearsAgo }) : null} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
         {memories.map((m) => (
           <Pressable
@@ -63,4 +103,11 @@ export function MemoriesCard() {
       </ScrollView>
     </View>
   );
+}
+
+export function MemoriesCard() {
+  const memories = useServerMemories();
+  if (memories.source === "server") return <ServerStrip memories={memories.memories} />;
+  if (memories.source === "local") return <LocalStrip />;
+  return null;
 }

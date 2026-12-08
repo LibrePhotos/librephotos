@@ -2,7 +2,7 @@ import { Group, Radio, Stack, Switch, Text, Title } from "@mantine/core";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { MinFaceSizeField } from "./MinFaceSizeField";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsPart } from "./SettingsPart";
 import { SectionLink } from "./SettingsSection";
 import { choiceOf, type UserSettingsCardProps } from "./userSettingsCard";
 
@@ -12,8 +12,8 @@ export function FaceOptionsCard({ user, onChange }: UserSettingsCardProps) {
   const metadataSyncOff = (user.save_metadata_to_disk ?? "OFF") === "OFF";
 
   return (
-    <SettingsCard>
-      <Title order={4} mb={16}>
+    <SettingsPart>
+      <Title order={5} mb={16}>
         {t("usersettings.recognition.people")}
         <SectionLink />
       </Title>
@@ -83,6 +83,6 @@ export function FaceOptionsCard({ user, onChange }: UserSettingsCardProps) {
           onChange={event => onChange({ save_face_tags_to_disk: event.currentTarget.checked })}
         />
       </Stack>
-    </SettingsCard>
+    </SettingsPart>
   );
 }

@@ -1,7 +1,7 @@
 import { Flex, Group, Radio, Title } from "@mantine/core";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsPart } from "./SettingsPart";
 import { SectionLink } from "./SettingsSection";
 import type { UserSettingsCardProps } from "./userSettingsCard";
 
@@ -9,8 +9,8 @@ export function ScanOptionsCard({ user, onChange }: UserSettingsCardProps) {
   const { t } = useTranslation();
 
   return (
-    <SettingsCard>
-      <Title order={4} mb={16}>
+    <SettingsPart>
+      <Title order={5} mb={16}>
         {t("usersettings.recognition.thingsandsearch")}
         <SectionLink />
       </Title>
@@ -46,6 +46,6 @@ export function ScanOptionsCard({ user, onChange }: UserSettingsCardProps) {
           </Group>
         </Radio.Group>
       </Flex>
-    </SettingsCard>
+    </SettingsPart>
   );
 }

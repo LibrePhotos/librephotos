@@ -9,7 +9,7 @@ import type { AppDatabase } from "../types";
 import type { PhotoTileRow } from "./filters";
 import { getMeta, setMeta } from "./app-meta";
 
-const PHOTO_COLS = sql`id, image_hash, timestamp, added_on, type, aspect_ratio, is_favorite, dominant_color, bucket_day`;
+const PHOTO_COLS = sql`id, image_hash, timestamp, added_on, type, aspect_ratio, is_favorite, dominant_color, bucket_day, owner_id`;
 
 /** Local month-day ("MM-DD") for a given date (defaults to today). */
 export function monthDayOf(date: Date = new Date()): string {

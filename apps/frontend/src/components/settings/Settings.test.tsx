@@ -212,6 +212,28 @@ describe("Settings areas", () => {
     }
   );
 
+  it.each(Object.entries(ADVANCED))("keeps the Advanced part of %s inside the area's card", async (area, sections) => {
+    await open(area);
+
+    const card = part(area).parentElement;
+    for (const id of sections) expect(card?.contains(document.getElementById(id)), id).toBe(true);
+  });
+
+  it.each(Object.keys(ADVANCED))(
+    "closes the Advanced part of %s from its end and returns to the toggle",
+    async area => {
+      await open(area);
+      const hide = [...(document.getElementById(area)?.querySelectorAll("button") ?? [])].find(
+        button => button.textContent === "Hide advanced"
+      );
+
+      await act(async () => hide?.click());
+
+      expect(part(area).getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(part(area));
+    }
+  );
+
   it("opens no Advanced part for a link to an area", async () => {
     await reopenPage("settings-photos");
     expect(part("settings-photos").getAttribute("aria-expanded")).toBe("false");

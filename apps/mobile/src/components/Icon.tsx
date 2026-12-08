@@ -45,6 +45,7 @@ export type IconName =
   | "album"
   | "similar"
   | "public"
+  | "private"
   | "copy"
   | "expand"
   | "collapse"
@@ -57,6 +58,8 @@ export type IconName =
   | "rotateRight"
   | "download"
   | "deleteForever"
+  | "liveText"
+  | "motion"
   // grid tiles
   | "processing"
   // main screens / account
@@ -81,7 +84,12 @@ export type IconName =
   | "sort"
   | "check"
   // person page
-  | "merge";
+  | "merge"
+  | "lock"
+  | "unlock"
+  | "leave"
+  | "refresh"
+  | "person";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -116,6 +124,7 @@ const GLYPHS: Record<IconName, IoniconName> = {
   album: "albums-outline",
   similar: "copy-outline",
   public: "globe-outline",
+  private: "lock-closed-outline",
   copy: "clipboard-outline",
   expand: "chevron-down",
   collapse: "chevron-up",
@@ -128,6 +137,8 @@ const GLYPHS: Record<IconName, IoniconName> = {
   rotateRight: "return-up-forward-outline",
   download: "download-outline",
   deleteForever: "trash-bin-outline",
+  liveText: "scan-outline",
+  motion: "radio-button-on-outline",
   processing: "hourglass-outline",
   filter: "options-outline",
   select: "checkmark-circle-outline",
@@ -149,6 +160,11 @@ const GLYPHS: Record<IconName, IoniconName> = {
   sort: "swap-vertical-outline",
   check: "checkmark",
   merge: "git-merge-outline",
+  lock: "lock-closed-outline",
+  unlock: "lock-open-outline",
+  leave: "exit-outline",
+  refresh: "refresh-outline",
+  person: "person-outline",
 };
 
 export function Icon({

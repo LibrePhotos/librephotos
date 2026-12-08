@@ -25,6 +25,8 @@ Diese Einstellungen gehören dir. Sie ändern, was du siehst und wie LibrePhotos
 
 <Since version="1.8.0" /> Die Seite hat fünf Teile: **Sprache und Aussehen**, **Konto und Fotoordner**, **Fotos**, **Personen, Dinge und Suche** und **Teilen**. Jeder Teil beginnt mit dem, was die Leute am häufigsten ändern. Der Rest liegt im selben Teil hinter **Erweitert** und ist geschlossen, wenn du die Seite öffnest. Die meisten brauchen ihn nie. Nichts wurde entfernt, und was du gewählt hattest, bleibt, wie es ist.
 
+**Erweitert** öffnet sich in der Karte seines Teils. So siehst du, zu welchem Teil eine Einstellung gehört. Jede Gruppe von Einstellungen darin hat eine eigene Überschrift, und **Erweitert ausblenden** an ihrem Ende schließt den Teil wieder.
+
 Unter **Erweitert** listet die Seite auf, was du anders als im Standard eingestellt hast, zum Beispiel **Anders als der Standard: Zeitzone**. So siehst du es, ohne den Teil zu öffnen. Der Standard ist das, was ein neues Konto bekommt, und `GET /api/user-setting-defaults/` sendet ihn.
 
 ### Einen Abschnitt finden {#finding-a-section}
