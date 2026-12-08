@@ -60,7 +60,7 @@ const MD5 = "0123456789abcdef0123456789abcdef";
 const CHUNK = 1_000_000;
 const SIZE = CHUNK * 3;
 
-const { runCheck, runUpload, setUploadsPaused, stopJobsOfOtherAccounts } = await import("./backup");
+const { checkServerInstance, runCheck, runUpload, setUploadsPaused, stopJobsOfOtherAccounts } = await import("./backup");
 
 function deferred<T>() {
   let resolve: (value: T) => void = () => undefined;
@@ -329,5 +329,57 @@ describe("the backup engine", () => {
     state.answer = endpoint => (endpoint === "/imagetag/" ? serverUp(false) : Promise.reject(PAGE));
     await expect(runCheck(item)).rejects.toBe(PAGE);
     expect(queued()).toEqual({ state: "pending", attempts: 0 });
+  });
+
+  it("checks and resends finished uploads when the server database_id changes after a reinstall", async () => {
+    const countsPayload = (databaseId: string) => ({
+      photos: 0,
+      persons: 0,
+      user_albums: 0,
+      auto_albums: 0,
+      thing_albums: 0,
+      place_albums: 0,
+      tags: 0,
+      server_time: "2026-12-08T00:00:00Z",
+      database_id: databaseId,
+    });
+    let serverDbId = "db-1";
+    let serverHasPhoto = false;
+    let uploadChunks = 0;
+    state.answer = endpoint => {
+      if (endpoint === "/sync/counts/") return Promise.resolve(countsPayload(serverDbId));
+      if (endpoint.startsWith("/exists/")) return Promise.resolve({ exists: serverHasPhoto });
+      if (endpoint === "/upload/") {
+        uploadChunks += 1;
+        return Promise.resolve({ upload_id: "u1", offset: uploadChunks * CHUNK });
+      }
+      serverHasPhoto = true;
+      return Promise.resolve({ job_id: "j1", photo_id: "p1" });
+    };
+
+    expect(await checkServerInstance(true)).toBe(false);
+    const job1 = await claimNextUpload(t.db);
+    if (!job1) throw new Error("nothing claimed");
+    await runUpload(job1);
+    expect(row(t)).toMatchObject({ state: "done" });
+    expect(uploadChunks).toBe(3);
+
+    expect(await checkServerInstance(true)).toBe(false);
+    expect(row(t)).toMatchObject({ state: "done" });
+
+    serverDbId = "db-2";
+    serverHasPhoto = false;
+    uploadChunks = 0;
+    expect(await checkServerInstance(true)).toBe(true);
+    expect(row(t)).toMatchObject({ state: "pending" });
+
+    const [recheck] = await claimExistenceChecks(t.db, 1);
+    if (!recheck) throw new Error("nothing claimed for existence recheck");
+    await runCheck(recheck);
+    const job2 = await claimNextUpload(t.db);
+    if (!job2) throw new Error("nothing claimed for re-upload");
+    await runUpload(job2);
+    expect(uploadChunks).toBe(3);
+    expect(row(t)).toMatchObject({ state: "done" });
   });
 });

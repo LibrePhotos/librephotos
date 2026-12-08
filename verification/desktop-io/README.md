@@ -217,3 +217,23 @@ Promise: the app forgets a bookmark only when its access was revoked for good (`
 | FolderGrantCountsUnplugged | TRUE | TRUE | 0 | mutation | ForgetsOnlyRevoked |
 | FolderGrantEither | FALSE | FALSE | 3 | mutation | ForgetsOnlyRevoked |
 | FolderGrantFirstVersion | TRUE | FALSE | 3 | mutation (the code at 354a9cf4f) | ForgetsOnlyRevoked |
+
+## BackupReinstall
+
+Desktop backup (`apps/desktop/src/server/backup.ts` `checkServerInstance`) against a server reinstall or restore at the same address and user id.
+
+Promise: under weak fairness, once the server settles on a new `database_id`, previously uploaded photos are queued again and uploaded (`PhotoBackedUp`).
+
+| Action | Code |
+|---|---|
+| `Reinstall` | server restarts on a fresh empty database (`database_id` changes) |
+| `CheckInstance` | `checkServerInstance` reads `/api/sync/counts/`; with `Recheck`, `adoptServerInstance` forgets finished uploads and `uploaded_hash`; with `EnqueueAfter`, `enqueueBackups` re-enqueues remaining assets |
+| `RunCheckStart`, `RunCheckFinish` | `claimExistenceChecks` -> `runCheck` |
+| `RunUploadStart`, `RunUploadFinish` | `claimNextUpload` -> `runUpload` |
+| `Crash` | app killed; `resetInFlightUploads` puts checking/uploading rows back to `pending` |
+
+| Config | Recheck | EnqueueAfter | MaxReinstalls | Kind | Expected |
+|---|---|---|---|---|---|
+| BackupReinstall | TRUE | TRUE | 1 | current code | ok |
+| BackupReinstallBefore | FALSE | FALSE | 1 | mutation (the code before) | PhotoBackedUp (liveness) |
+| BackupReinstallNoEnqueue | TRUE | FALSE | 1 | mutation (missing `enqueueBackups`) | PhotoBackedUp (liveness) |
