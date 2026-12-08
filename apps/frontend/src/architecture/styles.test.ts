@@ -146,7 +146,7 @@ describe("styling ratchet (stylesBaseline.json)", () => {
     const { over } = compare(actual, baseline);
     expect(
       over,
-      "Use theme colours (c, bg, var(--mantine-primary-color-*), the gray, red, orange and green roles, light-dark(), an accent from src/theme/colors.css), a CSS module and :hover, or Mantine style props; see AGENTS.md, Styling"
+      "Use theme colours (c, bg, var(--mantine-primary-color-*), the gray, red, orange and green roles, light-dark(), an accent from src/theme/colors.css), a CSS module and :hover, or Mantine style props"
     ).toEqual([]);
   });
 

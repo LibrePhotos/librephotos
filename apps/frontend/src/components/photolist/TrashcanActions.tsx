@@ -1,3 +1,4 @@
+import type { TrashSnapshot } from "@librephotos/api-client";
 import { ActionIcon, Group } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconArrowBackUp as ArrowBackUp, IconTrash as Trash } from "@tabler/icons-react";
@@ -16,12 +17,12 @@ import type { Selected } from "./photoListSelection";
 
 type Props = {
   selected: Selected;
-  snapshotAt?: string | null;
+  snapshot?: TrashSnapshot | null;
   /** The action is done: select mode ends. */
   onDone: () => void;
 };
 
-export function TrashcanActions({ selected, snapshotAt = null, onDone }: Readonly<Props>) {
+export function TrashcanActions({ selected, snapshot = null, onDone }: Readonly<Props>) {
   const [deleteDialogOpen, { open: openDeleteDialog, close: closeDeleteDialog }] = useDisclosure(false);
   const { t } = useTranslation();
   const location = useLocation();
@@ -30,13 +31,16 @@ export function TrashcanActions({ selected, snapshotAt = null, onDone }: Readonl
   const purgeDeletedPhotos = usePurgeDeletedPhotosMutation({ onSelectionChanged: setTrashNow });
   const count = selectedCount(selected);
   const confirmCount = trashNow?.count ?? count;
-  const trashedBefore = (trashNow ? trashNow.snapshotAt : snapshotAt) ?? undefined;
+  const bound = trashNow ? trashNow.snapshot : snapshot;
 
   const handlePermanentDelete = () => {
     purgeDeletedPhotos.mutate(
       {
         selection: toPhotoSelection(selected),
-        bound: selected.kind === "all" ? { expectedCount: confirmCount, trashedBefore } : undefined,
+        bound:
+          selected.kind === "all"
+            ? { expectedCount: confirmCount, trashedBefore: bound?.at, expectedDigest: bound?.digest ?? undefined }
+            : undefined,
       },
       {
         onSuccess: () => {

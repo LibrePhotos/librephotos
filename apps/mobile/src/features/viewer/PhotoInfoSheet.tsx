@@ -7,6 +7,7 @@ import { useTheme } from "@/theme";
 import { formatFullDate } from "@/lib/format";
 import type { LocalAssetSummary, PhotoAlbumRow, PhotoSummary } from "@librephotos/local-db";
 import { Note } from "./InfoPrimitives";
+import { CategoryBadge } from "./CategoryBadge";
 import {
   AlbumsSection,
   CameraInfoSection,
@@ -51,6 +52,8 @@ export type PhotoInfoSheetProps = {
   isOnline: boolean;
   mapsDisabled: boolean;
   onSaveCaption: (caption: string) => void;
+  captionSuggest?: { onPress: () => void; pending: boolean };
+  ownsPhoto: boolean;
   onEditTimestamp: () => void;
   onEditLocation: () => void;
   /** The photo's own tags, fetched online only (they are not mirrored). */
@@ -123,6 +126,7 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
               {placeName}
             </Text>
           ) : null}
+          <CategoryBadge detail={props.detail} />
           {props.fromCache ? (
             <Note testID="viewer-from-cache" tone="offline" text={t("viewer.cachedDetails")} />
           ) : null}
@@ -157,8 +161,9 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
             <CaptionSection
               detail={props.detail}
               photoKey={props.summary?.image_hash ?? null}
-              editable={!isLocalOnly}
+              editable={!isLocalOnly && props.ownsPhoto}
               onSave={props.onSaveCaption}
+              suggest={props.captionSuggest && { ...props.captionSuggest, isOnline: props.isOnline }}
             />
             <TagsSection
               state={props.tags}

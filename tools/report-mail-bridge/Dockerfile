@@ -7,7 +7,7 @@ RUN bun install --frozen-lockfile --production \
  && bun test \
  && bun build --compile --bytecode --minify src/main.ts --outfile /report-mail-bridge
 
-FROM debian:13.7-slim
+FROM debian:13.8-slim
 COPY --from=build /report-mail-bridge /usr/local/bin/report-mail-bridge
 RUN mkdir /data && chown 65532:65532 /data
 USER 65532:65532

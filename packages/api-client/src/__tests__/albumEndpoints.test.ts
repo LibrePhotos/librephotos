@@ -176,6 +176,15 @@ describe("user album sharing", () => {
     const off = fakeServer({ status: true, album: { ...card, public: false } });
     await endpoints.setUserAlbumPublic(off.client, { albumId: 4, isPublic: false });
     expect(defined(off.requests[0]).body).toEqual({ album_id: "4", val_public: false });
+
+    const changed = fakeServer({ status: true, album: card });
+    await endpoints.setUserAlbumPublic(changed.client, { albumId: 4, isPublic: true, slug: "x", onlyIfOpen: true });
+    expect(defined(changed.requests[0]).body).toEqual({
+      album_id: "4",
+      val_public: true,
+      slug: "x",
+      only_if_open: true,
+    });
   });
 });
 
@@ -529,13 +538,20 @@ describe("days with the timeline filter", () => {
     ]);
   });
 
-  it("reads the trash listing's snapshot time, and none for a listing without one", async () => {
+  it("reads the trash listing's snapshot, and none for a listing without one", async () => {
+    const trash = await endpoints.fetchDayList(
+      fakeServer({ ...days, snapshot_at: "2026-12-01T10:00:00.123000Z", snapshot_digest: "d1" }).client
+    );
+    expect(trash.snapshot).toEqual({ at: "2026-12-01T10:00:00.123000Z", digest: "d1" });
+    expect(trash.days).toHaveLength(2);
+    expect((await endpoints.fetchDayList(fakeServer(days).client)).snapshot).toBeNull();
+  });
+
+  it("reads a snapshot without a digest from a server that sends none", async () => {
     const trash = await endpoints.fetchDayList(
       fakeServer({ ...days, snapshot_at: "2026-12-01T10:00:00.123000Z" }).client
     );
-    expect(trash.snapshotAt).toBe("2026-12-01T10:00:00.123000Z");
-    expect(trash.days).toHaveLength(2);
-    expect((await endpoints.fetchDayList(fakeServer(days).client)).snapshotAt).toBeNull();
+    expect(trash.snapshot).toEqual({ at: "2026-12-01T10:00:00.123000Z", digest: null });
   });
 
   it("reads a page of a day and the cursor of the next one", async () => {

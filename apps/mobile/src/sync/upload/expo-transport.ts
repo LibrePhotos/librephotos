@@ -14,6 +14,7 @@
 import { File, Paths, type FileHandle } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library/legacy";
+import { ForeignAnswerError, markNetworkFailure } from "@librephotos/api-client";
 import { isRecord, parseJson } from "@/lib/guards";
 import { limited } from "@/lib/requests";
 import { Md5 } from "@/sync/device/md5";
@@ -63,12 +64,17 @@ async function resolveReadableUri(id: string, uri: string): Promise<string> {
   return info.localUri;
 }
 
-function httpError(what: string, status: number, body: string): HttpError {
+function httpError(what: string, endpoint: string, status: number, body: string): HttpError {
   const parsed = parseBody(body ?? "");
   const own = typeof parsed?.detail === "string" ? parsed.detail : "";
   let detail = own || (body ?? "").trim();
   if (detail.length > 300) detail = `${detail.slice(0, 300)}…`;
-  return new HttpError(detail ? `${what} failed: HTTP ${status}: ${detail}` : `${what} failed: HTTP ${status}`, status, own);
+  const message = detail ? `${what} failed: HTTP ${status}: ${detail}` : `${what} failed: HTTP ${status}`;
+  return new HttpError(message, status, own, endpoint, parsed ?? undefined);
+}
+
+function unreachable(error: unknown): never {
+  throw markNetworkFailure(error);
 }
 
 function nextTick(): Promise<void> {
@@ -140,9 +146,9 @@ function parseBody(body: string): Record<string, unknown> | null {
 
 function parseChunkAnswer(body: string): UploadResume {
   const parsed = parseBody(body);
-  if (!parsed) throw new Error("upload response was not valid JSON");
-  if (typeof parsed.upload_id !== "string" || !parsed.upload_id) throw new Error("upload response missing upload_id");
-  if (typeof parsed.offset !== "number") throw new Error("upload response missing offset");
+  if (!parsed) throw new ForeignAnswerError("upload", "the answer is not JSON");
+  if (typeof parsed.upload_id !== "string" || !parsed.upload_id) throw new ForeignAnswerError("upload", "the answer names no upload_id");
+  if (typeof parsed.offset !== "number") throw new ForeignAnswerError("upload", "the answer names no offset");
   return { uploadId: parsed.upload_id, offset: parsed.offset };
 }
 
@@ -198,12 +204,12 @@ async function sendPart(
   input.signal?.addEventListener("abort", cancel, { once: true });
   let result: Awaited<ReturnType<typeof task.uploadAsync>>;
   try {
-    result = await task.uploadAsync();
+    result = await task.uploadAsync().catch(unreachable);
   } finally {
     input.signal?.removeEventListener("abort", cancel);
   }
   if (input.signal?.aborted) throw new Error("upload stopped");
-  if (!result) throw new Error("upload failed: no response");
+  if (!result) unreachable(new Error("upload failed: no response"));
   return { status: result.status, body: result.body };
 }
 
@@ -218,10 +224,12 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
           method: "GET",
           headers: { Accept: "application/json", ...authHeaders(token, false) },
           signal,
-        });
-        if (!res.ok) throw httpError("exists check", res.status, await res.text().catch(() => ""));
-        const json: unknown = await res.json();
-        return isRecord(json) && json.exists === true;
+        }).catch(unreachable);
+        const body = await res.text().catch(unreachable);
+        if (!res.ok) throw httpError("exists check", `/exists/${hash}/`, res.status, body);
+        const json = parseBody(body);
+        if (typeof json?.exists !== "boolean") throw new ForeignAnswerError("exists check", "the answer is not the server's");
+        return json.exists;
       });
     },
 
@@ -254,7 +262,7 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
           if (sent.status === 413) throw new HttpError(TOO_LARGE, 413);
           if (sent.status >= 300) {
             const next = uploadId && restarts < MAX_RESTARTS ? recover(sent.status, sent.body, uploadId) : null;
-            if (!next) throw httpError("upload", sent.status, sent.body);
+            if (!next) throw httpError("upload", "/upload/", sent.status, sent.body);
             restarts += 1;
             uploadId = next.uploadId;
             offset = Math.min(next.offset, size);
@@ -293,9 +301,9 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
           headers: { ...authHeaders(token, true) },
           body: form,
           signal,
-        });
-        const body = await res.text().catch(() => "");
-        if (!res.ok) throw httpError("complete", res.status, body);
+        }).catch(unreachable);
+        const body = await res.text().catch(unreachable);
+        if (!res.ok) throw httpError("complete", "/upload/complete/", res.status, body);
         return parseCompleteResponse(body);
       };
       return await limited(input.signal, send, COMPLETE_LIMIT_MS);

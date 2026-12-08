@@ -10,7 +10,7 @@
  * chunk, a hash batch, a single upload. The queue decides what runs next.
  */
 import { AppState } from "react-native";
-import { endpoints, userIdFromAccessToken } from "@librephotos/api-client";
+import { endpoints, serverAnswers, userIdFromAccessToken } from "@librephotos/api-client";
 import {
   enqueueBackups,
   getBackupConfig,
@@ -200,6 +200,7 @@ function appSeams(account: Account): SyncAllOptions {
 
       const result = await runUploadItem(ctx.db, assetId, {
         userId,
+        serverAnswers: () => serverAnswers(runClient(apiClient, ctx.signal)),
         transport: getUploadTransport(account),
         gate,
         inExcludedAlbum: createExcludedAlbumCheck(ctx.db, getMediaProvider()),

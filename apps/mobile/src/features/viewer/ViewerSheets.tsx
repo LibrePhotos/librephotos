@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Icon, type IconName } from "@/components/Icon";
 import { isViewerActionAvailable, type ViewerAction } from "@/features/mutations/offline";
 import { useTheme } from "@/theme";
+import type { SaveOption, SaveVariant } from "./saveFileToDevice";
 
 /**
  * The viewer's secondary surfaces: the "⋯" sheet (everything that is not one
@@ -110,7 +111,9 @@ export type MenuItem = {
   onPress: () => void;
   /** When given, availability follows the offline policy (online-only rows disable offline). */
   action?: ViewerAction;
+  requiresOnline?: boolean;
   destructive?: boolean;
+  disabledReason?: string;
 };
 
 /** A list of menu rows inside an `OverlaySheet`. A row closes the sheet, then runs. */
@@ -138,7 +141,8 @@ export function MenuSheet({
       <ScrollView>
         {header}
         {items.map((item) => {
-          const available = item.action ? isViewerActionAvailable(item.action, isOnline) : true;
+          const reachable = item.action ? isViewerActionAvailable(item.action, isOnline) : !item.requiresOnline || isOnline;
+          const available = reachable && !item.disabledReason;
           const color = item.destructive ? DESTRUCTIVE : theme.text;
           return (
             <Pressable
@@ -167,7 +171,9 @@ export function MenuSheet({
               <View style={{ flex: 1 }}>
                 <Text style={{ color, fontSize: 15 }}>{item.label}</Text>
                 {available ? null : (
-                  <Text style={{ color: theme.muted, fontSize: 12 }}>{t("offline.needsConnection")}</Text>
+                  <Text style={{ color: theme.muted, fontSize: 12 }}>
+                    {reachable ? item.disabledReason : t("offline.needsConnection")}
+                  </Text>
                 )}
               </View>
             </Pressable>
@@ -215,20 +221,37 @@ export type ViewerMoreSheetProps = {
   inTrashcan: boolean;
   /** A server-only item: saving it fetches the original. A phone copy is on the device already. */
   canSaveToDevice: boolean;
+  saveOptions?: SaveOption[] | null;
   onRate: (rating: number) => void;
   onSaveToDevice: () => void;
+  onSaveVariant?: (variant: SaveVariant) => void;
   onAddToAlbum: () => void;
   onToggleArchive: () => void;
   onToggleHide: () => void;
   onTogglePublic: () => void;
   onDeletePermanently: () => void;
+  onFindSimilar?: () => void;
 };
+
+const SAVE_WAITING = { pending: "viewer.editedRendering", failed: "viewer.editedFailed" } as const;
 
 /** Everything after the bar's five actions. */
 export function ViewerMoreSheet(props: ViewerMoreSheetProps) {
   const { t } = useTranslation();
   const items: MenuItem[] = [];
-  if (props.canSaveToDevice) {
+  const { saveOptions, onSaveVariant } = props;
+  if (props.canSaveToDevice && saveOptions && onSaveVariant) {
+    items.push(
+      ...saveOptions.map((option): MenuItem => ({
+        key: `save-${option.variant}`,
+        icon: option.variant === "edited" ? "download" : "photo",
+        label: option.variant === "edited" ? t("viewer.saveEdited") : t("viewer.saveOriginal"),
+        action: "saveToDevice",
+        disabledReason: option.waiting ? t(SAVE_WAITING[option.waiting]) : undefined,
+        onPress: () => onSaveVariant(option.variant),
+      }))
+    );
+  } else if (props.canSaveToDevice) {
     items.push({
       key: "save",
       icon: "download",
@@ -261,6 +284,15 @@ export function ViewerMoreSheet(props: ViewerMoreSheetProps) {
       onPress: props.onTogglePublic,
     }
   );
+  if (props.onFindSimilar) {
+    items.push({
+      key: "find-similar",
+      icon: "similar",
+      label: t("search.findSimilar"),
+      requiresOnline: true,
+      onPress: props.onFindSimilar,
+    });
+  }
   // Only a trashed item can be deleted for good, as on the web's Trash.
   if (props.inTrashcan) {
     items.push({

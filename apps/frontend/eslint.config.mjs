@@ -169,7 +169,7 @@ export const syntaxBans = [
       `MemberExpression[object.property.name='colors'][property.name=/^(${HUE})$/]`,
     ].join(", "),
     message:
-      "Colours name a theme role: no colour or brand (the primary), gray or dimmed (neutral), red (danger), orange (warning), green (success); var(--mantine-primary-color-*) in CSS. A deliberate accent is an --app-* variable in src/theme/colors.css (AGENTS.md, Styling).",
+      "Colours name a theme role: no colour or brand (the primary), gray or dimmed (neutral), red (danger), orange (warning), green (success); var(--mantine-primary-color-*) in CSS. A deliberate accent is an --app-* variable in src/theme/colors.css.",
     allowIn: ["src/theme/chartColors.ts", "src/theme/mapColors.ts", "src/theme/palette.ts", ...TEST_FILES],
   },
   {
@@ -292,10 +292,16 @@ export const syntaxBans = [
   ...[
     { id: "page-loader-returned", parent: "ReturnStatement" },
     { id: "page-loader-wrapped", parent: "JSXElement[openingElement.name.name=/^(Center|Stack)$/]" },
+    {
+      id: "page-loader-conditional",
+      parent:
+        "LogicalExpression[operator='&&']:matches([left.name=/^is(Loading|Pending)$/], [left.property.name=/^is(Loading|Pending)$/])",
+    },
   ].map(({ id, parent }) => ({
     id,
     selector: `${parent} > JSXElement[openingElement.name.name='Loader']:not(:has(JSXAttribute[name.name='size'][value.value='xs']))`,
-    message: "First loads render <PageLoader /> (components/common/PageLoader).",
+    message:
+      'First loads render <PageLoader /> from components/common/PageLoader, which centres the spinner and gives it role=status; only a refetch of data already on screen keeps an inline <Loader size="xs" />.',
     allowIn: ["src/components/common/PageLoader.tsx", "src/components/lightbox/VideoPlayer.tsx"],
   })),
   // Translations (AGENTS.md): the English text lives only in src/locales/en/translation.json, which
@@ -343,7 +349,7 @@ export const syntaxBans = [
     selector:
       ":matches(AssignmentExpression[left.object.property.name='style'][left.object.object.property.name=/^(currentTarget|target)$/], CallExpression[callee.object.property.name='style'][callee.object.object.property.name=/^(currentTarget|target)$/])",
     message:
-      "Style hover and focus in a CSS module (:hover, :focus-visible), not by writing event.currentTarget.style (AGENTS.md, Styling).",
+      "Style hover and focus in a CSS module (:hover, :focus-visible), not by writing event.currentTarget.style.",
   },
   {
     // The unknown group's name is one shared constant (also the backend's Person.UNKNOWN_PERSON_NAME);
@@ -476,7 +482,7 @@ export const propertyBans = [
     files: APP_FILES,
     object: "apiClient",
     message:
-      "Call endpoints.<name>(apiClient, ...) from @librephotos/api-client; add the endpoint and its schema there (AGENTS.md, API layer).",
+      "Call endpoints.<name>(apiClient, ...) from @librephotos/api-client; add the endpoint and its schema there.",
     allowIn: ["src/api_client/api.ts", ...TEST_FILES],
   },
   {

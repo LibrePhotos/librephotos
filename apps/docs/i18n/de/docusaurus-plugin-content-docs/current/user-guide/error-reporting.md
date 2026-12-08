@@ -16,6 +16,8 @@ Ein Problem mit einer deiner Dateien statt mit LibrePhotos ist eine Warnung im P
 
 <Since version="1.7.0" /> Die Windows-App speichert keinen Bericht mehr, wenn ein Browser seine Verbindung trennt, während der Server noch antwortet, zum Beispiel bei einem Tab, der geschlossen oder neu geladen wird, während die Seite lädt. Die Windows-Ereignisschleife von Python protokolliert das als „Exception in callback _ProactorBasePipeTransport._call_connection_lost()“ (Ausnahme im Callback ...) mit einem `ConnectionResetError` (WinError 10054) oder WinError 10022. Es war nichts falsch, und das Protokoll zeigt die Zeile trotzdem.
 
+<Since version="1.8.0" /> Auch ein Ausfall des Netzwerks oder der Datenbank rund um LibrePhotos wird kein Bericht: eine Datenbank, die beim Verbinden nicht erreichbar ist, zum Beispiel für den Moment, in dem ihr Container neu startet, ein Download eines KI-Modells, der auch nach dem letzten Versuch scheitert oder abbricht, weil die Festplatte voll ist, und ein [Anmeldeanbieter, der nicht antwortet](settings/single-sign-on.md#when-something-goes-wrong). Das Protokoll zeigt eine Warnung, und ein Job, der das Modell braucht, schlägt fehl und sagt warum. Eine Abfrage, die bei funktionierender Datenbankverbindung scheitert, und ein Modellserver, der mit einem Fehler antwortet, werden weiterhin gemeldet.
+
 ## Die Auswahl {#the-choices}
 
 **Administration > Fehlerberichte senden** bestimmt, wohin neue Berichte gehen:

@@ -1,4 +1,4 @@
-import { Loader, Stack, Title, useComputedColorScheme } from "@mantine/core";
+import { Stack, Title, useComputedColorScheme } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
 import { IconMapPin } from "@tabler/icons-react";
 import React from "react";
@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useLocationTimelineQuery } from "../../api_client/stats/hooks";
 import { EmptyState } from "../common/EmptyState";
 import { ErrorState } from "../common/ErrorState";
+import { PageLoader } from "../common/PageLoader";
 import { useListFailure } from "../common/useListFailure";
 import { locationTimelineChart } from "./locationTimelineChart";
 import classes from "./StatisticsCharts.module.css";
@@ -24,7 +25,7 @@ export function LocationDurationStackedBar() {
   return (
     <Stack>
       <Title order={3}>{t("locationtimeline")}</Title>
-      {isLoading && <Loader />}
+      {isLoading && <PageLoader />}
       {listFailure && <ErrorState failure={listFailure} />}
       {locationTimeline.length === 0 && fetchedLocationTimeline && !isLoading && (
         <EmptyState

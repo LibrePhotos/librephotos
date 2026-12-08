@@ -1,3 +1,4 @@
+import { ApiError } from "@librephotos/api-client";
 import { SAVE_TIMEOUT_MS, settleWithin } from "../util/settleWithin";
 
 type Link = { turn: Promise<unknown>; unanswered: Set<Promise<unknown>>; closings: number; closing: number };
@@ -16,6 +17,12 @@ export class LinkClosedError extends Error {
     super("The link was closed somewhere else");
     this.name = "LinkClosedError";
   }
+}
+
+function refusedAsClosed(error: unknown): never {
+  if (error instanceof ApiError && error.status === 409 && error.serverCode === "link_closed")
+    throw new LinkClosedError();
+  throw error;
 }
 
 function linkNamed(name: string): Link {
@@ -52,16 +59,10 @@ export const linkWrites = {
     return inLine(link, () => sendTo(link, send));
   },
 
-  async change<T>(name: string, isOpen: () => Promise<boolean>, send: () => Promise<T>): Promise<T> {
+  async change<T>(name: string, sendIfOpen: () => Promise<T>): Promise<T> {
     const link = linkNamed(name);
     if (link.closing > 0) throw new LinkWriteDroppedError();
-    const { closings } = link;
-    return inLine(link, async () => {
-      const open = await isOpen();
-      if (link.closings !== closings) throw new LinkWriteDroppedError();
-      if (!open) throw new LinkClosedError();
-      return sendTo(link, send);
-    });
+    return inLine(link, () => sendTo(link, sendIfOpen).catch(refusedAsClosed));
   },
 
   async close<T>(name: string, send: () => Promise<T>): Promise<T> {

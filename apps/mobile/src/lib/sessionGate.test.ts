@@ -200,7 +200,7 @@ describe("a token refresh that never answers", () => {
         if (silent) return await new Promise<Response>(() => undefined);
         return jsonResponse({ access: "newer-access" });
       }
-      return silent ? jsonResponse({ errors: [{ code: "token_not_valid" }] }, 401) : jsonResponse({ ok: true });
+      return silent ? jsonResponse({ errors: [{ field: "detail", message: "refused", code: "token_not_valid" }] }, 401) : jsonResponse({ ok: true });
     });
     const first = apiClient.get("/photos/").catch((error: unknown) => error);
 
@@ -247,7 +247,7 @@ describe("the app's api client around a password change", () => {
         refreshesSent.push(refreshTokenSent(init));
         return refreshTokenSent(init) === "new-refresh"
           ? jsonResponse({ access: "newer-access" })
-          : jsonResponse({ errors: [{ code: "token_not_valid" }] }, 401);
+          : jsonResponse({ errors: [{ field: "detail", message: "refused", code: "token_not_valid" }] }, 401);
       }
       if (authorization(init) === "Bearer newer-access") return jsonResponse({ ok: true });
       return photosAnswer.promise;
@@ -256,7 +256,7 @@ describe("the app's api client around a password change", () => {
     const request = apiClient.get("/photos/");
     await settle();
     await holdSessionWhile(async () => {
-      photosAnswer.resolve(jsonResponse({ errors: [{ code: "password_changed" }] }, 401));
+      photosAnswer.resolve(jsonResponse({ errors: [{ field: "detail", message: "refused", code: "password_changed" }] }, 401));
       await settle();
       expect(refreshesSent).toEqual([]);
       await tokenStorage.setTokens("new-access", "new-refresh");
@@ -276,13 +276,13 @@ describe("the app's api client around a password change", () => {
         refreshSent.resolve();
         return refreshAnswer.promise;
       }
-      return jsonResponse({ errors: [{ code: "password_changed" }] }, 401);
+      return jsonResponse({ errors: [{ field: "detail", message: "refused", code: "password_changed" }] }, 401);
     });
 
     const request = apiClient.get("/photos/");
     await refreshSent.promise;
     await holdSessionWhile(() => tokenStorage.setTokens("new-access", "new-refresh"));
-    refreshAnswer.resolve(jsonResponse({ errors: [{ code: "token_not_valid" }] }, 401));
+    refreshAnswer.resolve(jsonResponse({ errors: [{ field: "detail", message: "refused", code: "token_not_valid" }] }, 401));
 
     await expect(request).rejects.toBeInstanceOf(ApiError);
     expect(await storedAccess()).toBe("new-access");
@@ -299,7 +299,7 @@ describe("the app's api client around a password change", () => {
         return refreshAnswer.promise;
       }
       if (authorization(init) === "Bearer old-session-access") return jsonResponse({ ok: true });
-      return jsonResponse({ errors: [{ code: "password_changed" }] }, 401);
+      return jsonResponse({ errors: [{ field: "detail", message: "refused", code: "password_changed" }] }, 401);
     });
 
     const request = apiClient.get("/photos/");
@@ -313,7 +313,7 @@ describe("the app's api client around a password change", () => {
 
   it("does not sign out on a 401 while a password change outlasts its hold", async () => {
     const change = deferred<void>();
-    serve(async () => jsonResponse({ errors: [{ code: "token_not_valid" }] }, 401));
+    serve(async () => jsonResponse({ errors: [{ field: "detail", message: "refused", code: "token_not_valid" }] }, 401));
     const changing = holdSessionWhile(() => change.promise, 0);
     await settle();
 
@@ -330,8 +330,8 @@ describe("the app's api client around a password change", () => {
     await tokenStorage.setTokens("old-access", "never-refused-refresh");
     serve(async (url) =>
       url.endsWith("/auth/token/refresh/")
-        ? jsonResponse({ errors: [{ code: "unavailable" }] }, 503)
-        : jsonResponse({ errors: [{ code: "password_changed" }] }, 401)
+        ? jsonResponse({ errors: [{ field: "detail", message: "refused", code: "unavailable" }] }, 503)
+        : jsonResponse({ errors: [{ field: "detail", message: "refused", code: "password_changed" }] }, 401)
     );
 
     await expect(apiClient.get("/photos/")).rejects.toBeInstanceOf(ApiError);
@@ -341,7 +341,7 @@ describe("the app's api client around a password change", () => {
   });
 
   it("still signs out when the current session's refresh fails", async () => {
-    serve(async () => jsonResponse({ errors: [{ code: "token_not_valid" }] }, 401));
+    serve(async () => jsonResponse({ errors: [{ field: "detail", message: "refused", code: "token_not_valid" }] }, 401));
 
     await expect(apiClient.get("/photos/")).rejects.toBeInstanceOf(ApiError);
 

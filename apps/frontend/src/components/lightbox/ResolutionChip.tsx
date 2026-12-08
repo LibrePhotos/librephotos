@@ -1,14 +1,15 @@
-import { Anchor, Group, Progress, Text, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Anchor, Group, Popover, Stack, Text, UnstyledButton } from "@mantine/core";
 import { useTimeout } from "@mantine/hooks";
-import { IconAlertTriangle, IconDownload, IconPhoto } from "@tabler/icons-react";
-import React, { useEffect, useState } from "react";
+import { IconAlertTriangle, IconCheck, IconDownload, IconInfoCircle, IconMinus, IconPlus } from "@tabler/icons-react";
+import React, { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DriveProblem } from "../../api_client/media/mediaUrl";
+import { MAX_SCALE } from "./lightboxView";
 import type { OriginalZoomPlan, PixelSize, PreviewReason } from "./originalZoom";
 import classes from "./ResolutionChip.module.css";
 import type { OriginalImageStatus } from "./useOriginalImage";
+import { ZoomStepContext, type ZoomStep } from "./zoomStep";
 
-/** What the chip says: the zoom plan and, while loading the original, how that went. */
 export type ChipState =
   | { kind: "loading" }
   | { kind: "original"; size: PixelSize | null }
@@ -33,42 +34,92 @@ export function chipState(
   }
 }
 
-/** How long the chip names the size before it shrinks to "Original". */
 const SIZE_SHOWN_MS = 2000;
+const GLYPH = 14;
 
 type Props = Readonly<{
-  state: ChipState;
-  /** Shown only while the photo is zoomed; mounted throughout, so it shrinks only once. */
-  visible: boolean;
+  state: ChipState | null;
+  scale: number;
   onRetry: () => void;
-  /** An edited photo (its owner's): the full-size picture is the edit, and the chip names it so. */
   edited: boolean;
-  /** The original file, linked from the preview's chip; null for an edited photo. */
   downloadUrl: string | null;
 }>;
 
-/**
- * A pill in the photo's lower-left corner while zoomed in (#2742): the
- * original loading, the original shown (with its size for two seconds), why
- * the zoom stays on the preview, or that the original did not load. For an
- * edited photo it is the edited picture at full size that loads and shows,
- * and the chip says "Edited"; the preview's link to the original is not there
- * (the owner has both downloads in the menu).
- */
-export function ResolutionChip({ state, visible, onRetry, edited, downloadUrl }: Props) {
+export function ResolutionChip({ state, scale, onRetry, edited, downloadUrl }: Props) {
+  const stepZoom = useContext(ZoomStepContext);
   const [compact, setCompact] = useState(false);
-  const sized = visible && state.kind === "original" && state.size !== null;
+  const visible = scale > 1;
+  const sized = visible && state?.kind === "original" && state.size !== null;
   const { start, clear } = useTimeout(() => setCompact(true), SIZE_SHOWN_MS);
   useEffect(() => {
     if (sized) start();
     return clear;
   }, [sized, start, clear]);
 
-  if (!visible) return null;
+  if (!visible || (!state && !stepZoom)) return null;
   return (
-    <div className={classes.chip} role="status">
-      <ChipContent state={state} compact={compact} onRetry={onRetry} edited={edited} downloadUrl={downloadUrl} />
+    <div className={classes.bar} data-own-gesture>
+      {stepZoom && <ZoomSteps scale={scale} onStep={stepZoom} />}
+      {stepZoom && state && <span className={classes.divider} aria-hidden />}
+      {state && (
+        <div className={classes.status} role="status">
+          <ChipContent state={state} compact={compact} onRetry={onRetry} edited={edited} downloadUrl={downloadUrl} />
+        </div>
+      )}
+      {state?.kind === "loading" && (
+        <span className={classes.track} aria-hidden>
+          <span className={classes.sweep} />
+        </span>
+      )}
     </div>
+  );
+}
+
+function ZoomSteps({ scale, onStep }: Readonly<{ scale: number; onStep: ZoomStep }>) {
+  const { t } = useTranslation();
+  return (
+    <Group gap={2} wrap="nowrap" className={classes.zoom}>
+      <ActionIcon
+        variant="subtle"
+        color="white"
+        radius="xl"
+        size={32}
+        aria-label={t("lightbox.controls.zoomout")}
+        onClick={() => onStep(-1)}
+      >
+        <IconMinus size={16} />
+      </ActionIcon>
+      <span className={classes.percent}>
+        {t("lightbox.controls.zoompercent", { percent: Math.round(scale * 100) })}
+      </span>
+      <ActionIcon
+        variant="subtle"
+        color="white"
+        radius="xl"
+        size={32}
+        aria-label={t("lightbox.controls.zoomin")}
+        disabled={scale >= MAX_SCALE}
+        onClick={() => onStep(1)}
+      >
+        <IconPlus size={16} />
+      </ActionIcon>
+    </Group>
+  );
+}
+
+function Why({ children }: Readonly<{ children: React.ReactNode }>) {
+  const { t } = useTranslation();
+  return (
+    <Popover position="top" withArrow shadow="md" width={260}>
+      <Popover.Target>
+        <ActionIcon variant="subtle" color="white" radius="xl" size={28} aria-label={t("lightbox.original.why")}>
+          <IconInfoCircle size={GLYPH + 2} />
+        </ActionIcon>
+      </Popover.Target>
+      <Popover.Dropdown>
+        <Stack gap={6}>{children}</Stack>
+      </Popover.Dropdown>
+    </Popover>
   );
 }
 
@@ -78,7 +129,7 @@ function ChipContent({
   onRetry,
   edited,
   downloadUrl,
-}: Readonly<Omit<Props, "visible"> & { compact: boolean }>) {
+}: Readonly<Omit<Props, "state" | "scale"> & { state: ChipState; compact: boolean }>) {
   const { t } = useTranslation();
   const shown = edited ? t("lightbox.original.edited.shown") : t("lightbox.original.shown");
   const failed = edited ? t("lightbox.original.edited.failed") : t("lightbox.original.failed");
@@ -89,16 +140,17 @@ function ChipContent({
   switch (state.kind) {
     case "loading":
       return (
-        <div>
-          <Text size="xs">{edited ? t("lightbox.original.edited.loading") : t("lightbox.original.loading")}</Text>
-          <Progress value={100} striped animated size={3} mt={4} aria-hidden />
-        </div>
+        <Text size="xs" className={classes.muted}>
+          {edited ? t("lightbox.original.edited.loading") : t("lightbox.original.loading")}
+        </Text>
       );
     case "original":
       return (
         <Group gap={6} wrap="nowrap">
-          <span className={classes.dot} />
-          <Text size="xs">{state.size && !compact ? sizeLabel(state.size) : shown}</Text>
+          <IconCheck size={GLYPH} stroke={2.4} className={classes.check} aria-hidden />
+          <Text size="xs" truncate="end" className={classes.shrink}>
+            {state.size && !compact ? sizeLabel(state.size) : shown}
+          </Text>
         </Group>
       );
     case "failed":
@@ -106,8 +158,15 @@ function ChipContent({
     case "anotherdrive":
       return (
         <Group gap={6} wrap="nowrap">
-          <IconAlertTriangle size={14} className={classes.warning} aria-hidden />
-          <Text size="xs">{state.kind === "failed" ? failed : t(`lightbox.original.${state.kind}`)}</Text>
+          <IconAlertTriangle size={GLYPH} className={classes.warning} aria-hidden />
+          <Text size="xs" truncate="end" className={classes.shrink}>
+            {failed}
+          </Text>
+          {state.kind !== "failed" && (
+            <Why>
+              <Text size="sm">{t(`lightbox.original.${state.kind}`)}</Text>
+            </Why>
+          )}
           <UnstyledButton className={classes.action} onClick={onRetry}>
             {t("lightbox.original.retry")}
           </UnstyledButton>
@@ -115,16 +174,18 @@ function ChipContent({
       );
     case "preview":
       return (
-        <Group gap={6} wrap="nowrap">
-          <IconPhoto size={14} aria-hidden />
-          <Text size="xs">
-            {t("lightbox.original.preview")} · {t(`lightbox.original.reason.${state.reason}`)}
+        <Group gap={2} wrap="nowrap">
+          <Text size="xs" className={classes.muted}>
+            {t("lightbox.original.preview")}
           </Text>
-          {downloadUrl !== null && (
-            <Anchor href={downloadUrl} download className={classes.action} aria-label={t("lightbox.original.download")}>
-              <IconDownload size={12} aria-hidden /> {t("lightbox.original.shown")}
-            </Anchor>
-          )}
+          <Why>
+            <Text size="sm">{t(`lightbox.original.reason.${state.reason}`)}</Text>
+            {downloadUrl !== null && (
+              <Anchor href={downloadUrl} download size="sm" className={classes.download}>
+                <IconDownload size={GLYPH} aria-hidden /> {t("lightbox.original.download")}
+              </Anchor>
+            )}
+          </Why>
         </Group>
       );
   }

@@ -7,6 +7,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import {
   allSyncState,
   autoAlbums,
+  emptyFilterCounts,
   filterCounts,
   firstCoverHash,
   people,
@@ -22,6 +23,7 @@ import {
 import { LIBRARY_VIEWS, QUICK_VIEWS, libraryHref } from "@/features/photos/libraryViews";
 import { useReactiveQuery } from "@/db/provider";
 import { useOnlineStatus } from "@/hooks/use-online-status";
+import { useAuthStore } from "@/stores/auth";
 import { useTheme, type ThemeColors } from "@/theme";
 
 const CARD_PREVIEW = 12;
@@ -47,17 +49,7 @@ const LOADING_EXPLORE: ExploreData = {
   tags: [],
   places: [],
   events: [],
-  counts: {
-    favorites: 0,
-    hidden: 0,
-    deleted: 0,
-    archived: 0,
-    screenshots: 0,
-    documents: 0,
-    videos: 0,
-    recent: 0,
-    notimestamp: 0,
-  },
+  counts: emptyFilterCounts(),
   seeding: new Set<SyncEntity>(["user_album", "person", "thing_album", "tag_album", "place_album", "auto_album"]),
 };
 
@@ -70,7 +62,11 @@ const LOADING_EXPLORE: ExploreData = {
  * from the same lists, which is what the frontend shows too ("N albums" is the
  * number of albums, not of photos).
  */
-export async function readExplore(db: AppDatabase, labels: { unknownPerson: string }): Promise<ExploreData> {
+export async function readExplore(
+  db: AppDatabase,
+  labels: { unknownPerson: string },
+  ownerId: number | null = null
+): Promise<ExploreData> {
   const seeded = new Set<SyncEntity>();
   for (const row of (await allSyncState(db))) {
     const entity = SYNC_ENTITIES.find((e) => e === row.entity);
@@ -124,7 +120,7 @@ export async function readExplore(db: AppDatabase, labels: { unknownPerson: stri
       photoCount: a.photo_count,
       href: `/albums/events/${a.id}` as Href,
     })),
-    counts: await filterCounts(db, LIBRARY_VIEWS.map((v) => v.filter)),
+    counts: await filterCounts(db, LIBRARY_VIEWS.map((v) => v.filter), { ownerId }),
     seeding,
   };
 }
@@ -147,7 +143,12 @@ export function ExploreScreen() {
   const theme = useTheme();
   const isOnline = useOnlineStatus();
   const unknownPerson = t("faces.unknown");
-  const { data } = useReactiveQuery(["explore", unknownPerson], (db) => readExplore(db, { unknownPerson }), LOADING_EXPLORE);
+  const userId = useAuthStore((s) => s.userId);
+  const { data } = useReactiveQuery(
+    ["explore", unknownPerson, userId],
+    (db) => readExplore(db, { unknownPerson }, userId),
+    LOADING_EXPLORE
+  );
   const topInset = useTopBarInset();
   const router = useRouter();
   const moreViews = LIBRARY_VIEWS.filter((v) => !QUICK_VIEWS.includes(v.filter));

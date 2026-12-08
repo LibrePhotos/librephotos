@@ -1,7 +1,7 @@
 import { Stack, Switch, Title } from "@mantine/core";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsPart } from "./SettingsPart";
 import { SectionLink } from "./SettingsSection";
 import type { UserSettingsCardProps } from "./userSettingsCard";
 
@@ -35,9 +35,9 @@ export function CaptionContextCard({ user, onChange }: UserSettingsCardProps) {
     onChange({ llm_settings: withLlmSwitch(user.llm_settings, key, value) });
 
   return (
-    <SettingsCard>
+    <SettingsPart>
       <Stack>
-        <Title order={4}>
+        <Title order={5}>
           {t("usersettings.recognition.captions")}
           <SectionLink />
         </Title>
@@ -60,6 +60,6 @@ export function CaptionContextCard({ user, onChange }: UserSettingsCardProps) {
           onChange={event => setSwitch("add_location", event.currentTarget.checked)}
         />
       </Stack>
-    </SettingsCard>
+    </SettingsPart>
   );
 }

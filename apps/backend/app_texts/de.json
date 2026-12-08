@@ -13,6 +13,7 @@
   },
   "menu": {
     "open": "Meine Fotos öffnen",
+    "open_in_browser": "Im Browser öffnen",
     "start_with_computer": "Beim Start des Computers öffnen",
     "help": "Hilfe",
     "more": "Mehr",
@@ -24,6 +25,23 @@
   "button": {
     "restart": "Neu starten",
     "cancel": "Abbrechen"
+  },
+  "window": {
+    "hide": "LibrePhotos ausblenden",
+    "edit": "Bearbeiten",
+    "undo": "Widerrufen",
+    "redo": "Wiederholen",
+    "cut": "Ausschneiden",
+    "copy": "Kopieren",
+    "paste": "Einsetzen",
+    "select_all": "Alles auswählen",
+    "view": "Darstellung",
+    "reload": "Neu laden",
+    "full_screen": "Vollbild",
+    "window": "Fenster",
+    "minimize": "Im Dock ablegen",
+    "close": "Fenster schließen",
+    "ok": "OK"
   },
   "owner_check": {
     "windows": "LibrePhotos prüft, ob du es bist, um {reason}. Brich ab, wenn das nicht von dir kommt.",
@@ -48,7 +66,7 @@
     },
     "opens_soon": {
       "title": "Einen Moment bitte",
-      "text": "LibrePhotos öffnet sich in deinem Browser, sobald es bereit ist."
+      "text": "LibrePhotos öffnet sich, sobald es bereit ist."
     },
     "new_address": {
       "title": "LibrePhotos hat eine neue Adresse",

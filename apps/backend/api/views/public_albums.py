@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.accounts.usernames import active_account_named
-from api.drf.exceptions import Conflict
+from api.drf.exceptions import Conflict, LinkClosed
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
 from api.models import AlbumUser, AlbumUserPhoto, Photo
@@ -74,6 +74,8 @@ class SetUserAlbumPublic(APIView):
                 if not still_owned:
                     raise PermissionDenied("You are not the owner of this album")
                 share, _ = AlbumUserShare.objects.get_or_create(album=album)
+                if data["only_if_open"] and val_public and not share.enabled:
+                    raise LinkClosed()
                 share.enabled = val_public
                 self._apply_share_settings(share, data)
                 if not share.enabled:

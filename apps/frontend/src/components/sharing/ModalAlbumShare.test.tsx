@@ -59,7 +59,15 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: { id: 1 } }),
 }));
 // The album and slideshow links (AlbumSlugSection.test.tsx); here only whether they show.
-vi.mock("./AlbumSlugSection", () => ({ AlbumSlugSection: () => <div data-testid="public-links" /> }));
+vi.mock("./AlbumSlugSection", () => ({
+  AlbumSlugSection: ({ onLinkClosed }: { onLinkClosed?: () => void }) => (
+    <div data-testid="public-links">
+      <button type="button" onClick={onLinkClosed}>
+        save refused
+      </button>
+    </div>
+  ),
+}));
 
 const onRequestClose = vi.fn<() => void>();
 
@@ -248,5 +256,30 @@ describe("ModalAlbumShare roles (#464)", () => {
     await click(location);
 
     expect(stubs.setCeiling).toHaveBeenCalledWith({ albumId: "5", ceiling: { members_share_location: true } });
+  });
+});
+
+describe("ModalAlbumShare after a link revoked elsewhere (#3296)", () => {
+  it("still says nothing was changed once the album shows as private", async () => {
+    const { rerender } = await renderInMantine(<ModalAlbumShare isOpen onRequestClose={onRequestClose} albumID="5" />);
+    await click(dialogButton("save refused"));
+
+    stubs.album = { public: false, public_slug: "" };
+    await rerender(<ModalAlbumShare isOpen onRequestClose={onRequestClose} albumID="5" />);
+
+    expect(document.querySelector('[data-testid="public-links"]')).toBeNull();
+    expect(openDialog()?.textContent).toContain(i18n.t("sharing.linkRevokedElsewhere"));
+  });
+
+  it("drops the message when sharing is turned on again", async () => {
+    const { rerender } = await renderInMantine(<ModalAlbumShare isOpen onRequestClose={onRequestClose} albumID="5" />);
+    await click(dialogButton("save refused"));
+    stubs.album = { public: false, public_slug: "" };
+    await rerender(<ModalAlbumShare isOpen onRequestClose={onRequestClose} albumID="5" />);
+
+    await click(publicSwitch());
+
+    expect(stubs.togglePublic).toHaveBeenCalledWith({ albumId: "5", public: true }, expect.anything());
+    expect(openDialog()?.textContent).not.toContain(i18n.t("sharing.linkRevokedElsewhere"));
   });
 });

@@ -105,11 +105,21 @@ class FeedColumnsAreSyncedFieldsTest(TestCase):
                     field = _concrete_name(model, name)
                     if field in (None, "id", "last_modified"):
                         continue
-                    self.assertIn(field, model.SYNCED_FIELDS, name)
+                    self.assertIn(
+                        field,
+                        model.SYNCED_FIELDS,
+                        f"{name}: the feed sends it, so list it in {model.__name__}.SYNCED_FIELDS "
+                        "(api/models/synced.py); a write naming it then bumps last_modified.",
+                    )
 
     def test_every_related_photo_column_has_a_writer_that_bumps(self):
         related = {name for name in sync.SyncPhotosView.values_fields if "__" in name}
-        self.assertEqual(related, set(RELATED_PHOTO_COLUMNS))
+        self.assertEqual(
+            related,
+            set(RELATED_PHOTO_COLUMNS),
+            "A related column the photo feed sends goes into RELATED_PHOTO_COLUMNS with the "
+            "writer that bumps the photo's last_modified.",
+        )
 
 
 class QuerysetWritesBumpTest(TestCase):
@@ -375,7 +385,12 @@ class StampAtWriteTimeTest(TestCase):
             if any(stamp.search(line) for stamp in HAND_STAMPS)
         ]
 
-        self.assertEqual([], found)
+        self.assertEqual(
+            [],
+            found,
+            "Never set last_modified on a row you write later: the write stamps it, and an "
+            "older stamp can fall behind the sync feed's 10-minute cursor overlap.",
+        )
 
     def test_a_bulk_update_naming_last_modified_still_stamps_at_the_write(self):
         photo = create_test_photo(owner=create_test_user())

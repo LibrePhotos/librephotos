@@ -49,7 +49,7 @@ vi.mock("../../api_client/albums/hooks", () => ({
     stubs.dayOptions.push(options);
     return () => {};
   },
-  useDayListSnapshot: () => "2026-12-01T10:00:00.000000Z",
+  useDayListSnapshot: () => ({ at: "2026-12-01T10:00:00.000000Z", digest: "d1" }),
 }));
 vi.mock("../../api_client/settings/hooks", () => ({
   useGetSettingsQuery: () => ({ data: { trash_retention_days: stubs.retentionDays } }),
@@ -135,7 +135,7 @@ describe("the trash page", () => {
     const props = await renderRoute("/_protected/deleted");
 
     expect(props.photosetQuery).toEqual({ in_trashcan: true });
-    expect(props.trashSnapshotAt).toBe("2026-12-01T10:00:00.000000Z");
+    expect(props.trashSnapshot).toEqual({ at: "2026-12-01T10:00:00.000000Z", digest: "d1" });
     // A trash without videos offers no media filter
     expect(props.mediaType).toBeUndefined();
     expect(props.emptyStateConfig?.title).toBe(i18n.t("emptystate.deleted.title"));

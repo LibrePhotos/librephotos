@@ -110,6 +110,11 @@ class EditMovedOn(Conflict):
         self.entry_fields = {"version": str(version)}
 
 
+class LinkClosed(Conflict):
+    default_detail = "The link was revoked; nothing was changed."
+    default_code = "link_closed"
+
+
 class TurnMovedOn(Conflict):
     default_detail = "The photo was turned or edited since it was loaded."
     default_code = "turn_moved_on"
@@ -126,9 +131,15 @@ class SelectionChanged(Conflict):
     default_detail = "The photos the selection stands for changed."
     default_code = "selection_changed"
 
-    def __init__(self, message: str, count: int, snapshot_at: str) -> None:
+    def __init__(
+        self, message: str, count: int, snapshot_at: str, snapshot_digest: str
+    ) -> None:
         super().__init__(message)
-        self.entry_fields = {"count": str(count), "snapshot_at": snapshot_at}
+        self.entry_fields = {
+            "count": str(count),
+            "snapshot_at": snapshot_at,
+            "snapshot_digest": snapshot_digest,
+        }
 
 
 class NameConflict(Conflict):

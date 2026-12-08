@@ -384,11 +384,13 @@ describe("bulk photo mutations", () => {
     await endpoints.deletePhotos(all.client, [], selectAll, {
       expectedCount: 3,
       trashedBefore: "2026-12-01T10:00:00Z",
+      expectedDigest: "d1",
     });
     expect(defined(all.requests[0]).body).toEqual({
       ...selectAllBody,
       expected_count: 3,
       trashed_before: "2026-12-01T10:00:00Z",
+      expected_digest: "d1",
     });
     const hashes = fakeServer({ status: true, results: [], deleted: [], not_deleted: [] });
     await endpoints.deletePhotos(hashes.client, ["h1"], undefined, { expectedCount: 1 });
@@ -522,6 +524,10 @@ describe("public photos", () => {
 
     const revoked = fakeServer({ status: true, share: { enabled: false, slug: null, url: null } });
     expect((await endpoints.setPhotoShareLink(revoked.client, "h1", "disable")).slug).toBeNull();
+
+    const changed = fakeServer({ status: true, share });
+    await endpoints.setPhotoShareLink(changed.client, "h1", "rotate", undefined, true);
+    expect(defined(changed.requests[0]).body).toEqual({ photo_id: "h1", action: "rotate", only_if_open: true });
   });
 
   it("reads a photo shared by link, and rejects an unknown link with a 404", async () => {

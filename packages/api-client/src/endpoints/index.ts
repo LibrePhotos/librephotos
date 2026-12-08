@@ -234,12 +234,16 @@ export async function fetchDays(
   return (await fetchDayList(client, filter)).days;
 }
 
-export type DayList = { days: S.IncompleteDatePhotosGroup[]; snapshotAt: string | null };
+export type TrashSnapshot = { at: string; digest: string | null };
+
+export type DayList = { days: S.IncompleteDatePhotosGroup[]; snapshot: TrashSnapshot | null };
 
 export async function fetchDayList(client: ApiClient, filter: DateAlbumFilter = {}): Promise<DayList> {
   const res = await client.get<unknown>(`/days/${buildQuery(dateAlbumParams(filter))}`);
   const list = parseResponse(S.FetchDaysResponse, res, "days");
-  return { days: list.results.map(S.dayGroup), snapshotAt: list.snapshot_at ?? null };
+  const snapshot =
+    list.snapshot_at === undefined ? null : { at: list.snapshot_at, digest: list.snapshot_digest ?? null };
+  return { days: list.results.map(S.dayGroup), snapshot };
 }
 
 /**
@@ -481,12 +485,14 @@ export async function setPhotoShareLink(
   client: ApiClient,
   photoId: string,
   action: S.PhotoShareAction,
-  expiresAt?: string | null
+  expiresAt?: string | null,
+  onlyIfOpen = false
 ): Promise<S.PhotoShare> {
   const res = await client.post<unknown>("/photo/share", {
     photo_id: photoId,
     action,
     ...(expiresAt === undefined ? {} : { expires_at: expiresAt }),
+    ...(onlyIfOpen ? { only_if_open: true } : {}),
   });
   return parseResponse(S.PhotoShareResponse, res, "photo share").share;
 }
@@ -2126,6 +2132,7 @@ export async function setUserAlbumPublic(
     slug?: string;
     expiresAt?: string | null;
     sharingOptions?: S.PublicSharingOptions;
+    onlyIfOpen?: boolean;
   }
 ): Promise<S.SetUserAlbumPublicResponse> {
   const res = await client.post<unknown>("/useralbum/makepublic", {
@@ -2134,6 +2141,7 @@ export async function setUserAlbumPublic(
     slug: args.slug,
     expires_at: args.expiresAt,
     sharing_options: args.sharingOptions,
+    ...(args.onlyIfOpen ? { only_if_open: true } : {}),
   });
   return parseResponse(S.SetUserAlbumPublicResponse, res, "make user album public");
 }
@@ -2998,7 +3006,7 @@ export async function setPhotosCategory(
 }
 
 /** Delete photos for good, with their files: only those in the trash (by hash, or selected-all). */
-export type PurgeBound = { expectedCount: number; trashedBefore?: string };
+export type PurgeBound = { expectedCount: number; trashedBefore?: string; expectedDigest?: string };
 
 export async function deletePhotos(
   client: ApiClient,
@@ -3010,6 +3018,7 @@ export async function deletePhotos(
     ...photoSelection(imageHashes, selectAll),
     ...(selectAll && bound && { expected_count: bound.expectedCount }),
     ...(selectAll && bound?.trashedBefore !== undefined && { trashed_before: bound.trashedBefore }),
+    ...(selectAll && bound?.expectedDigest !== undefined && { expected_digest: bound.expectedDigest }),
   };
   const res = await client.delete<unknown>("/photosedit/delete/", body);
   return parseResponse(S.DeletePhotosResponse, res, "delete photos");

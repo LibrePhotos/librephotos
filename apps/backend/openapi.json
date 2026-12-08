@@ -12349,7 +12349,7 @@
             "description": ""
           },
           "409": {
-            "description": "selection_changed: with select_all, the query no longer matches expected_count photos (trashed at or before trashed_before); the entry's count and snapshot_at are the current ones"
+            "description": "selection_changed: with select_all, the query no longer matches expected_count photos or other photos than expected_digest (trashed at or before trashed_before); the entry's count, snapshot_at and snapshot_digest are the current ones"
           }
         }
       }
@@ -19516,6 +19516,10 @@
             "type": "string",
             "format": "date-time",
             "description": "With in_trashcan: the database's time just before the days were read. A select-all Delete permanently sends it as trashed_before, so a photo trashed after it is left alone."
+          },
+          "snapshot_digest": {
+            "type": "string",
+            "description": "With in_trashcan: a digest of the listed photos, read together with snapshot_at. A select-all Delete permanently sends it as expected_digest."
           }
         },
         "required": [
@@ -31905,6 +31909,11 @@
             "format": "date-time",
             "nullable": true,
             "description": "When the link expires; null or blank clears it, absent keeps it"
+          },
+          "only_if_open": {
+            "type": "boolean",
+            "default": false,
+            "description": "Change the link only while it is open: a link revoked meanwhile stays revoked and the answer is 409 link_closed"
           }
         },
         "required": [
@@ -32515,6 +32524,11 @@
               }
             ],
             "nullable": true
+          },
+          "only_if_open": {
+            "type": "boolean",
+            "default": false,
+            "description": "Change the link only while the album is public: a link revoked meanwhile stays revoked and the answer is 409 link_closed"
           }
         },
         "required": [
@@ -33312,6 +33326,14 @@
             "type": "boolean",
             "description": "The update check's site switch (GET /api/updates/ has its state). Staff only."
           },
+          "update_check_count": {
+            "type": "boolean",
+            "description": "Whether the update check counts this server at stats.librephotos.app. Staff only."
+          },
+          "update_check_count_locked": {
+            "type": "boolean",
+            "description": "UPDATE_CHECK=false or UPDATE_CHECK_COUNT=false in the environment: the server is never counted. Staff only."
+          },
           "model_download": {
             "allOf": [
               {
@@ -33510,6 +33532,10 @@
           "update_check": {
             "type": "boolean",
             "description": "Ask github.com once a day for the newest release and tell admins about a newer one; turning it on checks at once."
+          },
+          "update_check_count": {
+            "type": "boolean",
+            "description": "Let the update check ask stats.librephotos.app with a random id, this server's version and install type, so the project can count active servers; off asks github.com without them."
           },
           "whats_new_enabled": {
             "type": "boolean",

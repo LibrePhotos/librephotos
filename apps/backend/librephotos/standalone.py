@@ -33,7 +33,6 @@ import subprocess
 import sys
 import threading
 import time
-import webbrowser
 from collections import deque
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -41,6 +40,7 @@ from typing import TYPE_CHECKING, Any
 
 from librephotos import (
     app_texts,
+    app_window,
     first_start,
     home_network,
     installation,
@@ -636,14 +636,18 @@ def web_address(host: str, port: int) -> str:
     return f"http://{shown}:{port}/"
 
 
+def frontend_folders() -> tuple[str, str]:
+    return (
+        os.path.join(install_root(), "frontend_build"),
+        os.path.join(BACKEND_ROOT, os.pardir, "frontend", "public"),
+    )
+
+
 def _tray_image() -> Image.Image:
     from librephotos.tray import tray_image
 
     return tray_image(
-        (
-            os.path.join(install_root(), "frontend_build", "favicon.ico"),
-            os.path.join(BACKEND_ROOT, os.pardir, "frontend", "public", "favicon.ico"),
-        )
+        tuple(os.path.join(folder, "favicon.ico") for folder in frontend_folders())
     )
 
 
@@ -707,6 +711,7 @@ class Startup:
         self.holds_own_address = False
         self.url: str | None = None
         self.keys: open_key.OpenKeys | None = None
+        self.window = app_window.AppWindow()
         self.home_network: home_network.HomeNetwork | None = None
         self.fresh = False
         self.failed = False
@@ -752,8 +757,11 @@ class Startup:
                     startup_page.App(sys.platform).docs_page,
                     autostart(self.launch),
                     self._menu_bar(),
+                    self.open_in_browser,
                 )
             )
+            if self.tray.menu_bar is not None:
+                self.window.main_thread = self.tray.menu_bar.main_thread
             if self.cancelled:
                 self.show_closing()
         except Exception as error:
@@ -789,6 +797,7 @@ class Startup:
             ),
             on_failure_read=self._failure_read.set,
             on_page_asked=self.page_asked,
+            icons=startup_page.read_icons(frontend_folders()),
         )
         self.pages = [
             startup_page.serve_in_thread(duplicate, self.phase, options)
@@ -813,13 +822,20 @@ class Startup:
 
     def _open_browser(self, url: str) -> None:
         self.page_asked()
-        self.open_window(url)
+        self.window.show(self.keyed_url(url))
 
-    def open_window(self, url: str) -> bool:
+    def _open_tab(self, url: str) -> None:
+        self.page_asked()
+        self.window.show_tab(self.keyed_url(url))
+
+    def keyed_url(self, url: str) -> str:
         network = self.home_network
         closed = network is not None and not network.is_open
         key = self.keys.issue() if self.keys is not None and closed else None
-        return webbrowser.open(open_key.window_url(url, key))
+        return open_key.window_url(url, key)
+
+    def open_window(self, url: str) -> bool:
+        return self.window.load(self.keyed_url(url))
 
     def page_asked(self) -> None:
         self._page_asked_at = time.monotonic()
@@ -829,6 +845,12 @@ class Startup:
         return asked is not None and time.monotonic() - asked < PAGE_OPEN_SECONDS
 
     def open(self) -> None:
+        self._open_soon(self._open_browser)
+
+    def open_in_browser(self) -> None:
+        self._open_soon(self._open_tab)
+
+    def _open_soon(self, show: Callable[[str], None]) -> None:
         with self._lock:
             if self.cancelled or self.failed:
                 self.start_again = True
@@ -837,9 +859,7 @@ class Startup:
             if url is None:
                 self._open_wanted = True
                 return
-        threading.Thread(
-            target=self._open_browser, args=(url,), daemon=True, name="open"
-        ).start()
+        threading.Thread(target=show, args=(url,), daemon=True, name="open").start()
 
     @property
     def open_wanted(self) -> bool:
@@ -954,12 +974,22 @@ class Startup:
 
     def quit(self) -> None:
         with self._lock:
+            first = not self._cancelled.is_set()
             self._cancelled.set()
             if self._child is not None and self._child.poll() is None:
                 self._child.terminate()
             if self.server is not None:
                 self.server.should_exit = True
+        if first and self.owns_window:
+            threading.Thread(target=self.window.close, name="close-window").start()
         self.show_closing()
+
+    @property
+    def owns_window(self) -> bool:
+        return self.lock is not None and not self.handed_over
+
+    def stopped(self) -> None:
+        self._cancelled.set()
 
     def use_server(self, server: uvicorn.Server) -> None:
         with self._lock:
@@ -978,6 +1008,8 @@ class Startup:
     def close(self) -> None:
         self.close_page()
         self.free_port()
+        if self.cancelled and self.owns_window:
+            self.window.close()
         if self.tray is not None:
             self.tray.stop()
             self.tray = None
@@ -1275,7 +1307,7 @@ def run_server(
     if _already_running(usual_url):
         print(f"LibrePhotos is already running at {usual_url}", flush=True)
         if open_browser:
-            webbrowser.open(usual_url)
+            app_window.open_tab(usual_url)
         return
     url = _take_address(host, port, data_dir, startup)
     if tray:
@@ -1330,7 +1362,7 @@ def offer_own_computer(url: str, startup: Startup) -> None:
             keys=startup.keys,
             other_devices=startup.home_network,
             open_window=lambda: startup.open_window(url),
-            open_password_window=lambda token: webbrowser.open(
+            open_password_window=lambda token: startup.window.load(
                 f"{own_url}#{PASSWORD_FRAGMENT}={token}"
             ),
             confirm_owner=owner_check.OwnerCheck(lambda: startup.closing).confirm,
@@ -1417,7 +1449,9 @@ def _wait_for_other_instance(
         if other is not None and _already_running(other):
             if open_browser or startup.open_wanted:
                 key = open_key.key_of_running_program(data_dir)
-                webbrowser.open(open_key.window_url(other, key))
+                startup.window.show_for_other(
+                    open_key.window_url(other, key), lambda: _already_running(other)
+                )
             return None
         if not told:
             told = True
@@ -1687,6 +1721,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--no-browser", action="store_true")
     run.add_argument(
+        "--browser-tab",
+        action="store_true",
+        help="open LibrePhotos in a tab of your browser instead of a window of its own",
+    )
+    run.add_argument(
         "--no-tray", action="store_true", help="no icon in the notification area"
     )
 
@@ -1769,6 +1808,9 @@ def main(argv: list[str] | None = None) -> None:
     else:
         startup = Startup()
         startup.launch = launch
+        startup.window = app_window.AppWindow(
+            Path(data_dir), app_window.wants_browser_tab(args.browser_tab)
+        )
         if sys.platform == "darwin" and not args.no_tray:
             raise SystemExit(run_with_menu_bar(args, startup))
         try:
@@ -1780,6 +1822,7 @@ def main(argv: list[str] | None = None) -> None:
 def run_app(args: argparse.Namespace, startup: Startup) -> None:
     try:
         run_server(args.host, args.port, not args.no_browser, not args.no_tray, startup)
+        startup.stopped()
     except StartupCancelledError:
         print("LibrePhotos was quit while it was starting", flush=True)
     except StartupError as error:

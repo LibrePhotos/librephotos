@@ -3678,6 +3678,15 @@
       "mutation": "The count without the snapshot cutoff (the first version of this fix): a restore and a trash elsewhere that keep the number the same purge the newly trashed photo"
     },
     {
+      "spec": "trash/PurgeSelectAll.tla",
+      "config": "trash/PurgeSelectAllNoDigest.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PurgeOnlySeen"
+      },
+      "mutation": "The count and the snapshot cutoff without the digest (the code before #3220): a trash stamped before the listing but committed after it, plus a restore elsewhere, keeps the count and purges a photo the user never saw"
+    },
+    {
       "spec": "trash/EmptyTrashCount.tla",
       "config": "trash/EmptyTrashCount.cfg",
       "expect": "ok"
@@ -4512,6 +4521,24 @@
       "expect": "ok"
     },
     {
+      "spec": "desktop-io/SessionTransient.tla",
+      "config": "desktop-io/SessionTransientProxySignsOut.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeepsValidRefresh"
+      },
+      "mutation": "The code before #3277: a 400 or 401 page of a proxy or a captive portal to the token refresh ends the session, although the server still accepts the refresh token"
+    },
+    {
+      "spec": "desktop-io/SessionTransient.tla",
+      "config": "desktop-io/SessionTransientNeverEnds.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RefusalEnds"
+      },
+      "mutation": "no 400 or 401 to the refresh ends the session, so a revoked or expired refresh token stays"
+    },
+    {
       "spec": "mobile-device/AuthFlip.tla",
       "config": "mobile-device/AuthFlip.cfg",
       "expect": "ok"
@@ -4802,6 +4829,43 @@
         "name": "DiskWithinCap"
       },
       "mutation": "the code before this fix: Clear cache deletes the rows and leaves the files"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelection.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionReadAfterDone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SentNonEmpty"
+      },
+      "mutation": "A bulk edit reads the selection after ending selection mode, so it sends no photos"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionDoneAtPick.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLostSheet"
+      },
+      "mutation": "Add a tag ends selection mode as its sheet opens, and the sheet, drawn in the selection overlay, goes with it"
+    },
+    {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionSelectAllEmpty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ActiveIffSelected"
+      },
+      "mutation": "Select all on a grid a sync has emptied keeps selection mode with nothing selected"
     },
     {
       "spec": "mobile-device/MobileSession.tla",
@@ -5389,6 +5453,29 @@
       "mutation": "a refused edit only resets the cursor and queues nothing that reads the albums again: a deletion the server refused keeps the album off the screen until the next full sync"
     },
     {
+      "spec": "mobile-sync/BulkChunks.tla",
+      "config": "mobile-sync/BulkChunks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/BulkChunks.tla",
+      "config": "mobile-sync/BulkChunksNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRestoredPurged"
+      },
+      "mutation": "Empty trash runs while a restore waits in the outbox, so the server deletes the restored photo for good (PR #3404 before review)"
+    },
+    {
+      "spec": "mobile-sync/BulkChunks.tla",
+      "config": "mobile-sync/BulkChunksSplitTx.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnqueuedChange"
+      },
+      "mutation": "the local edit and its outbox rows are two transactions, so a crash between them leaves a restore that is never sent"
+    },
+    {
       "spec": "mobile-sync/CaptionDetail.tla",
       "config": "mobile-sync/CaptionDetail.cfg",
       "expect": "ok"
@@ -5791,6 +5878,29 @@
     },
     {
       "spec": "mobile-sync/ForeignAnswer.tla",
+      "config": "mobile-sync/ForeignAnswerPhoneBackup.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/ForeignAnswer.tla",
+      "config": "mobile-sync/ForeignAnswerPhoneBackupCounted.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OutageParksNothing"
+      },
+      "mutation": "The code before #3277: the phone's backup counts every failed upload, also when the server cannot be reached, so a photo needs Retry failed after five outages"
+    },
+    {
+      "spec": "mobile-sync/ForeignAnswer.tla",
+      "config": "mobile-sync/ForeignAnswerPhoneBackupDropOutage.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Ends"
+      },
+      "mutation": "A cut connection is always an outage, even after the server answered for the same photo: a file whose connection is always cut goes back to pending forever and never shows an error"
+    },
+    {
+      "spec": "mobile-sync/ForeignAnswer.tla",
       "config": "mobile-sync/ForeignAnswerFinal.cfg",
       "expect": {
         "status": "invariant",
@@ -6048,6 +6158,29 @@
         "name": "EditGoesFirst"
       },
       "mutation": "requests are taken only once the worker is done: an edit made during a first backup waits for the whole backup"
+    },
+    {
+      "spec": "mobile-sync/TempAlbumRemap.tla",
+      "config": "mobile-sync/TempAlbumRemap.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/TempAlbumRemap.tla",
+      "config": "mobile-sync/TempAlbumRemapSplitTx.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotSplit"
+      },
+      "mutation": "the queued rows are rewritten and the create row deleted in separate statements, so a crash between them sends the create again and splits the photos over two server albums (before #3404)"
+    },
+    {
+      "spec": "mobile-sync/TempAlbumRemap.tla",
+      "config": "mobile-sync/TempAlbumRemapKeepEdits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTempSent"
+      },
+      "mutation": "a refused create leaves the rows on its temporary id, which are then sent with that id (before #3404)"
     },
     {
       "spec": "auth/SsoLink.tla",
@@ -7642,14 +7775,16 @@
     {
       "spec": "sharing/LinkWrites.tla",
       "config": "sharing/LinkWritesRace.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWritesClientCheck.cfg",
       "expect": {
         "status": "invariant",
         "name": "RevokedIsClosed"
       },
-      "bug": {
-        "finding": null,
-        "description": "Known residual: the link is revoked in another window between the question whether it is open and the change. Only the server can refuse that change"
-      }
+      "mutation": "The code before #3296: the app asks whether the link is open and then sends the change, so a revoke in another window in between opens it again"
     },
     {
       "spec": "sharing/AlbumSave.tla",
@@ -8491,6 +8626,20 @@
       "mutation": "Every answer about a failed load counts: the late one about the photo before replaces the state of the photo on screen"
     },
     {
+      "spec": "web-ui/ZoomSteps.tla",
+      "config": "web-ui/ZoomSteps.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/ZoomSteps.tla",
+      "config": "web-ui/ZoomStepsFromCommitted.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastAskStays"
+      },
+      "mutation": "The zoom bar steps from the committed zoom, not the one shown: during a wheel zoom's 150 ms it steps from the old scale and the step is lost"
+    },
+    {
       "spec": "web-ui/SlideshowStep.tla",
       "config": "web-ui/SlideshowStep.cfg",
       "expect": "ok"
@@ -8713,6 +8862,33 @@
       "mutation": "The router reaches every address, also one a newer navigation replaced: fast stepping jumps back to a photo already left"
     },
     {
+      "spec": "web-ui/ViewerSteps.tla",
+      "config": "web-ui/ViewerStepsEveryStep.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneWritePerBurst"
+      },
+      "mutation": "Every step writes its address at once (the code before 1.8.0): a held arrow key writes history.replaceState more often than Safari allows"
+    },
+    {
+      "spec": "web-ui/ViewerSteps.tla",
+      "config": "web-ui/ViewerStepsStepOutlivesClose.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysClosed"
+      },
+      "mutation": "The waiting address write of a step survives the close: it opens the viewer again"
+    },
+    {
+      "spec": "web-ui/ViewerSteps.tla",
+      "config": "web-ui/ViewerStepsEchoJumps.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverJumpsBack"
+      },
+      "mutation": "The viewer follows every address while it waits for the one of its last step: an earlier step's write arriving late takes it back"
+    },
+    {
       "spec": "web-ui/RotationPreview.tla",
       "config": "web-ui/RotationPreview.cfg",
       "expect": "ok"
@@ -8842,6 +9018,46 @@
         "name": "BackedUpBeforeMigrate"
       },
       "mutation": "The first draft of the fix reused any copy of this release whose pending list held the pending migrations: after restoring it and running the release before, a retry migrated the changed data with only the stale copy"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoise.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoEnvironmentReport"
+      },
+      "mutation": "The code before 1.8.0: a database host that does not resolve, a model server that never answers and an unreachable sign-in provider each become an error report"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseSsoError.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SaysWhy"
+      },
+      "mutation": "The login view lets the provider's connection error through: the user gets a server error instead of the login page with a message"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseExhaustedError.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoEnvironmentReport"
+      },
+      "mutation": "A model download whose every attempt failed on the network is logged as an error, so it becomes a report"
+    },
+    {
+      "spec": "platform/ReportNoise.tla",
+      "config": "platform/ReportNoiseDropsQueries.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The filter drops every OperationalError, not only one raised while connecting: a failing query is never reported"
     },
     {
       "spec": "platform/ErrorRepeat.tla",
@@ -9003,6 +9219,20 @@
         "name": "SentIsStored"
       },
       "mutation": "The server id is written with a plain config.UPDATE_CHECK_ID = new: a second check that found no id at the same time replaces the one the first already sent, so the server is counted twice"
+    },
+    {
+      "spec": "platform/UpdateCheckOptOut.tla",
+      "config": "platform/UpdateCheckOptOut.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/UpdateCheckOptOut.tla",
+      "config": "platform/UpdateCheckOptOutBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OffSendsNoId"
+      },
+      "mutation": "Each worker keeps the Count this server switch from its start: after an admin turns it off, checks keep sending the id until the workers restart"
     },
     {
       "spec": "platform/SettingsSync.tla",
@@ -9734,6 +9964,70 @@
         "name": "NotStuck"
       },
       "mutation": "The Python signal handler quits too: it runs on the main thread while the click handler holds the lock, and the menu bar hangs for ever"
+    },
+    {
+      "spec": "platform/AppWindowMac.tla",
+      "config": "platform/AppWindowMac.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/AppWindowMac.tla",
+      "config": "platform/AppWindowMacBrokenNoReuse.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneWindow"
+      },
+      "mutation": "Open makes a new window instead of showing the one there is: a second click gives the Mac two LibrePhotos windows"
+    },
+    {
+      "spec": "platform/AppWindowMac.tla",
+      "config": "platform/AppWindowMacBrokenNoEndGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitLeavesNoWindow"
+      },
+      "mutation": "present ignores that end ran: an Open clicked just before Quit opens the window again while LibrePhotos quits"
+    },
+    {
+      "spec": "platform/AppWindowWindows.tla",
+      "config": "platform/AppWindowWindows.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/AppWindowWindows.tla",
+      "config": "platform/AppWindowWindowsBrokenRecordLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitLeavesNothing"
+      },
+      "mutation": "The browser is written down only after the handover wait: a Quit within those seconds leaves its window running"
+    },
+    {
+      "spec": "platform/AppWindowWindows.tla",
+      "config": "platform/AppWindowWindowsBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitLeavesNothing"
+      },
+      "mutation": "A second start does not ask again after it started the window: one that raced the Quit outlives the program"
+    },
+    {
+      "spec": "platform/AppWindowWindows.tla",
+      "config": "platform/AppWindowWindowsBrokenNoFinalClose.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitLeavesNothing"
+      },
+      "mutation": "Startup.close does not close again: a window a second start opened after the close thread ran, while the server still answered, stays"
+    },
+    {
+      "spec": "platform/AppWindowWindows.tla",
+      "config": "platform/AppWindowWindowsBrokenOpenerOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitLeavesNothing"
+      },
+      "mutation": "Quit closes only a window this program opened: after a start with --no-browser, the window a double-click opened stays"
     },
     {
       "spec": "web-ui/FolderPicker.tla",

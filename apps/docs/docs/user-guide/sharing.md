@@ -343,7 +343,7 @@ Because the slug is random, the link can be withdrawn:
 - **Replace link** mints a new slug. The previous URL, and the image and video URLs behind it, stop working at once.
 - **Revoke** switches the share off and burns the slug, so anyone still holding that link gets a "not found" page. Sharing the photo again creates a brand-new link rather than reviving the old one.
 
-<Since version="1.8.0" /> A revoke stays a revoke when a new expiry or another share of the same photo is saved at the same moment, also when your connection is slow and you changed the expiry just before. Changing the expiry of a link that you revoked in another tab says so, and does not open it again. The same holds for album links. Up to 1.7.0, such a save could bring the revoked link back.
+<Since version="1.8.0" /> A revoke stays a revoke when a new expiry or another share of the same photo is saved at the same moment, also when your connection is slow and you changed the expiry just before. Changing the expiry of a link that you revoked in another tab says so, and does not open it again, also when you revoke it at the same moment. **Change expiry** on your **Public links** page shows the link as it is listed and changes nothing until you pick a new expiry. The same holds for album links. Up to 1.7.0, such a save could bring the revoked link back.
 
 Your active photo links are listed under the **Photos** tab of your **Public links** page, each with its own copy, QR code, change-expiry, replace and revoke buttons (on a phone the buttons sit under the link) and, where one is set, when it expires ("Expires in 3 days") or expired ("Expired 2 days ago", in orange).
 

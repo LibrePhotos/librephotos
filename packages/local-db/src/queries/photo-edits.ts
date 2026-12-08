@@ -48,13 +48,13 @@ export function liveEditOn(imageHash: SQL, kinds: readonly PhotoEditKind[] = PHO
 
 export function photoEditKept(column: PhotoEditColumn): SQL {
   const name = sql.raw(column);
-  return sql`CASE WHEN ${liveEditOn(sql`excluded.image_hash`, writersOf(column))}
+  return sql`CASE WHEN excluded.image_hash IN (SELECT hash FROM live WHERE kind IN (${list(writersOf(column))}))
                   THEN remote_photo.${name} ELSE excluded.${name} END`;
 }
 
 const EDIT_FIELDS = ["rating", "favorite", "hidden", "archived", "deleted"] as const;
 
-function liveEditsOf(hashes: SQL): SQL {
+export function liveEditsOf(hashes: SQL): SQL {
   const fields = sql.raw(EDIT_FIELDS.join(", "));
   const extracted = sql.raw(EDIT_FIELDS.map((f) => `json_extract(o.payload, '$.${f}') AS ${f}`).join(", "));
   return sql`page(hash) AS MATERIALIZED (${hashes}),
@@ -107,7 +107,8 @@ export function reapplyPhotoEditsSql(rows: readonly RemotePhotoInput[]): SQL[] {
 
 export function capturePhotoEditBaseSql(imageHashes: readonly string[]): SQL {
   return sql`INSERT OR IGNORE INTO photo_edit_base (photo_id, image_hash, ${columns})
-             SELECT id, image_hash, ${columns} FROM remote_photo WHERE image_hash IN (${list(imageHashes)})`;
+             SELECT id, image_hash, ${columns} FROM remote_photo
+             WHERE image_hash IN (SELECT value FROM json_each(${JSON.stringify(imageHashes)}))`;
 }
 
 export function refreshPhotoEditBaseSql(rows: readonly RemotePhotoInput[]): SQL[] {

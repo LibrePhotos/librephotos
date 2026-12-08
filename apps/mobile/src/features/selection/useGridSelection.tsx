@@ -7,6 +7,8 @@ import { AlbumPickerSheet } from "@/components/AlbumPickerSheet";
 import { ShareSheet } from "@/features/sharing/ShareSheet";
 import { useToastStore } from "@/stores/toasts";
 import { useOnlineSelectionActions } from "./useOnlineSelectionActions";
+import { ownsAny, useBulkEdits } from "./useBulkEdits";
+import { useAuthStore } from "@/stores/auth";
 import {
   emptySelection,
   isSelected as isSelectedSel,
@@ -55,12 +57,15 @@ export function useGridSelection(
    */
   album?: { albumId: number; title: string },
   /** A screen's own actions for the bar's "More" sheet (a person page's "Remove from person"). */
-  extraActions?: GridExtraAction[]
+  extraActions?: GridExtraAction[],
+  viewItems?: readonly SelectableItem[]
 ) {
   const { t } = useTranslation();
   const mutations = useMutations();
   const pushToast = useToastStore((s) => s.push);
   const online = useOnlineSelectionActions();
+  const userId = useAuthStore((s) => s.userId);
+  const bulk = useBulkEdits();
   const isOnline = useOnlineStatus();
   const [state, dispatch] = useReducer(selectionReducer, emptySelection);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -78,30 +83,40 @@ export function useGridSelection(
   const toggle = useCallback((item: SelectableItem) => dispatch({ type: "toggle", item }), []);
   const toggleGroup = useCallback((items: SelectableItem[]) => dispatch({ type: "toggleGroup", items }), []);
   const clear = useCallback(() => dispatch({ type: "clear" }), []);
+  const selectAll = useCallback(() => {
+    if (viewItems) dispatch({ type: "selectAll", items: viewItems });
+  }, [viewItems]);
+
+  const queued = useCallback(
+    (write: Promise<unknown>) => {
+      write.catch(() => pushToast({ level: "error", message: t("selection.changeFailed") }));
+    },
+    [pushToast, t]
+  );
 
   const runFavorite = useCallback(() => {
     const hashes = selectedImageHashes(state);
-    if (hashes.length) void mutations.favorite(hashes, dir.favorite);
+    if (hashes.length) queued(mutations.favorite(hashes, dir.favorite));
     clear();
-  }, [state, mutations, dir.favorite, clear]);
+  }, [state, mutations, dir.favorite, clear, queued]);
 
   const runHide = useCallback(() => {
     const hashes = selectedImageHashes(state);
-    if (hashes.length) void mutations.hide(hashes, dir.hidden);
+    if (hashes.length) queued(mutations.hide(hashes, dir.hidden));
     clear();
-  }, [state, mutations, dir.hidden, clear]);
+  }, [state, mutations, dir.hidden, clear, queued]);
 
   const runTrash = useCallback(() => {
     const hashes = selectedImageHashes(state);
-    if (hashes.length) void mutations.trash(hashes, dir.deleted);
+    if (hashes.length) queued(mutations.trash(hashes, dir.deleted));
     clear();
-  }, [state, mutations, dir.deleted, clear]);
+  }, [state, mutations, dir.deleted, clear, queued]);
 
   const runArchive = useCallback(() => {
     const hashes = selectedImageHashes(state);
-    if (hashes.length) void mutations.archive(hashes, dir.archived);
+    if (hashes.length) queued(mutations.archive(hashes, dir.archived));
     clear();
-  }, [state, mutations, dir.archived, clear]);
+  }, [state, mutations, dir.archived, clear, queued]);
 
   /** One `rating` outbox row per photo: the endpoint rates a single photo. */
   const runRate = useCallback(
@@ -177,16 +192,18 @@ export function useGridSelection(
     online.confirmDeletePermanently(selectedImageHashes(state), clear);
   }, [online, state, clear]);
 
-  const extras = useMemo<SelectionExtraAction[] | undefined>(
+  const offerBulk = !inTrash && ownsAny(selectedItems(state), userId);
+  const extras = useMemo<SelectionExtraAction[]>(
     () =>
-      extraActions?.map(({ run, ...action }) => ({
+      [...(offerBulk ? bulk.actions : []), ...(extraActions ?? [])].map(({ run, ...action }) => ({
         ...action,
         onPress: () => run({ photoIds: selectedPhotoIds(state), imageHashes: selectedImageHashes(state) }, clear),
       })),
-    [extraActions, state, clear]
+    [offerBulk, bulk.actions, extraActions, state, clear]
   );
 
   const count = selectionCount(state);
+  const canSelectAll = viewItems !== undefined && viewItems.length > count;
 
   const overlay: ReactElement | null = state.active ? (
     <>
@@ -206,6 +223,7 @@ export function useGridSelection(
         onSetCover={coverPick ? runSetCover : undefined}
         extraActions={extras}
         onCancel={clear}
+        onSelectAll={canSelectAll ? selectAll : undefined}
         directions={dir}
       />
       <AlbumPickerSheet
@@ -214,6 +232,7 @@ export function useGridSelection(
         onCreate={onCreateAlbum}
         onCancel={() => setPickerOpen(false)}
       />
+      {bulk.sheet}
       <ShareSheet
         visible={shareOpen}
         imageHashes={shareHashes}
@@ -233,6 +252,7 @@ export function useGridSelection(
     toggle,
     toggleGroup,
     clear,
+    selectAll,
     overlay,
   };
 }

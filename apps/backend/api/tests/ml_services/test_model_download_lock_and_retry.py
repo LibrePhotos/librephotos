@@ -6,7 +6,9 @@ Windows), and the Hugging Face CDN timing out mid-file failed the whole
 model, hundreds of megabytes in, with nothing kept for the next try.
 """
 
+import errno
 import hashlib
+import logging
 import tempfile
 import threading
 from pathlib import Path
@@ -207,3 +209,69 @@ class TransientDownloadErrorTest(SimpleTestCase):
 
         self.assertEqual(get.call_count, 1)
         sleep.assert_not_called()
+
+
+@patch("api.runtime.ml_models.time.sleep")
+class ExhaustedDownloadReportTest(SimpleTestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        models = Path(temp.name) / "protected_media" / "data_models"
+        self.enterContext(override_settings(MEDIA_ROOT=str(models.parent)))
+        self.enterContext(
+            patch("api.runtime.ml_models._is_model_selected", return_value=True)
+        )
+
+    def _try(self, **get):
+        failures: list[str] = []
+        with (
+            patch("api.runtime.ml_models.requests.get", **get),
+            self.assertLogs("api.runtime.ml_models", "WARNING") as logs,
+        ):
+            ml_models._try_download(PLAIN_MODEL, failures)
+        return failures, logs.records
+
+    def test_a_server_that_never_answers_fails_the_model_with_a_warning(self, sleep):
+        failures, records = self._try(
+            side_effect=requests.ConnectionError("Network is unreachable")
+        )
+
+        self.assertEqual(len(failures), 1)
+        self.assertIn("plain_model", failures[0])
+        self.assertEqual(
+            [record.levelno for record in records if record.levelno >= logging.ERROR],
+            [],
+        )
+        self.assertIn(
+            f"after {ml_models.DOWNLOAD_ATTEMPTS} attempts", records[-1].getMessage()
+        )
+
+    def test_an_http_error_is_still_reported(self, sleep):
+        failures, records = self._try(
+            return_value=_Response([b"Entry not found"], status_code=404)
+        )
+
+        self.assertEqual(len(failures), 1)
+        self.assertEqual(records[-1].levelno, logging.ERROR)
+        self.assertIsNotNone(records[-1].exc_info)
+
+    def test_a_full_disk_fails_the_model_with_a_warning(self, sleep):
+        full = OSError(errno.ENOSPC, "No space left on device")
+        with patch("api.runtime.ml_models._stream_to_partial", side_effect=full):
+            failures, records = self._try(return_value=_Response([b"model"]))
+
+        self.assertEqual(len(failures), 1)
+        self.assertIn("No space left on device", failures[0])
+        self.assertEqual(
+            [record.levelno for record in records if record.levelno >= logging.ERROR],
+            [],
+        )
+        self.assertIn("the disk is full", records[-1].getMessage())
+
+    def test_another_os_error_is_still_reported(self, sleep):
+        denied = PermissionError(errno.EACCES, "Permission denied")
+        with patch("api.runtime.ml_models._stream_to_partial", side_effect=denied):
+            failures, records = self._try(return_value=_Response([b"model"]))
+
+        self.assertEqual(len(failures), 1)
+        self.assertEqual(records[-1].levelno, logging.ERROR)

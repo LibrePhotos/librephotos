@@ -13,6 +13,7 @@ export type {
   SelectAllPhotos,
   SharedGroupKind,
   SyncPullParams,
+  TrashSnapshot,
   UserAlbumOptions,
   UserPlaceCircle,
   UserPlaceFields,

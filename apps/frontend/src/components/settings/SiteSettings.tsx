@@ -20,6 +20,7 @@ import { SsoSettingsGroup } from "./SsoSettings";
 import { StartWithComputerSetting } from "./StartWithComputerSetting";
 import { TrashRetentionSetting } from "./TrashRetentionSetting";
 import { UpdateCheckSetting } from "./UpdateCheckSetting";
+import { UpdateCountSetting } from "./UpdateCountSetting";
 import { useSiteSettingDraft } from "./useSiteSettingDraft";
 
 /** What an option's label says about it, after the product name; translated at render time. */
@@ -229,6 +230,7 @@ function SiteSettingsForm({ settings }: Readonly<{ settings: SiteSettingsValues 
           <LibraryWatchSetting />
           <StartWithComputerSetting />
           <UpdateCheckSetting />
+          <UpdateCountSetting />
           <ParallelWorkersSetting />
           <NoticeSiteSettings />
           <SsoSettingsGroup />

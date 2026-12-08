@@ -157,22 +157,24 @@ Promise: **Delete permanently** on a select-all in the trash deletes as many pho
 
 | Action | Code |
 |---|---|
-| `Select` | the trash listing (`DayViewSet.list` with `in_trashcan`) answers `snapshot_at`, `database_now()` just before it reads the days; **Select all** shows **Delete n photos permanently?** |
-| `Trash(p)`, `Restore(p)` | another tab or device: `trash_photos` stamps `trashed_at` with the database's `Now()`, `restore_photos` clears it |
-| `Confirm` | `TrashcanActions.tsx`: the purge with the query, `expected_count = n` (`CountCheck`) and `trashed_before = snapshot_at` (`Cutoff`) |
-| `Server` | `DeletePhotos.delete` (`api/views/photos.py`): the query's pks with `trashed_at <= trashed_before`, read once; another number than `expected_count` is a 409 `selection_changed` with the current `count` and `snapshot_at`, which the dialog shows; else `remove_photos(..., trashed_before)`, each photo still in the trash and still trashed by then (`_mark_removed`) |
+| `Select` | the trash listing (`DayViewSet.list` with `in_trashcan`) answers `snapshot_at`, `database_now()` just before it reads the days, and `snapshot_digest`, a hash of the ids of the photos it read (`api/photos/trash_snapshot.py`, one read); **Select all** shows **Delete n photos permanently?** |
+| `Stamp(p)`, `Commit(p)`, `Restore(p)` | another tab or device: `trash_photos` stamps `trashed_at` with the database's `Now()` when its statement starts, and other connections see it when it commits; `restore_photos` clears it |
+| `Confirm` | `TrashcanActions.tsx`: the purge with the query, `expected_count = n` (`CountCheck`), `trashed_before = snapshot_at` (`Cutoff`) and `expected_digest = snapshot_digest` (`DigestCheck`) |
+| `Server` | `DeletePhotos.delete` (`api/views/photos.py`): the query's pks with `trashed_at <= trashed_before`, under the listing's own `listed_q()` (a main file and a thumbnail), read once; another number than `expected_count`, or other photos than `expected_digest` names, is a 409 `selection_changed` with the current `count`, `snapshot_at` and `snapshot_digest`, which the dialog shows; else `remove_photos(..., trashed_before)`, each photo still in the trash and still trashed by then (`_mark_removed`) |
 | `Reconfirm` | the dialog's red button for what the 409 named |
 
 `stamp[p]` is `trashed_at` on the database clock. Constants: `Photos = {p1, p2, p3}`, `MaxClock = 4`.
 
-| Config | CountCheck | Cutoff | Property | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|
-| PurgeSelectAll | TRUE | TRUE | PurgeCountConfirmed | code | ok | |
-| PurgeSelectAllSwap | TRUE | TRUE | PurgeOnlySeen | code | ok | 7 fixed |
-| PurgeSelectAllNoCount | FALSE | FALSE | PurgeCountConfirmed | mutation: the code before 1.8.0 | PurgeCountConfirmed | 7 |
-| PurgeSelectAllNoCutoff | TRUE | FALSE | PurgeOnlySeen | mutation: the count alone | PurgeOnlySeen | |
+| Config | CountCheck | Cutoff | DigestCheck | Property | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|
+| PurgeSelectAll | TRUE | TRUE | TRUE | PurgeCountConfirmed | code | ok | |
+| PurgeSelectAllSwap | TRUE | TRUE | TRUE | PurgeOnlySeen | code | ok | 7 fixed, 8 fixed |
+| PurgeSelectAllNoCount | FALSE | FALSE | FALSE | PurgeCountConfirmed | mutation: the code before 1.8.0 | PurgeCountConfirmed | 7 |
+| PurgeSelectAllNoCutoff | TRUE | FALSE | FALSE | PurgeOnlySeen | mutation: the count alone | PurgeOnlySeen | |
+| PurgeSelectAllNoDigest | TRUE | TRUE | FALSE | PurgeOnlySeen | mutation: the count and the cutoff (before #3220) | PurgeOnlySeen | 8 |
 
 - 7 (fixed): up to 1.7.0 a photo moved to the trash while the dialog was open was purged with the others. The count alone missed a restore and a trash elsewhere that keep the number the same; the snapshot cutoff spares a photo trashed (or restored and trashed again) after the listing.
+- 8 (fixed, #3220): a trash is stamped when its statement starts but seen when it commits. A trash stamped before the listing and committed after it, plus a restore elsewhere, kept the count and fell inside the cutoff, so a photo the user never saw was purged. The listing now answers a digest of the photos it read and the purge refuses another set.
 - The model takes the server's read and the purge as one step; in the code each removal re-checks `trashed_at <= trashed_before` in its conditional update, so a photo trashed again between the two is spared too.
 
 ## EmptyTrashCount

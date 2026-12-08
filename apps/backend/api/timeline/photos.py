@@ -50,14 +50,14 @@ def shown_in_stack_q() -> Q:
     return in_no_stack | is_primary
 
 
+def listed_q() -> Q:
+    return Q(main_file__isnull=False, thumbnail__aspect_ratio__isnull=False)
+
+
 def _view_filters(user: User | AnonymousUser, params: Mapping[str, Any]) -> Q:
     """The conditions of ``params`` on the requester's own (or the public
     view's) photos."""
-    q = Q(
-        main_file__isnull=False,
-        thumbnail__aspect_ratio__isnull=False,
-        hidden=params["hidden"],
-    )
+    q = listed_q() & Q(hidden=params["hidden"])
     for condition in timeline_filter_q(user, params):
         q &= condition
     if params["in_trashcan"]:

@@ -149,6 +149,118 @@ a thumbnail that is being saved at that moment. A thumbnail the app was killed
 in the middle of saving or removing is cleaned up the next time it syncs, so no
 grid tile stays blank, and an app update keeps the cache.
 
+## In the photo viewer {#viewer-extras}
+
+<Since version="1.8.0" /> While you edit a caption, **Suggest a caption** asks
+the server to describe the photo; the suggestion then shows under the text field
+and a tap puts it in. The button is there only on your own photos and when image
+captioning is on for your server, and it needs a connection. Captions of photos
+other people share with you can't be edited.
+
+<Since version="1.8.0" /> A photo of yours with text in it gets a text button in
+the top bar. It marks each piece of text on the photo, also while you zoom in; tapping
+one copies it. **Show all** lists all the text of the photo, to select a part of
+it or copy all of it.
+
+<Since version="1.8.0" /> A motion photo gets a **Play motion photo** button in
+the top bar that plays its video once. Holding a finger on the photo plays it for as long as
+you hold. The video comes from the server, so it needs a connection.
+
+<Since version="1.8.0" /> For a photo you edited on the web, **More** offers
+**Save edited to device** and **Save original to device** instead of one
+**Save to device**. While the edited picture is still being made, its row says
+so.
+
+## Search {#search}
+
+<Since version="1.8.0" /> **Filters** under the search field opens a sheet
+with the same filters as the web's search: the type (photos, videos or RAW),
+the date taken (this year, last year, the last 12 months, or a day to start
+and end on), people, a minimum star rating, the camera maker, model and lens
+your server suggests, and whether the photo has a location. Filters apply at
+once and show as chips under the search field; tap the cross on a chip to
+remove it. With filters set, the search field can stay empty.
+
+Next to **Filters**, a button shows the current order, such as **Newest
+first**. Tapping it opens **Sort by**: newest or oldest first, or largest or
+smallest first. A search by meaning and a search for similar photos also offer
+**Best match**, their default. Offline, only newest and oldest first apply, and
+the button shows the order the offline results are in.
+
+**Find similar photos** in the viewer's **More** sheet opens search with the
+photos that look most like the one you are viewing. It needs a connection, and
+a photo that is only on your phone does not offer it.
+
+While the server is still reading or recognizing your photos, search says so
+above the results and searches again once it is done. When the server first has
+to download what it needs to recognize photos, the notice offers to start that
+download.
+
+Online, press and hold a result to select it, then tap more results to act on
+them together, as in the timeline.
+
+Offline, the app searches its local copy by place and date. Of the filters,
+only the type (photos or videos) and the date taken apply there; the others
+are greyed out with "Needs a connection", and searching by filters alone waits
+for a connection.
+
+## Selecting photos and library views {#selecting-and-views}
+
+<Since version="1.8.0" /> **Collections** → **More** has two more views:
+**Without location** lists your photos with no GPS position, and **Not in an
+album** lists your photos that are in none of your own albums. An album
+someone shared with you does not count, and photos other users share with you
+are not listed. Both views are read from the copy on the phone, so they work
+offline. Grid tiles show a small star on your favorites.
+
+<Since version="1.8.0" /> Long-press a photo to start selecting. In a view
+from **Collections** (favorites, trash, without location and the others),
+**Select all** next to **Cancel** selects every photo of the view. **More**
+in the selection bar now also has:
+
+- **Add a tag**: type a tag or pick one of yours; a new name creates the tag.
+- **Mark as photo**, **Mark as screenshot**, **Mark as document**: fixes a
+  wrong automatic category, as on the web. Rescans keep your choice.
+- **Make public** and **Make private**: the photos show in, or leave, your
+  public gallery.
+
+These talk to the server directly, so they need a connection and are greyed
+out offline. They are not offered in the **Trash** or when none of the
+selected photos is yours, and only your own photos change. A large selection is
+sent 5,000 photos at a time; if a part fails, a message says how many photos
+were not changed. The phone shows the result after the sync that follows. In the photo info, the line under the date shows whether a
+photo of yours is a photo, a screenshot or a document; tap it to change it.
+
+<Since version="1.8.0" /> **More** in the selection bar also changes the date
+and place of the selected photos, as on the web:
+
+- **Set date and time** gives them all the date and time you pick.
+- **Shift date and time** moves them **Earlier** or **Later** by the days,
+  hours and minutes you enter, for a camera whose clock was wrong. Photos
+  without a date are left as they are, and a message says how many.
+- **Set location** searches for a place by name and gives it to all of them,
+  also to photos that had a location.
+
+Like the actions above, these need a connection and change only your own
+photos.
+
+<Since version="1.8.0" /> The **Trash** view has two buttons at the top:
+**Restore all**, which also works offline (the change is queued like any
+restore), and **Empty trash**, which needs a connection. Both ask first.
+**Empty trash** asks with the number of photos in your trash on the server,
+which can differ from the phone when photos were moved to the trash on the web
+since the last sync. Emptying the trash deletes every photo in your trash on
+the server, files included, and can't be undone. While photos you moved to or
+from the trash on the phone still wait to be sent, **Empty trash** says so and
+does nothing, so a photo you restored is never deleted. If such a change
+could not be sent at all, it offers **Open Sync status**, where you can retry
+or discard it. While the **Trash**
+view stays open, the app follows the job and says how it went: how many photos
+were deleted, and which stay in the trash because their drive is not connected
+or their files are not recognised. If it loses track of the job, it says so.
+Then it syncs, and the deleted photos leave
+the phone. If you leave the view first, they leave with the next sync.
+
 ## Backup setup {#backup-setup}
 
 The app can back up new photos and videos from your phone's camera roll to your
@@ -280,6 +392,16 @@ app runs again.
 because your account has no Scan Directory) is no longer sent again on every
 sync. It stays in the queue as failed until you tap **Retry failed** on the Backup tab.
 
+<Since version="1.8.0" /> Only answers of your server count as a failed attempt.
+When the server cannot be reached, or the sign-in page of a hotel or train
+Wi-Fi answers instead of it, the photo waits and is sent when the server is back.
+If the connection drops again and again for the same photo while the server
+answers, each try counts, so the photo ends up in the failed list instead of
+waiting forever. Such a page does not sign you out either: only your server's own
+refusal does, or your sign-in running out while the server stays out of reach.
+**Share** in the viewer says *Could not share this item* instead of handing the
+page to another app.
+
 <Since version="1.8.0" /> The app sends each photo and video in parts of at most
 1 MB, so uploads get through a reverse proxy with the default limit of nginx
 (`client_max_body_size 1m`), which the proxy of the LibrePhotos Docker setup
@@ -319,6 +441,61 @@ server holds.
 favorite, hidden, archived, trash or rating changes still waiting to be sent.
 If the server rejects a change, the app restores the server's value once no
 other queued edit affects that value.
+
+## Albums, events and tags {#albums-events-and-tags}
+
+<Since version="1.8.0" /> The lists of **My Albums**, **Events**, **Things**,
+**Places** and **Tags** each have a sort button in the header. My Albums
+remembers its order; the other lists start from their usual order each time.
+In My Albums a lock marks a locked album, a globe one with a public link, two
+people one you shared, and one person an album someone else shared with you. The lock and the globe come from the server and show
+while the app is online; the two sharing marks come from the phone's copy and
+show offline too.
+
+An album's **⋯** menu also offers **Lock album** and **Unlock album** for your
+own albums: a locked album keeps its photos as they are. While the app is
+online, a locked album offers no **Remove** and cannot be picked in **Add to
+album**. On an album someone
+shared with you, the menu offers only **Leave album**, which takes the album off
+your albums after you confirm; the owner can share it with you
+again. **Remove** and **Set as cover**, in the selection bar and in a photo's
+info, are only there in your own albums.
+
+An event's **⋯** sets its cover from its photos (or back to the automatic cover)
+and deletes the event, after asking; its photos stay. The **⋯** on the Events
+list starts **Regenerate events** on the server; new events show up after the
+next sync. A tag's **⋯** renames it, merges another tag into it, or deletes it
+(its photos stay); long-press a tag in the Tags list for the same menu. In
+Things, Places and Tags, long-press a photo to select photos, as in the
+timeline. All of these need a connection.
+
+## Memories and Rewind {#memories-and-rewind}
+
+<Since version="1.8.0" /> Above the **Photos** timeline, **Memories** shows the
+same memories as the web app: one story card per earlier year with photos from
+around today ("2 years ago"), or, on a day without any, the month in earlier
+years ("August 2019"). **See all** lists them, with **Play all** to play every
+year in a row. Without a connection, or with a server too old to send
+memories, the app shows the photos it has synced from this day in earlier
+years instead, and a tap opens them in the viewer.
+
+A tap on a card plays the memory full screen, like a story. Each photo stays for
+the slideshow interval of your account (5 seconds unless you changed it on the
+web), and the bar on top shows how far along it is. Videos play muted until they
+end; one that cannot play shows as a still. Tap the right side to go on, the
+left side to go back, hold anywhere to pause, and swipe down or tap ✕ to close.
+The memory also pauses while the app is in the background.
+
+<Since version="1.8.0" /> From 20 December to 6 January, when the year has at
+least 10 photos, the account screen has **Your Rewind**: your year in photos as a few slides (how many photos you took,
+the people and places you photographed most, your busiest month). Tap the right
+side to go on and the left side to go back. The last slide shows what the
+cheapest cloud plan for your library would have cost this year and a button
+that opens LibrePhotos on GitHub to give it a star. While the server allows it (the
+**Show Rewind around Christmas** site setting), the app opens a year with at
+least 10 photos by itself once, when you are on the Photos tab with nothing
+open on top of it. Opening it from the app or the web during the season counts
+as seen on both. Rewind needs a connection.
 
 ## Memories reminder {#memories-reminder}
 

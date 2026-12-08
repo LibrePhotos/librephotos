@@ -1,6 +1,6 @@
 # platform
 
-TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, the face service's replicas, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, the format of the stored passwords across releases, what follows from the site settings, and the update check's server id.
+TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, which failures of the environment become error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, the face service's replicas, quitting the standalone app, its port, what a failed start leaves behind, its own window on Windows and the Mac, two releases on one queue, the format of the stored passwords across releases, what follows from the site settings, and the update check's server id.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them.
 
 ## BackupPrune
 
@@ -50,6 +50,32 @@ Promise (`apps/backend/api/error_reports/store.py` `save_event`, `background.py`
 | ErrorRepeatBroken | the code before 1.8.0 | OneReport | 2 |
 | ErrorRepeatBrokenUnlocked | mutation: no lock, fork reset kept | OneReport | 2 |
 | ErrorRepeatBrokenForkKeepsQueue | mutation: no fork reset | CountedOnce | |
+
+## ReportNoise
+
+Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtime/ml_models.py` `_try_download`, `api/views/sso.py` `_oidc_view`; docs `user-guide/error-reporting.md`, `user-guide/settings/single-sign-on.md`): a failure of the environment (the database host gone while Django connects, a model server that never answers, a sign-in provider that cannot be reached) never becomes an error report (`NoEnvironmentReport`); the user still learns why: the job fails with its message, the login page says the provider cannot be reached (`SaysWhy`); a failed query and an error page from the model server are still reported (`CodeErrorsReported`).
+
+| Action | Code |
+|---|---|
+| `DbDown` | a request or a worker's lease renewal fails in `get_new_connection` and logs the `OperationalError` |
+| `QueryFails` | a query on an open connection raises `OperationalError` |
+| `Attempt` | one try of `_fetch`, resumed with a `Range` header after a cut |
+| `Exhausted` | the last try failed: `_try_download` records the failure for the job's message; with `ExhaustedAsWarning` it logs a warning |
+| `HttpError` | the model server answers with an error status: logged with `logger.exception` |
+| `SsoLogin` | `openid_config` raises `requests.ConnectionError` or `requests.Timeout`; with `SsoRedirect` the view answers a redirect to `/login?sso_error=provider_unreachable` (any other `requests.RequestException`, an error answer of the provider, goes to `provider_error`, also with a warning) |
+| `Report` | the Sentry SDK hands an ERROR record to `_drop_noise` |
+
+Left out: a model download that stops because the disk is full (`ENOSPC`). It is not retried, and since 1.8.0 `_try_download` logs it as a warning too.
+
+Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `get_new_connection`, anywhere in the exception chain), `FilterAllOperational` (drop every `OperationalError`), `ExhaustedAsWarning`, `SsoRedirect`.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| ReportNoise | code | ok | |
+| ReportNoiseBefore | the code before 1.8.0 | NoEnvironmentReport | |
+| ReportNoiseSsoError | mutation: no redirect, a server error | SaysWhy | |
+| ReportNoiseExhaustedError | mutation: an exhausted download logged as an error | NoEnvironmentReport | |
+| ReportNoiseDropsQueries | mutation: every `OperationalError` dropped | liveness | |
 
 ## InstanceLock
 
@@ -162,6 +188,23 @@ The row starts missing, empty or holding something that is not an id. `Checkers`
 |---|---|---|---|
 | UpdateCheckId | code | ok | |
 | UpdateCheckIdBroken | the obvious plain write | SentIsStored | |
+
+## UpdateCheckOptOut
+
+Promise (`apps/backend/api/updates/check.py` `update_check_counts`, `fetch_counted`; docs `installation/environment-variables.md`): a check that starts while **Count this server** is off sends no id to stats.librephotos.app (`OffSendsNoId`), and one that starts while it is on counts the server (`OnCounts`).
+
+| Action | Code |
+|---|---|
+| `Flip` | the **Count this server** switch posts `update_check_count`; the site settings view writes `UPDATE_CHECK_COUNT` |
+| `Read` | `update_check_counts()` reads `config.UPDATE_CHECK_COUNT`, constance's database row, on every check |
+| `Send` | stats.librephotos.app with the id, or github.com without it |
+
+The switch starts on (the constance default). `Cached` is the mutation: a copy of the switch each worker keeps from its start.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| UpdateCheckOptOut | code | ok | |
+| UpdateCheckOptOutBroken | a per-worker copy of the switch | OffSendsNoId | |
 
 ## SwitchCache
 
@@ -555,6 +598,52 @@ Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.
 |---|---|---|
 | QuitSignal | code | ok |
 | QuitSignalBrokenHandlerQuits | mutation: the Python handler quits too; CI's Mac hung on it | NotStuck |
+
+## AppWindowMac
+
+Promises (`apps/backend/librephotos/macos_window.py` `MacWindow`, `standalone.py` `Startup.open`, `Startup.quit`, `Startup.close`): an Open from the menu bar, a Dock click or a double-click in Finder never makes a second LibrePhotos window (`OneWindow`); the Dock icon is there exactly while the window is (`DockFollowsWindow`); once Quit closed the window nothing opens it again (`QuitLeavesNoWindow`), and Quit ends the program with no window (`QuitEnds`); an Open before Quit shows the window (`OpenShows`).
+
+| Action | Code |
+|---|---|
+| `TrayOpen`, `DockReopen` | `Startup.open` from the menu bar's Open, the start's `arrive` or `applicationShouldHandleReopen`: the check of `cancelled`, then a thread |
+| `SecondStart` | a start from the Terminal while one runs: `_wait_for_other_instance` opens a browser tab (`AppWindow.show_for_other`) |
+| `Submit` | that thread: `MacWindow.show` submits `present` to the main thread |
+| `Present` | `MacWindow.present`: makes the window and sets the Regular policy, or shows the window it has |
+| `CloseWindow` | Cmd+W or the red button: `windowWillClose_`, `MacWindow.closed` sets the Accessory policy |
+| `Quit`, `End` | `Startup.quit` (menu bar, Cmd+Q through `applicationShouldTerminate`, the web app, a signal) submits `MacWindow.end` |
+| `Exit` | `Startup.close`, then `end_process` |
+
+Constants: `MaxOpens` clicks; `Reuse` (`present` shows the window it has), `EndGuard` (`present` does nothing after `end`).
+
+| Config | Kind | Expected |
+|---|---|---|
+| AppWindowMac | code | ok |
+| AppWindowMacBrokenNoReuse | mutation `Reuse = FALSE`: each Open makes a window | OneWindow |
+| AppWindowMacBrokenNoEndGuard | mutation `EndGuard = FALSE`: an Open clicked just before Quit opens the window again | QuitLeavesNoWindow |
+
+## AppWindowWindows
+
+Promises (`apps/backend/librephotos/app_window.py` `ChromiumWindow`, `AppWindow.show_for_other`, `standalone.py` `Startup.quit`, `Startup.close`, `_wait_for_other_instance`): a click adds at most one window (`OnePerClick`); after Quit no browser process of the profile `<data folder>/app-window` runs, also when a second start raced the Quit (`QuitLeavesNothing`); Quit ends the program (`QuitEnds`). Chromium keeps one browser process per profile, so a start while one runs hands its window to it and exits.
+
+| Action | Code |
+|---|---|
+| `TrayOpen`, `OpenRuns` | `Startup.open`, then on its thread `ChromiumWindow.show`: `bring_to_front` of a noted browser with a window, else `load` under the lock: nothing once `closed`, else `start_detached` and `remember` (writes `app-window.json` at once) |
+| `Settle` | `ChromiumWindow.settle` after `HANDOVER_SECONDS`: drops a browser that handed its window over or failed |
+| `SecondCheck`, `SecondLaunch`, `SecondRecheck` | a double-click while it runs: `_wait_for_other_instance` finds it answering, `show_for_other` shows or starts the window and notes it, then asks `_already_running` again and calls `end_launched` when the server stopped meanwhile |
+| `CloseWindow`, `BrowserEnds` | the person closes a window; the browser ends with its last one or stays in the background |
+| `Quit`, `QuitClose` | `Startup.quit` starts the thread of `AppWindow.close` in the program that holds the data folder's lock (`Startup.owns_window`): its `ChromiumWindow`, or one read from `app-window.json` when no Open ran (a start with `--no-browser`), sets `closed`, then `end_process` of every noted browser that is still the app window |
+| `ServerStops` | uvicorn stops answering |
+| `Exit` | `Startup.close` in `run_app`'s `finally` closes again, then the process ends; a server that stopped by itself (Ctrl-C) counts as a Quit there (`Startup.stopped`) |
+
+Constants: `MaxOpens` clicks, `MaxLaunch` browser starts; `RecordAtLaunch`, `Recheck`, `FinalClose`, `NotedClose` as above. `opened`: an Open of this program ran; the model starts without one, as a start with `--no-browser` does. Left out: a crash of LibrePhotos (the window stays and says LibrePhotos is not open, as a tab does), and a restart to update, which keeps the window on purpose (`handed_over`).
+
+| Config | Kind | Expected |
+|---|---|---|
+| AppWindowWindows | code | ok |
+| AppWindowWindowsBrokenRecordLate | mutation: noted only after the handover wait | QuitLeavesNothing |
+| AppWindowWindowsBrokenNoRecheck | mutation: a second start does not ask again | QuitLeavesNothing |
+| AppWindowWindowsBrokenNoFinalClose | mutation: `Startup.close` does not close again | QuitLeavesNothing |
+| AppWindowWindowsBrokenOpenerOnly | mutation `NotedClose = FALSE`: Quit closes only a window this program opened | QuitLeavesNothing |
 
 - 1: retrying a failed `migrate` backed up the half-migrated database each time and pruned, so the copy the docs say to restore was the half-migrated one, and after three retries none from before the update was left.
 - 2: one error raised in two processes made two new reports, and both were shared.

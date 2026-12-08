@@ -1,6 +1,7 @@
-import { useMemo } from "react";
-import { Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import { sql } from "drizzle-orm";
 import { useTranslation } from "react-i18next";
 import {
@@ -9,10 +10,14 @@ import {
   useTagAlbumQuery,
 } from "@librephotos/api-client";
 import { OnlinePhotoGrid } from "@/components/OnlinePhotoGrid";
+import { Icon } from "@/components/Icon";
+import { useGridSelection } from "@/features/selection/useGridSelection";
+import { goBackOr } from "@/lib/navigation";
 import { useReactiveQuery } from "@/db/provider";
 import { flattenGroupedPhotos } from "@/lib/pigPhoto";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
+import { TagMenu } from "./TagMenu";
 
 export type AlbumKind = "thing" | "place" | "tag";
 
@@ -31,6 +36,9 @@ const MIRROR_TABLE: Record<AlbumKind, string> = {
 export function OnlineAlbumDetailScreen({ kind, id }: { kind: AlbumKind; id: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const router = useRouter();
+  const selection = useGridSelection();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const thing = useThingAlbumQuery(kind === "thing" ? id : undefined);
   const place = usePlaceAlbumQuery(kind === "place" ? id : undefined);
@@ -58,7 +66,25 @@ export function OnlineAlbumDetailScreen({ kind, id }: { kind: AlbumKind; id: str
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
-      <ScreenHeader title={title} fallback="/albums" testID="album-detail-title" />
+      <ScreenHeader
+        title={title}
+        fallback="/albums"
+        testID="album-detail-title"
+        right={
+          kind === "tag" ? (
+            <Pressable
+              testID="tag-menu-button"
+              accessibilityRole="button"
+              accessibilityLabel={t("tag.menu")}
+              onPress={() => setMenuOpen(true)}
+              hitSlop={8}
+              style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+            >
+              <Icon name="more" size={22} color={theme.text} />
+            </Pressable>
+          ) : null
+        }
+      />
       <View style={{ flex: 1 }}>
         <OnlinePhotoGrid
           testID="album-detail-grid"
@@ -67,8 +93,17 @@ export function OnlineAlbumDetailScreen({ kind, id }: { kind: AlbumKind; id: str
           isError={query.isError}
           offlineMessage={t("albumDetail.offline")}
           emptyMessage={t("albumDetail.empty")}
+          selection={selection}
         />
       </View>
+      {selection.overlay}
+      {menuOpen ? (
+        <TagMenu
+          tag={{ id: Number(id), name: title }}
+          onClose={() => setMenuOpen(false)}
+          onDeleted={() => goBackOr(router, "/albums/tags/all")}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

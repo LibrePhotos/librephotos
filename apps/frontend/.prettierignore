@@ -1,5 +1,6 @@
 # Generated artifacts and caches
 .tanstack/
+src/routeTree.gen.ts
 node_modules/
 dist/
 coverage/

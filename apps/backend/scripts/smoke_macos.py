@@ -88,11 +88,14 @@ FINISH_TIMEOUT_SECONDS = 600.0
 UPDATE_TIMEOUT_SECONDS = 600.0
 SERVICE_TIMEOUT_SECONDS = 180.0
 FINDER_SECONDS = 3.0
+WINDOW_SECONDS = 15.0
+NORMAL_WINDOW_LAYER = 0
 SCENARIOS = (
     "fresh",
     "update",
     "autostart",
     "reopen",
+    "window",
     "port",
     "failure",
     "quit",
@@ -599,7 +602,7 @@ class OpenedUrls:
 
     @property
     def environment(self) -> dict[str, str]:
-        return {"BROWSER": f"{self.script} %s"}
+        return {"BROWSER": f"{self.script} %s", "LIBREPHOTOS_OPEN_IN": "browser"}
 
     def read(self) -> list[str]:
         if not self.log.is_file():
@@ -681,7 +684,7 @@ def browsers() -> list[str]:
 
 def click_after_the_login_item(context: Context) -> None:
     stop_instance()
-    step("started at login: no browser opens by itself, a click opens a real one")
+    step("started at login: nothing opens by itself, a click opens LibrePhotos")
     start_at_login("on")
     domain = f"gui/{os.getuid()}"
     run_tool(["launchctl", "bootstrap", domain, agent_path()])
@@ -691,7 +694,7 @@ def click_after_the_login_item(context: Context) -> None:
     check(page_loads() == 0, "a browser opened although nobody clicked")
     step(f"browsers before the click: {browsers()}")
     click_again()
-    wait_until(lambda: page_loads() > 0, 120, "a real browser to load LibrePhotos")
+    wait_until(lambda: page_loads() > 0, 120, "the click to load LibrePhotos")
     step(f"browsers after the click: {browsers()}; page loads: {page_loads()}")
     screenshot(context, "opened-by-a-click")
     loads = page_loads()
@@ -704,6 +707,58 @@ def click_after_the_login_item(context: Context) -> None:
 def reopen(context: Context) -> None:
     click_while_it_starts_runs_and_quits(context)
     click_after_the_login_item(context)
+
+
+def app_windows() -> list[dict[str, object]]:
+    import Quartz
+
+    pids = {process.pid for process in roots()}
+    listed = Quartz.CGWindowListCopyWindowInfo(
+        Quartz.kCGWindowListOptionAll, Quartz.kCGNullWindowID
+    )
+    return [
+        dict(window)
+        for window in listed or []
+        if window.get("kCGWindowOwnerPID") in pids
+        and window.get("kCGWindowLayer") == NORMAL_WINDOW_LAYER
+        and window.get("kCGWindowIsOnscreen")
+    ]
+
+
+def window_screenshot(context: Context, window: dict[str, object]) -> Path:
+    target = context.screenshots / "app-window.png"
+    number = str(window["kCGWindowNumber"])
+    run_tool(["screencapture", "-x", "-o", "-l", number, target], timeout=60)
+    step(f"screenshot {target}")
+    return target
+
+
+def app_window(context: Context) -> None:
+    stop_instance()
+    step("a click opens LibrePhotos in a window of its own, not in a browser")
+    context.app.open()
+    wait_ready(context)
+    wait_until(lambda: len(app_windows()) == 1, 120, "the LibrePhotos window")
+    wait_until(lambda: page_loads() > 0, 120, "the window to load LibrePhotos")
+    time.sleep(WINDOW_SECONDS)
+    (window,) = app_windows()
+    step(
+        f"the window: {window.get('kCGWindowName')!r}, {window.get('kCGWindowBounds')}"
+    )
+    check(page_loads() > 0, "the window did not load LibrePhotos")
+    step(f"browsers: {browsers()}")
+    window_screenshot(context, window)
+    screenshot(context, "app-window-desktop")
+    (root,) = roots()
+    click_again()
+    time.sleep(WINDOW_SECONDS)
+    check(roots() == [root], f"the click started another copy: {describe(roots())}")
+    check(len(app_windows()) == 1, f"a click made another window: {app_windows()}")
+    step("a click on the running app shows the same window")
+    stop_instance()
+    check(not app_windows(), "a window is left after quitting")
+    context.app.open()
+    wait_ready(context)
 
 
 def port(context: Context) -> None:
@@ -935,6 +990,7 @@ RUNNERS: dict[str, Callable[[Context], None]] = {
     "update": update_in_place,
     "autostart": autostart,
     "reopen": reopen,
+    "window": app_window,
     "port": port,
     "failure": failure,
     "quit": quit_scenario,

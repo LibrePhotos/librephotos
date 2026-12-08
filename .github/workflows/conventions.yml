@@ -32,7 +32,7 @@ jobs:
       - name: install typescript (root lockfile, api-client workspace)
         run: npm ci --workspace packages/api-client --ignore-scripts
       - name: test the convention checks
-        run: node --test scripts/check-conventions.test.mjs
+        run: node --test scripts/check-conventions.test.mjs scripts/check-changed.test.mjs
       - name: no comments on added lines
         run: node scripts/check-conventions.mjs --only comments --base "$BASE_SHA"
       - name: docs change with every source change
@@ -41,3 +41,6 @@ jobs:
       - name: verification change with every stateful change
         if: ${{ !cancelled() }}
         run: node scripts/check-conventions.mjs --only verification --base "$BASE_SHA"
+      - name: no translated locale edited outside Weblate
+        if: ${{ !cancelled() }}
+        run: node scripts/check-conventions.mjs --only locales --base "$BASE_SHA"

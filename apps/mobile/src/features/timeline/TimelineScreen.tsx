@@ -14,6 +14,7 @@ import { DENSITIES, levelAfterPinch, useDensityStore } from "./density";
 import { fromServerDefault, useTimelineFilterStore } from "./timelineFilter";
 import type { GridItem } from "@/components/PhotoTile";
 import { MemoriesCard } from "@/features/memories/MemoriesCard";
+import { RewindAutoOpen } from "@/features/rewind/RewindAutoOpen";
 import { useMirrorTimeline, useTimelineBuckets } from "./useMirrorTimeline";
 import { useGridSelection } from "@/features/selection/useGridSelection";
 import { useAccessToken } from "@/hooks/use-access-token";
@@ -188,6 +189,7 @@ export function TimelineScreen() {
         onClose={() => setFilterOpen(false)}
       />
       {selection.overlay}
+      <RewindAutoOpen enabled={!selection.active && !filterOpen} />
     </View>
   );
 }

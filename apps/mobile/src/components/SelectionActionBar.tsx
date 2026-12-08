@@ -54,6 +54,7 @@ export type SelectionActionBarProps = {
   /** Screen-specific actions, appended to the "More" sheet. */
   extraActions?: SelectionExtraAction[];
   onCancel: () => void;
+  onSelectAll?: () => void;
   /**
    * Which way each flag button goes: on Favorites the button unfavorites, on
    * Hidden it unhides, in Trash it restores, in Archive it unarchives. Defaults
@@ -170,9 +171,16 @@ export function SelectionActionBar(props: SelectionActionBarProps) {
         <Text testID="selection-count" style={{ color: theme.text, fontWeight: "700" }}>
           {t("selection.selectedCount", { count: props.count })}
         </Text>
-        <Pressable testID="selection-cancel" onPress={props.onCancel} hitSlop={8}>
-          <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("selection.cancel")}</Text>
-        </Pressable>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          {props.onSelectAll ? (
+            <Pressable testID="selection-select-all" accessibilityRole="button" onPress={props.onSelectAll} hitSlop={8}>
+              <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("selection.selectAll")}</Text>
+            </Pressable>
+          ) : null}
+          <Pressable testID="selection-cancel" onPress={props.onCancel} hitSlop={8}>
+            <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("selection.cancel")}</Text>
+          </Pressable>
+        </View>
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

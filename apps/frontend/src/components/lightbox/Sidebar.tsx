@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useIsAuthenticatedQuery } from "../../api_client/auth";
 import { useSetFacesPersonLabelMutation } from "../../api_client/faces";
 import { useFetchPhotoDetailsQuery, useFetchPublicPhotoDetailQuery } from "../../api_client/photos/hooks";
+import { PageLoader } from "../common/PageLoader";
 import { useSheetDrag } from "../common/useSheetDrag";
 import { useDemoSite } from "../demo/useDemoSite";
 import { isLibraryPhoto } from "../libraryShare/libraryShareFields";
@@ -192,7 +193,7 @@ function PublicAlbumSidebar({ slug, id, closeSidepanel }: PublicAlbumSidebarProp
   return (
     <SidebarPanel closeSidepanel={closeSidepanel}>
       <Stack gap="lg">
-        {isLoading && <Loader size="sm" />}
+        {isLoading && <PageLoader />}
         {!isLoading && publicPhotoData && (
           <SharedSections
             photo={toSectionPhoto(publicPhotoData.results)}

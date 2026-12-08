@@ -13,6 +13,7 @@
   },
   "menu": {
     "open": "Open my photos",
+    "open_in_browser": "Open in browser",
     "start_with_computer": "Start when the computer starts",
     "help": "Help",
     "more": "More",
@@ -24,6 +25,23 @@
   "button": {
     "restart": "Restart",
     "cancel": "Cancel"
+  },
+  "window": {
+    "hide": "Hide LibrePhotos",
+    "edit": "Edit",
+    "undo": "Undo",
+    "redo": "Redo",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "select_all": "Select All",
+    "view": "View",
+    "reload": "Reload",
+    "full_screen": "Full Screen",
+    "window": "Window",
+    "minimize": "Minimize",
+    "close": "Close Window",
+    "ok": "OK"
   },
   "owner_check": {
     "windows": "LibrePhotos: {reason}. Cancel this if you did not ask for it.",
@@ -48,7 +66,7 @@
     },
     "opens_soon": {
       "title": "One moment, please",
-      "text": "LibrePhotos opens in your browser as soon as it is ready."
+      "text": "LibrePhotos opens as soon as it is ready."
     },
     "new_address": {
       "title": "LibrePhotos has a new address",

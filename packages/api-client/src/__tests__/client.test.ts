@@ -25,6 +25,10 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function refusedRefresh(message: string, status = 401): Response {
+  return jsonResponse({ errors: [{ field: "detail", message, code: "token_not_valid" }] }, status);
+}
+
 /** Build a fetch-compatible mock from a (url, init) handler. */
 function mockFetch(handler: (url: string, init?: RequestInit) => Promise<Response>) {
   return vi.fn((input: RequestInfo | URL, init?: RequestInit) => handler(String(input), init));
@@ -109,7 +113,7 @@ describe("createApiClient transport", () => {
     const { tokens } = makeTokens();
     const onAuthError = vi.fn<() => void>();
     const fetchMock = mockFetch(async (url: string) => {
-      if (url.endsWith("/auth/token/refresh/")) return jsonResponse({ detail: "bad" }, 401);
+      if (url.endsWith("/auth/token/refresh/")) return refusedRefresh("bad");
       return jsonResponse({ detail: "expired" }, 401);
     });
     const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onAuthError });
@@ -286,7 +290,7 @@ describe("createApiClient refresh across a session change", () => {
 
     store.access = "access-of-the-next-account";
     store.refresh = "refresh-of-the-next-account";
-    refreshReply.resolve(jsonResponse({ detail: "Token is blacklisted" }, 401));
+    refreshReply.resolve(refusedRefresh("Token is blacklisted"));
 
     await expect(oldRefresh).rejects.toMatchObject({ status: 401 });
     expect(tokens.clearTokens).not.toHaveBeenCalled();
@@ -340,7 +344,7 @@ describe("createApiClient refresh across a session change", () => {
     store.refresh = "refresh-of-the-next-account";
     const nextRequest = client.get("/photos/recentlyadded/");
     await settle();
-    oldRefresh.resolve(jsonResponse({ detail: "Token is blacklisted" }, 401));
+    oldRefresh.resolve(refusedRefresh("Token is blacklisted"));
 
     await expect(nextRequest).resolves.toEqual({ ok: true });
     await expect(oldRequest).rejects.toMatchObject({ status: 401 });
@@ -447,7 +451,7 @@ describe("createApiClient 401 and the end of the session", () => {
   it("marks a 401 whose refresh was refused as the end of the session", async () => {
     const { tokens } = makeTokens();
     const fetchMock = mockFetch(async (url: string) =>
-      url.endsWith("/auth/token/refresh/") ? jsonResponse({ detail: "blacklisted" }, 401) : jsonResponse({}, 401)
+      url.endsWith("/auth/token/refresh/") ? refusedRefresh("blacklisted") : jsonResponse({}, 401)
     );
     const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
 
@@ -645,12 +649,38 @@ describe("createApiClient refresh that cannot reach the server", () => {
     expect(onAuthError).not.toHaveBeenCalled();
   });
 
-  it.each([400])("signs out when the refresh endpoint answers %i", async status => {
-    const { client, tokens, onAuthError } = clientWhoseRefresh(async () => jsonResponse({ detail: "no" }, status));
+  it.each([400, 401])("signs out when the refresh endpoint answers %i", async status => {
+    const { client, tokens, onAuthError } = clientWhoseRefresh(async () => refusedRefresh("no", status));
 
     await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 401 });
     expect(tokens.clearTokens).toHaveBeenCalled();
     expect(onAuthError).toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "a captive portal's page",
+      401,
+      () =>
+        new Response("<html>Sign in to the hotel Wi-Fi</html>", {
+          status: 401,
+          headers: { "content-type": "text/html" },
+        }),
+    ],
+    [
+      "a proxy's page",
+      400,
+      () => new Response("<html>400 Bad Request</html>", { status: 400, headers: { "content-type": "text/html" } }),
+    ],
+    ["a proxy's JSON", 401, () => jsonResponse({ detail: "Unauthorized" }, 401)],
+    ["an empty answer", 400, () => new Response("", { status: 400 })],
+  ])("keeps the session when %s answers the refresh with %i (#3277)", async (_name, _status, answer) => {
+    const { client, tokens, store, onAuthError } = clientWhoseRefresh(async () => answer());
+
+    await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 503 });
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+    expect(onAuthError).not.toHaveBeenCalled();
+    expect(store.refresh).toBe("refresh-1");
   });
 
   it("ends the session once the refresh has failed, without a break, for longer than the token had left", async () => {
@@ -884,7 +914,7 @@ describe("createApiClient errors", () => {
     const { tokens, store } = makeTokens();
     const onUnauthorized = vi.fn<(endpoint: string, response: Response, session: string | null) => void>();
     const fetchMock = mockFetch(async (url: string) => {
-      if (url.endsWith("/auth/token/refresh/")) return jsonResponse({ detail: "blacklisted" }, 401);
+      if (url.endsWith("/auth/token/refresh/")) return refusedRefresh("blacklisted");
       store.refresh = null;
       return jsonResponse({}, 401);
     });

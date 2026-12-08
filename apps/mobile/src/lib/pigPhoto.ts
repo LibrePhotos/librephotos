@@ -11,6 +11,7 @@ export function pigPhotoToItem(photo: PigPhoto): GridItem {
     type: photo.type ?? "image",
     dominantColor: photo.dominantColor ?? null,
     localUri: null,
+    ownerId: photo.owner?.id,
   };
 }
 

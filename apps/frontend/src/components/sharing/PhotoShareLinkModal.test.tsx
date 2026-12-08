@@ -377,3 +377,60 @@ describe("PhotoShareLinkModal", () => {
     });
   });
 });
+
+describe("PhotoShareLinkModal opened for a link from the list (#3296)", () => {
+  const LISTED: PhotoShare = { enabled: true, slug: "listed", url: "/public/p/listed", expires_at: null };
+
+  async function renderFor(photoId: string | null, link: PhotoShare | null, onClose: () => void) {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const render = async (id: string | null, shown: PhotoShare | null) =>
+      act(async () => {
+        root.render(
+          <MantineProvider env="test">
+            <PhotoShareLinkModal photoId={id} link={shown} onClose={onClose} />
+          </MantineProvider>
+        );
+      });
+    await render(photoId, link);
+    return { render };
+  }
+
+  it("shows the listed link and sends nothing until the expiry is changed", async () => {
+    await renderFor("photo-1", LISTED, vi.fn<() => void>());
+
+    expect(mutation.mutateAsync).not.toHaveBeenCalled();
+    expect(document.querySelector("input")?.value).toBe("https://photos.example/public/p/listed");
+  });
+
+  it("says the link was revoked when it was revoked elsewhere before the expiry change", async () => {
+    await renderFor("photo-1", LISTED, vi.fn<() => void>());
+    mutation.mutateAsync.mockRejectedValueOnce(new LinkClosedError());
+
+    await act(async () => buttonNamed(i18n.t("sharing.days30")).click());
+
+    expect(mutation.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(mutation.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "enable", photoId: "photo-1" })
+    );
+    expect(mutation.mutateAsync.mock.calls[0]?.[0].expiresAt).toEqual(expect.any(String));
+    expect(document.body.textContent).toContain(i18n.t("sharing.linkRevokedElsewhere"));
+  });
+
+  it("does not close the dialog of another photo when a revoke answers late", async () => {
+    const onClose = vi.fn<() => void>();
+    const { render } = await renderFor("photo-1", LISTED, onClose);
+    let answer: (share: PhotoShare) => void = () => {};
+    mutation.mutateAsync.mockImplementationOnce(() => new Promise(resolve => void (answer = resolve)));
+    await act(async () => buttonNamed(i18n.t("sharing.revokeLink")).click());
+    await act(async () => confirmButton(i18n.t("sharing.revokeLink")).click());
+
+    await render(null, null);
+    await render("photo-2", { ...LISTED, url: "/public/p/second" });
+    await act(async () => answer({ ...LISTED, enabled: false, url: null, slug: null }));
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.querySelector("input")?.value).toBe("https://photos.example/public/p/second");
+  });
+});

@@ -11,7 +11,7 @@ import { RatingStyleField } from "./RatingStyleField";
 import { RightsDefaultCard } from "./RightsDefaultCard";
 import { SETTINGS_SECTIONS } from "./sectionIds";
 import { SettingsArea } from "./SettingsArea";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsPart } from "./SettingsPart";
 import { SettingsSection } from "./SettingsSection";
 import type { UserSettingsCardProps } from "./userSettingsCard";
 
@@ -47,7 +47,7 @@ export function PhotosArea({ user, onChange, saved, changed, dateRulesOffer }: P
               <RightsDefaultCard {...cardProps} saved={saved} />
             </SettingsSection>
             <SettingsSection id={SETTINGS_SECTIONS.datetime}>
-              <SettingsCard>
+              <SettingsPart>
                 <ConfigDateTime
                   value={user.datetime_rules}
                   onChange={value => onChange({ datetime_rules: value || "[]" })}
@@ -57,15 +57,15 @@ export function PhotosArea({ user, onChange, saved, changed, dateRulesOffer }: P
                     )
                   }
                 />
-              </SettingsCard>
+              </SettingsPart>
             </SettingsSection>
             <SettingsSection id={SETTINGS_SECTIONS.burst}>
-              <SettingsCard>
+              <SettingsPart>
                 <ConfigBurstDetection
                   value={user.burst_detection_rules}
                   onChange={value => onChange({ burst_detection_rules: value })}
                 />
-              </SettingsCard>
+              </SettingsPart>
             </SettingsSection>
             <SettingsSection id={SETTINGS_SECTIONS.duplicates}>
               <DuplicateDetectionCard {...cardProps} />

@@ -11,9 +11,11 @@ Three things are worth guarding here, in rising order of consequence:
   privileged user.
 """
 
+import logging
 from unittest.mock import PropertyMock, patch
 from urllib.parse import parse_qs, urlsplit
 
+import requests
 from allauth.account.models import EmailAddress
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.models import SocialAccount, SocialApp, SocialLogin
@@ -275,6 +277,45 @@ class ProviderErrorRedirectTest(TestCase):
 
         self.assertEqual(resp["Location"], "/login?sso_error=provider_error")
         self.assertIn("invalid_grant", "\n".join(logs.output))
+
+    def test_unreachable_provider_redirects_with_provider_unreachable(self):
+        refused = requests.ConnectionError("Connection refused")
+        with (
+            patch.object(
+                LibrePhotosOIDCAdapter,
+                "openid_config",
+                new_callable=PropertyMock,
+                side_effect=refused,
+            ),
+            self.assertLogs("api.views.sso", "WARNING") as logs,
+        ):
+            resp = self.client.get("/api/accounts/oidc/keycloak/login/")
+
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp["Location"], "/login?sso_error=provider_unreachable")
+        self.assertIn("Connection refused", "\n".join(logs.output))
+        self.assertFalse(
+            any(record.levelno >= logging.ERROR for record in logs.records)
+        )
+
+    def test_a_discovery_error_answer_redirects_with_provider_error(self):
+        answer = requests.Response()
+        answer.status_code = 404
+        not_found = requests.HTTPError("404 Client Error: Not Found", response=answer)
+        with (
+            patch.object(
+                LibrePhotosOIDCAdapter,
+                "openid_config",
+                new_callable=PropertyMock,
+                side_effect=not_found,
+            ),
+            self.assertLogs("api.views.sso", "WARNING") as logs,
+        ):
+            resp = self.client.get("/api/accounts/oidc/keycloak/login/")
+
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp["Location"], "/login?sso_error=provider_error")
+        self.assertIn("404 Client Error", "\n".join(logs.output))
 
 
 class SSOConfigViewTest(TestCase):

@@ -23,7 +23,7 @@ export function GridClip({ src, onFailed }: ClipProps) {
       src={src}
       preload="metadata"
       onCanPlay={() => setCanPlay(true)}
-      onMouseOver={event => void event.currentTarget.play()}
+      onMouseOver={event => void event.currentTarget.play().catch(() => undefined)}
       onMouseOut={event => event.currentTarget.pause()}
       onError={onFailed}
       muted

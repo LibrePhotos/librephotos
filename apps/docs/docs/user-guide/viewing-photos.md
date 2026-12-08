@@ -205,6 +205,7 @@ Up to 1.6.0 a swipe snapped the photo back and then faded in the next one, a pin
 The open photo is part of the page's address, as `?photo=<id>` (for example `/favorites?photo=<id>` or `/album/user/12?photo=<id>`). <Since version="1.4.0" /> Up to 1.3.0, opening a photo left the address as it was. That gives you:
 
 - **Back** in the browser, or the back gesture on a phone, closes the photo and leaves the grid where it was, scrolled to the photo you looked at last. Stepping to the next or previous photo does not add a step to the history, so one Back always closes the viewer.
+- <Since version="1.8.0" /> While you step quickly, for example with an arrow key held down, the address follows once you stop, about a third of a second later. Up to 1.7.0 it changed with every photo, and Safari stopped the page with an error after 100 photos in ten seconds.
 - **Reload** reopens the same photo.
 - **A link to this photo in this view**: copy the address while the photo is open. Whoever opens it sees the same page with that photo open, and can step through the rest of the list from there. A photo the list does not hold (on a page of the timeline that has not loaded yet, or hidden by a filter) opens on its own, without previous and next. A photo the person may not see, or that no longer exists, leaves the grid as it is.
 
@@ -268,15 +269,17 @@ Up to 1.7.0, the open photo had no **Download** unless you had edited it, one se
 
 <Since version="1.5.0" /> The viewer shows a display-size version of each photo, 1080 pixels high by default. When you zoom in (**Zoom in** in the viewer's ⋮, a double-click, `z` or a pinch), it loads the original file in the background and switches to it once it is there, so the details stay sharp. Up to 1.4.0, zooming only enlarged the display-size version.
 
-A small label in the photo's lower-left corner says what you are looking at while you are zoomed in:
+<Since version="1.8.0" /> While you are zoomed in, a bar at the bottom of the photo shows the zoom, such as **200%**, with **Zoom out** (−) and **Zoom in** (+) on either side. They step through 150, 200, 300 and 400 %, and **Zoom out** from 150 % shows the whole photo again. Next to the zoom, the bar says what you are looking at:
 
-- **Loading original** while the file is on its way. The display-size version stays on screen until then.
-- **Original · 6000 × 4000** once the original is shown, which shrinks to **Original** after two seconds. The viewer keeps the original until you move to another photo.
-- **Preview** with the reason when the browser cannot show the original: RAW, HEIC, TIFF and JPEG XL files, and photos you turned with the rotate buttons (the file itself is not turned). The **Original** link next to it downloads the file.
+- **Loading original** while the file is on its way, with a light running along the bar's lower edge. The display-size version stays on screen until then.
+- **Original · 6000 × 4000** with a check mark once the original is shown, which shrinks to **Original** after two seconds. The viewer keeps the original until you move to another photo.
+- **Preview** when the browser cannot show the original: RAW, HEIC, TIFF and JPEG XL files, and photos you turned with the rotate buttons (the file itself is not turned). The **ⓘ** button next to it says why and has **Download the original**.
 - **The original did not load** with **Try again** when loading it failed.
-- <Since version="1.8.0" /> **The drive with this photo is not connected** with **Try again** when the photo is on an external drive that is not plugged in. Plug it in and click **Try again**.
+- <Since version="1.8.0" /> **The original did not load** with **ⓘ** and **Try again** when the photo is on an external drive that is not plugged in: **ⓘ** says *The drive with this photo is not connected*. Plug it in and click **Try again**.
 
-<Since version="1.7.0" /> On a photo you [edited](./editing-photos.md), zooming in loads the edited picture at full size, and the label says so: **Loading the edited photo**, then **Edited · 3000 × 2000**, which shrinks to **Edited**. While the server is still making it, the label says **Preview** with *The edited photo is still being prepared at full size*, without an **Original** link: the original file is **Download original** in the viewer's ⋮.
+Up to 1.7.0, this was a label in the photo's lower-left corner, without the zoom buttons, and it gave the reason for a preview in the label itself.
+
+<Since version="1.7.0" /> On a photo you [edited](./editing-photos.md), zooming in loads the edited picture at full size, and the bar says so: **Loading the edited photo**, then **Edited · 3000 × 2000**, which shrinks to **Edited**. While the server is still making it, the bar says **Preview**, and **ⓘ** says *The edited photo is still being prepared at full size*, without **Download the original**: the original file is **Download original** in the viewer's ⋮.
 
 Photos no bigger than the display-size version need nothing more, and animated GIFs always show the original. The original loads only when you are signed in and may download it anyway: your own photos and photos shared with you. Visitors of a [public album](./sharing.md#the-public-album-experience) or a public photo link keep the display-size version.
 

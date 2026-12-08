@@ -50,6 +50,20 @@ describe("selectionReducer", () => {
     expect(selectionCount(s)).toBe(2);
   });
 
+  it("selectAll selects exactly the view, dropping what left it", () => {
+    let s = selectionReducer(emptySelection, { type: "enter", item: item("gone") });
+    s = selectionReducer(s, { type: "selectAll", items: [item("a"), item("b"), item("a")] });
+    expect(selectionCount(s)).toBe(2);
+    expect(isSelected(s, "gone")).toBe(false);
+    expect(s.active).toBe(true);
+  });
+
+  it("selectAll on an empty view leaves selection mode", () => {
+    let s = selectionReducer(emptySelection, { type: "enter", item: item("a") });
+    s = selectionReducer(s, { type: "selectAll", items: [] });
+    expect(s).toEqual(emptySelection);
+  });
+
   it("clear resets to empty", () => {
     let s = selectionReducer(emptySelection, { type: "enter", item: item("a") });
     s = selectionReducer(s, { type: "clear" });
