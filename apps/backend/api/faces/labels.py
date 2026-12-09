@@ -429,40 +429,10 @@ def index_missing_photos(photos: list[Photo]) -> None:
 
 
 def recreate_search_captions(photos: list[Photo], create: bool = True) -> None:
-    """Rebuild the search captions of the given photos in one batch.
+    """Rebuild the search captions of the given photos in one batch from fresh rows."""
+    from api.models.photo_search import rebuild_search_texts
 
-    Doing a ``get_or_create()`` and a ``save()`` per photo would put the
-    query count of the request back into the thousands.
-    """
-    search_instances = PhotoSearch.objects.in_bulk([photo.pk for photo in photos])
-
-    to_create: list[PhotoSearch] = []
-    to_update: list[PhotoSearch] = []
-    for photo in photos:
-        search_instance = search_instances.get(photo.pk)
-        if search_instance:
-            # Reuse the photo we already have instead of selecting it again.
-            search_instance.photo = photo
-            search_instance.updated_at = timezone.now()
-            to_update.append(search_instance)
-        elif not create:
-            continue
-        else:
-            search_instance = PhotoSearch(photo=photo)
-            to_create.append(search_instance)
-        search_instance.recreate_search_captions()
-
-    # Two clients labelling faces on the same photo can race to create its
-    # search row, so fall back to updating the row the other one won with.
-    PhotoSearch.objects.bulk_create(
-        to_create,
-        update_conflicts=True,
-        update_fields=["search_captions", "search_folded", "updated_at"],
-        unique_fields=["photo"],
-    )
-    PhotoSearch.objects.bulk_update(
-        to_update, ["search_captions", "search_folded", "updated_at"]
-    )
+    rebuild_search_texts([photo.pk for photo in photos], create=create)
 
 
 def write_face_tags_of(user: User, photos: list[Photo]) -> str | None:

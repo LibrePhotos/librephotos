@@ -1414,9 +1414,9 @@ def _process_photo(
     elapsed = (datetime.datetime.now() - start).total_seconds()
     logger.debug("job %s: get dominant color: %s, elapsed: %s", job_id, path, elapsed)
 
-    search_instance, created = PhotoSearch.objects.get_or_create(photo=photo)
-    search_instance.recreate_search_captions()
-    search_instance.save()
+    from api.models.photo_search import rebuild_search_text
+
+    rebuild_search_text(photo.pk, create=True)
     elapsed = (datetime.datetime.now() - start).total_seconds()
     logger.debug(
         "job %s: search caption recreated: %s, elapsed: %s", job_id, path, elapsed

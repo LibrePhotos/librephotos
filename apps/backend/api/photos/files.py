@@ -866,11 +866,10 @@ def record_new_paths(
             fields += ["indexed_mtime_ns", "indexed_sidecar_mtimes"]
         file.save(update_fields=fields)
     photo.save(update_fields=["last_modified"])
-    search = PhotoSearch.objects.filter(photo=photo).first()
-    if search is not None:
-        # The folder names are searchable: search_captions holds the paths.
-        search.recreate_search_captions()
-        search.save()
+    # The folder names are searchable: rebuild search_captions from fresh rows under lock.
+    from api.models.photo_search import rebuild_search_text
+
+    rebuild_search_text(photo.pk, create=False)
 
 
 def move_photo_files(
