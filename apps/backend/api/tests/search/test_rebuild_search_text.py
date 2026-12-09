@@ -43,7 +43,9 @@ class RebuildSearchTextTest(LibraryTestCase):
         self.assertIn("keep me", search.search_captions)
         self.assertNotIn(old_path, search.search_captions)
 
-    def test_replacement_keeps_new_user_caption_but_drops_old_generated_text(self) -> None:
+    def test_replacement_keeps_new_user_caption_but_drops_old_generated_text(
+        self,
+    ) -> None:
         photo = self.photo()
         caption, _ = PhotoCaption.objects.get_or_create(photo=photo)
         caption.set_captions({"user_caption": "before", "im2txt": "previous picture"})
