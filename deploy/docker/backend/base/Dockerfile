@@ -18,9 +18,9 @@ RUN curl -fsSL -o io-compress-brotli.tar.gz "https://cpan.metacpan.org/authors/i
 
 FROM cgr.dev/chainguard/wolfi-base:latest@sha256:43f53fe2a02ba1a9484cc560ccf188da32f4a4b38055752514d78a3923ff05c8 AS mesa-vulkan
 
-ARG SPIRV_LLVM_TRANSLATOR_VERSION=23.1.3
+ARG SPIRV_LLVM_TRANSLATOR_VERSION=23.1.4
 ARG SPIRV_LLVM_TRANSLATOR_SHA256=9ed57de3f31c575c836bef8f05ce5dfa98a8d80e64d948a02aac83c2e124f842
-ARG MESA_VERSION=26.3.1
+ARG MESA_VERSION=26.3.2
 ARG MESA_SHA256=4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961
 
 RUN apk add --no-cache build-base cmake samurai meson pkgconf curl xz bison flex git \
