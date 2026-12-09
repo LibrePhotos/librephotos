@@ -191,7 +191,6 @@ class PhotoCaption(models.Model):
                 album_thing.save()
 
     def recreate_search_captions(self) -> None:
-        """Rebuild the photo's search index from current rows under a row lock."""
         from api.models.photo_search import rebuild_search_text
 
         rebuild_search_text(self.photo_id, create=True)

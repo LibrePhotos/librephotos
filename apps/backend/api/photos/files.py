@@ -32,7 +32,7 @@ from django.utils import timezone
 from api.metadata.file_claim import claim_file, file_claim_ends, release_file
 from api.metadata.reader import existing_sidecars
 from api.models.file import File, FileCopy, hash_owner_part
-from api.models.photo_search import PhotoSearch
+from api.models.photo_search import rebuild_search_text
 from api.models.staged_deletion import StagedDeletion
 from api.models.user import User
 from api.photos import indexed_mtimes, pending_moves
@@ -866,9 +866,6 @@ def record_new_paths(
             fields += ["indexed_mtime_ns", "indexed_sidecar_mtimes"]
         file.save(update_fields=fields)
     photo.save(update_fields=["last_modified"])
-    # The folder names are searchable: rebuild search_captions from fresh rows under lock.
-    from api.models.photo_search import rebuild_search_text
-
     rebuild_search_text(photo.pk, create=False)
 
 

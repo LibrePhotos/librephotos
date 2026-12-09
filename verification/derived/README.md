@@ -426,3 +426,22 @@ Promise: the tags service only uses embeddings made for its tag list (`Embedding
 - Deleting a user now queues `forget_similarity_index`, which sends `DELETE /build/` to the similarity sidecar; before 1.8.0 the deleted user's vectors stayed on disk. One request, no interleaving to model.
 
 - Decoding an original through Pillow now shrinks it to the thumbnail's height first and raises `UnreadableImageError` when nothing can decode it (`api/thumbnails/decoding.py`, 1.8.0). Both happen inside one render, before anything is staged or published, so no step of RotateRegen or VideoRebuild changed. A WebP save that libvips refuses raises the same `pyvips.Error` with libvips' detail in its message (`_write_webp`), and a perceptual hash that cannot be made returns None as before, with a traceback unless Pillow could not decode the picture.
+
+### SearchTextRebuild
+
+One existing photo receives a caption write and a file-path change. Each writer
+can see its own uncommitted edit and the other writer's committed inputs. This
+model covers the single search-row lock and its READ COMMITTED input reads; it
+does not model row creation, file-system journalling or multi-photo ordering.
+
+| Action | Code |
+| --- | --- |
+| `Begin` | `PhotoCaption.set_captions` or `record_new_paths` stages its source change |
+| `Lock` | `rebuild_search_texts` locks the `PhotoSearch` row |
+| `Read` | `rebuild_search_texts` fetches the current photo, caption, and files |
+| `Commit` | the search-row update and its caller's source write commit together |
+| `Rollback` | an interrupted transaction releases its lock and leaves committed source and index unchanged |
+
+The fixed model keeps the indexed text in step with the committed sources.
+The early-read mutation can let both writers capture the old value of the other
+source, then overwrite the first rebuild with the stale copy.

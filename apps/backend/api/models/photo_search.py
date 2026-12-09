@@ -3,6 +3,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from typing import Any
+from uuid import UUID
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import models, transaction
@@ -170,25 +171,17 @@ class PhotoSearch(models.Model):
         )
 
 
-def rebuild_search_text(photo_id: str, *, create: bool = True) -> PhotoSearch | None:
-    """Rebuild one photo's search text from current database rows under a row lock.
-
-    Locks the ``PhotoSearch`` row first, then reloads the current ``Photo``,
-    ``PhotoCaption``, ``File``, ``Face``/``Person`` and ``PhotoMetadata`` rows
-    so concurrent caption writes or file moves cannot be overwritten with stale
-    in-memory state (#3197).
-    """
+def rebuild_search_text(photo_id: UUID, *, create: bool = True) -> PhotoSearch | None:
     rebuilt = rebuild_search_texts([photo_id], create=create)
     return rebuilt[0] if rebuilt else None
 
 
 def rebuild_search_texts(
-    photo_ids: Iterable[str], *, create: bool = True
+    photo_ids: Iterable[UUID], *, create: bool = True
 ) -> list[PhotoSearch]:
-    """Rebuild search text for ``photo_ids`` from fresh rows under ``PhotoSearch`` locks."""
     from api.models.photo import Photo
 
-    ordered_ids = sorted({pid for pid in photo_ids if pid})
+    ordered_ids = sorted(set(photo_ids))
     if not ordered_ids:
         return []
 

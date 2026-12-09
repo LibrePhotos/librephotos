@@ -57,7 +57,7 @@ from api.models.file import (
 )
 from api.models.person import recount_people
 from api.models.photo import CategorySource, PhotoQuerySet
-from api.models.photo_search import PhotoSearch
+from api.models.photo_search import rebuild_search_text
 from api.photos import indexed_mtimes
 from api.photos.file_removal import remove_file, remove_files_named_after
 from api.photos.media_files import (
@@ -1413,8 +1413,6 @@ def _process_photo(
     render.calculate_thumbhash(thumbnail)
     elapsed = (datetime.datetime.now() - start).total_seconds()
     logger.debug("job %s: get dominant color: %s, elapsed: %s", job_id, path, elapsed)
-
-    from api.models.photo_search import rebuild_search_text
 
     rebuild_search_text(photo.pk, create=True)
     elapsed = (datetime.datetime.now() - start).total_seconds()

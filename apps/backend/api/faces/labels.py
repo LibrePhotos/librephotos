@@ -30,7 +30,6 @@ from typing import TypedDict
 
 from django.db import transaction
 from django.db.models import Prefetch
-from django.utils import timezone
 
 from api.faces.clustering_gate import record_face_label
 from api.jobs.queue import enqueue_task
@@ -39,7 +38,7 @@ from api.metadata.writer import MetadataWriteError, one_exiftool_process
 from api.models.face import Face, FaceQuerySet
 from api.models.person import Person, recount_people
 from api.models.photo import Photo
-from api.models.photo_search import PhotoSearch
+from api.models.photo_search import PhotoSearch, rebuild_search_texts
 from api.models.user import User
 from api.photos.row_locks import lock_photos
 
@@ -429,9 +428,6 @@ def index_missing_photos(photos: list[Photo]) -> None:
 
 
 def recreate_search_captions(photos: list[Photo], create: bool = True) -> None:
-    """Rebuild the search captions of the given photos in one batch from fresh rows."""
-    from api.models.photo_search import rebuild_search_texts
-
     rebuild_search_texts([photo.pk for photo in photos], create=create)
 
 
