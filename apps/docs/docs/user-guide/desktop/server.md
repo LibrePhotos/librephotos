@@ -39,3 +39,11 @@ For a picture that is on the server, the [info panel](./viewer.md#the-info-panel
 Your edits to its favourite, rating, caption, keywords and date taken are sent to the server too, see [Pictures on your LibrePhotos server](./editing.md#pictures-on-your-librephotos-server).
 
 Without a connection, or for a picture the server does not have, these parts are hidden.
+
+## Photos that are only on the server {#photos-only-on-the-server}
+
+<Since version="1.9.0" /> A search result under **Only on LibrePhotos** opens in the viewer. The arrow keys and the filmstrip step through all the results, the ones on this computer first; zoom, slideshow and full screen work as for a file. Zooming in past the screen size loads the original from the server when the viewer can show it as LibrePhotos does (JPEG, PNG, WebP, AVIF and GIF); RAW, HEIC, TIFF and JPEG XL photos, and photos you turned in LibrePhotos, stay at the server's large preview, as in the browser. A video plays from the server; one the server converts while it plays says that it can't be played here.
+
+The info panel shows what LibrePhotos shows: the caption, the people, the rating, the date taken, the file name and size, the camera, the place on a map, your tags, the things LibrePhotos found, the albums, and **On** *your server*. For your own photos the caption, rating, favourite (**F**), date taken and tags can be edited, and **Add to album** works; the change goes straight to the server, and a change the server refuses is taken back with a message. Photos someone shares with you are shown without editing.
+
+**Delete** moves a photo to the trash on the server, without asking; **Undo** in the message brings it back. Rotating, **Copy** and **Show in folder** need a file on this computer and are not offered.

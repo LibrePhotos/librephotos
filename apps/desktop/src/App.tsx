@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Filmstrip } from "./chrome/Filmstrip";
 import { InfoPanel } from "./chrome/InfoPanel";
+import { ServerInfoPanel } from "./chrome/ServerInfoPanel";
 import { ConfirmDelete, DropOverlay, EmptyState, FolderAccessHint, Toasts, useToasts } from "./chrome/Overlays";
 import { TopBar, type TopBarActions } from "./chrome/TopBar";
 import {
@@ -20,7 +21,7 @@ import {
 } from "./ipc";
 import { folderOf, formatBytes } from "./lib/format";
 import { errorText } from "./lib/infoCache";
-import { addLibraryRoot, serverUploadFile, type LibraryFile } from "./library/api";
+import { addLibraryRoot, serverUploadFile } from "./library/api";
 import { useLibraryStatus, useServerStatus } from "./library/hooks";
 import { LibraryView } from "./library/LibraryView";
 import { contractErrorText, onContractError } from "./server/errors";
@@ -28,7 +29,10 @@ import { TRASH, focusWindow, onFileDrop, onFullscreenChange, pickFile, pickFolde
 import { Slideshow } from "./stage/Slideshow";
 import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
 import type { PhotoEdit, SaveResult } from "./edits/photoEdits";
-import { useEditable } from "./edits/useEditable";
+import { useServerEditable } from "./edits/serverEdits";
+import { useEditable, type EditControls } from "./edits/useEditable";
+import { setServerTrashed } from "./viewer/serverTrash";
+import { isServerEntry, type ServerEntry, type ViewerSource } from "./viewer/source";
 import "./chrome/edit/Edit.css";
 import "./App.css";
 
@@ -49,6 +53,13 @@ export function nearestFirst(files: FileEntry[], index: number): string[] {
     if (before) out.push(before.path);
   }
   return out;
+}
+
+function withFileAt(view: View, file: FileEntry, at: number): View {
+  if (view.files.some(f => f.path === file.path)) return view;
+  const pos = Math.max(0, Math.min(at, view.files.length));
+  const files = [...view.files.slice(0, pos), file, ...view.files.slice(pos)];
+  return { ...view, files, index: pos };
 }
 
 function withoutFile(view: View, path: string): View {
@@ -120,7 +131,7 @@ export function App() {
   const overChrome = useRef(false);
   const slideshowEnteredFullscreen = useRef(false);
   const rotateChain = useRef<Promise<void>>(Promise.resolve());
-  const { toasts, push } = useToasts();
+  const { toasts, push, dismiss } = useToasts();
   useEffect(() => onContractError(error => push(contractErrorText(error), "error")), [push]);
   const { idle, hideNow: hideChromeNow, wake: showChrome } = useIdle(IDLE_MS, () => overChrome.current || confirmFile !== null);
 
@@ -128,6 +139,7 @@ export function App() {
   const index = view?.index ?? 0;
   const current = files[index] ?? null;
   const neighbours = useNeighbours(files, index);
+  const onServer = isServerEntry(current);
   const immersive = fullscreen || slideshow;
   const chromeHidden = immersive && idle && confirmFile === null;
 
@@ -201,7 +213,8 @@ export function App() {
   useEffect(() => {
     if (files.length < 2) return;
     const timer = window.setTimeout(() => {
-      prewarmThumbs(nearestFirst(files, indexRef.current)).catch(() => undefined);
+      const local = files.filter(f => !isServerEntry(f));
+      if (local.length > 1) prewarmThumbs(nearestFirst(local, Math.min(indexRef.current, local.length - 1))).catch(() => undefined);
     }, PREWARM_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [files]);
@@ -226,18 +239,22 @@ export function App() {
     (file: FileEntry, message: string) => push(`Couldn't save the change to ${file.name}: ${message}`, "error"),
     [push],
   );
-  const editable = useEditable(mode === "viewer" ? current : null, { onSaved, onError: onEditError });
-  const libStatus = useLibraryStatus(mode === "viewer" ? (current?.path ?? null) : null);
+  const editable = useEditable(mode === "viewer" && !onServer ? current : null, { onSaved, onError: onEditError });
+  const onServerEditError = useCallback((message: string) => push(`Couldn't save the change on LibrePhotos: ${message}`, "error"), [push]);
+  const serverEditable = useServerEditable(mode === "viewer" && onServer ? current : null, onServerEditError);
+  const edits: EditControls = onServer ? serverEditable : editable;
+  const libStatus = useLibraryStatus(mode === "viewer" && !onServer ? (current?.path ?? null) : null);
   const [server] = useServerStatus();
-  const openFromLibrary = useCallback((list: LibraryFile[], at: number) => {
+  const openFromLibrary = useCallback((source: ViewerSource) => {
+    const list = source.files;
     if (list.length === 0) return;
     openSeq.current++;
-    setView({ folder: "Library", files: list, index: clampIndex(at, list.length), limited: false });
+    setView({ folder: source.title, files: list, index: clampIndex(source.index, list.length), limited: false });
     setOpenError(null);
     setMode("viewer");
   }, []);
   const addFolderToLibrary = useCallback(() => {
-    if (!current) return;
+    if (!current || isServerEntry(current)) return;
     addLibraryRoot(folderOf(current.path)).then(
       root => push(`Added ${root.path} to the library`),
       (err: unknown) => push(`Couldn't add the folder: ${errorText(err)}`, "error"),
@@ -294,8 +311,35 @@ export function App() {
     }
   }, [toggleFullscreen]);
 
+  const trashOnServer = useCallback(
+    async (file: ServerEntry) => {
+      const at = files.findIndex(f => f.path === file.path);
+      const list = view?.folder ?? null;
+      try {
+        await setServerTrashed(file, true);
+        setView(v => (v ? withoutFile(v, file.path) : v));
+        push("Moved 1 photo to the trash", "info", {
+          label: "Undo",
+          run: () => {
+            setServerTrashed(file, false).then(
+              () => {
+                setView(v => (v && v.folder === list ? withFileAt(v, file, at) : v));
+                push("Restored 1 photo");
+              },
+              (err: unknown) => push(`Couldn't restore the photo: ${errorText(err)}`, "error"),
+            );
+          },
+        });
+      } catch (err) {
+        push(`Couldn't move the photo to the trash: ${errorText(err)}`, "error");
+      }
+    },
+    [files, view?.folder, push],
+  );
+
   const performDelete = useCallback(
     async (file: FileEntry) => {
+      if (isServerEntry(file)) return trashOnServer(file);
       try {
         await trashFile(file.path);
         setView(v => (v ? withoutFile(v, file.path) : v));
@@ -304,13 +348,13 @@ export function App() {
         push(`Couldn't delete ${file.name}: ${errorText(err)}`, "error");
       }
     },
-    [push],
+    [push, trashOnServer],
   );
 
   const requestDelete = useCallback(
     (skipConfirm: boolean) => {
       if (!current) return;
-      if (skipConfirm || !askBeforeDelete.current) void performDelete(current);
+      if (skipConfirm || isServerEntry(current) || !askBeforeDelete.current) void performDelete(current);
       else setConfirmFile(current);
     },
     [current, performDelete],
@@ -319,7 +363,7 @@ export function App() {
   const rotate = useCallback(
     (clockwise: boolean) => {
       const file = current;
-      if (!file || file.kind === "video") return;
+      if (!file || file.kind === "video" || isServerEntry(file)) return;
       stageRef.current?.rotateView(clockwise ? 1 : -1);
       rotateChain.current = rotateChain.current.then(async () => {
         try {
@@ -336,7 +380,7 @@ export function App() {
   );
 
   const copy = useCallback(() => {
-    if (!current || current.kind === "video") return;
+    if (!current || current.kind === "video" || isServerEntry(current)) return;
     const name = current.name;
     copyImage(current.path).then(
       () => push(`Copied ${name}`),
@@ -345,7 +389,7 @@ export function App() {
   }, [current, push]);
 
   const reveal = useCallback(() => {
-    if (!current) return;
+    if (!current || isServerEntry(current)) return;
     revealInFolder(current.path).catch((err: unknown) => push(`Couldn't show the folder: ${errorText(err)}`, "error"));
   }, [current, push]);
 
@@ -395,9 +439,9 @@ export function App() {
     setDefaultViewer,
     clearCache,
     library: () => setMode("library"),
-    addFolderToLibrary: libStatus && !libStatus.root && current ? addFolderToLibrary : undefined,
-    uploadToServer: server.connected && current && libStatus?.file?.remote !== "present" ? uploadToServer : undefined,
-    toggleFavorite: editable.toggleFavorite,
+    addFolderToLibrary: libStatus && !libStatus.root && current && !onServer ? addFolderToLibrary : undefined,
+    uploadToServer: server.connected && current && !onServer && libStatus?.file?.remote !== "present" ? uploadToServer : undefined,
+    toggleFavorite: edits.toggleFavorite,
   };
 
   const onKey = (e: KeyboardEvent) => {
@@ -414,9 +458,9 @@ export function App() {
     const key = e.key;
     const handled = (() => {
       if (ctrl && /^[0-5]$/.test(key)) {
-        if (!editable.value || current?.kind === "video") return true;
+        if (!edits.value || current?.kind === "video") return true;
         const stars = Number(key);
-        void editable.save({ rating: stars === editable.value.rating ? 0 : stars });
+        void edits.save({ rating: stars === edits.value.rating ? 0 : stars });
         return true;
       }
       if (e.metaKey && key === "Backspace") {
@@ -484,7 +528,7 @@ export function App() {
           return true;
         case "f":
           if (ctrl) return false;
-          if (current?.kind !== "video") editable.toggleFavorite();
+          if (current?.kind !== "video") edits.toggleFavorite();
           return true;
         case "i":
           if (ctrl) return false;
@@ -534,7 +578,7 @@ export function App() {
           onBack={files.length > 0 ? () => setMode("viewer") : null}
           notify={push}
         />
-        <Toasts toasts={toasts} />
+        <Toasts toasts={toasts} onDismiss={dismiss} />
       </div>
     );
   }
@@ -547,7 +591,7 @@ export function App() {
         count={files.length}
         infoOpen={infoOpen}
         fullscreen={fullscreen}
-        favorite={current && current.kind !== "video" && editable.value ? editable.value.favorite : null}
+        favorite={current && current.kind !== "video" && edits.value ? edits.value.favorite : null}
         actions={actions}
         onPointerEnter={chromeEnter}
         onPointerLeave={chromeLeave}
@@ -589,11 +633,14 @@ export function App() {
             />
           )}
         </main>
-        {infoOpen && current && !slideshow && (
+        {infoOpen && current && !slideshow && isServerEntry(current) && (
+          <ServerInfoPanel file={current} edits={serverEditable} onClose={() => setInfoOpen(false)} notify={push} />
+        )}
+        {infoOpen && current && !slideshow && !isServerEntry(current) && (
           <InfoPanel file={current} onClose={() => setInfoOpen(false)} editable={editable} notify={push} />
         )}
       </div>
-      <Toasts toasts={toasts} />
+      <Toasts toasts={toasts} onDismiss={dismiss} />
       {confirmFile && (
         <ConfirmDelete
           file={confirmFile}

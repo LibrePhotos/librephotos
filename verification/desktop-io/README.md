@@ -96,7 +96,7 @@ Promise: the JS session and Rust never hold an access token of anyone but the si
 | `RefreshRefused` | a 401 on the refresh: every request of that flight keeps its 401, `clearTokens` -> `forget` -> `server_signed_out`; with `Guard` skipped for a request when another session's refresh token is stored now (`ownedByAnotherSession`) |
 | `SignOut` | `session.ts` `signOut`; the address stays stored |
 | `SignInAddress`, `SignIn` | `session.ts` `signIn`: `Server::signed_in` forgets the old tokens and stores the address, then, after the keychain write, the tokens; then the session is set |
-| `ThumbAsked`, `ThumbToken`, `ThumbAnswered` | `Server::media`; with `Together` the address and the token are read in one step (`media_session`), else the token after the disk cache |
+| `ThumbAsked`, `ThumbToken`, `ThumbAnswered` | `Server::media`; with `Together` the address and the token are read in one step (`media_session`), else the token after the disk cache. `Server::original` (a server photo's original, a server video's ranges) reads both with the same one-step `media_session` and has no disk cache, so it is the `Together` case |
 
 | Config | Users | Guard | Keyed | Together | MaxSignIns | Kind | Expected |
 |---|---|---|---|---|---|---|---|

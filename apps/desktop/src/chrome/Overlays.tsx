@@ -68,20 +68,24 @@ export function ConfirmDelete({
   );
 }
 
-export type Toast = { id: number; text: string; tone: "info" | "error" };
+export type ToastAction = { label: string; run(): void };
+export type Toast = { id: number; text: string; tone: "info" | "error"; action?: ToastAction };
+export type Notify = (text: string, tone?: Toast["tone"], action?: ToastAction) => void;
 
 export function useToasts() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(1);
-  const push = useCallback((text: string, tone: Toast["tone"] = "info") => {
+  const push = useCallback<Notify>((text, tone = "info", action) => {
     const id = nextId.current++;
-    setToasts(prev => [...prev.slice(-2), { id, text, tone }]);
-    window.setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), tone === "error" ? 5000 : 2600);
+    setToasts(prev => [...prev.slice(-2), { id, text, tone, action }]);
+    const ms = action ? 8000 : tone === "error" ? 5000 : 2600;
+    window.setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), ms);
   }, []);
-  return { toasts, push };
+  const dismiss = useCallback((id: number) => setToasts(prev => prev.filter(t => t.id !== id)), []);
+  return { toasts, push, dismiss };
 }
 
-export function Toasts({ toasts }: { toasts: Toast[] }) {
+export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss?(id: number): void }) {
   return (
     <div className="toasts" role="status" aria-live="polite">
       {toasts.map(t => (
@@ -90,6 +94,18 @@ export function Toasts({ toasts }: { toasts: Toast[] }) {
             {t.tone === "error" ? <IconAlertTriangle size={18} stroke={2} /> : <IconCheck size={18} stroke={2.25} />}
           </span>
           <span className="toast-text">{t.text}</span>
+          {t.action && (
+            <button
+              type="button"
+              className="toast-action"
+              onClick={() => {
+                onDismiss?.(t.id);
+                t.action?.run();
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>

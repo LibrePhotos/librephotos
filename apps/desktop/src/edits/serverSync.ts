@@ -163,10 +163,18 @@ async function serverHash(api: ApiClient, md5s: readonly string[], userId: numbe
   return null;
 }
 
+export type EditField = EditPayload["field"];
+export type FieldValue = EditPayload["value"];
+
 export async function sendEdit(payload: EditPayload, api: ApiClient = clientFor(payload)): Promise<"sent" | "not-on-server"> {
   const { md5s, userId, field, value } = payload;
   const hash = await serverHash(api, md5s, userId);
   if (hash === null) return "not-on-server";
+  await sendField(api, hash, field, value);
+  return "sent";
+}
+
+export async function sendField(api: ApiClient, hash: string, field: EditField, value: FieldValue): Promise<void> {
   if (field === "rating" && typeof value === "number") {
     await serverCall(() => endpoints.setPhotoRating(api, hash, value));
   } else if (field === "caption" && typeof value === "string") {
@@ -178,7 +186,6 @@ export async function sendEdit(payload: EditPayload, api: ApiClient = clientFor(
   } else {
     throw new UnsendableEdit(`a ${field} edit with a ${typeof value} value`);
   }
-  return "sent";
 }
 
 class UnsendableEdit extends Error {}

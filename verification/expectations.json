@@ -4067,6 +4067,34 @@
       "mutation": "the code before 1.8.0: the metadata and hash passes write their result for whatever version of the file the row holds now"
     },
     {
+      "spec": "desktop-data/ServerPhotoEdit.tla",
+      "config": "desktop-data/ServerPhotoEdit.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ServerPhotoEdit.tla",
+      "config": "desktop-data/ServerPhotoEditBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ServerPhotoEdit.tla",
+      "config": "desktop-data/ServerPhotoEditNoGenCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsTheNewestEdit"
+      },
+      "mutation": "a refused edit drops the field from the overlay even when a newer edit of it is still waiting"
+    },
+    {
+      "spec": "desktop-data/ServerPhotoEdit.tla",
+      "config": "desktop-data/ServerPhotoEditNoCaughtUp.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsTheNewestEdit"
+      },
+      "mutation": "the refresh clears the overlay without checking that no edit was made since it began"
+    },
+    {
       "spec": "desktop-data/LiveQuery.tla",
       "config": "desktop-data/LiveQuery.cfg",
       "expect": "ok"

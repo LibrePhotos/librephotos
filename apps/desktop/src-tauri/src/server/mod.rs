@@ -89,6 +89,48 @@ pub fn media_path<'a>(base: &str, src: &'a str) -> Option<(&'a str, &'a str)> {
     ok.then_some((dir, file))
 }
 
+pub const ORIGINAL_CHUNK: u64 = 8 * 1024 * 1024;
+const ORIGINAL_MAX: u64 = 256 * 1024 * 1024;
+
+pub fn original_path<'a>(base: &str, src: &'a str) -> Option<(&'a str, bool)> {
+    let file = src.strip_prefix(base)?.strip_prefix("/media/photos/")?;
+    let (stem, video) = match file.strip_suffix(".mp4") {
+        Some(stem) => (stem, true),
+        None => (file, false),
+    };
+    let ok =
+        !stem.is_empty() && stem.len() <= 80 && stem.bytes().all(|c| c.is_ascii_alphanumeric());
+    ok.then_some((file, video))
+}
+
+pub fn capped_range(asked: Option<&str>) -> String {
+    let spec = asked.and_then(|h| h.trim().strip_prefix("bytes="));
+    let first = spec
+        .and_then(|s| s.split(',').next())
+        .and_then(|s| s.trim().split_once('-'));
+    let suffix = first.filter(|(a, b)| a.is_empty() && b.parse::<u64>().is_ok_and(|n| n > 0));
+    if let Some((_, n)) = suffix {
+        return format!("bytes=-{n}");
+    }
+    let start = first.and_then(|(a, b)| Some((a.parse::<u64>().ok()?, b.parse::<u64>().ok())));
+    match start {
+        Some((start, Some(end))) if end >= start => {
+            format!("bytes={start}-{}", end.min(start + ORIGINAL_CHUNK - 1))
+        }
+        Some((start, _)) => format!("bytes={start}-{}", start + ORIGINAL_CHUNK - 1),
+        None => format!("bytes=0-{}", ORIGINAL_CHUNK - 1),
+    }
+}
+
+#[derive(Debug)]
+pub struct Original {
+    pub status: u16,
+    pub bytes: Vec<u8>,
+    pub mime: String,
+    pub content_range: Option<String>,
+    pub video: bool,
+}
+
 fn sniff_mime(b: &[u8]) -> &'static str {
     if b.starts_with(&[0xFF, 0xD8]) {
         "image/jpeg"
@@ -279,6 +321,68 @@ impl Server {
         self.media_through(src, |path| std::fs::read(path)).await
     }
 
+    pub async fn original(
+        &self,
+        src: &str,
+        range: Option<&str>,
+    ) -> Result<Original, (u16, String)> {
+        let MediaSession {
+            url: base, access, ..
+        } = self
+            .media_session()
+            .ok_or((503, "not connected".to_string()))?;
+        let (_, video) =
+            original_path(&base, src).ok_or((400, format!("not an original: {src}")))?;
+        let mut req = self.http.get(src);
+        if let Some(t) = access {
+            req = req.bearer_auth(t);
+        }
+        if video {
+            req = req.header("Range", capped_range(range));
+        }
+        let mut res = req
+            .send()
+            .await
+            .map_err(|e| (502, format!("couldn't reach {base}: {e}")))?;
+        let status = res.status();
+        if !status.is_success() {
+            return Err((status.as_u16(), format!("server answered {status}")));
+        }
+        let header = |name: &str| {
+            res.headers()
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned)
+        };
+        let content_range = header("content-range").filter(|_| status.as_u16() == 206);
+        let mime = header("content-type");
+        let cap = if video && content_range.is_none() {
+            ORIGINAL_CHUNK
+        } else {
+            ORIGINAL_MAX
+        };
+        let mut bytes = Vec::new();
+        while let Some(chunk) = res.chunk().await.map_err(|e| (502, e.to_string()))? {
+            bytes.extend_from_slice(&chunk);
+            if bytes.len() as u64 > cap {
+                let why = if video {
+                    "the server sends this video without ranges"
+                } else {
+                    "the original is too big to show"
+                };
+                return Err((415, why.to_string()));
+            }
+        }
+        let mime = mime.unwrap_or_else(|| sniff_mime(&bytes).to_string());
+        Ok(Original {
+            status: status.as_u16(),
+            bytes,
+            mime,
+            content_range,
+            video,
+        })
+    }
+
     async fn media_through(
         &self,
         src: &str,
@@ -357,8 +461,44 @@ mod tests {
         assert!(media_path(base, &format!("http://evil/media/square_thumbnails/{hash}")).is_none());
         assert!(media_path(base, &format!("{base}/media/square_thumbnails/../x")).is_none());
         assert!(media_path(base, &format!("{base}/media/square_thumbnails/")).is_none());
+        assert_eq!(
+            original_path(base, &format!("{base}/media/photos/{hash}")),
+            Some((hash, false))
+        );
+        assert_eq!(
+            original_path(base, &format!("{base}/media/photos/{hash}.mp4")),
+            Some((&*format!("{hash}.mp4"), true))
+        );
+        assert!(original_path(base, &format!("{base}/media/photos/../x")).is_none());
+        assert!(original_path(base, &format!("{base}/media/photos/")).is_none());
+        assert!(original_path(base, &format!("http://evil/media/photos/{hash}")).is_none());
+        assert!(original_path(base, &format!("{base}/media/thumbnails_big/{hash}")).is_none());
         assert_eq!(sniff_mime(b"\xFF\xD8\xFF"), "image/jpeg");
         assert_eq!(sniff_mime(b"RIFF\0\0\0\0WEBPVP8 "), "image/webp");
+    }
+
+    #[test]
+    fn a_video_range_is_cut_to_one_chunk() {
+        let chunk = ORIGINAL_CHUNK;
+        assert_eq!(capped_range(None), format!("bytes=0-{}", chunk - 1));
+        assert_eq!(
+            capped_range(Some("bytes=0-")),
+            format!("bytes=0-{}", chunk - 1)
+        );
+        assert_eq!(capped_range(Some("bytes=100-199")), "bytes=100-199");
+        assert_eq!(
+            capped_range(Some("bytes=10-999999999")),
+            format!("bytes=10-{}", 10 + chunk - 1)
+        );
+        assert_eq!(capped_range(Some("bytes=-500")), "bytes=-500");
+        assert_eq!(
+            capped_range(Some("bytes=9-3")),
+            format!("bytes=9-{}", 9 + chunk - 1)
+        );
+        assert_eq!(
+            capped_range(Some("items=1-2")),
+            format!("bytes=0-{}", chunk - 1)
+        );
     }
 
     #[test]
@@ -443,6 +583,51 @@ mod tests {
             sent
         });
         (url, authorization)
+    }
+
+    fn answering_server(answer: &'static [u8]) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let headers = std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader, Write};
+            let (mut stream, _) = listener.accept().unwrap();
+            let sent: Vec<String> = BufReader::new(stream.try_clone().unwrap())
+                .lines()
+                .map(|line| line.unwrap().to_ascii_lowercase())
+                .take_while(|line| !line.is_empty())
+                .collect();
+            stream.write_all(answer).unwrap();
+            sent
+        });
+        (url, headers)
+    }
+
+    #[tokio::test]
+    async fn a_server_video_is_asked_for_one_chunk_and_answered_as_the_server_did() {
+        let dir = fresh_dir("original-video");
+        let s = server(&dir, auth::MemoryStore::default());
+        let (url, headers) = answering_server(
+            b"HTTP/1.1 206 Partial Content\r\nContent-Type: video/mp4\r\nContent-Range: bytes 0-3/100\r\nContent-Length: 4\r\nConnection: close\r\n\r\nabcd",
+        );
+        sign_in(&s, &url, "alice");
+        let hash = "5d41402abc4b2a76b9719d911017c5923";
+        let o = s
+            .original(&format!("{url}/media/photos/{hash}.mp4"), Some("bytes=0-"))
+            .await
+            .unwrap();
+        assert_eq!((o.status, o.video), (206, true));
+        assert_eq!(o.bytes, b"abcd");
+        assert_eq!(o.mime, "video/mp4");
+        assert_eq!(o.content_range.as_deref(), Some("bytes 0-3/100"));
+        let sent = headers.join().unwrap();
+        assert!(sent.contains(&format!("range: bytes=0-{}", ORIGINAL_CHUNK - 1)));
+        assert!(sent.contains(&"authorization: bearer access-of-alice".to_string()));
+        assert!(
+            s.original(&format!("{url}/media/thumbnails_big/{hash}"), None)
+                .await
+                .is_err_and(|(status, _)| status == 400)
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[tokio::test]

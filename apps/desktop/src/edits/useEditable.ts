@@ -42,6 +42,15 @@ function useLocal(path: string | null): Local | null {
   return localStore.use(`edits:${path ?? ""}`, ["local_asset", "app_meta"], load)[0];
 }
 
+export type EditValue = Pick<Editable, "rating" | "favorite" | "favoriteMin" | "caption" | "keywords" | "takenAt">;
+
+export type EditControls = {
+  value: EditValue | null;
+  save(edit: PhotoEdit): Promise<unknown>;
+  toggleFavorite(): void;
+  setRating(rating: number): void;
+};
+
 export type EditableState = {
   value: Editable | null;
   saving: boolean;

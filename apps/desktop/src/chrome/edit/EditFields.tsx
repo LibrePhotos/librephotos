@@ -160,7 +160,16 @@ function withKeywords(list: string[], added: string[]): string[] {
   return out;
 }
 
-export function KeywordsSection({ keywords, onSave }: { keywords: string[]; onSave(keywords: string[]): void }) {
+export function KeywordsSection({
+  keywords,
+  onSave,
+  title = "Keywords",
+}: {
+  keywords: string[];
+  onSave(keywords: string[]): void;
+  title?: "Keywords" | "Tags";
+}) {
+  const word = title.toLowerCase();
   const [draft, setDraft] = useState<string[] | null>(null);
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -197,11 +206,11 @@ export function KeywordsSection({ keywords, onSave }: { keywords: string[]; onSa
   };
   const list = draft ?? keywords;
   return (
-    <section className="section" aria-label="Keywords">
+    <section className="section" aria-label={title}>
       <EditHeader
-        title="Keywords"
+        title={title}
         editing={editing}
-        editLabel="Edit keywords"
+        editLabel={`Edit ${word}`}
         onEdit={() => setDraft(keywords)}
         onCancel={cancel}
         onSave={save}
@@ -227,8 +236,8 @@ export function KeywordsSection({ keywords, onSave }: { keywords: string[]; onSa
             <input
               ref={input}
               className="keyword-input"
-              aria-label="Add a keyword"
-              placeholder={list.length === 0 ? "Add keywords, then Enter" : "Add"}
+              aria-label={title === "Tags" ? "Add a tag" : "Add a keyword"}
+              placeholder={list.length === 0 ? `Add ${word}, then Enter` : "Add"}
               value={text}
               onChange={e => setText(e.target.value)}
               onKeyDown={onKey}
@@ -236,7 +245,7 @@ export function KeywordsSection({ keywords, onSave }: { keywords: string[]; onSa
           )}
         </div>
       ) : (
-        <AddButton label="Add keywords" onClick={() => setDraft([])} />
+        <AddButton label={`Add ${word}`} onClick={() => setDraft([])} />
       )}
     </section>
   );

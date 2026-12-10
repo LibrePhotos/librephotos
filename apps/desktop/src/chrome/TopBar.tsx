@@ -25,6 +25,8 @@ import type { FileEntry } from "../ipc";
 import { formatShortDate } from "../lib/format";
 import { useImageInfo } from "../lib/infoCache";
 import { useZoomPercent } from "../lib/zoomStore";
+import { serverPhotoName, useServerPhoto } from "../viewer/serverPhoto";
+import { isServerEntry } from "../viewer/source";
 import { IconButton } from "../ui/IconButton";
 import { Logo } from "../ui/Logo";
 import { Menu } from "../ui/Menu";
@@ -83,7 +85,9 @@ function ZoomReadout({ onClick, disabled }: { onClick(): void; disabled: boolean
 }
 
 function Title({ file, index, count }: { file: FileEntry | null; index: number; count: number }) {
-  const info = useImageInfo(file);
+  const server = isServerEntry(file);
+  const info = useImageInfo(server ? null : file);
+  const remote = useServerPhoto(server ? file : null);
   if (!file) {
     return (
       <div className="topbar-title brand">
@@ -92,11 +96,14 @@ function Title({ file, index, count }: { file: FileEntry | null; index: number; 
       </div>
     );
   }
-  const taken = info.status === "ready" && info.info.takenAt ? formatShortDate(info.info.takenAt) : null;
+  const photo = remote.status === "ready" ? remote.data.photo : null;
+  const takenAt = photo ? photo.exif_timestamp?.slice(0, 19) : info.status === "ready" ? info.info.takenAt : null;
+  const taken = takenAt ? formatShortDate(takenAt) : null;
+  const name = photo ? serverPhotoName(photo, file.name) : file.name;
   return (
     <div className="topbar-title">
-      <span className="topbar-name" title={file.path}>
-        {file.name}
+      <span className="topbar-name" title={server ? name : file.path}>
+        {name}
       </span>
       <span className="topbar-meta">
         {taken && <span className="topbar-date">{taken}</span>}
@@ -112,6 +119,8 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, act
   const none = file === null;
   const video = file?.kind === "video";
   const noPicture = none || video;
+  const server = isServerEntry(file);
+  const noLocalPicture = noPicture || server;
   return (
     <header className="topbar" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
       <div className="topbar-start">
@@ -138,7 +147,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, act
           label="Rotate right"
           shortcut="R"
           onClick={() => actions.rotate(true)}
-          disabled={noPicture}
+          disabled={noLocalPicture}
           optional={1}
           className="needs-file"
         />
@@ -171,7 +180,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, act
         />
         <IconButton
           icon={IconTrash}
-          label="Delete"
+          label={server ? "Move to trash" : "Delete"}
           shortcut="Del"
           onClick={actions.remove}
           disabled={none}
@@ -193,12 +202,12 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, act
               { icon: IconZoomIn, label: "Zoom in", shortcut: "+", onSelect: actions.zoomIn, disabled: noPicture, className: "menu-narrow-2" },
               { icon: IconZoomOut, label: "Zoom out", shortcut: "-", onSelect: actions.zoomOut, disabled: noPicture, className: "menu-narrow-2" },
               { icon: IconArrowsMinimize, label: "Fit to window", shortcut: "0", onSelect: actions.fit, disabled: noPicture },
-              { icon: IconRotateClockwise, label: "Rotate right", shortcut: "R", onSelect: () => actions.rotate(true), disabled: noPicture, className: "menu-narrow-1" },
-              { icon: IconRotate, label: "Rotate left", shortcut: "Shift+R", onSelect: () => actions.rotate(false), disabled: noPicture },
+              { icon: IconRotateClockwise, label: "Rotate right", shortcut: "R", onSelect: () => actions.rotate(true), disabled: noLocalPicture, className: "menu-narrow-1" },
+              { icon: IconRotate, label: "Rotate left", shortcut: "Shift+R", onSelect: () => actions.rotate(false), disabled: noLocalPicture },
             ],
             [
-              { icon: IconCopy, label: "Copy", shortcut: shortcut("C"), onSelect: actions.copy, disabled: noPicture },
-              { icon: IconFolderOpen, label: "Show in folder", onSelect: actions.reveal, disabled: none },
+              { icon: IconCopy, label: "Copy", shortcut: shortcut("C"), onSelect: actions.copy, disabled: noLocalPicture },
+              { icon: IconFolderOpen, label: "Show in folder", onSelect: actions.reveal, disabled: none || server },
             ],
             [
               {

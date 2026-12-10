@@ -537,3 +537,45 @@ helpers build (`squareThumbnailUrl` / `bigThumbnailUrl` of the connected server;
 fetched with the access token of the same sign-in as the address and cached in
 `<data dir>/server-media/<folder>-<userId>/<file>` (`Cache-Control: immutable`). 400 for any other
 `src`, the server's status otherwise (502 when it cannot be reached).
+
+The same route serves a server photo's original and a server video (`photoUrl` / `videoUrl`:
+`<server>/media/photos/<hash>` and `.../photos/<hash>.mp4`), with the same one-step read of address and
+token, and never cached on disk. An original is read whole (at most 256 MB, else 415) and answered with the
+server's `Content-Type` and `Cache-Control: private, max-age=600`. A video is asked for in ranges of at most
+8 MB: the webview's `Range` is passed on, an open or longer one cut to 8 MB (`capped_range`), none asked as
+the first 8 MB; the server's `206` and `Content-Range` go back with `Accept-Ranges: bytes`. A server that
+answers a video without ranges (a video it converts while it plays) gets a 415 once the answer passes
+8 MB, and the viewer says the video can't be played here.
+
+### Server photos in the viewer
+
+The viewer steps through a list of `FileEntry`; a photo that is only on the server is one too, made by
+`serverEntry` (`src/viewer/source.ts`): `path` is its `photoUrl`, `kind` image or video, and `server`
+(`ServerMedia`) holds the account (`server`, `userId`), the `imageHash` and the three server URLs that
+`imageUrl()` turns into `/remote` URLs instead of `lpview` file URLs: `thumb` the square thumbnail (a
+video's big thumbnail), `screen` the big thumbnail, `full` the original or the video. A list may mix
+local files and server photos (search opens its local results followed by its LibrePhotos-only ones).
+
+- Opening: `App` takes a `ViewerSource` `{ title, files, index }`; `serverSource(title, photos, index,
+  account)` builds one from `ServerPhotoRef`s (`{ imageHash, video, date }`, what a search hit or any
+  `PigPhoto` list gives). The library's `onOpen(source)` is the one way in, so an album, person or
+  place page opens its photos the same way.
+- Details: `useServerPhoto(file)` (`src/viewer/serverPhoto.ts`) reads `fetchPhotoDetails`, and for the
+  owner `fetchPhotoAlbums` and `fetchPhotoTags`, through `clientFor` of the entry's account, keyed by
+  server, user and hash (64 kept); `loadServerPhoto` reads again, and a read that a later one overtook
+  follows the later one.
+- Zoom: past the big thumbnail the stage loads `full` only when the webview can draw the original as the
+  server shows it (`serverOriginalLongEdge`: JPEG, PNG, WebP, AVIF or GIF, no turn in LibrePhotos, or an
+  edited photo's ready rendition); RAW, HEIC, TIFF and JPEG XL stay on the big thumbnail, as on the web.
+  No tiles, no rotate on disk, no copy, no Show in folder.
+- Edits (owner only): rating, favourite, caption, date taken and tags go straight to the server with
+  `sendField` (`setPhotoRating`, `savePhotoCaption`, `setPhotoTimestamp`, `fetchPhotoTags` + `createTag`
+  / `addPhotosToTag` / `removePhotosFromTag`), one after another per photo (`src/edits/serverEdits.ts`).
+  The panel shows each edit at once from an overlay (`serverOverlay.ts`, one generation per field); a
+  refused edit takes back its field unless a newer edit of it is waiting; when none is in flight the
+  details are read again and the overlay is cleared if no edit was made meanwhile (TLA+:
+  `verification/desktop-data/ServerPhotoEdit.tla`). They do not use the outbox: the photo was just read
+  from the server, and an error is shown at once. Add to album uses `addPhotosToUserAlbum` /
+  `createUserAlbum`.
+- Delete moves the photo to the server's trash (`setPhotosDeleted`), without asking; the toast's Undo
+  restores it in place.

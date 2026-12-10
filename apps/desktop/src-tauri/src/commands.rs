@@ -234,25 +234,59 @@ pub fn open_server() -> Arc<Server> {
     )
 }
 
+fn plain_error(status: u16, msg: String) -> tauri::http::Result<tauri::http::Response<Vec<u8>>> {
+    tauri::http::Response::builder()
+        .status(status)
+        .header("Content-Type", "text/plain; charset=utf-8")
+        .header("Access-Control-Allow-Origin", "*")
+        .body(msg.into_bytes())
+}
+
+fn original_response(o: server::Original) -> tauri::http::Result<tauri::http::Response<Vec<u8>>> {
+    let mut b = tauri::http::Response::builder()
+        .status(o.status)
+        .header("Content-Type", o.mime)
+        .header("Access-Control-Allow-Origin", "*");
+    if o.video {
+        b = b
+            .header("Accept-Ranges", "bytes")
+            .header("Cache-Control", "no-cache");
+    } else {
+        b = b.header("Cache-Control", "private, max-age=600");
+    }
+    if let Some(range) = o.content_range {
+        b = b.header("Content-Range", range);
+    }
+    b.body(o.bytes)
+}
+
 pub fn handle_remote(
     server: Arc<Server>,
     query: Option<&str>,
+    range: Option<String>,
     respond: impl FnOnce(tauri::http::Response<Vec<u8>>) + Send + 'static,
 ) {
     let src = request::query_param(query.unwrap_or(""), "src").unwrap_or_default();
     tauri::async_runtime::spawn(async move {
-        let r = match server.media(&src).await {
-            Ok((bytes, mime)) => tauri::http::Response::builder()
-                .status(200)
-                .header("Content-Type", mime)
-                .header("Cache-Control", "max-age=31536000, immutable")
-                .header("Access-Control-Allow-Origin", "*")
-                .body(bytes),
-            Err((status, msg)) => tauri::http::Response::builder()
-                .status(status)
-                .header("Content-Type", "text/plain; charset=utf-8")
-                .header("Access-Control-Allow-Origin", "*")
-                .body(msg.into_bytes()),
+        let original = server
+            .settings()
+            .url
+            .is_some_and(|base| server::original_path(&base, &src).is_some());
+        let r = if original {
+            match server.original(&src, range.as_deref()).await {
+                Ok(o) => original_response(o),
+                Err((status, msg)) => plain_error(status, msg),
+            }
+        } else {
+            match server.media(&src).await {
+                Ok((bytes, mime)) => tauri::http::Response::builder()
+                    .status(200)
+                    .header("Content-Type", mime)
+                    .header("Cache-Control", "max-age=31536000, immutable")
+                    .header("Access-Control-Allow-Origin", "*")
+                    .body(bytes),
+                Err((status, msg)) => plain_error(status, msg),
+            }
         };
         if let Ok(r) = r {
             respond(r);

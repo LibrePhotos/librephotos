@@ -5,6 +5,9 @@ import { load } from "../lib/imageCache";
 import { useImageInfo } from "../lib/infoCache";
 import { Viewport, type ViewState } from "../lib/viewport";
 import { setZoomPercent } from "../lib/zoomStore";
+import { serverOriginalLongEdge } from "../viewer/originalZoom";
+import { useServerPhoto } from "../viewer/serverPhoto";
+import { isServerEntry } from "../viewer/source";
 import { TileLayer } from "./tileLayer";
 import { tokenOf, useProgressiveImage, type Box, type Shown } from "./useProgressiveImage";
 import "./Stage.css";
@@ -91,14 +94,17 @@ export function Stage({ file, neighbours, handleRef, hasPrev, hasNext, onPrev, o
   );
 }
 
-function Unsupported({ name, video }: { name: string; video: boolean }) {
+function unsupportedText(video: boolean, server: boolean): string {
+  if (server) return video ? "This video can't be played here" : "This photo couldn't be loaded from LibrePhotos";
+  return video ? "This video can't be played yet" : "This format can't be shown yet";
+}
+
+function Unsupported({ name, video, server }: { name: string; video: boolean; server: boolean }) {
   return (
     <div className="stage-message" role="status">
       <IconPhotoOff size={40} stroke={1.25} aria-hidden="true" />
       <div className="stage-message-name">{name}</div>
-      <div className="stage-message-text">
-        {video ? "This video can't be played yet" : "This format can't be shown yet"}
-      </div>
+      <div className="stage-message-text">{unsupportedText(video, server)}</div>
     </div>
   );
 }
@@ -107,7 +113,7 @@ function VideoView({ file, handleRef }: { file: FileEntry; handleRef: Ref<StageH
   const [failed, setFailed] = useState(false);
   useImperativeHandle<StageHandle | null, null>(handleRef, () => null, []);
   useEffect(() => setZoomPercent(null), []);
-  if (failed) return <Unsupported name={file.name} video />;
+  if (failed) return <Unsupported name={file.name} video server={isServerEntry(file)} />;
   return (
     <video
       className="stage-video"
@@ -127,7 +133,7 @@ function tileInfoOf(file: FileEntry): Promise<TileInfo | null> {
   const token = tokenOf(file);
   let p = tileInfos.get(token);
   if (!p) {
-    p = file.kind === "video" ? Promise.resolve(null) : tileInfo(file.path).catch(() => null);
+    p = file.kind === "video" || isServerEntry(file) ? Promise.resolve(null) : tileInfo(file.path).catch(() => null);
     tileInfos.set(token, p);
     if (tileInfos.size > 64) {
       const oldest = tileInfos.keys().next().value;
@@ -169,7 +175,9 @@ function PhotoView({
   const [fullFor, setFullFor] = useState<string | null>(null);
   const [tiled, setTiled] = useState<{ token: string; info: TileInfo } | null>(null);
   const shown = useProgressiveImage(file, box, fullFor === token);
-  const infoState = useImageInfo(file);
+  const server = isServerEntry(file);
+  const infoState = useImageInfo(server ? null : file);
+  const serverState = useServerPhoto(server ? file : null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -177,7 +185,8 @@ function PhotoView({
   const detailAsked = useRef<string | null>(null);
 
   const info = infoState.status === "ready" && shown && infoState.info.path === shown.path ? infoState.info : null;
-  const infoLong = info?.width && info.height ? Math.max(info.width, info.height) : null;
+  const serverLong = serverState.status === "ready" ? serverOriginalLongEdge(serverState.data.photo) : null;
+  const infoLong = server ? serverLong : info?.width && info.height ? Math.max(info.width, info.height) : null;
   const tileInfoNow = tiled?.token === token ? tiled.info : null;
   const dims = tileInfoNow ? { w: tileInfoNow.width, h: tileInfoNow.height } : originalDims(shown, infoLong, box);
 
@@ -348,7 +357,7 @@ function PhotoView({
         {shown?.full && <img className="stage-img" src={shown.full.url} alt="" decoding="sync" draggable={false} />}
       </div>
       {tileInfoNow && <canvas ref={canvasRef} className="stage-tiles" hidden={failed || empty} aria-hidden="true" />}
-      {failed && <Unsupported name={file.name} video={false} />}
+      {failed && <Unsupported name={file.name} video={false} server={server} />}
       {showSpinner && <div className="stage-spinner" aria-label="Loading" role="progressbar" />}
       <span className="sr-only" aria-live="polite">
         {file.name}

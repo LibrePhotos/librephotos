@@ -39,3 +39,11 @@ Bei einem Bild, das auf dem Server liegt, zeigt der [Infobereich](./viewer.md#th
 Deine Änderungen an Favorit, Bewertung, Bildbeschreibung, Schlagwörtern und Aufnahmedatum werden ebenfalls an den Server gesendet, siehe [Bilder auf deinem LibrePhotos-Server](./editing.md#pictures-on-your-librephotos-server).
 
 Ohne Verbindung oder bei einem Bild, das der Server nicht hat, sind diese Teile ausgeblendet.
+
+## Fotos, die nur auf dem Server liegen {#photos-only-on-the-server}
+
+<Since version="1.9.0" /> Ein Suchergebnis unter **Only on LibrePhotos** (Nur auf LibrePhotos) öffnet sich im Betrachter. Die Pfeiltasten und der Filmstreifen gehen durch alle Ergebnisse, die auf diesem Computer zuerst; Zoom, Diashow und Vollbild funktionieren wie bei einer Datei. Wenn du über die Bildschirmgröße hinaus zoomst, lädt der Betrachter das Original vom Server, wenn er es so zeigen kann wie LibrePhotos (JPEG, PNG, WebP, AVIF und GIF); RAW-, HEIC-, TIFF- und JPEG-XL-Fotos sowie Fotos, die du in LibrePhotos gedreht hast, bleiben bei der großen Vorschau des Servers, wie im Browser. Ein Video spielt vom Server; eines, das der Server beim Abspielen umwandelt, meldet, dass es hier nicht abgespielt werden kann.
+
+Das Infofeld zeigt, was LibrePhotos zeigt: die Bildbeschreibung, die Personen, die Bewertung, das Aufnahmedatum, Dateiname und Größe, die Kamera, den Ort auf einer Karte, deine Tags, die Dinge, die LibrePhotos gefunden hat, die Alben und **On** *dein Server*. Bei deinen eigenen Fotos lassen sich Bildbeschreibung, Bewertung, Favorit (**F**), Aufnahmedatum und Tags bearbeiten, und **Add to album** (Zu Album hinzufügen) funktioniert; die Änderung geht direkt an den Server, und eine Änderung, die der Server ablehnt, wird mit einer Meldung zurückgenommen. Fotos, die jemand mit dir teilt, werden ohne Bearbeiten gezeigt.
+
+**Delete** (Löschen) verschiebt ein Foto in den Papierkorb auf dem Server, ohne zu fragen; **Undo** (Rückgängig) in der Meldung holt es zurück. Drehen, **Copy** (Kopieren) und **Show in folder** (Im Ordner zeigen) brauchen eine Datei auf diesem Computer und werden nicht angeboten.

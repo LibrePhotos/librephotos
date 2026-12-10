@@ -35,7 +35,7 @@ import "./InfoPanel.css";
 
 const KIND_LABEL: Record<FileKind, string> = { image: "Photo", raw: "RAW photo", video: "Video" };
 
-function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (!done) return;
@@ -198,7 +198,7 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target }: Det
   );
 }
 
-function Skeleton() {
+export function Skeleton() {
   return (
     <Section title="Details">
       <div className="info-skeleton" aria-busy="true" aria-label="Loading file info">

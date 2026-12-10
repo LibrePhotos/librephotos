@@ -48,7 +48,7 @@ export type ServerPhoto = {
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 
-function tagsOf(captions: Record<string, unknown>): string[] {
+export function thingsOf(captions: Record<string, unknown>): string[] {
   const out = new Set<string>();
   for (const [key, value] of Object.entries(captions)) {
     if (!isRecord(value)) continue;
@@ -68,7 +68,7 @@ export function serverPhotoOf(photo: Photo): ServerPhoto {
   return {
     caption: text(captions.user_caption) ?? text(captions.im2txt),
     people: photo.people.flatMap(p => (p.name ? [p.name] : [])),
-    tags: tagsOf(captions),
+    tags: thingsOf(captions),
     favourite: photo.rating >= 4,
     rating: photo.rating,
     place: photo.search_location,
