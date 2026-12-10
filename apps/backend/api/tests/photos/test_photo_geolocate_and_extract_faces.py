@@ -25,6 +25,7 @@ from django.db.utils import IntegrityError
 from django.test import TestCase, override_settings
 
 from api.faces.photo_faces import extract_faces
+from api.faces.sharpness import sharpness_of
 from api.geocode.photo_location import geolocate_photo, needs_geocoding
 from api.metadata.reader import sidecar_files_for_photo
 from api.models import Face, Person, Photo
@@ -444,7 +445,7 @@ class ExtractFacesCharacterizationTest(TestCase):
 
         encoding = np.array([0.5, -1.25, 3.0])
         extractor.extract_from_face_service.return_value = [
-            (10, 60, 50, 20, None, encoding)
+            (10, 60, 50, 20, None, encoding, None)
         ]
 
         extract_faces(self.photo)
@@ -457,6 +458,102 @@ class ExtractFacesCharacterizationTest(TestCase):
         np.testing.assert_allclose(
             face.get_encoding_array(), encoding / np.linalg.norm(encoding)
         )
+
+    @patch(
+        "api.faces.photo_faces.PIL.Image.open",
+        return_value=_thumb_image(size=(200, 100)),
+    )
+    @patch("api.faces.photo_faces.extractor")
+    def test_the_det_score_and_the_measures_are_stored_with_the_face(
+        self, extractor, _open
+    ):
+        import numpy as np
+
+        extractor.extract_from_face_service.return_value = [
+            (10, 60, 50, 20, None, np.array([1.0, 0.0]), 0.875)
+        ]
+
+        extract_faces(self.photo)
+
+        face = Face.objects.get(photo=self.photo)
+        self.assertEqual(face.det_score, 0.875)
+        self.assertEqual(face.relative_size, 0.4)
+        with open(face.image.path, "rb") as crop:
+            self.assertEqual(face.sharpness, sharpness_of(crop.read()))
+
+    @patch("api.faces.photo_faces.PIL.Image.open", return_value=_thumb_image())
+    @patch("api.faces.photo_faces.extractor")
+    def test_a_face_region_has_no_det_score(self, extractor, _open):
+        extractor.extract_from_exif.return_value = [(10, 60, 50, 20, "Ada Lovelace")]
+
+        extract_faces(self.photo)
+
+        face = Face.objects.get(photo=self.photo)
+        self.assertIsNone(face.det_score)
+        self.assertEqual(face.relative_size, 0.2)
+        self.assertIsNotNone(face.sharpness)
+
+    @patch("api.faces.photo_faces.PIL.Image.open", return_value=_thumb_image())
+    @patch("api.faces.photo_faces.extractor")
+    def test_a_rescan_gives_its_det_score_to_the_face_found_before(
+        self, extractor, _open
+    ):
+        import numpy as np
+
+        before = create_test_face(
+            photo=self.photo,
+            location_top=10,
+            location_right=60,
+            location_bottom=50,
+            location_left=20,
+        )
+        deleted = create_test_face(
+            photo=self.photo,
+            deleted=True,
+            location_top=100,
+            location_right=150,
+            location_bottom=140,
+            location_left=110,
+        )
+        scored = create_test_face(
+            photo=self.photo,
+            det_score=0.5,
+            location_top=10,
+            location_right=190,
+            location_bottom=50,
+            location_left=150,
+        )
+        extractor.extract_from_exif.return_value = None
+        extractor.extract_from_face_service.return_value = [
+            (11, 61, 51, 21, None, np.array([1.0, 0.0]), 0.875),
+            (101, 151, 141, 111, None, np.array([0.0, 1.0]), 0.75),
+            (11, 191, 51, 151, None, np.array([1.0, 1.0]), 0.625),
+        ]
+
+        extract_faces(self.photo)
+
+        self.assertEqual(Face.objects.filter(photo=self.photo).count(), 3)
+        for face, det_score in ((before, 0.875), (deleted, 0.75), (scored, 0.5)):
+            face.refresh_from_db()
+            self.assertEqual(face.det_score, det_score)
+
+    @patch("api.faces.photo_faces.PIL.Image.open", return_value=_thumb_image())
+    @patch("api.faces.photo_faces.extractor")
+    def test_a_face_region_gets_the_det_score_of_the_face_found_on_it(
+        self, extractor, _open
+    ):
+        import numpy as np
+
+        extractor.extract_from_exif.return_value = [(10, 60, 50, 20, "Ada Lovelace")]
+        extractor.extract_from_face_service.return_value = [
+            (11, 61, 51, 21, None, np.array([1.0, 0.0]), 0.875)
+        ]
+
+        extract_faces(self.photo)
+
+        face = Face.objects.get(photo=self.photo)
+        self.assertEqual(face.person.name, "Ada Lovelace")
+        self.assertEqual(face.det_score, 0.875)
 
     @patch("api.faces.photo_faces.PIL.Image.open", return_value=_thumb_image())
     @patch("api.faces.photo_faces.extractor")

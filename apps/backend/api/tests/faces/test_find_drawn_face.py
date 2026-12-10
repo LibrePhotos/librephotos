@@ -36,11 +36,11 @@ class FindFaceInBoxTest(SimpleTestCase):
     def answer(self, *locations: list[int]) -> MagicMock:
         """The face service finding ``locations`` (in the picture it was sent)."""
 
-        def detect(path: str) -> list[tuple[list[int], np.ndarray]]:
+        def detect(path: str) -> list[tuple[list[int], np.ndarray, float]]:
             with PIL.Image.open(path) as picture:
                 self.sent.append(picture.size)
             return [
-                (location, np.full(512, index))
+                (location, np.full(512, index), 0.9)
                 for index, location in enumerate(locations)
             ]
 

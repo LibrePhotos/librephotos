@@ -206,6 +206,28 @@ class TurnedFaceRepairTest(TurnedJpegTestCase):
         self.assertEqual((result.photos, result.unreadable), (1, 1))
         self.assertEqual(len(self.faces()), 2)
 
+    def test_the_moved_face_takes_the_det_score_and_is_measured_again(self):
+        Face.objects.filter(pk=self.detection.pk).update(
+            det_score=0.875, sharpness=12.5, relative_size=0.25
+        )
+        Face.objects.filter(pk=self.alice.pk).update(sharpness=3.5, relative_size=0.5)
+
+        self.repair()
+
+        (alice,) = self.faces()
+        self.assertEqual(
+            (alice.det_score, alice.sharpness, alice.relative_size), (0.875, None, None)
+        )
+
+    def test_without_a_new_crop_the_moved_face_keeps_its_sharpness(self):
+        Face.objects.filter(pk=self.alice.pk).update(sharpness=3.5)
+
+        with mock.patch.object(turned_faces, "crop_jpeg", return_value=None):
+            self.repair()
+
+        (alice,) = self.faces()
+        self.assertEqual(alice.sharpness, 3.5)
+
     def test_the_command(self):
         dry_run = StringIO()
         call_command("repair_turned_faces", "--dry-run", stdout=dry_run)

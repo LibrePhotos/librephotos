@@ -164,7 +164,7 @@ ignore_missing_imports = true
 # the strict flags on for every module, not just the listed ones.
 module = ["api.dataviz.color_palettes", "api.metadata.tags", "api.runtime.http_timeouts",
           "api.drf.pagination", "api.serializers.site_settings", "librephotos.env",
-          "api.faces.hdbscan", "api.faces.mlp", "api.faces.pca",
+          "api.faces.hdbscan", "api.faces.mlp", "api.faces.pca", "api.faces.sharpness",
           "typecheck", "ruff_baseline"]
 disallow_any_generics = true
 disallow_untyped_calls = true

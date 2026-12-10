@@ -27,15 +27,18 @@ from django.utils import timezone
 import api.models
 from api.editing.faces import region_frame
 from api.faces import extractor, video_faces
+from api.faces.extractor import detection_of
 from api.faces.geometry import (
     FACE_OVERLAP_IOU_THRESHOLD,
     box_in_picture,
     calculate_iou,
     min_face_height,
+    relative_size,
 )
 from api.faces.labels import recreate_search_captions
 from api.faces.picture import FacePicture, load_photo, lock_picture, picture_of
 from api.faces.recognition import get_face_encodings
+from api.faces.sharpness import sharpness_of
 from api.lazy_import import LazyModule
 from api.metadata.file_claim import file_free
 from api.metadata.reader import MetadataReadError, sidecar_files_for_photo
@@ -341,7 +344,17 @@ def _frame_faces(
     if not photo.video or not feature_enabled("FACE_DETECTION_IN_VIDEOS"):
         return []
     return [
-        (face, DetectedFace(face.image, face.location, face.encoding, face.video_time))
+        (
+            face,
+            DetectedFace(
+                face.image,
+                face.location,
+                face.encoding,
+                face.video_time,
+                det_score=face.det_score,
+                relative_size=face.relative_size,
+            ),
+        )
         for face in video_faces.frame_faces(photo)
     ]
 
@@ -429,7 +442,7 @@ def _found_faces(
     for face_location in face_locations:
         # Faces from the face service carry their encoding; XMP regions
         # get one from an overlapping detection or generate_face_embeddings.
-        top, right, bottom, left, person_name, *encoding = face_location
+        top, right, bottom, left, person_name = face_location[:5]
         height, width = scan.big_thumbnail_image.shape[:2]
         location = box_in_picture((top, right, bottom, left), width, height)
         if location is None:
@@ -440,15 +453,19 @@ def _found_faces(
             )
             continue
         top, right, bottom, left = location
-        encoding_array = encoding[0] if encoding else None
-        # The face service sends each encoding as a numpy array (face_recognition.detect_faces).
-        assert encoding_array is None or isinstance(encoding_array, np.ndarray)
+        encoding_array, det_score = detection_of(face_location)
         face_image = PIL.Image.fromarray(
             scan.big_thumbnail_image[top:bottom, left:right]
         )
         found.append(
             _FoundFace(
-                DetectedFace(face_image, location, encoding_array),
+                DetectedFace(
+                    face_image,
+                    location,
+                    encoding_array,
+                    det_score=det_score,
+                    relative_size=relative_size(location, width, height),
+                ),
                 _get_or_create_named_person(photo, person_name),
             )
         )
@@ -467,6 +484,10 @@ def _save_new_faces(scan: _FaceScan, faces: list[_FoundFace]) -> None:
             if detected.encoding is not None:
                 _give_encoding_to_overlapping_face(
                     photo, detected.location, detected.encoding
+                )
+            if detected.det_score is not None:
+                _give_det_score_to_overlapping_face(
+                    photo, detected.location, detected.det_score
                 )
             continue
         scan.save(detected, person)
@@ -494,26 +515,35 @@ def _give_encoding_to_overlapping_face(
 
     That face came from an XMP region, which has no encoding of its own.
     """
-    best_face = None
-    best_iou = FACE_OVERLAP_IOU_THRESHOLD
-    for face in _first_frame_faces(photo):
-        iou = calculate_iou(
-            location,
-            (
-                face.location_top,
-                face.location_right,
-                face.location_bottom,
-                face.location_left,
-            ),
-        )
-        if iou >= best_iou:
-            best_face, best_iou = face, iou
+    best_face = _most_overlapping_face(photo, location)
     if best_face is None or best_face.encoding:
         return
     # As save_detected_face and generate_face_encoding store it.
     best_face.encoding = encoding.tobytes().hex()
     best_face.unmatched_by = ""
     best_face.save(update_fields=["encoding", "unmatched_by"])
+
+
+def _give_det_score_to_overlapping_face(
+    photo: Photo, location: FaceBox, det_score: float
+) -> None:
+    best_face = _most_overlapping_face(photo, location)
+    if best_face is not None:
+        api.models.face.Face.objects.filter(
+            pk=best_face.pk, det_score__isnull=True
+        ).update(det_score=det_score)
+
+
+def _most_overlapping_face(
+    photo: Photo, location: FaceBox
+) -> api.models.face.Face | None:
+    best_face = None
+    best_iou = FACE_OVERLAP_IOU_THRESHOLD
+    for face in _first_frame_faces(photo):
+        iou = calculate_iou(location, box_of(face))
+        if iou >= best_iou:
+            best_face, best_iou = face, iou
+    return best_face
 
 
 def _get_or_create_named_person(
@@ -580,10 +610,14 @@ class DetectedFace:
     # The second of the video frame it was found in (#2761); None for the
     # big thumbnail, where ``location`` is then.
     video_time: float | None = None
+    det_score: float | None = None
+    relative_size: float | None = None
     jpeg: bytes = field(init=False, repr=False)
+    sharpness: float | None = field(init=False)
 
     def __post_init__(self) -> None:
         self.jpeg = _jpeg(self.image)
+        self.sharpness = sharpness_of(self.jpeg)
 
 
 def save_detected_face(
@@ -607,6 +641,9 @@ def save_detected_face(
         person=person,
         cluster=cluster,
         video_time=detected.video_time,
+        det_score=detected.det_score,
+        sharpness=detected.sharpness,
+        relative_size=detected.relative_size,
     )
     face.image.save(image_path, ContentFile(detected.jpeg), save=False)
     try:

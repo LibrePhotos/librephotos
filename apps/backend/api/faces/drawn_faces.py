@@ -87,7 +87,7 @@ def find_face_in_box(thumbnail: PIL.Image.Image, drawn: PixelBox) -> FoundFace |
             raise FaceServiceError(str(error)) from error
     found = [
         FoundFace(_to_thumbnail(crop, location, thumbnail.size), encoding)
-        for location, encoding in detections
+        for location, encoding, _ in detections
     ]
     return _best_match(drawn, found)
 
