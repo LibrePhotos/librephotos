@@ -30,9 +30,12 @@ import { useMutations } from "@/mutations/useMutations";
 import { useTheme } from "@/theme";
 import { usePersonActions } from "./usePersonActions";
 import { PersonBirthDateLine, PersonBirthDatePicker, useSetPersonBirthDate } from "./PersonBirthDate";
+import { PersonGroupsSheet } from "./PersonGroupsSheet";
+import { PersonShareReviewBanner } from "./PersonShareReview";
+import { SharePersonSheet } from "./SharePersonSheet";
 import { confirmPersonDelete, confirmPersonMerge, mergeTargetOptions, type PersonTarget } from "./personDialogs";
 
-type Sheet = "menu" | "merge" | "cover" | "rename" | "birth" | null;
+type Sheet = "menu" | "merge" | "cover" | "rename" | "birth" | "groups" | "share" | null;
 
 /**
  * One person's page (web `/album/persons/$id`): the name in the header, a face
@@ -72,6 +75,7 @@ export function PersonScreen({ id }: { id: number }) {
   const faceCount = mirrored?.face_count ?? fetched.data?.face_count ?? null;
   const born = fetched.data?.birth_date ?? null;
   const canEditBirthDate = isOnline && fetched.data !== undefined;
+  const groupIds = fetched.data?.group_ids;
   const photoCount = photos.data?.pages[0]?.groups.reduce((sum, day) => sum + day.numberOfItems, 0);
 
   const items = useMemo(
@@ -173,6 +177,24 @@ export function PersonScreen({ id }: { id: number }) {
       hint: offlineHint,
     },
     {
+      key: "share",
+      testID: "person-action-share",
+      icon: "sharing",
+      label: t("personShare.menuItem"),
+      onPress: fromMenu("share"),
+      disabled: !isOnline,
+      hint: offlineHint,
+    },
+    {
+      key: "groups",
+      testID: "person-action-groups",
+      icon: "people",
+      label: t("personGroups.menuItem"),
+      onPress: fromMenu("groups"),
+      disabled: !isOnline || groupIds === undefined,
+      hint: offlineHint,
+    },
+    {
       key: "merge",
       testID: "person-action-merge",
       icon: "merge",
@@ -256,6 +278,7 @@ export function PersonScreen({ id }: { id: number }) {
           />
         </View>
       </View>
+      <PersonShareReviewBanner personId={id} name={name} />
       <View style={{ flex: 1 }}>
         <OnlinePhotoGrid
           testID="person-grid"
@@ -294,6 +317,10 @@ export function PersonScreen({ id }: { id: number }) {
         onEndReached={loadMore}
         onCancel={() => setSheet(null)}
       />
+      {sheet === "groups" && groupIds ? (
+        <PersonGroupsSheet personId={id} name={name} groupIds={groupIds} onClose={() => setSheet(null)} />
+      ) : null}
+      {sheet === "share" ? <SharePersonSheet personId={id} name={name} onClose={() => setSheet(null)} /> : null}
       <PersonBirthDatePicker
         visible={sheet === "birth"}
         name={name}

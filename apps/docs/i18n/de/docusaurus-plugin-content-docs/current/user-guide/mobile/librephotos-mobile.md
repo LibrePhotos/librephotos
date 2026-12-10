@@ -301,6 +301,37 @@ Benennst du eine Person so wie eine andere deiner Personen, lehnt der Server die
 Umbenennung ab. Die App sagt, dass der Name schon vergeben ist, und zeigt wieder
 den alten Namen; führe die beiden Personen stattdessen zusammen.
 
+<Since version="1.9.0" /> [Gruppen von Personen](../albums.md#groups-of-people)
+sind dieselben wie im Web. Sobald du eine hast, zeigt die Seite **People** über
+den Personen eine Zeile: **All** (Alle) und einen Eintrag für jede Gruppe, jeweils
+mit der Anzahl ihrer Personen. Tippe auf einen, um nur dessen Personen zu zeigen.
+Die Personen-Schaltfläche in der Kopfzeile öffnet **Manage groups** (Gruppen
+verwalten): Dort legst du eine neue Gruppe an und benennst eine um oder löschst
+sie, wenn du auf sie tippst. Löschen fragt vorher nach und behält die Personen
+der Gruppe. Halte eine Person gedrückt oder öffne **⋯** auf ihrer Seite und
+wähle **Groups…** (Gruppen), um die Gruppen anzuhaken, in denen sie ist: Jeder
+Haken wird sofort gespeichert, und **New group** (Neue Gruppe) legt eine Gruppe
+mit dieser Person an.
+
+<Since version="1.9.0" /> **Share…** (Teilen) im Menü **⋯** einer Person
+[teilt die Person](../sharing.md#sharing-a-person) mit anderen Benutzern deines
+Servers, wie im Web. Tippe auf einen Benutzer, um die Person mit ihm zu teilen,
+und noch einmal, um das Teilen zu beenden. **Where the photos were taken** (Wo
+die Fotos aufgenommen wurden) und **Names of the other people on these photos**
+(Namen der anderen Personen auf diesen Fotos) zeigen ihnen mehr. Warten Fotos,
+die du nach dem Teilen benannt hast, auf deine Prüfung, sagt die Seite der
+Person, wie viele; **Review** (Prüfen) zeigt sie, jedes angehakt, und **Share**
+teilt die angehakten. Ein nicht angehaktes Foto bleibt für immer zurück.
+
+<Since version="1.9.0" /> Personen, die andere mit dir geteilt haben, stehen
+unter **Shared with you** (Mit dir geteilt) in der Zeile der Seite **People**,
+mit dem Namen dessen, dem die Person gehört. Tippe auf eine, um die mit dir
+geteilten Fotos zu sehen, die sie zeigen.
+
+Gruppen und Teilen brauchen eine Verbindung: Offline erscheint die Zeile erst,
+wenn die App die Gruppen einmal geladen hat, und Änderungen sagen *Needs a
+connection* (Braucht eine Verbindung).
+
 Die Gesichtszuordnung hat vier Tabs:
 
 - **Suggested** (Vorgeschlagen): Gesichter, die der Server einer Person zuordnet. Wähle oben

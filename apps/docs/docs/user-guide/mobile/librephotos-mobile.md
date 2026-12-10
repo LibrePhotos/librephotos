@@ -285,6 +285,32 @@ If you rename a person to a name another of your people already has, the
 server refuses the rename. The app says that the name is already used and shows
 the person's old name again; merge the two people instead.
 
+<Since version="1.9.0" /> [Groups of people](../albums.md#groups-of-people) are
+the same ones as on the web. Once you have one, the **People** page shows a row
+above the people: **All** and one entry for each group, each with the number of
+its people. Tap one to show only its people. The people button in the header
+opens **Manage groups**, which makes a new group, and renames or deletes one
+when you tap it. Deleting a group asks first and keeps its people. Press and
+hold a person, or open **⋯** on their page, and choose **Groups…** to tick the
+groups they are in: each tick is saved at once, and **New group** makes a group
+with the person in it.
+
+<Since version="1.9.0" /> **Share…** in a person's **⋯** menu
+[shares the person](../sharing.md#sharing-a-person) with other users of your
+server, as on the web. Tap a user to share the person with them, tap them again
+to stop. **Where the photos were taken** and **Names of the other people on
+these photos** add more to what they see. When photos you labelled after
+sharing wait for your review, the person's page says how many; **Review** shows
+them, each ticked, and **Share** shares the ticked ones. An unticked photo is
+kept back for good.
+
+<Since version="1.9.0" /> People others shared with you show under **Shared
+with you** in the row on the **People** page, with whose person it is. Tap one
+to see the photos shared with you that show them.
+
+Groups and sharing need a connection: offline the row does not show until the
+app has loaded the groups once, and changing them says *Needs a connection*.
+
 Face tagging has four tabs:
 
 - **Suggested**: faces the server thinks belong to a person. Pick a person at
