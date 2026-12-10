@@ -32,7 +32,11 @@ fn read_header<R: Read + Seek>(r: &mut R, limit: u64) -> Option<BoxHeader> {
         return None;
     }
     let end = start.checked_add(size)?.min(limit);
-    Some(BoxHeader { kind, body: start + header, end })
+    Some(BoxHeader {
+        kind,
+        body: start + header,
+        end,
+    })
 }
 
 fn find_box<R: Read + Seek>(r: &mut R, from: u64, limit: u64, kind: &[u8; 4]) -> Option<BoxHeader> {
@@ -94,7 +98,10 @@ mod tests {
     use std::io::Cursor;
 
     fn boxed(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
-        let mut out = u32::try_from(body.len() + 8).unwrap().to_be_bytes().to_vec();
+        let mut out = u32::try_from(body.len() + 8)
+            .unwrap()
+            .to_be_bytes()
+            .to_vec();
         out.extend_from_slice(kind);
         out.extend_from_slice(body);
         out
@@ -141,7 +148,10 @@ mod tests {
 
     #[test]
     fn gives_nothing_for_a_broken_or_unknown_length() {
-        assert_eq!(duration_ms_of(&mut Cursor::new(b"not a movie".to_vec())), None);
+        assert_eq!(
+            duration_ms_of(&mut Cursor::new(b"not a movie".to_vec())),
+            None
+        );
         let file = boxed(b"moov", &mvhd_v0(0, 10));
         assert_eq!(duration_ms_of(&mut Cursor::new(file)), None);
         let mut cut = boxed(b"moov", &mvhd_v0(1000, 5000));

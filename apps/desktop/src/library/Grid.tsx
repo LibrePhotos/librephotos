@@ -96,7 +96,7 @@ function DurationBadge({ ms }: { ms: number | null }) {
 }
 
 function FavoriteBadge({ rating }: { rating: number }) {
-  const label = `Rated ${rating} of 5 stars`;
+  const label = `Favourite, rated ${rating} of 5 stars`;
   return (
     <span className="tile-badge" role="img" aria-label={label} title={label} data-testid="tile-favorite">
       <IconStarFilled size={GLYPH} aria-hidden="true" />
