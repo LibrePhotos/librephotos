@@ -57,6 +57,7 @@ export function snapTarget(
   translateY: number,
   velocityY: number
 ): SheetDetent {
+  "worklet";
   const nearest = DETENT_ORDER.reduce((best, detent) =>
     Math.abs(geometry.offsets[detent] - translateY) < Math.abs(geometry.offsets[best] - translateY)
       ? detent

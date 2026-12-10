@@ -12,6 +12,10 @@ describe("bottom-sheet detents", () => {
     expect(geometry.offsets.full).toBe(0);
   });
 
+  it("snaps on the UI thread, where the grabber's pan gesture ends", () => {
+    expect(snapTarget).toHaveProperty("__workletHash");
+  });
+
   it("snaps a slow drag to the nearest detent", () => {
     expect(snapTarget(geometry, geometry.offsets.peek + 8, 0)).toBe("peek");
     expect(snapTarget(geometry, geometry.offsets.full + 20, 0)).toBe("full");
