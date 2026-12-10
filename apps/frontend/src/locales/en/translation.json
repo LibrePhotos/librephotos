@@ -5418,7 +5418,6 @@
     "answeredyes": "You said it belongs.",
     "answeredno": "You said it does not belong.",
     "roundcount": "{{yes}} belong, {{no}} not this. Every answer teaches the tag.",
-    "notsaved": "Some answers were not saved. Try another round.",
     "again": "Another round",
     "done": "Done",
     "searching": "Looking for photos like the ones in this tag…",

@@ -21,7 +21,6 @@ function Summary({
   smart,
   answers,
   message,
-  unsaved,
   onAgain,
   onClose,
 }: Readonly<{
@@ -30,7 +29,6 @@ function Summary({
   smart: SmartTag | undefined;
   answers: Answers;
   message: React.ReactNode;
-  unsaved: boolean;
   onAgain: (() => void) | null;
   onClose: () => void;
 }>) {
@@ -41,11 +39,6 @@ function Summary({
       <Stack gap="md">
         {counts.yes + counts.no > 0 && <Text>{t("smarttag.roundcount", { yes: counts.yes, no: counts.no })}</Text>}
         {message}
-        {unsaved && (
-          <Alert color="red" variant="light">
-            {t("smarttag.notsaved")}
-          </Alert>
-        )}
         {smart && (
           <Text size="sm" c="dimmed">
             {t("smarttag.learned", { examples: smart.examples, rejections: smart.rejections })}
@@ -87,7 +80,6 @@ export function SmartTagReview({ tagId, tagName, onClose }: Props) {
   const [answers, setAnswers] = useState<Answers>({});
   const [shownId, setShownId] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
-  const [unsaved, setUnsaved] = useState(false);
   const [previousFetch, setPreviousFetch] = useState(0);
 
   const fresh: SmartTagSuggestions | undefined =
@@ -108,7 +100,7 @@ export function SmartTagReview({ tagId, tagName, onClose }: Props) {
       if (item.id !== shownId || answers[item.id] !== undefined) return;
       const next = { ...answers, [item.id]: answer };
       setAnswers(next);
-      review.mutate(reviewOf(item.image_hash, answer), { onError: () => setUnsaved(true) });
+      review.mutate(reviewOf(item.image_hash, answer));
       const following = nextOpen(items, item.id, next);
       if (following) setShownId(following.id);
       else setFinished(true);
@@ -151,7 +143,6 @@ export function SmartTagReview({ tagId, tagName, onClose }: Props) {
     setRound(null);
     setAnswers({});
     setFinished(false);
-    setUnsaved(false);
     void suggestions.refetch();
   };
 
@@ -164,7 +155,6 @@ export function SmartTagReview({ tagId, tagName, onClose }: Props) {
           smart={smart.data}
           answers={answers}
           message={emptyMessage(t, true, smart.data)}
-          unsaved={unsaved}
           onAgain={null}
           onClose={onClose}
         />
@@ -185,7 +175,6 @@ export function SmartTagReview({ tagId, tagName, onClose }: Props) {
         smart={smart.data}
         answers={answers}
         message={items.length === 0 ? emptyMessage(t, false, smart.data) : null}
-        unsaved={unsaved}
         onAgain={items.length === 0 ? null : again}
         onClose={onClose}
       />
