@@ -267,6 +267,54 @@ or their files are not recognised. If it loses track of the job, it says so.
 Then it syncs, and the deleted photos leave
 the phone. If you leave the view first, they leave with the next sync.
 
+## People and faces {#people-and-faces}
+
+<Since version="1.9.0" /> The **People** page lists everyone the app knows,
+most faces first. The sort button orders them by name or by number of faces.
+Press and hold a person to rename them, merge them into another person, or
+delete them; merging and deleting need a connection. The faces button next to
+the sort button opens face tagging and shows how many suggested faces wait for
+review.
+
+A person's page shows their birth date and age under the photo count. Tap the
+line, or use **Add birth date** in the person's menu, to set it; the menu can
+also change or remove it. **Review faces** in the same menu opens that person's
+faces on the **Named** tab.
+
+If you rename a person to a name another of your people already has, the
+server refuses the rename. The app says that the name is already used and shows
+the person's old name again; merge the two people instead.
+
+Face tagging has four tabs:
+
+- **Suggested**: faces the server thinks belong to a person. Pick a person at
+  the top, then confirm or reject each face.
+- **Unknown**: faces of no one. Select some and assign a name.
+- **Named**: the faces of each named person. Send a wrong face back to the
+  unknown faces, give it to someone else, or delete it.
+- **Deleted**: deleted faces. Select them and tap **Restore** to give them back
+  to their person.
+
+Tap faces to select several at once. **Review one by one** shows one face at a
+time with large buttons, and you can swipe the face instead:
+
+- **Suggested**, for a named person: **Confirm** or **Not** *name*. Swipe right
+  to confirm, left for **Not** *name*.
+- **Suggested**, for an unnamed group of faces: there is no **Confirm**, only
+  **Name…** or **Move to Unknown**. Swipe left to move the face to Unknown,
+  right to skip it.
+- **Unknown**: **Name…** or **Skip**. Both swipes skip.
+- **Named**: **Not** *name* or **Name…**. Swipe left for **Not** *name*, right
+  to skip.
+- **Deleted**: **Restore**. Swipe right to restore, left to skip.
+
+**Undo** takes back your last answer that changed a face's person: **Confirm**,
+**Not** *name*, **Move to Unknown** or a new name.
+
+In the photo viewer, the **People** section of the info sheet can also give a
+face to another person (**Change person**) or take it off the photo
+(**Remove face**). Both need a connection.
+
 ## Backup setup {#backup-setup}
 
 The app can back up new photos and videos from your phone's camera roll to your

@@ -249,8 +249,11 @@ export function PeopleSection({
   onHighlight,
   onOpenPerson,
   onRename,
+  onReassign,
+  onRemoveFace,
   onReviewFaces,
   isCached,
+  isOnline,
   testID = "viewer-people-section",
 }: {
   people: People[] | null;
@@ -260,9 +263,12 @@ export function PeopleSection({
   onHighlight: (faceId: number | null) => void;
   onOpenPerson: (name: string) => void;
   onRename: (person: People) => void;
+  onReassign: (person: People) => void;
+  onRemoveFace: (person: People) => void;
   onReviewFaces: () => void;
   /** False means the detail payload has never been fetched for this photo. */
   isCached: boolean;
+  isOnline: boolean;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -323,7 +329,7 @@ export function PeopleSection({
           </View>
           <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>
             {people.map((person) => (
-              <View key={`actions-${person.face_id}`} style={{ flexDirection: "row", gap: 12 }}>
+              <View key={`actions-${person.face_id}`} style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
                 <LinkButton
                   testID={`viewer-person-open-${person.face_id}`}
                   label={t("viewer.openPerson", { name: person.name })}
@@ -333,6 +339,18 @@ export function PeopleSection({
                   testID={`viewer-person-rename-${person.face_id}`}
                   label={t("mutations.rename")}
                   onPress={() => onRename(person)}
+                />
+                <OnlineOnlyButton
+                  testID={`viewer-person-reassign-${person.face_id}`}
+                  label={t("viewer.changePerson")}
+                  isOnline={isOnline}
+                  onPress={() => onReassign(person)}
+                />
+                <OnlineOnlyButton
+                  testID={`viewer-person-remove-${person.face_id}`}
+                  label={t("viewer.removeFace")}
+                  isOnline={isOnline}
+                  onPress={() => onRemoveFace(person)}
                 />
               </View>
             ))}

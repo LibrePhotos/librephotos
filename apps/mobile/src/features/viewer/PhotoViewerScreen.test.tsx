@@ -356,6 +356,66 @@ describe("PhotoViewerScreen", () => {
       await settleDb();
       await waitFor(() => expect(utils.getByTestId("viewer-face-overlay")).toBeTruthy());
     });
+
+    function faceClient(sent: { url: string; body: unknown }[], detailLoads: { count: number }) {
+      return makeMockClient(async (url, init) => {
+        if (init?.method === "POST") sent.push({ url: url.replace("https://test.local/api", ""), body: JSON.parse(String(init.body)) });
+        if (url.endsWith("/labelfaces")) return jsonResponse({ status: true, results: [], updated: [], not_updated: [] });
+        if (url.endsWith("/deletefaces")) return jsonResponse({ status: true, deleted_ids: [7], results: [], deleted: [], not_deleted: [] });
+        if (url.includes("/photos/hashA/")) {
+          detailLoads.count += 1;
+          return jsonResponse(PHOTO_DETAIL);
+        }
+        return jsonResponse({}, 404);
+      });
+    }
+
+    it("gives a face to another person and reloads the photo's people", async () => {
+      const sent: { url: string; body: unknown }[] = [];
+      const detailLoads = { count: 0 };
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, faceClient(sent, detailLoads));
+      await openSheet(utils);
+      await waitFor(() => expect(utils.getByTestId("viewer-person-reassign-7")).toBeTruthy());
+      const loadsBefore = detailLoads.count;
+
+      fireEvent.press(utils.getByTestId("viewer-person-reassign-7"));
+      await settleDb();
+      fireEvent.changeText(utils.getByTestId("assign-name-input"), "Grace");
+      await settleDb();
+      fireEvent.press(utils.getByTestId("assign-name-create"));
+      await settleDb();
+
+      await waitFor(() => expect(sent).toEqual([{ url: "/labelfaces", body: { face_ids: [7], person_name: "Grace" } }]));
+      await waitFor(() => expect(detailLoads.count).toBeGreaterThan(loadsBefore));
+    });
+
+    it("removes a face from the photo after confirming", async () => {
+      const sent: { url: string; body: unknown }[] = [];
+      const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, faceClient(sent, { count: 0 }));
+      await openSheet(utils);
+      await waitFor(() => expect(utils.getByTestId("viewer-person-remove-7")).toBeTruthy());
+
+      fireEvent.press(utils.getByTestId("viewer-person-remove-7"));
+      await settleDb();
+      expect(alert.mock.lastCall?.[0]).toBe("Remove the face of Ada?");
+      expect(sent).toEqual([]);
+      pressAlertButton(alert, "Remove face");
+      await settleDb();
+
+      await waitFor(() => expect(sent).toEqual([{ url: "/deletefaces", body: { face_ids: [7] } }]));
+      alert.mockRestore();
+    });
+
+    it("keeps changing and removing faces off while offline", async () => {
+      globalThis.__mockNetworkConnected = false;
+      await putPhotoDetail(t.db, PHOTO_ID, JSON.stringify(PHOTO_DETAIL), Date.now());
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, faceClient([], { count: 0 }));
+      await openSheet(utils);
+      await waitFor(() => expect(utils.getByTestId("viewer-person-remove-7")).toBeTruthy());
+      expect(utils.getByTestId("viewer-person-remove-7").props.accessibilityState).toHaveProperty("disabled", true);
+      expect(utils.getByTestId("viewer-person-reassign-7").props.accessibilityState).toHaveProperty("disabled", true);
+    });
   });
 
   /**

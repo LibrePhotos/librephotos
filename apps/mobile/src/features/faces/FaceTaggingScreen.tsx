@@ -1,85 +1,98 @@
-import { useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
-import { useQueryClient } from "@tanstack/react-query";
-import {
-  endpoints,
-  faceKeys,
-  mediaHeaders,
-  UNKNOWN_PERSON_NAME,
-  useApiClient,
-  useFacesQuery,
-  type PersonFace,
-} from "@librephotos/api-client";
+import { endpoints, mediaHeaders, UNKNOWN_PERSON_NAME, useApiClient, type PersonFace } from "@librephotos/api-client";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
 import { useToastStore } from "@/stores/toasts";
-import { faceImageUrl } from "./faceImage";
-import { AssignNameSheet } from "./AssignNameSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
+import { faceImageUrl } from "./faceImage";
+import { AssignNameSheet } from "./AssignNameSheet";
+import { FaceReview } from "./FaceReview";
+import { rejectLabel } from "./reviewAnswers";
+import { answersFor, FACE_TABS, type FaceAnswers, type FaceGroup, type FaceTab } from "./faceTabs";
+import { useFaceEdits } from "./useFaceEdits";
+import { useFaceGroups, useFacePages, useFacesReviewCount } from "./useFaceList";
 
-type Tab = "inferred" | "unknown";
+const CONFIRM_COLOR = "#16a34a";
+const REJECT_COLOR = "#dc2626";
 
-/**
- * Face tagging (Profile → Faces, online-only, doc 05). A touch-first review:
- *   - "Suggested": inferred faces with a suggested name — accept (labelFaces to
- *     the suggestion) or reject (label back to unknown) inline.
- *   - "Unknown": unlabeled faces — multi-select and assign a name (autocompletes
- *     the mirrored person list). "Rebuild people" queues re-clustering.
- */
-export function FaceTaggingScreen() {
+const TAB_LABEL_KEYS: Record<FaceTab, string> = {
+  inferred: "faces.inferred",
+  unknown: "faces.unknown",
+  labeled: "faces.labeled",
+  deleted: "faces.deletedTab",
+};
+
+const NO_FACES: readonly PersonFace[] = [];
+
+type ReviewScope = { group: FaceGroup | null };
+
+const EMPTY_KEYS: Record<FaceTab, string> = {
+  inferred: "faces.noInferred",
+  unknown: "faces.noUnknown",
+  labeled: "faces.noLabeled",
+  deleted: "faces.noDeleted",
+};
+
+export function FaceTaggingScreen({
+  initialTab = "inferred",
+  initialPerson = null,
+}: {
+  initialTab?: FaceTab;
+  initialPerson?: number | null;
+}) {
   const { t } = useTranslation();
   const theme = useTheme();
   const client = useApiClient();
-  const queryClient = useQueryClient();
   const token = useAccessToken();
   const base = serverAddress();
   const isOnline = useOnlineStatus();
   const headers = useMemo(() => mediaHeaders(token), [token]);
   const pushToast = useToastStore((s) => s.push);
+  const edits = useFaceEdits();
 
-  const [tab, setTab] = useState<Tab>("inferred");
+  const [tab, setTab] = useState<FaceTab>(initialTab);
+  const [personByTab, setPersonByTab] = useState<Partial<Record<FaceTab, number>>>(
+    initialPerson === null ? {} : { [initialTab]: initialPerson }
+  );
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [assigning, setAssigning] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState<ReviewScope | null>(null);
+  const [training, setTraining] = useState(false);
 
-  const inferred = useFacesQuery({ inferred: true }, isOnline && tab === "inferred");
-  const unknown = useFacesQuery({ person: 0, inferred: false }, isOnline && tab === "unknown");
-  const query = tab === "inferred" ? inferred : unknown;
-  const faces = query.data?.results ?? [];
+  const reviewCount = useFacesReviewCount(isOnline);
+  const { groups, isLoading: groupsLoading } = useFaceGroups(tab, isOnline);
+  const group: FaceGroup | null =
+    tab === "unknown" ? null : (groups.find((g) => g.id === personByTab[tab]) ?? groups[0] ?? null);
+  const pages = useFacePages(tab, group?.id ?? null, isOnline);
+  const faces = pages.faces;
+  const answers = answersFor(tab, group);
+  const reviewedGroup = review?.group ?? null;
+  const reviewHere = review !== null && reviewedGroup?.id === group?.id;
+  const reviewGone =
+    reviewedGroup !== null && !groupsLoading && !groups.some((g) => g.id === reviewedGroup.id);
 
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: faceKeys.personFaces() });
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
+  const loadMore = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  const runLabel = async (faceIds: number[], name: string) => {
-    setBusy(true);
-    try {
-      await endpoints.labelFaces(client, faceIds, name);
-      pushToast({
-        level: "info",
-        message: name === UNKNOWN_PERSON_NAME ? t("faces.rejected") : t("faces.assigned", { name }),
-      });
-      setSelected(new Set());
-      refresh();
-    } catch {
-      pushToast({ level: "error", message: t("common.error") });
-    } finally {
-      setBusy(false);
-    }
-  };
+  const clearSelection = () => setSelected(new Set());
 
   const train = async () => {
-    setBusy(true);
+    setTraining(true);
     try {
       const result = await endpoints.trainFaces(client);
       pushToast({ level: "info", message: result.already_running ? t("common.jobAlreadyRunning") : t("faces.trainQueued") });
     } catch {
       pushToast({ level: "error", message: t("common.error") });
     } finally {
-      setBusy(false);
+      setTraining(false);
     }
   };
 
@@ -91,10 +104,45 @@ export function FaceTaggingScreen() {
       return next;
     });
 
-  const switchTab = (next: Tab) => {
+  const switchTab = (next: FaceTab) => {
     setTab(next);
-    setSelected(new Set());
+    clearSelection();
   };
+
+  const pickPerson = (id: number) => {
+    setPersonByTab((prev) => ({ ...prev, [tab]: id }));
+    clearSelection();
+  };
+
+  const labelSelected = (personName: string) => {
+    const ids = [...selected];
+    clearSelection();
+    void edits.label(ids, personName);
+  };
+
+  const confirmDelete = () => {
+    const ids = [...selected];
+    Alert.alert(t("faces.deleteTitle", { count: ids.length }), t("faces.deleteMessage", { count: ids.length }), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("faces.delete"),
+        style: "destructive",
+        onPress: () => {
+          clearSelection();
+          void edits.remove(ids);
+        },
+      },
+    ]);
+  };
+
+  const restoreSelected = () => {
+    const ids = [...selected];
+    clearSelection();
+    void edits.restore(ids);
+  };
+
+  const showGroups = tab !== "unknown" && groups.length > 0;
+  const loading = groupsLoading || pages.isLoading;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
@@ -103,23 +151,39 @@ export function FaceTaggingScreen() {
         fallback="/profile"
         testID="faces"
         right={
-          <Pressable testID="faces-train" onPress={() => void train()} disabled={busy || !isOnline} hitSlop={8} style={{ paddingHorizontal: 8 }}>
+          <Pressable testID="faces-train" onPress={() => void train()} disabled={training || !isOnline} hitSlop={8} style={{ paddingHorizontal: 8 }}>
             <Text style={{ color: isOnline ? theme.brand : theme.muted, fontWeight: "600" }}>{t("faces.train")}</Text>
           </Pressable>
         }
       />
 
-      <View style={{ flexDirection: "row", backgroundColor: theme.card, borderRadius: 10, padding: 4, margin: 16 }}>
-        {(["inferred", "unknown"] as const).map((key) => (
+      <View style={{ flexDirection: "row", backgroundColor: theme.card, borderRadius: 10, padding: 4, marginHorizontal: 16, marginVertical: 8 }}>
+        {FACE_TABS.map((key) => (
           <Pressable
             key={key}
             testID={`faces-tab-${key}`}
             onPress={() => switchTab(key)}
-            style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: tab === key ? theme.background : "transparent", alignItems: "center" }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === key }}
+            style={{
+              flex: 1,
+              flexDirection: "row",
+              justifyContent: "center",
+              alignItems: "center",
+              gap: 4,
+              paddingVertical: 8,
+              borderRadius: 8,
+              backgroundColor: tab === key ? theme.background : "transparent",
+            }}
           >
-            <Text style={{ color: tab === key ? theme.text : theme.muted, fontWeight: "600" }}>
-              {key === "inferred" ? t("faces.inferred") : t("faces.unknown")}
+            <Text numberOfLines={1} style={{ color: tab === key ? theme.text : theme.muted, fontWeight: "600", fontSize: 13 }}>
+              {t(TAB_LABEL_KEYS[key])}
             </Text>
+            {key === "inferred" && reviewCount ? (
+              <View testID="faces-review-count" style={{ backgroundColor: theme.brand, borderRadius: 9, minWidth: 18, paddingHorizontal: 5, alignItems: "center" }}>
+                <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>{reviewCount > 999 ? "999+" : reviewCount}</Text>
+              </View>
+            ) : null}
           </Pressable>
         ))}
       </View>
@@ -128,63 +192,127 @@ export function FaceTaggingScreen() {
         <View testID="faces-offline" style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32 }}>
           <Text style={{ color: theme.muted }}>{t("faces.online")}</Text>
         </View>
-      ) : query.isLoading ? (
-        <View testID="faces-loading" style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <ActivityIndicator color={theme.brand} />
-        </View>
       ) : (
-        <FlatList
-          testID="faces-grid"
-          data={faces}
-          numColumns={3}
-          keyExtractor={(f) => String(f.id)}
-          contentContainerStyle={{ padding: 8 }}
-          ListEmptyComponent={
-            <View testID="faces-empty" style={{ padding: 32, alignItems: "center" }}>
-              <Text style={{ color: theme.muted }}>
-                {tab === "inferred" ? t("faces.noInferred") : t("faces.noUnknown")}
-              </Text>
+        <>
+          {showGroups ? (
+            <View>
+              <ScrollView
+                horizontal
+                testID="faces-people"
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 8 }}
+              >
+                {groups.map((g) => (
+                  <Pressable
+                    key={g.id}
+                    testID={`faces-person-${g.id}`}
+                    onPress={() => pickPerson(g.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: g.id === group?.id }}
+                    style={{
+                      borderRadius: 16,
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      backgroundColor: g.id === group?.id ? theme.brand : theme.card,
+                    }}
+                  >
+                    <Text style={{ color: g.id === group?.id ? "#fff" : theme.text, fontWeight: "600", fontSize: 13 }}>
+                      {`${g.name} · ${g.face_count}`}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
             </View>
-          }
-          renderItem={({ item }) => (
-            <FaceCard
-              face={item}
-              tab={tab}
-              base={base}
-              headers={headers}
-              theme={theme}
-              busy={busy}
-              selected={selected.has(item.id)}
-              onToggle={() => toggleSelect(item.id)}
-              onAccept={() => item.person_name && void runLabel([item.id], item.person_name)}
-              onReject={() => void runLabel([item.id], UNKNOWN_PERSON_NAME)}
+          ) : null}
+
+          {faces.length > 0 ? (
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: 16, paddingBottom: 4 }}>
+              <Pressable
+                testID="faces-review-start"
+                onPress={() => {
+                  clearSelection();
+                  if (group) setPersonByTab((prev) => ({ ...prev, [tab]: group.id }));
+                  setReview({ group });
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+              >
+                <Text style={{ color: theme.brand, fontWeight: "700" }}>{t("faces.reviewOneByOne")}</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {loading ? (
+            <View testID="faces-loading" style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+              <ActivityIndicator color={theme.brand} />
+            </View>
+          ) : (
+            <FlatList
+              testID="faces-grid"
+              data={faces}
+              numColumns={3}
+              keyExtractor={(f) => String(f.id)}
+              contentContainerStyle={{ padding: 8, paddingBottom: selected.size > 0 ? 140 : 24 }}
+              onEndReached={loadMore}
+              onEndReachedThreshold={0.5}
+              ListEmptyComponent={
+                <View testID="faces-empty" style={{ padding: 32, alignItems: "center" }}>
+                  <Text style={{ color: theme.muted }}>{t(EMPTY_KEYS[tab])}</Text>
+                </View>
+              }
+              renderItem={({ item }) => (
+                <FaceCard
+                  face={item}
+                  answers={answers}
+                  base={base}
+                  headers={headers}
+                  busy={edits.busy}
+                  selected={selected.has(item.id)}
+                  onToggle={() => toggleSelect(item.id)}
+                  onAccept={() => answers.confirmAs !== null && void edits.label([item.id], answers.confirmAs)}
+                  onReject={() => void edits.label([item.id], UNKNOWN_PERSON_NAME)}
+                />
+              )}
             />
           )}
-        />
+        </>
       )}
 
-      {tab === "unknown" && selected.size > 0 ? (
-        <View
-          testID="faces-action-bar"
-          style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: theme.card, borderTopColor: theme.border, borderTopWidth: 1, padding: 16, paddingBottom: 28, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
-        >
-          <Text style={{ color: theme.text, fontWeight: "700" }}>{t("faces.selectCount", { count: selected.size })}</Text>
-          <Pressable
-            testID="faces-assign"
-            onPress={() => setAssigning(true)}
-            disabled={busy}
-            style={{ backgroundColor: theme.brand, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 }}
-          >
-            <Text style={{ color: "#fff", fontWeight: "700" }}>{t("faces.assignName")}</Text>
-          </Pressable>
-        </View>
+      {selected.size > 0 ? (
+        <SelectionBar
+          count={selected.size}
+          answers={answers}
+          rejectText={rejectLabel(t, answers, group)}
+          busy={edits.busy}
+          onConfirm={() => answers.confirmAs !== null && labelSelected(answers.confirmAs)}
+          onReject={() => labelSelected(UNKNOWN_PERSON_NAME)}
+          onName={() => setAssigning(true)}
+          onDelete={confirmDelete}
+          onRestore={restoreSelected}
+          onClear={clearSelection}
+        />
+      ) : null}
+
+      {review ? (
+        <FaceReview
+          tab={tab}
+          group={reviewedGroup}
+          faces={reviewHere ? faces : NO_FACES}
+          gone={reviewGone}
+          hasMore={reviewHere && !!hasNextPage}
+          onLoadMore={loadMore}
+          edits={edits}
+          base={base}
+          headers={headers}
+          onClose={() => setReview(null)}
+        />
       ) : null}
 
       <AssignNameSheet
         visible={assigning}
         onAssign={(name) => {
           setAssigning(false);
-          void runLabel([...selected], name);
+          labelSelected(name);
         }}
         onCancel={() => setAssigning(false)}
       />
@@ -192,12 +320,83 @@ export function FaceTaggingScreen() {
   );
 }
 
+function SelectionBar({
+  count,
+  answers,
+  rejectText,
+  busy,
+  onConfirm,
+  onReject,
+  onName,
+  onDelete,
+  onRestore,
+  onClear,
+}: {
+  count: number;
+  answers: FaceAnswers;
+  rejectText: string | null;
+  busy: boolean;
+  onConfirm: () => void;
+  onReject: () => void;
+  onName: () => void;
+  onDelete: () => void;
+  onRestore: () => void;
+  onClear: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const actions: { key: string; label: string; onPress: () => void; color?: string }[] = [];
+  if (answers.confirmAs !== null) actions.push({ key: "confirm", label: t("faces.confirm"), onPress: onConfirm, color: CONFIRM_COLOR });
+  if (rejectText) actions.push({ key: "reject", label: rejectText, onPress: onReject });
+  if (answers.naming) actions.push({ key: "assign", label: t("faces.assignName"), onPress: onName });
+  if (answers.restore) actions.push({ key: "restore", label: t("faces.restore"), onPress: onRestore, color: CONFIRM_COLOR });
+  if (answers.remove) actions.push({ key: "delete", label: t("faces.delete"), onPress: onDelete, color: REJECT_COLOR });
+
+  return (
+    <View
+      testID="faces-action-bar"
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: theme.card,
+        borderTopColor: theme.border,
+        borderTopWidth: 1,
+        padding: 16,
+        paddingBottom: 28,
+        gap: 12,
+      }}
+    >
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <Text style={{ color: theme.text, fontWeight: "700" }}>{t("faces.selectCount", { count })}</Text>
+        <Pressable testID="faces-clear-selection" onPress={onClear} hitSlop={8} accessibilityRole="button">
+          <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("common.cancel")}</Text>
+        </Pressable>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {actions.map((action) => (
+          <Pressable
+            key={action.key}
+            testID={`faces-${action.key}`}
+            onPress={action.onPress}
+            disabled={busy}
+            accessibilityRole="button"
+            style={{ borderRadius: 8, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 12, paddingVertical: 8, opacity: busy ? 0.5 : 1 }}
+          >
+            <Text style={{ color: action.color ?? theme.text, fontWeight: "700" }}>{action.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function FaceCard({
   face,
-  tab,
+  answers,
   base,
   headers,
-  theme,
   busy,
   selected,
   onToggle,
@@ -205,22 +404,22 @@ function FaceCard({
   onReject,
 }: {
   face: PersonFace;
-  tab: Tab;
+  answers: FaceAnswers;
   base: string;
   headers: Record<string, string>;
-  theme: ReturnType<typeof useTheme>;
   busy: boolean;
   selected: boolean;
   onToggle: () => void;
   onAccept: () => void;
   onReject: () => void;
 }) {
+  const theme = useTheme();
   const uri = faceImageUrl(base, face);
-  const isInferred = tab === "inferred";
+  const inline = answers.confirmAs !== null;
 
   return (
     <View style={{ flex: 1 / 3, padding: 4 }}>
-      <Pressable testID={`face-${face.id}`} onPress={isInferred ? undefined : onToggle}>
+      <Pressable testID={`face-${face.id}`} onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}>
         <Image
           style={{ width: "100%", aspectRatio: 1, borderRadius: 8, backgroundColor: theme.card, borderWidth: selected ? 3 : 0, borderColor: theme.brand }}
           source={uri ? { uri, headers } : undefined}
@@ -228,20 +427,15 @@ function FaceCard({
           cachePolicy="disk"
         />
       </Pressable>
-      {isInferred ? (
-        <>
-          <Text numberOfLines={1} style={{ color: theme.text, fontSize: 11, marginTop: 2 }}>
-            {face.person_name ?? "—"}
-          </Text>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 2 }}>
-            <Pressable testID={`face-reject-${face.id}`} onPress={onReject} disabled={busy} hitSlop={6}>
-              <Text style={{ color: "#dc2626", fontWeight: "700" }}>✗</Text>
-            </Pressable>
-            <Pressable testID={`face-accept-${face.id}`} onPress={onAccept} disabled={busy} hitSlop={6}>
-              <Text style={{ color: "#16a34a", fontWeight: "700" }}>✓</Text>
-            </Pressable>
-          </View>
-        </>
+      {inline ? (
+        <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 2, paddingHorizontal: 4 }}>
+          <Pressable testID={`face-reject-${face.id}`} onPress={onReject} disabled={busy} hitSlop={6}>
+            <Text style={{ color: REJECT_COLOR, fontWeight: "700" }}>✗</Text>
+          </Pressable>
+          <Pressable testID={`face-accept-${face.id}`} onPress={onAccept} disabled={busy} hitSlop={6}>
+            <Text style={{ color: CONFIRM_COLOR, fontWeight: "700" }}>✓</Text>
+          </Pressable>
+        </View>
       ) : null}
     </View>
   );

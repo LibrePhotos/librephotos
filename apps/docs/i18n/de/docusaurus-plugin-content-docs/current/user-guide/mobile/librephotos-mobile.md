@@ -281,6 +281,63 @@ Auftrag aus den Augen, sagt sie das. Danach synchronisiert
 sie, und die gelöschten Fotos verschwinden vom Handy. Verlässt du die Ansicht
 vorher, verschwinden sie mit der nächsten Synchronisierung.
 
+## Personen und Gesichter {#people-and-faces}
+
+<Since version="1.9.0" /> Die Seite **People** (Personen) zeigt alle Personen, die die
+App kennt, die mit den meisten Gesichtern zuerst. Die Sortier-Schaltfläche
+ordnet sie nach Name oder nach Anzahl der Gesichter. Halte eine Person gedrückt,
+um sie umzubenennen, mit einer anderen Person zusammenzuführen oder zu löschen;
+Zusammenführen und Löschen brauchen eine Verbindung. Die Gesichter-Schaltfläche
+neben der Sortier-Schaltfläche öffnet die Gesichtszuordnung und zeigt, wie viele
+vorgeschlagene Gesichter auf eine Prüfung warten.
+
+Die Seite einer Person zeigt unter der Anzahl der Fotos das Geburtsdatum und das
+Alter. Tippe auf die Zeile oder auf **Add birth date** (Geburtsdatum hinzufügen) im Menü der
+Person, um es festzulegen; im Menü lässt es sich auch ändern oder entfernen.
+**Review faces** (Gesichter prüfen) im selben Menü öffnet die Gesichter dieser Person im Tab
+**Named** (Benannt).
+
+Benennst du eine Person so wie eine andere deiner Personen, lehnt der Server die
+Umbenennung ab. Die App sagt, dass der Name schon vergeben ist, und zeigt wieder
+den alten Namen; führe die beiden Personen stattdessen zusammen.
+
+Die Gesichtszuordnung hat vier Tabs:
+
+- **Suggested** (Vorgeschlagen): Gesichter, die der Server einer Person zuordnet. Wähle oben
+  eine Person und bestätige oder verwirf jedes Gesicht.
+- **Unknown** (Unbekannt): Gesichter ohne Person. Wähle welche aus und vergib einen Namen.
+- **Named** (Benannt): die Gesichter jeder benannten Person. Schicke ein falsches
+  Gesicht zurück zu den unbekannten Gesichtern, gib es jemand anderem oder
+  lösche es.
+- **Deleted** (Gelöscht): gelöschte Gesichter. Wähle sie aus und tippe auf
+  **Restore** (Wiederherstellen), um sie ihrer Person zurückzugeben.
+
+Tippe auf Gesichter, um mehrere auszuwählen. **Review one by one** (einzeln prüfen) zeigt ein
+Gesicht nach dem anderen mit großen Schaltflächen, und du kannst das Gesicht
+stattdessen wischen:
+
+- **Suggested** (Vorgeschlagen), für eine benannte Person: **Confirm**
+  (Bestätigen) oder **Not** *Name* (Nicht *Name*). Wische nach rechts zum
+  Bestätigen, nach links für **Not** *Name*.
+- **Suggested**, für eine unbenannte Gruppe von Gesichtern: Es gibt kein
+  **Confirm**, nur **Name…** (Benennen) oder **Move to Unknown** (Zu Unbekannt
+  verschieben). Wische nach links, um das Gesicht zu Unknown zu verschieben,
+  nach rechts, um es zu überspringen.
+- **Unknown** (Unbekannt): **Name…** oder **Skip** (Überspringen). Beide
+  Richtungen überspringen.
+- **Named** (Benannt): **Not** *Name* oder **Name…**. Wische nach links für
+  **Not** *Name*, nach rechts zum Überspringen.
+- **Deleted** (Gelöscht): **Restore** (Wiederherstellen). Wische nach rechts zum
+  Wiederherstellen, nach links zum Überspringen.
+
+**Undo** (Rückgängig) nimmt deine letzte Antwort zurück, die die Person eines
+Gesichts geändert hat: **Confirm**, **Not** *Name*, **Move to Unknown** oder
+einen neuen Namen.
+
+Im Fotobetrachter kann der Abschnitt **People** (Personen) des Infoblatts ein Gesicht
+auch einer anderen Person geben (**Change person**) oder vom Foto nehmen
+(**Remove face**). Beides braucht eine Verbindung.
+
 ## Sicherung einrichten {#backup-setup}
 
 Die App kann neue Fotos und Videos aus der Kamerarolle deines Handys auf deinen

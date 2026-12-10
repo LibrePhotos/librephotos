@@ -66,6 +66,8 @@ export type PhotoInfoSheetProps = {
   onRemoveFromAlbum: (album: PhotoAlbumRow) => void;
   onOpenAlbum: (album: PhotoAlbumRow) => void;
   onRenamePerson: (person: People) => void;
+  onReassignFace: (person: People) => void;
+  onRemoveFace: (person: People) => void;
   onOpenPerson: (name: string) => void;
   onReviewFaces: () => void;
   onHighlightFace: (faceId: number | null) => void;
@@ -186,8 +188,11 @@ export function PhotoInfoSheet(props: PhotoInfoSheetProps) {
               onHighlight={props.onHighlightFace}
               onOpenPerson={props.onOpenPerson}
               onRename={props.onRenamePerson}
+              onReassign={props.onReassignFace}
+              onRemoveFace={props.onRemoveFace}
               onReviewFaces={props.onReviewFaces}
               isCached={hasDetail}
+              isOnline={props.isOnline}
             />
             <LocationSection
               placeName={placeName}

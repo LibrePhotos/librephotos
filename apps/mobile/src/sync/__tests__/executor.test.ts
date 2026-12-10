@@ -1,10 +1,13 @@
 /**
  * @jest-environment node
  */
+import { createInstance } from "i18next";
 import { createApiClient, type TokenSupplier } from "@librephotos/api-client";
 import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
-import { setMetaNumber, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
-import { addPhotosToAlbum, deleteAlbum, ratePhoto } from "@/mutations/actions";
+import { setMetaNumber, upsertPersons, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
+import { en } from "@/i18n/locales/en";
+import { refusalMessage } from "@/lib/refusalMessage";
+import { addPhotosToAlbum, deleteAlbum, ratePhoto, renamePerson } from "@/mutations/actions";
 import { MAX_ATTEMPTS, MAX_BACKOFF_MS, pendingOutboxCount } from "@/mutations/outbox";
 import { createApiOutboxExecutor } from "../outbox/executor";
 import { drainOutbox, type ReplayToast } from "../outbox/replay";
@@ -79,6 +82,32 @@ describe("outbox executor: rating", () => {
 
     expect(res).toMatchObject({ replayed: 0, dropped: 1, remaining: 0 });
     expect(toasts.map((x) => x.kind)).toEqual(["rating"]);
+  });
+});
+
+describe("outbox executor: renaming a person", () => {
+  it("drops a rename to a name another person has, says so in words, and reads the people again", async () => {
+    const t = createTestDb();
+    await upsertPersons(t.db, [{ id: 1, name: "Ada", kind: "USER", faceCount: 1, coverPhotoHash: null, lastModified: 1 }]);
+    await renamePerson(t.db, { personId: 1, name: "Grace" });
+    const { executor, calls } = serverReplying(400, {
+      errors: [{ field: "newPersonName", message: "Person 'Grace' already exists.", code: "unique" }],
+    });
+    const toasts: ReplayToast[] = [];
+
+    const res = await drainOutbox(t.db, executor, { now: () => 1000, onToast: (x) => toasts.push(x) });
+
+    expect(calls).toEqual([
+      { url: "https://demo.example.com/api/persons/1/", method: "PATCH", body: { newPersonName: "Grace" } },
+    ]);
+    expect(res).toMatchObject({ replayed: 0, dropped: 1, remaining: 0, reread: ["person"] });
+    expect(toasts.map((x) => [x.kind, x.code])).toEqual([["person_rename", "unique"]]);
+
+    const i18n = createInstance();
+    await i18n.init({ lng: "en", resources: { en: { translation: en } } });
+    expect(refusalMessage(toasts[0], i18n.t)).toBe(en.mutations.personNameTaken);
+    expect(refusalMessage({ ...toasts[0], kind: "album_rename" }, i18n.t)).toBe(toasts[0].message);
+    t.close();
   });
 });
 

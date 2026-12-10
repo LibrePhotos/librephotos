@@ -1,6 +1,6 @@
 # mobile-sync
 
-TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, the single-flight sync drain, Restore all and Empty trash with large selections, and the remap of an album made on the phone.
+TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, a person rename the server refuses, the single-flight sync drain, Restore all and Empty trash with large selections, and the remap of an album made on the phone.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer and HungRequest against d01d7ec55 with fix/foreign-answers applied.
+Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer and HungRequest against d01d7ec55 with fix/foreign-answers applied. PersonRename against 93ceba4b9 with feat/mobile-people-faces applied.
 
 The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #2, #3, #4, #5 and #7 are fixed in 1.8.0 (MigrationBoot, OutboxReplay and SyncDrain last confirmed against the code of those fixes), and every configuration that recorded one of them is now a mutation of the code before it.
 
@@ -100,6 +100,35 @@ Promises:
 | BulkChunksSplitTx | `OneTx = FALSE` | mutation: the rows are written after the local edit | NoUnqueuedChange |
 
 Left out: the second check and the `POST` are two steps in the code, modelled as one; a restore made in the moment between them is not covered. A photo moved to the trash on the web after the count was read is deleted too, as on the web; the dialog shows the server's count, read when the button is pressed. Following the job (`followJob.ts`) only reports its outcome and starts a sync, and ends when the Trash view closes.
+
+## PersonRename
+
+A person renamed on the phone to a name the user already has for another person (#3228): since 1.8.0 the server refuses it with 400 `unique`. The outbox also holds album renames, whose refusals carry codes of their own.
+
+Promises:
+
+- `RefusalWorded`: a refusal's message says that the name is already used exactly when the refused row renamed a person and the server answered `unique`; every other refusal shows the server's text.
+- `RefusedNameLeaves`: while the phone shows a name the server refused and nothing else waits to be sent, a read of the people is queued.
+
+Assumption, not a promise: the server stores a person's new name only when no other person has it (`SendOk` needs a name other than `Taken`), so the spec does not check that.
+
+| Action | Code |
+|---|---|
+| `Rename` | `apps/mobile/src/mutations/actions.ts` `renamePerson`: the mirror write and the outbox row in one batch |
+| `RenameAlbum`, `SendAlbumOk` | an album rename queued meanwhile, and its answer 200 |
+| `SendOk` | `sync/outbox/replay.ts` `drainOutbox` and `executor.ts` `personRename` |
+| `SendRefused` | a refusal: `dropOutboxRow`, and `onToast` with the row's kind and the error's `serverCode`; `replayOutbox` in `executor.ts` words it with `lib/refusalMessage.ts` (`Message`), and the `outbox_replay` handler queues a `remote_delta` for the people |
+| `Pull` | the `person` step of `remote_delta`: `upsertPersonsSql` ends with `reapplyPersonEditsSql` |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| PersonRename | | current code | ok |
+| PersonRenameRawText | `ExplainTaken = FALSE` | mutation: the raw server text (before #3228) | RefusalWorded |
+| PersonRenameNoKindCheck | `CheckKind = FALSE` | mutation: `refusalMessage` ignores the row's kind, so an album's `unique` reads as a person's | RefusalWorded |
+| PersonRenameNoCodeCheck | `CheckCode = FALSE` | mutation: `refusalMessage` ignores the code, so any refused person rename reads as a taken name | RefusalWorded |
+| PersonRenameNoReread | `Reread = FALSE` | mutation: the refused name stays until the next full sync | RefusedNameLeaves |
+
+Bounds: three names, one of them taken by another person, three renames of people or albums, the codes `unique` and `other`. Left out: the web renaming either person meanwhile (AlbumEdits models that rule for album titles), and the server's comparison of names, which is exact (the case-insensitive half of #3228 is a server change).
 
 ## CaptionDetail
 

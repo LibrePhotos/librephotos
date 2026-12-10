@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { View, useWindowDimensions } from "react-native";
+import { Alert, View, useWindowDimensions } from "react-native";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
@@ -33,6 +33,8 @@ import { formatFullDate } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { useStackActions } from "@/features/organize/useStackActions";
+import { AssignNameSheet } from "@/features/faces/AssignNameSheet";
+import { useFaceEdits } from "@/features/faces/useFaceEdits";
 import { useViewerData } from "./useViewerData";
 import { useAfterFirstPaint } from "./useAfterFirstPaint";
 import { useViewerWindow } from "./useViewerWindow";
@@ -119,6 +121,8 @@ export function PhotoViewerScreen() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [renamingPerson, setRenamingPerson] = useState<People | null>(null);
+  const [reassigningFace, setReassigningFace] = useState<People | null>(null);
+  const faceEdits = useFaceEdits();
   const [highlightedFace, setHighlightedFace] = useState<number | null>(null);
   const [liveText, setLiveText] = useState(false);
   const [ocrSheetOpen, setOcrSheetOpen] = useState(false);
@@ -272,6 +276,32 @@ export function PhotoViewerScreen() {
       void mutations.renamePerson(personId, name);
     },
     [renamingPerson, db, mutations, pushToast, t]
+  );
+
+  const reassignFace = useCallback(
+    (name: string) => {
+      const face = reassigningFace;
+      setReassigningFace(null);
+      if (face && name !== face.name) void faceEdits.label([face.face_id], name, hash ?? undefined);
+    },
+    [reassigningFace, faceEdits, hash]
+  );
+
+  const removeFace = useCallback(
+    (person: People) => {
+      Alert.alert(t("viewer.removeFaceTitle", { name: person.name }), t("viewer.removeFaceMessage", { name: person.name }), [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("viewer.removeFace"),
+          style: "destructive",
+          onPress: () => {
+            setHighlightedFace(null);
+            void faceEdits.remove([person.face_id], hash ?? undefined);
+          },
+        },
+      ]);
+    },
+    [faceEdits, hash, t]
   );
 
   /* ---- online-only actions --------------------------------------------- */
@@ -568,6 +598,8 @@ export function PhotoViewerScreen() {
         onRemoveFromAlbum={removeFromAlbum}
         onOpenAlbum={openAlbum}
         onRenamePerson={setRenamingPerson}
+        onReassignFace={setReassigningFace}
+        onRemoveFace={removeFace}
         onOpenPerson={openPerson}
         onReviewFaces={() => router.push("/profile/faces")}
         onHighlightFace={setHighlightedFace}
@@ -624,6 +656,12 @@ export function PhotoViewerScreen() {
         testID="viewer-rename-person-prompt"
         onSubmit={renamePerson}
         onCancel={() => setRenamingPerson(null)}
+      />
+
+      <AssignNameSheet
+        visible={reassigningFace !== null}
+        onAssign={reassignFace}
+        onCancel={() => setReassigningFace(null)}
       />
 
       <AlbumPickerSheet
