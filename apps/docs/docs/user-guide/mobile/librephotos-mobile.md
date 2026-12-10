@@ -528,7 +528,7 @@ timeline. All of these need a connection.
 
 ### Collections {#collections}
 
-<Since version="1.8.0" /> [Collections](../albums.md#grouping-albums-into-collections)
+<Since version="1.9.0" /> [Collections](../albums.md#grouping-albums-into-collections)
 are your own groups of albums, the same ones as on the web. They are not the
 **Collections** tab at the bottom of the app. Once you have one, **My Albums**
 shows a row above the albums: **All**, one entry for each collection and **Not
@@ -545,7 +545,7 @@ and changing them says *Needs a connection*.
 
 ### Comments and likes {#comments-and-likes}
 
-<Since version="1.8.0" /> A photo opened from one of your albums, or from an
+<Since version="1.9.0" /> A photo opened from one of your albums, or from an
 album someone shared with you, shows **Comments** at the end of its details,
 the same thread as on the web (see
 [Comments and likes](../sharing.md#comments-and-likes)). The heart next to the

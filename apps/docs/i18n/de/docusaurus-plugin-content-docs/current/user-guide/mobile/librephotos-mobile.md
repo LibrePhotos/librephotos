@@ -551,7 +551,7 @@ eine Verbindung.
 
 ### Sammlungen {#collections}
 
-<Since version="1.8.0" /> [Sammlungen](../albums.md#grouping-albums-into-collections)
+<Since version="1.9.0" /> [Sammlungen](../albums.md#grouping-albums-into-collections)
 sind deine eigenen Gruppen von Alben, dieselben wie im Web. Sie sind nicht der
 Tab **Collections** unten in der App. Sobald du eine hast, zeigt **My Albums**
 über den Alben eine Zeile: **All** (Alle), einen Eintrag für jede Sammlung und
@@ -570,7 +570,7 @@ App sie einmal geladen hat, und eine Änderung zeigt *Needs a connection*.
 
 ### Kommentare und Likes {#comments-and-likes}
 
-<Since version="1.8.0" /> Ein Foto, das du aus einem deiner Alben oder aus
+<Since version="1.9.0" /> Ein Foto, das du aus einem deiner Alben oder aus
 einem mit dir geteilten Album öffnest, zeigt am Ende seiner Details
 **Comments** (Kommentare), denselben Verlauf wie im Web (siehe
 [Kommentare und Likes](../sharing.md#comments-and-likes)). Das Herz neben dem
