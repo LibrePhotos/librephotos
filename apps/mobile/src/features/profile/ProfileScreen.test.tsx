@@ -1,6 +1,6 @@
-import { waitFor } from "@testing-library/react-native";
+import { fireEvent, waitFor } from "@testing-library/react-native";
 import { ProfileScreen } from "./ProfileScreen";
-import { renderWithDb, makeMockClient, jsonResponse } from "@/test/test-utils";
+import { renderWithDb, makeMockClient, jsonResponse, mockRouter } from "@/test/test-utils";
 import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
@@ -34,13 +34,19 @@ describe("ProfileScreen", () => {
     });
   });
 
-  it("shows the server (admin) row only for superusers", async () => {
-    const { getByTestId, queryByTestId } = await renderWithDb(<ProfileScreen />, t.db, client(true));
-    await waitFor(() => expect(getByTestId("profile-server-link")).toBeTruthy());
+  it("opens the library for every user and the profile editor from the header", async () => {
+    const { getByTestId } = await renderWithDb(<ProfileScreen />, t.db, client(false));
+    await waitFor(() => expect(getByTestId("profile-library-link")).toBeTruthy());
+    fireEvent.press(getByTestId("profile-library-link"));
+    expect(mockRouter().push).toHaveBeenCalledWith("/profile/library");
+    fireEvent.press(getByTestId("profile-edit-link"));
+    expect(mockRouter().push).toHaveBeenCalledWith("/profile/edit");
+  });
 
-    const nonAdmin = await renderWithDb(<ProfileScreen />, t.db, client(false));
-    await waitFor(() => expect(nonAdmin.getByTestId("profile-username")).toBeTruthy());
-    expect(nonAdmin.queryByTestId("profile-server-link")).toBeNull();
-    void queryByTestId;
+  it("opens what's new from the account screen", async () => {
+    const { getByTestId } = await renderWithDb(<ProfileScreen />, t.db, client(false));
+    fireEvent.press(getByTestId("profile-whats-new-link"));
+    await waitFor(() => expect(getByTestId("whats-new")).toBeTruthy());
+    fireEvent.press(getByTestId("whats-new-close"));
   });
 });

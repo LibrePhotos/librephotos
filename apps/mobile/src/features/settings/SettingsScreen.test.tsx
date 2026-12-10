@@ -23,13 +23,13 @@ jest.mock("@/lib/apiClient", () => ({
   renewalApiClient: () => mockRenewalClient,
 }));
 
-function client(onPatch?: (body: unknown) => void, signInStatus = 200) {
+function client(onPatch?: (body: unknown) => void, signInStatus = 200, user: object = {}) {
   return makeMockClient(async (url, init) => {
     if (url.includes("/user/1/") && init?.method === "PATCH") {
       onPatch?.(JSON.parse(String(init.body)));
-      return jsonResponse({ ...SELF_USER, favorite_min_rating: 2 });
+      return jsonResponse({ ...SELF_USER, ...user, favorite_min_rating: 2 });
     }
-    if (url.includes("/user/1/")) return jsonResponse({ ...SELF_USER, favorite_min_rating: 4 });
+    if (url.includes("/user/1/")) return jsonResponse({ ...SELF_USER, ...user, favorite_min_rating: 4 });
     if (url.includes("/auth/token/obtain/")) return jsonResponse({ access: "new-access", refresh: "new-refresh" }, signInStatus);
     return jsonResponse({}, 404);
   });
@@ -53,14 +53,42 @@ describe("SettingsScreen", () => {
     expect(useSettingsStore.getState().theme).toBe("dark");
   });
 
-  it("changes the UI language", async () => {
-    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, client());
+  it("lists only the languages the app has a translation for", async () => {
+    useSettingsStore.setState({ locale: "de" });
+    const { getByTestId, queryByTestId } = await renderWithDb(<SettingsScreen />, t.db, client());
     fireEvent.press(getByTestId("settings-language"));
     await settleDb();
-    await waitFor(() => expect(getByTestId("language-de")).toBeTruthy());
-    fireEvent.press(getByTestId("language-de"));
+    await waitFor(() => expect(getByTestId("language-en")).toBeTruthy());
+    expect(queryByTestId("language-de")).toBeNull();
+    expect(getByTestId("language-note")).toBeTruthy();
+    fireEvent.press(getByTestId("language-en"));
     await settleDb();
-    expect(useSettingsStore.getState().locale).toBe("de");
+    expect(useSettingsStore.getState().locale).toBe("en");
+  });
+
+  it("saves the rating style, search and sharing preferences on the server", async () => {
+    const patches: unknown[] = [];
+    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, client((body) => patches.push(body)));
+    await waitFor(() => expect(getByTestId("rating-style-stars")).toBeTruthy());
+    fireEvent.press(getByTestId("rating-style-stars"));
+    await waitFor(() => expect(patches).toEqual([{ rating_mode: "stars" }]));
+    await waitFor(() => expect(getByTestId("semantic-topk-50")).not.toBeDisabled());
+    fireEvent.press(getByTestId("semantic-topk-50"));
+    await waitFor(() => expect(patches).toContainEqual({ semantic_search_topk: 50 }));
+    await waitFor(() => expect(getByTestId("things-confidence-0.1")).not.toBeDisabled());
+    fireEvent.press(getByTestId("things-confidence-0.1"));
+    await waitFor(() => expect(patches).toContainEqual({ confidence: 0.1 }));
+    await waitFor(() => expect(getByTestId("toggle-share-people-names")).not.toBeDisabled());
+    fireEvent(getByTestId("toggle-share-people-names"), "valueChange", true);
+    await waitFor(() => expect(patches).toContainEqual({ share_people_names: true }));
+  });
+
+  it("offers the what's new switch when the server remembers it", async () => {
+    const patches: unknown[] = [];
+    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, client((body) => patches.push(body), 200, { show_whats_new: true }));
+    await waitFor(() => expect(getByTestId("toggle-show-whats-new")).toBeTruthy());
+    fireEvent(getByTestId("toggle-show-whats-new"), "valueChange", false);
+    await waitFor(() => expect(patches).toEqual([{ show_whats_new: false }]));
   });
 
   it("sets the thumb cache cap and clears the cache", async () => {
@@ -94,6 +122,13 @@ describe("SettingsScreen", () => {
     fireEvent.press(getByTestId("fav-rating-2"));
     await settleDb();
     await waitFor(() => expect(body).toEqual({ favorite_min_rating: 2 }));
+  });
+
+  it("keeps the password change in an Account card, as the web does", async () => {
+    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, client());
+    const card = getByTestId("settings-account");
+    expect(card).toHaveTextContent(/^Account/);
+    expect(card).toHaveTextContent(/Change password/);
   });
 
   it("changes the password with the current one and signs in again with the new one", async () => {
@@ -213,8 +248,8 @@ describe("SettingsScreen", () => {
       jest.mocked(rescheduleMemoriesReminders).mockClear();
       fireEvent.press(getByTestId("settings-language"));
       await settleDb();
-      await waitFor(() => expect(getByTestId("language-de")).toBeTruthy());
-      fireEvent.press(getByTestId("language-de"));
+      await waitFor(() => expect(getByTestId("language-en")).toBeTruthy());
+      fireEvent.press(getByTestId("language-en"));
       await settleDb();
       await waitFor(() => expect(rescheduleMemoriesReminders).toHaveBeenCalledWith(t.db));
     });

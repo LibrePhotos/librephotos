@@ -46,6 +46,7 @@ function webTests(paths, full) {
   return [["yarn", "vitest", "related", "--run", "--passWithNoTests", ...sources.map((path) => `../../${path}`)]];
 }
 
+const SHARED_WHATS_NEW = "apps/frontend/src/components/whatsnew/";
 const touches = (paths, prefix) => paths.some((path) => path.startsWith(prefix));
 
 const workspace = (name, ...scripts) => scripts.map((script) => ["npm", "run", script, "--workspace", name]);
@@ -66,9 +67,14 @@ export const AREAS = [
   },
   {
     name: "mobile",
-    match: (path) => path.startsWith("apps/mobile/") || path.startsWith("packages/api-client/") || path.startsWith("packages/local-db/"),
+    match: (path) =>
+      path.startsWith("apps/mobile/") ||
+      path.startsWith(SHARED_WHATS_NEW) ||
+      path.startsWith("packages/api-client/") ||
+      path.startsWith("packages/local-db/"),
     cwd: ".",
-    commands: (paths, full) => workspace("apps/mobile", full || touches(paths, "apps/mobile/") ? "check" : "typecheck"),
+    commands: (paths, full) =>
+      workspace("apps/mobile", full || touches(paths, "apps/mobile/") || touches(paths, SHARED_WHATS_NEW) ? "check" : "typecheck"),
   },
   { name: "local-db", match: (path) => path.startsWith("packages/local-db/"), cwd: ".", commands: workspace("packages/local-db", "typecheck", "lint", "test", "db:check") },
   {

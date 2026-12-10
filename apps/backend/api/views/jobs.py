@@ -63,7 +63,9 @@ class LongRunningJobViewSet(
         # delete or cancel another user's jobs. Staff/superusers retain
         # the global view. See issue #1861. Object-level actions (cancel/destroy)
         # inherit this via get_object().
-        qs = with_job_relations(LongRunningJob.objects.all()).order_by("-started_at")
+        qs = with_job_relations(LongRunningJob.objects.all()).order_by(
+            F("started_at").desc(nulls_first=True), "-queued_at"
+        )
         user = request_user(self.request)
         own_jobs = qs.owned_by(user)
 

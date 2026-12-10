@@ -33,6 +33,7 @@ export function OptionSheet({
   options,
   onClose,
   children,
+  closeLabel,
   testID = "option-sheet",
 }: {
   visible: boolean;
@@ -40,6 +41,7 @@ export function OptionSheet({
   options: SheetOption[];
   onClose: () => void;
   children?: ReactNode;
+  closeLabel?: string;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -98,7 +100,7 @@ export function OptionSheet({
             onPress={onClose}
             style={{ paddingTop: 14, alignItems: "center" }}
           >
-            <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("common.cancel")}</Text>
+            <Text style={{ color: theme.brand, fontWeight: "600" }}>{closeLabel ?? t("common.cancel")}</Text>
           </Pressable>
         </Pressable>
       </Pressable>

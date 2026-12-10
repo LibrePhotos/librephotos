@@ -48,6 +48,7 @@ describe("check-changed plan", () => {
     assert.deepEqual(mobile(["packages/api-client/src/endpoints/index.ts"]), ["typecheck"]);
     assert.deepEqual(mobile(["packages/api-client/src/endpoints/index.ts"], { full: true }), ["check"]);
     assert.deepEqual(mobile(["apps/mobile/src/app.tsx"]), ["check"]);
+    assert.deepEqual(mobile(["apps/frontend/src/components/whatsnew/releases.json"]), ["check"]);
   });
 
   it("builds the docs only with --full", () => {

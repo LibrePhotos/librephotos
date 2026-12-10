@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { endpoints, useApiClient, useUserSelfDetailsQuery } from "@librephotos/api-client";
-import { changeAppLanguage, AVAILABLE_LOCALES } from "@/i18n";
+import { changeAppLanguage, PICKABLE_LOCALES } from "@/i18n";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { renewalApiClient } from "@/lib/apiClient";
 import { holdSessionWhile } from "@/lib/sessionGate";
@@ -28,10 +28,13 @@ import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useToastStore } from "@/stores/toasts";
 import { formatBytes } from "@/lib/format";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { ChoiceChips } from "@/components/ChoiceChips";
+import { UserPreferences } from "./UserPreferences";
 import { useTheme, type ThemeColors } from "@/theme";
 
 /** GB choices for the thumbnail-cache cap. */
 const CAP_CHOICES_GB = [1, 2, 5, 10];
+const FAVORITE_RATINGS = [1, 2, 3, 4, 5] as const;
 
 /**
  * Settings (doc 05 §5). App preferences (theme, language, thumb cache, backup
@@ -140,15 +143,6 @@ export function SettingsScreen() {
     }
   };
 
-  const scan = async () => {
-    try {
-      const result = await endpoints.scanPhotos(client);
-      pushToast({ level: "info", message: result.already_running ? t("common.jobAlreadyRunning") : t("settings.scanQueued") });
-    } catch {
-      pushToast({ level: "error", message: t("settings.saveError") });
-    }
-  };
-
   const clearCache = async () => {
     await clearThumbCacheFiles(db);
     pushToast({ level: "info", message: t("settings.cacheCleared") });
@@ -162,7 +156,7 @@ export function SettingsScreen() {
   };
 
   const localeLabel = useMemo(
-    () => AVAILABLE_LOCALES.find((l) => l.code === locale)?.label ?? locale,
+    () => (PICKABLE_LOCALES.find((l) => l.code === locale) ?? PICKABLE_LOCALES[0])?.label ?? locale,
     [locale]
   );
 
@@ -199,8 +193,11 @@ export function SettingsScreen() {
           </Pressable>
           {langOpen ? (
             <View testID="language-list" style={{ maxHeight: 240 }}>
+              <Text testID="language-note" style={{ color: theme.muted, fontSize: 12, paddingBottom: 6 }}>
+                {t("settings.languageNote")}
+              </Text>
               <ScrollView>
-                {AVAILABLE_LOCALES.map((l) => (
+                {PICKABLE_LOCALES.map((l) => (
                   <Pressable
                     key={l.code}
                     testID={`language-${l.code}`}
@@ -284,31 +281,20 @@ export function SettingsScreen() {
         {/* Server preferences (online) */}
         <Section title={t("settings.server")} theme={theme}>
           {!isOnline ? <Text style={{ color: theme.muted, fontSize: 12, marginBottom: 8 }}>{t("settings.savingOffline")}</Text> : null}
-          <Text style={{ color: theme.muted, fontSize: 13 }}>{t("settings.favoriteMinRating")}</Text>
-          <Text style={{ color: theme.muted, fontSize: 11, marginBottom: 6 }}>{t("settings.favoriteMinRatingHint")}</Text>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {[1, 2, 3, 4, 5].map((r) => {
-              const active = favoriteMinRating === r;
-              return (
-                <Pressable
-                  key={r}
-                  testID={`fav-rating-${r}`}
-                  disabled={!isOnline || ratingBusy}
-                  onPress={() => void setFavoriteMinRating(r)}
-                  style={{ width: 44, height: 44, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: active ? theme.brand : theme.border, backgroundColor: active ? theme.brand : "transparent", opacity: isOnline ? 1 : 0.5 }}
-                >
-                  <Text style={{ color: active ? "#fff" : theme.text, fontWeight: "700" }}>{r}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Pressable testID="settings-scan" disabled={!isOnline} onPress={() => void scan()} style={{ marginTop: 16, opacity: isOnline ? 1 : 0.5 }}>
-            <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("settings.scanNow")}</Text>
-          </Pressable>
+          <ChoiceChips
+            testID="fav-rating"
+            label={t("settings.favoriteMinRating")}
+            hint={t("settings.favoriteMinRatingHint")}
+            choices={FAVORITE_RATINGS.map((r) => ({ value: r, label: String(r) }))}
+            selected={favoriteMinRating}
+            onSelect={(r) => void setFavoriteMinRating(r)}
+            disabled={!isOnline || ratingBusy}
+          />
+          <UserPreferences user={user.data} isOnline={isOnline} />
         </Section>
 
         {/* Account (online) */}
-        <Section title={t("profile.settings")} theme={theme}>
+        <Section title={t("settings.account")} theme={theme} testID="settings-account">
           <Pressable testID="change-password" disabled={!isOnline} onPress={() => setAskingCurrentPassword(true)} style={{ paddingVertical: 8, opacity: isOnline ? 1 : 0.5 }}>
             <Text style={{ color: theme.text }}>{t("profile.changePassword")}</Text>
           </Pressable>
@@ -358,9 +344,9 @@ export function SettingsScreen() {
   );
 }
 
-function Section({ title, theme, children }: { title: string; theme: ThemeColors; children: React.ReactNode }) {
+function Section({ title, theme, children, testID }: { title: string; theme: ThemeColors; children: React.ReactNode; testID?: string }) {
   return (
-    <View style={{ backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 16 }}>
+    <View testID={testID} style={{ backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 16 }}>
       <Text style={{ color: theme.text, fontWeight: "700", fontSize: 15, marginBottom: 10 }}>{title}</Text>
       {children}
     </View>

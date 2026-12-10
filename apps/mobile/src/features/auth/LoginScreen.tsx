@@ -6,7 +6,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { endpoints, type LoginPost } from "@librephotos/api-client";
 import { signInClient } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
-import { normalizeServerUrl } from "@/stores/settings";
+import { normalizeServerUrl, useSettingsStore } from "@/stores/settings";
+import { Icon } from "@/components/Icon";
 import { useTheme } from "@/theme";
 
 export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
@@ -15,7 +16,9 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
   const onLoggedIn = useAuthStore((s) => s.onLoggedIn);
   const notice = useAuthStore((s) => s.notice);
 
-  const [server, setServer] = useState("");
+  const storedServer = useSettingsStore((s) => s.serverUrl);
+  const [server, setServer] = useState(storedServer ?? "");
+  const [showPassword, setShowPassword] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -86,13 +89,27 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
         />
 
         <Text style={{ color: theme.muted, fontSize: 13 }}>{t("login.password")}</Text>
-        <TextInput
-          testID="login-password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          style={inputStyle}
-        />
+        <View style={{ justifyContent: "center" }}>
+          <TextInput
+            testID="login-password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={[inputStyle, { paddingRight: 48 }]}
+          />
+          <Pressable
+            testID="login-password-toggle"
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? t("login.hidePassword") : t("login.showPassword")}
+            onPress={() => setShowPassword((v) => !v)}
+            hitSlop={8}
+            style={{ position: "absolute", right: 12, padding: 4 }}
+          >
+            <Icon name={showPassword ? "hide" : "unhide"} size={20} color={theme.muted} />
+          </Pressable>
+        </View>
 
         {notice && !error ? (
           <Text testID="login-notice" style={{ color: theme.muted }}>

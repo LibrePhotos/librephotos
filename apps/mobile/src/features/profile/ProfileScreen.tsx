@@ -17,6 +17,10 @@ import { useSettingsStore } from "@/stores/settings";
 import { useReactiveQuery } from "@/db/provider";
 import { pendingOutboxCount } from "@/mutations/outbox";
 import { useTheme, type ThemeColors } from "@/theme";
+import { useOnlineStatus } from "@/hooks/use-online-status";
+import { releasesForMenu, WHATS_NEW_RELEASES } from "@/features/whatsnew/releases";
+import { useRunningTag } from "@/features/whatsnew/WhatsNewPrompt";
+import { WhatsNewSheet } from "@/features/whatsnew/WhatsNewSheet";
 
 /**
  * The account screen, opened from the avatar on the main screens. It took over
@@ -38,6 +42,8 @@ export function ProfileScreen() {
 
   const client = useApiClient();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const runningTag = useRunningTag(useOnlineStatus());
   const logOutHere = () => {
     setLoggingOut(true);
     void logOut((refresh) => tellServerLoggedOut(client, refresh));
@@ -52,7 +58,13 @@ export function ProfileScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
       <ScreenHeader title={t("account.title")} fallback="/photos" closeIcon testID="account-title" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 12 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }}>
+        <Pressable
+          testID="profile-edit-link"
+          accessibilityRole="button"
+          accessibilityLabel={t("account.editProfile")}
+          onPress={() => router.push("/profile/edit")}
+          style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }}
+        >
           <View pointerEvents="none">
             <AccountButton />
           </View>
@@ -64,7 +76,8 @@ export function ProfileScreen() {
               {serverUrl}
             </Text>
           </View>
-        </View>
+          <Icon name="edit" size={18} color={theme.muted} />
+        </Pressable>
 
         <Pressable
           testID="account-backup-link"
@@ -89,15 +102,20 @@ export function ProfileScreen() {
           <Row testID="profile-settings-link" icon="settings" label={t("account.settings")} href="/profile/settings" theme={theme} />
           <Row testID="profile-sharing-link" icon="sharing" label={t("account.sharing")} href="/sharing" theme={theme} />
           <Row testID="profile-faces-link" icon="faces" label={t("account.faces")} href="/profile/faces" theme={theme} />
-          {isAdmin ? (
-            <Row testID="profile-server-link" icon="server" label={t("account.server")} href="/profile/server" theme={theme} />
-          ) : null}
+          <Row testID="profile-library-link" icon="library" label={t("account.library")} href="/profile/library" theme={theme} />
           <Row
             testID="sync-status-link"
             icon="sync"
             label={t("account.syncStatus")}
             href="/profile/sync"
             badge={pending > 0 ? pending : undefined}
+            theme={theme}
+          />
+          <Row
+            testID="profile-whats-new-link"
+            icon="sparkle"
+            label={t("account.whatsNew")}
+            onPress={() => setWhatsNewOpen(true)}
             theme={theme}
             last
           />
@@ -113,6 +131,11 @@ export function ProfileScreen() {
           <Text style={{ color: "#dc2626", fontWeight: "600" }}>{t("account.logout")}</Text>
         </Pressable>
       </ScrollView>
+      <WhatsNewSheet
+        visible={whatsNewOpen}
+        releases={releasesForMenu(WHATS_NEW_RELEASES, runningTag, isAdmin)}
+        onClose={() => setWhatsNewOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -121,6 +144,7 @@ function Row({
   label,
   icon,
   href,
+  onPress,
   badge,
   theme,
   testID,
@@ -128,7 +152,8 @@ function Row({
 }: {
   label: string;
   icon: IconName;
-  href: Href;
+  href?: Href;
+  onPress?: () => void;
   badge?: number;
   theme: ThemeColors;
   testID: string;
@@ -138,7 +163,10 @@ function Row({
   return (
     <Pressable
       testID={testID}
-      onPress={() => router.push(href)}
+      onPress={() => {
+        if (onPress) onPress();
+        else if (href) router.push(href);
+      }}
       style={{
         paddingVertical: 14,
         paddingHorizontal: 16,
