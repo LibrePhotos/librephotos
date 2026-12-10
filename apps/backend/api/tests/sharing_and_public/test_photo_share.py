@@ -182,6 +182,16 @@ class PhotoShareListTest(PhotoShareTestBase):
 
         self.assertEqual(1, len(results))
         self.assertEqual(str(self.photo.pk), results[0]["photo_id"])
+        self.assertFalse(results[0]["video"])
+
+    def test_marks_a_shared_video(self):
+        self.photo.video = True
+        self.photo.save(update_fields=["video"])
+        self.share()
+
+        results = self.client.get(LIST_URL).json()["results"]
+
+        self.assertTrue(results[0]["video"])
 
 
 class PublicPhotoBySlugTest(PhotoShareTestBase):

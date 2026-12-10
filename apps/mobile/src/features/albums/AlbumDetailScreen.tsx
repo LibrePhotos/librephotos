@@ -25,6 +25,7 @@ import { AlbumCoverPicker, type CoverCandidate } from "./AlbumCoverPicker";
 import { AlbumCollectionsSheet } from "./AlbumCollectionsSheet";
 import { canManageAlbum, useConfirmDeleteAlbum } from "./useDeleteAlbum";
 import { EventMenu } from "./EventMenu";
+import { AlbumShareSheet } from "./AlbumShareSheet";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -104,6 +105,7 @@ export function AlbumDetailScreen({
   const [renaming, setRenaming] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickingCover, setPickingCover] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const toggleLock = useMutation({
     mutationFn: (change: { albumId: number; locked: boolean }) =>
@@ -181,6 +183,17 @@ export function AlbumDetailScreen({
             onPress: () => {
               setMenuOpen(false);
               setPickingCover(true);
+            },
+          },
+          {
+            key: "share",
+            icon: "sharing",
+            label: t("albumShare.menu"),
+            disabled: !manageable || !isOnline,
+            hint: offlineHint,
+            onPress: () => {
+              setMenuOpen(false);
+              setSharing(true);
             },
           },
           {
@@ -309,6 +322,9 @@ export function AlbumDetailScreen({
             onClose={() => setMenuOpen(false)}
             testID="album-menu"
           />
+          {sharing ? (
+            <AlbumShareSheet albumId={userAlbumId} title={liveTitle} visible onClose={() => setSharing(false)} />
+          ) : null}
           <AlbumCoverPicker
             visible={pickingCover}
             photos={coverCandidates}

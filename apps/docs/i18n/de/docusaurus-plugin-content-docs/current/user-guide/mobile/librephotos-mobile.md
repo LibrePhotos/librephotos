@@ -780,6 +780,47 @@ Duplikat-Gruppe behältst, prüft die App die Gruppe noch einmal; hat sie sich
 geändert, seit du sie gesehen hast, kommt nichts in den Papierkorb, und die
 Karte zeigt die Gruppe, wie sie jetzt ist.
 
+## Teilen {#sharing}
+
+<Since version="1.9.0" /> **Share album** (Album teilen) im **⋯**-Menü eines
+deiner Alben öffnet seine Freigabe. **Public link** (öffentlicher Link) schaltet
+den Link des Albums ein oder aus (das Ausschalten fragt vorher nach, und der
+alte Link funktioniert nie wieder); solange er an ist, geben **Copy link** und
+**Share link** ihn weiter, letzteres über das Teilen-Menü des Handys, und
+**Custom link** legt das Ende der Adresse fest, etwa `summer-2026`. Unter
+**People** teilt **Add people** das Album mit einem anderen Benutzer des
+Servers, der es dann ansehen kann; tippe auf ein Mitglied, um es auf **Can add
+photos** (darf Fotos hinzufügen) oder zurück auf **Can view** (darf ansehen) zu
+stellen oder es zu entfernen. Wer **Can add photos** verliert, dessen
+hinzugefügte Fotos verlassen das Album, deshalb fragt die App vorher nach.
+**What members see** legt fest, welche Angaben der Fotos Mitglieder sehen dürfen
+und ob sie kommentieren und liken können.
+
+Der Bildschirm **Sharing** (unter **More** im Tab Collections) zeigt, was du geteilt hast
+und was andere mit dir geteilt haben. Unter **Shared by me** wählst du mit
+langem Drücken auf ein Foto Fotos aus, dann **More › Stop sharing** (nicht mehr
+teilen): Bei einer Person fragt die App zur Bestätigung, bei mehreren, mit wem,
+oder mit allen. **Share** in der Auswahlleiste jedes Rasters bietet außerdem
+**Stop sharing with…**.
+
+**Public links** listet deine Alben mit öffentlichem Link (tippe auf eines, um
+seine Freigabe zu ändern) und deine Foto-Links. Jeden Foto-Link kannst du
+kopieren, teilen, mit einem Ablaufdatum versehen (in 7, 30 oder 90 Tagen oder
+nie), durch einen neuen Link ersetzen oder widerrufen. Einen Link für ein
+einzelnes eigenes Foto erstellst du, indem du es öffnest und **More › Photo link**
+wählst. Ein abgelaufener Link sagt das unter seiner Adresse.
+
+**Library sharing** teilt deine ganze Bibliothek schreibgeschützt mit einem
+anderen Benutzer: **Share my library**, dann wählst du, was er sieht (Ort, Namen
+von Personen, Kamerainformationen, Beschriftungen, Originaldateien). Tippe auf
+eine Person, um das zu ändern oder **Stop sharing** zu wählen. Darunter stehen
+die Bibliotheken, die andere mit dir teilen: Tippe auf eine, um sie
+anzusehen, oder auf das Verlassen-Symbol, um sie zu verlassen.
+
+Unter **Shared with me** kommen vor den Alben und Fotos die Personen, Orte und
+Dinge der Fotos, die andere mit dir geteilt haben; tippe auf eines, um seine
+Fotos zu sehen. Alles rund ums Teilen braucht eine Verbindung.
+
 ## Erinnerung an Erinnerungen {#memories-reminder}
 
 Die App kann dich an deine **Erinnerungen** erinnern: Fotos von diesem Tag in

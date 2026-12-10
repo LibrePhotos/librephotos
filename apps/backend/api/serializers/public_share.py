@@ -153,6 +153,9 @@ class PhotoShareListItemSerializer(PhotoShareSerializer):
     created_at = serializers.DateTimeField()
     photo_id = serializers.UUIDField()
     image_hash = serializers.CharField()
+    video = serializers.BooleanField(
+        help_text="Whether the photo is a video, whose square thumbnail is a clip"
+    )
 
 
 class SetPhotoShareResponseSerializer(serializers.Serializer[None]):

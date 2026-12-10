@@ -197,6 +197,7 @@ class PhotoShareList(APIView):
             payload = _share_payload(share)
             payload["photo_id"] = str(share.photo_id)
             payload["image_hash"] = share.photo.image_hash
+            payload["video"] = share.photo.video
             results.append(payload)
         return Response({"results": results})
 

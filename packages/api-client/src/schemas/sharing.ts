@@ -173,6 +173,7 @@ export const PhotoShareLink = PhotoShare.extend({
   created_at: z.string(),
   photo_id: z.string(),
   image_hash: z.string(),
+  video: z.boolean().optional(),
 });
 export type PhotoShareLink = z.infer<typeof PhotoShareLink>;
 

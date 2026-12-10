@@ -229,6 +229,7 @@ export type ViewerMoreSheetProps = {
   onToggleArchive: () => void;
   onToggleHide: () => void;
   onTogglePublic: () => void;
+  onPhotoLink?: () => void;
   onDeletePermanently: () => void;
   onFindSimilar?: () => void;
 };
@@ -291,6 +292,15 @@ export function ViewerMoreSheet(props: ViewerMoreSheetProps) {
       label: t("search.findSimilar"),
       requiresOnline: true,
       onPress: props.onFindSimilar,
+    });
+  }
+  if (props.onPhotoLink) {
+    items.push({
+      key: "photo-link",
+      icon: "share",
+      label: t("photoLinks.menu"),
+      action: "makePublic",
+      onPress: props.onPhotoLink,
     });
   }
   // Only a trashed item can be deleted for good, as on the web's Trash.
