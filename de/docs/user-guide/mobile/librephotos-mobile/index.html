@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.7e80cdb5.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.1f056400.js" defer="defer"></script>
 <script src="/de/assets/js/main.9d1b07e6.js" defer="defer"></script>
 </head>
 <body>
@@ -265,6 +265,33 @@ Person, um es festzulegen; im Menü lässt es sich auch ändern oder entfernen.
 <p>Benennst du eine Person so wie eine andere deiner Personen, lehnt der Server die
 Umbenennung ab. Die App sagt, dass der Name schon vergeben ist, und zeigt wieder
 den alten Namen; führe die beiden Personen stattdessen zusammen.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <a class="" href="/de/docs/user-guide/albums#groups-of-people">Gruppen von Personen</a>
+sind dieselben wie im Web. Sobald du eine hast, zeigt die Seite <strong>People</strong> über
+den Personen eine Zeile: <strong>All</strong> (Alle) und einen Eintrag für jede Gruppe, jeweils
+mit der Anzahl ihrer Personen. Tippe auf einen, um nur dessen Personen zu zeigen.
+Die Personen-Schaltfläche in der Kopfzeile öffnet <strong>Manage groups</strong> (Gruppen
+verwalten): Dort legst du eine neue Gruppe an und benennst eine um oder löschst
+sie, wenn du auf sie tippst. Löschen fragt vorher nach und behält die Personen
+der Gruppe. Halte eine Person gedrückt oder öffne <strong>⋯</strong> auf ihrer Seite und
+wähle <strong>Groups…</strong> (Gruppen), um die Gruppen anzuhaken, in denen sie ist: Jeder
+Haken wird sofort gespeichert, und <strong>New group</strong> (Neue Gruppe) legt eine Gruppe
+mit dieser Person an.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <strong>Share…</strong> (Teilen) im Menü <strong>⋯</strong> einer Person
+<a class="" href="/de/docs/user-guide/sharing#sharing-a-person">teilt die Person</a> mit anderen Benutzern deines
+Servers, wie im Web. Tippe auf einen Benutzer, um die Person mit ihm zu teilen,
+und noch einmal, um das Teilen zu beenden. <strong>Where the photos were taken</strong> (Wo
+die Fotos aufgenommen wurden) und <strong>Names of the other people on these photos</strong>
+(Namen der anderen Personen auf diesen Fotos) zeigen ihnen mehr. Warten Fotos,
+die du nach dem Teilen benannt hast, auf deine Prüfung, sagt die Seite der
+Person, wie viele; <strong>Review</strong> (Prüfen) zeigt sie, jedes angehakt, und <strong>Share</strong>
+teilt die angehakten. Ein nicht angehaktes Foto bleibt für immer zurück.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Personen, die andere mit dir geteilt haben, stehen
+unter <strong>Shared with you</strong> (Mit dir geteilt) in der Zeile der Seite <strong>People</strong>,
+mit dem Namen dessen, dem die Person gehört. Tippe auf eine, um die mit dir
+geteilten Fotos zu sehen, die sie zeigen.</p>
+<p>Gruppen und Teilen brauchen eine Verbindung: Offline erscheint die Zeile erst,
+wenn die App die Gruppen einmal geladen hat, und Änderungen sagen <em>Needs a
+connection</em> (Braucht eine Verbindung).</p>
 <p>Die Gesichtszuordnung hat vier Tabs:</p>
 <ul>
 <li class=""><strong>Suggested</strong> (Vorgeschlagen): Gesichter, die der Server einer Person zuordnet. Wähle oben

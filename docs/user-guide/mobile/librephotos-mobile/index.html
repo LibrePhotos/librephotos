@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.e2afdf00.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.b57d8773.js" defer="defer"></script>
 <script src="/assets/js/main.18117189.js" defer="defer"></script>
 </head>
 <body>
@@ -249,6 +249,28 @@ faces on the <strong>Named</strong> tab.</p>
 <p>If you rename a person to a name another of your people already has, the
 server refuses the rename. The app says that the name is already used and shows
 the person&#x27;s old name again; merge the two people instead.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <a class="" href="/docs/user-guide/albums#groups-of-people">Groups of people</a> are
+the same ones as on the web. Once you have one, the <strong>People</strong> page shows a row
+above the people: <strong>All</strong> and one entry for each group, each with the number of
+its people. Tap one to show only its people. The people button in the header
+opens <strong>Manage groups</strong>, which makes a new group, and renames or deletes one
+when you tap it. Deleting a group asks first and keeps its people. Press and
+hold a person, or open <strong>⋯</strong> on their page, and choose <strong>Groups…</strong> to tick the
+groups they are in: each tick is saved at once, and <strong>New group</strong> makes a group
+with the person in it.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <strong>Share…</strong> in a person&#x27;s <strong>⋯</strong> menu
+<a class="" href="/docs/user-guide/sharing#sharing-a-person">shares the person</a> with other users of your
+server, as on the web. Tap a user to share the person with them, tap them again
+to stop. <strong>Where the photos were taken</strong> and <strong>Names of the other people on
+these photos</strong> add more to what they see. When photos you labelled after
+sharing wait for your review, the person&#x27;s page says how many; <strong>Review</strong> shows
+them, each ticked, and <strong>Share</strong> shares the ticked ones. An unticked photo is
+kept back for good.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> People others shared with you show under <strong>Shared
+with you</strong> in the row on the <strong>People</strong> page, with whose person it is. Tap one
+to see the photos shared with you that show them.</p>
+<p>Groups and sharing need a connection: offline the row does not show until the
+app has loaded the groups once, and changing them says <em>Needs a connection</em>.</p>
 <p>Face tagging has four tabs:</p>
 <ul>
 <li class=""><strong>Suggested</strong>: faces the server thinks belong to a person. Pick a person at
