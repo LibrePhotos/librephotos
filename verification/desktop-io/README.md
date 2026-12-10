@@ -139,7 +139,7 @@ server refused is (`RefusalEnds`). The transport is shared, so the phone and the
 
 A rotation (`ops::rotate_file` -> `jpegmeta::set_file_orientation`) against a save into the same JPEG (`xmp::files::write_jpeg`), with a crash. Confirmed against 2b0bc57f1 with the file-ops fix applied.
 
-Promise: when nothing runs, the file has every rotation (`KeepsEveryRotation`), its EXIF and XMP orientation agree (`ExifXmpAgree`), and the XMP packet is intact (`XmpIntact`).
+Promise: when nothing runs, the file has every rotation (`KeepsEveryRotation`), its EXIF and XMP orientation agree (`ExifXmpAgree`), and the XMP packet is intact (`XmpIntact`). `RotReplace` sets both orientations, which the code does also when the JPEG had no EXIF orientation tag and gets one (since #3246; before, the XMP digit was left as it was).
 
 | Action | Code |
 |---|---|
@@ -157,6 +157,28 @@ Promise: when nothing runs, the file has every rotation (`KeepsEveryRotation`), 
 | RotateWriteNoLock | FALSE | FALSE | FALSE | 2 | 1 | mutation (the code before #3225) | KeepsEveryRotation |
 | RotateWriteXmp | FALSE | FALSE | FALSE | 2 | 1 | mutation (the code before #3225) | XmpIntact |
 | RotateWriteOneWriteNoLock | FALSE | TRUE | FALSE | 2 | 1 | mutation | KeepsEveryRotation |
+
+## ReplaceSwap
+
+A rewrite of a photo on Windows (`filelock.rs` `swap_in`), from the moment the temp file holds the new content and the stamp check passed, with the app killed at any step. Confirmed against the code of fix/desktop-file-writes (#3246).
+
+Promises: when the call returns, the photo holds the content its result names, the new one on success and the old one on an error (`Truthful`), and no temp or backup file is left (`NoLeftovers`); after a crash the photo is at its name or at its backup name, never only under a name the app does not know or nowhere (`NeverLost`).
+
+| Action | Code |
+|---|---|
+| `First`, `Second` | the two renames inside `ReplaceFileW(photo, tmp, bak)`: the photo to `<photo>.<pid>-<n>.lpview-bak` (with `Backup`, else to a name of the OS's own), then the temp file to the photo's name; each can fail |
+| `Cleanup` | success: the backup is removed |
+| `Settle` | with `Recover`, `settle_failed_replace` looks at which of photo, temp and backup exist and either finishes the save with a plain rename or puts the old photo back; without it the temp file is removed and the error returned |
+| `Crash`, `Sweep` | the app is killed; the next write of that file (`sweep_stale_temps`) removes temp files older than 10 minutes, and backups only while the photo exists (any backup with `SweepAny`) |
+
+| Config | Backup | Recover | SweepAny | Crashes | Kind | Expected |
+|---|---|---|---|---|---|---|
+| ReplaceSwap | TRUE | TRUE | FALSE | TRUE | current code | ok |
+| ReplaceSwapNoBackup | FALSE | TRUE | FALSE | FALSE | mutation | NoLeftovers |
+| ReplaceSwapNaive | TRUE | FALSE | FALSE | FALSE | mutation | Truthful |
+| ReplaceSwapSweepAny | TRUE | TRUE | TRUE | TRUE | mutation | NeverLost |
+
+Left out: a failure of the renames `Settle` makes itself (the error then names the file that holds the photo), and removing the backup after a success failing (the next write's sweep removes it). The test `a_replace_that_failed_halfway_never_leaves_the_photo_under_another_name` in `filelock.rs` drives `settle_failed_replace` through every state of the table.
 
 ## MtimeCache
 

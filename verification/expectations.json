@@ -4203,6 +4203,20 @@
       "mutation": "a per-path lock and a temp file per writer, but no check that the photo is still the one that was read, so an app write still lands over an external edit made after the read"
     },
     {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackTwoInstances.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackTwoInstancesBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AppEditsKept"
+      },
+      "mutation": "the code before #3232: the per-path lock lives in one process, so a save in a second instance of the app passes the check together with this one and the later rename drops the other edit"
+    },
+    {
       "spec": "desktop-io/BackupPause.tla",
       "config": "desktop-io/BackupPause.cfg",
       "expect": "ok"
@@ -4569,6 +4583,38 @@
         "name": "KeepsEveryRotation"
       },
       "mutation": "one replace per rotation but no lock, so a save that read the file before the rotation renames its copy over it"
+    },
+    {
+      "spec": "desktop-io/ReplaceSwap.tla",
+      "config": "desktop-io/ReplaceSwap.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ReplaceSwap.tla",
+      "config": "desktop-io/ReplaceSwapNoBackup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLeftovers"
+      },
+      "mutation": "ReplaceFileW without a backup name: when the second rename fails the old photo stays under a name of the OS that the app never learns"
+    },
+    {
+      "spec": "desktop-io/ReplaceSwap.tla",
+      "config": "desktop-io/ReplaceSwapNaive.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Truthful"
+      },
+      "mutation": "a failed ReplaceFileW only removes the temp file, so a failure after the first rename leaves the photo under its backup name"
+    },
+    {
+      "spec": "desktop-io/ReplaceSwap.tla",
+      "config": "desktop-io/ReplaceSwapSweepAny.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverLost"
+      },
+      "mutation": "the sweep removes old backups even when the photo is missing, so a crash between the two renames of ReplaceFileW loses the photo"
     },
     {
       "spec": "desktop-io/RotateWrite.tla",

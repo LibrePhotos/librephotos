@@ -50,17 +50,14 @@ pub fn rotate_file(path: &str, clockwise: bool) -> Result<i64, String> {
     } else if matches!(ext.as_str(), "png" | "bmp") {
         rotate_reencode(p, clockwise)?;
     } else {
-        return Err(format!(
-            "rotating .{ext} files on disk is not supported; rotated in view only"
-        ));
+        return Err(format!("rotating .{ext} files on disk is not supported"));
     }
     let _ = filelock::move_mtime_past(p, before);
     let meta = std::fs::metadata(p).map_err(|e| e.to_string())?;
     Ok(modified_ms(&meta))
 }
 
-pub const ANIMATED_PNG: &str =
-    "rotating an animated PNG on disk would drop its animation; rotated in view only";
+pub const ANIMATED_PNG: &str = "rotating an animated PNG on disk would drop its animation";
 
 fn rotate_reencode(p: &Path, clockwise: bool) -> Result<(), String> {
     let read = filelock::stamp(p)?;
