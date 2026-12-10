@@ -736,7 +736,7 @@ the charger when **Wi-Fi only** or **Charging only** is on. Sharing the
 same file again after it was uploaded checks it again: a changed file is
 uploaded, and an unchanged one shows as already on the server.
 
-<Since version="1.8.0" /> **Add to album** on the share screen picks one of your albums or names a new
+<Since version="1.9.0" /> **Add to album** on the share screen picks one of your albums or names a new
 one, like dropping files on an album in the web. The photos go into it once every upload of the share
 has finished, including the ones that were already on the server; a new album is made then, with the
 photos in it, and nothing is made when no upload succeeded. A photo whose upload failed for good, or that

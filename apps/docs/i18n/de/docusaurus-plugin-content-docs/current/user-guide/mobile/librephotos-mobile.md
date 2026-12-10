@@ -785,7 +785,7 @@ das Ladegerät, wenn **Wi-Fi only** oder **Charging only** an ist. Dieselbe
 Datei noch einmal zu teilen, nachdem sie hochgeladen wurde, prüft sie noch einmal: Eine geänderte Datei wird
 hochgeladen, und eine unveränderte wird als schon auf dem Server angezeigt.
 
-<Since version="1.8.0" /> **Add to album** (Zu Album hinzufügen) im Teilen-Bildschirm wählt eines deiner
+<Since version="1.9.0" /> **Add to album** (Zu Album hinzufügen) im Teilen-Bildschirm wählt eines deiner
 Alben oder benennt ein neues, wie das Ablegen von Dateien auf einem Album im Web. Die Fotos kommen hinein,
 sobald jeder Upload des Teilens fertig ist, auch die, die schon auf dem Server waren. Ein neues Album wird
 dann angelegt, mit den Fotos darin, und keines, wenn kein Upload gelang. Ein Foto, dessen Upload endgültig
