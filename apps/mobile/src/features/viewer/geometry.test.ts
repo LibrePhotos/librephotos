@@ -116,7 +116,7 @@ describe("map tile layout", () => {
   });
 
   it("builds the same OSM tile URL the web frontend's osm style uses", () => {
-    expect(tileUrl({ x: 1, y: 2, z: 3, left: 0, top: 0 })).toBe(
+    expect(tileUrl({ x: 1, y: 2, z: 3 })).toBe(
       "https://tile.openstreetmap.org/3/1/2.png"
     );
   });
