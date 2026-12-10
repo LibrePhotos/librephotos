@@ -18,6 +18,8 @@ superpowers (camera-roll backup, offline browsing).
 | [05-feature-parity.md](05-feature-parity.md) | Route-by-route parity matrix against the web frontend, with priorities and mobile-specific UX notes |
 | [06-roadmap.md](06-roadmap.md) | Phases, milestones, risks, open questions |
 | [07-lightbox-parity.md](07-lightbox-parity.md) | Capability-by-capability parity for the photo viewer against the web lightbox: the bottom-sheet presentation model, offline tiers, mutation routing |
+| [08-parity-wave-2026-11.md](08-parity-wave-2026-11.md) | November 2026 parity wave against the web frontend |
+| [09-parity-wave-2026-12.md](09-parity-wave-2026-12.md) | December 2026 parity wave: the gaps found, the waves, and the PR that closed each item |
 
 ## Executive summary
 
