@@ -272,6 +272,15 @@ describe("FaceTaggingScreen", () => {
     await waitFor(() => expect(queryByTestId("face-review")).toBeNull());
   });
 
+  it("keeps the review's close button below the status bar", async () => {
+    const { getByTestId } = await renderWithDb(<FaceTaggingScreen />, t.db, server());
+
+    await waitFor(() => expect(getByTestId("faces-review-start")).toBeTruthy());
+    fireEvent.press(getByTestId("faces-review-start"));
+    await settleDb();
+    expect(getByTestId("face-review")).toHaveStyle({ paddingTop: 47 + 16, paddingBottom: 34 + 16 });
+  });
+
   it("ends the review when the reviewed person leaves the list instead of moving on to someone else", async () => {
     const review = reviewServer([10]);
     const { getByTestId, queryByTestId } = await renderWithDb(<FaceTaggingScreen />, t.db, review.client);

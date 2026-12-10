@@ -4,6 +4,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { UNKNOWN_PERSON_NAME, type PersonFace, type SetFacesLabelResponse } from "@librephotos/api-client";
 import { Icon, type IconName } from "@/components/Icon";
 import { useTheme } from "@/theme";
@@ -44,6 +45,7 @@ export function FaceReview({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const size = Math.min(width - 64, 360);
   const [queue, setQueue] = useState<readonly QueuedFace[]>(() => withNewFaces([], faces, group));
@@ -150,6 +152,8 @@ export function FaceReview({
         bottom: 0,
         backgroundColor: theme.background,
         padding: 16,
+        paddingTop: insets.top + 16,
+        paddingBottom: insets.bottom + 16,
         gap: 16,
       }}
     >
