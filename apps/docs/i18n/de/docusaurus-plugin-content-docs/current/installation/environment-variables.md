@@ -599,7 +599,7 @@ Single Sign-on meldet immer wie eine normale Anmeldung an. Eine Anmeldung wird d
 
 ### Single Sign-on in der Handy-App {#mobile-sso-redirects}
 
-<Since version="1.8.0" />
+<Since version="1.9.0" />
 
 | Variable | Standard | Was sie macht |
 | --- | --- | --- |

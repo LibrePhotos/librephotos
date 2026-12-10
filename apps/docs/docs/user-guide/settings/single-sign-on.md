@@ -196,7 +196,7 @@ SSO so that a first login creates the account.
 
 ## Mobile app {#mobile-app}
 
-<Since version="1.8.0" /> The [mobile app](../mobile/librephotos-mobile.md#first-login) shows the same
+<Since version="1.9.0" /> The [mobile app](../mobile/librephotos-mobile.md#first-login) shows the same
 buttons on its login screen. It opens the provider in a browser inside the app; after the sign-in the
 server sends the app a one-time code, and the app trades it for its session. Up to 1.7.0 the app only
 signed in with a username and password.

@@ -194,7 +194,7 @@ SSO ein, damit eine erste Anmeldung das Konto anlegt.
 
 ## Handy-App {#mobile-app}
 
-<Since version="1.8.0" /> Die [Handy-App](../mobile/librephotos-mobile.md#first-login) zeigt dieselben
+<Since version="1.9.0" /> Die [Handy-App](../mobile/librephotos-mobile.md#first-login) zeigt dieselben
 Schaltflächen auf ihrem Anmeldebildschirm. Sie öffnet den Anbieter in einem Browser in der App. Nach der
 Anmeldung schickt der Server der App einen einmaligen Code, den die App gegen ihre Sitzung eintauscht. Bis
 1.7.0 meldete sich die App nur mit Benutzername und Passwort an.

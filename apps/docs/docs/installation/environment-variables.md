@@ -599,7 +599,7 @@ Single sign-on always signs in like a normal sign-in. A sign-in does not get lon
 
 ### Single sign-on in the mobile app {#mobile-sso-redirects}
 
-<Since version="1.8.0" />
+<Since version="1.9.0" />
 
 | Variable | Default | What it does |
 | --- | --- | --- |
