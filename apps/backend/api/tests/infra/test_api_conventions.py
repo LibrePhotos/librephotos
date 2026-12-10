@@ -645,6 +645,7 @@ STAFF_ONLY_VIEWS = {
     "api.views.scan_triggers.StripThumbnailMetadataView",
     "api.views.scan_triggers.TrashPhotosOutsideLibraryView",
     "api.views.services.ServiceViewSet",
+    "api.views.site_settings.RemoveNaturePackView",
     "api.views.site_settings.TrashRetentionPreviewView",
     "api.views.gallery.GalleryPreviewView",
     "api.views.updates.InstallUpdateView",

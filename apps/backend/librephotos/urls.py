@@ -527,6 +527,10 @@ urlpatterns = [
         "api/sitesettings/trash-retention-preview/",
         site_settings.TrashRetentionPreviewView.as_view(),
     ),
+    path(
+        "api/sitesettings/nature-pack/remove/",
+        site_settings.RemoveNaturePackView.as_view(),
+    ),
     path("api/gallery/", gallery.GalleryView.as_view()),
     path("api/gallery/preview/", gallery.GalleryPreviewView.as_view()),
     re_path(r"^api/email-config/test/?$", email_config.EmailTestView.as_view()),

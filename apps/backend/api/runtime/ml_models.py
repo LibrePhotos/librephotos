@@ -39,6 +39,7 @@ class MlTypes:
     FACE_RECOGNITION = "face_recognition"
     CLIP = "clip"
     OCR = "ocr"
+    NATURE = "nature"
 
 
 # A dropped connection or a stalled mirror (the Hugging Face CDN times out
@@ -279,6 +280,30 @@ ML_MODELS: list[MlModel] = [
         "sha256": "21232b79847cd56d5cae801d3364f95e508b40bb0ce159f31687e63c63959a0b",
         "size": 100035886,
     },
+    {
+        "id": 20,
+        "name": "bioclip2_nature",
+        "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/bioclip2_nature/visual_int8.onnx",
+        "type": MlTypes.NATURE,
+        "unpack-command": None,
+        "target-dir": "bioclip2_nature/visual_int8.onnx",
+        "sha256": "90d1664b4adcf760723e09503e707d6444d952a1eb0c70f119a6358dc3540677",
+        "size": 309117964,
+        "additional_files": [
+            {
+                "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/bioclip2_nature/preprocess.json",
+                "target": "bioclip2_nature/preprocess.json",
+                "sha256": "b086d5441b52ecf57bff7f85cb67092ae391f87de2177792be297901a4dec0b3",
+                "size": 555,
+            },
+            {
+                "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/bioclip2_nature/LICENSE",
+                "target": "bioclip2_nature/LICENSE",
+                "sha256": "a8d48c87f39b50f070f727fe73641d8d9f62f9e8fd9b114f786aaf50cef12265",
+                "size": 1372,
+            },
+        ],
+    },
 ]
 
 
@@ -320,6 +345,8 @@ def _is_model_selected(model: MlModel) -> bool:
         return not _is_model_not_selected(site_config.OCR_MODEL) and (
             model["name"] == site_config.OCR_MODEL
         )
+    if model_type == MlTypes.NATURE:
+        return feature_enabled("NATURE_PACK")
     return True
 
 
@@ -840,6 +867,15 @@ def _resume_recognition() -> None:
         logger.exception("Could not queue the recognition the search model was for")
 
 
+def _start_nature_embedding() -> None:
+    from api.nature.embed import embed_nature_photos_for_everyone
+
+    try:
+        embed_nature_photos_for_everyone()
+    except Exception:
+        logger.exception("Could not queue the nature embedding")
+
+
 def download_models(user: User, job_id: str | None = None) -> None:
     lrj = LongRunningJob.claim(user, LongRunningJob.JOB_DOWNLOAD_MODELS, job_id)
     if lrj is None:
@@ -860,6 +896,8 @@ def download_models(user: User, job_id: str | None = None) -> None:
     lrj.update_progress(current=len(ML_MODELS))
     if search_model_exists():
         _resume_recognition()
+    if nature_model_exists() and feature_enabled("NATURE_PACK"):
+        _start_nature_embedding()
 
     if failures:
         ended = lrj.fail("Failed to download " + ", ".join(failures))
@@ -943,6 +981,19 @@ def search_model_exists() -> bool:
     return _models_of_type_exist(MlTypes.CLIP)
 
 
+def nature_model_exists() -> bool:
+    return _models_of_type_exist(MlTypes.NATURE)
+
+
+def nature_model_size() -> int:
+    return sum(
+        model.get("size", 0)
+        + sum(extra.get("size", 0) for extra in model.get("additional_files", []))
+        for model in ML_MODELS
+        if model["type"] == MlTypes.NATURE
+    )
+
+
 def ocr_model_exists(name: str) -> bool:
     model_folder = _models_folder()
     return any(
@@ -958,6 +1009,7 @@ FEATURE_MODEL_TYPES: dict[Feature, str] = {
     "FACE_DETECTION": MlTypes.FACE_RECOGNITION,
     "IMAGE_CAPTIONING": MlTypes.CAPTIONING,
     "SCENE_CLASSIFICATION": MlTypes.CLIP,
+    "NATURE_PACK": MlTypes.NATURE,
 }
 
 

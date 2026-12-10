@@ -1092,6 +1092,11 @@ export async function fetchTrashRetentionPreview(client: ApiClient, days: number
   return parseResponse(S.TrashRetentionPreview, res, "trash retention preview");
 }
 
+export async function removeNaturePack(client: ApiClient): Promise<S.RemovedNaturePack> {
+  const res = await client.post<unknown>("/sitesettings/nature-pack/remove/", {});
+  return parseResponse(S.RemovedNaturePack, res, "remove nature pack");
+}
+
 /** A few views answer a JSON document as a JSON string (json.dumps, then Response): decode it. */
 function decodeJsonString(res: unknown, context: string): unknown {
   return JSON.parse(parseResponse(z.string(), res, context));

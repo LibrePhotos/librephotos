@@ -775,6 +775,7 @@ tab, `tasklist` and Resource Monitor, so you can see which part is busy:
 | `librephotos-tags.exe` | Automatic tags, and the image and text embeddings for semantic search. |
 | `librephotos-captions.exe` | Image captions. |
 | `librephotos-ocr.exe` | Text recognition, once an OCR model is selected. |
+| `librephotos-nature.exe` | <Since version="1.9.0" /> Animals and plants, once the nature pack is on and its model is downloaded. |
 
 The extra names are hard links to `librephotos.exe` that are created next to it on the first start;
 they take no additional disk space. If the folder is read-only they cannot be created, and every
@@ -904,7 +905,7 @@ Any free port above 1024 works. Windows keeps some port ranges for Hyper-V, WSL 
 message says LibrePhotos cannot use the port, pick another one (`netsh interface ipv4 show
 excludedportrange protocol=tcp` lists the reserved ranges).
 
-The background services use ports 8002 to 8012 on `127.0.0.1`. If another program holds one of
+The background services use ports 8002 to 8013 on `127.0.0.1`. If another program holds one of
 them, LibrePhotos does not start: the page says "Another program is in the way", and `console.log` in
 the [logs folder](#if-it-does-not-start) lists each blocked port with the program holding it, for example `Port 8010 (exif): python.exe, process ID 4321`. Close that
 program, or move the service with its `SIDECAR_PORT_<NAME>` variable (the name in brackets, see

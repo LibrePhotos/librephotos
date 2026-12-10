@@ -383,6 +383,8 @@ Ab fünf Fotos im Tag trainiert LibrePhotos einen kleinen Klassifikator für den
 
 Smart Tags lernen aus den Bild-Embeddings, die LibrePhotos für die Suche ohnehin speichert. Sie brauchen also keinen zusätzlichen Download und trainieren in einem Moment auf deinem Server. Nichts verlässt ihn. Sie setzen voraus, dass die [semantische Suche](./search.md) deine Fotos eingebettet hat, und sind so gut, wie das Suchmodell deine Fotos unterscheiden kann: Sehr ähnliche Motive (zwei gleich große, gleich gefärbte Greifvögel) brauchen mehr Beispiele und ein paar Runden Antworten.
 
+<Since version="1.9.0" /> Für Tiere und Pflanzen kann ein Admin das [Natur-Paket](./feature-toggles.md#nature-pack) hinzufügen: ein zweites Modell, das Arten unterscheidet, etwa Habicht und Bussard. Ein Tag mit Tier- oder Pflanzenfotos nutzt es dann von selbst.
+
 Ein Smart Tag ist überall sonst ein normaler Tag: in der Suche, in der Liste der Tags und, mit [Änderungen in Dateien schreiben](./settings/index.md#metadata-options), als Schlagwort in den Dateien der Fotos, die du hinzugefügt hast. Fotos, die er selbst hinzugefügt hat, werden nicht in Dateien geschrieben: Eine Vermutung in einer Datei käme nach dem nächsten Scan als Tag zurück, den du selbst gesetzt hättest.
 
 ## Fotos aus Alben entfernen {#removing-photos-from-albums}

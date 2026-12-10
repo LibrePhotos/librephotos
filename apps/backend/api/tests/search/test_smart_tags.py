@@ -318,9 +318,9 @@ class TrainingTest(SmartTagTestCase):
         smart = smart_tag_of(self.tag)
         positives = examples.positives
 
-        def change_meanwhile(tag, smart_tag):
+        def change_meanwhile(tag, smart_tag, model):
             self.tag.photos.add(self.birds[6])
-            return positives(tag, smart_tag)
+            return positives(tag, smart_tag, model)
 
         with patch("api.smart_tags.examples.positives", side_effect=change_meanwhile):
             current_scorer(self.tag)

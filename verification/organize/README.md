@@ -414,3 +414,27 @@ Constants: `Photos`, `MaxUser`, `MaxApply`, `MaxTrain`, `MaxFiles`; switches `Ra
 Last confirmed against the code of the smart tags PR (branch `feat/smart-tags`, from b72c46fec).
 
 Not modelled: the keyword write that `remove_photos` and `add_photos` queue runs as part of the user's step here, though it is a job that runs after the edit commits (a rescan in between is the same race for every tag, smart or not); two apply jobs at once (both lock the Tag row, so they run one after the other); a threshold changed while the job ranks (`apply_smart_tag` gives up when the threshold under the lock differs, and the change queues a new job).
+
+## NaturePack
+
+Promises: once an admin removed the nature pack and has not turned it on again, no smart tag uses the nature model (`NoNatureAfterRemove`); a removal lets at most one batch of the running embedding job write after it (`AtMostOneStrayBatch`).
+
+| Action | Backend |
+|---|---|
+| `Enable`, `Disable` | `apps/backend/api/views/site_settings.py` `SiteSettingsView.post`: `NATURE_PACK_ENABLED`; turning it on with the model on disk queues `embed_nature_photos_for_everyone` |
+| `Download` | `apps/backend/api/runtime/ml_models.py` `download_models`, which then calls `_start_nature_embedding` |
+| `Start`, `Fetch`, `Write`, `Finish` | `apps/backend/api/nature/embed.py` `embed_nature_photos`: `pack_ready` only at the start, then per batch the sidecar's vectors, `bulk_create`, and `stop_if_cancelled` after the write |
+| `RemoveDb`, `RemoveFiles` | `remove_nature_pack`: in one `transaction.atomic()` the switch off, the running nature jobs cancelled and every `PhotoNatureEmbedding` deleted; then the model folders removed |
+| `TagUsesNature` | `apps/backend/api/smart_tags/model_choice.py` `model_for`: the nature model only while `nature_model_exists()` and 8 of 10 positives have a nature embedding |
+
+Constants: `MaxToggles`, `MaxRemoves`, `MaxStarts`, `MaxWrites`; switches `GuardOnDisk` (off is the mutation: `model_for` looks at the rows only), `CancelOnRemove` (off is the mutation: Remove leaves the running job alone).
+
+| Config | Mutation switch | Toggles / removes / starts / writes | Invariants | Kind | Expected |
+|---|---|---|---|---|---|
+| NaturePack | none | 3 / 2 / 2 / 4 | all | current code | ok |
+| NaturePackNoGuard | GuardOnDisk off | 1 / 1 / 1 / 2 | NoNatureAfterRemove | mutation | NoNatureAfterRemove |
+| NaturePackNoCancel | CancelOnRemove off | 1 / 1 / 1 / 3 | AtMostOneStrayBatch | mutation | AtMostOneStrayBatch |
+
+Last confirmed against the code of the nature pack PR (branch `feat/nature-pack`).
+
+Not modelled: one job stands for every user's job, as they share the switch and the model; the sidecar answering from memory after the files are gone is allowed in every state (`Fetch` does not need `onDisk`); a row a stray batch writes stays until the next Remove, unused while the model is gone.

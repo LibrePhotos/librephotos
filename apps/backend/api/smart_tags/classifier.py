@@ -13,13 +13,14 @@ if TYPE_CHECKING:
 else:
     np = LazyModule("numpy")
 
-type Vectors = Sequence[Sequence[float]]
+type Vectors = Sequence[Sequence[float]] | npt.NDArray[np.float64]
 
 MIN_CLASSIFIER_EXAMPLES = 5
 REGULARIZATION = 10.0
 NEWTON_STEPS = 30
 NEWTON_TOLERANCE = 1e-6
 TEXT_WEIGHT = 0.5
+GENERAL_MODEL = "openclip_vitb32"
 LIKELY_MATCH = 0.5
 TEXT_BOOST = 0.5
 MAX_BIAS_STEP = 5.0
@@ -31,6 +32,7 @@ class Scorer:
     scale: float
     bias: float
     calibrated: bool
+    model: str = GENERAL_MODEL
 
     def probability(self, cosine: float) -> float:
         return _sigmoid(self.scale * cosine + self.bias)

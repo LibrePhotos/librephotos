@@ -1,5 +1,6 @@
 export * from "./useGetSettingsQuery";
 export * from "./useUpdateSettingsMutation";
+export * from "./useRemoveNaturePackMutation";
 export * from "./useEmailConfig";
 export * from "./useFetchPredefinedRulesQuery";
 export * from "./useFetchPredefinedBurstRulesQuery";

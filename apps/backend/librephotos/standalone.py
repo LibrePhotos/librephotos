@@ -112,6 +112,7 @@ PROCESS_NAMES = {
     "image_captioning": "librephotos-captions",
     "tags": "librephotos-tags",
     "ocr": "librephotos-ocr",
+    "nature": "librephotos-nature",
 }
 
 # Management commands the Docker entrypoints run before the server, in order.

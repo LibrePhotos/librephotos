@@ -607,7 +607,8 @@
       "rename_photos": "Rename photos",
       "repair_turned_faces": "Repair turned faces",
       "make_thumbhashes": "Make photo placeholders",
-      "remove_small_thumbnails": "Remove small thumbnails"
+      "remove_small_thumbnails": "Remove small thumbnails",
+      "embed_nature_photos": "Look at animal and plant photos"
     },
     "queuebusy": {
       "reason": "A job is running. Start this one when it has finished.",
@@ -1893,6 +1894,7 @@
     "label_exif": "EXIF",
     "label_tags": "Tags and search",
     "label_ocr": "OCR",
+    "label_nature": "Animals and plants",
     "actionfailed": "Service action failed",
     "startfailed": "Could not start the {{name}} service",
     "stopfailed": "Could not stop the {{name}} service"
@@ -2258,6 +2260,15 @@
     "feature_video_previews_description": "Plays a short silent clip of each video in the photo grid.",
     "feature_video_previews_off": "Off: the grid shows a still frame, and scans skip encoding the clip, the slowest step of importing a video.",
     "feature_video_previews_existing": "Videos that already have an animated preview keep it until they are rescanned; new videos get a still frame.",
+    "naturepack": "Animals and plants",
+    "naturepack_description": "Tells species apart in smart tags",
+    "naturepack_installed": "Installed",
+    "naturepack_menu": "Animals and plants options",
+    "naturepack_on": "Turn on",
+    "naturepack_off": "Turn off",
+    "naturepack_remove": "Remove",
+    "naturepack_removetitle": "Remove animals and plants?",
+    "naturepack_removemessage": "Deletes the model and what it found in your photos. Smart tags go back to the general model.",
     "feature_locked": "Locked",
     "feature_locked_description": "Turned off by the server configuration: <code>{{variable}}=false</code>. Change it in your compose or .env file and restart to use it.",
     "workers": "Parallel workers",

@@ -4,17 +4,27 @@ import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+import numpy as np
 import requests
 from django.db import transaction
 
 from api.metadata import edits
-from api.models import Photo, SmartTag, SmartTagPhoto, Tag, User
+from api.models import (
+    Photo,
+    PhotoNatureEmbedding,
+    SmartTag,
+    SmartTagPhoto,
+    Tag,
+    User,
+)
 from api.models.photo import HEAVY_PHOTO_COLUMNS
+from api.models.photo_nature_embedding import NATURE_MODEL
 from api.models.smart_tag import bump_revision
+from api.nature.vectors import from_bytes
 from api.runtime import sidecars
 from api.runtime.http_timeouts import SIMILARITY
 from api.smart_tags import examples
-from api.smart_tags.classifier import Scorer
+from api.smart_tags.classifier import Scorer, unit_rows
 from api.smart_tags.training import current_scorer, smart_tag_of
 
 ANY_COSINE = -1.0
@@ -38,9 +48,31 @@ class Suggestions:
     items: list[Suggestion]
 
 
+def _nature_ranked(
+    user: User, scorer: Scorer, count: int, floor: float
+) -> list[tuple[str, float]]:
+    rows = list(
+        PhotoNatureEmbedding.objects.filter(
+            photo__in=examples.embedded_photos(user, NATURE_MODEL)
+        ).values_list("photo__image_hash", "embedding")
+    )
+    if not rows:
+        return []
+    matrix = unit_rows(np.vstack([from_bytes(embedding) for _, embedding in rows]))
+    cosines = matrix @ np.asarray(scorer.direction, dtype=np.float64)
+    best: dict[str, float] = {}
+    for (image_hash, _), cosine in zip(rows, cosines.tolist(), strict=True):
+        if cosine >= floor and cosine > best.get(image_hash, ANY_COSINE - 1.0):
+            best[image_hash] = cosine
+    ranked = sorted(best.items(), key=lambda item: (-item[1], item[0]))
+    return ranked[: max(count, 1)]
+
+
 def ranked_hashes(
     user: User, scorer: Scorer, count: int, floor: float
 ) -> list[tuple[str, float]]:
+    if scorer.model == NATURE_MODEL:
+        return _nature_ranked(user, scorer, count, floor)
     try:
         body = sidecars.post(
             "image_similarity",

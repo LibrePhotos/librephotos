@@ -799,6 +799,7 @@ Task-Managers, in `tasklist` und im Ressourcenmonitor, damit du sehen kannst, we
 | `librephotos-tags.exe` | Automatische Tags und die Bild- und Text-Embeddings für die semantische Suche. |
 | `librephotos-captions.exe` | Bildbeschreibungen. |
 | `librephotos-ocr.exe` | Texterkennung, sobald ein OCR-Modell gewählt ist. |
+| `librephotos-nature.exe` | <Since version="1.9.0" /> Tiere und Pflanzen, sobald das Naturpaket an und sein Modell heruntergeladen ist. |
 
 Die zusätzlichen Namen sind Hardlinks auf `librephotos.exe`, die beim ersten Start daneben angelegt werden. Sie
 brauchen keinen zusätzlichen Speicherplatz. Wenn der Ordner schreibgeschützt ist, lassen sie sich nicht anlegen, und
@@ -927,7 +928,7 @@ Jeder freie Port über 1024 funktioniert. Windows behält manche Portbereiche f�
 Meldung sagt, dass LibrePhotos den Port nicht benutzen kann, wähle einen anderen (`netsh interface ipv4 show
 excludedportrange protocol=tcp` listet die reservierten Bereiche auf).
 
-Die Hintergrunddienste benutzen die Ports 8002 bis 8012 auf `127.0.0.1`. Wenn ein anderes Programm einen davon hält,
+Die Hintergrunddienste benutzen die Ports 8002 bis 8013 auf `127.0.0.1`. Wenn ein anderes Programm einen davon hält,
 startet LibrePhotos nicht: Die Seite sagt **Ein anderes Programm ist im Weg**, und `console.log` im
 [Protokollordner](#if-it-does-not-start) listet jeden blockierten Port mit dem Programm auf, das ihn hält, zum Beispiel
 `Port 8010 (exif): python.exe, process ID 4321`. Schließe dieses Programm, oder verschiebe den Dienst mit seiner

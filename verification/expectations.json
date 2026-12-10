@@ -10206,6 +10206,29 @@
         "name": "SavedWasThere"
       },
       "mutation": "The server saves what the picker sends without looking for the folder: a drive unplugged a moment ago is saved"
+    },
+    {
+      "spec": "organize/NaturePack.tla",
+      "config": "organize/NaturePack.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/NaturePack.tla",
+      "config": "organize/NaturePackNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoNatureAfterRemove"
+      },
+      "mutation": "model_for looks only at the stored nature embeddings: a batch the running job writes after Remove makes a tag use the nature model with no model on disk"
+    },
+    {
+      "spec": "organize/NaturePack.tla",
+      "config": "organize/NaturePackNoCancel.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AtMostOneStrayBatch"
+      },
+      "mutation": "Remove leaves the running embedding job alone: it keeps writing batch after batch of nature embeddings for a pack that was removed"
     }
   ]
 }
