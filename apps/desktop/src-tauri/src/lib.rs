@@ -391,6 +391,7 @@ pub fn run() {
             commands::server_signed_in,
             commands::server_set_access,
             commands::server_signed_out,
+            commands::server_video_converting,
             commands::server_set_backup,
             commands::server_set_paused,
             commands::http_fetch,

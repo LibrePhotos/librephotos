@@ -2,7 +2,7 @@ import type { Photo, Tag } from "@librephotos/api-client/core";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FileEntry } from "../ipc";
 import { errorText } from "../lib/infoCache";
-import { loadServerPhoto, serverKeyOf, useServerPhoto } from "../viewer/serverPhoto";
+import { loadServerPhoto, serverKeyOf, useAccountMatches, useServerPhoto } from "../viewer/serverPhoto";
 import { isServerEntry, type ServerEntry } from "../viewer/source";
 import { applyEdit, favoriteEdit, favoriteMinRating, type PhotoEdit } from "./photoEdits";
 import { begin, caughtUp, EMPTY_OVERLAY, failed, overlayEdit, settled, type Overlay } from "./serverOverlay";
@@ -102,6 +102,7 @@ export function saveServerEdit(
 export function useServerEditable(file: FileEntry | null, onError: (message: string) => void): EditControls {
   const entry = isServerEntry(file) ? file : null;
   const state = useServerPhoto(entry);
+  const matches = useAccountMatches(entry);
   useSyncExternalStore(subscribe, () => tick);
   const [favoriteMin, setFavoriteMin] = useState<number | null>(null);
   useEffect(() => {
@@ -113,7 +114,7 @@ export function useServerEditable(file: FileEntry | null, onError: (message: str
   }, []);
   const key = entry ? serverKeyOf(entry) : null;
   const data = state.status === "ready" ? state.data : null;
-  const owned = entry !== null && data !== null && data.photo.owner.id === entry.server.userId;
+  const owned = matches && entry !== null && data !== null && data.photo.owner.id === entry.server.userId;
   const base = owned && data && favoriteMin !== null ? serverValueOf(data.photo, data.tags, favoriteMin) : null;
   const value = base && key !== null ? applyEdit({ ...base, appOnly: [], sidecar: null, writableInFile: false }, overlayEdit(overlayOf(key))) : null;
   const valueRef = useRef(value);

@@ -1,10 +1,11 @@
 import { IconChevronLeft, IconChevronRight, IconPhotoOff } from "@tabler/icons-react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
-import { imageUrl, tileInfo, type FileEntry, type TileInfo } from "../ipc";
+import { imageUrl, serverVideoConverting, tileInfo, type FileEntry, type TileInfo } from "../ipc";
 import { load } from "../lib/imageCache";
 import { useImageInfo } from "../lib/infoCache";
 import { Viewport, type ViewState } from "../lib/viewport";
 import { setZoomPercent } from "../lib/zoomStore";
+import { Button } from "../ui/Button";
 import { serverOriginalLongEdge } from "../viewer/originalZoom";
 import { useServerPhoto } from "../viewer/serverPhoto";
 import { isServerEntry } from "../viewer/source";
@@ -99,29 +100,54 @@ function unsupportedText(video: boolean, server: boolean): string {
   return video ? "This video can't be played yet" : "This format can't be shown yet";
 }
 
-function Unsupported({ name, video, server }: { name: string; video: boolean; server: boolean }) {
+function Unsupported({ name, video, server, onRetry }: { name: string; video: boolean; server: boolean; onRetry?: () => void }) {
   return (
     <div className="stage-message" role="status">
       <IconPhotoOff size={40} stroke={1.25} aria-hidden="true" />
       <div className="stage-message-name">{name}</div>
-      <div className="stage-message-text">{unsupportedText(video, server)}</div>
+      <div className="stage-message-text">
+        {onRetry ? "LibrePhotos is converting this video. Try again in a moment." : unsupportedText(video, server)}
+      </div>
+      {onRetry && (
+        <Button size="compact" variant="light" onClick={onRetry}>
+          Retry
+        </Button>
+      )}
     </div>
   );
 }
 
+type VideoState = "playing" | "converting" | "failed";
+
 function VideoView({ file, handleRef }: { file: FileEntry; handleRef: Ref<StageHandle | null> }) {
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState<VideoState>("playing");
+  const [attempt, setAttempt] = useState(0);
   useImperativeHandle<StageHandle | null, null>(handleRef, () => null, []);
   useEffect(() => setZoomPercent(null), []);
-  if (failed) return <Unsupported name={file.name} video server={isServerEntry(file)} />;
+  const server = isServerEntry(file) ? file.server.full : null;
+  const onError = () => {
+    if (server === null) {
+      setState("failed");
+      return;
+    }
+    void serverVideoConverting(server).then(converting => setState(converting ? "converting" : "failed"));
+  };
+  const retry = () => {
+    setAttempt(n => n + 1);
+    setState("playing");
+  };
+  if (state !== "playing") {
+    return <Unsupported name={file.name} video server={server !== null} onRetry={state === "converting" ? retry : undefined} />;
+  }
   return (
     <video
+      key={attempt}
       className="stage-video"
       src={imageUrl(file, "full")}
       controls
       autoPlay
       playsInline
-      onError={() => setFailed(true)}
+      onError={onError}
     />
   );
 }

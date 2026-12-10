@@ -53,6 +53,11 @@ export function remoteMediaUrl(src: string): string {
   return `${schemeBase()}/remote?src=${encodeURIComponent(src)}`;
 }
 
+export function serverVideoConverting(src: string): Promise<boolean> {
+  if (!inTauri) return Promise.resolve(false);
+  return invoke<boolean>("server_video_converting", { src }).catch(() => false);
+}
+
 export function imageUrl(file: FileEntry, kind: ImageKind, w = 0, h = 0, priority: ImagePriority = "high"): string {
   if (file.server) return remoteMediaUrl(file.server[kind]);
   if (!inTauri) return mockImageUrl(file, kind);

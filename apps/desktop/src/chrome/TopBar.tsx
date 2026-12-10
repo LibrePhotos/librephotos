@@ -26,6 +26,7 @@ import { formatShortDate } from "../lib/format";
 import { useImageInfo } from "../lib/infoCache";
 import { useZoomPercent } from "../lib/zoomStore";
 import { serverPhotoName, useServerPhoto } from "../viewer/serverPhoto";
+import { useServerTrashable } from "../viewer/serverTrash";
 import { isServerEntry } from "../viewer/source";
 import { IconButton } from "../ui/IconButton";
 import { Logo } from "../ui/Logo";
@@ -121,6 +122,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, act
   const noPicture = none || video;
   const server = isServerEntry(file);
   const noLocalPicture = noPicture || server;
+  const trashable = useServerTrashable(server ? file : null);
   return (
     <header className="topbar" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
       <div className="topbar-start">
@@ -183,7 +185,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, act
           label={server ? "Move to trash" : "Delete"}
           shortcut="Del"
           onClick={actions.remove}
-          disabled={none}
+          disabled={none || (server && !trashable)}
           tipEnd
           className="needs-file"
         />

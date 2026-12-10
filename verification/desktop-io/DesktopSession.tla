@@ -18,10 +18,17 @@
    refresh.
    Together: the code. A thumbnail request takes the address and the token in one
    step (media_session). FALSE: the code before, which checked the address, read the
-   disk cache and then took whatever token was stored.                              *)
+   disk cache and then took whatever token was stored.
+   A media request the server answers with 401 is retried once, after Rust
+   refreshes the access token itself (Server::fresh_access). Its refresh token
+   only ever goes to its own server.
+   RetryTogether: the code. fresh_access reads the address and the refresh
+   token in one step. FALSE: it checks the address, then reads the token.
+   RetryGuard: the code. The new access token is kept, and the request retried,
+   only if the stored refresh token is still the one sent.                         *)
 EXTENDS Naturals
 
-CONSTANTS Users, Guard, Keyed, Together, MaxSignIns
+CONSTANTS Users, Guard, Keyed, Together, MaxSignIns, RetryTogether, RetryGuard
 
 None == "none"
 
@@ -30,7 +37,7 @@ VARIABLES user, refresh, access, rust, flights, waits, signIns, kicked,
 
 vars == <<user, refresh, access, rust, flights, waits, signIns, kicked, addr, joining, thumb>>
 
-NoThumb == [step |-> "idle", to |-> None, token |-> None]
+NoThumb == [step |-> "idle", to |-> None, token |-> None, sent |-> None]
 
 Init ==
   /\ user = None /\ refresh = None /\ access = None /\ rust = None
@@ -109,8 +116,8 @@ SignIn(u) ==
 ThumbAsked ==
   /\ thumb.step = "idle" /\ addr # None
   /\ thumb' = IF Together
-                THEN [step |-> "sent", to |-> addr, token |-> rust]
-                ELSE [step |-> "cache", to |-> addr, token |-> None]
+                THEN [step |-> "sent", to |-> addr, token |-> rust, sent |-> None]
+                ELSE [step |-> "cache", to |-> addr, token |-> None, sent |-> None]
   /\ UNCHANGED <<user, refresh, access, rust, flights, waits, signIns, kicked, addr, joining>>
 
 \* Not together: the disk cache does not have it, and the token is read only now.
@@ -120,7 +127,40 @@ ThumbToken ==
   /\ UNCHANGED <<user, refresh, access, rust, flights, waits, signIns, kicked, addr, joining>>
 
 ThumbAnswered ==
-  /\ thumb.step = "sent"
+  /\ thumb.step \in {"sent", "resent"}
+  /\ thumb' = NoThumb
+  /\ UNCHANGED <<user, refresh, access, rust, flights, waits, signIns, kicked, addr, joining>>
+
+\* The server answered the first try with 401: Server::fresh_access. It gives up
+\* when the address is another now; with a newer access token stored it retries
+\* with that; else it sends the stored refresh token to the request's server.
+ThumbRefused ==
+  /\ thumb.step = "sent" /\ thumb.token # None
+  /\ thumb' = IF addr # thumb.to THEN NoThumb
+              ELSE IF ~RetryTogether THEN [thumb EXCEPT !.step = "checked"]
+              ELSE IF refresh = None THEN NoThumb
+              ELSE IF rust # thumb.token THEN [thumb EXCEPT !.step = "resent", !.token = rust]
+              ELSE [thumb EXCEPT !.step = "refreshing", !.sent = refresh]
+  /\ UNCHANGED <<user, refresh, access, rust, flights, waits, signIns, kicked, addr, joining>>
+
+\* Not together: the refresh token is read after the address was checked.
+ThumbReadRefresh ==
+  /\ thumb.step = "checked"
+  /\ thumb' = IF refresh = None THEN NoThumb ELSE [thumb EXCEPT !.step = "refreshing", !.sent = refresh]
+  /\ UNCHANGED <<user, refresh, access, rust, flights, waits, signIns, kicked, addr, joining>>
+
+\* The server's new access token. Guarded: kept, and the request retried with it,
+\* only while the refresh token sent is still stored; stored in Rust only if no
+\* newer access token came meanwhile.
+ThumbRefreshed ==
+  /\ thumb.step = "refreshing"
+  /\ LET current == ~RetryGuard \/ refresh = thumb.sent
+     IN /\ rust' = IF current /\ (~RetryGuard \/ rust = thumb.token) THEN thumb.sent ELSE rust
+        /\ thumb' = IF current THEN [thumb EXCEPT !.step = "resent", !.token = thumb.sent] ELSE NoThumb
+  /\ UNCHANGED <<user, refresh, access, flights, waits, signIns, kicked, addr, joining>>
+
+ThumbRefreshFailed ==
+  /\ thumb.step = "refreshing"
   /\ thumb' = NoThumb
   /\ UNCHANGED <<user, refresh, access, rust, flights, waits, signIns, kicked, addr, joining>>
 
@@ -129,6 +169,7 @@ Next ==
   \/ \E f \in Users : RefreshOk(f) \/ RefreshRefused(f)
   \/ \E u \in Users : SignInAddress(u) \/ SignIn(u)
   \/ ThumbAsked \/ ThumbToken \/ ThumbAnswered
+  \/ ThumbRefused \/ ThumbReadRefresh \/ ThumbRefreshed \/ ThumbRefreshFailed
 
 Spec == Init /\ [][Next]_vars
 
@@ -137,11 +178,13 @@ TypeOK == /\ {user, refresh, access, rust} \subseteq Users \cup {None}
           /\ waits \subseteq Users \X Users
           /\ kicked \in BOOLEAN
           /\ {addr, joining} \subseteq Users \cup {None}
-          /\ thumb \in [step : {"idle", "cache", "sent"}, to : Users \cup {None}, token : Users \cup {None}]
+          /\ thumb \in [step : {"idle", "cache", "sent", "checked", "refreshing", "resent"},
+                        to : Users \cup {None}, token : Users \cup {None}, sent : Users \cup {None}]
 
 OwnTokenOnly == /\ access \in {None, user}
                 /\ rust \in {None, user}
 NeverSignsOutAnotherSession == ~kicked
 ThumbTokenStaysHome == thumb.token \in {None, thumb.to}
+RefreshStaysHome == thumb.sent \in {None, thumb.to}
 NoForeignWhileSignedIn == user # None => (access \in {None, user} /\ rust \in {None, user})
 =============================================================================

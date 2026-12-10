@@ -4408,6 +4408,24 @@
       "mutation": "refreshToken stores its answer without checking the refresh token, so the old account's token lands in the new account's session"
     },
     {
+      "spec": "desktop-io/DesktopSession.tla",
+      "config": "desktop-io/DesktopSessionRetryApart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RefreshStaysHome"
+      },
+      "mutation": "fresh_access checks the address and reads the refresh token later, so a new account's refresh token goes to the old server"
+    },
+    {
+      "spec": "desktop-io/DesktopSession.tla",
+      "config": "desktop-io/DesktopSessionRetryUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OwnTokenOnly"
+      },
+      "mutation": "fresh_access keeps the new access token without checking the refresh token, so a sign-out is undone"
+    },
+    {
       "spec": "desktop-io/FolderGrant.tla",
       "config": "desktop-io/FolderGrant.cfg",
       "expect": "ok"

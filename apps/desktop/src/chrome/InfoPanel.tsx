@@ -30,6 +30,7 @@ import { useImageInfo } from "../lib/infoCache";
 import { RemoteSection } from "../library/RemoteSection";
 import { DetailRow, Panel, Section } from "../ui/Panel";
 import { CaptionSection, DateEditor, InlineEdit, KeywordsSection, RatingStars } from "./edit/EditFields";
+import { client } from "../server/session";
 import { AlbumsSection, LocationSection, PeopleSection } from "./edit/PlaceAndServer";
 import "./InfoPanel.css";
 
@@ -277,7 +278,7 @@ export function InfoPanel({
               onSave={keywords => void editable.save({ keywords })}
             />
           )}
-          {photo && <AlbumsSection photo={photo} albums={albums} onChanged={reloadDetails} notify={notify} />}
+          {photo && <AlbumsSection photo={photo} albums={albums} api={client} onChanged={reloadDetails} notify={notify} />}
         </>
       )}
       <RemoteSection file={file} details={details} setDetails={setDetails} />

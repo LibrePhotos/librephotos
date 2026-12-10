@@ -46,6 +46,12 @@ vi.mock("../server/session", () => ({
   serverUrl: () => fake.server,
   accessToken: () => (fake.user === null ? null : jwtFor(fake.user)),
   loadSession: async () => undefined,
+  sessionTokens: {
+    getAccessToken: () => null,
+    getRefreshToken: () => null,
+    setAccessToken: () => undefined,
+    clearTokens: () => undefined,
+  },
 }));
 vi.mock("../server/transport", () => ({
   nativeFetch: async (url: string) =>

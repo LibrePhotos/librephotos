@@ -1,6 +1,7 @@
 import type { Photo } from "@librephotos/api-client/core";
 import { IconAlertTriangle, IconCalendar, IconCamera, IconMovie, IconPhoto } from "@tabler/icons-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { clientFor } from "../edits/serverSync";
 import type { EditControls } from "../edits/useEditable";
 import { useAppSettings } from "../edits/settings";
 import { cameraName, formatBytes, formatDateParts, formatLatLon, formatMegapixels } from "../lib/format";
@@ -138,6 +139,8 @@ export function ServerInfoPanel({
   notify(text: string, tone?: "error"): void;
 }) {
   const state = useServerPhoto(file);
+  const { server, userId } = file.server;
+  const api = useMemo(() => clientFor({ server, userId }), [server, userId]);
   const value = edits.value;
   const data = state.status === "ready" ? state.data : null;
   const photo = data?.photo ?? null;
@@ -190,8 +193,14 @@ export function ServerInfoPanel({
               </div>
             </Section>
           )}
-          {value && (
-            <AlbumsSection photo={photo} albums={data.albums} onChanged={() => void loadServerPhoto(file)} notify={notify} />
+          {(value || (data.albums && data.albums.length > 0)) && (
+            <AlbumsSection
+              photo={photo}
+              albums={data.albums}
+              api={value ? api : null}
+              onChanged={() => void loadServerPhoto(file)}
+              notify={notify}
+            />
           )}
           <ServerOnlyRow
             favourite={value ? value.favorite : false}

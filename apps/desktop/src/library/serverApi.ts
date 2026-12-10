@@ -1,4 +1,4 @@
-import { endpoints, type Photo, type PigPhoto, type UserAlbumInfo } from "@librephotos/api-client/core";
+import { endpoints, type ApiClient, type Photo, type PigPhoto, type UserAlbumInfo } from "@librephotos/api-client/core";
 import { serverCall } from "../server/errors";
 import { client, onSessionChange, signedInUser } from "../server/session";
 
@@ -88,14 +88,14 @@ export function fetchPhotoAlbums(imageHash: string): Promise<UserAlbumInfo[]> {
   return serverCall(() => endpoints.fetchPhotoAlbums(client, imageHash));
 }
 
-export function fetchAlbumList(): Promise<UserAlbumInfo[]> {
-  return serverCall(() => endpoints.fetchUserAlbumsList(client));
+export function fetchAlbumList(api: ApiClient): Promise<UserAlbumInfo[]> {
+  return serverCall(() => endpoints.fetchUserAlbumsList(api));
 }
 
-export async function addToServerAlbum(album: Pick<UserAlbumInfo, "id" | "title">, photoId: string): Promise<void> {
-  await serverCall(() => endpoints.addPhotosToUserAlbum(client, album.id, album.title, [photoId]));
+export async function addToServerAlbum(api: ApiClient, album: Pick<UserAlbumInfo, "id" | "title">, photoId: string): Promise<void> {
+  await serverCall(() => endpoints.addPhotosToUserAlbum(api, album.id, album.title, [photoId]));
 }
 
-export async function createServerAlbum(title: string, photoId: string): Promise<void> {
-  await serverCall(() => endpoints.createUserAlbum(client, title, [photoId]));
+export async function createServerAlbum(api: ApiClient, title: string, photoId: string): Promise<void> {
+  await serverCall(() => endpoints.createUserAlbum(api, title, [photoId]));
 }

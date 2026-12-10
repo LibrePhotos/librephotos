@@ -31,7 +31,8 @@ import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
 import type { PhotoEdit, SaveResult } from "./edits/photoEdits";
 import { useServerEditable } from "./edits/serverEdits";
 import { useEditable, type EditControls } from "./edits/useEditable";
-import { setServerTrashed } from "./viewer/serverTrash";
+import { peekServerPhoto } from "./viewer/serverPhoto";
+import { canTrashOnServer, setServerTrashed, trashFactsOf } from "./viewer/serverTrash";
 import { isServerEntry, type ServerEntry, type ViewerSource } from "./viewer/source";
 import "./chrome/edit/Edit.css";
 import "./App.css";
@@ -314,16 +315,23 @@ export function App() {
   const trashOnServer = useCallback(
     async (file: ServerEntry) => {
       const at = files.findIndex(f => f.path === file.path);
-      const list = view?.folder ?? null;
+      const seq = openSeq.current;
       try {
-        await setServerTrashed(file, true);
-        setView(v => (v ? withoutFile(v, file.path) : v));
+        if (!(await setServerTrashed(file, true))) {
+          push("Couldn't move the photo to the trash: it isn't yours or is already there", "error");
+          return;
+        }
+        setView(v => (v && openSeq.current === seq ? withoutFile(v, file.path) : v));
         push("Moved 1 photo to the trash", "info", {
           label: "Undo",
           run: () => {
             setServerTrashed(file, false).then(
-              () => {
-                setView(v => (v && v.folder === list ? withFileAt(v, file, at) : v));
+              restored => {
+                if (!restored) {
+                  push("The photo is no longer in the trash");
+                  return;
+                }
+                setView(v => (v && openSeq.current === seq ? withFileAt(v, file, at) : v));
                 push("Restored 1 photo");
               },
               (err: unknown) => push(`Couldn't restore the photo: ${errorText(err)}`, "error"),
@@ -334,7 +342,7 @@ export function App() {
         push(`Couldn't move the photo to the trash: ${errorText(err)}`, "error");
       }
     },
-    [files, view?.folder, push],
+    [files, push],
   );
 
   const performDelete = useCallback(
@@ -354,7 +362,8 @@ export function App() {
   const requestDelete = useCallback(
     (skipConfirm: boolean) => {
       if (!current) return;
-      if (skipConfirm || isServerEntry(current) || !askBeforeDelete.current) void performDelete(current);
+      if (isServerEntry(current) && !canTrashOnServer(current, trashFactsOf(peekServerPhoto(current)))) return;
+      if (skipConfirm || !askBeforeDelete.current) void performDelete(current);
       else setConfirmFile(current);
     },
     [current, performDelete],

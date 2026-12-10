@@ -4,7 +4,8 @@ import { clientFor } from "../edits/serverSync";
 import type { FileEntry } from "../ipc";
 import { errorText } from "../lib/infoCache";
 import { serverCall } from "../server/errors";
-import { isServerEntry } from "./source";
+import { onSessionChange, serverUrl, signedInUser } from "../server/session";
+import { isServerEntry, type ServerEntry } from "./source";
 
 export type ServerPhotoData = { photo: Photo; albums: UserAlbumInfo[] | null; tags: Tag[] | null };
 
@@ -109,3 +110,19 @@ export function forgetServerPhotos(): void {
   slots.clear();
   notify();
 }
+
+export function accountMatches(file: ServerEntry): boolean {
+  return serverUrl() === file.server.server && signedInUser() === file.server.userId;
+}
+
+export function useAccountMatches(file: ServerEntry | null): boolean {
+  return useSyncExternalStore(onSessionChange, () => file !== null && accountMatches(file));
+}
+
+let account = `${serverUrl()}|${signedInUser()}`;
+onSessionChange(() => {
+  const now = `${serverUrl()}|${signedInUser()}`;
+  if (now === account) return;
+  account = now;
+  forgetServerPhotos();
+});

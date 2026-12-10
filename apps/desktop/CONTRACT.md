@@ -536,16 +536,25 @@ helpers build (`squareThumbnailUrl` / `bigThumbnailUrl` of the connected server;
 `<server>/media/square_thumbnails/<hash>[.webp]` and `.../thumbnails_big/<hash>` are served),
 fetched with the access token of the same sign-in as the address and cached in
 `<data dir>/server-media/<folder>-<userId>/<file>` (`Cache-Control: immutable`). 400 for any other
-`src`, the server's status otherwise (502 when it cannot be reached).
+`src`, the server's status otherwise (502 when it cannot be reached). A 401 is asked again once with a
+fresh access token: `Server::fresh_access` reads address, access and refresh token in one step, gives up
+when the address changed, uses a newer stored access token if there is one, else posts the refresh token
+to that address's `/api/auth/token/refresh/` and keeps the answer only while the same refresh token is
+stored (TLA+: `DesktopSession`, `RefreshStaysHome`).
 
 The same route serves a server photo's original and a server video (`photoUrl` / `videoUrl`:
 `<server>/media/photos/<hash>` and `.../photos/<hash>.mp4`), with the same one-step read of address and
-token, and never cached on disk. An original is read whole (at most 256 MB, else 415) and answered with the
-server's `Content-Type` and `Cache-Control: private, max-age=600`. A video is asked for in ranges of at most
-8 MB: the webview's `Range` is passed on, an open or longer one cut to 8 MB (`capped_range`), none asked as
-the first 8 MB; the server's `206` and `Content-Range` go back with `Accept-Ranges: bytes`. A server that
-answers a video without ranges (a video it converts while it plays) gets a 415 once the answer passes
-8 MB, and the viewer says the video can't be played here.
+token, and never cached on disk. An original is read whole (at most 128 MB, else 415) and answered with the
+server's `Content-Type` and `Cache-Control: private, max-age=600`; only the newest original asked for is
+read on, an older download stops with 409. A video is asked for in ranges of at most 8 MB: the webview's
+`Range` is passed on, an open, longer or suffix one cut to 8 MB (`capped_range`), none asked as the first
+8 MB; the server's `206` and `Content-Range` go back with `Accept-Ranges: bytes`, and a whole answer of at
+most 8 MB goes back as it is (`video_delivery`). A `200` without `Content-Length` is a conversion the
+server streams as it goes: the proxy reads its first chunk and hangs up, which starts the server's
+cached copy, notes the URL as converting and answers 503. The viewer then asks `server_video_converting`
+and shows "LibrePhotos is converting this video" with Retry; once the copy is done the server serves it
+with ranges. A longer `200` with a length is answered 415 and the viewer says the video can't be played
+here.
 
 ### Server photos in the viewer
 
@@ -576,6 +585,10 @@ local files and server photos (search opens its local results followed by its Li
   details are read again and the overlay is cleared if no edit was made meanwhile (TLA+:
   `verification/desktop-data/ServerPhotoEdit.tla`). They do not use the outbox: the photo was just read
   from the server, and an error is shown at once. Add to album uses `addPhotosToUserAlbum` /
-  `createUserAlbum`.
-- Delete moves the photo to the server's trash (`setPhotosDeleted`), without asking; the toast's Undo
-  restores it in place.
+  `createUserAlbum` through `clientFor` of the entry's account. Editing, Add to album and the trash are
+  offered only while the entry's account is the one signed in (`useAccountMatches`); a sign-out or account
+  switch forgets the cached server photos.
+- Move to trash (the owner's photo, not in the trash yet) asks first like Delete for a file, unless "Don't
+  ask again", then calls `setPhotosDeleted`; the photo leaves the list, with an Undo toast, only when
+  the answer's `updated_hashes` names it. Undo restores it, and puts it back in place only when the
+  answer names it and the same list is still open (`openSeq`).

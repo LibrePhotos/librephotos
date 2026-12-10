@@ -4,6 +4,8 @@ import type { FileEntry } from "../ipc";
 import { FILE_MANAGER, MOD_KEY, TRASH } from "../platform";
 import { IconButton } from "../ui/IconButton";
 import { Logo } from "../ui/Logo";
+import { serverPhotoName, useServerPhoto } from "../viewer/serverPhoto";
+import { isServerEntry } from "../viewer/source";
 import "./Overlays.css";
 
 export function ConfirmDelete({
@@ -18,6 +20,9 @@ export function ConfirmDelete({
   const ref = useRef<HTMLDialogElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const [dontAsk, setDontAsk] = useState(false);
+  const server = isServerEntry(file) ? file : null;
+  const remote = useServerPhoto(server);
+  const name = remote.status === "ready" ? serverPhotoName(remote.data.photo, file.name) : file.name;
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
@@ -48,9 +53,9 @@ export function ConfirmDelete({
           <span className="dialog-icon" aria-hidden="true">
             <IconTrash size={20} stroke={1.75} />
           </span>
-          <h2 id="confirm-title">Move to {TRASH}?</h2>
+          <h2 id="confirm-title">{server ? "Move to the trash on LibrePhotos?" : `Move to ${TRASH}?`}</h2>
         </div>
-        <p className="dialog-file">{file.name}</p>
+        <p className="dialog-file">{name}</p>
         <label className="check">
           <input className="lp-checkbox" type="checkbox" checked={dontAsk} onChange={e => setDontAsk(e.target.checked)} />
           <span>Don't ask again</span>

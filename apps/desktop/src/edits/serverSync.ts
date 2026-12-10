@@ -37,7 +37,7 @@ import { db } from "../db/database";
 import { createLiveStore } from "../db/live";
 import { inTauri } from "../ipc";
 import { ContractError, errorMessage, NotSignedIn, serverCall } from "../server/errors";
-import { accessToken, client, loadSession, onSessionChange, serverUrl, signedInUser } from "../server/session";
+import { accessToken, client, loadSession, onSessionChange, serverUrl, sessionTokens, signedInUser } from "../server/session";
 import { nativeFetch } from "../server/transport";
 
 export const EDIT_KIND = "desktop_photo_edit";
@@ -125,8 +125,12 @@ export function clientFor(account: Account, send: typeof fetch = nativeFetch): A
         stillSignedIn();
         return accessToken();
       },
-      getRefreshToken: () => null,
+      getRefreshToken: () => {
+        stillSignedIn();
+        return sessionTokens.getRefreshToken();
+      },
       setAccessToken: () => undefined,
+      setAccessTokenFor: (refresh, token) => sessionTokens.setAccessTokenFor?.(refresh, token) ?? false,
       clearTokens: () => undefined,
     },
     fetch: (input, init) => {

@@ -42,6 +42,11 @@ pub fn server_set_access(server: State<'_, Arc<Server>>, token: Option<String>) 
 }
 
 #[tauri::command]
+pub fn server_video_converting(server: State<'_, Arc<Server>>, src: String) -> bool {
+    server.video_converting(&src)
+}
+
+#[tauri::command]
 pub fn server_signed_out(server: State<'_, Arc<Server>>, reason: Option<String>) {
     server.signed_out(reason);
 }
