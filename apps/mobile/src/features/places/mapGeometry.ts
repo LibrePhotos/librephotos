@@ -1,4 +1,4 @@
-import { latToTileY, lonToTileX, tileUrl } from "@/features/viewer/MapPreview";
+import { latToTileY, lonToTileX, tileSource } from "@/features/viewer/MapPreview";
 
 export const TILE_SIZE = 256;
 export const MIN_MAP_ZOOM = 2;
@@ -8,7 +8,7 @@ export type LatLon = { lat: number; lon: number };
 export type MapView = { zoom: number; x: number; y: number };
 export type MapSize = { width: number; height: number };
 export type GeoBounds = { south: number; west: number; north: number; east: number };
-export type WorldTile = { key: string; url: string; left: number; top: number };
+export type WorldTile = { key: string; source: ReturnType<typeof tileSource>; left: number; top: number };
 export type Point = { x: number; y: number };
 
 const EQUATOR_METRES_PER_PIXEL = 156543.03392;
@@ -79,7 +79,7 @@ export function worldTiles(view: MapView, size: MapSize, overscan = 1): WorldTil
       const x = ((tx % n) + n) % n;
       tiles.push({
         key: `${view.zoom}/${tx}/${ty}`,
-        url: tileUrl({ x, y: ty, z: view.zoom, left: 0, top: 0 }),
+        source: tileSource({ x, y: ty, z: view.zoom }),
         left: tx * TILE_SIZE,
         top: ty * TILE_SIZE,
       });

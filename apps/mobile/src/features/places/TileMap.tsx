@@ -38,7 +38,7 @@ function TileImage({ tile, origin }: { tile: WorldTile; origin: WorldOrigin }) {
   return (
     <Image
       testID={`map-tile-${tile.key}`}
-      source={{ uri: tile.url }}
+      source={tile.source}
       style={{
         position: "absolute",
         left: tile.left - origin.x,

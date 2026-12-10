@@ -32,11 +32,16 @@ describe("map geometry", () => {
   it("covers the viewport plus one tile of overscan, wrapping tile urls across the antimeridian", () => {
     const view = viewAt({ lat: 0, lon: 179.9 }, 4, SIZE.height);
     const tiles = worldTiles(view, SIZE);
-    const urls = tiles.map((tile) => tile.url);
+    const urls = tiles.map((tile) => tile.source.uri);
     expect(urls).toContain("https://tile.openstreetmap.org/4/0/7.png");
     expect(urls).toContain("https://tile.openstreetmap.org/4/15/7.png");
     expect(new Set(tiles.map((tile) => tile.key)).size).toBe(tiles.length);
     expect(tiles.length).toBeLessThanOrEqual(5 * 6);
+  });
+
+  it("asks OSM for every map tile as LibrePhotos", () => {
+    const tiles = worldTiles(viewAt({ lat: 46.5, lon: 6.6 }, 12, SIZE.height), SIZE);
+    for (const tile of tiles) expect(tile.source.headers["User-Agent"]).toMatch(/^LibrePhotos-mobile\//);
   });
 
   it("never asks for tile rows above or below the world", () => {
