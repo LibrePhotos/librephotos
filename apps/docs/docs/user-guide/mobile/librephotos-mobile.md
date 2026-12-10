@@ -526,6 +526,27 @@ next sync. A tag's **⋯** renames it, merges another tag into it, or deletes it
 Things, Places and Tags, long-press a photo to select photos, as in the
 timeline. All of these need a connection.
 
+## Places map and your places {#places-map-and-your-places}
+
+<Since version="1.9.0" /> The **Places** list starts with a **Map** card. The
+map shows OpenStreetMap tiles with your photos on top: nearby photos are
+grouped under one thumbnail with a count. Drag to move the map, pinch or use
+**+** and **−** to zoom. Tapping a group zooms in until it splits; tapping a
+single photo opens it, and a group that stays together at the closest zoom
+lists its photos at the bottom of the map. The photos come from the phone's
+copy of your library, so they show offline too; map tiles you have not looked
+at before stay blank until the phone is online again.
+
+Under the map card, **Your places** lists the places you drew on the
+[Places page](../places.md#your-places), with their photo counts. Tap one to see
+its photos (long-press a photo to select photos); its **⋯** renames or deletes
+the place (its photos stay), and the map button shows it on the map. To add a
+place, long-press the map where it is, pick a radius with **+** and **−**, give
+it a name and tap **Save place**; the panel shows how many of your photos are
+inside. Your places show on the map as blue circles, and tapping one opens it.
+Your places, adding, renaming and deleting them need a connection. The phone
+does not edit a place's circle or icon yet: do that on the web.
+
 ## Memories and Rewind {#memories-and-rewind}
 
 <Since version="1.8.0" /> Above the **Photos** timeline, **Memories** shows the

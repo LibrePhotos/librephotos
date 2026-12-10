@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
@@ -61,6 +61,7 @@ export function AlbumsListScreen({
   sort,
   badgesFor,
   onLongPressItem,
+  listHeader,
   testID = "albums-list",
 }: {
   title: string;
@@ -75,6 +76,7 @@ export function AlbumsListScreen({
   badgesFor?: (album: AlbumCard) => AlbumBadge[];
   /** My Albums: long-press a card to delete the album. */
   onLongPressItem?: (album: AlbumCard) => void;
+  listHeader?: ReactElement;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -127,6 +129,7 @@ export function AlbumsListScreen({
         numColumns={2}
         keyExtractor={(a) => String(a.id)}
         contentContainerStyle={{ padding: 12 }}
+        ListHeaderComponent={listHeader}
         ListEmptyComponent={
             loading ? null : (
           <View testID="albums-empty" style={{ padding: 32, alignItems: "center" }}>

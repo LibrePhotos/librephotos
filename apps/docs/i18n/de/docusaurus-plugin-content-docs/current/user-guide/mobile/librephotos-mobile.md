@@ -549,6 +549,31 @@ in der Tags-Liste öffnet dasselbe Menü. In Things, Places und Tags wählst du 
 langem Drücken auf ein Foto Fotos aus, wie in der Zeitleiste. All das braucht
 eine Verbindung.
 
+## Ortskarte und deine Orte {#places-map-and-your-places}
+
+<Since version="1.9.0" /> Die Liste **Places** beginnt mit einer Karte **Map**.
+Die Karte zeigt Kacheln von OpenStreetMap mit deinen Fotos darauf: Fotos nah
+beieinander stehen zusammen unter einem Vorschaubild mit ihrer Anzahl. Ziehe,
+um die Karte zu verschieben, und zoome mit zwei Fingern oder mit **+** und
+**−**. Ein Tippen auf eine Gruppe zoomt hinein, bis sie zerfällt; ein Tippen
+auf ein einzelnes Foto öffnet es, und eine Gruppe, die auch beim nächsten Zoom
+zusammenbleibt, listet ihre Fotos unten auf der Karte. Die Fotos kommen aus der
+Kopie deiner Bibliothek auf dem Telefon und erscheinen deshalb auch offline;
+Kartenkacheln, die du noch nie angesehen hast, bleiben leer, bis das Telefon
+wieder online ist.
+
+Unter der Kartenkarte listet **Your places** die Orte, die du auf der
+[Seite Orte](../places.md#your-places) gezeichnet hast, mit ihrer Fotoanzahl.
+Tippe auf einen, um seine Fotos zu sehen (langes Drücken auf ein Foto wählt
+Fotos aus); sein **⋯** benennt den Ort um oder löscht ihn (seine Fotos
+bleiben), und die Kartentaste zeigt ihn auf der Karte. Um einen Ort
+hinzuzufügen, drücke lange auf die Stelle auf der Karte, wähle mit **+** und
+**−** einen Radius, gib ihm einen Namen und tippe auf **Save place**; das Feld
+zeigt, wie viele deiner Fotos darin liegen. Deine Orte erscheinen auf der Karte
+als blaue Kreise, und ein Tippen öffnet sie. Deine Orte, das Hinzufügen,
+Umbenennen und Löschen brauchen eine Verbindung. Kreis und Symbol eines Ortes
+bearbeitet das Telefon noch nicht: das geht im Web.
+
 ## Erinnerungen und Rückblick {#memories-and-rewind}
 
 <Since version="1.8.0" /> Über der Zeitleiste **Photos** zeigt **Memories** (Erinnerungen) dieselben
