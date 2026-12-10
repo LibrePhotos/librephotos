@@ -51,6 +51,12 @@ describe("LoginScreen with another server's session still stored", () => {
     });
   });
 
+  function signIns() {
+    const lookups = sent.filter((request) => request.url.endsWith("/api/auth/sso/config/"));
+    expect(lookups.every((request) => request.authorization === null && request.body === "")).toBe(true);
+    return sent.filter((request) => !lookups.includes(request));
+  }
+
   function submit() {
     const screen = renderWithProviders(<LoginScreen />, makeMockClient(async () => json({}, 500)));
     fireEvent.changeText(screen.getByTestId("login-server"), "b.example/");
@@ -66,7 +72,7 @@ describe("LoginScreen with another server's session still stored", () => {
 
     await waitFor(() => expect(onLoggedIn).toHaveBeenCalledWith("access-b", "refresh-b", "https://b.example"));
 
-    expect(sent).toEqual([
+    expect(signIns()).toEqual([
       {
         url: "https://b.example/api/auth/token/obtain/",
         authorization: null,
@@ -81,7 +87,7 @@ describe("LoginScreen with another server's session still stored", () => {
 
     await waitFor(() => expect(screen.getByTestId("login-error")).toBeTruthy());
 
-    expect(sent.map((request) => request.url)).toEqual(["https://b.example/api/auth/token/obtain/"]);
+    expect(signIns().map((request) => request.url)).toEqual(["https://b.example/api/auth/token/obtain/"]);
     expect(useSettingsStore.getState().serverUrl).toBe("https://a.example");
     expect(await tokenStorage.getRefreshToken()).toBe("refresh-of-a");
     expect(onLoggedIn).not.toHaveBeenCalled();
