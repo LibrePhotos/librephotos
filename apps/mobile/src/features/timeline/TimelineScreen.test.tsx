@@ -4,7 +4,10 @@ import { useTimelineFilterStore } from "./timelineFilter";
 import { DEFAULT_DENSITY_LEVEL, useDensityStore } from "./density";
 import { TimelineScreen } from "./TimelineScreen";
 import { useSettingsStore } from "@/stores/settings";
-import { renderWithDb, settleDb } from "@/test/test-utils";
+import { useAuthStore } from "@/stores/auth";
+import { jsonResponse, makeMockClient, renderWithDb, settleDb } from "@/test/test-utils";
+import { memoriesJson, memoryJson, pigPhoto } from "@/test/memories";
+import SELF_USER from "../../../../../packages/api-client/src/__tests__/fixtures/user.json";
 import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
 
 const D = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d);
@@ -96,5 +99,70 @@ describe("TimelineScreen (SQLite live query)", () => {
       expect(getByTestId("section-2023")).toBeTruthy();
     });
     expect(useDensityStore.getState().level).toBe(3);
+  });
+});
+
+describe("TimelineScreen memories strip", () => {
+  let t: TestDb;
+  let memoriesRequests: number;
+  beforeEach(async () => {
+    useSettingsStore.setState({ serverUrl: "https://test.local" });
+    useAuthStore.setState({ userId: 1 });
+    globalThis.__mockNetworkConnected = true;
+    memoriesRequests = 0;
+    t = createTestDb();
+    useTimelineFilterStore.setState({ filter: NO_TIMELINE_FILTER, touched: false });
+    useDensityStore.setState({ level: DEFAULT_DENSITY_LEVEL });
+    await seedRemotePhotos(t.db, [remotePhoto({ id: "a", imageHash: "hashA", timestamp: D(2024, 1, 3), bucketDay: "2024-01-03" })]);
+  });
+  afterEach(() => t.close());
+
+  function client(profile: () => Promise<Response>) {
+    return makeMockClient(async (url) => {
+      if (url.includes("/memories")) {
+        memoriesRequests += 1;
+        return jsonResponse(memoriesJson([memoryJson({ id: "years_ago-2024", items: [pigPhoto("m1")] })]));
+      }
+      if (url.includes("/user/1/")) return profile();
+      return jsonResponse({}, 404);
+    });
+  }
+
+  it("keeps the strip hidden while the profile is loading", async () => {
+    const { getByTestId, queryByTestId } = await renderWithDb(<TimelineScreen />, t.db, client(() => new Promise<Response>(() => {})));
+    await waitFor(() => expect(getByTestId("tile-a")).toBeTruthy());
+    await settleDb();
+    expect(queryByTestId("memories-card")).toBeNull();
+    expect(memoriesRequests).toBe(0);
+  });
+
+  it("keeps the strip hidden when the profile turned it off", async () => {
+    let profileRequests = 0;
+    const { getByTestId, queryByTestId } = await renderWithDb(
+      <TimelineScreen />,
+      t.db,
+      client(async () => {
+        profileRequests += 1;
+        return jsonResponse({ ...SELF_USER, show_memories_in_timeline: false });
+      })
+    );
+    await waitFor(() => expect(getByTestId("tile-a")).toBeTruthy());
+    await waitFor(() => expect(profileRequests).toBe(1));
+    await settleDb();
+    expect(queryByTestId("memories-card")).toBeNull();
+    expect(memoriesRequests).toBe(0);
+  });
+
+  it("shows the strip once the profile says it is on", async () => {
+    let release: ((response: Response) => void) | undefined;
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const { getByTestId, queryByTestId } = await renderWithDb(<TimelineScreen />, t.db, client(() => pending));
+    await waitFor(() => expect(getByTestId("tile-a")).toBeTruthy());
+    await settleDb();
+    expect(queryByTestId("memories-card")).toBeNull();
+    release?.(jsonResponse({ ...SELF_USER, show_memories_in_timeline: true }));
+    await waitFor(() => expect(getByTestId("memory-card-years_ago-2024")).toBeTruthy());
   });
 });

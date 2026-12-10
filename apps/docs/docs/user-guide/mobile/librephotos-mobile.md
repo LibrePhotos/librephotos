@@ -536,6 +536,15 @@ year in a row. Without a connection, or with a server too old to send
 memories, the app shows the photos it has synced from this day in earlier
 years instead, and a tap opens them in the viewer.
 
+<Since version="1.9.0" /> **Show memories above the timeline** in the **Server
+preferences** card of Settings turns this row off or back on. It is the same
+setting as **Show memories above the timeline** on the web, so turning it off on
+one turns it off on both. The row only shows once the app has your account's
+settings from the server, so it never appears and then goes away; without a
+connection when the app starts, the row stays hidden until the app is back
+online. With the row off, the memories reminder still opens the list of
+memories. Turning the switch needs a connection.
+
 A tap on a card plays the memory full screen, like a story. Each photo stays for
 the slideshow interval of your account (5 seconds unless you changed it on the
 web), and the bar on top shows how far along it is. Videos play muted until they
