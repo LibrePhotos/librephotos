@@ -7358,6 +7358,15 @@
       "mutation": "Training reads the revision after the examples: a change in between is stored as trained on"
     },
     {
+      "spec": "organize/SmartTag.tla",
+      "config": "organize/SmartTagWriteAutoKeywords.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ChosenExamples"
+      },
+      "mutation": "Write metadata to files writes the tags a smart tag added on its own as keywords: after the tag takes one away, a rescan puts it back as a photo the user chose"
+    },
+    {
       "spec": "auth/DirOverlap.tla",
       "config": "auth/DirOverlapConcurrent.cfg",
       "expect": "ok"

@@ -389,7 +389,7 @@ Not modelled: the add page, refused like a change (`has_add_permission`); deleti
 
 ## SmartTag
 
-Promises: a photo the user rejected is never in the smart tag (`NoRejectedTagged`); a photo the user put in stays in it and is never taken for one the tag added on its own (`ManualKept`); every photo marked as added automatically is in the tag (`AutoTagged`); while the scorer counts as current, it was trained on the tag's current examples (`NoHiddenChange`).
+Promises: a photo the user rejected is never in the smart tag (`NoRejectedTagged`); a photo the user put in stays in it and is never taken for one the tag added on its own (`ManualKept`); every photo marked as added automatically is in the tag (`AutoTagged`); while the scorer counts as current, it was trained on the tag's current examples (`NoHiddenChange`); every photo the tag learns from is one the user put in (`ChosenExamples`).
 
 | Action | Backend |
 |---|---|
@@ -398,16 +398,19 @@ Promises: a photo the user rejected is never in the smart tag (`NoRejectedTagged
 | `Rank` | `apps/backend/api/smart_tags/apply.py` `_matching_ids`: the similarity index's photos above the threshold, outside any lock |
 | `Lock`, `Write` | `apply_smart_tag`: `lock_smart_tag`, then the AUTO and REJECTED verdicts and the tag's photos read again, the links and verdicts written inside `automatic_changes`, so `smart_tag.mark_stale` leaves the revision alone |
 | `ReadRev`, `ReadEx`, `Store` | `apps/backend/api/smart_tags/training.py` `train`: the revision, then the examples (`examples.positives`), then an update filtered on `trained_revision < revision` |
+| `WriteFiles` | `apps/backend/api/metadata/library_write.py` "Write metadata to files": `keyword_names`, the photo's tags without the ones its smart tag added on its own, added to the file's keywords |
+| `Rescan` | `apps/backend/api/models/tag.py` `link_tags_from_keywords`: every keyword of the file linked to its tag, an ordinary add that bumps the revision |
 
-Constants: `Photos`, `MaxUser`, `MaxApply`, `MaxTrain`; switches `RankUnderNoLock` (mutation: verdicts and photos read with the ranking), `RevAfterExamples` (mutation: the revision read after the examples).
+Constants: `Photos`, `MaxUser`, `MaxApply`, `MaxTrain`, `MaxFiles`; switches `RankUnderNoLock` (mutation: verdicts and photos read with the ranking), `RevAfterExamples` (mutation: the revision read after the examples), `WriteAutoKeywords` (mutation: the automatic tags written as keywords too).
 
-| Config | RankUnderNoLock | RevAfterExamples | User / apply / train steps | Invariants | Kind | Expected |
-|---|---|---|---|---|---|---|
-| SmartTag | FALSE | FALSE | 3 / 2 / 2 | all four | current code | ok |
-| SmartTagRankUnderNoLock | TRUE | FALSE | 2 / 1 / 0 | NoRejectedTagged, ManualKept, AutoTagged | mutation | ManualKept |
-| SmartTagRankUnderNoLockRejected | TRUE | FALSE | 2 / 1 / 0 | NoRejectedTagged | mutation | NoRejectedTagged |
-| SmartTagRevAfterExamples | FALSE | TRUE | 1 / 0 / 1 | NoHiddenChange | mutation | NoHiddenChange |
+| Config | Mutation switch | User / apply / train / file steps | Invariants | Kind | Expected |
+|---|---|---|---|---|---|
+| SmartTag | none | 3 / 2 / 2 / 2 | all five | current code | ok |
+| SmartTagRankUnderNoLock | RankUnderNoLock | 2 / 1 / 0 / 0 | NoRejectedTagged, ManualKept, AutoTagged | mutation | ManualKept |
+| SmartTagRankUnderNoLockRejected | RankUnderNoLock | 2 / 1 / 0 / 0 | NoRejectedTagged | mutation | NoRejectedTagged |
+| SmartTagRevAfterExamples | RevAfterExamples | 1 / 0 / 1 / 0 | NoHiddenChange | mutation | NoHiddenChange |
+| SmartTagWriteAutoKeywords | WriteAutoKeywords | 0 / 2 / 0 / 2 | ChosenExamples | mutation | ChosenExamples |
 
 Last confirmed against the code of the smart tags PR (branch `feat/smart-tags`, from b72c46fec).
 
-Not modelled: two apply jobs at once (both lock the Tag row, so they run one after the other); a threshold changed while the job ranks (`apply_smart_tag` gives up when the threshold under the lock differs, and the change queues a new job).
+Not modelled: the keyword write that `remove_photos` and `add_photos` queue runs as part of the user's step here, though it is a job that runs after the edit commits (a rescan in between is the same race for every tag, smart or not); two apply jobs at once (both lock the Tag row, so they run one after the other); a threshold changed while the job ranks (`apply_smart_tag` gives up when the threshold under the lock differs, and the change queues a new job).

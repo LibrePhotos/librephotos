@@ -5,7 +5,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { ICON_SIZE, TOOLBAR_ACTION_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { useCompactToolbar } from "../common/useCompactToolbar";
-import { SmartTagDrawer } from "./SmartTagDrawer";
+import { SmartTagReview } from "./SmartTagReview";
 
 type Props = Readonly<{ tagId: string; tagName: string }>;
 
@@ -26,7 +26,7 @@ export function FindMoreButton({ tagId, tagName }: Props) {
           {label}
         </Button>
       )}
-      <SmartTagDrawer tagId={tagId} tagName={tagName} opened={opened} onClose={close} />
+      {opened && <SmartTagReview tagId={tagId} tagName={tagName} onClose={close} />}
     </>
   );
 }

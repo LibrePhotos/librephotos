@@ -18,11 +18,16 @@ export const useSmartTagSuggestionsQuery = (tagId: string, enabled: boolean) =>
     queryFn: () => endpoints.fetchSmartTagSuggestions(apiClient, tagId, SMART_TAG_SUGGESTION_COUNT),
     enabled: enabled && !!tagId,
     staleTime: Infinity,
+    gcTime: 0,
   });
 
 const refreshTag = (queryClient: QueryClient, tagId: string, smart: SmartTag) => {
   queryClient.setQueryData(tagKeys.smart(tagId), smart);
-  void queryClient.invalidateQueries({ queryKey: tagKeys.all });
+  const suggestions = tagKeys.suggestions(tagId);
+  void queryClient.invalidateQueries({
+    queryKey: tagKeys.all,
+    predicate: query => query.queryKey.length !== suggestions.length || query.queryKey.at(-1) !== suggestions.at(-1),
+  });
   void queryClient.invalidateQueries({ queryKey: photoGridKeys.tagAlbum(tagId) });
 };
 
