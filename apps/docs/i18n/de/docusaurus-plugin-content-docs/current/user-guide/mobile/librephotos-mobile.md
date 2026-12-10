@@ -283,7 +283,7 @@ vorher, verschwinden sie mit der nächsten Synchronisierung.
 
 ## Personen und Gesichter {#people-and-faces}
 
-<Since version="1.8.0" /> Die Seite **People** (Personen) zeigt alle Personen, die die
+<Since version="1.9.0" /> Die Seite **People** (Personen) zeigt alle Personen, die die
 App kennt, die mit den meisten Gesichtern zuerst. Die Sortier-Schaltfläche
 ordnet sie nach Name oder nach Anzahl der Gesichter. Halte eine Person gedrückt,
 um sie umzubenennen, mit einer anderen Person zusammenzuführen oder zu löschen;

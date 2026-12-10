@@ -269,7 +269,7 @@ the phone. If you leave the view first, they leave with the next sync.
 
 ## People and faces {#people-and-faces}
 
-<Since version="1.8.0" /> The **People** page lists everyone the app knows,
+<Since version="1.9.0" /> The **People** page lists everyone the app knows,
 most faces first. The sort button orders them by name or by number of faces.
 Press and hold a person to rename them, merge them into another person, or
 delete them; merging and deleting need a connection. The faces button next to
