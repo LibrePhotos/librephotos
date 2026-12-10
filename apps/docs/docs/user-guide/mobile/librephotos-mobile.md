@@ -65,11 +65,11 @@ LibrePhotos lives.
 2. Wait for the connection check to succeed.
 3. Sign in with your LibrePhotos **username and password**.
 
-<Since version="1.8.0" /> After you have signed in once, the **Server URL** field
+<Since version="1.9.0" /> After you have signed in once, the **Server URL** field
 starts with the address the app used last, also after a logout. The eye button
 next to the password shows what you typed, and hides it again.
 
-<Since version="1.8.0" /> **Change password** in the **Account** card of the app's settings asks for your current password first, then the new one, and signs the app in again with the new password; the app waits with everything else until it has, for at most a minute. Your other devices and browsers are signed out. If signing in again fails, the app says that the password changed and asks you to sign in. Signing out while the change is still running signs you out for good: the app does not sign itself in again afterwards.
+<Since version="1.9.0" /> **Change password** in the **Account** card of the app's settings asks for your current password first, then the new one, and signs the app in again with the new password; the app waits with everything else until it has, for at most a minute. Your other devices and browsers are signed out. If signing in again fails, the app says that the password changed and asks you to sign in. Signing out while the change is still running signs you out for good: the app does not sign itself in again afterwards.
 
 Your login is stored securely on the device. After the first sign-in the app
 begins downloading a copy of your library in the background (see
@@ -423,13 +423,13 @@ limit (`client_max_body_size` in nginx), for example to `2m`, then tap **Retry f
 
 ## Account and library {#account-and-library}
 
-<Since version="1.8.0" /> Tap your name at the top of the **Account** screen to
+<Since version="1.9.0" /> Tap your name at the top of the **Account** screen to
 edit your profile: first name, last name, email address and **Public sharing**.
 Changing the email address asks for your current password first. **Choose from a
 face** lists the people with a face, and **Upload** makes the face you picked your
 profile picture. These changes need a connection.
 
-<Since version="1.8.0" /> **Settings** also holds the preferences the web app keeps
+<Since version="1.9.0" /> **Settings** also holds the preferences the web app keeps
 for your account: how you mark your best photos (favorites or stars), how many
 things LibrePhotos names in a photo, how many photos that only look like what you
 searched for a search shows, whether the people you share with see the names of
@@ -439,7 +439,7 @@ an update. Each one is saved on the server as soon as you pick it. The
 is English for now. If you picked another language in an earlier version, the
 app switches back to English.
 
-<Since version="1.8.0" /> **Library** on the Account screen is there for every
+<Since version="1.9.0" /> **Library** on the Account screen is there for every
 user, not only for admins. It shows:
 
 - the counts the web app's Library page shows (photos and days, people and faces,
@@ -466,7 +466,7 @@ scanning waits for an admin to set one. When a card cannot reach the server whil
 the phone is online, it says **Couldn't load this.** with **Retry**; offline it
 asks you to connect.
 
-<Since version="1.8.0" /> After the server was updated, the app shows once what
+<Since version="1.9.0" /> After the server was updated, the app shows once what
 is new in the versions since you last looked, like the web app does. **What's new**
 on the Account screen shows them at any time. The notes describe the whole
 release, so some of their steps are for the web app. Turn it off with **Show

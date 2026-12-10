@@ -65,11 +65,11 @@ LibrePhotos läuft.
 2. Warte, bis die Verbindungsprüfung gelingt.
 3. Melde dich mit deinem LibrePhotos-**Benutzernamen und Passwort** an.
 
-<Since version="1.8.0" /> Nach der ersten Anmeldung steht im Feld **Server URL** die
+<Since version="1.9.0" /> Nach der ersten Anmeldung steht im Feld **Server URL** die
 Adresse, die die App zuletzt benutzt hat, auch nach einer Abmeldung. Der Augen-Knopf
 neben dem Passwort zeigt, was du eingetippt hast, und verbirgt es wieder.
 
-<Since version="1.8.0" /> **Change password** (Passwort ändern) in der Karte **Account** (Konto) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.
+<Since version="1.9.0" /> **Change password** (Passwort ändern) in der Karte **Account** (Konto) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.
 
 Deine Anmeldung wird sicher auf dem Gerät gespeichert. Nach der ersten Anmeldung
 beginnt die App, im Hintergrund eine Kopie deiner Bibliothek herunterzuladen (siehe
@@ -435,14 +435,14 @@ zum Beispiel auf `2m`, und tippe dann auf **Retry failed**.
 
 ## Konto und Bibliothek {#account-and-library}
 
-<Since version="1.8.0" /> Tippe oben auf dem Bildschirm **Account** (Konto) auf deinen
+<Since version="1.9.0" /> Tippe oben auf dem Bildschirm **Account** (Konto) auf deinen
 Namen, um dein Profil zu bearbeiten: Vorname, Nachname, E-Mail-Adresse und **Public
 sharing** (Öffentliches Teilen). Wenn du die E-Mail-Adresse änderst, fragt die App
 zuerst nach deinem aktuellen Passwort. **Choose from a face** (Aus einem Gesicht
 wählen) zeigt die Personen mit einem Gesicht, und **Upload** (Hochladen) macht das
 gewählte Gesicht zu deinem Profilbild. Diese Änderungen brauchen eine Verbindung.
 
-<Since version="1.8.0" /> In den **Settings** (Einstellungen) stehen auch die
+<Since version="1.9.0" /> In den **Settings** (Einstellungen) stehen auch die
 Einstellungen, die die Web-App für dein Konto speichert: wie du deine besten Fotos
 markierst (Favoriten oder Sterne), wie viele Dinge LibrePhotos in einem Foto
 benennt, wie viele Fotos eine Suche zeigt, die nur so aussehen wie das Gesuchte,
@@ -453,7 +453,7 @@ wird auf dem Server gespeichert, sobald du sie wählst. Die Liste **Language**
 vorerst Englisch. Hast du in einer früheren Version eine andere Sprache gewählt,
 wechselt die App zurück zu Englisch.
 
-<Since version="1.8.0" /> **Library** (Bibliothek) auf dem Konto-Bildschirm gibt es
+<Since version="1.9.0" /> **Library** (Bibliothek) auf dem Konto-Bildschirm gibt es
 für alle, nicht nur für Admins. Dort siehst du:
 
 - die Zahlen, die auch die Seite Bibliothek der Web-App zeigt (Fotos und Tage,
@@ -485,7 +485,7 @@ dass ein Admin einen festlegt. Erreicht eine Karte den Server nicht, obwohl das
 Handy online ist, steht dort **Couldn't load this.** (Konnte nicht geladen werden)
 mit **Retry** (Erneut versuchen); offline bittet sie dich, dich zu verbinden.
 
-<Since version="1.8.0" /> Nachdem der Server aktualisiert wurde, zeigt die App einmal,
+<Since version="1.9.0" /> Nachdem der Server aktualisiert wurde, zeigt die App einmal,
 was in den Versionen seit deinem letzten Blick neu ist, wie die Web-App. **What's
 new** (Neuigkeiten) auf dem Konto-Bildschirm zeigt sie jederzeit. Die Hinweise
 beschreiben die ganze Version, daher sind manche Schritte für die Web-App gedacht.
