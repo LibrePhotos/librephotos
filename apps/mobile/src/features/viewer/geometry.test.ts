@@ -1,6 +1,6 @@
 import { sheetGeometry, snapTarget } from "@/components/BottomSheet";
 import { containedRect, faceRect } from "./FaceOverlay";
-import { latToTileY, lonToTileX, mapsAppUrl, tileLayout, tileUrl } from "./MapPreview";
+import { latToTileY, lonToTileX, mapsAppUrl, tileLayout, tileSource, tileUrl } from "./MapPreview";
 import { parseEditableTimestamp, toEditableTimestamp } from "./timestamp";
 
 describe("bottom-sheet detents", () => {
@@ -119,6 +119,13 @@ describe("map tile layout", () => {
     expect(tileUrl({ x: 1, y: 2, z: 3, left: 0, top: 0 })).toBe(
       "https://tile.openstreetmap.org/3/1/2.png"
     );
+  });
+
+  it("asks OSM for tiles as LibrePhotos, since OSM blocks a library's default User-Agent", () => {
+    const source = tileSource({ x: 1, y: 2, z: 3 });
+    expect(source.uri).toBe("https://tile.openstreetmap.org/3/1/2.png");
+    expect(source.headers["User-Agent"]).toMatch(/^LibrePhotos-mobile\/.+github\.com\/LibrePhotos\/librephotos/);
+    expect(source.cacheKey).toBe("osm-tile-v2/3/1/2");
   });
 
   it("hands coordinates to the platform maps app", () => {
