@@ -43,8 +43,27 @@ function oneAtATime<T>(step: () => Promise<T>): Promise<T> {
   return run;
 }
 
-function forgetTokens(): Promise<void> {
+const accessTokenListeners = new Set<() => void>();
+
+export function subscribeAccessToken(listener: () => void): () => void {
+  accessTokenListeners.add(listener);
+  return () => {
+    accessTokenListeners.delete(listener);
+  };
+}
+
+function writeAccessToken<T>(step: () => Promise<T>): Promise<T> {
   return oneAtATime(async () => {
+    try {
+      return await step();
+    } finally {
+      for (const listener of [...accessTokenListeners]) listener();
+    }
+  });
+}
+
+function forgetTokens(): Promise<void> {
+  return writeAccessToken(async () => {
     await SecureStore.deleteItemAsync(REFRESH_KEY);
     await SecureStore.deleteItemAsync(ACCESS_KEY);
   });
@@ -57,16 +76,16 @@ export const tokenStorage: TokenSupplier & {
 } = {
   getAccessToken: () => oneAtATime(() => SecureStore.getItemAsync(ACCESS_KEY)),
   getRefreshToken: () => oneAtATime(() => SecureStore.getItemAsync(REFRESH_KEY)),
-  setAccessToken: (token: string) => oneAtATime(() => SecureStore.setItemAsync(ACCESS_KEY, token)),
+  setAccessToken: (token: string) => writeAccessToken(() => SecureStore.setItemAsync(ACCESS_KEY, token)),
   setAccessTokenFor: (refresh: string, token: string) =>
-    oneAtATime(async () => {
+    writeAccessToken(async () => {
       if ((await SecureStore.getItemAsync(REFRESH_KEY)) !== refresh) return false;
       await SecureStore.setItemAsync(ACCESS_KEY, token);
       return true;
     }),
   setTokens: (access: string, refresh: string, moveToServer?: () => Promise<void>) =>
     holdSessionWhile((hold) =>
-      oneAtATime(async () => {
+      writeAccessToken(async () => {
         await SecureStore.deleteItemAsync(REFRESH_KEY);
         await SecureStore.deleteItemAsync(ACCESS_KEY);
         await moveToServer?.();

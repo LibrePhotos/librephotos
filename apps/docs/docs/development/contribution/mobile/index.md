@@ -2,7 +2,7 @@
 title: "Mobile"
 description: "Development Information regarding the LibrePhotos Mobile App."
 sidebar_position: 3
-last_modified_at: 2026-11-26
+last_modified_at: 2026-12-10
 ---
 
 The LibrePhotos mobile app lives in [`apps/mobile/`](https://github.com/LibrePhotos/librephotos/tree/dev/apps/mobile). It is an [Expo](https://expo.dev/) (React Native, New Architecture) app for Android and iOS with an offline-first data model: a local SQLite mirror of the library, kept current by delta sync against the backend, plus camera-roll backup. The [app README](https://github.com/LibrePhotos/librephotos/tree/dev/apps/mobile#readme) is the full developer guide, and the design documents are in [`plans/mobile-v2/`](https://github.com/LibrePhotos/librephotos/tree/dev/plans/mobile-v2). How the delta feeds page and resume is in [Delta sync cursor](../backend/delta-sync.md).
@@ -48,6 +48,10 @@ helper is a worklet with `expect(helper).toHaveProperty("__workletHash")`, as `f
 does for the sheet's `snapTarget`.
 
 `packages/decode-uri-component` is a CommonJS port of decode-uri-component 0.5.1 that the root `package.json` gives to `query-string` 7, which `expo-router` uses to parse deep link queries, in place of the vulnerable 0.2.2. It goes away with Expo SDK 58, whose `expo-router` no longer uses `query-string`; its README lists what to delete.
+
+## 🔑 Tokens on image requests
+
+expo-image has no cookie jar, so a screen puts the access token in the `Authorization` header of each image request it makes. Get the token from `useAccessToken` (`src/hooks/use-access-token.ts`) and pass it on as it changes; do not read it once and keep it. A production server's access tokens live five minutes and the transport renews them in the background, so a token kept from the first render gets every image after that answered with 401. The hook reads the token again after every write in `src/lib/tokenStorage.ts` (a refresh, a sign-in, a server move, a logout), which tells it through `subscribeAccessToken`.
 
 ## 🌐 Translations
 

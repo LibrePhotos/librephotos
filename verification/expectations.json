@@ -4909,6 +4909,34 @@
       "mutation": "A stack action ends selection mode when the server answers, clearing photos the user selected while it ran"
     },
     {
+      "spec": "mobile-device/ImageToken.tla",
+      "config": "mobile-device/ImageToken.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ImageToken.tla",
+      "config": "mobile-device/ImageTokenBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ImageToken.tla",
+      "config": "mobile-device/ImageTokenStatusOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "HookHasStoredToken"
+      },
+      "mutation": "the hook reads the token again only when the auth status changes, so a refreshed token never reaches the image requests (the code before this fix)"
+    },
+    {
+      "spec": "mobile-device/ImageToken.tla",
+      "config": "mobile-device/ImageTokenUnordered.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "HookHasStoredToken"
+      },
+      "mutation": "the hook's reads bypass the token queue and can resolve out of order, so an older token overwrites the newer one"
+    },
+    {
       "spec": "mobile-device/MobileSession.tla",
       "config": "mobile-device/MobileSession.cfg",
       "expect": "ok"
