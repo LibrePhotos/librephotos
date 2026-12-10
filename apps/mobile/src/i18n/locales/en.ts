@@ -1044,6 +1044,8 @@ export const en = {
     sharePeopleNamesHint: "The people you share photos with then also see the names you gave to people. Faces without a name are never shown.",
     showWhatsNew: "Show what's new after updates",
     showWhatsNewHint: "After LibrePhotos is updated, the highlights of the new version show once. Account > What's new shows them at any time.",
+    showMemoriesInTimeline: "Show memories above the timeline",
+    showMemoriesInTimelineHint: "The row of memories at the top of Photos. The Memories page stays. The same setting as on the web.",
   },
   profileEdit: {
     title: "Edit profile",

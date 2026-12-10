@@ -91,6 +91,19 @@ describe("SettingsScreen", () => {
     await waitFor(() => expect(patches).toEqual([{ show_whats_new: false }]));
   });
 
+  it("saves the memories strip switch, the same setting as on the web", async () => {
+    const patches: unknown[] = [];
+    const { getByTestId } = await renderWithDb(
+      <SettingsScreen />,
+      t.db,
+      client((body) => patches.push(body), 200, { show_memories_in_timeline: true })
+    );
+    await waitFor(() => expect(getByTestId("toggle-show-memories-in-timeline")).toHaveProp("value", true));
+    fireEvent(getByTestId("toggle-show-memories-in-timeline"), "valueChange", false);
+    expect(getByTestId("toggle-show-memories-in-timeline")).toHaveProp("value", false);
+    await waitFor(() => expect(patches).toEqual([{ show_memories_in_timeline: false }]));
+  });
+
   it("sets the thumb cache cap and clears the cache", async () => {
     await t.db.run(
       sql`INSERT INTO thumb_cache (photo_id, file_path, size_bytes, last_used) VALUES ('p', '/x', 1000, 1)`

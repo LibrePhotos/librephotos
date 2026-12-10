@@ -677,6 +677,16 @@ um alle Jahre nacheinander abzuspielen. Ohne Verbindung, oder mit einem Server, 
 Erinnerungen zu schicken, zeigt die App stattdessen die synchronisierten Fotos von diesem Tag in früheren
 Jahren, und ein Tippen öffnet sie in der Ansicht.
 
+<Since version="1.9.0" /> **Show memories above the timeline** (Erinnerungen über der
+Zeitleiste anzeigen) in der Karte **Server preferences** (Server-Einstellungen) der
+Einstellungen schaltet diese Reihe aus oder wieder ein. Es ist dieselbe Einstellung
+wie **Erinnerungen über der Zeitleiste anzeigen** im Web: Schaltest du sie an einer
+Stelle aus, ist sie an beiden aus. Die Reihe erscheint erst, wenn die App die
+Einstellungen deines Kontos vom Server hat, damit sie nie auftaucht und wieder
+verschwindet. Erreicht die App den Server nicht, zeigt sie die Reihe wie bisher,
+mit den Erinnerungen, die sie auf dem Telefon hat. Ist die Reihe aus, öffnet die Erinnerung per Benachrichtigung
+weiterhin die Liste der Erinnerungen. Zum Umschalten braucht es eine Verbindung.
+
 Ein Tippen auf eine Karte spielt die Erinnerung im Vollbild ab, wie eine Story. Jedes Foto bleibt
 so lange wie das Diashow-Intervall deines Kontos (5 Sekunden, wenn du es im Web nicht geändert hast),
 und der Balken oben zeigt, wie weit es ist. Videos laufen stumm bis zum Ende; eines, das nicht abspielt,

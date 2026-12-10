@@ -7,7 +7,7 @@ import { useSaveUser } from "@/features/profile/useSaveUser";
 import { useToastStore } from "@/stores/toasts";
 import { useTheme } from "@/theme";
 
-type Patch = Partial<Pick<User, "confidence" | "semantic_search_topk" | "rating_mode" | "share_people_names" | "show_whats_new">>;
+type Patch = Partial<Pick<User, "confidence" | "semantic_search_topk" | "rating_mode" | "share_people_names" | "show_whats_new" | "show_memories_in_timeline">>;
 
 const THINGS_CHOICES = [
   { value: 0.5, key: "sure" },
@@ -90,6 +90,18 @@ export function UserPreferences({ user, isOnline }: { user: User | undefined; is
           value={shown.show_whats_new}
           disabled={disabled}
           onChange={(show_whats_new) => void change({ show_whats_new })}
+          textColor={theme.text}
+          mutedColor={theme.muted}
+        />
+      )}
+      {shown.show_memories_in_timeline === undefined ? null : (
+        <SwitchRow
+          testID="toggle-show-memories-in-timeline"
+          label={t("settings.showMemoriesInTimeline")}
+          hint={t("settings.showMemoriesInTimelineHint")}
+          value={shown.show_memories_in_timeline}
+          disabled={disabled}
+          onChange={(show_memories_in_timeline) => void change({ show_memories_in_timeline })}
           textColor={theme.text}
           mutedColor={theme.muted}
         />
