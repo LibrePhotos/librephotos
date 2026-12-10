@@ -751,7 +751,7 @@ Karte zeigt die Gruppe, wie sie jetzt ist.
 
 ## Teilen {#sharing}
 
-<Since version="1.8.0" /> **Share album** (Album teilen) im **⋯**-Menü eines
+<Since version="1.9.0" /> **Share album** (Album teilen) im **⋯**-Menü eines
 deiner Alben öffnet seine Freigabe. **Public link** (öffentlicher Link) schaltet
 den Link des Albums ein oder aus (das Ausschalten fragt vorher nach, und der
 alte Link funktioniert nie wieder); solange er an ist, geben **Copy link** und

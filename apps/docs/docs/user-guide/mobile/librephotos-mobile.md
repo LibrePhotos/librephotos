@@ -703,7 +703,7 @@ shows the group as it is now.
 
 ## Sharing {#sharing}
 
-<Since version="1.8.0" /> **Share album** in the **⋯** menu of one of your
+<Since version="1.9.0" /> **Share album** in the **⋯** menu of one of your
 albums opens its sharing. **Public link** turns the album's link on or off
 (turning it off asks first, and the old link never works again); while it is
 on, **Copy link** and **Share link** hand it on, the latter through the phone's
