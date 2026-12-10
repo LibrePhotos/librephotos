@@ -386,6 +386,28 @@ Promise: selection mode shows exactly while something is selected, also after Se
 
 The server's answer to an edit is not modelled: an edit is sent in requests of at most 5,000 photos, one after the other (`sendInChunks.ts`), then a sync pulls the change. The server-side edits are not offered in the Trash or when the user owns none of the selected photos (a photo whose owner the grid does not know counts as not theirs); which actions the More sheet lists does not change the selection. Restore all and Empty trash are modelled in `BulkChunks` in mobile-sync. Last confirmed against the code at feat/mobile-duplicates-stacks.
 
+## ImageToken
+
+Promise: once no token write or read is in flight, a screen's image requests carry the access token that is stored, after a background refresh as much as after a sign-in, a server move or a logout.
+
+| Action | Code |
+|---|---|
+| `Refresh` | the transport stores a refreshed access token: `setAccessToken` or `setAccessTokenFor` (`lib/tokenStorage.ts`, reached through `sessionTokens` and `storedTokens`); the auth status stays as it is |
+| `SignIn` | `setTokens` after a login or a server move; it ends with no token when its session hold was abandoned. The status then flips to authenticated |
+| `LogOut` | `logOutTokens`, or the transport's `clearTokens`; the status flips to unauthenticated |
+| `RunWrite` | the write's step runs at the head of `oneAtATime`; with `Notify` it then calls the `subscribeAccessToken` listeners, and the hook's listener queues a read |
+| `RunRead` | the hook's `getAccessToken` runs at the head of the same queue. Without `Notify` the hook queues a read only on mount and when the status changes |
+| `Deliver` | the read's promise resolves and `setToken` stores the answer (`hooks/use-access-token.ts`); with `Ordered` the answers arrive in queue order |
+
+| Config | Notify | Ordered | MaxWrites | Kind | Expected |
+|---|---|---|---|---|---|
+| ImageToken | TRUE | TRUE | 4 | current code | ok |
+| ImageTokenBig | TRUE | TRUE | 6 | current code, more writes | ok |
+| ImageTokenStatusOnly | FALSE | TRUE | 4 | mutation (the code before the fix: a refresh never reaches the hook) | HookHasStoredToken |
+| ImageTokenUnordered | TRUE | FALSE | 4 | mutation (reads outside the queue resolve out of order) | HookHasStoredToken |
+
+A token is a number: each write stores a fresh one, 0 is none. The model leaves out unmounting, after which the hook stores nothing, and the request itself: an image already loading keeps the header it was sent with. Last confirmed against the code at fix/mobile-image-token-refresh.
+
 ## Needs no model
 
 - **Reading a thumbnail or the original** (`useThumbSource`, `originalSource`) picks a file that is there and stores nothing; which file the cache keeps is `ThumbCache`.
