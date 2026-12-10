@@ -188,6 +188,7 @@ NOT_PHOTO_SCOPED = {
     "api/auth/password/reset/": "authentication: same answer for every address",
     "api/auth/password/reset/confirm/": "authentication: needs the emailed token",
     "api/auth/sso/finish/": "authentication: mints a JWT for the session's user",
+    "api/auth/sso/mobile/token/": "authentication: redeems a one-time code bound to its PKCE verifier",
     "api/accounts/oidc/(?P<provider_id>[^/]+)/login/": "authentication: OIDC start",
     "api/accounts/oidc/(?P<provider_id>[^/]+)/login/callback/": "authentication: OIDC",
     "api/nextcloud/scanphotos/": "the requester's own Nextcloud credentials",

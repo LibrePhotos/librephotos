@@ -192,10 +192,32 @@ das Verzeichnis hat, und nur, wenn der Anbieter sagt, dass sie bestätigt ist (s
 LibrePhotos-Konto dieselbe E-Mail-Adresse wie im Verzeichnis oder schalte die Registrierung über
 SSO ein, damit eine erste Anmeldung das Konto anlegt.
 
-Die Handy-App meldet sich mit Benutzername und Passwort an, nicht mit SSO. Ein Benutzer, der sich bisher nur
-über den Anbieter angemeldet hat, hat noch kein LibrePhotos-Passwort. Er kann
-eins mit **Passwort vergessen?** auf der Anmeldeseite festlegen (dafür muss E-Mail
-eingerichtet sein).
+## Handy-App {#mobile-app}
+
+<Since version="1.9.0" /> Die [Handy-App](../mobile/librephotos-mobile.md#first-login) zeigt dieselben
+Schaltflächen auf ihrem Anmeldebildschirm. Sie öffnet den Anbieter in einem Browser in der App. Nach der
+Anmeldung schickt der Server der App einen einmaligen Code, den die App gegen ihre Sitzung eintauscht. Bis
+1.7.0 meldete sich die App nur mit Benutzername und Passwort an.
+
+Der Code geht nur an eine App-Adresse, die in `MOBILE_SSO_REDIRECTS` steht (siehe
+[Umgebungsvariablen](../../installation/environment-variables.md#mobile-sso-redirects)). Der Standard,
+`librephotos://`, deckt einen Build der App ab. In Expo Go nennt die Adresse der App den Computer, der sie
+ausliefert, zum Beispiel `exp://192.168.1.20:8081/--/login`. Die App zeigt sie, wenn eine Anmeldung nicht
+fertig wurde. Trage sie ohne den Pfad ein:
+
+```
+MOBILE_SSO_REDIRECTS=librephotos://,exp://192.168.1.20:8081
+```
+
+Der Code gilt einmal, zwei Minuten lang, und nur zusammen mit einem Geheimnis, das in der App bleibt, die
+die Anmeldung begonnen hat. Eine Kopie des Codes nützt also niemand anderem. Jeder Adresse auf der Liste
+werden Anmeldungen anvertraut: Trage nur Adressen von Computern ein, die du betreibst. Jede App auf einem
+Handy kann das Schema `librephotos://` beanspruchen, eine eigens dafür gebaute App auf dem Handy eines
+Benutzers könnte also eine Sitzung dieses Benutzers bekommen. Lass die Variable leer, um Single Sign-on in
+der App auszuschalten.
+
+Ein Benutzer, der sich bisher nur über den Anbieter angemeldet hat, hat kein LibrePhotos-Passwort. Er kann
+eins mit **Passwort vergessen?** auf der Anmeldeseite festlegen (dafür muss E-Mail eingerichtet sein).
 
 ## Wenn etwas schiefgeht {#when-something-goes-wrong}
 

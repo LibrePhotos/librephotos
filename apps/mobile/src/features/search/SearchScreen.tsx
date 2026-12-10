@@ -41,6 +41,7 @@ import {
   type SearchPersonHit,
 } from "@librephotos/local-db";
 import { useAccessToken } from "@/hooks/use-access-token";
+import { useDebounced } from "@/hooks/use-debounced";
 import { useAuthStore } from "@/stores/auth";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
@@ -61,16 +62,6 @@ import {
   withoutSimilar,
 } from "./searchFilter";
 import { useSearchPreparation, type PendingSearch } from "./useSearchPreparation";
-
-/** Debounce a changing value by `delayMs`. */
-function useDebounced<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(id);
-  }, [value, delayMs]);
-  return debounced;
-}
 
 /** A route param as one string: the first of a repeated param, "" when absent. */
 function firstParam(value: string | string[] | undefined): string {

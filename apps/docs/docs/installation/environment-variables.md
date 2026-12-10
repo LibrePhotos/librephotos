@@ -597,6 +597,14 @@ How long a sign-in lasts. Every sign-in uses an access token that expires after 
 
 Single sign-on always signs in like a normal sign-in. A sign-in does not get longer by being used: after `REMEMBER_ME_DAYS` the user signs in again. Logging out ends a remembered sign-in on that browser at once.
 
+### Single sign-on in the mobile app {#mobile-sso-redirects}
+
+<Since version="1.9.0" />
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `MOBILE_SSO_REDIRECTS` | `librephotos://` | Comma-separated app addresses the server may send the mobile app's [single sign-on](../user-guide/settings/single-sign-on.md#mobile-app) back to. An entry with only a scheme (`librephotos://`) allows every address of that scheme; one with a host (`exp://192.168.1.20:8081`) allows only that host and port. Web addresses (`http`, `https`) are never allowed. Empty turns single sign-on in the app off. |
+
 ### Database password {#database-password}
 
 `DB_PASS` (`dbPass` in `.env`) is the password of the PostgreSQL user in `DB_USER`. The bundled Compose file, the unified image instructions and the Kubernetes manifests all pass it. If it is missing, the backend still falls back to the old built-in default password so existing installs keep starting, but it now logs a `librephotos.W001` warning on every start (in the `migrate` output). Set `DB_PASS` explicitly to silence it; the fallback may be removed in a future release.

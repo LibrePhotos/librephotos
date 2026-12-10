@@ -71,6 +71,19 @@ export async function fetchSsoConfig(client: ApiClient): Promise<S.SsoConfig> {
   return parseResponse(S.SsoConfig, res, "SSO config");
 }
 
+export function mobileSsoStartPath(providerId: string, redirectUri: string, codeChallenge: string): string {
+  const query = new URLSearchParams({ redirect_uri: redirectUri, code_challenge: codeChallenge });
+  return `/auth/sso/mobile/start/${encodeURIComponent(providerId)}/?${query.toString()}`;
+}
+
+export async function exchangeMobileSsoCode(
+  client: ApiClient,
+  body: { code: string; code_verifier: string }
+): Promise<S.LoginResponse> {
+  const res = await client.post<unknown>("/auth/sso/mobile/token/", body);
+  return parseResponse(S.LoginResponse, res, "single sign-on");
+}
+
 /** Email a password-reset link. The answer is the same whether or not the address has an account. */
 export async function requestPasswordReset(client: ApiClient, email: string): Promise<S.PasswordResetResponse> {
   const res = await client.post<unknown>("/auth/password/reset/", { email });

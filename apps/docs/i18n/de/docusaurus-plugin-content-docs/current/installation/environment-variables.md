@@ -597,6 +597,14 @@ Wie lange eine Anmeldung dauert. Jede Anmeldung benutzt ein Access-Token, das na
 
 Single Sign-on meldet immer wie eine normale Anmeldung an. Eine Anmeldung wird durch Benutzung nicht länger: Nach `REMEMBER_ME_DAYS` meldet sich der Benutzer neu an. Das Abmelden beendet eine gemerkte Anmeldung in diesem Browser sofort.
 
+### Single Sign-on in der Handy-App {#mobile-sso-redirects}
+
+<Since version="1.9.0" />
+
+| Variable | Standard | Was sie macht |
+| --- | --- | --- |
+| `MOBILE_SSO_REDIRECTS` | `librephotos://` | Kommagetrennte App-Adressen, an die der Server das [Single Sign-on](../user-guide/settings/single-sign-on.md#mobile-app) der Handy-App zurückgeben darf. Ein Eintrag nur mit Schema (`librephotos://`) erlaubt jede Adresse dieses Schemas, einer mit Host (`exp://192.168.1.20:8081`) nur diesen Host und Port. Web-Adressen (`http`, `https`) sind nie erlaubt. Leer schaltet Single Sign-on in der App aus. |
+
 ### Datenbankpasswort {#database-password}
 
 `DB_PASS` (`dbPass` in `.env`) ist das Passwort des PostgreSQL-Benutzers in `DB_USER`. Die mitgelieferte Compose-Datei, die Anleitung für das Unified-Image und die Kubernetes-Manifeste geben es alle weiter. Fehlt es, fällt das Backend weiterhin auf das alte eingebaute Standardpasswort zurück, damit bestehende Installationen weiter starten, aber es protokolliert jetzt bei jedem Start eine Warnung `librephotos.W001` (in der Ausgabe von `migrate`). Setze `DB_PASS` ausdrücklich, um sie zum Schweigen zu bringen. Der Rückfall kann in einer künftigen Version entfernt werden.

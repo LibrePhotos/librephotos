@@ -2473,6 +2473,99 @@
         }
       }
     },
+    "/api/auth/sso/mobile/start/{provider_id}/": {
+      "get": {
+        "operationId": "api_auth_sso_mobile_start_retrieve",
+        "description": "Starts single sign-on for the mobile app in its in-app browser. After the provider, the browser goes to redirect_uri with a one-time code (or sso_error) that only the holder of the code_verifier can exchange.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code_challenge",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            },
+            "description": "base64url SHA-256 of the app's code_verifier, without padding.",
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "provider_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "redirect_uri",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "description": "Where the browser hands the app its one-time code. Must match MOBILE_SSO_REDIRECTS.",
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {}
+        ],
+        "responses": {
+          "302": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/auth/sso/mobile/token/": {
+      "post": {
+        "operationId": "api_auth_sso_mobile_token_create",
+        "description": "Exchanges the one-time code of a mobile single sign-on for a session. Each code works once, for two minutes, with its code_verifier; 400 invalid_code otherwise.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MobileSSOTokenRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MobileSSOTokenRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MobileSSOTokenRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {}
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionTokens"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/auth/token/blacklist/": {
       "post": {
         "operationId": "api_auth_token_blacklist_create",
@@ -24795,6 +24888,27 @@
         ],
         "type": "string",
         "description": "* `ratings` - ratings\n* `dates` - dates\n* `rotations` - rotations\n* `captions` - captions\n* `locations` - locations\n* `keywords` - keywords\n* `rights` - rights\n* `face_tags` - face_tags"
+      },
+      "MobileSSOTokenRequestRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The one-time code from the redirect.",
+            "maxLength": 4000
+          },
+          "code_verifier": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The secret whose SHA-256 the sign-in started with.",
+            "pattern": "^[A-Za-z0-9._~-]{43,128}$"
+          }
+        },
+        "required": [
+          "code",
+          "code_verifier"
+        ]
       },
       "ModeEnum": {
         "enum": [

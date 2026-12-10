@@ -69,6 +69,13 @@ LibrePhotos lives.
 starts with the address the app used last, also after a logout. The eye button
 next to the password shows what you typed, and hides it again.
 
+<Since version="1.9.0" /> When your server offers [single sign-on](../settings/single-sign-on.md#mobile-app),
+its buttons appear under **Sign in** once the server address is typed. A button opens your identity
+provider in a browser inside the app; after you sign in there, the browser closes and the app is signed
+in. If the provider or the server refuses, the app says why, with the same messages as the web. If the
+browser was closed before the sign-in finished, the app shows its own address: when the browser showed
+an error, your administrator has to allow that address first.
+
 <Since version="1.9.0" /> **Change password** in the **Account** card of the app's settings asks for your current password first, then the new one, and signs the app in again with the new password; the app waits with everything else until it has, for at most a minute. Your other devices and browsers are signed out. If signing in again fails, the app says that the password changed and asks you to sign in. Signing out while the change is still running signs you out for good: the app does not sign itself in again afterwards.
 
 Your login is stored securely on the device. After the first sign-in the app
@@ -790,3 +797,11 @@ share extension is being finalized.
 the charger when **Wi-Fi only** or **Charging only** is on. Sharing the
 same file again after it was uploaded checks it again: a changed file is
 uploaded, and an unchanged one shows as already on the server.
+
+<Since version="1.9.0" /> **Add to album** on the share screen picks one of your albums or names a new
+one, like dropping files on an album in the web. The photos go into it once every upload of the share
+has finished, including the ones that were already on the server; a new album is made then, with the
+photos in it, and nothing is made when no upload succeeded. A photo whose upload failed for good, or that
+is retried after the others went into the album, stays in your library only. Clear the choice with the
+cross to upload to the library alone. Albums made offline that the server does not know yet are not
+offered.

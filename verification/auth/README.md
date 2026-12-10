@@ -190,6 +190,39 @@ The models leave out the admin's side of trust (an admin setting an email trusts
 decides the trust of emails that existed before it, and how addresses are compared (equal apart from the case of
 A to Z, in Python, not with the database's `iexact`); the backend tests cover those.
 
+## MobileSsoHandoff
+
+Promise: a single sign-on of the mobile app gives a session only to the app that started it, and each one-time code
+gives at most one session. The attacker has its own `code_verifier`, can make the victim's browser start a sign-in it
+chose (the victim's identity provider session completes it), and, with `Intercept`, has a malicious app on the
+victim's phone that may receive redirects to the app scheme in place of LibrePhotos.
+
+| Action | Backend |
+|---|---|
+| `AppStart` | `MobileSSOStartView` (`apps/backend/api/views/sso.py`) with the app's own `code_challenge` and `redirect_uri` |
+| `Phish(t)` | the attacker's link to the same view with its own challenge and target `t`; `allowed_redirect` (`apps/backend/api/accounts/mobile_sso.py`) refuses every target not on `MOBILE_SSO_REDIRECTS` and every web address |
+| `Finish(f)` | `sso_finish` -> `pending_flow`, `issue_code` (a `HandoffCode` bound to the user and the challenge), `app_redirect` |
+| `Deliver(n, p)` | the phone hands the redirect to LibrePhotos or, with `Intercept`, to the malicious app |
+| `Exchange(p, n)` | `MobileSSOTokenView` -> `redeem_code`: burns the code (`BlacklistedToken` `get_or_create`, one winner), then compares the SHA-256 of the verifier with the challenge |
+
+Constants: `AllowList` (the start refuses targets not on the list), `Pkce` (the exchange checks the verifier),
+`SingleUse` (a code is burnt by its first exchange), `Intercept`, `PhishApp` (the attacker's sign-in may target the
+app scheme). Bounds: three codes, each sent at most twice.
+
+| Config | AllowList | Pkce | SingleUse | Intercept | PhishApp | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| MobileSsoHandoff | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok |
+| MobileSsoHandoffBrokenOpenRedirect | FALSE | TRUE | TRUE | TRUE | FALSE | mutation (any redirect_uri) | AttackerHasNoSession |
+| MobileSsoHandoffBrokenNoPkce | TRUE | FALSE | TRUE | TRUE | FALSE | mutation (no verifier check) | AttackerHasNoSession |
+| MobileSsoHandoffBrokenReplay | TRUE | TRUE | FALSE | TRUE | FALSE | mutation (a code works twice) | OneSessionPerCode |
+| MobileSsoHandoffMaliciousApp | TRUE | TRUE | TRUE | TRUE | TRUE | current code, accepted | AttackerHasNoSession |
+
+The malicious-app case is accepted: a custom URL scheme cannot be claimed (RFC 8252, 8.6), so an app on the victim's
+own phone that registers `librephotos://` and opens the attacker's sign-in there receives the code for its own
+verifier. Without such an app (`MobileSsoHandoff`) the attacker gets nothing. The model leaves out the two-minute
+code expiry, the ten-minute age of a started sign-in and the password fingerprint in the code; the backend tests
+(`apps/backend/api/tests/users_and_auth/test_mobile_sso.py`) cover those.
+
 ## DirOverlap
 
 Promise: no two users' libraries overlap (#2034), also when two admins change them at once or a request saves a

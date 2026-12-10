@@ -408,6 +408,55 @@ Promise: once no token write or read is in flight, a screen's image requests car
 
 A token is a number: each write stores a fresh one, 0 is none. The model leaves out unmounting, after which the hook stores nothing, and the request itself: an image already loading keeps the header it was sent with. Last confirmed against the code at fix/mobile-image-token-refresh.
 
+## SsoSignIn
+
+Promise: a single sign-on on the login screen stores a session only with the server that issued it, also when the
+server field changes while the browser is open, and never signs in to an account whose code another app slipped
+to the return address.
+
+| Action | Code |
+|---|---|
+| `Edit(s)` | the server field of `LoginScreen` changes |
+| `Press` | `SsoSignIn.start` (`features/auth/SsoSignIn.tsx`) -> `signInWithSso` (`features/auth/sso.ts`): `newVerifier` keeps the verifier in memory and the start URL names the server of that moment; the buttons are disabled while one runs |
+| `Return(k)` | `openAuthSessionAsync` answers with the code issued for this verifier (`own`), another account's code sent to the return address (`injected`), or a closed browser (`cancel`) |
+| `Exchange` | `exchangeMobileSsoCode` at the server the sign-in started on (`Captured`) or the field's; the server redeems only its own codes and, with `Pkce`, only for the matching verifier |
+| `Store` | `onSignedIn(access, refresh, result.serverUrl)` -> `onLoggedIn` -> `startSession` stores the tokens with that server (`StoreCaptured`) or with the field's |
+
+| Config | Captured | StoreCaptured | Pkce | Kind | Expected |
+|---|---|---|---|---|---|
+| SsoSignIn | TRUE | TRUE | TRUE | current code | ok |
+| SsoSignInBrokenFieldServer | FALSE | FALSE | TRUE | mutation (reads the field at the end) | TokensWithTheirServer |
+| SsoSignInBrokenStoreField | TRUE | FALSE | TRUE | mutation (stores with the field's server) | TokensWithTheirServer |
+| SsoSignInBrokenNoPkce | TRUE | TRUE | FALSE | mutation (the server skips the verifier) | OnlyOwnAccount |
+
+The model leaves out the server half of the handoff (`verification/auth/MobileSsoHandoff.tla`) and an app kill while
+the browser is open (the verifier is lost with it, so the code can no longer be exchanged).
+
+## SharedUploadAlbum
+
+Promise: the photos shared into the app with "Add to album" go into the album through one outbox write at most, and,
+unless the filing turned a week old, only after every upload of the share settled, so none is left behind.
+
+| Action | Code |
+|---|---|
+| `Upload(a, s)` | the upload worker ends an item: `done` with the photo id, `skipped_exists` (the id comes with the next sync) or failed for good |
+| `Sync(a)` | the photos delta brings the photo of a skipped item |
+| `Retry(a)` | a failed item is put back to pending |
+| `Expire` | the filing turns `FILING_MAX_AGE_MS` old |
+| `Read(r)` | `fileSharedUploads` (`features/shareIntent/albumFiling.ts`) reads the filing and the items (`assetRows`, `outcomeOf`); with `WaitForAll` it goes on only when no item waits |
+| `ClaimStep(r)`, `Lost(r)` | `claim`: `DELETE ... RETURNING` of the filing's `app_meta` row, one winner; without `Claim` the row is deleted after the write |
+| `File(r)` | `addPhotosToAlbum` or `createAlbum` through the outbox, with the photos read; none when nothing was uploaded |
+| `Crash(r)` | the app dies between the claim and the write: the photos stay in the library only |
+
+| Config | Claim | WaitForAll | Kind | Expected |
+|---|---|---|---|---|
+| SharedUploadAlbum | TRUE | TRUE | current code | ok |
+| SharedUploadAlbumBrokenNoClaim | FALSE | TRUE | mutation (write, then delete the row) | FiledAtMostOnce |
+| SharedUploadAlbumBrokenNoWait | TRUE | FALSE | mutation (file as soon as one item is done) | NoneLeftBehind |
+
+Accepted, and left out of the promise: a crash between the claim and the write, and an item retried after its
+filing ran, leave those photos in the library without the album.
+
 ## Needs no model
 
 - **Reading a thumbnail or the original** (`useThumbSource`, `originalSource`) picks a file that is there and stores nothing; which file the cache keeps is `ThumbCache`.

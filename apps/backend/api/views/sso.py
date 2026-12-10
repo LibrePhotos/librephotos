@@ -28,16 +28,34 @@ from django.contrib.auth.decorators import login_not_required
 from django.http import Http404, HttpRequest, HttpResponseBase, HttpResponseRedirect
 from django.urls import NoReverseMatch, reverse
 from drf_spectacular.utils import extend_schema
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.accounts.cookies import set_auth_cookies
+from api.accounts.mobile_sso import (
+    MobileFlow,
+    app_redirect,
+    error_to_app,
+    forget_flow,
+    issue_code,
+    pending_flow,
+    redeem_code,
+    remember_flow,
+)
 from api.accounts.public_url import is_internal_base_url, public_base_url
+from api.accounts.throttling import AuthRateThrottle
 from api.accounts.tokens import session_token_for
+from api.drf.params import parse_body, parse_query
 from api.models.user import User
-from api.serializers.sso import SSOConfigSerializer
+from api.serializers.own_computer import SessionTokensSerializer
+from api.serializers.sso import (
+    MobileSSOStartQuery,
+    MobileSSOTokenRequest,
+    SSOConfigSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +138,7 @@ def oidc_login(request: HttpRequest, provider_id: str) -> HttpResponseBase:
     ``redirect_uri=http://backend/...``, and the user would land on an opaque
     provider-side error instead of something that names the actual problem.
     """
+    forget_flow(request.session)
     if site_config.OIDC_ENABLED and is_internal_base_url(public_base_url(request)):
         return HttpResponseRedirect("/login?sso_error=public_url_not_configured")
     return _oidc_view(OAuth2LoginView, request, provider_id)
@@ -127,7 +146,8 @@ def oidc_login(request: HttpRequest, provider_id: str) -> HttpResponseBase:
 
 @login_not_required
 def oidc_callback(request: HttpRequest, provider_id: str) -> HttpResponseBase:
-    return _oidc_view(OAuth2CallbackView, request, provider_id)
+    response = _oidc_view(OAuth2CallbackView, request, provider_id)
+    return error_to_app(request.session, response)
 
 
 def _mint_jwt_for(user: User) -> tuple[str, str]:
@@ -138,8 +158,16 @@ def _mint_jwt_for(user: User) -> tuple[str, str]:
 def sso_finish(request: HttpRequest) -> HttpResponseRedirect:
     """allauth's post-login landing: mint the JWT and hand off to the SPA."""
     user = request.user
+    flow = pending_flow(request.session)
     if not isinstance(user, User) or not user.is_authenticated:
+        forget_flow(request.session)
+        if flow is not None:
+            return app_redirect(flow, sso_error="not_authenticated")
         return HttpResponseRedirect("/login?sso_error=not_authenticated")
+    if flow is not None:
+        code = issue_code(user, flow)
+        django_logout(request)
+        return app_redirect(flow, code=code)
 
     access, refresh = _mint_jwt_for(user)
 
@@ -199,3 +227,50 @@ class SSOConfigView(APIView):
                 "providers": providers,
             }
         )
+
+
+class MobileSSOStartView(APIView):
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+
+    @extend_schema(
+        description="Starts single sign-on for the mobile app in its in-app browser."
+        " After the provider, the browser goes to redirect_uri with a one-time code"
+        " (or sso_error) that only the holder of the code_verifier can exchange.",
+        parameters=[MobileSSOStartQuery],
+        responses={302: None},
+    )
+    def get(self, request: Request, provider_id: str) -> HttpResponseBase:
+        if not site_config.OIDC_ENABLED:
+            raise Http404
+        query = parse_query(request, MobileSSOStartQuery)
+        session = request._request.session
+        flow = MobileFlow(query["redirect_uri"], query["code_challenge"])
+        if is_internal_base_url(public_base_url(request._request)):
+            return app_redirect(flow, sso_error="public_url_not_configured")
+        remember_flow(session, flow.redirect_uri, flow.challenge)
+        response = _oidc_view(OAuth2LoginView, request._request, provider_id)
+        return error_to_app(session, response)
+
+
+class MobileSSOTokenView(APIView):
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+    throttle_classes = (AuthRateThrottle,)
+
+    @extend_schema(
+        description="Exchanges the one-time code of a mobile single sign-on for a"
+        " session. Each code works once, for two minutes, with its code_verifier;"
+        " 400 invalid_code otherwise.",
+        request=MobileSSOTokenRequest,
+        responses=SessionTokensSerializer,
+    )
+    def post(self, request: Request) -> Response:
+        body = parse_body(request, MobileSSOTokenRequest)
+        user = redeem_code(body["code"], body["code_verifier"])
+        if user is None:
+            raise ValidationError(
+                {"code": "This sign-in code is not valid."}, code="invalid_code"
+            )
+        access, refresh = _mint_jwt_for(user)
+        return Response({"refresh": refresh, "access": access})

@@ -9,6 +9,7 @@ import { useAuthStore } from "@/stores/auth";
 import { normalizeServerUrl, useSettingsStore } from "@/stores/settings";
 import { Icon } from "@/components/Icon";
 import { useTheme } from "@/theme";
+import { SsoSignIn } from "./SsoSignIn";
 
 export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
   const { t } = useTranslation();
@@ -46,6 +47,12 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
     } catch {
       setError(t("login.failed"));
     }
+  }
+
+  async function signedInWithSso(access: string, refresh: string, serverUrl: string) {
+    await onLoggedIn(access, refresh, serverUrl);
+    void queryClient.invalidateQueries();
+    onSuccess?.();
   }
 
   const inputStyle = {
@@ -141,6 +148,8 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
             <Text style={{ color: "#fff", fontWeight: "600" }}>{t("login.submit")}</Text>
           )}
         </Pressable>
+
+        <SsoSignIn server={server} onSignedIn={signedInWithSso} />
       </View>
     </SafeAreaView>
   );

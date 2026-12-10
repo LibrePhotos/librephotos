@@ -194,10 +194,31 @@ directory holds, and only when the provider says it is verified (see
 LibrePhotos account the same email as in the directory, or turn on sign-ups over
 SSO so that a first login creates the account.
 
-The mobile app logs in with a username and password, not with SSO. A user who only
-ever signed in through the provider has no LibrePhotos password yet; they can set
-one with **Forgot password?** on the login page (this needs email to be
-configured).
+## Mobile app {#mobile-app}
+
+<Since version="1.9.0" /> The [mobile app](../mobile/librephotos-mobile.md#first-login) shows the same
+buttons on its login screen. It opens the provider in a browser inside the app; after the sign-in the
+server sends the app a one-time code, and the app trades it for its session. Up to 1.7.0 the app only
+signed in with a username and password.
+
+The code goes only to an app address listed in `MOBILE_SSO_REDIRECTS` (see
+[Environment variables](../../installation/environment-variables.md#mobile-sso-redirects)). The default,
+`librephotos://`, covers a build of the app. In Expo Go the app's address names the computer that serves
+it, for example `exp://192.168.1.20:8081/--/login`; the app shows it when a sign-in did not finish. Add
+it without the path:
+
+```
+MOBILE_SSO_REDIRECTS=librephotos://,exp://192.168.1.20:8081
+```
+
+The code works once, for two minutes, and only together with a secret that stays in the app that
+started the sign-in, so a copy of the code is of no use to anyone else. Each address on the list is
+trusted with sign-ins: add only addresses of computers you run. Any app on a phone can claim the
+`librephotos://` scheme, so an app made for this on a user's phone could get a session of that user;
+leave the variable empty to turn single sign-on in the app off.
+
+A user who only ever signed in through the provider has no LibrePhotos password; they can set one
+with **Forgot password?** on the login page (this needs email to be configured).
 
 ## When something goes wrong {#when-something-goes-wrong}
 
