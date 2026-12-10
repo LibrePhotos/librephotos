@@ -536,11 +536,13 @@ helpers build (`squareThumbnailUrl` / `bigThumbnailUrl` of the connected server;
 `<server>/media/square_thumbnails/<hash>[.webp]` and `.../thumbnails_big/<hash>` are served),
 fetched with the access token of the same sign-in as the address and cached in
 `<data dir>/server-media/<folder>-<userId>/<file>` (`Cache-Control: immutable`). 400 for any other
-`src`, the server's status otherwise (502 when it cannot be reached). A 401 is asked again once with a
-fresh access token: `Server::fresh_access` reads address, access and refresh token in one step, gives up
-when the address changed, uses a newer stored access token if there is one, else posts the refresh token
-to that address's `/api/auth/token/refresh/` and keeps the answer only while the same refresh token is
-stored (TLA+: `DesktopSession`, `RefreshStaysHome`).
+`src`, the server's status otherwise (502 when it cannot be reached). A 401, also to a request sent
+without a token, is asked again once with a fresh access token: `Server::fresh_access` takes its turn
+(one refresh at a time), reads address, access and refresh token in one step, gives up when the address
+changed, uses a newer stored access token if there is one (the request before it refreshed), else posts
+the refresh token to that address's `/api/auth/token/refresh/`, unless that token was refused less than
+10 s ago, and keeps the answer only while the same refresh token is stored (TLA+: `DesktopSession`,
+`RefreshStaysHome`).
 
 The same route serves a server photo's original and a server video (`photoUrl` / `videoUrl`:
 `<server>/media/photos/<hash>` and `.../photos/<hash>.mp4`), with the same one-step read of address and
@@ -587,7 +589,8 @@ local files and server photos (search opens its local results followed by its Li
   from the server, and an error is shown at once. Add to album uses `addPhotosToUserAlbum` /
   `createUserAlbum` through `clientFor` of the entry's account. Editing, Add to album and the trash are
   offered only while the entry's account is the one signed in (`useAccountMatches`); a sign-out or account
-  switch forgets the cached server photos.
+  switch forgets the cached server photos and reads the ones on screen again (`watchServerPhoto`), so they
+  show the new answer or an error, never loading for good.
 - Move to trash (the owner's photo, not in the trash yet) asks first like Delete for a file, unless "Don't
   ask again", then calls `setPhotosDeleted`; the photo leaves the list, with an Undo toast, only when
   the answer's `updated_hashes` names it. Undo restores it, and puts it back in place only when the

@@ -19,9 +19,11 @@
    Together: the code. A thumbnail request takes the address and the token in one
    step (media_session). FALSE: the code before, which checked the address, read the
    disk cache and then took whatever token was stored.
-   A media request the server answers with 401 is retried once, after Rust
-   refreshes the access token itself (Server::fresh_access). Its refresh token
-   only ever goes to its own server.
+   A media request the server answers with 401, with or without a token, is
+   retried once, after Rust refreshes the access token itself
+   (Server::fresh_access). Refreshes take turns, and each reads the tokens once
+   its turn comes, so the one request of the model stands for any of them. Its
+   refresh token only ever goes to its own server.
    RetryTogether: the code. fresh_access reads the address and the refresh
    token in one step. FALSE: it checks the address, then reads the token.
    RetryGuard: the code. The new access token is kept, and the request retried,
@@ -135,7 +137,7 @@ ThumbAnswered ==
 \* when the address is another now; with a newer access token stored it retries
 \* with that; else it sends the stored refresh token to the request's server.
 ThumbRefused ==
-  /\ thumb.step = "sent" /\ thumb.token # None
+  /\ thumb.step = "sent"
   /\ thumb' = IF addr # thumb.to THEN NoThumb
               ELSE IF ~RetryTogether THEN [thumb EXCEPT !.step = "checked"]
               ELSE IF refresh = None THEN NoThumb

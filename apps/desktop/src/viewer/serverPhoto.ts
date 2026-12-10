@@ -21,6 +21,7 @@ const MAX_SLOTS = 64;
 const slots = new Map<string, Slot>();
 const listeners = new Set<() => void>();
 let tick = 0;
+const watched = new Map<string, { file: FileEntry; count: number }>();
 
 function notify(): void {
   tick++;
@@ -96,19 +97,31 @@ export function peekServerPhoto(file: FileEntry | null): ServerPhotoState {
   return slots.get(key)?.state ?? { status: "loading" };
 }
 
+export function watchServerPhoto(file: FileEntry): () => void {
+  const key = serverKeyOf(file);
+  if (key === null) return () => undefined;
+  const seen = watched.get(key);
+  watched.set(key, { file, count: (seen?.count ?? 0) + 1 });
+  if (!slots.has(key)) void loadServerPhoto(file);
+  return () => {
+    const now = watched.get(key);
+    if (!now) return;
+    if (now.count <= 1) watched.delete(key);
+    else watched.set(key, { ...now, count: now.count - 1 });
+  };
+}
+
 export function useServerPhoto(file: FileEntry | null): ServerPhotoState {
   useSyncExternalStore(subscribe, () => tick);
   const key = file ? serverKeyOf(file) : null;
-  useEffect(() => {
-    if (key === null || !file || slots.has(key)) return;
-    void loadServerPhoto(file);
-  }, [key]);
+  useEffect(() => (file && key !== null ? watchServerPhoto(file) : undefined), [key]);
   return peekServerPhoto(file);
 }
 
 export function forgetServerPhotos(): void {
   slots.clear();
   notify();
+  for (const { file } of watched.values()) void loadServerPhoto(file);
 }
 
 export function accountMatches(file: ServerEntry): boolean {

@@ -97,7 +97,7 @@ Promise: the JS session and Rust never hold an access token of anyone but the si
 | `SignOut` | `session.ts` `signOut`; the address stays stored |
 | `SignInAddress`, `SignIn` | `session.ts` `signIn`: `Server::signed_in` forgets the old tokens and stores the address, then, after the keychain write, the tokens; then the session is set |
 | `ThumbAsked`, `ThumbToken`, `ThumbAnswered` | `Server::media`; with `Together` the address and the token are read in one step (`media_session`), else the token after the disk cache. `Server::original` (a server photo's original, a server video's ranges) reads both with the same one-step `media_session` and has no disk cache, so it is the `Together` case |
-| `ThumbRefused`, `ThumbReadRefresh`, `ThumbRefreshed`, `ThumbRefreshFailed` | `Server::fresh_access` after a 401 on `/remote`: with `RetryTogether` the address, access and refresh token are read in one step; with `RetryGuard` the new access token is kept, and the request retried once, only while the refresh token sent is still stored |
+| `ThumbRefused`, `ThumbReadRefresh`, `ThumbRefreshed`, `ThumbRefreshFailed` | `Server::fresh_access` after a 401 on `/remote`, also for a request sent without a token; refreshes take turns (`refreshing`), and a refresh token refused less than 10 s ago is not sent again; with `RetryTogether` the address, access and refresh token are read in one step; with `RetryGuard` the new access token is kept, and the request retried once, only while the refresh token sent is still stored |
 
 | Config | Users | Guard | Keyed | Together | MaxSignIns | Kind | Expected |
 |---|---|---|---|---|---|---|---|

@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -78,6 +78,7 @@ pub struct Server {
     pub(crate) requests: http::InFlight,
     original_turn: AtomicU64,
     converting: Mutex<HashSet<String>>,
+    refreshing: tokio::sync::Mutex<Option<(String, Instant)>>,
     emit: Emit,
 }
 
@@ -95,6 +96,7 @@ pub fn media_path<'a>(base: &str, src: &'a str) -> Option<(&'a str, &'a str)> {
 
 pub const ORIGINAL_CHUNK: u64 = 8 * 1024 * 1024;
 const ORIGINAL_MAX: u64 = 128 * 1024 * 1024;
+const REFRESH_PAUSE: Duration = Duration::from_secs(10);
 
 pub fn original_path<'a>(base: &str, src: &'a str) -> Option<(&'a str, bool)> {
     let file = src.strip_prefix(base)?.strip_prefix("/media/photos/")?;
@@ -192,6 +194,7 @@ impl Server {
             requests: http::InFlight::default(),
             original_turn: AtomicU64::new(0),
             converting: Mutex::new(HashSet::new()),
+            refreshing: tokio::sync::Mutex::new(None),
             emit,
         });
         if let Some(a) = s.account() {
@@ -352,6 +355,7 @@ impl Server {
     }
 
     async fn fresh_access(&self, base: &str, stale: Option<&str>) -> Option<String> {
+        let mut last_failed = self.refreshing.lock().await;
         let refresh = {
             let s = self.settings.lock().unwrap();
             let t = self.tokens.lock().unwrap();
@@ -363,6 +367,13 @@ impl Server {
             }
             t.refresh.clone()?
         };
+        if last_failed
+            .as_ref()
+            .is_some_and(|(r, at)| *r == refresh && at.elapsed() < REFRESH_PAUSE)
+        {
+            return None;
+        }
+        *last_failed = Some((refresh.clone(), Instant::now()));
         let body = serde_json::to_vec(&serde_json::json!({ "refresh": refresh })).ok()?;
         let res = self
             .http
@@ -377,6 +388,7 @@ impl Server {
         }
         let answer: serde_json::Value = serde_json::from_slice(&res.bytes().await.ok()?).ok()?;
         let access = answer.get("access")?.as_str()?.to_owned();
+        *last_failed = None;
         let mut t = self.tokens.lock().unwrap();
         if t.refresh.as_deref() != Some(refresh.as_str()) {
             return None;
@@ -395,7 +407,7 @@ impl Server {
     ) -> Result<reqwest::Response, (u16, String)> {
         let unreachable = |e: reqwest::Error| (502, format!("couldn't reach {base}: {e}"));
         let res = ask(access.as_deref()).send().await.map_err(unreachable)?;
-        if res.status() != reqwest::StatusCode::UNAUTHORIZED || access.is_none() {
+        if res.status() != reqwest::StatusCode::UNAUTHORIZED {
             return Ok(res);
         }
         match self.fresh_access(base, access.as_deref()).await {
@@ -786,6 +798,89 @@ mod tests {
             s.media_session().and_then(|m| m.access).as_deref(),
             Some("access-renewed")
         );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn routing_server(connections: usize) -> (String, std::thread::JoinHandle<Vec<Vec<String>>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader, Read, Write};
+            let mut seen = Vec::new();
+            for _ in 0..connections {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut sent = Vec::new();
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    let line = line.trim_end().to_ascii_lowercase();
+                    if line.is_empty() {
+                        break;
+                    }
+                    sent.push(line);
+                }
+                let length = sent
+                    .iter()
+                    .find_map(|l| l.strip_prefix("content-length: "))
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .unwrap_or(0);
+                let mut body = vec![0; length];
+                reader.read_exact(&mut body).unwrap();
+                let answer: &[u8] = if sent[0].starts_with("post /api/auth/token/refresh/") {
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 27\r\nConnection: close\r\n\r\n{\"access\":\"access-renewed\"}"
+                } else if sent.contains(&"authorization: bearer access-renewed".to_string()) {
+                    b"HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc"
+                } else {
+                    b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                };
+                stream.write_all(answer).unwrap();
+                seen.push(sent);
+            }
+            seen
+        });
+        (url, seen)
+    }
+
+    #[tokio::test]
+    async fn refused_thumbnails_share_one_refresh() {
+        let dir = fresh_dir("original-one-refresh");
+        let s = server(&dir, auth::MemoryStore::default());
+        let (url, seen) = routing_server(5);
+        sign_in(&s, &url, "alice");
+        let a = format!("{url}/media/square_thumbnails/5d41402abc4b2a76b9719d911017c5926");
+        let b = format!("{url}/media/thumbnails_big/5d41402abc4b2a76b9719d911017c5927");
+        let (first, second) = tokio::join!(s.media(&a), s.media(&b));
+        assert_eq!(first.unwrap().0, b"abc");
+        assert_eq!(second.unwrap().0, b"abc");
+        let refreshes = seen
+            .join()
+            .unwrap()
+            .iter()
+            .filter(|sent| sent[0].starts_with("post "))
+            .count();
+        assert_eq!(refreshes, 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_request_without_an_access_token_refreshes_too() {
+        let dir = fresh_dir("original-no-access");
+        let s = server(&dir, auth::MemoryStore::default());
+        let (url, seen) = routing_server(3);
+        sign_in(&s, &url, "alice");
+        s.set_access(None);
+        let o = s
+            .original(
+                &format!("{url}/media/photos/5d41402abc4b2a76b9719d911017c5928"),
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(o.bytes, b"abc");
+        let seen = seen.join().unwrap();
+        assert!(!seen[0].iter().any(|l| l.starts_with("authorization:")));
+        assert!(seen[1][0].starts_with("post /api/auth/token/refresh/"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
