@@ -7326,6 +7326,38 @@
       "mutation": "Resolving a duplicate group locks its photos and the group, and asks for the other photos of their stacks when it restores"
     },
     {
+      "spec": "organize/SmartTag.tla",
+      "config": "organize/SmartTag.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/SmartTag.tla",
+      "config": "organize/SmartTagRankUnderNoLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ManualKept"
+      },
+      "mutation": "The apply job reads the verdicts and the tag's photos with the ranking, outside the tag lock: it takes away a photo the user confirmed meanwhile"
+    },
+    {
+      "spec": "organize/SmartTag.tla",
+      "config": "organize/SmartTagRankUnderNoLockRejected.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRejectedTagged"
+      },
+      "mutation": "The apply job reads the verdicts with the ranking, outside the tag lock: it adds a photo the user rejected meanwhile"
+    },
+    {
+      "spec": "organize/SmartTag.tla",
+      "config": "organize/SmartTagRevAfterExamples.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoHiddenChange"
+      },
+      "mutation": "Training reads the revision after the examples: a change in between is stored as trained on"
+    },
+    {
       "spec": "auth/DirOverlap.tla",
       "config": "auth/DirOverlapConcurrent.cfg",
       "expect": "ok"

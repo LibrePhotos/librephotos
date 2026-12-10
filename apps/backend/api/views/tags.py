@@ -13,15 +13,21 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
+from api.drf.exceptions import ServiceUnavailable
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
+from api.jobs.queue import enqueue_task
 from api.metadata import edits
 from api.models import Photo, Tag
 from api.models.user import User
 from api.photos.selection import build_photo_queryset
 from api.serializers.tag import (
     GroupedTagPhotosSerializer,
+    SmartTagReviewRequest,
+    SmartTagSerializer,
+    SmartTagSuggestionsQuery,
+    SmartTagSuggestionsSerializer,
     TagCreateRequest,
     TagListQuery,
     TagListSerializer,
@@ -29,6 +35,9 @@ from api.serializers.tag import (
     TagPhotosRequest,
     TagSerializer,
 )
+from api.smart_tags import suggestions as smart_suggestions
+from api.smart_tags.apply import apply_smart_tags
+from api.smart_tags.training import smart_tag_of
 from api.views.albums import _with_photo_summary_relations
 from api.views.custom_api_view import CoverPhotosMixin
 from api.views.mixins import PartialUpdateModelMixin
@@ -142,7 +151,10 @@ class TagViewSet(
         identifiers = data.get("photos")
         if not identifiers:
             return None
+        return self._owned_photos(request, identifiers)
 
+    @staticmethod
+    def _owned_photos(request: Request, identifiers: list[str]) -> list[Photo]:
         ids = set()
         hashes = set()
         for identifier in identifiers:
@@ -288,6 +300,7 @@ class TagViewSet(
             self._lock_tags(request_user(request), [tag.pk])
             tag.refresh_from_db(fields=["name"])
             linked = self._link_photos(tag.photos.add, photos)
+            smart_suggestions.forget_verdicts(tag, linked)
         edits.tags_changed(request_user(request), linked, [tag.name])
         return Response(TagSerializer(tag).data)
 
@@ -310,6 +323,7 @@ class TagViewSet(
             self._lock_tags(request_user(request), [tag.pk])
             tag.refresh_from_db(fields=["name"])
             unlinked = self._link_photos(tag.photos.remove, photos)
+            smart_suggestions.reject(tag, unlinked)
         edits.tags_changed(request_user(request), unlinked, [tag.name])
         return Response(TagSerializer(tag).data)
 
@@ -341,3 +355,75 @@ class TagViewSet(
             source.delete()
         edits.tags_changed(request_user(request), photo_ids, [source.name, tag.name])
         return Response(TagSerializer(tag).data)
+
+    @extend_schema(
+        description=(
+            "The tag's smart settings: whether it adds matching photos on its "
+            "own, from which probability, and how many photos it learned from."
+        ),
+        request=SmartTagSerializer,
+        responses={200: SmartTagSerializer},
+        methods=["GET", "PATCH"],
+    )
+    @action(detail=True, methods=["get", "patch"], url_path="smart")
+    def smart(self, request: Request, pk: str | None = None) -> Response:
+        tag = self.get_object()
+        smart = smart_tag_of(tag)
+        if request.method == "GET":
+            return Response(SmartTagSerializer(smart).data)
+        serializer = SmartTagSerializer(smart, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            self._lock_tags(request_user(request), [tag.pk])
+            serializer.save()
+        transaction.on_commit(lambda: enqueue_task(apply_smart_tags, tag.owner))
+        return Response(SmartTagSerializer(smart_tag_of(tag)).data)
+
+    @extend_schema(
+        parameters=[SmartTagSuggestionsQuery],
+        description=(
+            "Photos that look like this tag's photos and are not in it yet, "
+            "best first. `calibrated` scores are probabilities; otherwise the "
+            "tag has too few photos to learn from and scores only rank."
+        ),
+        responses={200: SmartTagSuggestionsSerializer, 503: None},
+    )
+    @action(detail=True, methods=["get"], url_path="suggestions")
+    def suggestions(self, request: Request, pk: str | None = None) -> Response:
+        tag = self.get_object()
+        count = parse_query(request, SmartTagSuggestionsQuery)["count"]
+        try:
+            found = smart_suggestions.suggest(tag, count)
+        except smart_suggestions.RankingUnavailableError as error:
+            raise ServiceUnavailable(str(error)) from error
+        return Response(
+            {
+                "calibrated": found.calibrated,
+                "results": [
+                    {
+                        "image_hash": item.photo.image_hash,
+                        "video": item.photo.video,
+                        "score": item.score,
+                    }
+                    for item in found.items
+                ],
+            }
+        )
+
+    @extend_schema(
+        description=(
+            "Answer suggestions: `confirmed` photos join the tag, `rejected` "
+            "ones leave it and are never added to it on its own. Ids or "
+            "image hashes."
+        ),
+        request=SmartTagReviewRequest,
+        responses={200: SmartTagSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="review")
+    def review(self, request: Request, pk: str | None = None) -> Response:
+        tag = self.get_object()
+        data = parse_body(request, SmartTagReviewRequest)
+        confirmed = self._owned_photos(request, data["confirmed"])
+        rejected = self._owned_photos(request, data["rejected"])
+        smart_suggestions.review(tag, request_user(request), confirmed, rejected)
+        return Response(SmartTagSerializer(smart_tag_of(tag)).data)

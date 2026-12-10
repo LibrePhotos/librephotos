@@ -820,6 +820,38 @@ export async function removePhotosFromTag(client: ApiClient, tagId: number | str
   return parseResponse(S.Tag, res, "remove photos from tag");
 }
 
+export async function fetchSmartTag(client: ApiClient, tagId: number | string): Promise<S.SmartTag> {
+  const res = await client.get<unknown>(`/tags/${tagId}/smart/`);
+  return parseResponse(S.SmartTag, res, "smart tag");
+}
+
+export async function updateSmartTag(
+  client: ApiClient,
+  tagId: number | string,
+  settings: S.SmartTagSettings
+): Promise<S.SmartTag> {
+  const res = await client.patch<unknown>(`/tags/${tagId}/smart/`, settings);
+  return parseResponse(S.SmartTag, res, "update smart tag");
+}
+
+export async function fetchSmartTagSuggestions(
+  client: ApiClient,
+  tagId: number | string,
+  count: number
+): Promise<S.SmartTagSuggestions> {
+  const res = await client.get<unknown>(`/tags/${tagId}/suggestions/${buildQuery({ count })}`);
+  return parseResponse(S.SmartTagSuggestions, res, "smart tag suggestions");
+}
+
+export async function reviewSmartTag(
+  client: ApiClient,
+  tagId: number | string,
+  review: S.SmartTagReview
+): Promise<S.SmartTag> {
+  const res = await client.post<unknown>(`/tags/${tagId}/review/`, review);
+  return parseResponse(S.SmartTag, res, "review smart tag");
+}
+
 /* ---- persons ----------------------------------------------------------- */
 
 /** Every person, all pages; `pageSize` asks for bigger pages (the server allows up to 1000). */

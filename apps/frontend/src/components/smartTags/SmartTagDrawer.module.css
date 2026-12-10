@@ -1,0 +1,39 @@
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--mantine-radius-md);
+  border: 2px solid transparent;
+}
+
+.tile[data-answer="yes"] {
+  border-color: var(--mantine-color-green-filled);
+}
+
+.tile[data-answer="no"] {
+  border-color: var(--mantine-color-red-filled);
+}
+
+.tile[data-answer="no"] .thumbnailButton {
+  opacity: 0.45;
+}
+
+.thumbnailButton {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.answers {
+  width: 100%;
+}
+
+.score {
+  min-width: 32px;
+  text-align: center;
+}

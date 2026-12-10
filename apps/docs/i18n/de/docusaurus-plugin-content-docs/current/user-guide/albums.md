@@ -370,6 +370,21 @@ Ein Tag, den du in LibrePhotos hinzufügst, wird nur dann in die Bilddatei zurü
 
 ---
 
+### Mehr Fotos für einen Tag finden (Smart Tags) {#smart-tags}
+
+<Since version="1.9.0" /> Ein Tag kann lernen, was seine Fotos gemeinsam haben, und weitere davon finden: eine Vogelart, deine alte Wohnung, die Kletterhalle. Das klappt mit allem, was du mit ein paar Fotos zeigen kannst, und in jeder Sprache, denn den Namen des Tags wählst du selbst. Es braucht kein Wort, das OpenCLIP kennt.
+
+1. Tagge ein paar Fotos, die deutlich zeigen, was du meinst. Eins reicht für den Anfang, fünf oder mehr funktionieren viel besser.
+2. Öffne den Tag (Seite Alben, Karte **Tags**) und klicke oben auf **Find more** (Mehr finden; auf dem Handy das Funkel-Symbol).
+3. LibrePhotos zeigt die Fotos, die den Fotos des Tags am ähnlichsten sind. Klicke **✓** bei denen, die dazugehören, und **✗** bei denen, die nicht dazugehören (ein Klick auf das Foto selbst wechselt zwischen ✓, ✗ und keiner Antwort), dann **Save answers** (Antworten speichern). **None of the others match** (Keins der anderen passt) speichert deine ✓-Antworten und markiert alle anderen gezeigten Fotos als unpassend.
+4. Bestätigte Fotos kommen in den Tag. Die nächsten Vorschläge lernen aus all deinen Antworten. Mach also ein paar Runden: Jede wird besser.
+
+Ab fünf Fotos im Tag trainiert LibrePhotos einen kleinen Klassifikator für den Tag und zeigt unter jedem Foto, wie sicher er ist. Dann kannst du **Add matching photos automatically** (Passende Fotos automatisch hinzufügen) einschalten: Der Tag bekommt jedes Foto, bei dem er sicher genug ist, jetzt und nach jedem Scan. Neue Fotos deines Eisvogels werden so ohne dich getaggt. Der Schalter lässt sich einschalten, sobald du eine Runde Vorschläge beantwortet und mindestens einen mit ✗ markiert hast: Dein ✗ bei Ähnlichem, etwa anderen Vögeln, bringt dem Tag den Unterschied bei. **Strict**, **Balanced** und **Loose** (streng, ausgewogen, locker) legen fest, wie sicher er sein muss. Er fügt nur Fotos hinzu, bei denen er sicher ist: In Tests mit einer echten Bibliothek waren das eine Handvoll pro Tag, neun von zehn davon richtig, während zwei oder drei Runden **Find more** die meisten übrigen fanden. **Loose** fügt auch knappe Fehltreffer hinzu. Ein Foto, das du als unpassend markiert oder selbst aus dem Tag genommen hast, kommt nie wieder hinzu. Ein Foto, das du selbst hinzugefügt hast, wird nie entfernt. Fotos, die der Tag selbst hinzugefügt hat, zählen nicht zu dem, woraus er lernt. Stellst du ihn später strenger ein, nimmt er die Fotos, die nicht mehr reichen, wieder heraus.
+
+Smart Tags lernen aus den Bild-Embeddings, die LibrePhotos für die Suche ohnehin speichert. Sie brauchen also keinen zusätzlichen Download und trainieren in einem Moment auf deinem Server. Nichts verlässt ihn. Sie setzen voraus, dass die [semantische Suche](./search.md) deine Fotos eingebettet hat, und sind so gut, wie das Suchmodell deine Fotos unterscheiden kann: Sehr ähnliche Motive (zwei gleich große, gleich gefärbte Greifvögel) brauchen mehr Beispiele und ein paar Runden Antworten.
+
+Ein Smart Tag ist überall sonst ein normaler Tag: in der Suche, in der Liste der Tags und, mit [Änderungen in Dateien schreiben](./settings/index.md#metadata-options), als Schlagwort in den Dateien der Fotos, die er hinzufügt.
+
 ## Fotos aus Alben entfernen {#removing-photos-from-albums}
 
 So entfernst du Fotos aus einem eigenen Album:

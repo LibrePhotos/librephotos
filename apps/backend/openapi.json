@@ -15801,6 +15801,215 @@
         }
       }
     },
+    "/api/tags/{id}/review/": {
+      "post": {
+        "operationId": "api_tags_review_create",
+        "description": "Answer suggestions: `confirmed` photos join the tag, `rejected` ones leave it and are never added to it on its own. Ids or image hashes.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "A unique integer value identifying this tag.",
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmartTagReviewRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/SmartTagReviewRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/SmartTagReviewRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmartTag"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/tags/{id}/smart/": {
+      "get": {
+        "operationId": "api_tags_smart_retrieve",
+        "description": "The tag's smart settings: whether it adds matching photos on its own, from which probability, and how many photos it learned from.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "A unique integer value identifying this tag.",
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmartTag"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "patch": {
+        "operationId": "api_tags_smart_partial_update",
+        "description": "The tag's smart settings: whether it adds matching photos on its own, from which probability, and how many photos it learned from.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "A unique integer value identifying this tag.",
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSmartTagRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSmartTagRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSmartTagRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmartTag"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/tags/{id}/suggestions/": {
+      "get": {
+        "operationId": "api_tags_suggestions_retrieve",
+        "description": "Photos that look like this tag's photos and are not in it yet, best first. `calibrated` scores are probabilities; otherwise the tag has too few photos to learn from and scores only rank.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "count",
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 30
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "A unique integer value identifying this tag.",
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmartTagSuggestions"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
     "/api/timezones/": {
       "get": {
         "operationId": "api_timezones_retrieve",
@@ -26984,6 +27193,18 @@
           }
         }
       },
+      "PatchedSmartTagRequest": {
+        "type": "object",
+        "properties": {
+          "auto_apply": {
+            "type": "boolean"
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "PatchedTagRequest": {
         "type": "object",
         "properties": {
@@ -33606,6 +33827,106 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "SmartTag": {
+        "type": "object",
+        "properties": {
+          "auto_apply": {
+            "type": "boolean"
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "calibrated": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "examples": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "rejections": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "automatic": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "min_examples": {
+            "type": "integer",
+            "readOnly": true
+          }
+        },
+        "required": [
+          "auto_apply",
+          "automatic",
+          "calibrated",
+          "examples",
+          "min_examples",
+          "rejections",
+          "threshold"
+        ]
+      },
+      "SmartTagReviewRequestRequest": {
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 200
+          },
+          "rejected": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 200
+          }
+        }
+      },
+      "SmartTagSuggestion": {
+        "type": "object",
+        "properties": {
+          "image_hash": {
+            "type": "string"
+          },
+          "video": {
+            "type": "boolean"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "image_hash",
+          "score",
+          "video"
+        ]
+      },
+      "SmartTagSuggestions": {
+        "type": "object",
+        "properties": {
+          "calibrated": {
+            "type": "boolean"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmartTagSuggestion"
+            }
+          }
+        },
+        "required": [
+          "calibrated",
+          "results"
         ]
       },
       "SocialGraph": {

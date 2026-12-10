@@ -510,6 +510,8 @@ export const tagKeys = {
   all: tagRoot,
   list: () => [...tagRoot, "list"] as const,
   photo: (photoId: string) => [...tagRoot, "photo", photoId] as const,
+  smart: (tagId: string) => [...tagRoot, "smart", tagId] as const,
+  suggestions: (tagId: string) => [...tagRoot, "smart", tagId, "suggestions"] as const,
 };
 
 const galleryRoot = ["gallery"] as const;

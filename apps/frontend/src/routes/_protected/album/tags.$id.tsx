@@ -7,6 +7,7 @@ import { validateMediaSearch } from "../../../components/photolist/mediaTypeFilt
 import type { EmptyStateConfig } from "../../../components/photolist/PhotoListView";
 import { PhotoListView } from "../../../components/photolist/PhotoListView";
 import { useMediaTypeFilter } from "../../../components/photolist/useMediaTypeFilter";
+import { FindMoreButton } from "../../../components/smartTags/FindMoreButton";
 
 export const Route = createFileRoute("/_protected/album/tags/$id")({
   component: AlbumTagGallery,
@@ -46,6 +47,7 @@ function AlbumTagGallery() {
       mediaType={notFound ? undefined : mediaType}
       emptyStateConfig={emptyStateConfig}
       selectable
+      headerActions={tagAlbum && <FindMoreButton tagId={tagID} tagName={tagAlbum.name} />}
     />
   );
 }

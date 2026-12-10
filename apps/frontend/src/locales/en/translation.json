@@ -5406,5 +5406,31 @@
       "linkshint": "A public link works without an account. Links to a photo always follow these switches, also links you made earlier. A link to an album follows them unless you set something else for that album.",
       "gallerynever": "Never shown: file names and folders, the exact spot on the gallery's lists, people you did not name, hidden, archived and private photos, albums, tags, favorites and ratings. The switches under Sharing, Advanced decide the rest."
     }
+  },
+  "smarttag": {
+    "findmore": "Find more",
+    "title": "Find more photos for “{{name}}”",
+    "intro": "These photos look like the ones in this tag. Mark the ones that belong with ✓ and the ones that don't with ✗. LibrePhotos learns from every answer and shows better matches next time.",
+    "learned": "Learned from {{examples}} photos in the tag and {{rejections}} you marked as not matching.",
+    "noexamples": "Add a few photos to this tag first: select them anywhere and press t.",
+    "nomore": "No more photos look like this tag.",
+    "unavailable": "Suggestions are unavailable right now: the similar-photos service did not answer.",
+    "toggle": "Change the answer for this photo",
+    "yes": "Belongs to this tag",
+    "no": "Does not belong to this tag",
+    "save_one": "Save {{count}} answer",
+    "save_other": "Save {{count}} answers",
+    "restno": "None of the others match",
+    "autoapply": "Add matching photos automatically",
+    "autoapplyhelp": "Also new photos, after they are scanned. Photos you marked as not matching are never added.",
+    "needsexamples": "Needs at least {{count}} photos in the tag; it has {{examples}}.",
+    "needsanswers": "Answer one round of suggestions first: mark the look-alikes that don't belong with ✗.",
+    "automatic_one": "{{count}} photo was added automatically.",
+    "automatic_other": "{{count}} photos were added automatically.",
+    "strictness": {
+      "strict": "Strict",
+      "balanced": "Balanced",
+      "loose": "Loose"
+    }
   }
 }
