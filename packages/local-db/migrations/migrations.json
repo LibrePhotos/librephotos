@@ -112,5 +112,11 @@
       "ALTER TABLE `local_album_asset` ADD `seen_round` integer;",
       "ALTER TABLE `local_asset` ADD `uploaded_hash` text;"
     ]
+  },
+  {
+    "tag": "0008_local_asset_size",
+    "statements": [
+      "CREATE INDEX `idx_local_asset_size` ON `local_asset` (`size_bytes`,`id`);"
+    ]
   }
 ]

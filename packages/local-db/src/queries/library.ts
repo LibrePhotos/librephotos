@@ -320,6 +320,7 @@ export type FileMetadata = {
   lens: string | null;
   lat: number | null;
   lon: number | null;
+  durationMs?: number | null;
   rating?: number | null;
   caption?: string | null;
   keywords?: readonly string[] | null;
@@ -331,6 +332,7 @@ function fileValue(field: "rating" | "caption" | "keywords", column: string, val
 
 function editedMetadata(m: FileMetadata): SQL[] {
   const out: SQL[] = [];
+  if (m.durationMs !== undefined) out.push(sql`duration_ms = ${m.durationMs}`);
   if (m.rating !== undefined) {
     const rating = fileValue("rating", "rating", sql`${m.rating === null ? null : clampRating(m.rating)}`);
     out.push(sql`rating = ${rating}`, sql`is_favorite = ${isFavoriteSql(rating)}`);
@@ -441,6 +443,9 @@ export type LibraryAssetRow = {
   modified_at: number | null;
   sidecar_modified_at: number | null;
   in_library: number;
+  rating: number | null;
+  favorite: number;
+  duration_ms: number | null;
 };
 
 export const LIBRARY_ASSET_COLUMNS = sql`la.id AS id, la.uri AS uri, la.name AS name, la.type AS type,
@@ -452,33 +457,87 @@ export const LIBRARY_ASSET_COLUMNS = sql`la.id AS id, la.uri AS uri, la.name AS 
    OR EXISTS (SELECT 1 FROM upload_queue uq WHERE uq.asset_id = la.id AND uq.state IN ('done', 'skipped_exists'))) AS on_server,
   la.modified_at AS modified_at, la.sidecar_modified_at AS sidecar_modified_at,
   EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
-          WHERE laa.asset_id = la.id AND l.source = 'folder') AS in_library`;
+          WHERE laa.asset_id = la.id AND l.source = 'folder') AS in_library,
+  la.rating AS rating, COALESCE(${isFavoriteSql(sql`la.rating`)}, 0) AS favorite, la.duration_ms AS duration_ms`;
 
-export function localTimelineDays(db: AppDatabase, scope: LibraryScope = {}): Promise<{ bucket_day: string; count: number }[]> {
+export const LIBRARY_ORDERS = ["newest", "oldest", "largest", "smallest"] as const;
+export type LibraryOrder = (typeof LIBRARY_ORDERS)[number];
+
+export const LIBRARY_MEDIA = ["all", "photos", "videos"] as const;
+export type LibraryMedia = (typeof LIBRARY_MEDIA)[number];
+
+export type LibraryFilter = { media: LibraryMedia; favorites: boolean; raw: boolean };
+
+export const NO_LIBRARY_FILTER: LibraryFilter = { media: "all", favorites: false, raw: false };
+
+export type LibraryQuery = LibraryScope & { order?: LibraryOrder; filter?: LibraryFilter };
+
+function filterSql(filter: LibraryFilter | undefined): SQL {
+  const parts: SQL[] = [];
+  if (filter?.media === "photos") parts.push(sql`COALESCE(la.type, 'image') <> 'video'`);
+  if (filter?.media === "videos") parts.push(sql`la.type = 'video'`);
+  if (filter?.favorites) parts.push(sql`${isFavoriteSql(sql`la.rating`)} = 1`);
+  if (filter?.raw) parts.push(sql`la.type = 'raw'`);
+  return parts.length > 0 ? sql.join(parts, sql` AND `) : sql`1 = 1`;
+}
+
+const ORDER_KEY: Record<LibraryOrder, { column: SQL; desc: boolean; name: "created_at" | "size_bytes" }> = {
+  newest: { column: sql`la.created_at`, desc: true, name: "created_at" },
+  oldest: { column: sql`la.created_at`, desc: false, name: "created_at" },
+  largest: { column: sql`la.size_bytes`, desc: true, name: "size_bytes" },
+  smallest: { column: sql`la.size_bytes`, desc: false, name: "size_bytes" },
+};
+
+function viewWhere(view: LibraryQuery): SQL {
+  const key = ORDER_KEY[view.order ?? "newest"];
+  const keyed = key.name === "created_at" ? sql`1 = 1` : sql`${key.column} IS NOT NULL`;
+  return sql`la.created_at IS NOT NULL AND ${keyed} AND ${filterSql(view.filter)} AND ${libraryScope(view)}`;
+}
+
+export function localTimelineDays(db: AppDatabase, view: LibraryQuery = {}): Promise<{ bucket_day: string; count: number }[]> {
   return db.all(
     sql`SELECT ${DAY} AS bucket_day, COUNT(*) AS count FROM local_asset la
-        WHERE la.created_at IS NOT NULL AND ${libraryScope(scope)}
+        WHERE ${viewWhere(view)}
         GROUP BY 1 ORDER BY 1 DESC`
   );
 }
 
-export type LocalTimelineCursor = { createdAt: number; id: string };
+export type LocalTimelineCursor = { key: number; id: string };
+
+export type LocalTimelinePageOptions = LibraryQuery & { limit: number; cursor?: LocalTimelineCursor | null };
+
+export function localTimelinePageSql(opts: LocalTimelinePageOptions): SQL {
+  const key = ORDER_KEY[opts.order ?? "newest"];
+  const dir = key.desc ? sql`DESC` : sql`ASC`;
+  const after = opts.cursor
+    ? key.desc
+      ? sql`(${key.column}, la.id) < (${opts.cursor.key}, ${opts.cursor.id})`
+      : sql`(${key.column}, la.id) > (${opts.cursor.key}, ${opts.cursor.id})`
+    : sql`1 = 1`;
+  return sql`SELECT ${LIBRARY_ASSET_COLUMNS} FROM local_asset la
+      WHERE ${viewWhere(opts)} AND ${after}
+      ORDER BY ${key.column} ${dir}, la.id ${dir}
+      LIMIT ${opts.limit}`;
+}
 
 export async function localTimelinePage(
   db: AppDatabase,
-  opts: LibraryScope & { limit: number; cursor?: LocalTimelineCursor | null }
+  opts: LocalTimelinePageOptions
 ): Promise<{ rows: LibraryAssetRow[]; nextCursor: LocalTimelineCursor | null }> {
-  const after = opts.cursor ? sql`(la.created_at, la.id) < (${opts.cursor.createdAt}, ${opts.cursor.id})` : sql`1 = 1`;
-  const rows = await db.all<LibraryAssetRow>(
-    sql`SELECT ${LIBRARY_ASSET_COLUMNS} FROM local_asset la
-        WHERE la.created_at IS NOT NULL AND ${libraryScope(opts)} AND ${after}
-        ORDER BY la.created_at DESC, la.id DESC
-        LIMIT ${opts.limit}`
-  );
+  const key = ORDER_KEY[opts.order ?? "newest"];
+  const rows = await db.all<LibraryAssetRow>(localTimelinePageSql(opts));
   const last = rows[rows.length - 1];
-  const nextCursor =
-    rows.length === opts.limit && last && last.created_at != null ? { createdAt: last.created_at, id: last.id } : null;
+  const lastKey = last ? last[key.name] : null;
+  const nextCursor = rows.length === opts.limit && last && lastKey != null ? { key: lastKey, id: last.id } : null;
   return { rows, nextCursor };
+}
+
+export async function requestVideoDurations(db: AppDatabase): Promise<number> {
+  const rows = await db.all<{ id: string }>(
+    sql`UPDATE local_asset SET meta_state = 'pending'
+        WHERE meta_state = 'done' AND type = 'video' AND duration_ms IS NULL AND uri IS NOT NULL RETURNING id`
+  );
+  return rows.length;
 }
 
 export function localAssetsByHash(db: AppDatabase, hashes: readonly string[]): Promise<LibraryAssetRow[]> {

@@ -1,18 +1,34 @@
-import { IconAlertTriangle, IconCamera, IconCloud, IconCloudCheck, IconCloudOff, IconCloudUpload, IconMovie, IconPhoto, IconPlayerPlayFilled } from "@tabler/icons-react";
+import {
+  IconAlertTriangle,
+  IconCamera,
+  IconCloud,
+  IconCloudCheck,
+  IconCloudOff,
+  IconCloudUpload,
+  IconMovie,
+  IconPhoto,
+  IconPlayerPlayFilled,
+  IconStarFilled,
+} from "@tabler/icons-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { markInteraction } from "../db/database";
 import { imageUrl } from "../ipc";
 import { enqueueThumb, type Ticket } from "../lib/thumbQueue";
 import { remoteThumbUrl, type LibraryFile } from "./api";
 import { dayKey, dayKeyOfIso, groupDayLabel } from "./dates";
-import { FALLBACK_ASPECT, firstBlockAt, justify, type Part, type Source } from "./layout";
+import { FALLBACK_ASPECT, firstToRender, justify, type Part, type Source } from "./layout";
+import { Scrubber } from "./Scrubber";
+import { pointOfDay, type ScrubPoint } from "./scrubberLayout";
 import type { ServerHit } from "./serverApi";
+import { thumbhashUrl } from "./thumbhash";
+import { formatVideoTime } from "./viewOptions";
 import "./Grid.css";
 
 const OVERSCAN_PX = 800;
 const NO_HITS: ServerHit[] = [];
 const MIN_WIDTH_WITH_COUNT = 250;
 const GUTTER = 20;
+const GLYPH = 14;
 
 const photos = (n: number) => `${n.toLocaleString()} ${n === 1 ? "photo" : "photos"}`;
 
@@ -33,7 +49,7 @@ function dayParts<T>(items: T[], source: Source, keyOf: (item: T) => number | nu
       if (next === undefined || keyOf(next) !== key) break;
       end++;
     }
-    out.push({ kind: "group", label: key === null ? "No date" : groupDayLabel(key), count: end - i, source, start: i, end });
+    out.push({ kind: "group", label: key === null ? "No date" : groupDayLabel(key), day: key, count: end - i, source, start: i, end });
     i = end;
   }
 }
@@ -68,6 +84,24 @@ function RemoteBadge({ file }: { file: LibraryFile }) {
     default:
       return null;
   }
+}
+
+function DurationBadge({ ms }: { ms: number | null }) {
+  return (
+    <span className="tile-badge" aria-label="Video">
+      <IconPlayerPlayFilled size={GLYPH - 2} aria-hidden="true" />
+      {ms !== null && ms > 0 && formatVideoTime(ms)}
+    </span>
+  );
+}
+
+function FavoriteBadge({ rating }: { rating: number }) {
+  const label = `Rated ${rating} of 5 stars`;
+  return (
+    <span className="tile-badge" role="img" aria-label={label} title={label} data-testid="tile-favorite">
+      <IconStarFilled size={GLYPH} aria-hidden="true" />
+    </span>
+  );
 }
 
 type TileProps = {
@@ -132,15 +166,20 @@ const Tile = memo(function Tile({ file, index, left, top, width, height, center,
           />
         )
       )}
-      {file.kind === "raw" && <span className="tile-corner top-right tile-badge">RAW</span>}
-      {(file.kind === "video" || (showRemote && file.remote !== "unknown")) && (
-        <span className="tile-corner bottom">
-          {showRemote ? <RemoteBadge file={file} /> : <span />}
-          {file.kind === "video" && (
-            <span className="tile-badge" aria-label="Video">
-              <IconPlayerPlayFilled size={14} />
-            </span>
-          )}
+      {(file.kind === "raw" || file.kind === "video") && (
+        <span className="tile-corner top-right">
+          {file.kind === "raw" && <span className="tile-badge">RAW</span>}
+          {file.kind === "video" && <DurationBadge ms={file.durationMs} />}
+        </span>
+      )}
+      {file.favorite && (
+        <span className="tile-corner bottom-left">
+          <FavoriteBadge rating={file.rating} />
+        </span>
+      )}
+      {showRemote && file.remote !== "unknown" && (
+        <span className="tile-corner bottom-right">
+          <RemoteBadge file={file} />
         </span>
       )}
     </button>
@@ -163,11 +202,12 @@ const RemoteTile = memo(function RemoteTile({
   onOpen(hit: ServerHit): void;
 }) {
   const [loaded, setLoaded] = useState(false);
+  const placeholder = useMemo(() => thumbhashUrl(hit.thumbhash), [hit.thumbhash]);
   return (
     <button
       type="button"
       className="tile"
-      style={{ left, top, width, height }}
+      style={{ left, top, width, height, backgroundImage: placeholder ? `url(${placeholder})` : undefined }}
       aria-label="Photo on LibrePhotos"
       onClick={() => onOpen(hit)}
       data-testid="remote-tile"
@@ -180,15 +220,20 @@ const RemoteTile = memo(function RemoteTile({
         className={loaded ? "loaded" : undefined}
         onLoad={() => setLoaded(true)}
       />
-      <span className="tile-corner bottom">
-        <span className="tile-badge" title="Only on LibrePhotos">
-          <IconCloud size={14} stroke={2} aria-label="Only on LibrePhotos" />
+      {hit.video && (
+        <span className="tile-corner top-right">
+          <DurationBadge ms={hit.videoMs} />
         </span>
-        {hit.video && (
-          <span className="tile-badge" aria-label="Video">
-            <IconPlayerPlayFilled size={14} />
-          </span>
-        )}
+      )}
+      {hit.favorite && (
+        <span className="tile-corner bottom-left">
+          <FavoriteBadge rating={hit.rating} />
+        </span>
+      )}
+      <span className="tile-corner bottom-right">
+        <span className="tile-badge" title="Only on LibrePhotos">
+          <IconCloud size={GLYPH} stroke={2} aria-label="Only on LibrePhotos" />
+        </span>
       </span>
     </button>
   );
@@ -202,6 +247,8 @@ export function Grid({
   remote,
   onOpenRemote,
   sections,
+  scale = 1,
+  flat = false,
 }: {
   files: LibraryFile[];
   showRemote: boolean;
@@ -210,6 +257,8 @@ export function Grid({
   remote?: ServerHit[];
   onOpenRemote?(hit: ServerHit): void;
   sections?: boolean;
+  scale?: number;
+  flat?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, height: 0, width: 0 });
@@ -253,22 +302,31 @@ export function Grid({
   const parts = useMemo(() => {
     const out: Part[] = [];
     if (sections && files.length > 0) out.push({ kind: "section", id: "local", title: "On this computer", count: files.length });
-    dayParts(files, 0, f => dayKey(f.takenMs), out);
+    if (flat) {
+      if (files.length > 0) out.push({ kind: "group", label: null, day: null, count: files.length, source: 0, start: 0, end: files.length });
+    } else {
+      dayParts(files, 0, f => dayKey(f.takenMs), out);
+    }
     if (hits.length > 0) {
       if (sections) out.push({ kind: "section", id: "remote", title: "Only on LibrePhotos", count: hits.length });
       dayParts(hits, 1, h => dayKeyOfIso(h.date), out);
     }
     return out;
-  }, [files, hits, sections]);
+  }, [files, hits, sections, flat]);
 
   const width = Math.max(0, view.width - 2 * GUTTER);
   const layout = useMemo(
-    () => justify(parts, width, (source, i) => (source === 0 ? aspectOf(files[i]) : 1)),
-    [parts, width, files],
+    () => justify(parts, width, (source, i) => (source === 0 ? aspectOf(files[i]) : 1), scale),
+    [parts, width, files, scale],
   );
+  const points = useMemo(() => {
+    const out: ScrubPoint[] = [];
+    for (const b of layout.blocks) if (b.kind === "header") out.push(pointOfDay(b.label, b.top, b.day));
+    return out;
+  }, [layout]);
   center.current = view.top + view.height / 2;
 
-  const from = firstBlockAt(layout.blocks, view.top - OVERSCAN_PX);
+  const from = firstToRender(layout.blocks, view.top - OVERSCAN_PX);
   const bottom = view.top + view.height + OVERSCAN_PX;
   const out = [];
   for (let b = from; b < layout.blocks.length; b++) {
@@ -282,15 +340,17 @@ export function Grid({
         </div>,
       );
     } else if (block.kind === "header") {
+      const narrow = block.width < MIN_WIDTH_WITH_COUNT;
       out.push(
         <div
           key={`h${block.top}|${block.left}`}
           className="grid-day"
-          style={{ top: block.top, left: block.left, width: block.width, height: block.height }}
-          title={block.width < MIN_WIDTH_WITH_COUNT ? `${block.label} · ${photos(block.count)}` : undefined}
+          style={{ top: block.top, left: block.left, width: block.width, height: Math.max(block.height, block.bottom - block.top) }}
         >
-          <span className="grid-day-date">{block.label}</span>
-          {block.width >= MIN_WIDTH_WITH_COUNT && <span className="grid-day-count">{photos(block.count)}</span>}
+          <div className="grid-day-inner" title={narrow ? `${block.label} · ${photos(block.count)}` : undefined}>
+            <span className="grid-day-date">{block.label}</span>
+            {!narrow && <span className="grid-day-count">{photos(block.count)}</span>}
+          </div>
         </div>,
       );
     } else {
@@ -321,11 +381,15 @@ export function Grid({
     }
   }
 
+  const scrubbed = points.length >= 2;
   return (
-    <div ref={scrollRef} className="grid-scroll" data-testid="library-grid">
-      <div className="grid-canvas" style={{ height: layout.height }}>
-        {view.width > 0 && out}
+    <div className="grid-wrap">
+      <div ref={scrollRef} className={`grid-scroll${scrubbed ? " scrubbed" : ""}`} data-testid="library-grid">
+        <div className="grid-canvas" style={{ height: layout.height }}>
+          {view.width > 0 && out}
+        </div>
       </div>
+      {scrubbed && <Scrubber scrollRef={scrollRef} points={points} contentHeight={layout.height} />}
     </div>
   );
 }

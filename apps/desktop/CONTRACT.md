@@ -307,8 +307,12 @@ type LibraryFile = FileEntry & {
   (`markHashUnreadable`); then `enqueueBackups`. The account the hashes belong to is kept in
   `app_meta` (`folder_account` = `url|userId`); signing in to another one runs
   `switchFolderAccount` (hashes rebuilt for the new user id, upload queue starts over).
-- Views: the timeline is `localTimelinePage` (keyset pages of 5,000, newest first) and
-  `localTimelineDays`; search is `searchLocalAssets` (every word prefix-matches the file's name and
+- Views: the timeline is `localTimelinePage` (keyset pages of 5,000 on `(created_at, id)` for newest or
+  oldest first, `(size_bytes, id)` for largest or smallest first, both indexed; the filter narrows to photos,
+  videos, favourites (rating at or above `favorite_min_rating`) or RAW files). A row whose key changes between
+  two pages can come back on a later page: `libraryFiles` keeps the first copy of each id, and the change
+  re-reads the view. A video indexed before 1.9.0 is read again once for its length
+  (`requestVideoDurations`). `localTimelineDays` counts the days; search is `searchLocalAssets` (every word prefix-matches the file's name and
   extension, kind, folder words, date words, format, camera and lens; see the package's
   "Local search"); the viewer's badge is `localAssetByUri`. They are live queries
   (`src/db/live.ts`): cached per key (the answer of the read started last), re-read when the change
@@ -391,6 +395,7 @@ type FileMeta = {
   cameraMake: string | null; cameraModel: string | null;
   camera: string | null;         // "Canon EOS R5": make + model without the make twice
   lens: string | null; lat: number | null; lon: number | null;
+  durationMs: number | null;     // a video's length from its movie header (MP4, M4V, MOV); null otherwise
   rating: number | null; caption: string | null; keywords: string[];  // as in ImageInfo (sidecar merged)
 };
 type FsChanges = { root: string; created: FsEntry[]; modified: FsEntry[]; removed: string[];

@@ -5,6 +5,7 @@ import {
   IconCloudCheck,
   IconCloudOff,
   IconCloudUpload,
+  IconFilter,
   IconFolder,
   IconFolderOpen,
   IconFolderPlus,
@@ -31,17 +32,21 @@ import { addLibraryRoot, libraryByHashes, librarySearch, removeLibraryRoot, type
 import { BackupCard } from "./BackupCard";
 import { FoldersPage, folderName } from "./FoldersPage";
 import { Grid } from "./Grid";
-import { useLibraryDays, useLibraryFiles, useLibraryProgress, useRoots, useServerStatus } from "./hooks";
+import { dayKey } from "./dates";
+import { FilterButton, SortButton, ViewOptionsButton } from "./GridToolbar";
+import { useLibraryFiles, useLibraryProgress, useRoots, useServerStatus, useViewPrefs } from "./hooks";
 import { isWithin } from "./indexer";
 import { searchServer, type ServerHit } from "./serverApi";
 import { ServerPanel, hostOf } from "./ServerPanel";
 import { SettingsPage } from "./SettingsPage";
+import { NO_LIBRARY_FILTER, countActiveFilters, describeFilter, isSizeOrder, type LibraryFilter } from "./viewOptions";
 import "./Library.css";
 import { FILE_MANAGER, MOD_KEY } from "../platform";
 
 const LOCAL_DEBOUNCE_MS = 120;
 const SERVER_DEBOUNCE_MS = 350;
 const PREWARM_DELAY_MS = 2500;
+const SIZE_SAVE_PAUSE_MS = 500;
 
 export type LibraryViewProps = {
   onOpen(source: ViewerSource): void;
@@ -132,7 +137,15 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("all");
   const [roots, reloadRoots] = useRoots();
-  const [files] = useLibraryFiles(rootId);
+  const [prefs, savePrefs] = useViewPrefs();
+  const [filterOverride, setFilterOverride] = useState<LibraryFilter | null>(null);
+  const [savingFilter, setSavingFilter] = useState(false);
+  const [sizeDraft, setSizeDraft] = useState<number | null>(null);
+  const sizeTimer = useRef(0);
+  const filter = filterOverride ?? prefs.defaultFilter;
+  const libraryView = useMemo(() => (prefs.loaded ? { order: prefs.order, filter } : null), [prefs.loaded, prefs.order, filter]);
+  const [files] = useLibraryFiles(rootId, libraryView);
+  const photoSize = sizeDraft ?? prefs.photoSize;
   const progress = useLibraryProgress();
   const [status, reloadStatus] = useServerStatus();
   const search = useSearch(query, status.connected);
@@ -218,7 +231,26 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const indexing = progress !== null && (progress.walking || progress.pending > 0);
   const host = hostOf(status.url);
   const total = roots.reduce((n, r) => n + r.fileCount, 0);
-  const days = useLibraryDays(rootId);
+  const days = useMemo(() => new Set((files ?? []).map(f => dayKey(f.takenMs))).size, [files]);
+
+  useEffect(() => () => window.clearTimeout(sizeTimer.current), []);
+  const changePhotoSize = (value: number) => {
+    setSizeDraft(value);
+    window.clearTimeout(sizeTimer.current);
+    sizeTimer.current = window.setTimeout(() => {
+      savePrefs({ photoSize: value })
+        .then(() => setSizeDraft(null))
+        .catch((err: unknown) => notify(`Couldn't save the photo size: ${errorText(err)}`, "error"));
+    }, SIZE_SAVE_PAUSE_MS);
+  };
+  const saveDefaultFilter = () => {
+    setSavingFilter(true);
+    savePrefs({ defaultFilter: filter })
+      .then(() => setFilterOverride(null))
+      .catch(() => notify("Your default view could not be saved. Please try again.", "error"))
+      .finally(() => setSavingFilter(false));
+  };
+  const filtered = countActiveFilters(filter) > 0;
 
   let content;
   if (searching) {
@@ -311,20 +343,43 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
       <>
         <PageHeader
           title={root ? folderName(root.path) : "Photos"}
-          subtitle={list.length === 0 ? undefined : `${photos(list.length)} · ${days.toLocaleString()} ${days === 1 ? "day" : "days"}`}
+          subtitle={
+            list.length === 0
+              ? filtered
+                ? `Filtered: ${describeFilter(filter)}`
+                : undefined
+              : `${photos(list.length)} · ${days.toLocaleString()} ${days === 1 ? "day" : "days"}${filtered ? ` · Filtered: ${describeFilter(filter)}` : ""}`
+          }
           loading={files === null}
           testId="library-title"
           actions={
             roots.length > 0 ? (
-              root ? (
-                <Button variant="neutral" leftIcon={IconFolderOpen} onClick={() => revealInFolder(root.path).catch((err: unknown) => notify(`Couldn't show the folder: ${errorText(err)}`, "error"))}>
-                  Show in {FILE_MANAGER}
-                </Button>
-              ) : (
-                <Button variant="neutral" leftIcon={IconFolderPlus} onClick={addFolder}>
-                  Add a folder
-                </Button>
-              )
+              <div className="page-toolbar">
+                <FilterButton
+                  current={filter}
+                  saved={prefs.defaultFilter}
+                  onChange={setFilterOverride}
+                  onReset={() => setFilterOverride(null)}
+                  onSaveDefault={saveDefaultFilter}
+                  saving={savingFilter}
+                />
+                <SortButton
+                  order={prefs.order}
+                  onChange={order => {
+                    savePrefs({ order }).catch((err: unknown) => notify(`Couldn't change the order: ${errorText(err)}`, "error"));
+                  }}
+                />
+                <ViewOptionsButton photoSize={photoSize} onPhotoSize={changePhotoSize} />
+                {root ? (
+                  <Button variant="neutral" leftIcon={IconFolderOpen} onClick={() => revealInFolder(root.path).catch((err: unknown) => notify(`Couldn't show the folder: ${errorText(err)}`, "error"))}>
+                    Show in {FILE_MANAGER}
+                  </Button>
+                ) : (
+                  <Button variant="neutral" leftIcon={IconFolderPlus} onClick={addFolder}>
+                    Add a folder
+                  </Button>
+                )}
+              </div>
             ) : undefined
           }
         />
@@ -340,6 +395,17 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
             </Button>
             <Button variant="subtle" onClick={onOpenPicture}>
               Open a picture
+            </Button>
+          </EmptyState>
+        ) : files !== null && list.length === 0 && filtered ? (
+          <EmptyState
+            icon={IconFilter}
+            title="Nothing matches this filter"
+            description="Change the filter to see more of your library."
+            testId="library-filtered-empty"
+          >
+            <Button variant="subtle" onClick={() => setFilterOverride(NO_LIBRARY_FILTER)}>
+              Show everything
             </Button>
           </EmptyState>
         ) : files !== null && list.length === 0 ? (
@@ -358,7 +424,14 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
             <Loader size={28} label="Loading the library" />
           </div>
         ) : (
-          <Grid files={list} showRemote={status.connected} onOpen={open} scrollKey={`${rootId}`} />
+          <Grid
+            files={list}
+            showRemote={status.connected}
+            onOpen={open}
+            scrollKey={`${rootId}|${prefs.order}`}
+            scale={photoSize}
+            flat={isSizeOrder(prefs.order)}
+          />
         )}
       </>
     );

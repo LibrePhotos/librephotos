@@ -1,11 +1,11 @@
+import { getMeta, setMeta } from "@librephotos/local-db";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { hub } from "../db/database";
+import { db, hub } from "../db/database";
 import { createLiveStore } from "../db/live";
 import { backupStats, onBackupChange } from "../server/backup";
 import { onSessionChange } from "../server/session";
 import {
   OFFLINE_STATUS,
-  libraryDays,
   libraryFiles,
   libraryRoots,
   libraryStatus,
@@ -14,10 +14,23 @@ import {
   type LibraryFile,
   type LibraryProgress,
   type LibraryStatus,
+  type LibraryView,
   type Root,
   type ServerStatus,
 } from "./api";
 import { onLibraryProgress } from "./indexer";
+import { inTauri } from "../ipc";
+import {
+  DEFAULT_PHOTO_SIZE,
+  NO_LIBRARY_FILTER,
+  filterJson,
+  filterKey,
+  parseFilter,
+  parseOrder,
+  parsePhotoSize,
+  type LibraryFilter,
+  type LibraryOrder,
+} from "./viewOptions";
 
 const FILE_TABLES = ["local_asset", "local_album_asset", "upload_queue", "remote_photo"] as const;
 const ROOT_TABLES = ["local_album", "local_album_asset"] as const;
@@ -81,21 +94,58 @@ export function useServerStatus(): [ServerStatus, () => void] {
 
 const rootsStore = createLiveStore<Root[]>([]);
 const filesStore = createLiveStore<LibraryFile[] | null>(null);
-const daysStore = createLiveStore<number>(0);
 const statusStore = createLiveStore<LibraryStatus | null>(null);
 
 export function useRoots(): [Root[], () => void] {
   return rootsStore.use("roots", ROOT_TABLES, libraryRoots);
 }
 
-export function useLibraryFiles(rootId: string | null): [LibraryFile[] | null, () => void] {
-  const load = useCallback(() => libraryFiles(rootId), [rootId]);
-  return filesStore.use(`files:${rootId ?? "*"}`, FILE_TABLES, load);
+export function useLibraryFiles(rootId: string | null, view: LibraryView | null): [LibraryFile[] | null, () => void] {
+  const key = view === null ? "files:waiting" : `files:${rootId ?? "*"}|${view.order}|${filterKey(view.filter)}`;
+  const load = () => (view === null ? Promise.resolve(null) : libraryFiles(rootId, view));
+  return filesStore.use(key, view === null ? [] : FILE_TABLES, load);
 }
 
-export function useLibraryDays(rootId: string | null): number {
-  const load = useCallback(() => libraryDays(rootId), [rootId]);
-  return daysStore.use(`days:${rootId ?? "*"}`, FILE_TABLES, load)[0];
+export type ViewPrefs = { loaded: boolean; photoSize: number; order: LibraryOrder; defaultFilter: LibraryFilter };
+
+const PREF_KEYS = { photoSize: "desktop_photo_size", order: "desktop_library_order", filter: "desktop_timeline_filter" } as const;
+const NO_PREFS: ViewPrefs = { loaded: false, photoSize: DEFAULT_PHOTO_SIZE, order: "newest", defaultFilter: NO_LIBRARY_FILTER };
+let browserPrefs: ViewPrefs = { ...NO_PREFS, loaded: true };
+
+async function loadViewPrefs(): Promise<ViewPrefs> {
+  if (!inTauri) return browserPrefs;
+  const [size, order, filter] = await Promise.all([
+    getMeta(db, PREF_KEYS.photoSize),
+    getMeta(db, PREF_KEYS.order),
+    getMeta(db, PREF_KEYS.filter),
+  ]);
+  return { loaded: true, photoSize: parsePhotoSize(size), order: parseOrder(order), defaultFilter: parseFilter(filter) };
+}
+
+export type ViewPrefsPatch = Partial<Pick<ViewPrefs, "photoSize" | "order" | "defaultFilter">>;
+
+async function saveViewPrefs(patch: ViewPrefsPatch): Promise<void> {
+  if (!inTauri) {
+    browserPrefs = { ...browserPrefs, ...patch };
+    return;
+  }
+  if (patch.photoSize !== undefined) await setMeta(db, PREF_KEYS.photoSize, String(patch.photoSize));
+  if (patch.order !== undefined) await setMeta(db, PREF_KEYS.order, patch.order);
+  if (patch.defaultFilter !== undefined) await setMeta(db, PREF_KEYS.filter, filterJson(patch.defaultFilter));
+}
+
+const prefsStore = createLiveStore<ViewPrefs>(NO_PREFS);
+
+export function useViewPrefs(): [ViewPrefs, (patch: ViewPrefsPatch) => Promise<void>] {
+  const [prefs, reload] = prefsStore.use("view-prefs", ["app_meta"], loadViewPrefs);
+  const save = useCallback(
+    async (patch: ViewPrefsPatch) => {
+      await saveViewPrefs(patch);
+      reload();
+    },
+    [reload],
+  );
+  return [prefs, save];
 }
 
 export function useLibraryProgress(): LibraryProgress | null {

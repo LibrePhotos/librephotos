@@ -1,3 +1,10 @@
+.grid-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
 .grid-scroll {
   position: relative;
   flex: 1;
@@ -9,6 +16,9 @@
   scrollbar-color: var(--lp-color-border) transparent;
   overscroll-behavior: contain;
 }
+.grid-scroll.scrubbed {
+  scrollbar-width: none;
+}
 .grid-canvas {
   position: relative;
   contain: layout paint;
@@ -16,13 +26,22 @@
 
 .grid-day {
   position: absolute;
+  pointer-events: none;
+}
+.grid-day-inner {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: baseline;
   gap: 10px;
+  height: 32px;
   padding-top: 2px;
   overflow: hidden;
   white-space: nowrap;
   line-height: 1.5;
+  background: var(--lp-color-body);
+  pointer-events: auto;
 }
 .grid-day-date {
   flex: none;
@@ -64,7 +83,7 @@
   padding: 0;
   border: 0;
   overflow: hidden;
-  background: var(--lp-color-skeleton);
+  background: var(--lp-color-skeleton) center / cover no-repeat;
   color: #fff;
   cursor: pointer;
   contain: strict;
@@ -132,11 +151,13 @@
   top: 6px;
   right: 6px;
 }
-.tile-corner.bottom {
+.tile-corner.bottom-left {
   left: 6px;
+  bottom: 6px;
+}
+.tile-corner.bottom-right {
   right: 6px;
   bottom: 6px;
-  justify-content: space-between;
 }
 .tile-badge {
   display: inline-flex;
@@ -145,6 +166,7 @@
   color: #fff;
   font-size: var(--lp-font-size-xs);
   font-weight: var(--lp-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -171,15 +193,7 @@
   .tile::before {
     transition: none;
   }
-.tile-badge[data-remote="present"] {
-  opacity: 0;
-  transition: opacity 150ms linear;
-}
-.tile:hover .tile-badge[data-remote="present"],
-.tile:focus-visible .tile-badge[data-remote="present"] {
-  opacity: 1;
-}
-.tile-badge.busy {
+  .tile-badge.busy {
     animation: none;
   }
 }

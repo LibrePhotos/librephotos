@@ -241,6 +241,7 @@ export const localAsset = sqliteTable(
     // thread, before the viewer can paint.
     index("idx_local_asset_timeline").on(t.createdAt, t.id),
     index("idx_local_asset_bucket_day").on(t.bucketDay),
+    index("idx_local_asset_size").on(t.sizeBytes, t.id),
     index("idx_local_asset_meta_pending").on(t.modifiedAt).where(sql`meta_state = 'pending'`),
     index("idx_local_asset_uri").on(t.uri),
   ]

@@ -19,6 +19,7 @@ export type FileMeta = {
   lens: string | null;
   lat: number | null;
   lon: number | null;
+  durationMs: number | null;
   rating: number | null;
   caption: string | null;
   keywords: string[];

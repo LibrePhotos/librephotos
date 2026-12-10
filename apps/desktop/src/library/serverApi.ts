@@ -1,11 +1,33 @@
 import { endpoints, type ApiClient, type Photo, type PigPhoto, type UserAlbumInfo } from "@librephotos/api-client/core";
+import { favoriteMinRating } from "../edits/photoEdits";
 import { serverCall } from "../server/errors";
 import { client, onSessionChange, signedInUser } from "../server/session";
 
-export type ServerHit = { imageHash: string; date: string | null; video: boolean };
+export type ServerHit = {
+  imageHash: string;
+  date: string | null;
+  video: boolean;
+  videoMs: number | null;
+  rating: number;
+  favorite: boolean;
+  thumbhash: string | null;
+};
 
-function hitOf(photo: PigPhoto): ServerHit {
-  return { imageHash: photo.image_hash, date: photo.date ?? null, video: photo.type === "video" };
+function videoMsOf(length: string | undefined): number | null {
+  const seconds = Number(length);
+  return length && Number.isFinite(seconds) ? seconds * 1000 : null;
+}
+
+export function hitOf(photo: PigPhoto, favoriteMin: number): ServerHit {
+  return {
+    imageHash: photo.image_hash,
+    date: photo.date ?? null,
+    video: photo.type === "video",
+    videoMs: photo.type === "video" ? videoMsOf(photo.video_length) : null,
+    rating: photo.rating,
+    favorite: photo.rating >= favoriteMin,
+    thumbhash: photo.thumbhash ?? null,
+  };
 }
 
 let semanticFor: { userId: number; semantic: Promise<boolean> } | null = null;
@@ -30,9 +52,9 @@ function semanticSearch(userId: number): Promise<boolean> {
 export async function searchServer(query: string): Promise<ServerHit[]> {
   const userId = signedInUser();
   if (userId === null) return [];
-  const semantic = await semanticSearch(userId);
+  const [semantic, favoriteMin] = await Promise.all([semanticSearch(userId), favoriteMinRating()]);
   const result = await serverCall(() => endpoints.searchPhotos(client, query, semantic));
-  return result.photosFlat.map(hitOf);
+  return result.photosFlat.map(photo => hitOf(photo, favoriteMin));
 }
 
 export type ServerPhoto = {

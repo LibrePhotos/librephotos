@@ -23,6 +23,7 @@ pub mod protocol;
 pub mod request;
 pub mod server;
 pub mod tiles;
+pub mod videometa;
 pub mod xmp;
 
 use std::path::PathBuf;
