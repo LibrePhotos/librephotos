@@ -606,6 +606,42 @@ in der Tags-Liste öffnet dasselbe Menü. In Things, Places und Tags wählst du 
 langem Drücken auf ein Foto Fotos aus, wie in der Zeitleiste. All das braucht
 eine Verbindung.
 
+### Sammlungen {#collections}
+
+<Since version="1.9.0" /> [Sammlungen](../albums.md#grouping-albums-into-collections)
+sind deine eigenen Gruppen von Alben, dieselben wie im Web. Sie sind nicht der
+Tab **Collections** unten in der App. Sobald du eine hast, zeigt **My Albums**
+über den Alben eine Zeile: **All** (Alle), einen Eintrag für jede Sammlung und
+**Not in a collection** (In keiner Sammlung), jeweils mit der Zahl ihrer Alben.
+Tippe auf einen, um nur seine Alben zu zeigen. Der Ordnerknopf in der Kopfzeile
+öffnet **Manage collections** (Sammlungen verwalten). Dort legst du eine neue
+Sammlung an, und wenn du auf eine tippst, benennst du sie um oder löschst sie.
+Beim Löschen fragt die App nach, und die Alben der Sammlung bleiben. Bei einem
+deiner Alben listet **⋯** → **Collections…** (Sammlungen…) deine Sammlungen und
+hakt die ab, in denen das Album liegt: Tippe auf eine Sammlung, um das Album
+hineinzulegen oder herauszunehmen. Die Änderung wird sofort gespeichert, und
+**New collection** (Neue Sammlung) legt eine an und legt das Album hinein. Ein
+Album, das jemand anderes mit dir geteilt hat, hat kein **Collections…**.
+Sammlungen brauchen eine Verbindung: Offline erscheint die Zeile erst, wenn die
+App sie einmal geladen hat, und eine Änderung zeigt *Needs a connection*.
+
+### Kommentare und Likes {#comments-and-likes}
+
+<Since version="1.9.0" /> Ein Foto, das du aus einem deiner Alben oder aus
+einem mit dir geteilten Album öffnest, zeigt am Ende seiner Details
+**Comments** (Kommentare), denselben Verlauf wie im Web (siehe
+[Kommentare und Likes](../sharing.md#comments-and-likes)). Das Herz neben dem
+Titel gibt dem Foto ein Like oder nimmt es zurück, mit der Zahl und den Namen
+derer, die es mögen. Darunter stehen die Kommentare, mit wer sie wann
+geschrieben hat, und ein Feld für einen eigenen; **Send** (Senden) schickt ihn
+ab. Das **⋯** an einem Kommentar bietet **Edit** (Bearbeiten) bei deinen eigenen
+Kommentaren und **Delete** (Löschen) bei deinen eigenen oder bei jedem Kommentar
+in einem Album, das dir gehört. Vor dem Löschen fragt die App nach. Hat der
+Eigentümer des Albums Kommentare ausgeschaltet, sagen die Details das und bieten
+weder Feld noch Herz. Der Verlauf gehört zum Foto in diesem Album: Ein Foto, zu
+dem du wischst und das nicht im Album liegt, zeigt keinen. Kommentare und Likes
+brauchen eine Verbindung; offline sagt der Abschnitt das.
+
 ## Ortskarte und deine Orte {#places-map-and-your-places}
 
 <Since version="1.9.0" /> Die Liste **Places** beginnt mit einer Karte **Map**.

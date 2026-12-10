@@ -38,7 +38,7 @@ import { useFaceEdits } from "@/features/faces/useFaceEdits";
 import { useViewerData } from "./useViewerData";
 import { useAfterFirstPaint } from "./useAfterFirstPaint";
 import { useViewerWindow } from "./useViewerWindow";
-import { seedSlideFromParams } from "./route";
+import { seedSlideFromParams, threadAlbumFromParams } from "./route";
 import { PhotoInfoSheet } from "./PhotoInfoSheet";
 import { ViewerChromeLayer } from "./ViewerChromeLayer";
 import { ZoomableImage } from "./ZoomableImage";
@@ -99,6 +99,7 @@ export function PhotoViewerScreen() {
   // pager.
   const [id] = useState(routeId);
   const [seed] = useState(() => seedSlideFromParams(params));
+  const [threadAlbumId] = useState(() => threadAlbumFromParams(params));
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const db = useDb();
@@ -611,6 +612,11 @@ export function PhotoViewerScreen() {
         onOpenStack={(stackId) => router.push({ pathname: "/albums/stacks/[id]", params: { id: stackId } })}
         onSetStackCover={(target) => stackActions.setPrimary.mutate(target)}
         onRemoveFromStack={(target) => stackActions.remove.mutate(target)}
+        albumThread={
+          threadAlbumId !== null && summary && albums.some((a) => a.kind === "user" && a.id === threadAlbumId)
+            ? { albumId: threadAlbumId, photoId: summary.id }
+            : null
+        }
       />
 
       <TimestampPickerModal

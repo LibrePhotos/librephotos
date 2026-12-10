@@ -67,6 +67,9 @@ export type IconName =
   | "filter"
   | "select"
   | "heart"
+  | "heartFilled"
+  | "comment"
+  | "add"
   | "video"
   | "archive"
   | "screenshot"
@@ -148,6 +151,9 @@ const GLYPHS: Record<IconName, IoniconName> = {
   filter: "options-outline",
   select: "checkmark-circle-outline",
   heart: "heart-outline",
+  heartFilled: "heart",
+  comment: "chatbubbles-outline",
+  add: "add-circle-outline",
   video: "videocam-outline",
   archive: "archive-outline",
   screenshot: "phone-portrait-outline",

@@ -37,7 +37,7 @@ export type PhotoRoute = {
  * keep working. A camera-roll asset has no hash until it is hashed, which is why
  * the id must never be assumed to be one.
  */
-export function photoRoute(item: ViewerSeedSource): PhotoRoute {
+export function photoRoute(item: ViewerSeedSource, from?: { albumId: number }): PhotoRoute {
   const params: { id: string } & Record<string, string> = { id: item.imageHash ?? item.key };
   if (item.imageHash) params.sh = item.imageHash;
   if (item.localUri) params.su = item.localUri;
@@ -45,7 +45,15 @@ export function photoRoute(item: ViewerSeedSource): PhotoRoute {
   if (item.photoId) params.sr = item.photoId;
   // A tile with no server row but a camera-roll file is keyed by its asset id.
   if (!item.photoId && item.localUri) params.sl = item.key;
+  if (from) params.ua = String(from.albumId);
   return { pathname: "/photo/[id]", params };
+}
+
+export function threadAlbumFromParams(params: Record<string, unknown>): number | null {
+  const raw = params.ua;
+  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return null;
+  const id = Number(raw);
+  return id > 0 ? id : null;
 }
 
 /**

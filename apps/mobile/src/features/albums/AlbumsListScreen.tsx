@@ -56,6 +56,7 @@ export function AlbumsListScreen({
   query,
   hrefFor,
   creatable = false,
+  empty,
   queryKey,
   headerActions,
   sort,
@@ -70,6 +71,7 @@ export function AlbumsListScreen({
   hrefFor: (id: number) => Href;
   /** My Albums: show a "New album" affordance (empty album, offline-capable). */
   creatable?: boolean;
+  empty?: { title: string; hint: string };
   /** Extra header buttons, before "New album" (My Albums: the sort menu). */
   headerActions?: ReactNode;
   sort?: AlbumListSort;
@@ -133,7 +135,10 @@ export function AlbumsListScreen({
         ListEmptyComponent={
             loading ? null : (
           <View testID="albums-empty" style={{ padding: 32, alignItems: "center" }}>
-            <Text style={{ color: theme.muted }}>{t("explore.noAlbums")}</Text>
+            <Text style={{ color: theme.muted }}>{empty?.title ?? t("explore.noAlbums")}</Text>
+            {empty ? (
+              <Text style={{ color: theme.muted, fontSize: 12, marginTop: 6, textAlign: "center" }}>{empty.hint}</Text>
+            ) : null}
           </View>)
           }
         renderItem={({ item }) => {
