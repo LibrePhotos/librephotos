@@ -32,7 +32,6 @@ import { goBackOr } from "@/lib/navigation";
 import { formatFullDate } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
-import { useAuthStore } from "@/stores/auth";
 import { useStackActions } from "@/features/organize/useStackActions";
 import { useViewerData } from "./useViewerData";
 import { useAfterFirstPaint } from "./useAfterFirstPaint";
@@ -180,7 +179,6 @@ export function PhotoViewerScreen() {
   const { zoomedOnce, attempt, onZoomChange, onProgress, onLoad, onError } = zoom;
   const edits = useViewerEdits();
   const versions = edits.thumbnailVersions;
-  const userId = useAuthStore((s) => s.userId);
   const stackActions = useStackActions();
   // Tags are not mirrored: read them only while the sheet that shows them is open.
   const tagsQuery = usePhotoTags(summary?.id ?? null, ready && isOnline && detent !== "hidden");
