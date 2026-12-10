@@ -551,7 +551,7 @@ eine Verbindung.
 
 ## Ortskarte und deine Orte {#places-map-and-your-places}
 
-<Since version="1.8.0" /> Die Liste **Places** beginnt mit einer Karte **Map**.
+<Since version="1.9.0" /> Die Liste **Places** beginnt mit einer Karte **Map**.
 Die Karte zeigt Kacheln von OpenStreetMap mit deinen Fotos darauf: Fotos nah
 beieinander stehen zusammen unter einem Vorschaubild mit ihrer Anzahl. Ziehe,
 um die Karte zu verschieben, und zoome mit zwei Fingern oder mit **+** und

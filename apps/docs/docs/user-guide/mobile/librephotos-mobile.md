@@ -528,7 +528,7 @@ timeline. All of these need a connection.
 
 ## Places map and your places {#places-map-and-your-places}
 
-<Since version="1.8.0" /> The **Places** list starts with a **Map** card. The
+<Since version="1.9.0" /> The **Places** list starts with a **Map** card. The
 map shows OpenStreetMap tiles with your photos on top: nearby photos are
 grouped under one thumbnail with a count. Drag to move the map, pinch or use
 **+** and **−** to zoom. Tapping a group zooms in until it splits; tapping a

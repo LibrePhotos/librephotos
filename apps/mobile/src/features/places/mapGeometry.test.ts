@@ -96,6 +96,12 @@ describe("map geometry", () => {
 });
 
 describe("pinch around the fingers", () => {
+  it("runs on the UI thread, where the pinch gesture calls it", () => {
+    for (const helper of [focalOffset, pinchAnchor, pinchCentre, snapSteps]) {
+      expect(helper).toHaveProperty("__workletHash");
+    }
+  });
+
   it("keeps the world point under the focal point while the scale changes", () => {
     const centre = { x: 5000, y: 3000 };
     const focal = focalOffset(320, 120, SIZE);
