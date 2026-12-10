@@ -51,6 +51,8 @@ fn find_box<R: Read + Seek>(r: &mut R, from: u64, limit: u64, kind: &[u8; 4]) ->
     None
 }
 
+const MAX_DURATION_MS: u64 = 7 * 24 * 60 * 60 * 1000;
+
 fn mvhd_duration_ms<R: Read + Seek>(r: &mut R, mvhd: &BoxHeader) -> Option<u64> {
     r.seek(SeekFrom::Start(mvhd.body)).ok()?;
     let mut version = [0u8; 4];
@@ -73,7 +75,8 @@ fn mvhd_duration_ms<R: Read + Seek>(r: &mut R, mvhd: &BoxHeader) -> Option<u64> 
     if timescale == 0 || duration == 0 || duration == u64::from(u32::MAX) || duration == u64::MAX {
         return None;
     }
-    u64::try_from(u128::from(duration) * 1000 / u128::from(timescale)).ok()
+    let ms = u64::try_from(u128::from(duration) * 1000 / u128::from(timescale)).ok()?;
+    (ms <= MAX_DURATION_MS).then_some(ms)
 }
 
 pub fn duration_ms_of<R: Read + Seek>(r: &mut R) -> Option<u64> {
@@ -157,5 +160,7 @@ mod tests {
         let mut cut = boxed(b"moov", &mvhd_v0(1000, 5000));
         cut.truncate(20);
         assert_eq!(duration_ms_of(&mut Cursor::new(cut)), None);
+        let absurd = boxed(b"moov", &mvhd_v0(1, 4_000_000_000));
+        assert_eq!(duration_ms_of(&mut Cursor::new(absurd)), None);
     }
 }

@@ -16,7 +16,7 @@ import { imageUrl } from "../ipc";
 import { enqueueThumb, type Ticket } from "../lib/thumbQueue";
 import { remoteThumbUrl, type LibraryFile } from "./api";
 import { dayKey, dayKeyOfIso, groupDayLabel } from "./dates";
-import { FALLBACK_ASPECT, firstToRender, justify, type Part, type Source } from "./layout";
+import { FALLBACK_ASPECT, blocksToRender, justify, type Part, type Source } from "./layout";
 import { Scrubber } from "./Scrubber";
 import { pointOfDay, type ScrubPoint } from "./scrubberLayout";
 import type { ServerHit } from "./serverApi";
@@ -326,12 +326,10 @@ export function Grid({
   }, [layout]);
   center.current = view.top + view.height / 2;
 
-  const from = firstToRender(layout.blocks, view.top - OVERSCAN_PX);
-  const bottom = view.top + view.height + OVERSCAN_PX;
   const out = [];
-  for (let b = from; b < layout.blocks.length; b++) {
+  for (const b of blocksToRender(layout.blocks, view.top - OVERSCAN_PX, view.top + view.height + OVERSCAN_PX)) {
     const block = layout.blocks[b];
-    if (!block || block.top > bottom) break;
+    if (!block) continue;
     if (block.kind === "section") {
       out.push(
         <div key={`s${block.id}`} className="grid-section" style={{ top: block.top, height: block.height }} data-testid={`section-${block.id}`}>

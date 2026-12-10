@@ -6,14 +6,22 @@ export type LiveStore<T> = {
   clear(): void;
 };
 
-export function createLiveStore<T>(initial: T): LiveStore<T> {
-  const cache = new Map<string, { value: T; started: number }>();
-  let loads = 0;
+export type LiveCache<T> = Map<string, { value: T; started: number }>;
 
-  function remember(key: string, value: T, started: number): void {
-    const held = cache.get(key);
-    if (!held || held.started < started) cache.set(key, { value, started });
+export function remember<T>(cache: LiveCache<T>, keep: number, key: string, value: T, started: number): void {
+  const held = cache.get(key);
+  if (held && held.started >= started) return;
+  cache.delete(key);
+  cache.set(key, { value, started });
+  for (const old of cache.keys()) {
+    if (cache.size <= keep) break;
+    cache.delete(old);
   }
+}
+
+export function createLiveStore<T>(initial: T, keep = Number.POSITIVE_INFINITY): LiveStore<T> {
+  const cache: LiveCache<T> = new Map();
+  let loads = 0;
 
   function use(key: string, tables: readonly string[] | null, load: () => Promise<T>): [T, () => void] {
     const [value, setValue] = useState<T>(() => cache.get(key)?.value ?? initial);
@@ -25,7 +33,7 @@ export function createLiveStore<T>(initial: T): LiveStore<T> {
       const started = ++loads;
       loadRef.current().then(
         v => {
-          remember(key, v, started);
+          remember(cache, keep, key, v, started);
           if (mine === seq.current) setValue(v);
         },
         (e: unknown) => console.warn(`[live] ${key}:`, e),

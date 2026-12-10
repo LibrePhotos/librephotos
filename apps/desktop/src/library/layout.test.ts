@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY_HEADER, firstBlockAt, firstToRender, justify, minAspectRatio, type Block, type Part } from "./layout";
+import { DAY_HEADER, blocksToRender, firstBlockAt, justify, minAspectRatio, type Block, type Part } from "./layout";
 
 const group = (label: string | null, start: number, end: number): Part => ({
   kind: "group",
@@ -29,14 +29,25 @@ describe("justify", () => {
     expect(dayRows.every(r => r.kind === "row" && r.head === blocks.indexOf(first))).toBe(true);
   });
 
-  it("renders the header of a day whose start scrolled far above", () => {
-    const { blocks } = justify([group("Mon", 0, 400)], 1000, square);
-    const deep = blocks.findIndex(b => b.kind === "row" && b.top > 5000);
+  it("renders the header of a day whose start scrolled far above, and only the rows in view", () => {
+    const { blocks } = justify([group("Mon", 0, 8000)], 1000, square);
+    const deep = blocks.findIndex(b => b.kind === "row" && b.top > 200000);
     const at = blocks[deep];
     expect(at).toBeDefined();
     if (!at) return;
     expect(firstBlockAt(blocks, at.top)).toBe(deep);
-    expect(firstToRender(blocks, at.top)).toBe(0);
+    const shown = blocksToRender(blocks, at.top, at.top + 1000);
+    expect(shown[0]).toBe(0);
+    expect(shown[1]).toBe(deep);
+    expect(shown.length).toBeLessThan(12);
+  });
+
+  it("renders every header of a line of short days scrolled half out of view", () => {
+    const { blocks } = justify([group("Mon", 0, 1), group("Tue", 1, 2), group("Wed", 2, 200)], 1600, square);
+    const row = blocks.findIndex(b => b.kind === "row");
+    const at = blocks[row];
+    if (at?.kind !== "row") throw new Error("no row");
+    expect(blocksToRender(blocks, at.top + 10, at.top + 20).slice(0, 3)).toEqual([0, 1, 2]);
   });
 
   it("lays out short days on one line, each header until the row's end", () => {

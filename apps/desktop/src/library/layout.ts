@@ -138,8 +138,17 @@ export function firstBlockAt(blocks: Block[], y: number): number {
   return lo;
 }
 
-export function firstToRender(blocks: Block[], y: number): number {
-  const from = firstBlockAt(blocks, y);
-  const block = blocks[from];
-  return block && block.kind === "row" && block.head >= 0 ? Math.min(from, block.head) : from;
+export function blocksToRender(blocks: Block[], top: number, bottom: number): number[] {
+  const from = firstBlockAt(blocks, top);
+  const out: number[] = [];
+  const first = blocks[from];
+  if (first && first.kind === "row" && first.head >= 0) {
+    for (let h = first.head; h < from && blocks[h]?.kind === "header"; h++) out.push(h);
+  }
+  for (let b = from; b < blocks.length; b++) {
+    const block = blocks[b];
+    if (!block || block.top > bottom) break;
+    out.push(b);
+  }
+  return out;
 }

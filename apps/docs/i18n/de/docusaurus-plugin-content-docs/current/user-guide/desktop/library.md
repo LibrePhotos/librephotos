@@ -29,7 +29,7 @@ Wie die App Ordner liest und beobachtet, steht für Entwickler unter [Entwicklun
 - **Tagesüberschriften** bleiben oben stehen, während du durch einen Tag scrollst.
 - **Die Bildlaufleiste** rechts erscheint, wenn du auf sie zeigst oder ein großes Stück scrollst. Zieh sie, um durch die Jahre zu springen: Sie zeigt Jahres- oder Monatsmarken und den Tag, an dem du gerade bist. Ein Klick auf eine Marke springt dorthin.
 - **Filter** zeigt nur Fotos oder nur Videos, nur deine Favoriten (Bilder, deren Bewertung mindestens die Favoriten-Bewertung deines Server-Kontos hat, ohne Server 4 Sterne) oder nur RAW-Dateien. **Save as default** (als Standard speichern) behält den Filter für das nächste Öffnen der App; **Reset to default** (auf Standard zurücksetzen) kehrt zu ihm zurück.
-- **Sort** (Sortierung) zeigt die neuesten oder ältesten zuerst, oder die größten oder kleinsten Dateien zuerst. Nach Größe sortiert, sind die Bilder nicht nach Tagen gruppiert. Die App merkt sich die Reihenfolge.
+- **Sort** (Sortierung) zeigt die neuesten oder ältesten zuerst, oder die größten oder kleinsten Dateien zuerst. Nach Größe sortiert, sind die Bilder nicht nach Tagen gruppiert, und eine Datei, deren Größe die App noch nicht gelesen hat, fehlt, bis sie gelesen ist. Die App merkt sich die Reihenfolge.
 - **View options** (Ansichtsoptionen, der Knopf mit den Schiebereglern) stellt die **Photo size** (Fotogröße) ein: Ein niedrigerer Wert macht die Vorschaubilder größer. Die App merkt sie sich.
 - **Kennzeichen auf den Kacheln**: ein Stern auf einem Favoriten, `RAW` auf einer RAW-Datei, die Länge eines Videos und, solange ein Server verbunden ist, ob das Bild gesichert ist. Bilder, die nur auf dem Server sind, zeigen eine unscharfe Vorschau, bis ihr Vorschaubild geladen ist.
 

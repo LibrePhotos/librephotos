@@ -93,7 +93,7 @@ export function useServerStatus(): [ServerStatus, () => void] {
 }
 
 const rootsStore = createLiveStore<Root[]>([]);
-const filesStore = createLiveStore<LibraryFile[] | null>(null);
+const filesStore = createLiveStore<LibraryFile[] | null>(null, 2);
 const statusStore = createLiveStore<LibraryStatus | null>(null);
 
 export function useRoots(): [Root[], () => void] {

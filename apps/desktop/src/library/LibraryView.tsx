@@ -39,7 +39,7 @@ import { isWithin } from "./indexer";
 import { searchServer, type ServerHit } from "./serverApi";
 import { ServerPanel, hostOf } from "./ServerPanel";
 import { SettingsPage } from "./SettingsPage";
-import { NO_LIBRARY_FILTER, countActiveFilters, describeFilter, isSizeOrder, type LibraryFilter } from "./viewOptions";
+import { NO_LIBRARY_FILTER, countActiveFilters, describeFilter, isSizeOrder, sameFilter, type LibraryFilter } from "./viewOptions";
 import "./Library.css";
 import { FILE_MANAGER, MOD_KEY } from "../platform";
 
@@ -234,19 +234,22 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const days = useMemo(() => new Set((files ?? []).map(f => dayKey(f.takenMs))).size, [files]);
 
   useEffect(() => () => window.clearTimeout(sizeTimer.current), []);
+  useEffect(() => {
+    if (sizeDraft !== null && sizeDraft === prefs.photoSize) setSizeDraft(null);
+  }, [sizeDraft, prefs.photoSize]);
+  useEffect(() => {
+    if (filterOverride !== null && sameFilter(filterOverride, prefs.defaultFilter)) setFilterOverride(null);
+  }, [filterOverride, prefs.defaultFilter]);
   const changePhotoSize = (value: number) => {
     setSizeDraft(value);
     window.clearTimeout(sizeTimer.current);
     sizeTimer.current = window.setTimeout(() => {
-      savePrefs({ photoSize: value })
-        .then(() => setSizeDraft(null))
-        .catch((err: unknown) => notify(`Couldn't save the photo size: ${errorText(err)}`, "error"));
+      savePrefs({ photoSize: value }).catch((err: unknown) => notify(`Couldn't save the photo size: ${errorText(err)}`, "error"));
     }, SIZE_SAVE_PAUSE_MS);
   };
   const saveDefaultFilter = () => {
     setSavingFilter(true);
     savePrefs({ defaultFilter: filter })
-      .then(() => setFilterOverride(null))
       .catch(() => notify("Your default view could not be saved. Please try again.", "error"))
       .finally(() => setSavingFilter(false));
   };
@@ -315,6 +318,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
             showRemote={status.connected}
             onOpen={open}
             scrollKey={`${rootId}|${search.query}|${scope}`}
+            scale={photoSize}
             remote={remoteShown}
             onOpenRemote={openRemote}
             sections={status.connected}

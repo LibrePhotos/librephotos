@@ -29,7 +29,7 @@ How the app reads and watches folders is described for developers in [Developmen
 - **Day headers** stay at the top while you scroll through a day.
 - **The scroll bar** on the right appears when you point at it or scroll a long way. Drag it to jump through the years: it shows the year or month marks and the day you are at. Click a mark to jump there.
 - **Filter** shows only photos or only videos, only your favourites (pictures rated at or above the favourite rating of your server account, 4 stars without one) or only RAW files. **Save as default** keeps the filter for the next time you open the app; **Reset to default** goes back to it.
-- **Sort** shows the newest or oldest first, or the largest or smallest files first. Sorted by size, the pictures are not grouped by day. The app remembers the order.
+- **Sort** shows the newest or oldest first, or the largest or smallest files first. Sorted by size, the pictures are not grouped by day, and a file whose size the app has not read yet is left out until it has. The app remembers the order.
 - **View options** (the sliders button) sets the **Photo size**: lower makes the thumbnails bigger. The app remembers it.
 - **Tile badges**: a star on a favourite, `RAW` on a RAW file, a video's length, and while a server is connected whether the picture is backed up. Pictures found only on the server show a blurred preview until their thumbnail loads.
 
