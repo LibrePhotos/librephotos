@@ -153,6 +153,17 @@ describe("TimelineScreen memories strip", () => {
     expect(memoriesRequests).toBe(0);
   });
 
+  it("shows the strip when the profile cannot be loaded, as on an offline start", async () => {
+    const { getByTestId } = await renderWithDb(
+      <TimelineScreen />,
+      t.db,
+      client(async () => {
+        throw new TypeError("Network request failed");
+      })
+    );
+    await waitFor(() => expect(getByTestId("memory-card-years_ago-2024")).toBeTruthy());
+  });
+
   it("shows the strip once the profile says it is on", async () => {
     let release: ((response: Response) => void) | undefined;
     const pending = new Promise<Response>((resolve) => {

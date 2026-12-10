@@ -540,9 +540,9 @@ years instead, and a tap opens them in the viewer.
 preferences** card of Settings turns this row off or back on. It is the same
 setting as **Show memories above the timeline** on the web, so turning it off on
 one turns it off on both. The row only shows once the app has your account's
-settings from the server, so it never appears and then goes away; without a
-connection when the app starts, the row stays hidden until the app is back
-online. With the row off, the memories reminder still opens the list of
+settings from the server, so it never appears and then goes away. When the app
+cannot reach the server, it shows the row as before, with the memories it has
+on the phone. With the row off, the memories reminder still opens the list of
 memories. Turning the switch needs a connection.
 
 A tap on a card plays the memory full screen, like a story. Each photo stays for

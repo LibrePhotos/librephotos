@@ -565,8 +565,8 @@ Einstellungen schaltet diese Reihe aus oder wieder ein. Es ist dieselbe Einstell
 wie **Erinnerungen über der Zeitleiste anzeigen** im Web: Schaltest du sie an einer
 Stelle aus, ist sie an beiden aus. Die Reihe erscheint erst, wenn die App die
 Einstellungen deines Kontos vom Server hat, damit sie nie auftaucht und wieder
-verschwindet; ohne Verbindung beim Start der App bleibt sie verborgen, bis die App
-wieder online ist. Ist die Reihe aus, öffnet die Erinnerung per Benachrichtigung
+verschwindet. Erreicht die App den Server nicht, zeigt sie die Reihe wie bisher,
+mit den Erinnerungen, die sie auf dem Telefon hat. Ist die Reihe aus, öffnet die Erinnerung per Benachrichtigung
 weiterhin die Liste der Erinnerungen. Zum Umschalten braucht es eine Verbindung.
 
 Ein Tippen auf eine Karte spielt die Erinnerung im Vollbild ab, wie eine Story. Jedes Foto bleibt

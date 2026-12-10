@@ -49,7 +49,7 @@ export function TimelineScreen() {
   useEffect(() => {
     if (user.data) adoptDefault(savedDefault);
   }, [user.data, savedDefault, adoptDefault]);
-  const showMemories = user.data !== undefined && user.data.show_memories_in_timeline !== false;
+  const showMemories = user.data === undefined ? user.isError : user.data.show_memories_in_timeline !== false;
   const [filterOpen, setFilterOpen] = useState(false);
   const densityLevel = useDensityStore((s) => s.level);
   const setDensityLevel = useDensityStore((s) => s.setLevel);
