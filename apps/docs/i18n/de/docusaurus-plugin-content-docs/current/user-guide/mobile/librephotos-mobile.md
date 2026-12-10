@@ -515,7 +515,7 @@ nichts darüber geöffnet ist. Ihn während der Saison in der App oder im Web zu
 
 ## Duplikate und Stapel {#duplicates-and-stacks}
 
-<Since version="1.8.0" /> **Collections** hat eine Liste **Organizing**
+<Since version="1.9.0" /> **Collections** hat eine Liste **Organizing**
 (Organisieren) mit **Duplicates** (Duplikate) und **Stacks** (Stapel), wie im
 Web (siehe [Duplikaterkennung](../duplicate-detection.md) und
 [Stapel und Dateivarianten](../stacks-and-file-variants.md)). Beides braucht

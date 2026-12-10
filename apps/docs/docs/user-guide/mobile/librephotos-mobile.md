@@ -501,7 +501,7 @@ as seen on both. Rewind needs a connection.
 
 ## Duplicates and stacks {#duplicates-and-stacks}
 
-<Since version="1.8.0" /> **Collections** has an **Organizing** list with
+<Since version="1.9.0" /> **Collections** has an **Organizing** list with
 **Duplicates** and **Stacks**, as on the web (see
 [Duplicate detection](../duplicate-detection.md) and
 [Stacks and file variants](../stacks-and-file-variants.md)). Both need a
