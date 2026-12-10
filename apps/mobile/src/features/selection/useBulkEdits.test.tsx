@@ -1,6 +1,6 @@
 import { Modal, Pressable, View } from "react-native";
 import { act, fireEvent, waitFor } from "@testing-library/react-native";
-import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
+import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
 import type { ApiClient } from "@librephotos/api-client";
 import type { ReactElement } from "react";
 import type { ReactTestInstance } from "react-test-renderer";
@@ -205,7 +205,7 @@ describe("selection: select all and server-side bulk edits", () => {
       await settleDb();
       fireEvent.press(getByTestId("action-more"));
       await settleDb();
-      for (const id of ["action-add-tag", "action-mark-photo", "action-make-public"]) {
+      for (const id of ["action-add-tag", "action-mark-photo", "action-make-public", "action-stack-create"]) {
         expect(getByTestId(id).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
       }
     } finally {
@@ -224,8 +224,30 @@ describe("selection: select all and server-side bulk edits", () => {
     fireEvent.press(getByTestId("action-more"));
     await settleDb();
     expect(getByTestId("action-favorite")).toBeTruthy();
-    for (const id of ["action-add-tag", "action-mark-photo", "action-make-public"]) {
+    for (const id of ["action-add-tag", "action-mark-photo", "action-make-public", "action-stack-create", "action-stack-merge", "action-stack-break"]) {
       expect(queryByTestId(id)).toBeNull();
     }
+  });
+
+  it("stacks the selection from the More sheet and leaves selection mode", async () => {
+    await seedRemotePhotos(t.db, [
+      remotePhoto({ id: "00000000-0000-4000-8000-00000000000a", imageHash: "hash-a" }),
+      remotePhoto({ id: "00000000-0000-4000-8000-00000000000b", imageHash: "hash-b" }),
+    ]);
+    const { client, sent } = recordingClient((url) =>
+      url.includes("/stacks/manual/") ? { status: "created", stack_id: "s1", photo_count: 2 } : {}
+    );
+    const { getByTestId, queryByTestId } = await renderGrid(<Grid items={[a, b]} />, t.db, client);
+    fireEvent.press(getByTestId("pick-a"));
+    fireEvent.press(getByTestId("pick-b"));
+    await settleDb();
+    fireEvent.press(getByTestId("action-more"));
+    await settleDb();
+    fireEvent.press(getByTestId("action-stack-create"));
+    await waitFor(() => expect(messages()).toContain("Stacked 2 photos"));
+    expect(sent.filter((s) => s.method === "POST").map((s) => [s.url.replace(/^.*?\/api\//, "/api/"), s.body])).toEqual([
+      ["/api/stacks/manual/", { photo_hashes: ["hash-a", "hash-b"] }],
+    ]);
+    expect(queryByTestId("selection-action-bar")).toBeNull();
   });
 });

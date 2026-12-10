@@ -293,6 +293,27 @@ export function ExploreScreen() {
             last
           />
         </View>
+
+        <Text style={{ color: theme.text, fontSize: 17, fontWeight: "700", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 8 }}>
+          {t("collections.organizing")}
+        </Text>
+        <View style={{ marginHorizontal: 16, backgroundColor: theme.card, borderRadius: 14, overflow: "hidden" }}>
+          <MoreRow
+            testID="collections-organize-duplicates"
+            icon="similar"
+            label={t("collections.duplicates")}
+            onPress={() => router.push("/albums/duplicates")}
+            theme={theme}
+          />
+          <MoreRow
+            testID="collections-organize-stacks"
+            icon="stack"
+            label={t("collections.stacks")}
+            onPress={() => router.push("/albums/stacks")}
+            theme={theme}
+            last
+          />
+        </View>
       </ScrollView>
       <FloatingTopBar />
     </View>

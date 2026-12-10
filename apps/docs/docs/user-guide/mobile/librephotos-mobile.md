@@ -554,6 +554,43 @@ least 10 photos by itself once, when you are on the Photos tab with nothing
 open on top of it. Opening it from the app or the web during the season counts
 as seen on both. Rewind needs a connection.
 
+## Duplicates and stacks {#duplicates-and-stacks}
+
+<Since version="1.9.0" /> **Collections** has an **Organizing** list with
+**Duplicates** and **Stacks**, as on the web (see
+[Duplicate detection](../duplicate-detection.md) and
+[Stacks and file variants](../stacks-and-file-variants.md)). Both need a
+connection.
+
+**Duplicates** shows one group of duplicates at a time, as a card: its photos
+side by side with resolution, file size, date, camera and path. Tap the photo to
+keep (the app picks the one kept before, the server's suggestion or the
+largest), then **Keep selected, trash the rest**, or **Not duplicates**, or
+**Skip**. Swipe to move between groups. After you keep a photo, **Undo** brings
+the others back from the trash. The **Resolved** and **Not duplicates** tabs
+show the groups you already reviewed; a resolved group can be undone or
+resolved again with another photo. **Find duplicates** in the **⋯** menu starts
+looking for duplicates on the server.
+
+**Stacks** lists your bursts, exposure brackets and stacks you made. Open one to
+see its photos; tap a photo to open it, make it the stack's cover, or take it out
+of the stack. A stack left with one photo goes away. **Unstack** in the **⋯**
+menu removes the stack and keeps its photos; **Find stacks** looks for bursts.
+
+A photo's info shows its stacks with their other photos: tap one to open it,
+**Open stack** to see the whole stack, and on your own photos **Make cover** and
+**Remove from stack**. Select photos in any photo grid (the timeline, the views
+in Collections, albums, people, folders and search results) and use **More** for
+**Create stack**, **Merge stacks** (merges the stacks you made that the photos
+are in) and **Break apart stacks** (takes the photos out of the stacks you
+made). Like the other edits on the server, they are not offered in the Trash or
+when none of the selected photos is yours. Selection mode ends as the change
+starts, and a message says how it went. Breaking apart works on up to 100
+selected photos at a time. Photos that are only on this phone and not backed up
+yet, and photos of other people, are left out, and the app says how many. Before you keep a photo of a duplicate group, the app checks the group
+again; if it changed since you saw it, nothing is moved to the trash and the card
+shows the group as it is now.
+
 ## Memories reminder {#memories-reminder}
 
 The app can remind you about your **memories** — photos from this day in

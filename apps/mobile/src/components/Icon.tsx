@@ -43,6 +43,7 @@ export type IconName =
   | "calendar"
   | "location"
   | "album"
+  | "stack"
   | "similar"
   | "public"
   | "private"
@@ -122,6 +123,7 @@ const GLYPHS: Record<IconName, IoniconName> = {
   calendar: "calendar-outline",
   location: "location-outline",
   album: "albums-outline",
+  stack: "layers-outline",
   similar: "copy-outline",
   public: "globe-outline",
   private: "lock-closed-outline",

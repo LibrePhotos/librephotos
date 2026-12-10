@@ -4900,6 +4900,15 @@
       "mutation": "Select all on a grid a sync has emptied keeps selection mode with nothing selected"
     },
     {
+      "spec": "mobile-device/GridSelection.tla",
+      "config": "mobile-device/GridSelectionDoneOnReply.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoClobberedSelection"
+      },
+      "mutation": "A stack action ends selection mode when the server answers, clearing photos the user selected while it ran"
+    },
+    {
       "spec": "mobile-device/MobileSession.tla",
       "config": "mobile-device/MobileSession.cfg",
       "expect": "ok"
