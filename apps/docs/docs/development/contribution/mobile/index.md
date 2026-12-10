@@ -40,6 +40,13 @@ npm run db:check --workspace packages/local-db
 npm run test --workspace packages/decode-uri-component
 ```
 
+Gesture callbacks (`Gesture.Pan().onUpdate(...)` and the like) run on the UI thread, unless the gesture says
+`.runOnJS(true)`. A function such a callback calls must be a worklet: put `"worklet";` first in its body, or hand
+the work back with `runOnJS(fn)(...)`. Calling a plain function there crashes the app at the moment the gesture
+fires, and Jest does not notice, because its Reanimated mock runs everything on one thread. A test can check that a
+helper is a worklet with `expect(helper).toHaveProperty("__workletHash")`, as `features/viewer/geometry.test.ts`
+does for the sheet's `snapTarget`.
+
 `packages/decode-uri-component` is a CommonJS port of decode-uri-component 0.5.1 that the root `package.json` gives to `query-string` 7, which `expo-router` uses to parse deep link queries, in place of the vulnerable 0.2.2. It goes away with Expo SDK 58, whose `expo-router` no longer uses `query-string`; its README lists what to delete.
 
 ## 🌐 Translations
