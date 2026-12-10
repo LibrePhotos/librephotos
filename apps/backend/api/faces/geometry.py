@@ -66,3 +66,8 @@ def min_face_height(image_shape: tuple[int, ...], min_face_size: float) -> float
         return 0.0
     height, width = image_shape[:2]
     return min_face_size * min(height, width)
+
+
+def relative_size(box: tuple[int, int, int, int], width: int, height: int) -> float:
+    top, _, bottom, _ = box
+    return (bottom - top) / min(width, height)

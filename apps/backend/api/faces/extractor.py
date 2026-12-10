@@ -21,11 +21,18 @@ from api.metadata.tags import Tags
 from api.thumbnails.render import exif_orientation_showing
 
 if TYPE_CHECKING:
+    import numpy.typing as npt
+    from numpy import float64
+
     from api.editing.faces import RegionFrame
     from api.thumbnails.face_turns import TurnFrame
 
-    # (top, right, bottom, left, person name or None, *optional encoding).
-    type FaceLocation = tuple[int, int, int, int, str | None, *tuple[object, ...]]
+    type FaceLocation = (
+        tuple[int, int, int, int, str | None]
+        | tuple[
+            int, int, int, int, str | None, npt.NDArray[float64] | None, float | None
+        ]
+    )
 
 if TYPE_CHECKING:
     import numpy as np
@@ -306,7 +313,16 @@ def extract_from_face_service(big_thumbnail_path: str) -> list[FaceLocation]:
     the photo as scanned and it would never be scanned again (#2199).
     """
     face_locations: list[FaceLocation] = []
-    for location, encoding in detect_faces(big_thumbnail_path):
+    for location, encoding, det_score in detect_faces(big_thumbnail_path):
         top, right, bottom, left = location
-        face_locations.append((top, right, bottom, left, None, encoding))
+        face_locations.append((top, right, bottom, left, None, encoding, det_score))
     return face_locations
+
+
+def detection_of(
+    face_location: FaceLocation,
+) -> tuple[npt.NDArray[float64] | None, float | None]:
+    match face_location:
+        case (_, _, _, _, _, encoding, det_score):
+            return encoding, det_score
+    return None, None

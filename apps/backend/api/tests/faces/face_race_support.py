@@ -79,7 +79,7 @@ class FaceService:
         self.answered += 1
         box, encoding = face_in(path), encoding_of(path)
         self.change()
-        return [] if box is None else [(*box, None, encoding)]
+        return [] if box is None else [(*box, None, encoding, None)]
 
     def encode(
         self, path: str, boxes: list[tuple[int, int, int, int]]

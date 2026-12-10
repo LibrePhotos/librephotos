@@ -59,6 +59,26 @@ class FaceBoxTrackingTest(EditedPhotoTestCase):
         self.assertEqual(self.box(self.outside), (0, 0, 1, 1))
         self.assertEqual(self.box(self.partial), (0, 0, 20, 20))
 
+    def test_a_crop_empties_the_relative_size_of_every_face(self):
+        Face.objects.filter(photo=self.photo).update(relative_size=0.25)
+
+        self.save(CROP)
+
+        sizes = Face.objects.filter(photo=self.photo).values_list(
+            "relative_size", flat=True
+        )
+        self.assertEqual([None, None, None], list(sizes))
+
+    def test_an_edit_that_keeps_the_size_keeps_the_relative_size(self):
+        Face.objects.filter(photo=self.photo).update(relative_size=0.25)
+
+        self.save(EXPOSURE)
+
+        sizes = Face.objects.filter(photo=self.photo).values_list(
+            "relative_size", flat=True
+        )
+        self.assertEqual([0.25, 0.25, 0.25], list(sizes))
+
     def test_crop_then_revert_restores_every_box_exactly(self):
         self.save(CROP)
         self.revert()

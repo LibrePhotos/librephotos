@@ -27478,15 +27478,33 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          },
+          "det_score": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "sharpness": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "relative_size": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
           }
         },
         "required": [
+          "det_score",
           "face_url",
           "id",
           "image",
           "person_label_probability",
           "photo",
           "photo_image_hash",
+          "relative_size",
+          "sharpness",
           "timestamp",
           "video_time"
         ]

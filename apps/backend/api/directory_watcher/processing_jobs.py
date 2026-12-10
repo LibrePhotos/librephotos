@@ -28,7 +28,7 @@ from api.directory_watcher.utils import (
     update_scan_counter,
 )
 from api.drf.exceptions import JobAlreadyRunning
-from api.faces import photo_faces
+from api.faces import measures, photo_faces
 from api.faces.classify import cluster_all_faces
 from api.faces.photo_faces import extract_faces
 from api.faces.recognition import face_model_name
@@ -1212,6 +1212,7 @@ def scan_faces(
         if _face_detection_turned_off(0, lrj):
             return
         photo_faces.restore_missing_crops(user)
+        measures.measure_faces(Face.objects.owned_by(user))
         refresh_planner_stats(reload=True)
         existing_photos = _faces_to_scan(user, full_scan, path, photo_ids)
         listed = _begin_photo_scan(lrj, existing_photos)

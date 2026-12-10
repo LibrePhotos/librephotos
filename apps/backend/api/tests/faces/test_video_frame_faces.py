@@ -43,6 +43,7 @@ ANNA = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 # Anna again, from another angle: cosine 0.8 with ANNA.
 ANNA_TURNED = [0.8, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 BEN = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+DET_SCORE = 0.875
 
 Detections = list[tuple[tuple[int, int, int, int], list[float]]]
 
@@ -54,6 +55,7 @@ def _answer(detections: Detections) -> requests.Response:
         {
             "face_locations": [list(box) for box, _ in detections],
             "encodings": [encoding for _, encoding in detections],
+            "det_scores": [DET_SCORE for _ in detections],
         }
     ).encode()
     response.headers["Content-Type"] = "application/json"
@@ -203,6 +205,14 @@ class VideoFrameScanTest(TestCase):
         self.assertTrue(face.image)
         self.assertTrue(face.encoding)
         self.assertEqual(MAX_FRAMES, self.grab_frame.call_count)
+
+    def test_a_later_frame_face_keeps_its_det_score_and_size(self) -> None:
+        self.scan([], {3: [(BEN_BOX, BEN)]})
+
+        (face,) = self.faces()
+        self.assertEqual(DET_SCORE, face.det_score)
+        self.assertAlmostEqual((BEN_BOX[2] - BEN_BOX[0]) / HEIGHT, face.relative_size)
+        self.assertIsNotNone(face.sharpness)
 
     def test_a_person_in_every_frame_gets_one_face(self) -> None:
         self.scan([], {index: [(ANNA_BOX, ANNA)] for index in range(MAX_FRAMES)})

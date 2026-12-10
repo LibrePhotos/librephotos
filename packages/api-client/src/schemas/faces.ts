@@ -21,6 +21,9 @@ export const PersonFace = z.looseObject({
   // The second of the video the face was found at (#2762); null for a photo's faces and a video's
   // first frame. Optional: older servers do not send it.
   video_time: z.number().nullable().optional(),
+  det_score: z.number().nullable().optional(),
+  sharpness: z.number().nullable().optional(),
+  relative_size: z.number().nullable().optional(),
 });
 export type PersonFace = z.infer<typeof PersonFace>;
 

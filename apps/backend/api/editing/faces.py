@@ -168,6 +168,10 @@ def place_face_boxes(
     Entries of faces that are gone are dropped.
     """
     stored: Mapping[str, object] = edit.face_boxes if edit is not None else {}
+    if size_before != after.size:
+        Face.objects.filter(photo=photo, video_time__isnull=True).update(
+            relative_size=None
+        )
     if frame_before is None and after.frame is None:
         face_boxes.rescale_face_boxes(photo, size_before, after.size)
         if stored and edit is not None:
@@ -191,8 +195,11 @@ def place_face_boxes(
             face.location_right, face.location_bottom = new[2], new[3]
             # A new box in a new thumbnail: the face model may find a face in it.
             face.unmatched_by = ""
+            face.relative_size = None
             changed.append(face)
-    Face.objects.bulk_update(changed, [*face_boxes.FACE_BOX_FIELDS, "unmatched_by"])
+    Face.objects.bulk_update(
+        changed, [*face_boxes.FACE_BOX_FIELDS, "unmatched_by", "relative_size"]
+    )
     if edit is not None and (kept or stored):
         _store(edit, kept)
 

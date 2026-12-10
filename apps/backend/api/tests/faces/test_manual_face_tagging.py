@@ -107,6 +107,15 @@ class AddFaceTest(AddFaceTestBase):
         self.assertEqual(face.location_left, int(0.4 * THUMB_WIDTH))
         self.assertEqual(face.location_right, int(0.6 * THUMB_WIDTH))
 
+    def test_a_drawn_face_is_measured_but_has_no_det_score(self, mock_encodings):
+        self._post(box=a_box(top=0.25, right=0.6, bottom=0.75, left=0.4))
+
+        face = Face.objects.get()
+
+        self.assertIsNone(face.det_score)
+        self.assertEqual(face.relative_size, 0.5)
+        self.assertEqual(face.sharpness, 0.0)
+
     def test_the_face_image_is_cropped_to_the_box(self, mock_encodings):
         self._post(box=a_box(top=0.0, right=0.5, bottom=0.5, left=0.0))
 
