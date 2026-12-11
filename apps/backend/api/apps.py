@@ -23,6 +23,7 @@ SIGNAL_MODULES = (
     # Photo counts and covers of thing albums and tags.
     "api.models.album_thing",
     "api.models.tag",
+    "api.models.smart_tag",
     # File clean-up (face crops, thumbnails), deferred to on_commit.
     "api.photos.file_removal",
     # The copies of a library share's owner, when their last share goes.

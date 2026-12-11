@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
-from api.jobs.queue import enqueue_followup
+from api.jobs.queue import enqueue_followup, enqueue_task
 from api.jobs.worker import LeaseLostError, WorkerStoppingError, checkpoint
 from api.models.long_running_job import (
     JobCancelledError,
@@ -25,6 +25,7 @@ from api.search.semantic import (
     semantic_shares_tagger,
 )
 from api.search.similarity import SimilarityIndexError, build_image_similarity_index
+from api.smart_tags.apply import apply_smart_tags, has_automatic_smart_tags
 
 logger = logging.getLogger(__name__)
 
@@ -262,6 +263,16 @@ def batch_calculate_clip_embedding(
         lrj.fail(e)
         raise
     lrj.complete()
+    _after_search_embeddings(user)
+
+
+def _after_search_embeddings(user: User) -> None:
+    from api.nature.embed import embed_nature_photos, pack_ready
+
+    if pack_ready():
+        enqueue_task(embed_nature_photos, user)
+    elif has_automatic_smart_tags(user):
+        enqueue_task(apply_smart_tags, user)
 
 
 def _embed_batches(

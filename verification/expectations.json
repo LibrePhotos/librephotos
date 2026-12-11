@@ -7590,6 +7590,47 @@
       "mutation": "Resolving a duplicate group locks its photos and the group, and asks for the other photos of their stacks when it restores"
     },
     {
+      "spec": "organize/SmartTag.tla",
+      "config": "organize/SmartTag.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/SmartTag.tla",
+      "config": "organize/SmartTagRankUnderNoLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ManualKept"
+      },
+      "mutation": "The apply job reads the verdicts and the tag's photos with the ranking, outside the tag lock: it takes away a photo the user confirmed meanwhile"
+    },
+    {
+      "spec": "organize/SmartTag.tla",
+      "config": "organize/SmartTagRankUnderNoLockRejected.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRejectedTagged"
+      },
+      "mutation": "The apply job reads the verdicts with the ranking, outside the tag lock: it adds a photo the user rejected meanwhile"
+    },
+    {
+      "spec": "organize/SmartTag.tla",
+      "config": "organize/SmartTagRevAfterExamples.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoHiddenChange"
+      },
+      "mutation": "Training reads the revision after the examples: a change in between is stored as trained on"
+    },
+    {
+      "spec": "organize/SmartTag.tla",
+      "config": "organize/SmartTagWriteAutoKeywords.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ChosenExamples"
+      },
+      "mutation": "Write metadata to files writes the tags a smart tag added on its own as keywords: after the tag takes one away, a rescan puts it back as a photo the user chose"
+    },
+    {
       "spec": "auth/DirOverlap.tla",
       "config": "auth/DirOverlapConcurrent.cfg",
       "expect": "ok"
@@ -10429,6 +10470,29 @@
         "name": "SavedWasThere"
       },
       "mutation": "The server saves what the picker sends without looking for the folder: a drive unplugged a moment ago is saved"
+    },
+    {
+      "spec": "organize/NaturePack.tla",
+      "config": "organize/NaturePack.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/NaturePack.tla",
+      "config": "organize/NaturePackNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoNatureAfterRemove"
+      },
+      "mutation": "model_for looks only at the stored nature embeddings: a batch the running job writes after Remove makes a tag use the nature model with no model on disk"
+    },
+    {
+      "spec": "organize/NaturePack.tla",
+      "config": "organize/NaturePackNoCancel.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AtMostOneStrayBatch"
+      },
+      "mutation": "Remove leaves the running embedding job alone: it keeps writing batch after batch of nature embeddings for a pack that was removed"
     }
   ]
 }

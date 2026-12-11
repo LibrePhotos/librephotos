@@ -43,6 +43,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("../../../api_client/tags/hooks", () => ({
   useFetchTagAlbumQuery: () => ({ data: stubs.tagAlbum, isLoading: false, isError: stubs.isError }),
 }));
+vi.mock("../../../components/smartTags/FindMoreButton", () => ({ FindMoreButton: () => null }));
 // PhotoListView drags in the whole grid; the empty branch is all that matters.
 vi.mock("../../../components/photolist/PhotoListView", () => ({
   PhotoListView: ({ emptyStateConfig, photoset }: PhotoListProps) => (

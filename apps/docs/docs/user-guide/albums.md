@@ -368,6 +368,23 @@ A tag outlives its photos. Trashing, hiding or deleting the last photo that carr
 A tag you add in LibrePhotos is written back into the image file only when [Write edits to files](./settings/index.md#metadata-options) is on. Otherwise it lives only in the LibrePhotos database. A tag that *came* from a file's keywords stays in that file.
 :::
 
+### Finding more photos for a tag (smart tags) {#smart-tags}
+
+<Since version="1.9.0" /> A tag can learn what its photos have in common and find more of them: a species of bird, your old flat, the climbing gym. This works for anything you can show with a few photos, in any language, because you name the tag yourself; it does not need a word that OpenCLIP knows.
+
+1. Tag a few photos that clearly show what you mean. One is enough to start; five or more work much better.
+2. Open the tag (Albums page, **Tags** card) and click **Find more** in its header (the sparkle icon on a phone).
+3. LibrePhotos opens the photo that looks most like the tag's photos, full size, and asks **Does this belong?** Click **Belongs** (or press **c**) or **Not this** (**x**): your answer is saved at once and the next photo opens. Use the arrows to skip one. A round is up to 30 photos; close the viewer to stop early.
+4. Photos that belong join the tag. At the end of the round, **Another round** shows new suggestions that learn from all your answers, so repeat a few rounds: each one gets better.
+
+From five photos in the tag, LibrePhotos trains a small classifier for the tag and shows how sure it is next to the question. At the end of a round you can then switch on **Add matching photos automatically**: the tag adds every photo it is sure enough about, now and after every scan, so new photos of your kingfisher are tagged without you. The switch turns on once you have answered a round of suggestions and marked at least one with ✗: your ✗ on look-alikes, such as other birds, is what teaches the tag the difference. **Strict**, **Balanced** and **Loose** set how sure it has to be. It adds only the photos it is sure about: in tests on a real library, a handful per tag, nine in ten of them right, while two or three rounds of **Find more** found most of the rest. **Loose** also adds near misses. A photo you marked as not matching, or took out of the tag yourself, is never added again; a photo you added yourself is never taken away. Photos the tag added on its own are left out of what it learns from, and making it stricter later takes the ones that no longer qualify out again.
+
+Smart tags learn from the image embeddings LibrePhotos already stores for search, so they need no extra download and train in a moment, on your server; nothing leaves it. They need [semantic search](./search.md) to have embedded your photos, and work as well as the search model can tell your photos apart: very similar subjects (two birds of prey of the same size and colour) need more examples, and a few rounds of answers.
+
+<Since version="1.9.0" /> For animals and plants, an admin can add the [nature pack](./feature-toggles.md#nature-pack): a second model that tells species apart, such as a hawk from a buzzard. A tag of animal or plant photos then uses it on its own.
+
+A smart tag is an ordinary tag everywhere else: in search, the Tags list and, with [Write edits to files](./settings/index.md#metadata-options) on, as a keyword in the files of the photos you added. Photos it added on its own are not written to files: a guess in a file would come back as a tag you set yourself after the next scan.
+
 ---
 
 ## Removing Photos from Albums {#removing-photos-from-albums}

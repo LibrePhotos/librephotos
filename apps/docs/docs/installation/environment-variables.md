@@ -276,12 +276,15 @@ The backend runs its heavy models in separate sidecar processes, and a watchdog 
 | --- | --- |
 | `FEATURE_FACE_DETECTION` | `face_recognition` |
 | `FEATURE_IMAGE_CAPTIONING` | `image_captioning` |
+| `FEATURE_NATURE_PACK` | `nature` |
 
 The remaining services — `exif`, `thumbnail`, `tags` and `image_similarity` — carry the scanning and search that the rest of LibrePhotos is built on, so they have no switch and always run. `tags` runs OpenCLIP, which makes the tags and the semantic-search embeddings alike, so `FEATURE_SCENE_CLASSIFICATION` stops the tagging but not the service (since 1.3.0). The other feature flags (`FEATURE_VIDEO`, `FEATURE_VIDEO_PREVIEWS`, `FEATURE_FACE_DETECTION_IN_VIDEOS`, `FEATURE_FACE_CLUSTER`, `FEATURE_REVERSE_GEOCODING`, `FEATURE_PROCESS_EMBEDDED_MEDIA`) gate work that happens inside the backend itself and have no service of their own to stop.
 
 `ocr` has no environment variable either, but it is not always on: it follows the **Text recognition (OCR) model** choice in Site settings, which ships with nothing selected. The service starts once a model is picked, and stops being started if the choice is set back to none — the watchdog re-reads the setting every minute, so neither direction needs a restart. A configuration the backend cannot read counts as a model being selected, so a database that is still starting can never take the service away.
 
 <Since version="1.4.0" /> `image_captioning` follows the **Captioning model** choice the same way: with **None** selected the service is not started and the model is not downloaded, even while `FEATURE_IMAGE_CAPTIONING` allows captioning.
+
+<Since version="1.9.0" /> `nature` runs the nature pack's animal and plant model. It is off until an admin turns the nature pack on in the site settings, and it starts only once that model is downloaded; the watchdog checks both every minute, so neither needs a restart.
 
 A skipped service is named once in the backend log at startup, so `docker logs backend` tells you why something is not running. The Admin area's **Services** list shows one as **Disabled** rather than as unhealthy, and offers no Start button for it.
 
@@ -421,6 +424,7 @@ The backend talks to its helper services (thumbnails, metadata, faces, tags, cap
 | `SIDECAR_PORT_EXIF` | `8010` | Reading and writing metadata (ExifTool) |
 | `SIDECAR_PORT_TAGS` | `8011` | Tags and search embeddings (OpenCLIP) |
 | `SIDECAR_PORT_OCR` | `8012` | Text recognition |
+| `SIDECAR_PORT_NATURE` | `8013` | <Since version="1.9.0" /> Animals and plants (nature pack, BioCLIP 2) |
 
 A value that is not a port number between 1 and 65535 stops the backend with a message naming the variable. <Since version="1.7.0" /> The extra face services listen on `SIDECAR_PORT_FACE_RECOGNITION` plus 100, 200, ... up to 700 (see [Faces in parallel](#faces-in-parallel)); a port of another service among them stops the backend with a message naming both.
 

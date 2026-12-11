@@ -146,6 +146,7 @@ FEATURE_VIDEO_PREVIEWS = env_flag("FEATURE_VIDEO_PREVIEWS", default=True)
 FEATURE_FACE_DETECTION_IN_VIDEOS = env_flag(
     "FEATURE_FACE_DETECTION_IN_VIDEOS", default=True
 )
+FEATURE_NATURE_PACK = env_flag("FEATURE_NATURE_PACK", default=True)
 
 # Whether a user's Nextcloud server address may resolve to a private network
 # address (LAN, Docker network, Tailscale). On by default because that is where
@@ -662,6 +663,11 @@ CONSTANCE_CONFIG = {
     "FACE_DETECTION_IN_VIDEOS_ENABLED": (
         True,
         "Find faces in a few frames across each video; off, only in its first frame",
+        bool,
+    ),
+    "NATURE_PACK_ENABLED": (
+        False,
+        "Download a second image model that tells animals and plants apart for smart tags",
         bool,
     ),
     "LOG_MAX_BYTES": (

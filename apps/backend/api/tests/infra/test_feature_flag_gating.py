@@ -35,6 +35,7 @@ from api.photos.media_files import is_valid_media
 from api.runtime import features
 from api.runtime.features import (
     FEATURES,
+    OPT_IN,
     feature_enabled,
     feature_locked,
     forget_site_switches,
@@ -540,9 +541,16 @@ class FeatureEnabledTest(TestCase):
         self.addCleanup(forget_site_switches)
 
     def test_every_feature_is_on_out_of_the_box(self):
-        for feature in FEATURES:
+        for feature in set(FEATURES) - OPT_IN:
             self.assertTrue(feature_enabled(feature), feature)
             self.assertFalse(feature_locked(feature), feature)
+
+    def test_an_opt_in_feature_waits_for_the_admin(self):
+        for feature in OPT_IN:
+            self.assertFalse(feature_enabled(feature), feature)
+            self.assertFalse(feature_locked(feature), feature)
+            with override_config(**{f"{feature}_ENABLED": True}):
+                self.assertTrue(feature_enabled(feature), feature)
 
     def test_the_environment_flag_turns_each_feature_off(self):
         for feature in FEATURES:
@@ -555,7 +563,7 @@ class FeatureEnabledTest(TestCase):
             with override_config(**{f"{feature}_ENABLED": False}):
                 self.assertFalse(feature_enabled(feature), feature)
                 self.assertFalse(feature_locked(feature), feature)
-            self.assertTrue(feature_enabled(feature), feature)
+            self.assertEqual(feature_enabled(feature), feature not in OPT_IN, feature)
 
     def test_the_site_setting_cannot_turn_on_what_the_environment_turned_off(self):
         with (
@@ -567,7 +575,7 @@ class FeatureEnabledTest(TestCase):
 
     def test_turning_one_off_leaves_the_others_on(self):
         with override_config(VIDEO_ENABLED=False):
-            for feature in set(FEATURES) - {"VIDEO"}:
+            for feature in set(FEATURES) - {"VIDEO"} - OPT_IN:
                 self.assertTrue(feature_enabled(feature), feature)
 
     @override_settings()

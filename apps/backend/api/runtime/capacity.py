@@ -239,6 +239,7 @@ SIDECAR_MB = {
     "tags": 700,
     "image_captioning": 1100,
     "ocr": OCR_MB["ppocrv6_small"],
+    "nature": 750,
 }
 CORE_SIDECARS = ("image_similarity", "thumbnail", "exif", "tags")
 

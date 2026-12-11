@@ -68,6 +68,16 @@ Funktionsschalter sind als Umgebungsvariablen umgesetzt, die du einstellen musst
     </td>
   </tr>
   <tr>
+    <td>Tiere und Pflanzen (Natur-Paket)</td>
+    <td>
+      <Since version="1.9.0" /> Ein zweites Bildmodell herunterladen, das Tiere und Pflanzen für Smart Tags unterscheidet; aus, bis ein Admin es hinzufügt
+    </td>
+    <td>🟢</td>
+    <td>
+      FEATURE_NATURE_PACK=true
+    </td>
+  </tr>
+  <tr>
     <td>Gesichtergruppierung</td>
     <td>
       Die gefundenen Gesichter zu Personen gruppieren, die du benennen kannst
@@ -120,7 +130,7 @@ Wenn du Gesichtserkennung, Bildbeschreibungen oder Dinge ausschaltest, startet a
 <Since version="1.4.0" /> Jede Funktion in der Tabelle außer **Eingebettete Medien** hat auch einen Schalter in der Karte **Funktionen**, unter **Kontomenü > Administration > Seiteneinstellungen**, den ein Admin umlegen kann, ohne etwas neu zu starten. Die beiden Ebenen wirken so zusammen:
 
 - Eine Umgebungsvariable, die auf `false` steht, ist ein hartes Aus. Die Funktion bleibt aus, egal was die Seiteneinstellungen sagen, und ihr Schalter in der Karte Funktionen ist deaktiviert, mit einer Markierung **Gesperrt** und dem Namen der Variablen. Um die Funktion einzuschalten, ändere die Variable in deiner Compose-Datei oder `.env` und starte neu.
-- Solange die Umgebungsvariable eine Funktion erlaubt (der Standard), entscheidet ihr Schalter. Anfangs sind alle an.
+- Solange die Umgebungsvariable eine Funktion erlaubt (der Standard), entscheidet ihr Schalter. Anfangs sind alle an, außer <Since version="1.9.0" /> **Tiere und Pflanzen**, das ein Admin hinzufügt.
 
 | Funktion | Name in der Karte Funktionen | Seiteneinstellung |
 | --- | --- | --- |
@@ -132,8 +142,21 @@ Wenn du Gesichtserkennung, Bildbeschreibungen oder Dinge ausschaltest, startet a
 | Bildbeschreibungen | Bildbeschreibungen | `IMAGE_CAPTIONING_ENABLED` |
 | Umgekehrte Geokodierung | Ortsnamen | `REVERSE_GEOCODING_ENABLED` |
 | Dinge (Szenenerkennung) | Dinge | `SCENE_CLASSIFICATION_ENABLED` |
+| Tiere und Pflanzen (Natur-Paket) | Tiere und Pflanzen | `NATURE_PACK_ENABLED` |
 
 Ein Schalter speichert, sobald du ihn umlegst, wie die anderen Seiteneinstellungen. Eine Änderung gilt für die nächste Datei, das nächste Foto oder den nächsten Job. Die Hintergrund-Worker brauchen bis zu eine Minute, um sie zu sehen, ebenso der Watchdog, der die Dienste für Gesichtserkennung und Bildbeschreibungen startet und stoppt. Wenn du eine Funktion ausschaltest, werden die Gesichter, Bildbeschreibungen, Dinge oder Ortsnamen, die sie schon erzeugt hat, nicht gelöscht.
+
+### Tiere und Pflanzen (Natur-Paket) {#nature-pack}
+
+<Since version="1.9.0" /> [Smart Tags](./albums.md#smart-tags) lernen aus demselben Bildmodell wie die Suche. Es kennt „einen Vogel“ gut, verwechselt aber Habicht und Bussard. Das Natur-Paket fügt ein zweites Modell hinzu, BioCLIP-2, das auf dem Stammbaum des Lebens trainiert wurde und Arten unterscheidet. Es ist aus, bis ein Admin es hinzufügt, weil es etwa 300 MB herunterlädt und bei jedem Scan etwas Zeit braucht.
+
+In der Karte **Funktionen** zeigt die Zeile **Tiere und Pflanzen** eine Download-Schaltfläche mit der Größe. Ein Klick lädt das Modell herunter; die Zeile zeigt dann den Fortschritt und schließlich **Installiert**. Danach schaut LibrePhotos sich die Fotos an, die es schon als Tier oder Pflanze erkannt hat (ein **Ding** wie Vogel, Hund, Blume oder Baum), in einer Familienbibliothek etwa jedes zwanzigste Foto, und nach jedem Scan auch die neuen. Der Job heißt **Tier- und Pflanzenfotos ansehen** und braucht etwa 0,8 Sekunden Rechenzeit pro Foto: 10.000 Fotos mit 500 Tieren und Pflanzen dauern etwa 7 Minuten. Solange er läuft, belegt das Modell etwa 750 MB Arbeitsspeicher; nach zwei Minuten ohne Arbeit wird es entladen.
+
+Ein Smart Tag nimmt das Natur-Modell von selbst, sobald mindestens 8 von 10 seiner Fotos angesehen wurden; jeder andere Tag bleibt beim Suchmodell. Du musst nichts auswählen.
+
+Das Menü **⋯** der Zeile hat **Ausschalten** und **Entfernen**. **Ausschalten** schaut keine neuen Fotos mehr an und behält das Modell und was es gefunden hat: Ein Tag, der es nutzt, funktioniert weiter, und Einschalten braucht keinen neuen Download. **Entfernen** löscht das Modell und was es gefunden hat; die Tags, die es genutzt haben, lernen neu aus dem Suchmodell. Fotos, die ein Tag selbst hinzugefügt hat, können dann wieder herausfallen, wenn das Suchmodell sie nicht findet.
+
+Die Modellgewichte stehen unter der MIT-Lizenz; einige der Fotos, mit denen es trainiert wurde, dürfen nur nicht-kommerziell genutzt werden. `FEATURE_NATURE_PACK=false` sperrt die Zeile für die ganze Installation.
 
 ### Animierte Video-Vorschauen {#animated-video-previews}
 

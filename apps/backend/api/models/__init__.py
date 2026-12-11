@@ -35,11 +35,13 @@ from api.models.photo import Photo
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_edit import PhotoEdit
 from api.models.photo_metadata import MetadataEdit, PhotoMetadata
+from api.models.photo_nature_embedding import PhotoNatureEmbedding
 from api.models.photo_ocr import PhotoOcr
 from api.models.photo_search import PhotoSearch
 from api.models.photo_share import PhotoShare
 from api.models.photo_stack import PhotoStack
 from api.models.sidecar_watch_lease import SidecarWatchLease
+from api.models.smart_tag import SmartTag, SmartTagPhoto
 from api.models.staged_deletion import StagedDeletion
 from api.models.tag import Tag
 from api.models.task_queue import (
@@ -95,12 +97,15 @@ __all__ = [
     "PhotoCaption",
     "PhotoEdit",
     "PhotoMetadata",
+    "PhotoNatureEmbedding",
     "PhotoOcr",
     "PhotoSearch",
     "PhotoShare",
     "PhotoStack",
     "QueuedTask",
     "SidecarWatchLease",
+    "SmartTag",
+    "SmartTagPhoto",
     "StagedDeletion",
     "TaskGroup",
     "TaskSchedule",

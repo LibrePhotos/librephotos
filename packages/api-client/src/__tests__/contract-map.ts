@@ -101,6 +101,8 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   RejectedPerson: { schema: S.RejectedPerson, components: ["RejectedPerson"] },
   Tag: { schema: S.Tag, components: ["Tag"] },
   TagAlbum: { schema: S.TagAlbum, components: ["GroupedTagPhotos"] },
+  SmartTag: { schema: S.SmartTag, components: ["SmartTag"] },
+  SmartTagSuggestions: { schema: S.SmartTagSuggestions, components: ["SmartTagSuggestions"] },
   // jobs
   WorkerAvailabilityResponse: { schema: S.WorkerAvailabilityResponse, components: ["QueueAvailability"] },
   Job: { schema: S.Job, components: ["LongRunningJob"] },
@@ -156,6 +158,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   SiteModelDownload: { schema: S.SiteModelDownload, components: ["SiteModelDownload"] },
   SiteAutoScanStatus: { schema: S.SiteAutoScanStatus, components: ["SiteAutoScanStatus"] },
   SiteSsoProvider: { schema: S.SiteSsoProvider, components: ["SiteSsoProvider"] },
+  RemovedNaturePack: { schema: S.RemovedNaturePack, components: ["RemovedNaturePack"] },
   TrashRetentionPreview: { schema: S.TrashRetentionPreview, components: ["TrashRetentionPreview"] },
   DateTag: { schema: S.DateTag, components: ["DateTag"] },
   UserSettingDefaults: { schema: S.UserSettingDefaults, components: ["UserSettingDefaults"] },

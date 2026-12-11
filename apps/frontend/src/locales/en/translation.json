@@ -607,7 +607,8 @@
       "rename_photos": "Rename photos",
       "repair_turned_faces": "Repair turned faces",
       "make_thumbhashes": "Make photo placeholders",
-      "remove_small_thumbnails": "Remove small thumbnails"
+      "remove_small_thumbnails": "Remove small thumbnails",
+      "embed_nature_photos": "Look at animal and plant photos"
     },
     "queuebusy": {
       "reason": "A job is running. Start this one when it has finished.",
@@ -1893,6 +1894,7 @@
     "label_exif": "EXIF",
     "label_tags": "Tags and search",
     "label_ocr": "OCR",
+    "label_nature": "Animals and plants",
     "actionfailed": "Service action failed",
     "startfailed": "Could not start the {{name}} service",
     "stopfailed": "Could not stop the {{name}} service"
@@ -2258,6 +2260,15 @@
     "feature_video_previews_description": "Plays a short silent clip of each video in the photo grid.",
     "feature_video_previews_off": "Off: the grid shows a still frame, and scans skip encoding the clip, the slowest step of importing a video.",
     "feature_video_previews_existing": "Videos that already have an animated preview keep it until they are rescanned; new videos get a still frame.",
+    "naturepack": "Animals and plants",
+    "naturepack_description": "Tells species apart in smart tags",
+    "naturepack_installed": "Installed",
+    "naturepack_menu": "Animals and plants options",
+    "naturepack_on": "Turn on",
+    "naturepack_off": "Turn off",
+    "naturepack_remove": "Remove",
+    "naturepack_removetitle": "Remove animals and plants?",
+    "naturepack_removemessage": "Deletes the model and what it found in your photos. Smart tags go back to the general model.",
     "feature_locked": "Locked",
     "feature_locked_description": "Turned off by the server configuration: <code>{{variable}}=false</code>. Change it in your compose or .env file and restart to use it.",
     "workers": "Parallel workers",
@@ -5405,6 +5416,36 @@
       "links": "What your public links show",
       "linkshint": "A public link works without an account. Links to a photo always follow these switches, also links you made earlier. A link to an album follows them unless you set something else for that album.",
       "gallerynever": "Never shown: file names and folders, the exact spot on the gallery's lists, people you did not name, hidden, archived and private photos, albums, tags, favorites and ratings. The switches under Sharing, Advanced decide the rest."
+    }
+  },
+  "smarttag": {
+    "findmore": "Find more",
+    "title": "Find more photos for “{{name}}”",
+    "question": "Does this belong to “{{name}}”?",
+    "answerbar": "Answer for this photo",
+    "belongs": "Belongs",
+    "notthis": "Not this",
+    "sure": "{{percent}}% sure",
+    "answeredyes": "You said it belongs.",
+    "answeredno": "You said it does not belong.",
+    "roundcount": "{{yes}} belong, {{no}} not this. Every answer teaches the tag.",
+    "again": "Another round",
+    "done": "Done",
+    "searching": "Looking for photos like the ones in this tag…",
+    "learned": "Learned from {{examples}} photos in the tag and {{rejections}} you marked as not matching.",
+    "noexamples": "Add a few photos to this tag first: select them anywhere and press t.",
+    "nomore": "No more photos look like this tag.",
+    "unavailable": "Suggestions are unavailable right now: the similar-photos service did not answer.",
+    "autoapply": "Add matching photos automatically",
+    "autoapplyhelp": "Also new photos, after they are scanned. Photos you marked as not matching are never added.",
+    "needsexamples": "Needs at least {{count}} photos in the tag; it has {{examples}}.",
+    "needsanswers": "Answer one round of suggestions first: mark the look-alikes that don't belong with ✗.",
+    "automatic_one": "{{count}} photo was added automatically.",
+    "automatic_other": "{{count}} photos were added automatically.",
+    "strictness": {
+      "strict": "Strict",
+      "balanced": "Balanced",
+      "loose": "Loose"
     }
   }
 }
