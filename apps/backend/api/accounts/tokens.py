@@ -27,7 +27,12 @@ from rest_framework import serializers
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.token_blacklist.models import (
+    BlacklistedToken,
+    OutstandingToken,
+)
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken, Token
+from rest_framework_simplejwt.utils import datetime_from_epoch
 
 from api.accounts.asking import is_still_here
 from api.models import User
@@ -146,11 +151,20 @@ def session_still_valid(token: Token) -> bool:
 
 
 def rotated_session(old: RefreshToken) -> dict[str, str]:
+    user = User.objects.get(pk=old.get(api_settings.USER_ID_CLAIM))
     with transaction.atomic():
-        _, created = old.blacklist()
+        outstanding, _ = OutstandingToken.objects.get_or_create(
+            jti=old[api_settings.JTI_CLAIM],
+            defaults={
+                "user": user,
+                "created_at": old.current_time,
+                "token": str(old),
+                "expires_at": datetime_from_epoch(old["exp"]),
+            },
+        )
+        _, created = BlacklistedToken.objects.get_or_create(token=outstanding)
     if not created:
         raise InvalidToken("This sign-in was renewed already.")
-    user = User.objects.get(pk=old.get(api_settings.USER_ID_CLAIM))
     signed_in_at = old.get(SIGNED_IN_CLAIM)
     renewed = session_token_for(
         user,

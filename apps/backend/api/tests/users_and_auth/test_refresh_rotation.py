@@ -1,4 +1,5 @@
 import time
+from unittest.mock import patch
 
 from django.test import override_settings
 from rest_framework_simplejwt.token_blacklist.models import (
@@ -117,19 +118,16 @@ class RaceTest(RotationTestCase):
         token = RefreshToken(tokens["refresh"])
         outstanding = OutstandingToken.objects.get(jti=token["jti"])
 
-        def blacklisted_in_between(original):
-            def blacklist(self):
-                BlacklistedToken.objects.get_or_create(token=outstanding)
-                return original(self)
+        original = BlacklistedToken.objects.get_or_create
 
-            return blacklist
+        def blacklisted_in_between(**kwargs):
+            original(token=outstanding)
+            return original(**kwargs)
 
-        original = RefreshToken.blacklist
-        RefreshToken.blacklist = blacklisted_in_between(original)
-        try:
+        with patch.object(
+            BlacklistedToken.objects, "get_or_create", blacklisted_in_between
+        ):
             response = self.refresh(tokens["refresh"], rotate=True)
-        finally:
-            RefreshToken.blacklist = original
 
         self.assertEqual(response.status_code, 401)
         self.assertEqual(OutstandingToken.objects.filter(user=self.user).count(), 1)
