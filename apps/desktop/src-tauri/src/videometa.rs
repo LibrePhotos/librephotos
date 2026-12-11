@@ -310,8 +310,6 @@ mod tests {
         assert_eq!(duration_ms_of(&mut Cursor::new(absurd)), None);
     }
 
-    const XYZ: &[u8; 4] = b"\xa9xyz";
-
     fn data(text: &str) -> Vec<u8> {
         let mut body = 1u32.to_be_bytes().to_vec();
         body.extend_from_slice(&[0u8; 4]);
