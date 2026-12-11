@@ -4095,6 +4095,34 @@
       "mutation": "the refresh clears the overlay without checking that no edit was made since it began"
     },
     {
+      "spec": "desktop-data/KeysetPage.tla",
+      "config": "desktop-data/KeysetPageCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/KeysetPage.tla",
+      "config": "desktop-data/KeysetPageWider.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/KeysetPage.tla",
+      "config": "desktop-data/KeysetPageBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDuplicates"
+      },
+      "mutation": "the code before 1.9.0: libraryFiles appends every row a page returns, so a row whose key moves past the cursor between two pages is shown twice"
+    },
+    {
+      "spec": "desktop-data/KeysetPage.tla",
+      "config": "desktop-data/KeysetPageNoReload.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsTheTable"
+      },
+      "mutation": "a write does not re-run the live query, so a row whose key moves behind the cursor between two pages stays missing"
+    },
+    {
       "spec": "desktop-data/LiveQuery.tla",
       "config": "desktop-data/LiveQuery.cfg",
       "expect": "ok"

@@ -4,7 +4,7 @@ description: "The desktop app's library: adding folders, the timeline that keeps
 sidebar_position: 3
 ---
 
-The library shows the pictures and videos in the folders you add, newest first, grouped by day. Files stay where they are: nothing is copied or moved, and the library keeps up when you add, change, rename or delete files in those folders.
+The library shows the pictures and videos in the folders you add, newest first (or in the order you pick), grouped by day. Files stay where they are: nothing is copied or moved, and the library keeps up when you add, change, rename or delete files in those folders.
 
 <Since version="1.8.0" /> The library also keeps up when another app saves a picture by writing a new file and putting it in place of the old one, as many editors do: the picture stays in the library with the rating, caption, keywords and date you gave it **Only in this app**. A download that finishes under its final name appears, a rating or keyword another app saves in an XMP sidecar next to the picture shows up, and when your computer reports that it could not keep track of every change in a folder (for example after copying thousands of files at once), the app reads that folder again. Windows does not always report that, so on Windows the app also reads each folder again every 15 minutes, looking only for files that changed. Renaming a picture by changing only upper and lower case (`IMG_1.JPG` to `img_1.jpg`) keeps it in the library once, with its details.
 
@@ -23,6 +23,17 @@ How the app reads and watches folders is described for developers in [Developmen
 ## The timeline {#the-timeline}
 
 **Photos** shows every library picture; a folder in the sidebar shows only that folder. Click a picture to open it in the [viewer](./viewer.md), where `←` and `→` move through the same list.
+
+<Since version="1.9.0" /> The timeline works like the LibrePhotos web app's:
+
+- **Day headers** stay at the top while you scroll through a day.
+- **The scroll bar** on the right appears when you point at it or scroll a long way. Drag it to jump through the years: it shows the year or month marks and the day you are at. Click a mark to jump there.
+- **Filter** shows only photos or only videos, only your favourites (pictures rated at or above the favourite rating of your server account, 4 stars without one) or only RAW files. **Save as default** keeps the filter for the next time you open the app; **Reset to default** goes back to it.
+- **Sort** shows the newest or oldest first, or the largest or smallest files first. Sorted by size, the pictures are not grouped by day, and a file whose size the app has not read yet is left out until it has. The app remembers the order.
+- **View options** (the sliders button) sets the **Photo size**: lower makes the thumbnails bigger. The app remembers it.
+- **Tile badges**: a star on a favourite, `RAW` on a RAW file, a video's length, and while a server is connected whether the picture is backed up. Pictures found only on the server show a blurred preview until their thumbnail loads.
+
+A video's length is read from MP4 and MOV files; videos that were already in the library are read again once, in the background.
 
 ## Searching {#searching}
 

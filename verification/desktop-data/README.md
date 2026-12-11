@@ -102,6 +102,27 @@ Promise: once quiet, the metadata (or hash) a row holds was read from the file's
 | StaleReadFixed | TRUE | 5 | current code, more versions | ok |
 | StaleReadBefore | FALSE | 3 | the code before 1.8.0 | StoredIsCurrent |
 
+## KeysetPage
+
+Promise: the library timeline, read in keyset pages while edits change the key it is ordered by (the date taken, or a file's size once a rating is written into it), never shows a row twice (`NoDuplicates`), and once no reload is due it shows every row once, in order (`ShowsTheTable`).
+
+| Action | Code |
+|---|---|
+| `ReadPage` | `localTimelinePage` (one statement: the rows after the cursor `(created_at, id)` or `(size_bytes, id)`), then `libraryFiles` appends them, skipping an id it already has (`Dedupe`); an empty page ends the read and the live store shows it |
+| `Write` | an edit, a metadata pass or a rescan changes a row's `created_at` or `size_bytes`; the change hub re-runs the live query (`Notify`) |
+| `Reload` | `createLiveStore` `run()`: a new read from the first page; an older read's answer is dropped (`seq`) |
+
+A page is one row in the model: a page of 5,000 is one statement, so one step, and one row a page gives the writes the most places to fall between pages.
+
+| Config | Dedupe | Notify | Rows, MaxKey, MaxWrites | Kind | Expected |
+|---|---|---|---|---|---|
+| KeysetPageCode | TRUE | TRUE | 3, 2, 2 | current code | ok |
+| KeysetPageWider | TRUE | TRUE | 4, 2, 3 | current code, one more row and write | ok |
+| KeysetPageBefore | FALSE | TRUE | 3, 2, 2 | the code before 1.9.0 | NoDuplicates |
+| KeysetPageNoReload | TRUE | FALSE | 3, 2, 2 | mutation: a write does not re-run the query | ShowsTheTable |
+
+The model leaves out the rows a write adds or removes (the same reload covers them) and the filter, which narrows the rows a page can return without changing how pages follow each other.
+
 ## LiveQuery
 
 Promise: once quiet, a live query shows the last commit (`SeesLastCommit`) and its per-key cache holds it too (`CacheHoldsLastCommit`).

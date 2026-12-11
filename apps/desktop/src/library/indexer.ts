@@ -13,6 +13,7 @@ import {
   pendingMetadata,
   removeFolderRoot,
   requestMetadataReread,
+  requestVideoDurations,
   removeLocalPaths,
   renameLocalPaths,
   setFileHashes,
@@ -47,6 +48,7 @@ const HASH_CONCURRENCY = 4;
 const ACCOUNT_KEY = "folder_account";
 const META_READER_KEY = "desktop_meta_reader";
 const META_READER_VERSION = "xmp-1";
+const VIDEO_LENGTHS_KEY = "desktop_video_lengths";
 const STAT_CHUNK = 4096;
 
 export type LibraryProgress = { walking: boolean; files: number; pending: number };
@@ -432,6 +434,10 @@ export function startLibrary(): void {
     if ((await getMeta(db, META_READER_KEY)) !== META_READER_VERSION) {
       await requestMetadataReread(db);
       await setMeta(db, META_READER_KEY, META_READER_VERSION);
+    }
+    if ((await getMeta(db, VIDEO_LENGTHS_KEY)) === null) {
+      await requestVideoDurations(db);
+      await setMeta(db, VIDEO_LENGTHS_KEY, "1");
     }
     const all = await roots();
     for (const r of all) await watchRoot(r.path).catch((e: unknown) => console.warn(`[library] can't watch ${r.path}:`, e));

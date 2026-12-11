@@ -4,7 +4,6 @@ import {
   localAssetsByHash,
   localBackupCounts,
   refusedUploadCount,
-  localTimelineDays,
   localTimelinePage,
   recordServerHas,
   requestUpload,
@@ -13,6 +12,8 @@ import {
   searchLocalAssets,
   setFileHashes,
   type LibraryAssetRow,
+  type LibraryFilter,
+  type LibraryOrder,
   type LocalTimelineCursor,
 } from "@librephotos/local-db";
 import { bigThumbnailUrl, endpoints, squareThumbnailUrl } from "@librephotos/api-client/core";
@@ -39,6 +40,9 @@ export type LibraryFile = FileEntry & {
   inLibrary: boolean;
   remote: RemoteState;
   md5: string | null;
+  rating: number;
+  favorite: boolean;
+  durationMs: number | null;
 };
 
 export type Root = { id: string; path: string; fileCount: number };
@@ -137,6 +141,9 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
     inLibrary: row.in_library === 1,
     remote: remoteOf(row),
     md5: row.hash ? row.hash.slice(0, 32) : null,
+    rating: row.rating ?? 0,
+    favorite: row.favorite === 1,
+    durationMs: row.duration_ms,
   };
 }
 
@@ -153,24 +160,30 @@ export const removeLibraryRoot = (id: string): Promise<void> => (inTauri ? remov
 
 const PAGE_ROWS = 5000;
 
-export async function libraryFiles(rootId: string | null): Promise<LibraryFile[]> {
+export type LibraryView = { order: LibraryOrder; filter: LibraryFilter };
+
+export async function libraryFiles(rootId: string | null, view: LibraryView): Promise<LibraryFile[]> {
   if (!inTauri) return [];
   const out: LibraryFile[] = [];
+  const seen = new Set<string>();
   let cursor: LocalTimelineCursor | null = null;
   do {
     const page: { rows: LibraryAssetRow[]; nextCursor: LocalTimelineCursor | null } = await localTimelinePage(db, {
       rootId,
+      order: view.order,
+      filter: view.filter,
       limit: PAGE_ROWS,
       cursor,
     });
-    for (const row of page.rows) out.push(fileOf(row));
+    for (const row of page.rows) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      out.push(fileOf(row));
+    }
     cursor = page.nextCursor;
   } while (cursor);
   return out;
 }
-
-export const libraryDays = async (rootId: string | null): Promise<number> =>
-  inTauri ? (await localTimelineDays(db, { rootId })).length : 0;
 
 export const librarySearch = async (query: string, rootId: string | null = null): Promise<LibraryFile[]> =>
   inTauri ? (await searchLocalAssets(db, query, { rootId, limit: 5000 })).map(fileOf) : [];

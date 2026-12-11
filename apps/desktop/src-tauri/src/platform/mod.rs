@@ -129,6 +129,7 @@ pub struct FileMeta {
     pub lens: Option<String>,
     pub lat: Option<f64>,
     pub lon: Option<f64>,
+    pub duration_ms: Option<u64>,
     pub rating: Option<u8>,
     pub caption: Option<String>,
     pub keywords: Vec<String>,
@@ -144,9 +145,19 @@ fn camera_label(make: Option<&str>, model: Option<&str>) -> Option<String> {
     }
 }
 
+fn duration_of(path: &str) -> Option<u64> {
+    let p = std::path::Path::new(path);
+    if crate::videometa::is_iso_media(&crate::formats::ext_of(p)) {
+        crate::videometa::video_duration_ms(p)
+    } else {
+        None
+    }
+}
+
 pub fn file_meta(path: &str) -> Option<FileMeta> {
     let info = crate::info::image_info(path).ok()?;
     Some(FileMeta {
+        duration_ms: duration_of(path),
         path: path.to_string(),
         camera: camera_label(info.camera_make.as_deref(), info.camera_model.as_deref()),
         format: info.format,

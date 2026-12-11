@@ -57,6 +57,13 @@
       "when": 1796202740081,
       "tag": "0007_device_backup_marks",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796923088969,
+      "tag": "0008_local_asset_size",
+      "breakpoints": true
     }
   ]
 }

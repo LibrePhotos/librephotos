@@ -10,11 +10,13 @@ import {
   markHashUnreadable,
   localTimelineDays,
   localTimelinePage,
+  localTimelinePageSql,
   pendingHashes,
   pendingMetadata,
   removeFolderRoot,
   removeLocalPaths,
   renameLocalPaths,
+  requestVideoDurations,
   setFolderBackup,
   setFileHashes,
   upsertLooseFile,
@@ -302,6 +304,64 @@ describe("folder library", () => {
     const second = await localTimelinePage(t.db, { limit: 2, cursor: first.nextCursor });
     expect(second.rows.map((r) => r.name)).toEqual(["a.jpg"]);
     expect(second.nextCursor).toBeNull();
+  });
+
+  it("orders and filters the library timeline on indexed keysets", async () => {
+    await upsertWalkedFiles(t.db, root, [
+      file("a.jpg", { mtimeMs: Date.UTC(2023, 0, 1, 12), size: 300 }),
+      file("b.cr3", { mtimeMs: Date.UTC(2023, 0, 2, 12), size: 900, kind: "raw" }),
+      file("c.mp4", { mtimeMs: Date.UTC(2023, 0, 3, 12), size: 500, kind: "video" }),
+      file("d.jpg", { mtimeMs: Date.UTC(2023, 0, 4, 12), size: 100 }),
+    ]);
+    await applyFileMetadata(t.db, [
+      meta(file("a.jpg").path, { takenAt: null, takenMs: null, rating: 5 }),
+      meta(file("c.mp4").path, { takenAt: null, takenMs: null, durationMs: 7000, rating: 2 }),
+    ]);
+    const names = async (opts: Parameters<typeof localTimelinePage>[1]) => {
+      const out: string[] = [];
+      let page = await localTimelinePage(t.db, opts);
+      out.push(...page.rows.map((r) => r.name ?? ""));
+      while (page.nextCursor) {
+        page = await localTimelinePage(t.db, { ...opts, cursor: page.nextCursor });
+        out.push(...page.rows.map((r) => r.name ?? ""));
+      }
+      return out;
+    };
+    expect(await names({ limit: 1, order: "oldest" })).toEqual(["a.jpg", "b.cr3", "c.mp4", "d.jpg"]);
+    expect(await names({ limit: 1, order: "largest" })).toEqual(["b.cr3", "c.mp4", "a.jpg", "d.jpg"]);
+    expect(await names({ limit: 3, order: "smallest" })).toEqual(["d.jpg", "a.jpg", "c.mp4", "b.cr3"]);
+    const filtered = (filter: { media: "all" | "photos" | "videos"; favorites: boolean; raw: boolean }) =>
+      names({ limit: 2, filter });
+    expect(await filtered({ media: "videos", favorites: false, raw: false })).toEqual(["c.mp4"]);
+    expect(await filtered({ media: "photos", favorites: false, raw: false })).toEqual(["d.jpg", "b.cr3", "a.jpg"]);
+    expect(await filtered({ media: "all", favorites: true, raw: false })).toEqual(["a.jpg"]);
+    expect(await filtered({ media: "all", favorites: false, raw: true })).toEqual(["b.cr3"]);
+    await t.db.run(sql`INSERT INTO app_meta (key, value) VALUES ('favorite_min_rating', '2')`);
+    expect(await filtered({ media: "all", favorites: true, raw: false })).toEqual(["c.mp4", "a.jpg"]);
+    const video = (await localTimelinePage(t.db, { limit: 9, filter: { media: "videos", favorites: false, raw: false } })).rows[0];
+    expect(video).toMatchObject({ duration_ms: 7000, rating: 2, favorite: 1 });
+  });
+
+  it("reads the timeline without a sort over the whole table", async () => {
+    await upsertWalkedFiles(t.db, root, [file("a.jpg"), file("b.jpg", { size: 5 })]);
+    for (const order of ["newest", "oldest", "largest", "smallest"] as const) {
+      for (const cursor of [null, { key: 1, id: "x" }]) {
+        const query = localTimelinePageSql({ limit: 10, order, cursor, filter: { media: "photos", favorites: true, raw: false } });
+        const rows = await t.db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${query}`);
+        const plan = rows.map((r) => r.detail).join(" | ");
+        expect(plan).not.toMatch(/TEMP B-TREE/);
+        expect(plan).toMatch(/idx_local_asset_(timeline|size)/);
+      }
+    }
+  });
+
+  it("asks once for the length of videos read before lengths were kept", async () => {
+    await upsertWalkedFiles(t.db, root, [file("c.mp4", { kind: "video" }), file("a.jpg")]);
+    await applyFileMetadata(t.db, [meta(file("c.mp4").path), meta(file("a.jpg").path)]);
+    expect(await requestVideoDurations(t.db)).toBe(1);
+    expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([file("c.mp4").path]);
+    await applyFileMetadata(t.db, [meta(file("c.mp4").path, { durationMs: 1200 })]);
+    expect(await requestVideoDurations(t.db)).toBe(0);
   });
 
   it("removes a root but keeps files with a live upload", async () => {
