@@ -4,18 +4,23 @@ import { useTranslation } from "react-i18next";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { endpoints, mediaHeaders, statsKeys, useApiClient, useUserSelfDetailsQuery, type Rewind } from "@librephotos/api-client";
+import { StatusBar } from "expo-status-bar";
 import { StoryFrame } from "@/components/StoryFrame";
+import { Icon } from "@/components/Icon";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
 import { goBackOr } from "@/lib/navigation";
 import { useAuthStore } from "@/stores/auth";
-import { rewindSeasonYear, rewindStillUnseen } from "./rewindSeason";
+import { rewindSeasonYear, rewindStillUnseen, rewindWorthShowing } from "./rewindSeason";
 import { RewindSlide, SLIDE_COLORS } from "./RewindSlides";
 import { rewindSlides } from "./slidePlan";
 import { yearlySaving } from "./cloudPrices";
 import { markRewindOpen } from "./rewindOpen";
 import { useMarkRewindSeen } from "./useMarkRewindSeen";
+
+const LOOK_BACK_YEARS = 15;
+const LOOK_BACK_BATCH = 5;
 
 export function useRewindQuery(year: number | null) {
   const client = useApiClient();
@@ -26,6 +31,25 @@ export function useRewindQuery(year: number | null) {
       return endpoints.fetchRewind(client, year);
     },
     enabled: year !== null,
+  });
+}
+
+function useLatestRewindQuery(startYear: number, enabled: boolean) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: [...statsKeys.rewind(startYear), "latest"],
+    queryFn: async () => {
+      let first: Rewind | null = null;
+      for (let offset = 0; offset < LOOK_BACK_YEARS; offset += LOOK_BACK_BATCH) {
+        const years = Array.from({ length: LOOK_BACK_BATCH }, (_, i) => startYear - offset - i);
+        const batch = await Promise.all(years.map((year) => endpoints.fetchRewind(client, year)));
+        first ??= batch[0] ?? null;
+        const found = batch.find((rewind) => rewindWorthShowing(rewind));
+        if (found) return found;
+      }
+      return first;
+    },
+    enabled,
   });
 }
 
@@ -71,14 +95,23 @@ export function rewindToMarkSeen(year: number | null, today: Date): year is numb
   return year !== null && year === rewindSeasonYear(today);
 }
 
+export function rewindYearOpenedOn(today: Date): number {
+  return today.getMonth() === 0 ? today.getFullYear() - 1 : today.getFullYear();
+}
+
 export function RewindScreen({ today = new Date() }: { today?: Date }) {
   const { t } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams<{ year?: string }>();
-  const year = parseYear(params.year) ?? rewindSeasonYear(today);
+  const asked = parseYear(params.year);
+  const seasonYear = rewindSeasonYear(today);
+  const browsing = asked === null && seasonYear === null;
+  const year = asked ?? seasonYear ?? rewindYearOpenedOn(today);
   const inSeason = rewindToMarkSeen(year, today);
   const online = useOnlineStatus();
-  const query = useRewindQuery(year);
+  const exact = useRewindQuery(browsing ? null : year);
+  const latest = useLatestRewindQuery(year, browsing);
+  const query = browsing ? latest : exact;
   const userId = useAuthStore((s) => s.userId);
   const user = useUserSelfDetailsQuery(userId ?? undefined);
   const markSeen = useMarkRewindSeen();
@@ -89,23 +122,51 @@ export function RewindScreen({ today = new Date() }: { today?: Date }) {
     return () => markRewindOpen(false);
   }, []);
 
-  const unseen = inSeason && query.data !== undefined && rewindStillUnseen(user.data, year);
+  const data = query.data ?? undefined;
+  const worth = rewindWorthShowing(data);
+
+  const unseen = inSeason && data !== undefined && rewindStillUnseen(user.data, year);
   const seenUserId = user.data?.id;
   const { mutate } = markSeen;
   useEffect(() => {
-    if (unseen && seenUserId !== undefined && year !== null) mutate({ userId: seenUserId, year });
+    if (unseen && seenUserId !== undefined) mutate({ userId: seenUserId, year });
   }, [unseen, seenUserId, year, mutate]);
 
-  if (query.data) return <RewindStory rewind={query.data} onClose={close} />;
+  if (data && (worth || !browsing)) return <RewindStory rewind={data} onClose={close} />;
 
-  const waiting = online && year !== null && query.isPending;
-  const message = !online ? t("common.offlineHint") : t("common.error");
+  const waiting = online && query.isPending;
+  const title = !online ? t("common.offlineHint") : query.isError ? t("common.error") : t("rewind.notEnough", { year });
   return (
     <View testID="rewind-empty" style={{ flex: 1, backgroundColor: "#0b4f8a", alignItems: "center", justifyContent: "center", padding: 32 }}>
-      {waiting ? <ActivityIndicator color="#ffffff" /> : <Text style={{ color: "#ffffff", textAlign: "center" }}>{message}</Text>}
-      <Pressable testID="rewind-empty-close" accessibilityRole="button" onPress={close} hitSlop={8} style={{ marginTop: 24 }}>
-        <Text style={{ color: "#ffffff", fontWeight: "700" }}>{t("common.close")}</Text>
-      </Pressable>
+      <StatusBar style="light" />
+      {waiting ? (
+        <ActivityIndicator testID="rewind-loading" color="#ffffff" />
+      ) : (
+        <>
+          <Icon name={query.isError || !online ? "alert" : "sparkle"} size={64} color="#ffffff" />
+          <Text style={{ color: "#ffffff", textAlign: "center", fontSize: 20, fontWeight: "600", marginTop: 16 }}>{title}</Text>
+          <View style={{ flexDirection: "row", gap: 12, marginTop: 28 }}>
+            {query.isError && online ? (
+              <Pressable
+                testID="rewind-retry"
+                accessibilityRole="button"
+                onPress={() => void query.refetch()}
+                style={{ paddingHorizontal: 22, paddingVertical: 12, borderRadius: 24, backgroundColor: "#ffffff" }}
+              >
+                <Text style={{ color: "#0b4f8a", fontWeight: "700" }}>{t("common.retry")}</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              testID="rewind-empty-close"
+              accessibilityRole="button"
+              onPress={close}
+              style={{ paddingHorizontal: 22, paddingVertical: 12, borderRadius: 24, borderWidth: 1, borderColor: "rgba(255,255,255,0.6)" }}
+            >
+              <Text style={{ color: "#ffffff", fontWeight: "700" }}>{t("common.close")}</Text>
+            </Pressable>
+          </View>
+        </>
+      )}
     </View>
   );
 }
