@@ -235,7 +235,7 @@ export function TimelineList({
                   <Pressable
                     testID={`section-${segment.day}`}
                     onPress={selectionActive && onToggleDay ? () => onToggleDay(segment.items) : undefined}
-                    style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 8, paddingTop: 16, paddingBottom: 8 }}
+                    style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 12, paddingTop: 16, paddingBottom: 8 }}
                   >
                     {selectionActive ? (
                       <Icon
