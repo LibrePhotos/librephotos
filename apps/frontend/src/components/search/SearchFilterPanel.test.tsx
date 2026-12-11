@@ -69,6 +69,37 @@ async function renderPanel(filters: SearchFilters, favoriteRating?: number) {
   return container;
 }
 
+function StatefulPanel({ initial }: Readonly<{ initial: SearchFilters }>) {
+  const [filters, setFilters] = React.useState(initial);
+  return (
+    <MantineProvider env="test">
+      <SearchFilterPanel
+        filters={filters}
+        onChange={patch => {
+          onChange(patch);
+          setFilters(current => ({ ...current, ...patch }));
+        }}
+        people={[]}
+        favoriteRating={undefined}
+        active={false}
+      />
+      <button
+        type="button"
+        data-testid="remove-iso"
+        onClick={() => setFilters(current => ({ ...current, iso_min: undefined, iso_max: undefined }))}
+      />
+    </MantineProvider>
+  );
+}
+
+async function renderStatefulPanel(initial: SearchFilters) {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  await act(async () => {
+    createRoot(container).render(<StatefulPanel initial={initial} />);
+  });
+}
+
 function inputNamed(name: string): HTMLInputElement {
   const byAria = document.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`);
   if (byAria) return byAria;
@@ -210,5 +241,26 @@ describe("SearchFilterPanel", () => {
     await type(extension, ".CR3");
     await blur(extension);
     expect(onChange).toHaveBeenCalledWith({ extension: "cr3" });
+  });
+
+  it.each([
+    ["ISO", "3200", { iso_min: 3200, iso_max: undefined }],
+    ["Shutter speed", "1/250", { shutter_min: 1 / 250, shutter_max: undefined }],
+  ])("keeps focus on %s Max when Min applies on the way there", async (name, value, applied) => {
+    await renderStatefulPanel({});
+    const high = inputNamed(`${name}, Max`);
+    await type(inputNamed(`${name}, Min`), value);
+    await act(async () => high.focus());
+    expect(onChange).toHaveBeenCalledWith(applied);
+    expect(document.activeElement).toBe(high);
+    expect(high.isConnected).toBe(true);
+  });
+
+  it("starts the fields over when the range changes outside, as a removed chip does", async () => {
+    await renderStatefulPanel({ iso_min: 800, iso_max: 3200 });
+    expect(inputNamed("ISO, Min").value).toBe("800");
+    await act(async () => defined(document.querySelector<HTMLButtonElement>('[data-testid="remove-iso"]')).click());
+    expect(inputNamed("ISO, Min").value).toBe("");
+    expect(inputNamed("ISO, Max").value).toBe("");
   });
 });

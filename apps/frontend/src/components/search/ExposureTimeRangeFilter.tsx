@@ -20,6 +20,15 @@ export function ExposureTimeRangeFilter({ field, low, high, onChange }: RangeFil
   });
   const label = t(field.labelKey);
   const labelId = `search-filter-${field.id}`;
+  const shown = React.useRef({ low, high });
+  React.useEffect(() => {
+    const was = shown.current;
+    if (was.low === low && was.high === high) return;
+    shown.current = { low, high };
+    if (was.low !== low) form.setFieldValue("low", asText(low, language));
+    if (was.high !== high) form.setFieldValue("high", asText(high, language));
+    form.clearErrors();
+  }, [form, low, high, language]);
 
   const valueOf = (key: "low" | "high") => {
     const text = form.getValues()[key];

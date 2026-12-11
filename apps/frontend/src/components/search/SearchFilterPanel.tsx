@@ -70,8 +70,7 @@ export function SearchFilterPanel({ filters, onChange, people, favoriteRating, a
           const Filter = field.unit === "seconds" ? ExposureTimeRangeFilter : RangeFilter;
           return (
             <Filter
-              // A new range from the URL (a chip removed, Back) starts the fields over.
-              key={`${field.id}:${low}:${high}`}
+              key={field.id}
               field={field}
               low={low}
               high={high}
