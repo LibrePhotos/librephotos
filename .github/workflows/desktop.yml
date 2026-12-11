@@ -256,7 +256,7 @@ jobs:
           node apps/desktop/scripts/msix/pack.mjs --exe dist-exe/librephotos-viewer.exe --notices dist-exe/THIRD-PARTY-NOTICES.txt --version "$VERSION" --out dist-msix
           rm -rf dist-msix/layout dist-msix/priconfig.xml
           ls -l dist-msix
-          unzip -l "dist-msix/librephotos-desktop-$VERSION-windows-x64.msix" > dist-msix-contents.txt
+          MSIX="dist-msix/librephotos-desktop-$VERSION-windows-x64.msix" powershell -NoProfile -Command 'Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $env:MSIX).Path); $z.Entries.FullName; $z.Dispose()' > dist-msix-contents.txt
           grep -q 'THIRD-PARTY-NOTICES.txt' dist-msix-contents.txt || { echo "::error::THIRD-PARTY-NOTICES.txt is not in the MSIX package"; exit 1; }
       - name: Install, launch, import and remove the package
         shell: powershell
