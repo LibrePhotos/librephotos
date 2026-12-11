@@ -42,23 +42,25 @@ class AppRedirect(HttpResponseRedirect):
         super().__init__(url)
 
 
-LOOPBACK_HOSTS = frozenset({"127.0.0.1", "[::1]"})
+LOOPBACK_HOST = "127.0.0.1"
+LOOPBACK_PATH = "/sso"
 
 
 def is_loopback_redirect(uri: str) -> bool:
+    if not settings.DESKTOP_SSO_LOOPBACK:
+        return False
     try:
         parts = urlsplit(uri)
         port = parts.port
     except ValueError:
         return False
-    host = parts.netloc.rsplit(":", 1)[0]
     return (
         parts.scheme == "http"
-        and host in LOOPBACK_HOSTS
+        and parts.netloc == f"{LOOPBACK_HOST}:{port}"
         and port is not None
         and port > 0
-        and parts.username is None
-        and parts.password is None
+        and parts.path == LOOPBACK_PATH
+        and not parts.fragment
     )
 
 

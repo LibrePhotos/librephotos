@@ -34,8 +34,8 @@ class MobileSSOStartQuery(serializers.Serializer[None]):
     redirect_uri = serializers.CharField(
         max_length=500,
         help_text="Where the browser hands the app its one-time code."
-        " Must match MOBILE_SSO_REDIRECTS, or be a desktop app's loopback"
-        " address (http://127.0.0.1:<port>/... or http://[::1]:<port>/...).",
+        " Must match MOBILE_SSO_REDIRECTS, or be the desktop app's loopback"
+        " address http://127.0.0.1:<port>/sso while DESKTOP_SSO_LOOPBACK is on.",
     )
     code_challenge = serializers.RegexField(
         r"^[A-Za-z0-9_-]{43}$",
@@ -59,4 +59,10 @@ class MobileSSOTokenRequest(serializers.Serializer[None]):
     code_verifier = serializers.RegexField(
         r"^[A-Za-z0-9._~-]{43,128}$",
         help_text="The secret whose SHA-256 the sign-in started with.",
+    )
+    renewable = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text="For an app that keeps the refresh token: the sign-in may be"
+        " renewed with rotate on /api/auth/token/refresh/.",
     )

@@ -227,10 +227,12 @@ nie in einem eigenen Fenster. Nach der Anmeldung schickt der Server den einmalig
 dem Computer selbst, `http://127.0.0.1:<port>/sso`, an der die App wartet, bis die Anmeldung endet. Die App
 tauscht den Code gegen ihre Sitzung ein wie die Handy-App.
 
-Solche Adressen (`http://127.0.0.1` oder `http://[::1]` mit einem Port) sind immer erlaubt, egal was in
-`MOBILE_SSO_REDIRECTS` steht: Sie erreichen nur ein Programm auf dem Computer, auf dem der Browser läuft,
-und der Code gilt nur zusammen mit dem Geheimnis, das in der App bleibt, die die Anmeldung begonnen hat. Ein
-leeres `MOBILE_SSO_REDIRECTS` schaltet Single Sign-on nur in der Handy-App aus.
+Diese Adresse, `http://127.0.0.1:<port>/sso` und keine andere, ist ohne Eintrag in
+`MOBILE_SSO_REDIRECTS` erlaubt: Sie erreicht nur ein Programm auf dem Computer, auf dem der Browser läuft,
+und der Code gilt nur zusammen mit dem Geheimnis, das in der App bleibt, die die Anmeldung begonnen hat.
+`DESKTOP_SSO_LOOPBACK=false` schaltet Single Sign-on in der Desktop-App aus; ein leeres
+`MOBILE_SSO_REDIRECTS` schaltet es nur in der Handy-App aus. Siehe
+[Umgebungsvariablen](../../installation/environment-variables.md).
 
 ## Wenn etwas schiefgeht {#when-something-goes-wrong}
 

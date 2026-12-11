@@ -102,6 +102,11 @@ pub async fn server_rotated(
 }
 
 #[tauri::command]
+pub fn server_probe(server: State<'_, Arc<Server>>, url: String) -> Result<String, String> {
+    server.probe(&url)
+}
+
+#[tauri::command]
 pub fn server_sso_begin(
     server: State<'_, Arc<Server>>,
     url: String,

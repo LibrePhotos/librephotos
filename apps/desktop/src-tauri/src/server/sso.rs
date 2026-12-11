@@ -75,9 +75,18 @@ fn query_param(query: &str, name: &str) -> Option<String> {
     })
 }
 
+fn same_secret(a: &str, b: &str) -> bool {
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |diff, (x, y)| diff | (x ^ y))
+            == 0
+}
+
 pub fn answer_of(target: &str, state: &str) -> Option<SsoAnswer> {
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
-    if path != CALLBACK_PATH || query_param(query, "state").as_deref() != Some(state) {
+    let sent = query_param(query, "state");
+    if path != CALLBACK_PATH || !sent.is_some_and(|sent| same_secret(&sent, state)) {
         return None;
     }
     if let Some(reason) = query_param(query, "sso_error").filter(|r| !r.is_empty()) {

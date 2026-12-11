@@ -156,17 +156,29 @@ export function loadSession(): Promise<void> {
   return loaded;
 }
 
-async function finishSignIn(base: string, username: string, pair: LoginResponse, turn: number): Promise<void> {
-  const userId = userIdFromAccessToken(pair.access);
-  if (userId === null) throw new Error("the server's sign-in token has no user id");
-  if (turn !== signInTurn) {
-    await endpoints.logout(anonymousClient(base), pair.refresh).catch(() => undefined);
-    throw new SsoCancelled();
-  }
+let committing: Promise<unknown> = Promise.resolve();
+
+async function commitSignIn(base: string, username: string, userId: number, pair: LoginResponse, turn: number): Promise<boolean> {
+  if (turn !== signInTurn) return false;
   await invoke("server_signed_in", { signIn: { url: base, username, userId, refresh: pair.refresh, access: pair.access } });
+  if (turn !== signInTurn) {
+    await invoke("server_signed_out", { reason: null }).catch(() => undefined);
+    return false;
+  }
   session = { url: base, username, userId, access: null, refresh: pair.refresh };
   rotatedAway = new Set();
   setAccess(pair.access);
+  return true;
+}
+
+async function finishSignIn(base: string, username: string, pair: LoginResponse, turn: number): Promise<void> {
+  const userId = userIdFromAccessToken(pair.access);
+  if (userId === null) throw new Error("the server's sign-in token has no user id");
+  const committed = committing.then(() => commitSignIn(base, username, userId, pair, turn));
+  committing = committed.catch(() => undefined);
+  if (await committed) return;
+  await endpoints.logout(anonymousClient(base), pair.refresh).catch(() => undefined);
+  throw new SsoCancelled();
 }
 
 export async function prepareSignIn(url: string): Promise<string> {
@@ -176,7 +188,8 @@ export async function prepareSignIn(url: string): Promise<string> {
 }
 
 export async function ssoProviders(url: string): Promise<{ base: string; label: string; providers: { id: string; name: string }[] }> {
-  const base = await prepareSignIn(url);
+  if (!inTauri) throw new Error("only in the desktop app");
+  const base = await invoke<string>("server_probe", { url });
   const config = await serverCall(() => endpoints.fetchSsoConfig(anonymousClient(base)));
   return { base, label: config.label, providers: config.enabled ? config.providers : [] };
 }
@@ -193,7 +206,7 @@ export async function signInWithSso(url: string, providerId: string): Promise<vo
   if (answer.kind === "cancelled" || turn !== signInTurn) throw new SsoCancelled();
   if (answer.kind === "refused") throw new Error(ssoErrorText(answer.reason));
   const pair = await serverCall(() =>
-    endpoints.exchangeMobileSsoCode(anonymousClient(base), { code: answer.code, code_verifier: verifier }),
+    endpoints.exchangeMobileSsoCode(anonymousClient(base), { code: answer.code, code_verifier: verifier, renewable: true }),
   );
   const name = decodeJwtClaims(pair.access)?.name;
   await finishSignIn(base, typeof name === "string" && name !== "" ? name : "", pair, turn);
@@ -210,7 +223,7 @@ export async function signIn(url: string, username: string, password: string): P
   const base = await prepareSignIn(url);
   let pair;
   try {
-    pair = await serverCall(() => endpoints.login(anonymousClient(base), { username, password }));
+    pair = await serverCall(() => endpoints.login(anonymousClient(base), { username, password, renewable: true }));
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) throw new Error("Wrong username or password");
     if (err instanceof ApiError && err.status === 404) throw new Error(`${base} doesn't look like a LibrePhotos server`);

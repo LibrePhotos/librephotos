@@ -150,8 +150,8 @@ def oidc_callback(request: HttpRequest, provider_id: str) -> HttpResponseBase:
     return error_to_app(request.session, response)
 
 
-def _mint_jwt_for(user: User) -> tuple[str, str]:
-    refresh = session_token_for(user)
+def _mint_jwt_for(user: User, renewable: bool = False) -> tuple[str, str]:
+    refresh = session_token_for(user, renewable=renewable)
     return str(refresh.access_token), str(refresh)
 
 
@@ -272,5 +272,5 @@ class MobileSSOTokenView(APIView):
             raise ValidationError(
                 {"code": "This sign-in code is not valid."}, code="invalid_code"
             )
-        access, refresh = _mint_jwt_for(user)
+        access, refresh = _mint_jwt_for(user, renewable=bool(body.get("renewable")))
         return Response({"refresh": refresh, "access": access})

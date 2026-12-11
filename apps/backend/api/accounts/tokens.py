@@ -20,19 +20,13 @@ from typing import Any, cast
 from constance import config as site_config
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
-from django.db import transaction
 from django.utils.crypto import constant_time_compare
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.settings import api_settings
-from rest_framework_simplejwt.token_blacklist.models import (
-    BlacklistedToken,
-    OutstandingToken,
-)
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken, Token
-from rest_framework_simplejwt.utils import datetime_from_epoch
 
 from api.accounts.asking import is_still_here
 from api.models import User
@@ -42,6 +36,7 @@ PASSWORD_CLAIM = "password_fingerprint"
 SESSION_UNTIL_CLAIM = "session_until"
 SIGNED_IN_CLAIM = "signed_in_at"
 SESSION_CLAIM = "sign_in_id"
+RENEWABLE_CLAIM = "renewable"
 
 
 def remember_me_days() -> int:
@@ -104,6 +99,7 @@ def session_token_for(
     remember: bool = False,
     until: int | None = None,
     signed_in_at: int | None = None,
+    renewable: bool = False,
 ) -> RefreshToken:
     token = _token_class(remember, until).for_user(user)
     token["name"] = user.get_username()
@@ -120,6 +116,8 @@ def session_token_for(
     token[SESSION_UNTIL_CLAIM] = token["exp"]
     token[SIGNED_IN_CLAIM] = signed_in_at or int(token.current_time.timestamp())
     token[SESSION_CLAIM] = str(token["jti"])
+    if renewable:
+        token[RENEWABLE_CLAIM] = True
     return token
 
 
@@ -150,58 +148,15 @@ def session_still_valid(token: Token) -> bool:
     )
 
 
-def rotated_session(old: RefreshToken) -> dict[str, str]:
-    user = User.objects.get(pk=old.get(api_settings.USER_ID_CLAIM))
-    with transaction.atomic():
-        outstanding, _ = OutstandingToken.objects.get_or_create(
-            jti=old[api_settings.JTI_CLAIM],
-            defaults={
-                "user": user,
-                "created_at": old.current_time,
-                "token": str(old),
-                "expires_at": datetime_from_epoch(old["exp"]),
-            },
-        )
-        _, created = BlacklistedToken.objects.get_or_create(token=outstanding)
-    if not created:
-        raise InvalidToken("This sign-in was renewed already.")
-    signed_in_at = old.get(SIGNED_IN_CLAIM)
-    renewed = session_token_for(
-        user,
-        remember=old.get(REMEMBER_UNTIL_CLAIM) is not None and remember_me_days() > 0,
-        signed_in_at=signed_in_at if isinstance(signed_in_at, int) else None,
-    )
-    renewed[SESSION_CLAIM] = str(old.get(SESSION_CLAIM, renewed[SESSION_CLAIM]))
-    return {"access": str(renewed.access_token), "refresh": str(renewed)}
-
-
-@extend_schema_serializer(component_name="TokenRefreshAnswer")
-class RefreshAnswerSerializer(serializers.Serializer[dict[str, str]]):
-    access = serializers.CharField()
-    refresh = serializers.CharField(
-        required=False,
-        help_text="Only when rotate was asked: the refresh token to use from now"
-        " on. The one sent is blacklisted.",
-    )
-
-
 @extend_schema_serializer(component_name="TokenRefresh")
 class PasswordCheckedRefreshSerializer(TokenRefreshSerializer):
     refresh = serializers.CharField(write_only=True)
-    rotate = serializers.BooleanField(
-        required=False,
-        default=False,
-        write_only=True,
-        help_text="Renew the sign-in: answer a new refresh token as well and"
-        " blacklist the one sent. For apps that keep the refresh token.",
-    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, str]:
         refresh = RefreshToken(cast(Token, attrs["refresh"]))
         if not session_still_valid(refresh):
             raise InvalidToken("This sign-in is no longer valid.")
         try:
-            answer = super().validate(attrs)
-            return rotated_session(refresh) if attrs.get("rotate") else answer
+            return super().validate(attrs)
         except User.DoesNotExist as error:
             raise InvalidToken("This sign-in is no longer valid.") from error

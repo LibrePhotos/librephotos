@@ -489,9 +489,10 @@ empty answer.
 | `server_status` | none | `ServerState` |
 | `server_session` | none | `{ url, username, userId, refresh }`: the saved sign-in the UI's token supplier starts from (`refresh` from the keychain, null when signed out) |
 | `server_prepare_sign_in` | `{ url }` | `string`: the normalised address (`https://` assumed, `http://` for localhost and private addresses, a trailing `/api` dropped; rejects for a bad one). `http_fetch` may reach it from now on. |
+| `server_probe` | `{ url }` | `string`: the normalised address, like `server_prepare_sign_in`, but `http_fetch` may reach only `<url>/api/auth/sso/config/` there (the SSO buttons of a typed address) |
 | `server_signed_in` | `{ signIn: { url, username, userId, refresh, access } }` | `ServerState`; after `endpoints.login` succeeded: the refresh token goes to the keychain (service `LibrePhotos Viewer`, `LPVIEW_KEYRING_SERVICE` for tests; account `<url>\|<username>`), url/username/userId to `<data dir>/settings.json`. (The library follows the account itself: see "Library", hash pass.) Rejects for a URL that was not prepared. |
 | `server_set_access` | `{ token }` | `null`; the access token the client holds now (for the media proxy only) |
-| `server_rotated` | `{ rotated: { sent, refresh, access } }` | `boolean`; a rotation's answer: under the keychain lock, only while the stored refresh token is still `sent`, the keychain and Rust's copy take `refresh` and `access`. `false` when they no longer hold `sent` (a sign-out or another sign-in came first); the UI then logs `refresh` out |
+| `server_rotated` | `{ rotated: { sent, refresh, access } }` | `boolean`; a rotation's answer: under the keychain lock, only while the stored refresh token is still `sent`, the keychain and Rust's copy take `refresh` and `access`. When the keychain refuses, Rust keeps the new pair for this run anyway (the old token is blacklisted on the server) and logs why. `false` when they no longer hold `sent` (a sign-out or another sign-in came first); the UI then logs `refresh` out |
 | `server_sso_begin` | `{ url }` | `{ flow, redirectUri }`: listens on a new `127.0.0.1` port, `redirectUri` is `http://127.0.0.1:<port>/sso`; ends the wait of an earlier flow. Rejects for a URL that was not prepared |
 | `server_sso_wait` | `{ url, flow, start, state }` | `{ kind: "code", code } | { kind: "refused", reason } | { kind: "cancelled" }`; opens `start` (only under `<url>/api/auth/sso/mobile/start/`) in the default browser and waits up to five minutes for `/sso?state=<state>` (`state`: 16 to 128 of `A-Za-z0-9_-`). A request with another state, or to another path, gets 404 and the wait goes on; the answer gets a page that says to go back to the app. `cancelled` when a newer flow, `server_sso_cancel` or a sign-out ended it, or the time ran out |
 | `server_sso_cancel` | none | `null`; ends the waiting flow |
@@ -545,7 +546,10 @@ type RemoteOf = { state: RemoteState; photoId: string | null; md5: string | null
   Cancel and a sign-out), makes the PKCE verifier (64 hex characters) and challenge (S256) and a
   state, calls `server_sso_begin`, `server_sso_wait` with the server's
   `/api/auth/sso/mobile/start/<provider>/?redirect_uri=...&code_challenge=...`, and trades the code.
-  A session that arrives after its turn has passed is logged out. TLA+: `DesktopSso`.
+  A session that arrives after its turn has passed is logged out, also when the turn passes while
+  `server_signed_in` saves it (`server_signed_out` then). TLA+: `DesktopSso`.
+- Both sign-ins ask for `renewable: true`: only such a sign-in may rotate, and its log-out ends
+  every token of it on the server.
 - Sign-out (`signOut`): takes a turn, forgets the tokens (`server_signed_out`), then logs the refresh
   token out once the flights settled. The backup engine stops the account's uploads and the server
   pages drop their caches through `onSessionChange`.

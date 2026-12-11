@@ -372,6 +372,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       if (signal.aborted) return { kind: "unavailable", error: signal.reason };
       if (answer.kind === "unavailable") return outlivedRefreshToken(sent) ? { kind: "signedOut" } : answer;
       if (failing?.refresh === sent) failing = null;
+      if (answer.kind === "signedOut") return (await sessionNow(sent)) ?? answer;
       if (answer.kind !== "token") return answer;
       if (await storeIfCurrent(sent, answer)) return { kind: "token", access: answer.access };
       return (await sessionNow(sent)) ?? { kind: "signedOut" };

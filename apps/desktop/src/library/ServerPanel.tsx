@@ -6,7 +6,7 @@ import {
   IconPlayerPlay,
   IconRefresh,
 } from "@tabler/icons-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { openServerPage } from "../ipc";
 import { formatBytes } from "../lib/format";
 import { SsoCancelled } from "../server/sso";
@@ -32,30 +32,27 @@ export function hostOf(url: string | null): string {
   }
 }
 
-const SSO_LOOKUP_DELAY_MS = 500;
-
-function useSsoChoice(url: string): SsoChoice | null {
+function useSsoChoice(url: string, initial: string): { choice: SsoChoice | null; lookUp(typed: string): void } {
   const [choice, setChoice] = useState<SsoChoice | null>(null);
+  const asked = useRef(0);
+  const lookUp = useCallback((typed: string) => {
+    const address = typed.trim();
+    if (address === "") return;
+    const ask = ++asked.current;
+    ssoProviders(address).then(
+      found => {
+        if (ask === asked.current) setChoice({ url: address, label: found.label, providers: found.providers });
+      },
+      () => {
+        if (ask === asked.current) setChoice(null);
+      },
+    );
+  }, []);
   useEffect(() => {
-    const typed = url.trim();
-    if (typed === "") return;
-    let live = true;
-    const timer = window.setTimeout(() => {
-      ssoProviders(typed).then(
-        found => {
-          if (live) setChoice({ url: typed, label: found.label, providers: found.providers });
-        },
-        () => {
-          if (live) setChoice(null);
-        },
-      );
-    }, SSO_LOOKUP_DELAY_MS);
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
-  }, [url]);
-  return choice !== null && choice.url === url.trim() && choice.providers.length > 0 ? choice : null;
+    lookUp(initial);
+  }, [lookUp, initial]);
+  const shown = choice !== null && choice.url === url.trim() && choice.providers.length > 0 ? choice : null;
+  return { choice: shown, lookUp };
 }
 
 function ConnectForm({ status, onDone }: { status: ServerStatus; onDone(): void }) {
@@ -65,7 +62,7 @@ function ConnectForm({ status, onDone }: { status: ServerStatus; onDone(): void 
   const [busy, setBusy] = useState(false);
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const sso = useSsoChoice(url);
+  const { choice: sso, lookUp } = useSsoChoice(url, status.url ?? "");
   const startSso = (choice: SsoChoice, provider: { id: string; name: string }) => {
     setError(null);
     setWaitingFor(ssoButtonLabel(choice, provider));
@@ -117,6 +114,8 @@ function ConnectForm({ status, onDone }: { status: ServerStatus; onDone(): void 
           label="Server address"
           value={url}
           onChange={e => setUrl(e.target.value)}
+          onBlur={() => lookUp(url)}
+          disabled={waitingFor !== null}
           placeholder="photos.example.com"
           autoComplete="url"
           required

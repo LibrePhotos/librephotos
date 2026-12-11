@@ -7,6 +7,7 @@ export const LoginPost = z.object({
   // "Remember me" (#2024): a refresh token for the server's REMEMBER_ME_DAYS and a remember_until
   // claim the web turns into persistent cookies. Older servers ignore it.
   remember_me: z.boolean().optional(),
+  renewable: z.boolean().optional(),
 });
 export type LoginPost = z.infer<typeof LoginPost>;
 

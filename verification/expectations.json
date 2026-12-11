@@ -4660,9 +4660,9 @@
       "config": "desktop-io/DesktopSessionRenewalTwoFlights.cfg",
       "expect": {
         "status": "invariant",
-        "name": "NeverSignsOutALiveSession"
+        "name": "NoNeedlessSignOut"
       },
-      "mutation": "two rotating refreshes of one token at once (no single flight): the loser's refusal arrives while JS still holds the rotated token and signs the app out although the winner's token is valid"
+      "mutation": "two rotating refreshes of one token at once (no single flight): the second is taken for a retry within the grace window, blacklists the first one's answer that JS stores, and the next rotation ends the sign-in"
     },
     {
       "spec": "desktop-io/DesktopSessionRenewal.tla",
@@ -4680,7 +4680,7 @@
         "status": "invariant",
         "name": "SignOutEndsEverything"
       },
-      "mutation": "a renewed token that arrives after the sign-out is dropped instead of logged out, so the server keeps accepting it"
+      "mutation": "without the family logout, a renewed token that arrives after the sign-out is dropped instead of logged out, so the server keeps accepting it"
     },
     {
       "spec": "desktop-io/DesktopSessionRenewal.tla",
@@ -4690,6 +4690,33 @@
         "name": "NeverSignsOutALiveSession"
       },
       "mutation": "a refresh outside the single flight (the edit sync, Rust's media proxy) clears the tokens when refused, so its refusal of the rotated-away token signs the app out before the renewed one is stored"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalNoGrace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoNeedlessSignOut"
+      },
+      "mutation": "no grace window: the retry after a lost rotation answer is taken for reuse and ends the sign-in"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalNoFamilyRevoke.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignOutEndsEverything"
+      },
+      "mutation": "logout blacklists only the token it sends, so a rotation the logout aborted after 10 s is answered on the server and its token stays valid"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalLateWire.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoNeedlessSignOut"
+      },
+      "mutation": "a request the client gave up on reaches the server after the client's retry: it blacklists the token the retry stored, and the next rotation ends the sign-in"
     },
     {
       "spec": "desktop-io/DesktopSso.tla",
@@ -4704,6 +4731,25 @@
         "name": "NoStaleSignIn"
       },
       "mutation": "finishSignIn keeps the session of a single sign-on the user cancelled or replaced by a password sign-in"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStaleSignIn"
+      },
+      "mutation": "commitSignIn does not check the turn again after server_signed_in, so a password sign-in or Cancel during the save is overwritten by the SSO session"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoNoState.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoNoPkce.cfg",
+      "expect": "ok"
     },
     {
       "spec": "desktop-io/DesktopSso.tla",

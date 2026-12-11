@@ -8,7 +8,7 @@ from constance.test import override_config
 from django.contrib.sites.models import Site
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from api.accounts.mobile_sso import (
     FLOW_KEY,
@@ -17,6 +17,7 @@ from api.accounts.mobile_sso import (
     allowed_redirect,
     challenge_of,
 )
+from api.accounts.tokens import RENEWABLE_CLAIM
 from api.tests.utils import create_test_user
 from api.views.sso import LibrePhotosOIDCAdapter
 
@@ -75,7 +76,6 @@ class AllowedRedirectTest(TestCase):
         for uri in (
             "http://127.0.0.1:49152/sso",
             "http://127.0.0.1:8/sso?state=abc",
-            "http://[::1]:61000/sso",
         ):
             with self.subTest(uri=uri):
                 self.assertTrue(allowed_redirect(uri))
@@ -92,9 +92,22 @@ class AllowedRedirectTest(TestCase):
             "http://127.0.0.1.evil.example.com:49152/sso",
             "http://127.0.0.1:notaport/sso",
             "http://[::1/sso",
+            "http://[::1]:61000/sso",
+            "http://127.0.0.1:49152/",
+            "http://127.0.0.1:49152/sso/",
+            "http://127.0.0.1:49152/other",
+            "http://127.0.0.1:49152/sso#x",
         ):
             with self.subTest(uri=uri):
                 self.assertFalse(allowed_redirect(uri))
+
+    @override_settings(DESKTOP_SSO_LOOPBACK=False)
+    def test_the_loopback_address_can_be_turned_off(self):
+        self.assertFalse(allowed_redirect("http://127.0.0.1:49152/sso"))
+
+    @override_settings(MOBILE_SSO_REDIRECTS=[])
+    def test_the_loopback_address_does_not_need_the_app_list(self):
+        self.assertTrue(allowed_redirect("http://127.0.0.1:49152/sso"))
 
 
 @override_config(OIDC_ENABLED=True)
@@ -216,10 +229,18 @@ class MobileHandoffTest(TestCase):
         self.assertEqual(f"{location.scheme}://{location.netloc}{location.path}", APP)
         return parse_qs(location.query)["code"][0]
 
-    def exchange(self, code, verifier=VERIFIER):
+    def exchange(self, code, verifier=VERIFIER, **extra):
         return self.api.post(
-            TOKEN, {"code": code, "code_verifier": verifier}, format="json"
+            TOKEN, {"code": code, "code_verifier": verifier, **extra}, format="json"
         )
+
+    def test_a_session_is_renewable_only_when_the_app_asks(self):
+        plain = self.exchange(self.code_from(self.finish()))
+        self.client.logout()
+        renewable = self.exchange(self.code_from(self.finish()), renewable=True)
+
+        self.assertNotIn(RENEWABLE_CLAIM, RefreshToken(plain.data["refresh"]).payload)
+        self.assertIs(RefreshToken(renewable.data["refresh"])[RENEWABLE_CLAIM], True)
 
     def test_the_finish_hands_a_code_to_the_app_and_sets_no_cookies(self):
         resp = self.finish()

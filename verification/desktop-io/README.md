@@ -117,38 +117,43 @@ Left out: that `Server::signed_in` forgets the old tokens itself. The window off
 
 ## DesktopSessionRenewal
 
-Renewing the sign-in by refresh-token rotation (#3186), with the sign-out and a password change. It extends DesktopSession along another axis: there the tokens are named by user, here they are the generations 1, 2, ... of one sign-in. Confirmed against 896a8238b with feat/desktop-account applied.
+Renewing the sign-in by refresh-token rotation (#3186), with lost answers, the sign-out and a password change. It extends DesktopSession along another axis: there the tokens are named by user, here they are the generations 1, 2, ... of one renewable sign-in (one `SignInFamily` row). Confirmed against d444faf231 with feat/desktop-account applied.
 
-Promise: Rust's copy and the keychain change together (`KeychainFollowsRust`); a renewal never signs the app out while the server still accepts its sign-in (`NeverSignsOutALiveSession`); once nothing is in flight JS, Rust and the keychain hold the same token (`OneTokenWhenQuiet`); after a sign-out the keychain is empty and the server accepts none of the sign-in's tokens (`SignOutEndsEverything`); every token the server accepts is held or on its way to being stored or revoked (`NoOrphanToken`).
+Promise: Rust's copy and the keychain change together (`KeychainFollowsRust`); a renewal never signs the app out while the server still accepts its sign-in (`NeverSignsOutALiveSession`); the server ends the sign-in under the app only after a password change or when a request or retry came more than a minute late (`NoNeedlessSignOut`); the server accepts at most one token of the sign-in (`OneLiveToken`); once nothing is in flight JS, Rust and the keychain hold the same token (`OneTokenWhenQuiet`); after a sign-out the keychain is empty and the server accepts none of the sign-in's tokens, not one whose answer was lost or aborted either (`SignOutEndsEverything`); every token the server accepts is held, on its way, or lost and ended by the next use of the sign-in (`NoOrphanToken`).
 
 | Action | Code |
 |---|---|
-| `AskRotate` | `askForAccess` in the transport's single flight sends `rotate: true` for a token with less than a third of its lifetime left (`renewalDue`) |
-| `ServerRotates` | `rotated_session` (`apps/backend/api/accounts/tokens.py`): the blacklist write decides which of two rotations of one token wins; the loser is refused |
+| `AskRotate` | `askForAccess` in the transport's single flight sends `rotate: true` for a token with less than a third of its lifetime left (`renewalDue`, `Due`: never one minted within the last minute) |
+| `ServerRotates`, `RotateServer`, `RefuseServer` | `rotated_session` (`apps/backend/api/accounts/renewal.py`) under the family's row lock: the current token rotates; the previous one within `ROTATION_GRACE` gets a fresh successor and the unseen one is blacklisted; any other token ends the family |
+| `Lose`, `Abort` | the network drops a flight, or `endpoints.logout` cancels it after 10 s (`cancelRefreshes`); a request already sent may still reach the server (`WireArrives`) or not (`WireDropped`) |
 | `StoreInRust` | `storeRotated` -> `server_rotated` -> `Server::rotated`: under the keychain lock, only while Rust still holds the token sent |
 | `StoreInJs` | `storeRotated`: the JS session takes it only while it still holds the token sent |
-| `DropUnstored` | `revokeUnstored`: a renewed token that `setTokensFor` did not store is logged out |
+| `DropUnstored` | `revokeUnstored`: a renewed token that `setTokensFor` did not store is logged out, which ends the family |
 | `Refused` | a refused flight: `session.ts` `refreshNow` clears the tokens only while the refused token is the stored one |
-| `PlainAsk`, `PlainAnswer` | a refresh outside the flight that never rotates and never clears: the edit sync's `clientFor`, Rust's `fresh_access` |
-| `SignOut`, `RustSignedOut`, `Logout` | `signOut`: `forget`, `server_signed_out` (keychain lock), `endpoints.logout` once the flights settled |
+| `PlainAsk`, `PlainAnswer` | a refresh outside the flight that never rotates and never clears: the edit sync's `clientFor`, Rust's `fresh_access`; the server's `refuse_reuse` ends the family for a rotated-away token outside the window |
+| `SignOut`, `RustSignedOut`, `Logout` | `signOut`: `forget`, `server_signed_out` (keychain lock), `endpoints.logout` -> `end_sign_in` ends the family |
 | `PasswordChange` | `end_sessions` blacklists every token |
+| `ExpireGrace` | a minute passes; whatever was on its way then is `slow` |
 
-| Config | MaxGen | SingleFlight | RustCas | Revoke | PlainClears | Kind | Expected |
-|---|---|---|---|---|---|---|---|
-| DesktopSessionRenewal | 3 | TRUE | TRUE | TRUE | FALSE | current code | ok |
-| DesktopSessionRenewalLarger | 4 | TRUE | TRUE | TRUE | FALSE | current code, one more generation, flight and plain refresh | ok |
-| DesktopSessionRenewalTwoFlights | 3 | FALSE | TRUE | TRUE | FALSE | mutation | NeverSignsOutALiveSession |
-| DesktopSessionRenewalNoRustCas | 3 | TRUE | FALSE | TRUE | FALSE | mutation | SignOutEndsEverything |
-| DesktopSessionRenewalNoRevoke | 3 | TRUE | TRUE | FALSE | FALSE | mutation | SignOutEndsEverything |
-| DesktopSessionRenewalPlainClears | 3 | TRUE | TRUE | TRUE | TRUE | mutation | NeverSignsOutALiveSession |
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| DesktopSessionRenewal | MaxGen 4, 3 flights, 2 plain refreshes, 1 loss | current code | ok |
+| DesktopSessionRenewalLarger | MaxGen 5, 4 flights, 2 losses | current code | ok |
+| DesktopSessionRenewalTwoFlights | SingleFlight FALSE | mutation | NoNeedlessSignOut |
+| DesktopSessionRenewalNoRustCas | RustCas FALSE | mutation | SignOutEndsEverything |
+| DesktopSessionRenewalNoRevoke | Revoke FALSE, FamilyRevoke FALSE, no losses | mutation | SignOutEndsEverything |
+| DesktopSessionRenewalPlainClears | PlainClears TRUE | mutation | NeverSignsOutALiveSession |
+| DesktopSessionRenewalNoGrace | Grace FALSE | mutation | NoNeedlessSignOut |
+| DesktopSessionRenewalNoFamilyRevoke | FamilyRevoke FALSE | mutation | SignOutEndsEverything |
+| DesktopSessionRenewalLateWire | LateWire TRUE | assumption dropped | NoNeedlessSignOut |
 
-Left out: time. Renewing before the token expires is the code's timer (a minute before each access token expires, and at start), not a property here. Also left out: an answer lost after the server rotated. The token sent is blacklisted then and the new one never arrives, so the next refresh is refused and the app asks to sign in again; the server keeps no rotation record that could hand the new token out twice. And the logout's 10 s wait for the flights (`endpoints.logout` cancels them after it): a rotation the server answers after that is not revoked and stays valid until it expires.
+TwoFlights: the second rotation of one token is a retry within the window, so it blacklists the first one's answer, which JS stores; its next rotation is reuse and ends the sign-in. NoGrace: a retry after a lost answer ends the sign-in. NoFamilyRevoke: a rotation the logout aborted is answered after the logout and stays valid. NoRevoke shows why `revokeUnstored` was needed before the family logout; with `FamilyRevoke` the logout covers it. LateWire: the model assumes a request the client gave up on reaches the server before the client's retry (5 s later) or never. Without that, a late copy of the request blacklists the token the retry stored, and the app's next rotation ends the sign-in: the app asks to sign in again, nothing leaks. Left out: time beyond the grace window. Renewing before the token expires is the code's timer, not a property here. A keychain that refuses the new token: Rust keeps it for the run (`KeychainFollowsRust` assumes the write succeeds).
 
 ## DesktopSso
 
 Single sign-on with the system browser, a loopback redirect and PKCE (`apps/desktop/src/server/session.ts` `signInWithSso`, `src-tauri/src/server/sso.rs`, the backend's mobile hand-off in `apps/backend/api/accounts/mobile_sso.py`). Confirmed against 896a8238b with feat/desktop-account applied.
 
-Promise: a request that is not the provider's answer to this flow never signs anyone in (`OnlyOwnCode`); an SSO sign-in is always the one the user asked for last (`NoStaleSignIn`); Rust listens only for the flow JS waits on (`ListensForTheWaitOnly`); a session minted for a flow the user left is logged out again (`NoStraySession`).
+Promise: a request that is not the provider's answer to this flow never signs anyone in (`OnlyOwnCode`); an SSO sign-in is always the one the user asked for last (`NoStaleSignIn`); Rust listens only for the flow JS waits on (`ListensForTheWaitOnly`); a session minted for a flow the user left is logged out again (`NoStraySession`); once no commit runs, Rust holds the session JS holds (`RustHoldsTheSession`).
 
 | Action | Code |
 |---|---|
@@ -158,15 +163,20 @@ Promise: a request that is not the provider's answer to this flow never signs an
 | `Callback` | the browser comes back to `/sso?state=<state>&code=...`: the answer ends the flow |
 | `Forge` | another program's request to the port; with `StateCheck` its guessed state is answered 404 and the wait goes on |
 | `Exchange` | `exchangeMobileSsoCode` -> `redeem_code`: with `Pkce` a code needs the verifier of its own challenge |
-| `Finish` | `finishSignIn`: the session is kept only while the turn is the flow's, else logged out |
+| `Save` | `commitSignIn`: a turn that passed logs the session out; else `server_signed_in` |
+| `Finish` | after the await: the turn is checked again; one that passed during the save signs Rust out (`server_signed_out`) and logs the session out |
+| `PasswordCommit` | a password sign-in's `commitSignIn`, after the one in progress (the `committing` chain) |
 
-| Config | StateCheck | Pkce | TurnCheck | MaxTurns | Kind | Expected |
+| Config | StateCheck | Pkce | TurnCheck | Recheck | Kind | Expected |
 |---|---|---|---|---|---|---|
-| DesktopSso | TRUE | TRUE | TRUE | 4 | current code | ok |
-| DesktopSsoNoTurnCheck | TRUE | TRUE | FALSE | 4 | mutation | NoStaleSignIn |
-| DesktopSsoNoStateNoPkce | FALSE | FALSE | TRUE | 4 | mutation | OnlyOwnCode |
+| DesktopSso | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DesktopSsoNoTurnCheck | TRUE | TRUE | FALSE | TRUE | mutation | NoStaleSignIn |
+| DesktopSsoNoRecheck | TRUE | TRUE | TRUE | FALSE | mutation | NoStaleSignIn |
+| DesktopSsoNoState | FALSE | TRUE | TRUE | TRUE | one check left out | ok |
+| DesktopSsoNoPkce | TRUE | FALSE | TRUE | TRUE | one check left out | ok |
+| DesktopSsoNoStateNoPkce | FALSE | FALSE | TRUE | TRUE | mutation | OnlyOwnCode |
 
-Either check alone keeps `OnlyOwnCode`: the state keeps stray requests from ending the wait, PKCE makes a foreign code worthless. Left out: the browser and the identity provider themselves, and the five-minute limit of the wait (a timeout is a `WaitCancelled`).
+NoState shows PKCE alone keeps `OnlyOwnCode`: a forged request may end the wait, but its code is worthless without the verifier. NoPkce shows the state alone keeps it: a forged request never ends the wait. Only both left out let a foreign code in (NoStateNoPkce). NoRecheck is the code before review 1: a password sign-in or Cancel during `server_signed_in` was overwritten by the SSO session. Left out: the browser and the identity provider themselves, and the five-minute limit of the wait (a timeout is a `WaitCancelled`).
 
 ## SessionTransient
 

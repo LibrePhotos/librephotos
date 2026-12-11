@@ -228,10 +228,11 @@ After the sign-in the server sends the one-time code to an address on the comput
 `http://127.0.0.1:<port>/sso`, where the app listens until the sign-in ends, and the app trades the code
 for its session as the mobile app does.
 
-Such addresses (`http://127.0.0.1` or `http://[::1]` with a port) are always allowed, whatever
-`MOBILE_SSO_REDIRECTS` says: they reach only a program on the computer the browser runs on, and the code
-works only together with the secret that stays in the app that started the sign-in. An empty
-`MOBILE_SSO_REDIRECTS` turns single sign-on off in the mobile app only.
+That address, `http://127.0.0.1:<port>/sso` and nothing else, is allowed without an entry in
+`MOBILE_SSO_REDIRECTS`: it reaches only a program on the computer the browser runs on, and the code works
+only together with the secret that stays in the app that started the sign-in. `DESKTOP_SSO_LOOPBACK=false`
+turns single sign-on off in the desktop app; an empty `MOBILE_SSO_REDIRECTS` turns it off in the mobile
+app only. See [environment variables](../../installation/environment-variables.md).
 
 ## When something goes wrong {#when-something-goes-wrong}
 

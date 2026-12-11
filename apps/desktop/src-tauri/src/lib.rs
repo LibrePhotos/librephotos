@@ -394,6 +394,7 @@ pub fn run() {
             commands::server_set_access,
             commands::server_signed_out,
             commands::server_rotated,
+            commands::server_probe,
             commands::server_sso_begin,
             commands::server_sso_wait,
             commands::server_sso_cancel,

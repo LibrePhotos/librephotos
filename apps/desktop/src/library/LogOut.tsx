@@ -5,7 +5,6 @@ import { Modal } from "../ui/Modal";
 import { unfinishedUploads } from "./account";
 import { serverDisconnect, type ServerStatus } from "./api";
 
-
 export function useLogOut(status: Pick<ServerStatus, "uploads" | "counts">, onDone: () => void) {
   const [asking, setAsking] = useState(0);
   const logOut = () => {

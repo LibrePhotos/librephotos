@@ -4,6 +4,8 @@ pub mod download;
 pub mod http;
 pub mod sso;
 
+const SSO_CONFIG_PATH: &str = "/api/auth/sso/config/";
+
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -85,6 +87,7 @@ pub struct Server {
     tokens: Mutex<Tokens>,
     keychain: Mutex<()>,
     signing_in: Mutex<Option<String>>,
+    probing: Mutex<Option<String>>,
     error: Mutex<Option<String>>,
     pub(crate) requests: http::InFlight,
     original_turn: AtomicU64,
@@ -228,6 +231,7 @@ impl Server {
             tokens: Mutex::new(Tokens::default()),
             keychain: Mutex::new(()),
             signing_in: Mutex::new(None),
+            probing: Mutex::new(None),
             error: Mutex::new(None),
             requests: http::InFlight::default(),
             original_turn: AtomicU64::new(0),
@@ -319,6 +323,12 @@ impl Server {
         })
     }
 
+    pub fn probe(&self, url: &str) -> Result<String, String> {
+        let url = auth::normalize_url(url)?;
+        *self.probing.lock().unwrap() = Some(url.clone());
+        Ok(url)
+    }
+
     pub fn prepare_sign_in(&self, url: &str) -> Result<String, String> {
         let url = auth::normalize_url(url)?;
         *self.signing_in.lock().unwrap() = Some(url.clone());
@@ -385,7 +395,9 @@ impl Server {
             return Ok(false);
         }
         let account = self.account().ok_or_else(|| "not signed in".to_string())?;
-        self.secrets.set(&account, &r.refresh)?;
+        if let Err(e) = self.secrets.set(&account, &r.refresh) {
+            eprintln!("the renewed sign-in is kept for this session only: {e}");
+        }
         *self.tokens.lock().unwrap() = Tokens {
             access: Some(r.access),
             refresh: Some(r.refresh),
@@ -434,8 +446,10 @@ impl Server {
             url.strip_prefix(base)
                 .is_some_and(|rest| rest.starts_with('/'))
         };
+        let probe = |base: &str| url == format!("{base}{SSO_CONFIG_PATH}");
         let settings = self.settings();
         settings.url.as_deref().is_some_and(under)
+            || self.probing.lock().unwrap().as_deref().is_some_and(probe)
             || self
                 .signing_in
                 .lock()
@@ -766,6 +780,11 @@ mod tests {
         let url = s.prepare_sign_in("http://h").unwrap();
         assert!(s.allows(&format!("{url}/api/auth/token/obtain/")));
         assert!(!s.allows("http://hx/api/"));
+        assert_eq!(s.probe("other").unwrap(), "https://other");
+        assert!(s.allows("https://other/api/auth/sso/config/"));
+        assert!(!s.allows("https://other/api/auth/token/obtain/"));
+        assert!(!s.allows("https://other/api/auth/sso/config/x"));
+        assert!(s.sso_begin("https://other").is_err());
         s.signed_in(sign_in).unwrap();
         s.set_backup(true).unwrap();
         assert!(s.connected());
@@ -816,6 +835,54 @@ mod tests {
         s.signed_out(None);
         assert!(!rotate("r2", "r4"));
         assert_eq!(s.session().refresh, None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    struct LockedKeychain {
+        locked: Arc<std::sync::atomic::AtomicBool>,
+        kept: auth::MemoryStore,
+    }
+
+    impl SecretStore for LockedKeychain {
+        fn get(&self, account: &str) -> Option<String> {
+            self.kept.get(account)
+        }
+        fn set(&self, account: &str, secret: &str) -> Result<(), String> {
+            if self.locked.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err("the keychain is locked".into());
+            }
+            self.kept.set(account, secret)
+        }
+        fn delete(&self, account: &str) {
+            self.kept.delete(account);
+        }
+    }
+
+    #[test]
+    fn a_rotation_the_keychain_refuses_is_kept_for_the_session() {
+        let dir = fresh_dir("rotation-locked");
+        let locked = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let store = LockedKeychain {
+            locked: locked.clone(),
+            kept: auth::MemoryStore::default(),
+        };
+        let s = Server::new(dir.clone(), Box::new(store), Box::new(|| ()));
+        sign_in(&s, "http://localhost:1", "alice");
+        locked.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(
+            s.rotated(Rotated {
+                sent: "refresh of alice".into(),
+                refresh: "r2".into(),
+                access: "a2".into(),
+            })
+            .unwrap()
+        );
+        assert_eq!(s.session().refresh.as_deref(), Some("r2"));
+        assert_eq!(s.media_session().unwrap().access.as_deref(), Some("a2"));
+        assert_eq!(
+            s.secrets.get("http://localhost:1|alice").as_deref(),
+            Some("refresh of alice")
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

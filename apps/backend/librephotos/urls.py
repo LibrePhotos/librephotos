@@ -41,10 +41,13 @@ from rest_framework_simplejwt.views import (
 )
 
 from api.accounts.cookies import clear_auth_cookies, set_auth_cookies
+from api.accounts.renewal import (
+    RefreshAnswerSerializer,
+    RenewingRefreshSerializer,
+    SignInEndingSerializer,
+)
 from api.accounts.throttling import SignInRateThrottle, TokenRefreshRateThrottle
 from api.accounts.tokens import (
-    PasswordCheckedRefreshSerializer,
-    RefreshAnswerSerializer,
     remember_me_days,
     remembered_max_age,
     session_token_for,
@@ -132,6 +135,13 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         " REFRESH_TOKEN_DAYS, and auth cookies that outlive the browser session."
         " Ignored when REMEMBER_ME_DAYS is 0.",
     )
+    renewable = serializers.BooleanField(
+        required=False,
+        default=False,
+        write_only=True,
+        help_text="For an app that keeps the refresh token: the sign-in may be"
+        " renewed with rotate on /api/auth/token/refresh/.",
+    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, str]:
         # TokenObtainSerializer.validate checks the credentials and sets self.user
@@ -143,7 +153,9 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         assert user is not None
         assert isinstance(user, User)
         remember = bool(attrs.get("remember_me")) and remember_me_days() > 0
-        refresh = session_token_for(user, remember)
+        refresh = session_token_for(
+            user, remember, renewable=bool(attrs.get("renewable"))
+        )
         return {"refresh": str(refresh), "access": str(refresh.access_token)}
 
 
@@ -165,16 +177,14 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
 
 class CustomTokenRefreshView(TokenRefreshView):
-    serializer_class = PasswordCheckedRefreshSerializer
+    serializer_class = RenewingRefreshSerializer
     throttle_classes = (TokenRefreshRateThrottle,)
 
     def get_permissions(self) -> list[BasePermission]:
         # Anyone: the refresh token in the body is the credential.
         return [AllowAny()]
 
-    @extend_schema(
-        request=PasswordCheckedRefreshSerializer, responses=RefreshAnswerSerializer
-    )
+    @extend_schema(request=RenewingRefreshSerializer, responses=RefreshAnswerSerializer)
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         response = super().post(request, *args, **kwargs)
         # The access token carries the sign-in's remember_until claim, so a
@@ -200,6 +210,8 @@ class LogoutView(TokenBlacklistView):
     simplejwt cannot blacklist access tokens, so a copy of it stays valid until
     it expires (``ACCESS_TOKEN_LIFETIME``).
     """
+
+    serializer_class = SignInEndingSerializer
 
     def get_permissions(self) -> list[BasePermission]:
         # Anyone: the refresh token in the body is the credential.

@@ -137,6 +137,41 @@ describe("refresh-token rotation", () => {
     expect(store.refresh).toBe(RENEWED);
   });
 
+  it("goes on with the renewed token when its plain refresh is refused because a rotation won", async () => {
+    const { tokens, store } = rotatingTokens(DUE, jwt({ exp: 1, user_id: 1 }));
+    const { setTokensFor: _, ...plain } = tokens;
+    const { fetch, sent } = server(request => {
+      if (request.url.endsWith("/auth/token/refresh/")) {
+        store.rotatedAway.add(DUE);
+        store.refresh = RENEWED;
+        store.access = FRESH_ACCESS;
+        return json({ errors: [{ field: "detail", message: "Token is blacklisted", code: "token_not_valid" }] }, 401);
+      }
+      return json({ ok: request.auth });
+    });
+    const client = createApiClient({ baseUrl: "https://h", tokens: plain, fetch });
+
+    expect(await client.get("/a/")).toEqual({ ok: `Bearer ${FRESH_ACCESS}` });
+
+    expect(refreshes(sent)).toHaveLength(1);
+    expect(store.refresh).toBe(RENEWED);
+  });
+
+  it("answers the renewed session when a plain refresh loses to a rotation", async () => {
+    const { tokens, store } = rotatingTokens(DUE, jwt({ exp: 1, user_id: 1 }));
+    const { setTokensFor: _, ...plain } = tokens;
+    const { fetch } = server(() => {
+      store.rotatedAway.add(DUE);
+      store.refresh = RENEWED;
+      store.access = FRESH_ACCESS;
+      return json({ errors: [{ field: "detail", message: "Token is blacklisted", code: "token_not_valid" }] }, 401);
+    });
+    const client = createApiClient({ baseUrl: "https://h", tokens: plain, fetch });
+
+    expect(await client.refreshSession?.()).toBe("token");
+    expect(store.refresh).toBe(RENEWED);
+  });
+
   it("goes on with the renewed token when a request of the old one finds it rotated", async () => {
     const { tokens, store } = rotatingTokens(DUE, FRESH_ACCESS);
     const stale = jwt({ exp: now + 300, user_id: 1, n: "stale" });
