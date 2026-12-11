@@ -1,5 +1,7 @@
 import { PHOTOS_VIEWS, type PhotosView } from "@librephotos/local-db";
 import type { LibraryFile, Memory } from "./api";
+import { t } from "../i18n";
+import { formatDate } from "../lib/format";
 import { dayKey } from "./dates";
 
 export type { PhotosView };
@@ -44,8 +46,8 @@ export function addedDayKey(file: LibraryFile): number | null {
   return dayKey(file.addedMs - new Date(file.addedMs).getTimezoneOffset() * 60_000);
 }
 
-const monthYear = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
-const monthDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+const MONTH_YEAR: Intl.DateTimeFormatOptions = { month: "long", year: "numeric", timeZone: "UTC" };
+const MONTH_DAY: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", timeZone: "UTC" };
 
 function isoDate(iso: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -54,14 +56,14 @@ function isoDate(iso: string): Date | null {
 
 export function memoryTitle(memory: Pick<Memory, "type" | "date" | "yearsAgo">): string {
   const date = isoDate(memory.date);
-  if (memory.type === "month_years_ago" && date) return monthYear.format(date);
-  return `${memory.yearsAgo} ${memory.yearsAgo === 1 ? "year" : "years"} ago`;
+  if (memory.type === "month_years_ago" && date) return formatDate(date, MONTH_YEAR);
+  return t("memories.yearsago", { count: memory.yearsAgo });
 }
 
 export function memoryDetails(memory: Pick<Memory, "type" | "date">): string | null {
   if (memory.type !== "years_ago") return null;
   const date = isoDate(memory.date);
-  return date ? monthDay.format(date) : null;
+  return date ? formatDate(date, MONTH_DAY) : null;
 }
 
 export const memoryFiles = (memories: readonly Memory[]): LibraryFile[] =>

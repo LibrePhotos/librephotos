@@ -1,0 +1,402 @@
+{
+  "viewer": {
+    "noPictures": "Keine Bilder oder Videos in {{folder}}",
+    "noMorePictures": "Keine Bilder mehr in {{folder}}",
+    "openFailed": "{{path}} konnte nicht geöffnet werden: {{error}}",
+    "windowTitle": "{{page}} - {{app}}",
+    "savedDate": "Das Datum von {{name}} wurde gespeichert",
+    "saveFailed": "Die Änderung an {{name}} konnte nicht gespeichert werden: {{error}}",
+    "serverSaveFailed": "Die Änderung konnte nicht in LibrePhotos gespeichert werden: {{error}}",
+    "addedToLibrary": "{{path}} wurde zur Bibliothek hinzugefügt",
+    "addToLibraryFailed": "Der Ordner konnte nicht hinzugefügt werden: {{error}}",
+    "alreadyUploaded": "{{name}} ist schon in LibrePhotos",
+    "uploading": "{{name}} wird zu LibrePhotos hochgeladen",
+    "uploadFailed": "{{name}} konnte nicht hochgeladen werden: {{error}}",
+    "openWebFailed": "Die Web-App konnte nicht geöffnet werden: {{error}}",
+    "fullscreenFailed": "Vollbild ist nicht verfügbar: {{error}}",
+    "trashNotYours": "Das Foto konnte nicht in den Papierkorb verschoben werden: Es gehört dir nicht oder liegt schon dort",
+    "noLongerInTrash": "Das Foto ist nicht mehr im Papierkorb",
+    "restored_one": "{{count}} Foto wiederhergestellt",
+    "restored_other": "{{count}} Fotos wiederhergestellt",
+    "restoreFailed": "Das Foto konnte nicht wiederhergestellt werden: {{error}}",
+    "trashFailed": "Das Foto konnte nicht in den Papierkorb verschoben werden: {{error}}",
+    "movedToTrash": "{{name}} wurde in den {{trash}} verschoben",
+    "deleteFailed": "{{name}} konnte nicht gelöscht werden: {{error}}",
+    "rotateFailed": "Nur in der Ansicht gedreht. {{name}} konnte nicht gedreht werden: {{error}}",
+    "copied": "{{name}} kopiert",
+    "copyFailed": "{{name}} konnte nicht kopiert werden: {{error}}",
+    "revealFailed": "Der Ordner konnte nicht angezeigt werden: {{error}}",
+    "fileDialogFailed": "Der Dateidialog konnte nicht geöffnet werden: {{error}}",
+    "folderDialogFailed": "Der Ordnerdialog konnte nicht geöffnet werden: {{error}}",
+    "defaultAppsFailed": "Die Einstellungen für Standard-Apps konnten nicht geöffnet werden: {{error}}",
+    "cacheCleared": "Vorschaubild-Cache geleert ({{size}})",
+    "cacheClearFailed": "Der Vorschaubild-Cache konnte nicht geleert werden: {{error}}",
+    "emptySub": "Schnell, privat, lokal. Deine Bilder bleiben auf diesem Computer.",
+    "dropHint": "oder hier ablegen",
+    "folderAccess": "Nur dieses Bild wird angezeigt. Um den Rest von {{name}} zu sehen, wähle den Ordner einmal aus.",
+    "showWholeFolder": "Ganzen Ordner anzeigen",
+    "dropToOpen": "Zum Öffnen ablegen"
+  },
+  "topmenu": {
+    "library": "Bibliothek"
+  },
+  "toasts": {
+    "deletephoto_one": "{{count}} Foto in den Papierkorb verschoben",
+    "deletephoto_other": "{{count}} Fotos in den Papierkorb verschoben",
+    "undo": "Rückgängig"
+  },
+  "platform": {
+    "trash": "Papierkorb",
+    "recycleBin": "Papierkorb",
+    "ctrl": "Strg",
+    "openPicture": "Bild öffnen",
+    "picturesAndVideos": "Bilder und Videos",
+    "pictures": "Bilder",
+    "rawPhotos": "RAW-Fotos",
+    "videos": "Videos",
+    "showFolder": "Bilder in diesem Ordner anzeigen"
+  },
+  "showinfolder": {
+    "windows": "Im Explorer anzeigen",
+    "macos": "Im Finder anzeigen"
+  },
+  "keys": {
+    "viewer": "Fotoansicht",
+    "prevNext": "Vorheriges und nächstes",
+    "firstLast": "Erstes und letztes",
+    "home": "Pos1",
+    "end": "Ende",
+    "space": "Leertaste",
+    "shift": "Umschalt",
+    "del": "Entf",
+    "zoomInOut": "Vergrößern und verkleinern",
+    "fit": "An Fenster anpassen",
+    "actualSize": "100 %",
+    "fitOrActual": "Anpassen oder 100 %",
+    "leaveFullscreen": "Vollbild verlassen oder anpassen",
+    "actions": "Aktionen",
+    "playPause": "Video abspielen oder anhalten",
+    "deletePhoto": "Foto löschen",
+    "showInfo": "Infobereich einblenden",
+    "open": "Öffnen",
+    "pausePlay": "Anhalten oder abspielen",
+    "clearSearch": "Suche leeren"
+  },
+  "lightbox": {
+    "controls": {
+      "fullscreen": "Vollbild",
+      "slideshow": "Diashow",
+      "stopslideshow": "Diashow beenden",
+      "copy": "In die Zwischenablage kopieren",
+      "exitfullscreen": "Vollbild beenden",
+      "zoomout": "Verkleinern",
+      "zoomin": "Vergrößern"
+    },
+    "toolbar": {
+      "rotateCW": "90° im Uhrzeigersinn drehen",
+      "rotateCCW": "90° gegen den Uhrzeigersinn drehen",
+      "hideInfoPanel": "Infobereich ausblenden (I)",
+      "clearRating": "Bewertung entfernen",
+      "rateStars_one": "Mit {{count}} Stern bewerten",
+      "rateStars_other": "Mit {{count}} Sternen bewerten"
+    },
+    "sidebar": {
+      "details": "Details",
+      "info": "Info",
+      "caption": "Bildbeschreibung",
+      "editCaption": "Bildbeschreibung bearbeiten",
+      "addCaption": "Bildbeschreibung hinzufügen",
+      "tags": "Tags",
+      "editTags": "Tags bearbeiten",
+      "addTags": "Tags hinzufügen",
+      "update_location": "Ort aktualisieren",
+      "location": "Ort",
+      "no_location": "Noch kein Ort",
+      "people": "Personen",
+      "albums": "Alben"
+    },
+    "original": {
+      "retry": "Erneut versuchen"
+    },
+    "unsaved": {
+      "discard": "Verwerfen"
+    }
+  },
+  "photopage": {
+    "actions": {
+      "favorite": "Zu Favoriten hinzufügen",
+      "unfavorite": "Aus Favoriten entfernen",
+      "trash": "In den Papierkorb verschieben"
+    },
+    "tiles": {
+      "rating": "Bewertung"
+    },
+    "file": {
+      "title": "Datei"
+    },
+    "camera": {
+      "title": "Kamera"
+    }
+  },
+  "search": {
+    "search": "Suche"
+  },
+  "shortcuts": {
+    "everywhere": "Überall",
+    "thislist": "Diese Liste",
+    "title": "Tastenkürzel"
+  },
+  "login": {
+    "sso": {
+      "divider": "oder"
+    }
+  },
+  "close": "Schließen",
+  "confirmDelete": {
+    "serverTitle": "In LibrePhotos in den Papierkorb verschieben?",
+    "title": "In den {{trash}} verschieben?",
+    "dontAsk": "Nicht mehr fragen"
+  },
+  "cancel": "Abbrechen",
+  "delete": "Löschen",
+  "defaultViewer": {
+    "askWindows": "Bilder aus dem Explorer mit LibrePhotos Viewer öffnen?",
+    "askMac": "Bilder aus dem Finder mit LibrePhotos Viewer öffnen?",
+    "set": "Als Standard-Fotoanzeige festlegen"
+  },
+  "settings": {
+    "daterulesofferdismiss": "Verwerfen",
+    "colorscheme": {
+      "light": "Hell",
+      "dark": "Dunkel"
+    },
+    "language": "Sprache auswählen",
+    "slideshowseconds_one": "{{count}} Sekunde",
+    "slideshowseconds_other": "{{count}} Sekunden",
+    "header": "Einstellungen",
+    "photos": "Fotos"
+  },
+  "app": {
+    "name": "LibrePhotos Viewer"
+  },
+  "topbar": {
+    "toggleZoom": "Zwischen Anpassen und 100 % wechseln",
+    "secondsShort_one": "{{count}} s",
+    "secondsShort_other": "{{count}} s",
+    "pauseSlideshow": "Diashow anhalten",
+    "itemOf": "Element {{index}} von {{count}}",
+    "indexOf": "{{index}} von {{count}}",
+    "zoom": "Zoom",
+    "viewerActions": "Aktionen der Fotoansicht",
+    "hideInfo": "Infobereich ausblenden",
+    "showInFolder": "Im Ordner anzeigen",
+    "addFolder": "Diesen Ordner zur Bibliothek hinzufügen",
+    "upload": "Zu LibrePhotos hochladen",
+    "openInWeb": "In der Web-App öffnen",
+    "clearCache": "Vorschaubild-Cache leeren"
+  },
+  "usersettings": {
+    "look": {
+      "slideshow": "Zeit pro Foto in der Diashow",
+      "schemeauto": "Wie das Gerät",
+      "scheme": "Hell oder dunkel"
+    },
+    "photos": {
+      "timezone": "Zeitzone"
+    }
+  },
+  "publicalbum": {
+    "playSlideshow": "Diashow abspielen"
+  },
+  "sidemenu": {
+    "name": "LibrePhotos",
+    "things": "Dinge"
+  },
+  "moreactions": "Weitere Aktionen",
+  "exifLabels": {
+    "exposureBias": "Belichtungskorrektur",
+    "exposureProgram": "Belichtungsprogramm",
+    "colorSpace": "Farbraum",
+    "altitude": "Höhe",
+    "software": "Software",
+    "artist": "Künstler",
+    "bitDepth": "Farbtiefe",
+    "compression": "Komprimierung",
+    "firmware": "Firmware",
+    "note": "Hinweis",
+    "flash": {
+      "none": "Kein Blitz",
+      "forced": "Ausgelöst (erzwungen)",
+      "firedAuto": "Ausgelöst (automatisch)",
+      "off": "Aus",
+      "notFiredAuto": "Nicht ausgelöst (automatisch)",
+      "redEye": "{{flash}}, Rote-Augen-Reduzierung"
+    }
+  },
+  "exif": {
+    "metering": "Belichtungsmessung",
+    "flash": "Blitz",
+    "whitebalance": "Weißabgleich",
+    "flashfired": "Ausgelöst",
+    "flashnotfired": "Nicht ausgelöst",
+    "coordinatescopied": "Kopiert",
+    "copycoordinates": "Koordinaten kopieren"
+  },
+  "rights": {
+    "copyright": "Copyright"
+  },
+  "phototile": {
+    "photo": "Foto",
+    "video": "Video"
+  },
+  "info": {
+    "rawPhoto": "RAW-Foto",
+    "savedInApp": "In der Datenbank dieser App gespeichert; die Datei wird nicht geändert",
+    "savedInside": "In {{name}}",
+    "savedNotPossible": "Bei {{format}}-Dateien nicht möglich",
+    "savedNewSidecar": "{{name}} (wird bei der ersten Änderung angelegt)",
+    "editDate": "Aufnahmedatum bearbeiten",
+    "modifiedHint": "Änderungsdatum der Datei (die Datei hat kein Aufnahmedatum)",
+    "editsSaved": "Änderungen werden gespeichert",
+    "loading": "Dateiinfos werden geladen",
+    "fileInfo": "Dateiinfos",
+    "readFailed": "Die Dateiinfos konnten nicht gelesen werden",
+    "noDate": "Kein Datum",
+    "photoInfo": "Fotoinfos",
+    "close": "Infos schließen (I)",
+    "detailsFailed": "Die Details des Fotos konnten nicht geladen werden",
+    "thingsFound": "Dinge, die LibrePhotos gefunden hat",
+    "unknownPerson": "Unbekannt"
+  },
+  "albumsort": {
+    "datetaken": "Aufnahmedatum"
+  },
+  "daterules": {
+    "file_property_mtime": "Geändert",
+    "test_unnamed": "Regel {{position}}"
+  },
+  "searchfilter": {
+    "section": {
+      "exposure": "Belichtung"
+    }
+  },
+  "folder_list_capped": "Die ersten {{shown}} von {{count}} werden angezeigt. Filtere nach Name oder Pfad, um die übrigen zu finden.",
+  "folder": "Ordner",
+  "stacks": {
+    "filetype": {
+      "metadata": "Metadaten"
+    }
+  },
+  "KEY format": {
+    "bytes_one": "{{count, number}} Byte",
+    "bytes_other": "{{count, number}} Bytes"
+  },
+  "sharing": {
+    "reach": {
+      "computerphoto": "Nur dieser Computer kann diesen Link öffnen. Um das Foto jemandem zu geben, lade es herunter und schick es, zum Beispiel per E-Mail.",
+      "homephoto": "Dieser Link funktioniert nur in deinem Heimnetzwerk. Um das Foto jemand anderem zu geben, lade es herunter und schick es, zum Beispiel per E-Mail."
+    },
+    "neverExpires": "Läuft nie ab",
+    "expiredOn": "Abgelaufen {{date}}",
+    "expiresOn": "Ablauf {{date}}"
+  },
+  "memories": {
+    "yearsago_one": "Vor {{count}} Jahr",
+    "yearsago_other": "Vor {{count}} Jahren"
+  },
+  "editTarget": {
+    "sidecar": "Neben dem Foto (XMP-Sidecar)",
+    "file": "In die Fotodatei",
+    "app": "Nur in dieser App"
+  },
+  "settingsPage": {
+    "targetHelp": {
+      "sidecar": "Eine kleine .xmp-Datei neben dem Bild enthält Bewertung, Bildbeschreibung, Schlagwörter und Datum. Das Bild selbst wird nie geändert. LibrePhotos, digiKam und darktable lesen dieselbe Datei, und ein vorhandenes Lightroom-Sidecar wird aktualisiert.",
+      "file": "Wird in das Bild selbst geschrieben, ohne es neu zu komprimieren. Nur JPEG-Dateien lassen sich so ändern; bei anderen Formaten wird das Speichern abgelehnt. Ein vorhandenes Sidecar des Bildes wird ebenfalls aktualisiert, weil Apps es zuerst lesen. Eine geänderte Datei zählt für Backups als neue Datei.",
+      "app": "Wird nur in der Datenbank dieser App gespeichert. Dateien und andere Apps sehen diese Änderungen nie."
+    },
+    "look": "Aussehen",
+    "schemeHint": "Die Fotoansicht bleibt dunkel, wie in der Web-App.",
+    "saveFailed": "Die Einstellung konnte nicht gespeichert werden: {{error}}",
+    "target": "Wo Änderungen gespeichert werden",
+    "targetDescription": "Bewertungen, Favoriten, Bildbeschreibungen, Schlagwörter und Daten, die du in der Fotoansicht änderst. Wie die Einstellung „Änderungen in Dateien schreiben“ des LibrePhotos-Servers.",
+    "showMemories": "Erinnerungen über der Zeitleiste anzeigen",
+    "showMemoriesHint": "Zeigt die Reihe der Erinnerungen oben auf der Fotos-Seite. Die Seite Erinnerungen ist immer verfügbar.",
+    "maps": "Karten",
+    "mapsDescription": "Der Infobereich zeigt, wo ein Bild aufgenommen wurde.",
+    "onlineMaps": "Karte von OpenStreetMap anzeigen",
+    "onlineMapsHint": "Lädt Kartenkacheln von tile.openstreetmap.org, das dadurch ungefähr erfährt, wo deine Bilder aufgenommen wurden. Aus: nur die Koordinaten und ein Link „In Karte öffnen“.",
+    "outbox": "Änderungen für den Server",
+    "outboxDescription": "Änderungen an Bildern, die auch auf deinem LibrePhotos-Server sind, gehen auch dorthin. Ohne Verbindung warten sie hier und werden gesendet, sobald der Server erreichbar ist.",
+    "retrying_one": "{{count, number}} Änderung wird erneut versucht",
+    "retrying_other": "{{count, number}} Änderungen werden erneut versucht",
+    "discarded_one": "{{count, number}} Änderung verworfen",
+    "discarded_other": "{{count, number}} Änderungen verworfen",
+    "allSent": "Alles ist gesendet.",
+    "waiting_one": "{{count, number}} Änderung wartet auf den Server",
+    "waiting_other": "{{count, number}} Änderungen warten auf den Server",
+    "refused_one": "{{count, number}} vom Server abgelehnt",
+    "refused_other": "{{count, number}} vom Server abgelehnt",
+    "gaveUp_one": "{{count, number}} ist auf dem Server immer wieder fehlgeschlagen",
+    "gaveUp_other": "{{count, number}} sind auf dem Server immer wieder fehlgeschlagen",
+    "parked_one": "{{count, number}} von vor dem Update wurde mit einem anderen Konto gemacht und wird nicht gesendet",
+    "parked_other": "{{count, number}} von vor dem Update wurden mit einem anderen Konto gemacht und werden nicht gesendet"
+  },
+  "languages": {
+    "en": "English",
+    "de": "Deutsch"
+  },
+  "loading": "Wird geladen…",
+  "about": {
+    "licences": "Open-Source-Lizenzen",
+    "licencesFailed": "Die Lizenzen konnten nicht geladen werden: {{error}}",
+    "title": "Über LibrePhotos Viewer",
+    "description": "Freie Software unter der MIT-Lizenz, gebaut auf Open-Source-Komponenten.",
+    "descriptionVersion": "Version {{version}}. Freie Software unter der MIT-Lizenz, gebaut auf Open-Source-Komponenten.",
+    "notice": "Dieses Produkt enthält DNG-Technologie unter Lizenz von Adobe. Diese Software basiert teilweise auf der Arbeit der Independent JPEG Group.",
+    "source": "Quellcode",
+    "privacy": "Datenschutzerklärung"
+  },
+  "errors": {
+    "desktopOnly": "nur in der Desktop-App"
+  },
+  "save": "Speichern",
+  "edit": {
+    "describe": "Beschreibe dieses Bild",
+    "keywords": "Schlagwörter",
+    "editKeywords": "Schlagwörter bearbeiten",
+    "addKeywords": "Schlagwörter hinzufügen",
+    "addKeyword": "Schlagwort hinzufügen",
+    "addKeywordsHint": "Schlagwörter hinzufügen, dann Enter",
+    "addTag": "Tag hinzufügen",
+    "addTagsHint": "Tags hinzufügen, dann Enter",
+    "remove": "{{name}} entfernen",
+    "add": "Hinzufügen"
+  },
+  "map": {
+    "label": "Karte des Aufnahmeorts",
+    "credit": "© OpenStreetMap-Mitwirkende",
+    "north": "N",
+    "south": "S",
+    "east": "O",
+    "west": "W",
+    "open": "In Karte öffnen"
+  },
+  "modalalbum": {
+    "items": "{{count}} Element(e)",
+    "items_one": "{{count}} Element",
+    "items_other": "{{count}} Elemente",
+    "title": "Zum Album hinzufügen"
+  },
+  "albums": {
+    "addedTo": "Zu {{title}} hinzugefügt",
+    "loadFailed": "Deine Alben konnten nicht geladen werden: {{error}}",
+    "addFailed": "Konnte nicht zu {{title}} hinzugefügt werden: {{error}}",
+    "searchOrName": "Suchen oder neues Album benennen",
+    "newNamed": "Neues Album „{{title}}“",
+    "noOthers": "Noch keine anderen Alben."
+  },
+  "selectionactions": {
+    "album": "Album"
+  }
+}

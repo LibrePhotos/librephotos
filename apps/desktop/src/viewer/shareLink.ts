@@ -1,3 +1,5 @@
+import { intlLocale, t } from "../i18n";
+
 export type ShareReach = "computer" | "home" | "anywhere";
 
 const HOME_NAME_ENDINGS = [".local", ".lan", ".internal", ".home.arpa", ".fritz.box"];
@@ -30,10 +32,10 @@ export function shareReach(link: string): ShareReach {
   return ipv4Reach(host) ?? ipv6Reach(host) ?? nameReach(host);
 }
 
-export const REACH_NOTE: Record<Exclude<ShareReach, "anywhere">, string> = {
-  computer: "Only this computer can open this link. To give someone the photo, download it and send it, for example by email.",
-  home: "This link only works in your home network. To give the photo to anyone else, download it and send it, for example by email.",
-};
+export const REACH_NOTE = {
+  computer: "sharing.reach.computerphoto",
+  home: "sharing.reach.homephoto",
+} as const satisfies Record<Exclude<ShareReach, "anywhere">, string>;
 
 export function shareUrl(server: string, path: string): string {
   if (/^https?:\/\//.test(path)) return path;
@@ -51,7 +53,7 @@ export function isExpired(expiresAt: string | null | undefined, now: number = Da
 }
 
 function relative(at: number, now: number): string {
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const format = new Intl.RelativeTimeFormat(intlLocale(), { numeric: "auto" });
   const diff = at - now;
   const days = Math.round(diff / 86_400_000);
   if (Math.abs(days) >= 1) return format.format(days, "day");
@@ -61,8 +63,8 @@ function relative(at: number, now: number): string {
 }
 
 export function expiryCaption(expiresAt: string | null | undefined, now: number = Date.now()): string {
-  if (!expiresAt) return "Never expires";
+  if (!expiresAt) return t("sharing.neverExpires");
   const at = Date.parse(expiresAt);
-  if (!Number.isFinite(at)) return "Never expires";
-  return at < now ? `Expired ${relative(at, now)}` : `Expires ${relative(at, now)}`;
+  if (!Number.isFinite(at)) return t("sharing.neverExpires");
+  return at < now ? t("sharing.expiredOn", { date: relative(at, now) }) : t("sharing.expiresOn", { date: relative(at, now) });
 }

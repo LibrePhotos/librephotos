@@ -1,31 +1,34 @@
-const month = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
-const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
-const dayThisYear = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-const dayOtherYear = new Intl.DateTimeFormat(undefined, {
+import { intlLocale } from "../i18n";
+import { formatDate } from "../lib/format";
+
+const MONTH: Intl.DateTimeFormatOptions = { month: "long", year: "numeric", timeZone: "UTC" };
+const DAY: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeZone: "UTC" };
+const DAY_THIS_YEAR: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" };
+const DAY_OTHER_YEAR: Intl.DateTimeFormatOptions = {
   weekday: "short",
   month: "short",
   day: "numeric",
   year: "numeric",
   timeZone: "UTC",
-});
+};
 
 const DAY_MS = 86_400_000;
-const monthCache = new Map<number, string>();
-const dayCache = new Map<number, string>();
+const monthCache = new Map<string, string>();
+const dayCache = new Map<string, string>();
 
 export function monthLabel(wallMs: number): string {
   const d = new Date(wallMs);
-  const key = d.getUTCFullYear() * 12 + d.getUTCMonth();
+  const key = `${intlLocale()}|${d.getUTCFullYear() * 12 + d.getUTCMonth()}`;
   let label = monthCache.get(key);
   if (label === undefined) {
-    label = month.format(d);
+    label = formatDate(d, MONTH);
     monthCache.set(key, label);
   }
   return label;
 }
 
 export function dayLabel(wallMs: number): string {
-  return day.format(new Date(wallMs));
+  return formatDate(new Date(wallMs), DAY);
 }
 
 export function dayKey(wallMs: number): number {
@@ -33,11 +36,12 @@ export function dayKey(wallMs: number): number {
 }
 
 export function groupDayLabel(key: number): string {
-  let label = dayCache.get(key);
+  const cacheKey = `${intlLocale()}|${key}`;
+  let label = dayCache.get(cacheKey);
   if (label === undefined) {
     const d = new Date(key * DAY_MS);
-    label = (d.getUTCFullYear() === new Date().getFullYear() ? dayThisYear : dayOtherYear).format(d);
-    dayCache.set(key, label);
+    label = formatDate(d, d.getUTCFullYear() === new Date().getFullYear() ? DAY_THIS_YEAR : DAY_OTHER_YEAR);
+    dayCache.set(cacheKey, label);
   }
   return label;
 }

@@ -1,0 +1,402 @@
+{
+  "viewer": {
+    "noPictures": "No pictures or videos in {{folder}}",
+    "noMorePictures": "No more pictures in {{folder}}",
+    "openFailed": "Couldn't open {{path}}: {{error}}",
+    "windowTitle": "{{page}} - {{app}}",
+    "savedDate": "Saved the date of {{name}}",
+    "saveFailed": "Couldn't save the change to {{name}}: {{error}}",
+    "serverSaveFailed": "Couldn't save the change on LibrePhotos: {{error}}",
+    "addedToLibrary": "Added {{path}} to the library",
+    "addToLibraryFailed": "Couldn't add the folder: {{error}}",
+    "alreadyUploaded": "{{name}} is already on LibrePhotos",
+    "uploading": "Uploading {{name}} to LibrePhotos",
+    "uploadFailed": "Couldn't upload {{name}}: {{error}}",
+    "openWebFailed": "Couldn't open the web app: {{error}}",
+    "fullscreenFailed": "Fullscreen isn't available: {{error}}",
+    "trashNotYours": "Couldn't move the photo to the trash: it isn't yours or is already there",
+    "noLongerInTrash": "The photo is no longer in the trash",
+    "restored_one": "Restored {{count}} photo",
+    "restored_other": "Restored {{count}} photos",
+    "restoreFailed": "Couldn't restore the photo: {{error}}",
+    "trashFailed": "Couldn't move the photo to the trash: {{error}}",
+    "movedToTrash": "Moved {{name}} to the {{trash}}",
+    "deleteFailed": "Couldn't delete {{name}}: {{error}}",
+    "rotateFailed": "Rotated in view only. Couldn't rotate {{name}}: {{error}}",
+    "copied": "Copied {{name}}",
+    "copyFailed": "Couldn't copy {{name}}: {{error}}",
+    "revealFailed": "Couldn't show the folder: {{error}}",
+    "fileDialogFailed": "Couldn't open the file dialog: {{error}}",
+    "folderDialogFailed": "Couldn't open the folder dialog: {{error}}",
+    "defaultAppsFailed": "Couldn't open the default apps settings: {{error}}",
+    "cacheCleared": "Cleared the thumbnail cache ({{size}})",
+    "cacheClearFailed": "Couldn't clear the thumbnail cache: {{error}}",
+    "emptySub": "Fast, private, local. Your pictures stay on this computer.",
+    "dropHint": "or drop one here",
+    "folderAccess": "Only this picture is shown. To see the rest of {{name}}, choose the folder once.",
+    "showWholeFolder": "Show the whole folder",
+    "dropToOpen": "Drop to open"
+  },
+  "topmenu": {
+    "library": "Library"
+  },
+  "toasts": {
+    "deletephoto_one": "Moved {{count}} photo to the trash",
+    "deletephoto_other": "Moved {{count}} photos to the trash",
+    "undo": "Undo"
+  },
+  "platform": {
+    "trash": "Trash",
+    "recycleBin": "Recycle Bin",
+    "ctrl": "Ctrl",
+    "openPicture": "Open a picture",
+    "picturesAndVideos": "Pictures and videos",
+    "pictures": "Pictures",
+    "rawPhotos": "RAW photos",
+    "videos": "Videos",
+    "showFolder": "Show the pictures in this folder"
+  },
+  "showinfolder": {
+    "windows": "Show in File Explorer",
+    "macos": "Show in Finder"
+  },
+  "keys": {
+    "viewer": "Viewer",
+    "prevNext": "Previous and next",
+    "firstLast": "First and last",
+    "home": "Home",
+    "end": "End",
+    "space": "Space",
+    "shift": "Shift",
+    "del": "Del",
+    "zoomInOut": "Zoom in and out",
+    "fit": "Fit to window",
+    "actualSize": "100 %",
+    "fitOrActual": "Fit or 100 %",
+    "leaveFullscreen": "Leave fullscreen or fit",
+    "actions": "Actions",
+    "playPause": "Play or pause a video",
+    "deletePhoto": "Delete photo",
+    "showInfo": "Show info panel",
+    "open": "Open",
+    "pausePlay": "Pause or play",
+    "clearSearch": "Clear the search"
+  },
+  "lightbox": {
+    "controls": {
+      "fullscreen": "Fullscreen",
+      "slideshow": "Slideshow",
+      "stopslideshow": "Stop slideshow",
+      "copy": "Copy to clipboard",
+      "exitfullscreen": "Exit fullscreen",
+      "zoomout": "Zoom out",
+      "zoomin": "Zoom in"
+    },
+    "toolbar": {
+      "rotateCW": "Rotate 90° clockwise",
+      "rotateCCW": "Rotate 90° counter-clockwise",
+      "hideInfoPanel": "Hide info panel (I)",
+      "clearRating": "Clear rating",
+      "rateStars_one": "Rate {{count}} star",
+      "rateStars_other": "Rate {{count}} stars"
+    },
+    "sidebar": {
+      "details": "Details",
+      "info": "Info",
+      "caption": "Caption",
+      "editCaption": "Edit caption",
+      "addCaption": "Add a caption",
+      "tags": "Tags",
+      "editTags": "Edit tags",
+      "addTags": "Add tags",
+      "update_location": "Update location",
+      "location": "Location",
+      "no_location": "No location yet",
+      "people": "People",
+      "albums": "Albums"
+    },
+    "original": {
+      "retry": "Try again"
+    },
+    "unsaved": {
+      "discard": "Discard"
+    }
+  },
+  "photopage": {
+    "actions": {
+      "favorite": "Add to favorites",
+      "unfavorite": "Remove from favorites",
+      "trash": "Move to trash"
+    },
+    "tiles": {
+      "rating": "Rating"
+    },
+    "file": {
+      "title": "File"
+    },
+    "camera": {
+      "title": "Camera"
+    }
+  },
+  "search": {
+    "search": "Search"
+  },
+  "shortcuts": {
+    "everywhere": "Everywhere",
+    "thislist": "This list",
+    "title": "Keyboard shortcuts"
+  },
+  "login": {
+    "sso": {
+      "divider": "or"
+    }
+  },
+  "close": "Close",
+  "confirmDelete": {
+    "serverTitle": "Move to the trash on LibrePhotos?",
+    "title": "Move to {{trash}}?",
+    "dontAsk": "Don't ask again"
+  },
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "defaultViewer": {
+    "askWindows": "Open pictures from File Explorer with LibrePhotos Viewer?",
+    "askMac": "Open pictures from Finder with LibrePhotos Viewer?",
+    "set": "Set as default photo viewer"
+  },
+  "settings": {
+    "daterulesofferdismiss": "Dismiss",
+    "colorscheme": {
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "language": "Language",
+    "slideshowseconds_one": "{{count}} second",
+    "slideshowseconds_other": "{{count}} seconds",
+    "header": "Settings",
+    "photos": "Photos"
+  },
+  "app": {
+    "name": "LibrePhotos Viewer"
+  },
+  "topbar": {
+    "toggleZoom": "Toggle fit and 100 %",
+    "secondsShort_one": "{{count}}s",
+    "secondsShort_other": "{{count}}s",
+    "pauseSlideshow": "Pause slideshow",
+    "itemOf": "Item {{index}} of {{count}}",
+    "indexOf": "{{index}} of {{count}}",
+    "zoom": "Zoom",
+    "viewerActions": "Viewer actions",
+    "hideInfo": "Hide info panel",
+    "showInFolder": "Show in folder",
+    "addFolder": "Add this folder to library",
+    "upload": "Upload to LibrePhotos",
+    "openInWeb": "Open in the web app",
+    "clearCache": "Clear thumbnail cache"
+  },
+  "usersettings": {
+    "look": {
+      "slideshow": "Time per photo in a slideshow",
+      "schemeauto": "Like the device",
+      "scheme": "Light or dark"
+    },
+    "photos": {
+      "timezone": "Time zone"
+    }
+  },
+  "publicalbum": {
+    "playSlideshow": "Play slideshow"
+  },
+  "sidemenu": {
+    "name": "LibrePhotos",
+    "things": "Things"
+  },
+  "moreactions": "More actions",
+  "exifLabels": {
+    "exposureBias": "Exposure bias",
+    "exposureProgram": "Exposure program",
+    "colorSpace": "Color space",
+    "altitude": "Altitude",
+    "software": "Software",
+    "artist": "Artist",
+    "bitDepth": "Bit depth",
+    "compression": "Compression",
+    "firmware": "Firmware",
+    "note": "Note",
+    "flash": {
+      "none": "No flash",
+      "forced": "Fired (forced)",
+      "firedAuto": "Fired (auto)",
+      "off": "Off",
+      "notFiredAuto": "Did not fire (auto)",
+      "redEye": "{{flash}}, red-eye reduction"
+    }
+  },
+  "exif": {
+    "metering": "Metering",
+    "flash": "Flash",
+    "whitebalance": "White balance",
+    "flashfired": "Fired",
+    "flashnotfired": "Did not fire",
+    "coordinatescopied": "Copied",
+    "copycoordinates": "Copy coordinates"
+  },
+  "rights": {
+    "copyright": "Copyright"
+  },
+  "phototile": {
+    "photo": "Photo",
+    "video": "Video"
+  },
+  "info": {
+    "rawPhoto": "RAW photo",
+    "savedInApp": "Kept in this app's database; the file is not changed",
+    "savedInside": "Inside {{name}}",
+    "savedNotPossible": "Not possible for {{format}} files",
+    "savedNewSidecar": "{{name}} (made on the first edit)",
+    "editDate": "Edit date taken",
+    "modifiedHint": "File modified date (no date taken in this file)",
+    "editsSaved": "Edits are saved",
+    "loading": "Loading file info",
+    "fileInfo": "File info",
+    "readFailed": "Couldn't read the file info",
+    "noDate": "No date",
+    "photoInfo": "Photo info",
+    "close": "Close info (I)",
+    "detailsFailed": "Couldn't load the photo's details",
+    "thingsFound": "Things LibrePhotos found",
+    "unknownPerson": "Unknown"
+  },
+  "albumsort": {
+    "datetaken": "Date taken"
+  },
+  "daterules": {
+    "file_property_mtime": "Modified",
+    "test_unnamed": "Rule {{position}}"
+  },
+  "searchfilter": {
+    "section": {
+      "exposure": "Exposure"
+    }
+  },
+  "folder_list_capped": "Showing the first {{shown}} of {{count}}. Filter by name or path to find the others.",
+  "folder": "Folder",
+  "stacks": {
+    "filetype": {
+      "metadata": "Metadata"
+    }
+  },
+  "KEY format": {
+    "bytes_one": "{{count, number}} byte",
+    "bytes_other": "{{count, number}} bytes"
+  },
+  "sharing": {
+    "reach": {
+      "computerphoto": "Only this computer can open this link. To give someone the photo, download it and send it, for example by email.",
+      "homephoto": "This link only works in your home network. To give the photo to anyone else, download it and send it, for example by email."
+    },
+    "neverExpires": "Never expires",
+    "expiredOn": "Expired {{date}}",
+    "expiresOn": "Expires {{date}}"
+  },
+  "memories": {
+    "yearsago_one": "{{count}} year ago",
+    "yearsago_other": "{{count}} years ago"
+  },
+  "editTarget": {
+    "sidecar": "Next to the photo (XMP sidecar)",
+    "file": "Into the photo file",
+    "app": "Only in this app"
+  },
+  "settingsPage": {
+    "targetHelp": {
+      "sidecar": "A small .xmp file next to the picture holds the rating, caption, keywords and date. The picture itself is never changed. LibrePhotos, digiKam and darktable read the same file, and a Lightroom sidecar that is already there is updated.",
+      "file": "Written into the picture itself, without re-compressing it. Only JPEG files can be changed this way; for other formats saving is refused. A sidecar the picture already has is updated too, since apps read it first. A changed file counts as a new file for backups.",
+      "app": "Kept only in this app's database. Files and other apps never see these changes."
+    },
+    "look": "Look",
+    "schemeHint": "The viewer stays dark, like the web app's.",
+    "saveFailed": "Couldn't save the setting: {{error}}",
+    "target": "Where edits are saved",
+    "targetDescription": "Ratings, favourites, captions, keywords and dates you change in the viewer. Like the LibrePhotos server's Write edits to files setting.",
+    "showMemories": "Show memories above the timeline",
+    "showMemoriesHint": "Display the row of memories at the top of the Photos page. The Memories page is always available.",
+    "maps": "Maps",
+    "mapsDescription": "The info panel shows where a picture was taken.",
+    "onlineMaps": "Show a map from OpenStreetMap",
+    "onlineMapsHint": "Loads map tiles from tile.openstreetmap.org, which then learns roughly where your pictures were taken. Off: the coordinates and an Open in map link only.",
+    "outbox": "Changes for the server",
+    "outboxDescription": "Edits of pictures that are also on your LibrePhotos server go there too. Without a connection they wait here and are sent when the server can be reached.",
+    "retrying_one": "Trying {{count, number}} change again",
+    "retrying_other": "Trying {{count, number}} changes again",
+    "discarded_one": "Discarded {{count, number}} change",
+    "discarded_other": "Discarded {{count, number}} changes",
+    "allSent": "Everything is sent.",
+    "waiting_one": "{{count, number}} change waits for the server",
+    "waiting_other": "{{count, number}} changes wait for the server",
+    "refused_one": "{{count, number}} refused by the server",
+    "refused_other": "{{count, number}} refused by the server",
+    "gaveUp_one": "{{count, number}} failed on the server again and again",
+    "gaveUp_other": "{{count, number}} failed on the server again and again",
+    "parked_one": "{{count, number}} from before the update was made with another account and is not sent",
+    "parked_other": "{{count, number}} from before the update were made with another account and are not sent"
+  },
+  "languages": {
+    "en": "English",
+    "de": "Deutsch"
+  },
+  "loading": "Loading...",
+  "about": {
+    "licences": "Open-source licences",
+    "licencesFailed": "Couldn't load the licences: {{error}}",
+    "title": "About LibrePhotos Viewer",
+    "description": "Free software under the MIT license, built on open-source components.",
+    "descriptionVersion": "Version {{version}}. Free software under the MIT license, built on open-source components.",
+    "notice": "This product includes DNG technology under license by Adobe. This software is based in part on the work of the Independent JPEG Group.",
+    "source": "Source code",
+    "privacy": "Privacy policy"
+  },
+  "errors": {
+    "desktopOnly": "only in the desktop app"
+  },
+  "save": "Save",
+  "edit": {
+    "describe": "Describe this picture",
+    "keywords": "Keywords",
+    "editKeywords": "Edit keywords",
+    "addKeywords": "Add keywords",
+    "addKeyword": "Add a keyword",
+    "addKeywordsHint": "Add keywords, then Enter",
+    "addTag": "Add a tag",
+    "addTagsHint": "Add tags, then Enter",
+    "remove": "Remove {{name}}",
+    "add": "Add"
+  },
+  "map": {
+    "label": "Map of where the picture was taken",
+    "credit": "© OpenStreetMap contributors",
+    "north": "N",
+    "south": "S",
+    "east": "E",
+    "west": "W",
+    "open": "Open in map"
+  },
+  "modalalbum": {
+    "items": "{{count}} item(s)",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "title": "Add to album"
+  },
+  "albums": {
+    "addedTo": "Added to {{title}}",
+    "loadFailed": "Couldn't load your albums: {{error}}",
+    "addFailed": "Couldn't add it to {{title}}: {{error}}",
+    "searchOrName": "Search or name a new album",
+    "newNamed": "New album \"{{title}}\"",
+    "noOthers": "No other albums yet."
+  },
+  "selectionactions": {
+    "album": "Album"
+  }
+}

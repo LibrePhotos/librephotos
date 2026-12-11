@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { t } from "./i18n";
 
 export type FileKind = "image" | "raw" | "video";
 export type ServerMedia = { imageHash: string; server: string; userId: number; thumb: string; screen: string; full: string };
@@ -63,7 +64,7 @@ export function serverVideoConverting(src: string): Promise<boolean> {
 export type SaveOriginal = { server: string; userId: number; imageHash: string; name: string };
 
 export function saveServerOriginal(request: SaveOriginal): Promise<number | null> {
-  if (!inTauri) return Promise.reject(new Error("only in the desktop app"));
+  if (!inTauri) return Promise.reject(new Error(t("errors.desktopOnly")));
   return invoke<number | null>("server_save_original", { request });
 }
 
@@ -148,13 +149,17 @@ export async function copyImage(path: string): Promise<void> {
   if (inTauri) await invoke("copy_image", { path });
 }
 
+export function setNativeLanguage(language: string): Promise<void> {
+  return inTauri ? invoke<null>("set_language", { language }).then(() => undefined) : Promise.resolve();
+}
+
 export async function prewarmThumbs(paths: string[]): Promise<number> {
   return inTauri ? invoke<number>("prewarm_thumbs", { paths }) : 0;
 }
 
 export async function openDefaultAppsSettings(): Promise<void> {
   if (inTauri) await invoke("open_default_apps_settings");
-  else throw new Error("only in the desktop app");
+  else throw new Error(t("errors.desktopOnly"));
 }
 
 export async function rememberFolder(path: string): Promise<boolean> {
@@ -241,7 +246,7 @@ function mockInfo(path: string): ImageInfo {
     iso: 400,
     focalLength: "35 mm",
     gps: { lat: 52.52, lon: 13.405 },
-    extra: [["Color space", "sRGB"]],
+    extra: [["Flash", "Off"]],
     rating: mockEdits.get(path)?.rating ?? null,
     caption: mockEdits.get(path)?.caption || null,
     keywords: mockEdits.get(path)?.keywords ?? [],

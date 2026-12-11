@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { IconCode, IconLicense, IconShieldLock } from "@tabler/icons-react";
 import { inTauri, openExternal } from "../ipc";
+import { useT } from "../i18n";
 import { errorText } from "../lib/infoCache";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Display";
@@ -29,6 +30,7 @@ function useAppVersion(): string | null {
 }
 
 function NoticesModal({ onClose }: { onClose(): void }) {
+  const t = useT();
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -36,7 +38,7 @@ function NoticesModal({ onClose }: { onClose(): void }) {
     fetch(NOTICES_URL)
       .then(r => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then(
-        t => live && setText(t),
+        notices => live && setText(notices),
         (err: unknown) => live && setError(errorText(err)),
       );
     return () => {
@@ -45,20 +47,20 @@ function NoticesModal({ onClose }: { onClose(): void }) {
   }, []);
   return (
     <Modal
-      title="Open-source licences"
+      title={t("about.licences")}
       width={760}
       onClose={onClose}
       actions={
         <Button variant="filled" onClick={onClose}>
-          Close
+          {t("close")}
         </Button>
       }
     >
       {error ? (
-        <p className="section-text">Couldn't load the licences: {error}</p>
+        <p className="section-text">{t("about.licencesFailed", { error })}</p>
       ) : (
         <pre className="notices-text" data-testid="notices-text">
-          {text ?? "Loading…"}
+          {text ?? t("loading")}
         </pre>
       )}
     </Modal>
@@ -66,27 +68,25 @@ function NoticesModal({ onClose }: { onClose(): void }) {
 }
 
 export function AboutCard() {
+  const t = useT();
   const version = useAppVersion();
   const [showNotices, setShowNotices] = useState(false);
   return (
     <Card
-      title="About LibrePhotos Viewer"
-      description={`${version ? `Version ${version}. ` : ""}Free software under the MIT license, built on open-source components.`}
+      title={t("about.title")}
+      description={version ? t("about.descriptionVersion", { version }) : t("about.description")}
       testId="about-card"
     >
-      <p className="section-text">
-        This product includes DNG technology under license by Adobe. This software is based in part on the work of the
-        Independent JPEG Group.
-      </p>
+      <p className="section-text">{t("about.notice")}</p>
       <div className="row-actions about-actions">
         <Button variant="light" size="compact" leftIcon={IconLicense} onClick={() => setShowNotices(true)} data-testid="open-notices">
-          Open-source licences
+          {t("about.licences")}
         </Button>
         <Button variant="subtle" size="compact" leftIcon={IconCode} onClick={() => void openExternal(SOURCE_URL)}>
-          Source code
+          {t("about.source")}
         </Button>
         <Button variant="subtle" size="compact" leftIcon={IconShieldLock} onClick={() => void openExternal(PRIVACY_URL)}>
-          Privacy policy
+          {t("about.privacy")}
         </Button>
       </div>
       {showNotices && <NoticesModal onClose={() => setShowNotices(false)} />}

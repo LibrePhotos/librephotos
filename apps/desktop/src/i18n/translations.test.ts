@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import de from "../locales/de/translation.json";
+import en from "../locales/en/translation.json";
+import { findHardcodedText } from "./hardcoded";
+import { appSources, flattenKeys } from "./sources";
+
+const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
+const PLACEHOLDER = /\{\{\s*([^,}\s]+)[^}]*\}\}|\$t\(([^)]+)\)/g;
+
+const placeholders = (text: string) => [...text.matchAll(PLACEHOLDER)].map(m => m[1] ?? m[2] ?? "").sort();
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function references(): { literals: Set<string>; patterns: RegExp[] } {
+  const literals = new Set<string>();
+  const patterns: RegExp[] = [];
+  for (const { text } of appSources()) {
+    for (const m of text.matchAll(/(["'])((?:[a-z][A-Za-z0-9]*\.)+[A-Za-z0-9_]+)\1/g)) literals.add(m[2] ?? "");
+    for (const m of text.matchAll(/`((?:[A-Za-z0-9_.]|\$\{[^}]+\})+)`/g)) {
+      const parts = (m[1] ?? "").split(/\$\{[^}]+\}/);
+      if (parts.length > 1 && parts.join("").includes(".")) patterns.push(new RegExp(`^${parts.map(escapeRegExp).join(".+")}$`));
+    }
+  }
+  return { literals, patterns };
+}
+
+const enKeys = new Map(flattenKeys(en));
+const deKeys = new Map(flattenKeys(de));
+
+describe("desktop translations", () => {
+  it("German has every English key and no other", () => {
+    const missing = [...enKeys.keys()].filter(key => !deKeys.has(key));
+    const extra = [...deKeys.keys()].filter(key => !enKeys.has(key));
+    expect(missing, "Add these keys to src/locales/de/translation.json, translated (German says du)").toEqual([]);
+    expect(extra, "Delete these keys from src/locales/de/translation.json: English no longer has them").toEqual([]);
+  });
+
+  it("German keeps the placeholders of the English text", () => {
+    const differ = [...enKeys].filter(([key, text]) => deKeys.has(key) && placeholders(text).join() !== placeholders(deKeys.get(key) ?? "").join());
+    expect(differ.map(([key]) => key), "Use the same {{placeholders}} in the German text as in the English one").toEqual([]);
+  });
+
+  it("every English key is used by the app", () => {
+    const { literals, patterns } = references();
+    const unused = [...new Set([...enKeys.keys()].map(key => key.replace(PLURAL_SUFFIX, "")))].filter(
+      key => !literals.has(key) && !patterns.some(pattern => pattern.test(key)),
+    );
+    expect(unused, "Use these keys in the app, or delete them from src/locales/en and src/locales/de").toEqual([]);
+  });
+
+  it("the app has no hard-coded text", () => {
+    const found = appSources().flatMap(({ path, text }) => findHardcodedText(path, text));
+    expect(
+      found.map(f => `${f.path}:${f.line} ${f.text}`),
+      "Move this text to src/locales/en/translation.json and src/locales/de/translation.json and show it with t(key)",
+    ).toEqual([]);
+  });
+});
+
+describe("the hard-coded text check", () => {
+  const sample = [
+    'const a = <p title="Close">Hello</p>;',
+    'const b = <p title={t("viewer.close")} className="big two words">{t("viewer.hello")}</p>;',
+    'const c = { label: "Light", value: "light" };',
+    'notify("Copied");',
+    'throw new Error("the server is gone");',
+    'const d = "Something went wrong here";',
+    'console.warn("Something went wrong here");',
+    'if (kind === "Recycle Bin") void 0;',
+    'const e = <p>{open ? "Open" : null}{" · "}</p>;',
+  ].join("\n");
+
+  it("finds text in JSX, text props, messages and sentences, not keys, classes or logs", () => {
+    expect(findHardcodedText("sample.tsx", sample).map(f => `${f.line}:${f.text}`)).toEqual([
+      "1:Close",
+      "1:Hello",
+      "3:Light",
+      "4:Copied",
+      "5:the server is gone",
+      "6:Something went wrong here",
+      "9:Open",
+    ]);
+  });
+});

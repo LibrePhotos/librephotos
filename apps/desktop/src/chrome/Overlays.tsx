@@ -1,7 +1,8 @@
 import { IconAlertTriangle, IconAppWindow, IconCheck, IconFileUpload, IconFolderOpen, IconPhotoPlus, IconTrash, IconX } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FileEntry } from "../ipc";
-import { FILE_MANAGER, MOD_KEY, TRASH } from "../platform";
+import { useT } from "../i18n";
+import { isMac, modKey, TRASH_KEY } from "../platform";
 import { IconButton } from "../ui/IconButton";
 import { Logo } from "../ui/Logo";
 import { serverPhotoName, useServerPhoto } from "../viewer/serverPhoto";
@@ -21,6 +22,7 @@ export function ConfirmDelete({
   onConfirm(dontAskAgain: boolean): void;
   onCancel(): void;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const [dontAsk, setDontAsk] = useState(false);
@@ -57,21 +59,21 @@ export function ConfirmDelete({
           <span className="dialog-icon" aria-hidden="true">
             <IconTrash size={20} stroke={1.75} />
           </span>
-          <h2 id="confirm-title">{server ? "Move to the trash on LibrePhotos?" : `Move to ${TRASH}?`}</h2>
+          <h2 id="confirm-title">{server ? t("confirmDelete.serverTitle") : t("confirmDelete.title", { trash: t(TRASH_KEY) })}</h2>
         </div>
         <p className="dialog-file">{name}</p>
         {offerSkip && (
           <label className="check">
             <input className="lp-checkbox" type="checkbox" checked={dontAsk} onChange={e => setDontAsk(e.target.checked)} />
-            <span>Don't ask again</span>
+            <span>{t("confirmDelete.dontAsk")}</span>
           </label>
         )}
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={onCancel}>
-            Cancel
+            {t("cancel")}
           </button>
           <button ref={confirmRef} type="submit" className="btn danger">
-            Delete
+            {t("delete")}
           </button>
         </div>
       </form>
@@ -144,6 +146,7 @@ function writeDismissed(): boolean {
 }
 
 function DefaultViewerHint({ onSetDefault }: { onSetDefault(): void }) {
+  const t = useT();
   const [visible, setVisible] = useState(() => isWindows && !readDismissed());
   if (!visible) return null;
   const dismiss = () => {
@@ -154,7 +157,7 @@ function DefaultViewerHint({ onSetDefault }: { onSetDefault(): void }) {
     <div className="default-hint" role="note">
       <IconAppWindow size={20} stroke={1.5} aria-hidden="true" />
       <div className="default-hint-text">
-        <span>Open pictures from {FILE_MANAGER === "Explorer" ? "File Explorer" : FILE_MANAGER} with LibrePhotos Viewer?</span>
+        <span>{t(isMac ? "defaultViewer.askMac" : "defaultViewer.askWindows")}</span>
         <button
           type="button"
           className="link-btn"
@@ -163,21 +166,22 @@ function DefaultViewerHint({ onSetDefault }: { onSetDefault(): void }) {
             onSetDefault();
           }}
         >
-          Set as default photo viewer
+          {t("defaultViewer.set")}
         </button>
       </div>
-      <IconButton icon={IconX} label="Dismiss" onClick={dismiss} size="sm" noTip className="dimmed" />
+      <IconButton icon={IconX} label={t("settings.daterulesofferdismiss")} onClick={dismiss} size="sm" noTip className="dimmed" />
     </div>
   );
 }
 
 export function EmptyState({ error, onOpen, onSetDefault }: { error: string | null; onOpen(): void; onSetDefault(): void }) {
+  const t = useT();
   return (
     <div className="empty">
       <div className="empty-card">
         <Logo size={56} className="empty-logo" />
-        <h1>LibrePhotos Viewer</h1>
-        <p className="empty-sub">Fast, private, local. Your pictures stay on this computer.</p>
+        <h1>{t("app.name")}</h1>
+        <p className="empty-sub">{t("viewer.emptySub")}</p>
         {error && (
           <p className="empty-error" role="alert">
             <IconAlertTriangle size={18} stroke={1.75} aria-hidden="true" />
@@ -186,10 +190,10 @@ export function EmptyState({ error, onOpen, onSetDefault }: { error: string | nu
         )}
         <button type="button" className="btn primary big" onClick={onOpen}>
           <IconPhotoPlus size={20} stroke={1.75} aria-hidden="true" />
-          Open a picture
+          {t("platform.openPicture")}
         </button>
         <p className="empty-hint">
-          or drop one here · <kbd className="kbd">{MOD_KEY}</kbd> <kbd className="kbd">O</kbd>
+          {t("viewer.dropHint")} · <kbd className="kbd">{modKey()}</kbd> <kbd className="kbd">O</kbd>
         </p>
       </div>
       <DefaultViewerHint onSetDefault={onSetDefault} />
@@ -198,14 +202,15 @@ export function EmptyState({ error, onOpen, onSetDefault }: { error: string | nu
 }
 
 export function FolderAccessHint({ folder, onAllow }: { folder: string; onAllow(): void }) {
+  const t = useT();
   const name = folder.split(/[\\/]/).filter(Boolean).pop() ?? folder;
   return (
     <div className="default-hint folder-hint" role="note">
       <IconFolderOpen size={20} stroke={1.5} aria-hidden="true" />
       <div className="default-hint-text">
-        <span>Only this picture is shown. To see the rest of {name}, choose the folder once.</span>
+        <span>{t("viewer.folderAccess", { name })}</span>
         <button type="button" className="link-btn" onClick={onAllow}>
-          Show the whole folder
+          {t("viewer.showWholeFolder")}
         </button>
       </div>
     </div>
@@ -213,11 +218,12 @@ export function FolderAccessHint({ folder, onAllow }: { folder: string; onAllow(
 }
 
 export function DropOverlay() {
+  const t = useT();
   return (
     <div className="drop-overlay" aria-hidden="true">
       <div className="drop-card">
         <IconFileUpload size={40} stroke={1.5} />
-        <span>Drop to open</span>
+        <span>{t("viewer.dropToOpen")}</span>
       </div>
     </div>
   );
