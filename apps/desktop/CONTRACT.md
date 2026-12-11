@@ -631,8 +631,8 @@ per kind (My albums, People, Events, Places, Things) with **View all** lists and
 page shows the photos in the library `Grid` (`remote` tiles without the cloud badge) and opens them with
 `serverSource`; a **View all** list renders only the rows of cards on screen (`cardWindow.ts`). Every read
 goes through `clientFor` of the account signed in when the page started (`PageLoader`, `pageLoader.ts`).
-Pages asking for the same thing share one load (`Flight`), which stops asking once no page shows it and
-the viewer does not hold it; its parts and answer are taken only while the same account is signed in.
+Pages asking for the same thing share one load (`Flight`), which stops asking once no page shows it,
+unless the viewer waits for its whole list: then it reads on to the end and is cached; its parts and answer are taken only while the same account is signed in.
 Answers are cached per account in two caches: `cardsCache` (the card lists, 32 of them) and
 `photosCache` (the photos of every kind's detail pages, up to 100,000 photos in all, the oldest dropped
 first). A cached page shows at once on the next visit while it reads again; a failed re-read keeps it. A
@@ -642,5 +642,5 @@ Photos and empties the caches too. A person's photos are read 300 at a time
 (`fetchDateAlbumPhotosChunk`, 8 day pages at once), shown as they come; a photo opened before they are all
 read opens with those read so far, and the viewer gets the whole list when the load ends (`more`,
 `withWholeList`), on the same photo and without one deleted meanwhile. Modelled in
-`verification/desktop-io/ServerPages.tla`. come. **Open in the web app** (page header, and the viewer's ⋮ for a server photo of the signed-in
+`verification/desktop-io/ServerPages.tla`. **Open in the web app** (page header, and the viewer's ⋮ for a server photo of the signed-in
 account: `/photo/<hash>`) is `server_open_web` with the web route (`webPathOf`).
