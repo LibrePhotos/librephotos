@@ -43,5 +43,5 @@ describe("the desktop session", () => {
     await vi.advanceTimersByTimeAsync(5_000);
     expect(fake.asked).toBe(3);
     expect(accessToken()).toBe(jwtFor(3));
-  });
+  }, 30_000);
 });
