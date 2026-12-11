@@ -228,6 +228,39 @@ describe("migrations at boot", () => {
   });
 });
 
+describe("0011 exposure columns", () => {
+  it("re-reads the metadata of read photos with a camera or lens, keeping their hash", async () => {
+    const sqlite = new Database(":memory:");
+    try {
+      const executor = createBetterSqliteExecutor(sqlite);
+      const upTo = MIGRATIONS.findIndex((m) => m.tag === "0011_local_asset_exposure");
+      await runMigrations(executor, { migrations: MIGRATIONS.slice(0, upTo) });
+      const insert = sqlite.prepare(
+        "INSERT INTO local_asset (id, uri, type, hash, meta_state, camera, lens) VALUES (?, ?, ?, 'h', ?, ?, ?)"
+      );
+      insert.run("camera", "/a.jpg", "image", "done", "Canon EOS R5", null);
+      insert.run("lens", "/b.jpg", null, "done", null, "XF23mm");
+      insert.run("raw", "/c.cr3", "raw", "done", "Canon EOS R5", null);
+      insert.run("plain", "/d.png", "image", "done", null, null);
+      insert.run("video", "/e.mp4", "video", "done", "iPhone 15", null);
+      insert.run("failed", "/f.jpg", "image", "failed", "Canon EOS R5", null);
+      insert.run("device", null, "image", "done", "Canon EOS R5", null);
+      await runMigrations(executor);
+      expect(sqlite.prepare("SELECT id, meta_state, hash, iso, shutter_seconds FROM local_asset ORDER BY id").all()).toEqual([
+        { id: "camera", meta_state: "pending", hash: "h", iso: null, shutter_seconds: null },
+        { id: "device", meta_state: "done", hash: "h", iso: null, shutter_seconds: null },
+        { id: "failed", meta_state: "failed", hash: "h", iso: null, shutter_seconds: null },
+        { id: "lens", meta_state: "pending", hash: "h", iso: null, shutter_seconds: null },
+        { id: "plain", meta_state: "done", hash: "h", iso: null, shutter_seconds: null },
+        { id: "raw", meta_state: "pending", hash: "h", iso: null, shutter_seconds: null },
+        { id: "video", meta_state: "done", hash: "h", iso: null, shutter_seconds: null },
+      ]);
+    } finally {
+      sqlite.close();
+    }
+  });
+});
+
 describe("change tracking", () => {
   it("names the tables a statement writes", () => {
     expect(writtenTables("SELECT * FROM remote_photo")).toEqual([]);

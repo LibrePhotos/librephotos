@@ -1,6 +1,7 @@
 import { ApiError, type SearchFilters as ServerSearchFilters, type SearchSort as ServerSearchSort } from "@librephotos/api-client/core";
 import type { LocalSearchFileType, LocalSearchFilter, LocalSearchOrder } from "@librephotos/local-db";
 import type { LibraryFile } from "./api";
+import { RANGE_FIELDS, isRangeSet, rangeChipLabel, serverRangesOf, type SearchRange, type SearchRangeId } from "./searchRanges";
 import type { ServerHit } from "./serverHit";
 
 export type SearchSort = LocalSearchOrder;
@@ -22,23 +23,64 @@ export type SearchFilters = {
   rating?: SearchRating;
   takenAfter?: string;
   takenBefore?: string;
+  make?: string;
   camera?: string;
+  lens?: string;
+  hasLocation?: boolean;
   fileType?: SearchFileType;
+  extension?: string;
   people?: readonly SearchPerson[];
   folder?: string;
-};
+} & Partial<Record<SearchRangeId, SearchRange>>;
+
+export type SearchFilterKey = keyof SearchFilters;
 
 export const NO_SEARCH_FILTERS: SearchFilters = {};
 
+const rangeKey = (r: SearchRange | undefined): unknown => (isRangeSet(r) ? [r.min ?? null, r.max ?? null] : null);
+
+const FILTER_KEY_PARTS: Record<SearchFilterKey, (f: SearchFilters) => unknown> = {
+  rating: f => f.rating,
+  takenAfter: f => f.takenAfter,
+  takenBefore: f => f.takenBefore,
+  make: f => f.make,
+  camera: f => f.camera,
+  lens: f => f.lens,
+  iso: f => rangeKey(f.iso),
+  aperture: f => rangeKey(f.aperture),
+  focal: f => rangeKey(f.focal),
+  focal35: f => rangeKey(f.focal35),
+  shutter: f => rangeKey(f.shutter),
+  hasLocation: f => f.hasLocation,
+  fileType: f => f.fileType,
+  extension: f => f.extension,
+  people: f => f.people?.map(p => p.id) ?? [],
+  folder: f => f.folder,
+};
+
+export const SEARCH_FILTER_KEYS = Object.keys(FILTER_KEY_PARTS).filter((k): k is SearchFilterKey => k in FILTER_KEY_PARTS);
+
+const SEARCH_FILTER_GROUPS: readonly (readonly SearchFilterKey[])[] = [
+  ["make"],
+  ["camera"],
+  ["lens"],
+  ...RANGE_FIELDS.map(field => [field.id]),
+  ["rating"],
+  ["takenAfter", "takenBefore"],
+  ["hasLocation"],
+  ["fileType"],
+  ["extension"],
+  ["folder"],
+];
+
+function isSet(f: SearchFilters, key: SearchFilterKey): boolean {
+  const range = RANGE_FIELDS.find(r => r.id === key);
+  return range ? isRangeSet(f[range.id]) : f[key] !== undefined;
+}
+
 export function countSearchFilters(f: SearchFilters): number {
-  return (
-    (f.rating !== undefined ? 1 : 0) +
-    (f.takenAfter !== undefined || f.takenBefore !== undefined ? 1 : 0) +
-    (f.camera !== undefined ? 1 : 0) +
-    (f.fileType !== undefined ? 1 : 0) +
-    (f.folder !== undefined ? 1 : 0) +
-    (f.people?.length ?? 0)
-  );
+  const groups = SEARCH_FILTER_GROUPS.filter(keys => keys.some(key => isSet(f, key))).length;
+  return groups + (f.people?.length ?? 0);
 }
 
 export const hasSearchFilters = (f: SearchFilters): boolean => countSearchFilters(f) > 0;
@@ -58,8 +100,17 @@ export function localFilterOf(f: SearchFilters): LocalSearchFilter {
     rating: f.rating,
     takenAfter: f.takenAfter,
     takenBefore: f.takenBefore,
+    make: f.make,
     camera: f.camera,
+    lens: f.lens,
+    iso: f.iso,
+    aperture: f.aperture,
+    focal: f.focal,
+    focal35: f.focal35,
+    shutter: f.shutter,
+    hasLocation: f.hasLocation,
     fileType: f.fileType,
+    extension: f.extension,
     folder: f.folder,
   };
 }
@@ -67,11 +118,16 @@ export function localFilterOf(f: SearchFilters): LocalSearchFilter {
 export function serverFiltersOf(f: SearchFilters, favoriteMin: number): ServerSearchFilters {
   const people = f.people?.map(p => p.id) ?? [];
   return {
+    make: f.make,
+    camera: f.camera,
+    lens: f.lens,
+    ...serverRangesOf(f),
     rating_min: f.rating === "favorites" ? favoriteMin : f.rating,
     taken_after: f.takenAfter,
     taken_before: f.takenBefore,
-    camera: f.camera,
+    has_location: f.hasLocation,
     file_type: f.fileType,
+    extension: f.extension,
     person: people.length > 0 ? people : undefined,
   };
 }
@@ -79,7 +135,7 @@ export function serverFiltersOf(f: SearchFilters, favoriteMin: number): ServerSe
 export const serverSortOf = (sort: SearchSort): ServerSearchSort => sort;
 
 export function filtersKey(f: SearchFilters): string {
-  return JSON.stringify([f.rating ?? null, f.takenAfter ?? null, f.takenBefore ?? null, f.camera ?? null, f.fileType ?? null, f.people?.map(p => p.id) ?? [], f.folder ?? null]);
+  return JSON.stringify(SEARCH_FILTER_KEYS.map(key => FILTER_KEY_PARTS[key](f) ?? null));
 }
 
 export type SearchChip = { id: string; label: string; face: string | null; remove(f: SearchFilters): SearchFilters };
@@ -132,11 +188,22 @@ export function searchChips(f: SearchFilters, locale?: string): SearchChip[] {
       },
     });
   }
+  if (f.make !== undefined) chips.push({ id: "make", label: `Maker: ${f.make}`, face: null, remove: g => ({ ...g, make: undefined }) });
   if (f.camera !== undefined) chips.push({ id: "camera", label: `Camera: ${f.camera}`, face: null, remove: g => ({ ...g, camera: undefined }) });
+  if (f.lens !== undefined) chips.push({ id: "lens", label: `Lens: ${f.lens}`, face: null, remove: g => ({ ...g, lens: undefined }) });
+  for (const field of RANGE_FIELDS) {
+    const range = f[field.id];
+    const label = range === undefined ? null : rangeChipLabel(field, range, locale);
+    if (label !== null) chips.push({ id: field.id, label, face: null, remove: g => ({ ...g, [field.id]: undefined }) });
+  }
   if (f.rating !== undefined) chips.push({ id: "rating", label: ratingLabel(f.rating), face: null, remove: g => ({ ...g, rating: undefined }) });
   const taken = takenLabel(f.takenAfter, f.takenBefore, locale);
   if (taken !== null) chips.push({ id: "taken", label: taken, face: null, remove: g => ({ ...g, takenAfter: undefined, takenBefore: undefined }) });
+  if (f.hasLocation !== undefined) {
+    chips.push({ id: "location", label: f.hasLocation ? "Has location" : "No location", face: null, remove: g => ({ ...g, hasLocation: undefined }) });
+  }
   if (f.fileType !== undefined) chips.push({ id: "filetype", label: FILE_TYPE_CHIP[f.fileType], face: null, remove: g => ({ ...g, fileType: undefined }) });
+  if (f.extension !== undefined) chips.push({ id: "extension", label: `.${f.extension} files`, face: null, remove: g => ({ ...g, extension: undefined }) });
   if (f.folder !== undefined) chips.push({ id: "folder", label: `Folder: ${lastFolder(f.folder)}`, face: null, remove: g => ({ ...g, folder: undefined }) });
   return chips;
 }

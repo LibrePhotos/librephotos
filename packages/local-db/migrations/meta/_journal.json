@@ -78,6 +78,13 @@
       "when": 1797070250785,
       "tag": "0010_local_asset_camera_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797156650785,
+      "tag": "0011_local_asset_exposure",
+      "breakpoints": true
     }
   ]
 }

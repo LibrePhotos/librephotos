@@ -24,18 +24,45 @@ export type LocalSearchFileType = (typeof LOCAL_SEARCH_FILE_TYPES)[number];
 export const LOCAL_SEARCH_ORDERS = ["relevance", "newest", "oldest"] as const;
 export type LocalSearchOrder = (typeof LOCAL_SEARCH_ORDERS)[number];
 
+export type LocalSearchRange = { min?: number; max?: number };
+
+export const LOCAL_SEARCH_RANGES = ["iso", "aperture", "focal", "focal35", "shutter"] as const;
+export type LocalSearchRangeKey = (typeof LOCAL_SEARCH_RANGES)[number];
+
 export type LocalSearchFilter = {
   rating?: "favorites" | number;
   takenAfter?: string;
   takenBefore?: string;
   camera?: string;
+  make?: string;
+  lens?: string;
+  hasLocation?: boolean;
   fileType?: LocalSearchFileType;
+  extension?: string;
   folder?: string;
+} & Partial<Record<LocalSearchRangeKey, LocalSearchRange>>;
+
+const RANGE_COLUMNS: Record<LocalSearchRangeKey, string> = {
+  iso: "la.iso",
+  aperture: "la.aperture",
+  focal: "la.focal_length",
+  focal35: "la.focal_length_35mm",
+  shutter: "la.shutter_seconds",
 };
+
+const SHUTTER_SLACK = 1e-6;
 
 export type LocalSearchOptions = LibraryScope & { limit?: number; filter?: LocalSearchFilter; order?: LocalSearchOrder };
 
 const DAY_MS = 86_400_000;
+const EXTENSION = /^[a-z0-9]{1,9}$/;
+
+export function normalizeExtension(value: string): string | null {
+  const ext = value.trim().toLowerCase().replace(/^\./, "");
+  return EXTENSION.test(ext) ? ext : null;
+}
+
+const hasRange = (range: LocalSearchRange | undefined): boolean => range !== undefined && (range.min !== undefined || range.max !== undefined);
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function dayStartMs(day: string): number | null {
@@ -51,9 +78,37 @@ export function hasLocalSearchFilter(filter: LocalSearchFilter | undefined): boo
     filter.takenAfter !== undefined ||
     filter.takenBefore !== undefined ||
     filter.camera !== undefined ||
+    filter.make !== undefined ||
+    filter.lens !== undefined ||
+    LOCAL_SEARCH_RANGES.some((key) => hasRange(filter[key])) ||
+    filter.hasLocation !== undefined ||
     filter.fileType !== undefined ||
+    filter.extension !== undefined ||
     filter.folder !== undefined
   );
+}
+
+function rangeSql(key: LocalSearchRangeKey, range: LocalSearchRange | undefined): SQL[] {
+  if (range === undefined) return [];
+  const column = sql.raw(RANGE_COLUMNS[key]);
+  const slack = key === "shutter" ? SHUTTER_SLACK : 0;
+  const parts: SQL[] = [];
+  if (range.min !== undefined) parts.push(sql`${column} >= ${range.min - Math.abs(range.min) * slack}`);
+  if (range.max !== undefined) parts.push(sql`${column} <= ${range.max + Math.abs(range.max) * slack}`);
+  return parts;
+}
+
+function locationSql(hasLocation: boolean | undefined): SQL | null {
+  if (hasLocation === undefined) return null;
+  return hasLocation
+    ? sql`la.latitude IS NOT NULL AND la.longitude IS NOT NULL`
+    : sql`(la.latitude IS NULL OR la.longitude IS NULL)`;
+}
+
+function extensionSql(extension: string | undefined): SQL | null {
+  if (extension === undefined) return null;
+  const ext = normalizeExtension(extension);
+  return ext === null ? sql`1 = 0` : sql`lower(la.name) LIKE ${`%.${ext}`}`;
 }
 
 function ratingSql(rating: LocalSearchFilter["rating"]): SQL | null {
@@ -95,7 +150,12 @@ export function localSearchFilterSql(filter: LocalSearchFilter | undefined): SQL
     ratingSql(filter.rating),
     ...takenSql(filter),
     filter.camera === undefined ? null : sql`la.camera_model = ${filter.camera} COLLATE NOCASE`,
+    filter.make === undefined ? null : sql`la.camera_make = ${filter.make} COLLATE NOCASE`,
+    filter.lens === undefined ? null : sql`la.lens = ${filter.lens} COLLATE NOCASE`,
+    ...LOCAL_SEARCH_RANGES.flatMap((key) => rangeSql(key, filter[key])),
+    locationSql(filter.hasLocation),
     fileTypeSql(filter.fileType),
+    extensionSql(filter.extension),
     filter.folder === undefined ? null : sql`la.folder = ${filter.folder}`,
   ].filter((p): p is SQL => p !== null);
   return parts.length > 0 ? sql.join(parts, sql` AND `) : sql`1 = 1`;
@@ -227,13 +287,30 @@ export async function localSearchSuggestions(
   return suggestionsOf(rows, query, opts.each ?? 3);
 }
 
-export function localCameraValues(db: AppDatabase, opts: LibraryScope & { limit?: number } = {}): Promise<LocalSuggestionCount[]> {
+export const LOCAL_METADATA_FIELDS = ["camera", "make", "lens"] as const;
+export type LocalMetadataField = (typeof LOCAL_METADATA_FIELDS)[number];
+
+const VALUE_COLUMNS: Record<LocalMetadataField, string> = {
+  camera: "la.camera_model",
+  make: "la.camera_make",
+  lens: "la.lens",
+};
+
+export function localMetadataValues(
+  db: AppDatabase,
+  field: LocalMetadataField,
+  opts: LibraryScope & { limit?: number } = {}
+): Promise<LocalSuggestionCount[]> {
+  const column = sql.raw(VALUE_COLUMNS[field]);
   return db.all<LocalSuggestionCount>(
-    sql`SELECT la.camera_model AS value, COUNT(*) AS count FROM local_asset la
-        WHERE la.camera_model IS NOT NULL AND la.camera_model <> '' AND ${libraryScope(opts)}
-        GROUP BY la.camera_model COLLATE NOCASE ORDER BY count DESC, value COLLATE NOCASE LIMIT ${opts.limit ?? 50}`
+    sql`SELECT ${column} AS value, COUNT(*) AS count FROM local_asset la
+        WHERE ${column} IS NOT NULL AND ${column} <> '' AND ${libraryScope(opts)}
+        GROUP BY ${column} COLLATE NOCASE ORDER BY count DESC, value COLLATE NOCASE LIMIT ${opts.limit ?? 50}`
   );
 }
+
+export const localCameraValues = (db: AppDatabase, opts: LibraryScope & { limit?: number } = {}): Promise<LocalSuggestionCount[]> =>
+  localMetadataValues(db, "camera", opts);
 
 export async function localSearchTerms(db: AppDatabase, assetId: string): Promise<string | null> {
   const row = await db.get<{ terms: string } | undefined>(

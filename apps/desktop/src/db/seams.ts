@@ -17,6 +17,11 @@ export type FileMeta = {
   cameraModel: string | null;
   camera: string | null;
   lens: string | null;
+  iso: number | null;
+  aperture: number | null;
+  focalLength: number | null;
+  focalLength35mm: number | null;
+  shutterSeconds: number | null;
   lat: number | null;
   lon: number | null;
   durationMs: number | null;

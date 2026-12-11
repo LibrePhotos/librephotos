@@ -52,6 +52,14 @@ pub struct ImageInfo {
     pub f_number: Option<String>,
     pub iso: Option<u32>,
     pub focal_length: Option<String>,
+    #[serde(skip)]
+    pub aperture: Option<f64>,
+    #[serde(skip)]
+    pub focal_mm: Option<f64>,
+    #[serde(skip)]
+    pub focal_35mm: Option<u32>,
+    #[serde(skip)]
+    pub exposure_s: Option<f64>,
     pub gps: Option<Gps>,
     pub extra: Vec<(String, String)>,
     pub rating: Option<u8>,
@@ -78,6 +86,17 @@ pub fn fmt_f_number(f: f64) -> Option<String> {
 
 pub fn fmt_focal(mm: f64) -> Option<String> {
     (mm.is_finite() && mm > 0.0).then(|| format!("{} mm", trim_num(mm, 1)))
+}
+
+pub fn exif_number(v: f64) -> Option<f64> {
+    if !(v.is_finite() && v > 0.0) {
+        return None;
+    }
+    format!("{v:.9e}").parse().ok()
+}
+
+pub fn exif_number_f32(v: f32) -> Option<f64> {
+    v.to_string().parse().ok().and_then(exif_number)
 }
 
 pub fn fmt_flash(v: u32) -> String {
@@ -205,6 +224,20 @@ fn fill_from_exif(info: &mut ImageInfo, exif: &Exif) {
         .focal_length
         .take()
         .or_else(|| rational(exif, Tag::FocalLength).and_then(fmt_focal));
+    info.aperture = rational(exif, Tag::FNumber)
+        .and_then(exif_number)
+        .or(info.aperture);
+    info.focal_mm = rational(exif, Tag::FocalLength)
+        .and_then(exif_number)
+        .or(info.focal_mm);
+    info.exposure_s = rational(exif, Tag::ExposureTime)
+        .and_then(exif_number)
+        .or(info.exposure_s);
+    info.focal_35mm = exif
+        .get_field(Tag::FocalLengthIn35mmFilm, In::PRIMARY)
+        .and_then(|f| f.value.get_uint(0))
+        .filter(|&v| v > 0)
+        .or(info.focal_35mm);
     if info.gps.is_none()
         && let (Some(lat), Some(lon)) = (
             gps_coord(exif, Tag::GPSLatitude, Tag::GPSLatitudeRef, "S"),
@@ -355,6 +388,10 @@ fn raw_info(path: &Path, info: &mut ImageInfo) -> Result<(), String> {
     info.f_number = md.exposure.f_number.and_then(|f| fmt_f_number(f as f64));
     info.iso = md.exposure.iso;
     info.focal_length = md.exposure.focal_length.and_then(|f| fmt_focal(f as f64));
+    info.aperture = md.exposure.f_number.and_then(exif_number_f32);
+    info.focal_mm = md.exposure.focal_length.and_then(exif_number_f32);
+    info.exposure_s = md.exposure.exposure_time.and_then(exif_number);
+    info.focal_35mm = md.exposure.focal_length_35mm.filter(|&v| v > 0);
     if let Some(g) = &md.gps
         && let (Some(lat), Some(lon)) = (g.latitude, g.longitude)
     {
@@ -448,6 +485,18 @@ mod tests {
         assert_eq!(fmt_flash(0x59), "Fired (auto), red-eye reduction");
         assert_eq!(fmt_flash(0x20), "No flash");
         assert_eq!(fmt_flash(0), "Did not fire");
+    }
+
+    #[test]
+    fn exif_numbers_as_exiftool_reads_them() {
+        assert_eq!(exif_number(1.0 / 60.0), Some(0.01666666667));
+        assert_eq!(exif_number(1.0 / 250.0), Some(0.004));
+        assert_eq!(exif_number(28.0 / 10.0), Some(2.8));
+        assert_eq!(exif_number(0.0), None);
+        assert_eq!(exif_number(f64::NAN), None);
+        assert_eq!(exif_number_f32(2.8), Some(2.8));
+        assert_eq!(exif_number_f32(4.25), Some(4.25));
+        assert_eq!(exif_number_f32(0.0), None);
     }
 
     #[test]

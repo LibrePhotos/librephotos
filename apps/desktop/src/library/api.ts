@@ -12,13 +12,14 @@ import {
   cancelFolderBackups,
   searchLocalAssets,
   localSearchSuggestions,
-  localCameraValues,
+  localMetadataValues,
   setFileHashes,
   NO_LOCAL_SUGGESTIONS,
   type LibraryAssetRow,
   type LibraryFilter,
   type LibraryMemory,
   type LibraryMemoryType,
+  type LocalMetadataField,
   type LocalSearchFilter,
   type LocalSearchOrder,
   type LocalSearchSuggestions,
@@ -232,7 +233,8 @@ export const librarySearch = async (query: string, opts: LibrarySearchOptions = 
 export const librarySuggestions = async (query: string): Promise<LocalSearchSuggestions> =>
   inTauri ? localSearchSuggestions(db, query) : NO_LOCAL_SUGGESTIONS;
 
-export const libraryCameras = async (): Promise<LocalSuggestionCount[]> => (inTauri ? localCameraValues(db) : []);
+export const libraryMetadataValues = async (field: LocalMetadataField): Promise<LocalSuggestionCount[]> =>
+  inTauri ? localMetadataValues(db, field) : [];
 
 export async function libraryByHashes(hashes: string[]): Promise<HashMatch[]> {
   if (!inTauri || hashes.length === 0) return [];

@@ -1,4 +1,4 @@
-import { endpoints, type MetadataValue } from "@librephotos/api-client/core";
+import { endpoints, type MetadataValue, type MetadataValueField } from "@librephotos/api-client/core";
 import { accountKeyOf } from "../albums/pageLoader";
 import { currentAccount } from "../albums/useServerPage";
 import { favoriteMinRating } from "../edits/photoEdits";
@@ -73,6 +73,6 @@ export async function openedResultHits(opened: OpenedResult): Promise<ServerHit[
   return album.grouped_photos.flatMap(group => group.items).map(photo => hitOf(photo, favoriteMin));
 }
 
-export function serverCameraValues(): Promise<MetadataValue[]> {
-  return serverCall(() => endpoints.fetchMetadataValues(client, "camera"));
+export function serverMetadataValues(field: MetadataValueField): Promise<MetadataValue[]> {
+  return serverCall(() => endpoints.fetchMetadataValues(client, field));
 }

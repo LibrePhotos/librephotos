@@ -95,6 +95,7 @@ Promise: once quiet, the metadata (or hash) a row holds was read from the file's
 | `Claim` | `pendingMetadata` / `pendingHashes`, which return the size and stamp they claimed |
 | `Read` | `readMetadata` / `md5File` |
 | `Apply` | `applyFileMetadata` / `setFileHashes`; with `Guard` only `WHERE size_bytes IS ? AND modified_at IS ?` of the claim |
+| `Modify` (once) | local-db migrations that add columns read from the file (0010 the camera maker and model, 0011 ISO, aperture, focal lengths and shutter speed) mark the read rows `pending` again, as a save by another app does; the next pass claims and applies them with the same guard |
 
 | Config | Guard | MaxVer | Kind | Expected |
 |---|---|---|---|---|
@@ -176,11 +177,11 @@ Promise: once quiet, a live query shows the last commit (`SeesLastCommit`) and i
 
 ## LibrarySearch
 
-Promise: once the search effect has run for what is on screen, the server results shown belong to the signed-in account (`ServerForAccount`), none show while signed out (`SignedOutNoServer`), an empty request shows nothing (`NothingWhenEmpty`), and when a search is no longer busy its results are the answer to the newest words, filters and sort (`LocalIsLatest`, `ServerIsLatest`), however typing, account switches and slow answers interleave. A request searches both places, only this computer (a folder filter) or only the server (people or an opened album, place or thing). Last confirmed against the code at d444faf23 plus this change (`apps/desktop/src/library/{searchState,useLibrarySearch}.ts`).
+Promise: once the search effect has run for what is on screen, the server results shown belong to the signed-in account (`ServerForAccount`), none show while signed out (`SignedOutNoServer`), an empty request shows nothing (`NothingWhenEmpty`), and when a search is no longer busy its results are the answer to the newest words, filters and sort (`LocalIsLatest`, `ServerIsLatest`), however typing, account switches and slow answers interleave. A request searches both places, only this computer (a folder filter) or only the server (people or an opened album, place or thing). Last confirmed against the code at cc5b27d6c plus the camera, exposure, location and extension filters (`apps/desktop/src/library/{searchState,useLibrarySearch,searchModel}.ts`).
 
 | Action | Code |
 |---|---|
-| `Type` | `LibraryView` `typeQuery`, a filter, the sort or a picked suggestion: the request (words and whether it searches this computer, the server or both) and its `requestKey` change |
+| `Type` | `LibraryView` `typeQuery`, a filter, the sort or a picked suggestion: the request (words and whether it searches this computer, the server or both) and its `requestKey` change. Every filter is part of `requestKey`: `filtersKey` reads `FILTER_KEY_PARTS`, a `Record` over every `SearchFilters` key, so TypeScript refuses a new filter that is missing from it, and `searchRanges.test.ts` changes each filter once and checks that the key changes. Every filter searches both places except the people (server only) and the folder (this computer only) |
 | `Switch` | sign in to another account or sign out (`NoAccount`): `useAccountKey()` changes; with `KeyHasAccount` it is part of `requestKey` |
 | `Start` | the `useLibrarySearch` effect (`useLibrarySearch.ts`): `gen.current + 1`, the previous effect's cleanup clears its timers. An empty request dispatches `reset` (`ResetClears`); otherwise `dispatch("start")`: `searchReducer` keeps the server results only for the same account (`ClearOnSwitch`) and shows no local results when `searchesLocally` is false (`LocalOffClears`), then the timers of the searches that are on are armed; the server one only when signed in (`searchesServer`, `ServerNeedsAccount`) |
 | `Fire` | a debounce timer fires (`LOCAL_DEBOUNCE_MS`, `SERVER_DEBOUNCE_MS`) with the request the effect captured |

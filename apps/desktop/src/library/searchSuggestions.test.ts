@@ -9,6 +9,8 @@ import {
   exploreThings,
   flatSuggestions,
   localSuggestionGroups,
+  matchesTerm,
+  searchMatches,
   openedLabel,
   serverSuggestions,
   withSearchFor,
@@ -108,5 +110,29 @@ describe("suggestions", () => {
     expect(groups.map(g => g.title)).toEqual(["Folders", "Keywords", "Cameras"]);
     expect(groups[0]?.items[0]).toMatchObject({ kind: "folder", label: "Day 1", folder: "Pictures/Summer 2019/Day 1", detail: "Pictures › Summer 2019 › Day 1" });
     expect(groups[2]?.items[0]).toMatchObject({ kind: "camera", camera: "X-T5" });
+  });
+});
+
+describe("match chips", () => {
+  it("matches each word to the start of a word of the name", () => {
+    expect(matchesTerm("Sandy Beach", "bea")).toBe(true);
+    expect(matchesTerm("Sandy Beach", "each")).toBe(false);
+    expect(matchesTerm("Berlin, Germany", "germ ber")).toBe(true);
+    expect(matchesTerm("x", "  ")).toBe(false);
+  });
+
+  it("offers at most four people, places and things, never the unknown person", () => {
+    const lists: SuggestionLists = {
+      ...NO_LISTS,
+      people: [person(1, "Unknown - Other", 9), ...[2, 3, 4, 5, 6].map(id => person(id, `Bea ${id}`, 1))],
+      places: [place(9, "Beach Road", 3, 3), place(10, "Berlin", 3, 3)],
+      things: [thing(8, "beach", 3)],
+    };
+    const found = searchMatches("bea", lists, face);
+    expect(found.people.map(p => p.id)).toEqual([2, 3, 4, 5]);
+    expect(found.people[0]?.face).toBe("face:/media/faces/2.jpg");
+    expect(found.places).toEqual([{ kind: "place", id: 9, title: "Beach Road" }]);
+    expect(found.things).toEqual([{ kind: "thing", id: 8, title: "Beach" }]);
+    expect(searchMatches("zzz", lists, face)).toEqual({ people: [], places: [], things: [] });
   });
 });

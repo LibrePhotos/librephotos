@@ -222,3 +222,96 @@
   outline-offset: 2px;
   border-radius: var(--lp-radius-md);
 }
+
+.search-filter-panel {
+  max-height: min(70vh, 720px);
+  overflow-y: auto;
+  gap: var(--lp-space-4);
+  padding: var(--lp-space-3) var(--lp-space-4) var(--lp-space-4);
+}
+.search-filter-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lp-space-2);
+}
+.search-filter-section + .search-filter-section {
+  padding-top: var(--lp-space-4);
+  border-top: 1px solid var(--lp-color-border);
+}
+.search-filter-heading {
+  margin: 0;
+  font-size: var(--lp-font-size-md);
+  font-weight: var(--lp-font-weight-semibold);
+}
+.search-range {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.search-range-label {
+  font-size: var(--lp-font-size-sm);
+  font-weight: var(--lp-font-weight-medium);
+}
+.search-hidden-label .field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.search-filter-clear {
+  justify-content: flex-end;
+}
+
+.search-matches {
+  display: flex;
+  gap: var(--lp-space-2);
+  padding: 0 var(--lp-page-gutter) var(--lp-space-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.search-match {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lp-space-2);
+  height: 32px;
+  padding: 0 14px 0 4px;
+  border: 1px solid var(--lp-color-border);
+  border-radius: var(--lp-radius-round);
+  background: transparent;
+  color: var(--lp-color-text);
+  font: inherit;
+  font-size: var(--lp-font-size-sm);
+  font-weight: var(--lp-font-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.search-match[data-icon] {
+  gap: 6px;
+  padding-left: 10px;
+}
+.search-match:hover {
+  background: var(--lp-color-default-hover);
+}
+.search-match:focus-visible {
+  outline: 2px solid var(--lp-color-primary);
+  outline-offset: 2px;
+}
+.search-match-icon {
+  color: var(--lp-color-dimmed);
+}
+.search-match-face {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.search-match-face-empty {
+  display: grid;
+  place-items: center;
+  background: var(--lp-color-default-hover);
+  color: var(--lp-color-dimmed);
+}
