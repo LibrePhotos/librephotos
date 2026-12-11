@@ -41,7 +41,7 @@ export type ImageInfo = {
 export type Seen = { modifiedMs: number; sidecarMs: number | null };
 export type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string };
 export type WriteTarget = "sidecar" | "file";
-export type WriteOutcome = { modifiedMs: number; sidecar: string | null; wroteFile: boolean };
+export type WriteOutcome = { modifiedMs: number; sidecar: string | null; sidecarMs: number | null; wroteFile: boolean };
 export type ImageKind = "thumb" | "screen" | "full";
 export type ImagePriority = "high" | "low";
 export type TileInfo = { width: number; height: number; tileSize: number; levels: number };
@@ -110,7 +110,7 @@ export async function writeMetadata(path: string, edits: MetadataEdits, target: 
   if (inTauri) return invoke<WriteOutcome>("write_metadata", { path, edits, target, seen });
   const known = mockEdits.get(path) ?? {};
   mockEdits.set(path, { ...known, ...edits });
-  return { modifiedMs: mockFiles.find(f => f.path === path)?.modifiedMs ?? 0, sidecar: `${path}.xmp`, wroteFile: false };
+  return { modifiedMs: mockFiles.find(f => f.path === path)?.modifiedMs ?? 0, sidecar: `${path}.xmp`, sidecarMs: null, wroteFile: false };
 }
 
 export async function openExternal(url: string): Promise<void> {

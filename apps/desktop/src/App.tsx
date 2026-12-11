@@ -35,7 +35,7 @@ import { TRASH, focusWindow, onFileDrop, onFullscreenChange, pickFile, pickFolde
 import { Slideshow } from "./stage/Slideshow";
 import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
 import { toggleStageVideo } from "./stage/videoPlayback";
-import { inPhotoLane, type PhotoEdit, type SaveResult } from "./edits/photoEdits";
+import { inPhotoLane, onLateSyncProblem, type PhotoEdit, type SaveResult } from "./edits/photoEdits";
 import { useServerEditable } from "./edits/serverEdits";
 import { useEditable, type EditControls } from "./edits/useEditable";
 import { peekServerPhoto, useAccountMatches } from "./viewer/serverPhoto";
@@ -143,6 +143,7 @@ export function App() {
   const rotateChain = useRef<Promise<void>>(Promise.resolve());
   const { toasts, push, dismiss } = useToasts();
   useEffect(() => onContractError(error => push(contractErrorText(error), "error")), [push]);
+  useEffect(() => onLateSyncProblem(text => push(text, "error")), [push]);
   const { idle, hideNow: hideChromeNow, wake: showChrome } = useIdle(
     IDLE_MS,
     () => overChrome.current || confirmFile !== null || shortcutsOpen || (slideshow && slideshowPaused),

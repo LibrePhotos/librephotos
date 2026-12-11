@@ -96,10 +96,11 @@ export function useLibrarySelection(
   useEffect(() => rawDispatch({ type: "listChanged", ids: listed }), [listed]);
   useEffect(() => {
     dispatch({ type: "clear" });
+    if (jobState.job === null) setJobState({ report: null });
   }, [scope, dispatch]);
   const wasSelecting = useRef(selection.selecting);
   useEffect(() => {
-    if (wasSelecting.current && !selection.selecting) setJobState({ report: null });
+    if (wasSelecting.current !== selection.selecting && jobState.job === null) setJobState({ report: null });
     wasSelecting.current = selection.selecting;
   }, [selection.selecting]);
 
@@ -146,7 +147,10 @@ export function useLibrarySelection(
     const editsAtStart = userEdits.current;
     setJobState({ report: null, job: { label: text.progress, finished: 0, total: files.length } });
     void start({
-      onProgress: p => setJobState({ job: jobState.job ? { ...jobState.job, finished: p.finished } : null }),
+      onProgress: p =>
+        setJobState({
+          job: jobState.job ? { label: p.label ?? jobState.job.label, finished: p.finished, total: p.total } : null,
+        }),
       shouldStop: () => stopRequested,
     })
       .then(result => {

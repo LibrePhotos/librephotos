@@ -62,10 +62,20 @@ describe("addFilesToAlbum", () => {
 
   it("creates a new album with the first chunk and adds the rest to it", async () => {
     const files = Array.from({ length: ALBUM_CHUNK * 2 + 1 }, (_, i) => file(`stored-${i}`, null));
-    const result = await addFilesToAlbum(files, { title: "Big" }, api, 2);
+    const progress: string[] = [];
+    const result = await addFilesToAlbum(files, { title: "Big" }, api, 2, {
+      onProgress: p => progress.push(`${p.label ?? ""} ${p.finished}/${p.total}`),
+    });
     expect(seen.created).toEqual([ALBUM_CHUNK]);
     expect(seen.added).toEqual([ALBUM_CHUNK, 1]);
     expect(result.done).toHaveLength(files.length);
+    expect(progress.slice(-4)).toEqual([
+      `Adding 0/${files.length}`,
+      `Adding ${ALBUM_CHUNK}/${files.length}`,
+      `Adding ${ALBUM_CHUNK * 2}/${files.length}`,
+      `Adding ${files.length}/${files.length}`,
+    ]);
+    expect(progress[0]).toMatch(/^Looking up /);
   });
 
   it("reports lookups and adds that failed, and adds nothing once stopped", async () => {

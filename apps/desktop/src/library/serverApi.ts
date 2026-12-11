@@ -138,7 +138,7 @@ export async function addFilesToAlbum(
       found.set(file, id);
       return "done";
     },
-    { ...options, workers: ID_WORKERS },
+    { ...options, workers: ID_WORKERS, onProgress: p => options.onProgress?.({ ...p, label: "Looking up" }) },
   );
   const result: BulkResult<LibraryFile> = { ...emptyResult(files.length), skipped: lookup.skipped, failed: lookup.failed };
   if (lookup.stopped) {
@@ -150,6 +150,8 @@ export async function addFilesToAlbum(
     else if ("title" in target) album = await createServerAlbum(api, target.title, ids);
   };
   const hits = lookup.done;
+  let sent = 0;
+  options.onProgress?.({ finished: 0, total: hits.length, label: "Adding" });
   for (let at = 0; at < hits.length; at += ALBUM_CHUNK) {
     if (options.shouldStop?.()) {
       result.stopped = true;
@@ -161,6 +163,8 @@ export async function addFilesToAlbum(
     try {
       await add(ids);
       result.done.push(...chunk);
+      sent += chunk.length;
+      options.onProgress?.({ finished: sent, total: hits.length, label: "Adding" });
     } catch (err) {
       const rest = album ? chunk : hits.slice(at);
       result.failed.push(...rest.map(item => ({ item, error: reasonOf(err) })));

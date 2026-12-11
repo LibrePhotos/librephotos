@@ -9,7 +9,17 @@ const fake = vi.hoisted(() => ({
   trashed: [] as string[],
   seen: [] as unknown[],
   failDb: false,
+  failMeta: false,
+  mtime: 2,
+  md5: null as string | null,
+  wroteFile: false,
+  sidecars: new Map<string, string>(),
+  refuse: new Set<string>(),
+  sidecarMs: 41,
+  extAfterWrite: false,
 }));
+
+const storeOf = (path: string) => fake.sidecars.get(path) ?? path;
 
 vi.mock("../db/database", async () => ({ db: (await import("../test/nodeDb")).sharedNodeDb().db }));
 vi.mock("../db/live", () => ({ createLiveStore: () => ({ use: () => [null, () => undefined], clear: () => undefined }) }));
@@ -18,12 +28,12 @@ vi.mock("../ipc", () => ({
   imageInfo: async (path: string) => ({
     path,
     modifiedMs: 40,
-    sidecarMs: 41,
-    rating: fake.ratings.get(path) ?? 0,
-    takenAt: fake.dates.has(path) ? fake.dates.get(path) : "2020-01-01T10:00:00",
+    sidecarMs: fake.sidecarMs,
+    rating: fake.ratings.get(storeOf(path)) ?? 0,
+    takenAt: fake.dates.has(storeOf(path)) ? fake.dates.get(storeOf(path)) : "2020-01-01T10:00:00",
     caption: null,
     keywords: [],
-    sidecar: null,
+    sidecar: fake.sidecars.get(path) ?? null,
     writableInFile: true,
   }),
   writeMetadata: async (path: string, edits: { rating?: number; takenAt?: string }, _target: string, seen: unknown) => {
@@ -31,9 +41,12 @@ vi.mock("../ipc", () => ({
     fake.writes.push({ path, ...edits, outboxRows: fake.countOutbox() });
     const gate = fake.gate;
     if (gate) await gate;
-    if (edits.rating !== undefined) fake.ratings.set(path, edits.rating);
-    if (edits.takenAt !== undefined) fake.dates.set(path, edits.takenAt);
-    return { modifiedMs: 2, sidecar: `${path}.xmp`, wroteFile: false };
+    if (fake.refuse.has(path)) throw new Error("the file is open in another app");
+    if (edits.rating !== undefined) fake.ratings.set(storeOf(path), edits.rating);
+    if (edits.takenAt !== undefined) fake.dates.set(storeOf(path), edits.takenAt);
+    const sidecarMs = fake.sidecarMs;
+    if (fake.extAfterWrite) fake.sidecarMs++;
+    return { modifiedMs: fake.mtime, sidecar: `${path}.xmp`, sidecarMs, wroteFile: fake.wroteFile };
   },
   trashFile: async (path: string) => {
     if (path.includes("locked")) throw new Error("the file is open in another app");
@@ -48,12 +61,24 @@ vi.mock("@librephotos/local-db", async importOriginal => {
       if (fake.failDb) throw new Error("database is locked");
       return real.setLocalAssetEdits(...args);
     },
+    setMeta: async (...args: Parameters<typeof real.setMeta>) => {
+      if (fake.failMeta) throw new Error("database is locked");
+      return real.setMeta(...args);
+    },
   };
 });
 vi.mock("../db/seams", () => ({
-  md5File: async (path: string) => (path.endsWith("b.jpg") ? "b" : "a").repeat(32),
+  md5File: async (path: string) => fake.md5 ?? (path.endsWith("b.jpg") ? "b" : path.endsWith(".CR2") ? "d" : "a").repeat(32),
   statPaths: async (paths: string[]) =>
-    paths.map(path => ({ path, folder: "/p", name: path.slice(3), size: 10, mtimeMs: 1, sidecarMs: null, kind: "image" })),
+    paths.map(path => ({
+      path,
+      folder: "/p",
+      name: path.slice(3),
+      size: 10,
+      mtimeMs: fake.mtime,
+      sidecarMs: fake.sidecarMs,
+      kind: "image",
+    })),
 }));
 vi.mock("../lib/infoCache", () => ({
   forgetInfo: () => undefined,
@@ -75,7 +100,8 @@ vi.mock("./serverSync", async importOriginal => {
 
 const { bulkEdit, bulkTrash, favoritePlan, ratingPlan, setDatePlan, shiftPlan } = await import("./bulkEdits");
 const { BULK_WORKERS, PartialFailure, runBounded } = await import("../lib/runBounded");
-const { savePhotoEdit, editableOf, inPhotoLane, RESYNC_DELAYS_MS } = await import("./photoEdits");
+const { savePhotoEdit, editableOf, inPhotoLane, earlierMd5s, onLateSyncProblem, trackedWrites, RESYNC_DELAYS_MS } =
+  await import("./photoEdits");
 const { sharedNodeDb } = await import("../test/nodeDb");
 const testDb = sharedNodeDb();
 fake.countOutbox = () => Number(testDb.rows("SELECT count(*) AS n FROM outbox")[0]?.n ?? 0);
@@ -94,11 +120,28 @@ const outboxValues = () =>
   testDb
     .rows("SELECT payload FROM outbox ORDER BY id")
     .map(r => (JSON.parse(String(r.payload)) as { payload: { value: unknown } }).payload.value);
+const dbDate = (path: string) => testDb.rows("SELECT taken_at FROM local_asset WHERE uri = ?", path)[0]?.taken_at;
 const dbRating = (path: string) => testDb.rows("SELECT rating FROM local_asset WHERE uri = ?", path)[0]?.rating;
 
 beforeEach(() => {
   testDb.sqlite.exec("DELETE FROM outbox; DELETE FROM app_meta; DELETE FROM local_asset;");
-  Object.assign(fake, { ratings: new Map(), dates: new Map(), gate: null, writes: [], trashed: [], seen: [], failDb: false });
+  Object.assign(fake, {
+    ratings: new Map(),
+    dates: new Map(),
+    gate: null,
+    writes: [],
+    trashed: [],
+    seen: [],
+    failDb: false,
+    failMeta: false,
+    mtime: 2,
+    md5: null,
+    wroteFile: false,
+    sidecars: new Map(),
+    refuse: new Set(),
+    sidecarMs: 41,
+    extAfterWrite: false,
+  });
 });
 
 describe("runBounded", () => {
@@ -299,6 +342,110 @@ describe("bulk edits", { timeout: 60_000 }, () => {
       expect(dbRating(a.path)).toBe(5);
       expect(outboxValues()).toEqual([5]);
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("records the MD5 a picture had before its write even when a newer save replaced the edit, keeping the newer save's MD5", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const a = file("a.jpg");
+      fake.wroteFile = true;
+      fake.failMeta = true;
+      await bulkEdit([a], ratingPlan(3));
+      fake.failMeta = false;
+      fake.md5 = "c".repeat(32);
+      await savePhotoEdit(a, { rating: 5 });
+      await vi.advanceTimersByTimeAsync(RESYNC_DELAYS_MS[0]);
+      await inPhotoLane(a.path, async () => undefined);
+      const id = String(testDb.rows("SELECT id FROM local_asset WHERE uri = ?", a.path)[0]?.id);
+      expect((await earlierMd5s(id)).sort()).toEqual(["a".repeat(32), "c".repeat(32)]);
+      expect(trackedWrites()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shifts a sidecar two photos share once, and counts both as done", async () => {
+    const raw = file("IMG_1.CR2");
+    const jpg = file("IMG_1.JPG");
+    fake.sidecars.set(raw.path, "/p/IMG_1.xmp");
+    fake.sidecars.set(jpg.path, "/p/IMG_1.xmp");
+    const result = await bulkEdit([raw, jpg], shiftPlan(3600));
+    expect(fake.dates.get("/p/IMG_1.xmp")).toBe("2020-01-01T11:00:00");
+    expect(result.done.map(f => f.name).sort()).toEqual(["IMG_1.CR2", "IMG_1.JPG"]);
+    expect(fake.writes).toHaveLength(1);
+    expect([dbDate(raw.path), dbDate(jpg.path)]).toEqual(["2020-01-01T11:00:00", "2020-01-01T11:00:00"]);
+    expect(outboxValues()).toEqual(["2020-01-01T11:00:00", "2020-01-01T11:00:00"]);
+  });
+
+  it("does not give a photo the date written to its shared sidecar when another app wrote the sidecar since", async () => {
+    const raw = file("IMG_3.CR2");
+    const jpg = file("IMG_3.JPG");
+    fake.sidecars.set(raw.path, "/p/IMG_3.xmp");
+    fake.sidecars.set(jpg.path, "/p/IMG_3.xmp");
+    fake.extAfterWrite = true;
+    const result = await bulkEdit([raw, jpg], shiftPlan(3600), { workers: 1 });
+    expect(fake.writes).toHaveLength(1);
+    expect(result.done.map(f => f.name)).toEqual(["IMG_3.CR2"]);
+    expect(result.skipped.map(f => f.name)).toEqual(["IMG_3.JPG"]);
+    expect(dbDate(jpg.path)).not.toBe("2020-01-01T11:00:00");
+  });
+
+  it("counts a photo whose save failed as done when the photo sharing its sidecar shifted it, so a retry cannot shift twice", async () => {
+    const jpg = file("IMG_2.JPG");
+    const raw = file("IMG_2.CR2");
+    fake.sidecars.set(raw.path, "/p/IMG_2.xmp");
+    fake.sidecars.set(jpg.path, "/p/IMG_2.xmp");
+    fake.refuse.add(jpg.path);
+    const result = await bulkEdit([jpg, raw], shiftPlan(3600));
+    expect(result.failed).toEqual([]);
+    expect(result.done.map(f => f.name).sort()).toEqual(["IMG_2.CR2", "IMG_2.JPG"]);
+    expect(fake.dates.get("/p/IMG_2.xmp")).toBe("2020-01-01T11:00:00");
+    expect(dbDate(jpg.path)).toBe("2020-01-01T11:00:00");
+  });
+
+  it("drops a late sync when another app wrote the picture since, and says so", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const told: string[] = [];
+    const stop = onLateSyncProblem(text => told.push(text));
+    try {
+      fake.failDb = true;
+      const a = file("a.jpg");
+      await bulkEdit([a], ratingPlan(3));
+      fake.failDb = false;
+      fake.mtime = 99;
+      await vi.advanceTimersByTimeAsync(RESYNC_DELAYS_MS[0]);
+      await inPhotoLane(a.path, async () => undefined);
+      expect(dbRating(a.path)).not.toBe(3);
+      expect(outboxValues()).toEqual([]);
+      expect(told).toEqual(["a.jpg changed in another app before its edit was sent, so the other app's version is kept"]);
+      expect(trackedWrites()).toBe(0);
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it("tells the user when the last try to sync gives up", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const told: string[] = [];
+    const stop = onLateSyncProblem(text => told.push(text));
+    try {
+      fake.failDb = true;
+      const a = file("a.jpg");
+      await bulkEdit([a], ratingPlan(3));
+      for (const delay of RESYNC_DELAYS_MS) {
+        await vi.advanceTimersByTimeAsync(delay);
+        await inPhotoLane(a.path, async () => undefined);
+      }
+      expect(told).toEqual([
+        "Couldn't send the edit of a.jpg to the library. It is saved in the photo; edit it again to send it",
+      ]);
+      expect(trackedWrites()).toBe(0);
+    } finally {
+      stop();
+      fake.failDb = false;
       vi.useRealTimers();
     }
   });

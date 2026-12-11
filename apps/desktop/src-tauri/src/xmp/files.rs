@@ -25,6 +25,7 @@ pub enum Target {
 pub struct WriteOutcome {
     pub modified_ms: i64,
     pub sidecar: Option<String>,
+    pub sidecar_ms: Option<i64>,
     pub wrote_file: bool,
 }
 
@@ -316,6 +317,7 @@ pub fn write_unless_changed(
     Ok(WriteOutcome {
         modified_ms: modified_ms(&meta),
         sidecar: sidecar.map(|s| s.to_string_lossy().into_owned()),
+        sidecar_ms: sidecar_ms(p),
         wrote_file,
     })
 }
@@ -439,7 +441,12 @@ mod tests {
         };
         assert!(write_unless_changed(path, &rating(2), Target::Sidecar, Some(stale)).is_err());
         assert!(existing_sidecar(&jpg).is_none());
-        write_unless_changed(path, &rating(3), Target::Sidecar, Some(seen)).unwrap();
+        let out = write_unless_changed(path, &rating(3), Target::Sidecar, Some(seen)).unwrap();
+        let after = seen_now(&jpg).unwrap();
+        assert_eq!(
+            (out.modified_ms, out.sidecar_ms),
+            (after.modified_ms, after.sidecar_ms)
+        );
         let moved = Seen {
             sidecar_ms: None,
             ..seen_now(&jpg).unwrap()

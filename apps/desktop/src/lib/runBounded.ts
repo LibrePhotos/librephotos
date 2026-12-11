@@ -9,7 +9,7 @@ export class PartialFailure extends Error {}
 export const BULK_WORKERS = 2;
 
 export type BulkOutcome = "done" | "skipped";
-export type BulkProgress = { finished: number; total: number };
+export type BulkProgress = { finished: number; total: number; label?: string };
 export type BulkFailure<T> = { item: T; error: string };
 export type BulkResult<T> = {
   done: T[];

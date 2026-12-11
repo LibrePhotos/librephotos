@@ -155,7 +155,7 @@ export function SelectionBar({
     const title = "album" in target ? target.album.title : target.title;
     sel.run(
       {
-        progress: "Adding",
+        progress: "Looking up",
         done: r => albumSummary(r, title),
         failed: r => albumSummary(r, title),
       },

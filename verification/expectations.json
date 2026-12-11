@@ -4314,6 +4314,33 @@
       "mutation": "photos the bulk edit already wrote stay selected after a stop or a failure, so trying again shifts their date a second time"
     },
     {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditNoOnce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDoubleShift"
+      },
+      "mutation": "IMG_1.CR2 and IMG_1.JPG share IMG_1.xmp: a bulk run shifts the sidecar once per photo instead of once per storage file, so the date moves twice"
+    },
+    {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditNoReclassify.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDoubleShift"
+      },
+      "mutation": "a photo that failed while the photo sharing its sidecar shifted it stays selected as failed, so trying again shifts the sidecar a second time"
+    },
+    {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditNoFreshCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LibraryFollowsFile"
+      },
+      "mutation": "a late sync does not compare the file's mtimes with the app's write, so after another app saved the file and the library read it, the retry puts the app's older value back into the library"
+    },
+    {
       "spec": "desktop-io/BackupPause.tla",
       "config": "desktop-io/BackupPause.cfg",
       "expect": "ok"
