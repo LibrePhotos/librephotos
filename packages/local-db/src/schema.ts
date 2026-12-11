@@ -220,6 +220,8 @@ export const localAsset = sqliteTable(
     latitude: real("latitude"),
     longitude: real("longitude"),
     camera: text("camera"),
+    cameraMake: text("camera_make"),
+    cameraModel: text("camera_model"),
     lens: text("lens"),
     format: text("format"),
     metaState: text("meta_state"),

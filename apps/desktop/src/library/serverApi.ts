@@ -7,6 +7,7 @@ import { serverCall } from "../server/errors";
 import { client, onSessionChange, signedInUser } from "../server/session";
 import type { LibraryFile } from "./api";
 import { hitOf, type ServerHit } from "./serverHit";
+import { NO_SEARCH_FILTERS, serverFiltersOf, serverSortOf, type SearchFilters, type SearchSort } from "./searchModel";
 
 let semanticFor: { userId: number; semantic: Promise<boolean> } | null = null;
 onSessionChange(() => {
@@ -27,11 +28,11 @@ function semanticSearch(userId: number): Promise<boolean> {
   return semanticFor.semantic;
 }
 
-export async function searchServer(query: string): Promise<ServerHit[]> {
+export async function searchServer(query: string, filters: SearchFilters = NO_SEARCH_FILTERS, sort: SearchSort = "relevance"): Promise<ServerHit[]> {
   const userId = signedInUser();
   if (userId === null) return [];
   const [semantic, favoriteMin] = await Promise.all([semanticSearch(userId), favoriteMinRating()]);
-  const result = await serverCall(() => endpoints.searchPhotos(client, query, semantic));
+  const result = await serverCall(() => endpoints.searchPhotos(client, query, semantic, serverFiltersOf(filters, favoriteMin), serverSortOf(sort)));
   return result.photosFlat.map(photo => hitOf(photo, favoriteMin));
 }
 

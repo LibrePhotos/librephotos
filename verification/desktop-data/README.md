@@ -174,6 +174,54 @@ Promise: once quiet, a live query shows the last commit (`SeesLastCommit`) and i
 | LiveQueryBefore | TRUE | TRUE | FALSE | FALSE | the code before 1.8.0 | SeesLastCommit |
 | LiveQueryResetAfter | TRUE | FALSE | TRUE | TRUE | mutation | SeesLastCommit |
 
+## LibrarySearch
+
+Promise: once the search effect has run for what is on screen, the server results shown belong to the signed-in account (`ServerForAccount`), none show while signed out (`SignedOutNoServer`), an empty request shows nothing (`NothingWhenEmpty`), and when a search is no longer busy its results are the answer to the newest words, filters and sort (`LocalIsLatest`, `ServerIsLatest`), however typing, account switches and slow answers interleave. A request searches both places, only this computer (a folder filter) or only the server (people or an opened album, place or thing). Last confirmed against the code at d444faf23 plus this change (`apps/desktop/src/library/{searchState,useLibrarySearch}.ts`).
+
+| Action | Code |
+|---|---|
+| `Type` | `LibraryView` `typeQuery`, a filter, the sort or a picked suggestion: the request (words and whether it searches this computer, the server or both) and its `requestKey` change |
+| `Switch` | sign in to another account or sign out (`NoAccount`): `useAccountKey()` changes; with `KeyHasAccount` it is part of `requestKey` |
+| `Start` | the `useLibrarySearch` effect (`useLibrarySearch.ts`): `gen.current + 1`, the previous effect's cleanup clears its timers. An empty request dispatches `reset` (`ResetClears`); otherwise `dispatch("start")`: `searchReducer` keeps the server results only for the same account (`ClearOnSwitch`) and shows no local results when `searchesLocally` is false (`LocalOffClears`), then the timers of the searches that are on are armed; the server one only when signed in (`searchesServer`, `ServerNeedsAccount`) |
+| `Fire` | a debounce timer fires (`LOCAL_DEBOUNCE_MS`, `SERVER_DEBOUNCE_MS`) with the request the effect captured |
+| `Answer`, `Fail` | `librarySearch` / `serverAnswer` settle: `dispatch("local" / "server" / "serverFailed")`, applied only when `action.gen === state.gen` (`GenCheck`) |
+
+Bounds: two words and the empty request, two accounts and none, four requests (`MaxGen`).
+
+| Config | GenCheck | ClearOnSwitch | KeyHasAccount | ResetClears | LocalOffClears | ServerNeedsAccount | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| LibrarySearchCode | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| LibrarySearchNoGenCheck | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | mutation | LocalIsLatest |
+| LibrarySearchKeepOnSwitch | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | mutation | ServerForAccount |
+| LibrarySearchAccountNotInKey | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | mutation | ServerForAccount |
+| LibrarySearchNoReset | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation | NothingWhenEmpty |
+| LibrarySearchKeepLocalWhenOff | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation | LocalIsLatest |
+| LibrarySearchServerSignedOut | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation | SignedOutNoServer |
+
+The model leaves out the render between a change and its effect (one frame can show the previous results), and the filters and the sort beyond which places they search (they change the request as words do). It also leaves out that `searchServer` and `openedResultHits` read the global `client` and `signedInUser()` when the timer fires, not when the request was made: that is safe only because every account change is part of `requestKey`, so it bumps `gen` and the answer is dropped.
+
+## SuggestionLists
+
+Promise: the cached suggestion lists always belong to the signed-in account (`CacheForAccount`), a load that failed is never served from the cache again (`NoFailedCache`), and the lists the search box shows are the signed-in account's (`ShownForAccount`), however account switches and slow loads interleave. Last confirmed against the code at d444faf23 plus this change (`apps/desktop/src/library/{serverSearch,useSearchSuggestions}.ts`).
+
+| Action | Code |
+|---|---|
+| `Switch` | sign in to another account or sign out: the `onSessionChange` listener in `serverSearch.ts` forgets `listsFor` unless it is the new account's (`ForgetOnSwitch`); `useServerLists`' effect for the old account is cleaned up |
+| `Ask` | `useServerLists`' effect calls `suggestionLists()`: the cached promise of this account, or `loadLists(account)`, whose requests go out at once with the signed-in client, cached in `listsFor` |
+| `Resolve` | `loadLists` settles, whole or with a failed list: a failed load forgets `listsFor` when it is still this account's (`DropFailed`); a live hook keeps the result when `result.account` is its account |
+| `Shown` | what `useServerLists` renders: the kept result only while its account is the signed-in one (`current`, `CheckAccount`) |
+
+Bounds: two accounts and none, four loads (`MaxLoads`).
+
+| Config | ForgetOnSwitch | DropFailed | CheckAccount | Kind | Expected |
+|---|---|---|---|---|---|
+| SuggestionListsCode | TRUE | TRUE | TRUE | current code | ok |
+| SuggestionListsKeepOnSwitch | FALSE | TRUE | TRUE | mutation | CacheForAccount |
+| SuggestionListsKeepFailed | TRUE | FALSE | TRUE | mutation | NoFailedCache |
+| SuggestionListsNoAccountCheck | TRUE | TRUE | FALSE | mutation | ShownForAccount |
+
+`CheckAccount` is the render check only. The `.then` check (`result.account === account`) is always on in the model, and there it never drops a result: a hook waits only on its own account's promise, because a switch cleans up the effect of the old account. So the model does not show that the `.then` check is needed; `ShownForAccount` rests on the render check. The model also leaves out which lists failed (one failed list fails the load) and the local suggestions, which are a debounced query per keystroke with no state kept between them.
+
 ## WriteBack
 
 Promises: the photo is always a whole file (`Intact`); no write of the app drops an edit another write of the app made after it read the file (`AppEditsKept`); and none drops an edit another app made after the read (`ExternalEditsKept`).

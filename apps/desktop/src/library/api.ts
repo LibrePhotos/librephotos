@@ -11,11 +11,18 @@ import {
   retryFailed,
   cancelFolderBackups,
   searchLocalAssets,
+  localSearchSuggestions,
+  localCameraValues,
   setFileHashes,
+  NO_LOCAL_SUGGESTIONS,
   type LibraryAssetRow,
   type LibraryFilter,
   type LibraryMemory,
   type LibraryMemoryType,
+  type LocalSearchFilter,
+  type LocalSearchOrder,
+  type LocalSearchSuggestions,
+  type LocalSuggestionCount,
   type LibraryOrder,
   type LocalTimelineCursor,
   type PhotosView,
@@ -217,8 +224,15 @@ export async function libraryMemoriesFor(size?: number, today?: Date): Promise<M
   return (await localMemories(db, { size, today })).map(memoryOf);
 }
 
-export const librarySearch = async (query: string, rootId: string | null = null): Promise<LibraryFile[]> =>
-  inTauri ? (await searchLocalAssets(db, query, { rootId, limit: 5000 })).map(fileOf) : [];
+export type LibrarySearchOptions = { rootId?: string | null; filter?: LocalSearchFilter; order?: LocalSearchOrder };
+
+export const librarySearch = async (query: string, opts: LibrarySearchOptions = {}): Promise<LibraryFile[]> =>
+  inTauri ? (await searchLocalAssets(db, query, { ...opts, limit: 5000 })).map(fileOf) : [];
+
+export const librarySuggestions = async (query: string): Promise<LocalSearchSuggestions> =>
+  inTauri ? localSearchSuggestions(db, query) : NO_LOCAL_SUGGESTIONS;
+
+export const libraryCameras = async (): Promise<LocalSuggestionCount[]> => (inTauri ? localCameraValues(db) : []);
 
 export async function libraryByHashes(hashes: string[]): Promise<HashMatch[]> {
   if (!inTauri || hashes.length === 0) return [];

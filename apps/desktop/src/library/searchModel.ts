@@ -1,0 +1,219 @@
+import { ApiError, type SearchFilters as ServerSearchFilters, type SearchSort as ServerSearchSort } from "@librephotos/api-client/core";
+import type { LocalSearchFileType, LocalSearchFilter, LocalSearchOrder } from "@librephotos/local-db";
+import type { LibraryFile } from "./api";
+import type { ServerHit } from "./serverHit";
+
+export type SearchSort = LocalSearchOrder;
+export const SEARCH_SORTS: readonly SearchSort[] = ["relevance", "newest", "oldest"];
+export const SEARCH_SORT_LABEL: Record<SearchSort, string> = {
+  relevance: "Best match",
+  newest: "Newest first",
+  oldest: "Oldest first",
+};
+
+export type SearchFileType = LocalSearchFileType;
+export const SEARCH_FILE_TYPES: readonly SearchFileType[] = ["image", "video", "raw"];
+
+export type SearchRating = "favorites" | number;
+
+export type SearchPerson = { id: number; name: string; face: string | null };
+
+export type SearchFilters = {
+  rating?: SearchRating;
+  takenAfter?: string;
+  takenBefore?: string;
+  camera?: string;
+  fileType?: SearchFileType;
+  people?: readonly SearchPerson[];
+  folder?: string;
+};
+
+export const NO_SEARCH_FILTERS: SearchFilters = {};
+
+export function countSearchFilters(f: SearchFilters): number {
+  return (
+    (f.rating !== undefined ? 1 : 0) +
+    (f.takenAfter !== undefined || f.takenBefore !== undefined ? 1 : 0) +
+    (f.camera !== undefined ? 1 : 0) +
+    (f.fileType !== undefined ? 1 : 0) +
+    (f.folder !== undefined ? 1 : 0) +
+    (f.people?.length ?? 0)
+  );
+}
+
+export const hasSearchFilters = (f: SearchFilters): boolean => countSearchFilters(f) > 0;
+
+export const needsServer = (f: SearchFilters): boolean => (f.people?.length ?? 0) > 0;
+
+export const localOnly = (f: SearchFilters): boolean => f.folder !== undefined;
+
+export function filterRejection(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.status !== 400) return null;
+  const message = (error.serverMessage ?? "").trim().replace(/\.$/, "");
+  return message === "" ? null : message;
+}
+
+export function localFilterOf(f: SearchFilters): LocalSearchFilter {
+  return {
+    rating: f.rating,
+    takenAfter: f.takenAfter,
+    takenBefore: f.takenBefore,
+    camera: f.camera,
+    fileType: f.fileType,
+    folder: f.folder,
+  };
+}
+
+export function serverFiltersOf(f: SearchFilters, favoriteMin: number): ServerSearchFilters {
+  const people = f.people?.map(p => p.id) ?? [];
+  return {
+    rating_min: f.rating === "favorites" ? favoriteMin : f.rating,
+    taken_after: f.takenAfter,
+    taken_before: f.takenBefore,
+    camera: f.camera,
+    file_type: f.fileType,
+    person: people.length > 0 ? people : undefined,
+  };
+}
+
+export const serverSortOf = (sort: SearchSort): ServerSearchSort => sort;
+
+export function filtersKey(f: SearchFilters): string {
+  return JSON.stringify([f.rating ?? null, f.takenAfter ?? null, f.takenBefore ?? null, f.camera ?? null, f.fileType ?? null, f.people?.map(p => p.id) ?? [], f.folder ?? null]);
+}
+
+export type SearchChip = { id: string; label: string; face: string | null; remove(f: SearchFilters): SearchFilters };
+
+const FILE_TYPE_CHIP: Record<SearchFileType, string> = {
+  image: "Main file is an image",
+  video: "Main file is a video",
+  raw: "Has a RAW file",
+};
+
+export const FILE_TYPE_LABEL: Record<SearchFileType, string> = {
+  image: "Photos",
+  video: "Videos",
+  raw: "RAW",
+};
+
+export function ratingLabel(rating: SearchRating): string {
+  if (rating === "favorites") return "Favorites only";
+  return `${rating} ${rating === 1 ? "star" : "stars"} or more`;
+}
+
+const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function formatDay(day: string, locale?: string): string {
+  const m = CALENDAR_DAY.exec(day);
+  if (!m) return day;
+  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return date.toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function takenLabel(after: string | undefined, before: string | undefined, locale?: string): string | null {
+  if (after && before) return `Taken ${formatDay(after, locale)} to ${formatDay(before, locale)}`;
+  if (after) return `Taken on or after ${formatDay(after, locale)}`;
+  if (before) return `Taken on or before ${formatDay(before, locale)}`;
+  return null;
+}
+
+export const lastFolder = (folder: string): string => folder.split("/").filter(Boolean).pop() ?? folder;
+
+export function searchChips(f: SearchFilters, locale?: string): SearchChip[] {
+  const chips: SearchChip[] = [];
+  for (const person of f.people ?? []) {
+    chips.push({
+      id: `person-${person.id}`,
+      label: `With ${person.name}`,
+      face: person.face,
+      remove: g => {
+        const rest = (g.people ?? []).filter(p => p.id !== person.id);
+        return { ...g, people: rest.length > 0 ? rest : undefined };
+      },
+    });
+  }
+  if (f.camera !== undefined) chips.push({ id: "camera", label: `Camera: ${f.camera}`, face: null, remove: g => ({ ...g, camera: undefined }) });
+  if (f.rating !== undefined) chips.push({ id: "rating", label: ratingLabel(f.rating), face: null, remove: g => ({ ...g, rating: undefined }) });
+  const taken = takenLabel(f.takenAfter, f.takenBefore, locale);
+  if (taken !== null) chips.push({ id: "taken", label: taken, face: null, remove: g => ({ ...g, takenAfter: undefined, takenBefore: undefined }) });
+  if (f.fileType !== undefined) chips.push({ id: "filetype", label: FILE_TYPE_CHIP[f.fileType], face: null, remove: g => ({ ...g, fileType: undefined }) });
+  if (f.folder !== undefined) chips.push({ id: "folder", label: `Folder: ${lastFolder(f.folder)}`, face: null, remove: g => ({ ...g, folder: undefined }) });
+  return chips;
+}
+
+export function addPerson(f: SearchFilters, person: SearchPerson): SearchFilters {
+  if (f.people?.some(p => p.id === person.id)) return f;
+  return { ...f, people: [...(f.people ?? []), person] };
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+export const dayOf = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+export type TakenPreset = "thisyear" | "lastyear" | "last12months";
+export const TAKEN_PRESETS: readonly { id: TakenPreset; label: string }[] = [
+  { id: "thisyear", label: "This year" },
+  { id: "lastyear", label: "Last year" },
+  { id: "last12months", label: "Last 12 months" },
+];
+
+export function takenPreset(id: TakenPreset, now: Date): { takenAfter: string; takenBefore: string | undefined } {
+  const year = now.getFullYear();
+  switch (id) {
+    case "thisyear":
+      return { takenAfter: `${year}-01-01`, takenBefore: `${year}-12-31` };
+    case "lastyear":
+      return { takenAfter: `${year - 1}-01-01`, takenBefore: `${year - 1}-12-31` };
+    case "last12months":
+      return { takenAfter: dayOf(new Date(year, now.getMonth(), now.getDate() - 365)), takenBefore: undefined };
+  }
+}
+
+export function foldText(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+export function fuzzyMatch(query: string, value: string): boolean {
+  const chars = [...foldText(query).replace(/\s/g, "")];
+  if (chars.length === 0) return true;
+  const target = foldText(value);
+  let at = 0;
+  for (const c of chars) {
+    const found = target.indexOf(c, at);
+    if (found < 0) return false;
+    at = found + c.length;
+  }
+  return true;
+}
+
+export function mergeResults(
+  local: readonly LibraryFile[],
+  fromServer: readonly LibraryFile[],
+  sort: SearchSort,
+  keep: (f: LibraryFile) => boolean,
+): LibraryFile[] {
+  const merged = new Map<string, LibraryFile>();
+  for (const f of local) if (keep(f)) merged.set(f.path, f);
+  for (const f of fromServer) if (keep(f) && !merged.has(f.path)) merged.set(f.path, f);
+  const list = [...merged.values()];
+  if (sort === "relevance") return list;
+  const dir = sort === "oldest" ? -1 : 1;
+  return list.sort((a, b) => dir * (b.takenMs - a.takenMs) || a.name.localeCompare(b.name));
+}
+
+const hitTime = (h: ServerHit): number => {
+  const t = h.date ? Date.parse(h.date) : NaN;
+  return Number.isFinite(t) ? t : Number.NEGATIVE_INFINITY;
+};
+
+export function sortHits(hits: readonly ServerHit[], sort: SearchSort): ServerHit[] {
+  if (sort === "relevance") return [...hits];
+  const dir = sort === "oldest" ? -1 : 1;
+  return [...hits].sort((a, b) => {
+    const ta = hitTime(a);
+    const tb = hitTime(b);
+    if (ta === tb) return 0;
+    if (ta === Number.NEGATIVE_INFINITY) return 1;
+    if (tb === Number.NEGATIVE_INFINITY) return -1;
+    return dir * (tb - ta);
+  });
+}

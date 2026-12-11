@@ -4219,6 +4219,97 @@
       "mutation": "no re-read once the db://changed listener is registered: a commit between the first read and the registration is never shown"
     },
     {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchNoGenCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LocalIsLatest"
+      },
+      "mutation": "an answer is applied whatever request it belongs to, so a slow answer to older words replaces the newer one"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchKeepOnSwitch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ServerForAccount"
+      },
+      "mutation": "the reducer keeps the server results across an account switch, so the other account's photos stay on screen while the new search runs"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchAccountNotInKey.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ServerForAccount"
+      },
+      "mutation": "the account is not part of the request key, so switching accounts does not search again and the old account's results stay"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchNoReset.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingWhenEmpty"
+      },
+      "mutation": "clearing the box keeps the last results, so an empty search still shows them"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchKeepLocalWhenOff.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LocalIsLatest"
+      },
+      "mutation": "a search for the server only (people or an opened album) keeps the previous local results on screen"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchServerSignedOut.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignedOutNoServer"
+      },
+      "mutation": "the server search runs while signed out, so a result from no account shows"
+    },
+    {
+      "spec": "desktop-data/SuggestionLists.tla",
+      "config": "desktop-data/SuggestionListsCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/SuggestionLists.tla",
+      "config": "desktop-data/SuggestionListsKeepOnSwitch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CacheForAccount"
+      },
+      "mutation": "the session change does not forget the cached lists of the account that signed out"
+    },
+    {
+      "spec": "desktop-data/SuggestionLists.tla",
+      "config": "desktop-data/SuggestionListsKeepFailed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFailedCache"
+      },
+      "mutation": "a load that failed stays cached, so the retry gets the same failed lists"
+    },
+    {
+      "spec": "desktop-data/SuggestionLists.tla",
+      "config": "desktop-data/SuggestionListsNoAccountCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownForAccount"
+      },
+      "mutation": "the hook shows the lists it loaded whatever account they belong to"
+    },
+    {
       "spec": "desktop-data/LiveQuery.tla",
       "config": "desktop-data/LiveQueryBefore.cfg",
       "expect": {
