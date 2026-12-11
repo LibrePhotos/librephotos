@@ -629,11 +629,18 @@ local files and server photos (search opens its local results followed by its Li
 `src/albums/`: the library's **Albums** page (sidebar entry while signed in), read only. The hub has a row
 per kind (My albums, People, Events, Places, Things) with **View all** lists and detail pages; a detail
 page shows the photos in the library `Grid` (`remote` tiles without the cloud badge) and opens them with
-`serverSource`. Every read goes through `clientFor` of the account signed in when the page started
-(`PageLoader`, `pageLoader.ts`): an answer, or a person's next part, is shown only while that load is
-the page's latest and the same account is signed in. Answers are kept per page (`ResultCache`, 32 per
-kind) and shown at once on the next visit while the page reads again; a failed re-read keeps them. A
-change of account empties every cache and sends the page back to the hub; signing out leaves it. A
-person's photos are read 300 at a time (`fetchDateAlbumPhotosChunk`, 8 day pages at once), shown as they
-come. **Open in the web app** (page header, and the viewer's ⋮ for a server photo of the signed-in
+`serverSource`; a **View all** list renders only the rows of cards on screen (`cardWindow.ts`). Every read
+goes through `clientFor` of the account signed in when the page started (`PageLoader`, `pageLoader.ts`).
+Pages asking for the same thing share one load (`Flight`), which stops asking once no page shows it and
+the viewer does not hold it; its parts and answer are taken only while the same account is signed in.
+Answers are cached per account in two caches: `cardsCache` (the card lists, 32 of them) and
+`photosCache` (the photos of every kind's detail pages, up to 100,000 photos in all, the oldest dropped
+first). A cached page shows at once on the next visit while it reads again; a failed re-read keeps it. A
+change of account empties both caches, cancels the loads and sends the page back to the hub (the
+library remembers its place per account, `lastPlace`); signing out leaves the Albums page for
+Photos and empties the caches too. A person's photos are read 300 at a time
+(`fetchDateAlbumPhotosChunk`, 8 day pages at once), shown as they come; a photo opened before they are all
+read opens with those read so far, and the viewer gets the whole list when the load ends (`more`,
+`withWholeList`), on the same photo and without one deleted meanwhile. Modelled in
+`verification/desktop-io/ServerPages.tla`. come. **Open in the web app** (page header, and the viewer's ⋮ for a server photo of the signed-in
 account: `/photo/<hash>`) is `server_open_web` with the web route (`webPathOf`).

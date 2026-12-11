@@ -13,7 +13,7 @@ import {
   type Icon,
 } from "@tabler/icons-react";
 import { faceUrl, squareThumbnailUrl } from "@librephotos/api-client/core";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { favoriteMinRating } from "../edits/photoEdits";
 import { openServerPage, remoteMediaUrl } from "../ipc";
 import { errorText } from "../lib/infoCache";
@@ -24,6 +24,7 @@ import { EmptyState } from "../ui/Display";
 import { IconButton } from "../ui/IconButton";
 import { PageHeader } from "../ui/PageHeader";
 import { serverSource, type ViewerSource } from "../viewer/source";
+import { cardWindow } from "./cardWindow";
 import { ALBUM_KINDS, fetchAlbumCards, fetchAlbumPhotos, webPathOf, type AlbumCard, type AlbumKind, type AlbumPhotos } from "./data";
 import { albumErrorOf } from "./errors";
 import type { PageState } from "./pageLoader";
@@ -86,8 +87,12 @@ export const KIND_TEXT: Record<AlbumKind, KindText> = {
 
 const photoCount = counted("photo", "photos");
 
+const PHOTOS_CACHE_HITS = 100_000;
 const cardsCache = pageCache<AlbumCard[]>();
-const photosCache = pageCache<AlbumPhotos>();
+const photosCache = pageCache<AlbumPhotos>(PHOTOS_CACHE_HITS, album => Math.max(1, album.photos.length));
+
+const CARD_GAP = 16;
+const CARD_OVERSCAN = 2;
 
 function openInWeb(path: string, notify: (text: string, kind?: "error") => void) {
   openServerPage(path).catch((err: unknown) => notify(`Couldn't open the web app: ${errorText(err)}`, "error"));
@@ -149,6 +154,63 @@ function AlbumCardButton({ card, onOpen }: { card: AlbumCard; onOpen(card: Album
   );
 }
 
+function CardGrid({ cards, kind, onOpen }: { cards: AlbumCard[]; kind: AlbumKind; onOpen(card: AlbumCard): void }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ top: 0, viewport: 0, width: 0 });
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const grid = gridRef.current;
+    if (!scroller || !grid) return undefined;
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const next = { top: scroller.scrollTop - grid.offsetTop, viewport: scroller.clientHeight, width: grid.clientWidth };
+      setView(prev => (prev.top === next.top && prev.viewport === next.viewport && prev.width === next.width ? prev : next));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    read();
+    const ro = new ResizeObserver(schedule);
+    ro.observe(scroller);
+    ro.observe(grid);
+    scroller.addEventListener("scroll", schedule, { passive: true });
+    return () => {
+      ro.disconnect();
+      scroller.removeEventListener("scroll", schedule);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  const people = kind === "person";
+  const w = cardWindow({
+    count: cards.length,
+    width: view.width,
+    minWidth: people ? 120 : 160,
+    gap: CARD_GAP,
+    ratio: people ? 4 / 3 : 1,
+    top: view.top,
+    viewport: view.viewport,
+    overscan: CARD_OVERSCAN,
+  });
+  return (
+    <div className="page-scroll albums-scroll" ref={scrollRef}>
+      <div className="page-body">
+        <div className="albums-window" ref={gridRef} style={{ height: w.height }}>
+          <div
+            className={`albums-grid${people ? " people" : ""}`}
+            style={{ transform: `translateY(${w.offset}px)`, gridTemplateColumns: `repeat(${w.columns}, minmax(0, 1fr))` }}
+          >
+            {cards.slice(w.first, w.end).map(card => (
+              <AlbumCardButton key={card.id} card={card} onOpen={onOpen} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ErrorBlock({ error, onRetry, compact }: { error: unknown; onRetry(): void; compact?: boolean }) {
   const { title, description } = albumErrorOf(error, null);
   if (compact) {
@@ -173,7 +235,8 @@ function ErrorBlock({ error, onRetry, compact }: { error: unknown; onRetry(): vo
 
 function useCards(kind: AlbumKind): [PageState<AlbumCard[]>, () => void] {
   const load = useCallback((api: Parameters<typeof fetchAlbumCards>[0]) => fetchAlbumCards(api, kind), [kind]);
-  return useServerPage(kind, load, cardsCache);
+  const [state, retry] = useServerPage(kind, load, cardsCache);
+  return [state, retry];
 }
 
 function HubSection({ kind, onRoute }: { kind: AlbumKind; onRoute(route: AlbumsRoute): void }) {
@@ -273,15 +336,7 @@ function ListPage({
   else if (cards.length === 0)
     body = <EmptyState icon={text.icon} title={text.emptyTitle} description={text.emptyDescription} testId="albums-empty" />;
   else
-    body = (
-      <div className="page-scroll">
-        <div className={`page-body albums-grid${kind === "person" ? " people" : ""}`}>
-          {cards.map(card => (
-            <AlbumCardButton key={card.id} card={card} onOpen={c => onRoute({ view: "detail", kind, id: c.id, title: c.title })} />
-          ))}
-        </div>
-      </div>
-    );
+    body = <CardGrid cards={cards} kind={kind} onOpen={c => onRoute({ view: "detail", kind, id: c.id, title: c.title })} />;
   return (
     <>
       <PageHeader
@@ -317,7 +372,7 @@ function DetailPage({
       fetchAlbumPhotos(api, kind, id, await favoriteMinRating(), emit, live),
     [kind, id],
   );
-  const [state, retry] = useServerPage(`${kind}:${id}`, load, photosCache);
+  const [state, retry, keep] = useServerPage(`${kind}:${id}`, load, photosCache);
   const album = state.status === "ready" ? state.data : state.status === "loading" ? state.partial : null;
   const title = album?.title ?? route.title;
   const hits: ServerHit[] = useMemo(() => album?.photos ?? [], [album]);
@@ -326,9 +381,11 @@ function DetailPage({
       const account = currentAccount();
       const at = hits.indexOf(hit);
       if (account === null || at < 0) return;
-      onOpen(serverSource(title, hits, at, account));
+      const source = serverSource(title, hits, at, account);
+      if (state.status === "ready") return onOpen(source);
+      onOpen({ ...source, more: keep().then(whole => serverSource(whole.title, whole.photos, 0, account).files) });
     },
-    [hits, onOpen, title],
+    [hits, onOpen, title, state.status, keep],
   );
   const text = KIND_TEXT[kind];
   let body: ReactNode;

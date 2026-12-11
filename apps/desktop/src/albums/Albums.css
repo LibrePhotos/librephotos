@@ -68,8 +68,12 @@
   row-gap: 0;
   overflow: hidden;
 }
-.albums-grid {
-  padding-top: var(--lp-space-1);
+.albums-scroll {
+  position: relative;
+}
+.albums-window {
+  position: relative;
+  margin-top: var(--lp-space-1);
 }
 .albums-row-note {
   display: flex;

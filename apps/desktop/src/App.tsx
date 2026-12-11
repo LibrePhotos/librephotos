@@ -34,7 +34,7 @@ import { useServerEditable } from "./edits/serverEdits";
 import { useEditable, type EditControls } from "./edits/useEditable";
 import { peekServerPhoto, useAccountMatches } from "./viewer/serverPhoto";
 import { canTrashOnServer, setServerTrashed, trashFactsOf } from "./viewer/serverTrash";
-import { isServerEntry, type ServerEntry, type ViewerSource } from "./viewer/source";
+import { isServerEntry, withWholeList, type ServerEntry, type ViewerSource } from "./viewer/source";
 import "./chrome/edit/Edit.css";
 import "./App.css";
 
@@ -250,10 +250,14 @@ export function App() {
   const openFromLibrary = useCallback((source: ViewerSource) => {
     const list = source.files;
     if (list.length === 0) return;
-    openSeq.current++;
+    const seq = ++openSeq.current;
     setView({ folder: source.title, files: list, index: clampIndex(source.index, list.length), limited: false });
     setOpenError(null);
     setMode("viewer");
+    source.more?.then(
+      whole => setView(v => (v && openSeq.current === seq ? { ...v, ...(withWholeList(v, list, whole) ?? v) } : v)),
+      () => undefined,
+    );
   }, []);
   const addFolderToLibrary = useCallback(() => {
     if (!current || isServerEntry(current)) return;

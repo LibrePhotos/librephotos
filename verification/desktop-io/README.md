@@ -272,3 +272,28 @@ An answer and its local write are one step in `RunCheckFinish` and `RunUploadFin
 | BackupReinstallBefore | FALSE | FALSE | FALSE | 1 | 2 | mutation (the code before) | PhotoBackedUp (liveness) |
 | BackupReinstallNoEnqueue | TRUE | FALSE | FALSE | 1 | 2 | mutation (missing `enqueueBackups`) | PhotoBackedUp (liveness) |
 | BackupReinstallAdoptNoId | TRUE | TRUE | TRUE | 1 | 2 | mutation (a failed or id-less answer adopted) | ForgetsOnlyOnNewDatabase |
+
+## ServerPages
+
+The desktop Albums pages (`apps/desktop/src/albums/pageLoader.ts`, `useServerPage.ts`) and the whole list the viewer gets later for a person still loading (`App.tsx` `openFromLibrary`, `viewer/source.ts` `withWholeList`), one page key against account switches and sign-out. LibraryView's `lastPlace` keeps the Albums route per account and goes back to the hub on a switch, which `Switch` folds in as leaving the page.
+
+Promises: a page shows only an answer of the account signed in (`ShownIsSignedIn`); the viewer merges only the whole list of the account it was opened under, while that account is still signed in (`WholeListOfViewerAccount`).
+
+| Action | Code |
+|---|---|
+| `PageStart` | `PageLoader.start`: the cached answer (`ResultCache.get`, which with `Forget` empties another account's cache), then the `Flight` in the cache's table, or a new one |
+| `PageStop` | `PageLoader.stop`: `Flight.unwatch`; a `Flight` nobody watches or keeps is cancelled and leaves the table |
+| `Answer` | `Flight.run` settles: taken only while `live()` (watched or kept, and with `AnswerCheck` the same account); cached under its own account, shown, handed to `keep()` |
+| `Switch` | a new account or sign-out: LibraryView leaves the page; with `Forget` the `onSessionChange` listener runs `ResultCache.forget`, cancelling every `Flight` in the table |
+| `ViewerOpen`, `ViewerClose` | `DetailPage` opens a photo while loading: `keep()`, then the library unmounts; a later whole list is dropped once the viewer shows something else (`openSeq`) |
+
+`KeptInTable` is whether a kept `Flight` stays in the table until it ends (it does: only `onEnd` removes it).
+
+| Config | Forget | AnswerCheck | KeptInTable | Kind | Expected |
+|---|---|---|---|---|---|
+| ServerPages | TRUE | TRUE | TRUE | current code | ok |
+| ServerPagesNoForget | FALSE | TRUE | TRUE | mutation | ShownIsSignedIn |
+| ServerPagesKeptOutside | TRUE | FALSE | FALSE | mutation | WholeListOfViewerAccount |
+
+Left out: the cache's weight limit (which entry it drops changes no account), a person's parts (shown like the answer, under the same `live()`), and `AnswerCheck` alone: with `Forget` every running `Flight` is cancelled at the switch, so the check is a second guard.
+
