@@ -184,6 +184,10 @@ you hold. The video comes from the server, so it needs a connection.
 **Save to device**. While the edited picture is still being made, its row says
 so.
 
+<Since version="1.9.0" /> The top bar shows the short date, with the time below
+it. **More** → **Slideshow** moves to the next photo every 4 seconds; tap the
+photo to stop. The menus and the info panel are dark, like the viewer.
+
 ## Search {#search}
 
 <Since version="1.8.0" /> **Filters** under the search field opens a sheet
@@ -273,6 +277,14 @@ were deleted, and which stay in the trash because their drive is not connected
 or their files are not recognised. If it loses track of the job, it says so.
 Then it syncs, and the deleted photos leave
 the phone. If you leave the view first, they leave with the next sync.
+
+<Since version="1.9.0" /> The top of the **Photos** tab shows how many photos
+the timeline has. Days with only a photo or two share a row, each with its own
+date. **Favorites**, **Videos** and **Recently added** are grouped by day
+(**Recently added** by the day they were added), and **Videos** and **Recently
+added** have a button to show the oldest first. Every view shows its count under
+its name. Video tiles show their length in the top corner. While selecting, the
+count and **Select all** sit at the top and the actions in one row at the bottom.
 
 ## People and faces {#people-and-faces}
 
@@ -553,6 +565,9 @@ on the Account screen shows them at any time. The notes describe the whole
 release, so some of their steps are for the web app. Turn it off with **Show
 what's new after updates** in Settings.
 
+<Since version="1.9.0" /> The Account screen switches between a light and a
+dark look (**System** follows the phone) and links to the **Trash**.
+
 ## Sync status and repair {#sync-status-and-repair}
 
 Open **Sync status** (from Settings) to see what the app is doing:
@@ -696,6 +711,10 @@ that opens LibrePhotos on GitHub to give it a star. While the server allows it (
 least 10 photos by itself once, when you are on the Photos tab with nothing
 open on top of it. Opening it from the app or the web during the season counts
 as seen on both. Rewind needs a connection.
+
+<Since version="1.9.0" /> Opened outside the season, Rewind shows the latest
+year with at least 10 photos. If no year has enough, it says so, and if the
+server cannot be reached, it offers **Retry**.
 
 ## Duplicates and stacks {#duplicates-and-stacks}
 

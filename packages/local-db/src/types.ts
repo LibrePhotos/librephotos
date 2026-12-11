@@ -12,6 +12,7 @@ export type MergedTimelineRow = {
   dominant_color: string | null;
   processing: number;
   owner_id: number | null;
+  video_length_ms: number | null;
 };
 
 export type TimelineBucket = {

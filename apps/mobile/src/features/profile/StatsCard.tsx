@@ -22,7 +22,7 @@ export function StatsCard() {
   return (
     <View
       testID="stats-card"
-      style={{ backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 16 }}
+      style={{ backgroundColor: theme.card, borderRadius: 14, padding: 16 }}
     >
       <Text style={{ color: theme.text, fontWeight: "700", fontSize: 16, marginBottom: 12 }}>{t("stats.title")}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap" }}>

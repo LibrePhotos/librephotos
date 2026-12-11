@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useWindowDimensions } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { mediaHeaders } from "@librephotos/api-client";
 import { noteScroll } from "@/sync/activity";
@@ -58,6 +58,7 @@ export function MirrorGrid({
       ListEmptyComponent={ListEmptyComponent}
       ListHeaderComponent={ListHeaderComponent}
       renderItem={({ item }) => (
+        <View style={{ marginBottom: GAP }}>
         <PhotoTile
           item={item}
           size={size}
@@ -68,6 +69,7 @@ export function MirrorGrid({
           selectionActive={selectionActive}
           selected={isSelected ? isSelected(item.key) : false}
         />
+        </View>
       )}
     />
   );

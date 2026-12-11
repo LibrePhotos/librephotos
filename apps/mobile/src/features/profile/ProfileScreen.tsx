@@ -21,6 +21,50 @@ import { useOnlineStatus } from "@/hooks/use-online-status";
 import { releasesForMenu, WHATS_NEW_RELEASES } from "@/features/whatsnew/releases";
 import { useRunningTag } from "@/features/whatsnew/WhatsNewPrompt";
 import { WhatsNewSheet } from "@/features/whatsnew/WhatsNewSheet";
+import { libraryHref } from "@/features/photos/libraryViews";
+import type { ThemePreference } from "@/stores/settings";
+
+const THEME_CHOICES: readonly { value: ThemePreference; icon: IconName; labelKey: string }[] = [
+  { value: "light", icon: "sunny", labelKey: "settings.themeLight" },
+  { value: "dark", icon: "moon", labelKey: "settings.themeDark" },
+  { value: "system", icon: "themeAuto", labelKey: "settings.themeSystem" },
+];
+
+function ThemeSwitch() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const selected = useSettingsStore((s) => s.theme);
+  const setTheme = useSettingsStore((s) => s.setTheme);
+  return (
+    <View testID="account-theme" style={{ flexDirection: "row", backgroundColor: theme.card, borderRadius: 14, padding: 4 }}>
+      {THEME_CHOICES.map((choice) => {
+        const active = choice.value === selected;
+        return (
+          <Pressable
+            key={choice.value}
+            testID={`account-theme-${choice.value}`}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: active }}
+            onPress={() => setTheme(choice.value)}
+            style={{
+              flex: 1,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              paddingVertical: 8,
+              borderRadius: 10,
+              backgroundColor: active ? theme.background : "transparent",
+            }}
+          >
+            <Icon name={choice.icon} size={16} color={active ? theme.text : theme.muted} />
+            <Text style={{ color: active ? theme.text : theme.muted, fontWeight: "600", fontSize: 13 }}>{t(choice.labelKey)}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 /**
  * The account screen, opened from the avatar on the main screens. It took over
@@ -79,6 +123,8 @@ export function ProfileScreen() {
           <Icon name="edit" size={18} color={theme.muted} />
         </Pressable>
 
+        <ThemeSwitch />
+
         <Pressable
           testID="account-backup-link"
           onPress={() => router.push("/profile/backup")}
@@ -103,6 +149,7 @@ export function ProfileScreen() {
           <Row testID="profile-sharing-link" icon="sharing" label={t("account.sharing")} href="/sharing" theme={theme} />
           <Row testID="profile-faces-link" icon="faces" label={t("account.faces")} href="/profile/faces" theme={theme} />
           <Row testID="profile-library-link" icon="library" label={t("account.library")} href="/profile/library" theme={theme} />
+          <Row testID="profile-trash-link" icon="trash" label={t("library.trash")} href={libraryHref("deleted")} theme={theme} />
           <Row
             testID="sync-status-link"
             icon="sync"

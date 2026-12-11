@@ -28,6 +28,7 @@ export function rowToItem(r: MergedTimelineRow): TimelineItem {
     isFavorite: r.is_favorite === 1,
     day: r.bucket_day,
     ownerId: r.owner_id ?? undefined,
+    durationMs: r.video_length_ms,
   };
 }
 

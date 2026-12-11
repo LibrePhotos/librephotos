@@ -65,6 +65,7 @@ export function TimelineScreen() {
   const filtered = isTimelineFilterActive(filter);
   const { items, loading, loadMore, loadAtLeast } = useMirrorTimeline(filter);
   const { buckets } = useTimelineBuckets(filter);
+  const total = useMemo(() => buckets.reduce((sum, bucket) => sum + bucket.count, 0), [buckets]);
 
   // Scrubber: the day at the top of the screen, a pending jump, and whether
   // the list moved recently (the handle fades out when the timeline is still).
@@ -172,7 +173,15 @@ export function TimelineScreen() {
         />
       ) : null}
       {selection.active ? null : (
-        <FloatingTopBar>
+        <FloatingTopBar
+          left={
+            total > 0 ? (
+              <Text testID="timeline-count" style={{ color: theme.muted, fontSize: 14, paddingLeft: 4 }}>
+                {t("timeline.count", { count: total })}
+              </Text>
+            ) : null
+          }
+        >
           <TopBarButton
             testID="timeline-filter-button"
             icon="filter"

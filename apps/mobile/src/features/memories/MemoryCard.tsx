@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from "react-native";
 import { Image } from "expo-image";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 import { bigThumbnailUrl, Media, squareThumbnailUrl, type Memory, type PigPhoto } from "@librephotos/api-client";
 import { Icon } from "@/components/Icon";
@@ -17,13 +18,20 @@ export function scrimBands(count = SCRIM_BANDS, darkest = SCRIM_DARKEST): number
   return Array.from({ length: count }, (_, band) => Number((darkest * ((band + 1) / count) ** 2).toFixed(3)));
 }
 
-function Scrim({ height }: { height: number }) {
+function Scrim({ height, width }: { height: number; width: number }) {
   const bands = scrimBands();
   return (
     <View testID="memory-card-scrim" pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height }}>
-      {bands.map((alpha) => (
-        <View key={alpha} style={{ flex: 1, backgroundColor: `rgba(0,0,0,${alpha})` }} />
-      ))}
+      <Svg width={width} height={height}>
+        <Defs>
+          <LinearGradient id="memory-scrim" x1="0" y1="0" x2="0" y2="1">
+            {bands.map((alpha, band) => (
+              <Stop key={band} offset={band / (bands.length - 1)} stopColor="#000000" stopOpacity={alpha} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={width} height={height} fill="url(#memory-scrim)" />
+      </Svg>
     </View>
   );
 }
@@ -60,8 +68,8 @@ export function MemoryCard({
         contentFit="cover"
         cachePolicy="disk"
       />
-      <Scrim height={Math.round(height * 0.6)} />
-      <View pointerEvents="none" style={{ position: "absolute", left: 10, right: 10, bottom: 10 }}>
+      <Scrim width={width} height={Math.round(height * 0.6)} />
+      <View pointerEvents="none" style={{ position: "absolute", left: 10, right: 44, bottom: 10 }}>
         <Text numberOfLines={2} style={{ color: "#ffffff", fontSize: 17, fontWeight: "800" }}>
           {title}
         </Text>
@@ -75,11 +83,11 @@ export function MemoryCard({
         pointerEvents="none"
         style={{
           position: "absolute",
-          top: 8,
+          bottom: 8,
           right: 8,
-          width: 26,
-          height: 26,
-          borderRadius: 13,
+          width: 30,
+          height: 30,
+          borderRadius: 15,
           backgroundColor: "rgba(0,0,0,0.45)",
           alignItems: "center",
           justifyContent: "center",

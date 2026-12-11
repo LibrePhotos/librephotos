@@ -84,11 +84,39 @@ export function formatDayHeading(day: string, opts: DateFormatOptions = {}): str
   }
   const sameYear = date.getFullYear() === now.getFullYear();
   return date.toLocaleDateString(intlLocale(opts.locale), {
-    weekday: "long",
+    weekday: "short",
     day: "numeric",
-    month: "long",
+    month: "short",
     ...(sameYear ? {} : { year: "numeric" }),
   });
+}
+
+export function formatShortDate(value: string | number | Date | null | undefined, opts: { locale?: string } = {}): string {
+  if (value == null || value === "") return "";
+  const date = toDate(value);
+  if (!date) return "";
+  return date.toLocaleDateString(intlLocale(opts.locale), {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export function formatTime(value: string | number | Date | null | undefined, opts: { locale?: string } = {}): string {
+  if (value == null || value === "") return "";
+  const date = toDate(value);
+  if (!date) return "";
+  return date.toLocaleTimeString(intlLocale(opts.locale), { timeStyle: "short" });
+}
+
+export function formatDuration(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms) || ms <= 0) return "";
+  const total = Math.round(ms / 1000);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`;
 }
 
 /** A month bucket header: `2026-07` → "July 2026" (never the raw key). */

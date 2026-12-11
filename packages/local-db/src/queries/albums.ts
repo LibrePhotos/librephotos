@@ -33,7 +33,7 @@ export type AutoAlbumRow = {
   last_modified: number | null;
 };
 
-const TILE_COLS = sql`rp.id, rp.image_hash, rp.timestamp, rp.added_on, rp.type, rp.aspect_ratio, rp.is_favorite, rp.dominant_color, rp.bucket_day, rp.owner_id`;
+const TILE_COLS = sql`rp.id, rp.image_hash, rp.timestamp, rp.added_on, rp.type, rp.aspect_ratio, rp.is_favorite, rp.dominant_color, rp.bucket_day, rp.owner_id, rp.video_length_ms`;
 
 /**
  * The cover a user album shows: its explicit cover, else (like the web's

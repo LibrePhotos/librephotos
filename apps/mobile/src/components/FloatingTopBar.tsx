@@ -26,18 +26,20 @@ export function FloatingTopBar({ children, left }: { children?: ReactNode; left?
   const theme = useTheme();
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", top: 0, left: 0, right: 0 }}>
-      <View pointerEvents="none" style={{ height: insets.top, backgroundColor: theme.background, opacity: 0.92 }} />
+      <View
+        pointerEvents="none"
+        style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + BAR_HEIGHT, backgroundColor: theme.background, opacity: 0.96 }}
+      />
+      <View style={{ height: insets.top }} />
       <View
         pointerEvents="box-none"
-        style={{ height: BAR_HEIGHT, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 8 }}
+        style={{ height: BAR_HEIGHT, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 4 }}
       >
         <View pointerEvents="box-none" style={{ flex: 1 }}>
           {left}
         </View>
         {children}
-        <View style={{ borderRadius: 24, backgroundColor: theme.background, padding: 2 }}>
-          <AccountButton />
-        </View>
+        <AccountButton />
       </View>
     </View>
   );
@@ -72,12 +74,10 @@ export function TopBarButton({
         borderRadius: 20,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: active ? theme.brand : theme.background,
-        borderWidth: active ? 0 : 1,
-        borderColor: theme.border,
+        backgroundColor: active ? theme.brand : "transparent",
       }}
     >
-      <Icon name={icon} size={20} color={active ? "#fff" : theme.text} />
+      <Icon name={icon} size={22} color={active ? "#fff" : theme.text} />
     </Pressable>
   );
 }

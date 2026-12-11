@@ -1,4 +1,4 @@
-import { formatBytes, formatDayHeading, formatFullDate, formatMonthHeading, intlLocale } from "./format";
+import { formatBytes, formatDayHeading, formatDuration, formatFullDate, formatMonthHeading, intlLocale } from "./format";
 
 describe("formatBytes", () => {
   it("formats byte sizes with sensible units", () => {
@@ -26,27 +26,21 @@ describe("formatDayHeading", () => {
   });
 
   it("uses weekday + day + month inside the current year", () => {
-    expect(formatDayHeading("2026-03-05", { now, labels, locale: "en-US" })).toBe("Thursday, March 5");
+    expect(formatDayHeading("2026-03-05", { now, labels, locale: "en-US" })).toBe("Thu, Mar 5");
   });
 
   it("adds the year for earlier years", () => {
-    expect(formatDayHeading("2019-12-31", { now, labels, locale: "en-US" })).toBe(
-      "Tuesday, December 31, 2019"
-    );
+    expect(formatDayHeading("2019-12-31", { now, labels, locale: "en-US" })).toBe("Tue, Dec 31, 2019");
   });
 
   it("respects the active locale", () => {
-    expect(formatDayHeading("2026-03-05", { now, labels, locale: "de-DE" })).toBe(
-      "Donnerstag, 5. März"
-    );
-    expect(formatDayHeading("2019-12-31", { now, labels, locale: "fr-FR" })).toBe(
-      "mardi 31 décembre 2019"
-    );
+    expect(formatDayHeading("2026-03-05", { now, labels, locale: "de-DE" })).toBe("Do., 5. März");
+    expect(formatDayHeading("2019-12-31", { now, labels, locale: "fr-FR" })).toBe("mar. 31 déc. 2019");
   });
 
   it("parses the day key as a local date, not UTC", () => {
     // A UTC parse would shift this to the 4th in any western timezone.
-    expect(formatDayHeading("2026-03-05", { now, locale: "en-US" })).toContain("March 5");
+    expect(formatDayHeading("2026-03-05", { now, locale: "en-US" })).toContain("Mar 5");
   });
 
   it("falls back to the raw key rather than rendering 'Invalid Date'", () => {
@@ -54,7 +48,20 @@ describe("formatDayHeading", () => {
   });
 
   it("shows the absolute date when no Today/Yesterday words are supplied", () => {
-    expect(formatDayHeading("2026-07-24", { now, locale: "en-US" })).toBe("Friday, July 24");
+    expect(formatDayHeading("2026-07-24", { now, locale: "en-US" })).toBe("Fri, Jul 24");
+  });
+});
+
+describe("formatDuration", () => {
+  it("formats a video length as m:ss or h:mm:ss", () => {
+    expect(formatDuration(15_000)).toBe("0:15");
+    expect(formatDuration(65_400)).toBe("1:05");
+    expect(formatDuration(3_725_000)).toBe("1:02:05");
+  });
+
+  it("is empty when the length is unknown", () => {
+    expect(formatDuration(null)).toBe("");
+    expect(formatDuration(0)).toBe("");
   });
 });
 

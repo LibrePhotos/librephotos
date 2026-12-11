@@ -118,10 +118,16 @@ export function MemoriesScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const memories = useServerMemories();
+  const total = memories.source === "server" ? memories.memories.reduce((sum, memory) => sum + memory.numberOfItems, 0) : 0;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
-      <ScreenHeader title={t("memories.title")} fallback="/photos" testID="memories" />
+      <ScreenHeader
+        title={t("memories.title")}
+        subtitle={total > 0 ? t("library.count", { count: total }) : null}
+        fallback="/photos"
+        testID="memories"
+      />
       <View style={{ flex: 1 }}>
         {memories.source === "server" ? <ServerMemoriesGrid memories={memories.memories} /> : null}
         {memories.source === "local" ? <LocalMemoriesGrid /> : null}

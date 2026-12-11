@@ -31,6 +31,7 @@ describe("the owner on a grid tile", () => {
       dominant_color: null,
       processing: 0,
       owner_id: 3,
+      video_length_ms: null,
     };
     expect(rowToItem(row).ownerId).toBe(3);
     expect(rowToItem({ ...row, remote_id: null, local_id: "l1", owner_id: null }).ownerId).toBeUndefined();

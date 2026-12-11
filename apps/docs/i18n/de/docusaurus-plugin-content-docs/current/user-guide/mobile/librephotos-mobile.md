@@ -186,6 +186,11 @@ Das Video kommt vom Server und braucht deshalb eine Verbindung.
 to device** (Original speichern). Solange die bearbeitete Version noch erstellt
 wird, steht das in ihrer Zeile.
 
+<Since version="1.9.0" /> Die obere Leiste zeigt das kurze Datum und darunter die
+Uhrzeit. **Mehr** → **Diashow** wechselt alle 4 Sekunden zum nächsten Foto; ein
+Tippen auf das Foto hält sie an. Die Menüs und der Infobereich sind dunkel wie die
+Ansicht selbst.
+
 ## Suche {#search}
 
 <Since version="1.8.0" /> **Filters** (Filter) unter dem Suchfeld öffnet ein Blatt mit
@@ -288,6 +293,15 @@ angeschlossen ist oder ihre Dateien nicht erkannt werden. Verliert sie den
 Auftrag aus den Augen, sagt sie das. Danach synchronisiert
 sie, und die gelöschten Fotos verschwinden vom Handy. Verlässt du die Ansicht
 vorher, verschwinden sie mit der nächsten Synchronisierung.
+
+<Since version="1.9.0" /> Oben im Tab **Fotos** steht, wie viele Fotos die
+Zeitleiste hat. Tage mit nur ein oder zwei Fotos teilen sich eine Reihe, jeder mit
+seinem eigenen Datum. **Favoriten**, **Videos** und **Zuletzt hinzugefügt** sind
+nach Tagen gruppiert (**Zuletzt hinzugefügt** nach dem Tag des Hinzufügens), und
+**Videos** und **Zuletzt hinzugefügt** haben einen Knopf, der die ältesten zuerst
+zeigt. Jede Ansicht zeigt unter ihrem Namen, wie viele Fotos sie hat. Videokacheln
+zeigen ihre Länge in der oberen Ecke. Beim Auswählen stehen die Anzahl und **Alle
+auswählen** oben und die Aktionen in einer Reihe unten.
 
 ## Personen und Gesichter {#people-and-faces}
 
@@ -587,6 +601,9 @@ new** (Neuigkeiten) auf dem Konto-Bildschirm zeigt sie jederzeit. Die Hinweise
 beschreiben die ganze Version, daher sind manche Schritte für die Web-App gedacht.
 Abschalten kannst du das mit **Show what's new after updates** in den Einstellungen.
 
+<Since version="1.9.0" /> Der Kontobildschirm wechselt zwischen hellem und
+dunklem Aussehen (**System** folgt dem Telefon) und führt zum **Papierkorb**.
+
 ## Synchronisierungsstatus und Reparatur {#sync-status-and-repair}
 
 Öffne **Sync status** (aus den Einstellungen), um zu sehen, was die App tut:
@@ -741,6 +758,10 @@ dieses Jahr gekostet hätte, und einen Knopf, der LibrePhotos auf GitHub öffnet
 Solange der Server es erlaubt (die Website-Einstellung **Show Rewind around
 Christmas**), öffnet die App ein Jahr mit mindestens 10 Fotos einmal von selbst, wenn du auf dem Tab Photos bist und
 nichts darüber geöffnet ist. Ihn während der Saison in der App oder im Web zu öffnen, zählt auf beiden als gesehen. Der Rückblick braucht eine Verbindung.
+
+<Since version="1.9.0" /> Außerhalb der Saison zeigt der Rückblick das letzte
+Jahr mit mindestens 10 Fotos. Hat kein Jahr genug, sagt er das, und wenn der
+Server nicht erreichbar ist, bietet er **Erneut versuchen** an.
 
 ## Duplikate und Stapel {#duplicates-and-stacks}
 
