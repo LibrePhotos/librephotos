@@ -23,10 +23,12 @@ type Place = { status: "idle" } | { status: "looking" } | { status: "named"; nam
 function PickerMap({
   initial,
   position,
+  focus,
   onPick,
 }: {
   initial: { center: LatLon; zoom: number };
   position: LatLon | null;
+  focus: { at: LatLon; turn: number } | null;
   onPick(at: LatLon): void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -46,8 +48,10 @@ function PickerMap({
   }, []);
 
   useEffect(() => {
-    if (position) setCenter(c => (Math.abs(c.lat - position.lat) + Math.abs(c.lon - position.lon) > 1e-9 ? position : c));
-  }, [position?.lat, position?.lon]);
+    if (!focus) return;
+    setCenter(focus.at);
+    setZoom(z => Math.max(z, PLACE_ZOOM));
+  }, [focus]);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -210,6 +214,7 @@ export function LocationPicker({
   const matches = useAccountMatches(file);
   const lookup = useRef(0);
   const [mapStart] = useState(() => (initial ? { center: initial, zoom: PLACE_ZOOM } : WORLD));
+  const [focus, setFocus] = useState<{ at: LatLon; turn: number } | null>(null);
 
   useEffect(() => {
     if (!matches) onClose();
@@ -261,13 +266,19 @@ export function LocationPicker({
       }
     >
       <div className="picker-body" onKeyDown={e => e.stopPropagation()} data-testid="location-picker">
-        <SearchBox file={file} onPick={pick} />
+        <SearchBox
+          file={file}
+          onPick={(at, name) => {
+            pick(at, name);
+            setFocus(f => ({ at, turn: (f?.turn ?? 0) + 1 }));
+          }}
+        />
         <p className="section-text">
           {onlineMaps
             ? "Click the map to set the location, search for a place, or paste coordinates."
             : "Search above or paste coordinates. The map is turned off in Settings."}
         </p>
-        {onlineMaps && <PickerMap initial={mapStart} position={position} onPick={at => pick(at, null)} />}
+        {onlineMaps && <PickerMap initial={mapStart} position={position} focus={focus} onPick={at => pick(at, null)} />}
         {position && (
           <div className="picker-picked" data-testid="picked-place">
             <IconMapPin size={18} stroke={1.5} aria-hidden="true" />

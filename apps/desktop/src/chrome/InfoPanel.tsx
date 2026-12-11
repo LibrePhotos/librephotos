@@ -250,7 +250,7 @@ export function InfoPanel({
   const value = editable.value;
   const editableValue = file.kind !== "video" ? value : null;
   const remote = details.status === "ready" ? details.remote : null;
-  const linkedHash = remote?.state === "present" ? (remote.photoId ?? remote.imageHash) : null;
+  const linkedHash = remote?.state === "present" ? (remote.imageHash ?? remote.photoId) : null;
   const linked = useMemo(
     () => linkedServerEntry(file, linkedHash, { server: serverUrl(), userId: signedInUser() }),
     [file, linkedHash],
