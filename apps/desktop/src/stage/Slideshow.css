@@ -3,8 +3,10 @@
   inset: 0;
   background: var(--lp-stage);
   overflow: hidden;
-  cursor: none;
   z-index: 5;
+}
+.app.chrome-hidden .slideshow {
+  cursor: none;
 }
 
 .slide {
@@ -14,13 +16,44 @@
   height: 100%;
   object-fit: contain;
   user-select: none;
+  outline: none;
 }
-.slide.top {
-  animation: slide-in 700ms ease both;
+.slide.entering {
+  animation: slide-in 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.slide.leaving {
+  pointer-events: none;
+  animation: slide-out 150ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 @keyframes slide-in {
   from {
     opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes slide-out {
+  to {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+@keyframes slide-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slide-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide.entering {
+    animation-name: slide-fade-in;
+  }
+  .slide.leaving {
+    animation-name: slide-fade-out;
   }
 }

@@ -186,6 +186,31 @@ Promises, for a photo that is only on the LibrePhotos server, opened in the view
 
 Every config has the fields `rating` and `caption`. Moving a server photo to the trash and Undo are not modelled: each is one request, and the viewer list changes only when the server's answer names the photo in `updated_hashes`. `ShowsTheServer` is checked only after a refresh that answered: when reading the details again fails the panel keeps the overlay of edits the server took, and a refused one shows the details last read until the next refresh.
 
+## PreferenceMirror
+
+Promise: once the app is running and its writes have landed, the app database, the localStorage mirror and memory hold
+the same preferences (`CopiesAgree`), and that is the last look or slideshow interval the person chose, unless the
+only copy of a choice was wiped: its database write was lost in a crash and the mirror was reset before the next start
+(`KeepsLastChoice`). A reset WebView2 profile or the move to the Store build keeps the choice, since the database wins
+over an older mirror.
+
+| Action | Code |
+|---|---|
+| `Start` | `db/preferences.ts` `createPreferenceStore`: memory starts from the mirror (first paint) |
+| `Connect`, `Read`, `ReadFails`, `Apply` | `connect()` from `main.tsx`: the `desktop_preferences` row is read; an older (`at`) or missing copy is overwritten, any other that differs is shown and mirrored; skipped when the person changed something meanwhile |
+| `UserSet` | `set()`: `at = max(now, current.at + 1)`, mirrored, and a database write queued once connected |
+| `WriteLand` | the serialized `writes` chain (`setMeta`) |
+| `Crash`, `Reset` | the app is killed (queued writes lost); while it is down the mirror is wiped (profile reset, Store move) |
+
+The clock never goes back in the model; the edit-count guard in `connect()` is what keeps a change made during the read
+when it does. Bounds: 2 values, 3 changes, 2 crashes, 1 reset.
+
+| Config | UseStamps | UseDatabase | Kind | Expected |
+|---|---|---|---|---|
+| PreferenceMirrorCode | TRUE | TRUE | current code | ok |
+| PreferenceMirrorDatabaseWins | FALSE | TRUE | mutation: the database copy always wins | KeepsLastChoice |
+| PreferenceMirrorBefore | TRUE | FALSE | the first version of #3438 (localStorage only) | KeepsLastChoice |
+
 ## Needs no model
 
 - **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).

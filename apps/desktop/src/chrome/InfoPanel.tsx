@@ -236,7 +236,7 @@ export function InfoPanel({
   const value = editable.value;
   const editableValue = file.kind !== "video" ? value : null;
   return (
-    <Panel title="Info" label="File info" onClose={onClose} closeLabel="Close info (I)" className="info-panel lp-dark">
+    <Panel title="Info" label="File info" onClose={onClose} closeLabel="Hide info panel (I)" className="info-panel lp-dark">
       {state.status === "loading" && <Skeleton />}
       {state.status === "error" && (
         <div className="info-error" role="alert">

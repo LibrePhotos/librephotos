@@ -3,6 +3,8 @@ import { Filmstrip } from "./chrome/Filmstrip";
 import { InfoPanel } from "./chrome/InfoPanel";
 import { ServerInfoPanel } from "./chrome/ServerInfoPanel";
 import { ConfirmDelete, DropOverlay, EmptyState, FolderAccessHint, Toasts, useToasts } from "./chrome/Overlays";
+import { ShortcutsOverlay } from "./chrome/ShortcutsOverlay";
+import { viewerCommand, type ViewerCommand } from "./chrome/viewerKeys";
 import { TopBar, type TopBarActions } from "./chrome/TopBar";
 import {
   clearThumbnailCache,
@@ -21,6 +23,8 @@ import {
 } from "./ipc";
 import { folderOf, formatBytes } from "./lib/format";
 import { errorText } from "./lib/infoCache";
+import { setPreferences, usePreferences } from "./db/preferences";
+import { setViewerShowing } from "./lib/colorScheme";
 import { addLibraryRoot, serverUploadFile } from "./library/api";
 import { useLibraryStatus, useServerStatus } from "./library/hooks";
 import { LibraryView } from "./library/LibraryView";
@@ -28,6 +32,7 @@ import { contractErrorText, onContractError } from "./server/errors";
 import { TRASH, focusWindow, onFileDrop, onFullscreenChange, pickFile, pickFolderAccess, setFullscreen, setWindowTitle } from "./platform";
 import { Slideshow } from "./stage/Slideshow";
 import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
+import { toggleStageVideo } from "./stage/videoPlayback";
 import type { PhotoEdit, SaveResult } from "./edits/photoEdits";
 import { useServerEditable } from "./edits/serverEdits";
 import { useEditable, type EditControls } from "./edits/useEditable";
@@ -125,6 +130,9 @@ export function App() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [fullscreen, setFs] = useState(false);
   const [slideshow, setSlideshow] = useState(false);
+  const [slideshowPaused, setSlideshowPaused] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const { slideshowSeconds } = usePreferences();
   const [confirmFile, setConfirmFile] = useState<FileEntry | null>(null);
   const [dropHover, setDropHover] = useState(false);
   const askBeforeDelete = useRef(true);
@@ -134,7 +142,10 @@ export function App() {
   const rotateChain = useRef<Promise<void>>(Promise.resolve());
   const { toasts, push, dismiss } = useToasts();
   useEffect(() => onContractError(error => push(contractErrorText(error), "error")), [push]);
-  const { idle, hideNow: hideChromeNow, wake: showChrome } = useIdle(IDLE_MS, () => overChrome.current || confirmFile !== null);
+  const { idle, hideNow: hideChromeNow, wake: showChrome } = useIdle(
+    IDLE_MS,
+    () => overChrome.current || confirmFile !== null || shortcutsOpen || (slideshow && slideshowPaused),
+  );
 
   const files = useMemo(() => view?.files ?? [], [view]);
   const index = view?.index ?? 0;
@@ -220,6 +231,7 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [files]);
 
+  useEffect(() => setViewerShowing(mode === "viewer"), [mode]);
   useEffect(() => {
     if (mode === "library") setWindowTitle(`Library - ${APP_NAME}`);
     else setWindowTitle(current ? `${current.name} - ${APP_NAME}` : APP_NAME);
@@ -288,7 +300,7 @@ export function App() {
       setFullscreen(target).catch((err: unknown) => {
         if (!inTauri) return;
         setFs(!target);
-        push(`Full screen isn't available: ${errorText(err)}`, "error");
+        push(`Fullscreen isn't available: ${errorText(err)}`, "error");
       });
     },
     [fullscreen, push, showChrome],
@@ -301,6 +313,7 @@ export function App() {
       toggleFullscreen(true);
     }
     setSlideshow(true);
+    setSlideshowPaused(false);
     hideChromeNow();
   }, [current, fullscreen, toggleFullscreen, hideChromeNow]);
 
@@ -442,7 +455,7 @@ export function App() {
     copy,
     reveal,
     toggleInfo: () => setInfoOpen(o => !o),
-    slideshow: startSlideshow,
+    slideshow: () => (slideshow ? stopSlideshow() : startSlideshow()),
     toggleFullscreen: () => toggleFullscreen(),
     open: openDialog,
     setDefaultViewer,
@@ -451,106 +464,92 @@ export function App() {
     addFolderToLibrary: libStatus && !libStatus.root && current && !onServer ? addFolderToLibrary : undefined,
     uploadToServer: server.connected && current && !onServer && libStatus?.file?.remote !== "present" ? uploadToServer : undefined,
     toggleFavorite: edits.toggleFavorite,
+    shortcuts: () => runCommand({ type: "shortcuts" }),
+    pauseSlideshow: () => {
+      setSlideshowPaused(p => !p);
+      showChrome();
+    },
+    setSlideshowSeconds: seconds => setPreferences({ slideshowSeconds: seconds }),
+  };
+
+  const runCommand = (command: ViewerCommand) => {
+    switch (command.type) {
+      case "prev":
+        return prev();
+      case "next":
+        return next();
+      case "first":
+        return go(0);
+      case "last":
+        return go(files.length - 1);
+      case "zoomIn":
+        return actions.zoomIn();
+      case "zoomOut":
+        return actions.zoomOut();
+      case "fit":
+        return actions.fit();
+      case "actualSize":
+        return stageRef.current?.actualSize();
+      case "toggleZoom":
+        return actions.toggleActual();
+      case "fullscreen":
+        return toggleFullscreen();
+      case "exitFullscreen":
+        return toggleFullscreen(false);
+      case "slideshow":
+        return startSlideshow();
+      case "pauseSlideshow":
+        return actions.pauseSlideshow();
+      case "stopSlideshow":
+        return stopSlideshow();
+      case "playPauseVideo":
+        return toggleStageVideo();
+      case "rate":
+        if (edits.value && current?.kind !== "video") {
+          void edits.save({ rating: command.stars === edits.value.rating ? 0 : command.stars });
+        }
+        return;
+      case "delete":
+        return requestDelete(command.skipConfirm);
+      case "rotate":
+        return rotate(command.clockwise);
+      case "copy":
+        return copy();
+      case "open":
+        return openDialog();
+      case "favorite":
+        if (current?.kind !== "video") edits.toggleFavorite();
+        return;
+      case "info":
+        return setInfoOpen(o => !o);
+      case "library":
+        return setMode("library");
+      case "shortcuts":
+        if (slideshow) setSlideshowPaused(true);
+        return setShortcutsOpen(true);
+    }
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (confirmFile || mode === "library") return;
+    if (confirmFile || shortcutsOpen) return;
     const target = e.target;
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
-    if (slideshow) {
-      if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
-      e.preventDefault();
-      stopSlideshow();
-      return;
-    }
-    const ctrl = e.ctrlKey || e.metaKey;
-    const key = e.key;
-    const handled = (() => {
-      if (ctrl && /^[0-5]$/.test(key)) {
-        if (!edits.value || current?.kind === "video") return true;
-        const stars = Number(key);
-        void edits.save({ rating: stars === edits.value.rating ? 0 : stars });
-        return true;
-      }
-      if (e.metaKey && key === "Backspace") {
-        requestDelete(e.shiftKey);
-        return true;
-      }
-      switch (key) {
-        case "ArrowLeft":
-        case "PageUp":
-          prev();
-          return true;
-        case "ArrowRight":
-        case "PageDown":
-          next();
-          return true;
-        case "Home":
-          go(0);
-          return true;
-        case "End":
-          go(files.length - 1);
-          return true;
-        case "+":
-        case "=":
-          stageRef.current?.zoomIn();
-          return true;
-        case "-":
-        case "_":
-          stageRef.current?.zoomOut();
-          return true;
-        case "0":
-          stageRef.current?.home();
-          return true;
-        case "1":
-          stageRef.current?.actualSize();
-          return true;
-        case "Delete":
-          requestDelete(e.shiftKey);
-          return true;
-        case "F11":
-          toggleFullscreen();
-          return true;
-        case "F5":
-          startSlideshow();
-          return true;
-        case " ":
-          if (e.target instanceof HTMLVideoElement) return false;
-          startSlideshow();
-          return true;
-        case "Escape":
-          if (fullscreen) toggleFullscreen(false);
-          else stageRef.current?.home();
-          return true;
-      }
-      switch (key.toLowerCase()) {
-        case "r":
-          rotate(!e.shiftKey);
-          return true;
-        case "c":
-          if (!ctrl) return false;
-          copy();
-          return true;
-        case "o":
-          if (!ctrl) return false;
-          openDialog();
-          return true;
-        case "f":
-          if (ctrl) return false;
-          if (current?.kind !== "video") edits.toggleFavorite();
-          return true;
-        case "i":
-          if (ctrl) return false;
-          setInfoOpen(o => !o);
-          return true;
-        case "l":
-          if (ctrl) return false;
-          setMode("library");
-          return true;
-      }
-      return false;
-    })();
-    if (handled) e.preventDefault();
+    if (target instanceof HTMLSelectElement && !slideshow) return;
+    const command = viewerCommand(
+      {
+        key: e.key,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        shiftKey: e.shiftKey,
+        altKey: e.altKey,
+        repeat: e.repeat,
+        onVideo: target instanceof HTMLVideoElement,
+      },
+      { slideshow, video: current?.kind === "video", fullscreen },
+    );
+    if (!command || (mode === "library" && command.type !== "shortcuts")) return;
+    e.preventDefault();
+    runCommand(command);
   };
   const onKeyRef = useRef(onKey);
   onKeyRef.current = onKey;
@@ -588,6 +587,7 @@ export function App() {
           notify={push}
         />
         <Toasts toasts={toasts} onDismiss={dismiss} />
+        {shortcutsOpen && <ShortcutsOverlay onClose={() => setShortcutsOpen(false)} />}
       </div>
     );
   }
@@ -601,6 +601,7 @@ export function App() {
         infoOpen={infoOpen}
         fullscreen={fullscreen}
         favorite={current && current.kind !== "video" && edits.value ? edits.value.favorite : null}
+        slideshow={slideshow ? { paused: slideshowPaused, seconds: slideshowSeconds } : null}
         actions={actions}
         onPointerEnter={chromeEnter}
         onPointerLeave={chromeLeave}
@@ -609,7 +610,14 @@ export function App() {
         <main className="viewer">
           {current ? (
             slideshow ? (
-              <Slideshow files={files} index={index} onAdvance={go} onStop={stopSlideshow} />
+              <Slideshow
+                files={files}
+                index={index}
+                paused={slideshowPaused}
+                seconds={slideshowSeconds}
+                onAdvance={go}
+                onStop={stopSlideshow}
+              />
             ) : (
               <Stage
                 file={current}
@@ -662,6 +670,7 @@ export function App() {
         />
       )}
       {dropHover && <DropOverlay />}
+      {shortcutsOpen && <ShortcutsOverlay onClose={() => setShortcutsOpen(false)} />}
     </div>
   );
 }

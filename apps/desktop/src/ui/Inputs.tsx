@@ -1,5 +1,5 @@
 import { IconEye, IconEyeOff } from "@tabler/icons-react";
-import { useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import "./controls.css";
 
 type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
@@ -86,6 +86,39 @@ export function PasswordInput({ label, description, error, id: given, className,
       >
         <Eye size={16} stroke={1.75} aria-hidden="true" />
       </button>
+    </Field>
+  );
+}
+
+export type SelectOption = { value: string; label: string };
+
+type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "size" | "value" | "onChange"> & {
+  label: ReactNode;
+  description?: ReactNode;
+  value: string;
+  options: SelectOption[];
+  onChange(value: string): void;
+};
+
+export function Select({ label, description, value, options, onChange, id: given, className, ...select }: SelectProps) {
+  const auto = useId();
+  const id = given ?? auto;
+  return (
+    <Field id={id} label={label} description={description}>
+      <select
+        id={id}
+        className={`field-input field-select${className ? ` ${className}` : ""}`}
+        aria-describedby={describedBy(id, description, null)}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        {...select}
+      >
+        {options.map(o => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
     </Field>
   );
 }

@@ -146,3 +146,44 @@
     display: block;
   }
 }
+
+.slideshow-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--lp-space-1);
+  margin-right: var(--lp-space-1);
+}
+.slideshow-interval {
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--lp-scrim-white-20);
+  border-radius: var(--lp-radius-sm);
+  background: transparent;
+  color: var(--lp-scrim-white-90);
+  font: inherit;
+  font-size: var(--lp-font-size-xs);
+  cursor: pointer;
+}
+.slideshow-interval option {
+  background: var(--lp-color-surface);
+  color: var(--lp-color-text);
+}
+.slideshow-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--lp-action-size);
+  height: var(--lp-action-size);
+}
+.slideshow-ring > svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.slideshow-ring-track {
+  stroke: var(--lp-scrim-white-20);
+}
+.slideshow-ring-value {
+  stroke: var(--lp-color-primary);
+}

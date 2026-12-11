@@ -1,16 +1,21 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { startColorScheme } from "./lib/colorScheme";
 import { watchStartup } from "./lib/startupMarks";
 import { onBackupWork, setLibraryAccount, setRootsBackup, startLibrary } from "./library/indexer";
 import { startBackup, wakeBackup } from "./server/backup";
 import { startEditSync } from "./edits/serverSync";
 import { loadSession, onSessionChange, serverUrl, signedInUser } from "./server/session";
 import { inTauri } from "./ipc";
+import { getMeta, setMeta } from "@librephotos/local-db";
+import { db } from "./db/database";
+import { PREFERENCES_KEY, connectPreferences } from "./db/preferences";
 import { invoke } from "@tauri-apps/api/core";
 import "./styles.css";
 import "./ui/ui.css";
 
+startColorScheme();
 watchStartup();
 startBackup();
 startLibrary();
@@ -24,6 +29,10 @@ function syncAccount(): void {
   );
 }
 if (inTauri) {
+  void connectPreferences({
+    read: () => getMeta(db, PREFERENCES_KEY),
+    write: raw => setMeta(db, PREFERENCES_KEY, raw),
+  });
   onBackupWork(wakeBackup);
   onSessionChange(syncAccount);
   void loadSession()

@@ -21,6 +21,13 @@ export function setWindowTitle(title: string): void {
   else document.title = title;
 }
 
+export function setWindowTheme(theme: "light" | "dark" | null): Promise<void> {
+  if (!inTauri) return Promise.resolve();
+  return getCurrentWindow()
+    .setTheme(theme)
+    .catch(() => undefined);
+}
+
 export async function setFullscreen(on: boolean): Promise<void> {
   if (inTauri) {
     await getCurrentWindow().setFullscreen(on);

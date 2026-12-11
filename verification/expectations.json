@@ -4128,6 +4128,29 @@
       "expect": "ok"
     },
     {
+      "spec": "desktop-data/PreferenceMirror.tla",
+      "config": "desktop-data/PreferenceMirrorCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/PreferenceMirror.tla",
+      "config": "desktop-data/PreferenceMirrorDatabaseWins.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeepsLastChoice"
+      },
+      "mutation": "the app database copy always wins over the mirror, even when it is older"
+    },
+    {
+      "spec": "desktop-data/PreferenceMirror.tla",
+      "config": "desktop-data/PreferenceMirrorBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeepsLastChoice"
+      },
+      "mutation": "localStorage only: the database copy is never read back"
+    },
+    {
       "spec": "desktop-data/LiveQuery.tla",
       "config": "desktop-data/LiveQueryNoSeq.cfg",
       "expect": {

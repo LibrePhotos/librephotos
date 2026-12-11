@@ -111,6 +111,21 @@
   outline: none;
   transition: border-color var(--lp-duration-fast) ease;
 }
+.field > .segmented {
+  align-self: flex-start;
+}
+.field-select {
+  width: auto;
+  min-width: 200px;
+  appearance: none;
+  padding-right: 32px;
+  background: var(--lp-color-field) var(--lp-select-chevron) right 10px center / 14px no-repeat;
+  cursor: pointer;
+}
+.field-select option {
+  background: var(--lp-color-surface);
+  color: var(--lp-color-text);
+}
 .field-input::placeholder {
   color: var(--lp-color-dimmed);
   opacity: 0.8;
@@ -545,10 +560,8 @@
   color: var(--lp-color-text);
   box-shadow: var(--lp-shadow-lg);
 }
-@media (prefers-color-scheme: light) {
-  .modal {
-    border-color: transparent;
-  }
+:root[data-lp-scheme="light"] .modal {
+  border-color: transparent;
 }
 .modal[open] {
   animation: lp-modal-in var(--lp-duration-base) var(--lp-ease);

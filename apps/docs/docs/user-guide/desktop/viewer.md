@@ -1,6 +1,6 @@
 ---
 title: "Viewing pictures"
-description: "The desktop app's viewer: opening pictures, moving through a folder, zoom, rotate, delete, slideshow, the info panel and its keyboard shortcuts."
+description: "The desktop app's viewer: opening pictures, moving through a folder, zoom, rotate, delete, the slideshow, the info panel and the keyboard shortcuts."
 sidebar_position: 1
 ---
 
@@ -25,27 +25,56 @@ The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC an
 | `+` `-`, the mouse wheel | Zoom in and out |
 | `0` | Fit to the window |
 | `1` | 100 % (one picture pixel per screen pixel); click the zoom percentage to switch between fit and 100 % |
-| `F11` | Full screen |
-| `Space` or `F5` | Slideshow (any key ends it) |
-| `Esc` | Leave full screen, or fit the picture again |
+| `Z` | Switch between fit and 100 % |
+| `G` or `F11` | Fullscreen |
+| `S`, `F5` or `Space` | [Slideshow](#slideshow) |
+| `Space` on a video | Play or pause the video |
+| `Esc` | Leave fullscreen, or fit the picture again |
 | `L` | Back to the library |
+| `?` | The list of keyboard shortcuts, also in the library |
+
+<Since version="1.9.0" /> The web app's keys work here too: `S` for the slideshow, `G` for fullscreen, `D` to delete, `I` for the info panel and `Z` for fit or 100 %. The web app rates with `0` to `5` alone; here `0` and `1` fit the picture and show it at 100 %, so ratings stay on `Ctrl+0` to `Ctrl+5`.
 
 ## Actions {#actions}
 
 | Key | Does |
 | --- | --- |
-| `F` | Add to or remove from favourites (the star in the top bar) |
+| `F` | Add to or remove from favorites (the star in the top bar) |
 | `Ctrl+1` to `Ctrl+5` | Rate the picture 1 to 5 stars; the same key again, or `Ctrl+0`, clears the rating |
-| `R`, `Shift+R` | Rotate right or left. JPEG and TIFF files are turned by changing their orientation tag (no re-compression), PNG and BMP files are saved again without loss; other formats turn on screen only |
+| `R`, `Shift+R` | Rotate 90° clockwise or counter-clockwise. JPEG and TIFF files are turned by changing their orientation tag (no re-compression), PNG and BMP files are saved again without loss; other formats turn on screen only |
 | `Ctrl+C` | Copy the picture to the clipboard |
-| `Del` | Move the file to the Recycle Bin (asks first; `Shift+Del` does not ask). On a Mac `⌘⌫` moves it to the Trash |
+| `D` or `Del` | Move the file to the Recycle Bin (asks first; `Shift+D` and `Shift+Del` do not ask). On a Mac `⌘⌫` moves it to the Trash |
 | `I` | Show or hide the info panel |
 
 On a Mac, press `⌘` wherever this page says `Ctrl`.
 
 <Since version="1.8.0" /> A rotated PNG keeps its colour profile and its EXIF and XMP metadata. An animated PNG turns on screen only, since saving it turned would keep only its first frame, and so does a PNG with more than 8 MB of compressed XMP metadata. On a Mac, saving details or a rotation into a file keeps its Finder tags and permissions. A rotation always shows at once, also for pictures on a memory card or a drive formatted as FAT32 or HFS+, whose file times are coarse: the app moves the file's modified time forward by up to 2 seconds when the file system would keep the old one.
 
-The **⋮** menu holds the rest: **Show in folder**, **Add this folder to library**, **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows only) and **Clear thumbnail cache**.
+The **⋮** menu (**More actions**) holds the rest: **Show in folder**, **Add this folder to library**, **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows only), **Clear thumbnail cache** and **Keyboard shortcuts**. The buttons and their tooltips have the web app's names, such as **Rotate 90° clockwise**, **Copy to clipboard**, **Delete photo** and **Show info panel**.
+
+## Slideshow {#slideshow}
+
+<Since version="1.9.0" />
+
+`S` (or **Slideshow** in the top bar) plays the folder from the shown picture on, in fullscreen, and starts again at the first one after the last. Pictures cross-fade into each other. A video plays to its end before the next item comes, for at most five minutes; one that cannot be played, or stops moving, stays for the time of a picture.
+
+Move the mouse to see the controls at the top right, like in the web app: the time per photo (3, 5, 10, 15 or 30 seconds) and a pause button in a ring that fills up until the next picture. The time you pick is kept, and is also in [Settings](./settings.md#look).
+
+| Key | Does |
+| --- | --- |
+| `Space` | Pause or play |
+| `←` `→` | Previous and next picture; the time starts again |
+| `S` or `Esc` | Stop the slideshow (any other key stops it too) |
+
+![The desktop viewer playing a slideshow in fullscreen: the time per photo and the pause button in its progress ring at the top right](/img/shots/desktop/viewer-slideshow.webp)
+
+## Keyboard shortcuts {#keyboard-shortcuts}
+
+<Since version="1.9.0" />
+
+`?` opens the list of keyboard shortcuts, in the viewer and in the library, like in the web app. **Keyboard shortcuts** in the **⋮** menu opens it too. It pauses a running slideshow; `Space` plays it on.
+
+![The Keyboard shortcuts dialog listing the keys of the viewer, the slideshow and the library](/img/shots/desktop/keyboard-shortcuts.webp)
 
 Favourites, ratings, captions, keywords and dates are explained in [Editing a picture's details](./editing.md).
 
