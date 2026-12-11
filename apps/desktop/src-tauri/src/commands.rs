@@ -53,6 +53,15 @@ pub async fn server_open_web(server: State<'_, Arc<Server>>, path: String) -> Re
 }
 
 #[tauri::command]
+pub async fn server_save_original(
+    server: State<'_, Arc<Server>>,
+    request: server::download::SaveOriginal,
+) -> Result<u64, String> {
+    let server = server.inner().clone();
+    server.save_original(request).await
+}
+
+#[tauri::command]
 pub fn server_signed_out(server: State<'_, Arc<Server>>, reason: Option<String>) {
     server.signed_out(reason);
 }

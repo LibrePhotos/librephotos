@@ -9,6 +9,7 @@ import { Button } from "../ui/Button";
 import { serverOriginalLongEdge } from "../viewer/originalZoom";
 import { useServerPhoto } from "../viewer/serverPhoto";
 import { isServerEntry } from "../viewer/source";
+import { FaceFrame } from "./FaceFrame";
 import { TileLayer } from "./tileLayer";
 import { tokenOf, useProgressiveImage, type Box, type Shown } from "./useProgressiveImage";
 import "./Stage.css";
@@ -381,6 +382,7 @@ function PhotoView({
         {shown?.thumb && <img className="stage-img thumb" src={shown.thumb.url} alt="" decoding="sync" draggable={false} />}
         {shown?.screen && <img className="stage-img" src={shown.screen.url} alt="" decoding="sync" draggable={false} />}
         {shown?.full && <img className="stage-img" src={shown.full.url} alt="" decoding="sync" draggable={false} />}
+        <FaceFrame path={file.path} />
       </div>
       {tileInfoNow && <canvas ref={canvasRef} className="stage-tiles" hidden={failed || empty} aria-hidden="true" />}
       {failed && <Unsupported name={file.name} video={false} server={server} />}

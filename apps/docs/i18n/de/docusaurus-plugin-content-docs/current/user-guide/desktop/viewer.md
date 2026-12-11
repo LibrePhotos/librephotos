@@ -76,6 +76,8 @@ Bewege die Maus, um oben rechts die Steuerung zu sehen, wie in der Web-App: die 
 
 ![Der Dialog Keyboard shortcuts mit den Tasten des Betrachters, der Diashow und der Bibliothek](/img/shots/desktop/keyboard-shortcuts.webp)
 
+<Since version="1.9.0" /> Bei einem Bild auf deinem LibrePhotos-Server enthält es außerdem **Share link**, **Find similar photos**, **Hide photo** und **Archive photo**, und **Download** bei einem Foto, das nur auf dem Server liegt; siehe [Ähnliche Fotos, Stapel und mehr](./server.md#similar-photos-stacks-and-more).
+
 Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Datumsangaben sind unter [Details eines Bilds bearbeiten](./editing.md) erklärt.
 
 ## Der Infobereich {#the-info-panel}

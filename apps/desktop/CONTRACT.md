@@ -492,6 +492,7 @@ empty answer.
 | `server_set_backup` | `{ on }` | `null`; the switch is saved here; the UI sets every root's `backup_selection` to it (new roots follow it) and, when off, drops the queued uploads of library files (`cancelFolderBackups`) |
 | `server_set_paused` | `{ paused }` | `null`; pause uploads (checks go on) |
 | `server_open_web` | `{ path }` | `null`; opens `<server address><path>` in the default browser, `http://` too (the saved address of the sign-in); `path` starts with `/` and holds only letters, digits and `/-_.~?=&`, no `..` or `//`; rejects when no address is saved |
+| `server_save_original` | `{ request: { server, userId, imageHash, path } }` | `number`: the bytes saved. Asks `<server>/media/photos/<imageHash>?original=1` with the account's token, writes it to a hidden `.<name>.<pid>-<n>.lpview-part` file next to `path` and renames that over `path`. Rejects, leaving `path` as it was, when the hash is not plain letters and digits, the server answers an error, or another account (or none) is signed in at the start, before a part is written or before the rename. Model: `verification/desktop-io/SaveOriginal.tla`. |
 | `http_fetch` | raw bytes (below) | raw bytes (below); rejects with a string when there is no answer |
 | `http_fetch_abort` | `{ id }` | `null`; cancels that request |
 

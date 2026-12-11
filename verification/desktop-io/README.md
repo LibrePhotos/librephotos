@@ -297,3 +297,24 @@ Promises: a page shows only an answer of the account signed in (`ShownIsSignedIn
 
 Left out: the cache's weight limit (which entry it drops changes no account), a person's parts (shown like the answer, under the same `live()`), and `AnswerCheck` alone: with `Forget` every running `Flight` is cancelled at the switch, so the check is a second guard.
 
+## SaveOriginal
+
+**Download** in the viewer's ⋮ menu for a photo that is only on the server (`src-tauri/src/server/download.rs` `Server::save_original`), against an account switch or sign-out while the bytes arrive and a lost connection.
+
+Promise: the picked file holds its old content or the whole original, asked for and saved while the asking account was signed in (`TargetWhole`, `SavedForAsker`), and no part file is left behind (`NoPartLeft`).
+
+| Action | Code |
+|---|---|
+| `Start` | `is_account` before the request |
+| `Write` | one `res.chunk()` written to the hidden `.lpview-part` file next to the target, after `is_account` |
+| `Lost` | a failed read or write removes the part file |
+| `Commit` | `is_account`, then `rename` over the target |
+| `Switch` | `signed_in`, `signed_out` |
+
+| Config | Direct | CheckEachChunk | CheckAtCommit | Chunks | MaxSwitch | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| SaveOriginal | FALSE | TRUE | TRUE | 3 | 2 | current code | ok |
+| SaveOriginalBig | FALSE | TRUE | TRUE | 5 | 4 | current code, more parts and switches | ok |
+| SaveOriginalDirect | TRUE | TRUE | TRUE | 3 | 2 | mutation | TargetWhole |
+| SaveOriginalNoCommitCheck | FALSE | TRUE | FALSE | 3 | 2 | mutation | SavedForAsker |
+| SaveOriginalUnchecked | FALSE | FALSE | FALSE | 3 | 2 | mutation | SavedForAsker |

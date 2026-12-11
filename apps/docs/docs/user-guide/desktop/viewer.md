@@ -76,6 +76,8 @@ Move the mouse to see the controls at the top right, like in the web app: the ti
 
 ![The Keyboard shortcuts dialog listing the keys of the viewer, the slideshow and the library](/img/shots/desktop/keyboard-shortcuts.webp)
 
+<Since version="1.9.0" /> For a picture on your LibrePhotos server it also has **Share link**, **Find similar photos**, **Hide photo** and **Archive photo**, and **Download** for a photo that is only on the server; see [Similar photos, stacks and more](./server.md#similar-photos-stacks-and-more).
+
 Favourites, ratings, captions, keywords and dates are explained in [Editing a picture's details](./editing.md).
 
 ## The info panel {#the-info-panel}
