@@ -1,7 +1,7 @@
 # On top of requirements.txt: what scripts/build_standalone.py needs to turn the
 # backend into a self-contained binary. Nuitka compiles it; WhiteNoise serves
 # the frontend build from the binary the way the unified image does.
-nuitka==4.4.1
+nuitka==4.4.2
 ordered-set==4.1.0
 zstandard==0.26.0
 # Notification area (tray) icon of the standalone build.
