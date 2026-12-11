@@ -2,6 +2,7 @@ pub mod auth;
 pub mod backup;
 pub mod download;
 pub mod http;
+pub mod sso;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -46,6 +47,14 @@ pub struct Session {
 
 #[derive(Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
+pub struct Rotated {
+    pub sent: String,
+    pub refresh: String,
+    pub access: String,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct SignIn {
     pub url: String,
     pub username: String,
@@ -74,20 +83,25 @@ pub struct Server {
     pub(crate) http: reqwest::Client,
     settings: Mutex<Settings>,
     tokens: Mutex<Tokens>,
+    keychain: Mutex<()>,
     signing_in: Mutex<Option<String>>,
     error: Mutex<Option<String>>,
     pub(crate) requests: http::InFlight,
     original_turn: AtomicU64,
     converting: Mutex<HashSet<String>>,
     refreshing: tokio::sync::Mutex<Option<(String, Instant)>>,
+    pub(crate) sso: sso::Sso,
     emit: Emit,
 }
 
-const MEDIA_DIRS: [(&str, &str, &[u8]); 3] = [
+const MEDIA_DIRS: [(&str, &str, &[u8]); 4] = [
     ("square_thumbnails", ".webp", b""),
     ("thumbnails_big", ".webp", b""),
     ("faces", ".jpg", b"_"),
+    ("avatars", "", b"_-."),
 ];
+
+const UNCACHED_DIRS: [&str; 1] = ["avatars"];
 
 pub fn media_path<'a>(base: &str, src: &'a str) -> Option<(&'a str, &'a str)> {
     let rest = src.strip_prefix(base)?.strip_prefix("/media/")?;
@@ -96,6 +110,8 @@ pub fn media_path<'a>(base: &str, src: &'a str) -> Option<(&'a str, &'a str)> {
     let stem = file.strip_suffix(ext).unwrap_or(file);
     let ok = !stem.is_empty()
         && stem.len() <= 80
+        && !stem.starts_with('.')
+        && !stem.contains("..")
         && stem
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || extra.contains(&c));
@@ -210,12 +226,14 @@ impl Server {
             http,
             settings: Mutex::new(settings),
             tokens: Mutex::new(Tokens::default()),
+            keychain: Mutex::new(()),
             signing_in: Mutex::new(None),
             error: Mutex::new(None),
             requests: http::InFlight::default(),
             original_turn: AtomicU64::new(0),
             converting: Mutex::new(HashSet::new()),
             refreshing: tokio::sync::Mutex::new(None),
+            sso: sso::Sso::default(),
             emit,
         });
         if let Some(a) = s.account() {
@@ -307,7 +325,30 @@ impl Server {
         Ok(url)
     }
 
+    fn prepared(&self, url: &str) -> bool {
+        self.signing_in.lock().unwrap().as_deref() == Some(url)
+            || self.settings().url.as_deref() == Some(url)
+    }
+
+    pub fn sso_begin(&self, url: &str) -> Result<sso::SsoFlow, String> {
+        if !self.prepared(url) {
+            return Err(format!("{url} was not prepared for sign-in"));
+        }
+        self.sso.begin()
+    }
+
+    pub fn sso_start(&self, url: &str, start: &str, state: &str) -> Result<(), String> {
+        if !self.prepared(url) || !sso::start_allowed(url, start) {
+            return Err(format!("not a single sign-on address of {url}"));
+        }
+        if !sso::valid_state(state) {
+            return Err("not a sign-in state".into());
+        }
+        Ok(())
+    }
+
     pub fn signed_in(&self, s: SignIn) -> Result<ServerState, String> {
+        let _keychain = self.keychain.lock().unwrap();
         if self.signing_in.lock().unwrap().as_deref() != Some(s.url.as_str())
             && self.settings().url.as_deref() != Some(s.url.as_str())
         {
@@ -338,14 +379,42 @@ impl Server {
         self.tokens.lock().unwrap().access = token;
     }
 
+    pub fn rotated(&self, r: Rotated) -> Result<bool, String> {
+        let _keychain = self.keychain.lock().unwrap();
+        if self.tokens.lock().unwrap().refresh.as_deref() != Some(r.sent.as_str()) {
+            return Ok(false);
+        }
+        let account = self.account().ok_or_else(|| "not signed in".to_string())?;
+        self.secrets.set(&account, &r.refresh)?;
+        *self.tokens.lock().unwrap() = Tokens {
+            access: Some(r.access),
+            refresh: Some(r.refresh),
+        };
+        Ok(true)
+    }
+
     pub fn signed_out(&self, reason: Option<String>) {
+        let keychain = self.keychain.lock().unwrap();
         if let Some(a) = self.account() {
             self.secrets.delete(&a);
         }
         *self.tokens.lock().unwrap() = Tokens::default();
+        let user_id = self.user_id();
         let _ = self.save_settings(|s| s.user_id = None);
+        drop(keychain);
+        if let Some(uid) = user_id {
+            self.forget_media_of(uid);
+        }
+        self.sso.cancel();
         *self.error.lock().unwrap() = reason;
         self.changed();
+    }
+
+    fn forget_media_of(&self, user_id: i64) {
+        let root = self.data_dir.join("server-media");
+        for (dir, _, _) in MEDIA_DIRS {
+            let _ = std::fs::remove_dir_all(root.join(format!("{dir}-{user_id}")));
+        }
     }
 
     pub fn set_backup(&self, on: bool) -> Result<(), String> {
@@ -549,7 +618,8 @@ impl Server {
             .join("server-media")
             .join(format!("{dir}-{uid}"))
             .join(file);
-        if let Ok(b) = read_cached(&path) {
+        let cached = !UNCACHED_DIRS.contains(&dir);
+        if cached && let Ok(b) = read_cached(&path) {
             let mime = sniff_mime(&b);
             return Ok((b, mime));
         }
@@ -571,7 +641,10 @@ impl Server {
             .await
             .map_err(|e| (502, e.to_string()))?
             .to_vec();
-        if let Some(parent) = path.parent()
+        let still_signed_in = || self.connected() && self.user_id() == user_id;
+        if cached
+            && still_signed_in()
+            && let Some(parent) = path.parent()
             && std::fs::create_dir_all(parent).is_ok()
         {
             let tmp = path.with_extension("tmp");
@@ -713,6 +786,108 @@ mod tests {
         assert_eq!(again.settings().username.as_deref(), Some("bob"));
         assert!(again.state().error.is_some());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_rotation_replaces_the_stored_sign_in_only_while_it_is_the_one_sent() {
+        let dir = fresh_dir("rotation");
+        let s = server(&dir, auth::MemoryStore::default());
+        sign_in(&s, "http://localhost:1", "alice");
+        let rotate = |sent: &str, to: &str| {
+            s.rotated(Rotated {
+                sent: sent.into(),
+                refresh: to.into(),
+                access: format!("access of {to}"),
+            })
+            .unwrap()
+        };
+        assert!(!rotate("refresh of someone", "r2"));
+        assert_eq!(s.session().refresh.as_deref(), Some("refresh of alice"));
+        assert!(rotate("refresh of alice", "r2"));
+        assert_eq!(s.session().refresh.as_deref(), Some("r2"));
+        assert_eq!(
+            s.media_session().unwrap().access.as_deref(),
+            Some("access of r2")
+        );
+        assert!(!rotate("refresh of alice", "r3"));
+        let store = auth::MemoryStore::default();
+        store.set("http://localhost:1|alice", "r2").unwrap();
+        assert_eq!(server(&dir, store).session().refresh.as_deref(), Some("r2"));
+        s.signed_out(None);
+        assert!(!rotate("r2", "r4"));
+        assert_eq!(s.session().refresh, None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_rotation_after_the_keychain_was_cleared_for_a_sign_out_is_dropped() {
+        let dir = fresh_dir("rotation-sign-out");
+        let s = server(&dir, auth::MemoryStore::default());
+        sign_in(&s, "http://localhost:1", "alice");
+        std::thread::scope(|scope| {
+            let out = s.keychain.lock().unwrap();
+            let rotating = scope.spawn(|| {
+                s.rotated(Rotated {
+                    sent: "refresh of alice".into(),
+                    refresh: "r2".into(),
+                    access: "a2".into(),
+                })
+            });
+            std::thread::sleep(Duration::from_millis(50));
+            *s.tokens.lock().unwrap() = Tokens::default();
+            drop(out);
+            assert!(!rotating.join().unwrap().unwrap());
+        });
+        assert_eq!(
+            s.secrets.get("http://localhost:1|alice").as_deref(),
+            Some("refresh of alice")
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn sign_out_forgets_the_server_media_of_the_account() {
+        let dir = fresh_dir("forget-media");
+        let s = server(&dir, auth::MemoryStore::default());
+        sign_in(&s, "http://localhost:1", "alice");
+        let kept = dir.join("server-media").join("faces-4");
+        for d in [
+            dir.join("server-media").join("square_thumbnails-3"),
+            kept.clone(),
+        ] {
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join("x"), b"x").unwrap();
+        }
+        s.signed_out(None);
+        assert!(
+            !dir.join("server-media")
+                .join("square_thumbnails-3")
+                .exists()
+        );
+        assert!(kept.join("x").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_avatar_is_a_server_media_path_without_traversal() {
+        let base = "http://h:8000";
+        assert_eq!(
+            media_path(base, "http://h:8000/media/avatars/me_x1.jpg"),
+            Some(("avatars", "me_x1.jpg"))
+        );
+        assert_eq!(
+            media_path(base, "http://h:8000/media/avatars/../secret"),
+            None
+        );
+        assert_eq!(
+            media_path(base, "http://h:8000/media/avatars/.hidden"),
+            None
+        );
+        assert_eq!(
+            media_path(base, "http://h:8000/media/avatars/a/b.jpg"),
+            None
+        );
+        assert_eq!(media_path(base, "http://h:8000/media/faces/a.b.jpg"), None);
     }
 
     const THUMBNAIL: &str = "/media/square_thumbnails/5d41402abc4b2a76b9719d911017c592";

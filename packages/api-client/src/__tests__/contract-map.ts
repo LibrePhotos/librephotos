@@ -148,7 +148,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   LibrarySubfolders: { schema: S.LibrarySubfolders, components: ["LibrarySubfolders"] },
   LibrarySubfolder: { schema: S.LibrarySubfolder, components: ["LibrarySubfolder"] },
   CreatedFolder: { schema: S.CreatedFolder, components: ["CreatedFolder"] },
-  RefreshResponse: { schema: S.RefreshResponse, components: ["TokenRefresh"] },
+  RefreshResponse: { schema: S.RefreshResponse, components: ["TokenRefreshAnswer"] },
   SignupUser: { schema: S.SignupUser, components: ["SignupUser"] },
   // site settings
   EmailConfig: { schema: S.EmailConfig, components: ["EmailConfigResponse"] },

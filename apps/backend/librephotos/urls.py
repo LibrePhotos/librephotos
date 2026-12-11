@@ -26,6 +26,7 @@ from django.contrib import admin
 from django.http import HttpRequest, HttpResponse
 from django.urls import include, path, re_path
 from django.views.generic import TemplateView
+from drf_spectacular.utils import extend_schema
 from rest_framework import routers, serializers
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
@@ -43,6 +44,7 @@ from api.accounts.cookies import clear_auth_cookies, set_auth_cookies
 from api.accounts.throttling import SignInRateThrottle, TokenRefreshRateThrottle
 from api.accounts.tokens import (
     PasswordCheckedRefreshSerializer,
+    RefreshAnswerSerializer,
     remember_me_days,
     remembered_max_age,
     session_token_for,
@@ -170,13 +172,20 @@ class CustomTokenRefreshView(TokenRefreshView):
         # Anyone: the refresh token in the body is the credential.
         return [AllowAny()]
 
+    @extend_schema(
+        request=PasswordCheckedRefreshSerializer, responses=RefreshAnswerSerializer
+    )
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         response = super().post(request, *args, **kwargs)
         # The access token carries the sign-in's remember_until claim, so a
         # remembered session keeps its persistent jwt cookie on every refresh.
         access = response.data["access"]
         set_auth_cookies(
-            response, request, access=access, max_age=remembered_max_age(access)
+            response,
+            request,
+            access=access,
+            refresh=response.data.get("refresh"),
+            max_age=remembered_max_age(access),
         )
         return response
 

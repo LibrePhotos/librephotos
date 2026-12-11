@@ -607,7 +607,7 @@ Single Sign-on meldet immer wie eine normale Anmeldung an. Eine Anmeldung wird d
 
 | Variable | Standard | Was sie macht |
 | --- | --- | --- |
-| `MOBILE_SSO_REDIRECTS` | `librephotos://` | Kommagetrennte App-Adressen, an die der Server das [Single Sign-on](../user-guide/settings/single-sign-on.md#mobile-app) der Handy-App zurückgeben darf. Ein Eintrag nur mit Schema (`librephotos://`) erlaubt jede Adresse dieses Schemas, einer mit Host (`exp://192.168.1.20:8081`) nur diesen Host und Port. Web-Adressen (`http`, `https`) sind nie erlaubt. Leer schaltet Single Sign-on in der App aus. |
+| `MOBILE_SSO_REDIRECTS` | `librephotos://` | Kommagetrennte App-Adressen, an die der Server das [Single Sign-on](../user-guide/settings/single-sign-on.md#mobile-app) der Handy-App zurückgeben darf. Ein Eintrag nur mit Schema (`librephotos://`) erlaubt jede Adresse dieses Schemas, einer mit Host (`exp://192.168.1.20:8081`) nur diesen Host und Port. Web-Adressen (`http`, `https`) sind nie erlaubt. Leer schaltet Single Sign-on in der App aus. <Since version="1.9.0" /> Die Adressen der [Desktop-App](../user-guide/settings/single-sign-on.md#desktop-app) auf dem Computer selbst (`http://127.0.0.1:<port>`, `http://[::1]:<port>`) sind immer erlaubt und brauchen keinen Eintrag. |
 
 ### Datenbankpasswort {#database-password}
 

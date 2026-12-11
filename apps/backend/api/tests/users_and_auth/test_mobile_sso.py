@@ -71,6 +71,31 @@ class AllowedRedirectTest(TestCase):
     def test_a_web_address_is_never_a_target_even_when_listed(self):
         self.assertFalse(allowed_redirect("https://photos.example.com/x"))
 
+    def test_a_desktop_loopback_address_passes_on_any_port(self):
+        for uri in (
+            "http://127.0.0.1:49152/sso",
+            "http://127.0.0.1:8/sso?state=abc",
+            "http://[::1]:61000/sso",
+        ):
+            with self.subTest(uri=uri):
+                self.assertTrue(allowed_redirect(uri))
+
+    def test_only_a_loopback_ip_with_a_port_is_a_desktop_address(self):
+        for uri in (
+            "http://localhost:49152/sso",
+            "http://127.0.0.1/sso",
+            "http://127.0.0.1:0/sso",
+            "https://127.0.0.1:49152/sso",
+            "http://127.0.0.2:49152/sso",
+            "http://user@127.0.0.1:49152/sso",
+            "http://127.0.0.1:49152@evil.example.com/sso",
+            "http://127.0.0.1.evil.example.com:49152/sso",
+            "http://127.0.0.1:notaport/sso",
+            "http://[::1/sso",
+        ):
+            with self.subTest(uri=uri):
+                self.assertFalse(allowed_redirect(uri))
+
 
 @override_config(OIDC_ENABLED=True)
 @override_settings(
@@ -102,6 +127,13 @@ class MobileStartTest(TestCase):
         self.assertEqual(resp.status_code, 302)
         self.assertTrue(resp["Location"].startswith("https://idp.example.com/auth"))
         self.assertEqual(self.client.session[FLOW_KEY]["redirect_uri"], APP)
+
+    def test_a_desktop_loopback_address_is_remembered(self):
+        loopback = "http://127.0.0.1:49152/sso?state=s1"
+        resp = self.start(redirect_uri=loopback)
+
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self.client.session[FLOW_KEY]["redirect_uri"], loopback)
 
     def test_an_address_not_on_the_list_is_refused_without_a_redirect(self):
         resp = self.start(redirect_uri="https://evil.example.com/steal")
@@ -271,3 +303,33 @@ class MobileHandoffTest(TestCase):
         self.assertEqual(
             resp["Location"], "librephotos://sso?sso_error=not_authenticated"
         )
+
+
+class DesktopLoopbackHandoffTest(TestCase):
+    def test_the_code_goes_to_the_loopback_address_with_its_state(self):
+        user = create_test_user()
+        loopback = "http://127.0.0.1:49152/sso?state=s1"
+        self.client.force_login(user)
+        session = self.client.session
+        session[FLOW_KEY] = {
+            "redirect_uri": loopback,
+            "challenge": challenge_of(VERIFIER),
+            "started": int(time.time()),
+        }
+        session.save()
+
+        resp = self.client.get(FINISH)
+
+        location = urlsplit(resp["Location"])
+        self.assertEqual(
+            (location.scheme, location.netloc, location.path),
+            ("http", "127.0.0.1:49152", "/sso"),
+        )
+        query = parse_qs(location.query)
+        self.assertEqual(query["state"], ["s1"])
+        tokens = APIClient().post(
+            TOKEN,
+            {"code": query["code"][0], "code_verifier": VERIFIER},
+            format="json",
+        )
+        self.assertEqual(tokens.status_code, 200)

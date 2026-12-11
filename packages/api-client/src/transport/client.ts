@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ForeignAnswerError } from "../util/parse";
-import { decodeJwtExp, isExpiryClose, userIdFromAccessToken } from "./jwt";
-import type { ApiClient, ApiClientConfig, RequestOptions, ResponseType, TokenSupplier } from "./types";
+import { decodeJwtExp, isExpiryClose, renewalDue, userIdFromAccessToken } from "./jwt";
+import type { ApiClient, ApiClientConfig, RefreshOutcome, RequestOptions, ResponseType, TokenSupplier } from "./types";
 
 /**
  * Thrown for any non-ok HTTP response so callers/hooks can branch on status.
@@ -176,6 +176,7 @@ function isBinary(value: unknown): value is Blob | ArrayBuffer | ArrayBufferView
 }
 
 const REFRESH_ENDPOINT = "/auth/token/refresh/";
+const LOGOUT_ENDPOINT = "/auth/token/blacklist/";
 
 const SENT_WITHOUT_A_SESSION = new Set([
   REFRESH_ENDPOINT,
@@ -197,7 +198,7 @@ function monotonicNow(): number {
 }
 
 type Refreshed =
-  | { kind: "token"; access: string }
+  | { kind: "token"; access: string; refresh?: string }
   | { kind: "signedOut" }
   | { kind: "superseded" }
   | { kind: "unavailable"; status?: number; error?: unknown };
@@ -288,12 +289,13 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
   const askForAccess = async (refresh: string, signal: AbortSignal): Promise<Refreshed> => {
     let res: Response;
     let data: unknown;
+    const rotate = tokens.setTokensFor !== undefined && renewalDue(refresh);
     try {
       res = await untilAborted(
         doFetch(`${resolveRoot()}${REFRESH_ENDPOINT}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refresh }),
+          body: JSON.stringify(rotate ? { refresh, rotate: true } : { refresh }),
           signal,
           ...(config.useCredentials ? { credentials: "include" } : {}),
         }),
@@ -309,7 +311,20 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       return { kind: "unavailable", error };
     }
     const access = typeof data === "object" && data !== null && "access" in data ? data.access : undefined;
-    return typeof access === "string" ? { kind: "token", access } : { kind: "unavailable", error: new Error(NO_TOKEN) };
+    const renewed = rotate && typeof data === "object" && data !== null && "refresh" in data ? data.refresh : undefined;
+    if (typeof access !== "string") return { kind: "unavailable", error: new Error(NO_TOKEN) };
+    return typeof renewed === "string" && renewed !== ""
+      ? { kind: "token", access, refresh: renewed }
+      : { kind: "token", access };
+  };
+
+  const revokeUnstored = (refresh: string): void => {
+    void doFetch(`${resolveRoot()}${LOGOUT_ENDPOINT}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh }),
+      ...(config.useCredentials ? { credentials: "include" } : {}),
+    }).catch(() => undefined);
   };
 
   const outlivedRefreshToken = (refresh: string): boolean => {
@@ -321,17 +336,32 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return now - failing.since > failing.left;
   };
 
-  const storeIfCurrent = async (sent: string, access: string): Promise<boolean> => {
+  const storeIfCurrent = async (sent: string, answer: { access: string; refresh?: string }): Promise<boolean> => {
+    const { access, refresh } = answer;
+    if (refresh !== undefined && tokens.setTokensFor) {
+      const stored = await tokens.setTokensFor(sent, { access, refresh });
+      if (!stored) revokeUnstored(refresh);
+      return stored;
+    }
     if (tokens.setAccessTokenFor) return await tokens.setAccessTokenFor(sent, access);
     if ((await tokens.getRefreshToken()) !== sent) return false;
     await tokens.setAccessToken(access);
     return true;
   };
 
+  const continuedAs = async (sent: string, stored: string): Promise<Refreshed | null> => {
+    if (!(await tokens.renewedFrom?.(sent, stored))) return null;
+    const access = await tokens.getAccessToken();
+    const exp = access ? decodeJwtExp(access) : null;
+    if (access && exp !== null && !isExpiryClose(exp)) return { kind: "token", access };
+    return refreshToken(stored);
+  };
+
   const sessionNow = async (sent: string): Promise<Refreshed | null> => {
     const stored = await tokens.getRefreshToken();
     if (stored === sent) return null;
-    return stored ? { kind: "superseded" } : { kind: "signedOut" };
+    if (!stored) return { kind: "signedOut" };
+    return (await continuedAs(sent, stored)) ?? { kind: "superseded" };
   };
 
   const settle = async (sent: string, signal: AbortSignal): Promise<Refreshed> => {
@@ -342,7 +372,8 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       if (signal.aborted) return { kind: "unavailable", error: signal.reason };
       if (answer.kind === "unavailable") return outlivedRefreshToken(sent) ? { kind: "signedOut" } : answer;
       if (failing?.refresh === sent) failing = null;
-      if (answer.kind !== "token" || (await storeIfCurrent(sent, answer.access))) return answer;
+      if (answer.kind !== "token") return answer;
+      if (await storeIfCurrent(sent, answer)) return { kind: "token", access: answer.access };
       return (await sessionNow(sent)) ?? { kind: "signedOut" };
     } finally {
       flights.delete(sent);
@@ -432,17 +463,16 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     let freshTokenRefused = false;
 
     // Reactive refresh + single retry on 401.
-    if (
-      response.status === 401 &&
-      !endpoint.includes("/auth/token/") &&
-      !needsNoSession(endpoint) &&
-      session !== null &&
-      !(await sessionNow(session))
-    ) {
-      const refreshed = early ?? (await storedSince(token, session)) ?? (await refreshToken(session));
+    const current =
+      response.status === 401 && !endpoint.includes("/auth/token/") && !needsNoSession(endpoint) && session !== null
+        ? await sessionNow(session)
+        : undefined;
+    if (session !== null && (current === null || current?.kind === "token")) {
+      const renewed = current?.kind === "token" && current.access !== token ? current : null;
+      const refreshed = renewed ?? early ?? (await storedSince(token, session)) ?? (await refreshToken(session));
       if (refreshed.kind === "unavailable") throw refreshUnavailable(endpoint, refreshed);
       freshTokenRefused = refreshed.kind === "token";
-      if (refreshed.kind === "token" && !early) {
+      if (refreshed.kind === "token" && (renewed !== null || !early)) {
         refuseOtherUser(refreshed.access);
         headers.set("Authorization", `Bearer ${refreshed.access}`);
         response = await doFetch(`${resolveRoot()}${endpoint}`, { ...init, headers });
@@ -499,5 +529,6 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     resolveBaseUrl: resolveRoot,
     refreshSettled,
     cancelRefreshes,
+    refreshSession: async (): Promise<RefreshOutcome> => (await refreshToken(await tokens.getRefreshToken())).kind,
   };
 }

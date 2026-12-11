@@ -115,6 +115,59 @@ Every config not named otherwise has `RetryTogether` and `RetryGuard` TRUE.
 
 Left out: that `Server::signed_in` forgets the old tokens itself. The window offers a sign-in only when nobody is signed in, so in the model they are gone before `SignInAddress`. The test `a_new_address_is_never_seen_with_the_former_tokens` in `apps/desktop/src-tauri/src/server/mod.rs` checks it. Also left out: `server_open_web` (**Open in the web app**), which reads the saved address once, sends no token and opens the browser; the browser's own sign-in is the web app's.
 
+## DesktopSessionRenewal
+
+Renewing the sign-in by refresh-token rotation (#3186), with the sign-out and a password change. It extends DesktopSession along another axis: there the tokens are named by user, here they are the generations 1, 2, ... of one sign-in. Confirmed against 896a8238b with feat/desktop-account applied.
+
+Promise: Rust's copy and the keychain change together (`KeychainFollowsRust`); a renewal never signs the app out while the server still accepts its sign-in (`NeverSignsOutALiveSession`); once nothing is in flight JS, Rust and the keychain hold the same token (`OneTokenWhenQuiet`); after a sign-out the keychain is empty and the server accepts none of the sign-in's tokens (`SignOutEndsEverything`); every token the server accepts is held or on its way to being stored or revoked (`NoOrphanToken`).
+
+| Action | Code |
+|---|---|
+| `AskRotate` | `askForAccess` in the transport's single flight sends `rotate: true` for a token with less than a third of its lifetime left (`renewalDue`) |
+| `ServerRotates` | `rotated_session` (`apps/backend/api/accounts/tokens.py`): the blacklist write decides which of two rotations of one token wins; the loser is refused |
+| `StoreInRust` | `storeRotated` -> `server_rotated` -> `Server::rotated`: under the keychain lock, only while Rust still holds the token sent |
+| `StoreInJs` | `storeRotated`: the JS session takes it only while it still holds the token sent |
+| `DropUnstored` | `revokeUnstored`: a renewed token that `setTokensFor` did not store is logged out |
+| `Refused` | a refused flight: `session.ts` `refreshNow` clears the tokens only while the refused token is the stored one |
+| `PlainAsk`, `PlainAnswer` | a refresh outside the flight that never rotates and never clears: the edit sync's `clientFor`, Rust's `fresh_access` |
+| `SignOut`, `RustSignedOut`, `Logout` | `signOut`: `forget`, `server_signed_out` (keychain lock), `endpoints.logout` once the flights settled |
+| `PasswordChange` | `end_sessions` blacklists every token |
+
+| Config | MaxGen | SingleFlight | RustCas | Revoke | PlainClears | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| DesktopSessionRenewal | 3 | TRUE | TRUE | TRUE | FALSE | current code | ok |
+| DesktopSessionRenewalLarger | 4 | TRUE | TRUE | TRUE | FALSE | current code, one more generation, flight and plain refresh | ok |
+| DesktopSessionRenewalTwoFlights | 3 | FALSE | TRUE | TRUE | FALSE | mutation | NeverSignsOutALiveSession |
+| DesktopSessionRenewalNoRustCas | 3 | TRUE | FALSE | TRUE | FALSE | mutation | SignOutEndsEverything |
+| DesktopSessionRenewalNoRevoke | 3 | TRUE | TRUE | FALSE | FALSE | mutation | SignOutEndsEverything |
+| DesktopSessionRenewalPlainClears | 3 | TRUE | TRUE | TRUE | TRUE | mutation | NeverSignsOutALiveSession |
+
+Left out: time. Renewing before the token expires is the code's timer (a minute before each access token expires, and at start), not a property here. Also left out: an answer lost after the server rotated. The token sent is blacklisted then and the new one never arrives, so the next refresh is refused and the app asks to sign in again; the server keeps no rotation record that could hand the new token out twice. And the logout's 10 s wait for the flights (`endpoints.logout` cancels them after it): a rotation the server answers after that is not revoked and stays valid until it expires.
+
+## DesktopSso
+
+Single sign-on with the system browser, a loopback redirect and PKCE (`apps/desktop/src/server/session.ts` `signInWithSso`, `src-tauri/src/server/sso.rs`, the backend's mobile hand-off in `apps/backend/api/accounts/mobile_sso.py`). Confirmed against 896a8238b with feat/desktop-account applied.
+
+Promise: a request that is not the provider's answer to this flow never signs anyone in (`OnlyOwnCode`); an SSO sign-in is always the one the user asked for last (`NoStaleSignIn`); Rust listens only for the flow JS waits on (`ListensForTheWaitOnly`); a session minted for a flow the user left is logged out again (`NoStraySession`).
+
+| Action | Code |
+|---|---|
+| `Begin` | a provider button: a turn of `signInTurn`, `server_sso_begin` (`Sso::begin`: a new 127.0.0.1 port, the older listener closed), `server_sso_wait` |
+| `OtherIntent` | a password `signIn`, **Cancel** (`cancelSso`) or `signOut`: a turn, and `server_sso_cancel` (`signed_out` cancels too) |
+| `WaitCancelled` | `Sso::wait` returns `cancelled` once its flow is no longer the current one |
+| `Callback` | the browser comes back to `/sso?state=<state>&code=...`: the answer ends the flow |
+| `Forge` | another program's request to the port; with `StateCheck` its guessed state is answered 404 and the wait goes on |
+| `Exchange` | `exchangeMobileSsoCode` -> `redeem_code`: with `Pkce` a code needs the verifier of its own challenge |
+| `Finish` | `finishSignIn`: the session is kept only while the turn is the flow's, else logged out |
+
+| Config | StateCheck | Pkce | TurnCheck | MaxTurns | Kind | Expected |
+|---|---|---|---|---|---|---|
+| DesktopSso | TRUE | TRUE | TRUE | 4 | current code | ok |
+| DesktopSsoNoTurnCheck | TRUE | TRUE | FALSE | 4 | mutation | NoStaleSignIn |
+| DesktopSsoNoStateNoPkce | FALSE | FALSE | TRUE | 4 | mutation | OnlyOwnCode |
+
+Either check alone keeps `OnlyOwnCode`: the state keeps stray requests from ending the wait, PKCE makes a foreign code worthless. Left out: the browser and the identity provider themselves, and the five-minute limit of the wait (a timeout is a `WaitCancelled`).
+
 ## SessionTransient
 
 Promises: a refresh token the server still accepts is never deleted from the keychain (`KeepsValidRefresh`), and one the

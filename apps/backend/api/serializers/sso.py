@@ -34,7 +34,8 @@ class MobileSSOStartQuery(serializers.Serializer[None]):
     redirect_uri = serializers.CharField(
         max_length=500,
         help_text="Where the browser hands the app its one-time code."
-        " Must match MOBILE_SSO_REDIRECTS.",
+        " Must match MOBILE_SSO_REDIRECTS, or be a desktop app's loopback"
+        " address (http://127.0.0.1:<port>/... or http://[::1]:<port>/...).",
     )
     code_challenge = serializers.RegexField(
         r"^[A-Za-z0-9_-]{43}$",

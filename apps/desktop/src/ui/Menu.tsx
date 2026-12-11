@@ -1,5 +1,5 @@
 import { IconChevronLeft, IconChevronRight, IconDots, type Icon } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "./IconButton";
 
 export type MenuItem = {
@@ -22,12 +22,26 @@ type Props = {
   triggerClassName?: string;
   heading?: string;
   disabled?: boolean;
+  face?: ReactNode;
+  header?: ReactNode;
+  onOpen?(): void;
 };
 
 const MAIN_ITEMS = "[role=menuitem]:not(.submenu [role=menuitem]):not(:disabled)";
 const SUB_ITEMS = ".submenu [role=menuitem]:not(:disabled)";
 
-export function Menu({ label, groups, icon = IconDots, align = "end", triggerClassName, heading, disabled }: Props) {
+export function Menu({
+  label,
+  groups,
+  icon = IconDots,
+  align = "end",
+  triggerClassName,
+  heading,
+  disabled,
+  face,
+  header,
+  onOpen,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [sub, setSub] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -186,11 +200,16 @@ export function Menu({ label, groups, icon = IconDots, align = "end", triggerCla
         tipEnd={align === "end"}
         className={triggerClassName}
         disabled={disabled}
-        onClick={() => setOpen(o => !o)}
+        face={face}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen(o => !o);
+        }}
       />
       {open && (
         <div ref={menuRef} className={`menu lp-app-scheme${align === "start" ? " start" : ""}`} role="menu" aria-label={label}>
           {heading && <div className="menu-heading">{heading}</div>}
+          {header && <div className="menu-header">{header}</div>}
           {groups.map((group, g) => (
             <div key={g} className="menu-group" role="group">
               {g > 0 && <div className="menu-sep" role="separator" />}

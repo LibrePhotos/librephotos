@@ -2505,7 +2505,7 @@
               "minLength": 1,
               "maxLength": 500
             },
-            "description": "Where the browser hands the app its one-time code. Must match MOBILE_SSO_REDIRECTS.",
+            "description": "Where the browser hands the app its one-time code. Must match MOBILE_SSO_REDIRECTS, or be a desktop app's loopback address (http://127.0.0.1:<port>/... or http://[::1]:<port>/...).",
             "required": true
           }
         ],
@@ -2675,7 +2675,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TokenRefresh"
+                  "$ref": "#/components/schemas/TokenRefreshAnswer"
                 }
               }
             },
@@ -35338,12 +35338,15 @@
           "refresh"
         ]
       },
-      "TokenRefresh": {
+      "TokenRefreshAnswer": {
         "type": "object",
         "properties": {
           "access": {
+            "type": "string"
+          },
+          "refresh": {
             "type": "string",
-            "readOnly": true
+            "description": "Only when rotate was asked: the refresh token to use from now on. The one sent is blacklisted."
           }
         },
         "required": [
@@ -35357,6 +35360,12 @@
             "type": "string",
             "writeOnly": true,
             "minLength": 1
+          },
+          "rotate": {
+            "type": "boolean",
+            "writeOnly": true,
+            "default": false,
+            "description": "Renew the sign-in: answer a new refresh token as well and blacklist the one sent. For apps that keep the refresh token."
           }
         },
         "required": [

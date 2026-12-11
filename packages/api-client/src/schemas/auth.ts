@@ -17,10 +17,10 @@ export const LoginResponse = z.object({
 });
 export type LoginResponse = z.infer<typeof LoginResponse>;
 
-export const RefreshPost = z.object({ refresh: z.string() });
+export const RefreshPost = z.object({ refresh: z.string(), rotate: z.boolean().optional() });
 export type RefreshPost = z.infer<typeof RefreshPost>;
 
-export const RefreshResponse = z.object({ access: z.string() });
+export const RefreshResponse = z.object({ access: z.string(), refresh: z.string().optional() });
 export type RefreshResponse = z.infer<typeof RefreshResponse>;
 
 /** Decoded JWT access-token claims (LibrePhotos custom token). */

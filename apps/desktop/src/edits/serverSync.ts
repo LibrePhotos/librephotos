@@ -131,6 +131,7 @@ export function clientFor(account: Account, send: typeof fetch = nativeFetch): A
       },
       setAccessToken: () => undefined,
       setAccessTokenFor: (refresh, token) => sessionTokens.setAccessTokenFor?.(refresh, token) ?? false,
+      renewedFrom: (sent, stored) => sessionTokens.renewedFrom?.(sent, stored) ?? false,
       clearTokens: () => undefined,
     },
     fetch: (input, init) => {

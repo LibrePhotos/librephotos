@@ -4646,6 +4646,75 @@
       "mutation": "a stopped page takes the viewer's kept load out of the table, so forget() misses it, and the load does not check the account: the viewer merges the old account's whole list after a switch"
     },
     {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewal.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalLarger.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalTwoFlights.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverSignsOutALiveSession"
+      },
+      "mutation": "two rotating refreshes of one token at once (no single flight): the loser's refusal arrives while JS still holds the rotated token and signs the app out although the winner's token is valid"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalNoRustCas.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignOutEndsEverything"
+      },
+      "mutation": "server_rotated stores the renewed token without checking it still holds the token sent, so a rotation answered after the sign-out writes it back into the keychain"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalNoRevoke.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignOutEndsEverything"
+      },
+      "mutation": "a renewed token that arrives after the sign-out is dropped instead of logged out, so the server keeps accepting it"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalPlainClears.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverSignsOutALiveSession"
+      },
+      "mutation": "a refresh outside the single flight (the edit sync, Rust's media proxy) clears the tokens when refused, so its refusal of the rotated-away token signs the app out before the renewed one is stored"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSso.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoNoTurnCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStaleSignIn"
+      },
+      "mutation": "finishSignIn keeps the session of a single sign-on the user cancelled or replaced by a password sign-in"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoNoStateNoPkce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyOwnCode"
+      },
+      "mutation": "neither the state nor PKCE is checked, so another program's request to the loopback port signs the app in with someone else's code"
+    },
+    {
       "spec": "desktop-io/DesktopSession.tla",
       "config": "desktop-io/DesktopSession.cfg",
       "expect": "ok"

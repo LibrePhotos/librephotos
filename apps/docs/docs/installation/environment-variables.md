@@ -607,7 +607,7 @@ Single sign-on always signs in like a normal sign-in. A sign-in does not get lon
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `MOBILE_SSO_REDIRECTS` | `librephotos://` | Comma-separated app addresses the server may send the mobile app's [single sign-on](../user-guide/settings/single-sign-on.md#mobile-app) back to. An entry with only a scheme (`librephotos://`) allows every address of that scheme; one with a host (`exp://192.168.1.20:8081`) allows only that host and port. Web addresses (`http`, `https`) are never allowed. Empty turns single sign-on in the app off. |
+| `MOBILE_SSO_REDIRECTS` | `librephotos://` | Comma-separated app addresses the server may send the mobile app's [single sign-on](../user-guide/settings/single-sign-on.md#mobile-app) back to. An entry with only a scheme (`librephotos://`) allows every address of that scheme; one with a host (`exp://192.168.1.20:8081`) allows only that host and port. Web addresses (`http`, `https`) are never allowed. Empty turns single sign-on in the app off. <Since version="1.9.0" /> The [desktop app](../user-guide/settings/single-sign-on.md#desktop-app)'s addresses on the computer itself (`http://127.0.0.1:<port>`, `http://[::1]:<port>`) are always allowed and need no entry. |
 
 ### Database password {#database-password}
 

@@ -1,6 +1,16 @@
-import { IconAlertTriangle, IconLogout, IconPlayerPause, IconPlayerPlay, IconRefresh } from "@tabler/icons-react";
-import { useState, type FormEvent } from "react";
+import {
+  IconAlertTriangle,
+  IconExternalLink,
+  IconLogout,
+  IconPlayerPause,
+  IconPlayerPlay,
+  IconRefresh,
+} from "@tabler/icons-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { openServerPage } from "../ipc";
 import { formatBytes } from "../lib/format";
+import { SsoCancelled } from "../server/sso";
+import { cancelSso, signInWithSso, ssoProviders } from "../server/session";
 import { errorText } from "../lib/infoCache";
 import { Button } from "../ui/Button";
 import { Alert, Avatar, Card, Progress } from "../ui/Display";
@@ -8,7 +18,9 @@ import { PasswordInput, TextInput } from "../ui/Inputs";
 import { Logo } from "../ui/Logo";
 import { PageHeader } from "../ui/PageHeader";
 import { Switch } from "../ui/Toggles";
-import { serverConnect, serverDisconnect, serverRetryFailed, serverSetBackup, serverSetPaused, type ServerStatus } from "./api";
+import { ssoButtonLabel, useAccount, type SsoChoice } from "./account";
+import { serverConnect, serverRetryFailed, serverSetBackup, serverSetPaused, type ServerStatus } from "./api";
+import { useLogOut } from "./LogOut";
 import "./Pages.css";
 
 export function hostOf(url: string | null): string {
@@ -20,12 +32,54 @@ export function hostOf(url: string | null): string {
   }
 }
 
+const SSO_LOOKUP_DELAY_MS = 500;
+
+function useSsoChoice(url: string): SsoChoice | null {
+  const [choice, setChoice] = useState<SsoChoice | null>(null);
+  useEffect(() => {
+    const typed = url.trim();
+    if (typed === "") return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      ssoProviders(typed).then(
+        found => {
+          if (live) setChoice({ url: typed, label: found.label, providers: found.providers });
+        },
+        () => {
+          if (live) setChoice(null);
+        },
+      );
+    }, SSO_LOOKUP_DELAY_MS);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [url]);
+  return choice !== null && choice.url === url.trim() && choice.providers.length > 0 ? choice : null;
+}
+
 function ConnectForm({ status, onDone }: { status: ServerStatus; onDone(): void }) {
   const [url, setUrl] = useState(status.url ?? "");
   const [username, setUsername] = useState(status.username ?? "");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [waitingFor, setWaitingFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const sso = useSsoChoice(url);
+  const startSso = (choice: SsoChoice, provider: { id: string; name: string }) => {
+    setError(null);
+    setWaitingFor(ssoButtonLabel(choice, provider));
+    signInWithSso(choice.url, provider.id).then(
+      () => {
+        setWaitingFor(null);
+        onDone();
+      },
+      (err: unknown) => {
+        setWaitingFor(null);
+        if (!(err instanceof SsoCancelled)) setError(errorText(err));
+      },
+    );
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -86,9 +140,34 @@ function ConnectForm({ status, onDone }: { status: ServerStatus; onDone(): void 
           required
           name="password"
         />
-        <Button type="submit" variant="filled" size="lg" fullWidth loading={busy}>
+        <Button type="submit" variant="filled" size="lg" fullWidth loading={busy} disabled={waitingFor !== null}>
           Sign in
         </Button>
+        {sso && (
+          <>
+            <div className="auth-divider" role="separator">
+              <span>or</span>
+            </div>
+            <div className="stack-xs" data-testid="sso-buttons">
+              {waitingFor !== null ? (
+                <>
+                  <p className="auth-description" role="status">
+                    Finish signing in with {waitingFor} in your browser.
+                  </p>
+                  <Button variant="neutral" fullWidth onClick={cancelSso}>
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                sso.providers.map(provider => (
+                  <Button key={provider.id} variant="light" fullWidth disabled={busy} onClick={() => startSso(sso, provider)}>
+                    {ssoButtonLabel(sso, provider)}
+                  </Button>
+                ))
+              )}
+            </div>
+          </>
+        )}
       </form>
       <p className="auth-tagline">Your password is sent to your server only.</p>
     </div>
@@ -170,6 +249,50 @@ function Backup({ status }: { status: ServerStatus }) {
   );
 }
 
+function AccountCard({ status, onChanged }: { status: ServerStatus; onChanged(): void }) {
+  const host = hostOf(status.url);
+  const account = useAccount();
+  const logOut = useLogOut(status, onChanged);
+  const [problem, setProblem] = useState<string | null>(null);
+  const name = account?.name ?? status.username ?? "?";
+  return (
+    <Card title="Account">
+      <div className="stack">
+        <div className="account-row">
+          <Avatar name={name} src={account?.avatar} size={40} />
+          <div className="account-who" data-testid="account-who">
+            <div className="account-host">{name}</div>
+            <div className="account-sub">
+              Logged in as {account?.username ?? status.username} on {host}
+            </div>
+          </div>
+          <Button leftIcon={IconLogout} onClick={logOut.request} data-testid="account-card-log-out">
+            Log out
+          </Button>
+        </div>
+        <div className="row-actions">
+          <Button
+            size="xs"
+            leftIcon={IconExternalLink}
+            onClick={() => {
+              setProblem(null);
+              openServerPage("/profile").catch((err: unknown) => setProblem(`Couldn't open the web app: ${errorText(err)}`));
+            }}
+          >
+            Manage account in the web app
+          </Button>
+        </div>
+        {problem && (
+          <Alert tone="red" icon={IconAlertTriangle}>
+            {problem}
+          </Alert>
+        )}
+      </div>
+      {logOut.dialog}
+    </Card>
+  );
+}
+
 export function ServerPanel({ status, onChanged }: { status: ServerStatus; onChanged(): void }) {
   if (!status.connected) return <ConnectForm status={status} onDone={onChanged} />;
   const host = hostOf(status.url);
@@ -182,18 +305,7 @@ export function ServerPanel({ status, onChanged }: { status: ServerStatus; onCha
             {status.error}
           </Alert>
         )}
-        <Card title="Account">
-          <div className="account-row">
-            <Avatar name={status.username ?? "?"} size={40} />
-            <div className="account-who">
-              <div className="account-host">{host}</div>
-              <div className="account-sub">Signed in as {status.username}</div>
-            </div>
-            <Button leftIcon={IconLogout} onClick={() => void serverDisconnect().then(onChanged)}>
-              Sign out
-            </Button>
-          </div>
-        </Card>
+        <AccountCard status={status} onChanged={onChanged} />
         <Backup status={status} />
       </div>
     </div>

@@ -20,6 +20,7 @@ from typing import Any, cast
 from constance import config as site_config
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
+from django.db import transaction
 from django.utils.crypto import constant_time_compare
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
@@ -144,15 +145,49 @@ def session_still_valid(token: Token) -> bool:
     )
 
 
+def rotated_session(old: RefreshToken) -> dict[str, str]:
+    with transaction.atomic():
+        _, created = old.blacklist()
+    if not created:
+        raise InvalidToken("This sign-in was renewed already.")
+    user = User.objects.get(pk=old.get(api_settings.USER_ID_CLAIM))
+    signed_in_at = old.get(SIGNED_IN_CLAIM)
+    renewed = session_token_for(
+        user,
+        remember=old.get(REMEMBER_UNTIL_CLAIM) is not None and remember_me_days() > 0,
+        signed_in_at=signed_in_at if isinstance(signed_in_at, int) else None,
+    )
+    renewed[SESSION_CLAIM] = str(old.get(SESSION_CLAIM, renewed[SESSION_CLAIM]))
+    return {"access": str(renewed.access_token), "refresh": str(renewed)}
+
+
+@extend_schema_serializer(component_name="TokenRefreshAnswer")
+class RefreshAnswerSerializer(serializers.Serializer[dict[str, str]]):
+    access = serializers.CharField()
+    refresh = serializers.CharField(
+        required=False,
+        help_text="Only when rotate was asked: the refresh token to use from now"
+        " on. The one sent is blacklisted.",
+    )
+
+
 @extend_schema_serializer(component_name="TokenRefresh")
 class PasswordCheckedRefreshSerializer(TokenRefreshSerializer):
     refresh = serializers.CharField(write_only=True)
+    rotate = serializers.BooleanField(
+        required=False,
+        default=False,
+        write_only=True,
+        help_text="Renew the sign-in: answer a new refresh token as well and"
+        " blacklist the one sent. For apps that keep the refresh token.",
+    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, str]:
         refresh = RefreshToken(cast(Token, attrs["refresh"]))
         if not session_still_valid(refresh):
             raise InvalidToken("This sign-in is no longer valid.")
         try:
-            return super().validate(attrs)
+            answer = super().validate(attrs)
+            return rotated_session(refresh) if attrs.get("rotate") else answer
         except User.DoesNotExist as error:
             raise InvalidToken("This sign-in is no longer valid.") from error
