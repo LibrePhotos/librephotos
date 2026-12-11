@@ -6,6 +6,7 @@ import type {
   GalleryFilter,
   JobListParams,
   MetadataValueField,
+  PersonMergeSuggestionsFilter,
   Photoset,
   ReviewStatus,
   SearchSort,
@@ -245,6 +246,9 @@ export const albumKeys = {
   personRaw: (id: number) => [...albumKeys.person(id), "raw"] as const,
   /** The user's groups of people (#1126), under the people list so a person change refreshes the counts. */
   personGroups: () => [...albumKeys.peopleAlbums(), "groups"] as const,
+  personMergeSuggestionLists: () => [...albumKeys.peopleAlbums(), "mergeSuggestions"] as const,
+  personMergeSuggestions: (people: PersonMergeSuggestionsFilter) =>
+    [...albumKeys.personMergeSuggestionLists(), people] as const,
   locationClusters: () => [...albumRoot, "locationClusters"] as const,
   /** Where my photos were taken, for the Places map (#343). */
   mapPoints: () => [...albumRoot, "mapPoints"] as const,
