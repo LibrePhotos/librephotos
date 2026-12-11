@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.528f1528.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.2f6cf5ef.js" defer="defer"></script>
 <script src="/de/assets/js/main.9d1b07e6.js" defer="defer"></script>
 </head>
 <body>
@@ -27,6 +27,16 @@
 <p>Wie die App Ordner liest und beobachtet, steht für Entwickler unter <a class="" href="/de/docs/development/desktop#file-seams">Entwicklung: Desktop-App</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-timeline">Die Zeitleiste<a href="#the-timeline" class="hash-link" aria-label="Direkter Link zur Die Zeitleiste" title="Direkter Link zur Die Zeitleiste" translate="no">​</a></h2>
 <p><strong>Photos</strong> (Fotos) zeigt jedes Bild der Bibliothek. Ein Ordner in der Seitenleiste zeigt nur diesen Ordner. Klicke auf ein Bild, um es im <a class="" href="/de/docs/user-guide/desktop/viewer">Betrachter</a> zu öffnen. Dort blätterst du mit <code>←</code> und <code>→</code> durch dieselbe Liste.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Die Zeitleiste funktioniert wie die der LibrePhotos-Web-App:</p>
+<ul>
+<li class=""><strong>Tagesüberschriften</strong> bleiben oben stehen, während du durch einen Tag scrollst.</li>
+<li class=""><strong>Die Bildlaufleiste</strong> rechts erscheint, wenn du auf sie zeigst oder ein großes Stück scrollst. Zieh sie, um durch die Jahre zu springen: Sie zeigt Jahres- oder Monatsmarken und den Tag, an dem du gerade bist. Ein Klick auf eine Marke springt dorthin.</li>
+<li class=""><strong>Filter</strong> zeigt nur Fotos oder nur Videos, nur deine Favoriten (Bilder, deren Bewertung mindestens die Favoriten-Bewertung deines Server-Kontos hat, ohne Server 4 Sterne) oder nur RAW-Dateien. <strong>Save as default</strong> (als Standard speichern) behält den Filter für das nächste Öffnen der App; <strong>Reset to default</strong> (auf Standard zurücksetzen) kehrt zu ihm zurück.</li>
+<li class=""><strong>Sort</strong> (Sortierung) zeigt die neuesten oder ältesten zuerst, oder die größten oder kleinsten Dateien zuerst. Nach Größe sortiert, sind die Bilder nicht nach Tagen gruppiert, und eine Datei, deren Größe die App noch nicht gelesen hat, fehlt, bis sie gelesen ist. Die App merkt sich die Reihenfolge.</li>
+<li class=""><strong>View options</strong> (Ansichtsoptionen, der Knopf mit den Schiebereglern) stellt die <strong>Photo size</strong> (Fotogröße) ein: Ein niedrigerer Wert macht die Vorschaubilder größer. Die App merkt sie sich.</li>
+<li class=""><strong>Kennzeichen auf den Kacheln</strong>: ein Stern auf einem Favoriten, <code>RAW</code> auf einer RAW-Datei, die Länge eines Videos und, solange ein Server verbunden ist, ob das Bild gesichert ist. Bilder, die nur auf dem Server sind, zeigen eine unscharfe Vorschau, bis ihr Vorschaubild geladen ist.</li>
+</ul>
+<p>Die Länge eines Videos wird aus MP4- und MOV-Dateien gelesen. Videos, die schon in der Bibliothek waren, werden einmal im Hintergrund neu gelesen.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="searching">Suchen<a href="#searching" class="hash-link" aria-label="Direkter Link zur Suchen" title="Direkter Link zur Suchen" translate="no">​</a></h2>
 <p>Tippe oben in das Suchfeld. Jedes Wort muss mit dem Anfang eines Worts übereinstimmen, unter dem das Bild bekannt ist:</p>
 <ul>
