@@ -1,10 +1,19 @@
 ---
 title: "Einstellungen"
-description: "Die Einstellungen der Desktop-App: wo Änderungen gespeichert werden (XMP-Sidecar-Datei, die Datei oder nur die App), die OpenStreetMap-Karte und Änderungen, die auf den Server warten."
+description: "Die Einstellungen der Desktop-App: hell oder dunkel, die Zeit pro Foto in der Diashow, wo Änderungen gespeichert werden (XMP-Sidecar-Datei, die Datei oder nur die App), die OpenStreetMap-Karte und Änderungen, die auf den Server warten."
 sidebar_position: 5
 ---
 
-Öffne **Settings** (Einstellungen) in der Seitenleiste der Bibliothek. Die Einstellungen werden in der Datenbank der App auf diesem Computer gespeichert.
+Öffne **Settings** (Einstellungen) in der Seitenleiste der Bibliothek. Die Einstellungen werden auf diesem Computer gespeichert.
+
+## Aussehen {#look}
+
+<Since version="1.9.0" />
+
+- **Light or dark** (hell oder dunkel): **Light** (hell), **Dark** (dunkel) oder **Like the device** (wie das Gerät), die Voreinstellung, die dem hellen oder dunklen Modus von Windows oder macOS folgt und mit ihm wechselt. Die Bibliothek, die Einstellungen und Dialoge folgen der Wahl, ebenso die Titelleiste des Fensters. Der Betrachter bleibt dunkel, wie der der Web-App.
+- **Time per photo in a slideshow** (Zeit pro Foto in einer Diashow): 3, 5, 10, 15 oder 30 Sekunden (anfangs 5). Die [Diashow](./viewer.md#slideshow) kann sie auch während des Abspielens ändern.
+
+![Die Bibliothek im hellen Farbschema](/img/shots/desktop/library-light.webp)
 
 ## Wo Änderungen gespeichert werden {#where-edits-are-saved}
 

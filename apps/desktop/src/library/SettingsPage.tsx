@@ -2,10 +2,12 @@ import { IconRefresh, IconTrash } from "@tabler/icons-react";
 import { discardStuckEdits, retryRejectedEdits, useEditSyncCounts, useStuckEdits } from "../edits/serverSync";
 import { TARGET_LABEL, useAppSettings, type MetadataTarget } from "../edits/settings";
 import { errorText } from "../lib/infoCache";
+import { SLIDESHOW_SECONDS, setPreferences, usePreferences, type ColorScheme } from "../db/preferences";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Display";
 import { PageHeader } from "../ui/PageHeader";
-import { Switch } from "../ui/Toggles";
+import { Select } from "../ui/Inputs";
+import { SegmentedControl, Switch } from "../ui/Toggles";
 import { AboutCard } from "./AboutCard";
 import "../chrome/edit/Edit.css";
 
@@ -17,6 +19,41 @@ const TARGET_HELP: Record<MetadataTarget, string> = {
 };
 
 const TARGETS: MetadataTarget[] = ["sidecar", "file", "app"];
+
+const SCHEMES: { value: ColorScheme; label: string }[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "auto", label: "Like the device" },
+];
+
+function LookCard() {
+  const { colorScheme, slideshowSeconds } = usePreferences();
+  return (
+    <Card title="Look">
+      <div className="stack">
+        <div className="field">
+          <div className="field-label">
+            Light or dark
+          </div>
+          <div className="field-description">The viewer stays dark, like the web app's.</div>
+          <SegmentedControl
+            label="Light or dark"
+            value={colorScheme}
+            onChange={value => setPreferences({ colorScheme: value })}
+            data={SCHEMES}
+          />
+        </div>
+        <Select
+          label="Time per photo in a slideshow"
+          value={String(slideshowSeconds)}
+          onChange={value => setPreferences({ slideshowSeconds: Number(value) })}
+          options={SLIDESHOW_SECONDS.map(s => ({ value: String(s), label: `${s} seconds` }))}
+          data-testid="slideshow-seconds"
+        />
+      </div>
+    </Card>
+  );
+}
 
 export function SettingsPage({ notify }: { notify(text: string, tone?: "error"): void }) {
   const [settings, save] = useAppSettings();
@@ -30,6 +67,7 @@ export function SettingsPage({ notify }: { notify(text: string, tone?: "error"):
     <div className="page-scroll">
       <PageHeader narrow title="Settings" testId="settings-title" />
       <div className="page-body narrow stack-lg">
+        <LookCard />
         <Card
           title="Where edits are saved"
           description="Ratings, favourites, captions, keywords and dates you change in the viewer. Like the LibrePhotos server's Write edits to files setting."

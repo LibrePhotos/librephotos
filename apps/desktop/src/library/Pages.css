@@ -69,11 +69,9 @@
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
   --lp-field-height: 40px;
 }
-@media (prefers-color-scheme: light) {
-  .auth-card {
-    border: 1px solid var(--lp-color-border);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
-  }
+:root[data-lp-scheme="light"] .auth-card {
+  border: 1px solid var(--lp-color-border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
 }
 .auth-card .field-label {
   margin-bottom: 6px;

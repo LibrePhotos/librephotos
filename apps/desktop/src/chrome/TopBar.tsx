@@ -1,25 +1,29 @@
 import {
   IconAppWindow,
   IconArrowLeft,
+  IconArrowsMaximize,
   IconArrowsMinimize,
   IconCopy,
+  IconDotsVertical,
   IconEraser,
   IconFolderOpen,
   IconFolderPlus,
   IconInfoCircle,
   IconInfoCircleFilled,
-  IconMaximize,
-  IconMinimize,
+  IconKeyboard,
   IconPhotoPlus,
+  IconPlayerPause,
   IconPlayerPlay,
-  IconRotate,
-  IconRotateClockwise,
+  IconPlayerStop,
+  IconRotate2,
+  IconRotateClockwise2,
   IconStar,
   IconStarFilled,
   IconTrash,
   IconUpload,
   IconZoomIn,
   IconZoomOut,
+  IconZoomReset,
 } from "@tabler/icons-react";
 import type { FileEntry } from "../ipc";
 import { formatShortDate } from "../lib/format";
@@ -31,6 +35,8 @@ import { isServerEntry } from "../viewer/source";
 import { IconButton } from "../ui/IconButton";
 import { Logo } from "../ui/Logo";
 import { Menu } from "../ui/Menu";
+import { SLIDESHOW_SECONDS } from "../db/preferences";
+import { useSlideshowProgress } from "../stage/slideshowClock";
 import "./TopBar.css";
 import { isMac, shortcut } from "../platform";
 
@@ -55,7 +61,12 @@ export type TopBarActions = {
   addFolderToLibrary?: () => void;
   uploadToServer?: () => void;
   toggleFavorite(): void;
+  shortcuts(): void;
+  pauseSlideshow(): void;
+  setSlideshowSeconds(seconds: number): void;
 };
+
+export type RunningSlideshow = { paused: boolean; seconds: number };
 
 type Props = {
   file: FileEntry | null;
@@ -64,6 +75,7 @@ type Props = {
   infoOpen: boolean;
   fullscreen: boolean;
   favorite: boolean | null;
+  slideshow: RunningSlideshow | null;
   actions: TopBarActions;
   onPointerEnter(): void;
   onPointerLeave(): void;
@@ -76,12 +88,59 @@ function ZoomReadout({ onClick, disabled }: { onClick(): void; disabled: boolean
       type="button"
       className="zoom-readout"
       aria-label="Toggle fit and 100 %"
-      data-tip="Fit / 100 %  1"
+      data-tip="Fit / 100 %  Z"
       disabled={disabled || percent === null}
       onClick={onClick}
     >
       {percent === null ? "–" : `${percent}%`}
     </button>
+  );
+}
+
+const RING_RADIUS = 19;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+function SlideshowControls({ slideshow, actions }: { slideshow: RunningSlideshow; actions: TopBarActions }) {
+  const progress = useSlideshowProgress();
+  return (
+    <div className="slideshow-controls" role="group" aria-label="Slideshow">
+      <select
+        className="slideshow-interval"
+        aria-label="Time per photo in a slideshow"
+        value={slideshow.seconds}
+        onChange={e => {
+          actions.setSlideshowSeconds(Number(e.target.value));
+          e.target.blur();
+        }}
+      >
+        {SLIDESHOW_SECONDS.map(s => (
+          <option key={s} value={s}>
+            {s}s
+          </option>
+        ))}
+      </select>
+      <div className="slideshow-ring">
+        <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+          <circle className="slideshow-ring-track" cx="20" cy="20" r={RING_RADIUS} fill="none" strokeWidth="2" />
+          <circle
+            className="slideshow-ring-value"
+            cx="20"
+            cy="20"
+            r={RING_RADIUS}
+            fill="none"
+            strokeWidth="2"
+            strokeDasharray={RING_LENGTH}
+            strokeDashoffset={RING_LENGTH * (1 - progress)}
+          />
+        </svg>
+        <IconButton
+          icon={slideshow.paused ? IconPlayerPlay : IconPlayerPause}
+          label={slideshow.paused ? "Play slideshow" : "Pause slideshow"}
+          shortcut="Space"
+          onClick={actions.pauseSlideshow}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -116,13 +175,17 @@ function Title({ file, index, count }: { file: FileEntry | null; index: number; 
   );
 }
 
-export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, actions, onPointerEnter, onPointerLeave }: Props) {
+export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, slideshow, actions, onPointerEnter, onPointerLeave }: Props) {
   const none = file === null;
   const video = file?.kind === "video";
   const noPicture = none || video;
   const server = isServerEntry(file);
   const noLocalPicture = noPicture || server;
   const trashable = useServerTrashable(server ? file : null);
+  const slideshowLabel = slideshow ? "Stop slideshow" : "Slideshow";
+  const slideshowIcon = slideshow ? IconPlayerStop : IconPlayerPlay;
+  const fullscreenLabel = fullscreen ? "Exit fullscreen" : "Fullscreen";
+  const fullscreenIcon = fullscreen ? IconArrowsMinimize : IconArrowsMaximize;
   return (
     <header className="topbar" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
       <div className="topbar-start">
@@ -136,17 +199,18 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, act
       </div>
       <Title file={file} index={index} count={count} />
       <div className="topbar-actions" role="toolbar" aria-label="Viewer actions">
+        {slideshow && <SlideshowControls slideshow={slideshow} actions={actions} />}
         <IconButton
           icon={favorite ? IconStarFilled : IconStar}
-          label={favorite ? "Remove from favourites" : "Add to favourites"}
+          label={favorite ? "Remove from favorites" : "Add to favorites"}
           shortcut="F"
           onClick={actions.toggleFavorite}
           disabled={noPicture || favorite === null}
           className={favorite ? "needs-file favorite-on" : "needs-file"}
         />
         <IconButton
-          icon={IconRotateClockwise}
-          label="Rotate right"
+          icon={IconRotateClockwise2}
+          label="Rotate 90° clockwise"
           shortcut="R"
           onClick={() => actions.rotate(true)}
           disabled={noLocalPicture}
@@ -154,25 +218,25 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, act
           className="needs-file"
         />
         <IconButton
-          icon={IconPlayerPlay}
-          label="Slideshow"
-          shortcut="Space"
+          icon={slideshowIcon}
+          label={slideshowLabel}
+          shortcut="S"
           onClick={actions.slideshow}
           disabled={none}
           optional={1}
           className="needs-file"
         />
         <IconButton
-          icon={fullscreen ? IconMinimize : IconMaximize}
-          label={fullscreen ? "Exit full screen" : "Full screen"}
-          shortcut="F11"
+          icon={fullscreenIcon}
+          label={fullscreenLabel}
+          shortcut="G"
           onClick={actions.toggleFullscreen}
           optional={2}
           className="needs-file"
         />
         <IconButton
           icon={infoOpen ? IconInfoCircleFilled : IconInfoCircle}
-          label="Info"
+          label={infoOpen ? "Hide info panel" : "Show info panel"}
           shortcut="I"
           onClick={actions.toggleInfo}
           disabled={none}
@@ -182,33 +246,34 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, act
         />
         <IconButton
           icon={IconTrash}
-          label={server ? "Move to trash" : "Delete"}
-          shortcut="Del"
+          label={server ? "Move to trash" : "Delete photo"}
+          shortcut="D"
           onClick={actions.remove}
           disabled={none || (server && !trashable)}
           tipEnd
           className="needs-file"
         />
         <Menu
-          label="More options"
+          label="More actions"
+          icon={IconDotsVertical}
           groups={[
             [
-              { icon: IconPlayerPlay, label: "Slideshow", shortcut: "Space", onSelect: actions.slideshow, disabled: none, className: "menu-narrow-1" },
+              { icon: slideshowIcon, label: slideshowLabel, shortcut: "S", onSelect: actions.slideshow, disabled: none, className: "menu-narrow-1" },
               {
-                icon: fullscreen ? IconMinimize : IconMaximize,
-                label: fullscreen ? "Exit full screen" : "Full screen",
-                shortcut: "F11",
+                icon: fullscreenIcon,
+                label: fullscreenLabel,
+                shortcut: "G",
                 onSelect: actions.toggleFullscreen,
                 className: "menu-narrow-2",
               },
               { icon: IconZoomIn, label: "Zoom in", shortcut: "+", onSelect: actions.zoomIn, disabled: noPicture, className: "menu-narrow-2" },
               { icon: IconZoomOut, label: "Zoom out", shortcut: "-", onSelect: actions.zoomOut, disabled: noPicture, className: "menu-narrow-2" },
-              { icon: IconArrowsMinimize, label: "Fit to window", shortcut: "0", onSelect: actions.fit, disabled: noPicture },
-              { icon: IconRotateClockwise, label: "Rotate right", shortcut: "R", onSelect: () => actions.rotate(true), disabled: noLocalPicture, className: "menu-narrow-1" },
-              { icon: IconRotate, label: "Rotate left", shortcut: "Shift+R", onSelect: () => actions.rotate(false), disabled: noLocalPicture },
+              { icon: IconZoomReset, label: "Fit to window", shortcut: "0", onSelect: actions.fit, disabled: noPicture },
+              { icon: IconRotate2, label: "Rotate 90° counter-clockwise", shortcut: "Shift+R", onSelect: () => actions.rotate(false), disabled: noLocalPicture },
+              { icon: IconRotateClockwise2, label: "Rotate 90° clockwise", shortcut: "R", onSelect: () => actions.rotate(true), disabled: noLocalPicture, className: "menu-narrow-1" },
             ],
             [
-              { icon: IconCopy, label: "Copy", shortcut: shortcut("C"), onSelect: actions.copy, disabled: noLocalPicture },
+              { icon: IconCopy, label: "Copy to clipboard", shortcut: shortcut("C"), onSelect: actions.copy, disabled: noLocalPicture },
               { icon: IconFolderOpen, label: "Show in folder", onSelect: actions.reveal, disabled: none || server },
             ],
             [
@@ -228,6 +293,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, act
             [
               ...(isMac ? [] : [{ icon: IconAppWindow, label: "Set as default photo viewer", onSelect: actions.setDefaultViewer }]),
               { icon: IconEraser, label: "Clear thumbnail cache", onSelect: actions.clearCache },
+              { icon: IconKeyboard, label: "Keyboard shortcuts", shortcut: "?", onSelect: actions.shortcuts },
             ],
           ]}
         />

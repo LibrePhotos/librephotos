@@ -1,10 +1,19 @@
 ---
 title: "Settings"
-description: "The desktop app's settings: where edits are saved (XMP sidecar, the file, or the app only), the OpenStreetMap map, and changes waiting for the server."
+description: "The desktop app's settings: light or dark, the slideshow's time per photo, where edits are saved (XMP sidecar, the file, or the app only), the OpenStreetMap map, and changes waiting for the server."
 sidebar_position: 5
 ---
 
-Open **Settings** in the library's sidebar. Settings are saved in the app's database on this computer.
+Open **Settings** in the library's sidebar. Settings are saved on this computer.
+
+## Look {#look}
+
+<Since version="1.9.0" />
+
+- **Light or dark**: **Light**, **Dark**, or **Like the device**, the default, which follows the light or dark mode of Windows or macOS and changes with it. The library, the settings and dialogs follow the choice, and so does the window's title bar. The viewer stays dark, like the web app's.
+- **Time per photo in a slideshow**: 3, 5, 10, 15 or 30 seconds (5 at first). The [slideshow](./viewer.md#slideshow) can change it while it plays.
+
+![The library in the light scheme](/img/shots/desktop/library-light.webp)
 
 ## Where edits are saved {#where-edits-are-saved}
 

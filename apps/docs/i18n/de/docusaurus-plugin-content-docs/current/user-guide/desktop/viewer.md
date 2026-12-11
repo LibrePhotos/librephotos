@@ -1,6 +1,6 @@
 ---
 title: "Bilder ansehen"
-description: "Der Betrachter der Desktop-App: Bilder öffnen, durch einen Ordner blättern, zoomen, drehen, löschen, Diashow, der Infobereich und seine Tastenkürzel."
+description: "Der Betrachter der Desktop-App: Bilder öffnen, durch einen Ordner blättern, zoomen, drehen, löschen, die Diashow, der Infobereich und die Tastenkürzel."
 sidebar_position: 1
 ---
 
@@ -25,10 +25,15 @@ Der Betrachter öffnet, was die App zeigen kann: JPEG, PNG, GIF, WebP, BMP, TIFF
 | `+` `-`, das Mausrad | Hinein- und Herauszoomen |
 | `0` | An das Fenster anpassen |
 | `1` | 100 % (ein Bildpixel pro Bildschirmpixel); mit einem Klick auf die Zoom-Prozentzahl wechselst du zwischen „angepasst“ und 100 % |
-| `F11` | Vollbild |
-| `Space` oder `F5` | Diashow (jede Taste beendet sie) |
+| `Z` | Zwischen „angepasst“ und 100 % wechseln |
+| `G` oder `F11` | Vollbild |
+| `S`, `F5` oder `Space` | [Diashow](#slideshow) |
+| `Space` bei einem Video | Das Video abspielen oder anhalten |
 | `Esc` | Vollbild verlassen oder das Bild wieder anpassen |
 | `L` | Zurück zur Bibliothek |
+| `?` | Die Liste der Tastenkürzel, auch in der Bibliothek |
+
+<Since version="1.9.0" /> Die Tasten der Web-App funktionieren hier auch: `S` für die Diashow, `G` für das Vollbild, `D` zum Löschen, `I` für den Infobereich und `Z` für „angepasst“ oder 100 %. Die Web-App bewertet mit `0` bis `5` allein; hier passen `0` und `1` das Bild an oder zeigen es in 100 %, deshalb bleiben Bewertungen auf `Ctrl+0` bis `Ctrl+5`.
 
 ## Aktionen {#actions}
 
@@ -36,16 +41,40 @@ Der Betrachter öffnet, was die App zeigen kann: JPEG, PNG, GIF, WebP, BMP, TIFF
 | --- | --- |
 | `F` | Zu den Favoriten hinzufügen oder daraus entfernen (der Stern in der oberen Leiste) |
 | `Ctrl+1` bis `Ctrl+5` | Das Bild mit 1 bis 5 Sternen bewerten; dieselbe Taste noch einmal oder `Ctrl+0` löscht die Bewertung |
-| `R`, `Shift+R` | Nach rechts oder links drehen. JPEG- und TIFF-Dateien werden gedreht, indem ihr Ausrichtungs-Tag geändert wird (ohne erneute Kompression). PNG- und BMP-Dateien werden verlustfrei neu gespeichert. Andere Formate werden nur auf dem Bildschirm gedreht |
+| `R`, `Shift+R` | Um 90° im oder gegen den Uhrzeigersinn drehen. JPEG- und TIFF-Dateien werden gedreht, indem ihr Ausrichtungs-Tag geändert wird (ohne erneute Kompression). PNG- und BMP-Dateien werden verlustfrei neu gespeichert. Andere Formate werden nur auf dem Bildschirm gedreht |
 | `Ctrl+C` | Das Bild in die Zwischenablage kopieren |
-| `Del` | Die Datei in den Papierkorb verschieben (fragt vorher nach; `Shift+Del` fragt nicht). Auf einem Mac verschiebt `⌘⌫` sie in den Papierkorb |
+| `D` oder `Del` | Die Datei in den Papierkorb verschieben (fragt vorher nach; `Shift+D` und `Shift+Del` fragen nicht). Auf einem Mac verschiebt `⌘⌫` sie in den Papierkorb |
 | `I` | Den Infobereich ein- oder ausblenden |
 
 Auf einem Mac drückst du `⌘`, wo diese Seite `Ctrl` sagt.
 
 <Since version="1.8.0" /> Ein gedrehtes PNG behält sein Farbprofil und seine EXIF- und XMP-Metadaten. Ein animiertes PNG wird nur auf dem Bildschirm gedreht, weil beim Speichern eines gedrehten nur sein erstes Einzelbild erhalten bliebe. Das Gleiche gilt für ein PNG mit mehr als 8 MB komprimierter XMP-Metadaten. Speicherst du auf einem Mac Details oder eine Drehung in eine Datei, behält sie ihre Finder-Tags und Berechtigungen. Eine Drehung ist immer sofort zu sehen, auch bei Bildern auf einer Speicherkarte oder einem Laufwerk, das mit FAT32 oder HFS+ formatiert ist und dessen Dateizeiten grob sind: Die App stellt die Änderungszeit der Datei um bis zu 2 Sekunden vor, wenn das Dateisystem sonst die alte behalten würde.
 
-Das Menü **⋮** enthält den Rest: **Show in folder** (im Ordner zeigen), **Add this folder to library** (diesen Ordner zur Bibliothek hinzufügen), **Upload to LibrePhotos** (zu LibrePhotos hochladen; solange ein Server verbunden ist), **Set as default photo viewer** (als Standard-Fotoanzeige festlegen; nur Windows) und **Clear thumbnail cache** (Vorschaubild-Zwischenspeicher leeren).
+Das Menü **⋮** (**More actions**, weitere Aktionen) enthält den Rest: **Show in folder** (im Ordner zeigen), **Add this folder to library** (diesen Ordner zur Bibliothek hinzufügen), **Upload to LibrePhotos** (zu LibrePhotos hochladen; solange ein Server verbunden ist), **Set as default photo viewer** (als Standard-Fotoanzeige festlegen; nur Windows), **Clear thumbnail cache** (Vorschaubild-Zwischenspeicher leeren) und **Keyboard shortcuts** (Tastenkürzel). Die Schaltflächen und ihre Tooltips heißen wie in der Web-App, etwa **Rotate 90° clockwise** (um 90° im Uhrzeigersinn drehen), **Copy to clipboard** (in die Zwischenablage kopieren), **Delete photo** (Foto löschen) und **Show info panel** (Infobereich zeigen).
+
+## Diashow {#slideshow}
+
+<Since version="1.9.0" />
+
+`S` (oder **Slideshow** in der oberen Leiste) spielt den Ordner ab dem gezeigten Bild im Vollbild ab und beginnt nach dem letzten wieder beim ersten. Die Bilder werden ineinander überblendet. Ein Video läuft bis zu seinem Ende, bevor das nächste kommt, höchstens fünf Minuten lang; eines, das sich nicht abspielen lässt oder hängen bleibt, bleibt so lange wie ein Bild stehen.
+
+Bewege die Maus, um oben rechts die Steuerung zu sehen, wie in der Web-App: die Zeit pro Foto (3, 5, 10, 15 oder 30 Sekunden) und eine Pause-Schaltfläche in einem Ring, der sich bis zum nächsten Bild füllt. Die gewählte Zeit bleibt erhalten und steht auch in den [Einstellungen](./settings.md#look).
+
+| Taste | Wirkung |
+| --- | --- |
+| `Space` | Anhalten oder weiter abspielen |
+| `←` `→` | Vorheriges und nächstes Bild; die Zeit beginnt von vorn |
+| `S` oder `Esc` | Die Diashow beenden (jede andere Taste beendet sie auch) |
+
+![Der Desktop-Betrachter spielt eine Diashow im Vollbild: oben rechts die Zeit pro Foto und die Pause-Schaltfläche in ihrem Fortschrittsring](/img/shots/desktop/viewer-slideshow.webp)
+
+## Tastenkürzel {#keyboard-shortcuts}
+
+<Since version="1.9.0" />
+
+`?` öffnet die Liste der Tastenkürzel, im Betrachter und in der Bibliothek, wie in der Web-App. **Keyboard shortcuts** im Menü **⋮** öffnet sie auch. Eine laufende Diashow hält dabei an; `Space` spielt sie weiter.
+
+![Der Dialog Keyboard shortcuts mit den Tasten des Betrachters, der Diashow und der Bibliothek](/img/shots/desktop/keyboard-shortcuts.webp)
 
 Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Datumsangaben sind unter [Details eines Bilds bearbeiten](./editing.md) erklärt.
 

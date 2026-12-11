@@ -113,6 +113,7 @@
   --lp-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
   --lp-shadow-lg: 0 6px 24px rgba(0, 0, 0, 0.5);
   --lp-checkbox-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b3670' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E");
+  --lp-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9aa2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E");
 
   --bg: var(--lp-color-body);
   --stage: var(--lp-stage);
@@ -144,60 +145,59 @@
   --lp-color-tooltip-text: #000;
 }
 
-@media (prefers-color-scheme: light) {
-  :root,
-  .lp-app-scheme {
-    color-scheme: light;
-    --lp-color-body: #fff;
-    --lp-color-surface: #fff;
-    --lp-color-text: #1b1b1f;
-    --lp-color-dimmed: #5f6670;
-    --lp-color-border: #dee2e6;
-    --lp-color-hover: rgba(0, 0, 0, 0.05);
-    --lp-color-active: rgba(0, 0, 0, 0.08);
-    --lp-color-default: #f1f3f5;
-    --lp-color-default-hover: #e9ecef;
-    --lp-color-primary: #1a66d2;
-    --lp-color-primary-hover: #1557b5;
-    --lp-color-primary-contrast: #fff;
-    --lp-color-primary-light: rgba(26, 102, 210, 0.1);
-    --lp-color-primary-light-hover: rgba(26, 102, 210, 0.12);
-    --lp-color-primary-text: #1a66d2;
-    --lp-color-danger: #e03131;
-    --lp-color-danger-hover: #c92a2a;
-    --lp-color-danger-text: #e03131;
-    --lp-color-danger-light: rgba(250, 82, 82, 0.1);
-    --lp-color-success-text: #0ca678;
-    --lp-color-overlay: rgba(0, 0, 0, 0.55);
-    --lp-color-skeleton: #f1f3f5;
-    --lp-color-chrome: #f8f9fa;
-    --lp-color-raised: #fff;
-    --lp-color-nav-text: #343a40;
-    --lp-color-nav-icon: #495057;
-    --lp-color-nav-hover: #f1f3f5;
-    --lp-color-search: #e9ecef;
-    --lp-color-search-hover: #dee2e6;
-    --lp-color-field: #f8f9fa;
-    --lp-color-field-border: #dee2e6;
-    --lp-color-control-ring: #adb5bd;
-    --lp-color-switch-off: #dee2e6;
-    --lp-color-track: #e9ecef;
-    --lp-color-segment: #f1f3f5;
-    --lp-color-segment-active: #fff;
-    --lp-color-warning-text: #e8590c;
-    --lp-color-warning-light: rgba(253, 126, 20, 0.1);
-    --lp-color-success-light: rgba(18, 184, 134, 0.1);
-    --lp-shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.1);
-    --lp-shadow-xl: 0 1px 3px rgba(0, 0, 0, 0.05), 0 36px 28px -7px rgba(0, 0, 0, 0.05),
-      0 17px 17px -7px rgba(0, 0, 0, 0.04);
-    --lp-color-tooltip-bg: #212529;
-    --lp-color-tooltip-text: #fff;
-    --lp-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.1);
-    --lp-shadow-md: 0 1px 3px rgba(0, 0, 0, 0.05), 0 10px 15px -5px rgba(0, 0, 0, 0.08),
-      0 7px 7px -5px rgba(0, 0, 0, 0.04);
-    --lp-shadow-lg: 0 6px 24px rgba(0, 0, 0, 0.15);
-    --lp-checkbox-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E");
-  }
+:root[data-lp-scheme="light"],
+:root[data-lp-scheme="light"] .lp-app-scheme {
+  color-scheme: light;
+  --lp-color-body: #fff;
+  --lp-color-surface: #fff;
+  --lp-color-text: #1b1b1f;
+  --lp-color-dimmed: #5f6670;
+  --lp-color-border: #dee2e6;
+  --lp-color-hover: rgba(0, 0, 0, 0.05);
+  --lp-color-active: rgba(0, 0, 0, 0.08);
+  --lp-color-default: #f1f3f5;
+  --lp-color-default-hover: #e9ecef;
+  --lp-color-primary: #1a66d2;
+  --lp-color-primary-hover: #1557b5;
+  --lp-color-primary-contrast: #fff;
+  --lp-color-primary-light: rgba(26, 102, 210, 0.1);
+  --lp-color-primary-light-hover: rgba(26, 102, 210, 0.12);
+  --lp-color-primary-text: #1a66d2;
+  --lp-color-danger: #e03131;
+  --lp-color-danger-hover: #c92a2a;
+  --lp-color-danger-text: #e03131;
+  --lp-color-danger-light: rgba(250, 82, 82, 0.1);
+  --lp-color-success-text: #0ca678;
+  --lp-color-overlay: rgba(0, 0, 0, 0.55);
+  --lp-color-skeleton: #f1f3f5;
+  --lp-color-chrome: #f8f9fa;
+  --lp-color-raised: #fff;
+  --lp-color-nav-text: #343a40;
+  --lp-color-nav-icon: #495057;
+  --lp-color-nav-hover: #f1f3f5;
+  --lp-color-search: #e9ecef;
+  --lp-color-search-hover: #dee2e6;
+  --lp-color-field: #f8f9fa;
+  --lp-color-field-border: #dee2e6;
+  --lp-color-control-ring: #adb5bd;
+  --lp-color-switch-off: #dee2e6;
+  --lp-color-track: #e9ecef;
+  --lp-color-segment: #f1f3f5;
+  --lp-color-segment-active: #fff;
+  --lp-color-warning-text: #e8590c;
+  --lp-color-warning-light: rgba(253, 126, 20, 0.1);
+  --lp-color-success-light: rgba(18, 184, 134, 0.1);
+  --lp-shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.1);
+  --lp-shadow-xl: 0 1px 3px rgba(0, 0, 0, 0.05), 0 36px 28px -7px rgba(0, 0, 0, 0.05),
+    0 17px 17px -7px rgba(0, 0, 0, 0.04);
+  --lp-color-tooltip-bg: #212529;
+  --lp-color-tooltip-text: #fff;
+  --lp-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.1);
+  --lp-shadow-md: 0 1px 3px rgba(0, 0, 0, 0.05), 0 10px 15px -5px rgba(0, 0, 0, 0.08),
+    0 7px 7px -5px rgba(0, 0, 0, 0.04);
+  --lp-shadow-lg: 0 6px 24px rgba(0, 0, 0, 0.15);
+  --lp-checkbox-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E");
+  --lp-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6670' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E");
 }
 
 * {

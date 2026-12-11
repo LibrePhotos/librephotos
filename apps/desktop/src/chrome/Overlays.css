@@ -7,10 +7,8 @@
   color: var(--lp-color-text);
   box-shadow: var(--lp-shadow-lg);
 }
-@media (prefers-color-scheme: dark) {
-  .dialog {
-    --lp-dialog-edge: var(--lp-scrim-white-8);
-  }
+:root:not([data-lp-scheme="light"]) .dialog {
+  --lp-dialog-edge: var(--lp-scrim-white-8);
 }
 .dialog[open] {
   animation: dialog-in var(--lp-duration-base) var(--lp-ease);
@@ -102,10 +100,8 @@
   animation: toast-in var(--lp-duration-slow) var(--lp-ease);
   --toast-accent: var(--lp-color-success-text);
 }
-@media (prefers-color-scheme: dark) {
-  .toast {
-    --lp-toast-edge: var(--lp-scrim-white-8);
-  }
+:root:not([data-lp-scheme="light"]) .toast {
+  --lp-toast-edge: var(--lp-scrim-white-8);
 }
 .toast.error {
   --toast-accent: var(--lp-color-danger-text);
@@ -272,4 +268,57 @@
   color: var(--lp-color-primary-text);
   font-size: var(--lp-font-size-md);
   font-weight: var(--lp-font-weight-semibold);
+}
+
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--lp-space-6);
+  max-height: calc(100vh - 200px);
+  overflow: auto;
+  color: var(--lp-color-text);
+}
+@media (max-width: 720px) {
+  .shortcuts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.shortcuts-section + .shortcuts-section {
+  margin-top: var(--lp-space-4);
+}
+.shortcuts-title {
+  margin: 0 0 var(--lp-space-1);
+  color: var(--lp-color-dimmed);
+  font-size: var(--lp-font-size-xs);
+  font-weight: var(--lp-font-weight-semibold);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.shortcuts-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.shortcuts-table td {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--lp-color-border);
+  font-size: var(--lp-font-size-sm);
+  vertical-align: middle;
+}
+.shortcuts-table tr:last-child td {
+  border-bottom: 0;
+}
+.shortcuts-keys {
+  padding-left: var(--lp-space-3);
+  text-align: right;
+  white-space: nowrap;
+}
+.shortcuts-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.shortcuts-or {
+  margin: 0 var(--lp-space-1);
+  color: var(--lp-color-dimmed);
+  font-size: var(--lp-font-size-xs);
 }

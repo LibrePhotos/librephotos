@@ -1,4 +1,4 @@
-import { IconCloud, IconCloudUpload, IconHeartFilled } from "@tabler/icons-react";
+import { IconCloud, IconCloudUpload, IconStarFilled } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import type { FileEntry } from "../ipc";
 import { errorText } from "../lib/infoCache";
@@ -53,7 +53,7 @@ export function RemoteSection({
         title = (
           <span data-testid="remote-state">
             On {host}
-            {photo?.favourite && <IconHeartFilled size={14} className="lp-remote-heart" aria-label="Favourite" />}
+            {photo?.favourite && <IconStarFilled size={14} className="lp-remote-favorite" aria-label="Favorite" />}
           </span>
         );
         if (photo?.place) sub.push(photo.place);
@@ -102,7 +102,7 @@ export function ServerOnlyRow({ favourite, trashedAt }: { favourite: boolean; tr
       title={
         <span data-testid="remote-state">
           On {host}
-          {favourite && <IconHeartFilled size={14} className="lp-remote-heart" aria-label="Favourite" />}
+          {favourite && <IconStarFilled size={14} className="lp-remote-favorite" aria-label="Favorite" />}
         </span>
       }
       sub={sub}
