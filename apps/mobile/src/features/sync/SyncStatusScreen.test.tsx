@@ -166,13 +166,13 @@ describe("SyncStatusScreen: work queue", () => {
       expect(getByText("×3")).toBeTruthy();
       expect(queryByText(/AndroidManifest/)).toBeNull();
       expect(getByTestId("sync-open-settings")).toBeTruthy();
-      expect(getByTestId("sync-problem-count")).toHaveTextContent("3");
+      expect(getByTestId("sync-problem-count")).toHaveTextContent("1");
       expect(getByTestId("sync-headline")).toHaveTextContent("Paused · No photo access");
     });
     expect(queryByTestId("sync-queue-retry-button")).toBeNull();
   });
 
-  it("counts every failure once and offers an enabled retry when access is not the cause", async () => {
+  it("counts each kind of problem once, shows how often it failed, and offers retry when access is not the cause", async () => {
     for (let i = 0; i < 25; i += 1) {
       await enqueueJob(t.db, { kind: "remote_delta", payload: { entity: "photo", page: i } });
       const job = defined(await claimNextJob(t.db, 1_000));
@@ -181,7 +181,7 @@ describe("SyncStatusScreen: work queue", () => {
 
     const { getByTestId, getByText } = await renderWithDb(<SyncStatusScreen />, t.db);
     await waitFor(() => {
-      expect(getByTestId("sync-problem-count")).toHaveTextContent("25");
+      expect(getByTestId("sync-problem-count")).toHaveTextContent("1");
       expect(getByText("×25")).toBeTruthy();
       expect(getByTestId("sync-headline")).toHaveTextContent("Server not reachable");
       expect(getByTestId("sync-queue-retry-button")).not.toBeDisabled();

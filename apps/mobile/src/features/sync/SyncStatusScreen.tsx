@@ -201,7 +201,7 @@ export function SyncStatusScreen() {
 
   const byEntity = new Map(states.map((s) => [s.entity, s]));
   const orderedEntities = Object.keys(ENTITY_LABEL_KEY);
-  const problemCount = problems.reduce((sum, group) => sum + group.count, 0);
+  const problemCount = problems.length;
   const accessOnly = problems.length > 0 && problems.every((group) => problemFixesInSettings(group.problem));
   const topProblem = problems.length > 0 ? problems.reduce((top, group) => (group.count > top.count ? group : top)) : undefined;
   const showProgress = running && progress != null && progress.total > 0;
