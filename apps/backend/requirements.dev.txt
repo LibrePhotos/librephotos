@@ -8,10 +8,10 @@ Faker==40.69.0
 setuptools==84.2.1
 # Indirect dependencies, pinned to releases without known vulnerabilities:
 # virtualenv and filelock through pre-commit, anyio and idna through watchfiles.
-virtualenv==21.16.0
-filelock==4.3.3
+virtualenv==21.17.3
+filelock==4.5.0
 anyio==4.16.0
-idna==3.21
+idna==3.22
 pyfakefs==6.3.2
 # Development only: librephotos/settings/development.py adds them to
 # INSTALLED_APPS when they are installed (the DEBUG=1 image build installs this
