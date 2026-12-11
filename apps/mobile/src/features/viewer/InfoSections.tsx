@@ -8,7 +8,7 @@ import { useTheme } from "@/theme";
 import { useAuthStore } from "@/stores/auth";
 import { canManageAlbum } from "@/features/albums/useDeleteAlbum";
 import { useLockedAlbumIds } from "@/hooks/use-locked-albums";
-import { formatBytes, formatFullDate } from "@/lib/format";
+import { formatBytes, formatFullDate, formatTime } from "@/lib/format";
 import type { PhotoAlbumRow } from "@librephotos/local-db";
 import {
   Chip,
@@ -184,11 +184,10 @@ export function SceneSection({
   const empty =
     labels.attributes.length === 0 && labels.categories.length === 0 && labels.tags.length === 0;
 
+  if (empty) return null;
   return (
     <Section testID={testID} title={t("viewer.scene")} icon="tags">
-      {empty ? (
-        <Note testID="viewer-scene-empty" text={t("viewer.noScene")} />
-      ) : (
+      {(
         <View style={{ gap: 10 }}>
           <LabelGroup title={t("viewer.things")} labels={labels.tags} onSearch={onSearch} idPrefix="tag" />
           <LabelGroup
@@ -468,7 +467,7 @@ export function AlbumsSection({
               style={{ flex: 1, minHeight: 32, justifyContent: "center" }}
             >
               <Text numberOfLines={1} style={{ color: theme.text, fontSize: 14 }}>
-                {album.title}
+                {album.title || t(album.kind === "user" ? "viewer.untitledAlbum" : "viewer.untitledEvent")}
               </Text>
               <Text style={{ color: theme.muted, fontSize: 12 }}>
                 {t("explore.photoCount", { count: album.photo_count })}
@@ -660,20 +659,29 @@ export function TimestampRow({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const label = formatFullDate(timestamp, { locale }) || t("viewer.withoutTimestamp");
+  const label = formatFullDate(timestamp, { locale, withTime: false }) || t("viewer.withoutTimestamp");
+  const time = formatTime(timestamp, { locale });
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <Icon name="calendar" size={16} color={theme.muted} />
-      <Text testID={testID} style={{ color: theme.text, fontSize: 15, fontWeight: "600", flex: 1 }}>
-        {label}
-      </Text>
-      <OnlineOnlyButton
+      <View style={{ flex: 1 }}>
+        <Text testID={testID} style={{ color: theme.text, fontSize: 17, fontWeight: "600" }}>
+          {label}
+        </Text>
+        {time ? <Text style={{ color: theme.muted, fontSize: 14, marginTop: 2 }}>{time}</Text> : null}
+      </View>
+      <Pressable
         testID="viewer-timestamp-edit"
-        label={t("viewer.editDateTime")}
-        isOnline={isOnline}
+        accessibilityRole="button"
+        accessibilityLabel={isOnline ? t("viewer.editDateTime") : `${t("viewer.editDateTime")} · ${t("offline.needsConnection")}`}
+        accessibilityState={{ disabled: !isOnline }}
+        disabled={!isOnline}
         onPress={onEdit}
-      />
+        hitSlop={6}
+        style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: theme.card, opacity: isOnline ? 1 : 0.45 }}
+      >
+        <Icon name="edit" size={18} color={theme.text} />
+      </Pressable>
     </View>
   );
 }

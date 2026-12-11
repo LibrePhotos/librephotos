@@ -113,6 +113,15 @@ describe("ViewerMoreSheet", () => {
     expect(onFindSimilar).toHaveBeenCalled();
   });
 
+  it("starts a slideshow from the More sheet", () => {
+    expect(more().queryByTestId("viewer-menu-slideshow")).toBeNull();
+    const onSlideshow = jest.fn<void, []>();
+    const { getByTestId, props } = more({ onSlideshow });
+    fireEvent.press(getByTestId("viewer-menu-slideshow"));
+    expect(props.onClose).toHaveBeenCalled();
+    expect(onSlideshow).toHaveBeenCalled();
+  });
+
   it("disables find similar photos offline", () => {
     const onFindSimilar = jest.fn<void, []>();
     const { getByTestId } = more({ onFindSimilar, isOnline: false });

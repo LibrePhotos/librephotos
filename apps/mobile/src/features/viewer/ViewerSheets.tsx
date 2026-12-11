@@ -232,6 +232,7 @@ export type ViewerMoreSheetProps = {
   onPhotoLink?: () => void;
   onDeletePermanently: () => void;
   onFindSimilar?: () => void;
+  onSlideshow?: () => void;
 };
 
 const SAVE_WAITING = { pending: "viewer.editedRendering", failed: "viewer.editedFailed" } as const;
@@ -241,6 +242,7 @@ export function ViewerMoreSheet(props: ViewerMoreSheetProps) {
   const { t } = useTranslation();
   const items: MenuItem[] = [];
   const { saveOptions, onSaveVariant } = props;
+  if (props.onSlideshow) items.push({ key: "slideshow", icon: "slideshow", label: t("viewer.slideshow"), onPress: props.onSlideshow });
   if (props.canSaveToDevice && saveOptions && onSaveVariant) {
     items.push(
       ...saveOptions.map((option): MenuItem => ({
@@ -297,7 +299,7 @@ export function ViewerMoreSheet(props: ViewerMoreSheetProps) {
   if (props.onPhotoLink) {
     items.push({
       key: "photo-link",
-      icon: "share",
+      icon: "link",
       label: t("photoLinks.menu"),
       action: "makePublic",
       onPress: props.onPhotoLink,
