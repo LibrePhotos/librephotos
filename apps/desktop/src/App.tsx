@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Filmstrip } from "./chrome/Filmstrip";
 import { InfoPanel } from "./chrome/InfoPanel";
 import { ServerInfoPanel } from "./chrome/ServerInfoPanel";
+import { asksBeforeDelete, stopAskingBeforeDelete } from "./chrome/deleteConfirm";
 import { ConfirmDelete, DropOverlay, EmptyState, FolderAccessHint, Toasts, useToasts } from "./chrome/Overlays";
 import { ShortcutsOverlay } from "./chrome/ShortcutsOverlay";
 import { viewerCommand, type ViewerCommand } from "./chrome/viewerKeys";
@@ -34,7 +35,7 @@ import { TRASH, focusWindow, onFileDrop, onFullscreenChange, pickFile, pickFolde
 import { Slideshow } from "./stage/Slideshow";
 import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
 import { toggleStageVideo } from "./stage/videoPlayback";
-import type { PhotoEdit, SaveResult } from "./edits/photoEdits";
+import { inPhotoLane, onLateSyncProblem, type PhotoEdit, type SaveResult } from "./edits/photoEdits";
 import { useServerEditable } from "./edits/serverEdits";
 import { useEditable, type EditControls } from "./edits/useEditable";
 import { peekServerPhoto, useAccountMatches } from "./viewer/serverPhoto";
@@ -136,13 +137,13 @@ export function App() {
   const { slideshowSeconds } = usePreferences();
   const [confirmFile, setConfirmFile] = useState<FileEntry | null>(null);
   const [dropHover, setDropHover] = useState(false);
-  const askBeforeDelete = useRef(true);
   const stageRef = useRef<StageHandle | null>(null);
   const overChrome = useRef(false);
   const slideshowEnteredFullscreen = useRef(false);
   const rotateChain = useRef<Promise<void>>(Promise.resolve());
   const { toasts, push, dismiss } = useToasts();
   useEffect(() => onContractError(error => push(contractErrorText(error), "error")), [push]);
+  useEffect(() => onLateSyncProblem(text => push(text, "error")), [push]);
   const { idle, hideNow: hideChromeNow, wake: showChrome } = useIdle(
     IDLE_MS,
     () => overChrome.current || confirmFile !== null || shortcutsOpen || (slideshow && slideshowPaused),
@@ -373,7 +374,7 @@ export function App() {
     async (file: FileEntry) => {
       if (isServerEntry(file)) return trashOnServer(file);
       try {
-        await trashFile(file.path);
+        await inPhotoLane(file.path, () => trashFile(file.path));
         setView(v => (v ? withoutFile(v, file.path) : v));
         push(`Moved ${file.name} to the ${TRASH}`);
       } catch (err) {
@@ -387,7 +388,7 @@ export function App() {
     (skipConfirm: boolean) => {
       if (!current) return;
       if (isServerEntry(current) && !canTrashOnServer(current, trashFactsOf(peekServerPhoto(current)))) return;
-      if (skipConfirm || !askBeforeDelete.current) void performDelete(current);
+      if (skipConfirm || !asksBeforeDelete()) void performDelete(current);
       else setConfirmFile(current);
     },
     [current, performDelete],
@@ -400,7 +401,7 @@ export function App() {
       stageRef.current?.rotateView(clockwise ? 1 : -1);
       rotateChain.current = rotateChain.current.then(async () => {
         try {
-          const modifiedMs = await rotateFile(file.path, clockwise);
+          const modifiedMs = await inPhotoLane(file.path, () => rotateFile(file.path, clockwise));
           setView(v =>
             v ? { ...v, files: v.files.map(f => (f.path === file.path ? { ...f, modifiedMs } : f)) } : v,
           );
@@ -673,9 +674,10 @@ export function App() {
       {confirmFile && (
         <ConfirmDelete
           file={confirmFile}
+          label={confirmFile.name}
           onCancel={() => setConfirmFile(null)}
           onConfirm={dontAsk => {
-            if (dontAsk) askBeforeDelete.current = false;
+            if (dontAsk) stopAskingBeforeDelete();
             setConfirmFile(null);
             void performDelete(confirmFile);
           }}

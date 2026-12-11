@@ -12,8 +12,9 @@ import {
 } from "@librephotos/local-db";
 import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
-import { inTauri, writeMetadata, type FileEntry, type ImageInfo } from "../ipc";
+import { imageInfo, inTauri, writeMetadata, type FileEntry, type ImageInfo, type Seen, type WriteOutcome } from "../ipc";
 import { forgetInfo } from "../lib/infoCache";
+import { PartialFailure, reasonOf } from "../lib/runBounded";
 import { writeLooseFile } from "../library/indexer";
 import { serverUrl, signedInUser } from "../server/session";
 import { EARLIER_MD5S, queueServerEdit } from "./serverSync";
@@ -104,7 +105,7 @@ async function fileMd5(path: string, hash: string | null): Promise<string | null
 
 const MAX_EARLIER_MD5S = 8;
 
-async function earlierMd5s(assetId: string): Promise<string[]> {
+export async function earlierMd5s(assetId: string): Promise<string[]> {
   const raw = await getMeta(db, EARLIER_MD5S + assetId);
   if (raw === null) return [];
   try {
@@ -115,12 +116,189 @@ async function earlierMd5s(assetId: string): Promise<string[]> {
   }
 }
 
-async function rememberMd5(assetId: string, earlier: readonly string[], md5: string): Promise<void> {
+async function rememberMd5(assetId: string, md5: string): Promise<void> {
+  const earlier = await earlierMd5s(assetId);
   if (earlier.includes(md5)) return;
   await setMeta(db, EARLIER_MD5S + assetId, JSON.stringify([...earlier, md5].slice(-MAX_EARLIER_MD5S)));
 }
 
-export async function savePhotoEdit(file: FileEntry, edit: PhotoEdit, keywordsBefore: readonly string[] | null = null): Promise<SaveResult> {
+export function laneKey(path: string): string {
+  return path.replace(/\.[^./\\]*$/, "").toLowerCase();
+}
+
+const lanes = new Map<string, Promise<unknown>>();
+
+export function inPhotoLane<T>(path: string, work: () => Promise<T>): Promise<T> {
+  const key = laneKey(path);
+  const run = (lanes.get(key) ?? Promise.resolve()).then(work);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  lanes.set(key, tail);
+  void tail.then(() => {
+    if (lanes.get(key) === tail) lanes.delete(key);
+  });
+  return run;
+}
+
+export function savePhotoEdit(file: FileEntry, edit: PhotoEdit, keywordsBefore: readonly string[] | null = null): Promise<SaveResult> {
+  return inPhotoLane(file.path, () => writePhotoEdit(file, edit, keywordsBefore, null));
+}
+
+export type EditPlan = (current: Editable) => PhotoEdit | null;
+
+export async function currentEditable(file: FileEntry): Promise<{ value: Editable; seen: Seen }> {
+  const [info, local, favoriteMin] = await Promise.all([imageInfo(file.path), localEditsOf(file.path), favoriteMinRating()]);
+  return { value: editableOf(info, local, favoriteMin), seen: { modifiedMs: info.modifiedMs, sidecarMs: info.sidecarMs } };
+}
+
+type Written = { edit: PhotoEdit; outcome: WriteOutcome };
+export type BulkRun = { written: Map<string, Written>; storage: Map<string, string> };
+
+export const newBulkRun = (): BulkRun => ({ written: new Map(), storage: new Map() });
+
+export function planPhotoEdit(file: FileEntry, plan: EditPlan, run: BulkRun = newBulkRun()): Promise<SaveResult | null> {
+  return inPhotoLane(file.path, async () => {
+    const [{ value, seen }, { metadataTarget }] = await Promise.all([currentEditable(file), loadSettings()]);
+    const storage = (metadataTarget !== "app" && value.sidecar ? value.sidecar : file.path).toLowerCase();
+    run.storage.set(file.path, storage);
+    const shared = run.written.get(storage);
+    if (shared) {
+      if (seen.sidecarMs !== shared.outcome.sidecarMs) return null;
+      const outcome: WriteOutcome = { ...shared.outcome, modifiedMs: seen.modifiedMs, wroteFile: false };
+      return writePhotoEdit(file, shared.edit, value.keywords, seen, { written: outcome });
+    }
+    const edit = plan(value);
+    if (edit === null) return null;
+    return writePhotoEdit(file, edit, value.keywords, seen, {
+      onWritten: outcome => run.written.set(storage, { edit, outcome }),
+    });
+  });
+}
+
+const EDIT_FIELDS = ["rating", "caption", "keywords", "takenAt"] as const;
+type Field = (typeof EDIT_FIELDS)[number];
+
+let generation = 0;
+const newestWrite = new Map<string, Map<Field, number>>();
+const waitingSyncs = new Map<string, number>();
+const lastAppWrite = new Map<string, Seen>();
+
+function stampWrite(path: string, edit: PhotoEdit): number {
+  generation++;
+  const fields = newestWrite.get(path) ?? new Map<Field, number>();
+  for (const field of EDIT_FIELDS) if (edit[field] !== undefined) fields.set(field, generation);
+  newestWrite.set(path, fields);
+  return generation;
+}
+
+function settle(path: string, waited: boolean): void {
+  const left = (waitingSyncs.get(path) ?? 0) - (waited ? 1 : 0);
+  if (left > 0) {
+    waitingSyncs.set(path, left);
+    return;
+  }
+  waitingSyncs.delete(path);
+  newestWrite.delete(path);
+  lastAppWrite.delete(path);
+}
+
+export const trackedWrites = () => newestWrite.size;
+
+export function unsupersededPart(path: string, edit: PhotoEdit, stamp: number): PhotoEdit | null {
+  const newest = (field: Field) => edit[field] !== undefined && newestWrite.get(path)?.get(field) === stamp;
+  const part: PhotoEdit = {};
+  if (newest("rating")) part.rating = edit.rating;
+  if (newest("caption")) part.caption = edit.caption;
+  if (newest("keywords")) part.keywords = edit.keywords;
+  if (newest("takenAt")) part.takenAt = edit.takenAt;
+  return Object.keys(part).length === 0 ? null : part;
+}
+
+type PendingSync = {
+  path: string;
+  name: string;
+  edit: PhotoEdit;
+  keywordsBefore: readonly string[] | null;
+  stamp: number;
+  row: { id: string; uri: string } | null;
+  appOnly: boolean;
+  remember: { md5: string } | null;
+  account: { server: string; userId: number; md5s: string[] } | null;
+  dbDone: boolean;
+};
+
+async function changedElsewhere(s: PendingSync): Promise<boolean> {
+  const ours = lastAppWrite.get(s.path);
+  if (s.appOnly || !ours) return false;
+  const [now] = await statPaths([s.path]);
+  return !now || now.mtimeMs !== ours.modifiedMs || now.sidecarMs !== ours.sidecarMs;
+}
+
+async function finishSync(s: PendingSync): Promise<boolean> {
+  if (s.remember && s.row) {
+    await rememberMd5(s.row.id, s.remember.md5);
+    s.remember = null;
+  }
+  const edit = unsupersededPart(s.path, s.edit, s.stamp);
+  if (edit === null) return false;
+  if (!s.dbDone) {
+    if (s.row) await setLocalAssetEdits(db, s.row.uri, edit, { appOnly: s.appOnly });
+    s.dbDone = true;
+  }
+  forgetInfo(s.path);
+  return s.account !== null && s.account.md5s.length > 0 && (await queueServerEdit(s.account, edit, s.keywordsBefore)) > 0;
+}
+
+export const RESYNC_DELAYS_MS = [5_000, 30_000, 120_000, 600_000] as const;
+
+type LateSyncListener = (text: string) => void;
+const lateSyncListeners = new Set<LateSyncListener>();
+
+export function onLateSyncProblem(listener: LateSyncListener): () => void {
+  lateSyncListeners.add(listener);
+  return () => {
+    lateSyncListeners.delete(listener);
+  };
+}
+
+function tell(text: string): void {
+  for (const listener of lateSyncListeners) listener(text);
+}
+
+async function resync(s: PendingSync): Promise<void> {
+  if (await changedElsewhere(s)) {
+    tell(`${s.name} changed in another app before its edit was sent, so the other app's version is kept`);
+    return;
+  }
+  await finishSync(s);
+}
+
+function resyncLater(s: PendingSync, attempt: number): void {
+  const delay = RESYNC_DELAYS_MS[attempt];
+  if (delay === undefined) {
+    tell(
+      `Couldn't send the edit of ${s.name} to ${s.dbDone ? "LibrePhotos" : "the library"}. It is saved in the photo; edit it again to send it`,
+    );
+    settle(s.path, true);
+    return;
+  }
+  setTimeout(() => {
+    inPhotoLane(s.path, () => resync(s)).then(
+      () => settle(s.path, true),
+      () => resyncLater(s, attempt + 1),
+    );
+  }, delay);
+}
+
+async function writePhotoEdit(
+  file: FileEntry,
+  edit: PhotoEdit,
+  keywordsBefore: readonly string[] | null,
+  seen: Seen | null,
+  fileWrite: { written?: WriteOutcome; onWritten?: (outcome: WriteOutcome) => void } = {},
+): Promise<SaveResult> {
   const { metadataTarget } = await loadSettings();
   const row = inTauri ? await ensureRow(file.path) : null;
   const userId = inTauri ? signedInUser() : null;
@@ -129,16 +307,42 @@ export async function savePhotoEdit(file: FileEntry, edit: PhotoEdit, keywordsBe
   const earlier = row !== null ? await earlierMd5s(row.id) : [];
   let modifiedMs = file.modifiedMs;
   let sidecar: string | null = null;
+  let remember: PendingSync["remember"] = null;
   if (metadataTarget !== "app") {
-    const outcome = await writeMetadata(file.path, edit, metadataTarget);
+    const outcome = fileWrite.written ?? (await writeMetadata(file.path, edit, metadataTarget, seen));
+    fileWrite.onWritten?.(outcome);
     modifiedMs = outcome.modifiedMs;
     sidecar = outcome.sidecar;
-    if (outcome.wroteFile && md5 !== null && row !== null) await rememberMd5(row.id, earlier, md5);
+    lastAppWrite.set(file.path, { modifiedMs: outcome.modifiedMs, sidecarMs: outcome.sidecarMs });
+    if (outcome.wroteFile && md5 !== null) remember = { md5 };
   }
-  if (row !== null) await setLocalAssetEdits(db, row.uri, edit, { appOnly: metadataTarget === "app" });
-  forgetInfo(file.path);
   const md5s = [...new Set([...earlier, ...(md5 === null ? [] : [md5])])];
-  const serverQueued =
-    userId !== null && server !== null && md5s.length > 0 && (await queueServerEdit({ server, userId, md5s }, edit, keywordsBefore)) > 0;
-  return { modifiedMs, savedTo: metadataTarget, sidecar, serverQueued };
+  const sync: PendingSync = {
+    path: file.path,
+    name: file.name,
+    edit,
+    keywordsBefore,
+    stamp: stampWrite(file.path, edit),
+    row,
+    appOnly: metadataTarget === "app",
+    remember,
+    account: userId !== null && server !== null ? { server, userId, md5s } : null,
+    dbDone: false,
+  };
+  try {
+    const serverQueued = await finishSync(sync);
+    settle(file.path, false);
+    return { modifiedMs, savedTo: metadataTarget, sidecar, serverQueued };
+  } catch (err) {
+    if (metadataTarget === "app" && !sync.dbDone) {
+      settle(file.path, false);
+      throw err;
+    }
+    waitingSyncs.set(file.path, (waitingSyncs.get(file.path) ?? 0) + 1);
+    resyncLater(sync, 0);
+    const missing = sync.dbDone ? "LibrePhotos" : "the library";
+    throw new PartialFailure(
+      `saved, but not yet sent to ${missing} (${reasonOf(err)}). The app tries again for about a quarter of an hour and tells you if it can't`,
+    );
+  }
 }

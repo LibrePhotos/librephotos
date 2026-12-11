@@ -38,6 +38,7 @@ import {
   markDone,
   recordServerHas,
   markSkipped,
+  serverPhotoIdsOf,
   switchFolderAccount,
   requestUpload,
   resetInFlightUploads,
@@ -455,6 +456,7 @@ describe("backup queue for concurrent workers", () => {
     const id = first?.asset_id ?? "";
     await recordServerHas(t.db, id, "photo-9");
     expect((await localAssetByUri(t.db, id))?.on_server).toBe(1);
+    expect(await serverPhotoIdsOf(t.db, [id, "unknown"])).toEqual(new Map([[id, "photo-9"]]));
     await setFolderBackup(t.db, "root-1", false);
     expect(await cancelFolderBackups(t.db)).toBe(2);
     expect(await localBackupCounts(t.db, "folder")).toMatchObject({ pending: 0, onServer: 2 });

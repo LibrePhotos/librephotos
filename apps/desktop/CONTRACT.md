@@ -13,7 +13,7 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 | `initial_path` | none | `string \| null`: on macOS the last file Finder opened with the app (an Apple Event) before the UI asked, otherwise the file or folder given on the command line (first non-flag argument), or null. Without one the UI starts in the library. The UI listens for `viewer://open` before it asks, so a file opened in between is never lost. |
 | `list_folder` | `{ path }` (a file or a folder) | `FolderListing` |
 | `image_info` | `{ path }` | `ImageInfo` |
-| `write_metadata` | `{ path, edits: MetadataEdits, target: "sidecar" \| "file" }` | `WriteOutcome`; saves rating, caption, keywords and date taken (see "Edits") |
+| `write_metadata` | `{ path, edits: MetadataEdits, target: "sidecar" \| "file", seen: { modifiedMs, sidecarMs } \| null }` | `WriteOutcome`; saves rating, caption, keywords and date taken (see "Edits") |
 | `open_external` | `{ url }` | `null`; opens an `https://` link in the default browser (anything else rejects) |
 | `trash_file` | `{ path }` | `null`; moves the file to the Recycle Bin / Trash |
 | `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode; an animated PNG, or one whose compressed XMP inflates to more than 8 MB in all, rejects, and the UI says it rotated in view only). The UI busts its cache with the new mtime. |
@@ -50,7 +50,7 @@ type ImageInfo = {
   writableInFile: boolean;        // write_metadata can target "file" (JPEG)
 };
 type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string };  // "" clears a text
-type WriteOutcome = { modifiedMs: number; sidecar: string | null; wroteFile: boolean };
+type WriteOutcome = { modifiedMs: number; sidecar: string | null; sidecarMs: number | null; wroteFile: boolean };  // mtimes after the write, read under the lock
 ```
 
 `takenAt` follows the server's date rules: XMP `photoshop:DateCreated` (sidecar, else embedded) wins,
@@ -254,6 +254,25 @@ UI: `src/edits/`.
   `updated_at` (the last account switch). A keyword list becomes keywords to add, so keywords
   removed in that edit are not removed on the server. Any other old entry is parked (`rejected`
   with `LEGACY_EDIT_ERROR`), never sent, until discarded.
+- Every save of a picture (`savePhotoEdit`, a bulk edit's `planPhotoEdit`, a move to the trash or a rotation from
+  the viewer or the library) runs in a lane (`inPhotoLane`) keyed by the file name without extension (`laneKey`), so
+  `IMG_1.CR2` and `IMG_1.JPG`, which share `IMG_1.xmp`, share a lane: one after the other, each with its file write,
+  its `local_asset` row and its outbox entry, so the file, the library and the server end with the same value. A bulk
+  edit of the library's selection (`src/edits/bulkEdits.ts`) reads each picture's current value and its and its
+  sidecar's mtimes in its lane (`currentEditable`), plans the change from it (favourite, rating, date shifted or set;
+  nothing when it already has it) and saves it the same way, two pictures at a time (`runBounded`); videos are left
+  alone. `write_metadata` gets the mtimes the plan was made from (`seen`) and refuses, under the file's lock, when they
+  changed. A bulk run writes each storage file (the sidecar when there is one, else the picture) once: a second
+  selected picture with the same sidecar gets the written value in its row and outbox only while the sidecar still has
+  the mtime of that write, and counts as done, also when its own try failed. A save whose file was written but whose
+  `local_asset` row or outbox entry failed is reported apart (`PartialFailure`), never offered again, and finished later
+  in its lane (`resyncLater`, in memory, four tries over about 13 minutes) with only the fields no newer save wrote; it
+  is dropped when the file's mtimes are no longer those `write_metadata` returned (another app wrote since), and either
+  case or the last failed try shows a message (`onLateSyncProblem`). After a run only the pictures that failed or never
+  started stay selected. Add to album takes
+  each picture's server id from `upload_queue.server_photo_id`, else asks `uploadExists` for its MD5 and the MD5s it
+  had before an edit, and sends the ids 500 at a time (`createUserAlbum`, then `addPhotosToUserAlbum`), all through a
+  client bound to the account signed in when the dialog opened (`clientFor`).
 - Server-only sections (people, albums, Add to album) use `fetchPhotoDetails`, `fetchPhotoAlbums`,
   `fetchUserAlbumsList`, `addPhotosToUserAlbum`, `createUserAlbum`; `favorite_min_rating` comes
   from `fetchUserSelfDetails` at sign-in (`app_meta`, then `refreshFavorites`).

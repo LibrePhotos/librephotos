@@ -224,6 +224,30 @@
   color: var(--lp-color-dimmed);
   font-size: var(--lp-font-size-xs);
 }
+.menu-icon-space {
+  flex-shrink: 0;
+  width: 18px;
+}
+.submenu-root {
+  position: relative;
+}
+.menu.submenu {
+  top: calc(-1 * var(--lp-space-1) - 1px);
+  right: calc(100% + var(--lp-space-1));
+  min-width: 180px;
+  transform-origin: top right;
+}
+.menu.submenu.start {
+  right: auto;
+  left: calc(100% + var(--lp-space-1));
+  transform-origin: top left;
+}
+.menu-item[aria-expanded="true"] {
+  background: var(--lp-color-hover);
+}
+.menu-chevron {
+  margin-left: auto;
+}
 .menu-sep {
   height: 1px;
   margin: var(--lp-space-1) 0;

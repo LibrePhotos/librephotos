@@ -293,6 +293,24 @@ export async function recordServerHas(
   );
 }
 
+const ID_CHUNK = 500;
+
+export async function serverPhotoIdsOf(db: AppDatabase, assetIds: readonly string[]): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  for (let i = 0; i < assetIds.length; i += ID_CHUNK) {
+    const ids = sql.join(
+      assetIds.slice(i, i + ID_CHUNK).map((id) => sql`${id}`),
+      sql`, `
+    );
+    const rows = await db.all<{ asset_id: string; server_photo_id: string }>(
+      sql`SELECT asset_id, server_photo_id FROM upload_queue
+          WHERE asset_id IN (${ids}) AND server_photo_id IS NOT NULL AND state IN ('done', 'skipped_exists')`
+    );
+    for (const row of rows) found.set(row.asset_id, row.server_photo_id);
+  }
+  return found;
+}
+
 export async function switchFolderAccount(db: AppDatabase, userId: number): Promise<void> {
   await db.batch([
     db.run(

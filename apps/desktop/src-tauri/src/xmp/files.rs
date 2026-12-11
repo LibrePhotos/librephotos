@@ -25,7 +25,23 @@ pub enum Target {
 pub struct WriteOutcome {
     pub modified_ms: i64,
     pub sidecar: Option<String>,
+    pub sidecar_ms: Option<i64>,
     pub wrote_file: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Seen {
+    pub modified_ms: i64,
+    pub sidecar_ms: Option<i64>,
+}
+
+pub fn seen_now(media: &Path) -> Result<Seen, String> {
+    let meta = std::fs::metadata(media).map_err(|e| e.to_string())?;
+    Ok(Seen {
+        modified_ms: modified_ms(&meta),
+        sidecar_ms: sidecar_ms(media),
+    })
 }
 
 pub fn sidecar_candidates(media: &Path) -> Vec<PathBuf> {
@@ -252,6 +268,15 @@ fn write_jpeg(path: &Path, edits: &Edits) -> Result<(), String> {
 }
 
 pub fn write(path: &str, edits: &Edits, target: Target) -> Result<WriteOutcome, String> {
+    write_unless_changed(path, edits, target, None)
+}
+
+pub fn write_unless_changed(
+    path: &str,
+    edits: &Edits,
+    target: Target,
+    seen: Option<Seen>,
+) -> Result<WriteOutcome, String> {
     let p = Path::new(path);
     if edits.is_empty() {
         return Err("nothing to save".into());
@@ -264,6 +289,11 @@ pub fn write(path: &str, edits: &Edits, target: Target) -> Result<WriteOutcome, 
     )?;
     if !p.is_file() {
         return Err(format!("{path} not found"));
+    }
+    if let Some(seen) = seen
+        && seen_now(p)? != seen
+    {
+        return Err("it changed since it was read, so nothing was saved. Try again.".into());
     }
     let mut sidecar = None;
     let mut wrote_file = false;
@@ -287,6 +317,7 @@ pub fn write(path: &str, edits: &Edits, target: Target) -> Result<WriteOutcome, 
     Ok(WriteOutcome {
         modified_ms: modified_ms(&meta),
         sidecar: sidecar.map(|s| s.to_string_lossy().into_owned()),
+        sidecar_ms: sidecar_ms(p),
         wrote_file,
     })
 }
@@ -394,6 +425,35 @@ mod tests {
         let (_, fields) = read_sidecar(&jpg).unwrap();
         assert_eq!(fields.rating, Some(5));
         assert_eq!(fields.caption.as_deref(), Some("caption 19"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn refuses_a_write_when_the_picture_changed_since_it_was_read() {
+        let dir = temp_dir("seen");
+        let jpg = dir.join("a.jpg");
+        std::fs::write(&jpg, tiny_jpeg()).unwrap();
+        let path = jpg.to_str().unwrap();
+        let seen = seen_now(&jpg).unwrap();
+        let stale = Seen {
+            modified_ms: seen.modified_ms - 1000,
+            ..seen
+        };
+        assert!(write_unless_changed(path, &rating(2), Target::Sidecar, Some(stale)).is_err());
+        assert!(existing_sidecar(&jpg).is_none());
+        let out = write_unless_changed(path, &rating(3), Target::Sidecar, Some(seen)).unwrap();
+        let after = seen_now(&jpg).unwrap();
+        assert_eq!(
+            (out.modified_ms, out.sidecar_ms),
+            (after.modified_ms, after.sidecar_ms)
+        );
+        let moved = Seen {
+            sidecar_ms: None,
+            ..seen_now(&jpg).unwrap()
+        };
+        assert!(write_unless_changed(path, &rating(4), Target::Sidecar, Some(moved)).is_err());
+        let (_, fields) = read_sidecar(&jpg).unwrap();
+        assert_eq!(fields.rating, Some(3));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

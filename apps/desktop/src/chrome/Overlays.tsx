@@ -10,19 +10,23 @@ import "./Overlays.css";
 
 export function ConfirmDelete({
   file,
+  label,
+  offerSkip = true,
   onConfirm,
   onCancel,
 }: {
-  file: FileEntry;
+  file: FileEntry | null;
+  label: string;
+  offerSkip?: boolean;
   onConfirm(dontAskAgain: boolean): void;
   onCancel(): void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const [dontAsk, setDontAsk] = useState(false);
-  const server = isServerEntry(file) ? file : null;
+  const server = file && isServerEntry(file) ? file : null;
   const remote = useServerPhoto(server);
-  const name = remote.status === "ready" ? serverPhotoName(remote.data.photo, file.name) : file.name;
+  const name = remote.status === "ready" ? serverPhotoName(remote.data.photo, label) : label;
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
@@ -56,10 +60,12 @@ export function ConfirmDelete({
           <h2 id="confirm-title">{server ? "Move to the trash on LibrePhotos?" : `Move to ${TRASH}?`}</h2>
         </div>
         <p className="dialog-file">{name}</p>
-        <label className="check">
-          <input className="lp-checkbox" type="checkbox" checked={dontAsk} onChange={e => setDontAsk(e.target.checked)} />
-          <span>Don't ask again</span>
-        </label>
+        {offerSkip && (
+          <label className="check">
+            <input className="lp-checkbox" type="checkbox" checked={dontAsk} onChange={e => setDontAsk(e.target.checked)} />
+            <span>Don't ask again</span>
+          </label>
+        )}
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={onCancel}>
             Cancel

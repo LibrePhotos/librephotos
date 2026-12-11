@@ -10,7 +10,7 @@ import {
   IconPlayerPlayFilled,
   IconStarFilled,
 } from "@tabler/icons-react";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { markInteraction } from "../db/database";
 import { imageUrl } from "../ipc";
 import { enqueueThumb, type Ticket } from "../lib/thumbQueue";
@@ -25,6 +25,7 @@ import { formatVideoTime } from "./viewOptions";
 import "./Grid.css";
 
 const OVERSCAN_PX = 800;
+const noSelect = () => undefined;
 const NO_HITS: ServerHit[] = [];
 const MIN_WIDTH_WITH_COUNT = 250;
 const GUTTER = 20;
@@ -104,6 +105,12 @@ function FavoriteBadge({ rating }: { rating: number }) {
   );
 }
 
+export type GridSelection = {
+  selecting: boolean;
+  selected: ReadonlySet<string>;
+  onSelect(index: number, range: boolean): void;
+};
+
 type TileProps = {
   file: LibraryFile;
   index: number;
@@ -114,9 +121,27 @@ type TileProps = {
   center: RefObject<number>;
   showRemote: boolean;
   onOpen(index: number): void;
+  selectable: boolean;
+  selecting: boolean;
+  selected: boolean;
+  onSelect(index: number, range: boolean): void;
 };
 
-const Tile = memo(function Tile({ file, index, left, top, width, height, center, showRemote, onOpen }: TileProps) {
+const Tile = memo(function Tile({
+  file,
+  index,
+  left,
+  top,
+  width,
+  height,
+  center,
+  showRemote,
+  onOpen,
+  selectable,
+  selecting,
+  selected,
+  onSelect,
+}: TileProps) {
   const [src, setSrc] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -134,55 +159,75 @@ const Tile = memo(function Tile({ file, index, left, top, width, height, center,
   }, [url, center, left]);
   const settle = () => ticket.current?.release();
   const Fallback = file.kind === "video" ? IconMovie : file.kind === "raw" ? IconCamera : IconPhoto;
+  const click = (e: MouseEvent) => {
+    if (selectable && (selecting || e.shiftKey)) onSelect(index, e.shiftKey);
+    else onOpen(index);
+  };
   return (
-    <button
-      type="button"
-      className="tile"
-      style={{ left, top, width, height }}
-      title={file.name}
-      aria-label={file.name}
-      onClick={() => onOpen(index)}
-    >
-      {failed ? (
-        <span className="tile-fallback">
-          <Fallback size={22} stroke={1.5} />
-        </span>
-      ) : (
-        src && (
-          <img
-            src={src}
-            alt=""
-            decoding="async"
-            draggable={false}
-            className={loaded ? "loaded" : undefined}
-            onLoad={() => {
-              settle();
-              setLoaded(true);
-            }}
-            onError={() => {
-              settle();
-              setFailed(true);
-            }}
-          />
-        )
+    <div className={`tile-cell${selected ? " selected" : ""}`} style={{ left, top, width, height }}>
+      <button
+        type="button"
+        className="tile"
+        title={file.name}
+        aria-label={file.name}
+        aria-pressed={selecting ? selected : undefined}
+        onClick={click}
+      >
+        {failed ? (
+          <span className="tile-fallback">
+            <Fallback size={22} stroke={1.5} />
+          </span>
+        ) : (
+          src && (
+            <img
+              src={src}
+              alt=""
+              decoding="async"
+              draggable={false}
+              className={loaded ? "loaded" : undefined}
+              onLoad={() => {
+                settle();
+                setLoaded(true);
+              }}
+              onError={() => {
+                settle();
+                setFailed(true);
+              }}
+            />
+          )
+        )}
+        {(file.kind === "raw" || file.kind === "video") && (
+          <span className="tile-corner top-right">
+            {file.kind === "raw" && <span className="tile-badge">RAW</span>}
+            {file.kind === "video" && <DurationBadge ms={file.durationMs} />}
+          </span>
+        )}
+        {file.favorite && (
+          <span className="tile-corner bottom-left">
+            <FavoriteBadge rating={file.rating} />
+          </span>
+        )}
+        {showRemote && file.remote !== "unknown" && (
+          <span className="tile-corner bottom-right">
+            <RemoteBadge file={file} />
+          </span>
+        )}
+      </button>
+      {selectable && (
+        <input
+          type="checkbox"
+          className="tile-check"
+          checked={selected}
+          aria-label={`Select ${file.name}`}
+          tabIndex={selecting ? -1 : 0}
+          onChange={() => undefined}
+          onClick={e => {
+            e.stopPropagation();
+            onSelect(index, e.shiftKey);
+          }}
+        />
       )}
-      {(file.kind === "raw" || file.kind === "video") && (
-        <span className="tile-corner top-right">
-          {file.kind === "raw" && <span className="tile-badge">RAW</span>}
-          {file.kind === "video" && <DurationBadge ms={file.durationMs} />}
-        </span>
-      )}
-      {file.favorite && (
-        <span className="tile-corner bottom-left">
-          <FavoriteBadge rating={file.rating} />
-        </span>
-      )}
-      {showRemote && file.remote !== "unknown" && (
-        <span className="tile-corner bottom-right">
-          <RemoteBadge file={file} />
-        </span>
-      )}
-    </button>
+    </div>
   );
 });
 
@@ -254,6 +299,7 @@ export function Grid({
   scale = 1,
   flat = false,
   remoteBadge = true,
+  selection,
 }: {
   files: LibraryFile[];
   showRemote: boolean;
@@ -265,6 +311,7 @@ export function Grid({
   scale?: number;
   flat?: boolean;
   remoteBadge?: boolean;
+  selection?: GridSelection;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, height: 0, width: 0 });
@@ -309,7 +356,8 @@ export function Grid({
     const out: Part[] = [];
     if (sections && files.length > 0) out.push({ kind: "section", id: "local", title: "On this computer", count: files.length });
     if (flat) {
-      if (files.length > 0) out.push({ kind: "group", label: null, day: null, count: files.length, source: 0, start: 0, end: files.length });
+      if (files.length > 0)
+        out.push({ kind: "group", label: null, day: null, count: files.length, source: 0, start: 0, end: files.length });
     } else {
       dayParts(files, 0, f => dayKey(f.takenMs), out);
     }
@@ -338,7 +386,12 @@ export function Grid({
     if (!block) continue;
     if (block.kind === "section") {
       out.push(
-        <div key={`s${block.id}`} className="grid-section" style={{ top: block.top, height: block.height }} data-testid={`section-${block.id}`}>
+        <div
+          key={`s${block.id}`}
+          className="grid-section"
+          style={{ top: block.top, height: block.height }}
+          data-testid={`section-${block.id}`}
+        >
           <h2 className="grid-section-title">{block.title}</h2>
           <div className="grid-section-count">{photos(block.count)}</div>
         </div>,
@@ -349,7 +402,12 @@ export function Grid({
         <div
           key={`h${block.top}|${block.left}`}
           className="grid-day"
-          style={{ top: block.top, left: block.left, width: block.width, height: Math.max(block.height, block.bottom - block.top) }}
+          style={{
+            top: block.top,
+            left: block.left,
+            width: block.width,
+            height: Math.max(block.height, block.bottom - block.top),
+          }}
         >
           <div className="grid-day-inner" title={narrow ? `${block.label} · ${photos(block.count)}` : undefined}>
             <span className="grid-day-date">{block.label}</span>
@@ -362,7 +420,18 @@ export function Grid({
         if (t.source === 1) {
           const hit = hits[t.index];
           if (!hit || !onOpenRemote) continue;
-          out.push(<RemoteTile key={`r${hit.imageHash}`} hit={hit} left={t.left} top={block.top} width={t.width} height={block.height} badge={remoteBadge} onOpen={onOpenRemote} />);
+          out.push(
+            <RemoteTile
+              key={`r${hit.imageHash}`}
+              hit={hit}
+              left={t.left}
+              top={block.top}
+              width={t.width}
+              height={block.height}
+              badge={remoteBadge}
+              onOpen={onOpenRemote}
+            />,
+          );
           continue;
         }
         const f = files[t.index];
@@ -379,6 +448,10 @@ export function Grid({
             center={center}
             showRemote={showRemote}
             onOpen={onOpen}
+            selectable={selection !== undefined}
+            selecting={selection?.selecting ?? false}
+            selected={selection?.selected.has(f.id) ?? false}
+            onSelect={selection?.onSelect ?? noSelect}
           />,
         );
       }
@@ -388,7 +461,12 @@ export function Grid({
   const scrubbed = points.length >= 2;
   return (
     <div className="grid-wrap">
-      <div ref={scrollRef} className={`grid-scroll${scrubbed ? " scrubbed" : ""}`} data-testid="library-grid">
+      <div
+        ref={scrollRef}
+        className={`grid-scroll${scrubbed ? " scrubbed" : ""}`}
+        data-testid="library-grid"
+        data-selecting={selection?.selecting ? "true" : undefined}
+      >
         <div className="grid-canvas" style={{ height: layout.height }}>
           {view.width > 0 && out}
         </div>
