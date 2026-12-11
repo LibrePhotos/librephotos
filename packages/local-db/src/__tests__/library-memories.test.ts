@@ -112,6 +112,12 @@ describe("library memories", () => {
     ]);
   });
 
+  it.each(["0001-01-01T00:00:00", "1000-12-11T00:00:00"])("still finds memories when a broken date puts one photo at %s", async (broken) => {
+    await photo(t, "a.jpg", "2025-12-11T09:00:00");
+    await photo(t, "broken.jpg", broken);
+    expect((await libraryMemories(t.db, { today: TODAY })).map((m) => [m.id, m.count])).toEqual([["years_ago-2025", 1]]);
+  });
+
   it("reads every window on the day index, without scanning the library", async () => {
     await photo(t, "a.jpg", "2024-12-10T09:00:00");
     const windows = dayWindows(TODAY, 2004, 3);

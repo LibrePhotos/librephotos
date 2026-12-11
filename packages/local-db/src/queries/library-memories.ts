@@ -79,7 +79,7 @@ async function firstYear(db: AppDatabase, scope: LibraryScope): Promise<number |
   const row = await db.get<{ day: string } | undefined>(
     sql`SELECT la.bucket_day AS day FROM local_asset la WHERE ${candidates(scope)} ORDER BY la.bucket_day LIMIT 1`
   );
-  const year = row ? Number(row.day.slice(0, 4)) : Number.NaN;
+  const year = row ? Number.parseInt(row.day, 10) : Number.NaN;
   return Number.isFinite(year) ? year : null;
 }
 
@@ -142,14 +142,17 @@ async function memoriesIn(
   return out;
 }
 
+const MAX_MEMORY_YEARS = 150;
+
 export type LibraryMemoriesOptions = LibraryScope & { today?: Date; windowDays?: number; size?: number; fallback?: boolean };
 
 export async function libraryMemories(db: AppDatabase, opts: LibraryMemoriesOptions = {}): Promise<LibraryMemory[]> {
   const today = opts.today ?? new Date();
   const size = Math.min(MAX_LIBRARY_MEMORY_ITEMS, Math.max(1, opts.size ?? LIBRARY_MEMORY_ITEMS));
   const scope: LibraryScope = { rootId: opts.rootId ?? null };
-  const first = await firstYear(db, scope);
-  if (first === null) return [];
+  const oldest = await firstYear(db, scope);
+  if (oldest === null) return [];
+  const first = Math.max(oldest, today.getFullYear() - MAX_MEMORY_YEARS);
   const days = await memoriesIn(db, dayWindows(today, first, opts.windowDays ?? LIBRARY_MEMORY_WINDOW_DAYS), "years_ago", size, scope);
   if (days.length > 0 || opts.fallback === false) return days;
   return memoriesIn(db, monthWindows(today, first), "month_years_ago", size, scope);
