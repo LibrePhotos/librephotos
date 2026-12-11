@@ -17,10 +17,10 @@ import {
   IconSettings,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { prewarmThumbs, rememberFolder, revealInFolder } from "../ipc";
+import { openServerPage, prewarmThumbs, rememberFolder, revealInFolder } from "../ipc";
 import { errorText } from "../lib/infoCache";
 import { Button, Loader } from "../ui/Button";
-import { Alert, Avatar, EmptyState, Progress } from "../ui/Display";
+import { Alert, EmptyState, Progress } from "../ui/Display";
 import { IconButton } from "../ui/IconButton";
 import { Logo } from "../ui/Logo";
 import { NavLink } from "../ui/NavLink";
@@ -30,6 +30,7 @@ import { serverEntry, type ViewerSource } from "../viewer/source";
 import { AlbumsView, type AlbumsRoute } from "../albums/AlbumsView";
 import { useAccountKey } from "../albums/useServerPage";
 import { serverUrl, signedInUser } from "../server/session";
+import { AccountMenu } from "./AccountMenu";
 import { addLibraryRoot, fileOf, removeLibraryRoot, type LibraryFile, type Memory, type Root } from "./api";
 import { BackupCard } from "./BackupCard";
 import { FoldersPage, folderName } from "./FoldersPage";
@@ -61,6 +62,7 @@ import { OpenedChip, SearchChips, SearchFilterButton, SearchSortButton } from ".
 import type { ServerHit } from "./serverHit";
 import { useLibrarySearch } from "./useLibrarySearch";
 import { ServerPanel, hostOf } from "./ServerPanel";
+import { useLogOut } from "./LogOut";
 import { SettingsPage } from "./SettingsPage";
 import { useLibrarySelection } from "./useLibrarySelection";
 import { NO_LIBRARY_FILTER, countActiveFilters, describeFilter, isSizeOrder, sameFilter, type LibraryFilter } from "./viewOptions";
@@ -135,6 +137,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const photoSize = sizeDraft ?? prefs.photoSize;
   const progress = useLibraryProgress();
   const [status, reloadStatus] = useServerStatus();
+  const logOut = useLogOut(status, reloadStatus);
   const [searchFilters, setSearchFilters] = useState<SearchFilters>(NO_SEARCH_FILTERS);
   const [searchSort, setSearchSort] = useState<SearchSort>("relevance");
   const [opened, setOpened] = useState<OpenedResult | null>(null);
@@ -640,17 +643,16 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
               tipEnd={!status.connected}
             />
             {status.connected && (
-              <button
-                type="button"
-                className={`lib-avatar${page === "server" && !searching ? " current" : ""}`}
-                aria-label={`Signed in to ${host} as ${status.username ?? ""}`}
-                data-tip={`${status.username ?? ""} on ${host}`}
-                data-tip-end=""
-                onClick={() => go("server")}
-              >
-                <Avatar name={status.username ?? "?"} size={30} />
-              </button>
+              <AccountMenu
+                host={host}
+                username={status.username ?? ""}
+                current={page === "server" && !searching}
+                onBackup={() => go("server")}
+                onManage={() => openServerPage("/profile").catch((err: unknown) => notify(`Couldn't open the web app: ${errorText(err)}`, "error"))}
+                onLogOut={logOut.request}
+              />
             )}
+            {logOut.dialog}
           </div>
         </div>
       </header>

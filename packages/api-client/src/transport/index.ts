@@ -13,7 +13,7 @@ export {
   serverFieldErrors,
   type ServerFieldError,
 } from "./client";
-export { decodeJwtClaims, decodeJwtExp, isExpiryClose, userIdFromAccessToken, type JwtClaims } from "./jwt";
+export { decodeJwtClaims, decodeJwtExp, isExpiryClose, renewalDue, userIdFromAccessToken, type JwtClaims } from "./jwt";
 export { fetchAllPages } from "./pages";
 export {
   createNativeFetch,
@@ -23,4 +23,12 @@ export {
   type NativeResponse,
   type NativeSend,
 } from "./native";
-export type { ApiClient, ApiClientConfig, TokenSupplier, RequestOptions, ResponseType } from "./types";
+export type {
+  ApiClient,
+  ApiClientConfig,
+  RefreshOutcome,
+  RotatedTokens,
+  TokenSupplier,
+  RequestOptions,
+  ResponseType,
+} from "./types";

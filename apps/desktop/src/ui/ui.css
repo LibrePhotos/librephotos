@@ -253,6 +253,14 @@
   margin: var(--lp-space-1) 0;
   background: var(--lp-color-border);
 }
+.menu-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 12px 6px;
+}
+
 .menu-heading {
   padding: 8px 12px 4px;
   color: var(--lp-color-dimmed);
