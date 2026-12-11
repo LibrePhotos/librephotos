@@ -13,6 +13,7 @@ export type RangeField = Readonly<{
   label: string;
   unit: "plain" | "fnumber" | "mm" | "seconds";
   integer: boolean;
+  example: string;
   presets: readonly RangePreset[];
 }>;
 
@@ -24,10 +25,11 @@ export const RANGE_FIELDS: readonly RangeField[] = [
     label: "ISO",
     unit: "plain",
     integer: true,
+    example: "400",
     presets: [{ max: 400 }, { min: 400, max: 1600 }, { min: 1600, max: 6400 }, { min: 6400 }],
   },
-  { id: "aperture", min: "aperture_min", max: "aperture_max", label: "Aperture", unit: "fnumber", integer: false, presets: [] },
-  { id: "focal", min: "focal_min", max: "focal_max", label: "Focal length", unit: "mm", integer: false, presets: [] },
+  { id: "aperture", min: "aperture_min", max: "aperture_max", label: "Aperture", unit: "fnumber", integer: false, example: "2.8", presets: [] },
+  { id: "focal", min: "focal_min", max: "focal_max", label: "Focal length", unit: "mm", integer: false, example: "35", presets: [] },
   {
     id: "focal35",
     min: "focal35_min",
@@ -35,6 +37,7 @@ export const RANGE_FIELDS: readonly RangeField[] = [
     label: "35 mm equivalent",
     unit: "mm",
     integer: true,
+    example: "50",
     presets: [{ max: 24 }, { min: 24, max: 70 }, { min: 70 }],
   },
   {
@@ -44,6 +47,7 @@ export const RANGE_FIELDS: readonly RangeField[] = [
     label: "Shutter speed",
     unit: "seconds",
     integer: false,
+    example: "1/250",
     presets: [{ max: 1 / 500 }, { min: 1 / 500, max: 1 / 60 }, { min: 1 / 60, max: 1 }, { min: 1 }],
   },
 ];
@@ -90,14 +94,37 @@ export function parseExposureTime(text: string): number | undefined {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
 }
 
+const GROUPED_WHOLE = /^\d{1,3}(?:[,. '  ]\d{3})+$/;
+const F_NUMBER_PREFIX = /^f\s*\/\s*/i;
+const MM_SUFFIX = /\s*mm$/i;
+
 export function parseRangeNumber(text: string, integer: boolean): number | undefined | null {
-  const value = text.trim().replaceAll(",", ".");
+  const trimmed = text.trim();
+  const value = integer && GROUPED_WHOLE.test(trimmed) ? trimmed.replace(/\D/g, "") : trimmed.replaceAll(",", ".");
   if (value === "") return undefined;
   const pattern = integer ? /^\d+$/ : /^\d+(?:\.\d+)?$|^\.\d+$/;
   if (!pattern.test(value)) return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
+
+export function parseRangeEnd(field: RangeField, text: string): number | undefined | null {
+  const trimmed = text.trim();
+  if (trimmed === "") return undefined;
+  switch (field.unit) {
+    case "seconds":
+      return parseExposureTime(trimmed) ?? null;
+    case "fnumber":
+      return parseRangeNumber(trimmed.replace(F_NUMBER_PREFIX, ""), field.integer);
+    case "mm":
+      return parseRangeNumber(trimmed.replace(MM_SUFFIX, ""), field.integer);
+    case "plain":
+      return parseRangeNumber(trimmed, field.integer);
+  }
+}
+
+export const rangeInputError = (field: RangeField): string =>
+  field.unit === "seconds" ? EXPOSURE_TIME_ERROR : `A number like ${field.example}`;
 
 export function formatRangeValue(field: RangeField, value: number, locale?: string): string {
   const number = numberFormat(locale, 2).format(value);

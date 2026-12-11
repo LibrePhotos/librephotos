@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 const apiClientSrc = fileURLToPath(new URL("../../packages/api-client/src", import.meta.url));
 const localDb = fileURLToPath(new URL("../../packages/local-db", import.meta.url));
@@ -17,4 +17,10 @@ export default defineConfig({
   },
   server: { port: 1420, strictPort: true, watch: { ignored: ["**/src-tauri/**"] }, fs: { allow: [".", apiClientSrc, localDb] } },
   build: { target: "es2023", sourcemap: false },
+  test: {
+    projects: [
+      { extends: true, test: { name: "logic", include: ["src/**/*.test.ts"], environment: "node" } },
+      { extends: true, test: { name: "dom", include: ["src/**/*.test.tsx"], environment: "jsdom" } },
+    ],
+  },
 });

@@ -1,5 +1,4 @@
 import type { MetadataValueField } from "@librephotos/api-client/core";
-import { normalizeExtension } from "@librephotos/local-db";
 import { useEffect, useId, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Button } from "../ui/Button";
 import { Select, TextInput, type SelectOption } from "../ui/Inputs";
@@ -18,18 +17,9 @@ import {
   type SearchFilters,
   type SearchRating,
 } from "./searchModel";
-import {
-  EXPOSURE_TIME_ERROR,
-  RANGE_ERROR,
-  RANGE_FIELDS,
-  formatExposureTime,
-  parseExposureTime,
-  parseRangeNumber,
-  presetLabel,
-  rangeOf,
-  type RangeField,
-  type SearchRange,
-} from "./searchRanges";
+import { ExtensionFilter } from "./ExtensionFilter";
+import { RangeFilter } from "./RangeFilter";
+import { RANGE_FIELDS } from "./searchRanges";
 import { personOf } from "./searchSuggestions";
 import { serverImage, serverMetadataValues } from "./serverSearch";
 import { useServerLists } from "./useSearchSuggestions";
@@ -54,8 +44,6 @@ const VALUE_FIELDS: readonly { field: MetadataValueField; label: string; placeho
   { field: "camera", label: "Camera", placeholder: "Any camera" },
   { field: "lens", label: "Lens", placeholder: "Any lens" },
 ];
-
-export const COMMON_EXTENSIONS = ["jpg", "heic", "png", "webp", "avif", "jxl", "tif", "dng", "cr3", "cr2", "nef", "arw", "raf", "orf", "rw2", "mp4", "mov"];
 
 const UNKNOWN_PERSON = "Unknown - Other";
 
@@ -106,115 +94,6 @@ function MetadataValueSelect({ field, label, placeholder, value, onChange, conne
   return <Select label={label} value={value ?? ""} options={options} onChange={v => onChange(v === "" ? undefined : v)} data-testid={`search-filter-${field}`} />;
 }
 
-const asText = (field: RangeField, value: number | undefined): string =>
-  value === undefined ? "" : field.unit === "seconds" ? formatExposureTime(value) : String(value);
-
-function parseEnd(field: RangeField, text: string): number | undefined | null {
-  if (field.unit !== "seconds") return parseRangeNumber(text, field.integer);
-  if (text.trim() === "") return undefined;
-  return parseExposureTime(text) ?? null;
-}
-
-function RangeFilter({ field, range, onChange }: { field: RangeField; range: SearchRange | undefined; onChange(range: SearchRange | undefined): void }) {
-  const low = range?.min;
-  const high = range?.max;
-  const [draft, setDraft] = useState({ low: asText(field, low), high: asText(field, high) });
-  const [error, setError] = useState<string | null>(null);
-  const labelId = useId();
-  const valueOf = (key: "low" | "high", text: string) => (text === asText(field, key === "low" ? low : high) ? (key === "low" ? low : high) : parseEnd(field, text));
-  const apply = () => {
-    const nextLow = valueOf("low", draft.low);
-    const nextHigh = valueOf("high", draft.high);
-    if (nextLow === null || nextHigh === null) {
-      setError(field.unit === "seconds" ? EXPOSURE_TIME_ERROR : RANGE_ERROR);
-      return;
-    }
-    if (nextLow !== undefined && nextHigh !== undefined && nextLow > nextHigh) {
-      setError(RANGE_ERROR);
-      return;
-    }
-    setError(null);
-    if (nextLow !== low || nextHigh !== high) onChange(rangeOf(nextLow, nextHigh));
-  };
-  const input = (key: "low" | "high") => ({
-    label: key === "low" ? "Min" : "Max",
-    value: draft[key],
-    placeholder: key === "low" ? "Min" : "Max",
-    inputMode: field.unit === "seconds" ? ("text" as const) : field.integer ? ("numeric" as const) : ("decimal" as const),
-    "aria-label": `${field.label}, ${key === "low" ? "Min" : "Max"}`,
-    error: key === "high" ? error : null,
-    onChange: (e: { target: { value: string } }) => setDraft(d => ({ ...d, [key]: e.target.value })),
-    onBlur: apply,
-    onKeyDown: (e: { key: string }) => {
-      if (e.key === "Enter") apply();
-    },
-    "data-testid": `search-filter-${field.id}-${key === "low" ? "min" : "max"}`,
-  });
-  return (
-    <div className="search-range">
-      <div id={labelId} className="search-range-label">
-        {field.label}
-      </div>
-      <div className="search-dates search-hidden-label">
-        <TextInput {...input("low")} />
-        <TextInput {...input("high")} />
-      </div>
-      {field.presets.length > 0 && (
-        <div className="search-presets" role="group" aria-labelledby={labelId}>
-          {field.presets.map(preset => {
-            const checked = preset.min === low && preset.max === high;
-            return (
-              <Button
-                key={`${preset.min}-${preset.max}`}
-                variant={checked ? "light" : "default"}
-                size="compact"
-                aria-pressed={checked}
-                onClick={() => onChange(checked ? undefined : rangeOf(preset.min, preset.max))}
-              >
-                {presetLabel(field, preset)}
-              </Button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ExtensionFilter({ value, onChange }: { value: string | undefined; onChange(extension: string | undefined): void }) {
-  const [draft, setDraft] = useState(value ?? "");
-  const listId = useId();
-  const apply = (text: string) => {
-    const extension = text.trim() === "" ? undefined : (normalizeExtension(text) ?? value);
-    setDraft(extension ?? "");
-    if (extension !== value) onChange(extension);
-  };
-  return (
-    <>
-      <TextInput
-        label="File extension"
-        placeholder="Any, for example cr3"
-        value={draft}
-        list={listId}
-        onChange={e => {
-          setDraft(e.target.value);
-          if (e.nativeEvent instanceof InputEvent && e.nativeEvent.inputType === "insertReplacementText") apply(e.target.value);
-        }}
-        onBlur={() => apply(draft)}
-        onKeyDown={e => {
-          if (e.key === "Enter") apply(draft);
-        }}
-        data-testid="search-filter-extension"
-      />
-      <datalist id={listId}>
-        {COMMON_EXTENSIONS.map(ext => (
-          <option key={ext} value={ext} />
-        ))}
-      </datalist>
-    </>
-  );
-}
-
 function PeopleFilter({ filters, onChange, account }: { filters: SearchFilters; onChange: UpdateFilters; account: string }) {
   const { loaded } = useServerLists(account, true);
   const chosen = new Set((filters.people ?? []).map(p => p.id));
@@ -259,7 +138,7 @@ export function FilterPanel({ filters, onChange, connected, account }: { filters
       <Section title="Exposure">
         {RANGE_FIELDS.map(field => {
           const range = filters[field.id];
-          return <RangeFilter key={`${field.id}:${range?.min}:${range?.max}`} field={field} range={range} onChange={next => set({ [field.id]: next })} />;
+          return <RangeFilter key={field.id} field={field} range={range} onChange={next => set({ [field.id]: next })} />;
         })}
       </Section>
       <Section title="Rating">
@@ -321,7 +200,7 @@ export function FilterPanel({ filters, onChange, connected, account }: { filters
             data={[{ value: "all", label: "All" }, ...SEARCH_FILE_TYPES.map(t => ({ value: t, label: FILE_TYPE_LABEL[t] }))]}
           />
         </div>
-        <ExtensionFilter key={filters.extension ?? ""} value={filters.extension} onChange={extension => set({ extension })} />
+        <ExtensionFilter value={filters.extension} onChange={extension => set({ extension })} />
       </Section>
       {countSearchFilters(filters) > 0 && (
         <div className="filter-actions search-filter-clear">

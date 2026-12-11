@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { countSearchFilters, filtersKey, localFilterOf, searchChips, serverFiltersOf, SEARCH_FILTER_KEYS, type SearchFilters } from "./searchModel";
-import { RANGE_FIELDS, formatExposureTime, parseExposureTime, parseRangeNumber, presetLabel, rangeChipLabel, rangeOf, type RangeField } from "./searchRanges";
+import {
+  EXPOSURE_TIME_ERROR,
+  RANGE_FIELDS,
+  formatExposureTime,
+  parseExposureTime,
+  parseRangeEnd,
+  parseRangeNumber,
+  presetLabel,
+  rangeChipLabel,
+  rangeInputError,
+  rangeOf,
+  type RangeField,
+} from "./searchRanges";
 
 const field = (id: RangeField["id"]): RangeField => {
   const found = RANGE_FIELDS.find(f => f.id === id);
@@ -43,6 +55,31 @@ describe("exposure filters", () => {
     expect(parseRangeNumber("2,8", false)).toBe(2.8);
     expect(parseRangeNumber("-1", false)).toBeNull();
     expect(parseRangeNumber("abc", false)).toBeNull();
+  });
+
+  it("takes the unit people type with a number, and grouped whole numbers", () => {
+    expect(parseRangeEnd(field("aperture"), "f/2.8")).toBe(2.8);
+    expect(parseRangeEnd(field("aperture"), "F/4")).toBe(4);
+    expect(parseRangeEnd(field("aperture"), " f/ 2,8 ")).toBe(2.8);
+    expect(parseRangeEnd(field("focal"), "35 mm")).toBe(35);
+    expect(parseRangeEnd(field("focal"), "24.5MM")).toBe(24.5);
+    expect(parseRangeEnd(field("focal35"), "50 mm")).toBe(50);
+    expect(parseRangeEnd(field("iso"), "1,600")).toBe(1600);
+    expect(parseRangeEnd(field("iso"), "1.600")).toBe(1600);
+    expect(parseRangeEnd(field("iso"), "12 800")).toBe(12800);
+    expect(parseRangeEnd(field("iso"), "1,6")).toBeNull();
+    expect(parseRangeEnd(field("iso"), "f/400")).toBeNull();
+    expect(parseRangeEnd(field("aperture"), "35 mm")).toBeNull();
+    expect(parseRangeEnd(field("shutter"), "1/250")).toBe(1 / 250);
+    expect(parseRangeEnd(field("shutter"), "soon")).toBeNull();
+    expect(parseRangeEnd(field("focal"), " ")).toBeUndefined();
+  });
+
+  it("says what a field takes when it is not a number", () => {
+    expect(rangeInputError(field("aperture"))).toBe("A number like 2.8");
+    expect(rangeInputError(field("iso"))).toBe("A number like 400");
+    expect(rangeInputError(field("focal"))).toBe("A number like 35");
+    expect(rangeInputError(field("shutter"))).toBe(EXPOSURE_TIME_ERROR);
   });
 
   it("words the presets and chips as the web does", () => {
