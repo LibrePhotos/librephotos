@@ -33,6 +33,18 @@ Ein Gesicht aus einem späteren Bild hat sein Vorschaubild und seine Einbettung 
 
 Momentan wird, welche Erkennungsmethode wir auch nutzen, immer etwas als Gesicht erkannt, das gar keins ist. Der Benutzer muss diese Gesichter von Hand löschen. Künftig soll ein neuer Klassifikator bestimmen, ob es ein Gesicht ist und wie wahrscheinlich das ist.
 
+<Since version="1.9.0" /> Jedes Gesicht behält drei Messwerte. Sie helfen, echte Gesichter von Fehlerkennungen, Fremden im Hintergrund und schlechten Vorschaubildern zu unterscheiden:
+
+- **Sicherheit des Detektors**: wie sicher sich der Detektor war, dass in seinem Rahmen ein Gesicht ist, von 0,5 (dem niedrigsten Wert, den er behält) bis 1. Gesichter mit einem niedrigen Wert sind öfter gar keine Gesichter. Jedes Modell für Gesichtserkennung hat seinen eigenen Detektor, der anders bewertet. Vergleiche den Wert deshalb nur zwischen Gesichtern, die mit demselben Modell gefunden wurden.
+- **Schärfe**: wie scharf das Vorschaubild des Gesichts ist. Gemessen wird die Varianz des Laplace-Filters über das Vorschaubild in Graustufen, skaliert auf 112 × 112 Pixel. Verwackelte und unscharfe Gesichter bekommen niedrige Werte, ebenso sehr kleine Gesichter, deren Vorschaubilder auf diese Größe vergrößert werden. Nach oben gibt es keine Grenze.
+- **Relative Größe**: die Höhe des Gesichts als Anteil der kürzeren Seite des Fotos, dasselbe Maß wie bei **Kleine Gesichter auslassen**. 0,04 ist ein Gesicht, das 4 % so hoch ist wie diese Seite. Auf einem Foto im Hochformat kann ein Gesicht höher sein, als das Foto breit ist. Der Wert kann dann über 1 liegen.
+
+Die Seite Gesichter zeigt sie noch nicht an und sortiert noch nicht danach. Die Gesichtsliste der API liefert sie mit jedem Gesicht (`det_score`, `sharpness` und `relative_size` bei `GET /api/faces/`, leer, wo ein Gesicht keinen Wert hat).
+
+Gesichter, die vor 1.9.0 gefunden wurden, haben zunächst keinen der drei Werte. Jeder Gesichtsscan misst zuerst die Schärfe und die relative Größe deiner Gesichter, die noch keine haben, aus ihren Vorschaubildern und ihren Rahmen. Den Gesichtsdienst braucht er dafür nicht (siehe [Gesichter vermessen](./job-system.md#measure-faces)). Die Sicherheit des Detektors braucht den Detektor: [Gesichter erneut scannen](face-recognition.md#re-scan-faces) oder **Gesichter erneut erkennen** für einige Fotos gibt sie jedem Gesicht, das dabei wiedergefunden wird. Ein Gesicht aus den Gesichtsbereichen deiner Datei bekommt die Sicherheit der Erkennung an derselben Stelle. Ein Gesicht, das du eingezeichnet hast, hat keine, bis ein späterer Scan des Fotos dort ein Gesicht findet. Ein Gesicht aus einem späteren Bild eines Videos hat seine relative Größe in diesem Bild. Wurde es vor 1.9.0 gefunden, bekommt es keine, denn das Bild wird nicht aufbewahrt.
+
+Drehst du ein Foto oder verschiebt eine Bearbeitung den Rahmen eines Gesichts, wird die relative Größe dieses Gesichts geleert. Der nächste Gesichtsscan misst sie neu.
+
 ## Gesichtserkennung {#face-recognition}
 
 Für jedes erkannte Gesicht entsteht eine 512-dimensionale [ArcFace](https://github.com/deepinsight/insightface)-Einbettung. Dadurch lassen sich Gesichter miteinander vergleichen. Welches Modell genutzt wird, wählst du unter **Administration → Seiteneinstellungen → Modell für Gesichtserkennung**. Kleine Pakete (wie das Standardpaket `buffalo_sc`) sind schneller und brauchen weniger Speicher. Große Pakete (`buffalo_l`, `antelopev2`) sind genauer, brauchen aber mehr Speicher.

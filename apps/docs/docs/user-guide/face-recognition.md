@@ -120,6 +120,8 @@ Re-scan faces looks through all your photos again and adds any face it finds tha
 
 <Since version="1.4.0" /> Every face scan, the one after a photo scan as well as Re-scan faces, first gives each face whose thumbnail is missing a new one, cut from the photo where the face was found. A face whose photo has no thumbnail keeps the grey person icon until the photo has one.
 
+<Since version="1.9.0" /> Every face scan then measures the sharpness and the relative size of your faces that have none yet, and a face that Re-scan faces finds again gets the detector's confidence if it has none. See [Face Quality](how-face-recognition-works.md#face-quality).
+
 :::note
 A re-scan will not bring back faces you removed with the delete face action. Deleting a face marks it as deleted but keeps its region on record, and the re-scan skips any newly detected face that overlaps an existing record — including deleted ones. To get a deleted face back, restore it from the **Deleted** tab (see [Restore deleted faces](#restore-deleted-faces)).
 :::

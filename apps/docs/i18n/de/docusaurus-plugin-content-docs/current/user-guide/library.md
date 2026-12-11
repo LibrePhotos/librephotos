@@ -432,6 +432,11 @@ python manage.py rehash_files
 # 1/2000 s, "5/2" for 2.5 s); only that tag is read (--dry-run only counts)
 python manage.py refresh_exposure_time
 
+# Measure the sharpness and the relative size of the faces found before 1.9.0,
+# from their thumbnails and boxes, without the face service; --user <name> for
+# one library. Every Scan Faces does it first for the faces of its user
+python manage.py measure_faces
+
 # Queue the automatic tasks an update left (the Admin Area's Finish the
 # upgrade card), each once; the Docker image and the Windows app run it at start
 python manage.py start_upgrade_tasks
