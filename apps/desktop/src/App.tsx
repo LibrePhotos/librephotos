@@ -12,6 +12,7 @@ import {
   listFolder,
   onOpenRequest,
   openDefaultAppsSettings,
+  openServerPage,
   prewarmThumbs,
   rememberFolder,
   revealInFolder,
@@ -31,7 +32,7 @@ import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
 import type { PhotoEdit, SaveResult } from "./edits/photoEdits";
 import { useServerEditable } from "./edits/serverEdits";
 import { useEditable, type EditControls } from "./edits/useEditable";
-import { peekServerPhoto } from "./viewer/serverPhoto";
+import { peekServerPhoto, useAccountMatches } from "./viewer/serverPhoto";
 import { canTrashOnServer, setServerTrashed, trashFactsOf } from "./viewer/serverTrash";
 import { isServerEntry, type ServerEntry, type ViewerSource } from "./viewer/source";
 import "./chrome/edit/Edit.css";
@@ -270,6 +271,12 @@ export function App() {
     );
   }, [current, push]);
 
+  const sameAccount = useAccountMatches(isServerEntry(current) ? current : null);
+  const openInWeb = useCallback(() => {
+    if (!isServerEntry(current)) return;
+    openServerPage(`/photo/${current.server.imageHash}`).catch((err: unknown) => push(`Couldn't open the web app: ${errorText(err)}`, "error"));
+  }, [current, push]);
+
   const go = useCallback((target: number | ((i: number) => number)) => {
     setView(v => {
       if (!v || v.files.length === 0) return v;
@@ -450,6 +457,7 @@ export function App() {
     library: () => setMode("library"),
     addFolderToLibrary: libStatus && !libStatus.root && current && !onServer ? addFolderToLibrary : undefined,
     uploadToServer: server.connected && current && !onServer && libStatus?.file?.remote !== "present" ? uploadToServer : undefined,
+    openInWeb: onServer && sameAccount ? openInWeb : undefined,
     toggleFavorite: edits.toggleFavorite,
   };
 

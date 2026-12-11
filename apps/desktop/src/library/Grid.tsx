@@ -192,6 +192,7 @@ const RemoteTile = memo(function RemoteTile({
   top,
   width,
   height,
+  badge,
   onOpen,
 }: {
   hit: ServerHit;
@@ -199,6 +200,7 @@ const RemoteTile = memo(function RemoteTile({
   top: number;
   width: number;
   height: number;
+  badge: boolean;
   onOpen(hit: ServerHit): void;
 }) {
   const [loaded, setLoaded] = useState(false);
@@ -230,11 +232,13 @@ const RemoteTile = memo(function RemoteTile({
           <FavoriteBadge rating={hit.rating} />
         </span>
       )}
-      <span className="tile-corner bottom-right">
-        <span className="tile-badge" title="Only on LibrePhotos">
-          <IconCloud size={GLYPH} stroke={2} aria-label="Only on LibrePhotos" />
+      {badge && (
+        <span className="tile-corner bottom-right">
+          <span className="tile-badge" title="Only on LibrePhotos">
+            <IconCloud size={GLYPH} stroke={2} aria-label="Only on LibrePhotos" />
+          </span>
         </span>
-      </span>
+      )}
     </button>
   );
 });
@@ -249,6 +253,7 @@ export function Grid({
   sections,
   scale = 1,
   flat = false,
+  remoteBadge = true,
 }: {
   files: LibraryFile[];
   showRemote: boolean;
@@ -259,6 +264,7 @@ export function Grid({
   sections?: boolean;
   scale?: number;
   flat?: boolean;
+  remoteBadge?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, height: 0, width: 0 });
@@ -356,7 +362,7 @@ export function Grid({
         if (t.source === 1) {
           const hit = hits[t.index];
           if (!hit || !onOpenRemote) continue;
-          out.push(<RemoteTile key={`r${hit.imageHash}`} hit={hit} left={t.left} top={block.top} width={t.width} height={block.height} onOpen={onOpenRemote} />);
+          out.push(<RemoteTile key={`r${hit.imageHash}`} hit={hit} left={t.left} top={block.top} width={t.width} height={block.height} badge={remoteBadge} onOpen={onOpenRemote} />);
           continue;
         }
         const f = files[t.index];

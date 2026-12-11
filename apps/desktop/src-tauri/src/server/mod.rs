@@ -82,16 +82,36 @@ pub struct Server {
     emit: Emit,
 }
 
-const MEDIA_DIRS: [&str; 2] = ["square_thumbnails", "thumbnails_big"];
+const MEDIA_DIRS: [(&str, &str, &[u8]); 3] = [
+    ("square_thumbnails", ".webp", b""),
+    ("thumbnails_big", ".webp", b""),
+    ("faces", ".jpg", b"_"),
+];
 
 pub fn media_path<'a>(base: &str, src: &'a str) -> Option<(&'a str, &'a str)> {
     let rest = src.strip_prefix(base)?.strip_prefix("/media/")?;
     let (dir, file) = rest.split_once('/')?;
-    let dir = MEDIA_DIRS.iter().find(|d| **d == dir)?;
-    let stem = file.strip_suffix(".webp").unwrap_or(file);
-    let ok =
-        !stem.is_empty() && stem.len() <= 80 && stem.bytes().all(|c| c.is_ascii_alphanumeric());
+    let (dir, ext, extra) = MEDIA_DIRS.iter().find(|(d, _, _)| *d == dir)?;
+    let stem = file.strip_suffix(ext).unwrap_or(file);
+    let ok = !stem.is_empty()
+        && stem.len() <= 80
+        && stem
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || extra.contains(&c));
     ok.then_some((dir, file))
+}
+
+const WEB_PATH_MAX: usize = 512;
+
+pub fn web_page_url(base: &str, path: &str) -> Option<String> {
+    let ok = path.starts_with('/')
+        && path.len() <= WEB_PATH_MAX
+        && !path.contains("..")
+        && !path.contains("//")
+        && path
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"/-_.~?=&".contains(&c));
+    ok.then(|| format!("{}{path}", base.trim_end_matches('/')))
 }
 
 pub const ORIGINAL_CHUNK: u64 = 8 * 1024 * 1024;
@@ -260,6 +280,14 @@ impl Server {
             user_id: s.user_id.filter(|_| s.url.is_some() && refresh.is_some()),
             refresh,
         }
+    }
+
+    pub fn web_url(&self, path: &str) -> Result<String, String> {
+        let base = self
+            .settings()
+            .url
+            .ok_or_else(|| "not connected to a server".to_string())?;
+        web_page_url(&base, path).ok_or_else(|| format!("not a page of the web app: {path}"))
     }
 
     fn media_session(&self) -> Option<MediaSession> {
@@ -580,6 +608,27 @@ mod tests {
         assert!(media_path(base, &format!("http://evil/media/square_thumbnails/{hash}")).is_none());
         assert!(media_path(base, &format!("{base}/media/square_thumbnails/../x")).is_none());
         assert!(media_path(base, &format!("{base}/media/square_thumbnails/")).is_none());
+        assert_eq!(
+            media_path(base, &format!("{base}/media/faces/{hash}_12.jpg")),
+            Some(("faces", &*format!("{hash}_12.jpg")))
+        );
+        assert!(media_path(base, &format!("{base}/media/square_thumbnails/{hash}_1")).is_none());
+        assert!(media_path(base, &format!("{base}/media/faces/../{hash}.jpg")).is_none());
+        assert!(media_path(base, &format!("{base}/media/faces/a b.jpg")).is_none());
+        assert_eq!(
+            web_page_url("http://h:8000/", "/album/user/3"),
+            Some("http://h:8000/album/user/3".to_string())
+        );
+        assert_eq!(
+            web_page_url(base, &format!("/photo/{hash}")),
+            Some(format!("{base}/photo/{hash}"))
+        );
+        assert!(web_page_url(base, "album/user/3").is_none());
+        assert!(web_page_url(base, "//evil.example/x").is_none());
+        assert!(web_page_url(base, "/a/../admin").is_none());
+        assert!(web_page_url(base, "/a b").is_none());
+        assert!(web_page_url(base, "/a/%2e%2e/admin").is_none());
+        assert!(web_page_url(base, "/a\"&calc").is_none());
         assert_eq!(
             original_path(base, &format!("{base}/media/photos/{hash}")),
             Some((hash, false))

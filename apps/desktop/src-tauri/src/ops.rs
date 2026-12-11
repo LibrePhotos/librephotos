@@ -133,7 +133,10 @@ pub fn checked_web_url(url: &str) -> Result<&str, String> {
 }
 
 pub fn open_external(url: &str) -> Result<(), String> {
-    let url = checked_web_url(url)?;
+    launch(checked_web_url(url)?)
+}
+
+pub fn launch(url: &str) -> Result<(), String> {
     #[cfg(windows)]
     let mut cmd = {
         let mut c = std::process::Command::new("rundll32");
