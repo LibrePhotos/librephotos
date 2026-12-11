@@ -1,5 +1,6 @@
 import { ApiError } from "@librephotos/api-client/core";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SAVE_TIMEOUT_MS } from "../lib/settleWithin";
 import { ShareLinkClosed, ShareWriteDropped, shareWrites } from "./shareWrites";
 
 type Pending = { action: string; resolve(value: string): void; reject(error: unknown): void };
@@ -79,6 +80,37 @@ describe("shareWrites", () => {
     await expect(shareWrites.change("c", "expiry", send("7 days"))).rejects.toBeInstanceOf(ShareWriteDropped);
     at(0).resolve("off");
     await expect(revoke).resolves.toBe("off");
+  });
+
+  describe("a write the server never answers", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("holds the next write for at most the save timeout", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout"] });
+      const { sent, send, at } = fakeServer();
+      void shareWrites.open("f", send("enable"));
+      const later = shareWrites.change("f", "expiry", send("7 days"));
+      await vi.advanceTimersByTimeAsync(SAVE_TIMEOUT_MS - 1);
+      expect(sent.map(s => s.action)).toEqual(["enable"]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sent.map(s => s.action)).toEqual(["enable", "7 days"]);
+      at(1).resolve("seven");
+      await expect(later).resolves.toBe("seven");
+    });
+
+    it("answers a revoke with its first answer when an older write stalls", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout"] });
+      const { sent, send, at } = fakeServer();
+      void shareWrites.change("g", "expiry", send("7 days"));
+      await vi.advanceTimersByTimeAsync(0);
+      const revoke = shareWrites.close("g", send("disable"));
+      at(1).resolve("off");
+      await vi.advanceTimersByTimeAsync(SAVE_TIMEOUT_MS);
+      await expect(revoke).resolves.toBe("off");
+      expect(sent.map(s => s.action)).toEqual(["7 days", "disable"]);
+    });
   });
 
   it("tells a link revoked somewhere else apart from other failures", async () => {

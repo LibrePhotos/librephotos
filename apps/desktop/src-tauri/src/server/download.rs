@@ -56,8 +56,21 @@ pub fn suggested_name(name: &str) -> String {
     }
 }
 
+const PART_STEM_MAX: usize = 200;
+
+fn part_stem(name: &str) -> &str {
+    if name.len() <= PART_STEM_MAX {
+        return name;
+    }
+    let end = (0..=PART_STEM_MAX)
+        .rev()
+        .find(|&i| name.is_char_boundary(i))
+        .unwrap_or(0);
+    &name[..end]
+}
+
 pub fn part_path(target: &Path) -> Option<PathBuf> {
-    let name = target.file_name()?.to_str()?;
+    let name = part_stem(target.file_name()?.to_str()?);
     let n = PART.fetch_add(1, Ordering::Relaxed);
     Some(target.with_file_name(format!(".{name}.{}-{n}.{PART_EXT}", std::process::id())))
 }
@@ -65,7 +78,7 @@ pub fn part_path(target: &Path) -> Option<PathBuf> {
 fn part_owner(file_name: &str, of: &str) -> Option<u32> {
     let rest = file_name
         .strip_prefix('.')?
-        .strip_prefix(of)?
+        .strip_prefix(part_stem(of))?
         .strip_prefix('.')?
         .strip_suffix(PART_EXT)?
         .strip_suffix('.')?;
@@ -277,6 +290,30 @@ mod tests {
         assert!(name.starts_with(".IMG_1.CR3."));
         assert!(name.ends_with(".lpview-part"));
         assert_ne!(part_path(Path::new("/tmp/x/IMG_1.CR3")), Some(part));
+    }
+
+    #[test]
+    fn a_long_name_still_gives_a_part_file_name_the_disk_takes() {
+        let dir = fresh_dir("long");
+        let long = format!("{}.jpg", "é".repeat(120));
+        let target = dir.join(&long);
+        let part = part_path(&target).unwrap();
+        let name = part.file_name().unwrap().to_str().unwrap();
+        assert!(name.len() <= 255, "{} bytes", name.len());
+        assert!(name.ends_with(".lpview-part"));
+        std::fs::write(&part, b"x").unwrap();
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        let stale = dir.join(format!(".{}.1-0.lpview-part", part_stem(&long)));
+        std::fs::write(&stale, b"x").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&stale)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        sweep_stale_parts(&target);
+        assert!(!stale.exists());
+        assert!(part.exists());
     }
 
     fn streaming_server(parts: Vec<(&'static [u8], u64)>, length: usize) -> String {

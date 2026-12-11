@@ -1,4 +1,5 @@
 import { ApiError } from "@librephotos/api-client/core";
+import { SAVE_TIMEOUT_MS, settleWithin } from "../lib/settleWithin";
 
 export class ShareWriteDropped extends Error {
   constructor() {
@@ -42,7 +43,11 @@ function inLine<T>(line: Line, write: () => Promise<T>): Promise<T> {
     if (line.closings !== closings) throw new ShareWriteDropped();
     return write();
   });
-  line.turn = written.catch(() => undefined);
+  line.turn = settleWithin(
+    written.catch(() => undefined),
+    SAVE_TIMEOUT_MS,
+    undefined,
+  );
   return written;
 }
 
@@ -63,7 +68,7 @@ export const shareWrites = {
     });
   },
 
-  close<T>(key: string, send: () => Promise<T>): Promise<T> {
+  async close<T>(key: string, send: () => Promise<T>): Promise<T> {
     const line = lineOf(key);
     const before = [...line.unanswered];
     line.closings += 1;
@@ -73,7 +78,19 @@ export const shareWrites = {
     const done = last.finally(() => {
       line.closing -= 1;
     });
-    line.turn = done.catch(() => undefined);
-    return done;
+    line.turn = settleWithin(
+      done.catch(() => undefined),
+      SAVE_TIMEOUT_MS,
+      undefined,
+    );
+    if (before.length === 0) return done;
+    const answer = done.then(
+      value => () => value,
+      (error: unknown) => () => {
+        throw error;
+      },
+    );
+    const answered = await settleWithin<(() => T) | undefined>(answer, SAVE_TIMEOUT_MS, undefined);
+    return answered ? answered() : now;
   },
 };

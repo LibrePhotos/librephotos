@@ -4910,9 +4910,9 @@
       "config": "desktop-io/SaveOriginalNoSweep.cfg",
       "expect": {
         "status": "invariant",
-        "name": "SweptBeforeWriting"
+        "name": "OldPartsSwept"
       },
-      "mutation": "part files left by a failed remove or a quit are never swept, so they pile up next to the picked file"
+      "mutation": "no sweep, so an old part file an earlier run left next to the target survives every later download"
     },
     {
       "spec": "mobile-device/AuthFlip.tla",

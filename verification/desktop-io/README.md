@@ -299,27 +299,30 @@ Left out: the cache's weight limit (which entry it drops changes no account), a 
 
 ## SaveOriginal
 
-**Download** in the viewer's ⋮ menu for a photo that is only on the server (`src-tauri/src/server/download.rs` `Server::save_original`), against an account switch or sign-out while the bytes arrive, a lost connection, a failed rename, a failed remove of the part file and a quit of the app.
+**Download** in the viewer's ⋮ menu for a photo that is only on the server (`src-tauri/src/server/download.rs` `Server::save_original`), against an account switch or sign-out while the bytes arrive, a lost connection, a failed rename, a failed remove of the part file, a quit and a new start of the app.
 
-Promise: the picked file holds its old content or the whole original (`TargetWhole`); no part is written and no rename starts while another account or none is signed in (`SavedForAsker`); the download's own part file is gone when it ends (`NoPartLeft`), and one a failed remove or a quit left behind is swept before the next download into that folder writes (`SweptBeforeWriting`).
+Promise: the picked file holds its old content or the whole original (`TargetWhole`); no part is written and no rename starts while another account or none is signed in (`SavedForAsker`); the download's own part file is gone when it ends (`NoPartLeft`); an old part file of an earlier run never survives a successful start (`OldPartsSwept`).
 
-The account check before the rename and the rename are two steps (`CheckCommit`, `Rename`), as in the code: a switch between them still renames the bytes the asking account fetched. `Remove` may fail and `Quit` may cut a download off; both leave a part file, which the model keeps as `stale`. `Sweep` stands for `sweep_stale_parts`, which only takes part files of other runs that are older than 10 minutes: a part left by the running app stays until its next start, which the model does not tell apart.
+The account check before the rename and the rename are two steps (`CheckCommit`, `Rename`), as in the code: a switch between them still renames the bytes the asking account fetched. `Remove` may fail and `Quit` may cut a download off; both leave a part file in `left`, tagged with the run (pid) that wrote it. `Restart` is a new run, and `Age` makes a leftover part at least 10 minutes old.
+
+The sweep is narrower than "every leftover part": `sweep_stale_parts` only runs once the server answered (the success path of `Start`), and only takes part files of the same target name that another pid wrote at least 10 minutes ago. A part the running app left after a failed remove stays until a later run sweeps it, and the model allows that. All downloads in the model go to one target; parts of other targets are out of scope.
 
 | Action | Code |
 |---|---|
-| `Start` | `is_account` before the request; `sweep_stale_parts` before the part file is created |
+| `Start` | `is_account` and the request; on a 2xx answer, `sweep_stale_parts(target)` before the part file is created |
 | `Write` | one `res.chunk()` written to the hidden `.lpview-part` file next to the target (`spawn_blocking`), after `is_account` |
 | `Lost` | the server stops sending (60 s idle read timeout) or a read or write fails |
 | `CheckCommit`, `Rename`, `RenameFails` | `sync_all`, `is_account`, then `filelock::lock_for_write` and `rename_retrying` over the target |
 | `Remove` | `remove_file` of the part file on any failure; it may fail |
-| `Quit` | the app quits mid-download |
+| `Quit`, `Restart` | the app quits mid-download; the app starts again with a new pid |
+| `Age` | 10 minutes pass for a leftover part (`STALE_PART_AGE`) |
 | `Switch` | `signed_in`, `signed_out` |
 
-| Config | Direct | CheckEachChunk | CheckAtCommit | Sweep | Chunks | MaxSwitch | Kind | Expected |
-|---|---|---|---|---|---|---|---|---|
-| SaveOriginal | FALSE | TRUE | TRUE | TRUE | 3 | 2 | current code | ok |
-| SaveOriginalBig | FALSE | TRUE | TRUE | TRUE | 4 | 4 | current code, more parts and switches | ok |
-| SaveOriginalDirect | TRUE | TRUE | TRUE | TRUE | 3 | 2 | mutation | TargetWhole |
-| SaveOriginalNoCommitCheck | FALSE | TRUE | FALSE | TRUE | 3 | 2 | mutation | SavedForAsker |
-| SaveOriginalUnchecked | FALSE | FALSE | FALSE | TRUE | 3 | 2 | mutation | SavedForAsker |
-| SaveOriginalNoSweep | FALSE | TRUE | TRUE | FALSE | 3 | 2 | mutation | SweptBeforeWriting |
+| Config | Direct | CheckEachChunk | CheckAtCommit | Sweep | Chunks | MaxSwitch | MaxRuns | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|
+| SaveOriginal | FALSE | TRUE | TRUE | TRUE | 3 | 2 | 2 | current code | ok |
+| SaveOriginalBig | FALSE | TRUE | TRUE | TRUE | 4 | 4 | 3 | current code, more parts, switches and runs | ok |
+| SaveOriginalDirect | TRUE | TRUE | TRUE | TRUE | 3 | 2 | 2 | mutation | TargetWhole |
+| SaveOriginalNoCommitCheck | FALSE | TRUE | FALSE | TRUE | 3 | 2 | 2 | mutation | SavedForAsker |
+| SaveOriginalUnchecked | FALSE | FALSE | FALSE | TRUE | 3 | 2 | 2 | mutation | SavedForAsker |
+| SaveOriginalNoSweep | FALSE | TRUE | TRUE | FALSE | 3 | 2 | 2 | mutation | OldPartsSwept |
