@@ -30,6 +30,12 @@ function mergePerson(sourceName: string, targetName: string) {
   });
 }
 
+function mergeSuggestedPeople(merged: number, skipped: number) {
+  const message = i18n.t("toasts.mergesuggestedpeople", { count: merged });
+  const skippedMessage = skipped > 0 ? ` ${i18n.t("toasts.mergesuggestedpeopleskipped", { count: skipped })}` : "";
+  toast.success(`${message}${skippedMessage}`, { title: i18n.t("toasts.mergepersontitle") });
+}
+
 /** The faces are saved; their tags did not reach some files (a read-only library). */
 function faceTagsNotWritten(error: string) {
   toast.warning(i18n.t("toasts.facetagsnotwritten", { error }), {
@@ -57,6 +63,7 @@ export const people = {
   deletePersonGroup,
   faceTagsNotWritten,
   mergePerson,
+  mergeSuggestedPeople,
   personBirthDate,
   removePhotosFromPerson,
   renamePerson,

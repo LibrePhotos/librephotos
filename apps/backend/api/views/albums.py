@@ -1,12 +1,14 @@
 import logging
 from typing import Any
 
+from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q, QuerySet, Subquery
 from drf_spectacular.utils import (
+    OpenApiResponse,
     extend_schema,
     extend_schema_view,
 )
-from rest_framework import filters, mixins, serializers, viewsets
+from rest_framework import filters, mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.generics import get_object_or_404
@@ -22,6 +24,7 @@ from rest_framework.response import Response
 from api.accounts.usernames import active_account_named
 from api.albums.collections import set_album_collections
 from api.albums.merging import delete_user_albums, merge_user_albums
+from api.drf.exceptions import Conflict
 from api.drf.pagination import (
     DefaultPagination,
     WholeListPagination,
@@ -30,7 +33,8 @@ from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
 from api.faces.groups import set_person_groups
 from api.faces.labels import PersonGoneError, relabel_faces
-from api.faces.merge import merge_people
+from api.faces.merge import MergeRaceError, merge_people
+from api.faces.merge_suggestions import merge_suggestions
 from api.faces.people import delete_people
 from api.models import (
     AlbumCollection,
@@ -43,6 +47,8 @@ from api.models import (
     User,
 )
 from api.models.album_user_share import AlbumUserShare
+from api.models.different_people import remember_different
+from api.models.person import PersonQuerySet
 from api.models.photo import visible_photo_q
 from api.serializers.album_collection import (
     UserAlbumCollectionsRequest,
@@ -73,6 +79,10 @@ from api.serializers.album_user import (
 )
 from api.serializers.days import PublicViewQuery
 from api.serializers.person import (
+    DifferentPeopleRequest,
+    MergeSuggestionSerializer,
+    MergeSuggestionsQuery,
+    MergeSuggestionsResponseSerializer,
     PersonListQuery,
     PersonMergeRequest,
     PersonMergeResponseSerializer,
@@ -194,17 +204,33 @@ class PersonViewSet(
             "Merge another person into this one: all of their faces (labelled "
             "and suggested) and clusters move here, this person keeps their "
             "name and cover, and the merged person is deleted. Both must be "
-            "the requester's own named people."
+            "the requester's own people, named or unnamed (a face cluster); "
+            "an unnamed person's faces arrive as suggestions. A named person "
+            "cannot be merged into an unnamed one."
         ),
         request=PersonMergeRequest,
-        responses={200: PersonMergeResponseSerializer},
+        responses={
+            200: PersonMergeResponseSerializer,
+            400: OpenApiResponse(
+                description="self_merge: the same person twice; "
+                "named_into_unnamed: a named person into an unnamed one"
+            ),
+            404: OpenApiResponse(
+                description="Either person is not one of the requester's people"
+            ),
+            409: OpenApiResponse(
+                description="merge_race: the merged person's dismissed pairs kept "
+                "changing during the merge; try again"
+            ),
+        },
     )
     @action(detail=True, methods=["post"], url_path="merge")
     def merge(self, request: Request, pk: str | None = None) -> Response:
         user = request_user(request)
-        target = self.get_object()
+        mergeable = _mergeable_people(user)
+        target = get_object_or_404(mergeable, pk=pk)
         source_id = parse_body(request, PersonMergeRequest)["person"]
-        source = self.get_queryset().filter(pk=source_id).first()
+        source = mergeable.filter(pk=source_id).first()
         if source is None:
             raise NotFound()
         if source.pk == target.pk:
@@ -212,10 +238,20 @@ class PersonViewSet(
                 {"person": "A person cannot be merged into themselves"},
                 code="self_merge",
             )
+        if source.kind == Person.KIND_USER and target.kind != Person.KIND_USER:
+            raise ValidationError(
+                {"person": "A named person cannot be merged into an unnamed one"},
+                code="named_into_unnamed",
+            )
         try:
             result = merge_people(user, source, target)
         except PersonGoneError:
             raise NotFound() from None
+        except MergeRaceError:
+            raise Conflict(
+                "Someone changed these people meanwhile; try again.",
+                code="merge_race",
+            ) from None
         return Response(
             {
                 "moved": result.moved,
@@ -223,6 +259,66 @@ class PersonViewSet(
                 "write_queued": result.write_queued,
             }
         )
+
+    @extend_schema(
+        description=(
+            "Pairs of the requester's people who probably are the same person, "
+            "by the cosine similarity of their mean face encodings, most alike "
+            "first. Each pair once; a pair dismissed as not the same person is "
+            "left out. Merge one with POST /api/persons/{person}/merge/ "
+            '{"person": other}.'
+        ),
+        parameters=[MergeSuggestionsQuery],
+        responses={200: MergeSuggestionsResponseSerializer},
+    )
+    @action(detail=False, methods=["get"], url_path="merge-suggestions")
+    def merge_suggestions(self, request: Request) -> Response:
+        user = request_user(request)
+        query = parse_query(request, MergeSuggestionsQuery)
+        found = merge_suggestions(user, query["people"], query["limit"])
+        return Response(
+            {"results": [MergeSuggestionSerializer(item).data for item in found]}
+        )
+
+    @extend_schema(
+        description=(
+            "Remember that two of the requester's people are not the same "
+            "person: the pair is no longer suggested for a merge, also after "
+            "either is merged into someone else."
+        ),
+        request=DifferentPeopleRequest,
+        responses={
+            204: None,
+            400: OpenApiResponse(
+                description="same_person: one person twice; or a missing or "
+                "malformed person or other"
+            ),
+            404: OpenApiResponse(
+                description="Either person is not one of the requester's people"
+            ),
+        },
+    )
+    @action(detail=False, methods=["post"], url_path="merge-suggestions/dismiss")
+    def dismiss_merge_suggestion(self, request: Request) -> Response:
+        user = request_user(request)
+        data = parse_body(request, DifferentPeopleRequest)
+        if data["person"] == data["other"]:
+            raise ValidationError(
+                {"other": "A person is always the same person as themselves"},
+                code="same_person",
+            )
+        pair = (data["person"], data["other"])
+        with transaction.atomic():
+            if len(_mergeable_people(user).filter(pk__in=pair).lock_for_update()) < 2:
+                raise NotFound()
+            remember_different(user, *pair)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _mergeable_people(user: User) -> PersonQuerySet:
+    return Person.objects.owned_by(user).filter(
+        kind__in=(Person.KIND_USER, Person.KIND_CLUSTER)
+    )
 
 
 def _get_active_tag_thing_types() -> list[str]:

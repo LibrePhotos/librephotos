@@ -897,6 +897,24 @@ export async function setPersonBirthDate(
   return parseResponse(S.Person, res, "set person birth date");
 }
 
+export async function fetchPersonMergeSuggestions(
+  client: ApiClient,
+  options: { people?: S.PersonMergeSuggestionsFilter; limit?: number } = {}
+): Promise<S.PersonMergeSuggestion[]> {
+  const res = await client.get<unknown>(
+    `/persons/merge-suggestions/${buildQuery({ people: options.people, limit: options.limit })}`
+  );
+  return parseResponse(S.PersonMergeSuggestionsResponse, res, "person merge suggestions").results;
+}
+
+export async function dismissPersonMergeSuggestion(
+  client: ApiClient,
+  personId: number | string,
+  otherId: number | string
+): Promise<void> {
+  await client.post("/persons/merge-suggestions/dismiss/", { person: Number(personId), other: Number(otherId) });
+}
+
 /** Delete a person. Answers 204. */
 export async function deletePerson(client: ApiClient, personId: number | string): Promise<void> {
   await client.delete(`/persons/${personId}/`);

@@ -9,6 +9,15 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from api.drf.request_user import request_user
+from api.faces.merge_suggestions import (
+    DEFAULT_MERGE_SUGGESTIONS,
+    KINDS_OF_FILTER,
+    MAX_MERGE_SUGGESTIONS,
+    MIN_MERGE_SIMILARITY,
+    SAMPLE_FACES_PER_PERSON,
+    MergeSuggestion,
+    SuggestedPerson,
+)
 from api.models import Face, Person, PersonGroup, Photo, User
 from api.serializers.fields import loaded_list
 
@@ -300,3 +309,66 @@ class PersonMergeResponseSerializer(serializers.Serializer[None]):
             "files in the background (the owner's face tag setting)"
         )
     )
+
+
+class MergeSuggestionsQuery(serializers.Serializer[None]):
+    people = serializers.ChoiceField(
+        choices=list(KINDS_OF_FILTER),
+        default="all",
+        help_text=(
+            "Which people to pair: named (people you named), unnamed (face "
+            "clusters) or all"
+        ),
+    )
+    limit = serializers.IntegerField(
+        default=DEFAULT_MERGE_SUGGESTIONS,
+        min_value=1,
+        max_value=MAX_MERGE_SUGGESTIONS,
+        help_text="The most pairs to return",
+    )
+
+
+class MergeSuggestionPersonSerializer(serializers.Serializer[SuggestedPerson]):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    kind = serializers.ChoiceField(choices=Person.KIND_CHOICES)
+    face_count = serializers.IntegerField(
+        help_text=(
+            "A named person's labelled faces; for an unnamed one, the faces "
+            "its cluster suggests"
+        )
+    )
+    face_url = serializers.CharField(
+        help_text="The person's cover face crop, as on the People list"
+    )
+    sample_face_urls = serializers.ListField(
+        child=serializers.CharField(),
+        help_text=f"Up to {SAMPLE_FACES_PER_PERSON} face crops of the person",
+    )
+
+
+class MergeSuggestionSerializer(serializers.Serializer[MergeSuggestion]):
+    person = MergeSuggestionPersonSerializer(
+        help_text=(
+            "The person to keep: a named one over an unnamed one, then the one "
+            "with more faces, then the older one"
+        )
+    )
+    other = MergeSuggestionPersonSerializer(
+        help_text="The person to merge into the one kept"
+    )
+    similarity = serializers.FloatField(
+        help_text=(
+            "Cosine similarity of the two people's mean face encodings, "
+            f"{MIN_MERGE_SIMILARITY} to 1"
+        )
+    )
+
+
+class MergeSuggestionsResponseSerializer(serializers.Serializer[None]):
+    results = MergeSuggestionSerializer(many=True)
+
+
+class DifferentPeopleRequest(serializers.Serializer[None]):
+    person = serializers.IntegerField(help_text="One of the two people")
+    other = serializers.IntegerField(help_text="The other one")
