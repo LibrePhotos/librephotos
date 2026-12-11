@@ -241,7 +241,9 @@ letzten Suchen, **Filters** und Abkürzungen zu **Favorites** (Favoriten),
 **Videos**, **Recently added** (Zuletzt hinzugefügt) und **Places** (Orte),
 darunter deine Personen, Tags, Orte und Dinge zum Antippen. Die Ergebnisse beginnen
 direkt unter dem Suchfeld. Passt nichts, sagt das eine einzige Meldung, mit
-**Clear filters** (Filter löschen), wenn Filter gesetzt sind.
+**Clear filters** (Filter löschen), wenn Filter gesetzt sind, sonst mit ein paar
+deiner Personen und Tags, die du stattdessen suchen kannst. Während die
+Ergebnisse laden, stehen graue Kacheln an der Stelle der Fotos.
 
 ## Fotos auswählen und Ansichten der Mediathek {#selecting-and-views}
 
@@ -334,8 +336,8 @@ Zusammenführen und Löschen brauchen eine Verbindung. Die Gesichter-Schaltfläc
 neben der Sortier-Schaltfläche öffnet die Gesichtszuordnung und zeigt, wie viele
 vorgeschlagene Gesichter auf eine Prüfung warten.
 
-Die Seite einer Person zeigt unter der Anzahl der Fotos das Geburtsdatum und das
-Alter. Tippe auf die Zeile oder auf **Add birth date** (Geburtsdatum hinzufügen) im Menü der
+Die Seite einer Person zeigt unter der Anzahl der Fotos, die wie im Web Fotos
+zählt, das Geburtsdatum und das Alter. Tippe auf die Zeile oder auf **Add birth date** (Geburtsdatum hinzufügen) im Menü der
 Person, um es festzulegen; im Menü lässt es sich auch ändern oder entfernen.
 **Review faces** (Gesichter prüfen) im selben Menü öffnet die Gesichter dieser Person im Tab
 **Named** (Benannt).
@@ -381,8 +383,10 @@ sagt, wie viele Gesichter auf eine Prüfung warten. Jeder Tab zeigt, wie viele
 Gesichter er hat. Über den Gesichtern benennt der Name der Gruppe, oder **Add a
 name** (Namen hinzufügen) bei einer Gruppe ohne Namen, alle gezeigten
 Gesichter; darunter stehen die Zahl der Gesichter und **Review one by one**, und
-der Kreis rechts wählt alle Gesichter aus. **Find more photos** (Weitere Fotos
-finden) sucht die benannten Personen in all deinen Fotos.
+der Kreis rechts wählt alle Gesichter aus. Die Scan-Taste neben dem Titel
+(**Find more photos**, Weitere Fotos finden) sucht die benannten Personen in all
+deinen Fotos. Während die Gesichter laden, zeigen graue Platzhalter, wo sie
+erscheinen.
 
 **Faces** hat vier Tabs:
 
@@ -718,6 +722,13 @@ Tags ihre Titelbilder, und der Abschnitt **People** schreibt die Namen auf zwei
 Zeilen. **Folders** (Ordner), und **Places** und **Things** (Dinge), solange du
 keine hast, sind Zeilen der Liste **More** (Mehr); Zeilen ohne Fotos sind
 blasser, und **Duplicates** und **Stacks** zeigen ihre Anzahl.
+
+Das **+** oben in **Collections** legt ein neues, leeres Album an. **My Albums**
+(Meine Alben) zählt nur deine eigenen Alben; Alben, die andere mit dir geteilt
+haben, stehen in einer eigenen Zeile **Shared with you** (Mit dir geteilt). Tags
+und Ereignisse werden als Tags und Ereignisse gezählt, und jede Ereigniskarte
+zeigt ihr Datum. Quadratische Kacheln zeigen bei einem hohen Foto den oberen
+Teil, wo meist die Gesichter sind.
 
 ### Sammlungen {#collections}
 

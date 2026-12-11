@@ -108,7 +108,9 @@ export type IconName =
   | "slideshow"
   | "alert"
   | "checkCircle"
-  | "circle";
+  | "circle"
+  | "plus"
+  | "scanFaces";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -203,6 +205,8 @@ const GLYPHS: Record<IconName, IoniconName> = {
   alert: "alert-circle-outline",
   checkCircle: "checkmark-circle",
   circle: "ellipse-outline",
+  plus: "add",
+  scanFaces: "scan-outline",
 };
 
 export function Icon({

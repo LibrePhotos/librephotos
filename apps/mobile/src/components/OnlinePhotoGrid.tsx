@@ -1,7 +1,8 @@
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "expo-router";
 import { EmptyState } from "@/components/EmptyState";
+import { GridSkeleton } from "@/components/GridSkeleton";
 import { MirrorGrid, type GridItem } from "@/components/MirrorGrid";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
@@ -76,8 +77,8 @@ export function OnlinePhotoGrid({
 
   if (isLoading && items.length === 0) {
     return (
-      <View testID={`${testID}-loading`} style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32 }}>
-        <ActivityIndicator color={theme.brand} />
+      <View testID={`${testID}-loading`} style={{ flex: 1 }}>
+        <GridSkeleton />
       </View>
     );
   }

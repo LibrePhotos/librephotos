@@ -15,6 +15,7 @@ import { MirrorGrid, type GridItem } from "@/components/MirrorGrid";
 import { OnlinePhotoGrid } from "@/components/OnlinePhotoGrid";
 import { OptionSheet, type SheetOption } from "@/components/OptionSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { Skeleton } from "@/components/Skeleton";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { Icon } from "@/components/Icon";
 import { useReactiveQuery } from "@/db/provider";
@@ -263,13 +264,15 @@ export function PersonScreen({ id }: { id: number }) {
           cachePolicy="disk"
         />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text testID="person-count" style={{ color: theme.muted }}>
-            {photoCount !== undefined
-              ? t("explore.photoCount", { count: photoCount })
-              : faceCount != null
-                ? t("person.faceCount", { count: faceCount })
-                : ""}
-          </Text>
+          {photoCount !== undefined || (!isOnline && faceCount != null) ? (
+            <Text testID="person-count" style={{ color: theme.muted }}>
+              {photoCount !== undefined
+                ? t("explore.photoCount", { count: photoCount })
+                : t("person.faceCount", { count: faceCount ?? 0 })}
+            </Text>
+          ) : (
+            <Skeleton testID="person-count-loading" width={80} height={14} radius={4} style={{ marginVertical: 3 }} />
+          )}
           <PersonBirthDateLine
             birthDate={born}
             canEdit={canEditBirthDate}

@@ -6,6 +6,7 @@ import { useRouter, type Href } from "expo-router";
 import { mediaHeaders, squareThumbnailUrl } from "@librephotos/api-client";
 import { Icon, type IconName } from "./Icon";
 import { Skeleton } from "./Skeleton";
+import { TILE_FOCUS } from "./PhotoTile";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
 import { useTheme } from "@/theme";
@@ -17,6 +18,7 @@ export type ExploreItem = {
   coverHash: string | null;
   /** Omitted for people (a face count is not a photo count). */
   photoCount?: number | null;
+  subtitle?: string;
   href: Href;
 };
 
@@ -249,6 +251,7 @@ function ExploreCard({
           style={{ width: size, height: size, borderRadius: radius, backgroundColor: theme.card }}
           source={{ uri, headers }}
           contentFit="cover"
+          contentPosition={variant === "avatar" ? "center" : TILE_FOCUS}
           cachePolicy="disk"
         />
       ) : (
@@ -285,7 +288,11 @@ function ExploreCard({
       >
         {item.title}
       </Text>
-      {item.photoCount != null ? (
+      {item.subtitle ? (
+        <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 11, maxWidth: size }}>
+          {item.subtitle}
+        </Text>
+      ) : item.photoCount != null ? (
         <Text style={{ color: theme.muted, fontSize: 11 }}>
           {t("explore.photoCount", { count: item.photoCount })}
         </Text>

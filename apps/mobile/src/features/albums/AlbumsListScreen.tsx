@@ -10,6 +10,7 @@ import { useReactiveQuery, type ReactiveQueryKey } from "@/db/provider";
 import type { AppDatabase } from "@librephotos/local-db";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { Icon, type IconName } from "@/components/Icon";
+import { TILE_FOCUS } from "@/components/PhotoTile";
 import { OptionSheet } from "@/components/OptionSheet";
 import { useMutations } from "@/mutations/useMutations";
 import { useAccessToken } from "@/hooks/use-access-token";
@@ -158,6 +159,7 @@ export function AlbumsListScreen({
               style={{ width: size, height: size, borderRadius: 10, backgroundColor: theme.card }}
               source={coverHash ? { uri: squareThumbnailUrl(base, coverHash), headers } : undefined}
               contentFit="cover"
+              contentPosition={TILE_FOCUS}
               cachePolicy="disk"
             />
             {badges.length > 0 ? (

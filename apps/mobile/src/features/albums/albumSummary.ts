@@ -12,3 +12,8 @@ export function monthSpan(timestamps: readonly (number | null)[], locale?: strin
 export function joinSummary(parts: readonly (string | null | undefined)[]): string {
   return parts.filter((part): part is string => Boolean(part)).join(" · ");
 }
+
+export function shortDay(ms: number | null, locale?: string): string {
+  if (ms === null || !Number.isFinite(ms)) return "";
+  return new Date(ms).toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" });
+}

@@ -233,7 +233,8 @@ for a connection.
 **Filters** and shortcuts to **Favorites**, **Videos**, **Recently added** and
 **Places**, then your people, tags, places and things to tap. The results start right
 under the search field. When nothing matches, one message says so, with **Clear
-filters** when filters are set.
+filters** when filters are set, or else a few of your people and tags to try
+instead. While results load, grey tiles stand in for the photos.
 
 ## Selecting photos and library views {#selecting-and-views}
 
@@ -314,7 +315,8 @@ delete them; merging and deleting need a connection. The faces button next to
 the sort button opens face tagging and shows how many suggested faces wait for
 review.
 
-A person's page shows their birth date and age under the photo count. Tap the
+A person's page shows their birth date and age under the photo count, which
+counts photos, as on the web. Tap the
 line, or use **Add birth date** in the person's menu, to set it; the menu can
 also change or remove it. **Review faces** in the same menu opens that person's
 faces on the **Named** tab.
@@ -354,8 +356,9 @@ it from **People** in **Collections**, where the link says how many faces wait
 to be checked. Each tab shows how many faces it has. Above the faces, the
 group's name, or **Add a name** for a group nobody named yet, names every face
 shown; under it are the face count and **Review one by one**, and the circle on
-the right selects all faces. **Find more photos** looks for the named people in
-all your photos.
+the right selects all faces. The scan button next to the title (**Find more
+photos**) looks for the named people in all your photos. While faces load, grey
+placeholders show where they will be.
 
 **Faces** has four tabs:
 
@@ -673,6 +676,12 @@ In the **Collections** tab, tags show their cover photos, and the **People**
 section names everyone on two lines. **Folders**, and **Places** and **Things**
 while you have none, are rows of the **More** list, rows with no photos are
 dimmed, and **Duplicates** and **Stacks** show how many there are.
+
+The **+** at the top of **Collections** makes a new, empty album. **My Albums**
+counts only your own albums; albums others shared with you have their own
+**Shared with you** row. Tags and events are counted as tags and events, and
+each event card shows its date. Square tiles keep the upper part of a tall
+photo, where faces usually are.
 
 ### Collections {#collections}
 

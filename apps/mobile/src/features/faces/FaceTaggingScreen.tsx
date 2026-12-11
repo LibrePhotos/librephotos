@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Alert, FlatList, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
@@ -11,6 +11,7 @@ import { serverAddress } from "@/lib/apiClient";
 import { useToastStore } from "@/stores/toasts";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Icon } from "@/components/Icon";
+import { Skeleton } from "@/components/Skeleton";
 import { useTheme } from "@/theme";
 import { faceImageUrl } from "./faceImage";
 import { AssignNameSheet } from "./AssignNameSheet";
@@ -160,8 +161,16 @@ export function FaceTaggingScreen({
         fallback={fallback}
         testID="faces"
         right={
-          <Pressable testID="faces-train" onPress={() => void train()} disabled={training || !isOnline} hitSlop={8} style={{ paddingHorizontal: 8 }}>
-            <Text style={{ color: isOnline ? theme.brand : theme.muted, fontWeight: "600" }}>{t("faces.train")}</Text>
+          <Pressable
+            testID="faces-train"
+            onPress={() => void train()}
+            disabled={training || !isOnline}
+            accessibilityRole="button"
+            accessibilityLabel={t("faces.train")}
+            hitSlop={8}
+            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: training ? 0.5 : 1 }}
+          >
+            <Icon name="scanFaces" size={24} color={isOnline ? theme.text : theme.muted} />
           </Pressable>
         }
       />
@@ -260,8 +269,8 @@ export function FaceTaggingScreen({
           ) : null}
 
           {loading ? (
-            <View testID="faces-loading" style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-              <ActivityIndicator color={theme.brand} />
+            <View testID="faces-loading" style={{ flex: 1 }}>
+              <FacesSkeleton tileWidth={tileWidth} chips={groupsLoading && tab !== "unknown"} />
             </View>
           ) : (
             <FlatList
@@ -514,6 +523,34 @@ function FaceCard({
           </Pressable>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+const SKELETON_FACES = Array.from({ length: 12 }, (_, i) => i);
+const SKELETON_CHIPS = [96, 80, 72, 88];
+
+function FacesSkeleton({ tileWidth, chips }: { tileWidth: number; chips: boolean }) {
+  return (
+    <View>
+      {chips ? (
+        <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingBottom: 8 }}>
+          {SKELETON_CHIPS.map((width) => (
+            <Skeleton key={width} width={width} height={30} radius={16} />
+          ))}
+        </View>
+      ) : null}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
+        <Skeleton width={40} height={40} radius={20} />
+        <Skeleton width={120} height={14} radius={4} />
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", padding: GRID_PADDING }}>
+        {SKELETON_FACES.map((i) => (
+          <View key={i} style={{ width: tileWidth, padding: TILE_PADDING }}>
+            <Skeleton width="100%" height={tileWidth - TILE_PADDING * 2} />
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

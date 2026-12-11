@@ -1,4 +1,4 @@
-import { joinSummary, monthSpan } from "./albumSummary";
+import { joinSummary, monthSpan, shortDay } from "./albumSummary";
 
 describe("album summary", () => {
   it("spans the months the photos were taken in, once when they share a month", () => {
@@ -11,5 +11,10 @@ describe("album summary", () => {
 
   it("joins the parts it has with a middle dot", () => {
     expect(joinSummary(["18 photos", "", null, "Mar 2019"])).toBe("18 photos · Mar 2019");
+  });
+
+  it("names an event's day with its year", () => {
+    expect(shortDay(Date.UTC(2018, 6, 19, 12), "en")).toBe("Jul 19, 2018");
+    expect(shortDay(null, "en")).toBe("");
   });
 });

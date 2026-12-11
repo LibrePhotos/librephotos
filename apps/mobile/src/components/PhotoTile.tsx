@@ -9,6 +9,8 @@ import { useTheme } from "@/theme";
 
 export const GRID_GAP = 2;
 
+export const TILE_FOCUS = { top: "10%", left: "50%" } as const;
+
 export function tileSize(width: number, columns: number): number {
   return (width - GRID_GAP * (columns - 1)) / columns;
 }
@@ -110,6 +112,7 @@ export function PhotoTile({
             style={{ width: "100%", height: "100%", backgroundColor: item.dominantColor ?? theme.card }}
             source={uri ? { uri, headers } : undefined}
             contentFit="cover"
+            contentPosition={TILE_FOCUS}
             cachePolicy="disk"
             transition={120}
             onError={() => {

@@ -21,14 +21,23 @@ export function useTopBarInset(): number {
  * Instead a few round buttons and the account avatar float in the top-right
  * corner, over a thin scrim that keeps the status bar readable.
  */
-export function FloatingTopBar({ children, left }: { children?: ReactNode; left?: ReactNode }) {
+export function FloatingTopBar({ children, left, divider = false }: { children?: ReactNode; left?: ReactNode; divider?: boolean }) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", top: 0, left: 0, right: 0 }}>
       <View
         pointerEvents="none"
-        style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + BAR_HEIGHT, backgroundColor: theme.background }}
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: insets.top + BAR_HEIGHT,
+          backgroundColor: theme.background,
+          borderBottomWidth: divider ? 1 : 0,
+          borderBottomColor: theme.border,
+        }}
       />
       <View style={{ height: insets.top }} />
       <View

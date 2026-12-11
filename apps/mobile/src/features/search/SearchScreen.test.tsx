@@ -62,13 +62,20 @@ describe("SearchScreen", () => {
       if (url.includes("/photos/searchlist/")) return jsonResponse({ results: [] });
       return jsonResponse({}, 404);
     });
-    const { getByTestId, queryByTestId } = await renderWithDb(<SearchScreen />, t.db, client);
+    await t.db.run(sql`INSERT INTO person (id, name, face_count) VALUES (1, 'Bernard', 4)`);
+    await t.db.run(sql`INSERT INTO tag_album (id, title, photo_count) VALUES (14, 'Sunsets', 1)`);
+    const { getByTestId, queryByTestId, getAllByText } = await renderWithDb(<SearchScreen />, t.db, client);
 
     fireEvent.changeText(getByTestId("search-input"), "beach");
 
     await settleDb();
-    await waitFor(() => expect(getByTestId("search-server-grid-empty")).toHaveTextContent(/No matches/));
+    await waitFor(() => expect(getByTestId("search-server-grid-empty")).toHaveTextContent("No matches for “beach”"));
+    expect(getAllByText(/No matches/)).toHaveLength(1);
     expect(queryByTestId("search-photos-label")).toBeNull();
+
+    expect(getByTestId("search-suggestion-Bernard")).toBeTruthy();
+    fireEvent.press(getByTestId("search-suggestion-Sunsets"));
+    expect(getByTestId("search-input").props.value).toBe("Sunsets");
   });
 
   it("groups mirror matches by type next to the online photo results", async () => {
