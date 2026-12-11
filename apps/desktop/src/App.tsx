@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Filmstrip } from "./chrome/Filmstrip";
 import { InfoPanel } from "./chrome/InfoPanel";
 import { ServerInfoPanel } from "./chrome/ServerInfoPanel";
+import { asksBeforeDelete, stopAskingBeforeDelete } from "./chrome/deleteConfirm";
 import { ConfirmDelete, DropOverlay, EmptyState, FolderAccessHint, Toasts, useToasts } from "./chrome/Overlays";
 import { ShortcutsOverlay } from "./chrome/ShortcutsOverlay";
 import { viewerCommand, type ViewerCommand } from "./chrome/viewerKeys";
@@ -136,7 +137,6 @@ export function App() {
   const { slideshowSeconds } = usePreferences();
   const [confirmFile, setConfirmFile] = useState<FileEntry | null>(null);
   const [dropHover, setDropHover] = useState(false);
-  const askBeforeDelete = useRef(true);
   const stageRef = useRef<StageHandle | null>(null);
   const overChrome = useRef(false);
   const slideshowEnteredFullscreen = useRef(false);
@@ -387,7 +387,7 @@ export function App() {
     (skipConfirm: boolean) => {
       if (!current) return;
       if (isServerEntry(current) && !canTrashOnServer(current, trashFactsOf(peekServerPhoto(current)))) return;
-      if (skipConfirm || !askBeforeDelete.current) void performDelete(current);
+      if (skipConfirm || !asksBeforeDelete()) void performDelete(current);
       else setConfirmFile(current);
     },
     [current, performDelete],
@@ -673,9 +673,10 @@ export function App() {
       {confirmFile && (
         <ConfirmDelete
           file={confirmFile}
+          label={confirmFile.name}
           onCancel={() => setConfirmFile(null)}
           onConfirm={dontAsk => {
-            if (dontAsk) askBeforeDelete.current = false;
+            if (dontAsk) stopAskingBeforeDelete();
             setConfirmFile(null);
             void performDelete(confirmFile);
           }}

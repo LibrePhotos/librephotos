@@ -35,6 +35,17 @@ Wie die App Ordner liest und beobachtet, steht für Entwickler unter [Entwicklun
 
 Die Länge eines Videos wird aus MP4- und MOV-Dateien gelesen. Videos, die schon in der Bibliothek waren, werden einmal im Hintergrund neu gelesen.
 
+## Fotos auswählen {#selecting-photos}
+
+<Since version="1.9.0" /> Wähle Fotos aus, um viele auf einmal zu ändern, wie in der LibrePhotos-Web-App:
+
+- **Select** (Auswählen) in der Werkzeugleiste startet die Auswahl; danach wählt ein Klick auf ein Foto es aus oder wieder ab. Zeigst du auf ein Foto, erscheint in seiner Ecke ein runder Haken: Ein Klick darauf startet die Auswahl mit diesem Foto. `Shift`+Klick (Umschalt) wählt alle Fotos zwischen dem zuletzt gewählten und diesem aus. `Ctrl+A` (Strg+A; `⌘A` auf dem Mac) wählt alle angezeigten Fotos aus, und `Esc` oder **Done selecting** (Auswahl beenden, das ✕) beendet die Auswahl. Die Auswahl bleibt beim Scrollen erhalten, und Fotos, die aus der Liste verschwinden (durch einen Filter oder eine gelöschte Datei), verlassen auch die Auswahl.
+- **Die Auswahlleiste** zeigt, wie viele Fotos ausgewählt sind, dazu **Select all** (Alle auswählen) oder **Deselect all** (Alle abwählen) und die Aktionen: **Favourite** (Favorit, der Stern), **Add to album** (Zu Album hinzufügen, das +, solange ein Server verbunden ist), **Move to Recycle Bin** (In den Papierkorb verschieben; auf dem Mac **Move to Trash**) und **Photo actions** (Foto-Aktionen, ⋮) mit **Favourite** oder **Unfavourite** (kein Favorit mehr), **Set rating** (Bewertung setzen: 5 bis 1 Stern oder **No rating**, keine Bewertung), **Change date and time…** (Datum und Uhrzeit ändern), **Show in Explorer** (im Explorer zeigen; auf dem Mac **Show in Finder**) für ein einzelnes Foto und **Move to Recycle Bin**.
+- **Change date and time…** verschiebt alle ausgewählten Fotos um denselben Betrag (**Shift**: Tage, Stunden, Minuten und Sekunden, früher oder später; **1 h earlier** und **1 h later** korrigieren eine Kamera, die noch auf Sommerzeit steht), wobei ihre Reihenfolge bleibt, oder gibt allen dasselbe Datum und dieselbe Uhrzeit (**Set**). Der Dialog zeigt das älteste und das neueste Foto vor und nach der Änderung. Ein Foto ohne Datum lässt **Shift** unverändert.
+- **Speichern**: Jede Änderung läuft über dieselbe Speicherung wie die Änderung eines einzelnen Bildes im Viewer: an den Ort, den die [Einstellungen](./settings.md) festlegen (neben dem Foto, in die Fotodatei oder nur in dieser App), und an deinen LibrePhotos-Server, solange du angemeldet bist. Es werden zwei Fotos gleichzeitig gespeichert; ein Balken zeigt den Fortschritt, und **Stop** beendet das Speichern nach den Fotos, die gerade gespeichert werden. Fotos, die den Wert schon haben, bleiben, wie sie sind, ebenso Videos, deren Details die App nicht bearbeitet. Lassen sich einige Fotos nicht speichern, nennt eine Meldung sie mit dem Grund, und sie bleiben ausgewählt, damit du es noch einmal versuchen kannst.
+- **Add to album** fügt die ausgewählten Fotos, die auf deinem LibrePhotos-Server sind, einem deiner Alben oder einem neuen Album hinzu. Fotos, die noch nicht gesichert sind, werden ausgelassen; der Dialog sagt, wie viele.
+- **Move to Recycle Bin** fragt vorher nach, wie **Delete** (Löschen) im Viewer (mit **Don't ask again**, nicht mehr fragen, für den Rest der Sitzung). Die Dateien kommen in den Papierkorb, aus dem du sie wiederherstellen kannst; die App hat kein Rückgängig.
+
 ## Suchen {#searching}
 
 Tippe oben in das Suchfeld. Jedes Wort muss mit dem Anfang eines Worts übereinstimmen, unter dem das Bild bekannt ist:

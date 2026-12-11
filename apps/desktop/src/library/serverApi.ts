@@ -1,7 +1,9 @@
 import { endpoints, type ApiClient, type Photo, type UserAlbumInfo } from "@librephotos/api-client/core";
+import { runBounded } from "../lib/runBounded";
 import { favoriteMinRating } from "../edits/photoEdits";
 import { serverCall } from "../server/errors";
 import { client, onSessionChange, signedInUser } from "../server/session";
+import type { LibraryFile } from "./api";
 import { hitOf, type ServerHit } from "./serverHit";
 
 let semanticFor: { userId: number; semantic: Promise<boolean> } | null = null;
@@ -88,10 +90,33 @@ export function fetchAlbumList(api: ApiClient): Promise<UserAlbumInfo[]> {
   return serverCall(() => endpoints.fetchUserAlbumsList(api));
 }
 
-export async function addToServerAlbum(api: ApiClient, album: Pick<UserAlbumInfo, "id" | "title">, photoId: string): Promise<void> {
-  await serverCall(() => endpoints.addPhotosToUserAlbum(api, album.id, album.title, [photoId]));
+export async function addToServerAlbum(api: ApiClient, album: Pick<UserAlbumInfo, "id" | "title">, photoIds: string[]): Promise<void> {
+  await serverCall(() => endpoints.addPhotosToUserAlbum(api, album.id, album.title, photoIds));
 }
 
-export async function createServerAlbum(api: ApiClient, title: string, photoId: string): Promise<void> {
-  await serverCall(() => endpoints.createUserAlbum(api, title, [photoId]));
+export async function createServerAlbum(api: ApiClient, title: string, photoIds: string[]): Promise<void> {
+  await serverCall(() => endpoints.createUserAlbum(api, title, photoIds));
+}
+
+const ID_WORKERS = 4;
+
+export type ServerPhotoIds = { ids: string[]; missing: number };
+
+export async function serverPhotoIds(files: readonly LibraryFile[], api: ApiClient, userId: number): Promise<ServerPhotoIds> {
+  const ids: string[] = [];
+  const result = await runBounded(
+    files,
+    async file => {
+      if (!file.md5) return "skipped";
+      const md5 = file.md5;
+      const answer = await serverCall(() => endpoints.uploadExists(api, md5, userId));
+      if (!answer.exists || !answer.photo_id) return "skipped";
+      ids.push(answer.photo_id);
+      return "done";
+    },
+    { workers: ID_WORKERS },
+  );
+  const failure = result.failed[0];
+  if (failure && ids.length === 0) throw new Error(failure.error);
+  return { ids: [...new Set(ids)], missing: files.length - ids.length };
 }

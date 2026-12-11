@@ -10,19 +10,21 @@ import "./Overlays.css";
 
 export function ConfirmDelete({
   file,
+  label,
   onConfirm,
   onCancel,
 }: {
-  file: FileEntry;
+  file: FileEntry | null;
+  label: string;
   onConfirm(dontAskAgain: boolean): void;
   onCancel(): void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const [dontAsk, setDontAsk] = useState(false);
-  const server = isServerEntry(file) ? file : null;
+  const server = file && isServerEntry(file) ? file : null;
   const remote = useServerPhoto(server);
-  const name = remote.status === "ready" ? serverPhotoName(remote.data.photo, file.name) : file.name;
+  const name = remote.status === "ready" ? serverPhotoName(remote.data.photo, label) : label;
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();

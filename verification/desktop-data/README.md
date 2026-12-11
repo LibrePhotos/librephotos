@@ -215,6 +215,29 @@ when it does. Bounds: 2 values, 3 changes, 2 crashes, 1 reset.
 | PreferenceMirrorDatabaseWins | FALSE | TRUE | mutation: the database copy always wins | KeepsLastChoice |
 | PreferenceMirrorBefore | TRUE | FALSE | the first version of #3438 (localStorage only) | KeepsLastChoice |
 
+## BulkEdit
+
+A bulk edit of the library's selection (`apps/desktop/src/edits/bulkEdits.ts`: `bulkEdit` -> `planPhotoEdit`) against a single edit of the same picture in the viewer (`savePhotoEdit`) and another app that saves the picture. Confirmed against the code of the selection PR (feat/desktop-selection).
+
+Promises: when no save runs and the app saved the picture last, the file, the library row and the change waiting for the server hold the same value (`Agree`); a date shift moves the date the picture has when it is written (`NoStaleShift`).
+
+| Action | Code |
+|---|---|
+| `Start` | `inPhotoLane` (`photoEdits.ts`): with `Lane` a save of a path starts only after every earlier save of that path finished; the bulk edit then reads the current value (`currentEditable`) and plans from it (`shiftPlan`: the date plus a delta) |
+| `WriteFile`, `FailFile` | `writeMetadata` -> `write_metadata`, whole under the file's lock (its inside is `WriteBack`); a refusal throws and `runBounded` reports the picture as failed |
+| `WriteDb` | `setLocalAssetEdits` |
+| `Enqueue` | `queueServerEdit`: the outbox entry is keyed per server, MD5, user and field, so the newest enqueue replaces a waiting one |
+| `ExtSave` | another app saves the picture's date |
+
+| Config | Lane | Ext | MaxSingle | Invariants | Kind | Expected |
+|---|---|---|---|---|---|---|
+| BulkEditCode | TRUE | FALSE | 2 | Agree, NoStaleShift | current code | ok |
+| BulkEditExternal | TRUE | TRUE | 2 | Agree | current code with another app's save | ok |
+| BulkEditExternalShift | TRUE | TRUE | 2 | NoStaleShift | known residual | NoStaleShift |
+| BulkEditNoLane | FALSE | FALSE | 2 | Agree | mutation | Agree |
+
+`BulkEditExternalShift` is the residual: the date a shift starts from is read before `write_metadata` takes the file's lock, so another app that changes the date in between has it replaced by the shifted old date (as when it saves after the shift). `BulkEditNoLane` shows why the lane is needed: the file lock alone orders the file writes, but not the library row and the outbox entry that follow them. The bounded queue (`runBounded`, two pictures at a time) only orders work and is not modelled; the test `bulkEdits.test.ts` checks the bound.
+
 ## Needs no model
 
 - **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).

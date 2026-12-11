@@ -41,8 +41,10 @@ import { useLibraryFiles, useLibraryProgress, useRoots, useServerStatus, useView
 import { isWithin } from "./indexer";
 import { searchServer } from "./serverApi";
 import type { ServerHit } from "./serverHit";
+import { SelectButton, SelectionBar } from "./SelectionBar";
 import { ServerPanel, hostOf } from "./ServerPanel";
 import { SettingsPage } from "./SettingsPage";
+import { useLibrarySelection } from "./useLibrarySelection";
 import { NO_LIBRARY_FILTER, countActiveFilters, describeFilter, isSizeOrder, sameFilter, type LibraryFilter } from "./viewOptions";
 import "./Library.css";
 import { FILE_MANAGER, MOD_KEY } from "../platform";
@@ -243,6 +245,11 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     (index: number) => onOpen({ title: searching ? `“${query.trim()}”` : "Library", files: shown, index }),
     [onOpen, shown, searching, query],
   );
+  const gridFiles = useMemo(() => (searching ? (scope === "remote" ? [] : shown) : (files ?? [])), [searching, scope, shown, files]);
+  const sel = useLibrarySelection(gridFiles, searching || page === "photos", `${page}|${rootId}|${searching}`, notify);
+  const selectionBar = sel.selection.selecting && (
+    <SelectionBar sel={sel} total={gridFiles.length} connected={status.connected} notify={notify} />
+  );
 
   const go = (next: Page, root: string | null = null) => {
     setPage(next);
@@ -326,6 +333,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
             </Alert>
           </div>
         )}
+        {selectionBar}
         {nothing ? (
           <EmptyState
             icon={IconSearch}
@@ -347,6 +355,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
             remote={remoteShown}
             onOpenRemote={openRemote}
             sections={status.connected}
+            selection={sel.grid}
           />
         )}
       </>
@@ -386,6 +395,10 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
           actions={
             roots.length > 0 ? (
               <div className="page-toolbar">
+                <SelectButton
+                  selecting={sel.selection.selecting}
+                  onToggle={() => sel.dispatch(sel.selection.selecting ? { type: "clear" } : { type: "enter" })}
+                />
                 <FilterButton
                   current={filter}
                   saved={prefs.defaultFilter}
@@ -414,6 +427,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
             ) : undefined
           }
         />
+        {selectionBar}
         {roots.length === 0 && files !== null ? (
           <EmptyState
             icon={IconPhotoPlus}
@@ -462,6 +476,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
             scrollKey={`${rootId}|${prefs.order}`}
             scale={photoSize}
             flat={isSizeOrder(prefs.order)}
+            selection={sel.grid}
           />
         )}
       </>

@@ -166,7 +166,11 @@ export function AlbumsSection({
       {api && picking && (
         <AddToAlbum
           api={api}
-          photoId={photo.id}
+          add={target =>
+            "album" in target
+              ? addToServerAlbum(api, target.album, [photo.id])
+              : createServerAlbum(api, target.title, [photo.id])
+          }
           inAlbums={new Set((albums ?? []).map(a => a.id))}
           onClose={() => setPicking(false)}
           onAdded={title => {
@@ -181,20 +185,24 @@ export function AlbumsSection({
   );
 }
 
-function AddToAlbum({
+export type AlbumTarget = { album: UserAlbumInfo } | { title: string };
+
+export function AddToAlbum({
   api,
-  photoId,
+  add,
   inAlbums,
   onClose,
   onAdded,
   onError,
+  note,
 }: {
   api: ApiClient;
-  photoId: string;
+  add(target: AlbumTarget): Promise<void>;
   inAlbums: Set<number>;
   onClose(): void;
   onAdded(title: string): void;
   onError(text: string): void;
+  note?: ReactNode;
 }) {
   const [albums, setAlbums] = useState<UserAlbumInfo[] | null>(null);
   const [filter, setFilter] = useState("");
@@ -220,9 +228,9 @@ function AddToAlbum({
     return (albums ?? []).filter(a => !inAlbums.has(a.id) && (q === "" || a.title.toLowerCase().includes(q)));
   }, [albums, filter, inAlbums]);
   const exact = (albums ?? []).some(a => a.title.trim().toLowerCase() === filter.trim().toLowerCase());
-  const run = (title: string, call: () => Promise<void>) => {
+  const run = (title: string, target: AlbumTarget) => {
     setBusy(true);
-    call().then(
+    add(target).then(
       () => onAdded(title),
       (err: unknown) => {
         setBusy(false);
@@ -240,6 +248,7 @@ function AddToAlbum({
         </Button>
       }
     >
+      {note && <p className="section-text">{note}</p>}
       <TextInput
         label="Album"
         placeholder="Search or name a new album"
@@ -254,7 +263,7 @@ function AddToAlbum({
               type="button"
               className="album-pick"
               disabled={busy}
-              onClick={() => run(filter.trim(), () => createServerAlbum(api, filter.trim(), photoId))}
+              onClick={() => run(filter.trim(), { title: filter.trim() })}
             >
               <IconPlus className="album-icon" size={20} stroke={1.5} aria-hidden="true" />
               <span className="album-text">
@@ -269,7 +278,7 @@ function AddToAlbum({
               type="button"
               className="album-pick"
               disabled={busy}
-              onClick={() => run(a.title, () => addToServerAlbum(api, a, photoId))}
+              onClick={() => run(a.title, { album: a })}
             >
               <AlbumRow album={a} />
             </button>

@@ -12,7 +12,7 @@ import {
 } from "@librephotos/local-db";
 import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
-import { inTauri, writeMetadata, type FileEntry, type ImageInfo } from "../ipc";
+import { imageInfo, inTauri, writeMetadata, type FileEntry, type ImageInfo } from "../ipc";
 import { forgetInfo } from "../lib/infoCache";
 import { writeLooseFile } from "../library/indexer";
 import { serverUrl, signedInUser } from "../server/session";
@@ -120,7 +120,41 @@ async function rememberMd5(assetId: string, earlier: readonly string[], md5: str
   await setMeta(db, EARLIER_MD5S + assetId, JSON.stringify([...earlier, md5].slice(-MAX_EARLIER_MD5S)));
 }
 
-export async function savePhotoEdit(file: FileEntry, edit: PhotoEdit, keywordsBefore: readonly string[] | null = null): Promise<SaveResult> {
+const lanes = new Map<string, Promise<unknown>>();
+
+export function inPhotoLane<T>(path: string, work: () => Promise<T>): Promise<T> {
+  const run = (lanes.get(path) ?? Promise.resolve()).then(work);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  lanes.set(path, tail);
+  void tail.then(() => {
+    if (lanes.get(path) === tail) lanes.delete(path);
+  });
+  return run;
+}
+
+export function savePhotoEdit(file: FileEntry, edit: PhotoEdit, keywordsBefore: readonly string[] | null = null): Promise<SaveResult> {
+  return inPhotoLane(file.path, () => writePhotoEdit(file, edit, keywordsBefore));
+}
+
+export type EditPlan = (current: Editable) => PhotoEdit | null;
+
+export async function currentEditable(file: FileEntry): Promise<Editable> {
+  const [info, local, favoriteMin] = await Promise.all([imageInfo(file.path), localEditsOf(file.path), favoriteMinRating()]);
+  return editableOf(info, local, favoriteMin);
+}
+
+export function planPhotoEdit(file: FileEntry, plan: EditPlan): Promise<SaveResult | null> {
+  return inPhotoLane(file.path, async () => {
+    const current = await currentEditable(file);
+    const edit = plan(current);
+    return edit === null ? null : writePhotoEdit(file, edit, current.keywords);
+  });
+}
+
+async function writePhotoEdit(file: FileEntry, edit: PhotoEdit, keywordsBefore: readonly string[] | null): Promise<SaveResult> {
   const { metadataTarget } = await loadSettings();
   const row = inTauri ? await ensureRow(file.path) : null;
   const userId = inTauri ? signedInUser() : null;

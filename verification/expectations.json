@@ -4268,6 +4268,37 @@
       "mutation": "the code before #3232: the per-path lock lives in one process, so a save in a second instance of the app passes the check together with this one and the later rename drops the other edit"
     },
     {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditExternal.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditExternalShift.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStaleShift"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known residual: a date shift reads the date, then saves the shifted one; another app that changes the date in between has its date replaced by the shift of the old one"
+      }
+    },
+    {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditNoLane.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "no lane per picture: a bulk edit and a viewer edit of one picture write the file in one order and the library or the server outbox in the other"
+    },
+    {
       "spec": "desktop-io/BackupPause.tla",
       "config": "desktop-io/BackupPause.cfg",
       "expect": "ok"

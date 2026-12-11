@@ -1,0 +1,240 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const fake = vi.hoisted(() => ({
+  ratings: new Map<string, number>(),
+  dates: new Map<string, string | null>(),
+  gate: null as Promise<void> | null,
+  writes: [] as { path: string; rating?: number; takenAt?: string; outboxRows: number }[],
+  countOutbox: (): number => 0,
+  trashed: [] as string[],
+}));
+
+vi.mock("../db/database", async () => ({ db: (await import("../test/nodeDb")).sharedNodeDb().db }));
+vi.mock("../db/live", () => ({ createLiveStore: () => ({ use: () => [null, () => undefined], clear: () => undefined }) }));
+vi.mock("../ipc", () => ({
+  inTauri: true,
+  imageInfo: async (path: string) => ({
+    path,
+    rating: fake.ratings.get(path) ?? 0,
+    takenAt: fake.dates.has(path) ? fake.dates.get(path) : "2020-01-01T10:00:00",
+    caption: null,
+    keywords: [],
+    sidecar: null,
+    writableInFile: true,
+  }),
+  writeMetadata: async (path: string, edits: { rating?: number; takenAt?: string }) => {
+    fake.writes.push({ path, ...edits, outboxRows: fake.countOutbox() });
+    const gate = fake.gate;
+    if (gate) await gate;
+    if (edits.rating !== undefined) fake.ratings.set(path, edits.rating);
+    if (edits.takenAt !== undefined) fake.dates.set(path, edits.takenAt);
+    return { modifiedMs: 2, sidecar: `${path}.xmp`, wroteFile: false };
+  },
+  trashFile: async (path: string) => {
+    if (path.includes("locked")) throw new Error("the file is open in another app");
+    fake.trashed.push(path);
+  },
+}));
+vi.mock("../db/seams", () => ({
+  md5File: async (path: string) => (path.endsWith("b.jpg") ? "b" : "a").repeat(32),
+  statPaths: async (paths: string[]) =>
+    paths.map(path => ({ path, folder: "/p", name: path.slice(3), size: 10, mtimeMs: 1, sidecarMs: null, kind: "image" })),
+}));
+vi.mock("../lib/infoCache", () => ({
+  forgetInfo: () => undefined,
+  errorText: (err: unknown) => (err instanceof Error ? err.message : String(err)),
+}));
+vi.mock("./settings", () => ({ loadSettings: async () => ({ metadataTarget: "sidecar" }) }));
+vi.mock("../server/session", () => ({
+  client: {},
+  onSessionChange: () => () => undefined,
+  signedInUser: () => 2,
+  serverUrl: () => "https://x.example",
+  accessToken: () => null,
+  loadSession: async () => undefined,
+}));
+vi.mock("./serverSync", async importOriginal => {
+  const real = await importOriginal<typeof import("./serverSync")>();
+  return { ...real, wakeEditSync: () => undefined };
+});
+
+const { bulkEdit, bulkTrash, favoritePlan, ratingPlan, setDatePlan, shiftPlan } = await import("./bulkEdits");
+const { BULK_WORKERS, runBounded } = await import("../lib/runBounded");
+const { savePhotoEdit, editableOf } = await import("./photoEdits");
+const { sharedNodeDb } = await import("../test/nodeDb");
+const testDb = sharedNodeDb();
+fake.countOutbox = () => Number(testDb.rows("SELECT count(*) AS n FROM outbox")[0]?.n ?? 0);
+
+const file = (name: string) => ({ path: `/p/${name}`, name, size: 10, modifiedMs: 1, kind: "image" as const });
+
+function deferred(): { promise: Promise<void>; resolve(): void } {
+  let resolve = () => undefined as void;
+  const promise = new Promise<void>(r => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+const outboxValues = () =>
+  testDb
+    .rows("SELECT payload FROM outbox ORDER BY id")
+    .map(r => (JSON.parse(String(r.payload)) as { payload: { value: unknown } }).payload.value);
+const dbRating = (path: string) => testDb.rows("SELECT rating FROM local_asset WHERE uri = ?", path)[0]?.rating;
+
+beforeEach(() => {
+  testDb.sqlite.exec("DELETE FROM outbox; DELETE FROM app_meta; DELETE FROM local_asset;");
+  Object.assign(fake, { ratings: new Map(), dates: new Map(), gate: null, writes: [], trashed: [] });
+});
+
+describe("runBounded", () => {
+  it("never runs more than its workers at once, and reports every item", async () => {
+    let running = 0;
+    let most = 0;
+    const progress: number[] = [];
+    const result = await runBounded(
+      [1, 2, 3, 4, 5, 6, 7],
+      async n => {
+        running++;
+        most = Math.max(most, running);
+        await new Promise(r => setTimeout(r, 1));
+        running--;
+        if (n === 3) throw new Error("three");
+        return n % 2 === 0 ? "skipped" : "done";
+      },
+      { onProgress: p => progress.push(p.finished) },
+    );
+    expect(most).toBe(BULK_WORKERS);
+    expect(result.done.sort()).toEqual([1, 5, 7]);
+    expect(result.skipped.sort()).toEqual([2, 4, 6]);
+    expect(result.failed).toEqual([{ item: 3, error: "three" }]);
+    expect(progress).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(result.stopped).toBe(false);
+  });
+
+  it("stops starting new items when asked", async () => {
+    let stop = false;
+    const result = await runBounded(
+      [1, 2, 3, 4, 5],
+      async n => {
+        if (n === 2) stop = true;
+        return "done";
+      },
+      { workers: 1, shouldStop: () => stop },
+    );
+    expect(result.done).toEqual([1, 2]);
+    expect(result.stopped).toBe(true);
+  });
+});
+
+describe("edit plans", () => {
+  const current = (rating: number, takenAt: string | null) =>
+    editableOf(
+      {
+        path: "/p/a.jpg",
+        name: "a.jpg",
+        size: 1,
+        modifiedMs: 1,
+        format: "JPEG",
+        width: null,
+        height: null,
+        takenAt,
+        cameraMake: null,
+        cameraModel: null,
+        lens: null,
+        exposure: null,
+        fNumber: null,
+        iso: null,
+        focalLength: null,
+        gps: null,
+        extra: [],
+        rating,
+        caption: null,
+        keywords: [],
+        sidecar: null,
+        writableInFile: true,
+      },
+      null,
+      4,
+    );
+
+  it("favourites like the viewer: up to the favourite rating, keeping a higher one; unfavourite clears it", () => {
+    expect(favoritePlan(true)(current(2, null))).toEqual({ rating: 4 });
+    expect(favoritePlan(true)(current(5, null))).toBeNull();
+    expect(favoritePlan(false)(current(5, null))).toEqual({ rating: 0 });
+    expect(favoritePlan(false)(current(3, null))).toBeNull();
+  });
+
+  it("rates only the photos whose rating differs", () => {
+    expect(ratingPlan(3)(current(3, null))).toBeNull();
+    expect(ratingPlan(0)(current(3, null))).toEqual({ rating: 0 });
+    expect(ratingPlan(9)(current(3, null))).toEqual({ rating: 5 });
+  });
+
+  it("shifts only dated photos and sets every one", () => {
+    expect(shiftPlan(-3600)(current(0, "2020-01-01T00:30:00"))).toEqual({ takenAt: "2019-12-31T23:30:00" });
+    expect(shiftPlan(60)(current(0, null))).toBeNull();
+    expect(() => shiftPlan(-86400)(current(0, "0001-01-01T00:00:00"))).toThrow();
+    expect(setDatePlan("2021-01-01T00:00:00")(current(0, null))).toEqual({ takenAt: "2021-01-01T00:00:00" });
+    expect(setDatePlan("2021-01-01T00:00:00")(current(0, "2021-01-01T00:00:00"))).toBeNull();
+  });
+});
+
+describe("bulk edits", { timeout: 60_000 }, () => {
+  it("writes each picture through the same save as one edit, and leaves videos alone", async () => {
+    const video = { ...file("v.mp4"), kind: "video" as const };
+    const result = await bulkEdit([file("a.jpg"), file("b.jpg"), video], ratingPlan(3));
+    expect(result.done.map(f => f.name).sort()).toEqual(["a.jpg", "b.jpg"]);
+    expect(result.skipped).toEqual([video]);
+    expect(fake.ratings.get("/p/a.jpg")).toBe(3);
+    expect(dbRating("/p/b.jpg")).toBe(3);
+    expect(outboxValues()).toEqual([3, 3]);
+  });
+
+  it("runs a single edit and a bulk edit of the same picture one after the other, so file, library and server agree", async () => {
+    const gate = deferred();
+    fake.gate = gate.promise;
+    const a = file("a.jpg");
+    const single = savePhotoEdit(a, { rating: 5 });
+    const bulk = bulkEdit([a], ratingPlan(2));
+    await new Promise(r => setTimeout(r, 20));
+    expect(fake.writes).toHaveLength(1);
+    fake.gate = null;
+    gate.resolve();
+    await Promise.all([single, bulk]);
+    expect(fake.writes.map(w => [w.rating, w.outboxRows])).toEqual([
+      [5, 0],
+      [2, 1],
+    ]);
+    expect(fake.ratings.get(a.path)).toBe(2);
+    expect(dbRating(a.path)).toBe(2);
+    expect(outboxValues()).toEqual([2]);
+  });
+
+  it("reads the current value after a single edit waiting on the same picture", async () => {
+    const gate = deferred();
+    fake.gate = gate.promise;
+    const a = file("a.jpg");
+    const single = savePhotoEdit(a, { rating: 5 });
+    const bulk = bulkEdit([a], favoritePlan(true));
+    fake.gate = null;
+    gate.resolve();
+    await single;
+    const result = await bulk;
+    expect(result.skipped).toEqual([a]);
+    expect(fake.writes).toHaveLength(1);
+  });
+
+  it("reports the pictures whose save failed and keeps going", async () => {
+    fake.dates.set("/p/old.jpg", "0001-01-01T00:00:10");
+    const result = await bulkEdit([file("old.jpg"), file("b.jpg")], shiftPlan(-3600));
+    expect(result.done.map(f => f.name)).toEqual(["b.jpg"]);
+    expect(result.failed.map(f => f.item.name)).toEqual(["old.jpg"]);
+    expect(fake.dates.get("/p/b.jpg")).toBe("2020-01-01T09:00:00");
+  });
+
+  it("moves pictures to the trash one lane at a time, reporting the ones that could not be moved", async () => {
+    const result = await bulkTrash([file("a.jpg"), file("locked.jpg"), file("c.jpg")]);
+    expect(fake.trashed.sort()).toEqual(["/p/a.jpg", "/p/c.jpg"]);
+    expect(result.failed).toEqual([{ item: file("locked.jpg"), error: "the file is open in another app" }]);
+  });
+});
