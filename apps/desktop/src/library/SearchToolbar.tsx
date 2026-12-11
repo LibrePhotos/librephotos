@@ -1,5 +1,5 @@
 import { IconArrowsSort, IconCheck, IconChevronDown, IconFilter, IconX } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { Button } from "../ui/Button";
 import { TextInput, Select, type SelectOption } from "../ui/Inputs";
 import { Popover } from "../ui/Popover";
@@ -7,6 +7,7 @@ import { SegmentedControl } from "../ui/Toggles";
 import { libraryCameras } from "./api";
 import {
   FILE_TYPE_LABEL,
+  NO_SEARCH_FILTERS,
   SEARCH_FILE_TYPES,
   SEARCH_SORTS,
   SEARCH_SORT_LABEL,
@@ -64,13 +65,15 @@ function useCameraNames(open: boolean, connected: boolean): string[] {
   return names;
 }
 
-function FilterPanel({ filters, onChange, connected }: { filters: SearchFilters; onChange(f: SearchFilters): void; connected: boolean }) {
+type UpdateFilters = Dispatch<SetStateAction<SearchFilters>>;
+
+function FilterPanel({ filters, onChange, connected }: { filters: SearchFilters; onChange: UpdateFilters; connected: boolean }) {
   const cameras = useCameraNames(true, connected);
   const cameraOptions: SelectOption[] = [{ value: "", label: "Any camera" }, ...cameras.map(c => ({ value: c, label: c }))];
   if (filters.camera !== undefined && !cameras.some(c => c.toLowerCase() === filters.camera?.toLowerCase())) {
     cameraOptions.push({ value: filters.camera, label: filters.camera });
   }
-  const set = (patch: Partial<SearchFilters>) => onChange({ ...filters, ...patch });
+  const set = (patch: Partial<SearchFilters>) => onChange(f => ({ ...f, ...patch }));
   const fileChoice: FileChoice = filters.fileType ?? "all";
   return (
     <div className="filter-panel search-filter-panel">
@@ -125,7 +128,7 @@ export function SearchFilterButton({
   connected,
 }: {
   filters: SearchFilters;
-  onChange(f: SearchFilters): void;
+  onChange: UpdateFilters;
   connected: boolean;
 }) {
   const active = countSearchFilters(filters);
@@ -208,7 +211,7 @@ export function SearchSortButton({ sort, onChange, ranked }: { sort: SearchSort;
   );
 }
 
-export function SearchChips({ filters, onChange }: { filters: SearchFilters; onChange(f: SearchFilters): void }) {
+export function SearchChips({ filters, onChange }: { filters: SearchFilters; onChange: UpdateFilters }) {
   const chips = searchChips(filters);
   if (chips.length === 0) return null;
   return (
@@ -217,12 +220,12 @@ export function SearchChips({ filters, onChange }: { filters: SearchFilters; onC
         <span key={chip.id} className="search-chip">
           {chip.face && <img className="search-chip-face" src={chip.face} alt="" draggable={false} />}
           <span>{chip.label}</span>
-          <button type="button" className="search-chip-remove" aria-label={`Remove filter: ${chip.label}`} onClick={() => onChange(chip.remove(filters))}>
+          <button type="button" className="search-chip-remove" aria-label={`Remove filter: ${chip.label}`} onClick={() => onChange(f => chip.remove(f))}>
             <IconX size={14} stroke={2} />
           </button>
         </span>
       ))}
-      <Button variant="subtle" size="compact" onClick={() => onChange({})}>
+      <Button variant="subtle" size="compact" onClick={() => onChange(NO_SEARCH_FILTERS)}>
         Clear all
       </Button>
     </div>
