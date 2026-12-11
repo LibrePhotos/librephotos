@@ -68,6 +68,31 @@ class IdleSidecarTest(TestCase):
 
     @patch("api.runtime.sidecars.http.get")
     @patch("api.runtime.supervisor.requests.get")
+    def test_an_idle_nature_model_is_unloaded(self, get, unload):
+        get.return_value = _health(
+            "nature",
+            last_request_time=time.time() - supervisor.IDLE_UNLOAD_SECONDS - 1,
+            model_loaded=True,
+        )
+        unload.return_value = MagicMock(status_code=200)
+
+        with (
+            patch("api.runtime.supervisor.stop_service") as stop,
+            patch("api.runtime.supervisor.start_service") as start,
+            patch(
+                "api.runtime.supervisor.is_service_enabled",
+                side_effect=lambda s: s == "nature",
+            ),
+        ):
+            supervisor.check_services()
+
+        stop.assert_not_called()
+        start.assert_not_called()
+        unload.assert_called_once()
+        self.assertEqual(unload.call_args.args[0], "http://127.0.0.1:8013/unload-model")
+
+    @patch("api.runtime.sidecars.http.get")
+    @patch("api.runtime.supervisor.requests.get")
     def test_a_busy_or_empty_sidecar_is_left_alone(self, get, unload):
         cases = {
             "recent": {"last_request_time": time.time(), "model_loaded": True},

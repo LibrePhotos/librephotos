@@ -86,6 +86,7 @@ SERVICES = _valid_ports(
         "exif": env_int("SIDECAR_PORT_EXIF", 8010),
         "tags": env_int("SIDECAR_PORT_TAGS", 8011),
         "ocr": env_int("SIDECAR_PORT_OCR", 8012),
+        "nature": env_int("SIDECAR_PORT_NATURE", 8013),
     }
 )
 

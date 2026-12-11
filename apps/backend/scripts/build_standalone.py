@@ -40,6 +40,7 @@ SIDECAR_DIRS = [
         "exif",
         "face_recognition",
         "image_captioning",
+        "nature",
         "ocr",
         "tags",
         "thumbnail",

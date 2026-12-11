@@ -11,12 +11,18 @@ import {
 import { notification } from "../../service/notifications";
 import { FeatureModelStatus } from "./FeatureModelStatus";
 import classes from "./FeaturesCard.module.css";
+import { NaturePackRow } from "./NaturePackRow";
 import { SettingsCard } from "./SettingsCard";
 import { SectionLink } from "./SettingsSection";
 import type { SiteFeatureState } from "./siteFeatures";
 import { envVariable, FEATURE_ROWS, modelStatus } from "./siteFeatures";
 
 type Row = (typeof FEATURE_ROWS)[number];
+
+const NATURE_PACK: Pick<Row, "name" | "update"> = {
+  name: "nature_pack",
+  update: enabled => ({ nature_pack_enabled: enabled }),
+};
 
 type FeatureRowProps = {
   row: Row;
@@ -136,7 +142,7 @@ export function FeaturesCard() {
 
   const isOn = (name: SiteFeatureName) => pending[name] ?? features[name]?.enabled ?? true;
 
-  const save = (row: Row, enabled: boolean) => {
+  const save = (row: Pick<Row, "name" | "update">, enabled: boolean) => {
     setPending(current => ({ ...current, [row.name]: enabled }));
     saveSettings(row.update(enabled), {
       onSuccess: () => notification.success(t("sitesettings.saved"), { id: "site-settings-saved", autoClose: 1500 }),
@@ -145,6 +151,7 @@ export function FeaturesCard() {
       onSettled: () => setPending(({ [row.name]: _done, ...rest }) => rest),
     });
   };
+  const naturePack = features.nature_pack;
 
   return (
     <SettingsCard>
@@ -175,6 +182,14 @@ export function FeaturesCard() {
           );
           return row.parent ? <SubFeature key={row.name}>{featureRow}</SubFeature> : featureRow;
         })}
+        {naturePack && (
+          <NaturePackRow
+            state={naturePack}
+            pending={pending.nature_pack}
+            download={download}
+            onChange={enabled => save(NATURE_PACK, enabled)}
+          />
+        )}
       </Stack>
     </SettingsCard>
   );

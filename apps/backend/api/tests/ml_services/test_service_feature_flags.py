@@ -8,6 +8,8 @@ paid for every model: `start_service all` spawned all nine sidecars and the
 per-minute watchdog restarted any that were killed to reclaim the memory.
 """
 
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from constance.test import override_config
@@ -33,7 +35,10 @@ from api.tests.utils import api_error, create_test_user
 
 # The site settings that have to say yes before the services they gate are
 # started at all; the flag tests are about the environment, not about these.
-EVERY_MODEL_SELECTED = override_config(OCR_MODEL="ppocrv6_small")
+EVERY_MODEL_SELECTED = override_config(
+    OCR_MODEL="ppocrv6_small", NATURE_PACK_ENABLED=True
+)
+NATURE_MODEL_ON_DISK = patch.dict(SERVICE_SITE_GATES, {"nature": lambda: True})
 
 
 def _no_constance_table(config: object, key: str) -> object:
@@ -208,6 +213,7 @@ class StartServiceTest(TestCase):
 
 
 @EVERY_MODEL_SELECTED
+@NATURE_MODEL_ON_DISK
 @fake_sidecar_starts
 @patch("api.runtime.supervisor.subprocess.Popen")
 class StartAllCommandTest(TestCase):
@@ -230,6 +236,7 @@ class StartAllCommandTest(TestCase):
         FEATURE_FACE_DETECTION=False,
         FEATURE_IMAGE_CAPTIONING=False,
         FEATURE_SCENE_CLASSIFICATION=False,
+        FEATURE_NATURE_PACK=False,
     )
     def test_only_the_core_pipeline_starts_when_every_flag_is_off(self, popen_mock):
         call_command("start_service", "all")
@@ -255,6 +262,8 @@ class StartAllCommandTest(TestCase):
 
 
 @UNREADABLE_CONFIG
+@override_config(NATURE_PACK_ENABLED=True)
+@NATURE_MODEL_ON_DISK
 @NO_SIDECAR_PROCESSES
 @patch("api.runtime.supervisor._probe", return_value=SILENT)
 @patch("api.runtime.supervisor.stop_service")
@@ -442,6 +451,103 @@ class CaptioningSiteGateTest(TestCase):
             self.assertTrue(is_service_enabled("image_captioning"))
 
 
+def _write_nature_model(media_root: str) -> None:
+    folder = Path(media_root) / "data_models" / "bioclip2_nature"
+    folder.mkdir(parents=True)
+    for name in ("visual_int8.onnx", "preprocess.json", "LICENSE"):
+        (folder / name).write_bytes(b"")
+
+
+@fake_sidecar_starts
+@patch("api.runtime.supervisor.subprocess.Popen")
+class NatureSiteGateTest(TestCase):
+    def setUp(self):
+        forget_site_switches()
+        self.addCleanup(forget_site_switches)
+        self.media_root = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=self.media_root))
+
+    def test_it_is_off_out_of_the_box(self, popen_mock):
+        _write_nature_model(self.media_root)
+
+        self.assertFalse(is_service_enabled("nature"))
+        self.assertIn("NATURE_PACK_ENABLED", disabled_reason("nature"))
+
+    @override_config(NATURE_PACK_ENABLED=True)
+    def test_turned_on_without_the_model_it_stays_down(self, popen_mock):
+        self.assertFalse(is_service_enabled("nature"))
+        self.assertIn("not downloaded", disabled_reason("nature"))
+
+    @override_config(NATURE_PACK_ENABLED=True)
+    def test_turned_on_with_the_model_on_disk_it_runs(self, popen_mock):
+        _write_nature_model(self.media_root)
+
+        self.assertTrue(is_service_enabled("nature"))
+
+    @override_config(NATURE_PACK_ENABLED=True)
+    def test_a_half_downloaded_model_does_not_count(self, popen_mock):
+        _write_nature_model(self.media_root)
+        (
+            Path(self.media_root)
+            / "data_models"
+            / "bioclip2_nature"
+            / "preprocess.json"
+        ).unlink()
+
+        self.assertFalse(is_service_enabled("nature"))
+
+    @override_settings(FEATURE_NATURE_PACK=False)
+    @override_config(NATURE_PACK_ENABLED=True)
+    def test_the_environment_flag_wins(self, popen_mock):
+        _write_nature_model(self.media_root)
+
+        self.assertFalse(is_service_enabled("nature"))
+        self.assertIn("FEATURE_NATURE_PACK", disabled_reason("nature"))
+
+    @override_config(NATURE_PACK_ENABLED=True)
+    def test_start_all_skips_it_until_the_model_lands(self, popen_mock):
+        call_command("start_service", "all")
+        self.assertNotIn("nature", spawned_services(popen_mock))
+
+        _write_nature_model(self.media_root)
+        popen_mock.reset_mock()
+        call_command("start_service", "all")
+        self.assertIn("nature", spawned_services(popen_mock))
+
+    @override_config(NATURE_PACK_ENABLED=True)
+    @NO_SIDECAR_PROCESSES
+    @patch("api.runtime.supervisor._probe", return_value=SILENT)
+    @patch("api.runtime.supervisor.stop_service")
+    def test_the_watchdog_brings_it_up_once_the_model_lands(
+        self, stop_mock, healthy_mock, popen_mock
+    ):
+        check_services()
+        self.assertNotIn("nature", spawned_services(popen_mock))
+
+        _write_nature_model(self.media_root)
+        check_services()
+        self.assertIn("nature", spawned_services(popen_mock))
+
+    @override_config(NATURE_PACK_ENABLED=True)
+    def test_a_database_error_in_the_gate_fails_open(self, popen_mock):
+        with patch(
+            "api.runtime.ml_models.nature_model_exists",
+            side_effect=OperationalError("database is locked"),
+        ):
+            self.assertTrue(is_service_enabled("nature"))
+
+    @override_config(NATURE_PACK_ENABLED=True)
+    def test_a_bug_in_the_gate_is_not_swallowed(self, popen_mock):
+        with (
+            patch(
+                "api.runtime.ml_models.nature_model_exists",
+                side_effect=RuntimeError("bug"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            is_service_enabled("nature")
+
+
 class ServiceAdminApiTest(TestCase):
     """The admin Services page has to tell "switched off" from "crashed".
 
@@ -472,6 +578,18 @@ class ServiceAdminApiTest(TestCase):
             },
             response.json(),
         )
+
+    @override_config(NATURE_PACK_ENABLED=False)
+    @patch("api.views.services.is_healthy")
+    def test_the_nature_pack_is_listed_and_named_by_its_flag(self, healthy_mock):
+        forget_site_switches()
+        listed = self.client.get("/api/services/").json()["services"]
+        response = self.client.get("/api/services/nature/")
+
+        self.assertEqual(SERVICES["nature"], listed["nature"])
+        self.assertFalse(response.json()["enabled"])
+        self.assertEqual("FEATURE_NATURE_PACK", response.json()["feature_flag"])
+        healthy_mock.assert_not_called()
 
     def test_a_core_service_names_no_flag(self):
         with patch("api.views.services.is_healthy", return_value=True):

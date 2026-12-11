@@ -158,6 +158,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   SiteModelDownload: { schema: S.SiteModelDownload, components: ["SiteModelDownload"] },
   SiteAutoScanStatus: { schema: S.SiteAutoScanStatus, components: ["SiteAutoScanStatus"] },
   SiteSsoProvider: { schema: S.SiteSsoProvider, components: ["SiteSsoProvider"] },
+  RemovedNaturePack: { schema: S.RemovedNaturePack, components: ["RemovedNaturePack"] },
   TrashRetentionPreview: { schema: S.TrashRetentionPreview, components: ["TrashRetentionPreview"] },
   DateTag: { schema: S.DateTag, components: ["DateTag"] },
   UserSettingDefaults: { schema: S.UserSettingDefaults, components: ["UserSettingDefaults"] },

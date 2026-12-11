@@ -263,7 +263,15 @@ def batch_calculate_clip_embedding(
         lrj.fail(e)
         raise
     lrj.complete()
-    if has_automatic_smart_tags(user):
+    _after_search_embeddings(user)
+
+
+def _after_search_embeddings(user: User) -> None:
+    from api.nature.embed import embed_nature_photos, pack_ready
+
+    if pack_ready():
+        enqueue_task(embed_nature_photos, user)
+    elif has_automatic_smart_tags(user):
         enqueue_task(apply_smart_tags, user)
 
 

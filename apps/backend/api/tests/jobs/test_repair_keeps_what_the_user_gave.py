@@ -175,6 +175,7 @@ SAME_FOR_BOTH_OR_MADE_BY_A_JOB = {
     "last_modified",
     "main_file",
     "metadata_read_at",
+    "nature",
     "ocr",
     "ocr_failures",
     "owner",

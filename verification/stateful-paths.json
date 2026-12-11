@@ -6,6 +6,8 @@
     "apps/backend/api/places/membership.py",
     "apps/backend/api/geocode/{rate_limit,photo_location}.py",
     "apps/backend/api/search/{embedding_jobs,similarity,semantic}.py",
+    "apps/backend/api/nature/**/*.py",
+    "apps/backend/api/smart_tags/model_choice.py",
     "apps/backend/api/admin.py",
     "apps/backend/service/onnx_session.py",
     "apps/backend/service/tags/openclip/openclip.py",

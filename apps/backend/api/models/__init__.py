@@ -35,6 +35,7 @@ from api.models.photo import Photo
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_edit import PhotoEdit
 from api.models.photo_metadata import MetadataEdit, PhotoMetadata
+from api.models.photo_nature_embedding import PhotoNatureEmbedding
 from api.models.photo_ocr import PhotoOcr
 from api.models.photo_search import PhotoSearch
 from api.models.photo_share import PhotoShare
@@ -96,6 +97,7 @@ __all__ = [
     "PhotoCaption",
     "PhotoEdit",
     "PhotoMetadata",
+    "PhotoNatureEmbedding",
     "PhotoOcr",
     "PhotoSearch",
     "PhotoShare",

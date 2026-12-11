@@ -276,12 +276,15 @@ Das Backend führt seine schweren Modelle in getrennten Sidecar-Prozessen aus, u
 | --- | --- |
 | `FEATURE_FACE_DETECTION` | `face_recognition` |
 | `FEATURE_IMAGE_CAPTIONING` | `image_captioning` |
+| `FEATURE_NATURE_PACK` | `nature` |
 
 Die übrigen Dienste, `exif`, `thumbnail`, `tags` und `image_similarity`, tragen das Scannen und die Suche, auf denen der Rest von LibrePhotos aufbaut, sie haben also keinen Schalter und laufen immer. `tags` führt OpenCLIP aus, das die Tags und die Embeddings für die semantische Suche gleichermaßen erzeugt, deshalb hält `FEATURE_SCENE_CLASSIFICATION` das Taggen an, aber nicht den Dienst (seit 1.3.0). Die anderen Feature-Flags (`FEATURE_VIDEO`, `FEATURE_VIDEO_PREVIEWS`, `FEATURE_FACE_DETECTION_IN_VIDEOS`, `FEATURE_FACE_CLUSTER`, `FEATURE_REVERSE_GEOCODING`, `FEATURE_PROCESS_EMBEDDED_MEDIA`) steuern Arbeit, die im Backend selbst stattfindet, und haben keinen eigenen Dienst, den sie anhalten könnten.
 
 `ocr` hat auch keine Umgebungsvariable, ist aber nicht immer an: Es folgt der Wahl **Modell für Texterkennung (OCR)** in den Seiteneinstellungen, die ohne ausgewähltes Modell ausgeliefert wird. Der Dienst startet, sobald ein Modell gewählt ist, und wird nicht mehr gestartet, wenn die Wahl auf Keine zurückgesetzt wird. Der Watchdog liest die Einstellung jede Minute neu, keine der beiden Richtungen braucht also einen Neustart. Eine Konfiguration, die das Backend nicht lesen kann, zählt als ausgewähltes Modell, sodass eine Datenbank, die noch startet, den Dienst nie wegnehmen kann.
 
 <Since version="1.4.0" /> `image_captioning` folgt der Wahl **Modell für Bildbeschreibungen** auf dieselbe Weise: Mit **Keine** wird der Dienst nicht gestartet und das Modell nicht heruntergeladen, auch wenn `FEATURE_IMAGE_CAPTIONING` Bildbeschreibungen erlaubt.
+
+<Since version="1.9.0" /> `nature` führt das Modell des Naturpakets für Tiere und Pflanzen aus. Es ist aus, bis eine Administration das Naturpaket in den Seiteneinstellungen einschaltet, und startet erst, wenn dieses Modell heruntergeladen ist. Der Watchdog prüft beides jede Minute, keins von beiden braucht also einen Neustart.
 
 Ein übersprungener Dienst wird beim Start einmal im Backend-Protokoll genannt, `docker logs backend` sagt dir also, warum etwas nicht läuft. Die Liste **Dienste** der Administration zeigt ihn als **Deaktiviert** statt als nicht gesund und bietet dafür keine Schaltfläche zum Starten an.
 
@@ -421,6 +424,7 @@ Das Backend spricht mit seinen Hilfsdiensten (Vorschaubilder, Metadaten, Gesicht
 | `SIDECAR_PORT_EXIF` | `8010` | Metadaten lesen und schreiben (ExifTool) |
 | `SIDECAR_PORT_TAGS` | `8011` | Tags und Such-Embeddings (OpenCLIP) |
 | `SIDECAR_PORT_OCR` | `8012` | Texterkennung |
+| `SIDECAR_PORT_NATURE` | `8013` | <Since version="1.9.0" /> Tiere und Pflanzen (Naturpaket, BioCLIP 2) |
 
 Ein Wert, der keine Portnummer zwischen 1 und 65535 ist, bricht den Start des Backends mit einer Meldung ab, die die Variable nennt. <Since version="1.7.0" /> Die zusätzlichen Gesichtsdienste hören auf `SIDECAR_PORT_FACE_RECOGNITION` plus 100, 200, ... bis 700 (siehe [Gesichter parallel](#faces-in-parallel)). Ein Port eines anderen Dienstes darunter bricht den Start des Backends mit einer Meldung ab, die beide nennt.
 

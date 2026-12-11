@@ -68,6 +68,16 @@ Feature toggles are implemented as environment variables you would have to confi
     </td>
   </tr>
   <tr>
+    <td>Animals and plants (nature pack)</td>
+    <td>
+      <Since version="1.9.0" /> Download a second image model that tells animals and plants apart for smart tags; off until an admin adds it
+    </td>
+    <td>🟢</td>
+    <td>
+      FEATURE_NATURE_PACK=true
+    </td>
+  </tr>
+  <tr>
     <td>Face clustering</td>
     <td>
       Group the faces that were found into people you can label
@@ -120,7 +130,7 @@ Turning off face detection, image captioning or Things also keeps the matching m
 <Since version="1.4.0" /> Every feature in the table except **Embedded media** also has a switch in the **Features** card, under **Account menu > Admin area > Site settings**, which an admin can flip without restarting anything. The two layers combine like this:
 
 - An environment variable set to `false` is a hard off. The feature stays off whatever the site settings say, and its switch in the Features card is disabled, with a **Locked** badge and the name of the variable. To turn the feature on, change the variable in your Compose file or `.env` and restart.
-- While the environment variable allows a feature (the default), its switch decides. All of them start on.
+- While the environment variable allows a feature (the default), its switch decides. All of them start on, except <Since version="1.9.0" /> **Animals and plants**, which an admin adds.
 
 | Feature | Name in the Features card | Site setting |
 | --- | --- | --- |
@@ -132,8 +142,21 @@ Turning off face detection, image captioning or Things also keeps the matching m
 | Image captioning | Image captioning | `IMAGE_CAPTIONING_ENABLED` |
 | Reverse geocoding | Place names | `REVERSE_GEOCODING_ENABLED` |
 | Things (scene classification) | Things | `SCENE_CLASSIFICATION_ENABLED` |
+| Animals and plants (nature pack) | Animals and plants | `NATURE_PACK_ENABLED` |
 
 A switch saves as soon as you flip it, like the other site settings. A change applies to the next file, photo or job. Background workers take up to a minute to see it, and so does the watchdog that starts and stops the face recognition and captioning services. Turning a feature off does not delete the faces, captions, Things or place names it already produced.
+
+### Animals and plants (nature pack) {#nature-pack}
+
+<Since version="1.9.0" /> [Smart tags](./albums.md#smart-tags) learn from the same image model as search, which knows "a bird" well but mixes up a hawk and a buzzard. The nature pack adds a second model, BioCLIP-2, that was trained on the tree of life and tells species apart. It is off until an admin adds it, because it downloads about 300 MB and takes some time on every scan.
+
+In the **Features** card, the **Animals and plants** row shows a download button with the size. Clicking it downloads the model; the row then follows the download and says **Installed**. After that, LibrePhotos looks at the photos it already tagged as an animal or a plant (a **Things** label such as bird, dog, flower or tree), about 1 in 20 photos in a family library, and does the same for new photos after each scan. The job is called **Look at animal and plant photos** and runs on about 0.8 seconds of processor time per photo, so 10,000 photos with 500 animals and plants take about 7 minutes. While it runs, the model takes about 750 MB of memory; it unloads after two idle minutes.
+
+A smart tag uses the nature model on its own once at least 8 of every 10 of its photos have been looked at; any other tag stays on the search model. There is nothing to choose.
+
+The **⋯** menu of the row has **Turn off** and **Remove**. **Turn off** stops looking at new photos and keeps the model and what it found, so a tag that uses it keeps working and turning it on again needs no download. **Remove** deletes the model and what it found; the tags that used it learn again from the search model. Photos a tag added on its own may then be taken out again if the search model does not pick them.
+
+The model weights are under the MIT licence; some of the photos it was trained on may only be used non-commercially. `FEATURE_NATURE_PACK=false` keeps the row locked off for the whole deployment.
 
 ### Animated video previews {#animated-video-previews}
 
