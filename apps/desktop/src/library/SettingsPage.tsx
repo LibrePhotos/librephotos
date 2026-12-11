@@ -56,6 +56,7 @@ function LookCard() {
 }
 
 export function SettingsPage({ notify }: { notify(text: string, tone?: "error"): void }) {
+  const { showMemories } = usePreferences();
   const [settings, save] = useAppSettings();
   const counts = useEditSyncCounts();
   const { refused, gaveUp, parked } = useStuckEdits();
@@ -90,6 +91,15 @@ export function SettingsPage({ notify }: { notify(text: string, tone?: "error"):
               </label>
             ))}
           </div>
+        </Card>
+        <Card title="Photos">
+          <Switch
+            checked={showMemories}
+            onChange={on => setPreferences({ showMemories: on })}
+            label="Show memories above the timeline"
+            description="Display the row of memories at the top of the Photos page. The Memories page is always available."
+            testId="show-memories"
+          />
         </Card>
         <Card title="Maps" description="The info panel shows where a picture was taken.">
           <Switch

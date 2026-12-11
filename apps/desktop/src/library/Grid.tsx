@@ -10,7 +10,7 @@ import {
   IconPlayerPlayFilled,
   IconStarFilled,
 } from "@tabler/icons-react";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { markInteraction } from "../db/database";
 import { imageUrl } from "../ipc";
 import { enqueueThumb, type Ticket } from "../lib/thumbQueue";
@@ -38,7 +38,7 @@ function aspectOf(f: LibraryFile | undefined): number {
   return Math.min(4, Math.max(0.25, f.width / f.height));
 }
 
-function dayParts<T>(items: T[], source: Source, keyOf: (item: T) => number | null, out: Part[]) {
+function dayParts<T>(items: T[], source: Source, keyOf: (item: T) => number | null, out: Part[], prefix = "") {
   let i = 0;
   while (i < items.length) {
     const first = items[i];
@@ -50,10 +50,12 @@ function dayParts<T>(items: T[], source: Source, keyOf: (item: T) => number | nu
       if (next === undefined || keyOf(next) !== key) break;
       end++;
     }
-    out.push({ kind: "group", label: key === null ? "No date" : groupDayLabel(key), day: key, count: end - i, source, start: i, end });
+    out.push({ kind: "group", label: key === null ? "No date" : `${prefix}${groupDayLabel(key)}`, day: key, count: end - i, source, start: i, end });
     i = end;
   }
 }
+
+const takenDay = (f: LibraryFile) => dayKey(f.takenMs);
 
 function RemoteBadge({ file }: { file: LibraryFile }) {
   switch (file.remote) {
@@ -300,6 +302,9 @@ export function Grid({
   flat = false,
   remoteBadge = true,
   selection,
+  dayOf = takenDay,
+  dayPrefix = "",
+  header,
 }: {
   files: LibraryFile[];
   showRemote: boolean;
@@ -312,8 +317,14 @@ export function Grid({
   flat?: boolean;
   remoteBadge?: boolean;
   selection?: GridSelection;
+  dayOf?(file: LibraryFile): number | null;
+  dayPrefix?: string;
+  header?: ReactNode;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const hasHeader = header !== undefined && header !== null;
   const [view, setView] = useState({ top: 0, height: 0, width: 0 });
   const center = useRef(0);
 
@@ -351,6 +362,19 @@ export function Grid({
     scrollRef.current?.scrollTo({ top: 0 });
   }, [scrollKey]);
 
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!hasHeader || !el) {
+      setHeaderHeight(0);
+      return;
+    }
+    const measure = () => setHeaderHeight(el.offsetHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasHeader]);
+
   const hits = remote ?? NO_HITS;
   const parts = useMemo(() => {
     const out: Part[] = [];
@@ -359,14 +383,14 @@ export function Grid({
       if (files.length > 0)
         out.push({ kind: "group", label: null, day: null, count: files.length, source: 0, start: 0, end: files.length });
     } else {
-      dayParts(files, 0, f => dayKey(f.takenMs), out);
+      dayParts(files, 0, dayOf, out, dayPrefix);
     }
     if (hits.length > 0) {
       if (sections) out.push({ kind: "section", id: "remote", title: "Only on LibrePhotos", count: hits.length });
       dayParts(hits, 1, h => dayKeyOfIso(h.date), out);
     }
     return out;
-  }, [files, hits, sections, flat]);
+  }, [files, hits, sections, flat, dayOf, dayPrefix]);
 
   const width = Math.max(0, view.width - 2 * GUTTER);
   const layout = useMemo(
@@ -375,13 +399,14 @@ export function Grid({
   );
   const points = useMemo(() => {
     const out: ScrubPoint[] = [];
-    for (const b of layout.blocks) if (b.kind === "header") out.push(pointOfDay(b.label, b.top, b.day));
+    for (const b of layout.blocks) if (b.kind === "header") out.push(pointOfDay(b.label, b.top + headerHeight, b.day));
     return out;
-  }, [layout]);
-  center.current = view.top + view.height / 2;
+  }, [layout, headerHeight]);
+  const canvasTop = view.top - headerHeight;
+  center.current = canvasTop + view.height / 2;
 
   const out = [];
-  for (const b of blocksToRender(layout.blocks, view.top - OVERSCAN_PX, view.top + view.height + OVERSCAN_PX)) {
+  for (const b of blocksToRender(layout.blocks, canvasTop - OVERSCAN_PX, canvasTop + view.height + OVERSCAN_PX)) {
     const block = layout.blocks[b];
     if (!block) continue;
     if (block.kind === "section") {
@@ -467,11 +492,12 @@ export function Grid({
         data-testid="library-grid"
         data-selecting={selection?.selecting ? "true" : undefined}
       >
+        {hasHeader && <div ref={headerRef}>{header}</div>}
         <div className="grid-canvas" style={{ height: layout.height }}>
           {view.width > 0 && out}
         </div>
       </div>
-      {scrubbed && <Scrubber scrollRef={scrollRef} points={points} contentHeight={layout.height} />}
+      {scrubbed && <Scrubber scrollRef={scrollRef} points={points} contentHeight={layout.height + headerHeight} />}
     </div>
   );
 }

@@ -7,6 +7,7 @@ export * from "./detail";
 export * from "./device-backup";
 export * from "./filters";
 export * from "./library";
+export * from "./library-memories";
 export * from "./local-edits";
 export * from "./local-search";
 export * from "./outbox";

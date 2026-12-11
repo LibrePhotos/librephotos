@@ -1,0 +1,3 @@
+ALTER TABLE `local_asset` ADD `added_at` integer;--> statement-breakpoint
+UPDATE `local_asset` SET `added_at` = (SELECT MIN(l.`added_at`) FROM `local_album_asset` laa JOIN `local_album` l ON l.`id` = laa.`album_id` WHERE laa.`asset_id` = `local_asset`.`id` AND l.`source` = 'folder') WHERE `added_at` IS NULL;--> statement-breakpoint
+CREATE INDEX `idx_local_asset_added` ON `local_asset` (`added_at`,`id`);

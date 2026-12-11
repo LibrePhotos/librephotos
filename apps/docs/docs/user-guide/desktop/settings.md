@@ -25,6 +25,10 @@ Where favourites, ratings, captions, keywords and dates you change in the viewer
 
 The details are in [Where edits are saved](./editing.md#where-edits-are-saved).
 
+## Photos {#photos}
+
+<Since version="1.9.0" /> **Show memories above the timeline** shows the row of [memories](./library.md#memories) at the top of **Photos**. It is on at first. The **Memories** view is always there.
+
 ## Maps {#maps}
 
 **Show a map from OpenStreetMap** adds a small map to the location of a picture in the info panel. It is off at first: the map is loaded from `tile.openstreetmap.org`, which then learns roughly where your pictures were taken. When it is off, the panel shows the coordinates and **Open in map**, which opens the place in your browser.

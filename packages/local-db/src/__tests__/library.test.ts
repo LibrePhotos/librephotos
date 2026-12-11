@@ -21,6 +21,7 @@ import {
   setFileHashes,
   upsertLooseFile,
   upsertWalkedFiles,
+  upsertWalkedSql,
   type FileMetadata,
   type WalkedFile,
 } from "../queries/library";
@@ -343,15 +344,87 @@ describe("folder library", () => {
     expect(video).toMatchObject({ duration_ms: 7000, rating: 2, favorite: 1 });
   });
 
+  it("shows the Photos views: favourites, videos, recently added and without timestamp", async () => {
+    await upsertWalkedFiles(t.db, root, [file("a.jpg", { mtimeMs: Date.UTC(2023, 0, 1, 12) }), file("c.mp4", { mtimeMs: Date.UTC(2023, 0, 3, 12), kind: "video" })], 100);
+    await upsertWalkedFiles(t.db, root, [file("b.jpg", { mtimeMs: Date.UTC(2022, 0, 2, 12) })], 200);
+    await applyFileMetadata(t.db, [meta(file("a.jpg").path, { rating: 5 }), meta(file("b.jpg").path, { takenAt: null, takenMs: null })]);
+    const names = async (view: "all" | "favorites" | "videos" | "recent" | "undated") =>
+      (await localTimelinePage(t.db, { limit: 10, view })).rows.map((r) => r.name);
+    expect(await names("favorites")).toEqual(["a.jpg"]);
+    expect(await names("videos")).toEqual(["c.mp4"]);
+    expect(await names("undated")).toEqual(["b.jpg"]);
+    await applyFileMetadata(t.db, [], [file("c.mp4").path]);
+    expect(await names("undated")).toEqual(["c.mp4", "b.jpg"]);
+    expect(await names("recent")).toEqual(["b.jpg", "c.mp4", "a.jpg"]);
+    const first = await localTimelinePage(t.db, { limit: 1, view: "recent" });
+    expect(first.nextCursor).toEqual({ key: 200, id: first.rows[0]?.id });
+    const rest = await localTimelinePage(t.db, { limit: 5, view: "recent", cursor: first.nextCursor });
+    expect(rest.rows.map((r) => r.name)).toEqual(["c.mp4", "a.jpg"]);
+  });
+
+  it("keeps the day a file joined the library when it changes, is renamed or is read again", async () => {
+    const added = async (name: string) => (await localAssetByUri(t.db, file(name).path))?.added_at;
+    await upsertLooseFile(t.db, file("a.jpg"));
+    expect(await added("a.jpg")).toBeNull();
+    await upsertWalkedFiles(t.db, root, [file("a.jpg")], 100);
+    expect(await added("a.jpg")).toBe(100);
+    await upsertWalkedFiles(t.db, root, [file("a.jpg", { size: 2000 })], 300);
+    await applyFileMetadata(t.db, [meta(file("a.jpg").path)]);
+    expect(await added("a.jpg")).toBe(100);
+    await renameLocalPaths(t.db, root, [{ from: file("a.jpg").path, to: file("z.jpg").path, dir: false }]);
+    expect(await added("z.jpg")).toBe(100);
+    await removeLocalPaths(t.db, [file("z.jpg").path]);
+    await upsertWalkedFiles(t.db, root, [file("z.jpg")], 500);
+    expect(await added("z.jpg")).toBe(500);
+  });
+
+  it("keeps the day a file joined the library when it moves without a paired rename", async () => {
+    const added = async (path: string) => (await localAssetByUri(t.db, path))?.added_at;
+    const elsewhere = (name: string, over: Partial<WalkedFile> = {}) =>
+      file(name, { path: `${ROOT}\\Sorted\\${name}`, folder: `${ROOT}\\Sorted`, ...over });
+    await upsertWalkedFiles(t.db, root, [file("a.jpg"), file("b.jpg"), file("c.jpg")], 100);
+    await upsertWalkedFiles(t.db, root, [elsewhere("a.jpg"), elsewhere("b.jpg", { size: 5 }), elsewhere("c.jpg", { mtimeMs: MTIME + 1 })], 500);
+    await removeLocalPaths(t.db, [file("a.jpg").path, file("b.jpg").path, file("c.jpg").path]);
+    expect(await added(elsewhere("a.jpg").path)).toBe(100);
+    expect(await added(elsewhere("b.jpg").path)).toBe(500);
+    expect(await added(elsewhere("c.jpg").path)).toBe(500);
+    await upsertWalkedFiles(t.db, { id: "root-2", path: "D:\\Photos" }, [file("a.jpg", { path: "D:\\Photos\\a.jpg", folder: "D:\\Photos" })], 700);
+    expect(await added("D:\\Photos\\a.jpg")).toBe(100);
+    const opened = elsewhere("a.jpg", { path: `${ROOT}\\Opened\\a.jpg`, folder: `${ROOT}\\Opened` });
+    await upsertLooseFile(t.db, opened);
+    await upsertWalkedFiles(t.db, root, [opened], 900);
+    expect(await added(opened.path)).toBe(100);
+  });
+
+  it("gives a copy found next to its original the day it joined", async () => {
+    const added = async (path: string) => (await localAssetByUri(t.db, path))?.added_at;
+    await upsertWalkedFiles(t.db, root, [file("a.jpg")], 100);
+    const copy = file("a.jpg", { path: `${ROOT}\\Copy\\a.jpg`, folder: `${ROOT}\\Copy` });
+    await upsertWalkedFiles(t.db, root, [file("a.jpg"), copy], 500);
+    expect(await added(file("a.jpg").path)).toBe(100);
+    expect(await added(copy.path)).toBe(500);
+  });
+
+  it("finds a moved file's old row on an index, not a scan", async () => {
+    const [, insert] = upsertWalkedSql(root, [file("a.jpg")], 1);
+    if (insert === undefined) throw new Error("no insert");
+    const rows = await t.db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${insert}`);
+    const plan = rows.map((r) => r.detail).join(" | ");
+    expect(plan).toMatch(/SEARCH o USING INDEX idx_local_asset_(size \(size_bytes=\?\)|modified \(modified_at=\?\))/);
+    expect(plan).not.toMatch(/SCAN o\b/);
+  });
+
   it("reads the timeline without a sort over the whole table", async () => {
     await upsertWalkedFiles(t.db, root, [file("a.jpg"), file("b.jpg", { size: 5 })]);
     for (const order of ["newest", "oldest", "largest", "smallest"] as const) {
-      for (const cursor of [null, { key: 1, id: "x" }]) {
-        const query = localTimelinePageSql({ limit: 10, order, cursor, filter: { media: "photos", favorites: true, raw: false } });
-        const rows = await t.db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${query}`);
-        const plan = rows.map((r) => r.detail).join(" | ");
-        expect(plan).not.toMatch(/TEMP B-TREE/);
-        expect(plan).toMatch(/idx_local_asset_(timeline|size)/);
+      for (const view of ["all", "favorites", "videos", "recent", "undated"] as const) {
+        for (const cursor of [null, { key: 1, id: "x" }]) {
+          const query = localTimelinePageSql({ limit: 10, order, view, cursor, filter: { media: "photos", favorites: true, raw: false } });
+          const rows = await t.db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${query}`);
+          const plan = rows.map((r) => r.detail).join(" | ");
+          expect(plan).not.toMatch(/TEMP B-TREE/);
+          expect(plan).toMatch(view === "recent" ? /idx_local_asset_added/ : /idx_local_asset_(timeline|size)/);
+        }
       }
     }
   });

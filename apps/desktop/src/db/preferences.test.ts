@@ -51,7 +51,13 @@ describe("parsePreferences", () => {
     expect(parsePreferences('{"colorScheme":"light","slideshowSeconds":30}')).toEqual({
       colorScheme: "light",
       slideshowSeconds: 30,
+      showMemories: true,
     });
+  });
+
+  it("keeps the memories row on unless it was turned off", () => {
+    expect(parsePreferences('{"showMemories":false}').showMemories).toBe(false);
+    expect(parsePreferences('{"showMemories":"no"}').showMemories).toBe(true);
   });
 });
 
@@ -73,7 +79,7 @@ describe("createPreferenceStore", () => {
     store.set({ slideshowSeconds: 10 });
     store.set({ colorScheme: "dark" });
     expect(told).toBe(2);
-    expect(createPreferenceStore(storage).get()).toEqual({ colorScheme: "dark", slideshowSeconds: 10 });
+    expect(createPreferenceStore(storage).get()).toEqual({ colorScheme: "dark", slideshowSeconds: 10, showMemories: true });
   });
 
   it("refuses an interval the settings do not offer", () => {
@@ -125,7 +131,7 @@ describe("the app database copy", () => {
     store.set({ colorScheme: "dark" });
     store.set({ slideshowSeconds: 15 });
     await store.flushed();
-    expect(parseStamped(backend.stored())).toEqual({ value: { colorScheme: "dark", slideshowSeconds: 15 }, at: 21 });
+    expect(parseStamped(backend.stored())).toEqual({ value: { colorScheme: "dark", slideshowSeconds: 15, showMemories: true }, at: 21 });
   });
 
   it("is left alone when it cannot be read, so a reset profile does not overwrite it", async () => {

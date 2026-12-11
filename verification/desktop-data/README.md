@@ -108,7 +108,7 @@ Promise: the library timeline, read in keyset pages while edits change the key i
 
 | Action | Code |
 |---|---|
-| `ReadPage` | `localTimelinePage` (one statement: the rows after the cursor `(created_at, id)` or `(size_bytes, id)`), then `libraryFiles` appends them, skipping an id it already has (`Dedupe`); an empty page ends the read and the live store shows it |
+| `ReadPage` | `localTimelinePage` (one statement: the rows after the cursor `(created_at, id)`, `(size_bytes, id)` or, for Recently added, `(added_at, id)`), then `libraryFiles` appends them, skipping an id it already has (`Dedupe`); an empty page ends the read and the live store shows it |
 | `Write` | an edit, a metadata pass or a rescan changes a row's `created_at` or `size_bytes`; the change hub re-runs the live query (`Notify`) |
 | `Reload` | `createLiveStore` `run()`: a new read from the first page; an older read's answer is dropped (`seq`) |
 
@@ -122,6 +122,37 @@ A page is one row in the model: a page of 5,000 is one statement, so one step, a
 | KeysetPageNoReload | TRUE | FALSE | 3, 2, 2 | mutation: a write does not re-run the query | ShowsTheTable |
 
 The model leaves out the rows a write adds or removes (the same reload covers them) and the filter, which narrows the rows a page can return without changing how pages follow each other.
+
+## AddedAt
+
+Promise: a file in the library shows the time it joined the library (`local_asset.added_at`, the order of Recently added): a rescan of a changed file, a metadata or hash pass, a rename and a move keep it, also a move the watcher could not pair (made while the app was closed, after an overflow rescan, or when pairing the names failed), and a file opened in the viewer before its folder was added gets the time of the walk that added it (`AddedWhenJoined`).
+
+| Action | Code |
+|---|---|
+| `Create`, `Change`, `Move`, `Delete` | the disk: a new picture, an edit (new size and mtime), a move to another path, a delete |
+| `Loose` | `upsertLooseFile`: a row for a file opened outside the library; `LooseStamps` stamps it as added |
+| `Walk` | `upsertWalkedFiles(now)`: a known row keeps a set `added_at` (`COALESCE`) when `Coalesce`; else, with `Inherit`, it takes the earliest `added_at` of another row with the same name, size and mtime that this walk does not report; else it gets `now` |
+| `Rename` | `renameLocalPaths`: the watcher paired the move, the row moves with `added_at` |
+| `Remove` | `removeLocalPaths`: the row of a gone path is deleted; with `WalkFirst` only once every file on disk is walked: a scan removes missing rows last, and `syncPaths` upserts before it removes |
+| `Tick` | time passes |
+
+`pic` is all the code knows of a file: its name, size and mtime. `due` is a ghost variable: the time the picture on disk at a path joined the library, carried along by `Move`.
+
+| Config | Coalesce | LooseStamps | Inherit | WalkFirst | Paths, Pics, MaxTime | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| AddedAtCode | TRUE | FALSE | TRUE | TRUE | 3, 2, 3 | current code | ok |
+| AddedAtNoCoalesce | FALSE | FALSE | TRUE | TRUE | 3, 2, 3 | mutation: a walk stamps a known row again | AddedWhenJoined |
+| AddedAtLooseStamps | TRUE | TRUE | TRUE | TRUE | 3, 2, 3 | mutation: a loose file is stamped as added | AddedWhenJoined |
+| AddedAtNoInherit | TRUE | FALSE | FALSE | TRUE | 3, 2, 3 | mutation: the code before moves kept the time, a new row always gets `now` | AddedWhenJoined |
+| AddedAtRemoveFirst | TRUE | FALSE | TRUE | FALSE | 3, 2, 3 | mutation: `syncPaths` removes before it upserts | AddedWhenJoined |
+
+The model leaves out:
+
+- migration 0009, which gives rows from before 1.9.0 the time their folder was added;
+- a row kept after its folder was removed because an upload of it is running: added again later, it keeps its first time;
+- a file edited and moved between two walks (`Move` and `Change` exclude it): it no longer has the name, size and mtime of its old row, so it is added again;
+- a move across two library folders whose removal the watcher reports before the new path: the old row is gone first, so the file is added again;
+- a copy with the same name and mtime found in another walk than its original: the code cannot tell it from a move, so it takes the original's time (`Create` makes only new pictures).
 
 ## LiveQuery
 
@@ -193,7 +224,7 @@ Every config has the fields `rating` and `caption`. Moving a server photo to the
 ## PreferenceMirror
 
 Promise: once the app is running and its writes have landed, the app database, the localStorage mirror and memory hold
-the same preferences (`CopiesAgree`), and that is the last look or slideshow interval the person chose, unless the
+the same preferences (`CopiesAgree`), and that is the last look, slideshow interval or memories row setting the person chose, unless the
 only copy of a choice was wiped: its database write was lost in a crash and the mirror was reset before the next start
 (`KeepsLastChoice`). A reset WebView2 profile or the move to the Store build keeps the choice, since the database wins
 over an older mirror.
