@@ -26,9 +26,8 @@ export function ForgotPassword({ server }: { server: string }) {
   }
 
   return (
-    <View testID="login-forgot-panel" style={{ gap: 8, backgroundColor: theme.card, borderRadius: 12, padding: 14 }}>
+    <View testID="login-forgot-panel" style={{ gap: 10, backgroundColor: theme.card, borderRadius: 16, padding: 16 }}>
       <Text style={{ color: theme.text, fontWeight: "600" }}>{t("login.forgot")}</Text>
-      <View style={{ flexDirection: "row", gap: 8 }}>
         <TextInput
           testID="login-forgot-email"
           value={email}
@@ -38,14 +37,14 @@ export function ForgotPassword({ server }: { server: string }) {
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="email-address"
-          style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: theme.text, backgroundColor: theme.background }}
+          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, color: theme.text, backgroundColor: theme.background }}
         />
         <Pressable
           testID="login-forgot-send"
           accessibilityRole="button"
           disabled={!canSend}
           onPress={() => reset.mutate(email.trim())}
-          style={{ justifyContent: "center", paddingHorizontal: 14, borderRadius: 10, backgroundColor: canSend ? theme.brand : theme.background }}
+          style={{ alignItems: "center", paddingVertical: 12, borderRadius: 10, backgroundColor: canSend ? theme.brand : theme.background }}
         >
           {reset.isPending ? (
             <ActivityIndicator color="#fff" />
@@ -53,18 +52,24 @@ export function ForgotPassword({ server }: { server: string }) {
             <Text style={{ color: canSend ? "#fff" : theme.muted, fontWeight: "600" }}>{t("login.sendLink")}</Text>
           )}
         </Pressable>
-      </View>
       {reset.isSuccess ? (
         <Text testID="login-forgot-sent" style={{ color: theme.text, fontSize: 13 }}>
           {t("login.linkSent")}
         </Text>
       ) : null}
       {reset.isError ? (
-        <Text testID="login-forgot-error" style={{ color: "#dc2626", fontSize: 13 }}>
-          {t("login.linkFailed")}
-        </Text>
+        <View style={{ gap: 4 }}>
+          <Text testID="login-forgot-error" style={{ color: theme.danger, fontSize: 13 }}>
+            {t("login.linkFailed")}
+          </Text>
+          <Text testID="login-forgot-hint" style={{ color: theme.muted, fontSize: 12 }}>
+            {t("login.adminHint")}
+          </Text>
+        </View>
       ) : null}
-      <Text style={{ color: theme.muted, fontSize: 12 }}>{t("login.adminHint")}</Text>
+      <Pressable testID="login-forgot-close" accessibilityRole="button" onPress={() => setOpen(false)} hitSlop={8} style={{ alignSelf: "center", paddingVertical: 4 }}>
+        <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("login.backToSignIn")}</Text>
+      </Pressable>
     </View>
   );
 }

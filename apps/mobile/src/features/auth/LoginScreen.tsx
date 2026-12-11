@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image } from "expo-image";
+import LOGO from "../../../assets/images/logo.png";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { endpoints, type LoginPost } from "@librephotos/api-client";
+import { ApiError, endpoints, type LoginPost } from "@librephotos/api-client";
 import { signInClient } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
 import { normalizeServerUrl, useSettingsStore } from "@/stores/settings";
@@ -11,6 +13,13 @@ import { Icon } from "@/components/Icon";
 import { useTheme } from "@/theme";
 import { ForgotPassword } from "./ForgotPassword";
 import { SsoSignIn } from "./SsoSignIn";
+
+export function signInError(error: unknown): "login.wrongCredentials" | "login.notLibrePhotos" | "login.unreachable" {
+  if (!(error instanceof ApiError)) return "login.unreachable";
+  if (error.status === 400 || error.status === 401 || error.status === 403) return "login.wrongCredentials";
+  if (error.status === 404 || error.status === 405) return "login.notLibrePhotos";
+  return "login.unreachable";
+}
 
 export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
   const { t } = useTranslation();
@@ -45,8 +54,8 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
       const data = await login.mutateAsync({ serverUrl, username, password });
       await onLoggedIn(data.access, data.refresh, serverUrl);
       onSuccess?.();
-    } catch {
-      setError(t("login.failed"));
+    } catch (failure) {
+      setError(t(signInError(failure)));
     }
   }
 
@@ -56,6 +65,7 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
     onSuccess?.();
   }
 
+  const labelStyle = { color: theme.text, fontSize: 14, fontWeight: "500", marginBottom: -6 } as const;
   const inputStyle = {
     borderWidth: 1,
     borderColor: theme.border,
@@ -68,12 +78,21 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
-      <View style={{ flex: 1, justifyContent: "center", paddingHorizontal: 24, gap: 14 }}>
-        <Text testID="login-title" style={{ fontSize: 28, fontWeight: "700", color: theme.text, marginBottom: 8 }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <ScrollView
+        testID="login-scroll"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingHorizontal: 24, paddingVertical: 32, gap: 14 }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, marginBottom: 12 }}>
+          <Image testID="login-logo" source={LOGO} style={{ width: 40, height: 40 }} tintColor={theme.text} contentFit="contain" />
+          <Text style={{ fontSize: 24, fontWeight: "700", color: theme.text }}>LibrePhotos</Text>
+        </View>
+        <Text testID="login-title" style={{ fontSize: 22, fontWeight: "700", color: theme.text, textAlign: "center", marginBottom: 4 }}>
           {t("login.title")}
         </Text>
 
-        <Text style={{ color: theme.muted, fontSize: 13 }}>{t("login.serverUrl")}</Text>
+        <Text style={labelStyle}>{t("login.serverUrl")}</Text>
         <TextInput
           testID="login-server"
           value={server}
@@ -86,7 +105,7 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
           style={inputStyle}
         />
 
-        <Text style={{ color: theme.muted, fontSize: 13 }}>{t("login.username")}</Text>
+        <Text style={labelStyle}>{t("login.username")}</Text>
         <TextInput
           testID="login-username"
           value={username}
@@ -98,7 +117,7 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
           style={inputStyle}
         />
 
-        <Text style={{ color: theme.muted, fontSize: 13 }}>{t("login.password")}</Text>
+        <Text style={labelStyle}>{t("login.password")}</Text>
         <View style={{ justifyContent: "center" }}>
           <TextInput
             testID="login-password"
@@ -134,7 +153,7 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
         ) : null}
 
         {error ? (
-          <Text testID="login-error" style={{ color: "#dc2626" }}>
+          <Text testID="login-error" style={{ color: theme.danger }}>
             {error}
           </Text>
         ) : null}
@@ -161,7 +180,8 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
         <ForgotPassword server={server} />
 
         <SsoSignIn server={server} onSignedIn={signedInWithSso} />
-      </View>
+      </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

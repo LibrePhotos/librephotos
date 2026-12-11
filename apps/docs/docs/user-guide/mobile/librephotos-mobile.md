@@ -79,6 +79,10 @@ an error, your administrator has to allow that address first.
 <Since version="1.9.0" /> **Forgot password?** under **Sign in** asks your server to email a reset
 link to the address you type. Without email, the person who runs LibrePhotos can set a new password.
 
+<Since version="1.9.0" /> When signing in fails, the app says whether the name or password was wrong,
+whether no LibrePhotos server answers at that address, or whether the server could not be reached.
+The sign-in form scrolls above the keyboard.
+
 <Since version="1.9.0" /> **Change password** in the **Account** card of the app's settings asks for your current password first, then the new one, and signs the app in again with the new password; the app waits with everything else until it has, for at most a minute. Your other devices and browsers are signed out. If signing in again fails, the app says that the password changed and asks you to sign in. Signing out while the change is still running signs you out for good: the app does not sign itself in again afterwards.
 
 Your login is stored securely on the device. After the first sign-in the app
@@ -405,7 +409,8 @@ LibrePhotos server.
 
 <Since version="1.9.0" /> Without photo access, the Backup screen says **No photo access** and
 offers **Allow access**: the app asks the phone again, or opens its settings for the app when the
-phone no longer asks. The app asks for photos and videos only.
+phone no longer asks. The app asks for photos and videos only. **Back up now** shows once the backup
+is on and the app has access; the queue shows only while something is waiting.
 
 <Since version="1.8.0" /> Each album has three choices: **Off**, **Backed up**
 and **Excluded**. One tap sets the one you want; a photo in an excluded album is
@@ -609,9 +614,16 @@ Library page do. In Settings, **Backup** opens the Backup screen, which holds th
 charging rules; **Favorite from** shows only when you mark your best photos with stars; and
 **Memories row in Photos** sits next to the memories reminder.
 
+<Since version="1.9.0" /> The light and dark choice is in Settings only. Sizes use the same units as
+the web (1 TB is 1000 GB), so the storage bar reads like the web's. **About** on the Account screen
+shows the server version and links to the documentation and to **Support us**. Settings has
+**Slideshow** (seconds per photo in a memory), and **Advanced** holds **Things per photo**,
+**Visual matches** and how strictly **Duplicates** are matched, as on the web. **People** on the
+Account screen counts the people you named and opens them.
+
 ## Sync status and repair {#sync-status-and-repair}
 
-Open **Sync status** (from Settings) to see what the app is doing:
+Open **Sync details** (at the end of Settings) to see what the app is doing:
 
 - the last sync time and result,
 - how many items were added, updated, or removed,
@@ -639,6 +651,12 @@ other queued edit affects that value.
 <Since version="1.9.0" /> **Problems** lists each failing stage once, with how often it failed and a
 short reason such as **No photo access**; tap it to see the full error and **Copy details**. When
 photo access is the reason, **Allow access** opens the phone's settings for the app.
+
+<Since version="1.9.0" /> The top of the screen says **Up to date**, **Syncing** with what is being
+updated, or what stops the sync (**Paused · No photo access**). The number next to **Problems** is
+the sum of its rows. **Details** opens the tasks, the progress per stage, what is on this phone, the
+log and **Repair sync**. The Account screen lists **Sync** only while something failed or waits to
+be sent.
 
 ## Albums, events and tags {#albums-events-and-tags}
 
@@ -846,7 +864,8 @@ it asks with whom, or with everyone. **Share** in the selection bar of any grid
 also offers **Stop sharing with…**.
 
 **Public links** lists your albums with a public link (tap one to change its
-sharing) and your photo links. Each photo link can be copied, shared, given an
+sharing) and your photo links. <Since version="1.9.0" /> The **⋮** of an album copies or shares its
+link, or stops sharing it. Each photo link can be copied, shared, given an
 expiry (in 7, 30 or 90 days, or never), replaced by a new link, or revoked. To
 make a link for one of your own photos, open it and choose **More › Photo link**.
 A link that expired says so under its address.

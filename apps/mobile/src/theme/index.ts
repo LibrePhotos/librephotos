@@ -9,6 +9,8 @@ export type ThemeColors = {
   muted: string;
   border: string;
   brand: string;
+  danger: string;
+  warning: string;
 };
 
 const light: ThemeColors = {
@@ -18,6 +20,8 @@ const light: ThemeColors = {
   muted: "#6b7280",
   border: "#e5e7eb",
   brand: "#208AEF",
+  danger: "#dc2626",
+  warning: "#b45309",
 };
 
 const dark: ThemeColors = {
@@ -27,6 +31,8 @@ const dark: ThemeColors = {
   muted: "#9aa0a6",
   border: "#272b30",
   brand: "#4aa3ff",
+  danger: "#f87171",
+  warning: "#fbbf24",
 };
 
 export const themes = { light, dark };
@@ -38,6 +44,8 @@ export const viewerSheetTheme: ThemeColors = {
   muted: "rgba(255,255,255,0.6)",
   border: "rgba(255,255,255,0.1)",
   brand: "#4aa3ff",
+  danger: "#f87171",
+  warning: "#fbbf24",
 };
 
 const ThemeOverrideContext = createContext<ThemeColors | null>(null);

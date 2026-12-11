@@ -226,9 +226,14 @@ describe("BackupScreen", () => {
     expect(getByTestId("backup-stage").props.children).toContain("3 of 10");
   });
 
-  it("shows an empty-queue message when nothing is queued", async () => {
-    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
-    await waitFor(() => expect(getByTestId("backup-queue-empty")).toBeTruthy());
+  it("leads with the missing photo access and hides empty cards and a dead Back up now", async () => {
+    const { getByTestId, queryByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-stage")).toHaveTextContent("No photo access"));
+    expect(getByTestId("backup-no-access-icon")).toBeTruthy();
+    expect(getByTestId("backup-no-albums")).toHaveTextContent("Albums appear after access");
+    expect(queryByTestId("backup-queue")).toBeNull();
+    expect(queryByTestId("backup-summary")).toBeNull();
+    expect(queryByTestId("backup-now-button")).toBeNull();
   });
 
   it("names the camera-roll scan against the device's real library total", async () => {
@@ -301,7 +306,7 @@ describe("BackupScreen", () => {
 
   it("offers to allow photo access when there is none, then backs up", async () => {
     const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
-    await waitFor(() => expect(getByTestId("backup-blocker")).toHaveTextContent("No photo access"));
+    await waitFor(() => expect(getByTestId("backup-stage")).toHaveTextContent("No photo access"));
     fireEvent.press(getByTestId("backup-allow-access"));
     await waitFor(() => expect(mockAskForPhotoAccess).toHaveBeenCalled());
     await waitFor(() => expect(mockRunBackupNow).toHaveBeenCalled());

@@ -1,6 +1,7 @@
 import { fireEvent, waitFor } from "@testing-library/react-native";
 import { sql } from "drizzle-orm";
 import { SettingsScreen } from "./SettingsScreen";
+import { AdvancedSettingsScreen } from "./AdvancedSettingsScreen";
 import { renderWithDb, makeMockClient, jsonResponse, mockRouter, settleDb } from "@/test/test-utils";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 import { useAuthStore } from "@/stores/auth";
@@ -72,15 +73,27 @@ describe("SettingsScreen", () => {
     await waitFor(() => expect(getByTestId("rating-style-stars")).toBeTruthy());
     fireEvent.press(getByTestId("rating-style-stars"));
     await waitFor(() => expect(patches).toEqual([{ rating_mode: "stars" }]));
-    await waitFor(() => expect(getByTestId("semantic-topk-50")).not.toBeDisabled());
-    fireEvent.press(getByTestId("semantic-topk-50"));
-    await waitFor(() => expect(patches).toContainEqual({ semantic_search_topk: 50 }));
-    await waitFor(() => expect(getByTestId("things-confidence-0.1")).not.toBeDisabled());
-    fireEvent.press(getByTestId("things-confidence-0.1"));
-    await waitFor(() => expect(patches).toContainEqual({ confidence: 0.1 }));
     await waitFor(() => expect(getByTestId("toggle-share-people-names")).not.toBeDisabled());
     fireEvent(getByTestId("toggle-share-people-names"), "valueChange", true);
     await waitFor(() => expect(patches).toContainEqual({ share_people_names: true }));
+  });
+
+  it("opens the advanced preferences and the sync details from their rows", async () => {
+    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, client());
+    await waitFor(() => expect(getByTestId("settings-advanced")).toBeTruthy());
+    fireEvent.press(getByTestId("settings-advanced"));
+    expect(mockRouter().push).toHaveBeenCalledWith("/profile/advanced");
+    fireEvent.press(getByTestId("settings-sync"));
+    expect(mockRouter().push).toHaveBeenCalledWith("/profile/sync");
+  });
+
+  it("saves the slideshow time on the server from its sheet", async () => {
+    const patches: unknown[] = [];
+    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, client((body) => patches.push(body)));
+    await waitFor(() => expect(getByTestId("slideshow-interval-value")).toHaveTextContent("5 s"));
+    fireEvent.press(getByTestId("slideshow-interval"));
+    fireEvent.press(getByTestId("slideshow-interval-10"));
+    await waitFor(() => expect(patches).toEqual([{ slideshow_interval: 10 }]));
   });
 
   it("offers the what's new switch when the server remembers it", async () => {
@@ -271,5 +284,33 @@ describe("SettingsScreen", () => {
       await settleDb();
       await waitFor(() => expect(rescheduleMemoriesReminders).toHaveBeenCalledWith(t.db));
     });
+  });
+});
+
+describe("AdvancedSettingsScreen", () => {
+  let t: TestDb;
+  beforeEach(() => {
+    t = createTestDb();
+    useAuthStore.setState({ userId: 1 });
+    useToastStore.setState({ toasts: [] });
+    globalThis.__mockNetworkConnected = true;
+  });
+  afterEach(() => t.close());
+
+  it("saves things, visual matches and duplicates from value rows", async () => {
+    const patches: unknown[] = [];
+    const { getByTestId } = await renderWithDb(<AdvancedSettingsScreen />, t.db, client((body) => patches.push(body)));
+    await waitFor(() => expect(getByTestId("semantic-topk")).not.toBeDisabled());
+    fireEvent.press(getByTestId("semantic-topk"));
+    fireEvent.press(getByTestId("semantic-topk-50"));
+    await waitFor(() => expect(patches).toContainEqual({ semantic_search_topk: 50 }));
+    await waitFor(() => expect(getByTestId("things-confidence")).not.toBeDisabled());
+    fireEvent.press(getByTestId("things-confidence"));
+    fireEvent.press(getByTestId("things-confidence-0.1"));
+    await waitFor(() => expect(patches).toContainEqual({ confidence: 0.1 }));
+    await waitFor(() => expect(getByTestId("duplicate-sensitivity")).not.toBeDisabled());
+    fireEvent.press(getByTestId("duplicate-sensitivity"));
+    fireEvent.press(getByTestId("duplicate-sensitivity-loose"));
+    await waitFor(() => expect(patches).toContainEqual({ duplicate_sensitivity: "loose" }));
   });
 });

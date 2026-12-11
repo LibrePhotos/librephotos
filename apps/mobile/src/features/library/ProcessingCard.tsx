@@ -89,7 +89,6 @@ export function ProcessingCard({
       ) : null}
       {status.data && (!allDone || expanded) ? (
         <>
-          <Text style={{ color: theme.muted, fontSize: 13 }}>{t("libraryScreen.processingIntro")}</Text>
           {stages.map((stage) => (
             <StageRow key={stage.key} stage={stage} queued={stage.running_job !== null && queuedJobIds.has(stage.running_job.job_id)} blockedReason={blockedReason} uploadOnly={uploadOnly} onStarted={onStarted} />
           ))}
@@ -109,7 +108,6 @@ function AllDoneLine({ stages, onShow }: { stages: readonly KnownStage[]; onShow
       <Icon name="check" size={20} color="#16a34a" />
       <View style={{ flex: 1 }}>
         <Text style={{ color: theme.text, fontWeight: "600" }}>{t("libraryScreen.allDone")}</Text>
-        <Text style={{ color: theme.muted, fontSize: 12 }}>{t("libraryScreen.allDoneDescription")}</Text>
         {unmatched > 0 ? <Text style={{ color: theme.muted, fontSize: 12 }}>{t("libraryScreen.unmatched", { count: unmatched })}</Text> : null}
       </View>
       <SmallButton testID="processing-show-details" label={t("libraryScreen.showDetails")} onPress={onShow} disabled={false} />
@@ -163,9 +161,7 @@ function StageRow({
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: theme.text, fontWeight: "600" }}>{t(`libraryScreen.stage.${stage.key}.title`)}</Text>
-          <Text style={{ color: theme.muted, fontSize: 12 }}>
-            {showUploadNote ? t("libraryScreen.uploadFaceNote") : t(`libraryScreen.stage.${stage.key}.description`)}
-          </Text>
+          {showUploadNote ? <Text style={{ color: theme.muted, fontSize: 12 }}>{t("libraryScreen.uploadFaceNote")}</Text> : null}
           <Text
             testID={`stage-${stage.key}-status`}
             style={{ color: running ? theme.brand : stage.remaining === 0 ? theme.muted : theme.text, fontSize: 12, marginTop: 2, fontWeight: running || stage.remaining === 0 ? "400" : "600" }}

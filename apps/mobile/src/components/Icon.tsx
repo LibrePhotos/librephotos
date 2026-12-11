@@ -110,7 +110,8 @@ export type IconName =
   | "checkCircle"
   | "circle"
   | "plus"
-  | "scanFaces";
+  | "scanFaces"
+  | "moreVertical";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -207,6 +208,7 @@ const GLYPHS: Record<IconName, IoniconName> = {
   circle: "ellipse-outline",
   plus: "add",
   scanFaces: "scan-outline",
+  moreVertical: "ellipsis-vertical",
 };
 
 export function Icon({

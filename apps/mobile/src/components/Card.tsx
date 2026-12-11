@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import { useTheme } from "@/theme";
 
+export const CARD_RADIUS = 16;
+
 export function Card({ title, right, children, testID }: { title?: string; right?: ReactNode; children: ReactNode; testID?: string }) {
   const theme = useTheme();
   return (
-    <View testID={testID} style={{ backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 16, gap: 8 }}>
+    <View testID={testID} style={{ backgroundColor: theme.card, borderRadius: CARD_RADIUS, padding: 16, gap: 8 }}>
       {title ? (
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <Text style={{ color: theme.text, fontWeight: "700", fontSize: 16, flexShrink: 1 }}>{title}</Text>

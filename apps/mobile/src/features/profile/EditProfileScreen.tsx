@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
@@ -7,6 +7,8 @@ import { ApiError, mediaHeaders, useApiClient, useUserSelfDetailsQuery, type Use
 import { avatarSource } from "@/features/account/AccountButton";
 import { Icon } from "@/components/Icon";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { CARD_RADIUS } from "@/components/Card";
+import { Toggle } from "@/components/Toggle";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
@@ -22,7 +24,7 @@ const PROFILE_KEYS = ["first_name", "last_name", "email", "public_sharing"] as c
 
 type ProfileFields = Pick<User, (typeof PROFILE_KEYS)[number]>;
 
-const AVATAR_SIZE = 88;
+const AVATAR_SIZE = 96;
 
 function fieldsOf(user: User): ProfileFields {
   return { first_name: user.first_name, last_name: user.last_name, email: user.email, public_sharing: user.public_sharing };
@@ -62,6 +64,7 @@ export function EditProfileScreen() {
   const edited = PROFILE_KEYS.some((key) => fields[key] !== stored[key]);
   const emailChanged = fields.email !== stored.email;
   const needsCurrentPassword = emailChanged && stored.has_password !== false;
+  const canSave = edited && !saving && isOnline;
 
   const submit = async (currentPassword?: string) => {
     setSaving(true);
@@ -118,7 +121,28 @@ export function EditProfileScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
-      <ScreenHeader title={t("profileEdit.title")} fallback="/profile" testID="profile-edit" />
+      <ScreenHeader
+        title={t("profileEdit.title")}
+        fallback="/profile"
+        testID="profile-edit"
+        right={
+          <Pressable
+            testID="profile-save"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSave }}
+            disabled={!canSave}
+            onPress={onSave}
+            hitSlop={8}
+            style={{ minWidth: 64, minHeight: 40, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" }}
+          >
+            {saving ? (
+              <ActivityIndicator color={theme.brand} />
+            ) : (
+              <Text style={{ color: canSave ? theme.brand : theme.muted, fontWeight: "700", fontSize: 16 }}>{t("common.save")}</Text>
+            )}
+          </Pressable>
+        }
+      />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }} keyboardShouldPersistTaps="handled">
         {!isOnline ? (
           <Text testID="profile-edit-offline" style={{ color: theme.muted, fontSize: 13 }}>
@@ -126,7 +150,7 @@ export function EditProfileScreen() {
           </Text>
         ) : null}
 
-        <View style={{ backgroundColor: theme.card, borderRadius: 12, padding: 16, flexDirection: "row", alignItems: "center", gap: 16 }}>
+        <View style={{ backgroundColor: theme.card, borderRadius: CARD_RADIUS, padding: 16, flexDirection: "row", alignItems: "center", gap: 16 }}>
           <Pressable
             testID="avatar-button"
             accessibilityRole="button"
@@ -183,19 +207,25 @@ export function EditProfileScreen() {
                 </View>
               </>
             ) : (
-              <Pressable testID="avatar-choose-face" disabled={!isOnline} onPress={() => setPickerOpen(true)} style={{ opacity: isOnline ? 1 : 0.5 }}>
-                <Text style={{ color: theme.brand, fontWeight: "700" }}>{t("profileEdit.chooseFromFace")}</Text>
+              <Pressable
+                testID="avatar-choose-face"
+                accessibilityRole="button"
+                disabled={!isOnline}
+                onPress={() => setPickerOpen(true)}
+                style={{ alignSelf: "flex-start", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, backgroundColor: theme.background, opacity: isOnline ? 1 : 0.5 }}
+              >
+                <Text style={{ color: theme.brand, fontWeight: "700" }}>{t("profileEdit.changePhoto")}</Text>
               </Pressable>
             )}
           </View>
         </View>
 
-        <View style={{ backgroundColor: theme.card, borderRadius: 12, padding: 16, gap: 8 }}>
-          <Text style={{ color: theme.muted, fontSize: 13 }}>{t("profileEdit.firstName")}</Text>
+        <View style={{ backgroundColor: theme.card, borderRadius: CARD_RADIUS, padding: 16, gap: 8 }}>
+          <Text style={{ color: theme.text, fontSize: 14, fontWeight: "500" }}>{t("profileEdit.firstName")}</Text>
           <TextInput testID="profile-first-name" value={fields.first_name} onChangeText={(first_name) => set({ first_name })} placeholder={t("profileEdit.firstName")} placeholderTextColor={theme.muted} style={inputStyle} />
-          <Text style={{ color: theme.muted, fontSize: 13 }}>{t("profileEdit.lastName")}</Text>
+          <Text style={{ color: theme.text, fontSize: 14, fontWeight: "500" }}>{t("profileEdit.lastName")}</Text>
           <TextInput testID="profile-last-name" value={fields.last_name} onChangeText={(last_name) => set({ last_name })} placeholder={t("profileEdit.lastName")} placeholderTextColor={theme.muted} style={inputStyle} />
-          <Text style={{ color: theme.muted, fontSize: 13 }}>{t("profileEdit.email")}</Text>
+          <Text style={{ color: theme.text, fontSize: 14, fontWeight: "500" }}>{t("profileEdit.email")}</Text>
           <TextInput
             testID="profile-email"
             value={fields.email}
@@ -208,31 +238,16 @@ export function EditProfileScreen() {
             style={inputStyle}
           />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 8 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: theme.text }}>{t("profileEdit.publicSharing")}</Text>
-              <Text style={{ color: theme.muted, fontSize: 12, marginTop: 2 }}>{t("profileEdit.publicSharingHint")}</Text>
-            </View>
-            <Switch testID="profile-public-sharing" value={fields.public_sharing} onValueChange={(public_sharing) => set({ public_sharing })} />
+            <Text style={{ color: theme.text, flex: 1 }}>{t("profileEdit.publicSharing")}</Text>
+            <Toggle
+              testID="profile-public-sharing"
+              accessibilityLabel={t("profileEdit.publicSharing")}
+              value={fields.public_sharing}
+              onValueChange={(public_sharing) => set({ public_sharing })}
+            />
           </View>
         </View>
 
-        <Pressable
-          testID="profile-save"
-          disabled={!edited || saving || !isOnline}
-          onPress={onSave}
-          style={{
-            backgroundColor: edited && isOnline ? theme.brand : theme.card,
-            borderRadius: 10,
-            paddingVertical: 14,
-            alignItems: "center",
-          }}
-        >
-          {saving ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={{ color: edited && isOnline ? "#fff" : theme.muted, fontWeight: "700" }}>{t("common.save")}</Text>
-          )}
-        </Pressable>
       </ScrollView>
 
       <AvatarFacePicker

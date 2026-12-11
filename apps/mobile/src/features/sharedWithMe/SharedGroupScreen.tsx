@@ -4,8 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { endpoints, photoGridKeys, useApiClient } from "@librephotos/api-client";
-import { useRouter } from "expo-router";
-import { EmptyState } from "@/components/EmptyState";
+import { Redirect } from "expo-router";
 import { OnlinePhotoGrid } from "@/components/OnlinePhotoGrid";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { pigPhotoToItem } from "@/lib/pigPhoto";
@@ -27,7 +26,6 @@ export function useSharedGroupPhotosQuery({ kind, id }: Pick<SharedGroupRoute, "
 export function SharedGroupScreen(group: SharedGroupRoute) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const router = useRouter();
   const query = useSharedGroupPhotosQuery(group);
   const items = useMemo(() => (query.data ?? []).map(pigPhotoToItem), [query.data]);
 
@@ -36,13 +34,7 @@ export function SharedGroupScreen(group: SharedGroupRoute) {
       <ScreenHeader title={group.title || t("sharing.withMe")} fallback="/sharing" testID="shared-group-title" />
       <View style={{ flex: 1 }}>
         {group.id.length === 0 ? (
-          <EmptyState
-            icon="sharing"
-            title={t("common.empty")}
-            actionLabel={t("sharing.title")}
-            onAction={() => router.replace("/sharing")}
-            testID="shared-group-missing"
-          />
+          <Redirect href={{ pathname: "/sharing", params: { tab: "withMe" } }} />
         ) : (
           <OnlinePhotoGrid
             testID="shared-group-grid"

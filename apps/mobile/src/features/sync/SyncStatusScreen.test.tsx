@@ -46,6 +46,8 @@ describe("SyncStatusScreen", () => {
     await appendSyncLog(t.db, { op: "seed", entity: "photo", applied: 2, message: "1 page(s)" });
 
     const { getByTestId, queryByTestId } = await renderWithDb(<SyncStatusScreen />, t.db);
+    expect(queryByTestId("sync-entity-photo")).toBeNull();
+    fireEvent.press(getByTestId("sync-details-toggle"));
 
     await waitFor(() => {
       expect(getByTestId("sync-status-title")).toBeTruthy();
@@ -90,6 +92,8 @@ describe("SyncStatusScreen", () => {
 
   it("reports all-synced when the outbox is empty", async () => {
     const { getByTestId, queryByTestId } = await renderWithDb(<SyncStatusScreen />, t.db);
+    expect(getByTestId("sync-headline")).toHaveTextContent("Up to date");
+    fireEvent.press(getByTestId("sync-details-toggle"));
     await waitFor(() => {
       expect(queryByTestId("outbox-badge")).toBeNull();
       expect(getByTestId("outbox-summary")).toBeTruthy();
@@ -121,8 +125,9 @@ describe("SyncStatusScreen: work queue", () => {
 
   it("says the queue is idle when there is nothing to do", async () => {
     const { getByTestId } = await renderWithDb(<SyncStatusScreen />, t.db);
+    fireEvent.press(getByTestId("sync-details-toggle"));
     await waitFor(() => {
-      expect(getByTestId("sync-queue-depth").props.children).toContain("up to date");
+      expect(getByTestId("sync-queue-depth").props.children).toBe("Nothing waiting");
     });
   });
 
@@ -135,6 +140,7 @@ describe("SyncStatusScreen: work queue", () => {
     await claimNextJob(t.db, 1_000);
 
     const { getByTestId } = await renderWithDb(<SyncStatusScreen />, t.db);
+    fireEvent.press(getByTestId("sync-details-toggle"));
     await waitFor(() => {
       // "which stage is running"
       expect(getByTestId("sync-queue-inflight-device_scan")).toBeTruthy();
@@ -152,14 +158,32 @@ describe("SyncStatusScreen: work queue", () => {
       await failJob(t.db, { id: job.id, attempts: MAX_JOB_ATTEMPTS }, denied, 1_000);
     }
 
-    const { getByTestId, getAllByTestId, queryByText, getByText } = await renderWithDb(<SyncStatusScreen />, t.db);
+    const { getByTestId, getAllByTestId, queryByText, getByText, queryByTestId } = await renderWithDb(<SyncStatusScreen />, t.db);
     await waitFor(() => {
-      expect(getAllByTestId(/^sync-problem-/)).toHaveLength(1);
+      expect(getAllByTestId(/^sync-problem-[a-z_]+-/)).toHaveLength(1);
       expect(getByTestId("sync-problem-device_scan-photoAccess")).toBeTruthy();
       expect(getByText("No photo access")).toBeTruthy();
       expect(getByText("×3")).toBeTruthy();
       expect(queryByText(/AndroidManifest/)).toBeNull();
       expect(getByTestId("sync-open-settings")).toBeTruthy();
+      expect(getByTestId("sync-problem-count")).toHaveTextContent("3");
+      expect(getByTestId("sync-headline")).toHaveTextContent("Paused · No photo access");
+    });
+    expect(queryByTestId("sync-queue-retry-button")).toBeNull();
+  });
+
+  it("counts every failure once and offers an enabled retry when access is not the cause", async () => {
+    for (let i = 0; i < 25; i += 1) {
+      await enqueueJob(t.db, { kind: "remote_delta", payload: { entity: "photo", page: i } });
+      const job = defined(await claimNextJob(t.db, 1_000));
+      await failJob(t.db, { id: job.id, attempts: MAX_JOB_ATTEMPTS }, "Network request failed", 1_000);
+    }
+
+    const { getByTestId, getByText } = await renderWithDb(<SyncStatusScreen />, t.db);
+    await waitFor(() => {
+      expect(getByTestId("sync-problem-count")).toHaveTextContent("25");
+      expect(getByText("×25")).toBeTruthy();
+      expect(getByTestId("sync-headline")).toHaveTextContent("Server not reachable");
       expect(getByTestId("sync-queue-retry-button")).not.toBeDisabled();
     });
   });
@@ -174,6 +198,7 @@ describe("SyncStatusScreen: work queue", () => {
     for (let i = 0; i < 161; i += 1) (await insertLocalAsset(t.db, { id: `a${i}` }));
 
     const { getByTestId } = await renderWithDb(<SyncStatusScreen />, t.db);
+    fireEvent.press(getByTestId("sync-details-toggle"));
     await waitFor(() => {
       expect(getByTestId("sync-stage-progress-scan").props.children).toBe("161 of 2867");
       // Hashing is its own line with its own denominator, never folded into a

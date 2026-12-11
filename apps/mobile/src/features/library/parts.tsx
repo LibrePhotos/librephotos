@@ -47,7 +47,6 @@ export function ProgressBar({ current, target, testID }: { current: number; targ
 
 export function ActionRow({
   title,
-  description,
   label,
   onPress,
   disabled,
@@ -56,7 +55,6 @@ export function ActionRow({
   testID,
 }: {
   title: string;
-  description: string;
   label: string;
   onPress: () => void;
   disabled: boolean;
@@ -69,8 +67,7 @@ export function ActionRow({
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6 }}>
       <View style={{ flex: 1 }}>
         <Text style={{ color: theme.text, fontWeight: "600" }}>{title}</Text>
-        <Text style={{ color: theme.muted, fontSize: 12, marginTop: 2 }}>{description}</Text>
-        {hint ? <Text style={{ color: "#d97706", fontSize: 12, marginTop: 2 }}>{hint}</Text> : null}
+        {hint ? <Text style={{ color: theme.warning, fontSize: 12, marginTop: 2 }}>{hint}</Text> : null}
       </View>
       <SmallButton label={label} onPress={onPress} disabled={disabled} busy={busy} testID={testID} />
     </View>

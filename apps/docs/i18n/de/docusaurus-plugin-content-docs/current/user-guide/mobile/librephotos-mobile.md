@@ -81,6 +81,10 @@ Administrator diese Adresse erst erlauben.
 Link zum Zurücksetzen an die eingegebene Adresse zu schicken. Ohne E-Mail kann die Person, die LibrePhotos betreibt,
 ein neues Passwort setzen.
 
+<Since version="1.9.0" /> Schlägt die Anmeldung fehl, sagt die App, ob Name oder Passwort falsch waren, ob unter
+dieser Adresse kein LibrePhotos-Server antwortet oder ob der Server nicht erreichbar war. Das Anmeldeformular
+lässt sich über der Tastatur scrollen.
+
 <Since version="1.9.0" /> **Change password** (Passwort ändern) in der Karte **Account** (Konto) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.
 
 Deine Anmeldung wird sicher auf dem Gerät gespeichert. Nach der ersten Anmeldung
@@ -440,6 +444,8 @@ LibrePhotos-Server sichern.
 <Since version="1.9.0" /> Ohne Zugriff auf die Fotos sagt der Bildschirm Backup **No photo access** (Kein
 Zugriff auf Fotos) und bietet **Allow access** (Zugriff erlauben) an: Die App fragt das Handy noch einmal oder
 öffnet dessen Einstellungen für die App, wenn das Handy nicht mehr fragt. Die App fragt nur nach Fotos und Videos.
+**Back up now** (Jetzt sichern) erscheint, sobald die Sicherung an ist und die App Zugriff hat; die Warteschlange
+nur, solange etwas wartet.
 
 <Since version="1.8.0" /> Jedes Album hat drei Möglichkeiten: **Off** (Aus),
 **Backed up** (Gesichert) und **Excluded** (Ausgeschlossen). Ein Tippen setzt die,
@@ -646,12 +652,20 @@ Seite Library. In den Einstellungen öffnet **Backup** den Bildschirm Backup mit
 Laden; **Favorite from** (Favorit ab) erscheint nur, wenn du deine besten Fotos mit Sternen markierst; und
 **Memories row in Photos** (Erinnerungsreihe in Fotos) steht neben dem Erinnerungs-Hinweis.
 
+<Since version="1.9.0" /> Hell oder dunkel wählst du nur noch in den Einstellungen. Größen haben dieselben
+Einheiten wie im Web (1 TB sind 1000 GB), so liest sich der Speicherbalken wie im Web. **About** (Über) auf dem
+Account-Bildschirm zeigt die Version des Servers und verlinkt die Dokumentation und **Support us** (Unterstütze
+uns). Die Einstellungen haben **Slideshow** (Sekunden pro Foto in einer Erinnerung), und **Advanced**
+(Erweitert) enthält **Things per photo** (Dinge pro Foto), **Visual matches** (Visuelle Treffer) und wie streng
+**Duplicates** (Duplikate) verglichen werden, wie im Web. **People** (Personen) auf dem Account-Bildschirm
+zählt die Personen, die du benannt hast, und öffnet sie.
+
 <Since version="1.9.0" /> Der Kontobildschirm wechselt zwischen hellem und
 dunklem Aussehen (**System** folgt dem Telefon) und führt zum **Papierkorb**.
 
 ## Synchronisierungsstatus und Reparatur {#sync-status-and-repair}
 
-Öffne **Sync status** (aus den Einstellungen), um zu sehen, was die App tut:
+Öffne **Sync details** (Sync-Details, am Ende der Einstellungen), um zu sehen, was die App tut:
 
 - die Zeit und das Ergebnis der letzten Synchronisierung,
 - wie viele Elemente hinzugefügt, aktualisiert oder entfernt wurden,
@@ -680,6 +694,12 @@ andere wartende Änderung diesen Wert betrifft.
 und einem kurzen Grund wie **No photo access**; tippe darauf, um den ganzen Fehler und **Copy details**
 (Details kopieren) zu sehen. Fehlt der Zugriff auf die Fotos, öffnet **Allow access** die Einstellungen des
 Handys für die App.
+
+<Since version="1.9.0" /> Oben steht **Up to date** (Aktuell), **Syncing** (Synchronisiert) mit dem, was gerade
+aktualisiert wird, oder was die Synchronisierung aufhält (**Paused · No photo access**). Die Zahl neben
+**Problems** ist die Summe ihrer Zeilen. **Details** öffnet die Aufgaben, den Fortschritt je Stufe, was auf
+diesem Handy liegt, das Protokoll und **Repair sync**. Der Account-Bildschirm zeigt **Sync** nur, solange etwas
+fehlgeschlagen ist oder auf das Senden wartet.
 
 ## Alben, Ereignisse und Tags {#albums-events-and-tags}
 
@@ -912,7 +932,8 @@ oder mit allen. **Share** in der Auswahlleiste jedes Rasters bietet außerdem
 **Stop sharing with…**.
 
 **Public links** listet deine Alben mit öffentlichem Link (tippe auf eines, um
-seine Freigabe zu ändern) und deine Foto-Links. Jeden Foto-Link kannst du
+seine Freigabe zu ändern) und deine Foto-Links. <Since version="1.9.0" /> Das **⋮** eines Albums kopiert
+oder teilt seinen Link oder beendet die Freigabe. Jeden Foto-Link kannst du
 kopieren, teilen, mit einem Ablaufdatum versehen (in 7, 30 oder 90 Tagen oder
 nie), durch einen neuen Link ersetzen oder widerrufen. Einen Link für ein
 einzelnes eigenes Foto erstellst du, indem du es öffnest und **More › Photo link**

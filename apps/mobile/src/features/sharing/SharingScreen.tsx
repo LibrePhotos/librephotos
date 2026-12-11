@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,6 +22,7 @@ import { OptionSheet } from "@/components/OptionSheet";
 import { pigPhotoToItem } from "@/lib/pigPhoto";
 import { userDisplayName } from "@/lib/sharing";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { CARD_RADIUS } from "@/components/Card";
 import { SharedWithMeSections, useSharedGroupsQuery, useSharedPeopleQuery } from "@/features/sharedWithMe/SharedWithMeSections";
 import { useLibraryShares } from "@/features/libraryShare/libraryShareQueries";
 import { usePhotoShareLinksQuery } from "@/features/links/PublicLinksScreen";
@@ -46,7 +47,12 @@ function uniqueItems(items: GridItem[]): GridItem[] {
   });
 }
 
-function HubRow({ icon, label, value, href, testID }: { icon: IconName; label: string; value?: string; href: Href; testID: string }) {
+function GroupCard({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  return <View style={{ marginHorizontal: 16, backgroundColor: theme.card, borderRadius: CARD_RADIUS, overflow: "hidden" }}>{children}</View>;
+}
+
+function HubRow({ icon, label, value, href, testID, last = false }: { icon: IconName; label: string; value?: string; href: Href; testID: string; last?: boolean }) {
   const theme = useTheme();
   const router = useRouter();
   return (
@@ -54,7 +60,16 @@ function HubRow({ icon, label, value, href, testID }: { icon: IconName; label: s
       testID={testID}
       accessibilityRole="button"
       onPress={() => router.push(href)}
-      style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, minHeight: 56, borderBottomColor: theme.border, borderBottomWidth: 1 }}
+      android_ripple={{ color: theme.border }}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        paddingHorizontal: 16,
+        minHeight: 56,
+        borderBottomColor: theme.border,
+        borderBottomWidth: last ? 0 : 1,
+      }}
     >
       <Icon name={icon} size={20} color={theme.brand} />
       <Text style={{ color: theme.text, flex: 1 }}>{label}</Text>
@@ -68,7 +83,7 @@ function HubRow({ icon, label, value, href, testID }: { icon: IconName; label: s
   );
 }
 
-function AlbumRow({ album, subtitle, onPress }: { album: UserAlbumInfo; subtitle: string; onPress: () => void }) {
+function AlbumRow({ album, subtitle, onPress, last }: { album: UserAlbumInfo; subtitle: string; onPress: () => void; last: boolean }) {
   const theme = useTheme();
   const token = useAccessToken();
   const headers = useMemo(() => mediaHeaders(token), [token]);
@@ -77,7 +92,16 @@ function AlbumRow({ album, subtitle, onPress }: { album: UserAlbumInfo; subtitle
       testID={`shared-album-${album.id}`}
       accessibilityRole="button"
       onPress={onPress}
-      style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderBottomColor: theme.border, borderBottomWidth: 1 }}
+      android_ripple={{ color: theme.border }}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderBottomColor: theme.border,
+        borderBottomWidth: last ? 0 : 1,
+      }}
     >
       <Image
         testID={`shared-album-${album.id}-cover`}
@@ -100,14 +124,14 @@ function AlbumRow({ album, subtitle, onPress }: { album: UserAlbumInfo; subtitle
 
 function SectionLabel({ children }: { children: string }) {
   const theme = useTheme();
-  return <Text style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, color: theme.muted, fontWeight: "600", fontSize: 13 }}>{children}</Text>;
+  return <Text style={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 8, color: theme.muted, fontWeight: "600", fontSize: 13 }}>{children}</Text>;
 }
 
-export function SharingScreen() {
+export function SharingScreen({ initialTab = "byMe" }: { initialTab?: Tab }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("byMe");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [pending, setPending] = useState<PendingUnshare | null>(null);
 
   const photosByMe = useSharedPhotosByMeQuery(tab === "byMe");
@@ -176,7 +200,7 @@ export function SharingScreen() {
   const header = (
     <View>
       {tab === "byMe" ? (
-        <View style={{ paddingBottom: 4 }}>
+        <GroupCard>
           <HubRow
             testID="sharing-links"
             icon="public"
@@ -190,22 +214,31 @@ export function SharingScreen() {
             label={t("librarySharing.title")}
             value={given.length > 0 ? t("sharing.libraryOn", { count: given.length }) : t("sharing.libraryOff")}
             href="/sharing/library"
+            last
           />
-        </View>
+        </GroupCard>
       ) : (
         <>
-          <View style={{ paddingBottom: 4 }}>
-            <HubRow testID="sharing-library" icon="library" label={t("librarySharing.librariesWithYou")} href="/sharing/library" />
-          </View>
+          <GroupCard>
+            <HubRow testID="sharing-library" icon="library" label={t("librarySharing.librariesWithYou")} href="/sharing/library" last />
+          </GroupCard>
           <SharedWithMeSections enabled />
         </>
       )}
       {albums.length > 0 ? (
         <View>
           <SectionLabel>{`${t("sharing.albums")} · ${albums.length}`}</SectionLabel>
-          {albums.map((a) => (
-            <AlbumRow key={a.id} album={a} subtitle={albumSubtitle(a)} onPress={() => router.push(`/albums/user/${a.id}`)} />
-          ))}
+          <GroupCard>
+            {albums.map((a, index) => (
+              <AlbumRow
+                key={a.id}
+                album={a}
+                subtitle={albumSubtitle(a)}
+                onPress={() => router.push(`/albums/user/${a.id}`)}
+                last={index === albums.length - 1}
+              />
+            ))}
+          </GroupCard>
         </View>
       ) : null}
       {items.length > 0 ? <SectionLabel>{`${t("sharing.photos")} · ${items.length}`}</SectionLabel> : null}

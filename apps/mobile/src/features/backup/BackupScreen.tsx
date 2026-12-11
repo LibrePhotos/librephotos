@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useDb, useReactiveQuery } from "@/db/provider";
@@ -7,6 +7,8 @@ import { useAuthStore } from "@/stores/auth";
 import { useSyncStore } from "@/stores/sync";
 import { useToastStore } from "@/stores/toasts";
 import { Card } from "@/components/Card";
+import { Icon } from "@/components/Icon";
+import { Toggle } from "@/components/Toggle";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { problemOf } from "@/features/sync/syncProblems";
 import { askForPhotoAccess } from "./photoAccess";
@@ -73,6 +75,8 @@ export function BackupScreen() {
 
   const [busy, setBusy] = useState(false);
   const insets = useSafeAreaInsets();
+  const noAccess = state.blocker?.kind === "no_access";
+  const summaryTotal = summary.done + summary.skipped_exists + summary.pending + summary.checking + summary.uploading + summary.failed;
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -176,9 +180,12 @@ export function BackupScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24, gap: 12 }}>
 
         <Card testID="backup-status">
-          <Text testID="backup-stage" style={{ color: theme.text, fontSize: 17, fontWeight: "700" }}>
-            {stageText(t, state.stage)}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {noAccess ? <Icon testID="backup-no-access-icon" name="alert" size={22} color={theme.warning} /> : null}
+            <Text testID="backup-stage" style={{ color: theme.text, fontSize: 17, fontWeight: "700", flex: 1 }}>
+              {noAccess ? t("backup.blockerNoAccess") : stageText(t, state.stage)}
+            </Text>
+          </View>
           <DetailLine
             testID="backup-stage-detail"
             color={theme.muted}
@@ -211,7 +218,7 @@ export function BackupScreen() {
               {deviceProgress.album} · {deviceProgress.scanned}
             </Text>
           ) : null}
-          {state.blocker ? (
+          {state.blocker && !noAccess ? (
             <Pressable
               testID="backup-blocker-row"
               disabled={state.blocker.kind !== "job_failed"}
@@ -219,7 +226,7 @@ export function BackupScreen() {
                 if (state.blocker?.kind === "job_failed") Alert.alert(t("backup.title"), state.blocker.message);
               }}
             >
-              <Text testID="backup-blocker" style={{ color: "#d97706", fontSize: 13 }}>
+              <Text testID="backup-blocker" style={{ color: theme.warning, fontSize: 13 }}>
                 {blockerText(t, state.blocker)}
               </Text>
             </Pressable>
@@ -229,16 +236,18 @@ export function BackupScreen() {
           ) : null}
           {access === "limited" ? (
             <Pressable testID="backup-limited-note" accessibilityRole="button" onPress={() => void Linking.openSettings()}>
-              <Text style={{ color: "#d97706", fontSize: 13 }}>{t("backup.limitedAccess")}</Text>
+              <Text style={{ color: theme.warning, fontSize: 13 }}>{t("backup.limitedAccess")}</Text>
             </Pressable>
           ) : null}
-          <Text testID="backup-summary" style={{ color: theme.muted, fontSize: 13 }}>
-            {t("backup.summary", {
-              done: summary.done + summary.skipped_exists,
-              pending: summary.pending + summary.checking + summary.uploading,
-              failed: summary.failed,
-            })}
-          </Text>
+          {summaryTotal > 0 ? (
+            <Text testID="backup-summary" style={{ color: theme.muted, fontSize: 13 }}>
+              {t("backup.summary", {
+                done: summary.done + summary.skipped_exists,
+                pending: summary.pending + summary.checking + summary.uploading,
+                failed: summary.failed,
+              })}
+            </Text>
+          ) : null}
         </Card>
 
         <Card>
@@ -266,15 +275,17 @@ export function BackupScreen() {
         </Card>
 
         <View style={{ flexDirection: "row", gap: 12 }}>
-          <ActionButton
-            testID="backup-now-button"
-            label={t("backup.backUpNow")}
-            onPress={onBackupNow}
-            disabled={busy || running || !config.enabled}
-            theme={theme}
-            primary={config.enabled}
-          />
-          {summary.failed > 0 || jobs.failures.some((f) => f.terminal) ? (
+          {config.enabled && !noAccess ? (
+            <ActionButton
+              testID="backup-now-button"
+              label={t("backup.backUpNow")}
+              onPress={onBackupNow}
+              disabled={busy || running}
+              theme={theme}
+              primary
+            />
+          ) : null}
+          {!noAccess && (summary.failed > 0 || jobs.failures.some((f) => f.terminal)) ? (
             <ActionButton
               testID="backup-retry-button"
               label={t("backup.retryFailed")}
@@ -294,14 +305,13 @@ export function BackupScreen() {
           />
         ) : null}
 
-        {/* Album selection list */}
+        {albums.length === 0 ? (
+          <Text testID="backup-no-albums" style={{ color: theme.muted, fontSize: 13, paddingHorizontal: 16 }}>
+            {noAccess ? t("backup.albumsAfterAccess") : t("backup.noAlbums")}
+          </Text>
+        ) : (
         <Card title={t("backup.albums")} testID="backup-albums">
-          {albums.length === 0 ? (
-            <Text testID="backup-no-albums" style={{ color: theme.muted, fontSize: 13 }}>
-              {t("backup.noAlbums")}
-            </Text>
-          ) : (
-            albums.map((album) => (
+          {albums.map((album) => (
               <View
                 key={album.id}
                 testID={`backup-album-${album.id}`}
@@ -345,17 +355,13 @@ export function BackupScreen() {
                   ))}
                 </View>
               </View>
-            ))
-          )}
+            ))}
         </Card>
+        )}
 
+        {queue.length > 0 ? (
         <Card title={t("backup.queue")} testID="backup-queue">
-          {queue.length === 0 ? (
-            <Text testID="backup-queue-empty" style={{ color: theme.muted, fontSize: 13 }}>
-              {t("backup.queueEmpty")}
-            </Text>
-          ) : (
-            queue.map((row) => (
+          {queue.map((row) => (
               <View
                 key={row.asset_id}
                 testID={`backup-queue-${row.asset_id}`}
@@ -374,9 +380,9 @@ export function BackupScreen() {
                   {queueStateText(t, row)}
                 </Text>
               </View>
-            ))
-          )}
+            ))}
         </Card>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -432,7 +438,7 @@ function queueStateText(t: Translate, row: QueueListRow): string {
 }
 
 function queueStateColor(row: QueueListRow, theme: ReturnType<typeof useTheme>): string {
-  if (row.state === "failed") return "#dc2626";
+  if (row.state === "failed") return theme.danger;
   return row.processing === 1 ? theme.brand : theme.muted;
 }
 
@@ -499,7 +505,7 @@ function ToggleRow({
   return (
     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 48 }}>
       <Text style={{ color: theme.text }}>{label}</Text>
-      <Switch testID={testID} value={value} onValueChange={onValueChange} />
+      <Toggle testID={testID} value={value} onValueChange={onValueChange} accessibilityLabel={label} />
     </View>
   );
 }
@@ -564,7 +570,7 @@ function ActionButton({
       style={{
         flex: 1,
         opacity: disabled ? 0.5 : 1,
-        backgroundColor: primary ? theme.brand : theme.card,
+        backgroundColor: primary ? theme.brand : theme.background,
         borderColor: primary ? theme.brand : theme.border,
         borderWidth: 1,
         borderRadius: 10,
@@ -572,7 +578,7 @@ function ActionButton({
         alignItems: "center",
       }}
     >
-      <Text style={{ color: primary ? "#fff" : theme.text, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: primary ? "#fff" : theme.brand, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
 }

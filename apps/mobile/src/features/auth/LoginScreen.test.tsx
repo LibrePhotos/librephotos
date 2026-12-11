@@ -3,7 +3,8 @@ import { tokenStorage } from "@/lib/tokenStorage";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
 import { makeMockClient, renderWithProviders } from "@/test/test-utils";
-import { LoginScreen } from "./LoginScreen";
+import { ApiError } from "@librephotos/api-client";
+import { LoginScreen, signInError } from "./LoginScreen";
 
 const mockSecure = new Map<string, string>();
 
@@ -100,7 +101,7 @@ describe("LoginScreen with another server's session still stored", () => {
     answer = () => json({ detail: "No active account" }, 401);
     const screen = submit();
 
-    await waitFor(() => expect(screen.getByTestId("login-error")).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId("login-error")).toHaveTextContent("Wrong name or password."));
 
     expect(signIns().map((request) => request.url)).toEqual(["https://b.example/api/auth/token/obtain/"]);
     expect(useSettingsStore.getState().serverUrl).toBe("https://a.example");
@@ -138,5 +139,14 @@ describe("LoginScreen", () => {
     expect(getByTestId("login-password").props.secureTextEntry).toBe(false);
     fireEvent.press(getByTestId("login-password-toggle"));
     expect(getByTestId("login-password").props.secureTextEntry).toBe(true);
+  });
+});
+
+describe("signInError", () => {
+  it("tells a wrong password apart from a server that is not there", () => {
+    expect(signInError(new ApiError(401, "/auth/token/obtain/", "refused"))).toBe("login.wrongCredentials");
+    expect(signInError(new ApiError(404, "/auth/token/obtain/", "missing"))).toBe("login.notLibrePhotos");
+    expect(signInError(new ApiError(502, "/auth/token/obtain/", "bad gateway"))).toBe("login.unreachable");
+    expect(signInError(new TypeError("Network request failed"))).toBe("login.unreachable");
   });
 });

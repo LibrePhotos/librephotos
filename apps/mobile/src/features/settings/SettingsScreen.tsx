@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Icon } from "@/components/Icon";
 import { useTranslation } from "react-i18next";
 import { endpoints, useApiClient, useUserSelfDetailsQuery } from "@librephotos/api-client";
 import { changeAppLanguage, PICKABLE_LOCALES } from "@/i18n";
@@ -29,13 +28,22 @@ import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useToastStore } from "@/stores/toasts";
 import { formatBytes } from "@/lib/format";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { ChoiceChips } from "@/components/ChoiceChips";
-import { MemoriesStripSwitch, UserPreferences } from "./UserPreferences";
-import { useTheme, type ThemeColors } from "@/theme";
+import { Card } from "@/components/Card";
+import { OptionSheet } from "@/components/OptionSheet";
+import { SegmentedControl, type Segment } from "@/components/SegmentedControl";
+import { FieldLabel, NavRow, ToggleRow } from "@/components/SettingRows";
+import { MemoriesStripSwitch, SlideshowRow, UserPreferences } from "./UserPreferences";
+import { useTheme } from "@/theme";
 
 /** GB choices for the thumbnail-cache cap. */
 const CAP_CHOICES_GB = [1, 2, 5, 10];
+const GIB = 1024 * 1024 * 1024;
 const FAVORITE_RATINGS = [1, 2, 3, 4, 5] as const;
+const THEME_SEGMENTS: readonly Segment<ThemePreference>[] = [
+  { value: "system", label: "settings.themeSystem", icon: "themeAuto" },
+  { value: "light", label: "settings.themeLight", icon: "sunny" },
+  { value: "dark", label: "settings.themeDark", icon: "moon" },
+];
 
 /**
  * Settings (doc 05 §5). App preferences (theme, language, thumb cache, backup
@@ -168,123 +176,109 @@ export function SettingsScreen() {
       <ScreenHeader title={t("settings.title")} fallback="/profile" testID="settings" />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24, gap: 12 }}>
-        <Section title={t("settings.app")} theme={theme}>
-          <Text style={{ color: theme.muted, fontSize: 13, marginBottom: 6 }}>{t("settings.theme")}</Text>
-          <View style={{ flexDirection: "row", backgroundColor: theme.background, borderRadius: 8, padding: 4 }}>
-            {(["system", "light", "dark"] as ThemePreference[]).map((opt) => (
-              <Pressable
-                key={opt}
-                testID={`theme-${opt}`}
-                onPress={() => setTheme(opt)}
-                style={{ flex: 1, paddingVertical: 8, borderRadius: 6, alignItems: "center", backgroundColor: themePref === opt ? theme.brand : "transparent" }}
-              >
-                <Text style={{ color: themePref === opt ? "#fff" : theme.text, fontWeight: "600" }}>
-                  {opt === "system" ? t("settings.themeSystem") : opt === "light" ? t("settings.themeLight") : t("settings.themeDark")}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <LinkRow testID="settings-language" label={t("settings.language")} value={localeLabel} onPress={() => setLangOpen((v) => !v)} theme={theme} />
-          <LinkRow
-            testID="settings-backup"
-            label={t("backup.title")}
-            value={backup.enabled ? t("settings.on") : t("settings.off")}
-            onPress={() => router.push("/profile/backup")}
-            theme={theme}
+        <Card title={t("settings.app")}>
+          <FieldLabel>{t("settings.theme")}</FieldLabel>
+          <SegmentedControl
+            testID="theme"
+            segments={THEME_SEGMENTS.map((segment) => ({ ...segment, label: t(segment.label) }))}
+            selected={themePref}
+            onSelect={setTheme}
           />
-          {langOpen ? (
-            <View testID="language-list" style={{ maxHeight: 240 }}>
-              <Text testID="language-note" style={{ color: theme.muted, fontSize: 12, paddingBottom: 6 }}>
-                {t("settings.languageNote")}
-              </Text>
-              <ScrollView>
-                {PICKABLE_LOCALES.map((l) => (
-                  <Pressable
-                    key={l.code}
-                    testID={`language-${l.code}`}
-                    onPress={() => pickLanguage(l.code)}
-                    style={{ paddingVertical: 10, borderBottomColor: theme.border, borderBottomWidth: 1 }}
-                  >
-                    <Text style={{ color: l.code === locale ? theme.brand : theme.text }}>{l.label}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </View>
-          ) : null}
-        </Section>
-
-        <Section title={t("settings.thumbCache")} theme={theme}>
-          <Text style={{ color: theme.muted, fontSize: 13, marginBottom: 6 }}>{t("settings.thumbCacheCap")}</Text>
-          <View style={{ flexDirection: "row", backgroundColor: theme.background, borderRadius: 8, padding: 4 }}>
-            {CAP_CHOICES_GB.map((gb) => {
-              const bytes = gb * 1024 * 1024 * 1024;
-              const active = capBytes === bytes;
-              return (
-                <Pressable
-                  key={gb}
-                  testID={`cap-${gb}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => setCap(bytes)}
-                  style={{ flex: 1, paddingVertical: 8, borderRadius: 6, alignItems: "center", backgroundColor: active ? theme.brand : "transparent" }}
-                >
-                  <Text style={{ color: active ? "#fff" : theme.text, fontWeight: "600" }}>{gb} GB</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <LinkRow testID="clear-cache" label={t("settings.clearCache")} value={formatBytes(cacheBytes)} valueTestID="cache-usage" onPress={clearCache} theme={theme} />
-        </Section>
-
-        <Section title={t("memories.title")} theme={theme}>
-          <ToggleRow
-            testID="toggle-memories-notif"
-            label={t("memories.enableNotification")}
-            value={memoriesNotif.enabled}
-            onChange={(v) => void toggleMemoriesNotif(v)}
-            theme={theme}
-          />
-          {memoriesNotif.enabled ? (
-            <LinkRow
-              testID="memories-notif-time"
-              label={t("memories.notificationTime")}
-              value={formatTime(memoriesNotif.hour, memoriesNotif.minute)}
-              onPress={() => setEditingTime(true)}
-              theme={theme}
+          <View>
+            <NavRow testID="settings-language" label={t("settings.language")} value={localeLabel} onPress={() => setLangOpen(true)} />
+            <NavRow
+              testID="settings-backup"
+              label={t("backup.title")}
+              value={backup.enabled ? t("settings.on") : t("settings.off")}
+              onPress={() => router.push("/profile/backup")}
             />
-          ) : null}
-          <MemoriesStripSwitch user={user.data} isOnline={isOnline} />
-        </Section>
+            <SlideshowRow user={user.data} isOnline={isOnline} />
+          </View>
+        </Card>
 
-        <Section title={t("settings.server")} theme={theme}>
-          {!isOnline ? <Text style={{ color: theme.muted, fontSize: 12, marginBottom: 8 }}>{t("settings.savingOffline")}</Text> : null}
+        <Card title={t("settings.thumbCache")}>
+          <FieldLabel>{t("settings.thumbCacheCap")}</FieldLabel>
+          <SegmentedControl
+            testID="cap"
+            segments={CAP_CHOICES_GB.map((gb) => ({ value: gb, label: `${gb} GB` }))}
+            selected={capBytes / GIB}
+            onSelect={(gb) => setCap(gb * GIB)}
+          />
+          <NavRow testID="clear-cache" label={t("settings.clearCache")} value={formatBytes(cacheBytes)} valueTestID="cache-usage" onPress={clearCache} />
+        </Card>
+
+        <Card title={t("memories.title")}>
+          <View>
+            <ToggleRow
+              testID="toggle-memories-notif"
+              label={t("memories.enableNotification")}
+              value={memoriesNotif.enabled}
+              onChange={(v) => void toggleMemoriesNotif(v)}
+            />
+            {memoriesNotif.enabled ? (
+              <NavRow
+                testID="memories-notif-time"
+                label={t("memories.notificationTime")}
+                value={formatTime(memoriesNotif.hour, memoriesNotif.minute)}
+                onPress={() => setEditingTime(true)}
+              />
+            ) : null}
+            <MemoriesStripSwitch user={user.data} isOnline={isOnline} />
+          </View>
+        </Card>
+
+        <Card title={t("settings.server")}>
+          {!isOnline ? <Text style={{ color: theme.muted, fontSize: 12 }}>{t("settings.savingOffline")}</Text> : null}
           <UserPreferences
             user={user.data}
             isOnline={isOnline}
             favoriteThreshold={
-              <ChoiceChips
-                testID="fav-rating"
-                label={t("settings.favoriteMinRating")}
-                choices={FAVORITE_RATINGS.map((r) => ({ value: r, label: `★${r}` }))}
-                selected={favoriteMinRating}
-                onSelect={(r) => void setFavoriteMinRating(r)}
-                disabled={!isOnline || ratingBusy}
-              />
+              <>
+                <FieldLabel>{t("settings.favoriteMinRating")}</FieldLabel>
+                <SegmentedControl
+                  testID="fav-rating"
+                  segments={FAVORITE_RATINGS.map((r) => ({ value: r, label: `★${r}` }))}
+                  selected={favoriteMinRating}
+                  onSelect={(r) => void setFavoriteMinRating(r)}
+                  disabled={!isOnline || ratingBusy}
+                />
+              </>
             }
-          />
-        </Section>
+          >
+            <NavRow testID="settings-advanced" label={t("settings.advanced")} onPress={() => router.push("/profile/advanced")} />
+          </UserPreferences>
+        </Card>
 
-        <Section title={t("settings.account")} theme={theme} testID="settings-account">
-          <LinkRow
-            testID="change-password"
-            label={t("profile.changePassword")}
-            disabled={!isOnline}
-            onPress={() => setAskingCurrentPassword(true)}
-            theme={theme}
-          />
-        </Section>
+        <Card title={t("settings.account")} testID="settings-account">
+          <View>
+            <NavRow
+              testID="change-password"
+              label={t("profile.changePassword")}
+              disabled={!isOnline}
+              onPress={() => setAskingCurrentPassword(true)}
+            />
+            <NavRow testID="settings-sync" label={t("settings.syncDetails")} onPress={() => router.push("/profile/sync")} />
+          </View>
+        </Card>
       </ScrollView>
+
+      <OptionSheet
+        visible={langOpen}
+        title={t("settings.language")}
+        testID="language-list"
+        onClose={() => setLangOpen(false)}
+        options={PICKABLE_LOCALES.map((l) => ({
+          key: l.code,
+          label: l.label,
+          selected: l.code === locale,
+          testID: `language-${l.code}`,
+          onPress: () => pickLanguage(l.code),
+        }))}
+      >
+        <Text testID="language-note" style={{ color: theme.muted, fontSize: 13, paddingBottom: 6 }}>
+          {t("settings.languageNote")}
+        </Text>
+      </OptionSheet>
 
       <TextPromptModal
         visible={askingCurrentPassword}
@@ -326,71 +320,5 @@ export function SettingsScreen() {
         onCancel={() => setEditingTime(false)}
       />
     </SafeAreaView>
-  );
-}
-
-function Section({ title, theme, children, testID }: { title: string; theme: ThemeColors; children: React.ReactNode; testID?: string }) {
-  return (
-    <View testID={testID} style={{ backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 16 }}>
-      <Text style={{ color: theme.text, fontWeight: "700", fontSize: 15, marginBottom: 4 }}>{title}</Text>
-      {children}
-    </View>
-  );
-}
-
-function ToggleRow({
-  label,
-  value,
-  onChange,
-  theme,
-  testID,
-}: {
-  label: string;
-  value: boolean;
-  onChange: (v: boolean) => void;
-  theme: ThemeColors;
-  testID: string;
-}) {
-  return (
-    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 48 }}>
-      <Text style={{ color: theme.text, flexShrink: 1 }}>{label}</Text>
-      <Switch testID={testID} value={value} onValueChange={onChange} />
-    </View>
-  );
-}
-
-function LinkRow({
-  label,
-  value,
-  onPress,
-  disabled = false,
-  theme,
-  testID,
-  valueTestID,
-}: {
-  label: string;
-  value?: string;
-  onPress: () => void;
-  disabled?: boolean;
-  theme: ThemeColors;
-  testID: string;
-  valueTestID?: string;
-}) {
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      disabled={disabled}
-      onPress={onPress}
-      style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, opacity: disabled ? 0.5 : 1 }}
-    >
-      <Text style={{ color: theme.text, flex: 1 }}>{label}</Text>
-      {value ? (
-        <Text testID={valueTestID} style={{ color: theme.muted }}>
-          {value}
-        </Text>
-      ) : null}
-      <Icon name="viewAll" size={18} color={theme.muted} />
-    </Pressable>
   );
 }
