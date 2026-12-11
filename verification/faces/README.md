@@ -1,6 +1,6 @@
 # faces
 
-TLA+ models of shared-album membership changes, duplicate resolving, person creation by name, a person merge racing a face label, the lock order of people and faces, and face detection on a photo that changes meanwhile.
+TLA+ models of shared-album membership changes, duplicate resolving, person creation by name, a person merge racing a face label or a "Not the same person" answer, the lock order of people and faces, and face detection on a photo that changes meanwhile.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`); PersonLocks at a03479725 plus the lock order of 1.8.0 (`fix/race-people-locks`); PersonMerge, FaceScan, FaceRegions, FaceLabels, FaceCrops and FaceLockOrder at d01d7ec55 plus the fixes of 1.8.0 they describe.
+Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`); PersonLocks at a03479725 plus the lock order of 1.8.0 (`fix/race-people-locks`); PersonMerge, FaceScan, FaceRegions, FaceLabels, FaceCrops and FaceLockOrder at d01d7ec55 plus the fixes of 1.8.0 they describe; PersonDismiss at 2d1b4e9c4 plus the merge suggestions of 1.9.0 (`feat/suggest-people-to-merge`).
 
 FaceScan was compared again when a face scan whose thumbnail cannot be decoded started to log a warning instead of an error (`_record_photo_error` in `api/directory_watcher/processing_jobs.py`, 1.8.0): the photo is counted failed and marked as before, so no step of the model changed.
 
@@ -125,6 +125,43 @@ Every config checks `CountsRight`, `CountsRightWhenOk`, `LabelKept` and `NoFaceL
 | PersonMergeUnlockedSqlite | "sqlite" | FALSE | mutation: the code before 1.8.0 | CountsRight | #17 |
 
 - #17 (fixed in 1.8.0): a merge racing a label lost a `face_count` update, silently dropped the label on Postgres, or answered 500. The checker reports the first property it finds broken: `LabelKept` on Postgres, `CountsRight` on SQLite.
+
+## PersonDismiss
+
+Promise: a "Not the same person" answer to a merge suggestion holds for the people it names, also after one of them is merged into someone else (the answer then names the person it was merged into), no answer names a deleted person or the same person twice, and neither the answer nor the merge fails on a person deleted under it. A merge of A into B races the answer for one pair of A, B and C and a delete of C; some pairs are already answered before (`D0`, any set of pairs). A pair is a set of two people, so the pair of A and B carried over to B is `{B}`, a self pair. Django's foreign keys on PostgreSQL are deferred: a row the merge inserts is checked at its commit.
+
+| Action | Backend |
+|---|---|
+| `MRead` | `apps/backend/api/faces/merge.py` `_lock_merged_people`: `different_partners(source)`, before any lock |
+| `MLock` | one `lock_for_update()` of the source, the target and, with `PartnerLocks`, the partners read (FOR NO KEY UPDATE in pk order); a partner gone is skipped, a source or target gone is a `PersonGoneError` (`404`) |
+| `MCheck` | `Recheck` only: `different_partners(source)` again; a partner not locked raises `_PartnersChangedError`, the attempt rolls back and `merge_people` tries again, up to `MERGE_ATTEMPTS` (3), then `MergeRaceError` (`409`, `merge_race`) |
+| `MLockDelete` | `lock_for_delete()` of the source (FOR UPDATE), which waits for every transaction holding or referencing it |
+| `MMove` | `apps/backend/api/models/different_people.py` `move_different_people`: every partner paired with the target, lower id first, `ignore_conflicts`; with `DropSelf`, not the target itself |
+| `MDelete` | `source.delete()`: the collector deletes the source's `DifferentPeople` rows (`on_delete=CASCADE`) |
+| `MCommit` | the commit and its deferred foreign key checks of the inserted rows: they wait for a FOR UPDATE on a person they name and fail once it is gone (a 500) |
+| `MDeadlock` | PostgreSQL's deadlock detector aborting the merge when its commit waits for the delete of C, which waits for a row the merge deleted |
+| `MCrash` | a killed request rolls the attempt back |
+| `DStart` | `POST /api/persons/merge-suggestions/dismiss/`: with `DismissLocks`, `transaction.atomic()` and `lock_for_update()` of both people, scoped to the user's named and cluster people (fewer than two is a `404`); without it a lookup of both people outside a transaction |
+| `DInsert` | `remember_different`: `get_or_create` of the pair, lower id first, and the commit; without `DismissLocks` an autocommit insert whose foreign key check waits for a FOR UPDATE and fails on a person deleted since the lookup |
+| `XLock`, `XCommit` | `apps/backend/api/faces/people.py` `delete_people` of C: `lock_for_delete()`, then the collector deletes C's rows (waiting for a row a merge deleted) and C |
+
+Constants: `DB` (`"pg"`: READ COMMITTED with row locks, `"sqlite"`: BEGIN IMMEDIATE, one writing transaction at a time), `Carry` (the merge moves the answers), `DropSelf` (it leaves out the merged pair), `DismissLocks` (the answer locks both people first), `PartnerLocks` (the merge locks the source's partners with the source and the target), `Recheck` (it reads the partners again after the lock and retries).
+
+Every config checks `TypeOK`, `NoDanglingDismissal`, `NoSelfPair`, `DismissKept`, `NoForeignKeyError` and `NoMergeError`.
+
+| Config | DB | Carry | DropSelf | DismissLocks | PartnerLocks | Recheck | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| PersonDismissPg | "pg" | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| PersonDismissSqlite | "sqlite" | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| PersonDismissNoCarry | "pg" | FALSE | TRUE | TRUE | TRUE | TRUE | mutation: the answers go with the merged person | DismissKept |
+| PersonDismissSelfPair | "pg" | TRUE | FALSE | TRUE | TRUE | TRUE | mutation: the merged pair is carried too | NoSelfPair |
+| PersonDismissUnlocked | "pg" | TRUE | TRUE | FALSE | TRUE | TRUE | mutation: a lookup, then an unlocked insert | NoForeignKeyError |
+| PersonDismissNoPartnerLock | "pg" | TRUE | TRUE | TRUE | FALSE | FALSE | mutation: the merge locks only the source and the target | NoMergeError |
+| PersonDismissNoRecheck | "pg" | TRUE | TRUE | TRUE | TRUE | FALSE | mutation: the partners are not read again after the lock | NoMergeError |
+
+- The move runs after the source's FOR UPDATE, so an answer naming the source either committed before it (and is moved) or waits for the merge and then finds the source gone (a `404`).
+- Without the partner lock, a delete of C between the move and the commit makes the carried row (B, C) fail its foreign key at the commit, or, when the delete waits for the row (A, C) the merge deleted, the two deadlock; the checker finds the deadlock first. An answer for (A, C) committed between `MRead` and `MLock` adds a partner the lock missed, which is why the partners are read again.
+- Not modelled: a second merge of C into D. It needs the same partner locks (each merge's carried row names the other's source), which the pk-ordered statement takes without a cycle. Which pairs are suggested (`GET /api/persons/merge-suggestions/` only reads) is not modelled either; a bulk merge is one `merge_people` per pair, one after the other.
 
 ## PersonLocks
 
