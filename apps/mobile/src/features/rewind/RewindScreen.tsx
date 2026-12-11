@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { endpoints, mediaHeaders, statsKeys, useApiClient, useUserSelfDetailsQuery, type Rewind } from "@librephotos/api-client";
 import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StoryFrame } from "@/components/StoryFrame";
 import { Icon } from "@/components/Icon";
 import { useAccessToken } from "@/hooks/use-access-token";
@@ -116,6 +117,7 @@ export function RewindScreen({ today = new Date() }: { today?: Date }) {
   const user = useUserSelfDetailsQuery(userId ?? undefined);
   const markSeen = useMarkRewindSeen();
   const close = useCallback(() => goBackOr(router, "/photos"), [router]);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     markRewindOpen(true);
@@ -140,7 +142,20 @@ export function RewindScreen({ today = new Date() }: { today?: Date }) {
     <View testID="rewind-empty" style={{ flex: 1, backgroundColor: "#0b4f8a", alignItems: "center", justifyContent: "center", padding: 32 }}>
       <StatusBar style="light" />
       {waiting ? (
-        <ActivityIndicator testID="rewind-loading" color="#ffffff" />
+        <>
+          <Pressable
+            testID="rewind-loading-close"
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            onPress={close}
+            hitSlop={12}
+            style={{ position: "absolute", top: insets.top + 16, right: 16, padding: 8 }}
+          >
+            <Icon name="close" size={28} color="#ffffff" />
+          </Pressable>
+          <ActivityIndicator testID="rewind-loading" size="large" color="#ffffff" />
+          <Text style={{ color: "#ffffff", fontSize: 18, fontWeight: "600", marginTop: 16 }}>{t("rewind.menuHint")}</Text>
+        </>
       ) : (
         <>
           <Icon name={query.isError || !online ? "alert" : "sparkle"} size={64} color="#ffffff" />

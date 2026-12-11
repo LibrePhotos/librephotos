@@ -15,6 +15,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { CARD_RADIUS } from "@/components/Card";
 import { tellServerLoggedOut } from "@/features/auth/session";
 import { useAuthStore } from "@/stores/auth";
+import { groupFailures } from "@/features/sync/syncProblems";
 import { useSettingsStore } from "@/stores/settings";
 import { useReactiveQuery } from "@/db/provider";
 import { pendingOutboxCount } from "@/mutations/outbox";
@@ -57,7 +58,7 @@ export function ProfileScreen() {
   const { data: queue } = useReactiveQuery(["job-queue-snapshot", ALL_FAILURES], (db) => jobQueueSnapshot(db, ALL_FAILURES), EMPTY_JOB_QUEUE_SNAPSHOT, {
     tables: ["job_queue"],
   });
-  const problemCount = queue.failures.length;
+  const problemCount = groupFailures(queue.failures).length;
   const backup = useBackupState();
   const ring = backupRing(backup);
   const isAdmin = user.data?.is_superuser === true;

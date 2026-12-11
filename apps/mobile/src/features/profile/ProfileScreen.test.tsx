@@ -55,13 +55,15 @@ describe("ProfileScreen", () => {
     expect(mockRouter().push).toHaveBeenCalledWith("/albums/people/all");
   });
 
-  it("lists sync only when something failed, with the number of problems", async () => {
+  it("lists sync only when something failed, counting each kind of problem once", async () => {
     const { getByTestId, queryByTestId } = await renderWithDb(<ProfileScreen />, t.db, client(false));
     await waitFor(() => expect(getByTestId("profile-about-link")).toBeTruthy());
     expect(queryByTestId("sync-status-link")).toBeNull();
-    await enqueueJob(t.db, { kind: "remote_delta", payload: { entity: "photo", page: 1 } });
-    const job = defined(await claimNextJob(t.db, 1_000));
-    await failJob(t.db, { id: job.id, attempts: MAX_JOB_ATTEMPTS }, "Network request failed", 1_000);
+    for (const page of [1, 2]) {
+      await enqueueJob(t.db, { kind: "remote_delta", payload: { entity: "photo", page } });
+      const job = defined(await claimNextJob(t.db, 1_000));
+      await failJob(t.db, { id: job.id, attempts: MAX_JOB_ATTEMPTS }, "Network request failed", 1_000);
+    }
     const again = await renderWithDb(<ProfileScreen />, t.db, client(false));
     await waitFor(() => expect(again.getByTestId("sync-status-link")).toHaveTextContent("Sync1"));
   });

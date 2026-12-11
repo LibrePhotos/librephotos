@@ -2,6 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useRouter, type Href } from "expo-router";
 import { useReactiveQuery } from "@/db/provider";
+import { useAuthStore } from "@/stores/auth";
 import { EMPTY_LIBRARY_STATS, libraryStats } from "@librephotos/local-db";
 import { CARD_RADIUS } from "@/components/Card";
 import { Skeleton } from "@/components/Skeleton";
@@ -12,7 +13,8 @@ export function StatsCard() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
-  const { data: stats, loading } = useReactiveQuery(["library-stats"], (db) => libraryStats(db), EMPTY_LIBRARY_STATS);
+  const userId = useAuthStore((s) => s.userId);
+  const { data: stats, loading } = useReactiveQuery(["library-stats", userId], (db) => libraryStats(db, userId), EMPTY_LIBRARY_STATS);
 
   const cells: { key: keyof typeof stats; label: string; href: Href }[] = [
     { key: "photos", label: t("stats.photos"), href: "/photos" },

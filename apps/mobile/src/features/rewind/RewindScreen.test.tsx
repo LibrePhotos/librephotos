@@ -142,6 +142,18 @@ describe("RewindScreen", () => {
     expect(mockRouter().back).toHaveBeenCalled();
   });
 
+  it("can be closed while the year is still loading", async () => {
+    const pending = makeMockClient(async (url) => {
+      if (url.includes("/rewind/")) return new Promise<Response>(() => undefined);
+      if (url.includes("/user/1/")) return jsonResponse({ ...SELF_USER, id: 1, rewind_seen_year: 2026 });
+      return jsonResponse({}, 404);
+    });
+    const { getByTestId } = renderWithProviders(<RewindScreen today={CHRISTMAS} />, pending);
+    await waitFor(() => expect(getByTestId("rewind-loading")).toBeTruthy());
+    fireEvent.press(getByTestId("rewind-loading-close"));
+    expect(mockRouter().back).toHaveBeenCalled();
+  });
+
   it("counts as open while it is shown", async () => {
     const view = renderWithProviders(<RewindScreen today={CHRISTMAS} />, client(2026, []));
     await waitFor(() => expect(view.getByTestId("rewind-slide-intro")).toBeTruthy());

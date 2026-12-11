@@ -137,7 +137,7 @@ export function PhotoTile({
         <VideoBadge testID={`video-badge-${item.key}`} durationMs={item.durationMs} inset={inset} color={noPreview ? theme.muted : "#fff"} />
       ) : null}
       {!isVideo && item.isRaw ? (
-        <View testID={`raw-badge-${item.key}`} pointerEvents="none" style={{ position: "absolute", right: 6 + inset, top: 4 + inset }}>
+        <View testID={`raw-badge-${item.key}`} pointerEvents="none" style={[BADGE_PILL, { position: "absolute", right: 4 + inset, top: 4 + inset }]}>
           <Text style={[BADGE_TEXT, BADGE_SHADOW]}>{t("timeline.rawBadge")}</Text>
         </View>
       ) : null}
@@ -201,6 +201,8 @@ const BADGE_SHADOW = { textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 3, 
 
 const BADGE_TEXT = { color: "#fff", fontSize: 11, fontWeight: "600" } as const;
 
+const BADGE_PILL = { backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 } as const;
+
 function VideoBadge({ durationMs, inset, color, testID }: { durationMs?: number | null; inset: number; color: string; testID: string }) {
   const duration = formatDuration(durationMs);
   const shadow = color === "#fff" ? BADGE_SHADOW : null;
@@ -208,7 +210,10 @@ function VideoBadge({ durationMs, inset, color, testID }: { durationMs?: number 
     <View
       testID={testID}
       pointerEvents="none"
-      style={{ position: "absolute", right: 6 + inset, top: 4 + inset, flexDirection: "row", alignItems: "center", gap: 3 }}
+      style={[
+        shadow ? BADGE_PILL : null,
+        { position: "absolute", right: 4 + inset, top: 4 + inset, flexDirection: "row", alignItems: "center", gap: 3 },
+      ]}
     >
       <Text style={shadow}>
         <Icon name="play" size={12} color={color} />
