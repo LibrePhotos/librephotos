@@ -26,10 +26,7 @@ pub fn valid_hash(hash: &str) -> bool {
 pub fn part_path(target: &Path) -> Option<PathBuf> {
     let name = target.file_name()?.to_str()?;
     let n = PART.fetch_add(1, Ordering::Relaxed);
-    Some(target.with_file_name(format!(
-        ".{name}.{}-{n}.lpview-part",
-        std::process::id()
-    )))
+    Some(target.with_file_name(format!(".{name}.{}-{n}.lpview-part", std::process::id())))
 }
 
 pub fn original_url(server: &str, image_hash: &str) -> String {
@@ -100,7 +97,7 @@ impl Server {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::{auth, SignIn};
+    use crate::server::{SignIn, auth};
     use std::sync::Arc;
 
     fn fresh_dir(name: &str) -> PathBuf {
@@ -111,7 +108,11 @@ mod tests {
     }
 
     fn signed_in(dir: &Path, url: &str) -> Arc<Server> {
-        let s = Server::new(dir.join("data"), Box::new(auth::MemoryStore::default()), Box::new(|| ()));
+        let s = Server::new(
+            dir.join("data"),
+            Box::new(auth::MemoryStore::default()),
+            Box::new(|| ()),
+        );
         let url = s.prepare_sign_in(url).unwrap();
         s.signed_in(SignIn {
             url,
@@ -199,8 +200,9 @@ mod tests {
     #[tokio::test]
     async fn a_refused_original_leaves_the_target_as_it_was() {
         let dir = fresh_dir("refused");
-        let (url, _first) =
-            photo_server(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        let (url, _first) = photo_server(
+            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
         let s = signed_in(&dir, &url);
         let target = dir.join("photo.jpg");
         std::fs::write(&target, b"old").unwrap();
