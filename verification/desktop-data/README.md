@@ -95,7 +95,7 @@ Promise: once quiet, the metadata (or hash) a row holds was read from the file's
 | `Claim` | `pendingMetadata` / `pendingHashes`, which return the size and stamp they claimed |
 | `Read` | `readMetadata` / `md5File` |
 | `Apply` | `applyFileMetadata` / `setFileHashes`; with `Guard` only `WHERE size_bytes IS ? AND modified_at IS ?` of the claim |
-| `Modify` (once) | local-db migrations that add columns read from the file (0010 the camera maker and model, 0011 ISO, aperture, focal lengths and shutter speed) mark the read rows `pending` again, as a save by another app does; the next pass claims and applies them with the same guard |
+| none (a re-mark) | local-db migrations that add columns read from the file (0010 the camera maker and model, 0011 ISO, aperture, focal lengths and shutter speed, and the location of videos without one) set `pending` on read rows without a new file version, so `ver` and `dbVer` stay as they are. The model has no action for it: it only starts one more `Claim`, `Read` and `Apply` of the current version, under the same guard |
 
 | Config | Guard | MaxVer | Kind | Expected |
 |---|---|---|---|---|
