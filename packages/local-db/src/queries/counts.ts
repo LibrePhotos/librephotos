@@ -55,9 +55,10 @@ async function scalar(db: AppDatabase, query: string): Promise<number> {
 
 export async function libraryStats(db: AppDatabase): Promise<LibraryStats> {
   const visible = "removed = 0 AND in_trashcan = 0";
+  const inTimeline = `${visible} AND hidden = 0 AND archived = 0`;
   return {
-    photos: await scalar(db, `SELECT COUNT(*) AS c FROM remote_photo WHERE type != 'video' AND ${visible}`),
-    videos: await scalar(db, `SELECT COUNT(*) AS c FROM remote_photo WHERE type = 'video' AND ${visible}`),
+    photos: await scalar(db, `SELECT COUNT(*) AS c FROM remote_photo WHERE ${inTimeline}`),
+    videos: await scalar(db, `SELECT COUNT(*) AS c FROM remote_photo WHERE type = 'video' AND ${inTimeline}`),
     people: await scalar(db, `SELECT COUNT(*) AS c FROM person WHERE COALESCE(face_count, 0) > 0`),
     albums: await count(db, "user_album"),
     places: await count(db, "place_album"),

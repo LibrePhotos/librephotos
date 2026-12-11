@@ -77,6 +77,10 @@ ab, sagt die App warum, mit denselben Meldungen wie im Web. Wurde der Browser ge
 Anmeldung fertig war, zeigt die App ihre eigene Adresse: Hat der Browser einen Fehler gezeigt, muss dein
 Administrator diese Adresse erst erlauben.
 
+<Since version="1.9.0" /> **Forgot password?** (Passwort vergessen?) unter **Sign in** bittet deinen Server, einen
+Link zum Zurücksetzen an die eingegebene Adresse zu schicken. Ohne E-Mail kann die Person, die LibrePhotos betreibt,
+ein neues Passwort setzen.
+
 <Since version="1.9.0" /> **Change password** (Passwort ändern) in der Karte **Account** (Konto) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.
 
 Deine Anmeldung wird sicher auf dem Gerät gespeichert. Nach der ersten Anmeldung
@@ -419,6 +423,10 @@ LibrePhotos-Server sichern.
 4. Lege die Bedingungen mit **Wi-Fi only** (nur über WLAN) und/oder **Charging only** (nur beim Laden) fest.
 5. Schalte **Back up my photos** (Meine Fotos sichern) ein.
 
+<Since version="1.9.0" /> Ohne Zugriff auf die Fotos sagt der Bildschirm Backup **No photo access** (Kein
+Zugriff auf Fotos) und bietet **Allow access** (Zugriff erlauben) an: Die App fragt das Handy noch einmal oder
+öffnet dessen Einstellungen für die App, wenn das Handy nicht mehr fragt. Die App fragt nur nach Fotos und Videos.
+
 <Since version="1.8.0" /> Jedes Album hat drei Möglichkeiten: **Off** (Aus),
 **Backed up** (Gesichert) und **Excluded** (Ausgeschlossen). Ein Tippen setzt die,
 die du willst. Ein Foto in einem ausgeschlossenen Album wird nie gesichert, auch
@@ -615,7 +623,14 @@ mit **Retry** (Erneut versuchen); offline bittet sie dich, dich zu verbinden.
 was in den Versionen seit deinem letzten Blick neu ist, wie die Web-App. **What's
 new** (Neuigkeiten) auf dem Konto-Bildschirm zeigt sie jederzeit. Die Hinweise
 beschreiben die ganze Version, daher sind manche Schritte für die Web-App gedacht.
-Abschalten kannst du das mit **Show what's new after updates** in den Einstellungen.
+Abschalten kannst du das mit **What's new after updates** in den Einstellungen.
+
+<Since version="1.9.0" /> Der Kontobildschirm zeigt auch, wie voll die Platte des Servers ist, und neben
+seiner Adresse die Version des Servers. Tippe auf eine Zahl unter **Library stats**, um diese Fotos zu
+öffnen. **Photos** zählt Fotos und Videos ohne die ausgeblendeten und archivierten, wie das Web und die
+Seite Library. In den Einstellungen öffnet **Backup** den Bildschirm Backup mit den Regeln für WLAN und
+Laden; **Favorite from** (Favorit ab) erscheint nur, wenn du deine besten Fotos mit Sternen markierst; und
+**Memories row in Photos** (Erinnerungsreihe in Fotos) steht neben dem Erinnerungs-Hinweis.
 
 <Since version="1.9.0" /> Der Kontobildschirm wechselt zwischen hellem und
 dunklem Aussehen (**System** folgt dem Telefon) und führt zum **Papierkorb**.
@@ -646,6 +661,11 @@ Server hat.
 Änderungen an Favoriten, Ausblenden, Archiv, Papierkorb oder Bewertung, die noch auf das Senden warten.
 Lehnt der Server eine Änderung ab, stellt die App den Wert des Servers wieder her, sobald keine
 andere wartende Änderung diesen Wert betrifft.
+
+<Since version="1.9.0" /> **Problems** (Probleme) nennt jede Stufe, die scheitert, nur einmal, mit der Anzahl
+und einem kurzen Grund wie **No photo access**; tippe darauf, um den ganzen Fehler und **Copy details**
+(Details kopieren) zu sehen. Fehlt der Zugriff auf die Fotos, öffnet **Allow access** die Einstellungen des
+Handys für die App.
 
 ## Alben, Ereignisse und Tags {#albums-events-and-tags}
 
@@ -763,9 +783,8 @@ um alle Jahre nacheinander abzuspielen. Ohne Verbindung, oder mit einem Server, 
 Erinnerungen zu schicken, zeigt die App stattdessen die synchronisierten Fotos von diesem Tag in früheren
 Jahren, und ein Tippen öffnet sie in der Ansicht.
 
-<Since version="1.9.0" /> **Show memories above the timeline** (Erinnerungen über der
-Zeitleiste anzeigen) in der Karte **Server preferences** (Server-Einstellungen) der
-Einstellungen schaltet diese Reihe aus oder wieder ein. Es ist dieselbe Einstellung
+<Since version="1.9.0" /> **Memories row in Photos** (Erinnerungsreihe in Fotos) in der Karte
+**Memories** (Erinnerungen) der Einstellungen schaltet diese Reihe aus oder wieder ein. Es ist dieselbe Einstellung
 wie **Erinnerungen über der Zeitleiste anzeigen** im Web: Schaltest du sie an einer
 Stelle aus, ist sie an beiden aus. Die Reihe erscheint erst, wenn die App die
 Einstellungen deines Kontos vom Server hat, damit sie nie auftaucht und wieder
@@ -880,6 +899,10 @@ von Personen, Kamerainformationen, Beschriftungen, Originaldateien). Tippe auf
 eine Person, um das zu ändern oder **Stop sharing** zu wählen. Darunter stehen
 die Bibliotheken, die andere mit dir teilen: Tippe auf eine, um sie
 anzusehen, oder auf das Verlassen-Symbol, um sie zu verlassen.
+
+<Since version="1.9.0" /> **Shared by me** zeigt jedes Album mit Titelbild, Anzahl der Fotos und den
+Personen, mit denen es geteilt ist. **Public links** zeigt, wie viele Links du hast, und **Library
+sharing**, mit wie vielen Personen du deine Bibliothek teilst.
 
 Unter **Shared with me** kommen vor den Alben und Fotos die Personen, Orte und
 Dinge der Fotos, die andere mit dir geteilt haben; tippe auf eines, um seine

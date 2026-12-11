@@ -71,7 +71,7 @@ export function PublicLinksScreen() {
         </View>
       ) : (
         <ScrollView testID="public-links" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
-          <SectionTitle>{t("sharing.albums")}</SectionTitle>
+          <SectionTitle>{`${t("sharing.albums")} · ${publicAlbums.length}`}</SectionTitle>
           {publicAlbums.length === 0 ? (
             <Text testID="public-albums-empty" style={{ color: theme.muted, paddingVertical: 8 }}>
               {t("photoLinks.noPublicAlbums")}
@@ -101,15 +101,16 @@ export function PublicLinksScreen() {
             ))
           )}
 
-          <SectionTitle>{t("photoLinks.title")}</SectionTitle>
+          <SectionTitle>{links.isError ? t("photoLinks.title") : `${t("photoLinks.title")} · ${photoLinks.length}`}</SectionTitle>
           {links.isError ? (
             <Text testID="photo-links-error" style={{ color: theme.muted, paddingVertical: 8 }}>
               {t("common.error")}
             </Text>
           ) : photoLinks.length === 0 ? (
-            <Text testID="photo-links-empty" style={{ color: theme.muted, paddingVertical: 8 }}>
-              {t("photoLinks.none")}
-            </Text>
+            <View testID="photo-links-empty" style={{ paddingVertical: 8 }}>
+              <Text style={{ color: theme.text }}>{t("photoLinks.none")}</Text>
+              <Text style={{ color: theme.muted, fontSize: 13 }}>{t("photoLinks.noneHint")}</Text>
+            </View>
           ) : (
             photoLinks.map((link) => (
               <View

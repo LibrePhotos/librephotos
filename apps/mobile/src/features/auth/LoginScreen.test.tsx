@@ -81,6 +81,21 @@ describe("LoginScreen with another server's session still stored", () => {
     ]);
   });
 
+  it("asks the typed server, without a session, to email a reset link", async () => {
+    answer = () => json({ status: true, message: "sent" }, 200);
+    const screen = renderWithProviders(<LoginScreen />, makeMockClient(async () => json({}, 500)));
+    fireEvent.changeText(screen.getByTestId("login-server"), "b.example/");
+    fireEvent.press(screen.getByTestId("login-forgot"));
+    fireEvent.changeText(screen.getByTestId("login-forgot-email"), "ada@example.com");
+    fireEvent.press(screen.getByTestId("login-forgot-send"));
+
+    await waitFor(() => expect(screen.getByTestId("login-forgot-sent")).toBeTruthy());
+    expect(signIns()).toEqual([
+      { url: "https://b.example/api/auth/password/reset/", authorization: null, body: JSON.stringify({ email: "ada@example.com" }) },
+    ]);
+    expect(onLoggedIn).not.toHaveBeenCalled();
+  });
+
   it("stays with the old server when the typed one refuses", async () => {
     answer = () => json({ detail: "No active account" }, 401);
     const screen = submit();

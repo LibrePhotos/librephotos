@@ -21,6 +21,8 @@ import { defined } from "@/test/defined";
 
 const mockRunBackupNow = jest.fn(async () => undefined);
 jest.mock("@/sync/run", () => ({ runBackupNow: () => mockRunBackupNow() }));
+const mockAskForPhotoAccess = jest.fn(async () => true);
+jest.mock("./photoAccess", () => ({ askForPhotoAccess: () => mockAskForPhotoAccess() }));
 
 type AlertSpy = jest.SpyInstance<void, Parameters<typeof Alert.alert>>;
 
@@ -297,7 +299,15 @@ describe("BackupScreen", () => {
     await waitFor(async () => expect((await getMediaDiffState(t.db)).requests).toBe(2));
   });
 
-  it("blames a stage the queue gave up on, quoting the actual error", async () => {
+  it("offers to allow photo access when there is none, then backs up", async () => {
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-blocker")).toHaveTextContent("No photo access"));
+    fireEvent.press(getByTestId("backup-allow-access"));
+    await waitFor(() => expect(mockAskForPhotoAccess).toHaveBeenCalled());
+    await waitFor(() => expect(mockRunBackupNow).toHaveBeenCalled());
+  });
+
+  it("names a stage the queue gave up on in plain words, and keeps the error a tap away", async () => {
     await setMediaAccess(t.db, "all");
     await setBackupConfig(t.db, { enabled: true });
     await insertLocalAsset(t.db, { id: "a1", hash: "h1" });
@@ -308,7 +318,7 @@ describe("BackupScreen", () => {
 
     const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
     await waitFor(() => {
-      expect(getByTestId("backup-blocker").props.children).toContain("media library denied");
+      expect(getByTestId("backup-blocker")).toHaveTextContent("Backup stopped: No photo access");
       // A dead stage must offer the same way out as a failed upload.
       expect(getByTestId("backup-retry-button")).toBeTruthy();
     });

@@ -20,6 +20,7 @@ import { defined } from "@/test/defined";
 import { runSync } from "@/sync/run";
 
 jest.mock("@/sync/run", () => ({ runSync: jest.fn(async () => null), repair: jest.fn(async () => null) }));
+jest.mock("@/features/backup/photoAccess", () => ({ askForPhotoAccess: jest.fn(async () => false) }));
 
 describe("SyncStatusScreen", () => {
   let t: TestDb;
@@ -142,19 +143,24 @@ describe("SyncStatusScreen: work queue", () => {
     });
   });
 
-  it("shows each failure with its own reason, and offers a retry", async () => {
-    await enqueueJob(t.db, { kind: "hash_batch" });
-    const job = defined(await claimNextJob(t.db, 1_000));
-    await failJob(t.db, { id: job.id, attempts: MAX_JOB_ATTEMPTS }, "media library denied", 1_000);
+  it("names a failure in plain words, folds repeats into one row, and offers a retry", async () => {
+    const denied =
+      "Call to function 'ExpoMediaLibrary.getPermissionsAsync' has been rejected. Caused by: You have requested the AUDIO permission, but it is not declared in AndroidManifest.";
+    for (let i = 0; i < 3; i += 1) {
+      await enqueueJob(t.db, { kind: "device_scan", payload: { chunk: i } });
+      const job = defined(await claimNextJob(t.db, 1_000));
+      await failJob(t.db, { id: job.id, attempts: MAX_JOB_ATTEMPTS }, denied, 1_000);
+    }
 
-    const { getByTestId } = await renderWithDb(<SyncStatusScreen />, t.db);
+    const { getByTestId, getAllByTestId, queryByText, getByText } = await renderWithDb(<SyncStatusScreen />, t.db);
     await waitFor(() => {
-      // "what is blocking it" — in the queue's own words, not a guess.
-      const failure = getByTestId(`sync-queue-failure-${job.id}`);
-      const parts: unknown = failure.props.children;
-      if (!Array.isArray(parts)) throw new Error("expected the failure text in parts");
-      expect(parts.join("")).toContain("media library denied");
-      expect(getByTestId("sync-queue-retry-button")).toBeTruthy();
+      expect(getAllByTestId(/^sync-problem-/)).toHaveLength(1);
+      expect(getByTestId("sync-problem-device_scan-photoAccess")).toBeTruthy();
+      expect(getByText("No photo access")).toBeTruthy();
+      expect(getByText("×3")).toBeTruthy();
+      expect(queryByText(/AndroidManifest/)).toBeNull();
+      expect(getByTestId("sync-open-settings")).toBeTruthy();
+      expect(getByTestId("sync-queue-retry-button")).not.toBeDisabled();
     });
   });
 

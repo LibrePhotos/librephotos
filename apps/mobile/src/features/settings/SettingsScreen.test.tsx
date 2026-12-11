@@ -1,7 +1,7 @@
 import { fireEvent, waitFor } from "@testing-library/react-native";
 import { sql } from "drizzle-orm";
 import { SettingsScreen } from "./SettingsScreen";
-import { renderWithDb, makeMockClient, jsonResponse, settleDb } from "@/test/test-utils";
+import { renderWithDb, makeMockClient, jsonResponse, mockRouter, settleDb } from "@/test/test-utils";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
@@ -120,17 +120,22 @@ describe("SettingsScreen", () => {
     expect(row.c).toBe(0);
   });
 
-  it("toggles a backup rule", async () => {
+  it("opens the backup screen from one row that says whether backup is on", async () => {
     const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, client());
-    fireEvent(getByTestId("toggle-charging"), "valueChange", true);
-    await settleDb();
-    const row = await t.db.get<{ value: string }>(sql`SELECT value FROM app_meta WHERE key = 'backup_charging_only'`);
-    expect(row.value).toBe("1");
+    await waitFor(() => expect(getByTestId("settings-backup")).toHaveTextContent("BackupOff"));
+    fireEvent.press(getByTestId("settings-backup"));
+    expect(mockRouter().push).toHaveBeenCalledWith("/profile/backup");
+  });
+
+  it("shows the favorite threshold only for star ratings", async () => {
+    const { getByTestId, queryByTestId } = await renderWithDb(<SettingsScreen />, t.db, client(undefined, 200, { rating_mode: "favorite" }));
+    await waitFor(() => expect(getByTestId("rating-style-favorite")).toBeTruthy());
+    expect(queryByTestId("fav-rating-2")).toBeNull();
   });
 
   it("patches favorite_min_rating on the server", async () => {
     let body: unknown;
-    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, client((b) => (body = b)));
+    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, client((b) => (body = b), 200, { rating_mode: "stars" }));
     await waitFor(() => expect(getByTestId("fav-rating-2")).toBeTruthy());
     fireEvent.press(getByTestId("fav-rating-2"));
     await settleDb();

@@ -84,6 +84,13 @@ describe("SharingScreen", () => {
     await waitFor(() => expect(getByTestId("shared-album-7")).toBeTruthy());
   });
 
+  it("never says nothing is shared while an album is, and names its photos and recipients", async () => {
+    const { getByTestId, queryByText } = await renderWithDb(<SharingScreen />, t.db, client([], []));
+
+    await waitFor(() => expect(getByTestId("shared-album-7-subtitle")).toHaveTextContent("3 photos · Me"));
+    expect(queryByText("You haven't shared anything yet")).toBeNull();
+  });
+
   it("opens public links and library sharing", async () => {
     const { getByTestId } = await renderWithDb(<SharingScreen />, t.db, client());
     await waitFor(() => expect(getByTestId("sharing-links")).toBeTruthy());

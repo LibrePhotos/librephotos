@@ -1,18 +1,14 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Card } from "@/components/Card";
 import { useTheme } from "@/theme";
 
 export function LibraryCard({ title, right, children, testID }: { title: string; right?: ReactNode; children: ReactNode; testID: string }) {
-  const theme = useTheme();
   return (
-    <View testID={testID} style={{ backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 16, gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <Text style={{ color: theme.text, fontWeight: "700", fontSize: 16, flexShrink: 1 }}>{title}</Text>
-        {right}
-      </View>
+    <Card title={title} right={right} testID={testID}>
       {children}
-    </View>
+    </Card>
   );
 }
 

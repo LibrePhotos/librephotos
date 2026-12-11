@@ -9,6 +9,7 @@ import { useAuthStore } from "@/stores/auth";
 import { normalizeServerUrl, useSettingsStore } from "@/stores/settings";
 import { Icon } from "@/components/Icon";
 import { useTheme } from "@/theme";
+import { ForgotPassword } from "./ForgotPassword";
 import { SsoSignIn } from "./SsoSignIn";
 
 export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
@@ -90,6 +91,8 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
           testID="login-username"
           value={username}
           onChangeText={setUsername}
+          autoComplete="username"
+          textContentType="username"
           autoCapitalize="none"
           autoCorrect={false}
           style={inputStyle}
@@ -102,6 +105,12 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
             value={password}
             onChangeText={setPassword}
             secureTextEntry={!showPassword}
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={() => {
+              if (canSubmit) void handleSubmit();
+            }}
             autoCapitalize="none"
             autoCorrect={false}
             style={[inputStyle, { paddingRight: 48 }]}
@@ -135,7 +144,7 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
           disabled={!canSubmit}
           onPress={handleSubmit}
           style={{
-            backgroundColor: canSubmit ? theme.brand : theme.border,
+            backgroundColor: canSubmit || login.isPending ? theme.brand : theme.card,
             borderRadius: 10,
             paddingVertical: 14,
             alignItems: "center",
@@ -145,9 +154,11 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
           {login.isPending ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={{ color: "#fff", fontWeight: "600" }}>{t("login.submit")}</Text>
+            <Text style={{ color: canSubmit ? "#fff" : theme.muted, fontWeight: "600" }}>{t("login.submit")}</Text>
           )}
         </Pressable>
+
+        <ForgotPassword server={server} />
 
         <SsoSignIn server={server} onSignedIn={signedInWithSso} />
       </View>

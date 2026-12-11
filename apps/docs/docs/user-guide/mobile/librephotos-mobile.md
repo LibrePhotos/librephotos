@@ -76,6 +76,9 @@ in. If the provider or the server refuses, the app says why, with the same messa
 browser was closed before the sign-in finished, the app shows its own address: when the browser showed
 an error, your administrator has to allow that address first.
 
+<Since version="1.9.0" /> **Forgot password?** under **Sign in** asks your server to email a reset
+link to the address you type. Without email, the person who runs LibrePhotos can set a new password.
+
 <Since version="1.9.0" /> **Change password** in the **Account** card of the app's settings asks for your current password first, then the new one, and signs the app in again with the new password; the app waits with everything else until it has, for at most a minute. Your other devices and browsers are signed out. If signing in again fails, the app says that the password changed and asks you to sign in. Signing out while the change is still running signs you out for good: the app does not sign itself in again afterwards.
 
 Your login is stored securely on the device. After the first sign-in the app
@@ -387,6 +390,10 @@ LibrePhotos server.
 4. Set the conditions with **Wi-Fi only** and/or **Charging only**.
 5. Turn on **Back up my photos**.
 
+<Since version="1.9.0" /> Without photo access, the Backup screen says **No photo access** and
+offers **Allow access**: the app asks the phone again, or opens its settings for the app when the
+phone no longer asks. The app asks for photos and videos only.
+
 <Since version="1.8.0" /> Each album has three choices: **Off**, **Backed up**
 and **Excluded**. One tap sets the one you want; a photo in an excluded album is
 never backed up, also when it is in **All photos** or in another album you back
@@ -576,11 +583,18 @@ asks you to connect.
 <Since version="1.9.0" /> After the server was updated, the app shows once what
 is new in the versions since you last looked, like the web app does. **What's new**
 on the Account screen shows them at any time. The notes describe the whole
-release, so some of their steps are for the web app. Turn it off with **Show
-what's new after updates** in Settings.
+release, so some of their steps are for the web app. Turn it off with **What's
+new after updates** in Settings.
 
 <Since version="1.9.0" /> The Account screen switches between a light and a
 dark look (**System** follows the phone) and links to the **Trash**.
+
+<Since version="1.9.0" /> The Account screen also shows how full the server's disk is, and the
+server's version next to its address. Tap a number under **Library stats** to open those photos.
+**Photos** counts photos and videos without the hidden and archived ones, as the web and the
+Library page do. In Settings, **Backup** opens the Backup screen, which holds the Wi-Fi and
+charging rules; **Favorite from** shows only when you mark your best photos with stars; and
+**Memories row in Photos** sits next to the memories reminder.
 
 ## Sync status and repair {#sync-status-and-repair}
 
@@ -608,6 +622,10 @@ server holds.
 favorite, hidden, archived, trash or rating changes still waiting to be sent.
 If the server rejects a change, the app restores the server's value once no
 other queued edit affects that value.
+
+<Since version="1.9.0" /> **Problems** lists each failing stage once, with how often it failed and a
+short reason such as **No photo access**; tap it to see the full error and **Copy details**. When
+photo access is the reason, **Allow access** opens the phone's settings for the app.
 
 ## Albums, events and tags {#albums-events-and-tags}
 
@@ -712,8 +730,8 @@ year in a row. Without a connection, or with a server too old to send
 memories, the app shows the photos it has synced from this day in earlier
 years instead, and a tap opens them in the viewer.
 
-<Since version="1.9.0" /> **Show memories above the timeline** in the **Server
-preferences** card of Settings turns this row off or back on. It is the same
+<Since version="1.9.0" /> **Memories row in Photos** in the **Memories** card of
+Settings turns this row off or back on. It is the same
 setting as **Show memories above the timeline** on the web, so turning it off on
 one turns it off on both. The row only shows once the app has your account's
 settings from the server, so it never appears and then goes away. When the app
@@ -815,6 +833,10 @@ A link that expired says so under its address.
 camera information, captions, original files). Tap a person to change that or
 to **Stop sharing**. The libraries others share with you are listed below it:
 tap one to browse it, or tap the exit icon to leave it.
+
+<Since version="1.9.0" /> **Shared by me** shows each album with its cover, its number of photos and
+the people it is shared with. **Public links** shows how many links you have, and **Library
+sharing** with how many people you share your library.
 
 On **Shared with me**, the people, places and things of the photos others
 shared with you come before the albums and photos; tap one to see its photos.

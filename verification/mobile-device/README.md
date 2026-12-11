@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied; ServerAddress against 93ceba4b95 with feat/mobile-account-library applied (the login form starts with the stored address and has a show-password switch; neither writes anything, so `Submit` is unchanged). ScanResume, DeletedOnServer and BackupSetup against b910fd554 with fix/mobile-backup-completeness applied. ChunkedUpload against 99ec36825 with fix/mobile-upload-chunks applied.
+Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied; ServerAddress against 93ceba4b95 with feat/mobile-account-library applied (the login form starts with the stored address and has a show-password switch; neither writes anything, so `Submit` is unchanged). ScanResume, DeletedOnServer and BackupSetup against b910fd554 with fix/mobile-backup-completeness applied. ChunkedUpload against 99ec36825 with fix/mobile-upload-chunks applied. ServerAddress, SsoSignIn, BackupSetup and ScanResume against d2bc624b23 with design/mobile-polish-2026-12 applied: the login form gained a Forgot password panel that only asks the typed address to email a reset link and writes nothing, so `Submit` is unchanged; the Backup tab's Allow access button asks the phone for photo access and then starts a backup run, whose scan is `List`; and `sync/device/expo-media-provider.ts` asks for photo and video access only (no audio), which changes what the phone is asked, not a step of the models.
 
 ## ThumbCache
 
@@ -265,7 +265,7 @@ Promise: setting the backup up on the Backup tab (`features/backup/BackupScreen.
 
 | Action | Code |
 |---|---|
-| `List` | the scan reaches the user album and gives it a row. With `ListEarly`, `listAlbums` (`sync/device/media-sync.ts`) gives every album its row when a pass starts, before any photo is read |
+| `List` | the scan reaches the user album and gives it a row. With `ListEarly`, `listAlbums` (`sync/device/media-sync.ts`) gives every album its row when a pass starts, before any photo is read. The Allow access button (`onAllowAccess`) only starts such a scan, once the phone grants access |
 | `Choose` | a tap on an album's choice (`onChooseAlbum`): `setAlbumBackupSelection` sets the choice tapped. With `Cycle` a tap moves Off, Backed up, Excluded as before; with `AutoEnable` choosing Backed up turned the backup on |
 | `Enable` | the backup switch (`onToggleEnabled`), once All photos is backed up and every listed album has the user's choice. The dialog before backing up every album (now shown whenever All photos is backed up and nothing is excluded) can only point at listed albums, so the model lets the user confirm it |
 | `Upload` | the uploader, whenever the backup is on and the choices allow the photo (`enqueueBackups`, `processItem`, `createExcludedAlbumCheck`) |

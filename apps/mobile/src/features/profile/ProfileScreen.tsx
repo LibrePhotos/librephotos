@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useRouter, type Href } from "expo-router";
 import { useApiClient, useUserSelfDetailsQuery } from "@librephotos/api-client";
 import { StatsCard } from "./StatsCard";
+import { StorageRow } from "./StorageRow";
 import { RewindEntry } from "@/features/rewind/RewindEntry";
 import { AccountButton } from "@/features/account/AccountButton";
 import { backupRing } from "@/features/account/backupRing";
@@ -75,6 +76,7 @@ export function ProfileScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const userId = useAuthStore((s) => s.userId);
   const logOut = useAuthStore((s) => s.logOut);
   const serverUrl = useSettingsStore((s) => s.serverUrl);
@@ -87,7 +89,8 @@ export function ProfileScreen() {
   const client = useApiClient();
   const [loggingOut, setLoggingOut] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
-  const runningTag = useRunningTag(useOnlineStatus());
+  const isOnline = useOnlineStatus();
+  const runningTag = useRunningTag(isOnline);
   const logOutHere = () => {
     setLoggingOut(true);
     void logOut((refresh) => tellServerLoggedOut(client, refresh));
@@ -101,7 +104,7 @@ export function ProfileScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
       <ScreenHeader title={t("account.title")} fallback="/photos" closeIcon testID="account-title" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 24, gap: 12 }}>
         <Pressable
           testID="profile-edit-link"
           accessibilityRole="button"
@@ -116,8 +119,8 @@ export function ProfileScreen() {
             <Text testID="profile-username" style={{ color: theme.text, fontSize: 18, fontWeight: "700" }}>
               {name}
             </Text>
-            <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 13 }}>
-              {serverUrl}
+            <Text testID="profile-server" numberOfLines={1} style={{ color: theme.muted, fontSize: 13 }}>
+              {runningTag ? `${serverUrl ?? ""} · ${runningTag}` : serverUrl}
             </Text>
           </View>
           <Icon name="edit" size={18} color={theme.muted} />
@@ -139,6 +142,8 @@ export function ProfileScreen() {
           </View>
           <Icon name="viewAll" size={18} color={theme.muted} />
         </Pressable>
+
+        <StorageRow enabled={isOnline} />
 
         <RewindEntry />
 
