@@ -14,6 +14,7 @@ import {
   listFolder,
   onOpenRequest,
   openDefaultAppsSettings,
+  openServerPage,
   prewarmThumbs,
   rememberFolder,
   revealInFolder,
@@ -36,9 +37,9 @@ import { toggleStageVideo } from "./stage/videoPlayback";
 import type { PhotoEdit, SaveResult } from "./edits/photoEdits";
 import { useServerEditable } from "./edits/serverEdits";
 import { useEditable, type EditControls } from "./edits/useEditable";
-import { peekServerPhoto } from "./viewer/serverPhoto";
+import { peekServerPhoto, useAccountMatches } from "./viewer/serverPhoto";
 import { canTrashOnServer, setServerTrashed, trashFactsOf } from "./viewer/serverTrash";
-import { isServerEntry, type ServerEntry, type ViewerSource } from "./viewer/source";
+import { isServerEntry, withWholeList, type ServerEntry, type ViewerSource } from "./viewer/source";
 import "./chrome/edit/Edit.css";
 import "./App.css";
 
@@ -261,10 +262,14 @@ export function App() {
   const openFromLibrary = useCallback((source: ViewerSource) => {
     const list = source.files;
     if (list.length === 0) return;
-    openSeq.current++;
+    const seq = ++openSeq.current;
     setView({ folder: source.title, files: list, index: clampIndex(source.index, list.length), limited: false });
     setOpenError(null);
     setMode("viewer");
+    source.more?.then(
+      whole => setView(v => (v && openSeq.current === seq ? { ...v, ...(withWholeList(v, list, whole) ?? v) } : v)),
+      () => undefined,
+    );
   }, []);
   const addFolderToLibrary = useCallback(() => {
     if (!current || isServerEntry(current)) return;
@@ -280,6 +285,12 @@ export function App() {
       r => push(r.state === "present" ? `${name} is already on LibrePhotos` : `Uploading ${name} to LibrePhotos`),
       (err: unknown) => push(`Couldn't upload ${name}: ${errorText(err)}`, "error"),
     );
+  }, [current, push]);
+
+  const sameAccount = useAccountMatches(isServerEntry(current) ? current : null);
+  const openInWeb = useCallback(() => {
+    if (!isServerEntry(current)) return;
+    openServerPage(`/photo/${current.server.imageHash}`).catch((err: unknown) => push(`Couldn't open the web app: ${errorText(err)}`, "error"));
   }, [current, push]);
 
   const go = useCallback((target: number | ((i: number) => number)) => {
@@ -463,6 +474,7 @@ export function App() {
     library: () => setMode("library"),
     addFolderToLibrary: libStatus && !libStatus.root && current && !onServer ? addFolderToLibrary : undefined,
     uploadToServer: server.connected && current && !onServer && libStatus?.file?.remote !== "present" ? uploadToServer : undefined,
+    openInWeb: onServer && sameAccount ? openInWeb : undefined,
     toggleFavorite: edits.toggleFavorite,
     shortcuts: () => runCommand({ type: "shortcuts" }),
     pauseSlideshow: () => {

@@ -116,6 +116,11 @@ export async function openExternal(url: string): Promise<void> {
   else window.open(url, "_blank", "noopener");
 }
 
+export async function openServerPage(path: string): Promise<void> {
+  if (inTauri) await invoke("server_open_web", { path });
+  else window.open(path, "_blank", "noopener");
+}
+
 export async function trashFile(path: string): Promise<void> {
   if (inTauri) await invoke("trash_file", { path });
 }

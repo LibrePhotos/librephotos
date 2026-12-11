@@ -453,7 +453,9 @@ by `scripts/check-shared-deps.mjs`).
 | `sealUploadImports` (`POST /api/upload/seal/`) | when the upload queue runs dry |
 | `searchPhotos` (`GET /api/photos/searchlist/`) | server search merged into local search; the shape (flat or date groups) follows the user's `semantic_search_topk`, read once per sign-in with `fetchUserSelfDetails` |
 | `fetchPhotoDetails` (`GET /api/photos/<id>/`) | info panel: caption, people, tags, place, rating |
-| media helpers `squareThumbnailUrl`, `bigThumbnailUrl` | the URLs the media proxy fetches (below) |
+| media helpers `squareThumbnailUrl`, `bigThumbnailUrl`, `faceUrl` | the URLs the media proxy fetches (below) |
+| `fetchUserAlbumsList`, `fetchAutoAlbumsList`, `fetchPeopleAlbums`, `fetchPlaceAlbumsList`, `fetchThingAlbumsList` | the Albums page's rows and lists (`src/albums/data.ts`) |
+| `fetchUserAlbum`, `fetchAutoAlbum`, `fetchPlaceAlbum`, `fetchThingAlbum`; `fetchPerson`, `fetchDayList` + `fetchDateAlbumPhotosChunk` (`person`) | an album's, event's, place's, thing's or person's photos |
 
 Contract errors: a `ResponseParseError` (an answer that breaks its schema) is logged as
 `[api-client] the answer of "<endpoint>" breaks its schema: <issues>` and shown as a toast, at most
@@ -470,6 +472,7 @@ empty answer.
 | `server_signed_out` | `{ reason }` | `null`; forgets the tokens (keychain too); url and username stay. `reason` (an expired session) shows as `error` until the next sign-in. |
 | `server_set_backup` | `{ on }` | `null`; the switch is saved here; the UI sets every root's `backup_selection` to it (new roots follow it) and, when off, drops the queued uploads of library files (`cancelFolderBackups`) |
 | `server_set_paused` | `{ paused }` | `null`; pause uploads (checks go on) |
+| `server_open_web` | `{ path }` | `null`; opens `<server address><path>` in the default browser, `http://` too (the saved address of the sign-in); `path` starts with `/` and holds only letters, digits and `/-_.~?=&`, no `..` or `//`; rejects when no address is saved |
 | `http_fetch` | raw bytes (below) | raw bytes (below); rejects with a string when there is no answer |
 | `http_fetch_abort` | `{ id }` | `null`; cancels that request |
 
@@ -556,8 +559,9 @@ nothing is lost on a restart or a reloaded UI. Rust only hashes (`fs_md5`) and r
 ### Server media
 
 `<lpview base>/remote?src=<url>`: a server thumbnail, where `src` is the URL the api-client's media
-helpers build (`squareThumbnailUrl` / `bigThumbnailUrl` of the connected server; only
-`<server>/media/square_thumbnails/<hash>[.webp]` and `.../thumbnails_big/<hash>` are served),
+helpers build (`squareThumbnailUrl` / `bigThumbnailUrl` / `faceUrl` of the connected server; only
+`<server>/media/square_thumbnails/<hash>[.webp]`, `.../thumbnails_big/<hash>` and a face crop
+`.../faces/<letters, digits, _>.jpg` are served),
 fetched with the access token of the same sign-in as the address and cached in
 `<data dir>/server-media/<folder>-<userId>/<file>` (`Cache-Control: immutable`). 400 for any other
 `src`, the server's status otherwise (502 when it cannot be reached). A 401, also to a request sent
@@ -619,3 +623,24 @@ local files and server photos (search opens its local results followed by its Li
   ask again", then calls `setPhotosDeleted`; the photo leaves the list, with an Undo toast, only when
   the answer's `updated_hashes` names it. Undo restores it, and puts it back in place only when the
   answer names it and the same list is still open (`openSeq`).
+
+### Albums
+
+`src/albums/`: the library's **Albums** page (sidebar entry while signed in), read only. The hub has a row
+per kind (My albums, People, Events, Places, Things) with **View all** lists and detail pages; a detail
+page shows the photos in the library `Grid` (`remote` tiles without the cloud badge) and opens them with
+`serverSource`; a **View all** list renders only the rows of cards on screen (`cardWindow.ts`). Every read
+goes through `clientFor` of the account signed in when the page started (`PageLoader`, `pageLoader.ts`).
+Pages asking for the same thing share one load (`Flight`), which stops asking once no page shows it,
+unless the viewer waits for its whole list: then it reads on to the end and is cached; its parts and answer are taken only while the same account is signed in.
+Answers are cached per account in two caches: `cardsCache` (the card lists, 32 of them) and
+`photosCache` (the photos of every kind's detail pages, up to 100,000 photos in all, the oldest dropped
+first). A cached page shows at once on the next visit while it reads again; a failed re-read keeps it. A
+change of account empties both caches, cancels the loads and sends the page back to the hub (the
+library remembers its place per account, `lastPlace`); signing out leaves the Albums page for
+Photos and empties the caches too. A person's photos are read 300 at a time
+(`fetchDateAlbumPhotosChunk`, 8 day pages at once), shown as they come; a photo opened before they are all
+read opens with those read so far, and the viewer gets the whole list when the load ends (`more`,
+`withWholeList`), on the same photo and without one deleted meanwhile. Modelled in
+`verification/desktop-io/ServerPages.tla`. **Open in the web app** (page header, and the viewer's ⋮ for a server photo of the signed-in
+account: `/photo/<hash>`) is `server_open_web` with the web route (`webPathOf`).

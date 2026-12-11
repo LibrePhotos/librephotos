@@ -5,7 +5,7 @@ export type ServerPhotoRef = { imageHash: string; video: boolean; date: string |
 export type ServerAccount = { server: string; userId: number };
 export type ServerEntry = FileEntry & { server: ServerMedia };
 
-export type ViewerSource = { title: string; files: FileEntry[]; index: number };
+export type ViewerSource = { title: string; files: FileEntry[]; index: number; more?: Promise<FileEntry[]> };
 
 export function isServerEntry(file: FileEntry | null | undefined): file is ServerEntry {
   return file?.server !== undefined;
@@ -36,4 +36,17 @@ export function serverEntry(photo: ServerPhotoRef, account: ServerAccount): Serv
 
 export function serverSource(title: string, photos: readonly ServerPhotoRef[], index: number, account: ServerAccount): ViewerSource {
   return { title, files: photos.map(p => serverEntry(p, account)), index };
+}
+
+export function withWholeList(
+  shown: { files: FileEntry[]; index: number },
+  opened: readonly FileEntry[],
+  whole: readonly FileEntry[],
+): { files: FileEntry[]; index: number } | null {
+  const still = new Set(shown.files.map(f => f.path));
+  const removed = new Set(opened.filter(f => !still.has(f.path)).map(f => f.path));
+  const files = whole.filter(f => !removed.has(f.path));
+  const current = shown.files[shown.index]?.path;
+  const index = files.findIndex(f => f.path === current);
+  return index < 0 ? null : { files, index };
 }

@@ -47,6 +47,12 @@ pub fn server_video_converting(server: State<'_, Arc<Server>>, src: String) -> b
 }
 
 #[tauri::command]
+pub async fn server_open_web(server: State<'_, Arc<Server>>, path: String) -> Result<(), String> {
+    let url = server.web_url(&path)?;
+    blocking(move || crate::ops::launch(&url)).await
+}
+
+#[tauri::command]
 pub fn server_signed_out(server: State<'_, Arc<Server>>, reason: Option<String>) {
     server.signed_out(reason);
 }

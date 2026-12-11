@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { serverOriginalLongEdge, type OriginalFacts } from "./originalZoom";
-import { isServerEntry, serverEntry, serverSource } from "./source";
+import { isServerEntry, serverEntry, serverSource, withWholeList } from "./source";
 
 const account = { server: "http://h:8000", userId: 3 };
 const hash = `${"a".repeat(32)}3`;
@@ -66,5 +66,29 @@ describe("zooming past the big thumbnail", () => {
     expect(serverOriginalLongEdge({ ...still, edit: { version: 1, rendition: "ready", width: 3000, height: 5000 } })).toBe(5000);
     expect(serverOriginalLongEdge({ ...still, edit: { version: 1, rendition: "pending", width: 3000, height: 5000 } })).toBeNull();
     expect(serverOriginalLongEdge({ ...still, edit: { version: 1, rendition: "none", width: 0, height: 0 } })).toBe(6000);
+  });
+});
+
+describe("the whole list of a person handed to the viewer later", () => {
+  const ref = (n: number) => ({ imageHash: `${"b".repeat(32)}${n}`, video: false, date: null });
+  const whole = serverSource("Ann", [1, 2, 3, 4, 5].map(ref), 0, account).files;
+  const opened = whole.slice(0, 3);
+
+  it("keeps the photo on screen and adds the rest", () => {
+    const next = withWholeList({ files: opened, index: 1 }, opened, whole);
+    expect(next?.files).toHaveLength(5);
+    expect(next?.files[next.index]?.path).toBe(opened[1]?.path);
+  });
+
+  it("leaves out a photo deleted in the viewer meanwhile", () => {
+    const shown = [opened[0], opened[2]].filter(f => f !== undefined);
+    const next = withWholeList({ files: shown, index: 1 }, opened, whole);
+    expect(next?.files.map(f => f.path)).not.toContain(opened[1]?.path);
+    expect(next?.files[next.index]?.path).toBe(opened[2]?.path);
+  });
+
+  it("changes nothing when the photo on screen is not in the whole list", () => {
+    const other = serverSource("x", [ref(9)], 0, account).files;
+    expect(withWholeList({ files: other, index: 0 }, other, whole)).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import {
   IconCopy,
   IconDotsVertical,
   IconEraser,
+  IconExternalLink,
   IconFolderOpen,
   IconFolderPlus,
   IconInfoCircle,
@@ -60,6 +61,7 @@ export type TopBarActions = {
   library(): void;
   addFolderToLibrary?: () => void;
   uploadToServer?: () => void;
+  openInWeb?: () => void;
   toggleFavorite(): void;
   shortcuts(): void;
   pauseSlideshow(): void;
@@ -289,6 +291,9 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
                 onSelect: () => actions.uploadToServer?.(),
                 disabled: none || !actions.uploadToServer,
               },
+              ...(server
+                ? [{ icon: IconExternalLink, label: "Open in the web app", onSelect: () => actions.openInWeb?.(), disabled: !actions.openInWeb }]
+                : []),
             ],
             [
               ...(isMac ? [] : [{ icon: IconAppWindow, label: "Set as default photo viewer", onSelect: actions.setDefaultViewer }]),

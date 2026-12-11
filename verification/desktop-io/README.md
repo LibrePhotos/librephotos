@@ -96,7 +96,7 @@ Promise: the JS session and Rust never hold an access token of anyone but the si
 | `RefreshRefused` | a 401 on the refresh: every request of that flight keeps its 401, `clearTokens` -> `forget` -> `server_signed_out`; with `Guard` skipped for a request when another session's refresh token is stored now (`ownedByAnotherSession`) |
 | `SignOut` | `session.ts` `signOut`; the address stays stored |
 | `SignInAddress`, `SignIn` | `session.ts` `signIn`: `Server::signed_in` forgets the old tokens and stores the address, then, after the keychain write, the tokens; then the session is set |
-| `ThumbAsked`, `ThumbToken`, `ThumbAnswered` | `Server::media`; with `Together` the address and the token are read in one step (`media_session`), else the token after the disk cache. `Server::original` (a server photo's original, a server video's ranges) reads both with the same one-step `media_session` and has no disk cache, so it is the `Together` case |
+| `ThumbAsked`, `ThumbToken`, `ThumbAnswered` | `Server::media`; with `Together` the address and the token are read in one step (`media_session`), else the token after the disk cache. A person's face crop (`/media/faces/`, the Albums page) takes the same `media_through` path and disk cache as a thumbnail, so it is a `Thumb*` request too. `Server::original` (a server photo's original, a server video's ranges) reads both with the same one-step `media_session` and has no disk cache, so it is the `Together` case |
 | `ThumbRefused`, `ThumbReadRefresh`, `ThumbRefreshed`, `ThumbRefreshFailed` | `Server::fresh_access` after a 401 on `/remote`, also for a request sent without a token; refreshes take turns (`refreshing`), and a refresh token refused less than 10 s ago is not sent again; with `RetryTogether` the address, access and refresh token are read in one step; with `RetryGuard` the new access token is kept, and the request retried once, only while the refresh token sent is still stored |
 
 | Config | Users | Guard | Keyed | Together | MaxSignIns | Kind | Expected |
@@ -113,7 +113,7 @@ Promise: the JS session and Rust never hold an access token of anyone but the si
 
 Every config not named otherwise has `RetryTogether` and `RetryGuard` TRUE.
 
-Left out: that `Server::signed_in` forgets the old tokens itself. The window offers a sign-in only when nobody is signed in, so in the model they are gone before `SignInAddress`. The test `a_new_address_is_never_seen_with_the_former_tokens` in `apps/desktop/src-tauri/src/server/mod.rs` checks it.
+Left out: that `Server::signed_in` forgets the old tokens itself. The window offers a sign-in only when nobody is signed in, so in the model they are gone before `SignInAddress`. The test `a_new_address_is_never_seen_with_the_former_tokens` in `apps/desktop/src-tauri/src/server/mod.rs` checks it. Also left out: `server_open_web` (**Open in the web app**), which reads the saved address once, sends no token and opens the browser; the browser's own sign-in is the web app's.
 
 ## SessionTransient
 
@@ -272,3 +272,28 @@ An answer and its local write are one step in `RunCheckFinish` and `RunUploadFin
 | BackupReinstallBefore | FALSE | FALSE | FALSE | 1 | 2 | mutation (the code before) | PhotoBackedUp (liveness) |
 | BackupReinstallNoEnqueue | TRUE | FALSE | FALSE | 1 | 2 | mutation (missing `enqueueBackups`) | PhotoBackedUp (liveness) |
 | BackupReinstallAdoptNoId | TRUE | TRUE | TRUE | 1 | 2 | mutation (a failed or id-less answer adopted) | ForgetsOnlyOnNewDatabase |
+
+## ServerPages
+
+The desktop Albums pages (`apps/desktop/src/albums/pageLoader.ts`, `useServerPage.ts`) and the whole list the viewer gets later for a person still loading (`App.tsx` `openFromLibrary`, `viewer/source.ts` `withWholeList`), one page key against account switches and sign-out. LibraryView's `lastPlace` keeps the Albums route per account and goes back to the hub on a switch, which `Switch` folds in as leaving the page.
+
+Promises: a page shows only an answer of the account signed in (`ShownIsSignedIn`); the viewer merges only the whole list of the account it was opened under, while that account is still signed in (`WholeListOfViewerAccount`).
+
+| Action | Code |
+|---|---|
+| `PageStart` | `PageLoader.start`: the cached answer (`ResultCache.get`, which with `Forget` empties another account's cache), then the `Flight` in the cache's table, or a new one |
+| `PageStop` | `PageLoader.stop`: `Flight.unwatch`; a `Flight` nobody watches or keeps is cancelled and leaves the table |
+| `Answer` | `Flight.run` settles: taken only while `live()` (watched or kept, and with `AnswerCheck` the same account); cached under its own account, shown, handed to `keep()` |
+| `Switch` | a new account or sign-out: LibraryView leaves the page; with `Forget` the `onSessionChange` listener runs `ResultCache.forget`, cancelling every `Flight` in the table |
+| `ViewerOpen`, `ViewerClose` | `DetailPage` opens a photo while loading: `keep()`, then the library unmounts; a later whole list is dropped once the viewer shows something else (`openSeq`) |
+
+`KeptInTable` is whether a kept `Flight` stays in the table until it ends (it does: only `onEnd` removes it).
+
+| Config | Forget | AnswerCheck | KeptInTable | Kind | Expected |
+|---|---|---|---|---|---|
+| ServerPages | TRUE | TRUE | TRUE | current code | ok |
+| ServerPagesNoForget | FALSE | TRUE | TRUE | mutation | ShownIsSignedIn |
+| ServerPagesKeptOutside | TRUE | FALSE | FALSE | mutation | WholeListOfViewerAccount |
+
+Left out: the cache's weight limit (which entry it drops changes no account), a person's parts (shown like the answer, under the same `live()`), and `AnswerCheck` alone: with `Forget` every running `Flight` is cancelled at the switch, so the check is a second guard.
+

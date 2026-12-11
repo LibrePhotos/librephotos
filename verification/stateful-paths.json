@@ -56,6 +56,7 @@
     "apps/mobile/src/features/timeline/timelineFilter.ts",
     "apps/desktop/src/{db,edits,server}/**/*.{ts,tsx}",
     "apps/desktop/src/library/{indexer,hooks}.ts",
+    "apps/desktop/src/albums/{pageLoader,useServerPage}.ts",
     "apps/desktop/src/lib/{imageCache,infoCache,thumbQueue,zoomStore}.ts",
     "apps/desktop/src/stage/{tileLayer,useProgressiveImage}.ts",
     "apps/desktop/src-tauri/src/{localdb,server,xmp,tiles,platform}/**/*.rs",
