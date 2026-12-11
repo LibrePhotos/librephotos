@@ -56,8 +56,8 @@ import {
   type SearchSort,
 } from "./searchModel";
 import { isSearchActive, requestKey, type SearchRequest } from "./searchState";
-import type { Collection, Suggestion } from "./searchSuggestions";
-import { SearchChips, SearchFilterButton, SearchSortButton } from "./SearchToolbar";
+import { openedLabel, type OpenedResult, type Suggestion } from "./searchSuggestions";
+import { OpenedChip, SearchChips, SearchFilterButton, SearchSortButton } from "./SearchToolbar";
 import type { ServerHit } from "./serverHit";
 import { useLibrarySearch } from "./useLibrarySearch";
 import { ServerPanel, hostOf } from "./ServerPanel";
@@ -137,16 +137,16 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const [status, reloadStatus] = useServerStatus();
   const [searchFilters, setSearchFilters] = useState<SearchFilters>(NO_SEARCH_FILTERS);
   const [searchSort, setSearchSort] = useState<SearchSort>("relevance");
-  const [collection, setCollection] = useState<Collection | null>(null);
+  const [opened, setOpened] = useState<OpenedResult | null>(null);
   const [exploring, setExploring] = useState(false);
   const ranked = query.trim() !== "";
   const effectiveSort: SearchSort = !ranked && searchSort === "relevance" ? "newest" : searchSort;
-  const request: SearchRequest = { words: query, filters: searchFilters, sort: effectiveSort, collection, account };
+  const request: SearchRequest = { words: query, filters: searchFilters, sort: effectiveSort, opened, account };
   const search = useLibrarySearch(request);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setCollection(null);
+    setOpened(null);
     setSearchFilters(f => (f.people ? { ...f, people: undefined } : f));
   }, [account]);
 
@@ -171,30 +171,30 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const clearSearch = useCallback(() => {
     setQuery("");
     setSearchFilters(NO_SEARCH_FILTERS);
-    setCollection(null);
+    setOpened(null);
     setExploring(false);
   }, []);
   const typeQuery = useCallback((next: string) => {
     setQuery(next);
-    setCollection(null);
+    setOpened(null);
     if (next.trim() !== "") setExploring(false);
   }, []);
   const searchFor = (words: string) => {
     setQuery(words);
-    setCollection(null);
+    setOpened(null);
     setExploring(false);
   };
   const showPerson = (person: SearchPerson) => {
     setQuery("");
-    setCollection(null);
+    setOpened(null);
     setExploring(false);
-    setSearchFilters(f => addPerson(f, person));
+    setSearchFilters(f => addPerson({ ...f, folder: undefined }, person));
   };
-  const showCollection = (next: Collection) => {
+  const showOpened = (next: OpenedResult) => {
     setQuery("");
     setSearchFilters(NO_SEARCH_FILTERS);
     setExploring(false);
-    setCollection(next);
+    setOpened(next);
   };
   const pickSuggestion = (item: Suggestion) => {
     switch (item.kind) {
@@ -207,19 +207,24 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         searchRef.current?.blur();
         return;
       case "example":
-      case "folder":
       case "keyword":
         searchFor(item.words);
+        return;
+      case "folder":
+        setQuery("");
+        setOpened(null);
+        setExploring(false);
+        setSearchFilters(f => ({ ...f, folder: item.folder, people: undefined }));
         return;
       case "person":
         showPerson(item.person);
         return;
-      case "collection":
-        showCollection(item.collection);
+      case "opened":
+        showOpened(item.opened);
         return;
       case "camera":
         setQuery("");
-        setCollection(null);
+        setOpened(null);
         setExploring(false);
         setSearchFilters(f => ({ ...f, camera: item.camera }));
         return;
@@ -281,7 +286,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     [notify, reloadRoots],
   );
 
-  const searchTitle = collection ? collection.title : query.trim() !== "" ? `“${query.trim()}”` : "Filtered photos";
+  const searchTitle = opened ? opened.title : query.trim() !== "" ? `“${query.trim()}”` : "Filtered photos";
   const open = useCallback(
     (index: number) =>
       onOpen({ title: searchActive ? searchTitle : view === "all" ? "Library" : PAGE_TITLE[view], files: shown, index }),
@@ -336,7 +341,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
   let content;
   if (exploring && !searchActive) {
-    content = <ExplorePage account={account} onPerson={showPerson} onCollection={showCollection} />;
+    content = <ExplorePage account={account} onPerson={showPerson} onOpenResult={showOpened} />;
   } else if (searchActive) {
     const localShown = scope === "remote" ? [] : shown;
     const remoteShown = scope === "local" ? [] : remoteSorted;
@@ -376,13 +381,22 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                   ]}
                 />
               )}
-              {collection === null && <SearchFilterButton filters={searchFilters} onChange={setSearchFilters} connected={status.connected} />}
+              {opened === null && <SearchFilterButton filters={searchFilters} onChange={setSearchFilters} connected={status.connected} />}
               <SearchSortButton sort={effectiveSort} onChange={setSearchSort} ranked={ranked} />
             </div>
           }
         />
-        {collection === null && <SearchChips filters={searchFilters} onChange={setSearchFilters} />}
-        {search.serverError && (
+        {opened === null ? <SearchChips filters={searchFilters} onChange={setSearchFilters} /> : <OpenedChip label={openedLabel(opened)} onClose={clearSearch} />}
+        {search.serverRejection !== null ? (
+          <div className="page-alert">
+            <Alert tone="red" icon={IconAlertTriangle} title="Search filter not applied">
+              {`${search.serverRejection}. Remove or change the filter to see results.`}
+              <Button variant="subtle" onClick={() => setSearchFilters(NO_SEARCH_FILTERS)}>
+                Clear filters
+              </Button>
+            </Alert>
+          </div>
+        ) : search.serverError && (
           <div className="page-alert">
             <Alert tone="red" icon={IconAlertTriangle} title="LibrePhotos search failed">
               {search.serverError}

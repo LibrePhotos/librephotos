@@ -4,6 +4,8 @@ import type { AppDatabase } from "../types";
 import { libraryScope, LIBRARY_ASSET_COLUMNS, LIBRARY_DAY_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
 import { isFavoriteSql } from "./local-edits";
 
+export const foldWord = (text: string): string => text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+
 export function queryWords(query: string): string[] {
   return query
     .split(/[^\p{L}\p{N}]+/u)
@@ -28,6 +30,7 @@ export type LocalSearchFilter = {
   takenBefore?: string;
   camera?: string;
   fileType?: LocalSearchFileType;
+  folder?: string;
 };
 
 export type LocalSearchOptions = LibraryScope & { limit?: number; filter?: LocalSearchFilter; order?: LocalSearchOrder };
@@ -48,7 +51,8 @@ export function hasLocalSearchFilter(filter: LocalSearchFilter | undefined): boo
     filter.takenAfter !== undefined ||
     filter.takenBefore !== undefined ||
     filter.camera !== undefined ||
-    filter.fileType !== undefined
+    filter.fileType !== undefined ||
+    filter.folder !== undefined
   );
 }
 
@@ -60,6 +64,7 @@ function ratingSql(rating: LocalSearchFilter["rating"]): SQL | null {
 
 function takenSql(filter: LocalSearchFilter): SQL[] {
   const parts: SQL[] = [];
+  if (filter.takenAfter !== undefined || filter.takenBefore !== undefined) parts.push(sql`la.taken_at IS NOT NULL`);
   const after = filter.takenAfter === undefined ? null : dayStartMs(filter.takenAfter);
   const before = filter.takenBefore === undefined ? null : dayStartMs(filter.takenBefore);
   if (after !== null && filter.takenAfter !== undefined) {
@@ -74,7 +79,7 @@ function takenSql(filter: LocalSearchFilter): SQL[] {
 function fileTypeSql(fileType: LocalSearchFileType | undefined): SQL | null {
   switch (fileType) {
     case "image":
-      return sql`COALESCE(la.type, 'image') <> 'video'`;
+      return sql`COALESCE(la.type, 'image') = 'image'`;
     case "video":
       return sql`la.type = 'video'`;
     case "raw":
@@ -89,8 +94,9 @@ export function localSearchFilterSql(filter: LocalSearchFilter | undefined): SQL
   const parts = [
     ratingSql(filter.rating),
     ...takenSql(filter),
-    filter.camera === undefined ? null : sql`la.camera = ${filter.camera} COLLATE NOCASE`,
+    filter.camera === undefined ? null : sql`la.camera_model = ${filter.camera} COLLATE NOCASE`,
     fileTypeSql(filter.fileType),
+    filter.folder === undefined ? null : sql`la.folder = ${filter.folder}`,
   ].filter((p): p is SQL => p !== null);
   return parts.length > 0 ? sql.join(parts, sql` AND `) : sql`1 = 1`;
 }
@@ -144,12 +150,20 @@ export const NO_LOCAL_SUGGESTIONS: LocalSearchSuggestions = { folders: [], files
 
 export type LocalSuggestionOptions = LibraryScope & { scan?: number; each?: number };
 
-type SuggestionRow = LibraryAssetRow & { folder: string | null; keywords: string | null; camera: string | null };
+type SuggestionRow = LibraryAssetRow & {
+  folder: string | null;
+  keywords: string | null;
+  camera: string | null;
+  cameraModel: string | null;
+};
 
 export function matchesWords(text: string, words: readonly string[]): boolean {
   if (words.length === 0) return false;
-  const own = queryWords(text);
-  return words.every((w) => own.some((o) => o.startsWith(w)));
+  const own = queryWords(text).map(foldWord);
+  return words.every((w) => {
+    const folded = foldWord(w);
+    return own.some((o) => o.startsWith(folded));
+  });
 }
 
 function keywordList(raw: string | null): string[] {
@@ -182,7 +196,7 @@ export function suggestionsOf(rows: readonly SuggestionRow[], query: string, eac
   const files: LibraryAssetRow[] = [];
   for (const row of rows) {
     if (row.folder && matchesWords(row.folder, words)) tally(folders, row.folder);
-    if (row.camera && matchesWords(row.camera, words)) tally(cameras, row.camera);
+    if (row.cameraModel && matchesWords(`${row.camera ?? ""} ${row.cameraModel}`, words)) tally(cameras, row.cameraModel);
     for (const keyword of keywordList(row.keywords)) if (matchesWords(keyword, words)) tally(keywords, keyword);
     if (files.length < each && row.name && matchesWords(row.name, words)) files.push(row);
   }
@@ -202,7 +216,8 @@ export async function localSearchSuggestions(
   const match = ftsQuery(query);
   if (match == null) return NO_LOCAL_SUGGESTIONS;
   const rows = await db.all<SuggestionRow>(
-    sql`SELECT ${LIBRARY_ASSET_COLUMNS}, la.folder AS folder, la.keywords AS keywords, la.camera AS camera
+    sql`SELECT ${LIBRARY_ASSET_COLUMNS}, la.folder AS folder, la.keywords AS keywords, la.camera AS camera,
+        la.camera_model AS cameraModel
         FROM local_asset_fts JOIN local_asset la ON la.rowid = local_asset_fts.rowid
         WHERE local_asset_fts MATCH ${match} AND ${libraryScope(opts)}
         ORDER BY la.created_at DESC, la.id DESC
@@ -213,9 +228,9 @@ export async function localSearchSuggestions(
 
 export function localCameraValues(db: AppDatabase, opts: LibraryScope & { limit?: number } = {}): Promise<LocalSuggestionCount[]> {
   return db.all<LocalSuggestionCount>(
-    sql`SELECT la.camera AS value, COUNT(*) AS count FROM local_asset la
-        WHERE la.camera IS NOT NULL AND la.camera <> '' AND ${libraryScope(opts)}
-        GROUP BY la.camera COLLATE NOCASE ORDER BY count DESC, value LIMIT ${opts.limit ?? 50}`
+    sql`SELECT la.camera_model AS value, COUNT(*) AS count FROM local_asset la
+        WHERE la.camera_model IS NOT NULL AND la.camera_model <> '' AND ${libraryScope(opts)}
+        GROUP BY la.camera_model COLLATE NOCASE ORDER BY count DESC, value COLLATE NOCASE LIMIT ${opts.limit ?? 50}`
   );
 }
 

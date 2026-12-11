@@ -5,8 +5,7 @@ import { Avatar, EmptyState } from "../ui/Display";
 import { PageHeader } from "../ui/PageHeader";
 import { remoteThumbUrl } from "./api";
 import type { SearchPerson } from "./searchModel";
-import { displayLabel, explorePeople, explorePlaces, exploreThings, personOf } from "./searchSuggestions";
-import type { Collection } from "./searchSuggestions";
+import { exploreSections, type ExploreTile, type OpenedResult } from "./searchSuggestions";
 import { serverImage } from "./serverSearch";
 import { useServerLists } from "./useSearchSuggestions";
 import "./Search.css";
@@ -37,9 +36,7 @@ function Face({ person }: { person: SearchPerson }) {
   return <img className="explore-face" src={person.face} alt="" onError={() => setFailed(true)} draggable={false} />;
 }
 
-type Tile = { key: string; title: string; photos: number; cover: string | null; collection: Collection };
-
-function Tiles({ title, summary, tiles, placeholder, onOpen }: { title: string; summary: string; tiles: Tile[]; placeholder: Icon; onOpen(c: Collection): void }) {
+function Tiles({ title, summary, tiles, placeholder, onOpen }: { title: string; summary: string; tiles: ExploreTile[]; placeholder: Icon; onOpen(c: OpenedResult): void }) {
   if (tiles.length === 0) return null;
   return (
     <section className="explore-section">
@@ -49,7 +46,7 @@ function Tiles({ title, summary, tiles, placeholder, onOpen }: { title: string; 
       </div>
       <div className="explore-tiles">
         {tiles.map(t => (
-          <button key={t.key} type="button" className="explore-tile" onClick={() => onOpen(t.collection)}>
+          <button key={t.key} type="button" className="explore-tile" onClick={() => onOpen(t.opened)}>
             <Cover hash={t.cover} placeholder={placeholder} />
             <span className="explore-tile-title">{t.title}</span>
             <span className="explore-tile-meta">{count(t.photos, "photo", "photos")}</span>
@@ -60,7 +57,7 @@ function Tiles({ title, summary, tiles, placeholder, onOpen }: { title: string; 
   );
 }
 
-export function ExplorePage({ account, onPerson, onCollection }: { account: string | null; onPerson(p: SearchPerson): void; onCollection(c: Collection): void }) {
+export function ExplorePage({ account, onPerson, onOpenResult }: { account: string | null; onPerson(p: SearchPerson): void; onOpenResult(c: OpenedResult): void }) {
   const { loaded } = useServerLists(account, true);
   const header = <PageHeader title="Explore" subtitle="People, places and things in your library" loading={account !== null && loaded === null} testId="library-title" />;
   if (account === null) {
@@ -81,22 +78,7 @@ export function ExplorePage({ account, onPerson, onCollection }: { account: stri
       </>
     );
   }
-  const { lists } = loaded;
-  const people = explorePeople(lists.people).map(p => personOf(p, serverImage));
-  const places: Tile[] = explorePlaces(lists.places).map(p => ({
-    key: `place-${p.id}`,
-    title: p.title,
-    photos: p.photo_count,
-    cover: p.cover_photos[0]?.image_hash ?? null,
-    collection: { kind: "place", id: p.id, title: p.title },
-  }));
-  const things: Tile[] = exploreThings(lists.things).map(t => ({
-    key: `thing-${t.id}`,
-    title: displayLabel(t.title),
-    photos: t.photo_count,
-    cover: t.cover_photos[0]?.image_hash ?? null,
-    collection: { kind: "thing", id: t.id, title: displayLabel(t.title) },
-  }));
+  const { people, places, things } = exploreSections(loaded.lists, serverImage);
   const empty = people.length === 0 && places.length === 0 && things.length === 0;
   return (
     <>
@@ -109,7 +91,7 @@ export function ExplorePage({ account, onPerson, onCollection }: { account: stri
             <section className="explore-section">
               <div className="explore-heading">
                 <h2>People</h2>
-                <span>{count(lists.people.length, "person", "people")}</span>
+                <span>{count(people.length, "person", "people")}</span>
               </div>
               <div className="explore-people">
                 {people.map(p => (
@@ -121,8 +103,8 @@ export function ExplorePage({ account, onPerson, onCollection }: { account: stri
               </div>
             </section>
           )}
-          <Tiles title="Places" summary={count(lists.places.length, "place", "places")} tiles={places} placeholder={IconMap2} onOpen={onCollection} />
-          <Tiles title="Things" summary={count(lists.things.length, "thing", "things")} tiles={things} placeholder={IconTag} onOpen={onCollection} />
+          <Tiles title="Places" summary={count(places.length, "place", "places")} tiles={places} placeholder={IconMap2} onOpen={onOpenResult} />
+          <Tiles title="Things" summary={count(things.length, "thing", "things")} tiles={things} placeholder={IconTag} onOpen={onOpenResult} />
         </div>
       )}
     </>

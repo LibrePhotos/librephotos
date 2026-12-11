@@ -1,4 +1,4 @@
-import type { SearchFilters as ServerSearchFilters, SearchSort as ServerSearchSort } from "@librephotos/api-client/core";
+import { ApiError, type SearchFilters as ServerSearchFilters, type SearchSort as ServerSearchSort } from "@librephotos/api-client/core";
 import type { LocalSearchFileType, LocalSearchFilter, LocalSearchOrder } from "@librephotos/local-db";
 import type { LibraryFile } from "./api";
 import type { ServerHit } from "./serverHit";
@@ -25,6 +25,7 @@ export type SearchFilters = {
   camera?: string;
   fileType?: SearchFileType;
   people?: readonly SearchPerson[];
+  folder?: string;
 };
 
 export const NO_SEARCH_FILTERS: SearchFilters = {};
@@ -35,6 +36,7 @@ export function countSearchFilters(f: SearchFilters): number {
     (f.takenAfter !== undefined || f.takenBefore !== undefined ? 1 : 0) +
     (f.camera !== undefined ? 1 : 0) +
     (f.fileType !== undefined ? 1 : 0) +
+    (f.folder !== undefined ? 1 : 0) +
     (f.people?.length ?? 0)
   );
 }
@@ -43,6 +45,14 @@ export const hasSearchFilters = (f: SearchFilters): boolean => countSearchFilter
 
 export const needsServer = (f: SearchFilters): boolean => (f.people?.length ?? 0) > 0;
 
+export const localOnly = (f: SearchFilters): boolean => f.folder !== undefined;
+
+export function filterRejection(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.status !== 400) return null;
+  const message = (error.serverMessage ?? "").trim().replace(/\.$/, "");
+  return message === "" ? null : message;
+}
+
 export function localFilterOf(f: SearchFilters): LocalSearchFilter {
   return {
     rating: f.rating,
@@ -50,6 +60,7 @@ export function localFilterOf(f: SearchFilters): LocalSearchFilter {
     takenBefore: f.takenBefore,
     camera: f.camera,
     fileType: f.fileType,
+    folder: f.folder,
   };
 }
 
@@ -68,7 +79,7 @@ export function serverFiltersOf(f: SearchFilters, favoriteMin: number): ServerSe
 export const serverSortOf = (sort: SearchSort): ServerSearchSort => sort;
 
 export function filtersKey(f: SearchFilters): string {
-  return JSON.stringify([f.rating ?? null, f.takenAfter ?? null, f.takenBefore ?? null, f.camera ?? null, f.fileType ?? null, f.people?.map(p => p.id) ?? []]);
+  return JSON.stringify([f.rating ?? null, f.takenAfter ?? null, f.takenBefore ?? null, f.camera ?? null, f.fileType ?? null, f.people?.map(p => p.id) ?? [], f.folder ?? null]);
 }
 
 export type SearchChip = { id: string; label: string; face: string | null; remove(f: SearchFilters): SearchFilters };
@@ -106,6 +117,8 @@ function takenLabel(after: string | undefined, before: string | undefined, local
   return null;
 }
 
+export const lastFolder = (folder: string): string => folder.split("/").filter(Boolean).pop() ?? folder;
+
 export function searchChips(f: SearchFilters, locale?: string): SearchChip[] {
   const chips: SearchChip[] = [];
   for (const person of f.people ?? []) {
@@ -124,6 +137,7 @@ export function searchChips(f: SearchFilters, locale?: string): SearchChip[] {
   const taken = takenLabel(f.takenAfter, f.takenBefore, locale);
   if (taken !== null) chips.push({ id: "taken", label: taken, face: null, remove: g => ({ ...g, takenAfter: undefined, takenBefore: undefined }) });
   if (f.fileType !== undefined) chips.push({ id: "filetype", label: FILE_TYPE_CHIP[f.fileType], face: null, remove: g => ({ ...g, fileType: undefined }) });
+  if (f.folder !== undefined) chips.push({ id: "folder", label: `Folder: ${lastFolder(f.folder)}`, face: null, remove: g => ({ ...g, folder: undefined }) });
   return chips;
 }
 

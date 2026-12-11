@@ -5,9 +5,11 @@ import {
   displayLabel,
   explorePeople,
   explorePlaces,
+  exploreSections,
   exploreThings,
   flatSuggestions,
   localSuggestionGroups,
+  openedLabel,
   serverSuggestions,
   withSearchFor,
   type SuggestionAlbum,
@@ -47,6 +49,26 @@ describe("explore lists", () => {
     expect(exploreThings([thing(1, "dog", 2), thing(2, "beach", 5), thing(3, "none", 0)]).map(t => t.title)).toEqual(["beach", "dog"]);
     expect(displayLabel("street art")).toBe("Street art");
   });
+
+  it("names an opened album, place or thing for its chip", () => {
+    expect(openedLabel({ kind: "album", id: 1, title: "Trip" })).toBe("Album: Trip");
+    expect(openedLabel({ kind: "place", id: 2, title: "Berlin" })).toBe("Place: Berlin");
+    expect(openedLabel({ kind: "thing", id: 3, title: "Dog" })).toBe("Thing: Dog");
+  });
+
+  it("counts the tiles it shows, not the whole lists", () => {
+    const lists: SuggestionLists = {
+      ...NO_LISTS,
+      people: [person(1, "Anna", 3), person(2, "Unknown - Other", 99), person(3, "Cleo", 0)],
+      places: [place(1, "Germany", 10, 1), place(2, "Nowhere", 0, 3)],
+      things: [thing(1, "dog", 2), thing(2, "none", 0)],
+    };
+    const s = exploreSections(lists, face);
+    expect(s.people.map(p => p.name)).toEqual(["Anna"]);
+    expect(s.places.map(p => p.title)).toEqual(["Germany"]);
+    expect(s.places[0]?.opened).toEqual({ kind: "place", id: 1, title: "Germany" });
+    expect(s.things.map(t => t.title)).toEqual(["Dog"]);
+  });
 });
 
 describe("suggestions", () => {
@@ -64,8 +86,8 @@ describe("suggestions", () => {
     expect(groups.map(g => g.title)).toEqual(["People", "Places", "Albums", "Try"]);
     const items = flatSuggestions(groups);
     expect(items[0]).toMatchObject({ kind: "person", person: { id: 1, name: "Anna Berg", face: "face:/media/faces/1.jpg" } });
-    expect(items[1]).toMatchObject({ kind: "collection", collection: { kind: "place", id: 5 }, cover: "c5" });
-    expect(items[2]).toMatchObject({ kind: "collection", collection: { kind: "album", id: 9, title: "Berlin trip" } });
+    expect(items[1]).toMatchObject({ kind: "opened", opened: { kind: "place", id: 5 }, cover: "c5" });
+    expect(items[2]).toMatchObject({ kind: "opened", opened: { kind: "album", id: 9, title: "Berlin trip" } });
     expect(items[3]).toMatchObject({ kind: "example", words: "berlin wall" });
     expect(flatSuggestions(serverSuggestions("bea", lists, face)).map(i => i.label)).toContain("Beach");
   });
@@ -81,10 +103,10 @@ describe("suggestions", () => {
       folders: [{ value: "Pictures/Summer 2019/Day 1", count: 4 }],
       files: [],
       keywords: [{ value: "Holiday", count: 2 }],
-      cameras: [{ value: "Fujifilm X-T5", count: 1 }],
+      cameras: [{ value: "X-T5", count: 1 }],
     });
     expect(groups.map(g => g.title)).toEqual(["Folders", "Keywords", "Cameras"]);
-    expect(groups[0]?.items[0]).toMatchObject({ kind: "folder", label: "Day 1", words: "Pictures Summer 2019 Day 1", detail: "Pictures › Summer 2019 › Day 1" });
-    expect(groups[2]?.items[0]).toMatchObject({ kind: "camera", camera: "Fujifilm X-T5" });
+    expect(groups[0]?.items[0]).toMatchObject({ kind: "folder", label: "Day 1", folder: "Pictures/Summer 2019/Day 1", detail: "Pictures › Summer 2019 › Day 1" });
+    expect(groups[2]?.items[0]).toMatchObject({ kind: "camera", camera: "X-T5" });
   });
 });

@@ -55,7 +55,7 @@
     "apps/mobile/src/features/viewer/{useViewerEdits,usePhotoDetail}.ts",
     "apps/mobile/src/features/timeline/timelineFilter.ts",
     "apps/desktop/src/{db,edits,server}/**/*.{ts,tsx}",
-    "apps/desktop/src/library/{indexer,hooks,searchState,useLibrarySearch}.ts",
+    "apps/desktop/src/library/{indexer,hooks,searchState,useLibrarySearch,serverSearch,useSearchSuggestions}.ts",
     "apps/desktop/src/albums/{pageLoader,useServerPage}.ts",
     "apps/desktop/src/lib/{imageCache,infoCache,thumbQueue,zoomStore}.ts",
     "apps/desktop/src/stage/{tileLayer,useProgressiveImage}.ts",

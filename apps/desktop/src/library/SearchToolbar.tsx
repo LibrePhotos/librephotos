@@ -211,6 +211,19 @@ export function SearchSortButton({ sort, onChange, ranked }: { sort: SearchSort;
   );
 }
 
+export function OpenedChip({ label, onClose }: { label: string; onClose(): void }) {
+  return (
+    <div className="search-chips" role="group" aria-label="Opened from search" data-testid="search-opened">
+      <span className="search-chip">
+        <span>{label}</span>
+        <button type="button" className="search-chip-remove" aria-label={`Close ${label}`} onClick={onClose}>
+          <IconX size={14} stroke={2} />
+        </button>
+      </span>
+    </div>
+  );
+}
+
 export function SearchChips({ filters, onChange }: { filters: SearchFilters; onChange: UpdateFilters }) {
   const chips = searchChips(filters);
   if (chips.length === 0) return null;

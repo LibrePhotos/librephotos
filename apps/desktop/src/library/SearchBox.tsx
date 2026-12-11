@@ -21,7 +21,7 @@ import { flatSuggestions, type Suggestion } from "./searchSuggestions";
 import { useSearchSuggestions } from "./useSearchSuggestions";
 import "./Search.css";
 
-const COLLECTION_ICON: Record<"place" | "thing" | "album", Icon> = { place: IconMap, thing: IconTag, album: IconAlbum };
+const OPENED_ICON: Record<"place" | "thing" | "album", Icon> = { place: IconMap, thing: IconTag, album: IconAlbum };
 
 function Glyph({ icon: I }: { icon: Icon }) {
   return (
@@ -53,8 +53,8 @@ function Lead({ item }: { item: Suggestion }) {
           <Avatar name={item.person.name} size={24} />
         </span>
       );
-    case "collection":
-      return <Picture src={item.cover ? remoteThumbUrl(item.cover) : null} fallback={COLLECTION_ICON[item.collection.kind]} />;
+    case "opened":
+      return <Picture src={item.cover ? remoteThumbUrl(item.cover) : null} fallback={OPENED_ICON[item.opened.kind]} />;
     case "folder":
       return <Glyph icon={IconFolder} />;
     case "file":
@@ -70,7 +70,7 @@ function detailOf(item: Suggestion): string | null {
   switch (item.kind) {
     case "person":
       return `${item.count.toLocaleString()} ${item.count === 1 ? "face" : "faces"}`;
-    case "collection":
+    case "opened":
     case "keyword":
     case "camera":
       return `${item.count.toLocaleString()} ${item.count === 1 ? "photo" : "photos"}`;

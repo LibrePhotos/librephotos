@@ -1,8 +1,11 @@
+import { ApiError } from "@librephotos/api-client/core";
 import { describe, expect, it } from "vitest";
 import type { LibraryFile } from "./api";
 import {
   addPerson,
   countSearchFilters,
+  filterRejection,
+  localOnly,
   fuzzyMatch,
   hasSearchFilters,
   localFilterOf,
@@ -53,6 +56,26 @@ describe("search filters", () => {
     expect(hasSearchFilters({})).toBe(false);
     expect(countSearchFilters(all)).toBe(6);
     expect(countSearchFilters({ takenBefore: "2024-01-01" })).toBe(1);
+    expect(countSearchFilters({ folder: "Pictures/Trip/Day 1" })).toBe(1);
+  });
+
+  it("keeps a folder to this computer and names it on its chip", () => {
+    const inFolder: SearchFilters = { folder: "Pictures/Trip/Day 1", rating: 3 };
+    expect(localOnly(inFolder)).toBe(true);
+    expect(localOnly({ rating: 3 })).toBe(false);
+    expect(localFilterOf(inFolder)).toMatchObject({ folder: "Pictures/Trip/Day 1", rating: 3 });
+    expect(serverFiltersOf(inFolder, 4)).not.toHaveProperty("folder");
+    const chip = searchChips(inFolder).find(c => c.id === "folder");
+    expect(chip?.label).toBe("Folder: Day 1");
+    expect(chip?.remove(inFolder)).toEqual({ folder: undefined, rating: 3 });
+  });
+
+  it("reads a refused filter from the server's 400", () => {
+    const refused = new ApiError(400, "/api/photos/searchlist/", "Bad Request", {}, "Must not be below taken_after.");
+    expect(filterRejection(refused)).toBe("Must not be below taken_after");
+    expect(filterRejection(new ApiError(503, "/api/photos/searchlist/", "Unavailable", {}, "starting"))).toBeNull();
+    expect(filterRejection(new ApiError(400, "/x", "Bad Request"))).toBeNull();
+    expect(filterRejection(new Error("offline"))).toBeNull();
   });
 
   it("reads as the web's chips, in the panel's order", () => {

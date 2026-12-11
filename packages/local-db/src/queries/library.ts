@@ -326,6 +326,8 @@ export type FileMetadata = {
   takenAt: string | null;
   takenMs: number | null;
   camera: string | null;
+  cameraMake?: string | null;
+  cameraModel?: string | null;
   lens: string | null;
   lat: number | null;
   lon: number | null;
@@ -373,7 +375,7 @@ export async function applyFileMetadata(
         const edited = editedMetadata(m);
         const extra = edited.length > 0 ? sql`, ${sql.join(edited, sql`, `)}` : sql``;
         return sql`UPDATE local_asset SET meta_state = 'done', width = ${m.width}, height = ${m.height},
-                     taken_at = CASE WHEN ${kept} THEN taken_at ELSE ${m.takenAt} END, camera = ${m.camera}, lens = ${m.lens},
+                     taken_at = CASE WHEN ${kept} THEN taken_at ELSE ${m.takenAt} END, camera = ${m.camera}, camera_make = ${m.cameraMake ?? null}, camera_model = ${m.cameraModel ?? null}, lens = ${m.lens},
                      latitude = ${m.lat}, longitude = ${m.lon}, format = ${m.format},
                      created_at = CASE WHEN ${kept} THEN created_at ELSE ${created} END,
                      bucket_day = CASE WHEN ${kept} THEN bucket_day ELSE ${day} END${extra}

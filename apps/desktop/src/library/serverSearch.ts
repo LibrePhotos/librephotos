@@ -5,7 +5,7 @@ import { favoriteMinRating } from "../edits/photoEdits";
 import { remoteMediaUrl } from "../ipc";
 import { serverCall } from "../server/errors";
 import { client, onSessionChange, serverUrl } from "../server/session";
-import type { Collection, SuggestionLists } from "./searchSuggestions";
+import type { OpenedResult, SuggestionLists } from "./searchSuggestions";
 import { hitOf, type ServerHit } from "./serverHit";
 
 export type LoadedLists = { account: string; lists: SuggestionLists; failed: boolean };
@@ -54,10 +54,6 @@ export function suggestionLists(): Promise<LoadedLists> | null {
   return listsFor.loaded;
 }
 
-export function forgetSuggestionLists(): void {
-  listsFor = null;
-}
-
 export function serverImage(path: string | null | undefined): string | null {
   if (!path) return null;
   const server = serverUrl();
@@ -65,13 +61,13 @@ export function serverImage(path: string | null | undefined): string | null {
   return server === null ? null : remoteMediaUrl(`${server.replace(/\/+$/, "")}${path}`);
 }
 
-export async function collectionHits(collection: Collection): Promise<ServerHit[]> {
+export async function openedResultHits(opened: OpenedResult): Promise<ServerHit[]> {
   const favoriteMin = await favoriteMinRating();
-  const { id } = collection;
+  const { id } = opened;
   const album =
-    collection.kind === "album"
+    opened.kind === "album"
       ? await serverCall(() => endpoints.fetchUserAlbum(client, id))
-      : collection.kind === "place"
+      : opened.kind === "place"
         ? await serverCall(() => endpoints.fetchPlaceAlbum(client, id))
         : await serverCall(() => endpoints.fetchThingAlbum(client, id));
   return album.grouped_photos.flatMap(group => group.items).map(photo => hitOf(photo, favoriteMin));

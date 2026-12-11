@@ -1,17 +1,17 @@
 import { useEffect, useReducer, useRef } from "react";
 import { errorText } from "../lib/infoCache";
 import { libraryByHashes, librarySearch, type LibraryFile } from "./api";
-import { localFilterOf } from "./searchModel";
-import { NO_SEARCH, isSearchActive, requestKey, searchReducer, searchesLocally, type SearchRequest, type SearchState } from "./searchState";
+import { filterRejection, localFilterOf } from "./searchModel";
+import { NO_SEARCH, isSearchActive, requestKey, searchReducer, searchesLocally, searchesServer, type SearchRequest, type SearchState } from "./searchState";
 import { searchServer } from "./serverApi";
 import type { ServerHit } from "./serverHit";
-import { collectionHits } from "./serverSearch";
+import { openedResultHits } from "./serverSearch";
 
 export const LOCAL_DEBOUNCE_MS = 120;
 export const SERVER_DEBOUNCE_MS = 350;
 
 async function serverAnswer(r: SearchRequest): Promise<{ fromServer: LibraryFile[]; serverOnly: ServerHit[] }> {
-  const hits = r.collection ? await collectionHits(r.collection) : await searchServer(r.words.trim(), r.filters, r.sort);
+  const hits = r.opened ? await openedResultHits(r.opened) : await searchServer(r.words.trim(), r.filters, r.sort);
   const matches = await libraryByHashes(hits.map(h => h.imageHash));
   const mapped = new Set(matches.map(m => m.hash));
   return { fromServer: matches.map(m => m.file).filter(f => f.inLibrary), serverOnly: hits.filter(h => !mapped.has(h.imageHash)) };
@@ -31,7 +31,7 @@ export function useLibrarySearch(request: SearchRequest): SearchState {
       return;
     }
     const localOn = searchesLocally(r);
-    const serverOn = r.account !== null;
+    const serverOn = searchesServer(r);
     dispatch({ type: "start", gen: mine, account: r.account, localOn, serverOn });
     const local = localOn
       ? window.setTimeout(() => {
@@ -45,7 +45,7 @@ export function useLibrarySearch(request: SearchRequest): SearchState {
       ? window.setTimeout(() => {
           serverAnswer(r).then(
             answer => dispatch({ type: "server", gen: mine, ...answer }),
-            (err: unknown) => dispatch({ type: "serverFailed", gen: mine, error: errorText(err) }),
+            (err: unknown) => dispatch({ type: "serverFailed", gen: mine, error: errorText(err), rejection: filterRejection(err) }),
           );
         }, SERVER_DEBOUNCE_MS)
       : 0;
