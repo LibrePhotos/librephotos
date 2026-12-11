@@ -1,6 +1,6 @@
 ---
 title: "Library and search"
-description: "The desktop app's library: adding folders, the timeline that keeps up with changes, and searching by name, folder, date, camera, caption and keyword."
+description: "The desktop app's library: adding folders, the timeline that keeps up with changes, and searching by name, folder, date, camera, caption and keyword, with suggestions, filters and sort."
 sidebar_position: 3
 ---
 
@@ -83,3 +83,14 @@ The app does not look at what is in a picture: without a server, `dog` finds onl
 When a server is connected, the server's search runs as well, which finds people, things, places and captions the server knows about. **All**, **This computer** and **LibrePhotos** choose which results to show.
 
 <Since version="1.9.0" /> A picture that is only on the server opens in the viewer, like one on this computer: see [Photos that are only on the server](./server.md#photos-only-on-the-server).
+
+### Suggestions, filters and sort {#search-filters}
+
+<Since version="1.9.0" /> Search works like the LibrePhotos web app's:
+
+- **Suggestions** open under the search field as you type. Without a server they are the folders, file names, keywords and cameras that match; with a server they are the server's **People**, **Places**, **Things** and **Albums**, and a few example searches. **Search for "…"** is always first. Arrow keys and Enter pick one; Esc closes the list, and Esc again clears the search.
+  - A folder, keyword or example searches for its words. A file name opens that picture. A camera adds a **Camera** filter, and a person adds **With Anna**: only photos with that person, from the server.
+  - A place, thing or album shows its photos, the ones on this computer first.
+- **Filter** narrows the results by **Camera**, **Rating** (**Favorites only** or a number of stars or more), **Taken** (**This year**, **Last year**, **Last 12 months**, or **On or after** and **On or before**) and **File** (**Photos**, **Videos** or **RAW**). Each active filter shows as a chip under the title, with a button that removes it; **Clear all** removes them all and keeps the words. Filters work without words too, for example every RAW file from last year. They apply to the pictures on this computer and, with a server, to the server's search.
+- **Sort** shows the **Best match** first (the default when you typed words), or the **Newest first** or **Oldest first**. Sorted by best match, the results are not grouped by day.
+- **Explore**: with a server connected, click the empty search field and pick **Explore** to see the people, places and things the server found in your library. Click one to see its photos.

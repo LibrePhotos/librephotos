@@ -83,3 +83,14 @@ Die App schaut nicht auf das, was auf einem Bild zu sehen ist: Ohne Server finde
 Ist ein Server verbunden, läuft zusätzlich die Suche des Servers. Sie findet Personen, Dinge, Orte und Bildbeschreibungen, die der Server kennt. **All** (Alle), **This computer** (Dieser Computer) und **LibrePhotos** wählen, welche Ergebnisse angezeigt werden.
 
 <Since version="1.9.0" /> Ein Bild, das nur auf dem Server liegt, öffnet sich im Betrachter wie eines auf diesem Computer: siehe [Fotos, die nur auf dem Server liegen](./server.md#photos-only-on-the-server).
+
+### Vorschläge, Filter und Sortierung {#search-filters}
+
+<Since version="1.9.0" /> Die Suche funktioniert wie in der LibrePhotos-Web-App:
+
+- **Vorschläge** öffnen sich beim Tippen unter dem Suchfeld. Ohne Server sind es die passenden Ordner, Dateinamen, Schlagwörter und Kameras; mit Server die **People** (Personen), **Places** (Orte), **Things** (Dinge) und **Albums** (Alben) des Servers und ein paar Beispielsuchen. **Search for "…"** (Suchen nach „…“) steht immer oben. Pfeiltasten und Enter wählen einen aus; Esc schließt die Liste, ein zweites Esc leert die Suche.
+  - Ein Ordner, ein Schlagwort oder ein Beispiel sucht nach seinen Wörtern. Ein Dateiname öffnet dieses Bild. Eine Kamera setzt einen Filter **Camera** (Kamera), eine Person setzt **With Anna** (Mit Anna): nur Fotos mit dieser Person, vom Server.
+  - Ein Ort, ein Ding oder ein Album zeigt seine Fotos, die auf diesem Computer zuerst.
+- **Filter** grenzt die Ergebnisse ein nach **Camera** (Kamera), **Rating** (Bewertung: **Favorites only**, nur Favoriten, oder ab einer Anzahl Sterne), **Taken** (Aufgenommen: **This year**, dieses Jahr, **Last year**, letztes Jahr, **Last 12 months**, letzte 12 Monate, oder **On or after**, am oder nach, und **On or before**, am oder vor) und **File** (Datei: **Photos**, Fotos, **Videos** oder **RAW**). Jeder aktive Filter steht als Chip unter dem Titel, mit einem Knopf, der ihn entfernt; **Clear all** (Alle entfernen) entfernt alle und behält die Wörter. Filter funktionieren auch ohne Wörter, zum Beispiel alle RAW-Dateien vom letzten Jahr. Sie gelten für die Bilder auf diesem Computer und, mit Server, für die Suche des Servers.
+- **Sort** (Sortierung) zeigt die **Best match** (beste Übereinstimmung) zuerst, die Voreinstellung, wenn du Wörter getippt hast, oder **Newest first** (neueste zuerst) oder **Oldest first** (älteste zuerst). Nach bester Übereinstimmung sortiert, sind die Ergebnisse nicht nach Tagen gruppiert.
+- **Explore** (Entdecken): Ist ein Server verbunden, klicke in das leere Suchfeld und wähle **Explore**, um die Personen, Orte und Dinge zu sehen, die der Server in deiner Bibliothek gefunden hat. Ein Klick zeigt ihre Fotos.

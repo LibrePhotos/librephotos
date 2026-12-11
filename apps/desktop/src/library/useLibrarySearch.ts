@@ -1,0 +1,58 @@
+import { useEffect, useReducer, useRef } from "react";
+import { errorText } from "../lib/infoCache";
+import { libraryByHashes, librarySearch, type LibraryFile } from "./api";
+import { localFilterOf } from "./searchModel";
+import { NO_SEARCH, isSearchActive, requestKey, searchReducer, searchesLocally, type SearchRequest, type SearchState } from "./searchState";
+import { searchServer } from "./serverApi";
+import type { ServerHit } from "./serverHit";
+import { collectionHits } from "./serverSearch";
+
+export const LOCAL_DEBOUNCE_MS = 120;
+export const SERVER_DEBOUNCE_MS = 350;
+
+async function serverAnswer(r: SearchRequest): Promise<{ fromServer: LibraryFile[]; serverOnly: ServerHit[] }> {
+  const hits = r.collection ? await collectionHits(r.collection) : await searchServer(r.words.trim(), r.filters, r.sort);
+  const matches = await libraryByHashes(hits.map(h => h.imageHash));
+  const mapped = new Set(matches.map(m => m.hash));
+  return { fromServer: matches.map(m => m.file).filter(f => f.inLibrary), serverOnly: hits.filter(h => !mapped.has(h.imageHash)) };
+}
+
+export function useLibrarySearch(request: SearchRequest): SearchState {
+  const [state, dispatch] = useReducer(searchReducer, NO_SEARCH);
+  const gen = useRef(0);
+  const latest = useRef(request);
+  latest.current = request;
+  const key = requestKey(request);
+  useEffect(() => {
+    const r = latest.current;
+    const mine = ++gen.current;
+    if (!isSearchActive(r)) {
+      dispatch({ type: "reset", gen: mine, account: r.account });
+      return;
+    }
+    const localOn = searchesLocally(r);
+    const serverOn = r.account !== null;
+    dispatch({ type: "start", gen: mine, account: r.account, localOn, serverOn });
+    const local = localOn
+      ? window.setTimeout(() => {
+          librarySearch(r.words.trim(), { filter: localFilterOf(r.filters), order: r.sort }).then(
+            files => dispatch({ type: "local", gen: mine, files }),
+            () => dispatch({ type: "local", gen: mine, files: [] }),
+          );
+        }, LOCAL_DEBOUNCE_MS)
+      : 0;
+    const server = serverOn
+      ? window.setTimeout(() => {
+          serverAnswer(r).then(
+            answer => dispatch({ type: "server", gen: mine, ...answer }),
+            (err: unknown) => dispatch({ type: "serverFailed", gen: mine, error: errorText(err) }),
+          );
+        }, SERVER_DEBOUNCE_MS)
+      : 0;
+    return () => {
+      window.clearTimeout(local);
+      window.clearTimeout(server);
+    };
+  }, [key]);
+  return state;
+}

@@ -174,6 +174,29 @@ Promise: once quiet, a live query shows the last commit (`SeesLastCommit`) and i
 | LiveQueryBefore | TRUE | TRUE | FALSE | FALSE | the code before 1.8.0 | SeesLastCommit |
 | LiveQueryResetAfter | TRUE | FALSE | TRUE | TRUE | mutation | SeesLastCommit |
 
+## LibrarySearch
+
+Promise: once the search effect has run for what is on screen, the server results shown belong to the signed-in account (`ServerForAccount`), and when a search is no longer busy its results are the answer to the newest words, filters and sort (`LocalIsLatest`, `ServerIsLatest`), however typing, account switches and slow answers interleave. Last confirmed against the code at 60283b525 plus this change (`apps/desktop/src/library/{searchState,useLibrarySearch}.ts`).
+
+| Action | Code |
+|---|---|
+| `Type` | `LibraryView` `typeQuery`, a filter, the sort or a picked suggestion: the request and its `requestKey` change |
+| `Switch` | sign in to another account or sign out: `accountKey()` changes; with `KeyHasAccount` it is part of `requestKey` |
+| `Start` | the `useLibrarySearch` effect (`useLibrarySearch.ts`): `gen.current + 1`, the previous effect's cleanup clears its timers, `dispatch("start")`: `searchReducer` keeps the server results only for the same account (`ClearOnSwitch`) |
+| `Fire` | a debounce timer fires (`LOCAL_DEBOUNCE_MS`, `SERVER_DEBOUNCE_MS`) with the request the effect captured |
+| `Answer`, `Fail` | `librarySearch` / `serverAnswer` settle: `dispatch("local" / "server" / "serverFailed")`, applied only when `action.gen === state.gen` (`GenCheck`) |
+
+Bounds: two words, two accounts, four requests (`MaxGen`).
+
+| Config | GenCheck | ClearOnSwitch | KeyHasAccount | Kind | Expected |
+|---|---|---|---|---|---|
+| LibrarySearchCode | TRUE | TRUE | TRUE | current code | ok |
+| LibrarySearchNoGenCheck | FALSE | TRUE | TRUE | mutation | LocalIsLatest |
+| LibrarySearchKeepOnSwitch | TRUE | FALSE | TRUE | mutation | ServerForAccount |
+| LibrarySearchAccountNotInKey | TRUE | TRUE | FALSE | mutation | ServerForAccount |
+
+The model leaves out the render between a change and its effect (one frame can show the previous results), the filters and the sort (they change the request as words do), and the suggestion lists (`serverSearch.ts`), which are cached per account and shown only for the account they were loaded for.
+
 ## WriteBack
 
 Promises: the photo is always a whole file (`Intact`); no write of the app drops an edit another write of the app made after it read the file (`AppEditsKept`); and none drops an edit another app made after the read (`ExternalEditsKept`).

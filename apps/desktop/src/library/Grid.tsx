@@ -387,7 +387,8 @@ export function Grid({
     }
     if (hits.length > 0) {
       if (sections) out.push({ kind: "section", id: "remote", title: "Only on LibrePhotos", count: hits.length });
-      dayParts(hits, 1, h => dayKeyOfIso(h.date), out);
+      if (flat) out.push({ kind: "group", label: null, day: null, count: hits.length, source: 1, start: 0, end: hits.length });
+      else dayParts(hits, 1, h => dayKeyOfIso(h.date), out);
     }
     return out;
   }, [files, hits, sections, flat, dayOf, dayPrefix]);

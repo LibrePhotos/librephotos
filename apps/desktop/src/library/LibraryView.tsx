@@ -15,7 +15,6 @@ import {
   IconPhotoPlus,
   IconSearch,
   IconSettings,
-  IconX,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { prewarmThumbs, rememberFolder, revealInFolder } from "../ipc";
@@ -31,7 +30,7 @@ import { serverEntry, type ViewerSource } from "../viewer/source";
 import { AlbumsView, type AlbumsRoute } from "../albums/AlbumsView";
 import { useAccountKey } from "../albums/useServerPage";
 import { serverUrl, signedInUser } from "../server/session";
-import { addLibraryRoot, libraryByHashes, librarySearch, removeLibraryRoot, type LibraryFile, type Memory, type Root } from "./api";
+import { addLibraryRoot, fileOf, removeLibraryRoot, type LibraryFile, type Memory, type Root } from "./api";
 import { BackupCard } from "./BackupCard";
 import { FoldersPage, folderName } from "./FoldersPage";
 import { Grid } from "./Grid";
@@ -43,18 +42,31 @@ import { MemoriesStrip } from "./MemoriesStrip";
 import { PAGE_TITLE, addedDayKey, hasOrder, isFlatView, memoryFiles, memoryTitle, type PhotosPage } from "./photosViews";
 import { ViewEmptyState, ViewSwitcher } from "./ViewSwitcher";
 import { isWithin } from "./indexer";
-import { searchServer } from "./serverApi";
-import type { ServerHit } from "./serverHit";
 import { SelectButton, SelectionBar } from "./SelectionBar";
+import { ExplorePage } from "./ExplorePage";
+import { SearchBox } from "./SearchBox";
+import {
+  NO_SEARCH_FILTERS,
+  addPerson,
+  hasSearchFilters,
+  mergeResults,
+  sortHits,
+  type SearchFilters,
+  type SearchPerson,
+  type SearchSort,
+} from "./searchModel";
+import { isSearchActive, requestKey, type SearchRequest } from "./searchState";
+import type { Collection, Suggestion } from "./searchSuggestions";
+import { SearchChips, SearchFilterButton, SearchSortButton } from "./SearchToolbar";
+import type { ServerHit } from "./serverHit";
+import { useLibrarySearch } from "./useLibrarySearch";
 import { ServerPanel, hostOf } from "./ServerPanel";
 import { SettingsPage } from "./SettingsPage";
 import { useLibrarySelection } from "./useLibrarySelection";
 import { NO_LIBRARY_FILTER, countActiveFilters, describeFilter, isSizeOrder, sameFilter, type LibraryFilter } from "./viewOptions";
 import "./Library.css";
-import { FILE_MANAGER, MOD_KEY } from "../platform";
+import { FILE_MANAGER } from "../platform";
 
-const LOCAL_DEBOUNCE_MS = 120;
-const SERVER_DEBOUNCE_MS = 350;
 const PREWARM_DELAY_MS = 2500;
 const SIZE_SAVE_PAUSE_MS = 500;
 const STRIP_MEMORY_ITEMS = 30;
@@ -73,69 +85,6 @@ export async function pickFolder(): Promise<string | null> {
   if (typeof picked !== "string") return null;
   await rememberFolder(picked).catch(() => false);
   return picked;
-}
-
-type Search = {
-  query: string;
-  local: LibraryFile[] | null;
-  fromServer: LibraryFile[];
-  serverOnly: ServerHit[];
-  serverBusy: boolean;
-  serverError: string | null;
-  localMs: number | null;
-};
-
-const NO_SEARCH: Search = { query: "", local: null, fromServer: [], serverOnly: [], serverBusy: false, serverError: null, localMs: null };
-
-function useSearch(query: string, connected: boolean): Search {
-  const [s, setS] = useState<Search>(NO_SEARCH);
-  const seq = useRef(0);
-  useEffect(() => {
-    const q = query.trim();
-    const mine = ++seq.current;
-    if (!q) {
-      setS(NO_SEARCH);
-      return;
-    }
-    const local = window.setTimeout(() => {
-      const t0 = performance.now();
-      librarySearch(q).then(
-        files => {
-          if (mine === seq.current) setS(prev => ({ ...prev, query: q, local: files, localMs: performance.now() - t0 }));
-        },
-        () => undefined,
-      );
-    }, LOCAL_DEBOUNCE_MS);
-    let server = 0;
-    if (connected) {
-      setS(prev => ({ ...prev, serverBusy: true, serverError: null }));
-      server = window.setTimeout(() => {
-        searchServer(q)
-          .then(async hits => {
-            const matches = await libraryByHashes(hits.map(h => h.imageHash));
-            if (mine !== seq.current) return;
-            const mapped = new Set(matches.map(m => m.hash));
-            setS(prev => ({
-              ...prev,
-              query: q,
-              fromServer: matches.map(m => m.file).filter(f => f.inLibrary),
-              serverOnly: hits.filter(h => !mapped.has(h.imageHash)),
-              serverBusy: false,
-            }));
-          })
-          .catch((err: unknown) => {
-            if (mine === seq.current) setS(prev => ({ ...prev, serverBusy: false, serverError: errorText(err), fromServer: [], serverOnly: [] }));
-          });
-      }, SERVER_DEBOUNCE_MS);
-    } else {
-      setS(prev => ({ ...prev, fromServer: [], serverOnly: [], serverBusy: false, serverError: null }));
-    }
-    return () => {
-      window.clearTimeout(local);
-      window.clearTimeout(server);
-    };
-  }, [query, connected]);
-  return s;
 }
 
 type Page = "photos" | "albums" | "folders" | "server" | "settings";
@@ -186,8 +135,20 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const photoSize = sizeDraft ?? prefs.photoSize;
   const progress = useLibraryProgress();
   const [status, reloadStatus] = useServerStatus();
-  const search = useSearch(query, status.connected);
+  const [searchFilters, setSearchFilters] = useState<SearchFilters>(NO_SEARCH_FILTERS);
+  const [searchSort, setSearchSort] = useState<SearchSort>("relevance");
+  const [collection, setCollection] = useState<Collection | null>(null);
+  const [exploring, setExploring] = useState(false);
+  const ranked = query.trim() !== "";
+  const effectiveSort: SearchSort = !ranked && searchSort === "relevance" ? "newest" : searchSort;
+  const request: SearchRequest = { words: query, filters: searchFilters, sort: effectiveSort, collection, account };
+  const search = useLibrarySearch(request);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setCollection(null);
+    setSearchFilters(f => (f.people ? { ...f, people: undefined } : f));
+  }, [account]);
 
   useEffect(() => {
     if (rootId !== null && roots.length > 0 && !roots.some(r => r.id === rootId)) setRootId(null);
@@ -197,15 +158,78 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     if (page === "albums" && account === null) setPage("photos");
   }, [page, account]);
 
-  const searching = query.trim() !== "";
+  const searchActive = isSearchActive(request);
+  const searching = searchActive || exploring;
   const rootPath = rootId === null ? null : (roots.find(r => r.id === rootId)?.path ?? null);
   const shown = useMemo(() => {
-    if (!searching) return files ?? [];
+    if (!searchActive) return files ?? [];
     const inRoot = (f: LibraryFile) => rootPath === null || isWithin(f.path, rootPath);
-    const merged = new Map((search.local ?? []).filter(inRoot).map(f => [f.path, f]));
-    for (const f of search.fromServer) if (inRoot(f)) merged.set(f.path, f);
-    return [...merged.values()].sort((a, b) => b.takenMs - a.takenMs || b.name.localeCompare(a.name));
-  }, [searching, files, search.local, search.fromServer, rootPath]);
+    return mergeResults(search.local ?? [], search.fromServer, effectiveSort, inRoot);
+  }, [searchActive, files, search.local, search.fromServer, rootPath, effectiveSort]);
+  const remoteSorted = useMemo(() => sortHits(search.serverOnly, effectiveSort), [search.serverOnly, effectiveSort]);
+
+  const clearSearch = useCallback(() => {
+    setQuery("");
+    setSearchFilters(NO_SEARCH_FILTERS);
+    setCollection(null);
+    setExploring(false);
+  }, []);
+  const typeQuery = useCallback((next: string) => {
+    setQuery(next);
+    setCollection(null);
+    if (next.trim() !== "") setExploring(false);
+  }, []);
+  const searchFor = (words: string) => {
+    setQuery(words);
+    setCollection(null);
+    setExploring(false);
+  };
+  const showPerson = (person: SearchPerson) => {
+    setQuery("");
+    setCollection(null);
+    setExploring(false);
+    setSearchFilters(f => addPerson(f, person));
+  };
+  const showCollection = (next: Collection) => {
+    setQuery("");
+    setSearchFilters(NO_SEARCH_FILTERS);
+    setExploring(false);
+    setCollection(next);
+  };
+  const pickSuggestion = (item: Suggestion) => {
+    switch (item.kind) {
+      case "search":
+        searchRef.current?.blur();
+        return;
+      case "explore":
+        clearSearch();
+        setExploring(true);
+        searchRef.current?.blur();
+        return;
+      case "example":
+      case "folder":
+      case "keyword":
+        searchFor(item.words);
+        return;
+      case "person":
+        showPerson(item.person);
+        return;
+      case "collection":
+        showCollection(item.collection);
+        return;
+      case "camera":
+        setQuery("");
+        setCollection(null);
+        setExploring(false);
+        setSearchFilters(f => ({ ...f, camera: item.camera }));
+        return;
+      case "file": {
+        const file = fileOf(item.row);
+        onOpen({ title: file.name, files: [file], index: 0 });
+        return;
+      }
+    }
+  };
 
   useEffect(() => {
     if (searching || shown.length < 2) return;
@@ -222,12 +246,12 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         searchRef.current?.focus();
         searchRef.current?.select();
       } else if (e.key === "Escape" && document.activeElement === searchRef.current) {
-        setQuery("");
+        clearSearch();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [clearSearch]);
 
   useEffect(() => {
     if (!searching) setScope("all");
@@ -257,10 +281,11 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     [notify, reloadRoots],
   );
 
+  const searchTitle = collection ? collection.title : query.trim() !== "" ? `“${query.trim()}”` : "Filtered photos";
   const open = useCallback(
     (index: number) =>
-      onOpen({ title: searching ? `“${query.trim()}”` : view === "all" ? "Library" : PAGE_TITLE[view], files: shown, index }),
-    [onOpen, shown, searching, query, view],
+      onOpen({ title: searchActive ? searchTitle : view === "all" ? "Library" : PAGE_TITLE[view], files: shown, index }),
+    [onOpen, shown, searchActive, searchTitle, view],
   );
   const gridFiles = useMemo(() => (searching ? shown : (files ?? [])), [searching, shown, files]);
   const sel = useLibrarySelection(gridFiles, (searching && scope !== "remote") || (page === "photos" && !onMemories), `${page}|${photosPage}|${rootId}|${searching}`, notify);
@@ -273,12 +298,12 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     setPage(next);
     setRootId(root);
     setPhotosPage("all");
-    setQuery("");
+    clearSearch();
     if (next === "albums") setAlbumRoute(HUB);
   };
 
   const root = rootId === null ? null : (roots.find(r => r.id === rootId) ?? null);
-  const fromServerCount = searching ? search.fromServer.filter(f => !(search.local ?? []).some(l => l.path === f.path)).length : 0;
+  const fromServerCount = searchActive ? search.fromServer.filter(f => !(search.local ?? []).some(l => l.path === f.path)).length : 0;
   const indexing = progress !== null && (progress.walking || progress.pending > 0);
   const host = hostOf(status.url);
   const total = roots.reduce((n, r) => n + r.fileCount, 0);
@@ -310,9 +335,11 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const filtered = countActiveFilters(filter) > 0;
 
   let content;
-  if (searching) {
+  if (exploring && !searchActive) {
+    content = <ExplorePage account={account} onPerson={showPerson} onCollection={showCollection} />;
+  } else if (searchActive) {
     const localShown = scope === "remote" ? [] : shown;
-    const remoteShown = scope === "local" ? [] : search.serverOnly;
+    const remoteShown = scope === "local" ? [] : remoteSorted;
     const parts = [`${shown.length.toLocaleString()} on this computer`];
     if (fromServerCount > 0) parts.push(`${fromServerCount.toLocaleString()} found by LibrePhotos`);
     if (search.serverOnly.length > 0) parts.push(`${search.serverOnly.length.toLocaleString()} only on LibrePhotos`);
@@ -323,31 +350,38 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
       const at = remoteShown.indexOf(hit);
       if (server === null || userId === null || at < 0) return;
       const remoteFiles = remoteShown.map(h => serverEntry(h, { server, userId }));
-      onOpen({ title: `“${query.trim()}”`, files: [...localShown, ...remoteFiles], index: localShown.length + at });
+      onOpen({ title: searchTitle, files: [...localShown, ...remoteFiles], index: localShown.length + at });
     };
-    const nothing = search.local !== null && shown.length === 0 && search.serverOnly.length === 0 && !search.serverBusy;
+    const filtered = hasSearchFilters(searchFilters);
+    const nothing = search.local !== null && shown.length === 0 && search.serverOnly.length === 0 && !search.serverBusy && !search.localBusy;
+    const words = query.trim();
     content = (
       <>
         <PageHeader
-          title={`“${query.trim()}”`}
+          title={searchTitle}
           subtitle={search.local === null ? "Searching…" : parts.join(" · ")}
-          loading={search.local === null || search.serverBusy}
+          loading={search.local === null || search.localBusy || search.serverBusy}
           testId="library-title"
           actions={
-            status.connected && (shown.length > 0 || search.serverOnly.length > 0) ? (
-              <SegmentedControl<Scope>
-                label="Where to show results from"
-                value={scope}
-                onChange={setScope}
-                data={[
-                  { value: "all", label: "All", count: shown.length + search.serverOnly.length },
-                  { value: "local", label: "This computer", count: shown.length },
-                  { value: "remote", label: "LibrePhotos", count: search.serverOnly.length },
-                ]}
-              />
-            ) : undefined
+            <div className="page-toolbar">
+              {status.connected && (shown.length > 0 || search.serverOnly.length > 0) && (
+                <SegmentedControl<Scope>
+                  label="Where to show results from"
+                  value={scope}
+                  onChange={setScope}
+                  data={[
+                    { value: "all", label: "All", count: shown.length + search.serverOnly.length },
+                    { value: "local", label: "This computer", count: shown.length },
+                    { value: "remote", label: "LibrePhotos", count: search.serverOnly.length },
+                  ]}
+                />
+              )}
+              {collection === null && <SearchFilterButton filters={searchFilters} onChange={setSearchFilters} connected={status.connected} />}
+              <SearchSortButton sort={effectiveSort} onChange={setSearchSort} ranked={ranked} />
+            </div>
           }
         />
+        {collection === null && <SearchChips filters={searchFilters} onChange={setSearchFilters} />}
         {search.serverError && (
           <div className="page-alert">
             <Alert tone="red" icon={IconAlertTriangle} title="LibrePhotos search failed">
@@ -357,27 +391,40 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         )}
         {selectionBar}
         {nothing ? (
-          <EmptyState
-            icon={IconSearch}
-            title="No results"
-            description={`Nothing on this computer${status.connected ? ` or on ${host}` : ""} matches “${query.trim()}”. Search looks at names, folders, dates, cameras and lenses${status.connected ? ", and LibrePhotos at people, things and captions" : ""}.`}
-            testId="library-no-results"
-          >
-            <Button variant="subtle" onClick={() => setQuery("")}>
-              Clear search
-            </Button>
-          </EmptyState>
+          filtered ? (
+            <EmptyState icon={IconFilter} title="No photos match these filters" description="Remove a filter or change it to see more of your library." testId="library-no-results">
+              <Button variant="subtle" onClick={() => setSearchFilters(NO_SEARCH_FILTERS)}>
+                Clear filters
+              </Button>
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon={IconSearch}
+              title="No results"
+              description={
+                words === ""
+                  ? `Nothing in ${searchTitle} yet.`
+                  : `Nothing on this computer${status.connected ? ` or on ${host}` : ""} matches “${words}”. Search looks at names, folders, dates, cameras and lenses${status.connected ? ", and LibrePhotos at people, things and captions" : ""}.`
+              }
+              testId="library-no-results"
+            >
+              <Button variant="subtle" onClick={clearSearch}>
+                Clear search
+              </Button>
+            </EmptyState>
+          )
         ) : (
           <Grid
             files={localShown}
             showRemote={status.connected}
             onOpen={open}
-            scrollKey={`${rootId}|${search.query}|${scope}`}
+            scrollKey={`${rootId}|${requestKey(request)}|${scope}`}
             scale={photoSize}
             remote={remoteShown}
             onOpenRemote={openRemote}
             sections={status.connected}
             selection={sel.grid}
+            flat={effectiveSort === "relevance"}
           />
         )}
       </>
@@ -556,29 +603,14 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
           <span className="lib-wordmark">LibrePhotos</span>
         </div>
         <div className="lib-header-main">
-          <div className="lib-search">
-            <IconSearch size={18} stroke={1.75} aria-hidden="true" />
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder={status.connected ? `Search this computer and ${host}` : "Search photos by name, folder, date, camera"}
-              aria-label="Search the library"
-              data-testid="library-search"
-              spellCheck={false}
-            />
-            {query ? (
-              <button type="button" className="lib-search-clear" aria-label="Clear search" onClick={() => setQuery("")}>
-                <IconX size={16} stroke={1.75} />
-              </button>
-            ) : (
-              <span className="lib-search-kbd" aria-hidden="true">
-                <kbd className="kbd">{MOD_KEY}</kbd>
-                <kbd className="kbd">F</kbd>
-              </span>
-            )}
-          </div>
+          <SearchBox
+            inputRef={searchRef}
+            query={query}
+            onQuery={typeQuery}
+            placeholder={status.connected ? `Search this computer and ${host}` : "Search photos by name, folder, date, camera"}
+            account={account}
+            onPick={pickSuggestion}
+          />
           <div className="lib-header-actions">
             {onBack && (
               <Button variant="neutral" leftIcon={IconArrowLeft} onClick={onBack}>

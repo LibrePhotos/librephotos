@@ -434,6 +434,8 @@ export function libraryScope(scope: LibraryScope): SQL {
 
 const DAY = sql`COALESCE(la.bucket_day, strftime('%Y-%m-%d', la.created_at / 1000, 'unixepoch', 'localtime'))`;
 
+export const LIBRARY_DAY_SQL = DAY;
+
 export type LibraryAssetRow = {
   id: string;
   uri: string | null;
