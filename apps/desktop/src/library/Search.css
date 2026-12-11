@@ -315,3 +315,6 @@
   background: var(--lp-color-default-hover);
   color: var(--lp-color-dimmed);
 }
+.search-filter-panel .field-select {
+  width: 100%;
+}
