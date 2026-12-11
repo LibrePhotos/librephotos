@@ -58,6 +58,7 @@ pub struct ImageInfo {
     pub caption: Option<String>,
     pub keywords: Vec<String>,
     pub sidecar: Option<String>,
+    pub sidecar_ms: Option<i64>,
     pub writable_in_file: bool,
 }
 
@@ -399,6 +400,7 @@ pub fn image_info(path: &str) -> Result<ImageInfo, String> {
             .unwrap_or_default(),
         size: meta.len(),
         modified_ms: modified_ms(&meta),
+        sidecar_ms: xmp::files::sidecar_ms(p),
         format: format_name(&ext),
         ..Default::default()
     };

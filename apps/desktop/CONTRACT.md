@@ -254,13 +254,18 @@ UI: `src/edits/`.
   `updated_at` (the last account switch). A keyword list becomes keywords to add, so keywords
   removed in that edit are not removed on the server. Any other old entry is parked (`rejected`
   with `LEGACY_EDIT_ERROR`), never sent, until discarded.
-- Every save of a picture (`savePhotoEdit`, a bulk edit's `planPhotoEdit`, a bulk move to the trash) runs in that
-  path's lane (`inPhotoLane`): one after the other, each with its file write, its `local_asset` row and its outbox
-  entry, so the file, the library and the server end with the same value. A bulk edit of the library's selection
-  (`src/edits/bulkEdits.ts`) reads each picture's current value in its lane (`currentEditable`), plans the change from
-  it (favourite, rating, date shifted or set; nothing when it already has it) and saves it the same way, two pictures
-  at a time (`runBounded`), reporting each failure; videos are left alone. Add to album resolves the selected
-  pictures' server ids with `uploadExists` and sends one `addPhotosToUserAlbum` or `createUserAlbum`, all through a
+- Every save of a picture (`savePhotoEdit`, a bulk edit's `planPhotoEdit`, a move to the trash or a rotation from
+  the viewer or the library) runs in that path's lane (`inPhotoLane`): one after the other, each with its file write,
+  its `local_asset` row and its outbox entry, so the file, the library and the server end with the same value. A bulk
+  edit of the library's selection (`src/edits/bulkEdits.ts`) reads each picture's current value and its and its
+  sidecar's mtimes in its lane (`currentEditable`), plans the change from it (favourite, rating, date shifted or set;
+  nothing when it already has it) and saves it the same way, two pictures at a time (`runBounded`); videos are left
+  alone. `write_metadata` gets the mtimes the plan was made from (`seen`) and refuses, under the file's lock, when they
+  changed. A save whose file was written but whose `local_asset` row or outbox entry failed is reported apart
+  (`PartialFailure`), never offered again, and finished later in its lane (`resyncLater`) with only the fields no
+  newer save wrote. After a run only the pictures that failed or never started stay selected. Add to album takes
+  each picture's server id from `upload_queue.server_photo_id`, else asks `uploadExists` for its MD5 and the MD5s it
+  had before an edit, and sends the ids 500 at a time (`createUserAlbum`, then `addPhotosToUserAlbum`), all through a
   client bound to the account signed in when the dialog opened (`clientFor`).
 - Server-only sections (people, albums, Add to album) use `fetchPhotoDetails`, `fetchPhotoAlbums`,
   `fetchUserAlbumsList`, `addPhotosToUserAlbum`, `createUserAlbum`; `favorite_min_rating` comes

@@ -1,3 +1,5 @@
+import type { BulkResult } from "../lib/runBounded";
+
 export type Selection = Readonly<{ selecting: boolean; ids: readonly string[]; keepOpen: boolean }>;
 
 export type SelectionEvent =
@@ -67,4 +69,19 @@ export const rangeAnchor = (s: Selection): string | undefined => s.ids.at(-1);
 
 export function selectionLabel(count: number): string {
   return `${count.toLocaleString()} selected`;
+}
+
+export function leftToDo<T extends { id: string }>(result: BulkResult<T>): string[] {
+  return [...result.failed.map(f => f.item.id), ...result.pending.map(f => f.id)];
+}
+
+export type BulkReport = { title: string; failures: { name: string; error: string }[]; kept: number };
+
+export function reportOf<T extends { name: string }>(result: BulkResult<T>, title: string, kept: number): BulkReport | null {
+  if (result.failed.length === 0 && result.partial.length === 0) return null;
+  return {
+    title,
+    failures: [...result.failed, ...result.partial].map(f => ({ name: f.item.name, error: f.error })),
+    kept,
+  };
 }

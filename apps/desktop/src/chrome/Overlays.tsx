@@ -11,11 +11,13 @@ import "./Overlays.css";
 export function ConfirmDelete({
   file,
   label,
+  offerSkip = true,
   onConfirm,
   onCancel,
 }: {
   file: FileEntry | null;
   label: string;
+  offerSkip?: boolean;
   onConfirm(dontAskAgain: boolean): void;
   onCancel(): void;
 }) {
@@ -58,10 +60,12 @@ export function ConfirmDelete({
           <h2 id="confirm-title">{server ? "Move to the trash on LibrePhotos?" : `Move to ${TRASH}?`}</h2>
         </div>
         <p className="dialog-file">{name}</p>
-        <label className="check">
-          <input className="lp-checkbox" type="checkbox" checked={dontAsk} onChange={e => setDontAsk(e.target.checked)} />
-          <span>Don't ask again</span>
-        </label>
+        {offerSkip && (
+          <label className="check">
+            <input className="lp-checkbox" type="checkbox" checked={dontAsk} onChange={e => setDontAsk(e.target.checked)} />
+            <span>Don't ask again</span>
+          </label>
+        )}
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={onCancel}>
             Cancel

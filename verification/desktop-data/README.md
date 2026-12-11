@@ -219,24 +219,36 @@ when it does. Bounds: 2 values, 3 changes, 2 crashes, 1 reset.
 
 A bulk edit of the library's selection (`apps/desktop/src/edits/bulkEdits.ts`: `bulkEdit` -> `planPhotoEdit`) against a single edit of the same picture in the viewer (`savePhotoEdit`) and another app that saves the picture. Confirmed against the code of the selection PR (feat/desktop-selection).
 
-Promises: when no save runs and the app saved the picture last, the file, the library row and the change waiting for the server hold the same value (`Agree`); a date shift moves the date the picture has when it is written (`NoStaleShift`).
+Promises: when no save runs or waits to resync and the app saved the picture last, the file, the library row and the change waiting for the server hold the same value (`Agree`); a date shift moves the date the picture has when it is written (`NoStaleShift`); trying a bulk edit again never shifts a picture twice (`NoDoubleShift`).
 
 | Action | Code |
 |---|---|
-| `Start` | `inPhotoLane` (`photoEdits.ts`): with `Lane` a save of a path starts only after every earlier save of that path finished; the bulk edit then reads the current value (`currentEditable`) and plans from it (`shiftPlan`: the date plus a delta) |
-| `WriteFile`, `FailFile` | `writeMetadata` -> `write_metadata`, whole under the file's lock (its inside is `WriteBack`); a refusal throws and `runBounded` reports the picture as failed |
+| `Start` | `inPhotoLane` (`photoEdits.ts`): with `Lane` a save of a path starts only after every earlier save of that path finished; the bulk edit then reads the current value and the picture's and sidecar's mtimes (`currentEditable`) and plans from them (`shiftPlan`: the date plus a delta). The bulk edit starts again only for the photos `leftToDo` (`selection.ts`) keeps selected: failed or not started; with `RetryWritten` also the written ones |
+| `WriteFile`, `FailFile` | `writeMetadata` -> `write_metadata` -> `write_unless_changed`, whole under the file's lock (its inside is `WriteBack`); with `Guard` the mtimes the bulk edit read are compared under the lock and a change refuses the write; `stampWrite` stamps the field's generation; a refusal throws and `runBounded` reports the picture as failed |
 | `WriteDb` | `setLocalAssetEdits` |
 | `Enqueue` | `queueServerEdit`: the outbox entry is keyed per server, MD5, user and field, so the newest enqueue replaces a waiting one |
+| `FailSync` | `setLocalAssetEdits` or `queueServerEdit` throws after the write: `PartialFailure`, reported apart (`result.partial`) and not selected again |
+| `Resync` | `resyncLater` -> `finishSync` in the lane; with `GenCheck` it keeps only the fields no later write stamped (`unsupersededPart`) |
 | `ExtSave` | another app saves the picture's date |
 
-| Config | Lane | Ext | MaxSingle | Invariants | Kind | Expected |
-|---|---|---|---|---|---|---|
-| BulkEditCode | TRUE | FALSE | 2 | Agree, NoStaleShift | current code | ok |
-| BulkEditExternal | TRUE | TRUE | 2 | Agree | current code with another app's save | ok |
-| BulkEditExternalShift | TRUE | TRUE | 2 | NoStaleShift | known residual | NoStaleShift |
-| BulkEditNoLane | FALSE | FALSE | 2 | Agree | mutation | Agree |
+| Config | Lane | Ext | Guard | GenCheck | RetryWritten | Invariants | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| BulkEditCode | TRUE | FALSE | TRUE | TRUE | FALSE | Agree, NoStaleShift, NoDoubleShift | current code | ok |
+| BulkEditExternal | TRUE | TRUE | TRUE | TRUE | FALSE | Agree, NoStaleShift, NoDoubleShift | current code with another app's save | ok |
+| BulkEditExternalShift | TRUE | TRUE | FALSE | TRUE | FALSE | NoStaleShift | mutation | NoStaleShift |
+| BulkEditNoLane | FALSE | FALSE | TRUE | TRUE | FALSE | Agree | mutation | Agree |
+| BulkEditNoGenCheck | TRUE | FALSE | TRUE | FALSE | FALSE | Agree | mutation | Agree |
+| BulkEditRetryWritten | TRUE | FALSE | TRUE | TRUE | TRUE | NoDoubleShift | mutation | NoDoubleShift |
 
-`BulkEditExternalShift` is the residual: the date a shift starts from is read before `write_metadata` takes the file's lock, so another app that changes the date in between has it replaced by the shifted old date (as when it saves after the shift). `BulkEditNoLane` shows why the lane is needed: the file lock alone orders the file writes, but not the library row and the outbox entry that follow them. The bounded queue (`runBounded`, two pictures at a time) only orders work and is not modelled; the test `bulkEdits.test.ts` checks the bound.
+Every config has `MaxSingle = 2`. `BulkEditExternalShift` shows why the mtime check is needed: the date a shift starts from is read before `write_metadata` takes the file's lock, so without it another app that changes the date in between has it replaced by the shifted old date. The check compares mtimes, so a change within the file system's mtime resolution goes unseen. `BulkEditNoLane` shows why the lane is needed: the file lock alone orders the file writes, but not the library row and the outbox entry that follow them. `BulkEditNoGenCheck` shows why a late sync must drop fields a newer write replaced. `BulkEditRetryWritten` shows why a photo that was written must leave the selection.
+
+Not modelled:
+
+- Resyncs live in memory and give up after four tries (`RESYNC_DELAYS_MS`). After a restart the library reads a file or sidecar write again from the file, but a missing outbox entry stays missing until the field is edited again.
+- A writer does not start again while its own sync waits; another writer's write covers the same interleaving.
+- The bounded queue (`runBounded`, two pictures at a time) only orders work; the test `bulkEdits.test.ts` checks the bound.
+- The viewer's trash and rotate also run in the lane (`App.tsx`), so they never interleave with a bulk edit of the same file.
+- `useEditable.save` in the viewer reads the value it changes (the rating for Favourite, the keywords before a change) from the panel, outside the lane. A bulk edit of the same picture that lands between the read and the save is overwritten by the viewer's value, as if the viewer had saved last. Its file, library row and outbox still agree, because the save itself runs in the lane.
 
 ## Needs no model
 

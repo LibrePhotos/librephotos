@@ -1,16 +1,45 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useSyncExternalStore } from "react";
 import type { BulkOptions, BulkResult } from "../lib/runBounded";
 import type { LibraryFile } from "./api";
 import type { GridSelection } from "./Grid";
-import { SELECTION_OFF, nextSelection, rangeAnchor, rangeIds, type Selection, type SelectionEvent } from "./selection";
+import {
+  SELECTION_OFF,
+  leftToDo,
+  nextSelection,
+  rangeAnchor,
+  rangeIds,
+  reportOf,
+  type BulkReport,
+  type Selection,
+  type SelectionEvent,
+} from "./selection";
 
 export type BulkJob = { label: string; finished: number; total: number };
-export type BulkReport = { title: string; failures: { name: string; error: string }[] };
 export type JobText = {
   progress: string;
   done(result: BulkResult<LibraryFile>): string;
-  failed(failed: number, total: number): string;
+  failed(result: BulkResult<LibraryFile>): string;
 };
+
+type JobState = { job: BulkJob | null; report: BulkReport | null };
+
+let jobState: JobState = { job: null, report: null };
+let stopRequested = false;
+const listeners = new Set<() => void>();
+
+function setJobState(next: Partial<JobState>): void {
+  jobState = { ...jobState, ...next };
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+const jobSnapshot = () => jobState;
 
 function typing(target: EventTarget | null): boolean {
   return (
@@ -40,51 +69,60 @@ export function useLibrarySelection(
   scope: string,
   notify: (text: string, kind?: "error") => void,
 ): LibrarySelection {
-  const [selection, dispatch] = useReducer(nextSelection, SELECTION_OFF);
-  const [job, setJob] = useState<BulkJob | null>(null);
-  const [report, setReport] = useState<BulkReport | null>(null);
+  const [selection, rawDispatch] = useReducer(nextSelection, SELECTION_OFF);
+  const { job, report } = useSyncExternalStore(subscribe, jobSnapshot);
   const listRef = useRef(list);
   listRef.current = list;
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
-  const stopRef = useRef(false);
+  const userEdits = useRef(0);
   const mounted = useRef(true);
   const notifyRef = useRef(notify);
   notifyRef.current = notify;
 
-  useEffect(
-    () => () => {
+  const dispatch = useCallback((event: SelectionEvent) => {
+    userEdits.current++;
+    rawDispatch(event);
+  }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const listed = useMemo(() => new Set(list.map(f => f.id)), [list]);
-  useEffect(() => dispatch({ type: "listChanged", ids: listed }), [listed]);
+  useEffect(() => rawDispatch({ type: "listChanged", ids: listed }), [listed]);
   useEffect(() => {
     dispatch({ type: "clear" });
-  }, [enabled, scope]);
+  }, [scope, dispatch]);
+  const wasSelecting = useRef(selection.selecting);
   useEffect(() => {
-    if (!selection.selecting) setReport(null);
+    if (wasSelecting.current && !selection.selecting) setJobState({ report: null });
+    wasSelecting.current = selection.selecting;
   }, [selection.selecting]);
 
   const selectedSet = useMemo(() => new Set(selection.ids), [selection.ids]);
   const selected = useMemo(() => list.filter(f => selectedSet.has(f.id)), [list, selectedSet]);
 
-  const onSelect = useCallback((index: number, range: boolean) => {
-    const file = listRef.current[index];
-    if (!file) return;
-    if (!range) {
-      dispatch({ type: "toggle", id: file.id });
-      return;
-    }
-    const ids = rangeIds(
-      listRef.current.map(f => f.id),
-      rangeAnchor(selectionRef.current),
-      file.id,
-    );
-    dispatch({ type: "range", ids });
-  }, []);
+  const onSelect = useCallback(
+    (index: number, range: boolean) => {
+      const file = listRef.current[index];
+      if (!file) return;
+      if (!range) {
+        dispatch({ type: "toggle", id: file.id });
+        return;
+      }
+      const ids = rangeIds(
+        listRef.current.map(f => f.id),
+        rangeAnchor(selectionRef.current),
+        file.id,
+      );
+      dispatch({ type: "range", ids });
+    },
+    [dispatch],
+  );
 
   useEffect(() => {
     if (!enabled) return;
@@ -95,40 +133,37 @@ export function useLibrarySelection(
         dispatch({ type: "selectAll", ids: listRef.current.map(f => f.id) });
       } else if (e.key === "Escape" && selectionRef.current.selecting) {
         e.preventDefault();
-        dispatch({ type: "clear" });
+        if (jobState.job === null) dispatch({ type: "clear" });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [enabled]);
+  }, [enabled, dispatch]);
 
   const run = useCallback<LibrarySelection["run"]>((text, files, start) => {
-    if (files.length === 0) return;
-    stopRef.current = false;
-    setReport(null);
-    setJob({ label: text.progress, finished: 0, total: files.length });
+    if (files.length === 0 || jobState.job !== null) return;
+    stopRequested = false;
+    const editsAtStart = userEdits.current;
+    setJobState({ report: null, job: { label: text.progress, finished: 0, total: files.length } });
     void start({
-      onProgress: p => {
-        if (mounted.current) setJob(j => (j ? { ...j, finished: p.finished } : j));
-      },
-      shouldStop: () => stopRef.current,
+      onProgress: p => setJobState({ job: jobState.job ? { ...jobState.job, finished: p.finished } : null }),
+      shouldStop: () => stopRequested,
     })
       .then(result => {
-        if (result.failed.length === 0) {
+        const left = leftToDo(result);
+        const untouched = mounted.current && userEdits.current === editsAtStart;
+        if (untouched) rawDispatch(left.length === 0 ? { type: "clear" } : { type: "only", ids: left });
+        const problems = result.failed.length + result.partial.length;
+        if (problems === 0) {
           notifyRef.current(text.done(result));
-          if (mounted.current && !result.stopped) dispatch({ type: "clear" });
           return;
         }
-        const title = text.failed(result.failed.length, result.total);
+        const title = text.failed(result);
         notifyRef.current(title, "error");
-        if (!mounted.current) return;
-        dispatch({ type: "only", ids: result.failed.map(f => f.item.id) });
-        setReport({ title, failures: result.failed.map(f => ({ name: f.item.name, error: f.error })) });
+        setJobState({ report: reportOf(result, title, untouched ? left.length : 0) });
       })
       .catch((err: unknown) => notifyRef.current(String(err), "error"))
-      .finally(() => {
-        if (mounted.current) setJob(null);
-      });
+      .finally(() => setJobState({ job: null }));
   }, []);
 
   const grid = useMemo<GridSelection | undefined>(
@@ -143,11 +178,11 @@ export function useLibrarySelection(
     grid,
     job,
     report,
-    dismissReport: useCallback(() => setReport(null), []),
+    dismissReport: useCallback(() => setJobState({ report: null }), []),
     stop: useCallback(() => {
-      stopRef.current = true;
+      stopRequested = true;
     }, []),
-    selectAll: useCallback(() => dispatch({ type: "selectAll", ids: listRef.current.map(f => f.id) }), []),
+    selectAll: useCallback(() => dispatch({ type: "selectAll", ids: listRef.current.map(f => f.id) }), [dispatch]),
     run,
   };
 }

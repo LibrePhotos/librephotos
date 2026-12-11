@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { openExternal } from "../../ipc";
 import { errorText } from "../../lib/infoCache";
 import { formatCoordinate, formatLatLon } from "../../lib/format";
-import { addToServerAlbum, createServerAlbum, fetchAlbumList } from "../../library/serverApi";
+import { addToServerAlbum, createServerAlbum, fetchAlbumList, type AlbumTarget } from "../../library/serverApi";
 import { Button } from "../../ui/Button";
 import { Avatar } from "../../ui/Display";
 import { TextInput } from "../../ui/Inputs";
@@ -166,11 +166,10 @@ export function AlbumsSection({
       {api && picking && (
         <AddToAlbum
           api={api}
-          add={target =>
-            "album" in target
-              ? addToServerAlbum(api, target.album, [photo.id])
-              : createServerAlbum(api, target.title, [photo.id])
-          }
+          add={async target => {
+            if ("album" in target) await addToServerAlbum(api, target.album, [photo.id]);
+            else await createServerAlbum(api, target.title, [photo.id]);
+          }}
           inAlbums={new Set((albums ?? []).map(a => a.id))}
           onClose={() => setPicking(false)}
           onAdded={title => {
@@ -184,8 +183,6 @@ export function AlbumsSection({
     </section>
   );
 }
-
-export type AlbumTarget = { album: UserAlbumInfo } | { title: string };
 
 export function AddToAlbum({
   api,

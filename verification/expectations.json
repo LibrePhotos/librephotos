@@ -4284,10 +4284,7 @@
         "status": "invariant",
         "name": "NoStaleShift"
       },
-      "bug": {
-        "finding": null,
-        "description": "Known residual: a date shift reads the date, then saves the shifted one; another app that changes the date in between has its date replaced by the shift of the old one"
-      }
+      "mutation": "no mtime check in write_metadata: a date shift reads the date, then saves the shifted one, so another app that changes the date in between has its date replaced by the shift of the old one"
     },
     {
       "spec": "desktop-data/BulkEdit.tla",
@@ -4297,6 +4294,24 @@
         "name": "Agree"
       },
       "mutation": "no lane per picture: a bulk edit and a viewer edit of one picture write the file in one order and the library or the server outbox in the other"
+    },
+    {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditNoGenCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "a sync retried after a failure sends its old value even when a newer edit of the same field has written the file since, so the library and the outbox go back to the old value"
+    },
+    {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditRetryWritten.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDoubleShift"
+      },
+      "mutation": "photos the bulk edit already wrote stay selected after a stop or a failure, so trying again shifts their date a second time"
     },
     {
       "spec": "desktop-io/BackupPause.tla",

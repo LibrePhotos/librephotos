@@ -35,8 +35,10 @@ export type ImageInfo = {
   caption: string | null;
   keywords: string[];
   sidecar: string | null;
+  sidecarMs: number | null;
   writableInFile: boolean;
 };
+export type Seen = { modifiedMs: number; sidecarMs: number | null };
 export type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string };
 export type WriteTarget = "sidecar" | "file";
 export type WriteOutcome = { modifiedMs: number; sidecar: string | null; wroteFile: boolean };
@@ -104,8 +106,8 @@ export async function imageInfo(path: string): Promise<ImageInfo> {
   return inTauri ? invoke<ImageInfo>("image_info", { path }) : mockInfo(path);
 }
 
-export async function writeMetadata(path: string, edits: MetadataEdits, target: WriteTarget): Promise<WriteOutcome> {
-  if (inTauri) return invoke<WriteOutcome>("write_metadata", { path, edits, target });
+export async function writeMetadata(path: string, edits: MetadataEdits, target: WriteTarget, seen: Seen | null = null): Promise<WriteOutcome> {
+  if (inTauri) return invoke<WriteOutcome>("write_metadata", { path, edits, target, seen });
   const known = mockEdits.get(path) ?? {};
   mockEdits.set(path, { ...known, ...edits });
   return { modifiedMs: mockFiles.find(f => f.path === path)?.modifiedMs ?? 0, sidecar: `${path}.xmp`, wroteFile: false };
@@ -237,6 +239,7 @@ function mockInfo(path: string): ImageInfo {
     caption: mockEdits.get(path)?.caption || null,
     keywords: mockEdits.get(path)?.keywords ?? [],
     sidecar: mockEdits.has(path) ? `${path}.xmp` : null,
+    sidecarMs: null,
     writableInFile: f.name.endsWith(".jpg"),
   };
 }

@@ -7,6 +7,8 @@ const fake = vi.hoisted(() => ({
   writes: [] as { path: string; rating?: number; takenAt?: string; outboxRows: number }[],
   countOutbox: (): number => 0,
   trashed: [] as string[],
+  seen: [] as unknown[],
+  failDb: false,
 }));
 
 vi.mock("../db/database", async () => ({ db: (await import("../test/nodeDb")).sharedNodeDb().db }));
@@ -15,6 +17,8 @@ vi.mock("../ipc", () => ({
   inTauri: true,
   imageInfo: async (path: string) => ({
     path,
+    modifiedMs: 40,
+    sidecarMs: 41,
     rating: fake.ratings.get(path) ?? 0,
     takenAt: fake.dates.has(path) ? fake.dates.get(path) : "2020-01-01T10:00:00",
     caption: null,
@@ -22,7 +26,8 @@ vi.mock("../ipc", () => ({
     sidecar: null,
     writableInFile: true,
   }),
-  writeMetadata: async (path: string, edits: { rating?: number; takenAt?: string }) => {
+  writeMetadata: async (path: string, edits: { rating?: number; takenAt?: string }, _target: string, seen: unknown) => {
+    fake.seen.push(seen);
     fake.writes.push({ path, ...edits, outboxRows: fake.countOutbox() });
     const gate = fake.gate;
     if (gate) await gate;
@@ -35,6 +40,16 @@ vi.mock("../ipc", () => ({
     fake.trashed.push(path);
   },
 }));
+vi.mock("@librephotos/local-db", async importOriginal => {
+  const real = await importOriginal<typeof import("@librephotos/local-db")>();
+  return {
+    ...real,
+    setLocalAssetEdits: async (...args: Parameters<typeof real.setLocalAssetEdits>) => {
+      if (fake.failDb) throw new Error("database is locked");
+      return real.setLocalAssetEdits(...args);
+    },
+  };
+});
 vi.mock("../db/seams", () => ({
   md5File: async (path: string) => (path.endsWith("b.jpg") ? "b" : "a").repeat(32),
   statPaths: async (paths: string[]) =>
@@ -59,8 +74,8 @@ vi.mock("./serverSync", async importOriginal => {
 });
 
 const { bulkEdit, bulkTrash, favoritePlan, ratingPlan, setDatePlan, shiftPlan } = await import("./bulkEdits");
-const { BULK_WORKERS, runBounded } = await import("../lib/runBounded");
-const { savePhotoEdit, editableOf } = await import("./photoEdits");
+const { BULK_WORKERS, PartialFailure, runBounded } = await import("../lib/runBounded");
+const { savePhotoEdit, editableOf, inPhotoLane, RESYNC_DELAYS_MS } = await import("./photoEdits");
 const { sharedNodeDb } = await import("../test/nodeDb");
 const testDb = sharedNodeDb();
 fake.countOutbox = () => Number(testDb.rows("SELECT count(*) AS n FROM outbox")[0]?.n ?? 0);
@@ -83,7 +98,7 @@ const dbRating = (path: string) => testDb.rows("SELECT rating FROM local_asset W
 
 beforeEach(() => {
   testDb.sqlite.exec("DELETE FROM outbox; DELETE FROM app_meta; DELETE FROM local_asset;");
-  Object.assign(fake, { ratings: new Map(), dates: new Map(), gate: null, writes: [], trashed: [] });
+  Object.assign(fake, { ratings: new Map(), dates: new Map(), gate: null, writes: [], trashed: [], seen: [], failDb: false });
 });
 
 describe("runBounded", () => {
@@ -122,7 +137,18 @@ describe("runBounded", () => {
       { workers: 1, shouldStop: () => stop },
     );
     expect(result.done).toEqual([1, 2]);
+    expect(result.pending).toEqual([3, 4, 5]);
     expect(result.stopped).toBe(true);
+  });
+
+  it("keeps items that were written but not synced apart from failures", async () => {
+    const result = await runBounded([1, 2], async n => {
+      if (n === 1) throw new PartialFailure("written, not synced");
+      throw new Error("refused");
+    });
+    expect(result.partial).toEqual([{ item: 1, error: "written, not synced" }]);
+    expect(result.failed).toEqual([{ item: 2, error: "refused" }]);
+    expect(result.pending).toEqual([]);
   });
 });
 
@@ -151,6 +177,7 @@ describe("edit plans", () => {
         caption: null,
         keywords: [],
         sidecar: null,
+        sidecarMs: null,
         writableInFile: true,
       },
       null,
@@ -230,6 +257,50 @@ describe("bulk edits", { timeout: 60_000 }, () => {
     expect(result.done.map(f => f.name)).toEqual(["b.jpg"]);
     expect(result.failed.map(f => f.item.name)).toEqual(["old.jpg"]);
     expect(fake.dates.get("/p/b.jpg")).toBe("2020-01-01T09:00:00");
+  });
+
+  it("tells the file write what it read, so a picture changed meanwhile is refused; a single edit sends nothing", async () => {
+    await bulkEdit([file("a.jpg")], ratingPlan(3));
+    await savePhotoEdit(file("b.jpg"), { rating: 1 });
+    expect(fake.seen).toEqual([{ modifiedMs: 40, sidecarMs: 41 }, null]);
+  });
+
+  it("reports a picture written to its file but not to the library apart, and finishes the sync later", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      fake.failDb = true;
+      const a = file("a.jpg");
+      const result = await bulkEdit([a], ratingPlan(3));
+      expect(result.failed).toEqual([]);
+      expect(result.partial.map(f => f.item.name)).toEqual(["a.jpg"]);
+      expect(fake.ratings.get(a.path)).toBe(3);
+      expect(outboxValues()).toEqual([]);
+      fake.failDb = false;
+      await vi.advanceTimersByTimeAsync(RESYNC_DELAYS_MS[0]);
+      await inPhotoLane(a.path, async () => undefined);
+      expect(dbRating(a.path)).toBe(3);
+      expect(outboxValues()).toEqual([3]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a late sync that a newer edit of the same field replaced", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      fake.failDb = true;
+      const a = file("a.jpg");
+      await bulkEdit([a], ratingPlan(3));
+      fake.failDb = false;
+      await savePhotoEdit(a, { rating: 5 });
+      await vi.advanceTimersByTimeAsync(RESYNC_DELAYS_MS[0]);
+      await inPhotoLane(a.path, async () => undefined);
+      expect(fake.ratings.get(a.path)).toBe(5);
+      expect(dbRating(a.path)).toBe(5);
+      expect(outboxValues()).toEqual([5]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("moves pictures to the trash one lane at a time, reporting the ones that could not be moved", async () => {

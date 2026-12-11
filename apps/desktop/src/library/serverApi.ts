@@ -1,6 +1,8 @@
 import { endpoints, type ApiClient, type Photo, type UserAlbumInfo } from "@librephotos/api-client/core";
-import { runBounded } from "../lib/runBounded";
-import { favoriteMinRating } from "../edits/photoEdits";
+import { serverPhotoIdsOf } from "@librephotos/local-db";
+import { db } from "../db/database";
+import { emptyResult, reasonOf, runBounded, type BulkOptions, type BulkResult } from "../lib/runBounded";
+import { earlierMd5s, favoriteMinRating } from "../edits/photoEdits";
 import { serverCall } from "../server/errors";
 import { client, onSessionChange, signedInUser } from "../server/session";
 import type { LibraryFile } from "./api";
@@ -94,29 +96,76 @@ export async function addToServerAlbum(api: ApiClient, album: Pick<UserAlbumInfo
   await serverCall(() => endpoints.addPhotosToUserAlbum(api, album.id, album.title, photoIds));
 }
 
-export async function createServerAlbum(api: ApiClient, title: string, photoIds: string[]): Promise<void> {
-  await serverCall(() => endpoints.createUserAlbum(api, title, photoIds));
+export async function createServerAlbum(api: ApiClient, title: string, photoIds: string[]): Promise<{ id: number; title: string }> {
+  const created = await serverCall(() => endpoints.createUserAlbum(api, title, photoIds));
+  return { id: created.id, title: created.title ?? title };
 }
 
 const ID_WORKERS = 4;
+export const ALBUM_CHUNK = 500;
 
-export type ServerPhotoIds = { ids: string[]; missing: number };
+export type AlbumTarget = { album: Pick<UserAlbumInfo, "id" | "title"> } | { title: string };
 
-export async function serverPhotoIds(files: readonly LibraryFile[], api: ApiClient, userId: number): Promise<ServerPhotoIds> {
-  const ids: string[] = [];
-  const result = await runBounded(
+async function lookUpServerPhoto(file: LibraryFile, api: ApiClient, userId: number, stored: Map<string, string>): Promise<string | null> {
+  const known = stored.get(file.id);
+  if (known) return known;
+  const earlier = await earlierMd5s(file.id);
+  const md5s = [...new Set([file.md5, ...earlier.toReversed()].filter((m): m is string => m !== null && m !== ""))];
+  for (const md5 of md5s) {
+    const answer = await serverCall(() => endpoints.uploadExists(api, md5, userId));
+    if (answer.exists && answer.photo_id) return answer.photo_id;
+  }
+  return null;
+}
+
+export async function addFilesToAlbum(
+  files: readonly LibraryFile[],
+  target: AlbumTarget,
+  api: ApiClient,
+  userId: number,
+  options: BulkOptions = {},
+): Promise<BulkResult<LibraryFile>> {
+  const stored = await serverPhotoIdsOf(
+    db,
+    files.map(f => f.id),
+  );
+  const found = new Map<LibraryFile, string>();
+  const lookup = await runBounded(
     files,
     async file => {
-      if (!file.md5) return "skipped";
-      const md5 = file.md5;
-      const answer = await serverCall(() => endpoints.uploadExists(api, md5, userId));
-      if (!answer.exists || !answer.photo_id) return "skipped";
-      ids.push(answer.photo_id);
+      const id = await lookUpServerPhoto(file, api, userId, stored);
+      if (id === null) return "skipped";
+      found.set(file, id);
       return "done";
     },
-    { workers: ID_WORKERS },
+    { ...options, workers: ID_WORKERS },
   );
-  const failure = result.failed[0];
-  if (failure && ids.length === 0) throw new Error(failure.error);
-  return { ids: [...new Set(ids)], missing: files.length - ids.length };
+  const result: BulkResult<LibraryFile> = { ...emptyResult(files.length), skipped: lookup.skipped, failed: lookup.failed };
+  if (lookup.stopped) {
+    return { ...result, stopped: true, pending: [...lookup.done, ...lookup.pending] };
+  }
+  let album = "album" in target ? target.album : null;
+  const add = async (ids: string[]) => {
+    if (album) await addToServerAlbum(api, album, ids);
+    else if ("title" in target) album = await createServerAlbum(api, target.title, ids);
+  };
+  const hits = lookup.done;
+  for (let at = 0; at < hits.length; at += ALBUM_CHUNK) {
+    if (options.shouldStop?.()) {
+      result.stopped = true;
+      result.pending.push(...hits.slice(at));
+      break;
+    }
+    const chunk = hits.slice(at, at + ALBUM_CHUNK);
+    const ids = [...new Set(chunk.map(f => found.get(f) ?? ""))].filter(id => id !== "");
+    try {
+      await add(ids);
+      result.done.push(...chunk);
+    } catch (err) {
+      const rest = album ? chunk : hits.slice(at);
+      result.failed.push(...rest.map(item => ({ item, error: reasonOf(err) })));
+      if (!album) break;
+    }
+  }
+  return result;
 }

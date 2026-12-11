@@ -96,8 +96,9 @@ async fn write_metadata(
     path: String,
     edits: xmp::Edits,
     target: xmp::files::Target,
+    seen: Option<xmp::files::Seen>,
 ) -> Result<xmp::files::WriteOutcome, String> {
-    blocking(move || xmp::files::write(&path, &edits, target)).await
+    blocking(move || xmp::files::write_unless_changed(&path, &edits, target, seen)).await
 }
 
 #[tauri::command]

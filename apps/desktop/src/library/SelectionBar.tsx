@@ -12,8 +12,8 @@ import {
   IconTrash,
   IconX,
 } from "@tabler/icons-react";
-import { useRef, useState } from "react";
-import { AddToAlbum, type AlbumTarget } from "../chrome/edit/PlaceAndServer";
+import { useState } from "react";
+import { AddToAlbum } from "../chrome/edit/PlaceAndServer";
 import { asksBeforeDelete, stopAskingBeforeDelete } from "../chrome/deleteConfirm";
 import { ConfirmDelete } from "../chrome/Overlays";
 import { bulkEdit, bulkTrash, favoritePlan, isEditable, ratingPlan } from "../edits/bulkEdits";
@@ -31,7 +31,7 @@ import { Menu, type MenuItem } from "../ui/Menu";
 import type { LibraryFile } from "./api";
 import { ChangeDateTimeModal } from "./ChangeDateTimeModal";
 import { selectionLabel } from "./selection";
-import { addToServerAlbum, createServerAlbum, serverPhotoIds } from "./serverApi";
+import { addFilesToAlbum, type AlbumTarget } from "./serverApi";
 import type { JobText, LibrarySelection } from "./useLibrarySelection";
 import "./Selection.css";
 
@@ -54,9 +54,26 @@ export function SelectButton({ selecting, onToggle }: { selecting: boolean; onTo
   );
 }
 
-function summary(done: string, result: BulkResult<LibraryFile>): string {
+function summary(done: string, result: BulkResult<LibraryFile>, skipped = "left as they were"): string {
   const parts = [done];
-  if (result.skipped.length > 0) parts.push(`${result.skipped.length.toLocaleString()} left as they were`);
+  if (result.skipped.length > 0) parts.push(`${result.skipped.length.toLocaleString()} ${skipped}`);
+  if (result.pending.length > 0) parts.push(`${result.pending.length.toLocaleString()} not started`);
+  const text = parts.join(", ");
+  return result.stopped ? `Stopped. ${text}` : text;
+}
+
+const problems = (result: BulkResult<LibraryFile>) => result.failed.length + result.partial.length;
+
+function albumSummary(result: BulkResult<LibraryFile>, title: string): string {
+  const added = result.done.length;
+  const parts = [
+    added === result.total
+      ? `Added ${photos(added)} to ${title}`
+      : `Added ${added.toLocaleString()} of ${photos(result.total)} to ${title}`,
+  ];
+  if (result.skipped.length > 0) parts.push(`${result.skipped.length.toLocaleString()} not on LibrePhotos`);
+  if (result.failed.length > 0) parts.push(`${result.failed.length.toLocaleString()} failed`);
+  if (result.pending.length > 0) parts.push(`${result.pending.length.toLocaleString()} not started`);
   const text = parts.join(", ");
   return result.stopped ? `Stopped. ${text}` : text;
 }
@@ -92,13 +109,12 @@ export function SelectionBar({
   const onServer = files.filter(f => f.remote === "present");
   const allSelected = count > 0 && count === total;
   const label = selectionLabel(count);
-  const added = useRef(0);
 
   const edit = (plan: EditPlan, text: { done(n: number): string }) => {
     const job: JobText = {
       progress: "Saving",
       done: r => summary(text.done(r.done.length), r),
-      failed: (n, t) => `Couldn't save ${n.toLocaleString()} of ${photos(t)}`,
+      failed: r => `Couldn't save ${problems(r).toLocaleString()} of ${photos(r.total)}`,
     };
     sel.run(job, files, options => bulkEdit(files, plan, options));
   };
@@ -109,8 +125,7 @@ export function SelectionBar({
     });
   const rate = (rating: number) =>
     edit(ratingPlan(rating), {
-      done: n =>
-        rating === 0 ? `Cleared the rating of ${photos(n)}` : `Rated ${photos(n)} with ${ratingLabel(rating)}`,
+      done: n => (rating === 0 ? `Cleared the rating of ${photos(n)}` : `Rated ${photos(n)} with ${ratingLabel(rating)}`),
     });
 
   const trash = () => {
@@ -119,14 +134,14 @@ export function SelectionBar({
       {
         progress: "Moving",
         done: r => summary(`Moved ${photos(r.done.length)} to the ${TRASH}`, r),
-        failed: (n, t) => `Couldn't move ${n.toLocaleString()} of ${photos(t)} to the ${TRASH}`,
+        failed: r => `Couldn't move ${problems(r).toLocaleString()} of ${photos(r.total)} to the ${TRASH}`,
       },
       chosen,
       options => bulkTrash(chosen, options),
     );
   };
   const askTrash = () => {
-    if (asksBeforeDelete()) setDialog({ kind: "trash" });
+    if (count > 1 || asksBeforeDelete()) setDialog({ kind: "trash" });
     else trash();
   };
 
@@ -136,11 +151,17 @@ export function SelectionBar({
   };
 
   const addToAlbum = async (target: AlbumTarget, account: Account, api: ApiClient) => {
-    const { ids } = await serverPhotoIds(onServer, api, account.userId);
-    if (ids.length === 0) throw new Error("none of them is on LibrePhotos");
-    if ("album" in target) await addToServerAlbum(api, target.album, ids);
-    else await createServerAlbum(api, target.title, ids);
-    added.current = ids.length;
+    const chosen = files;
+    const title = "album" in target ? target.album.title : target.title;
+    sel.run(
+      {
+        progress: "Adding",
+        done: r => albumSummary(r, title),
+        failed: r => albumSummary(r, title),
+      },
+      chosen,
+      options => addFilesToAlbum(chosen, target, api, account.userId, options),
+    );
   };
   const openAlbum = () => {
     const server = serverUrl();
@@ -189,7 +210,7 @@ export function SelectionBar({
     <div className="selection-wrap">
       <div className="selection-bar" role="toolbar" aria-label="Selection" data-testid="selection-bar">
         <div className="selection-lead">
-          <IconButton icon={IconX} label="Done selecting" onClick={() => sel.dispatch({ type: "clear" })} />
+          <IconButton icon={IconX} label="Done selecting" onClick={() => sel.dispatch({ type: "clear" })} disabled={busy} />
           <span className="selection-count" aria-live="polite" data-testid="selection-count">
             {label}
           </span>
@@ -226,14 +247,7 @@ export function SelectionBar({
               onClick={() => favorite(true)}
               disabled={off || editable.length === 0}
             />
-            {connected && (
-              <IconButton
-                icon={IconPlus}
-                label={onServer.length === 0 && !none ? "Add to album: none of them is on LibrePhotos yet" : "Add to album"}
-                onClick={openAlbum}
-                disabled={off || onServer.length === 0}
-              />
-            )}
+            {connected && <IconButton icon={IconPlus} label="Add to album" onClick={openAlbum} disabled={off} />}
             <IconButton icon={IconTrash} label={`Move to ${TRASH}`} onClick={askTrash} disabled={off} />
             <Menu
               label="Photo actions"
@@ -258,7 +272,7 @@ export function SelectionBar({
             {sel.report.failures.length > SHOWN_FAILURES && (
               <div>and {(sel.report.failures.length - SHOWN_FAILURES).toLocaleString()} more.</div>
             )}
-            <div>They stay selected, so you can try again.</div>
+            {sel.report.kept > 0 && <div>The {photos(sel.report.kept)} still to do stay selected, so you can try again.</div>}
           </Alert>
           <IconButton icon={IconX} label="Dismiss" size="sm" onClick={sel.dismissReport} tipEnd />
         </div>
@@ -280,15 +294,11 @@ export function SelectionBar({
           inAlbums={new Set()}
           note={
             onServer.length < count
-              ? `Adds the ${onServer.length.toLocaleString()} of ${photos(count)} that are on LibrePhotos. The others are not backed up yet.`
+              ? `${onServer.length.toLocaleString()} of ${photos(count)} are on LibrePhotos. Photos it doesn't have are left out.`
               : `Adds ${photos(count)}.`
           }
           onClose={() => setDialog(null)}
-          onAdded={title => {
-            setDialog(null);
-            notify(`Added ${photos(added.current)} to ${title}`);
-            sel.dispatch({ type: "clear" });
-          }}
+          onAdded={() => setDialog(null)}
           onError={text => notify(text, "error")}
         />
       )}
@@ -296,6 +306,7 @@ export function SelectionBar({
         <ConfirmDelete
           file={null}
           label={count === 1 ? (files[0]?.name ?? photos(1)) : photos(count)}
+          offerSkip={count === 1}
           onCancel={() => setDialog(null)}
           onConfirm={dontAsk => {
             if (dontAsk) stopAskingBeforeDelete();

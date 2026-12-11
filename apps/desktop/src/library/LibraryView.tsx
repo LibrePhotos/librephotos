@@ -245,9 +245,9 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     (index: number) => onOpen({ title: searching ? `“${query.trim()}”` : "Library", files: shown, index }),
     [onOpen, shown, searching, query],
   );
-  const gridFiles = useMemo(() => (searching ? (scope === "remote" ? [] : shown) : (files ?? [])), [searching, scope, shown, files]);
-  const sel = useLibrarySelection(gridFiles, searching || page === "photos", `${page}|${rootId}|${searching}`, notify);
-  const selectionBar = sel.selection.selecting && (
+  const gridFiles = useMemo(() => (searching ? shown : (files ?? [])), [searching, shown, files]);
+  const sel = useLibrarySelection(gridFiles, (searching && scope !== "remote") || page === "photos", `${page}|${rootId}|${searching}`, notify);
+  const selectionBar = (sel.selection.selecting || sel.job !== null) && (
     <SelectionBar sel={sel} total={gridFiles.length} connected={status.connected} notify={notify} />
   );
 

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { SELECTION_OFF, nextSelection, rangeAnchor, rangeIds, type Selection, type SelectionEvent } from "./selection";
+import { emptyResult } from "../lib/runBounded";
+import {
+  SELECTION_OFF,
+  leftToDo,
+  nextSelection,
+  rangeAnchor,
+  rangeIds,
+  reportOf,
+  type Selection,
+  type SelectionEvent,
+} from "./selection";
 
 const run = (events: SelectionEvent[], from: Selection = SELECTION_OFF) => events.reduce(nextSelection, from);
 const LIST = ["a", "b", "c", "d", "e"];
@@ -56,5 +66,33 @@ describe("library selection", () => {
       { type: "only", ids: ["c", "c", "a"] },
     ]);
     expect(s).toEqual({ selecting: true, ids: ["c", "a"], keepOpen: true });
+  });
+});
+
+describe("after a bulk run", () => {
+  const photo = (id: string) => ({ id, name: `${id}.jpg` });
+  const result = {
+    ...emptyResult<{ id: string; name: string }>(5),
+    done: [photo("a")],
+    failed: [{ item: photo("b"), error: "refused" }],
+    partial: [{ item: photo("c"), error: "not synced" }],
+    pending: [photo("d"), photo("e")],
+    stopped: true,
+  };
+
+  it("keeps only the photos that failed or never started, never one that was written", () => {
+    expect(leftToDo(result)).toEqual(["b", "d", "e"]);
+  });
+
+  it("lists failures and writes that are not synced yet", () => {
+    expect(reportOf(result, "title", 1)).toEqual({
+      title: "title",
+      failures: [
+        { name: "b.jpg", error: "refused" },
+        { name: "c.jpg", error: "not synced" },
+      ],
+      kept: 1,
+    });
+    expect(reportOf({ ...result, failed: [], partial: [] }, "title", 0)).toBeNull();
   });
 });

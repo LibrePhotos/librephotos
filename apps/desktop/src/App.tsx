@@ -35,7 +35,7 @@ import { TRASH, focusWindow, onFileDrop, onFullscreenChange, pickFile, pickFolde
 import { Slideshow } from "./stage/Slideshow";
 import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
 import { toggleStageVideo } from "./stage/videoPlayback";
-import type { PhotoEdit, SaveResult } from "./edits/photoEdits";
+import { inPhotoLane, type PhotoEdit, type SaveResult } from "./edits/photoEdits";
 import { useServerEditable } from "./edits/serverEdits";
 import { useEditable, type EditControls } from "./edits/useEditable";
 import { peekServerPhoto, useAccountMatches } from "./viewer/serverPhoto";
@@ -373,7 +373,7 @@ export function App() {
     async (file: FileEntry) => {
       if (isServerEntry(file)) return trashOnServer(file);
       try {
-        await trashFile(file.path);
+        await inPhotoLane(file.path, () => trashFile(file.path));
         setView(v => (v ? withoutFile(v, file.path) : v));
         push(`Moved ${file.name} to the ${TRASH}`);
       } catch (err) {
@@ -400,7 +400,7 @@ export function App() {
       stageRef.current?.rotateView(clockwise ? 1 : -1);
       rotateChain.current = rotateChain.current.then(async () => {
         try {
-          const modifiedMs = await rotateFile(file.path, clockwise);
+          const modifiedMs = await inPhotoLane(file.path, () => rotateFile(file.path, clockwise));
           setView(v =>
             v ? { ...v, files: v.files.map(f => (f.path === file.path ? { ...f, modifiedMs } : f)) } : v,
           );
