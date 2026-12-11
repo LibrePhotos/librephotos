@@ -172,7 +172,7 @@ pub fn file_meta(path: &str) -> Option<FileMeta> {
         taken_at: info.taken_at,
         camera_make: info.camera_make,
         camera_model: info.camera_model,
-        lens: info.lens,
+        lens: info.exif_lens,
         iso: info.iso.filter(|&v| v > 0),
         aperture: info.aperture,
         focal_length: info.focal_mm,

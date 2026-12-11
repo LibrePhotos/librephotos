@@ -34,6 +34,10 @@ pub struct Gps {
     pub lon: f64,
 }
 
+pub fn usable_gps(lat: f64, lon: f64) -> Option<Gps> {
+    (lat.is_finite() && lon.is_finite() && !(lat == 0.0 && lon == 0.0)).then_some(Gps { lat, lon })
+}
+
 #[derive(Serialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ImageInfo {
@@ -48,6 +52,8 @@ pub struct ImageInfo {
     pub camera_make: Option<String>,
     pub camera_model: Option<String>,
     pub lens: Option<String>,
+    #[serde(skip)]
+    pub exif_lens: Option<String>,
     pub exposure: Option<String>,
     pub f_number: Option<String>,
     pub iso: Option<u32>,
@@ -207,7 +213,8 @@ fn fill_from_exif(info: &mut ImageInfo, exif: &Exif) {
     });
     info.camera_make = info.camera_make.take().or_else(|| ascii(exif, Tag::Make));
     info.camera_model = info.camera_model.take().or_else(|| ascii(exif, Tag::Model));
-    info.lens = info.lens.take().or_else(|| ascii(exif, Tag::LensModel));
+    info.exif_lens = ascii(exif, Tag::LensModel);
+    info.lens = info.lens.take().or_else(|| info.exif_lens.clone());
     info.exposure = info
         .exposure
         .take()
@@ -243,9 +250,8 @@ fn fill_from_exif(info: &mut ImageInfo, exif: &Exif) {
             gps_coord(exif, Tag::GPSLatitude, Tag::GPSLatitudeRef, "S"),
             gps_coord(exif, Tag::GPSLongitude, Tag::GPSLongitudeRef, "W"),
         )
-        && !(lat == 0.0 && lon == 0.0)
     {
-        info.gps = Some(Gps { lat, lon });
+        info.gps = usable_gps(lat, lon);
     }
     let mut add = |label: &str, v: Option<String>| {
         if let Some(v) = v
@@ -315,8 +321,8 @@ fn apply_xmp(info: &mut ImageInfo, path: &Path, embedded: bool) {
     if let Some(d) = merged.date_created.or(merged.date_time_original) {
         info.taken_at = Some(d);
     }
-    if let Some((lat, lon)) = merged.gps.filter(|&(lat, lon)| !(lat == 0.0 && lon == 0.0)) {
-        info.gps = Some(Gps { lat, lon });
+    if let Some(gps) = merged.gps.and_then(|(lat, lon)| usable_gps(lat, lon)) {
+        info.gps = Some(gps);
     }
     info.sidecar = merged.sidecar.map(|p| p.to_string_lossy().into_owned());
     info.writable_in_file = xmp::files::writes_into_file(path);
@@ -392,11 +398,10 @@ fn raw_info(path: &Path, info: &mut ImageInfo) -> Result<(), String> {
     info.focal_mm = md.exposure.focal_length.and_then(exif_number_f32);
     info.exposure_s = md.exposure.exposure_time.and_then(exif_number);
     info.focal_35mm = md.exposure.focal_length_35mm.filter(|&v| v > 0);
-    if let Some(g) = &md.gps
-        && let (Some(lat), Some(lon)) = (g.latitude, g.longitude)
-    {
-        info.gps = Some(Gps { lat, lon });
-    }
+    info.gps = md
+        .gps
+        .as_ref()
+        .and_then(|g| usable_gps(g.latitude?, g.longitude?));
     if let Some(e) = md.exposure.focal_length_35mm.filter(|&v| v > 0) {
         info.extra
             .push(("35 mm equivalent".into(), format!("{e} mm")));
@@ -455,6 +460,9 @@ pub fn image_info(path: &str) -> Result<ImageInfo, String> {
                 fill_from_exif(&mut info, &exif);
             }
         }
+        Some(FileKind::Video) if crate::videometa::is_iso_media(&ext) => {
+            info.gps = crate::videometa::video_gps(p).and_then(|(lat, lon)| usable_gps(lat, lon));
+        }
         Some(FileKind::Video) | None => {}
     }
     let embedded = matches!(kind_of_ext(&ext), Some(FileKind::Raw | FileKind::Image));
@@ -512,5 +520,132 @@ mod tests {
         assert_eq!(exif_datetime_to_iso("0000:00:00 00:00:00"), None);
         assert_eq!(exif_datetime_to_iso("    :  :     :  :  "), None);
         assert_eq!(exif_datetime_to_iso("garbage"), None);
+    }
+
+    #[test]
+    fn keeps_only_a_real_position() {
+        assert_eq!(
+            usable_gps(48.85, 2.29),
+            Some(Gps {
+                lat: 48.85,
+                lon: 2.29
+            })
+        );
+        assert_eq!(
+            usable_gps(0.0, 2.29),
+            Some(Gps {
+                lat: 0.0,
+                lon: 2.29
+            })
+        );
+        assert_eq!(usable_gps(0.0, 0.0), None);
+        assert_eq!(usable_gps(f64::NAN, 2.29), None);
+        assert_eq!(usable_gps(48.85, f64::INFINITY), None);
+    }
+
+    fn exif_of(fields: &[exif::Field]) -> Exif {
+        let mut writer = exif::experimental::Writer::new();
+        for f in fields {
+            writer.push_field(f);
+        }
+        let mut out = std::io::Cursor::new(Vec::new());
+        writer.write(&mut out, false).unwrap();
+        exif::Reader::new().read_raw(out.into_inner()).unwrap()
+    }
+
+    fn ascii_field(tag: Tag, text: &str) -> exif::Field {
+        exif::Field {
+            tag,
+            ifd_num: In::PRIMARY,
+            value: exif::Value::Ascii(vec![text.as_bytes().to_vec()]),
+        }
+    }
+
+    fn degrees_field(tag: Tag, degrees: u32) -> exif::Field {
+        let r = |num| exif::Rational { num, denom: 1 };
+        exif::Field {
+            tag,
+            ifd_num: In::PRIMARY,
+            value: exif::Value::Rational(vec![r(degrees), r(0), r(0)]),
+        }
+    }
+
+    #[test]
+    fn searches_by_the_exif_lens_model_only() {
+        let mut info = ImageInfo {
+            lens: Some("RF24-105mm F4 L IS USM".into()),
+            ..Default::default()
+        };
+        fill_from_exif(&mut info, &exif_of(&[ascii_field(Tag::Make, "Canon")]));
+        assert_eq!(info.lens.as_deref(), Some("RF24-105mm F4 L IS USM"));
+        assert_eq!(info.exif_lens, None);
+        fill_from_exif(
+            &mut info,
+            &exif_of(&[ascii_field(Tag::LensModel, "XF23mmF1.4 R")]),
+        );
+        assert_eq!(info.exif_lens.as_deref(), Some("XF23mmF1.4 R"));
+    }
+
+    #[test]
+    fn drops_a_null_island_exif_position() {
+        let position = |lat, lon| {
+            let mut info = ImageInfo::default();
+            fill_from_exif(
+                &mut info,
+                &exif_of(&[
+                    degrees_field(Tag::GPSLatitude, lat),
+                    ascii_field(Tag::GPSLatitudeRef, "N"),
+                    degrees_field(Tag::GPSLongitude, lon),
+                    ascii_field(Tag::GPSLongitudeRef, "E"),
+                ]),
+            );
+            info.gps
+        };
+        assert_eq!(position(0, 0), None);
+        assert_eq!(
+            position(48, 2),
+            Some(Gps {
+                lat: 48.0,
+                lon: 2.0
+            })
+        );
+    }
+
+    fn movie_at(name: &str, iso6709: &str) -> std::path::PathBuf {
+        let boxed = |kind: &[u8], body: &[u8]| {
+            let mut out = u32::try_from(body.len() + 8)
+                .unwrap()
+                .to_be_bytes()
+                .to_vec();
+            out.extend_from_slice(kind);
+            out.extend_from_slice(body);
+            out
+        };
+        let mut text = u16::try_from(iso6709.len()).unwrap().to_be_bytes().to_vec();
+        text.extend_from_slice(&[0x15, 0xc7]);
+        text.extend_from_slice(iso6709.as_bytes());
+        let mut file = boxed(b"ftyp", b"qt  \0\0\0\0");
+        file.extend(boxed(b"moov", &boxed(b"udta", &boxed(b"\xa9xyz", &text))));
+        let dir = std::env::temp_dir().join(format!("lpview-info-video-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(name);
+        std::fs::write(&path, file).unwrap();
+        path
+    }
+
+    #[test]
+    fn reads_a_video_position() {
+        let located = movie_at("located.mp4", "+48.8584+002.2945/");
+        let island = movie_at("island.mov", "+00.0000+000.0000/");
+        let info = |p: &std::path::Path| image_info(p.to_str().unwrap()).unwrap().gps;
+        assert_eq!(
+            info(&located),
+            Some(Gps {
+                lat: 48.8584,
+                lon: 2.2945
+            })
+        );
+        assert_eq!(info(&island), None);
+        let _ = std::fs::remove_dir_all(located.parent().unwrap());
     }
 }
