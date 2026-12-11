@@ -68,11 +68,27 @@ export function tilesFor(center: LatLon, zoom: number, view: { w: number; h: num
   return tiles;
 }
 
+const NUMBER = /^-?\d+(?:[.,]\d+)?$/;
+const DOTTED_PAIR = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/;
+
+function readNumber(text: string): number | null {
+  return NUMBER.test(text) ? Number(text.replace(",", ".")) : null;
+}
+
+function splitPair(text: string): [string, string] | null {
+  const parts = text.includes(";") ? text.split(";") : text.replace(/\s*,\s+|\s+,\s*/g, " ").split(/\s+/);
+  const [first, second, ...rest] = parts;
+  if (first !== undefined && second !== undefined && rest.length === 0) return [first.trim(), second.trim()];
+  const [, lat, lon] = DOTTED_PAIR.exec(text) ?? [];
+  if (lat === undefined || lon === undefined || !text.includes(".")) return null;
+  return [lat, lon];
+}
+
 export function parseCoordinates(text: string): LatLon | null {
-  const m = /^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(text);
-  if (!m) return null;
-  const lat = Number(m[1]);
-  const lon = Number(m[2]);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  const pair = splitPair(text.trim());
+  if (!pair) return null;
+  const lat = readNumber(pair[0]);
+  const lon = readNumber(pair[1]);
+  if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
   return { lat, lon };
 }

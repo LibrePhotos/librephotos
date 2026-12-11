@@ -207,6 +207,7 @@ function PhotoView({
   const serverState = useServerPhoto(server ? file : null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
+  const faceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tilesRef = useRef<TileLayer | null>(null);
   const detailAsked = useRef<string | null>(null);
@@ -250,7 +251,11 @@ function PhotoView({
 
   useLayoutEffect(() => {
     vp.attach(layerRef.current);
-    return () => vp.attach(null);
+    vp.attachOverlay(faceRef.current);
+    return () => {
+      vp.attach(null);
+      vp.attachOverlay(null);
+    };
   }, [vp]);
 
   useLayoutEffect(() => {
@@ -382,9 +387,11 @@ function PhotoView({
         {shown?.thumb && <img className="stage-img thumb" src={shown.thumb.url} alt="" decoding="sync" draggable={false} />}
         {shown?.screen && <img className="stage-img" src={shown.screen.url} alt="" decoding="sync" draggable={false} />}
         {shown?.full && <img className="stage-img" src={shown.full.url} alt="" decoding="sync" draggable={false} />}
-        <FaceFrame path={file.path} />
       </div>
       {tileInfoNow && <canvas ref={canvasRef} className="stage-tiles" hidden={failed || empty} aria-hidden="true" />}
+      <div ref={faceRef} className="stage-layer stage-face-layer" hidden={failed || empty} aria-hidden="true">
+        <FaceFrame path={file.path} />
+      </div>
       {failed && <Unsupported name={file.name} video={false} server={server} />}
       {showSpinner && <div className="stage-spinner" aria-label="Loading" role="progressbar" />}
       <span className="sr-only" aria-live="polite">

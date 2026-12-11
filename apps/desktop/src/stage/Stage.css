@@ -38,6 +38,9 @@
   -webkit-user-drag: none;
 }
 
+.stage-face-layer {
+  pointer-events: none;
+}
 .stage-face {
   position: absolute;
   inset: 0;

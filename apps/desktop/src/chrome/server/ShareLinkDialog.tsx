@@ -5,6 +5,7 @@ import { Button, Loader } from "../../ui/Button";
 import { Alert } from "../../ui/Display";
 import { Modal } from "../../ui/Modal";
 import { shareServerPhoto } from "../../viewer/serverActions";
+import { ShareLinkClosed, ShareWriteDropped } from "../../viewer/shareWrites";
 import { useAccountMatches } from "../../viewer/serverPhoto";
 import { expiryCaption, expiryIn, isExpired, REACH_NOTE, shareReach, shareUrl } from "../../viewer/shareLink";
 import type { ServerEntry } from "../../viewer/source";
@@ -14,6 +15,7 @@ import "./Sections.css";
 type LinkState =
   | { status: "creating" }
   | { status: "failed" }
+  | { status: "closed" }
   | { status: "shown"; url: string; expiresAt: string; replace: "idle" | "running" | "failed" };
 
 type Confirm = "rotate" | "disable" | null;
@@ -43,6 +45,7 @@ export function ShareLinkDialog({
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [expiryFailed, setExpiryFailed] = useState(false);
   const requested = useRef(false);
+  const expiryTurn = useRef(0);
   const live = useRef(true);
   const matches = useAccountMatches(file);
 
@@ -57,14 +60,25 @@ export function ShareLinkDialog({
     if (!matches) onClose();
   }, [matches, onClose]);
 
-  useEffect(() => {
-    if (requested.current) return;
-    requested.current = true;
+  const create = () => {
+    setLink({ status: "creating" });
     shareServerPhoto(file, photoId, "enable").then(
       share => live.current && setLink(shownOf(share)),
       () => live.current && setLink({ status: "failed" }),
     );
-  }, [file, photoId]);
+  };
+
+  useEffect(() => {
+    if (requested.current) return;
+    requested.current = true;
+    create();
+  });
+
+  const failedWrite = (err: unknown, otherwise: () => void) => {
+    if (!live.current || err instanceof ShareWriteDropped) return;
+    if (err instanceof ShareLinkClosed) setLink({ status: "closed" });
+    else otherwise();
+  };
 
   const replace = (state: Extract<LinkState, { status: "shown" }>) => {
     setLink({ ...state, replace: "running" });
@@ -73,7 +87,7 @@ export function ShareLinkDialog({
         if (!live.current) return;
         setLink({ status: "shown", url: share.url ?? state.url, expiresAt: state.expiresAt, replace: share.url ? "idle" : "failed" });
       },
-      () => live.current && setLink({ ...state, replace: "failed" }),
+      (err: unknown) => failedWrite(err, () => setLink({ ...state, replace: "failed" })),
     );
   };
 
@@ -87,7 +101,14 @@ export function ShareLinkDialog({
   const setExpiry = (state: Extract<LinkState, { status: "shown" }>, expiresAt: string) => {
     setLink({ ...state, expiresAt });
     setExpiryFailed(false);
-    shareServerPhoto(file, photoId, "enable", expiresAt || null).catch(() => live.current && setExpiryFailed(true));
+    const turn = ++expiryTurn.current;
+    shareServerPhoto(file, photoId, "enable", expiresAt || null).then(
+      share => {
+        if (!live.current || turn !== expiryTurn.current) return;
+        setLink(current => (current.status === "shown" ? { ...current, expiresAt: share.expires_at ?? "" } : current));
+      },
+      (err: unknown) => failedWrite(err, () => setExpiryFailed(true)),
+    );
   };
 
   const url = link.status === "shown" ? shareUrl(file.server.server, link.url) : "";
@@ -105,13 +126,23 @@ export function ShareLinkDialog({
         </Button>
       }
     >
-      <div className="share-body" onKeyDown={e => e.stopPropagation()} data-testid="share-link-dialog">
+      <div className="share-body" data-testid="share-link-dialog">
         <p className="section-text">
           Anyone who can open this link can see this photo, without signing in. It does not make the photo public, and you can replace or revoke
           the link at any time.
         </p>
         {link.status === "creating" && <Loader label="Creating the link" />}
         {link.status === "failed" && <p className="share-error">Could not update the share link for this photo.</p>}
+        {link.status === "closed" && (
+          <>
+            <p className="share-warn">Nothing was changed: this link was turned off in another window or on another device.</p>
+            <div className="share-actions">
+              <Button variant="light" onClick={create}>
+                Create a new link
+              </Button>
+            </div>
+          </>
+        )}
         {link.status === "shown" && (
           <>
             <div className="share-url">

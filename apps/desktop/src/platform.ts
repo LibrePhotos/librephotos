@@ -86,19 +86,6 @@ export async function pickFile(): Promise<string | null> {
   return typeof picked === "string" ? picked : null;
 }
 
-export async function pickSavePath(name: string): Promise<string | null> {
-  if (!inTauri) return null;
-  const { save } = await import("@tauri-apps/plugin-dialog");
-  const dot = name.lastIndexOf(".");
-  const extension = dot > 0 ? name.slice(dot + 1) : "";
-  const picked = await save({
-    title: "Download",
-    defaultPath: name,
-    filters: extension ? [{ name: extension.toUpperCase(), extensions: [extension] }] : undefined,
-  });
-  return typeof picked === "string" ? picked : null;
-}
-
 export async function pickFolderAccess(folder: string): Promise<string | null> {
   if (!inTauri) return null;
   const { open } = await import("@tauri-apps/plugin-dialog");

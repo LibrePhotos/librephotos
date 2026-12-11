@@ -71,7 +71,7 @@ function DateRulesDialog({ file, photoId, onClose }: { file: ServerEntry; photoI
         </Button>
       }
     >
-      <div onKeyDown={e => e.stopPropagation()} data-testid="why-this-date">
+      <div data-testid="why-this-date">
         {state.status === "loading" && <Loader label="Loading" />}
         {state.status === "error" && <Alert tone="orange">The rules could not be tested on this photo. {state.error}</Alert>}
         {state.status === "ready" && (

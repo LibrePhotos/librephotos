@@ -569,7 +569,7 @@ export function App() {
         repeat: e.repeat,
         onVideo: target instanceof HTMLVideoElement,
       },
-      { slideshow, video: current?.kind === "video", fullscreen },
+      { slideshow, video: current?.kind === "video", fullscreen, dialogOpen: document.querySelector("dialog[open]") !== null },
     );
     if (!command || (mode === "library" && command.type !== "shortcuts")) return;
     e.preventDefault();

@@ -14,6 +14,7 @@ import { clientFor } from "../edits/serverSync";
 import { serverCall } from "../server/errors";
 import { accountMatches, loadServerPhoto } from "./serverPhoto";
 import { serverEntry, type ServerAccount, type ServerEntry, type ServerPhotoRef } from "./source";
+import { shareWrites } from "./shareWrites";
 
 export type Category = PhotoCategory;
 
@@ -124,7 +125,12 @@ export function shareServerPhoto(
   action: PhotoShareAction,
   expiresAt?: string | null,
 ): Promise<PhotoShare> {
-  return serverCall(() => endpoints.setPhotoShareLink(apiOf(file), photoId, action, expiresAt));
+  const key = `${file.server.server}|${file.server.userId}|${photoId}`;
+  const send = (onlyIfOpen: boolean) => () =>
+    serverCall(() => endpoints.setPhotoShareLink(apiOf(file), photoId, action, expiresAt, onlyIfOpen));
+  if (action === "disable") return shareWrites.close(key, send(false));
+  if (action === "enable" && expiresAt === undefined) return shareWrites.open(key, send(false));
+  return shareWrites.change(key, action, send(true));
 }
 
 export function testDateRules(file: ServerEntry, photoId: string): Promise<DateRulesTest> {

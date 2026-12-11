@@ -54,11 +54,42 @@ pub async fn server_open_web(server: State<'_, Arc<Server>>, path: String) -> Re
 
 #[tauri::command]
 pub async fn server_save_original(
+    app: tauri::AppHandle,
     server: State<'_, Arc<Server>>,
-    request: server::download::SaveOriginal,
-) -> Result<u64, String> {
+    request: server::download::DownloadOriginal,
+) -> Result<Option<u64>, String> {
+    use tauri_plugin_dialog::DialogExt;
     let server = server.inner().clone();
-    server.save_original(request).await
+    let name = server::download::suggested_name(&request.name);
+    let picked = blocking(move || {
+        let extension = std::path::Path::new(&name)
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(str::to_string);
+        let mut dialog = app
+            .dialog()
+            .file()
+            .set_title("Download")
+            .set_file_name(&name);
+        if let Some(ext) = extension {
+            dialog = dialog.add_filter(ext.to_uppercase(), &[ext.as_str()]);
+        }
+        Ok(dialog.blocking_save_file())
+    })
+    .await?;
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let path = picked.into_path().map_err(|e| e.to_string())?;
+    server
+        .save_original(server::download::SaveOriginal {
+            server: request.server,
+            user_id: request.user_id,
+            image_hash: request.image_hash,
+            path,
+        })
+        .await
+        .map(Some)
 }
 
 #[tauri::command]

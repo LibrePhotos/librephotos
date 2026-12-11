@@ -265,7 +265,7 @@ export function LocationPicker({
         </>
       }
     >
-      <div className="picker-body" onKeyDown={e => e.stopPropagation()} data-testid="location-picker">
+      <div className="picker-body" data-testid="location-picker">
         <SearchBox
           file={file}
           onPick={(at, name) => {

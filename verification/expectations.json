@@ -4894,7 +4894,7 @@
         "status": "invariant",
         "name": "SavedForAsker"
       },
-      "mutation": "no account check before the rename, so a sign-in to another account after the last part still saves the photo"
+      "mutation": "no account check before the rename starts, so a sign-in to another account after the last part still saves the photo"
     },
     {
       "spec": "desktop-io/SaveOriginal.tla",
@@ -4903,7 +4903,16 @@
         "status": "invariant",
         "name": "SavedForAsker"
       },
-      "mutation": "the account is checked only when the download starts"
+      "mutation": "the account is checked only when the download starts, so parts are written after a switch"
+    },
+    {
+      "spec": "desktop-io/SaveOriginal.tla",
+      "config": "desktop-io/SaveOriginalNoSweep.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SweptBeforeWriting"
+      },
+      "mutation": "part files left by a failed remove or a quit are never swept, so they pile up next to the picked file"
     },
     {
       "spec": "mobile-device/AuthFlip.tla",

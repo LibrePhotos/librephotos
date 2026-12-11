@@ -49,5 +49,19 @@ describe("mapMath", () => {
     expect(parseCoordinates("-33.9 151.2")).toEqual({ lat: -33.9, lon: 151.2 });
     expect(parseCoordinates("91, 0")).toBeNull();
     expect(parseCoordinates("Berlin")).toBeNull();
+    expect(parseCoordinates("52.52,13.405")).toEqual({ lat: 52.52, lon: 13.405 });
+    expect(parseCoordinates("52.52 , 13.405")).toEqual({ lat: 52.52, lon: 13.405 });
+  });
+
+  it("reads decimal commas when a space or semicolon separates the numbers", () => {
+    expect(parseCoordinates("48,137 11,575")).toEqual({ lat: 48.137, lon: 11.575 });
+    expect(parseCoordinates("48,137; 11,575")).toEqual({ lat: 48.137, lon: 11.575 });
+    expect(parseCoordinates("48,137, 11,575")).toEqual({ lat: 48.137, lon: 11.575 });
+    expect(parseCoordinates("-33,9;151,2")).toEqual({ lat: -33.9, lon: 151.2 });
+  });
+
+  it("does not guess at a lone pair with a comma and no decimal point", () => {
+    expect(parseCoordinates("48,5")).toBeNull();
+    expect(parseCoordinates("48,5 11")).toEqual({ lat: 48.5, lon: 11 });
   });
 });

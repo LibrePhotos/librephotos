@@ -15,7 +15,7 @@ export function useDownload(file: ServerEntry | null, name: string, notify: Noti
   return useCallback(() => {
     if (!file) return;
     downloadOriginal(file, name).then(
-      path => path && notify(`Saved ${name}`),
+      saved => saved && notify(`Saved ${name}`),
       (err: unknown) => notify(`Download failed: ${errorText(err)}`, "error"),
     );
   }, [file, name, notify]);

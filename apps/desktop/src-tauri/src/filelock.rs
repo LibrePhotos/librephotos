@@ -332,7 +332,7 @@ fn there(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
-fn rename_retrying(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn rename_retrying(from: &Path, to: &Path) -> std::io::Result<()> {
     let mut wait = Duration::from_millis(50);
     for _ in 1..RENAME_TRIES {
         if std::fs::rename(from, to).is_ok() {
