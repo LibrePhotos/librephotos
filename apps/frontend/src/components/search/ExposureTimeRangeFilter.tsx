@@ -25,9 +25,14 @@ export function ExposureTimeRangeFilter({ field, low, high, onChange }: RangeFil
     const was = shown.current;
     if (was.low === low && was.high === high) return;
     shown.current = { low, high };
+    const kept = form.getValues();
+    const keptAsApplied =
+      (was.low !== low || kept.low === asText(low, language)) &&
+      (was.high !== high || kept.high === asText(high, language));
     if (was.low !== low) form.setFieldValue("low", asText(low, language));
     if (was.high !== high) form.setFieldValue("high", asText(high, language));
-    form.clearErrors();
+    if (keptAsApplied) form.clearErrors();
+    else form.validate();
   }, [form, low, high, language]);
 
   const valueOf = (key: "low" | "high") => {

@@ -45,9 +45,13 @@ export function RangeFilter({ field, low, high, onChange }: RangeFilterProps) {
     const was = shown.current;
     if (was.low === low && was.high === high) return;
     shown.current = { low, high };
+    const kept = form.getValues();
+    const keptAsApplied =
+      (was.low !== low || kept.low === (low ?? "")) && (was.high !== high || kept.high === (high ?? ""));
     if (was.low !== low) form.setFieldValue("low", low ?? "");
     if (was.high !== high) form.setFieldValue("high", high ?? "");
-    form.clearErrors();
+    if (keptAsApplied) form.clearErrors();
+    else form.validate();
   }, [form, low, high]);
 
   const apply = () => {

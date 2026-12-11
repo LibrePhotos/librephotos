@@ -256,6 +256,32 @@ describe("SearchFilterPanel", () => {
     expect(high.isConnected).toBe(true);
   });
 
+  it("keeps the error of an ISO end a preset left in place", async () => {
+    await renderStatefulPanel({});
+    const low = inputNamed("ISO, Min");
+    const high = inputNamed("ISO, Max");
+    await type(high, "100");
+    await blur(high);
+    await type(low, "6400");
+    await blur(low);
+    expect(document.body.textContent).toContain(i18n.t("searchfilter.rangeerror"));
+    await act(async () => chip("Up to 400").click());
+    expect(onChange).toHaveBeenLastCalledWith({ iso_min: undefined, iso_max: 400 });
+    expect(document.body.textContent).toContain(i18n.t("searchfilter.rangeerror"));
+  });
+
+  it("keeps the error of a shutter speed a preset left unread", async () => {
+    await renderStatefulPanel({});
+    const low = inputNamed("Shutter speed, Min");
+    await type(low, "fast");
+    await blur(low);
+    expect(document.body.textContent).toContain(i18n.t("searchfilter.exposuretimeerror"));
+    await act(async () => chip("1/500 s or faster").click());
+    expect(onChange).toHaveBeenLastCalledWith({ shutter_min: undefined, shutter_max: 1 / 500 });
+    expect(inputNamed("Shutter speed, Min").value).toBe("fast");
+    expect(document.body.textContent).toContain(i18n.t("searchfilter.exposuretimeerror"));
+  });
+
   it("starts the fields over when the range changes outside, as a removed chip does", async () => {
     await renderStatefulPanel({ iso_min: 800, iso_max: 3200 });
     expect(inputNamed("ISO, Min").value).toBe("800");
