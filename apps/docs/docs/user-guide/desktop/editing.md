@@ -43,6 +43,8 @@ Each panel shows where its picture's edits go, under **Edits are saved** in **De
 
 <Since version="1.8.0" /> Saving a detail and rotating the same picture at the same moment no longer risks a damaged file: the app does one after the other. If another app changes the picture or its sidecar while the desktop app is saving into it, the app keeps the other app's version and shows a message instead of overwriting it; save the detail again.
 
+<Since version="1.9.0" /> This also holds when two copies of the app run at once (on a Mac, `open -n` starts a second copy). Saving into a picture that is a shortcut (a symbolic link) changes the picture it points to, and the shortcut stays. The file keeps what it had: on Windows its creation date, the access rules set on the file itself and extra data other apps keep in it; on a Mac and on Linux its owner and group, so a picture shared with others through its group stays readable for them.
+
 ### The XMP sidecar {#the-xmp-sidecar}
 
 The sidecar is the file LibrePhotos itself writes when **Write edits to files** is set to the sidecar, and the one digiKam and darktable use (Lightroom only reads `IMG_1234.xmp`, so it sees the app's edits when such a sidecar was there already):

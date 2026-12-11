@@ -139,7 +139,7 @@ server refused is (`RefusalEnds`). The transport is shared, so the phone and the
 
 A rotation (`ops::rotate_file` -> `jpegmeta::set_file_orientation`) against a save into the same JPEG (`xmp::files::write_jpeg`), with a crash. Confirmed against 2b0bc57f1 with the file-ops fix applied.
 
-Promise: when nothing runs, the file has every rotation (`KeepsEveryRotation`), its EXIF and XMP orientation agree (`ExifXmpAgree`), and the XMP packet is intact (`XmpIntact`).
+Promise: when nothing runs, the file has every rotation (`KeepsEveryRotation`), its EXIF and XMP orientation agree (`ExifXmpAgree`), and the XMP packet is intact (`XmpIntact`). `RotReplace` sets both orientations, which the code does also when the JPEG had no EXIF orientation tag and gets one (since #3246; before, the XMP digit was left as it was).
 
 | Action | Code |
 |---|---|
@@ -157,6 +157,32 @@ Promise: when nothing runs, the file has every rotation (`KeepsEveryRotation`), 
 | RotateWriteNoLock | FALSE | FALSE | FALSE | 2 | 1 | mutation (the code before #3225) | KeepsEveryRotation |
 | RotateWriteXmp | FALSE | FALSE | FALSE | 2 | 1 | mutation (the code before #3225) | XmpIntact |
 | RotateWriteOneWriteNoLock | FALSE | TRUE | FALSE | 2 | 1 | mutation | KeepsEveryRotation |
+
+## ReplaceSwap
+
+A rewrite of a photo or sidecar on Windows (`filelock.rs` `swap_in`), from the moment the temp file holds the new content and the stamp check passed, with the app killed at any step, the user deleting or moving the file afterwards, then the next save of that file. Confirmed against the code of fix/desktop-file-writes (#3246, review fixes).
+
+Promises: when the call returns, the file holds the content its result names: the new one on success, the old one on an error, and the old one under the backup name when the restore rename kept failing (`Truthful`); when the file is there no temp or backup file is left (`NoLeftovers`); the file is at its name or its backup name, never only under a name the app does not know (`NeverLost`); the next save starts from the file's own content, not from a new empty sidecar (`Kept`); and a file the user deleted or moved is not brought back as an old version (`DeletedStaysDeleted`).
+
+| Action | Code |
+|---|---|
+| `First`, `Second` | the two renames inside `ReplaceFileW(photo, tmp, bak)`: the photo to `<photo>.<pid>-<n>.lpview-bak` (with `Backup`, else to a name of the OS's own), then the temp file `<photo>.<pid>-<n>.lpview-tmp` of the same `<pid>-<n>` to the photo's name; each can fail |
+| `Cleanup` | success: the backup is removed |
+| `Settle` | with `Recover`, `settle_failed_replace` looks at which of photo, temp and backup exist and either finishes the save with a plain rename or puts the old photo back (`rename_retrying`, then the temp file goes; with `RestoreFails` every try fails, the error names the backup and the temp file stays); without it the temp file is removed and the error returned |
+| `Crash` | the app is killed at any step; killed after `Second`, the file and a stale backup are both left, the same state a failed backup removal after a success leaves |
+| `Delete` | the user deletes or moves the file while no save runs |
+| `NextSave` | `lock_all_for_write` lists the folder once and puts a backup back when the file is missing (with `Restore`), with `Paired` only when the temp file of the same `<pid>-<n>` is there too, which only a swap cut off between its two renames leaves; the newest pair wins, by mtime, then `<n>`. With `Abort` a failed put-back stops the save with an error naming the backup. While the file exists every backup and old temp files go. A save into a missing sidecar starts a new packet. The watcher's `restore_orphans` takes the same lock, only for a rename of a file to its own backup name in one batch |
+
+| Config | Backup | Recover | Restore | RestoreFails | Crashes | Paired | Abort | Deletes | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ReplaceSwap | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| ReplaceSwapNoBackup | FALSE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | FALSE | mutation | NoLeftovers |
+| ReplaceSwapNaive | TRUE | FALSE | TRUE | FALSE | FALSE | TRUE | TRUE | FALSE | mutation | Truthful |
+| ReplaceSwapNoRestore | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation (the first version of this PR) | Kept |
+| ReplaceSwapAnyBackup | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation (the second version of this PR) | DeletedStaysDeleted |
+| ReplaceSwapIgnoreFailedRestore | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | FALSE | mutation (the second version of this PR) | Kept |
+
+Left out: the plain-rename fallback of `Settle` failing when nothing moved (the file is untouched then), and another process cutting off a swap while this one is not locked against it (the lock files could not be taken; the app logs that once). The test `a_replace_that_failed_halfway_settles_from_what_is_on_disk` in `filelock.rs` drives `settle_failed_replace` through every state of the table; `locking_for_a_write_puts_back_a_file_a_crash_left_under_its_backup_name`, `a_deleted_file_with_a_leftover_backup_stays_deleted`, `a_failed_put_back_stops_the_write_and_names_the_backup` and `only_a_file_moved_to_its_backup_name_is_put_back` the put-back, and the watcher tests `a_deleted_photo_with_a_leftover_backup_stays_deleted` and `a_moved_photo_with_a_leftover_backup_is_not_copied_back` the watcher side.
 
 ## MtimeCache
 

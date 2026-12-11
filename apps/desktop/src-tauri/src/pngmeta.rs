@@ -14,7 +14,8 @@ const XMP_KEYWORD: &[u8] = b"XML:com.adobe.xmp";
 
 const MAX_XMP: u64 = 8 << 20;
 
-pub const XMP_TOO_LARGE: &str = "this PNG's XMP metadata is too large to update, so it would be shown turned twice; rotated in view only";
+pub const XMP_TOO_LARGE: &str =
+    "this PNG's XMP metadata is too large to update, so it would be shown turned twice";
 
 pub struct Chunk<'a> {
     pub kind: [u8; 4],
@@ -80,17 +81,20 @@ enum Xmp {
     TooLarge,
 }
 
-fn read_capped(source: impl Read) -> std::io::Result<Option<Vec<u8>>> {
+fn read_capped(source: impl Read, cap: u64) -> std::io::Result<Option<Vec<u8>>> {
     let mut out = Vec::new();
-    source.take(MAX_XMP + 1).read_to_end(&mut out)?;
-    Ok((out.len() as u64 <= MAX_XMP).then_some(out))
+    source.take(cap + 1).read_to_end(&mut out)?;
+    Ok((out.len() as u64 <= cap).then_some(out))
 }
 
-fn upright_xmp(data: &[u8]) -> Xmp {
+fn upright_xmp(data: &[u8], left: &mut u64) -> Xmp {
     xmp_parts(data).map_or(Xmp::Keep, |(head, stored, compressed)| {
         let mut text = if compressed {
-            match read_capped(flate2::read::ZlibDecoder::new(stored)) {
-                Ok(Some(text)) => text,
+            match read_capped(flate2::read::ZlibDecoder::new(stored), *left) {
+                Ok(Some(text)) => {
+                    *left -= text.len() as u64;
+                    text
+                }
                 Ok(None) => return Xmp::TooLarge,
                 Err(_) => return Xmp::Keep,
             }
@@ -138,13 +142,14 @@ pub fn carry_metadata(
     }
     let mut out = SIGNATURE.to_vec();
     out.extend_from_slice(ihdr.raw);
+    let mut xmp_left = MAX_XMP;
     for c in from
         .iter()
         .filter(|c| !rest.iter().any(|r| r.kind == c.kind))
     {
         match &c.kind {
             b"eXIf" => out.extend(chunk(b"eXIf", &upright_exif(c.data))),
-            b"iTXt" => match upright_xmp(c.data) {
+            b"iTXt" => match upright_xmp(c.data, &mut xmp_left) {
                 Xmp::Keep => out.extend_from_slice(c.raw),
                 Xmp::Upright(d) => out.extend(chunk(b"iTXt", &d)),
                 Xmp::TooLarge => return Err(XMP_TOO_LARGE.into()),
@@ -181,7 +186,7 @@ mod tests {
             b"XML:com.adobe.xmp",
             b"",
         ] {
-            assert_eq!(upright_xmp(data), Xmp::Keep, "{data:?}");
+            assert_eq!(upright_xmp(data, &mut { MAX_XMP }), Xmp::Keep, "{data:?}");
         }
     }
 
@@ -206,22 +211,51 @@ mod tests {
             }
         }
         let endless = std::io::repeat(b' ').take(MAX_XMP + 1).chain(Broken);
-        assert_eq!(read_capped(endless).unwrap(), None);
+        assert_eq!(read_capped(endless, MAX_XMP).unwrap(), None);
         let within = std::io::repeat(b' ').take(MAX_XMP);
         assert_eq!(
-            read_capped(within).unwrap().map(|b| b.len() as u64),
+            read_capped(within, MAX_XMP)
+                .unwrap()
+                .map(|b| b.len() as u64),
             Some(MAX_XMP)
         );
     }
 
     #[test]
     fn inflates_a_compressed_packet_up_to_the_limit_only() {
-        let Xmp::Upright(d) = upright_xmp(&compressed_xmp(MAX_XMP)) else {
+        let Xmp::Upright(d) = upright_xmp(&compressed_xmp(MAX_XMP), &mut { MAX_XMP }) else {
             panic!("a packet at the limit is updated");
         };
         assert_eq!(d.len() as u64, MAX_XMP + XMP_KEYWORD.len() as u64 + 5);
         assert!(d.starts_with(b"XML:com.adobe.xmp\0\0\0\0\0<d tiff:Orientation=\"1\"/>"));
-        assert_eq!(upright_xmp(&compressed_xmp(MAX_XMP + 1)), Xmp::TooLarge);
-        assert_eq!(upright_xmp(&compressed_xmp(MAX_XMP * 8)), Xmp::TooLarge);
+        for len in [MAX_XMP + 1, MAX_XMP * 8] {
+            assert_eq!(
+                upright_xmp(&compressed_xmp(len), &mut { MAX_XMP }),
+                Xmp::TooLarge
+            );
+        }
+    }
+
+    fn png_of(chunks: &[Vec<u8>]) -> Vec<u8> {
+        let ihdr = chunk(b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0, 0, 0]);
+        let tail = [chunk(b"IDAT", b"pixels"), chunk(b"IEND", b"")];
+        [&[SIGNATURE.to_vec(), ihdr][..], chunks, &tail[..]]
+            .concat()
+            .concat()
+    }
+
+    #[test]
+    fn the_inflate_limit_is_for_the_whole_file() {
+        let encoded = png_of(&[]);
+        let two_of = |len: u64| {
+            let xmp = chunk(b"iTXt", &compressed_xmp(len));
+            png_of(&[xmp.clone(), xmp])
+        };
+        let half = MAX_XMP / 2;
+        assert!(carry_metadata(&two_of(half), &encoded, false).is_ok());
+        assert_eq!(
+            carry_metadata(&two_of(half + 1), &encoded, false),
+            Err(XMP_TOO_LARGE.to_string())
+        );
     }
 }

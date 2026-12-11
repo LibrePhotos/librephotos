@@ -149,22 +149,26 @@ Promises: the photo is always a whole file (`Intact`); no write of the app drops
 
 | Action | Code |
 |---|---|
-| `Read` | `filelock::stamp` (size, mtime), then the bytes: `xmp/files.rs` `write_jpeg` / `write_sidecar`, `jpegmeta.rs` `set_file_orientation`, `ops.rs` `rotate_reencode`; with `Lock` under `filelock::lock_all` of every file the call writes, which `xmp::files::write` and `ops::rotate_file` hold until the rename |
+| `Read` | `filelock::stamp` (size, mtime), then the bytes: `xmp/files.rs` `write_jpeg` / `write_sidecar`, `jpegmeta.rs` `set_file_orientation`, `ops.rs` `rotate_reencode`; with `Lock` under `filelock::lock_all` of every file the call writes, which `xmp::files::write` and `ops::rotate_file` hold until the rename. With `Apart` the save and the rotation run in two instances of the app, and the lock holds them apart only with `ProcessLock`: an OS lock (`File::lock`) on one of 256 files in `<data dir>/write-locks/`, picked by a hash of the file name in its canonical folder |
 | `Open`, `Write1`, `Write2` | `filelock::replace_file` creates the temp file (with `Unique` one name per write: `<file>.<pid>-<n>.lpview-tmp`), writes it in two parts and syncs it |
 | `Verify` | with `Check`, the file still has the stamp that was read; otherwise the write gives up and removes its temp file |
 | `Rename` | renames the temp file over the file. With `Split` the app's `Verify` and `Rename` are two steps, as the code's two system calls are; without it they are one (an idealisation). The external editor renames without any check |
+
+`Apart` is FALSE and `ProcessLock` TRUE unless noted.
 
 | Config | Unique | Lock | Check | Split | Invariants | Kind | Expected |
 |---|---|---|---|---|---|---|---|
 | WriteBackCode | TRUE | TRUE | TRUE | TRUE | Intact, AppEditsKept | current code | ok |
 | WriteBackAtomic | TRUE | TRUE | TRUE | FALSE | all | current code with check and rename as one step | ok |
+| WriteBackTwoInstances | TRUE | TRUE | TRUE | TRUE | Intact, AppEditsKept | current code, two instances (`Apart`) | ok |
 | WriteBackExternal | TRUE | TRUE | TRUE | TRUE | Intact, ExternalEditsKept | known residual | ExternalEditsKept |
 | WriteBackNoLock | TRUE | FALSE | TRUE | TRUE | Intact, AppEditsKept | mutation | AppEditsKept |
+| WriteBackTwoInstancesBefore | TRUE | TRUE | TRUE | TRUE | Intact, AppEditsKept | the code before #3232: two instances, a lock of one process (`Apart`, no `ProcessLock`) | AppEditsKept |
 | WriteBackBefore | FALSE | FALSE | FALSE | FALSE | all | the code before 1.8.0 | Intact |
 | WriteBackUniqueOnly | TRUE | FALSE | FALSE | FALSE | Intact, AppEditsKept | mutation | AppEditsKept |
 | WriteBackFixedNoCheck | TRUE | TRUE | FALSE | FALSE | all | mutation | NoAppClobber |
 
-`WriteBackExternal` is the residual: another app that saves between the check and the rename loses its save, a window of two system calls instead of the whole read, edit and write. `WriteBackNoLock` shows the lock is needed once the check and the rename are separate steps.
+`WriteBackExternal` is the residual: another app that saves between the check and the rename loses its save, a window of two system calls instead of the whole read, edit and write. `WriteBackNoLock` shows the lock is needed once the check and the rename are separate steps, and `WriteBackTwoInstancesBefore` that it has to reach a second instance of the app. The rename itself is one step here; on Windows it is `ReplaceFileW`, whose two inner renames and their recovery are in `desktop-io/ReplaceSwap.tla`.
 
 ## ServerPhotoEdit
 

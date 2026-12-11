@@ -43,6 +43,8 @@ Jeder Infobereich zeigt unter **Edits are saved** (Änderungen werden gespeicher
 
 <Since version="1.8.0" /> Wenn du ein Detail speicherst und dasselbe Bild im selben Moment drehst, droht keine beschädigte Datei mehr: Die App erledigt eins nach dem anderen. Ändert eine andere App das Bild oder seine Sidecar-Datei, während die Desktop-App darin speichert, behält die App die Version der anderen App und zeigt eine Meldung, statt sie zu überschreiben. Speichere das Detail dann noch einmal.
 
+<Since version="1.9.0" /> Das gilt auch, wenn die App zweimal gleichzeitig läuft (auf dem Mac startet `open -n` sie ein zweites Mal). Speicherst du in ein Bild, das eine Verknüpfung (ein symbolischer Link) ist, ändert sich das Bild, auf das sie zeigt, und die Verknüpfung bleibt. Die Datei behält, was sie hatte: unter Windows ihr Erstellungsdatum, die Zugriffsregeln der Datei selbst und zusätzliche Daten, die andere Apps darin ablegen; auf dem Mac und unter Linux ihren Besitzer und ihre Gruppe, sodass ein Bild, das über seine Gruppe mit anderen geteilt ist, für sie lesbar bleibt.
+
 ### Die XMP-Sidecar-Datei {#the-xmp-sidecar}
 
 Die Sidecar-Datei ist die Datei, die LibrePhotos selbst schreibt, wenn **Änderungen in Dateien schreiben** auf die Sidecar-Datei gestellt ist. Auch digiKam und darktable nutzen sie. (Lightroom liest nur `IMG_1234.xmp`, sieht die Änderungen der App also nur, wenn es eine solche Sidecar-Datei schon gab.)

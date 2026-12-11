@@ -7,6 +7,10 @@
 (*          write_sidecar; jpegmeta.rs set_file_orientation; ops.rs           *)
 (*          rotate_reencode); with Lock under filelock::lock_all of every     *)
 (*          file written, held from the read to the rename                    *)
+(*  With Apart the save and the rotation run in two instances of the app;    *)
+(*  the lock reaches the other instance only with ProcessLock (an OS lock on *)
+(*  a file in the app's data folder, keyed by the file's canonical folder   *)
+(*  and name).                                                               *)
 (*  Open    filelock::replace_file creates the temp file: with Unique         *)
 (*          <file>.<pid>-<n>.lpview-tmp, else the old shared <file>.lpview-tmp*)
 (*          (File::create truncates it)                                       *)
@@ -20,7 +24,7 @@
 (* An inode at the photo path that is "bad" is a corrupt photo if the app is  *)
 (* killed now (or for good when it stays).                                    *)
 EXTENDS Naturals, FiniteSets
-CONSTANTS Unique, Lock, Check, Split
+CONSTANTS Unique, Lock, Check, Split, Apart, ProcessLock
 
 App == {"save", "rotate"}
 W == App \cup {"ext"}
@@ -47,7 +51,7 @@ Init == /\ path = 1 /\ cont = [i \in Inodes |-> IF i = 1 THEN [ok |-> TRUE, e |-
 
 Busy(w) == pc[w] \in {"read", "open", "half", "written", "verified"}
 Read(w) == /\ pc[w] = "idle"
-           /\ (Lock /\ w \in App) => \A v \in App \ {w} : ~Busy(v)
+           /\ (Lock /\ w \in App /\ (ProcessLock \/ ~Apart)) => \A v \in App \ {w} : ~Busy(v)
            /\ buf' = [buf EXCEPT ![w] = IF ~cont[path].ok THEN Bad ELSE [ok |-> TRUE, e |-> cont[path].e \cup {w}]]
            /\ readIno' = [readIno EXCEPT ![w] = path]
            /\ pc' = [pc EXCEPT ![w] = "read"]

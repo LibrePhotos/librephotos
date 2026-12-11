@@ -16,7 +16,7 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 | `write_metadata` | `{ path, edits: MetadataEdits, target: "sidecar" \| "file" }` | `WriteOutcome`; saves rating, caption, keywords and date taken (see "Edits") |
 | `open_external` | `{ url }` | `null`; opens an `https://` link in the default browser (anything else rejects) |
 | `trash_file` | `{ path }` | `null`; moves the file to the Recycle Bin / Trash |
-| `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode; an animated PNG, or one with more than 8 MB of compressed XMP, rejects, "rotated in view only"). The UI busts its cache with the new mtime. |
+| `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode; an animated PNG, or one whose compressed XMP inflates to more than 8 MB in all, rejects, and the UI says it rotated in view only). The UI busts its cache with the new mtime. |
 | `reveal_in_folder` | `{ path }` | `null`; opens Explorer/Finder/file manager with the file selected |
 | `copy_image` | `{ path }` | `null`; puts the decoded image (orientation applied) on the clipboard |
 | `prewarm_thumbs` | `{ paths }` | `number` queued. Replaces the pre-warm list: Rust makes the `thumb` of each file (in the given order, nearest first) into the disk cache when no other request is waiting, skipping files already cached. `[]` cancels. |
@@ -174,21 +174,40 @@ UI: `src/edits/`.
   (the server's order), else a new `IMG.jpg.xmp`. A sidecar that does not parse, or has no
   `rdf:RDF`, is refused, never overwritten. Written to a temp file and renamed.
 - Every write into a file (`write_metadata`, `rotate_file`) holds a lock on each file it writes
-  (the picture, its sidecar, or both; `filelock::lock_all`, keyed on the canonical path, so
+  (the picture, its sidecar, or both; `filelock::lock_all`, keyed on the file name in its canonical
+  folder after following symlinks, so a key never depends on the file being there at that moment, and
   `IMG.CR2` and `IMG.JPG` saving into one `IMG.xmp` take the same lock) for the whole read, edit
-  and write, so two writes of one file run one after the other. A rewrite has a temp file of its
+  and write, so two writes of one file run one after the other, also from two instances of the
+  app: each lock also takes an OS lock on one of 256 files in `<data dir>/write-locks/` (a hash of
+  that key, taken in ascending order). A rewrite follows symlinks at the path first, so
+  the link stays and its target is written; a loop of links rejects. A rewrite has a temp file of its
   own (`<file>.<pid>-<n>.lpview-tmp`), synced before the rename, and is renamed over the file only
   if the file still has the size and mtime it had when it was read (`filelock::replace_file`);
   otherwise the call rejects with "the file was changed by another app while it was being saved"
   and nothing is written. Temp files of this name that another run left behind for 10 minutes or
-  more are removed by the next write of that file. Rotating a JPEG or TIFF that already has an
+  more are removed the next time the file is locked while it exists. Rotating a JPEG or TIFF that already has an
   orientation tag is not a rewrite: the tag is patched in place, a few bytes at a fixed offset
   under the same lock, then synced; the file keeps its size. A JPEG whose XMP packet also has a
   `tiff:Orientation` digit gets both changed in one `replace_file` instead, so they never disagree.
-- A rewrite keeps the file's permission bits on Unix, and its extended attributes (Finder tags) and
-  ACL on macOS; they are copied to the temp file before the data is written, and a failure to copy
-  them does not fail the save. On Windows a rewrite drops alternate data streams and ACL entries
-  set on the file itself.
+- A rewrite keeps the file's permission bits, owner and group on Unix (the group alone when the
+  owner cannot be set), and its extended attributes (Finder tags) and ACL on macOS; they are copied
+  to the temp file before the data is written, and a failure to copy them does not fail the save.
+  On Windows the temp file replaces the file through `ReplaceFileW`, which keeps alternate data
+  streams, the file's own ACL entries and its creation time; the old file is moved to
+  `<file>.<pid>-<n>.lpview-bak` on the way (the temp file is `<file>.<pid>-<n>.lpview-tmp`, the
+  same `<pid>-<n>`) and the backup removed after. When `ReplaceFileW` fails halfway the old file is
+  put back from the backup (the rename is tried five times) and the temp file removed, or a plain
+  rename finishes the save. If a crash or a rename that keeps failing leaves the file under its
+  backup name, the call's error names it and the temp file of the same `<pid>-<n>` stays as the
+  mark of a cut-off swap. A save or a rotation then locks the file (a save locks the picture and
+  all its sidecar names; each folder is listed once) and, when the file is missing and such a
+  backup and temp file pair is there, renames the newest backup back before anything is read;
+  when that rename fails, the save or rotation fails with an error naming the backup and nothing
+  is written. A backup without its temp file is never put back, so a file the user deleted or
+  moved stays gone; the folder watcher takes the same lock only for a rename of a file to its own
+  backup name in one batch. A trash takes the lock but never puts anything back. While the file
+  exists, taking the lock removes every backup of it and temp files older than 10 minutes. On macOS
+  a temp file's ACL is cleared before it is removed.
 - After every write (`replace_file`, `rotate_file`), when the file's mtime in milliseconds is not
   newer than the one that was read (FAT32 keeps 2 s steps, HFS+ 1 s), it is set to that mtime plus
   2 s, or to the current time when that is later (`filelock::move_mtime_past`), so `rotate_file`

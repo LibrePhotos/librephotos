@@ -125,6 +125,7 @@ impl Pending {
             self.touch(from, false);
         }
         self.pair_names();
+        crate::filelock::restore_orphans(&self.renames);
         let mut out = FsChanges {
             root: root.to_string(),
             rescan: self.rescan,
@@ -390,6 +391,61 @@ mod tests {
 
     fn names(entries: &[FsEntry]) -> Vec<&str> {
         entries.iter().map(|e| e.name.as_str()).collect()
+    }
+
+    #[test]
+    fn a_photo_a_crash_left_under_its_backup_name_comes_back_instead_of_going() {
+        let dir = temp_dir("orphan");
+        let root = dir.to_string_lossy().into_owned();
+        let photo = dir.join("a.jpg");
+        let backup = dir.join("a.jpg.1-0.lpview-bak");
+        std::fs::write(&backup, b"the photo").unwrap();
+        std::fs::write(dir.join("a.jpg.1-0.lpview-tmp"), b"the edit").unwrap();
+        let mut p = Pending::default();
+        p.ingest(ev(
+            EventKind::Modify(ModifyKind::Name(RenameMode::Both)),
+            &[&photo, &backup],
+        ));
+        let out = p.resolve(&root);
+        assert!(out.removed.is_empty(), "{:?}", out.removed);
+        assert_eq!(std::fs::read(&photo).unwrap(), b"the photo");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn with_leftover_backup(tag: &str) -> (PathBuf, PathBuf) {
+        let dir = temp_dir(tag);
+        for name in ["a.jpg.1-0.lpview-bak", "a.jpg.1-0.lpview-tmp"] {
+            std::fs::write(dir.join(name), b"old").unwrap();
+        }
+        let photo = dir.join("a.jpg");
+        (dir, photo)
+    }
+
+    #[test]
+    fn a_deleted_photo_with_a_leftover_backup_stays_deleted() {
+        let (dir, photo) = with_leftover_backup("orphan-deleted");
+        let mut p = Pending::default();
+        p.ingest(ev(EventKind::Remove(RemoveKind::File), &[&photo]));
+        let out = p.resolve(&dir.to_string_lossy());
+        assert_eq!(out.removed, [photo.to_string_lossy().into_owned()]);
+        assert!(!photo.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_moved_photo_with_a_leftover_backup_is_not_copied_back() {
+        let (dir, photo) = with_leftover_backup("orphan-moved");
+        let moved = dir.join("b.jpg");
+        std::fs::write(&moved, b"the photo").unwrap();
+        let mut p = Pending::default();
+        p.ingest(ev(
+            EventKind::Modify(ModifyKind::Name(RenameMode::Both)),
+            &[&photo, &moved],
+        ));
+        p.resolve(&dir.to_string_lossy());
+        assert!(!photo.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
