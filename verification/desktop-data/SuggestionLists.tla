@@ -13,7 +13,8 @@
 (*  Resolve   loadLists settles, whole or with a failed list: a failed load    *)
 (*            forgets listsFor when it is still this account's (DropFailed);  *)
 (*            a live hook keeps the result when result.account is its account *)
-(*            and shows it only while that is the signed-in one (CheckAccount) *)
+(*  Shown     what the hook renders: the kept result only while its account   *)
+(*            is the signed-in one (CheckAccount, the render check)            *)
 (* ForgetOnSwitch, DropFailed and CheckAccount = FALSE are mutations.          *)
 EXTENDS Naturals, FiniteSets
 CONSTANTS Accounts, NoAccount, MaxLoads, ForgetOnSwitch, DropFailed, CheckAccount
@@ -54,7 +55,7 @@ Ask == /\ acct # NoAccount
                /\ waiting' = waiting \cup {[id |-> n + 1, acct |-> acct]}
        /\ UNCHANGED <<acct, loaded, failedIds>>
 
-Takes(l, w) == w.id = l.id /\ (l.tag = w.acct \/ ~CheckAccount)
+Takes(l, w) == w.id = l.id /\ l.tag = w.acct
 
 Resolve(l, failed) ==
   /\ l \in loads

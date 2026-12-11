@@ -157,9 +157,11 @@ type SuggestionRow = LibraryAssetRow & {
   cameraModel: string | null;
 };
 
+export const suggestionWords = (text: string): string[] => queryWords(foldWord(text));
+
 export function matchesWords(text: string, words: readonly string[]): boolean {
   if (words.length === 0) return false;
-  const own = queryWords(text).map(foldWord);
+  const own = suggestionWords(text);
   return words.every((w) => {
     const folded = foldWord(w);
     return own.some((o) => o.startsWith(folded));
@@ -181,21 +183,20 @@ function topCounts(counts: Map<string, LocalSuggestionCount>, each: number): Loc
   return [...counts.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)).slice(0, each);
 }
 
-function tally(counts: Map<string, LocalSuggestionCount>, value: string): void {
-  const key = value.toLowerCase();
+function tally(counts: Map<string, LocalSuggestionCount>, value: string, key = value.toLowerCase()): void {
   const seen = counts.get(key);
   if (seen) seen.count += 1;
   else counts.set(key, { value, count: 1 });
 }
 
 export function suggestionsOf(rows: readonly SuggestionRow[], query: string, each = 3): LocalSearchSuggestions {
-  const words = queryWords(query);
+  const words = suggestionWords(query);
   const folders = new Map<string, LocalSuggestionCount>();
   const keywords = new Map<string, LocalSuggestionCount>();
   const cameras = new Map<string, LocalSuggestionCount>();
   const files: LibraryAssetRow[] = [];
   for (const row of rows) {
-    if (row.folder && matchesWords(row.folder, words)) tally(folders, row.folder);
+    if (row.folder && matchesWords(row.folder, words)) tally(folders, row.folder, row.folder);
     if (row.cameraModel && matchesWords(`${row.camera ?? ""} ${row.cameraModel}`, words)) tally(cameras, row.cameraModel);
     for (const keyword of keywordList(row.keywords)) if (matchesWords(keyword, words)) tally(keywords, keyword);
     if (files.length < each && row.name && matchesWords(row.name, words)) files.push(row);

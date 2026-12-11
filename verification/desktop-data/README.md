@@ -208,7 +208,8 @@ Promise: the cached suggestion lists always belong to the signed-in account (`Ca
 |---|---|
 | `Switch` | sign in to another account or sign out: the `onSessionChange` listener in `serverSearch.ts` forgets `listsFor` unless it is the new account's (`ForgetOnSwitch`); `useServerLists`' effect for the old account is cleaned up |
 | `Ask` | `useServerLists`' effect calls `suggestionLists()`: the cached promise of this account, or `loadLists(account)`, whose requests go out at once with the signed-in client, cached in `listsFor` |
-| `Resolve` | `loadLists` settles, whole or with a failed list: a failed load forgets `listsFor` when it is still this account's (`DropFailed`); a live hook keeps the result when `result.account` is its account, and shows it only while that is the signed-in one (`CheckAccount`) |
+| `Resolve` | `loadLists` settles, whole or with a failed list: a failed load forgets `listsFor` when it is still this account's (`DropFailed`); a live hook keeps the result when `result.account` is its account |
+| `Shown` | what `useServerLists` renders: the kept result only while its account is the signed-in one (`current`, `CheckAccount`) |
 
 Bounds: two accounts and none, four loads (`MaxLoads`).
 
@@ -219,7 +220,7 @@ Bounds: two accounts and none, four loads (`MaxLoads`).
 | SuggestionListsKeepFailed | TRUE | FALSE | TRUE | mutation | NoFailedCache |
 | SuggestionListsNoAccountCheck | TRUE | TRUE | FALSE | mutation | ShownForAccount |
 
-The model leaves out which lists failed (one failed list fails the load) and the local suggestions, which are a debounced query per keystroke with no state kept between them.
+`CheckAccount` is the render check only. The `.then` check (`result.account === account`) is always on in the model, and there it never drops a result: a hook waits only on its own account's promise, because a switch cleans up the effect of the old account. So the model does not show that the `.then` check is needed; `ShownForAccount` rests on the render check. The model also leaves out which lists failed (one failed list fails the load) and the local suggestions, which are a debounced query per keystroke with no state kept between them.
 
 ## WriteBack
 

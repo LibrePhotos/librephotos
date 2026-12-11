@@ -5,6 +5,7 @@ import {
   localCameraValues,
   localSearchSuggestions,
   matchesWords,
+  suggestionWords,
   searchLocalAssets,
   searchLocalAssetsSql,
 } from "../queries/local-search";
@@ -168,6 +169,24 @@ describe("local search filters, order and suggestions", () => {
     expect(matchesWords("Summer", [])).toBe(false);
     expect(matchesWords("Café Zürich", ["cafe", "zur"])).toBe(true);
     expect(matchesWords("Cafe", ["café"])).toBe(true);
+    const nfd = "Zürich".normalize("NFD");
+    expect(matchesWords(nfd, ["zurich"])).toBe(true);
+    expect(matchesWords("Zürich", suggestionWords(nfd))).toBe(true);
+    expect(suggestionWords(nfd)).toEqual(["zurich"]);
+  });
+
+  it("keeps folders that differ only in case apart, as the folder filter does", async () => {
+    const lower = file(`trip${SEP}Day 1`, "b.jpg");
+    await upsertWalkedFiles(t.db, root, [lower]);
+    await applyFileMetadata(t.db, [meta(lower, "2021-05-03", noCamera)]);
+    const s = await localSearchSuggestions(t.db, "day 1", { each: 5 });
+    expect(s.folders).toEqual(
+      expect.arrayContaining([
+        { value: "Pictures/Trip/Day 1", count: 1 },
+        { value: "Pictures/trip/Day 1", count: 1 },
+      ])
+    );
+    expect(await names("", { filter: { folder: "Pictures/trip/Day 1" } })).toEqual(["b.jpg"]);
   });
 
   it("lists the library's camera models, most pictures first", async () => {
