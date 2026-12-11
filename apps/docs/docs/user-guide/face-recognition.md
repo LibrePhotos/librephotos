@@ -239,6 +239,8 @@ Re-scan faces looks through all your photos again and adds any face it finds tha
 
 <Since version="1.4.0" /> Every face scan, the one after a photo scan as well as Re-scan faces, first gives each face whose thumbnail is missing a new one, cut from the photo where the face was found. A face whose photo has no thumbnail keeps the grey person icon until the photo has one.
 
+<Since version="1.9.0" /> Every face scan then measures the sharpness and the relative size of your faces that have none yet, and a face that Re-scan faces finds again gets the detector's confidence if it has none. See [Face Quality](#face-quality).
+
 :::note
 A re-scan will not bring back faces you removed with the delete face action. Deleting a face marks it as deleted but keeps its region on record, and the re-scan skips any newly detected face that overlaps an existing record — including deleted ones. To get a deleted face back, restore it from the **Deleted** tab (see [Restore deleted faces](#restore-deleted-faces)).
 :::
@@ -295,6 +297,18 @@ A face from a later frame has its thumbnail and embedding from the scan, since t
 ### Face Quality {#face-quality}
 
 At the moment no matter, which detection methods we use, there will be face detected, which are not actually faces. The user has to manually delete these faces. In the future, we will have a new classifier, which determines if it is a face and how likely it is a face.
+
+<Since version="1.9.0" /> Each face keeps three measures that help tell real faces from false detections, strangers in the background and poor thumbnails:
+
+- **Detector confidence**: how sure the face detector was that its box holds a face, from 0.5 (the least it keeps) to 1. Faces with a low value are more often not faces at all. Each face recognition model has its own detector, which scores differently, so compare it only between faces found with the same model.
+- **Sharpness**: how sharp the face's thumbnail is, measured as the variance of the Laplacian of the thumbnail in grey, scaled to 112 × 112 pixels. Blurred and out-of-focus faces get low values, and so do very small faces, whose thumbnails are enlarged to that size. It has no upper limit.
+- **Relative size**: the height of the face as a share of the photo's shorter side, the same measure as **Leave out small faces**: 0.04 is a face 4% as tall as that side. A face on a portrait photo can be taller than the photo is wide, so the value can be above 1.
+
+The Faces page does not show them or sort by them yet. The face list of the API returns them with each face (`det_score`, `sharpness` and `relative_size` on `GET /api/faces/`, empty where a face has none).
+
+Faces found before 1.9.0 have none of the three at first. Every face scan first measures the sharpness and the relative size of your faces that have none, from their thumbnails and their boxes, without the face service (see [Measure Faces](./job-system.md#measure-faces)). The detector's confidence needs the detector: [Re-scan faces](#re-scan-faces), or **Detect faces again** for some photos, gives it to each face it finds again. A face read from your file's face regions gets the confidence of the detection on the same spot, and a face you drew has none until a later scan of the photo finds a face there. A face found in a later frame of a video has its relative size in that frame; one found before 1.9.0 gets none, because the frame is not kept.
+
+Rotating a photo, or an edit that moves a face's box, empties the relative size of that face, and the next face scan measures it again.
 
 ### Face Recognition {#face-recognition}
 

@@ -10,9 +10,11 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`); PersonLocks at a03479725 plus the lock order of 1.8.0 (`fix/race-people-locks`); PersonMerge, FaceScan, FaceRegions, FaceLabels, FaceCrops and FaceLockOrder at d01d7ec55 plus the fixes of 1.8.0 they describe.
+Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`); PersonLocks at a03479725 plus the lock order of 1.8.0 (`fix/race-people-locks`); PersonMerge, FaceScan, FaceRegions, FaceLabels and FaceLockOrder at d01d7ec55 plus the fixes of 1.8.0 they describe; FaceCrops at b72c46fec plus the face measures of 1.9.0 (`feat/face-quality-signals`).
 
 FaceScan was compared again when a face scan whose thumbnail cannot be decoded started to log a warning instead of an error (`_record_photo_error` in `api/directory_watcher/processing_jobs.py`, 1.8.0): the photo is counted failed and marked as before, so no step of the model changed.
+
+FaceScan was compared again when a face started to keep the detector's confidence, the sharpness of its crop and the relative size of its box (`det_score`, `sharpness`, `relative_size`, 1.9.0): `save_detected_face` takes them from the detection, the crop and the box it already has and writes them in the same INSERT inside `_save_scan`'s transaction, and a drawn face (`AddFaceView`) and a face of a later video frame pass theirs the same way. A detection that overlaps a face already there gives that face its confidence when it has none (`_give_det_score_to_overlapping_face`), in the same transaction, as it gives a face region its encoding. `Publish` (`turn_face_boxes`) and `Edit` (`place_face_boxes`) empty the relative size of a box they move in the UPDATE that moves it. So no step of the model changed. The backfill of the measures is in FaceCrops.
 
 ## AlbumMembers
 
@@ -276,21 +278,35 @@ Promise: the write step of a face cluster rebuild files every face of a group th
 
 ## FaceCrops
 
-Promise: every crop a face names is on disk (`NamedCropIsThere`), no crop stays without a face (`NoCropWithoutFace`), a face that has none gets one (`FaceGetsItsCrop`), and one face deleted meanwhile does not end the job for the others (`JobGoesOn`).
+Promise: every crop a face names is on disk (`NamedCropIsThere`), no crop stays without a face (`NoCropWithoutFace`), a face that has none gets one (`FaceGetsItsCrop`), and one face deleted meanwhile does not end the job for the others (`JobGoesOn`). Since 1.9.0 also: what the backfill of the measures stores for a face is the relative size of the box the face has, on the thumbnail it is on, and the sharpness of the crop it names, when its transaction commits (`MeasuredOnItsFace`). The backfill runs at the start of every Scan Faces, for the faces of its user, and as the `measure_faces` command. A face there at the start was found before 1.9.0, with or without a crop; meanwhile a turn, the turned-face repair and an edit each change it once.
 
 | Action | Backend |
 |---|---|
-| `Write`, `Insert`, `Commit`, `Fail` | `apps/backend/api/faces/photo_faces.py` `save_detected_face` inside `_save_scan`: the crop file, the row, the commit, or an error that rolls the transaction back and, with `CleansUp`, removes the files it wrote |
-| `Cut`, `CutSave` | `cut_crop`: the file, then the row's `image` in one transaction, with `CutChecks` only while the face is there with the same box, else the file is removed |
+| `Write`, `Insert`, `Commit`, `Fail` | `apps/backend/api/faces/photo_faces.py` `save_detected_face` inside `_save_scan`: the crop file, the row with its measures, the commit, or an error that rolls the transaction back and, with `CleansUp`, removes the files it wrote |
+| `Cut`, `CutSave` | `cut_crop`: the file, then the row's `image` in one transaction, with `CutChecks` only while the face is there with the same box on the same thumbnail (`lock_picture`, `_faces_at`), else the file is removed and the next Scan Faces cuts it again |
 | `Delete` | the face goes; the `post_delete` receiver removes its crop on commit |
+| `Turn` | `apps/backend/api/thumbnails/face_turns.py` `turn_face_boxes`: a turn put in place with its thumbnail moves the box and empties its relative size; the crop is not cut again |
+| `Repair` | `apps/backend/api/faces/turned_faces.py` `_merge`: the box moves on the same thumbnail, the face takes the measures of the face it merges with, which lies there, and, when a crop can be cut, `_replace_crop` gives the face a new crop and removes the old one |
+| `Reframe` | `apps/backend/api/editing/faces.py`: an edit saved or reverted that keeps the box where it was, on a thumbnail of another size |
+| `Measure`, `MeasureSize`, `MeasureFace` | `apps/backend/api/faces/measures.py` `measure_faces` (from `scan_faces` in `api/directory_watcher/processing_jobs.py` and the `measure_faces` command) -> `_measure_faces_of`, without a lock: `picture_of`, then `_big_thumbnail_size`, then the row if it is still `unmeasured()`, its box and the crop it names, and that file (`_measures_of`, `_crop_sharpness`: a crop not on disk gives no sharpness) |
+| `MeasureSave` | one transaction: with `LocksPicture`, `lock_picture`; then the UPDATE by pk, with `ChecksFace` only while the face has the box and names the crop that were read (`_unchanged`). A face it cannot store keeps its empty measures for the next run |
 
-| Config | CleansUp | CutChecks | Kind | Expected |
-|---|---|---|---|---|
-| FaceCrops | TRUE | TRUE | current code | ok |
-| FaceCropsKeptAfterRollback | FALSE | TRUE | mutation: the code before 1.8.0 | NoCropWithoutFace |
-| FaceCropsCutUnchecked | TRUE | FALSE | mutation: the code before 1.8.0 | JobGoesOn |
+Constants: `CleansUp`, `CutChecks` (TRUE since 1.8.0), `LocksPicture`, `ChecksFace` (TRUE since 1.9.0).
 
+| Config | CleansUp | CutChecks | LocksPicture | ChecksFace | Kind | Expected |
+|---|---|---|---|---|---|---|
+| FaceCrops | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| FaceCropsKeptAfterRollback | FALSE | TRUE | TRUE | TRUE | mutation: the code before 1.8.0 | NoCropWithoutFace |
+| FaceCropsCutUnchecked | TRUE | FALSE | TRUE | TRUE | mutation: the code before 1.8.0 | JobGoesOn |
+| FaceCropsMeasureByPk | TRUE | TRUE | FALSE | FALSE | mutation: the backfill updates by pk only | MeasuredOnItsFace |
+| FaceCropsMeasurePictureUnchecked | TRUE | TRUE | FALSE | TRUE | mutation: the backfill without `lock_picture` | MeasuredOnItsFace |
+| FaceCropsMeasureFaceUnchecked | TRUE | TRUE | TRUE | FALSE | mutation: the backfill without the box and crop filter | MeasuredOnItsFace |
+
+- The backfill needs both checks. By pk only, and without `lock_picture`: the size of the thumbnail is read, a turn is put in place, and the row is then read with its turned box, which the box filter accepts; only `lock_picture` sees that the size is of the thumbnail before. Without the box and crop filter: the row and its crop are read, and the turned-face repair moves the box and replaces the crop on the same thumbnail, which `lock_picture` does not see; the old box's size and the old crop's sharpness would be stored.
+- The crop filter keeps nothing the box filter does not already keep: in the model a crop changes only from none (`CutSave`, and a face without a crop gets no sharpness) or together with its box (`Repair`).
+- `MeasuredOnItsFace` is checked when the backfill commits. What changes a face later is not checked against its measures: a turn empties the relative size and keeps the sharpness of the crop it keeps, the repair takes the measures of the face it merges with, and an edit that keeps a box where it was (`place_face_boxes` empties the relative size only of a box it moves) keeps them.
 - Not modelled: a worker killed between writing the crop and the commit leaves a crop no face names.
+- Not modelled: a face the backfill leaves is measured by the next run (the command counts the faces it left), the faces of later video frames get no relative size (their frame is gone), and two runs at once store the same values.
 
 ## FaceLockOrder
 

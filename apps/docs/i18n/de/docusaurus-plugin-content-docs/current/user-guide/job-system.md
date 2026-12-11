@@ -62,6 +62,8 @@ Sucht in deinen Fotos nach Gesichtern und speichert sie. Er läuft nach jedem Sc
 
 <Since version="1.4.0" /> Bis 1.3.0 zählte ein Fehler der Gesichtserkennung als „keine Gesichter in diesem Foto“. Der Job meldete keinen Fehler, und erst **Gesichter erneut scannen** fand diese Gesichter später. Wenn der Dienst zur Gesichtserkennung Probleme hatte, als deine Bibliothek gescannt wurde, führe nach dem Update einmal **Gesichter erneut scannen** aus.
 
+<Since version="1.9.0" /> Bevor er nach Gesichtern sucht, vermisst er deine Gesichter, die noch keine Schärfe oder relative Größe haben (siehe [Gesichter vermessen](#measure-faces)).
+
 ### Gesichts-Embeddings erstellen {#generate-face-embeddings}
 
 Berechnet die numerische Kodierung für Gesichter, die erkannt, aber noch nicht kodiert wurden, damit sie gruppiert und zugeordnet werden können. Er läuft automatisch als Teil von **Gesichter scannen**. Wartet kein Gesicht auf die Kodierung, ist er sofort fertig. Du siehst deshalb nicht immer eine Zeile für ihn.
@@ -182,6 +184,17 @@ Ein Gesicht wird nur verschoben, wenn genau eine der beiden Vierteldrehungen auf
 ```bash
 docker compose exec backend python manage.py repair_turned_faces --dry-run
 docker compose exec backend python manage.py repair_turned_faces
+```
+
+### Gesichter vermessen {#measure-faces}
+
+<Since version="1.9.0" /> Gibt den Gesichtern, die vor 1.9.0 gefunden wurden, die Schärfe ihres Vorschaubilds und ihre relative Größe im Foto (siehe [Gesichtsqualität](./face-recognition.md#face-quality)). Das ist kein eigener Job: Jeder Lauf von **Gesichter scannen** erledigt es zuerst, für die Gesichter des Benutzers, für den er scannt, bevor er nach neuen Gesichtern sucht. Die Schärfe kommt aus dem Vorschaubild jedes Gesichts, die relative Größe aus seinem Rahmen auf der großen Vorschau des Fotos. Deshalb braucht es keinen Gesichtsdienst und ändert keine Datei. Ein Gesicht, das schon beide Werte hat, wird übersprungen. Nur der erste Gesichtsscan nach dem Update auf 1.9.0 braucht deshalb merklich länger, bevor er mit den Fotos beginnt. Ein Gesicht ohne Vorschaubild bekommt nur seine relative Größe, ein Gesicht aus einem späteren Bild eines Videos nur seine Schärfe. Ein Gesicht, dessen Vorschaubild oder Foto sich nicht lesen lässt oder dessen Foto währenddessen gedreht oder bearbeitet wird, bleibt für den nächsten Lauf. Die Sicherheit des Detektors lässt sich so nicht messen. [Gesichter erneut scannen](./face-recognition.md#re-scan-faces) gibt sie den Gesichtern, die es wiederfindet.
+
+Ein Admin kann die Gesichter aller Benutzer auch auf einmal über die Befehlszeile vermessen, oder mit `--user` die eines Benutzers. Am Ende steht, wie viele Gesichter vermessen wurden und wie viele nicht:
+
+```bash
+docker compose exec backend python manage.py measure_faces
+docker compose exec backend python manage.py measure_faces --user anna
 ```
 
 ## Wo du Informationen über früher gelaufene Jobs bekommst {#where-to-get-information-about-previous-run-jobs}
