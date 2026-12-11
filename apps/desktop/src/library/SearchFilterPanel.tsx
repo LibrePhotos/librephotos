@@ -198,7 +198,7 @@ function ExtensionFilter({ value, onChange }: { value: string | undefined; onCha
         list={listId}
         onChange={e => {
           setDraft(e.target.value);
-          if (COMMON_EXTENSIONS.includes(e.target.value)) apply(e.target.value);
+          if (e.nativeEvent instanceof InputEvent && e.nativeEvent.inputType === "insertReplacementText") apply(e.target.value);
         }}
         onBlur={() => apply(draft)}
         onKeyDown={e => {
