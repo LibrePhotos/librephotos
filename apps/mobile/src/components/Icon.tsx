@@ -39,6 +39,7 @@ export type IconName =
   | "trash"
   | "restore"
   | "edit"
+  | "caption"
   | "camera"
   | "calendar"
   | "location"
@@ -136,6 +137,7 @@ const GLYPHS: Record<IconName, IoniconName> = {
   trash: "trash-outline",
   restore: "arrow-undo-outline",
   edit: "pencil",
+  caption: "text-outline",
   camera: "camera-outline",
   calendar: "calendar-outline",
   location: "location-outline",

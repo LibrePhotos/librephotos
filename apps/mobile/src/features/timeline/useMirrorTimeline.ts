@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { liveQueryKey, useReactiveQuery, type ReactiveQueryKey } from "@/db/provider";
 import {
@@ -6,12 +6,15 @@ import {
   timelineBuckets,
   timelinePage,
   timelineRowKey,
+  undatedTimelineCount,
+  undatedTimelineRows,
   type AppDatabase,
   type MergedTimelineRow,
   type TimelineBucket,
   type TimelineFilter,
 } from "@librephotos/local-db";
 import type { TimelineItem } from "@/components/TimelineList";
+import { UNDATED_DAY } from "./density";
 
 export const TIMELINE_PAGE = 120;
 const PAGE = TIMELINE_PAGE;
@@ -76,6 +79,21 @@ export function timelineBucketsKey(filter: TimelineFilter): ReactiveQueryKey {
   return ["timeline-buckets", ...filterKey(filter)];
 }
 
+function undatedItem(r: MergedTimelineRow): TimelineItem {
+  return { ...rowToItem(r), day: UNDATED_DAY };
+}
+
+export function useUndatedCount(filter: TimelineFilter): number {
+  const { media, favorites, hideScreenshots, hideDocuments } = filter;
+  const { data } = useReactiveQuery(
+    ["timeline-undated-count", ...filterKey(filter)],
+    async (db) => await undatedTimelineCount(db, { media, favorites, hideScreenshots, hideDocuments }),
+    0,
+    { tables: TIMELINE_BUCKET_TABLES, keepPrevious: true }
+  );
+  return data;
+}
+
 async function readTimelinePage(db: AppDatabase, limit: number, filter: TimelineFilter): Promise<TimelineItem[]> {
   const page = await timelinePage(db, { limit, filter });
   return page.rows.map(rowToItem);
@@ -109,16 +127,32 @@ export async function prefetchTimeline(queries: QueryClient, db: AppDatabase, fi
 
 export function useMirrorTimeline(filter: TimelineFilter = NO_TIMELINE_FILTER) {
   const [limit, setLimit] = useState(PAGE);
+  const [undatedLimit, setUndatedLimit] = useState(PAGE);
   const { media, favorites, hideScreenshots, hideDocuments } = filter;
-  const { data: items, loading } = useReactiveQuery(
+  const { data: dated, loading } = useReactiveQuery(
     timelinePageKey(limit, filter),
     (db) => readTimelinePage(db, limit, { media, favorites, hideScreenshots, hideDocuments }),
     NO_ITEMS,
     { tables: TIMELINE_TABLES, keepPrevious: true }
   );
+  const datedDone = !loading && dated.length < limit;
+  const { data: undated } = useReactiveQuery(
+    ["timeline-undated", datedDone ? undatedLimit : 0, ...filterKey(filter)],
+    async (db) =>
+      datedDone
+        ? (await undatedTimelineRows(db, { limit: undatedLimit, filter: { media, favorites, hideScreenshots, hideDocuments } })).map(undatedItem)
+        : NO_ITEMS,
+    NO_ITEMS,
+    { tables: TIMELINE_BUCKET_TABLES, keepPrevious: true }
+  );
+  const items = useMemo(() => (datedDone && undated.length > 0 ? [...dated, ...undated] : dated), [datedDone, dated, undated]);
   const loadMore = useCallback(() => {
-    if (items.length >= limit) setLimit((n) => n + PAGE);
-  }, [items.length, limit]);
+    if (!datedDone) {
+      if (dated.length >= limit) setLimit((n) => n + PAGE);
+    } else if (undated.length >= undatedLimit) {
+      setUndatedLimit((n) => n + PAGE);
+    }
+  }, [datedDone, dated.length, limit, undated.length, undatedLimit]);
   /** Grow the window to hold at least `count` rows (a scrubber jump), in whole pages. */
   const loadAtLeast = useCallback((count: number) => {
     setLimit((n) => (count > n ? Math.ceil(count / PAGE) * PAGE : n));

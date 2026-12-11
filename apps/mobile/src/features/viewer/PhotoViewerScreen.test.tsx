@@ -776,9 +776,9 @@ describe("PhotoViewerScreen", () => {
       });
       try {
         const utils = await renderWithDb(<PhotoViewerScreen />, t.db, client);
-        fireEvent.press(utils.getByTestId("viewer-edit"));
-        await settleDb();
-        fireEvent.press(utils.getByTestId("viewer-menu-location"));
+        await openSheet(utils);
+        await waitFor(() => expect(utils.getByTestId("viewer-location-edit")).toBeTruthy());
+        fireEvent.press(utils.getByTestId("viewer-location-edit"));
         await settleDb();
         fireEvent.press(utils.getByTestId("viewer-location-remove"));
         await settleDb();

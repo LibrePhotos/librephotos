@@ -1,9 +1,17 @@
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
 import { useThumbSource } from "./useThumbSource";
 import { Icon } from "./Icon";
 import { formatDuration } from "@/lib/format";
+import { useTheme } from "@/theme";
+
+export const GRID_GAP = 2;
+
+export function tileSize(width: number, columns: number): number {
+  return (width - GRID_GAP * (columns - 1)) / columns;
+}
 
 /** Normalized grid item — the shape every mirror query maps onto for display. */
 export type GridItem = {
@@ -69,7 +77,10 @@ export function PhotoTile({
   favoriteMinRating?: number | null;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const uri = useThumbSource(item, serverAddress);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const noPreview = uri === null || (uri !== undefined && failedUri === uri);
   const badge = tileBadge(item);
   const isVideo = item.type === "video";
   const inset = selectionActive && selected ? 6 : 0;
@@ -82,19 +93,30 @@ export function PhotoTile({
       style={{ width: size, height: size, backgroundColor: inset ? "rgba(32,138,239,0.18)" : undefined }}
     >
       <View style={{ flex: 1, margin: inset, borderRadius: inset ? 6 : 0, overflow: "hidden" }}>
-        <Image
-          testID={`thumb-${item.key}`}
-          style={{ width: "100%", height: "100%", backgroundColor: item.dominantColor ?? (isVideo ? "#1f2937" : "#e5e7eb") }}
-          source={uri ? { uri, headers } : undefined}
-          contentFit="cover"
-          cachePolicy="disk"
-          transition={120}
-        />
-        {isVideo && !uri ? (
-          <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
-            <Icon name="film" size={28} color="rgba(255,255,255,0.7)" />
+        {noPreview ? (
+          <View
+            testID={`no-preview-${item.key}`}
+            accessible
+            accessibilityLabel={t("timeline.noPreview")}
+            style={{ flex: 1, backgroundColor: theme.card, alignItems: "center", justifyContent: "center" }}
+          >
+            <View style={{ opacity: 0.6 }}>
+              <Icon name={isVideo ? "film" : "photo"} size={28} color={theme.muted} />
+            </View>
           </View>
-        ) : null}
+        ) : (
+          <Image
+            testID={`thumb-${item.key}`}
+            style={{ width: "100%", height: "100%", backgroundColor: item.dominantColor ?? theme.card }}
+            source={uri ? { uri, headers } : undefined}
+            contentFit="cover"
+            cachePolicy="disk"
+            transition={120}
+            onError={() => {
+              if (uri) setFailedUri(uri);
+            }}
+          />
+        )}
       </View>
       {showsFavorite(item, favoriteMinRating) ? (
         <View
@@ -108,14 +130,12 @@ export function PhotoTile({
           </Text>
         </View>
       ) : null}
-      {isVideo ? <VideoBadge testID={`video-badge-${item.key}`} durationMs={item.durationMs} inset={inset} /> : null}
+      {isVideo ? (
+        <VideoBadge testID={`video-badge-${item.key}`} durationMs={item.durationMs} inset={inset} color={noPreview ? theme.muted : "#fff"} />
+      ) : null}
       {!isVideo && item.isRaw ? (
-        <View
-          testID={`raw-badge-${item.key}`}
-          pointerEvents="none"
-          style={{ position: "absolute", right: 4 + inset, top: 4 + inset, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 9, backgroundColor: "rgba(0,0,0,0.4)" }}
-        >
-          <Text style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>{t("timeline.rawBadge")}</Text>
+        <View testID={`raw-badge-${item.key}`} pointerEvents="none" style={{ position: "absolute", right: 6 + inset, top: 4 + inset }}>
+          <Text style={[BADGE_TEXT, BADGE_SHADOW]}>{t("timeline.rawBadge")}</Text>
         </View>
       ) : null}
       {/* Uploaded, and the server is still making the thumbnail: an hourglass
@@ -176,27 +196,21 @@ export function PhotoTile({
 
 const BADGE_SHADOW = { textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } } as const;
 
-function VideoBadge({ durationMs, inset, testID }: { durationMs?: number | null; inset: number; testID: string }) {
+const BADGE_TEXT = { color: "#fff", fontSize: 11, fontWeight: "600" } as const;
+
+function VideoBadge({ durationMs, inset, color, testID }: { durationMs?: number | null; inset: number; color: string; testID: string }) {
   const duration = formatDuration(durationMs);
+  const shadow = color === "#fff" ? BADGE_SHADOW : null;
   return (
     <View
       testID={testID}
       pointerEvents="none"
-      style={{
-        position: "absolute",
-        right: 4 + inset,
-        top: 4 + inset,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 2,
-        paddingHorizontal: duration ? 5 : 3,
-        paddingVertical: 2,
-        borderRadius: 9,
-        backgroundColor: "rgba(0,0,0,0.4)",
-      }}
+      style={{ position: "absolute", right: 6 + inset, top: 4 + inset, flexDirection: "row", alignItems: "center", gap: 3 }}
     >
-      <Icon name="play" size={11} color="#fff" />
-      {duration ? <Text style={{ color: "#fff", fontSize: 11, fontWeight: "600" }}>{duration}</Text> : null}
+      <Text style={shadow}>
+        <Icon name="play" size={12} color={color} />
+      </Text>
+      {duration ? <Text style={[BADGE_TEXT, { color }, shadow]}>{duration}</Text> : null}
     </View>
   );
 }

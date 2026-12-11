@@ -26,7 +26,8 @@ import {
 import { useMutations } from "@/mutations/useMutations";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { AlbumPickerSheet } from "@/components/AlbumPickerSheet";
-import type { SheetDetent } from "@/components/BottomSheet";
+import { PEEK_FRACTION, type SheetDetent } from "@/components/BottomSheet";
+import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
@@ -70,6 +71,7 @@ import { useCopyText } from "./useCopyText";
 
 const PAGER_VIEWABILITY = { itemVisiblePercentThreshold: 60 };
 const SLIDESHOW_MS = 4000;
+const TOP_BAR_HEIGHT = 50;
 
 /**
  * Full-screen viewer — the mobile answer to the web lightbox (see
@@ -394,6 +396,11 @@ export function PhotoViewerScreen() {
   const title = formatShortDate(timestamp, { locale: i18n.language }) || t("viewer.withoutTimestamp");
   const subtitle = [formatTime(timestamp, { locale: i18n.language }), summary?.search_location].filter(Boolean).join(" · ");
   const sheetOpen = detent !== "hidden";
+  const sheetLift = sheetOpen ? Math.round((insets.top + TOP_BAR_HEIGHT + height * (1 - PEEK_FRACTION)) / 2 - height / 2) : 0;
+  const pagerStyle = useAnimatedStyle(
+    () => ({ transform: [{ translateY: withTiming(sheetLift, { duration: 220 }) }] }),
+    [sheetLift]
+  );
 
   // A server row gets the full bar; a camera-roll-only item can still be shared.
   const actionBar: ViewerActionBarProps | null = flags
@@ -406,7 +413,7 @@ export function PhotoViewerScreen() {
         bottomInset: insets.bottom,
         onShare: share,
         onToggleFavorite: toggleFavorite,
-        onEdit: () => setEditOpen(true),
+        onEdit: current?.type === "video" ? () => setDetent("full") : () => setEditOpen(true),
         onToggleTrash: toggleTrash,
         onMore: () => setMoreOpen(true),
       }
@@ -557,6 +564,7 @@ export function PhotoViewerScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
       <StatusBar style="light" />
+      <Animated.View testID="viewer-pager-lift" style={[{ flex: 1 }, pagerStyle]}>
       <FlashList
         ref={listRef}
         key={slides.length > 1 ? "window" : "seed"}
@@ -580,12 +588,13 @@ export function PhotoViewerScreen() {
         }}
         renderItem={renderSlide}
       />
+      </Animated.View>
 
       <ViewerChromeLayer
         chromeVisible={chromeVisible}
         sheetOpen={sheetOpen}
-        title={title}
-        subtitle={subtitle || null}
+        title={sheetOpen ? "" : title}
+        subtitle={sheetOpen ? null : subtitle || null}
         insets={insets}
         slides={slides}
         activeKey={current?.key}
@@ -785,9 +794,6 @@ export function PhotoViewerScreen() {
             onRotateRight={() => {
               if (hash) void edits.rotate(hash, "right");
             }}
-            onEditDate={() => setEditingTimestamp(true)}
-            onEditLocation={() => setEditingLocation(true)}
-            onEditTags={() => setEditingTags(true)}
           />
           {linkPhotoId ? <PhotoLinkSheet photoId={linkPhotoId} onClose={() => setLinkPhotoId(null)} /> : null}
         </>

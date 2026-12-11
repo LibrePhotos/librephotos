@@ -1,5 +1,5 @@
 import { fireEvent, waitFor } from "@testing-library/react-native";
-import { ProfileScreen } from "./ProfileScreen";
+import { ProfileScreen, shortHost } from "./ProfileScreen";
 import { renderWithDb, makeMockClient, jsonResponse, mockRouter } from "@/test/test-utils";
 import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
 import { useAuthStore } from "@/stores/auth";
@@ -48,5 +48,14 @@ describe("ProfileScreen", () => {
     fireEvent.press(getByTestId("profile-whats-new-link"));
     await waitFor(() => expect(getByTestId("whats-new")).toBeTruthy());
     fireEvent.press(getByTestId("whats-new-close"));
+  });
+});
+
+describe("shortHost", () => {
+  it("drops the scheme and a default port", () => {
+    expect(shortHost("https://photos.example.org")).toBe("photos.example.org");
+    expect(shortHost("https://photos.example.org:443/")).toBe("photos.example.org");
+    expect(shortHost("http://10.0.2.2:8000")).toBe("10.0.2.2:8000");
+    expect(shortHost("http://nas.local:80")).toBe("nas.local");
   });
 });

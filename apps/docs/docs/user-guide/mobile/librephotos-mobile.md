@@ -191,6 +191,11 @@ so.
 it. **More** → **Slideshow** moves to the next photo every 4 seconds; tap the
 photo to stop. The menus and the info panel are dark, like the viewer.
 
+<Since version="1.9.0" /> With the info panel open, the photo moves up so it
+stays visible above it, and the date shows only in the panel. **Edit** in the
+action bar rotates a photo; the date, the place and the tags are edited from the
+info panel.
+
 ## Search {#search}
 
 <Since version="1.8.0" /> **Filters** under the search field opens a sheet
@@ -294,6 +299,11 @@ date. **Favorites**, **Videos** and **Recently added** are grouped by day
 added** have a button to show the oldest first. Every view shows its count under
 its name. Video tiles show their length in the top corner. While selecting, the
 count and **Select all** sit at the top and the actions in one row at the bottom.
+
+<Since version="1.9.0" /> Photos without a date close the **Photos** tab under
+**Without timestamp**, and the count at the top includes them ("219 photos · 18
+days"). The tab bar hides while you select. A photo the server has no thumbnail
+for shows a grey tile with an icon.
 
 ## People and faces {#people-and-faces}
 
@@ -760,6 +770,10 @@ as seen on both. Rewind needs a connection.
 <Since version="1.9.0" /> Opened outside the season, Rewind shows the latest
 year with at least 10 photos. If no year has enough, it says so, and if the
 server cannot be reached, it offers **Retry**.
+
+<Since version="1.9.0" /> A memory plays full screen. **Share** and **Open
+photo** at the bottom share the photo on screen or open it in the viewer; hold
+the photo to pause.
 
 ## Duplicates and stacks {#duplicates-and-stacks}
 

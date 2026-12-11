@@ -41,25 +41,7 @@ function ServerMemoriesGrid({ memories }: { memories: readonly Memory[] }) {
   }
 
   return (
-    <ScrollView testID="memories-server-grid" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: 32, gap: GAP }}>
-      <Pressable
-        testID="memories-play-all"
-        accessibilityRole="button"
-        onPress={() => router.push(memoryStoryRoute("all"))}
-        style={{
-          alignSelf: "flex-start",
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 6,
-          backgroundColor: theme.brand,
-          borderRadius: 18,
-          paddingHorizontal: 14,
-          paddingVertical: 8,
-        }}
-      >
-        <Icon name="play" size={16} color="#ffffff" />
-        <Text style={{ color: "#ffffff", fontWeight: "700" }}>{t("memories.playAll")}</Text>
-      </Pressable>
+    <ScrollView testID="memories-server-grid" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 32, gap: GAP }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP }}>
         {memories.map((memory) => (
           <MemoryCard
@@ -118,6 +100,7 @@ export function MemoriesScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const memories = useServerMemories();
+  const router = useRouter();
   const total = memories.source === "server" ? memories.memories.reduce((sum, memory) => sum + memory.numberOfItems, 0) : 0;
 
   return (
@@ -127,6 +110,20 @@ export function MemoriesScreen() {
         subtitle={total > 0 ? t("library.count", { count: total }) : null}
         fallback="/photos"
         testID="memories"
+        right={
+          total > 0 ? (
+            <Pressable
+              testID="memories-play-all"
+              accessibilityRole="button"
+              accessibilityLabel={t("memories.playAll")}
+              onPress={() => router.push(memoryStoryRoute("all"))}
+              hitSlop={6}
+              style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+            >
+              <Icon name="play" size={24} color={theme.brand} />
+            </Pressable>
+          ) : undefined
+        }
       />
       <View style={{ flex: 1 }}>
         {memories.source === "server" ? <ServerMemoriesGrid memories={memories.memories} /> : null}

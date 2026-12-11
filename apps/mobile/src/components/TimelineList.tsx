@@ -4,17 +4,15 @@ import { FlashList, type FlashListRef, type ViewToken } from "@shopify/flash-lis
 import { useTranslation } from "react-i18next";
 import { mediaHeaders } from "@librephotos/api-client";
 import { formatDayHeading, formatMonthHeading } from "@/lib/format";
-import { groupKey, type GroupBy } from "@/features/timeline/density";
+import { groupKey, UNDATED_DAY, type GroupBy } from "@/features/timeline/density";
 import { noteScroll } from "@/sync/activity";
-import { PhotoTile, type GridItem } from "./PhotoTile";
+import { GRID_GAP as GAP, PhotoTile, tileSize, type GridItem } from "./PhotoTile";
 import { Icon } from "./Icon";
 import { useTheme } from "@/theme";
 
 export type TimelineItem = GridItem & { day: string };
 
-export const UNDATED_DAY = "undated";
-
-const GAP = 2;
+export { UNDATED_DAY };
 
 type DaySegment = { day: string; items: TimelineItem[] };
 /** A header's `day` is the group key: a day, a month (`YYYY-MM`) or a year. */
@@ -94,6 +92,7 @@ export function TimelineList({
   onScrolledToTarget,
   onTopDayChange,
   onScrollActivity,
+  addedDates = false,
   testID = "timeline-list",
 }: {
   items: TimelineItem[];
@@ -119,12 +118,13 @@ export function TimelineList({
   /** The day of the first row on screen, as the user scrolls. */
   onTopDayChange?: (day: string) => void;
   onScrollActivity?: () => void;
+  addedDates?: boolean;
   testID?: string;
 }) {
   const theme = useTheme();
   const { t, i18n } = useTranslation();
   const { width } = useWindowDimensions();
-  const size = useMemo(() => Math.floor((width - GAP * (columns - 1)) / columns), [width, columns]);
+  const size = tileSize(width, columns);
   const headers = useMemo(() => mediaHeaders(accessToken), [accessToken]);
   const rows = useMemo(() => toRows(items, columns, groupBy), [items, columns, groupBy]);
   const listRef = useRef<FlashListRef<ListRow>>(null);
@@ -198,32 +198,34 @@ export function TimelineList({
           />
         );
         const allSelected = (dayItems: TimelineItem[]) => !!isSelected && dayItems.every((i) => isSelected(i.key));
-        const label = (day: string) =>
-          groupBy === "year"
-            ? day
-            : groupBy === "month"
-              ? formatMonthHeading(day, { locale: i18n.language })
-              : day === UNDATED_DAY
-                ? t("viewer.withoutTimestamp")
-                : formatDayHeading(day, { locale: i18n.language, labels: dayLabels });
+        const label = (day: string, compact = false) =>
+          day === UNDATED_DAY
+            ? t("viewer.withoutTimestamp")
+            : groupBy === "year"
+              ? day
+              : groupBy === "month"
+                ? formatMonthHeading(day, { locale: i18n.language })
+                : addedDates
+                  ? t("library.addedOn", { date: formatDayHeading(day, { locale: i18n.language, weekday: false }) })
+                  : formatDayHeading(day, { locale: i18n.language, labels: dayLabels, weekday: !compact });
         if (row.kind === "header") {
           return (
             <Pressable
               testID={`section-${row.day}`}
               onPress={selectionActive && onToggleDay ? () => onToggleDay(row.items) : undefined}
-              style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 12, paddingTop: 16, paddingBottom: 8 }}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingTop: 16, paddingBottom: 8 }}
             >
-              <Text style={{ color: theme.text, fontWeight: groupBy === "day" ? "600" : "700", fontSize: groupBy === "year" ? 22 : groupBy === "month" ? 17 : 15 }}>
-                {label(row.day)}
-              </Text>
               {selectionActive ? (
                 <Icon
                   testID={`section-select-${row.day}`}
                   name={allSelected(row.items) ? "checkCircle" : "circle"}
-                  size={22}
+                  size={20}
                   color={allSelected(row.items) ? theme.brand : theme.muted}
                 />
               ) : null}
+              <Text style={{ color: theme.text, fontWeight: groupBy === "day" ? "600" : "700", fontSize: groupBy === "year" ? 22 : groupBy === "month" ? 17 : 15 }}>
+                {label(row.day, selectionActive)}
+              </Text>
             </Pressable>
           );
         }
@@ -235,18 +237,18 @@ export function TimelineList({
                   <Pressable
                     testID={`section-${segment.day}`}
                     onPress={selectionActive && onToggleDay ? () => onToggleDay(segment.items) : undefined}
-                    style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 12, paddingTop: 16, paddingBottom: 8 }}
+                    style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 12, paddingTop: 16, paddingBottom: 8 }}
                   >
                     {selectionActive ? (
                       <Icon
                         testID={`section-select-${segment.day}`}
                         name={allSelected(segment.items) ? "checkCircle" : "circle"}
-                        size={16}
+                        size={20}
                         color={allSelected(segment.items) ? theme.brand : theme.muted}
                       />
                     ) : null}
                     <Text numberOfLines={1} style={{ flex: 1, color: theme.text, fontWeight: "600", fontSize: 13 }}>
-                      {label(segment.day)}
+                      {label(segment.day, selectionActive)}
                     </Text>
                   </Pressable>
                   <View style={{ flexDirection: "row", gap: GAP }}>{segment.items.map(tile)}</View>

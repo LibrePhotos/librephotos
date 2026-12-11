@@ -1,4 +1,4 @@
-import { DENSITIES, DEFAULT_DENSITY_LEVEL, groupKey, levelAfterPinch, parseDensityLevel } from "./density";
+import { DENSITIES, DEFAULT_DENSITY_LEVEL, groupKey, levelAfterPinch, parseDensityLevel, UNDATED_DAY } from "./density";
 
 describe("timeline density", () => {
   it("steps one level per pinch, within bounds", () => {
@@ -13,6 +13,10 @@ describe("timeline density", () => {
     expect(groupKey("2021-02-27", "day")).toBe("2021-02-27");
     expect(groupKey("2021-02-27", "month")).toBe("2021-02");
     expect(groupKey("2021-02-27", "year")).toBe("2021");
+  });
+
+  it("keeps photos without a date in their own group at every density", () => {
+    for (const groupBy of ["day", "month", "year"] as const) expect(groupKey(UNDATED_DAY, groupBy)).toBe(UNDATED_DAY);
   });
 
   it("reads a saved level and falls back on anything else", () => {

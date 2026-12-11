@@ -337,12 +337,8 @@ export type ViewerEditSheetProps = {
   canRotate: boolean;
   onRotateLeft: () => void;
   onRotateRight: () => void;
-  onEditDate: () => void;
-  onEditLocation: () => void;
-  onEditTags: () => void;
 };
 
-/** The photo's editable facts. All server-side edits, so all online-only. */
 export function ViewerEditSheet(props: ViewerEditSheetProps) {
   const { t } = useTranslation();
   const items: MenuItem[] = [];
@@ -358,11 +354,6 @@ export function ViewerEditSheet(props: ViewerEditSheetProps) {
       }
     );
   }
-  items.push(
-    { key: "date", icon: "calendar", label: t("viewer.editDateTime"), action: "timestamp", onPress: props.onEditDate },
-    { key: "location", icon: "location", label: t("viewer.editLocation"), action: "location", onPress: props.onEditLocation },
-    { key: "tags", icon: "tags", label: t("viewer.editTags"), action: "tags", onPress: props.onEditTags }
-  );
   return (
     <MenuSheet
       testID="viewer-edit-sheet"

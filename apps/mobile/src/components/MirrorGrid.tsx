@@ -5,12 +5,11 @@ import { mediaHeaders } from "@librephotos/api-client";
 import { getMetaNumber, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
 import { useReactiveQuery } from "@/db/provider";
 import { noteScroll } from "@/sync/activity";
-import { PhotoTile, type GridItem } from "./PhotoTile";
+import { GRID_GAP as GAP, PhotoTile, tileSize, type GridItem } from "./PhotoTile";
 
 export type { GridItem } from "./PhotoTile";
 
 const NUM_COLUMNS = 3;
-const GAP = 2;
 
 type Props = {
   items: GridItem[];
@@ -46,7 +45,7 @@ export function MirrorGrid({
   testID = "mirror-grid",
 }: Props) {
   const { width } = useWindowDimensions();
-  const size = (width - GAP * (NUM_COLUMNS - 1)) / NUM_COLUMNS;
+  const size = tileSize(width, NUM_COLUMNS);
   const headers = useMemo(() => mediaHeaders(accessToken), [accessToken]);
   const { data: favoriteMinRating } = useReactiveQuery(
     ["favorite-min-rating"],

@@ -37,11 +37,21 @@ function Slide({ children, testID }: { children: ReactNode; testID: string }) {
   );
 }
 
-function Thumbnails({ photos, media, columns }: { photos: readonly PigPhoto[]; media: MediaSource; columns: number }) {
+function Thumbnails({
+  photos,
+  media,
+  columns,
+  inline = false,
+}: {
+  photos: readonly PigPhoto[];
+  media: MediaSource;
+  columns: number;
+  inline?: boolean;
+}) {
   if (photos.length === 0) return null;
   const share = `${100 / columns}%` as const;
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: "auto", borderRadius: 12, overflow: "hidden" }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: inline ? 0 : "auto", borderRadius: 12, overflow: "hidden" }}>
       {photos.map((photo) => (
         <View key={photo.id} style={{ width: share, aspectRatio: 1, padding: 1 }}>
           <Image
@@ -62,19 +72,31 @@ function Thumbnails({ photos, media, columns }: { photos: readonly PigPhoto[]; m
   );
 }
 
+export function coverCollage<T>(photos: readonly T[]): { photos: readonly T[]; columns: number } {
+  if (photos.length >= 6) return { photos: photos.slice(0, 6), columns: 3 };
+  if (photos.length >= 4) return { photos: photos.slice(0, 4), columns: 2 };
+  return { photos, columns: Math.max(photos.length, 1) };
+}
+
 function IntroSlide({ rewind, media, color }: SlideProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const collage = coverCollage(rewind.cover_photos);
+  const total = rewind.photo_count + rewind.video_count;
   return (
-    <Slide testID="rewind-slide-intro">
-      <Line color={color} style={{ fontSize: 13, fontWeight: "700", letterSpacing: 1.5 }}>
-        LIBREPHOTOS
-      </Line>
-      <Line color={color} style={{ fontSize: 40, lineHeight: 46, fontWeight: "800" }}>
-        {t("rewind.title", { year: rewind.year })}
-      </Line>
-      <Line color={color}>{t("rewind.intro")}</Line>
-      <Thumbnails photos={rewind.cover_photos} media={media} columns={3} />
-    </Slide>
+    <View testID="rewind-slide-intro" style={{ flex: 1, paddingHorizontal: 24, justifyContent: "center", gap: 12 }}>
+      <Thumbnails photos={collage.photos} media={media} columns={collage.columns} inline />
+      <View style={{ gap: 4, marginTop: 16 }}>
+        <Line color={color} style={{ fontSize: 13, fontWeight: "700", letterSpacing: 1.5 }}>
+          LIBREPHOTOS
+        </Line>
+        <Line color={color} style={{ fontSize: 40, lineHeight: 46, fontWeight: "800" }}>
+          {t("rewind.title", { year: rewind.year })}
+        </Line>
+        <Line color={color} style={{ fontSize: 18, fontWeight: "600" }}>
+          {`${new Intl.NumberFormat(intlLocale(i18n.language)).format(total)} ${t("rewind.photosAndVideos", { count: total })}`}
+        </Line>
+      </View>
+    </View>
   );
 }
 

@@ -10,12 +10,12 @@ import { TimelineScrubber } from "@/components/TimelineScrubber";
 import { photosBefore, scrubberIndex } from "@/components/scrubberMath";
 import { TimelineFilterSheet } from "./TimelineFilterSheet";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import { DENSITIES, levelAfterPinch, useDensityStore } from "./density";
+import { DENSITIES, levelAfterPinch, UNDATED_DAY, useDensityStore } from "./density";
 import { fromServerDefault, useTimelineFilterStore } from "./timelineFilter";
 import type { GridItem } from "@/components/PhotoTile";
 import { MemoriesCard } from "@/features/memories/MemoriesCard";
 import { RewindAutoOpen } from "@/features/rewind/RewindAutoOpen";
-import { useMirrorTimeline, useTimelineBuckets } from "./useMirrorTimeline";
+import { useMirrorTimeline, useTimelineBuckets, useUndatedCount } from "./useMirrorTimeline";
 import { useGridSelection } from "@/features/selection/useGridSelection";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
@@ -65,7 +65,9 @@ export function TimelineScreen() {
   const filtered = isTimelineFilterActive(filter);
   const { items, loading, loadMore, loadAtLeast } = useMirrorTimeline(filter);
   const { buckets } = useTimelineBuckets(filter);
-  const total = useMemo(() => buckets.reduce((sum, bucket) => sum + bucket.count, 0), [buckets]);
+  const undatedCount = useUndatedCount(filter);
+  const total = useMemo(() => buckets.reduce((sum, bucket) => sum + bucket.count, 0) + undatedCount, [buckets, undatedCount]);
+  const dayCount = buckets.length + (undatedCount > 0 ? 1 : 0);
 
   // Scrubber: the day at the top of the screen, a pending jump, and whether
   // the list moved recently (the handle fades out when the timeline is still).
@@ -90,7 +92,9 @@ export function TimelineScreen() {
     [buckets, loadAtLeast]
   );
   const clearScrollTarget = useCallback(() => setScrollTarget(null), []);
-  const selection = useGridSelection();
+  const oldestDay = buckets.length > 0 ? buckets[buckets.length - 1].bucket_day : null;
+  const onTopDayChange = useCallback((day: string) => setTopDay(day === UNDATED_DAY ? oldestDay : day), [oldestDay]);
+  const selection = useGridSelection(undefined, undefined, undefined, items);
   const [refreshing, setRefreshing] = useState(false);
   const topInset = useTopBarInset();
 
@@ -156,7 +160,7 @@ export function TimelineScreen() {
               groupBy={density.groupBy}
               scrollTarget={scrollTarget}
               onScrolledToTarget={clearScrollTarget}
-              onTopDayChange={setTopDay}
+              onTopDayChange={onTopDayChange}
               onScrollActivity={onScrollActivity}
               ListHeaderComponent={selection.active || !showMemories ? undefined : <MemoriesCard />}
             />
@@ -177,7 +181,7 @@ export function TimelineScreen() {
           left={
             total > 0 ? (
               <Text testID="timeline-count" style={{ color: theme.muted, fontSize: 14, paddingLeft: 4 }}>
-                {t("timeline.count", { count: total })}
+                {t("timeline.countDays", { photos: t("timeline.count", { count: total }), days: t("timeline.days", { count: dayCount }) })}
               </Text>
             ) : null
           }

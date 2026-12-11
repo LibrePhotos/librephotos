@@ -195,6 +195,11 @@ Uhrzeit. **Mehr** → **Diashow** wechselt alle 4 Sekunden zum nächsten Foto; e
 Tippen auf das Foto hält sie an. Die Menüs und der Infobereich sind dunkel wie die
 Ansicht selbst.
 
+<Since version="1.9.0" /> Ist der Infobereich offen, rückt das Foto nach oben,
+sodass es darüber sichtbar bleibt, und das Datum steht nur im Infobereich.
+**Bearbeiten** in der Aktionsleiste dreht ein Foto; Datum, Ort und Tags bearbeitest
+du im Infobereich.
+
 ## Suche {#search}
 
 <Since version="1.8.0" /> **Filters** (Filter) unter dem Suchfeld öffnet ein Blatt mit
@@ -313,6 +318,11 @@ nach Tagen gruppiert (**Zuletzt hinzugefügt** nach dem Tag des Hinzufügens), u
 zeigt. Jede Ansicht zeigt unter ihrem Namen, wie viele Fotos sie hat. Videokacheln
 zeigen ihre Länge in der oberen Ecke. Beim Auswählen stehen die Anzahl und **Alle
 auswählen** oben und die Aktionen in einer Reihe unten.
+
+<Since version="1.9.0" /> Fotos ohne Datum stehen am Ende des Tabs **Fotos** unter
+**Without timestamp** (Ohne Zeitstempel), und die Anzahl oben zählt sie mit
+(„219 Fotos · 18 Tage“). Beim Auswählen verschwindet die Tab-Leiste. Ein Foto, für
+das der Server kein Vorschaubild hat, zeigt eine graue Kachel mit einem Symbol.
 
 ## Personen und Gesichter {#people-and-faces}
 
@@ -811,6 +821,10 @@ nichts darüber geöffnet ist. Ihn während der Saison in der App oder im Web zu
 <Since version="1.9.0" /> Außerhalb der Saison zeigt der Rückblick das letzte
 Jahr mit mindestens 10 Fotos. Hat kein Jahr genug, sagt er das, und wenn der
 Server nicht erreichbar ist, bietet er **Erneut versuchen** an.
+
+<Since version="1.9.0" /> Eine Erinnerung läuft im Vollbild. **Share** (Teilen)
+und **Open photo** (Foto öffnen) unten teilen das Foto auf dem Bildschirm oder
+öffnen es in der Ansicht; halte das Foto gedrückt, um anzuhalten.
 
 ## Duplikate und Stapel {#duplicates-and-stacks}
 

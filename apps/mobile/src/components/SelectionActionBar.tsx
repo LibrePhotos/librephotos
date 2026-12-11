@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme, type ThemeColors } from "@/theme";
 import { isGridActionAvailable, type GridAction } from "@/features/mutations/offline";
 import { Icon, type IconName } from "./Icon";
+import { useHideTabBar } from "./tabBarVisibility";
 import { OptionSheet, type SheetOption } from "./OptionSheet";
 
 /**
@@ -71,6 +72,7 @@ export function SelectionActionBar(props: SelectionActionBarProps) {
   const theme = useTheme();
   const [moreOpen, setMoreOpen] = useState(false);
   const insets = useSafeAreaInsets();
+  useHideTabBar();
   const disabled = props.count === 0;
   const dir = props.directions ?? { favorite: true, hidden: true, deleted: true };
   const archiveDirection = dir.archived ?? true;
@@ -206,7 +208,7 @@ export function SelectionActionBar(props: SelectionActionBarProps) {
         borderTopWidth: 1,
         paddingHorizontal: 4,
         paddingTop: 6,
-        paddingBottom: 8,
+        paddingBottom: 8 + insets.bottom,
       }}
     >
       <View style={{ flexDirection: "row", justifyContent: "space-around" }}>

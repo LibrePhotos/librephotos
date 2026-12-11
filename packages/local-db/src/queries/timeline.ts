@@ -341,6 +341,38 @@ export async function mergedTimelineBuckets(
   );
 }
 
+function undatedWhere(filter: TimelineFilter): SQL {
+  return sql`rp.hidden = 0 AND rp.in_trashcan = 0 AND rp.removed = 0 AND rp.archived = 0 AND rp.timestamp IS NULL
+    ${remoteFilter(filter, "rp.")}
+    AND NOT EXISTS (SELECT 1 FROM local_asset la WHERE la.hash = rp.image_hash AND ${sql.raw(LOCAL_ARM_WHERE)})`;
+}
+
+export async function undatedTimelineRows(
+  db: AppDatabase,
+  opts: { limit: number; filter?: TimelineFilter }
+): Promise<MergedTimelineRow[]> {
+  return await db.all<MergedTimelineRow>(
+    sql`SELECT rp.id AS remote_id, NULL AS local_id, rp.timestamp AS timestamp, rp.type AS type,
+               rp.aspect_ratio AS aspect_ratio, rp.is_favorite AS is_favorite, rp.bucket_day AS bucket_day,
+               rp.image_hash AS image_hash, NULL AS local_uri, rp.dominant_color AS dominant_color,
+               0 AS processing, rp.owner_id AS owner_id, rp.video_length_ms AS video_length_ms
+        FROM remote_photo rp
+        WHERE ${undatedWhere(opts.filter ?? NO_TIMELINE_FILTER)}
+        ORDER BY rp.added_on DESC, rp.id DESC
+        LIMIT ${opts.limit}`
+  );
+}
+
+export async function undatedTimelineCount(
+  db: AppDatabase,
+  filter: TimelineFilter = NO_TIMELINE_FILTER
+): Promise<number> {
+  const row = await db.get<{ c: number } | undefined>(
+    sql`SELECT COUNT(*) AS c FROM remote_photo rp WHERE ${undatedWhere(filter)}`
+  );
+  return row?.c ?? 0;
+}
+
 /* ---- dispatch --------------------------------------------------------- */
 
 /** One keyset page of the timeline. Fast remote path unless local assets exist. */

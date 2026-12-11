@@ -72,6 +72,14 @@ function ThemeSwitch() {
  * the old Backup and Profile tabs: who you are, how backup is doing, and the
  * way to settings, sharing, faces, the server and sync status.
  */
+export function shortHost(url: string): string {
+  const match = /^(https?):\/\/([^/]+)/i.exec(url.trim());
+  if (!match) return url;
+  const [, scheme, host] = match;
+  const defaultPort = scheme.toLowerCase() === "https" ? ":443" : ":80";
+  return host.endsWith(defaultPort) ? host.slice(0, -defaultPort.length) : host;
+}
+
 export function ProfileScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -120,7 +128,9 @@ export function ProfileScreen() {
               {name}
             </Text>
             <Text testID="profile-server" numberOfLines={1} style={{ color: theme.muted, fontSize: 13 }}>
-              {runningTag ? `${serverUrl ?? ""} · ${runningTag}` : serverUrl}
+              {[user.data ? `@${user.data.username}` : null, serverUrl ? shortHost(serverUrl) : null, runningTag]
+                .filter(Boolean)
+                .join(" · ")}
             </Text>
           </View>
           <Icon name="edit" size={18} color={theme.muted} />

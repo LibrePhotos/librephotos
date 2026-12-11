@@ -18,6 +18,7 @@ export type DateFormatOptions = {
   /** Reference "now" for the today/yesterday window. Defaults to the clock. */
   now?: Date;
   labels?: DayLabels;
+  weekday?: boolean;
 };
 
 /**
@@ -84,7 +85,7 @@ export function formatDayHeading(day: string, opts: DateFormatOptions = {}): str
   }
   const sameYear = date.getFullYear() === now.getFullYear();
   return date.toLocaleDateString(intlLocale(opts.locale), {
-    weekday: "short",
+    ...(opts.weekday === false ? {} : { weekday: "short" }),
     day: "numeric",
     month: "short",
     ...(sameYear ? {} : { year: "numeric" }),

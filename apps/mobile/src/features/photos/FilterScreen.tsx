@@ -157,6 +157,7 @@ export function FilterScreen({ filter, title }: { filter: PhotoFilter; title: st
             onToggleDay={(dayItems) => selection.toggleGroup(dayItems)}
             selectionActive={selection.active}
             isSelected={selection.isSelected}
+            addedDates={filter === "recent"}
           />
         ) : (
           <MirrorGrid
