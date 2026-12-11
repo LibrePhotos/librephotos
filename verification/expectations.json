@@ -2842,6 +2842,61 @@
       "mutation": "The code before 1.8.0 on SQLite: a merge racing a label loses a face_count update"
     },
     {
+      "spec": "faces/PersonDismiss.tla",
+      "config": "faces/PersonDismissPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonDismiss.tla",
+      "config": "faces/PersonDismissSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonDismiss.tla",
+      "config": "faces/PersonDismissNoCarry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DismissKept"
+      },
+      "mutation": "A merge that leaves the merged person's \"Not the same person\" answers to its delete: the target is suggested again with the people the merged person was kept apart from"
+    },
+    {
+      "spec": "faces/PersonDismiss.tla",
+      "config": "faces/PersonDismissSelfPair.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSelfPair"
+      },
+      "mutation": "A merge that also carries the pair of the merged person and the target: the target is kept apart from itself"
+    },
+    {
+      "spec": "faces/PersonDismiss.tla",
+      "config": "faces/PersonDismissUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoForeignKeyError"
+      },
+      "mutation": "A dismiss that looks the people up and then inserts without locking them: a person deleted or merged away in between makes the insert fail on its foreign key (a 500)"
+    },
+    {
+      "spec": "faces/PersonDismiss.tla",
+      "config": "faces/PersonDismissNoPartnerLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMergeError"
+      },
+      "mutation": "A merge that locks only the source and the target: a delete of a person the source was kept apart from makes the merge's carried row fail its foreign key at the commit, or deadlock with it (a 500)"
+    },
+    {
+      "spec": "faces/PersonDismiss.tla",
+      "config": "faces/PersonDismissNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMergeError"
+      },
+      "mutation": "A merge that locks the partners it read but does not read them again: a \"Not the same person\" answer committed before its lock adds a partner it holds no lock on"
+    },
+    {
       "spec": "faces/PersonLocks.tla",
       "config": "faces/PersonLocks.cfg",
       "expect": "ok"

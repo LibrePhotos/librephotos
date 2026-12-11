@@ -71,6 +71,19 @@ A merge cannot be undone. If you write face tags to your files, the files of the
 
 <Since version="1.4.0" /> Up to 1.3.0, two people could not be merged, a person's page had no menu, a photo could only be taken off a person on the Faces page, and a deleted or unknown person's page said "Loading" for good instead of "Person not found".
 
+#### Suggested merges {#suggested-merges}
+
+<Since version="1.9.0" /> LibrePhotos can point out people who are probably the same person ([#3037](https://github.com/LibrePhotos/librephotos/issues/3037)). On the **People** page, choose **Suggested merges** in the toolbar (on a phone, it is in the **⋯** menu, **Sort, filter and manage people**). The dialog lists pairs of your people whose faces look alike, the most alike first. Each pair shows up to four faces of both people side by side, their face counts and how alike they are, for example "92% alike". Above the list, pick which people to compare: **Named** pairs the people you named with each other, **Unnamed** pairs the groups that [Find similar faces](./face-recognition.md#train-faces) made, such as "Unnamed person 14", with each other, and **All** also pairs such a group with a person you named. The dialog shows the 50 most alike pairs; open it again after you answered them to see the next ones.
+
+To compare two people, LibrePhotos averages each person's faces into one face: up to 32 of the most recently added faces of a named person, and for an unnamed person the faces of their group as **Find similar faces** last grouped them. Two people are suggested when their averaged faces are at least 60% alike. Deleted faces and the faces of photos in the trash, hidden photos and missing photos are left out.
+
+For each pair:
+
+- **Merge** merges the person on the right into the person on the left, after you confirm it, as **Merge into** does (see above). The person on the left stays: a named person rather than an unnamed one, then the one with more faces, then the older one. They keep their name and cover photo. When an unnamed person is merged into a named one, its faces become that person's suggestions on the [Faces page](./face-recognition.md#answer-many-faces-at-once), to confirm there; they are not named yet. Two unnamed people merge into one unnamed person.
+- **Not the same person** takes the pair off the list, and LibrePhotos does not suggest it again. The answer holds after a merge too: when you said Ana and Ben are not the same person and then merge Ana into Anna, Anna and Ben are not suggested either. Deleting a person deletes their answers, and so does **Find similar faces** for the unnamed people it groups again.
+
+To merge several pairs at once, tick them and choose **Merge _N_ selected**, or choose **Merge all _N_ confident pairs** for every listed pair that is 90% alike or more. A dialog asks first; these merges cannot be undone either. The pairs are merged one after the other. A pair whose person was already merged or deleted, also by an earlier pair of the same batch, is skipped, and the message after the merge says how many pairs were skipped. When someone changed the same people while a merge ran, LibrePhotos says so; try the merge again.
+
 ### Events {#events}
 
 <Screenshot id="events" />

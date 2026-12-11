@@ -150,6 +150,8 @@ The **Sort** button in the toolbar (an icon on a phone) sets two orders. Under *
 
 <Since version="1.5.0" /> The third order, **Similar faces together**, puts groups whose faces look alike next to each other. It starts with the group with the most faces and then always takes the group that looks most like the last one, so the clusters of one person ("Unnamed person 14", "Unnamed person 87") usually end up in a row on the **Suggestions** tab, often right after that person's name if they are already named. Label them in one pass, or select several groups' faces at once. Groups without a cluster (for example faces that only training suggested) come after the others, by name. A library with more than 3,000 groups keeps name order in this view.
 
+<Since version="1.9.0" /> When two of those groups, or two people you named, are one person, [Suggested merges](./albums.md#suggested-merges) on the **People** page lists such pairs of people with their faces side by side, so you can merge them, or say that they are not the same person, in one place.
+
 <Since version="1.4.0" /> To label one circle of people at a time, open **Filter** and pick a group under **Groups** (it says **All people** until you pick one): the **Named** and **Suggestions** tabs then only show the people in that [group](./albums.md#groups-of-people), and the tab counts follow. **Manage groups…** under it renames, deletes and adds groups. The **Not recognised yet** tab has no people, so the field is hidden there.
 
 ### Act on one face {#act-on-one-face}
