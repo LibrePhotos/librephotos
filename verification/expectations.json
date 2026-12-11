@@ -4617,6 +4617,24 @@
       "mutation": "nothing puts a file back that a crash or a failed restore rename left under its backup name, so the next save into a missing sidecar starts a new packet without the old ratings and keywords"
     },
     {
+      "spec": "desktop-io/ReplaceSwap.tla",
+      "config": "desktop-io/ReplaceSwapAnyBackup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DeletedStaysDeleted"
+      },
+      "mutation": "a missing file is put back from any backup next to it, without the temp file of the same swap, so a photo the user deleted or moved comes back as an old version from a backup a crash after the swap left behind"
+    },
+    {
+      "spec": "desktop-io/ReplaceSwap.tla",
+      "config": "desktop-io/ReplaceSwapIgnoreFailedRestore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "a failed put-back rename is ignored and the save goes on, so a save into the missing sidecar starts a new packet without the old ratings and keywords"
+    },
+    {
       "spec": "desktop-io/RotateWrite.tla",
       "config": "desktop-io/RotateWriteXmp.cfg",
       "expect": {

@@ -34,7 +34,7 @@ fn trash_context() -> trash::TrashContext {
 
 pub fn rotate_file(path: &str, clockwise: bool) -> Result<i64, String> {
     let p = Path::new(path);
-    let _writing = filelock::lock(p);
+    let _writing = filelock::lock_for_write(p)?;
     let before = filelock::stamp(p)?;
     let ext = ext_of(p);
     if is_jpeg(&ext) {

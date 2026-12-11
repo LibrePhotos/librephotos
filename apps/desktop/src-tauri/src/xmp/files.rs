@@ -259,8 +259,9 @@ pub fn write(path: &str, edits: &Edits, target: Target) -> Result<WriteOutcome, 
     let touched: Vec<PathBuf> = std::iter::once(p.to_path_buf())
         .chain(sidecar_candidates(p))
         .collect();
-    let _writing =
-        crate::filelock::lock_all(&touched.iter().map(PathBuf::as_path).collect::<Vec<_>>());
+    let _writing = crate::filelock::lock_all_for_write(
+        &touched.iter().map(PathBuf::as_path).collect::<Vec<_>>(),
+    )?;
     if !p.is_file() {
         return Err(format!("{path} not found"));
     }
@@ -438,6 +439,37 @@ mod tests {
         assert!(text.contains("xmp:Label='Red'"));
         assert_eq!(read_merged(&raw).caption.as_deref(), Some("Shared sidecar"));
         assert!(!dir.join("b.cr2.xmp").exists());
+    }
+
+    fn caption(text: &str) -> Edits {
+        Edits {
+            caption: Some(text.into()),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_save_after_one_that_was_cut_off_keeps_what_the_sidecar_had() {
+        let dir = temp_dir("cut-off");
+        let jpg = dir.join("a.jpg");
+        std::fs::write(&jpg, tiny_jpeg()).unwrap();
+        let sidecar = dir.join("a.jpg.xmp");
+        write(jpg.to_str().unwrap(), &rating(3), Target::Sidecar).unwrap();
+        std::fs::rename(&sidecar, dir.join("a.jpg.xmp.1-0.lpview-bak")).unwrap();
+        std::fs::write(dir.join("a.jpg.xmp.1-0.lpview-tmp"), b"cut off").unwrap();
+        write(jpg.to_str().unwrap(), &caption("kept"), Target::Sidecar).unwrap();
+        let merged = read_merged(&jpg);
+        assert_eq!(merged.rating, Some(3));
+        assert_eq!(merged.caption.as_deref(), Some("kept"));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+
+        std::fs::copy(&sidecar, dir.join("a.jpg.xmp.1-1.lpview-bak")).unwrap();
+        std::fs::remove_file(&sidecar).unwrap();
+        write(jpg.to_str().unwrap(), &caption("fresh"), Target::Sidecar).unwrap();
+        let merged = read_merged(&jpg);
+        assert_eq!(merged.rating, None);
+        assert_eq!(merged.caption.as_deref(), Some("fresh"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
