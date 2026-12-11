@@ -253,13 +253,21 @@ pub fn open_default_apps_settings() -> Result<(), String> {
     {
         Ok(())
     } else {
-        Err("couldn't open Settings".into())
+        Err(crate::texts::tr(
+            "couldn't open Settings",
+            "die Einstellungen konnten nicht geöffnet werden",
+        )
+        .into())
     }
 }
 
 #[cfg(not(windows))]
 pub fn open_default_apps_settings() -> Result<(), String> {
-    Err("Setting the default photo viewer from the app isn't supported on this system yet".into())
+    Err(crate::texts::tr(
+        "Setting the default photo viewer from the app isn't supported on this system yet",
+        "Die Standard-Fotoanzeige lässt sich auf diesem System noch nicht aus der App festlegen",
+    )
+    .into())
 }
 
 #[cfg(test)]

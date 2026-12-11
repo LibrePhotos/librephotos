@@ -51,6 +51,12 @@ Text("status.database_update").format(done=3, total=7).shown
   installation stays in English, because the computer it runs on is not the one that shows it.
 - `LIBREPHOTOS_LANGUAGE=de` overrides the language, to see a text without changing the computer.
 
+## The desktop app
+
+<Since version="1.9.0" />
+
+LibrePhotos Viewer (`apps/desktop`) has its texts in `apps/desktop/src/locales/<language>/translation.json`, English and German; adding a text is described in [Desktop app](../desktop.md#texts-and-languages). The files are not on Weblate yet. They are i18next JSON with English as the source, so a Weblate administrator adds them as a component of the LibrePhotos project with the file format *i18next JSON file* (v4), the file mask `apps/desktop/src/locales/*/translation.json`, `apps/desktop/src/locales/en/translation.json` as the monolingual base language file, and `en` as the source language. Until then a translation comes as a pull request.
+
 ## Quit LibrePhotos
 
 **Quit LibrePhotos** in the web app's account menu calls `POST /api/desktop-app/quit/`. `GET /api/desktop-app/` says

@@ -9,6 +9,11 @@ use crate::server::{self, Server};
 use crate::{appdirs, blocking, request};
 
 #[tauri::command]
+pub fn set_language(language: String) {
+    crate::texts::set_language(crate::texts::Language::parse(&language));
+}
+
+#[tauri::command]
 pub async fn server_status(server: State<'_, Arc<Server>>) -> Result<server::ServerState, String> {
     let server = server.inner().clone();
     blocking(move || Ok(server.state())).await

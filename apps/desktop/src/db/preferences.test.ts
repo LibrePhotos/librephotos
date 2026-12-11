@@ -56,7 +56,7 @@ describe("parsePreferences", () => {
     });
   });
 
-  it("follows the system language unless English or German was chosen", () => {
+  it("keeps English or German as the language and falls back to the system one", () => {
     expect(parsePreferences('{"language":"de"}').language).toBe("de");
     expect(parsePreferences('{"language":"en"}').language).toBe("en");
     expect(parsePreferences('{"language":"fr"}').language).toBe("system");

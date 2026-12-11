@@ -206,6 +206,24 @@ Ratings, captions, keywords and the date taken are written where other photo app
 
 <Since version="1.8.0" /> Moving a file to the trash takes the file's lock too. `lpview` requests never get the pre-warm priority (`p=idle` is read as `p=low`), since `prewarm_thumbs` drops that lane, and a request in it would never be answered.
 
+## Texts and languages
+
+<Since version="1.9.0" />
+
+Every text the app shows is in `src/locales/en/translation.json` and `src/locales/de/translation.json`, read with i18next and react-i18next like the web app. `src/i18n/index.ts` sets the language from the **Language** setting (`language` in `src/db/preferences.ts`: `system`, `en` or `de`), where `system` takes the first of English and German in `navigator.languages` and falls back to English; the `languagechange` event of the window switches it without a restart. Tests always run in English.
+
+To add a text:
+
+1. Put it in `src/locales/en/translation.json` under a key. When the web app already shows the same text, use the web's key and copy its German text from `apps/frontend/src/locales/de/translation.json`.
+2. Put the German text under the same key in `src/locales/de/translation.json` (German says "du").
+3. Show it with `const t = useT();` in a component, or `import { t } from "../i18n"` elsewhere. `useT` re-renders the component when the language changes and returns the global `t`, so a callback made with `useCallback` never keeps an old language; add `useLanguage()` to the dependencies of a memo that builds texts.
+4. Counts are plurals (`"photos_one": "{{count, number}} photo"`, `"photos_other": ...`, `t("count.photos", { count })`), and words that change with the data are placeholders (`{{name}}`), never glued together. A text with markup inside uses `<Trans>` with named components. A table of labels holds keys, typed with `as const satisfies Record<..., string>`, and the call site translates them.
+5. Dates and numbers go through `formatDate` and `formatNumber` in `src/lib/format.ts`, which use the app's language, not the computer's.
+
+`src/i18n/translations.test.ts` fails when German misses an English key or has one English no longer has, when a placeholder differs between the two, when a key is not used in `src/`, or when a component or a message still has text in the code; the message names the file and line and what to do. `tsc` fails on a key that is not in the English file. A string constant in `SCREAMING_CASE` is taken as a stored value, not text: an error the app writes to its database and compares later stays English.
+
+Rust texts the user sees (the page the browser shows after single sign-on, the error messages of the commands) follow the language through `texts::tr(en, de)` in `src-tauri/src/texts.rs`; the UI tells Rust its language with the `set_language` command at start and on every change. File dialogs come from the system and use its language. Values the EXIF reader returns stay English except the flash; `src/lib/exifText.ts` translates the labels.
+
 ## Design tokens and UI primitives
 
 The desktop has no Mantine; it draws the web app's Mantine 9 theme with plain CSS so it reads as the same product. `src/styles.css` holds the tokens (`--lp-color-*`, `--lp-radius-*`, `--lp-space-*`, `--lp-font-*`, `--lp-shadow-*`, `--lp-z-*`, sizes such as `--lp-topbar-height`), taken from `apps/frontend/src/theme`; new CSS uses them, never raw colours (the short legacy names at the end of the file, `--bg`, `--surface`, `--text`, are only for older code). `:root` is dark unless `<html data-lp-scheme="light">`, which `src/lib/colorScheme.ts` sets from the Light or dark setting (`src/db/preferences.ts`: kept in the app database's `app_meta`, so it moves to the Store build with the other settings, and mirrored in `localStorage` so the first paint is right; the newer copy wins, modelled in `verification/desktop-data/PreferenceMirror.tla`) and, on Like the device, from `prefers-color-scheme`; it also calls the window's `setTheme` so the title bar matches, and keeps the window dark while the viewer shows (the window has no `theme` in `tauri.conf.json`: a fixed theme there pins WebView2's `prefers-color-scheme` too); `.lp-dark` forces the dark values on the viewer (top bar, stage, filmstrip, info panel), which is dark in both schemes like the web lightbox; `.lp-app-scheme` brings the app's scheme back for menus and dialogs opened from the viewer, as Mantine's portalled dropdowns do on the web. Photo-side colours (`--lp-stage`, the scrims) are the same in both schemes.
