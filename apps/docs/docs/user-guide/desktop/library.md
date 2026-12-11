@@ -22,7 +22,7 @@ How the app reads and watches folders is described for developers in [Developmen
 
 ## The timeline {#the-timeline}
 
-**Photos** shows every library picture; a folder in the sidebar shows only that folder. Click a picture to open it in the [viewer](./viewer.md), where `←` and `→` move through the same list.
+**Photos** shows every library picture (other [views](#views) are a click on the title away); a folder in the sidebar shows only that folder. Click a picture to open it in the [viewer](./viewer.md), where `←` and `→` move through the same list.
 
 <Since version="1.9.0" /> The timeline works like the LibrePhotos web app's:
 
@@ -45,6 +45,25 @@ A video's length is read from MP4 and MOV files; videos that were already in the
 - **Saving**: every change goes through the same save as a change of one picture in the viewer: into the place [Settings](./settings.md) picks (next to the photo, into the photo file, or only in this app), and to your LibrePhotos server while you are signed in. Two photos are saved at a time; a bar shows how far it got, and **Stop** ends it after the photos being saved. While it runs the bar stays, even if you leave the library and come back. Photos that already have the value are left as they were, and so are videos, whose details the app does not edit. Afterwards only the photos that could not be saved or were not reached stay selected, so trying again never changes a photo twice. Photos that share one sidecar, such as `IMG_1.CR2` and `IMG_1.JPG` with `IMG_1.xmp`, are changed once, so a shift does not move their date twice. A photo that changed in another app after it was read is not saved; try again. If a photo was saved but could not be sent to the library or to LibrePhotos yet, the message says so, and the app tries again for about a quarter of an hour while it stays open. If the photo changes in another app in the meantime, or the last try fails, a message tells you; edit the photo again to send it.
 - **Add to album** adds the selected photos that are on your LibrePhotos server to one of your albums or a new one, also photos you edited after they were backed up. Looking them up shows the same bar with **Stop**. Photos LibrePhotos does not have are left out, and the message at the end says how many were added, how many are not on LibrePhotos and how many failed.
 - **Move to Recycle Bin** always asks first when more than one photo is selected. For a single photo it asks like **Delete** in the viewer (with **Don't ask again** for the rest of the session). The files go to the Recycle Bin (the Trash on a Mac), where you can restore them; the app has no undo.
+
+## Views {#views}
+
+<Since version="1.9.0" /> Click the **Photos** title to switch views, like on the web:
+
+- **Photos**: every library picture.
+- **Without timestamp**: pictures and videos with no date taken, in one list without day headers. A file shows here once its details have been read.
+- **Recently added**: the newest files in your library first, grouped by the day they were added (*Added on ...*). A file keeps that day when it changes, is renamed or is moved to another folder of the library, also while the app is closed. Files that were in the library before 1.9.0 count as added on the day their folder was added.
+- **Memories**: see [Memories](#memories).
+- **Favourites**: the pictures rated at or above the favourite rating.
+- **Videos**: only videos.
+
+The filter, sort (not for Recently added) and photo size work in every view. Clicking **Photos** in the sidebar goes back to all photos.
+
+## Memories {#memories}
+
+<Since version="1.9.0" /> Above the timeline, **Memories** shows a row of cards for the pictures you took around this day in earlier years, one card per year (*2 years ago*), each with its cover, day and number of photos. A favourite still is the cover. When no earlier year has pictures within three days of today, the cards show this month in earlier years instead (*August 2019*). Only pictures with a date taken count.
+
+Click a card to open its pictures in the viewer. **See all** opens the **Memories** view with the pictures of every card in the timeline. To hide the row, turn off **Show memories above the timeline** in [Settings](./settings.md#photos).
 
 ## Searching {#searching}
 

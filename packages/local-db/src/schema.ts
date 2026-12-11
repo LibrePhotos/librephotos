@@ -231,6 +231,7 @@ export const localAsset = sqliteTable(
     appOnlyFields: text("app_only_fields"),
     sidecarModifiedAt: integer("sidecar_modified_at"),
     uploadedHash: text("uploaded_hash"),
+    addedAt: integer("added_at"),
   },
   (t) => [
     index("idx_local_asset_hash").on(t.hash),
@@ -242,6 +243,7 @@ export const localAsset = sqliteTable(
     index("idx_local_asset_timeline").on(t.createdAt, t.id),
     index("idx_local_asset_bucket_day").on(t.bucketDay),
     index("idx_local_asset_size").on(t.sizeBytes, t.id),
+    index("idx_local_asset_added").on(t.addedAt, t.id),
     index("idx_local_asset_meta_pending").on(t.modifiedAt).where(sql`meta_state = 'pending'`),
     index("idx_local_asset_uri").on(t.uri),
   ]

@@ -13,6 +13,7 @@ export function Popover({
   children,
   width = 320,
   role = "dialog",
+  align = "end",
   testId,
 }: {
   label: string;
@@ -20,6 +21,7 @@ export function Popover({
   children(close: () => void): ReactNode;
   width?: number;
   role?: "dialog" | "menu";
+  align?: "start" | "end";
   testId?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -61,7 +63,7 @@ export function Popover({
       {open && (
         <div
           ref={panelRef}
-          className="menu popover lp-app-scheme"
+          className={`menu popover lp-app-scheme${align === "start" ? " start" : ""}`}
           role={role}
           aria-label={label}
           style={{ width }}

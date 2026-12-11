@@ -4095,6 +4095,47 @@
       "mutation": "the refresh clears the overlay without checking that no edit was made since it began"
     },
     {
+      "spec": "desktop-data/AddedAt.tla",
+      "config": "desktop-data/AddedAtCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/AddedAt.tla",
+      "config": "desktop-data/AddedAtNoCoalesce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AddedWhenJoined"
+      },
+      "mutation": "a walk stamps a known row with the time of the walk, so a rescanned file jumps to the top of Recently added"
+    },
+    {
+      "spec": "desktop-data/AddedAt.tla",
+      "config": "desktop-data/AddedAtLooseStamps.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AddedWhenJoined"
+      },
+      "mutation": "a file opened outside the library is stamped as added, so it keeps that time when its folder is added later"
+    },
+    {
+      "spec": "desktop-data/AddedAt.tla",
+      "config": "desktop-data/AddedAtNoInherit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AddedWhenJoined"
+      },
+      "mutation": "a walk gives a new row the time of the walk, so a file moved while the app was closed or across folders jumps to the top of Recently added"
+    },
+    {
+      "spec": "desktop-data/AddedAt.tla",
+      "config": "desktop-data/AddedAtRemoveFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AddedWhenJoined"
+      },
+      "mutation": "syncPaths removes gone paths before it upserts, so the old row of a move the watcher could not pair is gone before the new path looks for it"
+    },
+    {
       "spec": "desktop-data/KeysetPage.tla",
       "config": "desktop-data/KeysetPageCode.cfg",
       "expect": "ok"

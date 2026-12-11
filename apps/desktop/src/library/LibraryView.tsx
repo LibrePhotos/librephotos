@@ -31,13 +31,17 @@ import { serverEntry, type ViewerSource } from "../viewer/source";
 import { AlbumsView, type AlbumsRoute } from "../albums/AlbumsView";
 import { useAccountKey } from "../albums/useServerPage";
 import { serverUrl, signedInUser } from "../server/session";
-import { addLibraryRoot, libraryByHashes, librarySearch, removeLibraryRoot, type LibraryFile, type Root } from "./api";
+import { addLibraryRoot, libraryByHashes, librarySearch, removeLibraryRoot, type LibraryFile, type Memory, type Root } from "./api";
 import { BackupCard } from "./BackupCard";
 import { FoldersPage, folderName } from "./FoldersPage";
 import { Grid } from "./Grid";
 import { dayKey } from "./dates";
 import { FilterButton, SortButton, ViewOptionsButton } from "./GridToolbar";
-import { useLibraryFiles, useLibraryProgress, useRoots, useServerStatus, useViewPrefs } from "./hooks";
+import { useLibraryFiles, useLibraryProgress, useMemories, useRoots, useServerStatus, useViewPrefs } from "./hooks";
+import { usePreferences } from "../db/preferences";
+import { MemoriesStrip } from "./MemoriesStrip";
+import { PAGE_TITLE, addedDayKey, hasOrder, isFlatView, memoryFiles, memoryTitle, type PhotosPage } from "./photosViews";
+import { ViewEmptyState, ViewSwitcher } from "./ViewSwitcher";
 import { isWithin } from "./indexer";
 import { searchServer } from "./serverApi";
 import type { ServerHit } from "./serverHit";
@@ -53,6 +57,8 @@ const LOCAL_DEBOUNCE_MS = 120;
 const SERVER_DEBOUNCE_MS = 350;
 const PREWARM_DELAY_MS = 2500;
 const SIZE_SAVE_PAUSE_MS = 500;
+const STRIP_MEMORY_ITEMS = 30;
+const PAGE_MEMORY_ITEMS = 200;
 
 export type LibraryViewProps = {
   onOpen(source: ViewerSource): void;
@@ -146,6 +152,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const account = useAccountKey();
   const remembered = lastPlace.account === account ? lastPlace : { ...lastPlace, albums: HUB };
   const [page, setPage] = useState<Page>(remembered.page);
+  const [photosPage, setPhotosPage] = useState<PhotosPage>("all");
   const [rootId, setRootId] = useState<string | null>(remembered.rootId);
   const [albumRoute, setAlbumRoute] = useState<AlbumsRoute>(remembered.albums);
   const [albumAccount, setAlbumAccount] = useState(account);
@@ -165,8 +172,17 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const [sizeDraft, setSizeDraft] = useState<number | null>(null);
   const sizeTimer = useRef(0);
   const filter = filterOverride ?? prefs.defaultFilter;
-  const libraryView = useMemo(() => (prefs.loaded ? { order: prefs.order, filter } : null), [prefs.loaded, prefs.order, filter]);
+  const view = rootId === null && photosPage !== "memories" ? photosPage : "all";
+  const onMemories = rootId === null && photosPage === "memories";
+  const libraryView = useMemo(
+    () => (prefs.loaded && !onMemories ? { order: prefs.order, filter, photos: view } : null),
+    [prefs.loaded, prefs.order, filter, view, onMemories],
+  );
   const [files] = useLibraryFiles(rootId, libraryView);
+  const { showMemories } = usePreferences();
+  const showStrip = showMemories && rootId === null && view === "all" && page === "photos" && query.trim() === "";
+  const memories = useMemories(onMemories ? PAGE_MEMORY_ITEMS : showStrip ? STRIP_MEMORY_ITEMS : null);
+  const memoryList = useMemo(() => (onMemories ? memoryFiles(memories ?? []) : []), [onMemories, memories]);
   const photoSize = sizeDraft ?? prefs.photoSize;
   const progress = useLibraryProgress();
   const [status, reloadStatus] = useServerStatus();
@@ -242,18 +258,21 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   );
 
   const open = useCallback(
-    (index: number) => onOpen({ title: searching ? `“${query.trim()}”` : "Library", files: shown, index }),
-    [onOpen, shown, searching, query],
+    (index: number) =>
+      onOpen({ title: searching ? `“${query.trim()}”` : view === "all" ? "Library" : PAGE_TITLE[view], files: shown, index }),
+    [onOpen, shown, searching, query, view],
   );
   const gridFiles = useMemo(() => (searching ? shown : (files ?? [])), [searching, shown, files]);
-  const sel = useLibrarySelection(gridFiles, (searching && scope !== "remote") || page === "photos", `${page}|${rootId}|${searching}`, notify);
+  const sel = useLibrarySelection(gridFiles, (searching && scope !== "remote") || (page === "photos" && !onMemories), `${page}|${photosPage}|${rootId}|${searching}`, notify);
   const selectionBar = (sel.selection.selecting || sel.job !== null) && (
     <SelectionBar sel={sel} total={gridFiles.length} connected={status.connected} notify={notify} />
   );
+  const playMemory = useCallback((memory: Memory) => onOpen({ title: memoryTitle(memory), files: memory.files, index: 0 }), [onOpen]);
 
   const go = (next: Page, root: string | null = null) => {
     setPage(next);
     setRootId(root);
+    setPhotosPage("all");
     setQuery("");
     if (next === "albums") setAlbumRoute(HUB);
   };
@@ -263,7 +282,10 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const indexing = progress !== null && (progress.walking || progress.pending > 0);
   const host = hostOf(status.url);
   const total = roots.reduce((n, r) => n + r.fileCount, 0);
-  const days = useMemo(() => new Set((files ?? []).map(f => dayKey(f.takenMs))).size, [files]);
+  const days = useMemo(
+    () => new Set((files ?? []).map(f => (view === "recent" ? addedDayKey(f) : dayKey(f.takenMs)))).size,
+    [files, view],
+  );
 
   useEffect(() => () => window.clearTimeout(sizeTimer.current), []);
   useEffect(() => {
@@ -377,18 +399,45 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     content = <ServerPanel status={status} onChanged={reloadStatus} />;
   } else if (page === "settings") {
     content = <SettingsPage notify={notify} />;
+  } else if (onMemories) {
+    const switcher = <ViewSwitcher title={PAGE_TITLE.memories} current="memories" onChange={setPhotosPage} />;
+    content = (
+      <>
+        <PageHeader
+          title={switcher}
+          subtitle={memoryList.length > 0 ? `Photos you took on this day in earlier years · ${photos(memoryList.length)}` : "Photos you took on this day in earlier years"}
+          loading={memories === null}
+          testId="library-title"
+        />
+        {memories === null ? (
+          <div className="page-loading">
+            <Loader size={28} label="Loading memories" />
+          </div>
+        ) : memoryList.length === 0 ? (
+          <ViewEmptyState page="memories" />
+        ) : (
+          <Grid
+            files={memoryList}
+            showRemote={status.connected}
+            onOpen={index => onOpen({ title: PAGE_TITLE.memories, files: memoryList, index })}
+            scrollKey="memories"
+            scale={photoSize}
+          />
+        )}
+      </>
+    );
   } else {
     const list = files ?? [];
     content = (
       <>
         <PageHeader
-          title={root ? folderName(root.path) : "Photos"}
+          title={root ? folderName(root.path) : <ViewSwitcher title={PAGE_TITLE[view]} current={view} onChange={setPhotosPage} />}
           subtitle={
             list.length === 0
               ? filtered
                 ? `Filtered: ${describeFilter(filter)}`
                 : undefined
-              : `${photos(list.length)} · ${days.toLocaleString()} ${days === 1 ? "day" : "days"}${filtered ? ` · Filtered: ${describeFilter(filter)}` : ""}`
+              : `${photos(list.length)}${isFlatView(view) ? "" : ` · ${days.toLocaleString()} ${days === 1 ? "day" : "days"}`}${filtered ? ` · Filtered: ${describeFilter(filter)}` : ""}`
           }
           loading={files === null}
           testId="library-title"
@@ -407,12 +456,14 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                   onSaveDefault={saveDefaultFilter}
                   saving={savingFilter}
                 />
-                <SortButton
-                  order={prefs.order}
-                  onChange={order => {
-                    savePrefs({ order }).catch((err: unknown) => notify(`Couldn't change the order: ${errorText(err)}`, "error"));
-                  }}
-                />
+                {hasOrder(view) && (
+                  <SortButton
+                    order={prefs.order}
+                    onChange={order => {
+                      savePrefs({ order }).catch((err: unknown) => notify(`Couldn't change the order: ${errorText(err)}`, "error"));
+                    }}
+                  />
+                )}
                 <ViewOptionsButton photoSize={photoSize} onPhotoSize={changePhotoSize} />
                 {root ? (
                   <Button variant="neutral" leftIcon={IconFolderOpen} onClick={() => revealInFolder(root.path).catch((err: unknown) => notify(`Couldn't show the folder: ${errorText(err)}`, "error"))}>
@@ -453,6 +504,8 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
               Show everything
             </Button>
           </EmptyState>
+        ) : files !== null && list.length === 0 && view !== "all" ? (
+          <ViewEmptyState page={view} />
         ) : files !== null && list.length === 0 ? (
           <EmptyState
             icon={indexing ? IconPhoto : IconFolder}
@@ -473,10 +526,17 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
             files={list}
             showRemote={status.connected}
             onOpen={open}
-            scrollKey={`${rootId}|${prefs.order}`}
+            scrollKey={`${rootId}|${view}|${prefs.order}`}
             scale={photoSize}
-            flat={isSizeOrder(prefs.order)}
+            flat={isFlatView(view) || (hasOrder(view) && isSizeOrder(prefs.order))}
             selection={sel.grid}
+            dayOf={view === "recent" ? addedDayKey : undefined}
+            dayPrefix={view === "recent" ? "Added on " : undefined}
+            header={
+              showStrip && memories !== null && memories.length > 0 ? (
+                <MemoriesStrip memories={memories} onPlay={playMemory} onSeeAll={() => setPhotosPage("memories")} />
+              ) : undefined
+            }
           />
         )}
       </>

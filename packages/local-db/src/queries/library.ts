@@ -144,46 +144,55 @@ function atOrBelow(path: string, column = sql`uri`): SQL {
 
 const WALK_CHUNK = 500;
 
+export function upsertWalkedSql(root: { id: string; path: string }, batch: readonly WalkedFile[], now: number): SQL[] {
+  const values = sql.join(
+    batch.map(
+      (f) =>
+        sql`(${f.path}, ${f.name}, ${folderWords(root.path, f.folder)}, ${f.size}, ${f.mtimeMs}, ${f.sidecarMs ?? null}, ${f.kind}, ${localDay(f.mtimeMs)})`
+    ),
+    sql`, `
+  );
+  const w = sql`WITH w(path, name, folder, size, mtime, sidecar, kind, day) AS (VALUES ${values})`;
+  const changed = sql`(local_asset.size_bytes IS NOT w.size OR local_asset.modified_at IS NOT w.mtime)`;
+  const sidecarChanged = sql`(local_asset.sidecar_modified_at IS NOT w.sidecar)`;
+  const keptDate = appOnlyHas("takenAt", sql`local_asset.app_only_fields`);
+  const movedFrom = sql`(SELECT MIN(o.added_at) FROM local_asset o
+                         WHERE o.size_bytes = w.size AND o.modified_at = w.mtime AND o.name = w.name
+                           AND NOT EXISTS (SELECT 1 FROM w v WHERE v.path = o.uri))`;
+  return [
+    sql`${w}
+        UPDATE local_asset SET
+          name = w.name, folder = w.folder, type = w.kind,
+          hash = CASE WHEN ${changed} THEN NULL ELSE local_asset.hash END,
+          hashed_at = CASE WHEN ${changed} THEN NULL ELSE local_asset.hashed_at END,
+          hash_state = CASE WHEN ${changed} THEN NULL ELSE local_asset.hash_state END,
+          meta_state = CASE WHEN ${changed} OR ${sidecarChanged} THEN 'pending' ELSE local_asset.meta_state END,
+          taken_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN NULL ELSE local_asset.taken_at END,
+          created_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.mtime ELSE local_asset.created_at END,
+          bucket_day = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.day ELSE local_asset.bucket_day END,
+          size_bytes = w.size, modified_at = w.mtime, sidecar_modified_at = w.sidecar,
+          added_at = COALESCE(local_asset.added_at, ${movedFrom}, ${now})
+        FROM w WHERE local_asset.uri = w.path`,
+    sql`${w}
+        INSERT INTO local_asset (id, uri, name, folder, size_bytes, modified_at, sidecar_modified_at, type, created_at, bucket_day, meta_state, added_at)
+        SELECT ${newAssetId(sql`w.path`)}, w.path, w.name, w.folder, w.size, w.mtime, w.sidecar, w.kind, w.mtime, w.day, 'pending',
+               COALESCE(${movedFrom}, ${now})
+        FROM w
+        WHERE NOT EXISTS (SELECT 1 FROM local_asset la WHERE la.uri = w.path)`,
+    sql`${w}
+        INSERT OR IGNORE INTO local_album_asset (album_id, asset_id)
+        SELECT ${root.id}, la.id FROM w JOIN local_asset la ON la.uri = w.path`,
+  ];
+}
+
 export async function upsertWalkedFiles(
   db: AppDatabase,
   root: { id: string; path: string },
-  files: readonly WalkedFile[]
+  files: readonly WalkedFile[],
+  now = Date.now()
 ): Promise<number> {
   const unique = [...new Map(files.map((f) => [f.path, f])).values()];
-  for (const batch of chunk(unique, WALK_CHUNK)) {
-    const values = sql.join(
-      batch.map(
-        (f) =>
-          sql`(${f.path}, ${f.name}, ${folderWords(root.path, f.folder)}, ${f.size}, ${f.mtimeMs}, ${f.sidecarMs ?? null}, ${f.kind}, ${localDay(f.mtimeMs)})`
-      ),
-      sql`, `
-    );
-    const w = sql`WITH w(path, name, folder, size, mtime, sidecar, kind, day) AS (VALUES ${values})`;
-    const changed = sql`(local_asset.size_bytes IS NOT w.size OR local_asset.modified_at IS NOT w.mtime)`;
-    const sidecarChanged = sql`(local_asset.sidecar_modified_at IS NOT w.sidecar)`;
-    const keptDate = appOnlyHas("takenAt", sql`local_asset.app_only_fields`);
-    await runBatch(db, [
-      sql`${w}
-          UPDATE local_asset SET
-            name = w.name, folder = w.folder, type = w.kind,
-            hash = CASE WHEN ${changed} THEN NULL ELSE local_asset.hash END,
-            hashed_at = CASE WHEN ${changed} THEN NULL ELSE local_asset.hashed_at END,
-            hash_state = CASE WHEN ${changed} THEN NULL ELSE local_asset.hash_state END,
-            meta_state = CASE WHEN ${changed} OR ${sidecarChanged} THEN 'pending' ELSE local_asset.meta_state END,
-            taken_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN NULL ELSE local_asset.taken_at END,
-            created_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.mtime ELSE local_asset.created_at END,
-            bucket_day = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.day ELSE local_asset.bucket_day END,
-            size_bytes = w.size, modified_at = w.mtime, sidecar_modified_at = w.sidecar
-          FROM w WHERE local_asset.uri = w.path`,
-      sql`${w}
-          INSERT INTO local_asset (id, uri, name, folder, size_bytes, modified_at, sidecar_modified_at, type, created_at, bucket_day, meta_state)
-          SELECT ${newAssetId(sql`w.path`)}, w.path, w.name, w.folder, w.size, w.mtime, w.sidecar, w.kind, w.mtime, w.day, 'pending' FROM w
-          WHERE NOT EXISTS (SELECT 1 FROM local_asset la WHERE la.uri = w.path)`,
-      sql`${w}
-          INSERT OR IGNORE INTO local_album_asset (album_id, asset_id)
-          SELECT ${root.id}, la.id FROM w JOIN local_asset la ON la.uri = w.path`,
-    ]);
-  }
+  for (const batch of chunk(unique, WALK_CHUNK)) await runBatch(db, upsertWalkedSql(root, batch, now));
   return files.length;
 }
 
@@ -446,6 +455,7 @@ export type LibraryAssetRow = {
   rating: number | null;
   favorite: number;
   duration_ms: number | null;
+  added_at: number | null;
 };
 
 export const LIBRARY_ASSET_COLUMNS = sql`la.id AS id, la.uri AS uri, la.name AS name, la.type AS type,
@@ -458,7 +468,8 @@ export const LIBRARY_ASSET_COLUMNS = sql`la.id AS id, la.uri AS uri, la.name AS 
   la.modified_at AS modified_at, la.sidecar_modified_at AS sidecar_modified_at,
   EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
           WHERE laa.asset_id = la.id AND l.source = 'folder') AS in_library,
-  la.rating AS rating, COALESCE(${isFavoriteSql(sql`la.rating`)}, 0) AS favorite, la.duration_ms AS duration_ms`;
+  la.rating AS rating, COALESCE(${isFavoriteSql(sql`la.rating`)}, 0) AS favorite, la.duration_ms AS duration_ms,
+  la.added_at AS added_at`;
 
 export const LIBRARY_ORDERS = ["newest", "oldest", "largest", "smallest"] as const;
 export type LibraryOrder = (typeof LIBRARY_ORDERS)[number];
@@ -470,7 +481,23 @@ export type LibraryFilter = { media: LibraryMedia; favorites: boolean; raw: bool
 
 export const NO_LIBRARY_FILTER: LibraryFilter = { media: "all", favorites: false, raw: false };
 
-export type LibraryQuery = LibraryScope & { order?: LibraryOrder; filter?: LibraryFilter };
+export const PHOTOS_VIEWS = ["all", "favorites", "videos", "recent", "undated"] as const;
+export type PhotosView = (typeof PHOTOS_VIEWS)[number];
+
+export type LibraryQuery = LibraryScope & { order?: LibraryOrder; filter?: LibraryFilter; view?: PhotosView };
+
+function photosViewSql(view: PhotosView | undefined): SQL {
+  switch (view) {
+    case "favorites":
+      return sql`${isFavoriteSql(sql`la.rating`)} = 1`;
+    case "videos":
+      return sql`la.type = 'video'`;
+    case "undated":
+      return sql`la.taken_at IS NULL AND la.meta_state IN ('done', 'failed')`;
+    default:
+      return sql`1 = 1`;
+  }
+}
 
 function filterSql(filter: LibraryFilter | undefined): SQL {
   const parts: SQL[] = [];
@@ -481,17 +508,25 @@ function filterSql(filter: LibraryFilter | undefined): SQL {
   return parts.length > 0 ? sql.join(parts, sql` AND `) : sql`1 = 1`;
 }
 
-const ORDER_KEY: Record<LibraryOrder, { column: SQL; desc: boolean; name: "created_at" | "size_bytes" }> = {
+type OrderKey = { column: SQL; desc: boolean; name: "created_at" | "size_bytes" | "added_at" };
+
+const ORDER_KEY: Record<LibraryOrder, OrderKey> = {
   newest: { column: sql`la.created_at`, desc: true, name: "created_at" },
   oldest: { column: sql`la.created_at`, desc: false, name: "created_at" },
   largest: { column: sql`la.size_bytes`, desc: true, name: "size_bytes" },
   smallest: { column: sql`la.size_bytes`, desc: false, name: "size_bytes" },
 };
 
+const ADDED_KEY: OrderKey = { column: sql`la.added_at`, desc: true, name: "added_at" };
+
+function orderKey(view: LibraryQuery): OrderKey {
+  return view.view === "recent" ? ADDED_KEY : ORDER_KEY[view.order ?? "newest"];
+}
+
 function viewWhere(view: LibraryQuery): SQL {
-  const key = ORDER_KEY[view.order ?? "newest"];
+  const key = orderKey(view);
   const keyed = key.name === "created_at" ? sql`1 = 1` : sql`${key.column} IS NOT NULL`;
-  return sql`la.created_at IS NOT NULL AND ${keyed} AND ${filterSql(view.filter)} AND ${libraryScope(view)}`;
+  return sql`la.created_at IS NOT NULL AND ${keyed} AND ${photosViewSql(view.view)} AND ${filterSql(view.filter)} AND ${libraryScope(view)}`;
 }
 
 export function localTimelineDays(db: AppDatabase, view: LibraryQuery = {}): Promise<{ bucket_day: string; count: number }[]> {
@@ -507,7 +542,7 @@ export type LocalTimelineCursor = { key: number; id: string };
 export type LocalTimelinePageOptions = LibraryQuery & { limit: number; cursor?: LocalTimelineCursor | null };
 
 export function localTimelinePageSql(opts: LocalTimelinePageOptions): SQL {
-  const key = ORDER_KEY[opts.order ?? "newest"];
+  const key = orderKey(opts);
   const dir = key.desc ? sql`DESC` : sql`ASC`;
   const after = opts.cursor
     ? key.desc
@@ -524,7 +559,7 @@ export async function localTimelinePage(
   db: AppDatabase,
   opts: LocalTimelinePageOptions
 ): Promise<{ rows: LibraryAssetRow[]; nextCursor: LocalTimelineCursor | null }> {
-  const key = ORDER_KEY[opts.order ?? "newest"];
+  const key = orderKey(opts);
   const rows = await db.all<LibraryAssetRow>(localTimelinePageSql(opts));
   const last = rows[rows.length - 1];
   const lastKey = last ? last[key.name] : null;

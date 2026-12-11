@@ -1,5 +1,6 @@
 import {
   folderRoots,
+  libraryMemories as localMemories,
   localAssetByUri,
   localAssetsByHash,
   localBackupCounts,
@@ -13,8 +14,11 @@ import {
   setFileHashes,
   type LibraryAssetRow,
   type LibraryFilter,
+  type LibraryMemory,
+  type LibraryMemoryType,
   type LibraryOrder,
   type LocalTimelineCursor,
+  type PhotosView,
 } from "@librephotos/local-db";
 import { bigThumbnailUrl, endpoints, squareThumbnailUrl } from "@librephotos/api-client/core";
 import { invoke } from "@tauri-apps/api/core";
@@ -43,6 +47,7 @@ export type LibraryFile = FileEntry & {
   rating: number;
   favorite: boolean;
   durationMs: number | null;
+  addedMs: number | null;
 };
 
 export type Root = { id: string; path: string; fileCount: number };
@@ -144,6 +149,7 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
     rating: row.rating ?? 0,
     favorite: row.favorite === 1,
     durationMs: row.duration_ms,
+    addedMs: row.added_at,
   };
 }
 
@@ -160,7 +166,7 @@ export const removeLibraryRoot = (id: string): Promise<void> => (inTauri ? remov
 
 const PAGE_ROWS = 5000;
 
-export type LibraryView = { order: LibraryOrder; filter: LibraryFilter };
+export type LibraryView = { order: LibraryOrder; filter: LibraryFilter; photos: PhotosView };
 
 export async function libraryFiles(rootId: string | null, view: LibraryView): Promise<LibraryFile[]> {
   if (!inTauri) return [];
@@ -172,6 +178,7 @@ export async function libraryFiles(rootId: string | null, view: LibraryView): Pr
       rootId,
       order: view.order,
       filter: view.filter,
+      view: view.photos,
       limit: PAGE_ROWS,
       cursor,
     });
@@ -183,6 +190,31 @@ export async function libraryFiles(rootId: string | null, view: LibraryView): Pr
     cursor = page.nextCursor;
   } while (cursor);
   return out;
+}
+
+export type Memory = {
+  id: string;
+  type: LibraryMemoryType;
+  yearsAgo: number;
+  date: string;
+  count: number;
+  cover: LibraryFile;
+  files: LibraryFile[];
+};
+
+const memoryOf = (m: LibraryMemory): Memory => ({
+  id: m.id,
+  type: m.type,
+  yearsAgo: m.yearsAgo,
+  date: m.date,
+  count: m.count,
+  cover: fileOf(m.cover),
+  files: m.items.map(fileOf),
+});
+
+export async function libraryMemoriesFor(size?: number, today?: Date): Promise<Memory[]> {
+  if (!inTauri) return [];
+  return (await localMemories(db, { size, today })).map(memoryOf);
 }
 
 export const librarySearch = async (query: string, rootId: string | null = null): Promise<LibraryFile[]> =>

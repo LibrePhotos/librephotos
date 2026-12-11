@@ -7,6 +7,7 @@ import { onSessionChange } from "../server/session";
 import {
   OFFLINE_STATUS,
   libraryFiles,
+  libraryMemoriesFor,
   libraryRoots,
   libraryStatus,
   onServerStatus,
@@ -15,6 +16,7 @@ import {
   type LibraryProgress,
   type LibraryStatus,
   type LibraryView,
+  type Memory,
   type Root,
   type ServerStatus,
 } from "./api";
@@ -101,9 +103,19 @@ export function useRoots(): [Root[], () => void] {
 }
 
 export function useLibraryFiles(rootId: string | null, view: LibraryView | null): [LibraryFile[] | null, () => void] {
-  const key = view === null ? "files:waiting" : `files:${rootId ?? "*"}|${view.order}|${filterKey(view.filter)}`;
+  const key = view === null ? "files:waiting" : `files:${rootId ?? "*"}|${view.photos}|${view.order}|${filterKey(view.filter)}`;
   const load = () => (view === null ? Promise.resolve(null) : libraryFiles(rootId, view));
   return filesStore.use(key, view === null ? [] : FILE_TABLES, load);
+}
+
+const memoriesStore = createLiveStore<Memory[] | null>(null, 2);
+const MEMORY_TABLES = ["local_asset", "local_album_asset"] as const;
+
+export function useMemories(size: number | null): Memory[] | null {
+  const today = new Date().toDateString();
+  const key = size === null ? "memories:off" : `memories:${size}|${today}`;
+  const load = () => (size === null ? Promise.resolve(null) : libraryMemoriesFor(size));
+  return memoriesStore.use(key, size === null ? [] : MEMORY_TABLES, load)[0];
 }
 
 export type ViewPrefs = { loaded: boolean; photoSize: number; order: LibraryOrder; defaultFilter: LibraryFilter };

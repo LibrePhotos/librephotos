@@ -6,9 +6,9 @@ export type ResolvedScheme = "light" | "dark";
 export const COLOR_SCHEMES: readonly ColorScheme[] = ["light", "dark", "auto"];
 export const SLIDESHOW_SECONDS: readonly number[] = [3, 5, 10, 15, 30];
 
-export type Preferences = { colorScheme: ColorScheme; slideshowSeconds: number };
+export type Preferences = { colorScheme: ColorScheme; slideshowSeconds: number; showMemories: boolean };
 
-export const DEFAULT_PREFERENCES: Preferences = { colorScheme: "auto", slideshowSeconds: 5 };
+export const DEFAULT_PREFERENCES: Preferences = { colorScheme: "auto", slideshowSeconds: 5, showMemories: true };
 
 export const PREFERENCES_KEY = "desktop_preferences";
 const STORAGE_KEY = "lp-desktop-preferences";
@@ -36,9 +36,11 @@ function pickPreferences(source: object | null): Preferences {
   if (!source) return DEFAULT_PREFERENCES;
   const scheme: unknown = Reflect.get(source, "colorScheme");
   const seconds: unknown = Reflect.get(source, "slideshowSeconds");
+  const memories: unknown = Reflect.get(source, "showMemories");
   return {
     colorScheme: isScheme(scheme) ? scheme : DEFAULT_PREFERENCES.colorScheme,
     slideshowSeconds: isSeconds(seconds) ? seconds : DEFAULT_PREFERENCES.slideshowSeconds,
+    showMemories: typeof memories === "boolean" ? memories : DEFAULT_PREFERENCES.showMemories,
   };
 }
 

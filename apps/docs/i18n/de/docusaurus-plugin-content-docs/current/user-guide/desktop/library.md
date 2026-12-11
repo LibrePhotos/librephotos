@@ -22,7 +22,7 @@ Wie die App Ordner liest und beobachtet, steht für Entwickler unter [Entwicklun
 
 ## Die Zeitleiste {#the-timeline}
 
-**Photos** (Fotos) zeigt jedes Bild der Bibliothek. Ein Ordner in der Seitenleiste zeigt nur diesen Ordner. Klicke auf ein Bild, um es im [Betrachter](./viewer.md) zu öffnen. Dort blätterst du mit `←` und `→` durch dieselbe Liste.
+**Photos** (Fotos) zeigt jedes Bild der Bibliothek (andere [Ansichten](#views) sind einen Klick auf den Titel entfernt). Ein Ordner in der Seitenleiste zeigt nur diesen Ordner. Klicke auf ein Bild, um es im [Betrachter](./viewer.md) zu öffnen. Dort blätterst du mit `←` und `→` durch dieselbe Liste.
 
 <Since version="1.9.0" /> Die Zeitleiste funktioniert wie die der LibrePhotos-Web-App:
 
@@ -45,6 +45,25 @@ Die Länge eines Videos wird aus MP4- und MOV-Dateien gelesen. Videos, die schon
 - **Speichern**: Jede Änderung läuft über dieselbe Speicherung wie die Änderung eines einzelnen Bildes im Viewer: an den Ort, den die [Einstellungen](./settings.md) festlegen (neben dem Foto, in die Fotodatei oder nur in dieser App), und an deinen LibrePhotos-Server, solange du angemeldet bist. Es werden zwei Fotos gleichzeitig gespeichert; ein Balken zeigt den Fortschritt, und **Stop** beendet das Speichern nach den Fotos, die gerade gespeichert werden. Solange es läuft, bleibt die Leiste, auch wenn du die Bibliothek verlässt und zurückkommst. Fotos, die den Wert schon haben, bleiben, wie sie sind, ebenso Videos, deren Details die App nicht bearbeitet. Danach bleiben nur die Fotos ausgewählt, die sich nicht speichern ließen oder nicht mehr drankamen, sodass ein neuer Versuch kein Foto zweimal ändert. Fotos, die sich eine Begleitdatei teilen, etwa `IMG_1.CR2` und `IMG_1.JPG` mit `IMG_1.xmp`, werden einmal geändert, sodass eine Verschiebung ihr Datum nicht zweimal verschiebt. Ein Foto, das eine andere App nach dem Lesen geändert hat, wird nicht gespeichert; versuch es noch einmal. Wurde ein Foto gespeichert, ließ sich aber noch nicht an die Bibliothek oder an LibrePhotos weitergeben, sagt die Meldung das, und die App versucht es etwa eine Viertelstunde lang erneut, solange sie offen bleibt. Ändert eine andere App das Foto in der Zwischenzeit oder schlägt der letzte Versuch fehl, sagt dir eine Meldung das; bearbeite das Foto dann noch einmal, um es zu senden.
 - **Add to album** fügt die ausgewählten Fotos, die auf deinem LibrePhotos-Server sind, einem deiner Alben oder einem neuen Album hinzu, auch Fotos, die du nach der Sicherung bearbeitet hast. Beim Nachschlagen zeigt sich dieselbe Leiste mit **Stop**. Fotos, die LibrePhotos nicht hat, werden ausgelassen, und die Meldung am Ende sagt, wie viele hinzugefügt wurden, wie viele nicht auf LibrePhotos sind und wie viele fehlschlugen.
 - **Move to Recycle Bin** fragt immer vorher nach, wenn mehr als ein Foto ausgewählt ist. Bei einem einzelnen Foto fragt es wie **Delete** (Löschen) im Viewer (mit **Don't ask again**, nicht mehr fragen, für den Rest der Sitzung). Die Dateien kommen in den Papierkorb, aus dem du sie wiederherstellen kannst; die App hat kein Rückgängig.
+
+## Ansichten {#views}
+
+<Since version="1.9.0" /> Ein Klick auf den Titel **Photos** wechselt die Ansicht, wie im Web:
+
+- **Photos** (Fotos): jedes Bild der Bibliothek.
+- **Without timestamp** (ohne Zeitstempel): Bilder und Videos ohne Aufnahmedatum, in einer Liste ohne Tagesüberschriften. Eine Datei erscheint hier, sobald ihre Details gelesen sind.
+- **Recently added** (kürzlich hinzugefügt): die neuesten Dateien deiner Bibliothek zuerst, gruppiert nach dem Tag, an dem sie hinzukamen (*Added on ...*). Eine Datei behält diesen Tag, wenn sie sich ändert, umbenannt oder in einen anderen Ordner der Bibliothek verschoben wird, auch während die App geschlossen ist. Dateien, die schon vor 1.9.0 in der Bibliothek waren, gelten als an dem Tag hinzugefügt, an dem ihr Ordner hinzugefügt wurde.
+- **Memories** (Erinnerungen): siehe [Erinnerungen](#memories).
+- **Favourites** (Favoriten): die Bilder, deren Bewertung mindestens die Favoriten-Bewertung hat.
+- **Videos**: nur Videos.
+
+Filter, Sortierung (nicht bei Recently added) und Fotogröße gelten in jeder Ansicht. Ein Klick auf **Photos** in der Seitenleiste führt zurück zu allen Fotos.
+
+## Erinnerungen {#memories}
+
+<Since version="1.9.0" /> Über der Zeitleiste zeigt **Memories** (Erinnerungen) eine Reihe von Karten mit den Bildern, die du um diesen Tag herum in früheren Jahren aufgenommen hast, eine Karte pro Jahr (*2 years ago*), jede mit Titelbild, Tag und Anzahl der Fotos. Ein Favorit, der kein Video ist, wird das Titelbild. Hat kein früheres Jahr Bilder innerhalb von drei Tagen um heute, zeigen die Karten stattdessen diesen Monat in früheren Jahren (*August 2019*). Es zählen nur Bilder mit Aufnahmedatum.
+
+Ein Klick auf eine Karte öffnet ihre Bilder im Betrachter. **See all** (alle ansehen) öffnet die Ansicht **Memories** mit den Bildern aller Karten in der Zeitleiste. Um die Reihe auszublenden, schalte **Show memories above the timeline** (Erinnerungen über der Zeitleiste anzeigen) in den [Einstellungen](./settings.md#photos) aus.
 
 ## Suchen {#searching}
 

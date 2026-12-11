@@ -109,8 +109,8 @@ async function syncPaths(root: FolderRoot, paths: readonly string[]): Promise<vo
       return from === undefined ? [] : [{ from, to: entry.path, dir: false }];
     });
   if (renames.length > 0) await renameLocalPaths(db, root, renames);
-  if (gone.length > 0) await removeLocalPaths(db, gone);
   if (present.length > 0) await upsertWalkedFiles(db, root, present.map(walked));
+  if (gone.length > 0) await removeLocalPaths(db, gone);
 }
 
 export function writeLooseFile(entry: FsEntry): Promise<string> {
