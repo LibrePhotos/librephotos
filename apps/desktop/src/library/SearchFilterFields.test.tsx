@@ -120,6 +120,19 @@ describe("a range field", () => {
     expect(applied()).toBe(JSON.stringify({ min: 8 }));
   });
 
+  it("keeps the error of an end a preset left unread", () => {
+    act(() => root.render(<RangeHarness id="iso" />));
+    const min = input("search-filter-iso-min");
+    typeInto(min, "abc");
+    moveFocusTo(input("search-filter-iso-max"));
+    expect(host.textContent).toContain("A number like 400");
+    const preset = [...host.querySelectorAll("button")].find(b => b.textContent === "Up to 400");
+    act(() => preset?.click());
+    expect(applied()).toBe(JSON.stringify({ max: 400 }));
+    expect(min.value).toBe("abc");
+    expect(host.textContent).toContain("A number like 400");
+  });
+
   it("reads grouped ISO values", () => {
     act(() => root.render(<RangeHarness id="iso" />));
     const min = input("search-filter-iso-min");

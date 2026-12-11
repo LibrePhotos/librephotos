@@ -61,6 +61,9 @@ describe("exposure filters", () => {
     expect(parseRangeEnd(field("aperture"), "f/2.8")).toBe(2.8);
     expect(parseRangeEnd(field("aperture"), "F/4")).toBe(4);
     expect(parseRangeEnd(field("aperture"), " f/ 2,8 ")).toBe(2.8);
+    expect(parseRangeEnd(field("aperture"), "f2.8")).toBe(2.8);
+    expect(parseRangeEnd(field("aperture"), "ƒ/2.8")).toBe(2.8);
+    expect(parseRangeEnd(field("focal"), "1,200 mm")).toBe(1.2);
     expect(parseRangeEnd(field("focal"), "35 mm")).toBe(35);
     expect(parseRangeEnd(field("focal"), "24.5MM")).toBe(24.5);
     expect(parseRangeEnd(field("focal35"), "50 mm")).toBe(50);

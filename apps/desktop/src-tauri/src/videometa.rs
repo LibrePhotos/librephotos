@@ -174,29 +174,23 @@ fn iso6709_part(token: &str, degree_digits: usize) -> Option<f64> {
     };
     let int_len = rest.find('.').unwrap_or(rest.len());
     let (int, frac) = rest.split_at(int_len);
-    if !int.bytes().all(|c| c.is_ascii_digit()) || !frac.bytes().skip(1).all(|c| c.is_ascii_digit())
+    if int.is_empty()
+        || !int.bytes().all(|c| c.is_ascii_digit())
+        || !frac.bytes().skip(1).all(|c| c.is_ascii_digit())
     {
         return None;
     }
-    let degrees = int.get(..degree_digits)?;
-    let value = match int.len() - degree_digits {
-        0 => format!("{degrees}{frac}").parse::<f64>().ok()?,
-        2 => {
-            degrees.parse::<f64>().ok()?
-                + format!("{}{frac}", &int[degree_digits..])
-                    .parse::<f64>()
-                    .ok()?
-                    / 60.0
-        }
-        4 => {
-            degrees.parse::<f64>().ok()?
-                + int[degree_digits..degree_digits + 2].parse::<f64>().ok()? / 60.0
-                + format!("{}{frac}", &int[degree_digits + 2..])
-                    .parse::<f64>()
-                    .ok()?
-                    / 3600.0
-        }
-        _ => return None,
+    let number = |text: &str| text.parse::<f64>().ok();
+    let value = if int.len() <= degree_digits {
+        number(&format!("{int}{frac}"))?
+    } else if int.len() == degree_digits + 2 {
+        number(&int[..degree_digits])? + number(&format!("{}{frac}", &int[degree_digits..]))? / 60.0
+    } else if int.len() == degree_digits + 4 {
+        number(&int[..degree_digits])?
+            + number(&int[degree_digits..degree_digits + 2])? / 60.0
+            + number(&format!("{}{frac}", &int[degree_digits + 2..]))? / 3600.0
+    } else {
+        return None;
     };
     Some(sign * value)
 }
@@ -219,21 +213,47 @@ pub fn parse_iso6709(text: &[u8]) -> Option<(f64, f64)> {
     ))
 }
 
+fn read_location(text: Option<Vec<u8>>) -> Option<(f64, f64)> {
+    parse_iso6709(&text?)
+}
+
+fn locations_in<R: Read + Seek>(r: &mut R, child: &BoxHeader) -> Vec<(f64, f64)> {
+    let found = match &child.kind {
+        b"meta" => vec![
+            read_location(keys_location(r, child)),
+            read_location(item_list_location(r, child)),
+        ],
+        b"udta" => {
+            let meta = find_box(r, child.body, child.end, b"meta");
+            vec![
+                read_location(user_data_location(r, child)),
+                meta.and_then(|m| read_location(item_list_location(r, &m))),
+            ]
+        }
+        _ => Vec::new(),
+    };
+    found.into_iter().flatten().collect()
+}
+
 pub fn gps_of<R: Read + Seek>(r: &mut R) -> Option<(f64, f64)> {
     let len = r.seek(SeekFrom::End(0)).ok()?;
     let moov = find_box(r, 0, len, b"moov")?;
-    let meta = find_box(r, moov.body, moov.end, b"meta");
-    let udta = find_box(r, moov.body, moov.end, b"udta");
-    let udta_meta = udta
-        .as_ref()
-        .and_then(|u| find_box(r, u.body, u.end, b"meta"));
-    let text = meta
-        .as_ref()
-        .and_then(|m| keys_location(r, m))
-        .or_else(|| udta.as_ref().and_then(|u| user_data_location(r, u)))
-        .or_else(|| udta_meta.as_ref().and_then(|m| item_list_location(r, m)))
-        .or_else(|| meta.as_ref().and_then(|m| item_list_location(r, m)))?;
-    parse_iso6709(&text)
+    let mut last = None;
+    let mut at = moov.body;
+    for _ in 0..MAX_BOXES {
+        r.seek(SeekFrom::Start(at)).ok()?;
+        let Some(child) = read_header(r, moov.end) else {
+            break;
+        };
+        if let Some(found) = locations_in(r, &child).pop() {
+            last = Some(found);
+        }
+        if child.end <= at {
+            break;
+        }
+        at = child.end;
+    }
+    last
 }
 
 pub fn video_gps(path: &Path) -> Option<(f64, f64)> {
@@ -390,13 +410,46 @@ mod tests {
     }
 
     #[test]
+    fn reads_short_decimal_degrees_as_exiftool_does() {
+        assert_eq!(parse_iso6709(b"+48.8584+2.2945/"), Some((48.8584, 2.2945)));
+        assert_eq!(parse_iso6709(b"-3.5+12.25/"), Some((-3.5, 12.25)));
+        assert_eq!(parse_iso6709(b"+5-70/"), Some((5.0, -70.0)));
+    }
+
+    fn keys_meta(iso6709: &str) -> Vec<u8> {
+        let mut meta = boxed(b"hdlr", &[0u8; 25]);
+        meta.extend(keys(&["com.apple.quicktime.location.ISO6709"]));
+        meta.extend(boxed(b"ilst", &boxed(&1u32.to_be_bytes(), &data(iso6709))));
+        boxed(b"meta", &meta)
+    }
+
+    #[test]
+    fn takes_the_last_location_in_the_movie_as_exiftool_does() {
+        let keys = keys_meta("+48.8584+002.2945/");
+        let user = boxed(b"udta", &user_data_text("-33.8688+151.2093/"));
+        let mut keys_first = movie(&[keys.clone(), user.clone()]);
+        assert_eq!(gps_of(&mut keys_first), Some((-33.8688, 151.2093)));
+        let mut user_first = movie(&[user, keys]);
+        assert_eq!(gps_of(&mut user_first), Some((48.8584, 2.2945)));
+    }
+
+    #[test]
+    fn skips_a_location_it_cannot_read() {
+        let keys = keys_meta("+48.8584+002.2945/");
+        let broken = boxed(b"udta", &user_data_text("somewhere"));
+        let mut file = movie(&[keys, broken]);
+        assert_eq!(gps_of(&mut file), Some((48.8584, 2.2945)));
+    }
+
+    #[test]
     fn gives_no_location_for_a_movie_without_one_or_a_broken_one() {
         assert_eq!(gps_of(&mut movie(&[boxed(b"udta", b"x")])), None);
         assert_eq!(
             gps_of(&mut movie(&[boxed(b"udta", &user_data_text("somewhere"))])),
             None
         );
-        assert_eq!(parse_iso6709(b"+3.3-122.0/"), None);
+        assert_eq!(parse_iso6709(b"+123.3-122.0/"), None);
+        assert_eq!(parse_iso6709(b"+3.3-1220.0/"), None);
         assert_eq!(parse_iso6709(b"+37.3349/"), None);
         assert_eq!(parse_iso6709(b"37.3349-122.0090/"), None);
         assert_eq!(gps_of(&mut Cursor::new(b"not a movie".to_vec())), None);

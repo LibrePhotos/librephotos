@@ -95,7 +95,7 @@ export function parseExposureTime(text: string): number | undefined {
 }
 
 const GROUPED_WHOLE = /^\d{1,3}(?:[,. '  ]\d{3})+$/;
-const F_NUMBER_PREFIX = /^f\s*\/\s*/i;
+const F_NUMBER_PREFIX = /^[fƒ]\s*\/?\s*/i;
 const MM_SUFFIX = /\s*mm$/i;
 
 export function parseRangeNumber(text: string, integer: boolean): number | undefined | null {

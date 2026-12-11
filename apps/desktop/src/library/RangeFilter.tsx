@@ -16,9 +16,10 @@ export function RangeFilter({ field, range, onChange }: { field: RangeField; ran
   const [error, setError] = useState<string | null>(null);
   const labelId = useId();
   if (shown.low !== low || shown.high !== high) {
+    const next = { low: shown.low === low ? draft.low : asText(field, low), high: shown.high === high ? draft.high : asText(field, high) };
     setShown({ low, high });
-    setDraft(d => ({ low: shown.low === low ? d.low : asText(field, low), high: shown.high === high ? d.high : asText(field, high) }));
-    setError(null);
+    setDraft(next);
+    if (next.low === asText(field, low) && next.high === asText(field, high)) setError(null);
   }
   const current = (key: End) => (key === "low" ? low : high);
   const valueOf = (key: End) => (draft[key] === asText(field, current(key)) ? current(key) : parseRangeEnd(field, draft[key]));
