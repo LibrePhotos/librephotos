@@ -298,6 +298,6 @@ describe("PersonScreen", () => {
     fireEvent.press(getByTestId("person-menu-button"));
     await settleDb();
     fireEvent.press(getByTestId("person-action-review-faces"));
-    expect(mockRouter().push).toHaveBeenCalledWith("/profile/faces?tab=labeled&person=7");
+    expect(mockRouter().push).toHaveBeenCalledWith("/albums/faces?tab=labeled&person=7");
   });
 });

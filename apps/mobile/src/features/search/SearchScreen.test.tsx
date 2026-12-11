@@ -47,13 +47,28 @@ describe("SearchScreen", () => {
       if (url.includes("/photos/searchlist/")) return jsonResponse(SERVER_RESULTS);
       return jsonResponse({}, 404);
     });
-    const { getByTestId } = await renderWithDb(<SearchScreen />, t.db, client);
+    const { getByTestId, queryByTestId } = await renderWithDb(<SearchScreen />, t.db, client);
 
     fireEvent.changeText(getByTestId("search-input"), "berlin");
 
     await settleDb();
     await waitFor(() => expect(getByTestId("search-server-grid")).toBeTruthy());
-    expect(getByTestId("search-banner-online")).toHaveTextContent("Results for “berlin”");
+    expect(queryByTestId("search-banner-online")).toBeNull();
+    expect(getByTestId("search-photos-label")).toHaveTextContent(/Photos/);
+  });
+
+  it("says once that nothing matches, without empty section headers", async () => {
+    const client = makeMockClient(async (url) => {
+      if (url.includes("/photos/searchlist/")) return jsonResponse({ results: [] });
+      return jsonResponse({}, 404);
+    });
+    const { getByTestId, queryByTestId } = await renderWithDb(<SearchScreen />, t.db, client);
+
+    fireEvent.changeText(getByTestId("search-input"), "beach");
+
+    await settleDb();
+    await waitFor(() => expect(getByTestId("search-server-grid-empty")).toHaveTextContent(/No matches/));
+    expect(queryByTestId("search-photos-label")).toBeNull();
   });
 
   it("groups mirror matches by type next to the online photo results", async () => {
@@ -135,12 +150,25 @@ describe("SearchScreen", () => {
     expect(await getRecentSearches(t.db)).toEqual([]);
   });
 
-  it("prompts the user when there is nothing typed and no history", async () => {
-    const { getByTestId, getByText } = await renderWithDb(<SearchScreen />, t.db);
+  it("prompts the user when there is nothing typed, no history and no people", async () => {
+    const { getByTestId, getByText, queryByTestId } = await renderWithDb(<SearchScreen />, t.db);
 
     await waitFor(() => expect(getByTestId("search-intro")).toBeTruthy());
-    expect(getByTestId("search-recent-empty")).toBeTruthy();
+    expect(getByTestId("search-intro-empty")).toBeTruthy();
     expect(getByText("Search your library")).toBeTruthy();
+    expect(queryByTestId("search-filter-bar")).toBeNull();
+    expect(getByTestId("search-shortcut-favorites")).toBeTruthy();
+  });
+
+  it("offers the people to tap before anything is typed", async () => {
+    await seedBerlin(t.db);
+    const { getByTestId, queryByTestId } = await renderWithDb(<SearchScreen />, t.db);
+
+    await waitFor(() => expect(getByTestId("explore-section-search-people")).toBeTruthy());
+    for (const key of ["tags", "places", "things"]) {
+      await waitFor(() => expect(getByTestId(`explore-section-search-${key}`)).toBeTruthy());
+    }
+    expect(queryByTestId("search-intro-empty")).toBeNull();
   });
 
   it("clears the field with the clear button", async () => {
@@ -174,11 +202,11 @@ describe("SearchScreen", () => {
         }
         return jsonResponse({}, 404);
       });
-      const { getByTestId } = await renderWithDb(<SearchScreen />, t.db, client);
+      const { getByTestId, queryByTestId } = await renderWithDb(<SearchScreen />, t.db, client);
 
       expect(getByTestId("search-input").props.value).toBe("berlin");
       await waitFor(() => expect(getByTestId("search-server-grid")).toBeTruthy());
-      expect(getByTestId("search-banner-online")).toHaveTextContent("Results for “berlin”");
+      expect(queryByTestId("search-banner-online")).toBeNull();
       expect(searched).toContain("berlin");
     });
 
@@ -391,7 +419,7 @@ describe("SearchScreen", () => {
     });
 
     it("ends the selection when the search changes", async () => {
-      const { client } = recordingClient();
+      const { client, searches } = recordingClient();
       const { getByTestId, queryByTestId } = await renderWithDb(<SearchScreen />, t.db, client);
 
       fireEvent.changeText(getByTestId("search-input"), "berlin");
@@ -401,7 +429,7 @@ describe("SearchScreen", () => {
 
       fireEvent.changeText(getByTestId("search-input"), "oslo");
       await settleDb();
-      await waitFor(() => expect(getByTestId("search-banner-online")).toHaveTextContent(/oslo/), { timeout: 3000 });
+      await waitFor(() => expect(searches().some((url) => url.includes("search=oslo"))).toBe(true), { timeout: 3000 });
 
       await waitFor(() => expect(queryByTestId("selection-action-bar")).toBeNull(), { timeout: 3000 });
     });

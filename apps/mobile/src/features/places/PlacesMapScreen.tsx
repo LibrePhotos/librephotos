@@ -142,7 +142,12 @@ export function PlacesMapScreen({ focus }: { focus?: LatLon & { zoom?: number } 
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
-      <ScreenHeader title={t("places.mapTitle")} fallback="/albums/places/all" testID="places-map-title" />
+      <ScreenHeader
+        title={t("explore.places")}
+        subtitle={isOnline && !mapsDisabled && !extent.loading && extent.data === null ? t("places.noLocatedPhotos") : null}
+        fallback="/albums/places/all"
+        testID="places-map-title"
+      />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View testID="places-map" style={{ flex: 1 }} onLayout={onLayout}>
           {mapsDisabled ? (
@@ -165,9 +170,9 @@ export function PlacesMapScreen({ focus }: { focus?: LatLon & { zoom?: number } 
               )}
             </TileMap>
           ) : null}
-          {!mapsDisabled && (!isOnline || (!extent.loading && extent.data === null)) ? (
+          {!mapsDisabled && !isOnline ? (
             <View
-              testID={isOnline ? "places-map-empty" : "places-map-offline"}
+              testID="places-map-offline"
               pointerEvents="none"
               style={{
                 position: "absolute",
@@ -182,7 +187,7 @@ export function PlacesMapScreen({ focus }: { focus?: LatLon & { zoom?: number } 
               }}
             >
               <Text style={{ color: theme.text, fontSize: 12 }}>
-                {isOnline ? t("places.noLocatedPhotos") : t("places.mapOffline")}
+                {t("places.mapOffline")}
               </Text>
             </View>
           ) : null}

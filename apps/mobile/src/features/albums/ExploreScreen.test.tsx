@@ -46,11 +46,11 @@ describe("ExploreScreen", () => {
     setOnline(true);
   });
 
-  it("always shows albums, people and folders, and hides empty strips", async () => {
+  it("always shows albums and people, and hides empty strips", async () => {
     await markSeeded(t.db);
     const { getByTestId, queryByTestId } = await renderWithDb(<ExploreScreen />, t.db);
 
-    for (const key of ["user", "people", "folders"]) {
+    for (const key of ["user", "people"]) {
       expect(getByTestId(`explore-section-${key}`)).toBeTruthy();
     }
     // Nothing in the mirror: these would only say "No … yet".
@@ -126,11 +126,18 @@ describe("ExploreScreen", () => {
     expect(queryByTestId("explore-skeleton-user")).toBeNull();
   });
 
-  it("degrades the online-only Folders row to a notice instead of a broken strip", async () => {
+  it("keeps Folders, and Places and Things while they are empty, as rows of the list", async () => {
     await markSeeded(t.db);
-    const { getByTestId } = await renderWithDb(<ExploreScreen />, t.db);
+    const { getByTestId, queryByTestId } = await renderWithDb(<ExploreScreen />, t.db);
 
-    expect(getByTestId("explore-notice-folders")).toHaveTextContent("Browse your library the way it is stored on disk.");
+    expect(queryByTestId("explore-section-folders")).toBeNull();
+    fireEvent.press(getByTestId("collections-more-folders"));
+    await settleDb();
+    expect(router.push).toHaveBeenCalledWith("/albums/folders/root");
+    fireEvent.press(getByTestId("collections-more-places"));
+    await settleDb();
+    expect(router.push).toHaveBeenCalledWith("/albums/places/map");
+    expect(getByTestId("collections-more-things")).toHaveTextContent(/Things\s*0/);
   });
 
   it("navigates to the category screens and to face management", async () => {
@@ -151,7 +158,7 @@ describe("ExploreScreen", () => {
     fireEvent.press(getByTestId("explore-action-people"));
 
     await settleDb();
-    expect(router.push).toHaveBeenCalledWith("/profile/faces");
+    expect(router.push).toHaveBeenCalledWith("/albums/faces");
 
     fireEvent.press(getByTestId("explore-item-places-4"));
 

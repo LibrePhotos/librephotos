@@ -35,7 +35,7 @@ export type ExploreSectionProps = {
   /** Replaces the strip entirely (e.g. Folders while offline). */
   notice?: string;
   /** Secondary affordance next to the header (People → "Manage Faces"). */
-  action?: { label: string; icon: IconName; href: Href };
+  action?: { label: string; href: Href };
   variant?: "card" | "avatar";
   maxItems?: number;
 };
@@ -122,20 +122,11 @@ export function ExploreSection({
             accessibilityRole="button"
             accessibilityLabel={action.label}
             onPress={() => router.push(action.href)}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              minHeight: 44,
-              paddingHorizontal: 12,
-              borderRadius: 20,
-              backgroundColor: theme.card,
-              borderWidth: 1,
-              borderColor: theme.border,
-            }}
+            hitSlop={8}
+            style={{ flexDirection: "row", alignItems: "center", gap: 2, minHeight: 44 }}
           >
-            <Icon name={action.icon} size={16} color={theme.brand} />
             <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "600" }}>{action.label}</Text>
+            <Icon name="viewAll" size={14} color={theme.brand} />
           </Pressable>
         ) : null}
       </View>
@@ -282,7 +273,7 @@ function ExploreCard({
         </View>
       )}
       <Text
-        numberOfLines={1}
+        numberOfLines={variant === "avatar" ? 2 : 1}
         style={{
           color: theme.text,
           fontSize: 13,

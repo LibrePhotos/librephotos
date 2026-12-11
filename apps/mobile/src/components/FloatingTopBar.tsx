@@ -28,7 +28,7 @@ export function FloatingTopBar({ children, left }: { children?: ReactNode; left?
     <View pointerEvents="box-none" style={{ position: "absolute", top: 0, left: 0, right: 0 }}>
       <View
         pointerEvents="none"
-        style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + BAR_HEIGHT, backgroundColor: theme.background, opacity: 0.96 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + BAR_HEIGHT, backgroundColor: theme.background }}
       />
       <View style={{ height: insets.top }} />
       <View

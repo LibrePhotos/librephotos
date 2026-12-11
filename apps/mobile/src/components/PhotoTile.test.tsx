@@ -1,4 +1,4 @@
-import { PhotoTile, tileBadge, type GridItem } from "./PhotoTile";
+import { PhotoTile, showsFavorite, tileBadge, type GridItem } from "./PhotoTile";
 import { renderWithDb } from "@/test/test-utils";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 
@@ -29,6 +29,20 @@ describe("tileBadge", () => {
   });
 });
 
+describe("showsFavorite", () => {
+  it("trusts the mirror's flag when the tile has one", () => {
+    expect(showsFavorite({ isFavorite: true }, null)).toBe(true);
+    expect(showsFavorite({ isFavorite: false, rating: 5 }, 4)).toBe(false);
+  });
+
+  it("compares an online photo's rating with the user's threshold", () => {
+    expect(showsFavorite({ rating: 4 }, 4)).toBe(true);
+    expect(showsFavorite({ rating: 3 }, 4)).toBe(false);
+    expect(showsFavorite({ rating: 0 }, 0)).toBe(false);
+    expect(showsFavorite({ rating: 5 }, null)).toBe(false);
+  });
+});
+
 describe("PhotoTile badges", () => {
   let t: TestDb;
   beforeEach(() => (t = createTestDb()));
@@ -52,6 +66,14 @@ describe("PhotoTile badges", () => {
     fav.unmount();
     const plain = await render({ photoId: "p1" });
     expect(plain.queryByTestId("favorite-badge-k1")).toBeNull();
+  });
+
+  it("marks a photo with a RAW file, but not a video", async () => {
+    const raw = await render({ photoId: "p1", isRaw: true });
+    expect(raw.getByTestId("raw-badge-k1")).toBeTruthy();
+    raw.unmount();
+    const video = await render({ photoId: "p1", isRaw: true, type: "video" });
+    expect(video.queryByTestId("raw-badge-k1")).toBeNull();
   });
 
   it("keeps the arrow on a photo that is only on this phone", async () => {

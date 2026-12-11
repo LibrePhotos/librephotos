@@ -210,7 +210,7 @@ export function PersonScreen({ id }: { id: number }) {
       label: t("person.reviewFaces"),
       onPress: () => {
         setSheet(null);
-        router.push(`/profile/faces?tab=labeled&person=${id}`);
+        router.push(`/albums/faces?tab=labeled&person=${id}`);
       },
       disabled: !isOnline,
       hint: offlineHint,

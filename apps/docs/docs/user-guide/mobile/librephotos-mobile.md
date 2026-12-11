@@ -221,6 +221,12 @@ only the type (photos or videos) and the date taken apply there; the others
 are greyed out with "Needs a connection", and searching by filters alone waits
 for a connection.
 
+<Since version="1.9.0" /> Before you type, search shows your recent searches,
+**Filters** and shortcuts to **Favorites**, **Videos**, **Recently added** and
+**Places**, then your people, tags, places and things to tap. The results start right
+under the search field. When nothing matches, one message says so, with **Clear
+filters** when filters are set.
+
 ## Selecting photos and library views {#selecting-and-views}
 
 <Since version="1.8.0" /> **Collections** → **More** has two more views:
@@ -330,7 +336,15 @@ to see the photos shared with you that show them.
 Groups and sharing need a connection: offline the row does not show until the
 app has loaded the groups once, and changing them says *Needs a connection*.
 
-Face tagging has four tabs:
+<Since version="1.9.0" /> Face tagging is called **Faces**, as on the web. Open
+it from **People** in **Collections**, where the link says how many faces wait
+to be checked. Each tab shows how many faces it has. Above the faces, the
+group's name, or **Add a name** for a group nobody named yet, names every face
+shown; under it are the face count and **Review one by one**, and the circle on
+the right selects all faces. **Find more photos** looks for the named people in
+all your photos.
+
+**Faces** has four tabs:
 
 - **Suggested**: faces the server thinks belong to a person. Pick a person at
   the top, then confirm or reject each face.
@@ -622,6 +636,16 @@ next sync. A tag's **⋯** renames it, merges another tag into it, or deletes it
 Things, Places and Tags, long-press a photo to select photos, as in the
 timeline. All of these need a connection.
 
+<Since version="1.9.0" /> Under an album's name the app shows how many photos
+it has and the months they were taken in, and who it is shared with. An event
+shows its date and photo count, and a tag, thing or place its photos and days.
+On your own albums a share button sits next to **⋯**. Photo tiles show a
+video's length, **RAW** for a photo with a RAW file, and a star on favorites.
+In the **Collections** tab, tags show their cover photos, and the **People**
+section names everyone on two lines. **Folders**, and **Places** and **Things**
+while you have none, are rows of the **More** list, rows with no photos are
+dimmed, and **Duplicates** and **Stacks** show how many there are.
+
 ### Collections {#collections}
 
 <Since version="1.9.0" /> [Collections](../albums.md#grouping-albums-into-collections)
@@ -674,6 +698,9 @@ it a name and tap **Save place**; the panel shows how many of your photos are
 inside. Your places show on the map as blue circles, and tapping one opens it.
 Your places, adding, renaming and deleting them need a connection. The phone
 does not edit a place's circle or icon yet: do that on the web.
+
+<Since version="1.9.0" /> The map is titled **Places**. When none of your photos
+has a location, the title says so.
 
 ## Memories and Rewind {#memories-and-rewind}
 
@@ -729,10 +756,14 @@ side by side with resolution, file size, date, camera and path. Tap the photo to
 keep (the app picks the one kept before, the server's suggestion or the
 largest), then **Keep selected, trash the rest**, or **Not duplicates**, or
 **Skip**. Swipe to move between groups. After you keep a photo, **Undo** brings
-the others back from the trash. The **Resolved** and **Not duplicates** tabs
+the others back from the trash. The **Resolved** and **Ignored** tabs
 show the groups you already reviewed; a resolved group can be undone or
 resolved again with another photo. **Find duplicates** in the **⋯** menu starts
 looking for duplicates on the server.
+
+<Since version="1.9.0" /> The tabs show how many groups each has, and the
+**Not duplicates** tab is called **Ignored**. With nothing to review, the page
+offers **Find duplicates**, and an empty **Stacks** page offers **Find stacks**.
 
 **Stacks** lists your bursts, exposure brackets and stacks you made. Open one to
 see its photos; tap a photo to open it, make it the stack's cover, or take it out

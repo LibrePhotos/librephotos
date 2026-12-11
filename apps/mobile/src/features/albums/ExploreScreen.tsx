@@ -25,8 +25,12 @@ import { useReactiveQuery } from "@/db/provider";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useAuthStore } from "@/stores/auth";
 import { useTheme, type ThemeColors } from "@/theme";
+import { useFacesReviewCount } from "@/features/faces/useFaceList";
+import { useDuplicateCounts, useStackCount } from "@/features/organize/organizeCounts";
+import { useTagCovers, withFallbackCovers } from "./tagCovers";
 
 const CARD_PREVIEW = 12;
+const PENDING = ["pending"] as const;
 const AVATAR_PREVIEW = 16;
 
 type ExploreData = {
@@ -132,11 +136,6 @@ export async function readExplore(
  * `/album` route — one section per category (My Albums, People, Things, Tags,
  * Places, Auto Created Albums, Folders), each with a category icon, a live
  * count, a "View all ›" affordance and a horizontal strip of preview cards.
- *
- * Everything except Folders renders from the SQLite mirror, so the screen is
- * fully usable offline. Folders are a server-side directory walk with no mirror
- * table, so that row degrades to an explanatory notice rather than a broken
- * strip.
  */
 export function ExploreScreen() {
   const { t } = useTranslation();
@@ -152,6 +151,13 @@ export function ExploreScreen() {
   const topInset = useTopBarInset();
   const router = useRouter();
   const moreViews = LIBRARY_VIEWS.filter((v) => !QUICK_VIEWS.includes(v.filter));
+  const tagCovers = useTagCovers();
+  const tags = withFallbackCovers(data.tags, tagCovers);
+  const facesToCheck = useFacesReviewCount(isOnline);
+  const duplicates = useDuplicateCounts(PENDING, isOnline).pending;
+  const stacks = useStackCount(isOnline);
+  const showThings = data.things.length > 0 || data.seeding.has("thing_album");
+  const showPlaces = data.places.length > 0 || data.seeding.has("place_album");
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -195,13 +201,15 @@ export function ExploreScreen() {
           items={data.people}
           isSeeding={data.seeding.has("person")}
           emptyMessage={t("explore.noPeople")}
-          action={{ label: t("explore.manageFaces"), icon: "faces", href: "/profile/faces" }}
+          action={{
+            label: facesToCheck ? t("explore.facesToCheck", { count: facesToCheck }) : t("faces.title"),
+            href: "/albums/faces",
+          }}
           variant="avatar"
           maxItems={AVATAR_PREVIEW}
         />
 
-        {/* Hidden while empty: an empty strip is noise on a phone. */}
-        {data.things.length > 0 || data.seeding.has("thing_album") ? (
+        {showThings ? (
           <ExploreSection
             sectionKey="things"
             title={t("explore.things")}
@@ -215,21 +223,21 @@ export function ExploreScreen() {
           />
         ) : null}
 
-        {data.tags.length > 0 || data.seeding.has("tag_album") ? (
+        {tags.length > 0 || data.seeding.has("tag_album") ? (
           <ExploreSection
             sectionKey="tags"
             title={t("explore.tags")}
             icon="tags"
-            countLabel={t("explore.albumCount", { count: data.tags.length })}
+            countLabel={t("explore.albumCount", { count: tags.length })}
             viewAllHref="/albums/tags/all"
-            items={data.tags}
+            items={tags}
             isSeeding={data.seeding.has("tag_album")}
             emptyMessage={t("explore.noTags")}
             maxItems={CARD_PREVIEW}
           />
         ) : null}
 
-        {data.places.length > 0 || data.seeding.has("place_album") ? (
+        {showPlaces ? (
           <ExploreSection
             sectionKey="places"
             title={t("explore.places")}
@@ -239,6 +247,7 @@ export function ExploreScreen() {
             items={data.places}
             isSeeding={data.seeding.has("place_album")}
             emptyMessage={t("explore.noPlaces")}
+            action={{ label: t("explore.map"), href: "/albums/places/map" }}
             maxItems={CARD_PREVIEW}
           />
         ) : null}
@@ -257,22 +266,36 @@ export function ExploreScreen() {
           />
         ) : null}
 
-        <ExploreSection
-          sectionKey="folders"
-          title={t("explore.folders")}
-          icon="folders"
-          countLabel={isOnline ? t("explore.foldersOnServer") : t("common.offline")}
-          viewAllHref="/albums/folders/root"
-          items={[]}
-          emptyMessage={t("explore.foldersOnline")}
-          notice={isOnline ? t("explore.foldersOnline") : t("explore.foldersOffline")}
-          maxItems={CARD_PREVIEW}
-        />
-
         <Text style={{ color: theme.text, fontSize: 17, fontWeight: "700", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 8 }}>
           {t("collections.more")}
         </Text>
         <View style={{ marginHorizontal: 16, backgroundColor: theme.card, borderRadius: 14, overflow: "hidden" }}>
+          {showPlaces ? null : (
+            <MoreRow
+              testID="collections-more-places"
+              icon="places"
+              label={t("explore.places")}
+              onPress={() => router.push("/albums/places/map")}
+              theme={theme}
+            />
+          )}
+          {showThings ? null : (
+            <MoreRow
+              testID="collections-more-things"
+              icon="things"
+              label={t("explore.things")}
+              count={0}
+              onPress={() => router.push("/albums/things/all")}
+              theme={theme}
+            />
+          )}
+          <MoreRow
+            testID="collections-more-folders"
+            icon="folders"
+            label={t("explore.folders")}
+            onPress={() => router.push("/albums/folders/root")}
+            theme={theme}
+          />
           {moreViews.map((view) => (
             <MoreRow
               key={view.filter}
@@ -302,6 +325,7 @@ export function ExploreScreen() {
             testID="collections-organize-duplicates"
             icon="similar"
             label={t("collections.duplicates")}
+            count={duplicates}
             onPress={() => router.push("/albums/duplicates")}
             theme={theme}
           />
@@ -309,6 +333,7 @@ export function ExploreScreen() {
             testID="collections-organize-stacks"
             icon="stack"
             label={t("collections.stacks")}
+            count={stacks}
             onPress={() => router.push("/albums/stacks")}
             theme={theme}
             last
@@ -381,9 +406,11 @@ function MoreRow({
         borderBottomColor: theme.border,
       }}
     >
-      <Icon name={icon} size={20} color={theme.text} />
-      <Text style={{ color: theme.text, fontWeight: "600", flex: 1 }}>{label}</Text>
-      {count != null ? <Text style={{ color: theme.muted }}>{count}</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, opacity: count === 0 ? 0.5 : 1 }}>
+        <Icon name={icon} size={20} color={theme.text} />
+        <Text style={{ color: theme.text, fontWeight: "600", flex: 1 }}>{label}</Text>
+        {count != null ? <Text style={{ color: theme.muted }}>{count}</Text> : null}
+      </View>
       <Icon name="viewAll" size={18} color={theme.muted} />
     </Pressable>
   );

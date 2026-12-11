@@ -63,6 +63,7 @@ export function AlbumsListScreen({
   badgesFor,
   onLongPressItem,
   listHeader,
+  fallbackCovers,
   testID = "albums-list",
 }: {
   title: string;
@@ -79,6 +80,7 @@ export function AlbumsListScreen({
   /** My Albums: long-press a card to delete the album. */
   onLongPressItem?: (album: AlbumCard) => void;
   listHeader?: ReactElement;
+  fallbackCovers?: ReadonlyMap<number, string>;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -143,6 +145,7 @@ export function AlbumsListScreen({
           }
         renderItem={({ item }) => {
           const badges = badgesFor?.(item) ?? [];
+          const coverHash = item.coverHash ?? fallbackCovers?.get(item.id) ?? null;
           return (
           <Pressable
             testID={`album-${item.id}`}
@@ -153,7 +156,7 @@ export function AlbumsListScreen({
             <Image
               testID={`album-cover-${item.id}`}
               style={{ width: size, height: size, borderRadius: 10, backgroundColor: theme.card }}
-              source={item.coverHash ? { uri: squareThumbnailUrl(base, item.coverHash), headers } : undefined}
+              source={coverHash ? { uri: squareThumbnailUrl(base, coverHash), headers } : undefined}
               contentFit="cover"
               cachePolicy="disk"
             />

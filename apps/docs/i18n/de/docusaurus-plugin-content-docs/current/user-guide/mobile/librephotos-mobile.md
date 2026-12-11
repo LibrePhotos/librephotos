@@ -227,6 +227,13 @@ Filtern gelten dort nur die Art (Fotos oder Videos) und das Aufnahmedatum; die
 anderen sind ausgegraut mit „Needs a connection“ (braucht eine Verbindung), und eine Suche nur nach
 Filtern wartet auf eine Verbindung.
 
+<Since version="1.9.0" /> Bevor du etwas eintippst, zeigt die Suche deine
+letzten Suchen, **Filters** und Abkürzungen zu **Favorites** (Favoriten),
+**Videos**, **Recently added** (Zuletzt hinzugefügt) und **Places** (Orte),
+darunter deine Personen, Tags, Orte und Dinge zum Antippen. Die Ergebnisse beginnen
+direkt unter dem Suchfeld. Passt nichts, sagt das eine einzige Meldung, mit
+**Clear filters** (Filter löschen), wenn Filter gesetzt sind.
+
 ## Fotos auswählen und Ansichten der Mediathek {#selecting-and-views}
 
 <Since version="1.8.0" /> Unter **Collections** → **More** (Sammlungen → Mehr) gibt es zwei weitere
@@ -354,7 +361,16 @@ Gruppen und Teilen brauchen eine Verbindung: Offline erscheint die Zeile erst,
 wenn die App die Gruppen einmal geladen hat, und Änderungen sagen *Needs a
 connection* (Braucht eine Verbindung).
 
-Die Gesichtszuordnung hat vier Tabs:
+<Since version="1.9.0" /> Die Gesichtszuordnung heißt wie im Web **Faces**
+(Gesichter). Du öffnest sie über **People** in **Collections**; der Link dort
+sagt, wie viele Gesichter auf eine Prüfung warten. Jeder Tab zeigt, wie viele
+Gesichter er hat. Über den Gesichtern benennt der Name der Gruppe, oder **Add a
+name** (Namen hinzufügen) bei einer Gruppe ohne Namen, alle gezeigten
+Gesichter; darunter stehen die Zahl der Gesichter und **Review one by one**, und
+der Kreis rechts wählt alle Gesichter aus. **Find more photos** (Weitere Fotos
+finden) sucht die benannten Personen in all deinen Fotos.
+
+**Faces** hat vier Tabs:
 
 - **Suggested** (Vorgeschlagen): Gesichter, die der Server einer Person zuordnet. Wähle oben
   eine Person und bestätige oder verwirf jedes Gesicht.
@@ -662,6 +678,17 @@ in der Tags-Liste öffnet dasselbe Menü. In Things, Places und Tags wählst du 
 langem Drücken auf ein Foto Fotos aus, wie in der Zeitleiste. All das braucht
 eine Verbindung.
 
+<Since version="1.9.0" /> Unter dem Namen eines Albums zeigt die App, wie
+viele Fotos es hat, in welchen Monaten sie aufgenommen wurden und mit wem es
+geteilt ist. Ein Ereignis zeigt sein Datum und die Zahl seiner Fotos, ein Tag,
+Ding oder Ort seine Fotos und Tage. Bei deinen eigenen Alben steht neben **⋯**
+eine Teilen-Taste. Die Kacheln zeigen die Länge eines Videos, **RAW** bei einem
+Foto mit RAW-Datei und einen Stern bei Favoriten. Im Tab **Collections** zeigen
+Tags ihre Titelbilder, und der Abschnitt **People** schreibt die Namen auf zwei
+Zeilen. **Folders** (Ordner), und **Places** und **Things** (Dinge), solange du
+keine hast, sind Zeilen der Liste **More** (Mehr); Zeilen ohne Fotos sind
+blasser, und **Duplicates** und **Stacks** zeigen ihre Anzahl.
+
 ### Sammlungen {#collections}
 
 <Since version="1.9.0" /> [Sammlungen](../albums.md#grouping-albums-into-collections)
@@ -723,6 +750,9 @@ als blaue Kreise, und ein Tippen öffnet sie. Deine Orte, das Hinzufügen,
 Umbenennen und Löschen brauchen eine Verbindung. Kreis und Symbol eines Ortes
 bearbeitet das Telefon noch nicht: das geht im Web.
 
+<Since version="1.9.0" /> Die Karte heißt **Places** (Orte). Hat keines deiner
+Fotos einen Ort, sagt das der Titel.
+
 ## Erinnerungen und Rückblick {#memories-and-rewind}
 
 <Since version="1.8.0" /> Über der Zeitleiste **Photos** zeigt **Memories** (Erinnerungen) dieselben
@@ -778,11 +808,16 @@ Vorschlag des Servers oder das größte), dann auf **Keep selected, trash the
 rest** (Auswahl behalten, Rest in den Papierkorb), **Not duplicates** (keine
 Duplikate) oder **Skip** (Überspringen). Wische, um zwischen den Gruppen zu
 wechseln. Nachdem du ein Foto behalten hast, holt **Undo** (Rückgängig) die
-anderen aus dem Papierkorb zurück. Die Reiter **Resolved** (Erledigt) und **Not
-duplicates** zeigen die Gruppen, die du schon geprüft hast; eine erledigte
+anderen aus dem Papierkorb zurück. Die Reiter **Resolved** (Erledigt) und
+**Ignored** (Ignoriert) zeigen die Gruppen, die du schon geprüft hast; eine erledigte
 Gruppe lässt sich rückgängig machen oder mit einem anderen Foto neu erledigen.
 **Find duplicates** (Duplikate suchen) im **⋯**-Menü startet die Suche nach
 Duplikaten auf dem Server.
+
+<Since version="1.9.0" /> Die Reiter zeigen, wie viele Gruppen sie haben, und
+der Reiter **Not duplicates** heißt **Ignored**. Gibt es nichts zu prüfen,
+bietet die Seite **Find duplicates** an, und eine leere Seite **Stacks** bietet
+**Find stacks** (Stapel suchen) an.
 
 **Stacks** listet deine Serienaufnahmen, Belichtungsreihen und selbst
 angelegten Stapel. Öffne einen, um seine Fotos zu sehen; tippe auf ein Foto, um

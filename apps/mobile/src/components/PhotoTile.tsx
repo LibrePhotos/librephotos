@@ -19,9 +19,16 @@ export type GridItem = {
    */
   processing?: boolean;
   isFavorite?: boolean;
+  rating?: number;
+  isRaw?: boolean;
   ownerId?: number;
   durationMs?: number | null;
 };
+
+export function showsFavorite(item: Pick<GridItem, "isFavorite" | "rating">, favoriteMinRating: number | null): boolean {
+  if (item.isFavorite !== undefined) return item.isFavorite;
+  return favoriteMinRating !== null && item.rating !== undefined && item.rating > 0 && item.rating >= favoriteMinRating;
+}
 
 /** Which corner badge a tile carries. */
 export type TileBadge = "processing" | "local" | null;
@@ -49,6 +56,7 @@ export function PhotoTile({
   onLongPress,
   selectionActive = false,
   selected = false,
+  favoriteMinRating = null,
 }: {
   item: GridItem;
   size: number;
@@ -58,6 +66,7 @@ export function PhotoTile({
   onLongPress?: (item: GridItem) => void;
   selectionActive?: boolean;
   selected?: boolean;
+  favoriteMinRating?: number | null;
 }) {
   const { t } = useTranslation();
   const uri = useThumbSource(item, serverAddress);
@@ -87,7 +96,7 @@ export function PhotoTile({
           </View>
         ) : null}
       </View>
-      {item.isFavorite ? (
+      {showsFavorite(item, favoriteMinRating) ? (
         <View
           testID={`favorite-badge-${item.key}`}
           accessible
@@ -100,6 +109,15 @@ export function PhotoTile({
         </View>
       ) : null}
       {isVideo ? <VideoBadge testID={`video-badge-${item.key}`} durationMs={item.durationMs} inset={inset} /> : null}
+      {!isVideo && item.isRaw ? (
+        <View
+          testID={`raw-badge-${item.key}`}
+          pointerEvents="none"
+          style={{ position: "absolute", right: 4 + inset, top: 4 + inset, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 9, backgroundColor: "rgba(0,0,0,0.4)" }}
+        >
+          <Text style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>{t("timeline.rawBadge")}</Text>
+        </View>
+      ) : null}
       {/* Uploaded, and the server is still making the thumbnail: an hourglass
           rather than the ↑, which would claim the photo is only on this phone.
           Both go once a delta sync brings the server photo in ready. */}

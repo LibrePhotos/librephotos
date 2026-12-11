@@ -1,4 +1,4 @@
-import { answersFor, faceListParams, groupListParams, groupsShown, isFaceTab, type FaceGroup } from "./faceTabs";
+import { answersFor, faceListParams, faceTabCounts, groupListParams, groupsShown, isFaceTab, isNameless, type FaceGroup } from "./faceTabs";
 import { swipeAnswer, SWIPE_DISTANCE, withNewFaces } from "./reviewAnswers";
 
 const ALICE: FaceGroup = { id: 3, name: "Alice", kind: "USER", face_count: 2 };
@@ -17,6 +17,22 @@ describe("face tabs", () => {
     expect(groupsShown("inferred", [ALICE, OTHER, EMPTY])).toEqual([ALICE]);
     expect(groupsShown("labeled", [ALICE, OTHER])).toEqual([ALICE]);
     expect(groupsShown("deleted", [ALICE, OTHER, EMPTY])).toEqual([ALICE, OTHER]);
+  });
+
+  it("counts every tab's faces, the unknown ones from the suggestions' Unknown - Other group", () => {
+    expect(faceTabCounts({ inferred: [ALICE, CLUSTER, OTHER], labeled: [ALICE, EMPTY], deleted: [OTHER] })).toEqual({
+      inferred: 6,
+      unknown: 5,
+      labeled: 2,
+      deleted: 5,
+    });
+    expect(faceTabCounts({ labeled: [ALICE] })).toEqual({ labeled: 2 });
+  });
+
+  it("names only the people the user named", () => {
+    expect(isNameless(ALICE)).toBe(false);
+    expect(isNameless(CLUSTER)).toBe(true);
+    expect(isNameless(OTHER)).toBe(true);
   });
 
   it("asks the server for each tab's faces the way the web dashboard does", () => {
