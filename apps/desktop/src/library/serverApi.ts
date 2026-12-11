@@ -1,34 +1,8 @@
-import { endpoints, type ApiClient, type Photo, type PigPhoto, type UserAlbumInfo } from "@librephotos/api-client/core";
+import { endpoints, type ApiClient, type Photo, type UserAlbumInfo } from "@librephotos/api-client/core";
 import { favoriteMinRating } from "../edits/photoEdits";
 import { serverCall } from "../server/errors";
 import { client, onSessionChange, signedInUser } from "../server/session";
-
-export type ServerHit = {
-  imageHash: string;
-  date: string | null;
-  video: boolean;
-  videoMs: number | null;
-  rating: number;
-  favorite: boolean;
-  thumbhash: string | null;
-};
-
-function videoMsOf(length: string | undefined): number | null {
-  const seconds = Number(length);
-  return length && Number.isFinite(seconds) ? seconds * 1000 : null;
-}
-
-export function hitOf(photo: PigPhoto, favoriteMin: number): ServerHit {
-  return {
-    imageHash: photo.image_hash,
-    date: photo.date ?? null,
-    video: photo.type === "video",
-    videoMs: photo.type === "video" ? videoMsOf(photo.video_length) : null,
-    rating: photo.rating,
-    favorite: photo.rating >= favoriteMin,
-    thumbhash: photo.thumbhash ?? null,
-  };
-}
+import { hitOf, type ServerHit } from "./serverHit";
 
 let semanticFor: { userId: number; semantic: Promise<boolean> } | null = null;
 onSessionChange(() => {

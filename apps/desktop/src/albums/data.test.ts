@@ -98,19 +98,19 @@ describe("album photos", () => {
         date: "2026-12-07",
         location: null,
         grouped_photos: [
-          { date: "2018-01-21", location: null, items: [pig(1, "2018-01-21T20:00:00Z"), pig(2, "", "video")] },
+          { date: "2018-01-21", location: null, items: [{ ...pig(1, "2018-01-21T20:00:00Z"), rating: 4, thumbhash: "th1" }, { ...pig(2, "", "video"), video_length: "12" }] },
           { date: null, location: null, items: [pig(3, "")] },
         ],
       },
     });
-    expect(await fetchAlbumPhotos(api, "user", 2)).toEqual({
+    expect(await fetchAlbumPhotos(api, "user", 2, 4)).toEqual({
       title: "Trip",
       total: 3,
       done: true,
       photos: [
-        { imageHash: hash(1), video: false, date: "2018-01-21T20:00:00Z" },
-        { imageHash: hash(2), video: true, date: "2018-01-21" },
-        { imageHash: hash(3), video: false, date: null },
+        { imageHash: hash(1), video: false, date: "2018-01-21T20:00:00Z", videoMs: null, rating: 4, favorite: true, thumbhash: "th1" },
+        { imageHash: hash(2), video: true, date: "2018-01-21", videoMs: 12000, rating: 0, favorite: false, thumbhash: null },
+        { imageHash: hash(3), video: false, date: null, videoMs: null, rating: 0, favorite: false, thumbhash: null },
       ],
     });
   });
@@ -141,7 +141,7 @@ describe("album photos", () => {
         photos: [photo(1), photo(2)],
       },
     });
-    const album = await fetchAlbumPhotos(api, "event", 4);
+    const album = await fetchAlbumPhotos(api, "event", 4, 4);
     expect(album.title).toBe("Thursday Evening");
     expect(album.photos.map(p => [p.video, p.date])).toEqual([
       [false, "2018-07-19T18:35:09Z"],
@@ -166,7 +166,7 @@ describe("album photos", () => {
       asked,
     );
     const parts: number[] = [];
-    const album = await fetchAlbumPhotos(api, "person", 23, p => parts.push(p.photos.length));
+    const album = await fetchAlbumPhotos(api, "person", 23, 4, p => parts.push(p.photos.length));
     expect(album).toMatchObject({ title: "Arnold", total: 3, done: true });
     expect(album.photos.map(p => p.imageHash)).toEqual([hash(1), hash(2), hash(3)]);
     expect(asked.filter(a => a.includes("/photos/"))).toHaveLength(2);
@@ -182,7 +182,7 @@ describe("album photos", () => {
       },
       asked,
     );
-    const album = await fetchAlbumPhotos(api, "person", 23, () => undefined, () => false);
+    const album = await fetchAlbumPhotos(api, "person", 23, 4, () => undefined, () => false);
     expect(album.photos).toEqual([]);
     expect(asked.some(a => a.includes("/photos/"))).toBe(false);
   });

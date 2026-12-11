@@ -14,10 +14,11 @@ import {
 } from "@tabler/icons-react";
 import { faceUrl, squareThumbnailUrl } from "@librephotos/api-client/core";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { favoriteMinRating } from "../edits/photoEdits";
 import { openServerPage, remoteMediaUrl } from "../ipc";
 import { errorText } from "../lib/infoCache";
 import { Grid } from "../library/Grid";
-import type { ServerHit } from "../library/serverApi";
+import type { ServerHit } from "../library/serverHit";
 import { Button, Loader } from "../ui/Button";
 import { EmptyState } from "../ui/Display";
 import { IconButton } from "../ui/IconButton";
@@ -312,8 +313,8 @@ function DetailPage({
 }) {
   const { kind, id } = route;
   const load = useCallback(
-    (api: Parameters<typeof fetchAlbumPhotos>[0], emit: (p: AlbumPhotos) => void, live: () => boolean) =>
-      fetchAlbumPhotos(api, kind, id, emit, live),
+    async (api: Parameters<typeof fetchAlbumPhotos>[0], emit: (p: AlbumPhotos) => void, live: () => boolean) =>
+      fetchAlbumPhotos(api, kind, id, await favoriteMinRating(), emit, live),
     [kind, id],
   );
   const [state, retry] = useServerPage(`${kind}:${id}`, load, photosCache);

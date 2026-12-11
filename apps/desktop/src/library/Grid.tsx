@@ -19,7 +19,7 @@ import { dayKey, dayKeyOfIso, groupDayLabel } from "./dates";
 import { FALLBACK_ASPECT, blocksToRender, justify, type Part, type Source } from "./layout";
 import { Scrubber } from "./Scrubber";
 import { pointOfDay, type ScrubPoint } from "./scrubberLayout";
-import type { ServerHit } from "./serverApi";
+import type { ServerHit } from "./serverHit";
 import { thumbhashUrl } from "./thumbhash";
 import { formatVideoTime } from "./viewOptions";
 import "./Grid.css";
