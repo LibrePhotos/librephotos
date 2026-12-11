@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod backup;
+pub mod download;
 pub mod http;
 
 use std::collections::HashSet;

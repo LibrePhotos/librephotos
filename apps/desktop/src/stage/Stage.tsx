@@ -9,6 +9,7 @@ import { Button } from "../ui/Button";
 import { serverOriginalLongEdge } from "../viewer/originalZoom";
 import { useServerPhoto } from "../viewer/serverPhoto";
 import { isServerEntry } from "../viewer/source";
+import { FaceFrame } from "./FaceFrame";
 import { TileLayer } from "./tileLayer";
 import { tokenOf, useProgressiveImage, type Box, type Shown } from "./useProgressiveImage";
 import "./Stage.css";
@@ -206,6 +207,7 @@ function PhotoView({
   const serverState = useServerPhoto(server ? file : null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
+  const faceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tilesRef = useRef<TileLayer | null>(null);
   const detailAsked = useRef<string | null>(null);
@@ -249,7 +251,11 @@ function PhotoView({
 
   useLayoutEffect(() => {
     vp.attach(layerRef.current);
-    return () => vp.attach(null);
+    vp.attachOverlay(faceRef.current);
+    return () => {
+      vp.attach(null);
+      vp.attachOverlay(null);
+    };
   }, [vp]);
 
   useLayoutEffect(() => {
@@ -383,6 +389,9 @@ function PhotoView({
         {shown?.full && <img className="stage-img" src={shown.full.url} alt="" decoding="sync" draggable={false} />}
       </div>
       {tileInfoNow && <canvas ref={canvasRef} className="stage-tiles" hidden={failed || empty} aria-hidden="true" />}
+      <div ref={faceRef} className="stage-layer stage-face-layer" hidden={failed || empty} aria-hidden="true">
+        <FaceFrame path={file.path} />
+      </div>
       {failed && <Unsupported name={file.name} video={false} server={server} />}
       {showSpinner && <div className="stage-spinner" aria-label="Loading" role="progressbar" />}
       <span className="sr-only" aria-live="polite">

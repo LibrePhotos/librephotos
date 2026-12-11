@@ -1,5 +1,5 @@
 import type { ApiClient, Photo, UserAlbumInfo } from "@librephotos/api-client/core";
-import { IconExternalLink, IconLibraryPhoto, IconMapPin, IconPlus } from "@tabler/icons-react";
+import { IconExternalLink, IconLibraryPhoto, IconMapPin, IconPencil, IconPlus } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { openExternal } from "../../ipc";
 import { errorText } from "../../lib/infoCache";
@@ -7,6 +7,8 @@ import { formatCoordinate, formatLatLon } from "../../lib/format";
 import { addToServerAlbum, createServerAlbum, fetchAlbumList, type AlbumTarget } from "../../library/serverApi";
 import { Button } from "../../ui/Button";
 import { Avatar } from "../../ui/Display";
+import { IconButton } from "../../ui/IconButton";
+import type { FaceBox } from "../../viewer/faceHover";
 import { TextInput } from "../../ui/Inputs";
 import { Modal } from "../../ui/Modal";
 import { DetailRow, Section } from "../../ui/Panel";
@@ -64,25 +66,55 @@ function TileMap({ lat, lon }: { lat: number; lon: number }) {
   );
 }
 
+function EditLocation({ onEdit }: { onEdit(): void }) {
+  return <IconButton icon={IconPencil} label="Update location" size="sm" onClick={onEdit} tipEnd />;
+}
+
 export function LocationSection({
   lat,
   lon,
   place,
   onlineMaps,
   copyButton,
+  onEdit,
 }: {
-  lat: number;
-  lon: number;
+  lat: number | null;
+  lon: number | null;
   place: string | null;
   onlineMaps: boolean;
   copyButton: ReactNode;
+  onEdit?: () => void;
 }) {
+  if (lat === null || lon === null) {
+    return (
+      <DetailRow
+        icon={IconMapPin}
+        label="Location"
+        title={
+          <span className="inline-edit">
+            <span className="lp-remote-dim">No location yet</span>
+            {onEdit && <EditLocation onEdit={onEdit} />}
+          </span>
+        }
+      />
+    );
+  }
   const open = () => void openExternal(mapLink(lat, lon)).catch(() => undefined);
+  const name = place ?? `${formatCoordinate(lat, "N", "S")}, ${formatCoordinate(lon, "E", "W")}`;
   return (
     <DetailRow
       icon={IconMapPin}
       label="Location"
-      title={place ?? `${formatCoordinate(lat, "N", "S")}, ${formatCoordinate(lon, "E", "W")}`}
+      title={
+        onEdit ? (
+          <span className="inline-edit">
+            {name}
+            <EditLocation onEdit={onEdit} />
+          </span>
+        ) : (
+          name
+        )
+      }
       sub={[
         <>
           <span className="info-mono">{formatLatLon(lat, lon)}</span>
@@ -99,14 +131,19 @@ export function LocationSection({
   );
 }
 
-export function PeopleSection({ photo }: { photo: Photo }) {
+export function PeopleSection({ photo, onFace }: { photo: Photo; onFace?: (box: FaceBox | null) => void }) {
   const people = photo.people;
   if (people.length === 0) return null;
   return (
     <Section title="People">
       <ul className="people-list" data-testid="people-list">
         {people.map(p => (
-          <li key={p.face_id} className="people-item">
+          <li
+            key={p.face_id}
+            className="people-item"
+            onPointerEnter={onFace ? () => onFace(p.location) : undefined}
+            onPointerLeave={onFace ? () => onFace(null) : undefined}
+          >
             <Avatar name={p.name || "?"} size={32} />
             <span>{p.name || "Unknown"}</span>
           </li>

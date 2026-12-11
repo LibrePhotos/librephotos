@@ -4869,6 +4869,52 @@
       "mutation": "no 400 or 401 to the refresh ends the session, so a revoked or expired refresh token stays"
     },
     {
+      "spec": "desktop-io/SaveOriginal.tla",
+      "config": "desktop-io/SaveOriginal.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/SaveOriginal.tla",
+      "config": "desktop-io/SaveOriginalBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/SaveOriginal.tla",
+      "config": "desktop-io/SaveOriginalDirect.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TargetWhole"
+      },
+      "mutation": "the parts are written straight into the picked file, so a lost connection leaves half a photo where the old file was"
+    },
+    {
+      "spec": "desktop-io/SaveOriginal.tla",
+      "config": "desktop-io/SaveOriginalNoCommitCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedForAsker"
+      },
+      "mutation": "no account check before the rename starts, so a sign-in to another account after the last part still saves the photo"
+    },
+    {
+      "spec": "desktop-io/SaveOriginal.tla",
+      "config": "desktop-io/SaveOriginalUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedForAsker"
+      },
+      "mutation": "the account is checked only when the download starts, so parts are written after a switch"
+    },
+    {
+      "spec": "desktop-io/SaveOriginal.tla",
+      "config": "desktop-io/SaveOriginalNoSweep.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OldPartsSwept"
+      },
+      "mutation": "no sweep, so an old part file an earlier run left next to the target survives every later download"
+    },
+    {
       "spec": "mobile-device/AuthFlip.tla",
       "config": "mobile-device/AuthFlip.cfg",
       "expect": "ok"

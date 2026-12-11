@@ -60,6 +60,13 @@ export function serverVideoConverting(src: string): Promise<boolean> {
   return invoke<boolean>("server_video_converting", { src }).catch(() => false);
 }
 
+export type SaveOriginal = { server: string; userId: number; imageHash: string; name: string };
+
+export function saveServerOriginal(request: SaveOriginal): Promise<number | null> {
+  if (!inTauri) return Promise.reject(new Error("only in the desktop app"));
+  return invoke<number | null>("server_save_original", { request });
+}
+
 export function imageUrl(file: FileEntry, kind: ImageKind, w = 0, h = 0, priority: ImagePriority = "high"): string {
   if (file.server) return remoteMediaUrl(file.server[kind]);
   if (!inTauri) return mockImageUrl(file, kind);

@@ -40,6 +40,25 @@ Deine Änderungen an Favorit, Bewertung, Bildbeschreibung, Schlagwörtern und Au
 
 Ohne Verbindung oder bei einem Bild, das der Server nicht hat, sind diese Teile ausgeblendet.
 
+### Ähnliche Fotos, Stapel und mehr {#similar-photos-stacks-and-more}
+
+<Since version="1.9.0" /> Bei einem Bild auf dem Server folgt der Infobereich der Web-App noch weiter:
+
+- **People** (Personen): Zeigst du auf einen Namen, markiert ein Rahmen dieses Gesicht im Bild, auch wenn du hineingezoomt oder es gedreht hast.
+- **Details**: Der Knopf **ⓘ** neben dem Aufnahmedatum öffnet **Why this date?** (Warum dieses Datum?). Er zeigt jede deiner Datumsregeln und was sie aus diesem Foto gelesen hat. Bei deinen eigenen Fotos ist die Art (**Photo**, **Screenshot** oder **Document**) ein Menü, mit dem du sie änderst; deine Wahl bleibt, auch wenn die Bibliothek neu durchsucht wird. **+1 format** listet die anderen Dateien desselben Fotos, etwa das RAW neben einem JPEG, und **Duplicates** (Duplikate) sagt, wenn der Server weitere Kopien der Datei hat.
+- **Location** (Ort): Der Stift öffnet **Pick location** (Ort wählen). Suche nach einem Ort, füge Koordinaten ein (`48.137, 11.575` oder mit Dezimalkomma `48,137 11,575`) oder klicke in die Karte, die erscheint, wenn **Show a map from OpenStreetMap** in den [Einstellungen](./settings.md#maps) an ist, dann **Save** (Speichern). Der Server sucht den Ortsnamen. Bei einer Datei auf diesem Computer wird der Ort nur auf dem Server gespeichert; die Datei behält ihre eigene Position.
+- **Stack** (Stapel): die Fotos, die mit ihm gruppiert sind, etwa eine Serie oder ein Paar aus RAW und JPEG. Ein Klick öffnet eines davon.
+- **Similar photos** (Ähnliche Fotos): Fotos, die ähnlich aussehen. Ein Klick blättert im Betrachter durch sie.
+
+Das Menü **⋮** bietet bei einem Bild auf dem Server mehr:
+
+- **Download** (Herunterladen; bei Fotos, die nur auf dem Server liegen): speichert die Originaldatei, wo du sie hinlegen willst. Meldest du dich während des Herunterladens bei einem anderen Konto an, bricht es ab, und die gewählte Datei bleibt, wie sie war.
+- **Share link** (Link teilen): erstellt einen Link, der das Foto ohne Anmeldung öffnet, mit **Copy link** (Link kopieren), einem Ablauf (7, 30 oder 90 Tage oder nie), **Replace link** (Link ersetzen) und **Revoke** (Widerrufen). Ein Link zu einem Server auf diesem Computer oder in deinem Heimnetz funktioniert nur dort, und der Dialog sagt das.
+- **Find similar photos** (Ähnliche Fotos finden): öffnet die Fotos, die diesem ähneln.
+- **Hide photo** (Foto ausblenden) und **Archive photo** (Foto archivieren), und **Unhide photo** und **Unarchive photo**, um es zurückzunehmen. Ein ausgeblendetes Foto wird nur gezeigt, wenn du in LibrePhotos ausgeblendete Fotos ansehen willst; ein archiviertes ist nicht mehr auf deiner Zeitleiste und in den Erinnerungen, aber noch in Alben und in der Suche.
+
+**Share link**, **Find similar photos**, Ausblenden, Archivieren, die Art, der Ort und **Why this date?** gibt es nur für deine eigenen Fotos; Fotos, die jemand mit dir teilt, zeigen den Rest.
+
 ## Fotos, die nur auf dem Server liegen {#photos-only-on-the-server}
 
 <Since version="1.9.0" /> Ein Suchergebnis unter **Only on LibrePhotos** (Nur auf LibrePhotos) öffnet sich im Betrachter. Die Pfeiltasten und der Filmstreifen gehen durch alle Ergebnisse, die auf diesem Computer zuerst; Zoom, Diashow und Vollbild funktionieren wie bei einer Datei. Wenn du über die Bildschirmgröße hinaus zoomst, lädt der Betrachter das Original vom Server, wenn er es so zeigen kann wie LibrePhotos (JPEG, PNG, WebP, AVIF und GIF); RAW-, HEIC-, TIFF- und JPEG-XL-Fotos sowie Fotos, die du in LibrePhotos gedreht hast, bleiben bei der großen Vorschau des Servers, wie im Browser. Ein Video spielt vom Server. Solange LibrePhotos ein Video umwandelt, das so nicht abspielbar ist, sagt der Betrachter das und bietet **Retry** (Erneut versuchen) an; der Server wandelt weiter um, und danach spielt das Video und lässt sich spulen.

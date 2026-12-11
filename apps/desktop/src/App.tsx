@@ -39,6 +39,7 @@ import { inPhotoLane, onLateSyncProblem, type PhotoEdit, type SaveResult } from 
 import { useServerEditable } from "./edits/serverEdits";
 import { useEditable, type EditControls } from "./edits/useEditable";
 import { peekServerPhoto, useAccountMatches } from "./viewer/serverPhoto";
+import { linkedServerEntry } from "./viewer/serverActions";
 import { canTrashOnServer, setServerTrashed, trashFactsOf } from "./viewer/serverTrash";
 import { isServerEntry, withWholeList, type ServerEntry, type ViewerSource } from "./viewer/source";
 import "./chrome/edit/Edit.css";
@@ -260,6 +261,14 @@ export function App() {
   const edits: EditControls = onServer ? serverEditable : editable;
   const libStatus = useLibraryStatus(mode === "viewer" && !onServer ? (current?.path ?? null) : null);
   const [server] = useServerStatus();
+  const libFile = libStatus?.file ?? null;
+  const linked = useMemo(
+    () =>
+      onServer || !server.connected || libFile?.remote !== "present" || !libFile.md5 || server.userId === null
+        ? null
+        : linkedServerEntry(current, `${libFile.md5}${server.userId}`, { server: server.url, userId: server.userId }),
+    [onServer, server.connected, server.url, server.userId, libFile, current],
+  );
   const openFromLibrary = useCallback((source: ViewerSource) => {
     const list = source.files;
     if (list.length === 0) return;
@@ -483,6 +492,8 @@ export function App() {
       showChrome();
     },
     setSlideshowSeconds: seconds => setPreferences({ slideshowSeconds: seconds }),
+    notify: push,
+    openSource: openFromLibrary,
   };
 
   const runCommand = (command: ViewerCommand) => {
@@ -558,7 +569,7 @@ export function App() {
         repeat: e.repeat,
         onVideo: target instanceof HTMLVideoElement,
       },
-      { slideshow, video: current?.kind === "video", fullscreen },
+      { slideshow, video: current?.kind === "video", fullscreen, dialogOpen: document.querySelector("dialog[open]") !== null },
     );
     if (!command || (mode === "library" && command.type !== "shortcuts")) return;
     e.preventDefault();
@@ -615,6 +626,7 @@ export function App() {
         fullscreen={fullscreen}
         favorite={current && current.kind !== "video" && edits.value ? edits.value.favorite : null}
         slideshow={slideshow ? { paused: slideshowPaused, seconds: slideshowSeconds } : null}
+        linked={linked}
         actions={actions}
         onPointerEnter={chromeEnter}
         onPointerLeave={chromeLeave}
@@ -664,10 +676,10 @@ export function App() {
           )}
         </main>
         {infoOpen && current && !slideshow && isServerEntry(current) && (
-          <ServerInfoPanel file={current} edits={serverEditable} onClose={() => setInfoOpen(false)} notify={push} />
+          <ServerInfoPanel file={current} edits={serverEditable} onClose={() => setInfoOpen(false)} notify={push} onOpen={openFromLibrary} />
         )}
         {infoOpen && current && !slideshow && !isServerEntry(current) && (
-          <InfoPanel file={current} onClose={() => setInfoOpen(false)} editable={editable} notify={push} />
+          <InfoPanel file={current} onClose={() => setInfoOpen(false)} editable={editable} notify={push} onOpen={openFromLibrary} />
         )}
       </div>
       <Toasts toasts={toasts} onDismiss={dismiss} />

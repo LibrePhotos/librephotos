@@ -20,6 +20,7 @@ export class Viewport {
   private ty = 0;
   private atHome = true;
   private layer: HTMLElement | null = null;
+  private overlay: HTMLElement | null = null;
   private readonly onChange: (state: ViewState) => void;
 
   constructor(onChange: (state: ViewState) => void) {
@@ -55,6 +56,11 @@ export class Viewport {
   attach(layer: HTMLElement | null): void {
     this.layer = layer;
     if (layer) this.apply(false);
+  }
+
+  attachOverlay(overlay: HTMLElement | null): void {
+    this.overlay = overlay;
+    if (overlay) this.apply(false);
   }
 
   setStage(w: number, h: number): void {
@@ -147,16 +153,19 @@ export class Viewport {
   }
 
   private apply(animate: boolean): void {
-    const el = this.layer;
-    if (el && this.iw > 0) {
+    if (this.iw > 0) {
       const cx = this.tx + (this.ew * this.scale) / 2;
       const cy = this.ty + (this.eh * this.scale) / 2;
-      el.style.transition = animate ? EASE : "none";
-      el.style.width = `${this.iw}px`;
-      el.style.height = `${this.ih}px`;
-      el.style.transform =
+      const transform =
         `translate(${cx}px, ${cy}px) scale(${this.scale}) rotate(${this.turns * 90}deg) ` +
         `translate(${-this.iw / 2}px, ${-this.ih / 2}px)`;
+      for (const el of [this.layer, this.overlay]) {
+        if (!el) continue;
+        el.style.transition = animate ? EASE : "none";
+        el.style.width = `${this.iw}px`;
+        el.style.height = `${this.ih}px`;
+        el.style.transform = transform;
+      }
     }
     this.onChange({
       percent: this.scale * this.dpr * 100,

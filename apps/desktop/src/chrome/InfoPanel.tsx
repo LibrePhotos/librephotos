@@ -10,7 +10,7 @@ import {
   IconMovie,
   IconPhoto,
 } from "@tabler/icons-react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { FileEntry, FileKind, ImageInfo } from "../ipc";
 import type { Photo } from "@librephotos/api-client/core";
 import { useServerDetails } from "../edits/serverDetails";
@@ -30,7 +30,14 @@ import { useImageInfo } from "../lib/infoCache";
 import { RemoteSection } from "../library/RemoteSection";
 import { DetailRow, Panel, Section } from "../ui/Panel";
 import { CaptionSection, DateEditor, InlineEdit, KeywordsSection, RatingStars } from "./edit/EditFields";
-import { client } from "../server/session";
+import { client, serverUrl, signedInUser } from "../server/session";
+import { clearFaceHover, faceHoverOf } from "../viewer/faceHover";
+import { linkedServerEntry, ownsPhoto } from "../viewer/serverActions";
+import { useServerPhoto } from "../viewer/serverPhoto";
+import type { ViewerSource } from "../viewer/source";
+import type { Notify } from "./Overlays";
+import { LocationPicker } from "./server/LocationPicker";
+import { CategoryMenu, SimilarSection, StackSection } from "./server/Sections";
 import { AlbumsSection, LocationSection, PeopleSection } from "./edit/PlaceAndServer";
 import "./InfoPanel.css";
 
@@ -71,6 +78,9 @@ type DetailsProps = {
   onlineMaps: boolean;
   place: string | null;
   target: MetadataTarget;
+  category: ReactNode;
+  onEditLocation: (() => void) | undefined;
+  serverGps: { lat: number; lon: number } | null;
 };
 
 function savedIn(info: ImageInfo, target: MetadataTarget): string {
@@ -83,7 +93,8 @@ function localIso(ms: number): string {
   return new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
 }
 
-function Details({ info, kind, takenAt, onDate, onlineMaps, place, target }: DetailsProps) {
+function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, category, onEditLocation, serverGps }: DetailsProps) {
+  const gps = info.gps ?? serverGps;
   const [editingDate, setEditingDate] = useState(false);
   const camera = cameraName(info.cameraMake, info.cameraModel);
   const chips = [info.iso !== null ? `ISO ${info.iso}` : null, info.focalLength, info.fNumber, info.exposure].filter(
@@ -135,7 +146,7 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target }: Det
             </span>,
             <span className="dot-list">
               <span>{info.format}</span>
-              <span>{KIND_LABEL[kind]}</span>
+              {category ?? <span>{KIND_LABEL[kind]}</span>}
             </span>,
           ]}
         />
@@ -150,13 +161,14 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target }: Det
             )}
           </DetailRow>
         )}
-        {info.gps && (
+        {(gps || onEditLocation) && (
           <LocationSection
-            lat={info.gps.lat}
-            lon={info.gps.lon}
+            lat={gps?.lat ?? null}
+            lon={gps?.lon ?? null}
             place={place}
             onlineMaps={onlineMaps}
-            copyButton={<CopyButton text={formatLatLon(info.gps.lat, info.gps.lon)} label="Copy coordinates" />}
+            copyButton={gps && <CopyButton text={formatLatLon(gps.lat, gps.lon)} label="Copy coordinates" />}
+            onEdit={onEditLocation}
           />
         )}
         <DetailRow
@@ -222,11 +234,13 @@ export function InfoPanel({
   onClose,
   editable,
   notify,
+  onOpen,
 }: {
   file: FileEntry;
   onClose(): void;
   editable: EditableState;
-  notify(text: string, tone?: "error"): void;
+  notify: Notify;
+  onOpen(source: ViewerSource): void;
 }) {
   const state = useImageInfo(file, 120);
   const [details, reloadDetails, setDetails] = useServerDetails(file);
@@ -235,6 +249,23 @@ export function InfoPanel({
   const albums = details.status === "ready" ? details.albums : null;
   const value = editable.value;
   const editableValue = file.kind !== "video" ? value : null;
+  const remote = details.status === "ready" ? details.remote : null;
+  const linkedHash = remote?.state === "present" ? (remote.imageHash ?? remote.photoId) : null;
+  const linked = useMemo(
+    () => linkedServerEntry(file, linkedHash, { server: serverUrl(), userId: signedInUser() }),
+    [file, linkedHash],
+  );
+  const linkedState = useServerPhoto(linked);
+  const linkedPhoto = linkedState.status === "ready" ? linkedState.data.photo : null;
+  const owner = linked !== null && linkedPhoto !== null && ownsPhoto(linked, linkedPhoto);
+  const [picking, setPicking] = useState(false);
+  useEffect(() => () => clearFaceHover(file.path), [file.path]);
+  useEffect(() => setPicking(false), [file.path]);
+  const gps = state.status === "ready" ? state.info.gps : null;
+  const serverGps =
+    linkedPhoto && linkedPhoto.exif_gps_lat !== null && linkedPhoto.exif_gps_lon !== null
+      ? { lat: linkedPhoto.exif_gps_lat, lon: linkedPhoto.exif_gps_lon }
+      : null;
   return (
     <Panel title="Info" label="File info" onClose={onClose} closeLabel="Hide info panel (I)" className="info-panel lp-dark">
       {state.status === "loading" && <Skeleton />}
@@ -256,7 +287,9 @@ export function InfoPanel({
               onSave={caption => void editable.save({ caption })}
             />
           )}
-          {photo && <PeopleSection photo={photo} />}
+          {photo && (
+            <PeopleSection photo={photo} onFace={linked && linkedPhoto ? faceHoverOf(file.path, linked, linkedPhoto, true) : undefined} />
+          )}
           {editableValue && (
             <Section title="Rating">
               <RatingStars rating={editableValue.rating} onRate={editable.setRating} />
@@ -268,9 +301,15 @@ export function InfoPanel({
             takenAt={value?.takenAt ?? state.info.takenAt}
             onDate={editableValue ? takenAt => void editable.save({ takenAt }) : null}
             onlineMaps={settings.onlineMaps}
-            place={photo?.search_location ?? null}
+            place={linkedPhoto?.search_location ?? photo?.search_location ?? null}
             target={settings.metadataTarget}
+            category={
+              linked && linkedPhoto && owner && file.kind !== "video" ? <CategoryMenu file={linked} photo={linkedPhoto} notify={notify} /> : null
+            }
+            onEditLocation={owner && file.kind !== "video" ? () => setPicking(true) : undefined}
+            serverGps={serverGps}
           />
+          {linked && linkedPhoto && <StackSection file={linked} photo={linkedPhoto} onOpen={onOpen} />}
           {editableValue && (
             <KeywordsSection
               key={file.path}
@@ -279,9 +318,21 @@ export function InfoPanel({
             />
           )}
           {photo && <AlbumsSection photo={photo} albums={albums} api={client} onChanged={reloadDetails} notify={notify} />}
+          {linked && linkedPhoto && <SimilarSection file={linked} photo={linkedPhoto} onOpen={onOpen} />}
         </>
       )}
       <RemoteSection file={file} details={details} setDetails={setDetails} />
+      {picking && linked && (
+        <LocationPicker
+          file={linked}
+          initial={serverGps ?? gps}
+          initialPlace={linkedPhoto?.search_location ?? null}
+          onlineMaps={settings.onlineMaps}
+          fileKeepsPosition
+          onClose={() => setPicking(false)}
+          notify={notify}
+        />
+      )}
     </Panel>
   );
 }

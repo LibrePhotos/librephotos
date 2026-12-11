@@ -12,11 +12,19 @@ const press = (key: string, extra: Partial<KeyPress> = {}): KeyPress => ({
   ...extra,
 });
 
-const photo: KeyContext = { slideshow: false, video: false, fullscreen: false };
+const photo: KeyContext = { slideshow: false, video: false, fullscreen: false, dialogOpen: false };
 const video: KeyContext = { ...photo, video: true };
 const slideshow: KeyContext = { ...photo, slideshow: true, fullscreen: true };
 
 describe("viewerCommand", () => {
+  it("leaves every key to a dialog that is open over the viewer", () => {
+    const dialog: KeyContext = { ...photo, dialogOpen: true };
+    for (const key of ["ArrowLeft", "ArrowRight", "Delete", "Escape", "d", "i", "?"]) {
+      expect(viewerCommand(press(key), dialog)).toBeNull();
+    }
+    expect(viewerCommand(press("ArrowRight"), photo)).toEqual({ type: "next" });
+  });
+
   it("acts once on a held key except for stepping and zooming", () => {
     for (const key of ["d", "Delete", "g", "s", "F11", "?", " "]) {
       expect(viewerCommand(press(key, { repeat: true }), photo)).toBeNull();

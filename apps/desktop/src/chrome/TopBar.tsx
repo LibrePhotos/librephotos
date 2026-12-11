@@ -32,7 +32,9 @@ import { useImageInfo } from "../lib/infoCache";
 import { useZoomPercent } from "../lib/zoomStore";
 import { serverPhotoName, useServerPhoto } from "../viewer/serverPhoto";
 import { useServerTrashable } from "../viewer/serverTrash";
-import { isServerEntry } from "../viewer/source";
+import { isServerEntry, type ServerEntry, type ViewerSource } from "../viewer/source";
+import type { Notify } from "./Overlays";
+import { useServerMenu } from "./server/serverMenu";
 import { IconButton } from "../ui/IconButton";
 import { Logo } from "../ui/Logo";
 import { Menu } from "../ui/Menu";
@@ -66,6 +68,8 @@ export type TopBarActions = {
   shortcuts(): void;
   pauseSlideshow(): void;
   setSlideshowSeconds(seconds: number): void;
+  notify: Notify;
+  openSource(source: ViewerSource): void;
 };
 
 export type RunningSlideshow = { paused: boolean; seconds: number };
@@ -78,6 +82,7 @@ type Props = {
   fullscreen: boolean;
   favorite: boolean | null;
   slideshow: RunningSlideshow | null;
+  linked: ServerEntry | null;
   actions: TopBarActions;
   onPointerEnter(): void;
   onPointerLeave(): void;
@@ -177,7 +182,7 @@ function Title({ file, index, count }: { file: FileEntry | null; index: number; 
   );
 }
 
-export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, slideshow, actions, onPointerEnter, onPointerLeave }: Props) {
+export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, slideshow, linked, actions, onPointerEnter, onPointerLeave }: Props) {
   const none = file === null;
   const video = file?.kind === "video";
   const noPicture = none || video;
@@ -188,6 +193,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
   const slideshowIcon = slideshow ? IconPlayerStop : IconPlayerPlay;
   const fullscreenLabel = fullscreen ? "Exit fullscreen" : "Fullscreen";
   const fullscreenIcon = fullscreen ? IconArrowsMinimize : IconArrowsMaximize;
+  const serverMenu = useServerMenu(server ? file : linked, server, actions.notify, actions.openSource);
   return (
     <header className="topbar" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
       <div className="topbar-start">
@@ -278,6 +284,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
               { icon: IconCopy, label: "Copy to clipboard", shortcut: shortcut("C"), onSelect: actions.copy, disabled: noLocalPicture },
               { icon: IconFolderOpen, label: "Show in folder", onSelect: actions.reveal, disabled: none || server },
             ],
+            ...(serverMenu.items.length > 0 ? [serverMenu.items] : []),
             [
               {
                 icon: IconFolderPlus,
@@ -303,6 +310,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
           ]}
         />
       </div>
+      {serverMenu.dialogs}
     </header>
   );
 }

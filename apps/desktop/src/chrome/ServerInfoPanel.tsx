@@ -1,6 +1,6 @@
 import type { Photo } from "@librephotos/api-client/core";
 import { IconAlertTriangle, IconCalendar, IconCamera, IconMovie, IconPhoto } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { clientFor } from "../edits/serverSync";
 import type { EditControls } from "../edits/useEditable";
 import { useAppSettings } from "../edits/settings";
@@ -9,11 +9,17 @@ import { ServerOnlyRow } from "../library/RemoteSection";
 import { thingsOf } from "../library/serverApi";
 import { Badge } from "../ui/Display";
 import { DetailRow, Panel, Section } from "../ui/Panel";
+import { clearFaceHover, faceHoverOf } from "../viewer/faceHover";
+import { ownsPhoto } from "../viewer/serverActions";
 import { loadServerPhoto, serverPhotoName, useServerPhoto } from "../viewer/serverPhoto";
-import type { ServerEntry } from "../viewer/source";
+import type { ServerEntry, ViewerSource } from "../viewer/source";
 import { CaptionSection, DateEditor, InlineEdit, KeywordsSection, RatingStars } from "./edit/EditFields";
 import { AlbumsSection, LocationSection, PeopleSection } from "./edit/PlaceAndServer";
 import { CopyButton, Skeleton } from "./InfoPanel";
+import type { Notify } from "./Overlays";
+import { LocationPicker } from "./server/LocationPicker";
+import { CategoryMenu, DuplicatesRow, FileFormats, SimilarSection, StackSection } from "./server/Sections";
+import { WhyThisDate } from "./server/WhyThisDate";
 import "./InfoPanel.css";
 
 const MIME_LABEL: Record<string, string> = {
@@ -43,9 +49,11 @@ export function exposureChips(photo: Pick<Photo, "iso" | "focal_length" | "fstop
   ].filter((c): c is string => c !== null);
 }
 
-function Details({ photo, name, edits }: { photo: Photo; name: string; edits: EditControls }) {
+function Details({ file, photo, name, edits, notify }: { file: ServerEntry; photo: Photo; name: string; edits: EditControls; notify: Notify }) {
   const [settings] = useAppSettings();
   const [editingDate, setEditingDate] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const owner = ownsPhoto(file, photo);
   const value = edits.value;
   const takenAt = value ? value.takenAt : photo.exif_timestamp ? photo.exif_timestamp.slice(0, 19) : null;
   const taken = takenAt ? formatDateParts(takenAt) : null;
@@ -64,13 +72,16 @@ function Details({ photo, name, edits }: { photo: Photo; name: string; edits: Ed
         icon={IconCalendar}
         label="Date taken"
         title={
-          value && !editingDate ? (
-            <InlineEdit label="Edit date taken" onEdit={() => setEditingDate(true)}>
+          <span className="inline-edit">
+            {value && !editingDate ? (
+              <InlineEdit label="Edit date taken" onEdit={() => setEditingDate(true)}>
+                <span data-testid="date-taken">{taken?.date ?? "No date"}</span>
+              </InlineEdit>
+            ) : (
               <span data-testid="date-taken">{taken?.date ?? "No date"}</span>
-            </InlineEdit>
-          ) : (
-            <span data-testid="date-taken">{taken?.date ?? "No date"}</span>
-          )
+            )}
+            <WhyThisDate file={file} photo={photo} />
+          </span>
         }
         sub={[taken?.detail]}
       >
@@ -99,10 +110,16 @@ function Details({ photo, name, edits }: { photo: Photo; name: string; edits: Ed
           </span>,
           <span className="dot-list">
             {format && <span>{format}</span>}
-            <span>{photo.video ? "Video" : "Photo"}</span>
+            {owner && (!photo.video || photo.is_screenshot || photo.is_document) ? (
+              <CategoryMenu file={file} photo={photo} notify={notify} />
+            ) : (
+              <span>{photo.video ? "Video" : "Photo"}</span>
+            )}
           </span>,
         ]}
-      />
+      >
+        <FileFormats photo={photo} />
+      </DetailRow>
       {(camera || photo.lens || chips.length > 0) && (
         <DetailRow icon={IconCamera} label="Camera" title={camera ?? "Camera"} sub={[photo.lens]}>
           {chips.length > 0 && (
@@ -114,13 +131,26 @@ function Details({ photo, name, edits }: { photo: Photo; name: string; edits: Ed
           )}
         </DetailRow>
       )}
-      {lat !== null && lon !== null && (
+      {((lat !== null && lon !== null) || owner) && (
         <LocationSection
           lat={lat}
           lon={lon}
           place={photo.search_location}
           onlineMaps={settings.onlineMaps}
-          copyButton={<CopyButton text={formatLatLon(lat, lon)} label="Copy coordinates" />}
+          copyButton={lat !== null && lon !== null && <CopyButton text={formatLatLon(lat, lon)} label="Copy coordinates" />}
+          onEdit={owner ? () => setPicking(true) : undefined}
+        />
+      )}
+      <DuplicatesRow photo={photo} />
+      {picking && (
+        <LocationPicker
+          file={file}
+          initial={lat !== null && lon !== null ? { lat, lon } : null}
+          initialPlace={photo.search_location}
+          onlineMaps={settings.onlineMaps}
+          fileKeepsPosition={false}
+          onClose={() => setPicking(false)}
+          notify={notify}
         />
       )}
     </Section>
@@ -132,11 +162,13 @@ export function ServerInfoPanel({
   edits,
   onClose,
   notify,
+  onOpen,
 }: {
   file: ServerEntry;
   edits: EditControls;
   onClose(): void;
-  notify(text: string, tone?: "error"): void;
+  notify: Notify;
+  onOpen(source: ViewerSource): void;
 }) {
   const state = useServerPhoto(file);
   const { server, userId } = file.server;
@@ -147,6 +179,7 @@ export function ServerInfoPanel({
   const userCaption = photo?.captions_json?.user_caption;
   const caption = typeof userCaption === "string" ? userCaption : "";
   const things = photo ? thingsOf(photo.captions_json ?? {}) : [];
+  useEffect(() => () => clearFaceHover(file.path), [file.path]);
   return (
     <Panel title="Info" label="Photo info" onClose={onClose} closeLabel="Close info (I)" className="info-panel lp-dark">
       {state.status === "loading" && <Skeleton />}
@@ -172,13 +205,14 @@ export function ServerInfoPanel({
               </Section>
             )
           )}
-          <PeopleSection photo={photo} />
+          <PeopleSection photo={photo} onFace={faceHoverOf(file.path, file, photo, false)} />
           {value && (
             <Section title="Rating">
               <RatingStars rating={value.rating} onRate={edits.setRating} />
             </Section>
           )}
-          <Details photo={photo} name={serverPhotoName(photo, file.name)} edits={edits} />
+          <Details file={file} photo={photo} name={serverPhotoName(photo, file.name)} edits={edits} notify={notify} />
+          <StackSection file={file} photo={photo} onOpen={onOpen} />
           {value && (
             <KeywordsSection key={file.path} title="Tags" keywords={value.keywords} onSave={keywords => void edits.save({ keywords })} />
           )}
@@ -202,6 +236,7 @@ export function ServerInfoPanel({
               notify={notify}
             />
           )}
+          <SimilarSection file={file} photo={photo} onOpen={onOpen} />
           <ServerOnlyRow
             favourite={value ? value.favorite : false}
             trashedAt={photo.in_trashcan ? (photo.trashed_at ?? null) : undefined}

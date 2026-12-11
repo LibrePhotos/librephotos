@@ -37,7 +37,7 @@ export type KeyPress = {
   onVideo: boolean;
 };
 
-export type KeyContext = { slideshow: boolean; video: boolean; fullscreen: boolean };
+export type KeyContext = { slideshow: boolean; video: boolean; fullscreen: boolean; dialogOpen: boolean };
 
 const MODIFIERS = ["Shift", "Control", "Alt", "Meta"];
 
@@ -129,6 +129,7 @@ function letterCommand(press: KeyPress): ViewerCommand | null {
 const REPEATABLE: readonly ViewerCommand["type"][] = ["prev", "next", "zoomIn", "zoomOut"];
 
 export function viewerCommand(press: KeyPress, context: KeyContext): ViewerCommand | null {
+  if (context.dialogOpen) return null;
   const command = commandFor(press, context);
   if (!command || (press.repeat && !REPEATABLE.includes(command.type))) return null;
   return command;
