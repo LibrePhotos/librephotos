@@ -195,9 +195,13 @@ UI: `src/edits/`.
   On Windows the temp file replaces the file through `ReplaceFileW`, which keeps alternate data
   streams, the file's own ACL entries and its creation time; the old file is moved to
   `<file>.<pid>-<n>.lpview-bak` on the way and the backup removed after. When `ReplaceFileW` fails
-  halfway the old file is put back from the backup, or a plain rename finishes the save, so the
-  call never returns with the file under another name. The next write removes backups older than
-  10 minutes only while the file exists. On macOS a temp file's ACL is cleared before it is removed.
+  halfway the old file is put back from the backup (the rename is tried five times), or a plain
+  rename finishes the save. If a crash or a rename that keeps failing leaves the file under its
+  backup name, the call's error names it, and the next lock of that file (a save or a rotation; a
+  save locks the picture and all its sidecar names) or the folder watcher seeing the file go puts
+  the newest backup back before anything is read. Temp files and backups older than 10 minutes
+  are removed by the next write only while the file exists. On macOS a temp file's ACL is
+  cleared before it is removed.
 - After every write (`replace_file`, `rotate_file`), when the file's mtime in milliseconds is not
   newer than the one that was read (FAT32 keeps 2 s steps, HFS+ 1 s), it is set to that mtime plus
   2 s, or to the current time when that is later (`filelock::move_mtime_past`), so `rotate_file`

@@ -4605,16 +4605,16 @@
         "status": "invariant",
         "name": "Truthful"
       },
-      "mutation": "a failed ReplaceFileW only removes the temp file, so a failure after the first rename leaves the photo under its backup name"
+      "mutation": "a failed ReplaceFileW only removes the temp file and reports an error, so a failure after the first rename leaves the photo under its backup name while the error says it was kept"
     },
     {
       "spec": "desktop-io/ReplaceSwap.tla",
-      "config": "desktop-io/ReplaceSwapSweepAny.cfg",
+      "config": "desktop-io/ReplaceSwapNoRestore.cfg",
       "expect": {
         "status": "invariant",
-        "name": "NeverLost"
+        "name": "Kept"
       },
-      "mutation": "the sweep removes old backups even when the photo is missing, so a crash between the two renames of ReplaceFileW loses the photo"
+      "mutation": "nothing puts a file back that a crash or a failed restore rename left under its backup name, so the next save into a missing sidecar starts a new packet without the old ratings and keywords"
     },
     {
       "spec": "desktop-io/RotateWrite.tla",

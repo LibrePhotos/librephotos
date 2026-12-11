@@ -1,6 +1,7 @@
 ---------------------------- MODULE ReplaceSwap ----------------------------
-(* One rewrite of a photo on Windows: filelock.rs swap_in, after the temp file
-   holds the new content and the stamp check passed.
+(* One rewrite of a photo or sidecar on Windows: filelock.rs swap_in, after
+   the temp file holds the new content and the stamp check passed, then the
+   next save of that file.
    ReplaceFileW(photo, tmp, bak) is two renames inside the OS:
      First   the photo is moved aside: to <photo>.<pid>-<n>.lpview-bak with
              Backup, else to a name of the OS's own that the app never learns.
@@ -12,18 +13,24 @@
              (or fails and the temp file goes);
            photo, tmp and bak: tmp and bak go;
            photo without tmp: the swap happened, bak goes;
-           no photo but bak: bak is renamed back, tmp goes, the save fails;
+           no photo but bak: tmp goes and bak is renamed back (rename_retrying);
+             with RestoreFails every try can fail, and the error names the
+             backup ("aside");
            no photo, no bak, tmp: tmp is renamed to the photo.
            Without Recover the temp file is removed and the error returned.
-   Crash   the app is killed at any step; the next write of the file
-           (sweep_stale_temps) removes old temp files, and old backups only
-           while the photo exists (any old backup with SweepAny).
-   Promises: when the call returns, the photo has the content the result
-   names (Truthful) and no temp or backup file is left (NoLeftovers); after a
-   crash the photo is at its name or its backup (NeverLost).                  *)
+   Crash   the app is killed at any step.
+   NextSave the next save of the file: lock_all puts the newest backup back
+           when the file is missing (Restore; the watcher does the same when
+           it sees the file go), sweep_stale_temps removes old temp files and
+           backups only while the file exists, and a save into a missing
+           sidecar starts a new packet ("fresh") without the old content.
+   Promises: when the call returns, the file has the content its result names
+   (Truthful) and, when it is there, no temp or backup is left
+   (NoLeftovers); the file or its backup always exists (NeverLost); the next
+   save starts from the file's own content (Kept).                            *)
 EXTENDS Naturals
 
-CONSTANTS Backup, Recover, SweepAny, Crashes
+CONSTANTS Backup, Recover, Restore, RestoreFails, Crashes
 
 Names == {"photo", "tmp", "bak", "hidden"}
 
@@ -72,7 +79,8 @@ Settle ==
      ELSE IF Has("photo")
        THEN Finish(Drop(files, {"bak"}), "ok")
      ELSE IF Has("bak")
-       THEN Finish(Drop(Move(files, "bak", "photo"), {"tmp"}), "err")
+       THEN \/ Finish(Drop(Move(files, "bak", "photo"), {"tmp"}), "err")
+            \/ RestoreFails /\ Finish(Drop(files, {"tmp"}), "aside")
      ELSE IF Has("tmp")
        THEN Finish(Move(files, "tmp", "photo"), "ok")
      ELSE Finish(files, "err")
@@ -83,22 +91,31 @@ Crash ==
   /\ pc' = "dead" /\ crashed' = TRUE
   /\ UNCHANGED <<files, result>>
 
-Sweep ==
-  /\ pc = "dead"
-  /\ files' = Drop(files, {"tmp"} \cup (IF Has("photo") \/ SweepAny THEN {"bak"} ELSE {}))
-  /\ pc' = "swept"
+Restored == IF Restore /\ ~Has("photo") /\ Has("bak") THEN Move(files, "bak", "photo") ELSE files
+Swept(f) == IF f["photo"] # "none" THEN Drop(f, {"tmp", "bak"}) ELSE f
+Saved(f) == IF f["photo"] = "none" THEN [f EXCEPT !["photo"] = "fresh"] ELSE f
+
+NextSave ==
+  /\ pc \in {"done", "dead"}
+  /\ files' = Saved(Swept(Restored))
+  /\ pc' = "saved"
   /\ UNCHANGED <<result, crashed>>
 
-Next == First \/ Second \/ Cleanup \/ Settle \/ Crash \/ Sweep
+Next == First \/ Second \/ Cleanup \/ Settle \/ Crash \/ NextSave
 
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
-  /\ files \in [Names -> {"none", "old", "new"}]
-  /\ pc \in {"first", "second", "cleanup", "failed", "done", "dead", "swept"}
-  /\ result \in {"none", "ok", "err"}
+  /\ files \in [Names -> {"none", "old", "new", "fresh"}]
+  /\ pc \in {"first", "second", "cleanup", "failed", "done", "dead", "saved"}
+  /\ result \in {"none", "ok", "err", "aside"}
 
-Truthful == pc = "done" => files["photo"] = IF result = "ok" THEN "new" ELSE "old"
-NoLeftovers == pc = "done" => ~Has("tmp") /\ ~Has("bak") /\ ~Has("hidden")
-NeverLost == Has("photo") \/ Has("bak")
+Truthful ==
+  pc = "done" =>
+    CASE result = "ok" -> files["photo"] = "new"
+      [] result = "err" -> files["photo"] = "old"
+      [] OTHER -> files["photo"] = "none" /\ files["bak"] = "old"
+NoLeftovers == pc = "done" /\ Has("photo") => ~Has("tmp") /\ ~Has("bak") /\ ~Has("hidden")
+NeverLost == pc # "saved" => Has("photo") \/ Has("bak")
+Kept == pc = "saved" => files["photo"] \in {"old", "new"}
 =============================================================================

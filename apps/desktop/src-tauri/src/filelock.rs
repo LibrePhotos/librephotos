@@ -1,12 +1,13 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 static HELD: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 static FREED: Condvar = Condvar::new();
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+static WARNED_NO_PROCESS_LOCK: AtomicBool = AtomicBool::new(false);
 
 pub const CHANGED_MEANWHILE: &str =
     "the file was changed by another app while it was being saved; nothing was written, try again";
@@ -15,6 +16,7 @@ const TEMP_EXT: &str = "lpview-tmp";
 const BACKUP_EXT: &str = "lpview-bak";
 const MAX_LINKS: usize = 40;
 const LOCK_BUCKETS: u64 = 256;
+const RENAME_TRIES: u32 = 5;
 
 #[derive(Debug)]
 pub struct PathLock {
@@ -59,8 +61,15 @@ fn lock_dir() -> Option<&'static Path> {
     .as_deref()
 }
 
+fn warn_no_process_lock(why: &str) {
+    if !WARNED_NO_PROCESS_LOCK.swap(true, Ordering::Relaxed) {
+        eprintln!("writes into files are not locked against other copies of the app: {why}");
+    }
+}
+
 fn lock_across_processes(keys: &[PathBuf]) -> Vec<std::fs::File> {
     let Some(dir) = lock_dir() else {
+        warn_no_process_lock("the lock folder in the app data folder cannot be created");
         return Vec::new();
     };
     let mut buckets: Vec<u64> = keys.iter().map(|k| bucket_of(k)).collect();
@@ -75,8 +84,9 @@ fn lock_across_processes(keys: &[PathBuf]) -> Vec<std::fs::File> {
                 .read(true)
                 .write(true)
                 .open(dir.join(format!("{b:02x}.lock")))
+                .and_then(|f| f.lock().map(|()| f))
+                .map_err(|e| warn_no_process_lock(&e.to_string()))
                 .ok()?;
-            file.lock().ok()?;
             Some(file)
         })
         .collect()
@@ -97,6 +107,9 @@ pub fn lock_all(paths: &[&Path]) -> PathLock {
     held.extend(keys.iter().cloned());
     drop(held);
     let across = lock_across_processes(&keys);
+    for key in &keys {
+        restore_orphan(key);
+    }
     PathLock { keys, across }
 }
 
@@ -280,7 +293,7 @@ fn sync_dir(path: &Path) {
 #[cfg(not(unix))]
 fn sync_dir(_path: &Path) {}
 
-fn is_stale_side(file_name: &str, of: &str, ext: &str) -> bool {
+fn is_side(file_name: &str, of: &str, ext: &str, any_pid: bool) -> bool {
     let Some(rest) = file_name
         .strip_prefix(of)
         .and_then(|r| r.strip_suffix(ext))
@@ -295,7 +308,79 @@ fn is_stale_side(file_name: &str, of: &str, ext: &str) -> bool {
         return false;
     };
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    digits(pid) && digits(seq) && pid != std::process::id().to_string()
+    digits(pid) && digits(seq) && (any_pid || pid != std::process::id().to_string())
+}
+
+fn is_stale_side(file_name: &str, of: &str, ext: &str) -> bool {
+    is_side(file_name, of, ext, false)
+}
+
+fn rename_retrying(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut wait = Duration::from_millis(50);
+    for _ in 1..RENAME_TRIES {
+        if std::fs::rename(from, to).is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(wait);
+        wait *= 2;
+    }
+    std::fs::rename(from, to)
+}
+
+fn restore_orphan(path: &Path) -> bool {
+    if std::fs::symlink_metadata(path).is_ok() {
+        return false;
+    }
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+        return false;
+    };
+    let name = name.to_string_lossy();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    let newest = entries
+        .flatten()
+        .filter(|e| is_side(&e.file_name().to_string_lossy(), &name, BACKUP_EXT, true))
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .max();
+    newest.is_some_and(|(_, backup)| rename_retrying(&backup, path).is_ok())
+}
+
+pub fn restore_orphans(missing: &[PathBuf]) -> Vec<PathBuf> {
+    let mut by_dir: std::collections::BTreeMap<&Path, Vec<&PathBuf>> = Default::default();
+    for path in missing {
+        let ours = path
+            .extension()
+            .is_some_and(|e| e == TEMP_EXT || e == BACKUP_EXT);
+        if let Some(dir) = path.parent()
+            && !ours
+        {
+            by_dir.entry(dir).or_default().push(path);
+        }
+    }
+    let mut restored = Vec::new();
+    for (dir, paths) in by_dir {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            continue;
+        };
+        let names: Vec<String> = entries
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(BACKUP_EXT))
+            .collect();
+        for path in paths {
+            let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
+                continue;
+            };
+            if names.iter().any(|n| is_side(n, &name, BACKUP_EXT, true)) {
+                drop(lock(path));
+                if std::fs::symlink_metadata(path).is_ok() {
+                    restored.push(path.clone());
+                }
+            }
+        }
+    }
+    restored
 }
 
 const STALE_TEMP_AGE: std::time::Duration = std::time::Duration::from_secs(600);
@@ -320,8 +405,9 @@ fn sweep_stale_temps(path: &Path) {
     let photo_there = std::fs::symlink_metadata(path).is_ok();
     for entry in entries.flatten() {
         let file_name = entry.file_name().to_string_lossy().into_owned();
-        let stale = is_stale_side(&file_name, &name, TEMP_EXT)
-            || (photo_there && is_stale_side(&file_name, &name, BACKUP_EXT));
+        let stale = photo_there
+            && (is_stale_side(&file_name, &name, TEMP_EXT)
+                || is_stale_side(&file_name, &name, BACKUP_EXT));
         if stale && old_enough(&entry) {
             remove_temp(&entry.path());
         }
@@ -346,12 +432,16 @@ fn settle_failed_replace(path: &Path, tmp: &Path, bak: &Path, why: String) -> Re
             Ok(())
         }
         (false, _, true) => {
-            std::fs::rename(bak, path)
-                .map_err(|e| format!("{why}; the file is kept as {}: {e}", bak.display()))?;
             remove_temp(tmp);
+            rename_retrying(bak, path).map_err(|e| {
+                format!(
+                    "{why}; the file is kept as {} until the next save puts it back: {e}",
+                    bak.display()
+                )
+            })?;
             Err(why)
         }
-        (false, true, false) => std::fs::rename(tmp, path)
+        (false, true, false) => rename_retrying(tmp, path)
             .map_err(|e| format!("{why}; the new file is kept as {}: {e}", tmp.display())),
         (false, false, false) => Err(why),
     }
@@ -637,6 +727,10 @@ mod tests {
         let link = dir.join("link.jpg");
         let chain = dir.join("chain.jpg");
         if !make_link(Path::new("real.jpg"), &link) || !make_link(&link, &chain) {
+            assert!(
+                std::env::var_os("CI").is_none(),
+                "CI must be able to create symlinks"
+            );
             eprintln!("skipped: this account cannot create symlinks");
             return;
         }
@@ -660,6 +754,10 @@ mod tests {
         let a = dir.join("a.jpg");
         let b = dir.join("b.jpg");
         if !make_link(&b, &a) || !make_link(&a, &b) {
+            assert!(
+                std::env::var_os("CI").is_none(),
+                "CI must be able to create symlinks"
+            );
             eprintln!("skipped: this account cannot create symlinks");
             return;
         }
@@ -676,18 +774,64 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    fn age(path: &Path, by: Duration) {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(SystemTime::now() - by)
+            .unwrap();
+    }
+
     #[test]
-    fn a_backup_a_crash_left_is_swept_only_while_its_file_exists() {
+    fn old_side_files_are_swept_only_while_their_file_exists() {
         let dir = temp_dir("sweep-backup");
-        let hour_ago = SystemTime::now() - Duration::from_secs(3600);
-        for name in ["a.jpg.1-0.lpview-bak", "b.xmp.1-0.lpview-bak"] {
-            let f = std::fs::File::create(dir.join(name)).unwrap();
-            f.set_modified(hour_ago).unwrap();
+        for name in [
+            "a.jpg.1-0.lpview-bak",
+            "a.jpg.1-1.lpview-tmp",
+            "b.xmp.1-0.lpview-tmp",
+        ] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+            age(&dir.join(name), Duration::from_secs(3600));
         }
         std::fs::write(dir.join("a.jpg"), b"old").unwrap();
         replace_file(&dir.join("a.jpg"), b"new", None).unwrap();
         replace_file(&dir.join("b.xmp"), b"new", None).unwrap();
-        assert_eq!(names_in(&dir), ["a.jpg", "b.xmp", "b.xmp.1-0.lpview-bak"]);
+        assert_eq!(names_in(&dir), ["a.jpg", "b.xmp", "b.xmp.1-0.lpview-tmp"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn taking_the_lock_puts_back_a_file_a_crash_left_under_its_backup_name() {
+        let dir = temp_dir("restore");
+        let sidecar = dir.join("a.jpg.xmp");
+        let older = dir.join("a.jpg.xmp.1-0.lpview-bak");
+        let newer = dir.join(format!("a.jpg.xmp.{}-7.lpview-bak", std::process::id()));
+        std::fs::write(&older, b"older").unwrap();
+        age(&older, Duration::from_secs(7200));
+        std::fs::write(&newer, b"rating 5, keywords").unwrap();
+        age(&newer, Duration::from_secs(3600));
+        drop(lock(&sidecar));
+        assert_eq!(std::fs::read(&sidecar).unwrap(), b"rating 5, keywords");
+        assert_eq!(names_in(&dir), ["a.jpg.xmp", "a.jpg.xmp.1-0.lpview-bak"]);
+        drop(lock(&sidecar));
+        assert_eq!(std::fs::read(&sidecar).unwrap(), b"rating 5, keywords");
+        replace_file(&sidecar, b"rating 4", None).unwrap();
+        assert_eq!(names_in(&dir), ["a.jpg.xmp"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn missing_files_with_a_backup_are_put_back_and_others_left_gone() {
+        let dir = temp_dir("restore-many");
+        std::fs::write(dir.join("a.jpg.1-0.lpview-bak"), b"a").unwrap();
+        std::fs::write(dir.join("c.jpg.1-0.lpview-tmp"), b"c").unwrap();
+        let missing: Vec<PathBuf> = ["a.jpg", "b.jpg", "c.jpg", "a.jpg.1-1.lpview-bak"]
+            .iter()
+            .map(|n| dir.join(n))
+            .collect();
+        assert_eq!(restore_orphans(&missing), [dir.join("a.jpg")]);
+        assert_eq!(names_in(&dir), ["a.jpg", "c.jpg.1-0.lpview-tmp"]);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -708,23 +852,24 @@ mod tests {
     }
 
     #[test]
-    fn a_replace_that_failed_halfway_never_leaves_the_photo_under_another_name() {
+    fn a_replace_that_failed_halfway_settles_from_what_is_on_disk() {
         let cases = [
             ("settle-moved-aside", "", "new", "old", false, "old"),
             ("settle-old-gone", "", "new", "", true, "new"),
             ("settle-swapped", "new", "", "old", true, "new"),
             ("settle-untouched", "old", "new", "", true, "new"),
             ("settle-copied", "old", "new", "old", false, "old"),
+            ("settle-temp-gone", "", "", "old", false, "old"),
+            ("settle-done", "new", "", "", true, "new"),
+            ("settle-nothing", "", "", "", false, ""),
         ];
         for (tag, photo, tmp, bak, ok, want) in cases {
             let (dir, got) = settle_case(tag, photo, tmp, bak);
             assert_eq!(got.is_ok(), ok, "{tag}: {got:?}");
-            assert_eq!(
-                std::fs::read_to_string(dir.join("a.jpg")).unwrap(),
-                want,
-                "{tag}"
-            );
-            assert_eq!(names_in(&dir), ["a.jpg"], "{tag}");
+            let left = std::fs::read_to_string(dir.join("a.jpg")).unwrap_or_default();
+            assert_eq!(left, want, "{tag}");
+            let names: &[&str] = if want.is_empty() { &[] } else { &["a.jpg"] };
+            assert_eq!(names_in(&dir), names, "{tag}");
             std::fs::remove_dir_all(&dir).unwrap();
         }
     }

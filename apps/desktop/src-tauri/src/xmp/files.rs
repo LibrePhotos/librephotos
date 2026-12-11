@@ -253,20 +253,17 @@ fn write_jpeg(path: &Path, edits: &Edits) -> Result<(), String> {
 
 pub fn write(path: &str, edits: &Edits, target: Target) -> Result<WriteOutcome, String> {
     let p = Path::new(path);
-    if !p.is_file() {
-        return Err(format!("{path} not found"));
-    }
     if edits.is_empty() {
         return Err("nothing to save".into());
     }
-    let written: Vec<PathBuf> = match target {
-        Target::Sidecar => vec![sidecar_for_write(p)],
-        Target::File => std::iter::once(p.to_path_buf())
-            .chain(existing_sidecar(p))
-            .collect(),
-    };
+    let touched: Vec<PathBuf> = std::iter::once(p.to_path_buf())
+        .chain(sidecar_candidates(p))
+        .collect();
     let _writing =
-        crate::filelock::lock_all(&written.iter().map(PathBuf::as_path).collect::<Vec<_>>());
+        crate::filelock::lock_all(&touched.iter().map(PathBuf::as_path).collect::<Vec<_>>());
+    if !p.is_file() {
+        return Err(format!("{path} not found"));
+    }
     let mut sidecar = None;
     let mut wrote_file = false;
     match target {

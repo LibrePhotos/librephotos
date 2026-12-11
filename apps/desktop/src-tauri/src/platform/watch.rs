@@ -125,6 +125,16 @@ impl Pending {
             self.touch(from, false);
         }
         self.pair_names();
+        let missing: Vec<PathBuf> = self
+            .touched
+            .iter()
+            .filter(|(_, appeared)| !**appeared)
+            .map(|(p, _)| p)
+            .chain(self.renames.iter().map(|(from, _)| from))
+            .filter(|p| !p.exists())
+            .cloned()
+            .collect();
+        crate::filelock::restore_orphans(&missing);
         let mut out = FsChanges {
             root: root.to_string(),
             rescan: self.rescan,
@@ -390,6 +400,25 @@ mod tests {
 
     fn names(entries: &[FsEntry]) -> Vec<&str> {
         entries.iter().map(|e| e.name.as_str()).collect()
+    }
+
+    #[test]
+    fn a_photo_a_crash_left_under_its_backup_name_comes_back_instead_of_going() {
+        let dir = temp_dir("orphan");
+        let root = dir.to_string_lossy().into_owned();
+        let photo = dir.join("a.jpg");
+        let backup = dir.join("a.jpg.1-0.lpview-bak");
+        std::fs::write(&backup, b"the photo").unwrap();
+        let mut p = Pending::default();
+        p.ingest(ev(
+            EventKind::Modify(ModifyKind::Name(RenameMode::Both)),
+            &[&photo, &backup],
+        ));
+        let out = p.resolve(&root);
+        assert!(out.removed.is_empty(), "{:?}", out.removed);
+        assert_eq!(std::fs::read(&photo).unwrap(), b"the photo");
+        assert!(!backup.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -160,25 +160,26 @@ Promise: when nothing runs, the file has every rotation (`KeepsEveryRotation`), 
 
 ## ReplaceSwap
 
-A rewrite of a photo on Windows (`filelock.rs` `swap_in`), from the moment the temp file holds the new content and the stamp check passed, with the app killed at any step. Confirmed against the code of fix/desktop-file-writes (#3246).
+A rewrite of a photo or sidecar on Windows (`filelock.rs` `swap_in`), from the moment the temp file holds the new content and the stamp check passed, with the app killed at any step, then the next save of that file. Confirmed against the code of fix/desktop-file-writes (#3246, review fixes).
 
-Promises: when the call returns, the photo holds the content its result names, the new one on success and the old one on an error (`Truthful`), and no temp or backup file is left (`NoLeftovers`); after a crash the photo is at its name or at its backup name, never only under a name the app does not know or nowhere (`NeverLost`).
+Promises: when the call returns, the file holds the content its result names: the new one on success, the old one on an error, and the old one under the backup name when the restore rename kept failing (`Truthful`); when the file is there no temp or backup file is left (`NoLeftovers`); the file is at its name or its backup name, never only under a name the app does not know (`NeverLost`); and the next save starts from the file's own content, not from a new empty sidecar (`Kept`).
 
 | Action | Code |
 |---|---|
 | `First`, `Second` | the two renames inside `ReplaceFileW(photo, tmp, bak)`: the photo to `<photo>.<pid>-<n>.lpview-bak` (with `Backup`, else to a name of the OS's own), then the temp file to the photo's name; each can fail |
 | `Cleanup` | success: the backup is removed |
-| `Settle` | with `Recover`, `settle_failed_replace` looks at which of photo, temp and backup exist and either finishes the save with a plain rename or puts the old photo back; without it the temp file is removed and the error returned |
-| `Crash`, `Sweep` | the app is killed; the next write of that file (`sweep_stale_temps`) removes temp files older than 10 minutes, and backups only while the photo exists (any backup with `SweepAny`) |
+| `Settle` | with `Recover`, `settle_failed_replace` looks at which of photo, temp and backup exist and either finishes the save with a plain rename or puts the old photo back (`rename_retrying`; with `RestoreFails` every try fails and the error names the backup); without it the temp file is removed and the error returned |
+| `Crash` | the app is killed at any step |
+| `NextSave` | `lock_all` restores the newest backup of a missing file (with `Restore`; the watcher's `restore_orphans` does the same earlier), `sweep_stale_temps` removes temp files and backups only while the file exists, and a save into a missing sidecar starts a new packet |
 
-| Config | Backup | Recover | SweepAny | Crashes | Kind | Expected |
-|---|---|---|---|---|---|---|
-| ReplaceSwap | TRUE | TRUE | FALSE | TRUE | current code | ok |
-| ReplaceSwapNoBackup | FALSE | TRUE | FALSE | FALSE | mutation | NoLeftovers |
-| ReplaceSwapNaive | TRUE | FALSE | FALSE | FALSE | mutation | Truthful |
-| ReplaceSwapSweepAny | TRUE | TRUE | TRUE | TRUE | mutation | NeverLost |
+| Config | Backup | Recover | Restore | RestoreFails | Crashes | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| ReplaceSwap | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| ReplaceSwapNoBackup | FALSE | TRUE | TRUE | FALSE | FALSE | mutation | NoLeftovers |
+| ReplaceSwapNaive | TRUE | FALSE | TRUE | FALSE | FALSE | mutation | Truthful |
+| ReplaceSwapNoRestore | TRUE | TRUE | FALSE | TRUE | TRUE | mutation (the first version of this PR) | Kept |
 
-Left out: a failure of the renames `Settle` makes itself (the error then names the file that holds the photo), and removing the backup after a success failing (the next write's sweep removes it). The test `a_replace_that_failed_halfway_never_leaves_the_photo_under_another_name` in `filelock.rs` drives `settle_failed_replace` through every state of the table.
+Left out: the plain-rename fallback of `Settle` failing when nothing moved (the file is untouched then), and removing the backup after a success failing (the next write's sweep removes it). The test `a_replace_that_failed_halfway_settles_from_what_is_on_disk` in `filelock.rs` drives `settle_failed_replace` through every state of the table, and `taking_the_lock_puts_back_a_file_a_crash_left_under_its_backup_name` the restore.
 
 ## MtimeCache
 
