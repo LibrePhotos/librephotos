@@ -39,4 +39,6 @@ So findet `march 2023 canon` die Bilder, die im März 2023 mit einer Canon-Kamer
 
 Die App schaut nicht auf das, was auf einem Bild zu sehen ist: Ohne Server findet `dog` nur Bilder, bei denen ein Wort in Dateiname, Ordner, Bildbeschreibung oder Schlagwörtern mit *dog* beginnt. Monatsnamen sind auf Englisch.
 
-Ist ein Server verbunden, läuft zusätzlich die Suche des Servers. Sie findet Personen, Dinge, Orte und Bildbeschreibungen, die der Server kennt. **All** (Alle), **This computer** (Dieser Computer) und **LibrePhotos** wählen, welche Ergebnisse angezeigt werden. Ein Bild, das nur auf dem Server liegt, öffnet sich in einer großen Vorschau.
+Ist ein Server verbunden, läuft zusätzlich die Suche des Servers. Sie findet Personen, Dinge, Orte und Bildbeschreibungen, die der Server kennt. **All** (Alle), **This computer** (Dieser Computer) und **LibrePhotos** wählen, welche Ergebnisse angezeigt werden.
+
+<Since version="1.9.0" /> Ein Bild, das nur auf dem Server liegt, öffnet sich im Betrachter wie eines auf diesem Computer: siehe [Fotos, die nur auf dem Server liegen](./server.md#photos-only-on-the-server).

@@ -1,4 +1,4 @@
-import type { Photo, UserAlbumInfo } from "@librephotos/api-client/core";
+import type { ApiClient, Photo, UserAlbumInfo } from "@librephotos/api-client/core";
 import { IconExternalLink, IconLibraryPhoto, IconMapPin, IconPlus } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { openExternal } from "../../ipc";
@@ -133,11 +133,13 @@ function AlbumRow({ album }: { album: UserAlbumInfo }) {
 export function AlbumsSection({
   photo,
   albums,
+  api,
   onChanged,
   notify,
 }: {
   photo: Photo;
   albums: UserAlbumInfo[] | null;
+  api: ApiClient | null;
   onChanged(): void;
   notify(text: string, tone?: "error"): void;
 }) {
@@ -154,13 +156,16 @@ export function AlbumsSection({
           ))}
         </ul>
       )}
-      <div>
-        <Button size="compact" variant="light" leftIcon={IconPlus} onClick={() => setPicking(true)}>
-          Add to album
-        </Button>
-      </div>
-      {picking && (
+      {api && (
+        <div>
+          <Button size="compact" variant="light" leftIcon={IconPlus} onClick={() => setPicking(true)}>
+            Add to album
+          </Button>
+        </div>
+      )}
+      {api && picking && (
         <AddToAlbum
+          api={api}
           photoId={photo.id}
           inAlbums={new Set((albums ?? []).map(a => a.id))}
           onClose={() => setPicking(false)}
@@ -177,12 +182,14 @@ export function AlbumsSection({
 }
 
 function AddToAlbum({
+  api,
   photoId,
   inAlbums,
   onClose,
   onAdded,
   onError,
 }: {
+  api: ApiClient;
   photoId: string;
   inAlbums: Set<number>;
   onClose(): void;
@@ -196,7 +203,7 @@ function AddToAlbum({
   errorRef.current = onError;
   useEffect(() => {
     let live = true;
-    fetchAlbumList().then(
+    fetchAlbumList(api).then(
       list => live && setAlbums(list),
       (err: unknown) => {
         if (!live) return;
@@ -207,7 +214,7 @@ function AddToAlbum({
     return () => {
       live = false;
     };
-  }, []);
+  }, [api]);
   const shown = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return (albums ?? []).filter(a => !inAlbums.has(a.id) && (q === "" || a.title.toLowerCase().includes(q)));
@@ -247,7 +254,7 @@ function AddToAlbum({
               type="button"
               className="album-pick"
               disabled={busy}
-              onClick={() => run(filter.trim(), () => createServerAlbum(filter.trim(), photoId))}
+              onClick={() => run(filter.trim(), () => createServerAlbum(api, filter.trim(), photoId))}
             >
               <IconPlus className="album-icon" size={20} stroke={1.5} aria-hidden="true" />
               <span className="album-text">
@@ -262,7 +269,7 @@ function AddToAlbum({
               type="button"
               className="album-pick"
               disabled={busy}
-              onClick={() => run(a.title, () => addToServerAlbum(a, photoId))}
+              onClick={() => run(a.title, () => addToServerAlbum(api, a, photoId))}
             >
               <AlbumRow album={a} />
             </button>

@@ -20,7 +20,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
-import { inTauri, type FileEntry, type FileKind } from "../ipc";
+import { inTauri, remoteMediaUrl, type FileEntry, type FileKind } from "../ipc";
 import { wakeBackup } from "../server/backup";
 import { serverCall } from "../server/errors";
 import { client, serverUrl, signIn, signedInUser, signOut } from "../server/session";
@@ -291,8 +291,7 @@ export async function serverRemoteOf(path: string): Promise<RemoteOf> {
 export function remoteThumbUrl(imageHash: string, kind: "square" | "big" = "square"): string {
   const server = serverUrl() ?? "";
   const src = kind === "big" ? bigThumbnailUrl(server, imageHash) : squareThumbnailUrl(server, imageHash);
-  const base = navigator.userAgent.includes("Windows") ? "http://lpview.localhost" : "lpview://localhost";
-  return `${base}/remote?src=${encodeURIComponent(src)}`;
+  return remoteMediaUrl(src);
 }
 
 function on<T>(event: string, handler: (payload: T) => void): () => void {

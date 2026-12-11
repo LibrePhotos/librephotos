@@ -4,6 +4,8 @@ import type { FileEntry } from "../ipc";
 import { FILE_MANAGER, MOD_KEY, TRASH } from "../platform";
 import { IconButton } from "../ui/IconButton";
 import { Logo } from "../ui/Logo";
+import { serverPhotoName, useServerPhoto } from "../viewer/serverPhoto";
+import { isServerEntry } from "../viewer/source";
 import "./Overlays.css";
 
 export function ConfirmDelete({
@@ -18,6 +20,9 @@ export function ConfirmDelete({
   const ref = useRef<HTMLDialogElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const [dontAsk, setDontAsk] = useState(false);
+  const server = isServerEntry(file) ? file : null;
+  const remote = useServerPhoto(server);
+  const name = remote.status === "ready" ? serverPhotoName(remote.data.photo, file.name) : file.name;
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
@@ -48,9 +53,9 @@ export function ConfirmDelete({
           <span className="dialog-icon" aria-hidden="true">
             <IconTrash size={20} stroke={1.75} />
           </span>
-          <h2 id="confirm-title">Move to {TRASH}?</h2>
+          <h2 id="confirm-title">{server ? "Move to the trash on LibrePhotos?" : `Move to ${TRASH}?`}</h2>
         </div>
-        <p className="dialog-file">{file.name}</p>
+        <p className="dialog-file">{name}</p>
         <label className="check">
           <input className="lp-checkbox" type="checkbox" checked={dontAsk} onChange={e => setDontAsk(e.target.checked)} />
           <span>Don't ask again</span>
@@ -68,20 +73,24 @@ export function ConfirmDelete({
   );
 }
 
-export type Toast = { id: number; text: string; tone: "info" | "error" };
+export type ToastAction = { label: string; run(): void };
+export type Toast = { id: number; text: string; tone: "info" | "error"; action?: ToastAction };
+export type Notify = (text: string, tone?: Toast["tone"], action?: ToastAction) => void;
 
 export function useToasts() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(1);
-  const push = useCallback((text: string, tone: Toast["tone"] = "info") => {
+  const push = useCallback<Notify>((text, tone = "info", action) => {
     const id = nextId.current++;
-    setToasts(prev => [...prev.slice(-2), { id, text, tone }]);
-    window.setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), tone === "error" ? 5000 : 2600);
+    setToasts(prev => [...prev.slice(-2), { id, text, tone, action }]);
+    const ms = action ? 8000 : tone === "error" ? 5000 : 2600;
+    window.setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), ms);
   }, []);
-  return { toasts, push };
+  const dismiss = useCallback((id: number) => setToasts(prev => prev.filter(t => t.id !== id)), []);
+  return { toasts, push, dismiss };
 }
 
-export function Toasts({ toasts }: { toasts: Toast[] }) {
+export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss?(id: number): void }) {
   return (
     <div className="toasts" role="status" aria-live="polite">
       {toasts.map(t => (
@@ -90,6 +99,18 @@ export function Toasts({ toasts }: { toasts: Toast[] }) {
             {t.tone === "error" ? <IconAlertTriangle size={18} stroke={2} /> : <IconCheck size={18} stroke={2.25} />}
           </span>
           <span className="toast-text">{t.text}</span>
+          {t.action && (
+            <button
+              type="button"
+              className="toast-action"
+              onClick={() => {
+                onDismiss?.(t.id);
+                t.action?.run();
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>

@@ -86,7 +86,7 @@ Promise: a file reaches the server through a reverse proxy that refuses large re
 
 Confirmed against e0729769b with the thumbnail fix applied.
 
-Promise: the JS session and Rust never hold an access token of anyone but the signed-in user and hold none after sign-out, and the refusal of a refresh token that is no longer stored never signs the current account out. A thumbnail request never takes one server's token to another (`ThumbTokenStaysHome`).
+Promise: the JS session and Rust never hold an access token of anyone but the signed-in user and hold none after sign-out, and the refusal of a refresh token that is no longer stored never signs the current account out. A thumbnail request never takes one server's token to another (`ThumbTokenStaysHome`), and the refresh token Rust sends to retry a refused media request only goes to its own server (`RefreshStaysHome`).
 
 | Action | Code |
 |---|---|
@@ -96,7 +96,8 @@ Promise: the JS session and Rust never hold an access token of anyone but the si
 | `RefreshRefused` | a 401 on the refresh: every request of that flight keeps its 401, `clearTokens` -> `forget` -> `server_signed_out`; with `Guard` skipped for a request when another session's refresh token is stored now (`ownedByAnotherSession`) |
 | `SignOut` | `session.ts` `signOut`; the address stays stored |
 | `SignInAddress`, `SignIn` | `session.ts` `signIn`: `Server::signed_in` forgets the old tokens and stores the address, then, after the keychain write, the tokens; then the session is set |
-| `ThumbAsked`, `ThumbToken`, `ThumbAnswered` | `Server::media`; with `Together` the address and the token are read in one step (`media_session`), else the token after the disk cache |
+| `ThumbAsked`, `ThumbToken`, `ThumbAnswered` | `Server::media`; with `Together` the address and the token are read in one step (`media_session`), else the token after the disk cache. `Server::original` (a server photo's original, a server video's ranges) reads both with the same one-step `media_session` and has no disk cache, so it is the `Together` case |
+| `ThumbRefused`, `ThumbReadRefresh`, `ThumbRefreshed`, `ThumbRefreshFailed` | `Server::fresh_access` after a 401 on `/remote`, also for a request sent without a token; refreshes take turns (`refreshing`), and a refresh token refused less than 10 s ago is not sent again; with `RetryTogether` the address, access and refresh token are read in one step; with `RetryGuard` the new access token is kept, and the request retried once, only while the refresh token sent is still stored |
 
 | Config | Users | Guard | Keyed | Together | MaxSignIns | Kind | Expected |
 |---|---|---|---|---|---|---|---|
@@ -107,6 +108,10 @@ Promise: the JS session and Rust never hold an access token of anyone but the si
 | DesktopSessionStaleRefused | alice, bob | FALSE | TRUE | TRUE | 2 | mutation | NeverSignsOutAnotherSession |
 | DesktopSessionSharedFlight | alice, bob | TRUE | FALSE | TRUE | 2 | mutation | NeverSignsOutAnotherSession |
 | DesktopSessionMediaApart | alice, bob | TRUE | TRUE | FALSE | 2 | mutation (the code before 1.8.0) | ThumbTokenStaysHome |
+| DesktopSessionRetryApart | alice, bob | TRUE | TRUE | TRUE | 2 | mutation: `RetryTogether` FALSE | RefreshStaysHome |
+| DesktopSessionRetryUnguarded | alice, bob | TRUE | TRUE | TRUE | 2 | mutation: `RetryGuard` FALSE | OwnTokenOnly |
+
+Every config not named otherwise has `RetryTogether` and `RetryGuard` TRUE.
 
 Left out: that `Server::signed_in` forgets the old tokens itself. The window offers a sign-in only when nobody is signed in, so in the model they are gone before `SignInAddress`. The test `a_new_address_is_never_seen_with_the_former_tokens` in `apps/desktop/src-tauri/src/server/mod.rs` checks it.
 

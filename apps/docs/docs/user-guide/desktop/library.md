@@ -39,4 +39,6 @@ So `march 2023 canon` finds the pictures taken in March 2023 with a Canon camera
 
 The app does not look at what is in a picture: without a server, `dog` finds only pictures whose file name, folder, caption or keywords have a word starting with *dog*. Month names are in English.
 
-When a server is connected, the server's search runs as well, which finds people, things, places and captions the server knows about. **All**, **This computer** and **LibrePhotos** choose which results to show; a picture that is only on the server opens in a large preview.
+When a server is connected, the server's search runs as well, which finds people, things, places and captions the server knows about. **All**, **This computer** and **LibrePhotos** choose which results to show.
+
+<Since version="1.9.0" /> A picture that is only on the server opens in the viewer, like one on this computer: see [Photos that are only on the server](./server.md#photos-only-on-the-server).

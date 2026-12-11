@@ -30,12 +30,13 @@ import { useImageInfo } from "../lib/infoCache";
 import { RemoteSection } from "../library/RemoteSection";
 import { DetailRow, Panel, Section } from "../ui/Panel";
 import { CaptionSection, DateEditor, InlineEdit, KeywordsSection, RatingStars } from "./edit/EditFields";
+import { client } from "../server/session";
 import { AlbumsSection, LocationSection, PeopleSection } from "./edit/PlaceAndServer";
 import "./InfoPanel.css";
 
 const KIND_LABEL: Record<FileKind, string> = { image: "Photo", raw: "RAW photo", video: "Video" };
 
-function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (!done) return;
@@ -198,7 +199,7 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target }: Det
   );
 }
 
-function Skeleton() {
+export function Skeleton() {
   return (
     <Section title="Details">
       <div className="info-skeleton" aria-busy="true" aria-label="Loading file info">
@@ -277,7 +278,7 @@ export function InfoPanel({
               onSave={keywords => void editable.save({ keywords })}
             />
           )}
-          {photo && <AlbumsSection photo={photo} albums={albums} onChanged={reloadDetails} notify={notify} />}
+          {photo && <AlbumsSection photo={photo} albums={albums} api={client} onChanged={reloadDetails} notify={notify} />}
         </>
       )}
       <RemoteSection file={file} details={details} setDetails={setDetails} />

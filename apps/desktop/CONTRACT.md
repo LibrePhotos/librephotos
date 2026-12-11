@@ -536,4 +536,62 @@ helpers build (`squareThumbnailUrl` / `bigThumbnailUrl` of the connected server;
 `<server>/media/square_thumbnails/<hash>[.webp]` and `.../thumbnails_big/<hash>` are served),
 fetched with the access token of the same sign-in as the address and cached in
 `<data dir>/server-media/<folder>-<userId>/<file>` (`Cache-Control: immutable`). 400 for any other
-`src`, the server's status otherwise (502 when it cannot be reached).
+`src`, the server's status otherwise (502 when it cannot be reached). A 401, also to a request sent
+without a token, is asked again once with a fresh access token: `Server::fresh_access` takes its turn
+(one refresh at a time), reads address, access and refresh token in one step, gives up when the address
+changed, uses a newer stored access token if there is one (the request before it refreshed), else posts
+the refresh token to that address's `/api/auth/token/refresh/`, unless that token was refused less than
+10 s ago, and keeps the answer only while the same refresh token is stored (TLA+: `DesktopSession`,
+`RefreshStaysHome`).
+
+The same route serves a server photo's original and a server video (`photoUrl` / `videoUrl`:
+`<server>/media/photos/<hash>` and `.../photos/<hash>.mp4`), with the same one-step read of address and
+token, and never cached on disk. An original is read whole (at most 128 MB, else 415) and answered with the
+server's `Content-Type` and `Cache-Control: private, max-age=600`; only the newest original asked for is
+read on, an older download stops with 409. A video is asked for in ranges of at most 8 MB: the webview's
+`Range` is passed on, an open, longer or suffix one cut to 8 MB (`capped_range`), none asked as the first
+8 MB; the server's `206` and `Content-Range` go back with `Accept-Ranges: bytes`, and a whole answer of at
+most 8 MB goes back as it is (`video_delivery`). A `200` without `Content-Length` is a conversion the
+server streams as it goes: the proxy reads its first chunk and hangs up, which starts the server's
+cached copy, notes the URL as converting and answers 503. The viewer then asks `server_video_converting`
+and shows "LibrePhotos is converting this video" with Retry; once the copy is done the server serves it
+with ranges. A longer `200` with a length is answered 415 and the viewer says the video can't be played
+here.
+
+### Server photos in the viewer
+
+The viewer steps through a list of `FileEntry`; a photo that is only on the server is one too, made by
+`serverEntry` (`src/viewer/source.ts`): `path` is its `photoUrl`, `kind` image or video, and `server`
+(`ServerMedia`) holds the account (`server`, `userId`), the `imageHash` and the three server URLs that
+`imageUrl()` turns into `/remote` URLs instead of `lpview` file URLs: `thumb` the square thumbnail (a
+video's big thumbnail), `screen` the big thumbnail, `full` the original or the video. A list may mix
+local files and server photos (search opens its local results followed by its LibrePhotos-only ones).
+
+- Opening: `App` takes a `ViewerSource` `{ title, files, index }`; `serverSource(title, photos, index,
+  account)` builds one from `ServerPhotoRef`s (`{ imageHash, video, date }`, what a search hit or any
+  `PigPhoto` list gives). The library's `onOpen(source)` is the one way in, so an album, person or
+  place page opens its photos the same way.
+- Details: `useServerPhoto(file)` (`src/viewer/serverPhoto.ts`) reads `fetchPhotoDetails`, and for the
+  owner `fetchPhotoAlbums` and `fetchPhotoTags`, through `clientFor` of the entry's account, keyed by
+  server, user and hash (64 kept); `loadServerPhoto` reads again, and a read that a later one overtook
+  follows the later one.
+- Zoom: past the big thumbnail the stage loads `full` only when the webview can draw the original as the
+  server shows it (`serverOriginalLongEdge`: JPEG, PNG, WebP, AVIF or GIF, no turn in LibrePhotos, or an
+  edited photo's ready rendition); RAW, HEIC, TIFF and JPEG XL stay on the big thumbnail, as on the web.
+  No tiles, no rotate on disk, no copy, no Show in folder.
+- Edits (owner only): rating, favourite, caption, date taken and tags go straight to the server with
+  `sendField` (`setPhotoRating`, `savePhotoCaption`, `setPhotoTimestamp`, `fetchPhotoTags` + `createTag`
+  / `addPhotosToTag` / `removePhotosFromTag`), one after another per photo (`src/edits/serverEdits.ts`).
+  The panel shows each edit at once from an overlay (`serverOverlay.ts`, one generation per field); a
+  refused edit takes back its field unless a newer edit of it is waiting; when none is in flight the
+  details are read again and the overlay is cleared if no edit was made meanwhile (TLA+:
+  `verification/desktop-data/ServerPhotoEdit.tla`). They do not use the outbox: the photo was just read
+  from the server, and an error is shown at once. Add to album uses `addPhotosToUserAlbum` /
+  `createUserAlbum` through `clientFor` of the entry's account. Editing, Add to album and the trash are
+  offered only while the entry's account is the one signed in (`useAccountMatches`); a sign-out or account
+  switch forgets the cached server photos and reads the ones on screen again (`watchServerPhoto`), so they
+  show the new answer or an error, never loading for good.
+- Move to trash (the owner's photo, not in the trash yet) asks first like Delete for a file, unless "Don't
+  ask again", then calls `setPhotosDeleted`; the photo leaves the list, with an Undo toast, only when
+  the answer's `updated_hashes` names it. Undo restores it, and puts it back in place only when the
+  answer names it and the same list is still open (`openSeq`).

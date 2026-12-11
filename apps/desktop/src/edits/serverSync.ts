@@ -37,7 +37,7 @@ import { db } from "../db/database";
 import { createLiveStore } from "../db/live";
 import { inTauri } from "../ipc";
 import { ContractError, errorMessage, NotSignedIn, serverCall } from "../server/errors";
-import { accessToken, client, loadSession, onSessionChange, serverUrl, signedInUser } from "../server/session";
+import { accessToken, client, loadSession, onSessionChange, serverUrl, sessionTokens, signedInUser } from "../server/session";
 import { nativeFetch } from "../server/transport";
 
 export const EDIT_KIND = "desktop_photo_edit";
@@ -125,8 +125,12 @@ export function clientFor(account: Account, send: typeof fetch = nativeFetch): A
         stillSignedIn();
         return accessToken();
       },
-      getRefreshToken: () => null,
+      getRefreshToken: () => {
+        stillSignedIn();
+        return sessionTokens.getRefreshToken();
+      },
       setAccessToken: () => undefined,
+      setAccessTokenFor: (refresh, token) => sessionTokens.setAccessTokenFor?.(refresh, token) ?? false,
       clearTokens: () => undefined,
     },
     fetch: (input, init) => {
@@ -163,10 +167,18 @@ async function serverHash(api: ApiClient, md5s: readonly string[], userId: numbe
   return null;
 }
 
+export type EditField = EditPayload["field"];
+export type FieldValue = EditPayload["value"];
+
 export async function sendEdit(payload: EditPayload, api: ApiClient = clientFor(payload)): Promise<"sent" | "not-on-server"> {
   const { md5s, userId, field, value } = payload;
   const hash = await serverHash(api, md5s, userId);
   if (hash === null) return "not-on-server";
+  await sendField(api, hash, field, value);
+  return "sent";
+}
+
+export async function sendField(api: ApiClient, hash: string, field: EditField, value: FieldValue): Promise<void> {
   if (field === "rating" && typeof value === "number") {
     await serverCall(() => endpoints.setPhotoRating(api, hash, value));
   } else if (field === "caption" && typeof value === "string") {
@@ -178,7 +190,6 @@ export async function sendEdit(payload: EditPayload, api: ApiClient = clientFor(
   } else {
     throw new UnsendableEdit(`a ${field} edit with a ${typeof value} value`);
   }
-  return "sent";
 }
 
 class UnsendableEdit extends Error {}

@@ -351,12 +351,17 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol("lpview", move |ctx, request, responder| {
             if request.uri().path() == "/remote" {
                 let query = request.uri().query();
+                let range = request
+                    .headers()
+                    .get("range")
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_owned);
                 let server = ctx
                     .app_handle()
                     .state::<Arc<server::Server>>()
                     .inner()
                     .clone();
-                commands::handle_remote(server, query, move |r| responder.respond(r));
+                commands::handle_remote(server, query, range, move |r| responder.respond(r));
             } else if tiles::is_tile_url(request.uri().path()) {
                 let query = request.uri().query();
                 tiles::handle(&tile_handler, query, move |r| responder.respond(r));
@@ -386,6 +391,7 @@ pub fn run() {
             commands::server_signed_in,
             commands::server_set_access,
             commands::server_signed_out,
+            commands::server_video_converting,
             commands::server_set_backup,
             commands::server_set_paused,
             commands::http_fetch,

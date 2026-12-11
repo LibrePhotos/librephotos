@@ -2,9 +2,11 @@ pub mod auth;
 pub mod backup;
 pub mod http;
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -74,6 +76,9 @@ pub struct Server {
     signing_in: Mutex<Option<String>>,
     error: Mutex<Option<String>>,
     pub(crate) requests: http::InFlight,
+    original_turn: AtomicU64,
+    converting: Mutex<HashSet<String>>,
+    refreshing: tokio::sync::Mutex<Option<(String, Instant)>>,
     emit: Emit,
 }
 
@@ -87,6 +92,69 @@ pub fn media_path<'a>(base: &str, src: &'a str) -> Option<(&'a str, &'a str)> {
     let ok =
         !stem.is_empty() && stem.len() <= 80 && stem.bytes().all(|c| c.is_ascii_alphanumeric());
     ok.then_some((dir, file))
+}
+
+pub const ORIGINAL_CHUNK: u64 = 8 * 1024 * 1024;
+const ORIGINAL_MAX: u64 = 128 * 1024 * 1024;
+const REFRESH_PAUSE: Duration = Duration::from_secs(10);
+
+pub fn original_path<'a>(base: &str, src: &'a str) -> Option<(&'a str, bool)> {
+    let file = src.strip_prefix(base)?.strip_prefix("/media/photos/")?;
+    let (stem, video) = match file.strip_suffix(".mp4") {
+        Some(stem) => (stem, true),
+        None => (file, false),
+    };
+    let ok =
+        !stem.is_empty() && stem.len() <= 80 && stem.bytes().all(|c| c.is_ascii_alphanumeric());
+    ok.then_some((file, video))
+}
+
+pub fn capped_range(asked: Option<&str>) -> String {
+    let spec = asked.and_then(|h| h.trim().strip_prefix("bytes="));
+    let first = spec
+        .and_then(|s| s.split(',').next())
+        .and_then(|s| s.trim().split_once('-'));
+    let suffix = first
+        .filter(|(a, _)| a.is_empty())
+        .and_then(|(_, b)| b.parse::<u64>().ok())
+        .filter(|n| *n > 0);
+    if let Some(n) = suffix {
+        return format!("bytes=-{}", n.min(ORIGINAL_CHUNK));
+    }
+    let start = first.and_then(|(a, b)| Some((a.parse::<u64>().ok()?, b.parse::<u64>().ok())));
+    match start {
+        Some((start, Some(end))) if end >= start => {
+            format!("bytes={start}-{}", end.min(start + ORIGINAL_CHUNK - 1))
+        }
+        Some((start, _)) => format!("bytes={start}-{}", start + ORIGINAL_CHUNK - 1),
+        None => format!("bytes=0-{}", ORIGINAL_CHUNK - 1),
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Delivery {
+    Ranged,
+    Whole,
+    Converting,
+    Unseekable,
+}
+
+pub fn video_delivery(status: u16, content_range: bool, length: Option<u64>) -> Delivery {
+    match (status == 206 && content_range, length) {
+        (true, _) => Delivery::Ranged,
+        (false, None) => Delivery::Converting,
+        (false, Some(n)) if n <= ORIGINAL_CHUNK => Delivery::Whole,
+        (false, Some(_)) => Delivery::Unseekable,
+    }
+}
+
+#[derive(Debug)]
+pub struct Original {
+    pub status: u16,
+    pub bytes: Vec<u8>,
+    pub mime: String,
+    pub content_range: Option<String>,
+    pub video: bool,
 }
 
 fn sniff_mime(b: &[u8]) -> &'static str {
@@ -124,6 +192,9 @@ impl Server {
             signing_in: Mutex::new(None),
             error: Mutex::new(None),
             requests: http::InFlight::default(),
+            original_turn: AtomicU64::new(0),
+            converting: Mutex::new(HashSet::new()),
+            refreshing: tokio::sync::Mutex::new(None),
             emit,
         });
         if let Some(a) = s.account() {
@@ -279,6 +350,157 @@ impl Server {
         self.media_through(src, |path| std::fs::read(path)).await
     }
 
+    pub fn video_converting(&self, src: &str) -> bool {
+        self.converting.lock().unwrap().contains(src)
+    }
+
+    async fn fresh_access(&self, base: &str, stale: Option<&str>) -> Option<String> {
+        let mut last_failed = self.refreshing.lock().await;
+        let refresh = {
+            let s = self.settings.lock().unwrap();
+            let t = self.tokens.lock().unwrap();
+            if s.url.as_deref() != Some(base) {
+                return None;
+            }
+            if t.access.as_deref() != stale {
+                return t.access.clone();
+            }
+            t.refresh.clone()?
+        };
+        if last_failed
+            .as_ref()
+            .is_some_and(|(r, at)| *r == refresh && at.elapsed() < REFRESH_PAUSE)
+        {
+            return None;
+        }
+        *last_failed = Some((refresh.clone(), Instant::now()));
+        let body = serde_json::to_vec(&serde_json::json!({ "refresh": refresh })).ok()?;
+        let res = self
+            .http
+            .post(format!("{base}/api/auth/token/refresh/"))
+            .header("Content-Type", "application/json")
+            .body(body)
+            .send()
+            .await
+            .ok()?;
+        if !res.status().is_success() {
+            return None;
+        }
+        let answer: serde_json::Value = serde_json::from_slice(&res.bytes().await.ok()?).ok()?;
+        let access = answer.get("access")?.as_str()?.to_owned();
+        *last_failed = None;
+        let mut t = self.tokens.lock().unwrap();
+        if t.refresh.as_deref() != Some(refresh.as_str()) {
+            return None;
+        }
+        if t.access.as_deref() == stale {
+            t.access = Some(access.clone());
+        }
+        Some(access)
+    }
+
+    async fn send_authed(
+        &self,
+        base: &str,
+        access: Option<String>,
+        ask: impl Fn(Option<&str>) -> reqwest::RequestBuilder,
+    ) -> Result<reqwest::Response, (u16, String)> {
+        let unreachable = |e: reqwest::Error| (502, format!("couldn't reach {base}: {e}"));
+        let res = ask(access.as_deref()).send().await.map_err(unreachable)?;
+        if res.status() != reqwest::StatusCode::UNAUTHORIZED {
+            return Ok(res);
+        }
+        match self.fresh_access(base, access.as_deref()).await {
+            Some(token) => ask(Some(&token)).send().await.map_err(unreachable),
+            None => Ok(res),
+        }
+    }
+
+    pub async fn original(
+        &self,
+        src: &str,
+        range: Option<&str>,
+    ) -> Result<Original, (u16, String)> {
+        let MediaSession {
+            url: base, access, ..
+        } = self
+            .media_session()
+            .ok_or((503, "not connected".to_string()))?;
+        let (_, video) =
+            original_path(&base, src).ok_or((400, format!("not an original: {src}")))?;
+        let turn = if video {
+            0
+        } else {
+            self.original_turn.fetch_add(1, Ordering::SeqCst) + 1
+        };
+        let ranges = video.then(|| capped_range(range));
+        let mut res = self
+            .send_authed(&base, access, |token| {
+                let mut req = self.http.get(src);
+                if let Some(t) = token {
+                    req = req.bearer_auth(t);
+                }
+                if let Some(r) = &ranges {
+                    req = req.header("Range", r);
+                }
+                req
+            })
+            .await?;
+        let status = res.status();
+        if !status.is_success() {
+            return Err((status.as_u16(), format!("server answered {status}")));
+        }
+        let header = |name: &str| {
+            res.headers()
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned)
+        };
+        let content_range = header("content-range").filter(|_| status.as_u16() == 206);
+        let mime = header("content-type");
+        if video {
+            match video_delivery(
+                status.as_u16(),
+                content_range.is_some(),
+                res.content_length(),
+            ) {
+                Delivery::Converting => {
+                    let _ = res.chunk().await;
+                    self.converting.lock().unwrap().insert(src.to_owned());
+                    return Err((503, "LibrePhotos is converting this video".to_string()));
+                }
+                Delivery::Unseekable => {
+                    return Err((
+                        415,
+                        "the server sends this video without ranges".to_string(),
+                    ));
+                }
+                Delivery::Ranged | Delivery::Whole => {
+                    self.converting.lock().unwrap().remove(src);
+                }
+            }
+        }
+        let cap = if video { ORIGINAL_CHUNK } else { ORIGINAL_MAX };
+        let mut bytes = Vec::new();
+        while let Some(chunk) = res.chunk().await.map_err(|e| (502, e.to_string()))? {
+            if !video && self.original_turn.load(Ordering::SeqCst) != turn {
+                return Err((409, "a newer original was asked for".to_string()));
+            }
+            bytes.extend_from_slice(&chunk);
+            if bytes.len() as u64 > cap {
+                return Err((415, "the original is too big to show".to_string()));
+            }
+        }
+        let mime = mime.unwrap_or_else(|| sniff_mime(&bytes).to_string());
+        Ok(Original {
+            status: status.as_u16(),
+            bytes,
+            mime,
+            content_range,
+            video,
+        })
+    }
+
     async fn media_through(
         &self,
         src: &str,
@@ -302,14 +524,15 @@ impl Server {
             let mime = sniff_mime(&b);
             return Ok((b, mime));
         }
-        let mut req = self.http.get(src);
-        if let Some(t) = access {
-            req = req.bearer_auth(t);
-        }
-        let res = req
-            .send()
-            .await
-            .map_err(|e| (502, format!("couldn't reach {base}: {e}")))?;
+        let res = self
+            .send_authed(&base, access, |token| {
+                let req = self.http.get(src);
+                match token {
+                    Some(t) => req.bearer_auth(t),
+                    None => req,
+                }
+            })
+            .await?;
         let status = res.status();
         if !status.is_success() {
             return Err((status.as_u16(), format!("server answered {status}")));
@@ -357,8 +580,48 @@ mod tests {
         assert!(media_path(base, &format!("http://evil/media/square_thumbnails/{hash}")).is_none());
         assert!(media_path(base, &format!("{base}/media/square_thumbnails/../x")).is_none());
         assert!(media_path(base, &format!("{base}/media/square_thumbnails/")).is_none());
+        assert_eq!(
+            original_path(base, &format!("{base}/media/photos/{hash}")),
+            Some((hash, false))
+        );
+        assert_eq!(
+            original_path(base, &format!("{base}/media/photos/{hash}.mp4")),
+            Some((&*format!("{hash}.mp4"), true))
+        );
+        assert!(original_path(base, &format!("{base}/media/photos/../x")).is_none());
+        assert!(original_path(base, &format!("{base}/media/photos/")).is_none());
+        assert!(original_path(base, &format!("http://evil/media/photos/{hash}")).is_none());
+        assert!(original_path(base, &format!("{base}/media/thumbnails_big/{hash}")).is_none());
         assert_eq!(sniff_mime(b"\xFF\xD8\xFF"), "image/jpeg");
         assert_eq!(sniff_mime(b"RIFF\0\0\0\0WEBPVP8 "), "image/webp");
+    }
+
+    #[test]
+    fn a_video_range_is_cut_to_one_chunk() {
+        let chunk = ORIGINAL_CHUNK;
+        assert_eq!(capped_range(None), format!("bytes=0-{}", chunk - 1));
+        assert_eq!(
+            capped_range(Some("bytes=0-")),
+            format!("bytes=0-{}", chunk - 1)
+        );
+        assert_eq!(capped_range(Some("bytes=100-199")), "bytes=100-199");
+        assert_eq!(
+            capped_range(Some("bytes=10-999999999")),
+            format!("bytes=10-{}", 10 + chunk - 1)
+        );
+        assert_eq!(capped_range(Some("bytes=-500")), "bytes=-500");
+        assert_eq!(
+            capped_range(Some("bytes=-999999999")),
+            format!("bytes=-{chunk}")
+        );
+        assert_eq!(
+            capped_range(Some("bytes=9-3")),
+            format!("bytes=9-{}", 9 + chunk - 1)
+        );
+        assert_eq!(
+            capped_range(Some("items=1-2")),
+            format!("bytes=0-{}", chunk - 1)
+        );
     }
 
     #[test]
@@ -443,6 +706,230 @@ mod tests {
             sent
         });
         (url, authorization)
+    }
+
+    fn answering_server(answer: &'static [u8]) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let headers = std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader, Write};
+            let (mut stream, _) = listener.accept().unwrap();
+            let sent: Vec<String> = BufReader::new(stream.try_clone().unwrap())
+                .lines()
+                .map(|line| line.unwrap().to_ascii_lowercase())
+                .take_while(|line| !line.is_empty())
+                .collect();
+            stream.write_all(answer).unwrap();
+            sent
+        });
+        (url, headers)
+    }
+
+    #[test]
+    fn a_video_without_length_or_ranges_is_being_converted() {
+        assert_eq!(video_delivery(206, true, Some(4)), Delivery::Ranged);
+        assert_eq!(video_delivery(200, false, None), Delivery::Converting);
+        assert_eq!(video_delivery(200, false, Some(10)), Delivery::Whole);
+        assert_eq!(
+            video_delivery(200, false, Some(ORIGINAL_CHUNK + 1)),
+            Delivery::Unseekable
+        );
+    }
+
+    fn answering_in_turn(
+        answers: Vec<&'static [u8]>,
+    ) -> (String, std::thread::JoinHandle<Vec<Vec<String>>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader, Read, Write};
+            let mut seen = Vec::new();
+            for answer in answers {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut sent = Vec::new();
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    let line = line.trim_end().to_ascii_lowercase();
+                    if line.is_empty() {
+                        break;
+                    }
+                    sent.push(line);
+                }
+                let length = sent
+                    .iter()
+                    .find_map(|l| l.strip_prefix("content-length: "))
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .unwrap_or(0);
+                let mut body = vec![0; length];
+                reader.read_exact(&mut body).unwrap();
+                sent.push(String::from_utf8_lossy(&body).into_owned());
+                stream.write_all(answer).unwrap();
+                seen.push(sent);
+            }
+            seen
+        });
+        (url, seen)
+    }
+
+    #[tokio::test]
+    async fn a_refused_original_is_asked_again_with_a_fresh_token() {
+        let dir = fresh_dir("original-refresh");
+        let s = server(&dir, auth::MemoryStore::default());
+        let (url, seen) = answering_in_turn(vec![
+            b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 27\r\nConnection: close\r\n\r\n{\"access\":\"access-renewed\"}",
+            b"HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc",
+        ]);
+        sign_in(&s, &url, "alice");
+        let hash = "5d41402abc4b2a76b9719d911017c5924";
+        let o = s
+            .original(&format!("{url}/media/photos/{hash}"), None)
+            .await
+            .unwrap();
+        assert_eq!(o.bytes, b"abc");
+        let seen = seen.join().unwrap();
+        assert!(seen[0].contains(&"authorization: bearer access-of-alice".to_string()));
+        assert!(seen[1][0].starts_with("post /api/auth/token/refresh/"));
+        assert!(seen[1].contains(&"{\"refresh\":\"refresh of alice\"}".to_string()));
+        assert!(seen[2].contains(&"authorization: bearer access-renewed".to_string()));
+        assert_eq!(
+            s.media_session().and_then(|m| m.access).as_deref(),
+            Some("access-renewed")
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn routing_server(connections: usize) -> (String, std::thread::JoinHandle<Vec<Vec<String>>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader, Read, Write};
+            let mut seen = Vec::new();
+            for _ in 0..connections {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut sent = Vec::new();
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    let line = line.trim_end().to_ascii_lowercase();
+                    if line.is_empty() {
+                        break;
+                    }
+                    sent.push(line);
+                }
+                let length = sent
+                    .iter()
+                    .find_map(|l| l.strip_prefix("content-length: "))
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .unwrap_or(0);
+                let mut body = vec![0; length];
+                reader.read_exact(&mut body).unwrap();
+                let answer: &[u8] = if sent[0].starts_with("post /api/auth/token/refresh/") {
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 27\r\nConnection: close\r\n\r\n{\"access\":\"access-renewed\"}"
+                } else if sent.contains(&"authorization: bearer access-renewed".to_string()) {
+                    b"HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc"
+                } else {
+                    b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                };
+                stream.write_all(answer).unwrap();
+                seen.push(sent);
+            }
+            seen
+        });
+        (url, seen)
+    }
+
+    #[tokio::test]
+    async fn refused_thumbnails_share_one_refresh() {
+        let dir = fresh_dir("original-one-refresh");
+        let s = server(&dir, auth::MemoryStore::default());
+        let (url, seen) = routing_server(5);
+        sign_in(&s, &url, "alice");
+        let a = format!("{url}/media/square_thumbnails/5d41402abc4b2a76b9719d911017c5926");
+        let b = format!("{url}/media/thumbnails_big/5d41402abc4b2a76b9719d911017c5927");
+        let (first, second) = tokio::join!(s.media(&a), s.media(&b));
+        assert_eq!(first.unwrap().0, b"abc");
+        assert_eq!(second.unwrap().0, b"abc");
+        let refreshes = seen
+            .join()
+            .unwrap()
+            .iter()
+            .filter(|sent| sent[0].starts_with("post "))
+            .count();
+        assert_eq!(refreshes, 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_request_without_an_access_token_refreshes_too() {
+        let dir = fresh_dir("original-no-access");
+        let s = server(&dir, auth::MemoryStore::default());
+        let (url, seen) = routing_server(3);
+        sign_in(&s, &url, "alice");
+        s.set_access(None);
+        let o = s
+            .original(
+                &format!("{url}/media/photos/5d41402abc4b2a76b9719d911017c5928"),
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(o.bytes, b"abc");
+        let seen = seen.join().unwrap();
+        assert!(!seen[0].iter().any(|l| l.starts_with("authorization:")));
+        assert!(seen[1][0].starts_with("post /api/auth/token/refresh/"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_video_being_converted_is_left_to_the_server() {
+        let dir = fresh_dir("original-converting");
+        let s = server(&dir, auth::MemoryStore::default());
+        let (url, seen) = answering_in_turn(vec![
+            b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n4\r\nabcd\r\n0\r\n\r\n",
+        ]);
+        sign_in(&s, &url, "alice");
+        let src = format!("{url}/media/photos/5d41402abc4b2a76b9719d911017c5925.mp4");
+        assert!(!s.video_converting(&src));
+        assert!(
+            s.original(&src, None)
+                .await
+                .is_err_and(|(status, _)| status == 503)
+        );
+        assert!(s.video_converting(&src));
+        seen.join().unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_server_video_is_asked_for_one_chunk_and_answered_as_the_server_did() {
+        let dir = fresh_dir("original-video");
+        let s = server(&dir, auth::MemoryStore::default());
+        let (url, headers) = answering_server(
+            b"HTTP/1.1 206 Partial Content\r\nContent-Type: video/mp4\r\nContent-Range: bytes 0-3/100\r\nContent-Length: 4\r\nConnection: close\r\n\r\nabcd",
+        );
+        sign_in(&s, &url, "alice");
+        let hash = "5d41402abc4b2a76b9719d911017c5923";
+        let o = s
+            .original(&format!("{url}/media/photos/{hash}.mp4"), Some("bytes=0-"))
+            .await
+            .unwrap();
+        assert_eq!((o.status, o.video), (206, true));
+        assert_eq!(o.bytes, b"abcd");
+        assert_eq!(o.mime, "video/mp4");
+        assert_eq!(o.content_range.as_deref(), Some("bytes 0-3/100"));
+        let sent = headers.join().unwrap();
+        assert!(sent.contains(&format!("range: bytes=0-{}", ORIGINAL_CHUNK - 1)));
+        assert!(sent.contains(&"authorization: bearer access-of-alice".to_string()));
+        assert!(
+            s.original(&format!("{url}/media/thumbnails_big/{hash}"), None)
+                .await
+                .is_err_and(|(status, _)| status == 400)
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[tokio::test]

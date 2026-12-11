@@ -24,10 +24,13 @@ type Saved = { url: string | null; username: string | null; userId: number | nul
 
 const EXPIRED = "Your sign-in expired. Sign in again.";
 const REFRESH_AHEAD_MS = 60_000;
+const RETRY_FIRST_MS = 5_000;
+const RETRY_MAX_MS = 5 * 60_000;
 
 let session: Session = { url: null, username: null, userId: null, access: null, refresh: null };
 const listeners = new Set<() => void>();
 let refreshTimer = 0;
+let retryMs = RETRY_FIRST_MS;
 
 function changed(): void {
   for (const listener of listeners) listener();
@@ -56,6 +59,7 @@ export function isSignedIn(): boolean {
 
 function setAccess(token: string | null): void {
   session.access = token;
+  retryMs = RETRY_FIRST_MS;
   if (inTauri) void invoke("server_set_access", { token }).catch(() => undefined);
   window.clearTimeout(refreshTimer);
   const exp = token ? decodeJwtExp(token) : null;
@@ -73,7 +77,7 @@ function forget(reason: string | null): void {
   changed();
 }
 
-const tokens: TokenSupplier = {
+export const sessionTokens: TokenSupplier = {
   getAccessToken: () => session.access,
   getRefreshToken: () => session.refresh,
   setAccessToken: token => setAccess(token),
@@ -90,7 +94,7 @@ export const client: ApiClient = createApiClient({
     if (!session.url) throw new NotSignedIn();
     return session.url;
   },
-  tokens,
+  tokens: sessionTokens,
   fetch: nativeFetch,
 });
 
@@ -98,7 +102,14 @@ async function refreshNow(): Promise<void> {
   const refresh = session.refresh;
   if (!refresh) return;
   const refreshed = await serverCall(() => endpoints.refreshAccessToken(client, refresh)).catch(() => null);
-  if (refreshed && session.refresh === refresh) setAccess(refreshed.access);
+  if (session.refresh !== refresh) return;
+  if (refreshed) {
+    setAccess(refreshed.access);
+    return;
+  }
+  window.clearTimeout(refreshTimer);
+  refreshTimer = window.setTimeout(() => void refreshNow(), retryMs);
+  retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
 }
 
 function anonymousClient(base: string): ApiClient {

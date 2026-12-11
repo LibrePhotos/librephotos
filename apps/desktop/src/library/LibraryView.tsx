@@ -25,7 +25,9 @@ import { Logo } from "../ui/Logo";
 import { NavLink } from "../ui/NavLink";
 import { PageHeader } from "../ui/PageHeader";
 import { SegmentedControl } from "../ui/Toggles";
-import { addLibraryRoot, libraryByHashes, librarySearch, remoteThumbUrl, removeLibraryRoot, type LibraryFile, type Root } from "./api";
+import { serverEntry, type ViewerSource } from "../viewer/source";
+import { serverUrl, signedInUser } from "../server/session";
+import { addLibraryRoot, libraryByHashes, librarySearch, removeLibraryRoot, type LibraryFile, type Root } from "./api";
 import { BackupCard } from "./BackupCard";
 import { FoldersPage, folderName } from "./FoldersPage";
 import { Grid } from "./Grid";
@@ -42,7 +44,7 @@ const SERVER_DEBOUNCE_MS = 350;
 const PREWARM_DELAY_MS = 2500;
 
 export type LibraryViewProps = {
-  onOpen(files: LibraryFile[], index: number): void;
+  onOpen(source: ViewerSource): void;
   onOpenPicture(): void;
   onBack: (() => void) | null;
   notify(text: string, kind?: "error"): void;
@@ -119,27 +121,6 @@ function useSearch(query: string, connected: boolean): Search {
   return s;
 }
 
-function RemotePreview({ hit, onClose }: { hit: ServerHit; onClose(): void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="lib-preview lp-dark" role="dialog" aria-label="Photo on LibrePhotos" onClick={onClose}>
-      <div className="lib-preview-bar" onClick={e => e.stopPropagation()}>
-        <IconButton icon={IconX} label="Close" onClick={onClose} noTip />
-        <div className="lib-preview-title">
-          <IconCloud size={18} stroke={1.75} aria-hidden="true" /> Only on LibrePhotos
-        </div>
-      </div>
-      <img src={remoteThumbUrl(hit.imageHash, "big")} alt="" />
-    </div>
-  );
-}
-
 type Page = "photos" | "folders" | "server" | "settings";
 type Scope = "all" | "local" | "remote";
 
@@ -150,7 +131,6 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const [rootId, setRootId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("all");
-  const [preview, setPreview] = useState<ServerHit | null>(null);
   const [roots, reloadRoots] = useRoots();
   const [files] = useLibraryFiles(rootId);
   const progress = useLibraryProgress();
@@ -222,7 +202,10 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     [notify, reloadRoots],
   );
 
-  const open = useCallback((index: number) => onOpen(shown, index), [onOpen, shown]);
+  const open = useCallback(
+    (index: number) => onOpen({ title: searching ? `“${query.trim()}”` : "Library", files: shown, index }),
+    [onOpen, shown, searching, query],
+  );
 
   const go = (next: Page, root: string | null = null) => {
     setPage(next);
@@ -245,6 +228,14 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     if (fromServerCount > 0) parts.push(`${fromServerCount.toLocaleString()} found by LibrePhotos`);
     if (search.serverOnly.length > 0) parts.push(`${search.serverOnly.length.toLocaleString()} only on LibrePhotos`);
     if (search.serverBusy) parts.push(`asking ${host}…`);
+    const openRemote = (hit: ServerHit) => {
+      const server = serverUrl();
+      const userId = signedInUser();
+      const at = remoteShown.indexOf(hit);
+      if (server === null || userId === null || at < 0) return;
+      const remoteFiles = remoteShown.map(h => serverEntry(h, { server, userId }));
+      onOpen({ title: `“${query.trim()}”`, files: [...localShown, ...remoteFiles], index: localShown.length + at });
+    };
     const nothing = search.local !== null && shown.length === 0 && search.serverOnly.length === 0 && !search.serverBusy;
     content = (
       <>
@@ -293,7 +284,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
             onOpen={open}
             scrollKey={`${rootId}|${search.query}|${scope}`}
             remote={remoteShown}
-            onOpenRemote={setPreview}
+            onOpenRemote={openRemote}
             sections={status.connected}
           />
         )}
@@ -488,7 +479,6 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
       <main className="lib-content">{content}</main>
       <BackupCard status={status} />
-      {preview && <RemotePreview hit={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }

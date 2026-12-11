@@ -2,7 +2,16 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type FileKind = "image" | "raw" | "video";
-export type FileEntry = { path: string; name: string; size: number; modifiedMs: number; sidecarMs?: number | null; kind: FileKind };
+export type ServerMedia = { imageHash: string; server: string; userId: number; thumb: string; screen: string; full: string };
+export type FileEntry = {
+  path: string;
+  name: string;
+  size: number;
+  modifiedMs: number;
+  sidecarMs?: number | null;
+  kind: FileKind;
+  server?: ServerMedia;
+};
 export type FolderListing = { folder: string; files: FileEntry[]; index: number; limited: boolean };
 export type ImageInfo = {
   path: string;
@@ -38,9 +47,21 @@ export type TileInfo = { width: number; height: number; tileSize: number; levels
 export const inTauri = isTauri();
 const isWindows = navigator.userAgent.includes("Windows");
 
+const schemeBase = () => (isWindows ? "http://lpview.localhost" : "lpview://localhost");
+
+export function remoteMediaUrl(src: string): string {
+  return `${schemeBase()}/remote?src=${encodeURIComponent(src)}`;
+}
+
+export function serverVideoConverting(src: string): Promise<boolean> {
+  if (!inTauri) return Promise.resolve(false);
+  return invoke<boolean>("server_video_converting", { src }).catch(() => false);
+}
+
 export function imageUrl(file: FileEntry, kind: ImageKind, w = 0, h = 0, priority: ImagePriority = "high"): string {
+  if (file.server) return remoteMediaUrl(file.server[kind]);
   if (!inTauri) return mockImageUrl(file, kind);
-  const base = isWindows ? "http://lpview.localhost" : "lpview://localhost";
+  const base = schemeBase();
   const q = new URLSearchParams({ path: file.path, v: String(file.modifiedMs) });
   if (kind === "screen") {
     q.set("w", String(Math.round(w)));

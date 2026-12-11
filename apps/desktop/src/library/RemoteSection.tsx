@@ -90,3 +90,23 @@ export function RemoteSection({
     </DetailRow>
   );
 }
+
+export function ServerOnlyRow({ favourite, trashedAt }: { favourite: boolean; trashedAt: string | null | undefined }) {
+  const [status] = useServerStatus();
+  const host = hostOf(status.url);
+  const sub: ReactNode[] = ["Not on this computer"];
+  if (trashedAt !== undefined) sub.push(trashedAt ? `Moved to the trash on ${new Date(trashedAt).toLocaleDateString()}` : "In the trash");
+  return (
+    <DetailRow
+      icon={IconCloud}
+      title={
+        <span data-testid="remote-state">
+          On {host}
+          {favourite && <IconHeartFilled size={14} className="lp-remote-heart" aria-label="Favourite" />}
+        </span>
+      }
+      sub={sub}
+      label="LibrePhotos"
+    />
+  );
+}

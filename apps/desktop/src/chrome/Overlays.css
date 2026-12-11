@@ -124,6 +124,22 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.toast-action {
+  flex: none;
+  margin-left: auto;
+  padding: var(--lp-space-1) var(--lp-space-2);
+  border: 0;
+  border-radius: var(--lp-radius-sm);
+  background: transparent;
+  color: var(--lp-color-primary-text);
+  font: inherit;
+  font-weight: var(--lp-font-weight-semibold);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.toast-action:hover {
+  background: var(--lp-color-primary-light);
+}
 @keyframes toast-in {
   from {
     opacity: 0;

@@ -145,6 +145,26 @@ Promises: the photo is always a whole file (`Intact`); no write of the app drops
 
 `WriteBackExternal` is the residual: another app that saves between the check and the rename loses its save, a window of two system calls instead of the whole read, edit and write. `WriteBackNoLock` shows the lock is needed once the check and the rename are separate steps.
 
+## ServerPhotoEdit
+
+Promises, for a photo that is only on the LibrePhotos server, opened in the viewer: while the newest edit of a field is still being sent, the panel shows it (`ShowsTheNewestEdit`); and once every edit is answered and the details were read again, the panel shows what the server holds (`ShowsTheServer`). Two fields and one photo stand for all: the overlay is keyed by server, user and image hash, and each field keeps the generation of its last `Save`.
+
+| Action | Code |
+|---|---|
+| `Save` | `serverEdits.ts` `saveServerEdit`: `begin()` puts the field's value in the overlay with the photo's next generation and chains a run |
+| `SendOk`, `SendFail` | the run's `send()` through `serverSync.ts` `sendField`; on an error `failed()` drops the field only if the overlay still holds this run's generation (`FailGenCheck`) |
+| `Settle` | `settled()`; `put()` deletes an overlay with no field and none in flight, so its generation starts at 0 again; the run that leaves none in flight reads the details again |
+| `RefreshOk`, `RefreshFail` | `viewer/serverPhoto.ts` `loadServerPhoto`; on an answer the overlay becomes `EMPTY_OVERLAY` (every field at once, generation 0) only if `caughtUp()`: no run in flight and no `Save` since the refresh began (`CaughtUpCheck`) |
+
+| Config | FailGenCheck | CaughtUpCheck | MaxVal | MaxEdits | MaxFail | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| ServerPhotoEdit | TRUE | TRUE | 2 | 3 | 2 | current code | ok |
+| ServerPhotoEditBig | TRUE | TRUE | 2 | 4 | 2 | current code, more edits | ok |
+| ServerPhotoEditNoGenCheck | FALSE | TRUE | 2 | 3 | 2 | mutation | ShowsTheNewestEdit |
+| ServerPhotoEditNoCaughtUp | TRUE | FALSE | 2 | 3 | 2 | mutation | ShowsTheNewestEdit |
+
+Every config has the fields `rating` and `caption`. Moving a server photo to the trash and Undo are not modelled: each is one request, and the viewer list changes only when the server's answer names the photo in `updated_hashes`. `ShowsTheServer` is checked only after a refresh that answered: when reading the details again fails the panel keeps the overlay of edits the server took, and a refused one shows the details last read until the next refresh.
+
 ## Needs no model
 
 - **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).
