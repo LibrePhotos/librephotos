@@ -35,15 +35,37 @@
     "dropHint": "or drop one here",
     "folderAccess": "Only this picture is shown. To see the rest of {{name}}, choose the folder once.",
     "showWholeFolder": "Show the whole folder",
-    "dropToOpen": "Drop to open"
+    "dropToOpen": "Drop to open",
+    "filmstrip": "Filmstrip",
+    "previousArrow": "Previous (Left arrow)",
+    "nextArrow": "Next (Right arrow)",
+    "unsupported": {
+      "serverVideo": "This video can't be played here",
+      "serverPhoto": "This photo couldn't be loaded from LibrePhotos",
+      "video": "This video can't be played yet",
+      "format": "This format can't be shown yet",
+      "converting": "LibrePhotos is converting this video. Try again in a moment."
+    }
   },
   "topmenu": {
-    "library": "Library"
+    "library": "Library",
+    "logout": "Log out"
   },
   "toasts": {
     "deletephoto_one": "Moved {{count}} photo to the trash",
     "deletephoto_other": "Moved {{count}} photos to the trash",
-    "undo": "Undo"
+    "undo": "Undo",
+    "unhidephoto_one": "{{count}} photo is no longer hidden",
+    "unhidephoto_other": "{{count}} photos are no longer hidden",
+    "hidephoto_one": "Hid {{count}} photo",
+    "hidephoto_other": "Hid {{count}} photos",
+    "unarchivephoto_one": "{{count}} photo is back on your timeline.",
+    "unarchivephoto_other": "{{count}} photos are back on your timeline.",
+    "archivephoto_one": "{{count}} photo archived. It is off your timeline and Memories, and still in albums and search.",
+    "archivephoto_other": "{{count}} photos archived. They are off your timeline and Memories, and still in albums and search.",
+    "setlocation_one": "Location set for {{count}} photo.",
+    "setlocation_other": "Location set for {{count}} photos.",
+    "locationsavedwithoutplace": "Location saved. The place name could not be looked up."
   },
   "platform": {
     "trash": "Trash",
@@ -98,7 +120,12 @@
       "hideInfoPanel": "Hide info panel (I)",
       "clearRating": "Clear rating",
       "rateStars_one": "Rate {{count}} star",
-      "rateStars_other": "Rate {{count}} stars"
+      "rateStars_other": "Rate {{count}} stars",
+      "findSimilar": "Find similar photos",
+      "showPhoto": "Unhide photo",
+      "hidePhoto": "Hide photo",
+      "unarchivePhoto": "Unarchive photo",
+      "archivePhoto": "Archive photo"
     },
     "sidebar": {
       "details": "Details",
@@ -113,13 +140,45 @@
       "location": "Location",
       "no_location": "No location yet",
       "people": "People",
-      "albums": "Albums"
+      "albums": "Albums",
+      "similarphotos": "Similar photos",
+      "stack": "Stack",
+      "stacks": "Stacks",
+      "multipleStacksInfo": "This photo belongs to multiple groupings",
+      "stackPhotos": "{{count}} photos",
+      "primary": "Primary",
+      "clickToView": "Click to view",
+      "places": "Places",
+      "pick_location": "Pick location",
+      "datesetbyuser": "Set by you"
     },
     "original": {
       "retry": "Try again"
     },
     "unsaved": {
       "discard": "Discard"
+    },
+    "category": {
+      "photo": "Photo",
+      "screenshot": "Screenshot",
+      "document": "Document",
+      "marked": {
+        "photo": "Marked as photo",
+        "screenshot": "Marked as screenshot",
+        "document": "Marked as document"
+      },
+      "undo": "Undo",
+      "change": "Category: {{category}}. Change category",
+      "setbyyou": "Set by you",
+      "detected": "Detected automatically",
+      "videoonlyphoto": "A video can only be marked as a photo",
+      "kept": "Your choice is kept, even when the library is rescanned or Classify Media runs again."
+    },
+    "download": {
+      "photo": "Download"
+    },
+    "videoerror": {
+      "retry": "Retry"
     }
   },
   "photopage": {
@@ -129,17 +188,25 @@
       "trash": "Move to trash"
     },
     "tiles": {
-      "rating": "Rating"
+      "rating": "Rating",
+      "favorite": "Favorite"
     },
     "file": {
       "title": "File"
     },
     "camera": {
       "title": "Camera"
-    }
+    },
+    "place": "Place"
   },
   "search": {
-    "search": "Search"
+    "search": "Search",
+    "exploresubtitle": "People, places and things in your library",
+    "libraryLabel": "Search the library",
+    "clear": "Clear search",
+    "suggestions": "Search suggestions",
+    "suggestionsFailed": "Search suggestions could not be loaded. Try again",
+    "explore": "Explore"
   },
   "shortcuts": {
     "everywhere": "Everywhere",
@@ -148,8 +215,23 @@
   },
   "login": {
     "sso": {
-      "divider": "or"
-    }
+      "divider": "or",
+      "button": "Sign in with SSO",
+      "errorsignupdisabled": "That account is not known to LibrePhotos. Ask an administrator to create it, or to allow sign-ups over SSO.",
+      "erroremailnotverified": "Your identity provider has not verified that email address, so it cannot be used to sign in.",
+      "errornotauthenticated": "The sign-in did not complete. Please try again.",
+      "errorpublicurlnotconfigured": "Single sign-on is not fully configured: the administrator needs to set this server's public URL (FRONTEND_BASE_URL).",
+      "erroremailambiguous": "More than one LibrePhotos account uses this email address. Ask an administrator to fix it.",
+      "erroremailnottrusted": "The LibrePhotos account with this email address has not been confirmed for single sign-on. Ask an administrator to set the address in the user editor.",
+      "erroraccountinactive": "This LibrePhotos account is turned off. Ask an administrator to turn it back on.",
+      "errorprovidercancelled": "Sign-in was cancelled at your identity provider.",
+      "errorprovider": "Your identity provider could not complete the sign-in. Check the server logs for details.",
+      "errorproviderunreachable": "LibrePhotos could not reach your identity provider. Try again later, or sign in with your password.",
+      "errorunknown": "Single sign-on failed. Please try again or use your password."
+    },
+    "usernameplaceholder": "Username",
+    "password": "Password",
+    "signin": "Sign in"
   },
   "close": "Close",
   "confirmDelete": {
@@ -174,7 +256,9 @@
     "slideshowseconds_one": "{{count}} second",
     "slideshowseconds_other": "{{count}} seconds",
     "header": "Settings",
-    "photos": "Photos"
+    "photos": "Photos",
+    "serveradress": "Server address",
+    "account": "Account"
   },
   "app": {
     "name": "LibrePhotos Viewer"
@@ -210,7 +294,16 @@
   },
   "sidemenu": {
     "name": "LibrePhotos",
-    "things": "Things"
+    "things": "Things",
+    "photos": "Photos",
+    "videos": "Videos",
+    "recentlyadded": "Recently added",
+    "memories": "Memories",
+    "withouttimestamp": "Without timestamp",
+    "people": "People",
+    "places": "Places",
+    "myalbums": "My albums",
+    "albums": "Albums"
   },
   "moreactions": "More actions",
   "exifLabels": {
@@ -240,7 +333,12 @@
     "flashfired": "Fired",
     "flashnotfired": "Did not fire",
     "coordinatescopied": "Copied",
-    "copycoordinates": "Copy coordinates"
+    "copycoordinates": "Copy coordinates",
+    "hideFormats": "Hide formats",
+    "showFormats_one": "+{{count}} format",
+    "showFormats_other": "+{{count}} formats",
+    "duplicates": "Duplicates",
+    "duplicatesManaged": "This photo has multiple file copies. Manage duplicates via the Duplicates page."
   },
   "rights": {
     "copyright": "Copyright"
@@ -269,40 +367,81 @@
     "unknownPerson": "Unknown"
   },
   "albumsort": {
-    "datetaken": "Date taken"
+    "datetaken": "Date taken",
+    "sortby": "Sort by"
   },
   "daterules": {
     "file_property_mtime": "Modified",
-    "test_unnamed": "Rule {{position}}"
+    "test_unnamed": "Rule {{position}}",
+    "test_not_applicable": "Does not apply",
+    "test_error": "Cannot run: {{error}}",
+    "test_set_by_hand": "This date was set by hand, and it wins over every rule. Remove it in the info panel to hand the photo back to the rules.",
+    "test_no_winner": "None of your rules finds a date in this photo.",
+    "test_winner": "A scan takes the date from {{name}}: {{date}}",
+    "test_differs": "The photo shows {{date}} now. Apply date rules to existing photos, or a rescan, would change it.",
+    "why": "Why this date?",
+    "test_failed": "The rules could not be tested on this photo.",
+    "test_rule": "Rule",
+    "test_outcome": "What it reads",
+    "test_used": "Used"
   },
   "searchfilter": {
     "section": {
       "exposure": "Exposure"
     }
   },
-  "folder_list_capped": "Showing the first {{shown}} of {{count}}. Filter by name or path to find the others.",
   "folder": "Folder",
   "stacks": {
     "filetype": {
       "metadata": "Metadata"
+    },
+    "typelabel": {
+      "raw_jpeg": "RAW + JPEG pair",
+      "live_photo": "Live Photo",
+      "burst": "Burst sequence",
+      "bracket": "Exposure bracket",
+      "manual": "Manual stack"
     }
   },
-  "KEY format": {
+  "format": {
     "bytes_one": "{{count, number}} byte",
     "bytes_other": "{{count, number}} bytes"
   },
   "sharing": {
     "reach": {
       "computerphoto": "Only this computer can open this link. To give someone the photo, download it and send it, for example by email.",
-      "homephoto": "This link only works in your home network. To give the photo to anyone else, download it and send it, for example by email."
+      "homephoto": "This link only works in your home network. To give the photo to anyone else, download it and send it, for example by email.",
+      "download": "Download photo"
     },
     "neverExpires": "Never expires",
     "expiredOn": "Expired {{date}}",
-    "expiresOn": "Expires {{date}}"
+    "expiresOn": "Expires {{date}}",
+    "photoLink": "Share link",
+    "photoLinkExplanation": "Anyone who can open this link can see this photo, without signing in. It does not make the photo public, and you can replace or revoke the link at any time.",
+    "photoLinkFailed": "Could not update the share link for this photo.",
+    "linkRevokedElsewhere": "Nothing was changed: this link was turned off in another window or on another device.",
+    "copyLink": "Copy link",
+    "linkExpiredHint": "{{expired}}. Visitors are told the link has expired; pick a new date or Never to open it again.",
+    "rotateLinkFailed": "The link could not be replaced. The link above still works.",
+    "expiration": "Expiration (optional)",
+    "days7": "7 days",
+    "days30": "30 days",
+    "days90": "90 days",
+    "never": "Never",
+    "expirySaveFailed": "Could not save the expiry. Try again.",
+    "rotateLink": "Replace link",
+    "revokeLink": "Revoke",
+    "rotateLinkConfirm": "The current link stops working right away. Anyone you sent it to will need the new one.",
+    "revokeLinkConfirm": "The link stops working right away and cannot be restored."
   },
   "memories": {
     "yearsago_one": "{{count}} year ago",
-    "yearsago_other": "{{count}} years ago"
+    "yearsago_other": "{{count}} years ago",
+    "emptytitle": "No memories yet",
+    "play": "Play this memory",
+    "seeall": "See all",
+    "scrollback": "Earlier memories",
+    "scrollon": "More memories"
   },
   "editTarget": {
     "sidecar": "Next to the photo (XMP sidecar)",
@@ -358,7 +497,16 @@
     "privacy": "Privacy policy"
   },
   "errors": {
-    "desktopOnly": "only in the desktop app"
+    "desktopOnly": "only in the desktop app",
+    "unknown": "Unknown error",
+    "databaseNeedsApp": "the local database needs the desktop app",
+    "folderVanished": "the folder vanished",
+    "notServerPhoto": "not a server photo",
+    "tile": "tile {{key}}: HTTP {{status}}",
+    "loadCancelled": "The load was cancelled",
+    "contract": "The server's answer to \"{{request}}\" doesn't match the LibrePhotos API this app speaks. Details are in the console.",
+    "notSignedIn": "not signed in",
+    "mockEmpty": "mock: no files"
   },
   "save": "Save",
   "edit": {
@@ -397,6 +545,489 @@
     "noOthers": "No other albums yet."
   },
   "selectionactions": {
-    "album": "Album"
+    "album": "Album",
+    "norating": "No rating",
+    "ratingstars_one": "{{count}} star",
+    "ratingstars_other": "{{count}} stars",
+    "setrating": "Set rating",
+    "changedatetime": "Change date and time…",
+    "photoactions": "Photo actions"
+  },
+  "photoofcount": "Photo {{index}} of {{count}}",
+  "category": {
+    "changeFailed": "The category could not be changed: {{error}}",
+    "label": "Category"
+  },
+  "share": {
+    "creating": "Creating the link",
+    "createNew": "Create a new link",
+    "dropped": "a newer change or a revoke replaced this one before it was sent"
+  },
+  "serverMenu": {
+    "saved": "Saved {{name}}",
+    "downloadFailed": "Download failed: {{error}}",
+    "noSimilar": "No similar photos found",
+    "similarTo": "Similar to {{name}}",
+    "similarFailed": "Couldn't find similar photos: {{error}}",
+    "hideFailed": "Couldn't change hidden photos: {{error}}",
+    "archiveFailed": "Couldn't update the archive: {{error}}"
+  },
+  "picker": {
+    "picked": "Picked location",
+    "saveFailed": "The location could not be set: {{error}}",
+    "noMap": "Search above or paste coordinates. The map is turned off in Settings.",
+    "fileKeeps": "The location is saved on LibrePhotos only. The file on this computer keeps its own position."
+  },
+  "locationpicker": {
+    "search_placeholder": "Search for a place or paste coordinates...",
+    "use_coordinates": "Use coordinates {{lat}}, {{lon}}",
+    "no_results": "No locations found",
+    "instructions": "Click the map to set the location, search for a place, or paste coordinates.",
+    "looking_up": "Looking up the place…",
+    "place_unavailable": "Place name unavailable"
+  },
+  "whyDate": {
+    "setByYou": "{{why}} {{set}}"
+  },
+  "views": {
+    "favouritePhotos": "Favourite photos",
+    "favourites": "Favourites",
+    "menu": "Photos views",
+    "empty": {
+      "favouritesTitle": "No favourites yet",
+      "favourites": "Mark photos as favourites and they'll appear here.",
+      "videos": "Videos in the folders of your library appear here.",
+      "recent": "Pictures the library finds in your folders appear here, the newest first.",
+      "memories": "Memories show photos taken around this date in earlier years. Your library has none from this month in past years, so check back next month or add a folder with older photos."
+    }
+  },
+  "photos": {
+    "notimestamp": "Photos without timestamps"
+  },
+  "emptystate": {
+    "videos": {
+      "title": "No videos yet"
+    },
+    "recent": {
+      "title": "No recently added photos"
+    },
+    "notimestamp": {
+      "title": "No photos without timestamps",
+      "description": "Photos without date information will appear here."
+    },
+    "albumnotfound": {
+      "title": "Album not found",
+      "description": "It may have been deleted or rebuilt, or it is no longer shared with you."
+    },
+    "personnotfound": {
+      "title": "Person not found",
+      "description": "The person may have been deleted or merged into someone else."
+    },
+    "useralbums": {
+      "title": "No albums yet"
+    },
+    "people": {
+      "title": "No people found"
+    },
+    "events": {
+      "title": "No events detected"
+    },
+    "places": {
+      "title": "No places found",
+      "description": "Photos with GPS location data will be automatically grouped by place."
+    },
+    "things": {
+      "title": "No things detected",
+      "description": "Objects and scenes are detected automatically during photo scanning."
+    }
+  },
+  "source": {
+    "serverVideo": "Video on LibrePhotos",
+    "serverPhoto": "Photo on LibrePhotos"
+  },
+  "inputs": {
+    "hidePassword": "Hide password",
+    "showPassword": "Show password"
+  },
+  "count": {
+    "faces_one": "{{count, number}} face",
+    "faces_other": "{{count, number}} faces",
+    "photos_one": "{{count, number}} photo",
+    "photos_other": "{{count, number}} photos"
+  },
+  "selectionbar": {
+    "selectphotos": "Select photos",
+    "selectmode": "Select",
+    "toolbar": "Selection",
+    "done": "Done selecting",
+    "deselect": "Deselect all",
+    "select": "Select all",
+    "count_one": "{{count, number}} selected",
+    "count_other": "{{count, number}} selected"
+  },
+  "selection": {
+    "leftAlone_one": "{{count, number}} left as it was",
+    "leftAlone_other": "{{count, number}} left as they were",
+    "notStarted_one": "{{count, number}} not started",
+    "notStarted_other": "{{count, number}} not started",
+    "stopped": "Stopped. {{text}}",
+    "addedAll_one": "Added {{count, number}} photo to {{title}}",
+    "addedAll_other": "Added {{count, number}} photos to {{title}}",
+    "addedSome_one": "Added {{added, number}} of {{count, number}} photo to {{title}}",
+    "addedSome_other": "Added {{added, number}} of {{count, number}} photos to {{title}}",
+    "notOnServer_one": "{{count, number}} not on LibrePhotos",
+    "notOnServer_other": "{{count, number}} not on LibrePhotos",
+    "failed_one": "{{count, number}} failed",
+    "failed_other": "{{count, number}} failed",
+    "saving": "Saving",
+    "saveFailed_one": "Couldn't save {{problems, number}} of {{count, number}} photo",
+    "saveFailed_other": "Couldn't save {{problems, number}} of {{count, number}} photos",
+    "favourited_one": "Added {{count, number}} photo to favourites",
+    "favourited_other": "Added {{count, number}} photos to favourites",
+    "unfavourited_one": "Removed {{count, number}} photo from favourites",
+    "unfavourited_other": "Removed {{count, number}} photos from favourites",
+    "ratingCleared_one": "Cleared the rating of {{count, number}} photo",
+    "ratingCleared_other": "Cleared the rating of {{count, number}} photos",
+    "rated_one": "Rated {{count, number}} photo with {{rating}}",
+    "rated_other": "Rated {{count, number}} photos with {{rating}}",
+    "moving": "Moving",
+    "trashed_one": "Moved {{count, number}} photo to the {{trash}}",
+    "trashed_other": "Moved {{count, number}} photos to the {{trash}}",
+    "trashFailed_one": "Couldn't move {{problems, number}} of {{count, number}} photo to the {{trash}}",
+    "trashFailed_other": "Couldn't move {{problems, number}} of {{count, number}} photos to the {{trash}}",
+    "revealFailed": "Couldn't show the file: {{error}}",
+    "lookingUp": "Looking up",
+    "adding": "Adding",
+    "signInForAlbums": "Sign in to LibrePhotos to add photos to an album",
+    "favourite": "Favourite",
+    "unfavourite": "Unfavourite",
+    "moveToTrash": "Move to {{trash}}",
+    "progress_one": "{{label}} {{finished, number}} of {{count, number}} photo…",
+    "progress_other": "{{label}} {{finished, number}} of {{count, number}} photos…",
+    "progressLabel": "{{label}} the selected photos",
+    "actionsHeading": "Photo actions: {{label}}",
+    "andMore_one": "and {{count, number}} more.",
+    "andMore_other": "and {{count, number}} more.",
+    "keptSelected_one": "The {{count, number}} photo still to do stays selected, so you can try again.",
+    "keptSelected_other": "The {{count, number}} photos still to do stay selected, so you can try again.",
+    "dismiss": "Dismiss",
+    "dateChanged_one": "Changed the date of {{count, number}} photo",
+    "dateChanged_other": "Changed the date of {{count, number}} photos",
+    "partlyOnServer_one": "{{onServer, number}} of {{count, number}} photo is on LibrePhotos. Photos it doesn't have are left out.",
+    "partlyOnServer_other": "{{onServer, number}} of {{count, number}} photos are on LibrePhotos. Photos it doesn't have are left out.",
+    "adds_one": "Adds {{count, number}} photo.",
+    "adds_other": "Adds {{count, number}} photos."
+  },
+  "services": {
+    "stop": "Stop"
+  },
+  "foldersPage": {
+    "indexing": "Indexing",
+    "items_one": "{{count, number}} picture or video",
+    "items_other": "{{count, number}} pictures and videos",
+    "actions": "Actions for {{name}}",
+    "showPhotos": "Show photos",
+    "revealFailed": "Couldn't show the folder: {{error}}",
+    "remove": "Remove from library",
+    "subtitle": "{{folders}} · {{items}}",
+    "folderCount_one": "{{count, number}} folder",
+    "folderCount_other": "{{count, number}} folders",
+    "totalItems_one": "{{count, number}} pictures and videos",
+    "totalItems_other": "{{count, number}} pictures and videos",
+    "add": "Add a folder",
+    "looking": "Looking for pictures…",
+    "reading": "Reading pictures…",
+    "found_one": "{{count, number}} found so far",
+    "found_other": "{{count, number}} found so far",
+    "read_one": "{{read, number}} of {{count, number}} read",
+    "read_other": "{{read, number}} of {{count, number}} read",
+    "description": "The library shows the pictures and videos in these folders and keeps up with changes. Files stay where they are: nothing is copied or moved.",
+    "emptyTitle": "No folders yet",
+    "empty": "Add the folders where your pictures are.",
+    "removeTitle": "Remove {{name}} from the library?",
+    "removeConfirm": "Remove",
+    "removeBody_one": "Its {{count, number}} picture or video leaves the library and its search. The files stay in <path>{{path}}</path>.",
+    "removeBody_other": "Its {{count, number}} pictures and videos leave the library and its search. The files stay in <path>{{path}}</path>."
+  },
+  "folders": "Folders",
+  "libraryfolders": {
+    "title": "Library folders"
+  },
+  "photodisplay": {
+    "newestFirst": "Newest first",
+    "oldestFirst": "Oldest first",
+    "photoSize": "Photo size",
+    "lowerBigger": "Lower = bigger thumbnails",
+    "current": "Current: {{value}}",
+    "settings": "Photo display settings",
+    "viewoptionsbutton": "View options"
+  },
+  "photosort": {
+    "largestfirst": "Largest files first",
+    "smallestfirst": "Smallest files first"
+  },
+  "timelinefilter": {
+    "summary": {
+      "photos": "photos",
+      "videos": "videos",
+      "everything": "everything"
+    },
+    "activecount_one": "{{count}} filter active",
+    "activecount_other": "{{count}} filters active",
+    "title": "Filter timeline",
+    "button": "Filter",
+    "mediatype": "Media type",
+    "media": {
+      "photos": "Photos",
+      "videos": "Videos"
+    },
+    "showonly": "Show only",
+    "isdefault": "This is your default view",
+    "yourdefault": "Your default: {{summary}}",
+    "reset": "Reset to default",
+    "save": "Save as default"
+  },
+  "viewOptions": {
+    "favouritesOnly": "favourites only",
+    "rawOnly": "RAW only"
+  },
+  "gridToolbar": {
+    "filterActive": "Filter, {{active}}",
+    "all": "All",
+    "rawFiles": "RAW files",
+    "sort": "Sort: {{label}}"
+  },
+  "grid": {
+    "noDate": "No date",
+    "onServer": "On LibrePhotos",
+    "uploadingTo": "Uploading to LibrePhotos",
+    "onlyHere": "Only on this computer",
+    "favouriteRated": "Favourite, rated {{rating}} of 5 stars",
+    "select": "Select {{name}}",
+    "onlyOnServer": "Only on LibrePhotos",
+    "onThisComputer": "On this computer",
+    "raw": "RAW"
+  },
+  "upload": {
+    "status": {
+      "uploading": "Uploading"
+    },
+    "unknown_error": "Upload failed",
+    "logout": {
+      "title": "Log out while uploading?",
+      "text_one": "Logging out stops the upload. {{count}} file has not been uploaded yet. Files that finished stay in your library.",
+      "text_other": "Logging out stops the upload. {{count}} files have not been uploaded yet. Files that finished stay in your library.",
+      "keep": "Keep uploading",
+      "confirm": "Stop and log out"
+    }
+  },
+  "backup": {
+    "title": "Backup",
+    "paused": "Backup paused",
+    "leftToUpload_one": "{{count, number}} left to upload to {{host}}",
+    "leftToUpload_other": "{{count, number}} left to upload to {{host}}",
+    "left_one": "{{count, number}} left · {{size}}",
+    "left_other": "{{count, number}} left · {{size}}",
+    "withRate": "{{text}} · {{rate}}/s",
+    "backingUpTo": "Backing up to {{host}}",
+    "checking_one": "Checking {{count, number}} files",
+    "checking_other": "Checking {{count, number}} files",
+    "asking": "Asking {{host}} which it has",
+    "doneFailed_one": "Backed up, {{count, number}} failed",
+    "doneFailed_other": "Backed up, {{count, number}} failed",
+    "done": "Backed up",
+    "uploaded_one": "{{count, number}} uploaded ({{size}})",
+    "uploaded_other": "{{count, number}} uploaded ({{size}})",
+    "summary_one": "{{uploaded}} · {{present, number}} of {{count, number}} on {{host}}",
+    "summary_other": "{{uploaded}} · {{present, number}} of {{count, number}} on {{host}}",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "resume": "Resume",
+    "pause": "Pause",
+    "uploadingRow": "Uploading {{percent}} % · {{size}}",
+    "rowLabel": "{{name}} uploaded",
+    "failedFiles_one": "{{count, number}} file couldn't be uploaded",
+    "failedFiles_other": "{{count, number}} files couldn't be uploaded",
+    "restOn": "Everything else is on {{host}}",
+    "libraryOn": "Your library is on {{host}}",
+    "newArrive": "New pictures in your folders are backed up as they arrive."
+  },
+  "account": {
+    "menu": "Account menu, signed in to {{host}} as {{username}}",
+    "loggedInAs": "Logged in as {{username}} on {{host}}",
+    "manage": "Manage account in the web app"
+  },
+  "explore": {
+    "connectTitle": "Connect to LibrePhotos to explore",
+    "connect": "Explore shows the people, places and things your LibrePhotos server found in your photos.",
+    "loading": "Loading people, places and things",
+    "emptyTitle": "Nothing to explore yet",
+    "empty": "Once LibrePhotos has found people, places and things in your photos, they show up here.",
+    "peopleCount_one": "{{count}} person",
+    "peopleCount_other": "{{count}} people",
+    "placeCount_one": "{{count}} place",
+    "placeCount_other": "{{count}} places",
+    "thingCount_one": "{{count}} thing",
+    "thingCount_other": "{{count}} things",
+    "albumCount_one": "{{count}} album",
+    "albumCount_other": "{{count}} albums",
+    "eventCount_one": "{{count}} event",
+    "eventCount_other": "{{count}} events",
+    "viewAll": "View all"
+  },
+  "remote": {
+    "checking": "Checking {{host}}…",
+    "askFailed": "Couldn't ask {{host}}",
+    "on": "On {{host}}",
+    "things": "Things the server found",
+    "uploadingTo": "Uploading to {{host}}…",
+    "notYet": "Not on {{host}} yet",
+    "upload": "Upload to LibrePhotos",
+    "notHere": "Not on this computer",
+    "trashedOn": "Moved to the trash on {{date}}",
+    "inTrash": "In the trash"
+  },
+  "productName": "LibrePhotos",
+  "server": {
+    "yours": "your server",
+    "connectLabel": "Connect to LibrePhotos",
+    "connectTitle": "Connect to your server",
+    "connectDescription": "Back up this library and search it by people, things and captions.",
+    "connectFailed": "Couldn't connect",
+    "finishSso": "Finish signing in with {{provider}} in your browser.",
+    "passwordNote": "Your password is sent to your server only.",
+    "backupDescription": "Uploads the pictures and videos of your library folders that {{host}} doesn't have yet. Nothing on this computer is changed.",
+    "backupSwitch": "Back up this library to {{host}}",
+    "pausedNote": "Paused: checks go on, uploads wait.",
+    "checking": "Checking",
+    "filesOn": "Files on {{host}}",
+    "presentOf_one": "{{present, number}} of {{count, number}} on {{host}}",
+    "presentOf_other": "{{present, number}} of {{count, number}} on {{host}}",
+    "checkingCount_one": "checking {{count, number}}",
+    "checkingCount_other": "checking {{count, number}}",
+    "turnOnBackup": "turn on backup to upload the rest",
+    "refused_one": "{{host}} refused {{count, number}} file as too large (HTTP 413). Raise the limit of its reverse proxy (client_max_body_size in nginx), for example to 2m, then retry the failed files.",
+    "refused_other": "{{host}} refused {{count, number}} files as too large (HTTP 413). Raise the limit of its reverse proxy (client_max_body_size in nginx), for example to 2m, then retry the failed files.",
+    "resumeUploads": "Resume uploads",
+    "pauseUploads": "Pause uploads",
+    "retryFailed_one": "Retry {{count, number}} failed",
+    "retryFailed_other": "Retry {{count, number}} failed",
+    "openWebFailed": "Couldn't open the web app: {{error}}",
+    "connectedTo": "Connected to {{host}}"
+  },
+  "duration": {
+    "days_one": "{{count, number}} day",
+    "days_other": "{{count, number}} days",
+    "hours_one": "{{count, number}} hour",
+    "hours_other": "{{count, number}} hours",
+    "minutes_one": "{{count, number}} minute",
+    "minutes_other": "{{count, number}} minutes",
+    "seconds_one": "{{count, number}} second",
+    "seconds_other": "{{count, number}} seconds"
+  },
+  "changedatetime": {
+    "entershift": "Enter how far to move the photos",
+    "pickdatetime": "Pick a day and a whole time",
+    "title_one": "Change date and time of {{count}} photo",
+    "title_other": "Change date and time of {{count}} photos",
+    "shiftbutton_one": "Shift {{count}} photo",
+    "shiftbutton_other": "Shift {{count}} photos",
+    "setbutton_one": "Set {{count}} photo",
+    "setbutton_other": "Set {{count}} photos",
+    "shift": "Shift",
+    "set": "Set",
+    "shifthint": "Move every selected photo by the same amount. Their order and the time between them stay the same.",
+    "direction": "Direction",
+    "earlier": "Earlier",
+    "later": "Later",
+    "hourearlier": "1 h earlier",
+    "hourlater": "1 h later",
+    "days": "Days",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "seconds": "Seconds",
+    "nochange": "No change yet",
+    "summaryearlier": "{{duration}} earlier",
+    "summarylater": "{{duration}} later",
+    "previewcaption": "The oldest and newest selected photo, now and after the change",
+    "now": "Now",
+    "after": "After",
+    "oldest": "Oldest",
+    "newest": "Newest",
+    "sethint": "Give every selected photo the same date and time.",
+    "day": "Day",
+    "time": "Time",
+    "timehint": "24-hour clock, the photo's local time.",
+    "setorderlost": "They will share one time, so their order in the timeline is lost."
+  },
+  "dateChange": {
+    "change": "Change",
+    "nothingToShift": "None of the selected photos has a date, so there is nothing to shift. Set gives them one.",
+    "skipped_one": "{{count, number}} of the selected photos has no date and is left alone; use Set to give it one.",
+    "skipped_other": "{{count, number}} of the selected photos have no date and are left alone; use Set to give them one.",
+    "videosLeft_one": "{{count, number}} video is left alone: the app edits the details of pictures only.",
+    "videosLeft_other": "{{count, number}} videos are left alone: the app edits the details of pictures only.",
+    "savedTo": "Saved {{target}}, as for one picture, and sent to LibrePhotos while you are signed in."
+  },
+  "errorstate": {
+    "title": "Could not load this",
+    "description": "The server did not answer or sent an error. Nothing was deleted: try again in a moment.",
+    "retry": "Retry"
+  },
+  "sso": {
+    "cancelled": "The sign-in was cancelled."
+  },
+  "session": {
+    "expired": "Your sign-in expired. Sign in again.",
+    "wrongPassword": "Wrong username or password",
+    "notServer": "{{base}} doesn't look like a LibrePhotos server"
+  },
+  "backupErrors": {
+    "paused": "uploads are paused",
+    "accountChanged": "the account changed",
+    "gone": "{{path}} is gone",
+    "empty": "the file is empty",
+    "noPath": "the queued file has no path",
+    "kept": "the server kept {{kept}} of {{total}} bytes",
+    "noUploadId": "the server gave no upload id",
+    "noPhoto": "the server made no photo from this file"
+  },
+  "editErrors": {
+    "unsendable": "a {{field}} edit with a {{type}} value",
+    "unreadable": "an entry this app cannot read",
+    "accountChanged": "the signed-in account changed while the edit was being sent",
+    "notMedia": "{{path}} is not a picture or video",
+    "changedElsewhere": "{{name}} changed in another app before its edit was sent, so the other app's version is kept",
+    "notSentServer": "Couldn't send the edit of {{name}} to LibrePhotos. It is saved in the photo; edit it again to send it",
+    "notSentLibrary": "Couldn't send the edit of {{name}} to the library. It is saved in the photo; edit it again to send it",
+    "retryingServer": "saved, but not yet sent to LibrePhotos ({{reason}}). The app tries again for about a quarter of an hour and tells you if it can't",
+    "retryingLibrary": "saved, but not yet sent to the library ({{reason}}). The app tries again for about a quarter of an hour and tells you if it can't",
+    "dateOutOfRange": "the new date would be outside the years 1 to 9999"
+  },
+  "albumsPage": {
+    "emptyUser": "Select photos in the web app, open the + menu and choose Album to create one.",
+    "loadingUser": "Loading my albums",
+    "showAllUser": "Show all my albums",
+    "emptyPeople": "LibrePhotos finds the faces in your photos. Say who they are in the web app, and each person gets a page here.",
+    "loadingPeople": "Loading people",
+    "showAllPeople": "Show all people",
+    "emptyEvents": "Events are auto-generated from your photos based on time and location.",
+    "loadingEvents": "Loading events",
+    "showAllEvents": "Show all events",
+    "loadingPlaces": "Loading places",
+    "showAllPlaces": "Show all places",
+    "loadingThings": "Loading things",
+    "showAllThings": "Show all things",
+    "openInWeb": "Open in the web app",
+    "backTo": "Back to {{back}}",
+    "loading": "Loading {{title}}",
+    "emptyAlbum": "Add photos to it in the web app: select them, open the + menu and choose Album.",
+    "loadedOf": "{{loaded}} of {{total, number}}",
+    "events": "Events"
+  },
+  "useralbum": {
+    "empty": {
+      "title": "This album is empty"
+    }
   }
 }

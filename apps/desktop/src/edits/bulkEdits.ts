@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { FileEntry } from "../ipc";
 import { trashFile } from "../ipc";
 import { runBounded, type BulkOptions, type BulkResult } from "../lib/runBounded";
@@ -20,7 +21,7 @@ export function shiftPlan(seconds: number): EditPlan {
   return current => {
     if (current.takenAt === null || seconds === 0) return null;
     const takenAt = shiftTakenAt(current.takenAt, seconds);
-    if (takenAt === null) throw new Error("the new date would be outside the years 1 to 9999");
+    if (takenAt === null) throw new Error(t("editErrors.dateOutOfRange"));
     return { takenAt };
   };
 }

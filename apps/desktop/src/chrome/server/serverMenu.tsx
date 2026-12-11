@@ -1,5 +1,6 @@
 import { IconArchive, IconArchiveOff, IconDownload, IconEye, IconEyeOff, IconPhotoSearch, IconShare } from "@tabler/icons-react";
 import { useCallback, useState, type ReactNode } from "react";
+import { t } from "../../i18n";
 import { errorText } from "../../lib/infoCache";
 import type { MenuItem } from "../../ui/Menu";
 import { downloadOriginal } from "../../viewer/download";
@@ -15,8 +16,8 @@ export function useDownload(file: ServerEntry | null, name: string, notify: Noti
   return useCallback(() => {
     if (!file) return;
     downloadOriginal(file, name).then(
-      saved => saved && notify(`Saved ${name}`),
-      (err: unknown) => notify(`Download failed: ${errorText(err)}`, "error"),
+      saved => saved && notify(t("serverMenu.saved", { name })),
+      (err: unknown) => notify(t("serverMenu.downloadFailed", { error: errorText(err) }), "error"),
     );
   }, [file, name, notify]);
 }
@@ -39,46 +40,41 @@ export function useServerMenu(
   }
   const owner = ownsPhoto(file, photo);
   const items: MenuItem[] = [];
-  if (serverOnly) items.push({ icon: IconDownload, label: "Download", onSelect: download });
+  if (serverOnly) items.push({ icon: IconDownload, label: t("lightbox.download.photo"), onSelect: download });
   if (owner) {
-    items.push({ icon: IconShare, label: "Share link", onSelect: () => setSharing({ file, photoId: photo.id }) });
+    items.push({ icon: IconShare, label: t("sharing.photoLink"), onSelect: () => setSharing({ file, photoId: photo.id }) });
     items.push({
       icon: IconPhotoSearch,
-      label: "Find similar photos",
+      label: t("lightbox.toolbar.findSimilar"),
       onSelect: () => {
         findSimilar(file, photo.id).then(
           refs => {
-            if (refs.length === 0) notify("No similar photos found");
-            else onOpen(serverSource(`Similar to ${name}`, refs, 0, accountOf(file)));
+            if (refs.length === 0) notify(t("serverMenu.noSimilar"));
+            else onOpen(serverSource(t("serverMenu.similarTo", { name }), refs, 0, accountOf(file)));
           },
-          (err: unknown) => notify(`Couldn't find similar photos: ${errorText(err)}`, "error"),
+          (err: unknown) => notify(t("serverMenu.similarFailed", { error: errorText(err) }), "error"),
         );
       },
     });
     const hidden = photo.hidden;
     items.push({
       icon: hidden ? IconEye : IconEyeOff,
-      label: hidden ? "Unhide photo" : "Hide photo",
+      label: hidden ? t("lightbox.toolbar.showPhoto") : t("lightbox.toolbar.hidePhoto"),
       onSelect: () => {
         setServerHidden(file, !hidden).then(
-          () => notify(hidden ? "1 photo is no longer hidden" : "Hid 1 photo"),
-          (err: unknown) => notify(`Couldn't change hidden photos: ${errorText(err)}`, "error"),
+          () => notify(hidden ? t("toasts.unhidephoto", { count: 1 }) : t("toasts.hidephoto", { count: 1 })),
+          (err: unknown) => notify(t("serverMenu.hideFailed", { error: errorText(err) }), "error"),
         );
       },
     });
     const archived = photo.archived ?? false;
     items.push({
       icon: archived ? IconArchiveOff : IconArchive,
-      label: archived ? "Unarchive photo" : "Archive photo",
+      label: archived ? t("lightbox.toolbar.unarchivePhoto") : t("lightbox.toolbar.archivePhoto"),
       onSelect: () => {
         setServerArchived(file, !archived).then(
-          () =>
-            notify(
-              archived
-                ? "1 photo is back on your timeline."
-                : "1 photo archived. It is off your timeline and Memories, and still in albums and search.",
-            ),
-          (err: unknown) => notify(`Couldn't update the archive: ${errorText(err)}`, "error"),
+          () => notify(archived ? t("toasts.unarchivephoto", { count: 1 }) : t("toasts.archivephoto", { count: 1 })),
+          (err: unknown) => notify(t("serverMenu.archiveFailed", { error: errorText(err) }), "error"),
         );
       },
     });

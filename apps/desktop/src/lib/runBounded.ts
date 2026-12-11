@@ -1,7 +1,8 @@
+import { t } from "../i18n";
 export function reasonOf(err: unknown): string {
   if (typeof err === "string") return err;
   if (err instanceof Error) return err.message;
-  return "Unknown error";
+  return t("errors.unknown");
 }
 
 export class PartialFailure extends Error {}

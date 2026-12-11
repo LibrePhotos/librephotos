@@ -1,5 +1,7 @@
 import { IconFolder, IconFolderOpen, IconFolderPlus, IconFolders, IconPhoto, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
+import { Trans } from "react-i18next";
+import { useT } from "../i18n";
 import { revealInFolder } from "../ipc";
 import { errorText } from "../lib/infoCache";
 import { Button } from "../ui/Button";
@@ -8,8 +10,8 @@ import { Menu } from "../ui/Menu";
 import { Modal } from "../ui/Modal";
 import { PageHeader } from "../ui/PageHeader";
 import type { LibraryProgress, Root } from "./api";
+import { SHOW_IN_FOLDER_KEY } from "../platform";
 import "./Pages.css";
-import { FILE_MANAGER } from "../platform";
 
 export function folderName(path: string): string {
   const parts = path.split(/[\\/]/).filter(Boolean);
@@ -29,6 +31,7 @@ function FolderRow({
   onRemove(): void;
   notify(text: string, kind?: "error"): void;
 }) {
+  const t = useT();
   return (
     <div className="folder-row" data-testid="folder-row">
       <IconFolder className="folder-row-icon" size={20} stroke={1.5} aria-hidden="true" />
@@ -37,27 +40,25 @@ function FolderRow({
           <span className="folder-row-path">{root.path}</span>
           {indexing && (
             <Badge size="xs" tone="primary">
-              Indexing
+              {t("foldersPage.indexing")}
             </Badge>
           )}
         </div>
-        <div className="folder-row-sub">
-          {root.fileCount.toLocaleString()} {root.fileCount === 1 ? "picture or video" : "pictures and videos"}
-        </div>
+        <div className="folder-row-sub">{t("foldersPage.items", { count: root.fileCount })}</div>
       </div>
       <Menu
-        label={`Actions for ${folderName(root.path)}`}
+        label={t("foldersPage.actions", { name: folderName(root.path) })}
         triggerClassName="small"
         groups={[
           [
-            { icon: IconPhoto, label: "Show photos", onSelect: onShow },
+            { icon: IconPhoto, label: t("foldersPage.showPhotos"), onSelect: onShow },
             {
               icon: IconFolderOpen,
-              label: `Show in ${FILE_MANAGER}`,
-              onSelect: () => revealInFolder(root.path).catch((err: unknown) => notify(`Couldn't show the folder: ${errorText(err)}`, "error")),
+              label: t(SHOW_IN_FOLDER_KEY),
+              onSelect: () => revealInFolder(root.path).catch((err: unknown) => notify(t("foldersPage.revealFailed", { error: errorText(err) }), "error")),
             },
           ],
-          [{ icon: IconTrash, label: "Remove from library", onSelect: onRemove, danger: true }],
+          [{ icon: IconTrash, label: t("foldersPage.remove"), onSelect: onRemove, danger: true }],
         ]}
       />
     </div>
@@ -79,6 +80,7 @@ export function FoldersPage({
   onRemove(root: Root): void;
   notify(text: string, kind?: "error"): void;
 }) {
+  const t = useT();
   const [confirm, setConfirm] = useState<Root | null>(null);
   const indexing = progress !== null && (progress.walking || progress.pending > 0);
   const total = roots.reduce((n, r) => n + r.fileCount, 0);
@@ -87,11 +89,11 @@ export function FoldersPage({
     <div className="page-scroll">
       <PageHeader
         narrow
-        title="Folders"
-        subtitle={`${roots.length.toLocaleString()} ${roots.length === 1 ? "folder" : "folders"} · ${total.toLocaleString()} pictures and videos`}
+        title={t("folders")}
+        subtitle={t("foldersPage.subtitle", { folders: t("foldersPage.folderCount", { count: roots.length }), items: t("foldersPage.totalItems", { count: total }) })}
         actions={
           <Button variant="filled" leftIcon={IconFolderPlus} onClick={onAdd}>
-            Add a folder
+            {t("foldersPage.add")}
           </Button>
         }
       />
@@ -100,30 +102,28 @@ export function FoldersPage({
           <Card testId="folders-progress">
             <div className="indexing">
               <div className="indexing-text" role="status">
-                <span className="indexing-title">{progress.walking ? "Looking for pictures…" : "Reading pictures…"}</span>
+                <span className="indexing-title">{progress.walking ? t("foldersPage.looking") : t("foldersPage.reading")}</span>
                 <span className="indexing-sub">
-                  {progress.walking
-                    ? `${progress.files.toLocaleString()} found so far`
-                    : `${read.toLocaleString()} of ${progress.files.toLocaleString()} read`}
+                  {progress.walking ? t("foldersPage.found", { count: progress.files }) : t("foldersPage.read", { read, count: progress.files })}
                 </span>
               </div>
               <Progress
                 value={progress.files > 0 ? (read / progress.files) * 100 : 0}
                 size={6}
                 striped={progress.walking}
-                label="Indexing"
+                label={t("foldersPage.indexing")}
               />
             </div>
           </Card>
         )}
         <Card
-          title="Library folders"
-          description="The library shows the pictures and videos in these folders and keeps up with changes. Files stay where they are: nothing is copied or moved."
+          title={t("libraryfolders.title")}
+          description={t("foldersPage.description")}
         >
           {roots.length === 0 ? (
-            <EmptyState icon={IconFolders} title="No folders yet" description="Add the folders where your pictures are.">
+            <EmptyState icon={IconFolders} title={t("foldersPage.emptyTitle")} description={t("foldersPage.empty")}>
               <Button variant="light" leftIcon={IconFolderPlus} onClick={onAdd}>
-                Add a folder
+                {t("foldersPage.add")}
               </Button>
             </EmptyState>
           ) : (
@@ -144,11 +144,11 @@ export function FoldersPage({
       </div>
       {confirm && (
         <Modal
-          title={`Remove ${folderName(confirm.path)} from the library?`}
+          title={t("foldersPage.removeTitle", { name: folderName(confirm.path) })}
           onClose={() => setConfirm(null)}
           actions={
             <>
-              <Button onClick={() => setConfirm(null)}>Cancel</Button>
+              <Button onClick={() => setConfirm(null)}>{t("cancel")}</Button>
               <Button
                 variant="danger"
                 onClick={() => {
@@ -156,13 +156,17 @@ export function FoldersPage({
                   setConfirm(null);
                 }}
               >
-                Remove
+                {t("foldersPage.removeConfirm")}
               </Button>
             </>
           }
         >
-          Its {confirm.fileCount.toLocaleString()} pictures and videos leave the library and its search. The files stay in{" "}
-          <span className="mono">{confirm.path}</span>.
+          <Trans
+            i18nKey="foldersPage.removeBody"
+            count={confirm.fileCount}
+            values={{ path: confirm.path }}
+            components={{ path: <span className="mono" /> }}
+          />
         </Modal>
       )}
     </div>

@@ -12,10 +12,11 @@ import {
   type Icon,
 } from "@tabler/icons-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { t, useT } from "../i18n";
 import { imageUrl } from "../ipc";
 import { Loader } from "../ui/Button";
 import { Avatar } from "../ui/Display";
-import { MOD_KEY } from "../platform";
+import { modKey } from "../platform";
 import { fileOf, remoteThumbUrl } from "./api";
 import { flatSuggestions, type Suggestion } from "./searchSuggestions";
 import { useSearchSuggestions } from "./useSearchSuggestions";
@@ -69,15 +70,15 @@ function Lead({ item }: { item: Suggestion }) {
 function detailOf(item: Suggestion): string | null {
   switch (item.kind) {
     case "person":
-      return `${item.count.toLocaleString()} ${item.count === 1 ? "face" : "faces"}`;
+      return t("count.faces", { count: item.count });
     case "opened":
     case "keyword":
     case "camera":
-      return `${item.count.toLocaleString()} ${item.count === 1 ? "photo" : "photos"}`;
+      return t("count.photos", { count: item.count });
     case "folder":
       return item.detail;
     case "explore":
-      return "People, places and things in your library";
+      return t("search.exploresubtitle");
     default:
       return null;
   }
@@ -93,6 +94,7 @@ export type SearchBoxProps = {
 };
 
 export function SearchBox({ inputRef, query, onQuery, placeholder, account, onPick }: SearchBoxProps) {
+  useT();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -166,7 +168,7 @@ export function SearchBox({ inputRef, query, onQuery, placeholder, account, onPi
           onClick={() => setOpen(true)}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
-          aria-label="Search the library"
+          aria-label={t("search.libraryLabel")}
           data-testid="library-search"
           spellCheck={false}
         />
@@ -175,7 +177,7 @@ export function SearchBox({ inputRef, query, onQuery, placeholder, account, onPi
           <button
             type="button"
             className="lib-search-clear"
-            aria-label="Clear search"
+            aria-label={t("search.clear")}
             onClick={() => {
               onQuery("");
               inputRef.current?.focus();
@@ -185,13 +187,13 @@ export function SearchBox({ inputRef, query, onQuery, placeholder, account, onPi
           </button>
         ) : (
           <span className="lib-search-kbd" aria-hidden="true">
-            <kbd className="kbd">{MOD_KEY}</kbd>
+            <kbd className="kbd">{modKey()}</kbd>
             <kbd className="kbd">F</kbd>
           </span>
         )}
       </div>
       {shown && (
-        <div className="suggest menu start lp-app-scheme" id={listId} role="listbox" aria-label="Search suggestions" data-testid="search-suggestions">
+        <div className="suggest menu start lp-app-scheme" id={listId} role="listbox" aria-label={t("search.suggestions")} data-testid="search-suggestions">
           {groups.map(group => (
             <div key={group.id} role="group" aria-label={group.title || undefined}>
               {group.title && <div className="menu-heading">{group.title}</div>}
@@ -222,7 +224,7 @@ export function SearchBox({ inputRef, query, onQuery, placeholder, account, onPi
           {failed && (
             <button type="button" className="menu-item" onClick={retry}>
               <IconRefresh size={18} stroke={1.5} aria-hidden="true" />
-              <span className="menu-label">Search suggestions could not be loaded. Try again</span>
+              <span className="menu-label">{t("search.suggestionsFailed")}</span>
             </button>
           )}
         </div>

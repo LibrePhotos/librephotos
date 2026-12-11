@@ -1,4 +1,5 @@
 import { ApiError, ForeignAnswerError, isForeignAnswer, ResponseParseError, serverAnswers, type ApiClient } from "@librephotos/api-client/core";
+import { t } from "../i18n";
 
 type Listener = (error: ResponseParseError) => void;
 
@@ -21,7 +22,7 @@ export function reportContractError(error: unknown): void {
 }
 
 export function contractErrorText(error: ResponseParseError): string {
-  return `The server's answer to "${error.context}" doesn't match the LibrePhotos API this app speaks. Details are in the console.`;
+  return t("errors.contract", { request: error.context });
 }
 
 export class ContractError extends Error {
@@ -52,7 +53,7 @@ export async function isUnreachable(error: unknown, api: ApiClient): Promise<boo
 
 export class NotSignedIn extends Error {
   constructor() {
-    super("not signed in");
+    super(t("errors.notSignedIn"));
     this.name = "NotSignedIn";
   }
 }

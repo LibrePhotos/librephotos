@@ -16,6 +16,7 @@ function references(): { literals: Set<string>; patterns: RegExp[] } {
   const patterns: RegExp[] = [];
   for (const { text } of appSources()) {
     for (const m of text.matchAll(/(["'])((?:[a-z][A-Za-z0-9]*\.)+[A-Za-z0-9_]+)\1/g)) literals.add(m[2] ?? "");
+    for (const m of text.matchAll(/\bt\(\s*(["'])([A-Za-z0-9_]+)\1/g)) literals.add(m[2] ?? "");
     for (const m of text.matchAll(/`((?:[A-Za-z0-9_.]|\$\{[^}]+\})+)`/g)) {
       const parts = (m[1] ?? "").split(/\$\{[^}]+\}/);
       if (parts.length > 1 && parts.join("").includes(".")) patterns.push(new RegExp(`^${parts.map(escapeRegExp).join(".+")}$`));
@@ -67,6 +68,10 @@ describe("the hard-coded text check", () => {
     'const d = "Something went wrong here";',
     'console.warn("Something went wrong here");',
     'if (kind === "Recycle Bin") void 0;',
+    'notify(t("viewer.copied"), "error", { label: "Undo" });',
+    'blocks.push({ kind: "row", label: "sharing.days7" });',
+    'const f = <kbd className="kbd">O</kbd>;',
+    'export const STORED_MARKER = "queued before the update for another account";',
     'const e = <p>{open ? "Open" : null}{" · "}</p>;',
   ].join("\n");
 
@@ -78,7 +83,8 @@ describe("the hard-coded text check", () => {
       "4:Copied",
       "5:the server is gone",
       "6:Something went wrong here",
-      "9:Open",
+      "9:Undo",
+      "13:Open",
     ]);
   });
 });

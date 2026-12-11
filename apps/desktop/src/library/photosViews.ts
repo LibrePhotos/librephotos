@@ -13,23 +13,23 @@ export const PHOTOS_PAGES: readonly PhotosPage[] = [...PHOTOS_VIEWS, "memories"]
 
 export const isPhotosPage = (v: unknown): v is PhotosPage => PHOTOS_PAGES.some(p => p === v);
 
-export const PAGE_TITLE: Record<PhotosPage, string> = {
-  all: "Photos",
-  favorites: "Favourite photos",
-  videos: "Videos",
-  recent: "Recently added",
-  undated: "Photos without timestamps",
-  memories: "Memories",
-};
+export const PAGE_TITLE = {
+  all: "sidemenu.photos",
+  favorites: "views.favouritePhotos",
+  videos: "sidemenu.videos",
+  recent: "sidemenu.recentlyadded",
+  undated: "photos.notimestamp",
+  memories: "sidemenu.memories",
+} as const satisfies Record<PhotosPage, string>;
 
-export const MENU_LABEL: Record<PhotosPage, string> = {
-  all: "Photos",
-  favorites: "Favourites",
-  videos: "Videos",
-  recent: "Recently added",
-  undated: "Without timestamp",
-  memories: "Memories",
-};
+export const MENU_LABEL = {
+  all: "sidemenu.photos",
+  favorites: "views.favourites",
+  videos: "sidemenu.videos",
+  recent: "sidemenu.recentlyadded",
+  undated: "sidemenu.withouttimestamp",
+  memories: "sidemenu.memories",
+} as const satisfies Record<PhotosPage, string>;
 
 export const SWITCHER_GROUPS: readonly (readonly PhotosPage[])[] = [
   ["all", "undated"],

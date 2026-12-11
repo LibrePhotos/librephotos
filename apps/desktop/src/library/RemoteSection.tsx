@@ -1,6 +1,8 @@
 import { IconCloud, IconCloudUpload, IconStarFilled } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { useT } from "../i18n";
 import type { FileEntry } from "../ipc";
+import { formatDate } from "../lib/format";
 import { errorText } from "../lib/infoCache";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Display";
@@ -21,6 +23,7 @@ export function RemoteSection({
   details: ServerDetails;
   setDetails(d: ServerDetails): void;
 }) {
+  const t = useT();
   const [status] = useServerStatus();
   const state = details;
   if (!status.connected || state.status === "off") return null;
@@ -41,9 +44,9 @@ export function RemoteSection({
   let title;
   const sub: ReactNode[] = [];
   let extra: ReactNode = null;
-  if (state.status === "loading") title = <span className="lp-remote-dim">Checking {host}…</span>;
+  if (state.status === "loading") title = <span className="lp-remote-dim">{t("remote.checking", { host })}</span>;
   else if (state.status === "error") {
-    title = `Couldn't ask ${host}`;
+    title = t("remote.askFailed", { host });
     sub.push(state.error);
   } else {
     const { remote } = state;
@@ -52,17 +55,17 @@ export function RemoteSection({
       case "present":
         title = (
           <span data-testid="remote-state">
-            On {host}
-            {photo?.favourite && <IconStarFilled size={14} className="lp-remote-favorite" aria-label="Favorite" />}
+            {t("remote.on", { host })}
+            {photo?.favourite && <IconStarFilled size={14} className="lp-remote-favorite" aria-label={t("photopage.tiles.favorite")} />}
           </span>
         );
         if (photo?.place) sub.push(photo.place);
         if (photo && photo.tags.length > 0) {
           extra = (
-            <div className="lp-remote-tags" aria-label="Things the server found">
-              {photo.tags.slice(0, 12).map(t => (
-                <Badge key={t} tone="gray">
-                  {t}
+            <div className="lp-remote-tags" aria-label={t("remote.things")}>
+              {photo.tags.slice(0, 12).map(tag => (
+                <Badge key={tag} tone="gray">
+                  {tag}
                 </Badge>
               ))}
             </div>
@@ -71,42 +74,43 @@ export function RemoteSection({
         break;
       case "uploading":
       case "checking":
-        title = <span data-testid="remote-state">Uploading to {host}…</span>;
+        title = <span data-testid="remote-state">{t("remote.uploadingTo", { host })}</span>;
         break;
       default:
-        title = <span data-testid="remote-state">{remote.state === "failed" ? "Upload failed" : `Not on ${host} yet`}</span>;
+        title = <span data-testid="remote-state">{remote.state === "failed" ? t("upload.unknown_error") : t("remote.notYet", { host })}</span>;
         extra = (
           <div className="lp-remote-actions">
             <Button size="compact" variant="light" leftIcon={IconCloudUpload} onClick={upload}>
-              Upload to LibrePhotos
+              {t("remote.upload")}
             </Button>
           </div>
         );
     }
   }
   return (
-    <DetailRow icon={IconCloud} title={title} sub={sub} label="LibrePhotos">
+    <DetailRow icon={IconCloud} title={title} sub={sub} label={t("productName")}>
       {extra}
     </DetailRow>
   );
 }
 
 export function ServerOnlyRow({ favourite, trashedAt }: { favourite: boolean; trashedAt: string | null | undefined }) {
+  const t = useT();
   const [status] = useServerStatus();
   const host = hostOf(status.url);
-  const sub: ReactNode[] = ["Not on this computer"];
-  if (trashedAt !== undefined) sub.push(trashedAt ? `Moved to the trash on ${new Date(trashedAt).toLocaleDateString()}` : "In the trash");
+  const sub: ReactNode[] = [t("remote.notHere")];
+  if (trashedAt !== undefined) sub.push(trashedAt ? t("remote.trashedOn", { date: formatDate(new Date(trashedAt), {}) }) : t("remote.inTrash"));
   return (
     <DetailRow
       icon={IconCloud}
       title={
         <span data-testid="remote-state">
-          On {host}
-          {favourite && <IconStarFilled size={14} className="lp-remote-favorite" aria-label="Favorite" />}
+          {t("remote.on", { host })}
+          {favourite && <IconStarFilled size={14} className="lp-remote-favorite" aria-label={t("photopage.tiles.favorite")} />}
         </span>
       }
       sub={sub}
-      label="LibrePhotos"
+      label={t("productName")}
     />
   );
 }

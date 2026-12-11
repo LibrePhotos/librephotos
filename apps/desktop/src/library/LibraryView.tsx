@@ -17,6 +17,7 @@ import {
   IconSettings,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "../i18n";
 import { openServerPage, prewarmThumbs, rememberFolder, revealInFolder } from "../ipc";
 import { errorText } from "../lib/infoCache";
 import { Button, Loader } from "../ui/Button";
@@ -101,6 +102,7 @@ type Scope = "all" | "local" | "remote";
 const photos = (n: number) => `${n.toLocaleString()} ${n === 1 ? "photo" : "photos"}`;
 
 export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryViewProps) {
+  const t = useT();
   const account = useAccountKey();
   const remembered = lastPlace.account === account ? lastPlace : { ...lastPlace, albums: HUB };
   const [page, setPage] = useState<Page>(remembered.page);
@@ -293,7 +295,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const searchTitle = opened ? opened.title : query.trim() !== "" ? `“${query.trim()}”` : "Filtered photos";
   const open = useCallback(
     (index: number) =>
-      onOpen({ title: searchActive ? searchTitle : view === "all" ? "Library" : PAGE_TITLE[view], files: shown, index }),
+      onOpen({ title: searchActive ? searchTitle : view === "all" ? t("topmenu.library") : t(PAGE_TITLE[view]), files: shown, index }),
     [onOpen, shown, searchActive, searchTitle, view],
   );
   const gridFiles = useMemo(() => (searching ? shown : (files ?? [])), [searching, shown, files]);
@@ -466,7 +468,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   } else if (page === "settings") {
     content = <SettingsPage notify={notify} />;
   } else if (onMemories) {
-    const switcher = <ViewSwitcher title={PAGE_TITLE.memories} current="memories" onChange={setPhotosPage} />;
+    const switcher = <ViewSwitcher title={t(PAGE_TITLE.memories)} current="memories" onChange={setPhotosPage} />;
     content = (
       <>
         <PageHeader
@@ -485,7 +487,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
           <Grid
             files={memoryList}
             showRemote={status.connected}
-            onOpen={index => onOpen({ title: PAGE_TITLE.memories, files: memoryList, index })}
+            onOpen={index => onOpen({ title: t(PAGE_TITLE.memories), files: memoryList, index })}
             scrollKey="memories"
             scale={photoSize}
           />
@@ -497,7 +499,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     content = (
       <>
         <PageHeader
-          title={root ? folderName(root.path) : <ViewSwitcher title={PAGE_TITLE[view]} current={view} onChange={setPhotosPage} />}
+          title={root ? folderName(root.path) : <ViewSwitcher title={t(PAGE_TITLE[view])} current={view} onChange={setPhotosPage} />}
           subtitle={
             list.length === 0
               ? filtered

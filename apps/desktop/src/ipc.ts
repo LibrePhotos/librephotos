@@ -226,7 +226,7 @@ function mockImageUrl(file: FileEntry, kind: ImageKind): string {
 function mockInfo(path: string): ImageInfo {
   const i = Math.max(0, mockFiles.findIndex(m => m.path === path));
   const f = mockFiles[i];
-  if (!f) throw new Error("mock: no files");
+  if (!f) throw new Error(t("errors.mockEmpty"));
   const [w0, h0] = mockSize(i);
   const [width, height] = (mockRotation.get(path) ?? 0) % 2 ? [h0, w0] : [w0, h0];
   return {

@@ -11,6 +11,7 @@ import {
   type TokenSupplier,
 } from "@librephotos/api-client/core";
 import { invoke } from "@tauri-apps/api/core";
+import { t } from "../i18n";
 import { inTauri } from "../ipc";
 import { NotSignedIn, serverCall } from "./errors";
 import { newVerifier, randomToken, SsoCancelled, ssoErrorText, type SsoAnswer, type SsoFlow } from "./sso";
@@ -26,7 +27,7 @@ type Session = {
 
 type Saved = { url: string | null; username: string | null; userId: number | null; refresh: string | null };
 
-const EXPIRED = "Your sign-in expired. Sign in again.";
+
 const REFRESH_AHEAD_MS = 60_000;
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 5 * 60_000;
@@ -95,7 +96,7 @@ export const sessionTokens: TokenSupplier = {
   },
   setTokensFor: (sent, pair) => storeRotated(sent, pair),
   renewedFrom: (sent, stored) => stored === session.refresh && rotatedAway.has(sent),
-  clearTokens: () => forget(EXPIRED),
+  clearTokens: () => forget(t("session.expired")),
 };
 
 async function storeRotated(sent: string, pair: RotatedTokens): Promise<boolean> {
@@ -127,7 +128,7 @@ async function refreshNow(): Promise<void> {
   const outcome = client.refreshSession ? await client.refreshSession().catch(() => "unavailable" as const) : "unavailable";
   if (outcome === "token" || outcome === "superseded" || session.refresh !== refresh) return;
   if (outcome === "signedOut") {
-    forget(EXPIRED);
+    forget(t("session.expired"));
     return;
   }
   window.clearTimeout(refreshTimer);
@@ -182,13 +183,13 @@ async function finishSignIn(base: string, username: string, pair: LoginResponse,
 }
 
 export async function prepareSignIn(url: string): Promise<string> {
-  if (!inTauri) throw new Error("only in the desktop app");
+  if (!inTauri) throw new Error(t("errors.desktopOnly"));
   await loadSession();
   return invoke<string>("server_prepare_sign_in", { url });
 }
 
 export async function ssoProviders(url: string): Promise<{ base: string; label: string; providers: { id: string; name: string }[] }> {
-  if (!inTauri) throw new Error("only in the desktop app");
+  if (!inTauri) throw new Error(t("errors.desktopOnly"));
   const base = await invoke<string>("server_probe", { url });
   const config = await serverCall(() => endpoints.fetchSsoConfig(anonymousClient(base)));
   return { base, label: config.label, providers: config.enabled ? config.providers : [] };
@@ -225,8 +226,8 @@ export async function signIn(url: string, username: string, password: string): P
   try {
     pair = await serverCall(() => endpoints.login(anonymousClient(base), { username, password, renewable: true }));
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) throw new Error("Wrong username or password");
-    if (err instanceof ApiError && err.status === 404) throw new Error(`${base} doesn't look like a LibrePhotos server`);
+    if (err instanceof ApiError && err.status === 401) throw new Error(t("session.wrongPassword"));
+    if (err instanceof ApiError && err.status === 404) throw new Error(t("session.notServer", { base }));
     throw err;
   }
   await finishSignIn(base, username, pair, turn);

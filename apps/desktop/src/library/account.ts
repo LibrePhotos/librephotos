@@ -1,5 +1,6 @@
 import { endpoints, forUser, type User } from "@librephotos/api-client/core";
 import { useEffect, useSyncExternalStore } from "react";
+import { t } from "../i18n";
 import { inTauri, remoteMediaUrl } from "../ipc";
 import { serverCall } from "../server/errors";
 import { client, onSessionChange, serverUrl, signedInUser } from "../server/session";
@@ -7,7 +8,7 @@ import { client, onSessionChange, serverUrl, signedInUser } from "../server/sess
 export type SsoChoice = { url: string; label: string; providers: { id: string; name: string }[] };
 
 export function ssoButtonLabel(choice: SsoChoice, provider: { name: string }): string {
-  return choice.providers.length > 1 ? provider.name : choice.label || "Sign in with SSO";
+  return choice.providers.length > 1 ? provider.name : choice.label || t("login.sso.button");
 }
 
 export function unfinishedUploads(status: { uploads: readonly unknown[]; counts: { wanted: number } }): number {

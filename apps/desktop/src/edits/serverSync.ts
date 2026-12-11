@@ -35,6 +35,7 @@ import {
 import { z } from "zod";
 import { db } from "../db/database";
 import { createLiveStore } from "../db/live";
+import { t } from "../i18n";
 import { inTauri } from "../ipc";
 import { ContractError, errorMessage, NotSignedIn, serverCall } from "../server/errors";
 import { accessToken, client, loadSession, onSessionChange, serverUrl, sessionTokens, signedInUser } from "../server/session";
@@ -104,7 +105,7 @@ async function judge(error: unknown, account: Account): Promise<Failure> {
 
 export class AccountChanged extends Error {
   constructor() {
-    super("the signed-in account changed while the edit was being sent");
+    super(t("editErrors.accountChanged"));
     this.name = "AccountChanged";
   }
 }
@@ -189,7 +190,7 @@ export async function sendField(api: ApiClient, hash: string, field: EditField, 
   } else if (field === "keywords" && typeof value === "object") {
     await sendKeywords(api, hash, value);
   } else {
-    throw new UnsendableEdit(`a ${field} edit with a ${typeof value} value`);
+    throw new UnsendableEdit(t("editErrors.unsendable", { field, type: typeof value }));
   }
 }
 
@@ -232,7 +233,7 @@ async function drain(): Promise<void> {
         if (!entry) break;
         const parsed = EditPayload.safeParse(outboxPayload(entry));
         if (!parsed.success) {
-          await rejectOutboxEntry(db, entry.id, "an entry this app cannot read");
+          await rejectOutboxEntry(db, entry.id, t("editErrors.unreadable"));
           continue;
         }
         try {
