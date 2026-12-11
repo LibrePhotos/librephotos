@@ -4662,7 +4662,7 @@
         "status": "invariant",
         "name": "NoNeedlessSignOut"
       },
-      "mutation": "two rotating refreshes of one token at once (no single flight): the second is taken for a retry within the grace window, blacklists the first one's answer that JS stores, and the next rotation ends the sign-in"
+      "mutation": "two rotating refreshes of one token at once (no single flight): Rust stores the first answer, the second is the same replayed token but JS still holds the old one, so revokeUnstored logs it out and ends the sign-in"
     },
     {
       "spec": "desktop-io/DesktopSessionRenewal.tla",
@@ -4712,11 +4712,16 @@
     {
       "spec": "desktop-io/DesktopSessionRenewal.tla",
       "config": "desktop-io/DesktopSessionRenewalLateWire.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalFreshRetry.cfg",
       "expect": {
         "status": "invariant",
         "name": "NoNeedlessSignOut"
       },
-      "mutation": "a request the client gave up on reaches the server after the client's retry: it blacklists the token the retry stored, and the next rotation ends the sign-in"
+      "mutation": "a retry within the grace window mints a fresh successor and blacklists the unseen one (review 1's design): a request the client gave up on that arrives after the retry blacklists the token the retry stored, and the next rotation ends the sign-in"
     },
     {
       "spec": "desktop-io/DesktopSso.tla",

@@ -226,6 +226,25 @@ describe("refresh-token rotation", () => {
     expect(late.store.refresh).toBeNull();
   });
 
+  it("never logs out a replayed answer that is already the stored token", async () => {
+    const { tokens, store } = rotatingTokens(DUE);
+    const { fetch, sent } = server(request => {
+      if (request.url.endsWith("/auth/token/refresh/")) {
+        store.rotatedAway.add(DUE);
+        store.refresh = RENEWED;
+        store.access = FRESH_ACCESS;
+        return json({ access: FRESH_ACCESS, refresh: RENEWED });
+      }
+      return json({});
+    });
+
+    expect(await createApiClient({ baseUrl: "https://h", tokens, fetch }).refreshSession?.()).toBe("token");
+
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(sent.filter(s => s.url.endsWith("/auth/token/blacklist/"))).toEqual([]);
+    expect(store.refresh).toBe(RENEWED);
+  });
+
   it("reports a refused refresh without clearing the tokens", async () => {
     const { tokens, store } = rotatingTokens(DUE);
     const { fetch } = server(() =>

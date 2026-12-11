@@ -340,7 +340,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     const { access, refresh } = answer;
     if (refresh !== undefined && tokens.setTokensFor) {
       const stored = await tokens.setTokensFor(sent, { access, refresh });
-      if (!stored) revokeUnstored(refresh);
+      if (!stored && (await tokens.getRefreshToken()) !== refresh) revokeUnstored(refresh);
       return stored;
     }
     if (tokens.setAccessTokenFor) return await tokens.setAccessTokenFor(sent, access);

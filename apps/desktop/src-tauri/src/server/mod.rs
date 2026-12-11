@@ -5,6 +5,7 @@ pub mod http;
 pub mod sso;
 
 const SSO_CONFIG_PATH: &str = "/api/auth/sso/config/";
+const UNSAVED_SIGN_IN: &str = "The renewed sign-in couldn't be saved in the system keychain. The app may ask you to sign in again the next time it starts.";
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -395,13 +396,27 @@ impl Server {
             return Ok(false);
         }
         let account = self.account().ok_or_else(|| "not signed in".to_string())?;
-        if let Err(e) = self.secrets.set(&account, &r.refresh) {
-            eprintln!("the renewed sign-in is kept for this session only: {e}");
-        }
+        let saved = self.secrets.set(&account, &r.refresh);
         *self.tokens.lock().unwrap() = Tokens {
             access: Some(r.access),
             refresh: Some(r.refresh),
         };
+        drop(_keychain);
+        let mut error = self.error.lock().unwrap();
+        let before = error.clone();
+        match saved {
+            Err(e) => {
+                eprintln!("the renewed sign-in is kept for this session only: {e}");
+                *error = Some(UNSAVED_SIGN_IN.into());
+            }
+            Ok(()) if error.as_deref() == Some(UNSAVED_SIGN_IN) => *error = None,
+            Ok(()) => {}
+        }
+        let changed = *error != before;
+        drop(error);
+        if changed {
+            self.changed();
+        }
         Ok(true)
     }
 
@@ -882,6 +897,21 @@ mod tests {
         assert_eq!(
             s.secrets.get("http://localhost:1|alice").as_deref(),
             Some("refresh of alice")
+        );
+        assert_eq!(s.state().error.as_deref(), Some(UNSAVED_SIGN_IN));
+        locked.store(false, std::sync::atomic::Ordering::SeqCst);
+        assert!(
+            s.rotated(Rotated {
+                sent: "r2".into(),
+                refresh: "r3".into(),
+                access: "a3".into(),
+            })
+            .unwrap()
+        );
+        assert_eq!(s.state().error, None);
+        assert_eq!(
+            s.secrets.get("http://localhost:1|alice").as_deref(),
+            Some("r3")
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }

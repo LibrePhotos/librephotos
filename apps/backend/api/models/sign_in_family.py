@@ -9,6 +9,7 @@ class SignInFamily(models.Model):
     current_jti = models.CharField(max_length=255)
     previous_jti = models.CharField(max_length=255, blank=True, default="")
     rotated_at = models.DateTimeField(null=True, blank=True)
+    successor = models.JSONField(null=True, blank=True)
     expires_at = models.DateTimeField(db_index=True)
     ended = models.BooleanField(default=False)
 

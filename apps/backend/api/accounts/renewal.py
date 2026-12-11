@@ -8,6 +8,7 @@ from rest_framework import serializers
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenBlacklistSerializer
 from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.state import token_backend
 from rest_framework_simplejwt.token_blacklist.models import (
     BlacklistedToken,
     OutstandingToken,
@@ -73,7 +74,8 @@ def end_family(family: SignInFamily) -> None:
         if jti:
             blacklisted_now(jti)
     family.ended = True
-    family.save(update_fields=["ended"])
+    family.successor = None
+    family.save(update_fields=["ended", "successor"])
 
 
 def forget_expired_families() -> None:
@@ -92,14 +94,6 @@ def locked_family(token: Token, user: User) -> SignInFamily:
     return family
 
 
-def in_grace(family: SignInFamily, jti: str) -> bool:
-    return (
-        jti == family.previous_jti
-        and family.rotated_at is not None
-        and timezone.now() - family.rotated_at <= ROTATION_GRACE
-    )
-
-
 def successor_of(old: Token, user: User) -> RefreshToken:
     signed_in_at = old.get(SIGNED_IN_CLAIM, old.get("iat"))
     renewed = session_token_for(
@@ -114,11 +108,28 @@ def successor_of(old: Token, user: User) -> RefreshToken:
 
 def renew_family(family: SignInFamily, old: Token, user: User) -> RefreshToken:
     renewed = successor_of(old, user)
+    family.previous_jti = str(old[api_settings.JTI_CLAIM])
     family.current_jti = str(renewed[api_settings.JTI_CLAIM])
+    family.successor = dict(renewed.payload)
     family.rotated_at = timezone.now()
     family.expires_at = datetime_from_epoch(renewed["exp"])
     family.save()
     return renewed
+
+
+def window_open(family: SignInFamily) -> bool:
+    return (
+        family.rotated_at is not None
+        and timezone.now() - family.rotated_at <= ROTATION_GRACE
+    )
+
+
+def replayed_successor(family: SignInFamily) -> RefreshToken | None:
+    if not window_open(family) or not isinstance(family.successor, dict):
+        return None
+    if BlacklistedToken.objects.filter(token__jti=family.current_jti).exists():
+        return None
+    return RefreshToken(cast(Token, token_backend.encode(family.successor)))
 
 
 def rotated_session(old: Token) -> dict[str, str]:
@@ -134,10 +145,11 @@ def rotated_session(old: Token) -> dict[str, str]:
             pass
         elif jti == family.current_jti:
             if blacklist_token(old, user):
-                family.previous_jti = jti
                 renewed = renew_family(family, old, user)
-        elif in_grace(family, jti) and blacklisted_now(family.current_jti):
-            renewed = renew_family(family, old, user)
+        elif jti == family.previous_jti:
+            renewed = replayed_successor(family)
+            if renewed is None:
+                end_family(family)
         else:
             end_family(family)
     if renewed is None:
@@ -158,7 +170,7 @@ def refuse_reuse(token: Token) -> None:
         )
         if family is None or family.ended or jti == family.current_jti:
             return
-        if not in_grace(family, jti):
+        if not (jti == family.previous_jti and window_open(family)):
             end_family(family)
 
 

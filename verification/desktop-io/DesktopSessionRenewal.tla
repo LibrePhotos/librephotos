@@ -5,9 +5,11 @@
    Server (apps/backend/api/accounts/renewal.py): rotated_session, under the
    family's row lock, rotates the family's current token: blacklists it and
    mints the next one, which becomes current; the one sent becomes previous and
-   a grace window of ROTATION_GRACE opens. Within the window a retry with the
-   previous token (its answer was lost) blacklists the unseen current one and
-   mints a fresh successor. Any other rotation of a blacklisted token is reuse:
+   a grace window of ROTATION_GRACE opens at that rotation. Within the window
+   a retry with the previous token (its answer was lost) gets the same current
+   successor again, re-signed from its stored claims, while it is not
+   blacklisted; nothing changes on the server and the window does not move.
+   Any other rotation of a blacklisted token is reuse:
    the family ends (end_family blacklists current and previous) and stays
    ended. A plain refresh of a blacklisted token is refused and, unless it is
    the current or the previous within the window, ends the family too
@@ -20,7 +22,7 @@
    its keychain lock writes the keychain and its own copy only while it still
    holds the token sent; then JS takes it only while it still holds the token
    sent. A renewed token nobody stores is logged out (revokeUnstored), which
-   ends the family. A refused flight clears the tokens only while the refused
+   ends the family, unless it is the token already stored (a replayed answer). A refused flight clears the tokens only while the refused
    token is the stored one (session.ts refreshNow). Refreshes outside the flight
    never rotate and never clear the tokens: the edit sync's clientFor
    (clearTokens does nothing) and Rust's fresh_access.
@@ -42,12 +44,18 @@
      reuse.
    FamilyRevoke: the code. FALSE: logout and revokeUnstored blacklist only the
      token they send.
-   LateWire: FALSE assumes that a request the client gave up on reaches the
-     server before the client's retry (5 s later) or never. TRUE: it may come
-     after the retry.                                                        *)
+   LateWire: FALSE: a request the client gave up on reaches the server before
+     the client's retry (5 s later) or never. TRUE: it may come after the
+     retry; the code is meant to hold either way.
+   Replay: the code. FALSE: a retry within the window mints a fresh successor
+     and blacklists the unseen one (review 1's design).
+   SkipStored: the code. FALSE: revokeUnstored logs out a replayed answer
+     that is already the stored token. With a single flight no state reaches
+     that case; it guards clients whose flights are not shared.                                       *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS MaxGen, SingleFlight, RustCas, Revoke, PlainClears, Grace, FamilyRevoke, LateWire,
+          Replay, SkipStored,
           MaxFlights, MaxPlain, MaxLost
 
 None == 0
@@ -84,12 +92,16 @@ Fresh(s) == s = cur /\ s \in valid
 Retried(s) == Grace /\ s = prev /\ inGrace /\ cur \in valid
 Rotates(s) == ~ended /\ (Fresh(s) \/ Retried(s))
 
-\* rotated_session: the successor; a retry within the window also blacklists
-\* the successor whose answer was lost.
+\* replayed_successor: a retry within the window gets the current token again.
+Replayed(s) == Replay /\ Retried(s)
+
+\* rotated_session: the successor. Only a fresh rotation opens the window;
+\* without Replay a retry blacklists the unseen successor and mints another.
 RotateServer(s) ==
   /\ valid' = (valid \ {s, cur}) \cup {next}
   /\ prev' = IF Fresh(s) THEN s ELSE prev
-  /\ cur' = next /\ next' = next + 1 /\ inGrace' = TRUE
+  /\ cur' = next /\ next' = next + 1
+  /\ inGrace' = (Fresh(s) \/ inGrace)
   /\ UNCHANGED ended
 
 EndFamily ==
@@ -140,6 +152,9 @@ ServerRotates(f) ==
   /\ IF ~Rotates(f.sent)
        THEN /\ RefuseServer(f.sent)
             /\ flights' = (flights \ {f}) \cup {[f EXCEPT !.st = "refused"]}
+     ELSE IF Replayed(f.sent)
+       THEN /\ flights' = (flights \ {f}) \cup {[f EXCEPT !.st = "answered", !.got = cur]}
+            /\ UNCHANGED server
      ELSE IF next > MaxGen
        THEN /\ flights' = flights \ {f}
             /\ UNCHANGED server
@@ -164,7 +179,9 @@ Abort(f) == out = "rustOut" /\ LoseStep(f) /\ UNCHANGED losses
 WireArrives(s) ==
   /\ s \in wire
   /\ wire' = wire \ {s}
-  /\ IF Rotates(s) /\ next <= MaxGen
+  /\ IF Replayed(s)
+       THEN UNCHANGED <<server, lost>>
+     ELSE IF Rotates(s) /\ next <= MaxGen
        THEN RotateServer(s) /\ lost' = lost \cup {next}
      ELSE IF Rotates(s)
        THEN UNCHANGED <<server, lost>>
@@ -197,7 +214,7 @@ StoreInJs(f) ==
 \* revokeUnstored: the logout of a renewed token nobody stores.
 DropUnstored(f) ==
   /\ f.st = "unstored"
-  /\ IF Revoke THEN LogOutOnServer(f.got) ELSE UNCHANGED server
+  /\ IF Revoke /\ ~(SkipStored /\ js = f.got) THEN LogOutOnServer(f.got) ELSE UNCHANGED server
   /\ flights' = flights \ {f}
   /\ UNCHANGED <<js, rust, key, started, plain, plains, wire, lost, losses, ghosts>>
 

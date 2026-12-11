@@ -163,16 +163,67 @@ class RotateTest(RotationTestCase):
 
 
 class LostAnswerTest(RotationTestCase):
-    def test_a_retry_soon_after_gets_a_fresh_successor_and_the_unseen_one_dies(self):
+    def rotated_at(self, token: str) -> datetime.datetime:
+        family = SignInFamily.objects.get(
+            sign_in_id=SignedRefreshToken(token)[SESSION_CLAIM]
+        )
+        assert family.rotated_at is not None
+        return family.rotated_at
+
+    def test_a_retry_within_the_window_gets_the_same_successor(self):
         tokens = self.sign_in_renewable()
         unseen = self.rotate(tokens["refresh"])
 
         retried = self.rotate(tokens["refresh"])
+        again = self.rotate(tokens["refresh"])
 
-        self.assertNotEqual(retried["refresh"], unseen["refresh"])
-        self.assertEqual(self.refresh(retried["refresh"]).status_code, 200)
-        self.rotate(retried["refresh"])
-        self.assertEqual(self.refresh(unseen["refresh"]).status_code, 401)
+        self.assertEqual(retried["refresh"], unseen["refresh"])
+        self.assertEqual(again["refresh"], unseen["refresh"])
+        self.assertNotEqual(retried["access"], unseen["access"])
+        self.assertEqual(self.refresh(unseen["refresh"]).status_code, 200)
+        self.rotate(unseen["refresh"])
+
+    def test_the_replayed_successor_keeps_every_claim_of_the_sign_in(self):
+        tokens = self.sign_in_renewable()
+        first = RefreshToken(self.rotate(tokens["refresh"])["refresh"])
+
+        replayed = RefreshToken(self.rotate(tokens["refresh"])["refresh"])
+
+        self.assertEqual(replayed.payload, first.payload)
+        self.assertIs(replayed[RENEWABLE_CLAIM], True)
+        self.assertEqual(
+            replayed[SESSION_CLAIM],
+            SignedRefreshToken(tokens["refresh"])[SESSION_CLAIM],
+        )
+        self.assertEqual(
+            replayed[PASSWORD_CLAIM],
+            SignedRefreshToken(tokens["refresh"])[PASSWORD_CLAIM],
+        )
+        self.assertEqual(
+            AccessToken(self.rotate(tokens["refresh"])["access"])[SESSION_CLAIM],
+            replayed[SESSION_CLAIM],
+        )
+
+    def test_retries_do_not_move_the_window_on(self):
+        tokens = self.sign_in_renewable()
+        renewed = self.rotate(tokens["refresh"])
+        rotated_at = self.rotated_at(tokens["refresh"])
+
+        with patch(
+            "django.utils.timezone.now",
+            return_value=rotated_at + datetime.timedelta(seconds=40),
+        ):
+            retried = self.rotate(tokens["refresh"])
+        self.assertEqual(retried["refresh"], renewed["refresh"])
+        self.assertEqual(self.rotated_at(tokens["refresh"]), rotated_at)
+        with patch(
+            "django.utils.timezone.now",
+            return_value=rotated_at + datetime.timedelta(seconds=80),
+        ):
+            late = self.refresh(tokens["refresh"], rotate=True)
+
+        self.assertEqual(late.status_code, 401)
+        self.assertEqual(self.refresh(renewed["refresh"]).status_code, 401)
 
     def test_a_retry_after_the_grace_window_ends_the_sign_in(self):
         tokens = self.sign_in_renewable()
@@ -182,6 +233,15 @@ class LostAnswerTest(RotationTestCase):
         self.assertEqual(self.refresh(tokens["refresh"], rotate=True).status_code, 401)
         self.assertEqual(self.refresh(renewed["refresh"]).status_code, 401)
         self.assertEqual(self.refresh(renewed["refresh"], rotate=True).status_code, 401)
+
+    def test_no_retry_brings_back_a_successor_that_was_blacklisted(self):
+        tokens = self.sign_in_renewable()
+        renewed = RefreshToken(self.rotate(tokens["refresh"])["refresh"])
+        BlacklistedToken.objects.create(
+            token=OutstandingToken.objects.get(jti=renewed["jti"])
+        )
+
+        self.assertEqual(self.refresh(tokens["refresh"], rotate=True).status_code, 401)
 
     def test_a_rotation_that_finds_the_token_blacklisted_already_is_refused(self):
         tokens = self.sign_in_renewable()
