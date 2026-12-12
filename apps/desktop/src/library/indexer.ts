@@ -13,30 +13,36 @@ import {
   getMeta,
   knownFilesIn,
   knownFolderFiles,
+  fillServerHashes,
   libraryProgress,
-  markHashUnreadable,
+  markFingerprintUnreadable,
   mergeFolderRoot,
-  pendingHashes,
+  pendingFingerprints,
+  retryFingerprints,
   pendingMetadata,
   removeFolderRoot,
   requestMetadataReread,
   requestVideoDurations,
   removeLocalPaths,
   renameLocalPaths,
-  setFileHashes,
+  setFingerprints,
   setFolderBackup,
+  stackCandidates,
+  storedStackLayout,
+  writeStackLayout,
   setMeta,
   switchFolderAccount,
   upsertWalkedFiles,
   type FileMetadata,
   type FileVersion,
+  type FingerprintResult,
   upsertLooseFile,
   type FolderRoot,
   type WalkedFile,
 } from "@librephotos/local-db";
 import { db } from "../db/database";
 import {
-  md5File,
+  fingerprintFile,
   onFsChanged,
   readMetadata,
   statPaths,
@@ -50,10 +56,11 @@ import {
 import { syncLocalFlags } from "../edits/serverSync";
 import { t } from "../i18n";
 import { inTauri, placesLookup, placesVersion, type Place } from "../ipc";
+import { planStackLayout } from "../organize/stackLayout";
 
 const META_BATCH = 256;
 const PLACE_BATCH = 1024;
-const HASH_BATCH = 32;
+const HASH_BATCH = 48;
 const HASH_CONCURRENCY = 4;
 const ACCOUNT_KEY = "folder_account";
 const META_READER_KEY = "desktop_meta_reader";
@@ -62,7 +69,7 @@ const VIDEO_LENGTHS_KEY = "desktop_video_lengths";
 const PLACES_VERSION_KEY = "places_data_version";
 const STAT_CHUNK = 4096;
 
-export type LibraryProgress = { walking: boolean; files: number; pending: number; places: number; placesFailed: boolean };
+export type LibraryProgress = { walking: boolean; files: number; pending: number; places: number; placesFailed: boolean; fingerprinting: number };
 
 const isWindows = navigator.userAgent.includes("Windows");
 const SEP = isWindows ? "\\" : "/";
@@ -125,6 +132,7 @@ async function syncPaths(root: FolderRoot, paths: readonly string[]): Promise<vo
     await carryFlagsOfGone(db, gone);
     await removeLocalPaths(db, gone);
   }
+  if (gone.length > 0 || renames.length > 0) wakeStacksSoon();
 }
 
 export function writeLooseFile(entry: FsEntry): Promise<string> {
@@ -150,7 +158,7 @@ function reportProgress(): void {
     progressTimer = 0;
     void Promise.all([libraryProgress(db), countPendingPlaces(db)]).then(
       ([p, places]) => {
-        const out = { walking: walking.size > 0, files: p.files, pending: p.pendingMetadata, places: placesFailed ? 0 : places, placesFailed };
+        const out = { walking: walking.size > 0, files: p.files, pending: p.pendingMetadata, places: placesFailed ? 0 : places, placesFailed, fingerprinting: p.pendingHashes };
         for (const l of progressListeners) l(out);
       },
       () => undefined,
@@ -183,9 +191,17 @@ function worker(pass: () => Promise<boolean>): () => void {
   return wake;
 }
 
+let metadataWritten = false;
+
 async function metadataPass(): Promise<boolean> {
   const batch = await pendingMetadata(db, META_BATCH);
-  if (batch.length === 0) return false;
+  if (batch.length === 0) {
+    if (metadataWritten) {
+      metadataWritten = false;
+      wakeStacksSoon();
+    }
+    return false;
+  }
   const paths = batch.flatMap(r => (r.uri ? [r.uri] : []));
   const metas = await readMetadata(paths);
   const read: FileMetadata[] = [];
@@ -195,6 +211,7 @@ async function metadataPass(): Promise<boolean> {
     else if (paths[i] !== undefined) failed.push(paths[i]);
   });
   await applyFileMetadata(db, read, failed, versionsOf(batch));
+  metadataWritten = true;
   wakePlaces();
   wakeScreenshots();
   return true;
@@ -229,55 +246,115 @@ async function screenshotPass(): Promise<boolean> {
   return (await classifyScreenshots(db, SCREENSHOT_BATCH)) > 0;
 }
 
+const STACK_DELAY_MS = 1500;
+let stackTimer: ReturnType<typeof setTimeout> | null = null;
+
+export async function stackPass(): Promise<boolean> {
+  const plan = planStackLayout(await stackCandidates(db));
+  await writeStackLayout(db, await storedStackLayout(db), plan);
+  return false;
+}
+
+const wakeStacks = worker(stackPass);
+
+export function wakeStacksSoon(): void {
+  if (stackTimer !== null) return;
+  stackTimer = setTimeout(() => {
+    stackTimer = null;
+    wakeStacks();
+  }, STACK_DELAY_MS);
+}
+
 let hashUser: number | null = null;
 let afterHashes: () => void = () => undefined;
+let accountLane: Promise<unknown> = Promise.resolve();
 
-async function hashPass(): Promise<boolean> {
-  const userId = hashUser;
-  if (userId === null) return false;
-  const batch = await pendingHashes(db, HASH_BATCH);
+function inAccountLane<T>(step: () => Promise<T>): Promise<T> {
+  const run = accountLane.then(step);
+  accountLane = run.catch(() => undefined);
+  return run;
+}
+
+async function backUpHashed(uris?: readonly string[]): Promise<void> {
+  const queued = await inAccountLane(async () => {
+    const userId = hashUser;
+    if (userId === null) return 0;
+    await fillServerHashes(db, userId, uris);
+    return enqueueBackups(db);
+  });
+  if (queued > 0) afterHashes();
+}
+
+export function fingerprintWants(row: { needs_md5: number; needs_phash: number }, signedIn: boolean): { md5: boolean; phash: boolean } {
+  const md5 = row.needs_md5 === 1;
+  return { md5, phash: row.needs_phash === 1 && !(md5 && signedIn) };
+}
+
+let md5sWritten = false;
+
+async function fingerprintPass(): Promise<boolean> {
+  const batch = await pendingFingerprints(db, HASH_BATCH);
   if (batch.length === 0) {
-    if ((await enqueueBackups(db)) > 0) afterHashes();
+    await backUpHashed([]);
+    if (md5sWritten) {
+      md5sWritten = false;
+      wakeStacksSoon();
+    }
     return false;
   }
-  const hashes: { path: string; md5: string }[] = [];
+  const results: FingerprintResult[] = [];
   const unreadable: string[] = [];
   let next = 0;
   const lane = async () => {
     while (next < batch.length) {
-      const path = batch[next++]?.uri;
-      if (!path) continue;
+      const row = batch[next++];
+      if (!row?.uri) continue;
+      const wants = fingerprintWants(row, hashUser !== null);
       try {
-        hashes.push({ path, md5: await md5File(path) });
+        const found = await fingerprintFile(row.uri, wants);
+        results.push({
+          path: row.uri,
+          md5: found.md5 ?? undefined,
+          md5Failed: wants.md5 && found.md5 === null && !found.md5Retry,
+          md5Retry: wants.md5 && found.md5Retry,
+          phash: found.phash ?? undefined,
+          phashFailed: wants.phash && found.phash === null && !found.phashRetry,
+          phashRetry: wants.phash && found.phashRetry,
+        });
       } catch {
-        unreadable.push(path);
+        unreadable.push(row.uri);
       }
     }
   };
   await Promise.all(Array.from({ length: HASH_CONCURRENCY }, lane));
-  await setFileHashes(db, hashes, userId, Date.now(), versionsOf(batch));
-  if (hashes.length > 0) void syncLocalFlags().catch(() => 0);
-  if (unreadable.length > 0) await markHashUnreadable(db, unreadable);
-  if ((await enqueueBackups(db)) > 0) afterHashes();
-  return userId === hashUser;
+  const claimed = versionsOf(batch);
+  await setFingerprints(db, results, Date.now(), claimed);
+  if (results.some(r => r.md5 !== undefined)) md5sWritten = true;
+  if (unreadable.length > 0) await markFingerprintUnreadable(db, unreadable, claimed);
+  await backUpHashed(results.map(r => r.path));
+  if (results.some(r => r.md5 !== undefined)) void syncLocalFlags().catch(() => 0);
+  return true;
 }
 
 const wakePlaces = worker(placePass);
 const wakeMetadata = worker(metadataPass);
 const wakeScreenshots = worker(screenshotPass);
-const wakeHashes = worker(hashPass);
+const wakeHashes = worker(fingerprintPass);
 
 export async function setLibraryAccount(account: { url: string; userId: number } | null): Promise<void> {
-  if (account) {
-    const key = `${account.url}|${account.userId}`;
-    const before = await getMeta(db, ACCOUNT_KEY);
-    if (before !== key) {
-      if (before !== null) await switchFolderAccount(db, account.userId);
-      await setMeta(db, ACCOUNT_KEY, key);
+  await inAccountLane(async () => {
+    if (account) {
+      const key = `${account.url}|${account.userId}`;
+      const before = await getMeta(db, ACCOUNT_KEY);
+      if (before !== key) {
+        if (before !== null) await switchFolderAccount(db, account.userId);
+        await setMeta(db, ACCOUNT_KEY, key);
+      }
     }
-  }
-  hashUser = account?.userId ?? null;
-  if (hashUser !== null) wakeHashes();
+    hashUser = account?.userId ?? null;
+  });
+  if (hashUser !== null) await backUpHashed();
+  wakeHashes();
 }
 
 export async function renameForNewPlaceData(): Promise<boolean> {
@@ -475,6 +552,7 @@ export async function removeRoot(id: string): Promise<void> {
   const root = (await roots()).find(r => r.id === id);
   if (root) await unwatchRoot(root.path).catch(() => false);
   await removeFolderRoot(db, id);
+  wakeStacksSoon();
   await roots();
   reportProgress();
 }
@@ -502,10 +580,13 @@ export function startLibrary(): void {
     }
     await renameForNewPlaceData().catch((e: unknown) => console.warn("[library] place names version:", e));
     wakePlaces();
+    await retryFingerprints(db);
     const all = await roots();
     for (const r of all) await watchRoot(r.path).catch((e: unknown) => console.warn(`[library] can't watch ${r.path}:`, e));
     wakeMetadata();
     wakeScreenshots();
+    wakeHashes();
+    wakeStacksSoon();
     for (const r of all) await scan(r);
   })();
   if (isWindows) {

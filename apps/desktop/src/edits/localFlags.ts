@@ -15,6 +15,7 @@ import { db } from "../db/database";
 import { statPaths } from "../db/seams";
 import { trashFile, withoutRecycleBin } from "../ipc";
 import { emptyResult, runBounded, type BulkOptions, type BulkResult } from "../lib/runBounded";
+import { wakeStacksSoon } from "../library/indexer";
 import { inPhotoLane } from "./photoEdits";
 import { syncLocalFlags } from "./serverSync";
 
@@ -32,6 +33,7 @@ const warnSync = (e: unknown) => {
 
 export async function setHidden<T extends LocalPhoto>(files: readonly T[], hidden: boolean): Promise<BulkResult<T>> {
   const changed = await setLocalHidden(db, files.map(f => f.id), hidden);
+  if (changed.length > 0) wakeStacksSoon();
   if (changed.length > 0) await syncLocalFlags().catch(warnSync);
   return split(files, changed);
 }
@@ -43,12 +45,15 @@ export async function setArchived<T extends LocalPhoto>(files: readonly T[], arc
 }
 
 export async function moveToTrash<T extends LocalPhoto>(files: readonly T[], now = Date.now()): Promise<BulkResult<T>> {
-  return split(files, await trashLocalAssets(db, files.map(f => f.id), now));
+  const changed = await trashLocalAssets(db, files.map(f => f.id), now);
+  if (changed.length > 0) wakeStacksSoon();
+  return split(files, changed);
 }
 
 export async function restoreFromTrash<T extends LocalPhoto>(files: readonly T[]): Promise<BulkResult<T>> {
-  const restored = await Promise.all(files.map(f => inPhotoLane(f.path, () => restoreLocalAssets(db, [f.id]))));
-  return split(files, restored.flat());
+  const restored = (await Promise.all(files.map(f => inPhotoLane(f.path, () => restoreLocalAssets(db, [f.id]))))).flat();
+  if (restored.length > 0) wakeStacksSoon();
+  return split(files, restored);
 }
 
 const EXPIRED_PAGE = 500;

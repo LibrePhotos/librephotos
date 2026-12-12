@@ -8,6 +8,7 @@ import {
   IconMovie,
   IconPhoto,
   IconPlayerPlayFilled,
+  IconStack2,
   IconStarFilled,
 } from "@tabler/icons-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
@@ -99,6 +100,17 @@ function DurationBadge({ ms }: { ms: number | null }) {
     <span className="tile-badge" aria-label={t("phototile.video")}>
       <IconPlayerPlayFilled size={GLYPH - 2} aria-hidden="true" />
       {ms !== null && ms > 0 && formatVideoTime(ms)}
+    </span>
+  );
+}
+
+function StackBadge({ count }: { count: number }) {
+  const t = useT();
+  const label = t("organize.stackOf", { count });
+  return (
+    <span className="tile-badge" role="img" aria-label={label} title={label} data-testid="tile-stack">
+      <IconStack2 size={GLYPH} aria-hidden="true" />
+      {count}
     </span>
   );
 }
@@ -205,9 +217,14 @@ const Tile = memo(function Tile({
             />
           )
         )}
-        {(file.kind === "raw" || file.kind === "video") && (
+        {(file.kind === "raw" || file.kind === "video" || file.stack || (file.rawVariants ?? 0) > 0) && (
           <span className="tile-corner top-right">
-            {file.kind === "raw" && <span className="tile-badge">{t("grid.raw")}</span>}
+            {file.stack && <StackBadge count={file.stack.count} />}
+            {(file.kind === "raw" || (file.rawVariants ?? 0) > 0) && (
+              <span className="tile-badge" title={file.kind === "raw" ? undefined : t("organize.hasRaw")}>
+                {t("grid.raw")}
+              </span>
+            )}
             {file.kind === "video" && <DurationBadge ms={file.durationMs} />}
           </span>
         )}

@@ -27,6 +27,7 @@ import { addFilesToLocalAlbum, removeFromLocalAlbum, setLocalAlbumCover } from "
 import type { Notify } from "../chrome/Overlays";
 import { bulkEdit, favoritePlan, isEditable, ratingPlan } from "../edits/bulkEdits";
 import { emptyTrash, moveToTrash, restoreFromTrash, setArchived, setHidden } from "../edits/localFlags";
+import { withStacked } from "../organize/stackActions";
 import type { EditPlan } from "../edits/photoEdits";
 import { clientFor } from "../edits/serverSync";
 import { t, useT } from "../i18n";
@@ -134,13 +135,18 @@ export function SelectionBar({
   const allSelected = count > 0 && count === total;
   const label = selectionLabel(count);
 
+  const expandStacks = (then: (all: LibraryFile[]) => void) => {
+    withStacked(files).then(then, (err: unknown) => notify(errorText(err), "error"));
+  };
+  const selectedOr = (r: BulkResult<LibraryFile>) => (problems(r) === 0 ? files.length : r.done.length);
+
   const edit = (plan: EditPlan, text: { done(n: number): string }) => {
     const job: JobText = {
       progress: t("selection.saving"),
-      done: r => summary(text.done(r.done.length), r),
+      done: r => summary(text.done(selectedOr(r)), r),
       failed: r => t("selection.saveFailed", { problems: problems(r), count: r.total }),
     };
-    sel.run(job, files, options => bulkEdit(files, plan, options));
+    expandStacks(all => sel.run(job, all, options => bulkEdit(all, plan, options)));
   };
 
   const favorite = (on: boolean) =>
@@ -154,14 +160,15 @@ export function SelectionBar({
 
   const undoable = (
     progress: string,
-    change: () => Promise<BulkResult<LibraryFile>>,
+    change: (all: LibraryFile[]) => Promise<BulkResult<LibraryFile>>,
     done: (n: number) => string,
     undo: (changed: LibraryFile[]) => Promise<unknown>,
   ) => {
-    sel.run(
+    expandStacks(all =>
+      sel.run(
       {
         progress,
-        done: r => done(r.done.length),
+        done: r => done(selectedOr(r)),
         failed: r => t("selection.saveFailed", { problems: problems(r), count: r.total }),
         action: r =>
           r.done.length === 0
@@ -173,29 +180,30 @@ export function SelectionBar({
                 },
               },
       },
-      files,
-      change,
+      all,
+      () => change(all),
+      ),
     );
   };
   const chosen = files;
   const hide = (on: boolean) =>
     undoable(
       t("selection.saving"),
-      () => setHidden(chosen, on),
+      all => setHidden(all, on),
       n => (on ? t("toasts.hidephoto", { count: n }) : t("toasts.unhidephoto", { count: n })),
       changed => setHidden(changed, !on),
     );
   const archive = (on: boolean) =>
     undoable(
       t("selection.saving"),
-      () => setArchived(chosen, on),
+      all => setArchived(all, on),
       n => (on ? t("toasts.archivephoto", { count: n }) : t("toasts.unarchivephoto", { count: n })),
       changed => setArchived(changed, !on),
     );
   const trash = () =>
     undoable(
       t("selection.moving"),
-      () => moveToTrash(chosen),
+      all => moveToTrash(all),
       n => t("toasts.deletephoto", { count: n }),
       changed => restoreFromTrash(changed),
     );

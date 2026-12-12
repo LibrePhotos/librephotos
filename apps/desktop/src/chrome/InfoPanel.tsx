@@ -44,6 +44,8 @@ import type { ViewerSource } from "../viewer/source";
 import type { Notify } from "./Overlays";
 import { LocationPicker } from "./server/LocationPicker";
 import { CategoryMenu, SimilarSection, StackSection } from "./server/Sections";
+import { useLocalOrganize } from "../organize/data";
+import { LocalDuplicatesRow, LocalFormats, LocalStackSection } from "../organize/LocalSections";
 import { AlbumsSection, LocationSection, PeopleSection } from "./edit/PlaceAndServer";
 import "./InfoPanel.css";
 
@@ -88,6 +90,8 @@ type DetailsProps = {
   category: ReactNode;
   onEditLocation: (() => void) | undefined;
   serverGps: { lat: number; lon: number } | null;
+  formats?: ReactNode;
+  duplicates?: ReactNode;
 };
 
 function savedIn(info: ImageInfo, target: MetadataTarget, t: ReturnType<typeof useT>): string {
@@ -100,7 +104,7 @@ function localIso(ms: number): string {
   return new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
 }
 
-function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, category, onEditLocation, serverGps }: DetailsProps) {
+function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, category, onEditLocation, serverGps, formats, duplicates }: DetailsProps) {
   const t = useT();
   const gps = info.gps ?? serverGps;
   const [editingDate, setEditingDate] = useState(false);
@@ -157,7 +161,9 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
               {category ?? <span>{t(KIND_LABEL[kind])}</span>}
             </span>,
           ]}
-        />
+        >
+          {formats}
+        </DetailRow>
         {(camera || info.lens || chips.length > 0) && (
           <DetailRow icon={IconCamera} label={t("photopage.camera.title")} title={camera ?? t("photopage.camera.title")} sub={[info.lens]}>
             {chips.length > 0 && (
@@ -179,6 +185,7 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
             onEdit={onEditLocation}
           />
         )}
+        {duplicates}
         <DetailRow
           icon={IconFolder}
           label={t("folder")}
@@ -270,6 +277,7 @@ export function InfoPanel({
   const owner = linked !== null && linkedPhoto !== null && ownsPhoto(linked, linkedPhoto);
   const [picking, setPicking] = useState(false);
   const libraryFile = useLibraryStatus(file.path)?.file ?? null;
+  const organize = useLocalOrganize(file.server ? null : file.path);
   useEffect(() => () => clearFaceHover(file.path), [file.path]);
   useEffect(() => setPicking(false), [file.path]);
   const localPlace = useLibraryPlaceOf(file.server ? null : file.path);
@@ -334,8 +342,13 @@ export function InfoPanel({
             }
             onEditLocation={editableValue || (owner && file.kind !== "video") ? () => setPicking(true) : undefined}
             serverGps={serverGps}
+            formats={<LocalFormats files={organize.formats} current={file.path} />}
+            duplicates={<LocalDuplicatesRow copies={organize.copies} />}
           />
           {linked && linkedPhoto && <StackSection file={linked} photo={linkedPhoto} onOpen={onOpen} />}
+          {organize.stack && !(linkedPhoto?.stacks ?? []).some(s => s.type === "burst") && (
+            <LocalStackSection current={file.path} members={organize.stack.members} onOpen={onOpen} />
+          )}
           {editableValue && (
             <KeywordsSection
               key={file.path}

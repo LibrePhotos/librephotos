@@ -290,6 +290,59 @@ pub async fn fs_md5(path: String) -> Result<String, String> {
     .await
 }
 
+#[derive(Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Fingerprint {
+    md5: Option<String>,
+    md5_error: Option<String>,
+    md5_retry: bool,
+    phash: Option<String>,
+    phash_error: Option<String>,
+    phash_retry: bool,
+}
+
+fn fingerprint(path: &std::path::Path, md5: bool, phash: bool) -> Fingerprint {
+    let mut out = Fingerprint::default();
+    if let Err(e) = std::fs::File::open(path) {
+        let error = format!("{}: {e}", path.display());
+        if md5 {
+            out.md5_error = Some(error.clone());
+            out.md5_retry = true;
+        }
+        if phash {
+            out.phash_error = Some(error);
+            out.phash_retry = true;
+        }
+        return out;
+    }
+    if md5 {
+        match server::backup::md5_file(path) {
+            Ok(h) => out.md5 = Some(h),
+            Err(e) => out.md5_error = Some(format!("{}: {e}", path.display())),
+        }
+    }
+    if phash {
+        match crate::phash::phash_file(path) {
+            Ok(h) => out.phash = Some(h),
+            Err(e) => out.phash_error = Some(e),
+        }
+    }
+    out
+}
+
+#[tauri::command]
+pub async fn fs_fingerprint(path: String, md5: bool, phash: bool) -> Result<Fingerprint, String> {
+    blocking(move || Ok(fingerprint(std::path::Path::new(&path), md5, phash))).await
+}
+
+#[tauri::command]
+pub async fn phash_groups(
+    hashes: Vec<Option<String>>,
+    threshold: u32,
+) -> Result<Vec<Vec<usize>>, String> {
+    blocking(move || Ok(crate::phash::visual_groups(&hashes, threshold.min(64)))).await
+}
+
 pub static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
 fn emit_event<S: Serialize + Clone>(event: &str, payload: S) {
@@ -396,4 +449,28 @@ pub fn handle_remote(
             respond(r);
         }
     });
+}
+
+#[cfg(test)]
+mod fingerprint_tests {
+    use super::fingerprint;
+
+    #[test]
+    fn a_file_that_cannot_be_opened_is_retried_not_failed() {
+        let out = fingerprint(std::path::Path::new("Z:/missing/IMG_1.jpg"), true, true);
+        assert!(out.md5.is_none() && out.md5_error.is_some() && out.md5_retry);
+        assert!(out.phash.is_none() && out.phash_retry);
+    }
+
+    #[test]
+    fn a_picture_that_does_not_decode_fails_for_good_and_keeps_its_md5() {
+        let dir = std::env::temp_dir().join(format!("lp-fingerprint-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("broken.jpg");
+        std::fs::write(&path, b"not a jpeg").unwrap();
+        let out = fingerprint(&path, true, true);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(out.md5.is_some() && !out.md5_retry);
+        assert!(out.phash.is_none() && out.phash_error.is_some() && !out.phash_retry);
+    }
 }
