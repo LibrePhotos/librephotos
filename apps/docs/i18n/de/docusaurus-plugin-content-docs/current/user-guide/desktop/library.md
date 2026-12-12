@@ -32,6 +32,7 @@ Wie die App Ordner liest und beobachtet, steht für Entwickler unter [Entwicklun
 - **Sort** (Sortierung) zeigt die neuesten oder ältesten zuerst, oder die größten oder kleinsten Dateien zuerst. Nach Größe sortiert, sind die Bilder nicht nach Tagen gruppiert, und eine Datei, deren Größe die App noch nicht gelesen hat, fehlt, bis sie gelesen ist. Die App merkt sich die Reihenfolge.
 - **View options** (Ansichtsoptionen, der Knopf mit den Schiebereglern) stellt die **Photo size** (Fotogröße) ein: Ein niedrigerer Wert macht die Vorschaubilder größer. Die App merkt sie sich.
 - **Kennzeichen auf den Kacheln**: ein Stern auf einem Favoriten, `RAW` auf einer RAW-Datei, die Länge eines Videos und, solange ein Server verbunden ist, ob das Bild gesichert ist. Bilder, die nur auf dem Server sind, zeigen eine unscharfe Vorschau, bis ihr Vorschaubild geladen ist.
+- <Since version="1.9.0" /> **Stapel**: ein Bild und seine RAW-Datei zeigen sich als eine Kachel, ebenso eine Serienaufnahme; siehe [Duplikate und Stapel](#duplicates-and-stacks).
 
 Die Länge eines Videos wird aus MP4- und MOV-Dateien gelesen. Videos, die schon in der Bibliothek waren, werden einmal im Hintergrund neu gelesen.
 
@@ -64,6 +65,16 @@ Filter, Sortierung (nicht bei Recently added) und Fotogröße gelten in jeder An
 <Since version="1.9.0" /> Über der Zeitleiste zeigt **Memories** (Erinnerungen) eine Reihe von Karten mit den Bildern, die du um diesen Tag herum in früheren Jahren aufgenommen hast, eine Karte pro Jahr (*2 years ago*), jede mit Titelbild, Tag und Anzahl der Fotos. Ein Favorit, der kein Video ist, wird das Titelbild. Hat kein früheres Jahr Bilder innerhalb von drei Tagen um heute, zeigen die Karten stattdessen diesen Monat in früheren Jahren (*August 2019*). Es zählen nur Bilder mit Aufnahmedatum.
 
 Ein Klick auf eine Karte öffnet ihre Bilder im Betrachter. **See all** (alle ansehen) öffnet die Ansicht **Memories** mit den Bildern aller Karten in der Zeitleiste. Um die Reihe auszublenden, schalte **Show memories above the timeline** (Erinnerungen über der Zeitleiste anzeigen) in den [Einstellungen](./settings.md#photos) aus.
+
+## Duplikate und Stapel {#duplicates-and-stacks}
+
+<Since version="1.9.0" /> Die App findet Kopien, ähnliche Bilder, RAW+JPEG-Paare und Serienaufnahmen in deinen Ordnern selbst, ohne Server, so wie der LibrePhotos-Server:
+
+- **RAW+JPEG-Paare**: Eine RAW-Datei neben einem Bild mit demselben Namen im selben Ordner (`IMG_1.CR3` und `IMG_1.JPG`) zeigt sich als eine Kachel, das Bild, mit dem Kennzeichen `RAW`. Im Infobereich des Betrachters listet **+1 Format** unter **Datei** die andere Datei.
+- **Serienaufnahmen**: Bilder, die deine Kamera als Serie oder nummerierte Folge markiert hat (gelesen bei Kameras von Canon, Panasonic, Sony und Fujifilm), oder deren Namen das sagen (`IMG_20151009_143426_BURST1.jpg`, `00001IMG_00001_BURST20200302155220435_COVER.jpg`, `20200115_123456_001.jpg`), zeigen sich als eine Kachel mit einem Stapel-Kennzeichen und der Zahl der Bilder. Aufnahmen, die mehr als 2 Sekunden auseinanderliegen, sind getrennte Serien, ebenso zwei Kameras. Die Kachel zeigt die mittlere Aufnahme; öffne sie, um alle Aufnahmen nacheinander zu sehen. Der Infobereich zeigt die Aufnahmen unter **Stapel**.
+- **Duplikate** in der Seitenleiste listet exakte Kopien (derselbe Dateiinhalt, erkannt an seiner MD5) und visuelle Duplikate (Bilder, die gleich aussehen, etwa eine kleinere Kopie, erkannt am Vergleich eines Fingerabdrucks jedes Bildes). Klicke auf eine Gruppe, um ihre Bilder nebeneinander mit Größe, Auflösung, Kamera, Datum und Dateityp zu vergleichen. Die App wählt die Kopie, die bleibt: die größte Auflösung, dann das Originalformat (RAW vor TIFF oder PNG, vor HEIC, vor JPEG), dann die größte Datei. Mit **Auswählen** nimmst du eine andere; **Auswahl behalten, Rest in den Papierkorb** verschiebt die anderen in den Papierkorb, aus dem du sie wiederherstellen kannst. **Keine Duplikate** blendet die Gruppe aus; sie bleibt unter **Verworfen**. Ein Bild mit einer Kopie zeigt in seinem Infobereich **Duplikate** mit dem Pfad der anderen Kopie.
+
+Die App liest dafür jedes Bild einmal im Hintergrund, was ein Balken auf **Duplikate** zeigt. Bilder, die schon in der Bibliothek waren, liest sie nach dem Update noch einmal.
 
 ## Suchen {#searching}
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-type Entry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: "image" };
+type Entry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: "image" | "raw" };
 type Changes = {
   root: string;
   created: Entry[];
@@ -75,7 +75,11 @@ vi.mock("../db/seams", () => {
       fake.state.readMetadata ? fake.state.readMetadata(paths) : Promise.resolve(paths.map(() => null)),
     statPaths: async (paths: string[]) =>
       paths.map(p => [...fake.disk.values()].find(e => e.path.toLowerCase() === p.toLowerCase()) ?? null),
-    md5File: (path: string) => (fake.state.md5 ? fake.state.md5(path) : Promise.resolve("f".repeat(32))),
+    fingerprintFile: async (path: string, wants: { md5: boolean; phash: boolean }) => ({
+      md5: wants.md5 ? await (fake.state.md5 ? fake.state.md5(path) : Promise.resolve("f".repeat(32))) : null,
+      phash: wants.phash ? "0000000000000000" : null,
+      phashError: null,
+    }),
     onFsChanged: (h: (c: Changes) => void) => {
       fake.state.handler = h;
       return () => undefined;
@@ -88,7 +92,7 @@ Object.assign(globalThis, {
   localStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
 });
 
-const { addRoot, lossBackoff, rootOf, safetyWalk, setLibraryAccount, startLibrary } = await import("./indexer");
+const { addRoot, lossBackoff, rootOf, safetyWalk, setLibraryAccount, stackPass, startLibrary } = await import("./indexer");
 const { addFolderRoot, setLocalAssetEdits, upsertWalkedFiles } = await import("@librephotos/local-db");
 const { settle, sharedNodeDb } = await import("../test/nodeDb");
 const { db, rows } = sharedNodeDb();
@@ -280,6 +284,22 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
     await settle();
     fake.state.md5 = null;
     expect(inDb(a)[0]).toMatchObject({ modified_at: 2000, hash: `${"2".repeat(32)}7` });
+  });
+
+  it("fingerprints files without a server and stacks RAW+JPEG pairs and bursts", async () => {
+    await setLibraryAccount(null);
+    const files = ["/s9/IMG_1.jpg", "/s9/IMG_1.CR3", "/s9/IMG_20151009_143426_BURST1.jpg", "/s9/IMG_20151009_143426_BURST2.jpg"];
+    for (const f of files) fake.disk.set(f, { ...entry(f), kind: f.endsWith(".CR3") ? "raw" : "image" });
+    await addRoot("/s9");
+    await settle();
+    expect(inDb(files[0] ?? "")[0]).toMatchObject({ md5: "f".repeat(32), phash: "0000000000000000", hash: null });
+    await stackPass();
+    const stacked = rows("SELECT asset_id FROM local_stack_member ORDER BY asset_id");
+    expect(stacked.map(r => r.asset_id)).toEqual([files[2], files[3]]);
+    expect(rows("SELECT asset_id, main_id FROM local_variant")).toEqual([{ asset_id: files[1], main_id: files[0] }]);
+    await setLibraryAccount({ url: "https://photos.example", userId: 7 });
+    await settle();
+    expect(inDb(files[0] ?? "")[0]).toMatchObject({ hash: `${"f".repeat(32)}7` });
   });
 
   it("reads a picture again when its XMP sidecar changed", async () => {

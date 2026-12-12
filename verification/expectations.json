@@ -4048,6 +4048,48 @@
       "mutation": "only the queue half of the fix: one chain, but every write uses the stat taken when it was queued"
     },
     {
+      "spec": "desktop-data/StackLayout.tla",
+      "config": "desktop-data/StackLayoutCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/StackLayout.tla",
+      "config": "desktop-data/StackLayoutWider.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/StackLayout.tla",
+      "config": "desktop-data/StackLayoutNoRerun.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LayoutIsCurrent"
+      },
+      "mutation": "a wake that comes while the stack pass runs is dropped instead of starting another round"
+    },
+    {
+      "spec": "desktop-data/StackLayout.tla",
+      "config": "desktop-data/StackLayoutResetLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LayoutIsCurrent"
+      },
+      "mutation": "the worker clears its rerun flag after writing the layout instead of before reading the rows"
+    },
+    {
+      "spec": "desktop-data/ServerHashFill.tla",
+      "config": "desktop-data/ServerHashFillCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ServerHashFill.tla",
+      "config": "desktop-data/ServerHashFillNoLane.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "HashIsTheUsers"
+      },
+      "mutation": "the server hashes are filled outside the account lane, so a fill that read the old user writes after the switch"
+    },
+    {
       "spec": "desktop-data/StaleRead.tla",
       "config": "desktop-data/StaleReadFixed.cfg",
       "expect": "ok"

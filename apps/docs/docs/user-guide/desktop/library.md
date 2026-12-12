@@ -32,6 +32,7 @@ How the app reads and watches folders is described for developers in [Developmen
 - **Sort** shows the newest or oldest first, or the largest or smallest files first. Sorted by size, the pictures are not grouped by day, and a file whose size the app has not read yet is left out until it has. The app remembers the order.
 - **View options** (the sliders button) sets the **Photo size**: lower makes the thumbnails bigger. The app remembers it.
 - **Tile badges**: a star on a favourite, `RAW` on a RAW file, a video's length, and while a server is connected whether the picture is backed up. Pictures found only on the server show a blurred preview until their thumbnail loads.
+- <Since version="1.9.0" /> **Stacks**: a picture and its RAW file show as one tile, and so does a burst; see [Duplicates and stacks](#duplicates-and-stacks).
 
 A video's length is read from MP4 and MOV files; videos that were already in the library are read again once, in the background.
 
@@ -64,6 +65,16 @@ The filter, sort (not for Recently added) and photo size work in every view. Cli
 <Since version="1.9.0" /> Above the timeline, **Memories** shows a row of cards for the pictures you took around this day in earlier years, one card per year (*2 years ago*), each with its cover, day and number of photos. A favourite still is the cover. When no earlier year has pictures within three days of today, the cards show this month in earlier years instead (*August 2019*). Only pictures with a date taken count.
 
 Click a card to open its pictures in the viewer. **See all** opens the **Memories** view with the pictures of every card in the timeline. To hide the row, turn off **Show memories above the timeline** in [Settings](./settings.md#photos).
+
+## Duplicates and stacks {#duplicates-and-stacks}
+
+<Since version="1.9.0" /> The app finds copies, look-alikes, RAW+JPEG pairs and bursts in your folders by itself, without a server, the way the LibrePhotos server does:
+
+- **RAW+JPEG pairs**: a RAW file next to a picture with the same name in the same folder (`IMG_1.CR3` and `IMG_1.JPG`) shows as one tile, the picture, with a `RAW` badge. In the viewer's info panel, **+1 format** under **File** lists the other file.
+- **Bursts**: pictures your camera marked as a burst or a numbered sequence (read from Canon, Panasonic, Sony and Fujifilm cameras), or whose names say they are one (`IMG_20151009_143426_BURST1.jpg`, `00001IMG_00001_BURST20200302155220435_COVER.jpg`, `20200115_123456_001.jpg`), show as one tile with a stack badge and the number of pictures. Frames more than 2 seconds apart are separate bursts, and so are two cameras. The tile shows the middle frame; open it to see every frame, one after the other. The info panel shows the frames under **Stack**.
+- **Duplicates** in the sidebar lists exact copies (the same file content, found by its MD5) and visual duplicates (pictures that look the same, for example a smaller copy, found by comparing a fingerprint of each picture). Click a group to compare its pictures side by side with their size, resolution, camera, date and file type. The app picks the copy to keep: the largest resolution, then the original format (RAW before TIFF or PNG, before HEIC, before JPEG), then the biggest file. **Select** another one if you like, then **Keep selected & trash others** moves the others to the Recycle Bin (the Trash on a Mac), where you can restore them. **Not duplicates** hides the group; it stays under **Dismissed**. A picture that has a copy shows **Duplicates** with the other copy's path in its info panel.
+
+The app reads every picture once in the background to find them, which a bar on **Duplicates** shows. Pictures that were already in the library are read once more after the update.
 
 ## Searching {#searching}
 

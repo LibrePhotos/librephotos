@@ -29,7 +29,14 @@ export type FileMeta = {
   rating: number | null;
   caption: string | null;
   keywords: string[];
+  subsec: string | null;
+  serial: string | null;
+  imageNumber: number | null;
+  burstMode: number | null;
+  continuousDrive: number | null;
+  sequenceNumber: number | null;
 };
+export type Fingerprint = { md5: string | null; phash: string | null; phashError: string | null };
 export type FsRenamed = { from: string; to: string; dir: boolean };
 export type FsChanges = { root: string; created: FsEntry[]; modified: FsEntry[]; removed: string[]; renamed: FsRenamed[]; rescan: boolean };
 
@@ -69,6 +76,12 @@ export const statPaths = (paths: string[]): Promise<(FsEntry | null)[]> =>
   paths.length === 0 ? Promise.resolve([]) : (needTauri(), invoke<(FsEntry | null)[]>("fs_stat", { paths }));
 
 export const md5File = (path: string): Promise<string> => (needTauri(), invoke<string>("fs_md5", { path }));
+
+export const fingerprintFile = (path: string, wants: { md5: boolean; phash: boolean }): Promise<Fingerprint> =>
+  (needTauri(), invoke<Fingerprint>("fs_fingerprint", { path, md5: wants.md5, phash: wants.phash }));
+
+export const phashGroups = (hashes: (string | null)[], threshold: number): Promise<number[][]> =>
+  hashes.length < 2 ? Promise.resolve([]) : (needTauri(), invoke<number[][]>("phash_groups", { hashes, threshold }));
 
 export function onFsChanged(handler: (changes: FsChanges) => void): () => void {
   if (!isTauri()) return () => undefined;

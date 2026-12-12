@@ -6,6 +6,7 @@ import {
   IconCloudCheck,
   IconCloudOff,
   IconCloudUpload,
+  IconCopy,
   IconFilter,
   IconFolder,
   IconFolderOpen,
@@ -72,6 +73,9 @@ import { useLibrarySelection } from "./useLibrarySelection";
 import { NO_LIBRARY_FILTER, countActiveFilters, describeFilter, isSizeOrder, sameFilter, type LibraryFilter } from "./viewOptions";
 import "./Library.css";
 import { SHOW_IN_FOLDER_KEY } from "../platform";
+import { stackFiles } from "../organize/data";
+import { DuplicatesPage } from "../organize/DuplicatesPage";
+import { spliceStack } from "../organize/stackLayout";
 
 const PREWARM_DELAY_MS = 2500;
 const addedOnText = (date: string): string => translate("library.addedOn", { date });
@@ -94,7 +98,7 @@ export async function pickFolder(): Promise<string | null> {
   return picked;
 }
 
-type Page = "photos" | "albums" | "folders" | "server" | "settings";
+type Page = "photos" | "albums" | "duplicates" | "folders" | "server" | "settings";
 
 type Place = { page: Page; rootId: string | null; albums: AlbumsRoute; account: string | null };
 
@@ -296,8 +300,18 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
   const searchTitle = opened ? opened.title : query.trim() !== "" ? t("library.quoted", { query: query.trim() }) : t("searchfilter.filteredtitle");
   const open = useCallback(
-    (index: number) =>
-      onOpen({ title: searchActive ? searchTitle : view === "all" ? t("topmenu.library") : t(PAGE_TITLE[view]), files: shown, index }),
+    (index: number) => {
+      const title = searchActive ? searchTitle : view === "all" ? t("topmenu.library") : t(PAGE_TITLE[view]);
+      const file = shown[index];
+      if (!file?.stack) {
+        onOpen({ title, files: shown, index });
+        return;
+      }
+      stackFiles(file.id).then(
+        members => onOpen({ title, ...spliceStack(shown, index, members) }),
+        () => onOpen({ title, files: shown, index }),
+      );
+    },
     [onOpen, shown, searchActive, searchTitle, view],
   );
   const gridFiles = useMemo(() => (searching ? shown : (files ?? [])), [searching, shown, files]);
@@ -454,6 +468,8 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         )}
       </>
     );
+  } else if (page === "duplicates") {
+    content = <DuplicatesPage notify={notify} />;
   } else if (page === "folders") {
     content = (
       <FoldersPage
@@ -675,6 +691,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
           {account !== null && (
             <NavLink icon={IconAlbum} label={t("sidemenu.albums")} active={!searching && page === "albums"} onClick={() => go("albums")} />
           )}
+          <NavLink icon={IconCopy} label={t("duplicates.title")} active={!searching && page === "duplicates"} onClick={() => go("duplicates")} />
           <NavLink icon={IconFolders} label={t("folders")} active={!searching && page === "folders"} onClick={() => go("folders")} />
           <NavLink icon={IconCloud} label={t("productName")} active={!searching && page === "server"} onClick={() => go("server")} />
           <NavLink icon={IconSettings} label={t("settings.header")} active={!searching && page === "settings"} onClick={() => go("settings")} />

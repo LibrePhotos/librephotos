@@ -1205,5 +1205,41 @@
   },
   "matchChips": {
     "label": "Matches"
+  },
+  "duplicates": {
+    "title": "Duplicate photos",
+    "pending": "Pending review",
+    "dismissed": "Dismissed",
+    "noduplicates": "No duplicate groups found",
+    "reviewgroup": "Review duplicate group",
+    "loading": "Loading duplicates...",
+    "selectbest": "Select the photo you want to keep. Others will be moved to trash.",
+    "selected": "Keep this",
+    "select": "Select",
+    "notduplicates": "Not duplicates",
+    "keepandtrash": "Keep selected & trash others",
+    "subtitle": "Find and remove duplicate photos to save storage space",
+    "review": "Review duplicate",
+    "desc": {
+      "exact_copy": "These are exact copies of the same file (identical content).",
+      "visual_duplicate": "These photos look visually similar but may have different resolutions or quality."
+    },
+    "types": {
+      "exact_copy": "Exact copies",
+      "visual_duplicate": "Visual duplicates"
+    },
+    "potentialSavings": "Potential space savings",
+    "statusfilter": "Review status"
+  },
+  "organize": {
+    "fingerprinting": "Comparing pictures…",
+    "allReviewed": "You have looked at every group.",
+    "emptyDescription": "Copies and look-alikes in your folders show up here.",
+    "unknownSize": "Unknown size",
+    "trashed_one": "Moved {{count, number}} copy to the trash",
+    "trashed_other": "Moved {{count, number}} copies to the trash",
+    "stackOf_one": "Stack of {{count, number}} photo",
+    "stackOf_other": "Stack of {{count, number}} photos",
+    "hasRaw": "Also saved as RAW"
   }
 }

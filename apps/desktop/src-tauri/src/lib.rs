@@ -11,10 +11,12 @@ pub mod info;
 pub mod jpegmeta;
 pub mod listing;
 pub mod localdb;
+pub mod makernote;
 pub mod opened;
 pub mod ops;
 pub mod orient;
 pub mod packaged;
+pub mod phash;
 pub mod pipeline;
 pub mod pixels;
 pub mod platform;
@@ -415,6 +417,8 @@ pub fn run() {
             commands::fs_read_metadata,
             commands::fs_stat,
             commands::fs_md5,
+            commands::fs_fingerprint,
+            commands::phash_groups,
             commands::set_language
         ])
         .build(context())

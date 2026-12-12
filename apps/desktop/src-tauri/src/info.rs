@@ -74,6 +74,14 @@ pub struct ImageInfo {
     pub sidecar: Option<String>,
     pub sidecar_ms: Option<i64>,
     pub writable_in_file: bool,
+    #[serde(skip)]
+    pub subsec: Option<String>,
+    #[serde(skip)]
+    pub serial: Option<String>,
+    #[serde(skip)]
+    pub image_number: Option<i64>,
+    #[serde(skip)]
+    pub burst: crate::makernote::BurstTags,
 }
 
 pub fn fmt_exposure(t: f64) -> Option<String> {
@@ -298,6 +306,31 @@ fn fill_from_exif(info: &mut ImageInfo, exif: &Exif) {
         .caption
         .take()
         .or_else(|| ascii(exif, Tag::ImageDescription).and_then(real_caption));
+    fill_sequence_tags(info, exif);
+}
+
+fn fill_sequence_tags(info: &mut ImageInfo, exif: &Exif) {
+    info.subsec = info.subsec.take().or_else(|| {
+        ascii(exif, Tag::SubSecTimeOriginal)
+            .map(|s| s.chars().take(10).collect::<String>())
+            .filter(|s| s.starts_with(|c: char| c.is_ascii_digit()))
+    });
+    info.serial = info
+        .serial
+        .take()
+        .or_else(|| ascii(exif, Tag::BodySerialNumber));
+    info.image_number = info.image_number.or_else(|| {
+        [exif::Context::Exif, exif::Context::Tiff]
+            .into_iter()
+            .find_map(|c| exif.get_field(Tag(c, 0x9211), In::PRIMARY))
+            .and_then(|f| f.value.get_uint(0))
+            .map(i64::from)
+    });
+    let tags = crate::makernote::burst_tags(exif);
+    let b = &mut info.burst;
+    b.burst_mode = b.burst_mode.or(tags.burst_mode);
+    b.continuous_drive = b.continuous_drive.or(tags.continuous_drive);
+    b.sequence_number = b.sequence_number.or(tags.sequence_number);
 }
 
 fn apply_xmp(info: &mut ImageInfo, path: &Path, embedded: bool) {
