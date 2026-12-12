@@ -6,6 +6,7 @@ pub mod sso;
 
 const SSO_CONFIG_PATH: &str = "/api/auth/sso/config/";
 const UNSAVED_SIGN_IN: &str = "The renewed sign-in couldn't be saved in the system keychain. The app may ask you to sign in again the next time it starts.";
+const UNSAVED_SIGN_IN_DE: &str = "Die erneuerte Anmeldung konnte nicht im Schlüsselbund des Systems gespeichert werden. Die App fragt beim nächsten Start vielleicht erneut nach deiner Anmeldung.";
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -407,9 +408,15 @@ impl Server {
         match saved {
             Err(e) => {
                 eprintln!("the renewed sign-in is kept for this session only: {e}");
-                *error = Some(UNSAVED_SIGN_IN.into());
+                *error = Some(crate::texts::tr(UNSAVED_SIGN_IN, UNSAVED_SIGN_IN_DE).into());
             }
-            Ok(()) if error.as_deref() == Some(UNSAVED_SIGN_IN) => *error = None,
+            Ok(())
+                if error.as_deref().is_some_and(|e| {
+                    crate::texts::any_language(e, UNSAVED_SIGN_IN, UNSAVED_SIGN_IN_DE)
+                }) =>
+            {
+                *error = None
+            }
             Ok(()) => {}
         }
         let changed = *error != before;

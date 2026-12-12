@@ -15,7 +15,7 @@ Die **LibrePhotos Desktop-App** (ihr Fenster heißt *LibrePhotos Viewer*) besteh
 
 Einen Überblick mit Bildschirmfotos und die Downloads findest du auf der [Seite zu LibrePhotos Viewer](/viewer).
 
-Die App funktioniert ohne Server. Dann sucht sie aber nur nach Dateiname, Ordner, Datum, Kamera, Bildbeschreibung und Schlagwort, nicht nach dem, was auf einem Bild zu sehen ist. Einen Hund, einen Strand oder eine Person findest du nur mit einem LibrePhotos-Server (siehe [Suchen](./library.md#searching)). Die App gibt es nur auf Englisch.
+Die App funktioniert ohne Server. Dann sucht sie aber nur nach Dateiname, Ordner, Datum, Kamera, Bildbeschreibung und Schlagwort, nicht nach dem, was auf einem Bild zu sehen ist. Einen Hund, einen Strand oder eine Person findest du nur mit einem LibrePhotos-Server (siehe [Suchen](./library.md#searching)). Die App spricht Deutsch und Englisch, siehe [Sprache](./settings.md#language).
 
 Alles, was du mit deinen eigenen Bildern machst, bleibt auf deinem Computer und in den eigenen Dateien der Bilder. So sehen es auch andere Foto-Apps (und der LibrePhotos-Server, wenn er dieselben Ordner scannt). Wenn du einen Server verbindest, zeigt die App auch, was der Server über ein Bild weiß, zum Beispiel die Personen darauf und seine Alben.
 

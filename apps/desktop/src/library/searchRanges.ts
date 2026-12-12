@@ -1,5 +1,6 @@
 import type { SearchFilters as ServerSearchFilters } from "@librephotos/api-client/core";
 import type { LocalSearchRange, LocalSearchRangeKey } from "@librephotos/local-db";
+import { formatLocale, t } from "../i18n";
 
 export type SearchRange = LocalSearchRange;
 export type SearchRangeId = LocalSearchRangeKey;
@@ -10,7 +11,7 @@ export type RangeField = Readonly<{
   id: SearchRangeId;
   min: "iso_min" | "aperture_min" | "focal_min" | "focal35_min" | "shutter_min";
   max: "iso_max" | "aperture_max" | "focal_max" | "focal35_max" | "shutter_max";
-  label: string;
+  label: "searchfilter.range.iso" | "searchfilter.range.aperture" | "searchfilter.range.focal" | "searchfilter.range.focal35" | "searchfilter.range.shutter";
   unit: "plain" | "fnumber" | "mm" | "seconds";
   integer: boolean;
   example: string;
@@ -22,19 +23,19 @@ export const RANGE_FIELDS: readonly RangeField[] = [
     id: "iso",
     min: "iso_min",
     max: "iso_max",
-    label: "ISO",
+    label: "searchfilter.range.iso",
     unit: "plain",
     integer: true,
     example: "400",
     presets: [{ max: 400 }, { min: 400, max: 1600 }, { min: 1600, max: 6400 }, { min: 6400 }],
   },
-  { id: "aperture", min: "aperture_min", max: "aperture_max", label: "Aperture", unit: "fnumber", integer: false, example: "2.8", presets: [] },
-  { id: "focal", min: "focal_min", max: "focal_max", label: "Focal length", unit: "mm", integer: false, example: "35", presets: [] },
+  { id: "aperture", min: "aperture_min", max: "aperture_max", label: "searchfilter.range.aperture", unit: "fnumber", integer: false, example: "2.8", presets: [] },
+  { id: "focal", min: "focal_min", max: "focal_max", label: "searchfilter.range.focal", unit: "mm", integer: false, example: "35", presets: [] },
   {
     id: "focal35",
     min: "focal35_min",
     max: "focal35_max",
-    label: "35 mm equivalent",
+    label: "searchfilter.range.focal35",
     unit: "mm",
     integer: true,
     example: "50",
@@ -44,7 +45,7 @@ export const RANGE_FIELDS: readonly RangeField[] = [
     id: "shutter",
     min: "shutter_min",
     max: "shutter_max",
-    label: "Shutter speed",
+    label: "searchfilter.range.shutter",
     unit: "seconds",
     integer: false,
     example: "1/250",
@@ -52,17 +53,18 @@ export const RANGE_FIELDS: readonly RangeField[] = [
   },
 ];
 
-export const RANGE_ERROR = "Lower than the lowest value";
-export const EXPOSURE_TIME_ERROR = "A time like 1/250 or 2 s";
+export const rangeError = (): string => t("searchfilter.rangeerror");
+export const exposureTimeError = (): string => t("searchfilter.exposuretimeerror");
 
 const formatters = new Map<string, Intl.NumberFormat>();
 
 function numberFormat(locale: string | undefined, digits: number): Intl.NumberFormat {
-  const key = `${locale ?? ""}|${digits}`;
+  const tag = locale ?? formatLocale();
+  const key = `${tag}|${digits}`;
   let format = formatters.get(key);
   if (!format) {
     try {
-      format = new Intl.NumberFormat(locale, { maximumFractionDigits: digits });
+      format = new Intl.NumberFormat(tag, { maximumFractionDigits: digits });
     } catch {
       format = new Intl.NumberFormat("en", { maximumFractionDigits: digits });
     }
@@ -124,7 +126,7 @@ export function parseRangeEnd(field: RangeField, text: string): number | undefin
 }
 
 export const rangeInputError = (field: RangeField): string =>
-  field.unit === "seconds" ? EXPOSURE_TIME_ERROR : `A number like ${field.example}`;
+  field.unit === "seconds" ? exposureTimeError() : t("searchFilters.numberLike", { example: field.example });
 
 export function formatRangeValue(field: RangeField, value: number, locale?: string): string {
   const number = numberFormat(locale, 2).format(value);
@@ -150,26 +152,26 @@ export function presetLabel(field: RangeField, preset: RangePreset, locale?: str
   const { min, max } = preset;
   if (min !== undefined && max !== undefined) {
     const ends = rangeEnds(field, min, max, locale);
-    return speed ? `${ends.low}–${ends.high} s` : `${ends.low} to ${ends.high}`;
+    return t(speed ? "searchfilter.preset.betweenseconds" : "searchfilter.preset.between", ends);
   }
-  if (min !== undefined) return `${formatRangeValue(field, min, locale)} ${speed ? "or longer" : "or more"}`;
+  if (min !== undefined) return t(speed ? "searchfilter.preset.longer" : "searchfilter.preset.atleast", { low: formatRangeValue(field, min, locale) });
   const high = formatRangeValue(field, max ?? 0, locale);
-  return speed ? `${high} or faster` : `Up to ${high}`;
+  return t(speed ? "searchfilter.preset.faster" : "searchfilter.preset.upto", { high });
 }
 
 export function rangeChipLabel(field: RangeField, range: SearchRange, locale?: string): string | null {
   const { min, max } = range;
-  const name = field.label;
+  const name = t(field.label);
   const speed = field.unit === "seconds";
-  if (min !== undefined && min === max) return `${name} ${formatRangeValue(field, min, locale)}`;
+  if (min !== undefined && min === max) return t("searchfilter.chip.equals", { name, value: formatRangeValue(field, min, locale) });
   if (min !== undefined && max !== undefined) {
     const ends = rangeEnds(field, min, max, locale);
-    return speed ? `${name} ${ends.low}–${ends.high} s` : `${name} ${ends.low} to ${ends.high}`;
+    return t(speed ? "searchfilter.chip.betweenseconds" : "searchfilter.chip.between", { name, ...ends });
   }
-  if (min !== undefined) return `${name} ${formatRangeValue(field, min, locale)} ${speed ? "or longer" : "or more"}`;
+  if (min !== undefined) return t(speed ? "searchfilter.chip.longer" : "searchfilter.chip.atleast", { name, low: formatRangeValue(field, min, locale) });
   if (max !== undefined) {
     const high = formatRangeValue(field, max, locale);
-    return speed ? `${name} ${high} or faster` : `${name} up to ${high}`;
+    return t(speed ? "searchfilter.chip.faster" : "searchfilter.chip.atmost", { name, high });
   }
   return null;
 }

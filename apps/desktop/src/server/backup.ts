@@ -23,6 +23,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { db, hub } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
+import { t } from "../i18n";
 import { inTauri } from "../ipc";
 import { errorMessage, isUnreachable, NotSignedIn, serverCall } from "./errors";
 import { client, isSignedIn, loadSession, onSessionChange, serverUrl, signedInUser } from "./session";
@@ -116,11 +117,11 @@ function stopJobs(which: (account: Account) => boolean, reason: string): void {
 
 export function setUploadsPaused(on: boolean): void {
   paused = on;
-  if (on) stopJobs(() => true, "uploads are paused");
+  if (on) stopJobs(() => true, t("backupErrors.paused"));
 }
 
 export function stopJobsOfOtherAccounts(): void {
-  stopJobs(account => !sameAccount(account), "the account changed");
+  stopJobs(account => !sameAccount(account), t("backupErrors.accountChanged"));
 }
 
 async function readPaused(): Promise<void> {
@@ -248,19 +249,19 @@ function offsetOf(body: unknown): number | null {
   return typeof body.offset === "number" ? body.offset : null;
 }
 
-const STALE_UPLOAD_DETAILS = ["md5 checksum does not match", "already been marked as complete"];
+const STALE_UPLOAD_DETAIL = /md5 checksum does not match|already been marked as complete/;
 
 function uploadIsStale(error: unknown): boolean {
   if (!(error instanceof ApiError)) return false;
   if (error.status === 404 || error.status === 410) return true;
   const detail = error.serverMessage ?? "";
-  return error.status === 400 && STALE_UPLOAD_DETAILS.some((stale) => detail.includes(stale));
+  return error.status === 400 && STALE_UPLOAD_DETAIL.test(detail);
 }
 
 async function prepare(job: ClaimedUpload, path: string, user: number) {
   const [now] = await statPaths([path]);
-  if (!now) throw new Error(`${path} is gone`);
-  if (now.size === 0) throw new Error("the file is empty");
+  if (!now) throw new Error(t("backupErrors.gone", { path }));
+  if (now.size === 0) throw new Error(t("backupErrors.empty"));
   const fresh = now.size === job.size_bytes && now.mtimeMs === job.modified_at;
   let md5 = job.hash && fresh ? md5Of(job.hash) : null;
   if (!md5) {
@@ -275,7 +276,7 @@ type Outcome = { kind: "skipped" } | { kind: "done"; photoId: string };
 
 async function upload(job: ClaimedUpload, account: Account, signal: AbortSignal): Promise<Outcome> {
   const path = job.uri;
-  if (!path) throw new Error("the queued file has no path");
+  if (!path) throw new Error(t("backupErrors.noPath"));
   const { user } = account;
   const api = stoppable(forUser(client, user), signal);
   const prep = await prepare(job, path, user);
@@ -314,7 +315,7 @@ async function upload(job: ClaimedUpload, account: Account, signal: AbortSignal)
       }
       throw error;
     }
-    if (answer.offset <= offset) throw new Error(`the server kept ${answer.offset} of ${offset + len} bytes`);
+    if (answer.offset <= offset) throw new Error(t("backupErrors.kept", { kept: answer.offset, total: offset + len }));
     const sent = answer.offset - offset;
     uploadId = answer.upload_id;
     offset = answer.offset;
@@ -324,7 +325,7 @@ async function upload(job: ClaimedUpload, account: Account, signal: AbortSignal)
     progress.sent = offset;
     changed();
   }
-  if (!uploadId) throw new Error("the server gave no upload id");
+  if (!uploadId) throw new Error(t("backupErrors.noUploadId"));
 
   const form = new FormData();
   form.append("upload_id", uploadId);
@@ -337,7 +338,7 @@ async function upload(job: ClaimedUpload, account: Account, signal: AbortSignal)
   });
   if (done.job_id) jobIds.push(done.job_id);
   uploadedFiles++;
-  if (!done.photo_id) throw new Error("the server made no photo from this file");
+  if (!done.photo_id) throw new Error(t("backupErrors.noPhoto"));
   return { kind: "done", photoId: done.photo_id };
 }
 
@@ -359,7 +360,7 @@ export async function runUpload(job: ClaimedUpload): Promise<{ offline: boolean 
   try {
     const account = { url: serverUrl(), user: userId() };
     running.set(stop, account);
-    if (paused) stop.abort(new Stopped("uploads are paused"));
+    if (paused) stop.abort(new Stopped(t("backupErrors.paused")));
     const outcome = await upload(job, account, stop.signal);
     if (!sameAccount(account)) await setQueueState(db, claim, "pending");
     else if (outcome.kind === "done") await markDone(db, claim, outcome.photoId);

@@ -9,6 +9,11 @@ use crate::server::{self, Server};
 use crate::{appdirs, blocking, request};
 
 #[tauri::command]
+pub fn set_language(language: String) {
+    crate::texts::set_language(crate::texts::Language::parse(&language));
+}
+
+#[tauri::command]
 pub async fn server_status(server: State<'_, Arc<Server>>) -> Result<server::ServerState, String> {
     let server = server.inner().clone();
     blocking(move || Ok(server.state())).await
@@ -69,7 +74,7 @@ pub async fn server_save_original(
         let mut dialog = app
             .dialog()
             .file()
-            .set_title("Download")
+            .set_title(crate::texts::tr("Download", "Herunterladen"))
             .set_file_name(&name);
         if let Some(ext) = extension {
             dialog = dialog.add_filter(ext.to_uppercase(), &[ext.as_str()]);

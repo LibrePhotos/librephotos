@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { BulkResult } from "../lib/runBounded";
 
 export type Selection = Readonly<{ selecting: boolean; ids: readonly string[]; keepOpen: boolean }>;
@@ -68,7 +69,7 @@ export function rangeIds(list: readonly string[], anchor: string | undefined, ta
 export const rangeAnchor = (s: Selection): string | undefined => s.ids.at(-1);
 
 export function selectionLabel(count: number): string {
-  return `${count.toLocaleString()} selected`;
+  return t("selectionbar.count", { count });
 }
 
 export function leftToDo<T extends { id: string }>(result: BulkResult<T>): string[] {

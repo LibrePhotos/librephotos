@@ -19,10 +19,11 @@ import { ConfirmDelete } from "../chrome/Overlays";
 import { bulkEdit, bulkTrash, favoritePlan, isEditable, ratingPlan } from "../edits/bulkEdits";
 import type { EditPlan } from "../edits/photoEdits";
 import { clientFor } from "../edits/serverSync";
+import { t, useT } from "../i18n";
 import { revealInFolder } from "../ipc";
 import { errorText } from "../lib/infoCache";
 import type { BulkResult } from "../lib/runBounded";
-import { FILE_MANAGER, TRASH } from "../platform";
+import { SHOW_IN_FOLDER_KEY, TRASH_KEY } from "../platform";
 import { serverUrl, signedInUser } from "../server/session";
 import { Button } from "../ui/Button";
 import { Alert, Progress } from "../ui/Display";
@@ -35,31 +36,32 @@ import { addFilesToAlbum, type AlbumTarget } from "./serverApi";
 import type { JobText, LibrarySelection } from "./useLibrarySelection";
 import "./Selection.css";
 
-const photos = (n: number) => `${n.toLocaleString()} ${n === 1 ? "photo" : "photos"}`;
+const photos = (n: number) => t("count.photos", { count: n });
 const SHOWN_FAILURES = 5;
 const RATINGS = [5, 4, 3, 2, 1, 0] as const;
 
 export function SelectButton({ selecting, onToggle }: { selecting: boolean; onToggle(): void }) {
+  useT();
   return (
     <Button
       variant={selecting ? "light" : "neutral"}
       leftIcon={IconCheckbox}
       aria-pressed={selecting}
-      title="Select photos"
+      title={t("selectionbar.selectphotos")}
       onClick={onToggle}
       data-testid="select-button"
     >
-      Select
+      {t("selectionbar.selectmode")}
     </Button>
   );
 }
 
-function summary(done: string, result: BulkResult<LibraryFile>, skipped = "left as they were"): string {
+function summary(done: string, result: BulkResult<LibraryFile>): string {
   const parts = [done];
-  if (result.skipped.length > 0) parts.push(`${result.skipped.length.toLocaleString()} ${skipped}`);
-  if (result.pending.length > 0) parts.push(`${result.pending.length.toLocaleString()} not started`);
+  if (result.skipped.length > 0) parts.push(t("selection.leftAlone", { count: result.skipped.length }));
+  if (result.pending.length > 0) parts.push(t("selection.notStarted", { count: result.pending.length }));
   const text = parts.join(", ");
-  return result.stopped ? `Stopped. ${text}` : text;
+  return result.stopped ? t("selection.stopped", { text }) : text;
 }
 
 const problems = (result: BulkResult<LibraryFile>) => result.failed.length + result.partial.length;
@@ -68,19 +70,19 @@ function albumSummary(result: BulkResult<LibraryFile>, title: string): string {
   const added = result.done.length;
   const parts = [
     added === result.total
-      ? `Added ${photos(added)} to ${title}`
-      : `Added ${added.toLocaleString()} of ${photos(result.total)} to ${title}`,
+      ? t("selection.addedAll", { count: added, title })
+      : t("selection.addedSome", { added, count: result.total, title }),
   ];
-  if (result.skipped.length > 0) parts.push(`${result.skipped.length.toLocaleString()} not on LibrePhotos`);
-  if (result.failed.length > 0) parts.push(`${result.failed.length.toLocaleString()} failed`);
-  if (result.pending.length > 0) parts.push(`${result.pending.length.toLocaleString()} not started`);
+  if (result.skipped.length > 0) parts.push(t("selection.notOnServer", { count: result.skipped.length }));
+  if (result.failed.length > 0) parts.push(t("selection.failed", { count: result.failed.length }));
+  if (result.pending.length > 0) parts.push(t("selection.notStarted", { count: result.pending.length }));
   const text = parts.join(", ");
-  return result.stopped ? `Stopped. ${text}` : text;
+  return result.stopped ? t("selection.stopped", { text }) : text;
 }
 
 function ratingLabel(rating: number): string {
-  if (rating === 0) return "No rating";
-  return `${rating} ${rating === 1 ? "star" : "stars"}`;
+  if (rating === 0) return t("selectionactions.norating");
+  return t("selectionactions.ratingstars", { count: rating });
 }
 
 type Account = { server: string; userId: number };
@@ -97,6 +99,7 @@ export function SelectionBar({
   connected: boolean;
   notify(text: string, kind?: "error"): void;
 }) {
+  useT();
   const [dialog, setDialog] = useState<Dialog>(null);
   const files = sel.selected;
   const count = files.length;
@@ -112,29 +115,29 @@ export function SelectionBar({
 
   const edit = (plan: EditPlan, text: { done(n: number): string }) => {
     const job: JobText = {
-      progress: "Saving",
+      progress: t("selection.saving"),
       done: r => summary(text.done(r.done.length), r),
-      failed: r => `Couldn't save ${problems(r).toLocaleString()} of ${photos(r.total)}`,
+      failed: r => t("selection.saveFailed", { problems: problems(r), count: r.total }),
     };
     sel.run(job, files, options => bulkEdit(files, plan, options));
   };
 
   const favorite = (on: boolean) =>
     edit(favoritePlan(on), {
-      done: n => (on ? `Added ${photos(n)} to favourites` : `Removed ${photos(n)} from favourites`),
+      done: n => (on ? t("selection.favourited", { count: n }) : t("selection.unfavourited", { count: n })),
     });
   const rate = (rating: number) =>
     edit(ratingPlan(rating), {
-      done: n => (rating === 0 ? `Cleared the rating of ${photos(n)}` : `Rated ${photos(n)} with ${ratingLabel(rating)}`),
+      done: n => (rating === 0 ? t("selection.ratingCleared", { count: n }) : t("selection.rated", { count: n, rating: ratingLabel(rating) })),
     });
 
   const trash = () => {
     const chosen = files;
     sel.run(
       {
-        progress: "Moving",
-        done: r => summary(`Moved ${photos(r.done.length)} to the ${TRASH}`, r),
-        failed: r => `Couldn't move ${problems(r).toLocaleString()} of ${photos(r.total)} to the ${TRASH}`,
+        progress: t("selection.moving"),
+        done: r => summary(t("selection.trashed", { count: r.done.length, trash: t(TRASH_KEY) }), r),
+        failed: r => t("selection.trashFailed", { problems: problems(r), count: r.total, trash: t(TRASH_KEY) }),
       },
       chosen,
       options => bulkTrash(chosen, options),
@@ -147,7 +150,7 @@ export function SelectionBar({
 
   const reveal = () => {
     const file = files[0];
-    if (file) revealInFolder(file.path).catch((err: unknown) => notify(`Couldn't show the file: ${errorText(err)}`, "error"));
+    if (file) revealInFolder(file.path).catch((err: unknown) => notify(t("selection.revealFailed", { error: errorText(err) }), "error"));
   };
 
   const addToAlbum = async (target: AlbumTarget, account: Account, api: ApiClient) => {
@@ -155,7 +158,7 @@ export function SelectionBar({
     const title = "album" in target ? target.album.title : target.title;
     sel.run(
       {
-        progress: "Looking up",
+        progress: t("selection.lookingUp"),
         done: r => albumSummary(r, title),
         failed: r => albumSummary(r, title),
       },
@@ -167,7 +170,7 @@ export function SelectionBar({
     const server = serverUrl();
     const userId = signedInUser();
     if (server === null || userId === null) {
-      notify("Sign in to LibrePhotos to add photos to an album", "error");
+      notify(t("selection.signInForAlbums"), "error");
       return;
     }
     const account = { server, userId };
@@ -182,12 +185,12 @@ export function SelectionBar({
   const groups: MenuItem[][] = [
     [
       ...(anyPlain || !anyFavorite
-        ? [{ icon: IconStar, label: "Favourite", onSelect: () => favorite(true), disabled: off }]
+        ? [{ icon: IconStar, label: t("selection.favourite"), onSelect: () => favorite(true), disabled: off }]
         : []),
-      ...(anyFavorite ? [{ icon: IconStarOff, label: "Unfavourite", onSelect: () => favorite(false), disabled: off }] : []),
+      ...(anyFavorite ? [{ icon: IconStarOff, label: t("selection.unfavourite"), onSelect: () => favorite(false), disabled: off }] : []),
       {
         icon: IconStar,
-        label: "Set rating",
+        label: t("selectionactions.setrating"),
         onSelect: () => undefined,
         submenu: ratingItems,
         disabled: off,
@@ -197,20 +200,20 @@ export function SelectionBar({
     [
       {
         icon: IconCalendarTime,
-        label: "Change date and time…",
+        label: t("selectionactions.changedatetime"),
         onSelect: () => setDialog({ kind: "date" }),
         disabled: off || editable.length === 0,
       },
-      ...(count === 1 ? [{ icon: IconFolderOpen, label: `Show in ${FILE_MANAGER}`, onSelect: reveal, disabled: busy }] : []),
+      ...(count === 1 ? [{ icon: IconFolderOpen, label: t(SHOW_IN_FOLDER_KEY), onSelect: reveal, disabled: busy }] : []),
     ],
-    [{ icon: IconTrash, label: `Move to ${TRASH}`, onSelect: askTrash, disabled: off, danger: true }],
+    [{ icon: IconTrash, label: t("selection.moveToTrash", { trash: t(TRASH_KEY) }), onSelect: askTrash, disabled: off, danger: true }],
   ];
 
   return (
     <div className="selection-wrap">
-      <div className="selection-bar" role="toolbar" aria-label="Selection" data-testid="selection-bar">
+      <div className="selection-bar" role="toolbar" aria-label={t("selectionbar.toolbar")} data-testid="selection-bar">
         <div className="selection-lead">
-          <IconButton icon={IconX} label="Done selecting" onClick={() => sel.dispatch({ type: "clear" })} disabled={busy} />
+          <IconButton icon={IconX} label={t("selectionbar.done")} onClick={() => sel.dispatch({ type: "clear" })} disabled={busy} />
           <span className="selection-count" aria-live="polite" data-testid="selection-count">
             {label}
           </span>
@@ -222,37 +225,37 @@ export function SelectionBar({
             onClick={() => (allSelected ? sel.dispatch({ type: "deselectAll" }) : sel.selectAll())}
             data-testid="select-all"
           >
-            {allSelected ? "Deselect all" : "Select all"}
+            {allSelected ? t("selectionbar.deselect") : t("selectionbar.select")}
           </Button>
         </div>
         {sel.job ? (
           <div className="selection-progress" data-testid="selection-progress">
             <span className="selection-progress-text">
-              {sel.job.label} {sel.job.finished.toLocaleString()} of {photos(sel.job.total)}…
+              {t("selection.progress", { label: sel.job.label, finished: sel.job.finished, count: sel.job.total })}
             </span>
             <Progress
               value={(sel.job.finished / Math.max(1, sel.job.total)) * 100}
               size={6}
-              label={`${sel.job.label} the selected photos`}
+              label={t("selection.progressLabel", { label: sel.job.label })}
             />
             <Button variant="subtle" size="compact" onClick={sel.stop}>
-              Stop
+              {t("services.stop")}
             </Button>
           </div>
         ) : (
           <div className="selection-actions">
             <IconButton
               icon={IconStar}
-              label="Favourite"
+              label={t("selection.favourite")}
               onClick={() => favorite(true)}
               disabled={off || editable.length === 0}
             />
-            {connected && <IconButton icon={IconPlus} label="Add to album" onClick={openAlbum} disabled={off} />}
-            <IconButton icon={IconTrash} label={`Move to ${TRASH}`} onClick={askTrash} disabled={off} />
+            {connected && <IconButton icon={IconPlus} label={t("modalalbum.title")} onClick={openAlbum} disabled={off} />}
+            <IconButton icon={IconTrash} label={t("selection.moveToTrash", { trash: t(TRASH_KEY) })} onClick={askTrash} disabled={off} />
             <Menu
-              label="Photo actions"
+              label={t("selectionactions.photoactions")}
               icon={IconDotsVertical}
-              heading={`Photo actions: ${label}`}
+              heading={t("selection.actionsHeading", { label })}
               groups={groups}
               disabled={busy}
             />
@@ -270,11 +273,11 @@ export function SelectionBar({
               ))}
             </ul>
             {sel.report.failures.length > SHOWN_FAILURES && (
-              <div>and {(sel.report.failures.length - SHOWN_FAILURES).toLocaleString()} more.</div>
+              <div>{t("selection.andMore", { count: sel.report.failures.length - SHOWN_FAILURES })}</div>
             )}
-            {sel.report.kept > 0 && <div>The {photos(sel.report.kept)} still to do stay selected, so you can try again.</div>}
+            {sel.report.kept > 0 && <div>{t("selection.keptSelected", { count: sel.report.kept })}</div>}
           </Alert>
-          <IconButton icon={IconX} label="Dismiss" size="sm" onClick={sel.dismissReport} tipEnd />
+          <IconButton icon={IconX} label={t("selection.dismiss")} size="sm" onClick={sel.dismissReport} tipEnd />
         </div>
       )}
       {dialog?.kind === "date" && (
@@ -283,7 +286,7 @@ export function SelectionBar({
           onClose={() => setDialog(null)}
           onApply={change => {
             setDialog(null);
-            edit(change.plan, { done: n => `Changed the date of ${photos(n)}` });
+            edit(change.plan, { done: n => t("selection.dateChanged", { count: n }) });
           }}
         />
       )}
@@ -294,8 +297,8 @@ export function SelectionBar({
           inAlbums={new Set()}
           note={
             onServer.length < count
-              ? `${onServer.length.toLocaleString()} of ${photos(count)} are on LibrePhotos. Photos it doesn't have are left out.`
-              : `Adds ${photos(count)}.`
+              ? t("selection.partlyOnServer", { onServer: onServer.length, count })
+              : t("selection.adds", { count })
           }
           onClose={() => setDialog(null)}
           onAdded={() => setDialog(null)}

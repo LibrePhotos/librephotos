@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { formatNumber } from "../lib/format";
 import "./controls.css";
 
 type ToggleProps = {
@@ -77,7 +78,7 @@ export function SegmentedControl<T extends string>({
           onClick={() => onChange(s.value)}
         >
           <span>{s.label}</span>
-          {s.count !== undefined && <span className="segmented-count">{s.count.toLocaleString()}</span>}
+          {s.count !== undefined && <span className="segmented-count">{formatNumber(s.count)}</span>}
         </button>
       ))}
     </div>

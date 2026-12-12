@@ -91,7 +91,7 @@ const {
   AccountChanged,
   EDIT_KIND,
   EARLIER_MD5S,
-  LEGACY_EDIT_ERROR,
+  LEGACY_EDIT_MARKER,
   adoptLegacyEdits,
   clientFor,
   discardStuckEdits,
@@ -191,7 +191,7 @@ describe("server edit sync", { timeout: 60_000 }, () => {
       await drainRounds();
     }
     expect(fake.sent).toEqual([]);
-    expect(outbox()).toEqual([{ state: "rejected", attempts: 1, last_error: LEGACY_EDIT_ERROR }]);
+    expect(outbox()).toEqual([{ state: "rejected", attempts: 1, last_error: LEGACY_EDIT_MARKER }]);
   });
 
   it("parks an older version's edit of another user, or when the live session is not the stored account, until discarded", async () => {

@@ -293,7 +293,11 @@ pub fn write_unless_changed(
     if let Some(seen) = seen
         && seen_now(p)? != seen
     {
-        return Err("it changed since it was read, so nothing was saved. Try again.".into());
+        return Err(crate::texts::tr(
+            "it changed since it was read, so nothing was saved. Try again.",
+            "die Datei hat sich seit dem Lesen geändert, daher wurde nichts gespeichert. Versuch es noch einmal.",
+        )
+        .into());
     }
     let mut sidecar = None;
     let mut wrote_file = false;
@@ -301,10 +305,15 @@ pub fn write_unless_changed(
         Target::Sidecar => sidecar = Some(write_sidecar(p, edits)?),
         Target::File => {
             if !writes_into_file(p) {
-                return Err(format!(
-                    "Saving into .{} files isn't supported. Choose \"Next to the photo (XMP sidecar)\" in Settings.",
-                    ext_of(p)
-                ));
+                let ext = ext_of(p);
+                return Err(match crate::texts::language() {
+                    crate::texts::Language::De => format!(
+                        "Speichern in .{ext}-Dateien wird nicht unterstützt. Wähle in den Einstellungen „Neben dem Foto (XMP-Sidecar)“."
+                    ),
+                    crate::texts::Language::En => format!(
+                        "Saving into .{ext} files isn't supported. Choose \"Next to the photo (XMP sidecar)\" in Settings."
+                    ),
+                });
             }
             write_jpeg(p, edits)?;
             wrote_file = true;

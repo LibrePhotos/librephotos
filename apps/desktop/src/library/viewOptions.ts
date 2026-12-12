@@ -1,4 +1,5 @@
 import { LIBRARY_MEDIA, LIBRARY_ORDERS, NO_LIBRARY_FILTER, type LibraryFilter, type LibraryMedia, type LibraryOrder } from "@librephotos/local-db";
+import { formatLocale, t } from "../i18n";
 
 export type { LibraryFilter, LibraryMedia, LibraryOrder };
 export { LIBRARY_ORDERS, NO_LIBRARY_FILTER };
@@ -8,12 +9,12 @@ export const MAX_PHOTO_SIZE = 3;
 export const PHOTO_SIZE_STEP = 0.05;
 export const DEFAULT_PHOTO_SIZE = 1;
 
-export const ORDER_LABEL: Record<LibraryOrder, string> = {
-  newest: "Newest first",
-  oldest: "Oldest first",
-  largest: "Largest files first",
-  smallest: "Smallest files first",
-};
+export const ORDER_LABEL = {
+  newest: "photodisplay.newestFirst",
+  oldest: "photodisplay.oldestFirst",
+  largest: "photosort.largestfirst",
+  smallest: "photosort.smallestfirst",
+} as const satisfies Record<LibraryOrder, string>;
 
 export const isSizeOrder = (order: LibraryOrder): boolean => order === "largest" || order === "smallest";
 
@@ -65,12 +66,12 @@ export function countActiveFilters(filter: LibraryFilter): number {
 
 export function describeFilter(filter: LibraryFilter): string {
   const parts: string[] = [];
-  if (filter.media === "photos") parts.push("photos");
-  if (filter.media === "videos") parts.push("videos");
-  if (filter.favorites) parts.push("favourites only");
-  if (filter.raw) parts.push("RAW only");
-  if (parts.length === 0) return "everything";
-  return new Intl.ListFormat("en", { style: "long", type: "unit" }).format(parts);
+  if (filter.media === "photos") parts.push(t("timelinefilter.summary.photos"));
+  if (filter.media === "videos") parts.push(t("timelinefilter.summary.videos"));
+  if (filter.favorites) parts.push(t("viewOptions.favouritesOnly"));
+  if (filter.raw) parts.push(t("viewOptions.rawOnly"));
+  if (parts.length === 0) return t("timelinefilter.summary.everything");
+  return new Intl.ListFormat(formatLocale(), { style: "long", type: "unit" }).format(parts);
 }
 
 export const filterKey = (filter: LibraryFilter): string => `${filter.media}|${filter.favorites ? 1 : 0}|${filter.raw ? 1 : 0}`;

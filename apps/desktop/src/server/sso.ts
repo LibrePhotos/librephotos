@@ -1,9 +1,10 @@
+import { t } from "../i18n";
 export type SsoFlow = { flow: number; redirectUri: string };
 export type SsoAnswer = { kind: "code"; code: string } | { kind: "refused"; reason: string } | { kind: "cancelled" };
 
 export class SsoCancelled extends Error {
   constructor() {
-    super("The sign-in was cancelled.");
+    super(t("sso.cancelled"));
     this.name = "SsoCancelled";
   }
 }
@@ -32,23 +33,21 @@ export async function newVerifier(): Promise<{ verifier: string; challenge: stri
   return { verifier, challenge: await challengeOf(verifier) };
 }
 
-const SSO_ERRORS: Record<string, string> = {
-  signup_disabled:
-    "That account is not known to LibrePhotos. Ask an administrator to create it, or to allow sign-ups over SSO.",
-  email_not_verified: "Your identity provider has not verified that email address, so it cannot be used to sign in.",
-  not_authenticated: "The sign-in did not complete. Please try again.",
-  public_url_not_configured:
-    "Single sign-on is not fully configured: the administrator needs to set this server's public URL (FRONTEND_BASE_URL).",
-  email_ambiguous: "More than one LibrePhotos account uses this email address. Ask an administrator to fix it.",
-  email_not_trusted:
-    "The LibrePhotos account with this email address has not been confirmed for single sign-on. Ask an administrator to set the address in the user editor.",
-  account_inactive: "This LibrePhotos account is turned off. Ask an administrator to turn it back on.",
-  provider_cancelled: "Sign-in was cancelled at your identity provider.",
-  provider_error: "Your identity provider could not complete the sign-in. Check the server logs for details.",
-  provider_unreachable:
-    "LibrePhotos could not reach your identity provider. Try again later, or sign in with your password.",
-};
+const SSO_ERRORS = {
+  signup_disabled: "login.sso.errorsignupdisabled",
+  email_not_verified: "login.sso.erroremailnotverified",
+  not_authenticated: "login.sso.errornotauthenticated",
+  public_url_not_configured: "login.sso.errorpublicurlnotconfigured",
+  email_ambiguous: "login.sso.erroremailambiguous",
+  email_not_trusted: "login.sso.erroremailnottrusted",
+  account_inactive: "login.sso.erroraccountinactive",
+  provider_cancelled: "login.sso.errorprovidercancelled",
+  provider_error: "login.sso.errorprovider",
+  provider_unreachable: "login.sso.errorproviderunreachable",
+} as const;
+
+const isSsoReason = (reason: string): reason is keyof typeof SSO_ERRORS => Object.hasOwn(SSO_ERRORS, reason);
 
 export function ssoErrorText(reason: string): string {
-  return SSO_ERRORS[reason] ?? "Single sign-on failed. Please try again or use your password.";
+  return t(isSsoReason(reason) ? SSO_ERRORS[reason] : "login.sso.errorunknown");
 }

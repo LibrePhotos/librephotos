@@ -1,6 +1,7 @@
 import { endpoints, type Photo, type Tag, type UserAlbumInfo } from "@librephotos/api-client/core";
 import { useEffect, useSyncExternalStore } from "react";
 import { clientFor } from "../edits/serverSync";
+import { t } from "../i18n";
 import type { FileEntry } from "../ipc";
 import { errorText } from "../lib/infoCache";
 import { serverCall } from "../server/errors";
@@ -48,7 +49,7 @@ export function serverKeyOf(file: FileEntry): string | null {
 }
 
 async function fetchData(file: FileEntry): Promise<ServerPhotoData> {
-  if (!isServerEntry(file)) throw new Error("not a server photo");
+  if (!isServerEntry(file)) throw new Error(t("errors.notServerPhoto"));
   const { server, userId, imageHash } = file.server;
   const api = clientFor({ server, userId });
   const photo = await serverCall(() => endpoints.fetchPhotoDetails(api, imageHash));

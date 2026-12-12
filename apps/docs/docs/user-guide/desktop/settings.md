@@ -1,6 +1,6 @@
 ---
 title: "Settings"
-description: "The desktop app's settings: light or dark, the slideshow's time per photo, where edits are saved (XMP sidecar, the file, or the app only), the OpenStreetMap map, and changes waiting for the server."
+description: "The desktop app's settings: light or dark, the language, the slideshow's time per photo, where edits are saved (XMP sidecar, the file, or the app only), the OpenStreetMap map, and changes waiting for the server."
 sidebar_position: 5
 ---
 
@@ -14,6 +14,14 @@ Open **Settings** in the library's sidebar. Settings are saved on this computer.
 - **Time per photo in a slideshow**: 3, 5, 10, 15 or 30 seconds (5 at first). The [slideshow](./viewer.md#slideshow) can change it while it plays.
 
 ![The library in the light scheme](/img/shots/desktop/library-light.webp)
+
+## Language {#language}
+
+<Since version="1.9.0" />
+
+**Language** in the **Look** card picks the language of the app: **Like the device**, the default, **English** or **Deutsch**. Like the device uses the first of English and German in the languages of Windows or macOS, and English when neither is there; it follows a change there without a restart. Any other choice keeps the app in that language. Dates and numbers follow the language in the way your region writes it: English with British settings shows `24 December 2024`, German shows `1.234` and `24. Dezember 2024`, and Swiss German its own numbers. When Like the device falls back to English because Windows or macOS uses neither language, the words stay English and dates and numbers use your region's order and separators, for example `24/12/2024` and `1 234,5` in France.
+
+The page that opens in your browser after [signing in with single sign-on](./server.md#signing-in) and the app's messages follow the language too; a few technical error details stay in English. Most values the info panel reads from a picture's file, such as the white balance or the exposure program, are shown in English, and the names of the things LibrePhotos finds in a picture come from the server in its language.
 
 ## Where edits are saved {#where-edits-are-saved}
 
