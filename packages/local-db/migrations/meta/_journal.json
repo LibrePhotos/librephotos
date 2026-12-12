@@ -120,6 +120,13 @@
       "when": 1797110261572,
       "tag": "0017_duplicates_stacks",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797116271047,
+      "tag": "0018_local_events",
+      "breakpoints": true
     }
   ]
 }

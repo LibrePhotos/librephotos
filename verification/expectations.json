@@ -4274,6 +4274,107 @@
       "mutation": "a photo waiting for a name keeps its old geocoded position, so moving it back settles it on names from the older data"
     },
     {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsWide.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoOldDirty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "a file that gets another date or leaves the library marks only its new time, so the event it left keeps it"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoPlaceDirty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "a new town marks nothing, so the event keeps the towns of before"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoShownDirty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "hiding, trashing or restoring a photo marks nothing, so its event keeps the count and cover of before"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoAnchor.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "the rebuild reads from the earliest dirty time only, cutting the event that reaches it from its start"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoStraddle.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TypeOK"
+      },
+      "mutation": "the rebuild continues from a stored event that reaches the dirty time, counting its changed photos again"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoMarker.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "a read cut by the limit marks nothing, so the rest of the open event is never regrouped"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoWake.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllGrouped"
+      },
+      "mutation": "a change of the library does not wake the rebuild, so its events wait for the next start"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoHold.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Matched"
+      },
+      "mutation": "an open event the limit cut is stored like a closed one, so an event the read holds one photo of is dropped and comes back with a new id"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsRemember.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoRemember.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Matched"
+      },
+      "mutation": "a changed event that reached past the batch forgets its old range, so the group after the cut gets a new id instead of it"
+    },
+    {
       "spec": "desktop-data/KeysetPage.tla",
       "config": "desktop-data/KeysetPageCode.cfg",
       "expect": "ok"

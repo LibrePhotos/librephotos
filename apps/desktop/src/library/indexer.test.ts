@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Entry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: "image" | "raw" | "video" };
 type Changes = {
@@ -44,7 +44,7 @@ const fake = vi.hoisted(() => {
   return { disk, state };
 });
 
-vi.mock("../db/database", async () => ({ db: (await import("../test/nodeDb")).sharedNodeDb().db }));
+vi.mock("../db/database", async () => ({ db: (await import("../test/nodeDb")).sharedNodeDb().db, hub: { watch: () => () => undefined } }));
 vi.mock("../ipc", () => ({
   inTauri: true,
   placesLookup: (points: { lat: number; lon: number }[]) =>
@@ -106,7 +106,7 @@ Object.assign(globalThis, {
   localStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
 });
 
-const { addRoot, lossBackoff, onLibraryProgress, placesChanged, renameForNewPlaceData, rootOf, safetyWalk, setLibraryAccount, stackPass, startLibrary } =
+const { addRoot, afterQuiet, lossBackoff, onLibraryProgress, placesChanged, renameForNewPlaceData, rootOf, safetyWalk, setLibraryAccount, stackPass, startLibrary } =
   await import("./indexer");
 const { addFolderRoot, localTimelinePage, setLocalAssetEdits, upsertWalkedFiles } = await import("@librephotos/local-db");
 const { settle, sharedNodeDb } = await import("../test/nodeDb");
@@ -548,5 +548,30 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
       fake.state.readMetadata = null;
       fake.state.lookup = null;
     }
+  });
+});
+
+describe("afterQuiet", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("runs once the changes stop, and at the latest after the longest wait", () => {
+    let clock = 0;
+    const run = vi.fn();
+    const nudge = afterQuiet(run, 3000, 10_000, () => clock);
+    for (let i = 0; i < 5; i++) {
+      nudge();
+      clock += 1000;
+      vi.advanceTimersByTime(1000);
+    }
+    expect(run).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(3000);
+    expect(run).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 12; i++) {
+      nudge();
+      clock += 1000;
+      vi.advanceTimersByTime(1000);
+    }
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });
