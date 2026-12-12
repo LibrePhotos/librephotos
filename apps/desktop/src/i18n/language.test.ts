@@ -6,7 +6,7 @@ import { RANGE_FIELDS, presetLabel } from "../library/searchRanges";
 import { openedLabel } from "../library/searchSuggestions";
 import { hostOf } from "../library/host";
 import { describeFilter, NO_LIBRARY_FILTER } from "../library/viewOptions";
-import i18n, { formatLocaleFor, intlLocale, resolveLanguage, t } from ".";
+import i18n, { formatLocale, formatLocaleFor, intlLocale, onLanguageChange, refreshLanguage, resolveLanguage, t } from ".";
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -36,25 +36,63 @@ describe("the app language", () => {
     expect(describeFilter({ ...NO_LIBRARY_FILTER, media: "photos", favorites: true })).toBe("Fotos, nur Favoriten");
   });
 
-  it("formats in the system's region of the chosen language, and in the system's own formats when it fell back to English", () => {
+  it("formats in the system's region of the chosen language, and in English with the system's region when it fell back to English", () => {
     expect(formatLocaleFor("en", "system", ["en-GB", "de-DE"])).toBe("en-GB");
     expect(formatLocaleFor("de", "system", ["de-CH", "en-US"])).toBe("de-CH");
     expect(formatLocaleFor("de", "de", ["en-AU", "de-AT"])).toBe("de-AT");
-    expect(formatLocaleFor("en", "system", ["fr-FR", "es"])).toBe("fr-FR");
+    expect(formatLocaleFor("en", "system", ["fr-FR", "es"])).toBe("en-FR");
+    expect(formatLocaleFor("en", "system", ["ar-EG"])).toBe("en-EG");
+    expect(formatLocaleFor("en", "system", ["fr"])).toBe("en-FR");
+    expect(formatLocaleFor("en", "system", ["not a tag"])).toBe("en");
     expect(formatLocaleFor("en", "en", ["fr-FR"])).toBe("en");
     expect(formatLocaleFor("de", "de", ["en-IN"])).toBe("de");
     expect(formatLocaleFor("en", "system", ["en_GB"])).toBe("en-GB");
     expect(formatLocaleFor("en", "system", [])).toBe("en");
   });
 
-  it("gives a British or French system its own dates and numbers", () => {
+  it("gives a British system its own dates, and a French one English words in French formats", () => {
     const day = new Date(Date.UTC(2024, 11, 24, 12));
     const options: Intl.DateTimeFormatOptions = { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" };
     systemLanguages(["en-GB"]);
     expect(formatDate(day, options)).toBe("24 December 2024");
     systemLanguages(["fr-FR"]);
-    expect(formatDate(day, options)).toBe("24 décembre 2024");
+    expect(formatDate(day, options)).toBe("24 December 2024");
+    expect(formatDate(day, { timeZone: "UTC" })).toBe("24/12/2024");
     expect(t("count.photos", { count: 1234 })).toBe("1\u202f234 photos");
+    expect(describeFilter({ ...NO_LIBRARY_FILTER, media: "photos", favorites: true })).toBe("photos, favourites only");
+  });
+
+  it("keeps Latin digits and the Gregorian year on Arabic, Thai and Persian systems", () => {
+    const day = new Date(Date.UTC(2024, 11, 24, 12));
+    const options: Intl.DateTimeFormatOptions = { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" };
+    for (const tag of ["ar-EG", "th-TH", "fa-IR"]) {
+      systemLanguages([tag]);
+      expect(t("count.photos", { count: 1234 })).toBe("1,234 photos");
+      expect(formatDate(day, options)).toBe("December 24, 2024");
+    }
+  });
+
+  it("tells listeners when only the regional format changes", () => {
+    systemLanguages(["en-US"]);
+    refreshLanguage();
+    const heard = vi.fn();
+    const off = onLanguageChange(heard);
+    systemLanguages(["en-GB"]);
+    refreshLanguage();
+    off();
+    expect(formatLocale()).toBe("en-GB");
+    expect(heard).toHaveBeenCalledWith("en");
+  });
+
+  it("reuses the format locale while the system list keeps its tags", () => {
+    const tags = vi.spyOn(navigator, "languages", "get").mockImplementation(() => ["en-GB"]);
+    const canonicalize = vi.spyOn(Intl, "getCanonicalLocales");
+    formatLocale();
+    canonicalize.mockClear();
+    expect(formatLocale()).toBe("en-GB");
+    expect(formatLocale()).toBe("en-GB");
+    expect(tags).toHaveBeenCalled();
+    expect(canonicalize).not.toHaveBeenCalled();
   });
 
   it("groups the digits of every count, also where the text has no number format", async () => {

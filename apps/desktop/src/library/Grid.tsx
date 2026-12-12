@@ -12,7 +12,7 @@ import {
 } from "@tabler/icons-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { markInteraction } from "../db/database";
-import { t, useLanguage, useT } from "../i18n";
+import { t, useFormatLocale, useT } from "../i18n";
 import { imageUrl } from "../ipc";
 import { enqueueThumb, type Ticket } from "../lib/thumbQueue";
 import { remoteThumbUrl, type LibraryFile } from "./api";
@@ -329,7 +329,7 @@ export function Grid({
   dayText?(day: string): string;
   header?: ReactNode;
 }) {
-  const language = useLanguage();
+  const formats = useFormatLocale();
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -400,7 +400,7 @@ export function Grid({
       else dayParts(hits, 1, h => dayKeyOfIso(h.date), out);
     }
     return out;
-  }, [files, hits, sections, flat, dayOf, dayText, language]);
+  }, [files, hits, sections, flat, dayOf, dayText, formats]);
 
   const width = Math.max(0, view.width - 2 * GUTTER);
   const layout = useMemo(

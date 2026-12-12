@@ -33,12 +33,22 @@ function canonical(tag: string): string | null {
   }
 }
 
+function englishIn(tag: string | undefined): string {
+  if (tag === undefined) return "en";
+  try {
+    const region = new Intl.Locale(tag.replaceAll("_", "-")).maximize().region;
+    if (region === undefined) return "en";
+    return Intl.DateTimeFormat.supportedLocalesOf(`en-${region}`)[0] ?? "en";
+  } catch {
+    return "en";
+  }
+}
+
 export function formatLocaleFor(language: Language, choice: LanguageChoice, system: readonly string[]): string {
   const regional = system.find(tag => baseOf(tag) === language);
   if (regional !== undefined) return canonical(regional) ?? language;
   const fellBack = choice === "system" && !system.some(tag => isLanguage(baseOf(tag)));
-  const own = fellBack ? system[0] : undefined;
-  return (own !== undefined ? canonical(own) : null) ?? language;
+  return fellBack ? englishIn(system[0]) : language;
 }
 
 const pinnedForTests = import.meta.env.MODE === "test";
@@ -50,15 +60,16 @@ export function intlLocale(): Language {
   return isLanguage(current) ? current : "en";
 }
 
-let formatInputs: { language: Language; choice: LanguageChoice; system: readonly string[] } | null = null;
+let formatInputs = "";
 let formatTag = "en";
 
 export function formatLocale(): string {
   const language = intlLocale();
   const choice = preferences().language;
   const system = systemLanguages();
-  if (formatInputs?.language !== language || formatInputs.choice !== choice || formatInputs.system !== system) {
-    formatInputs = { language, choice, system };
+  const inputs = [language, choice, ...system].join("|");
+  if (inputs !== formatInputs) {
+    formatInputs = inputs;
     formatTag = formatLocaleFor(language, choice, system);
   }
   return formatTag;
@@ -107,17 +118,29 @@ i18n.on("languageChanged", () => {
   for (const listener of listeners) listener(language);
 });
 
+let notifiedFormat = formatLocale();
+
+i18n.on("languageChanged", () => {
+  notifiedFormat = formatLocale();
+});
+
+export function refreshLanguage(): void {
+  const next = wanted();
+  if (next !== i18n.resolvedLanguage) {
+    void i18n.changeLanguage(next);
+    return;
+  }
+  if (formatLocale() !== notifiedFormat) i18n.emit("languageChanged", next);
+}
+
 export function followLanguage(): () => void {
-  const apply = () => {
-    const next = wanted();
-    if (next !== i18n.resolvedLanguage) void i18n.changeLanguage(next);
-  };
   if (typeof document !== "undefined") document.documentElement.lang = intlLocale();
-  const offPreferences = onPreferencesChange(apply);
-  window.addEventListener("languagechange", apply);
+  notifiedFormat = formatLocale();
+  const offPreferences = onPreferencesChange(refreshLanguage);
+  window.addEventListener("languagechange", refreshLanguage);
   return () => {
     offPreferences();
-    window.removeEventListener("languagechange", apply);
+    window.removeEventListener("languagechange", refreshLanguage);
   };
 }
 
@@ -131,6 +154,11 @@ export function useT(): typeof t {
 export function useLanguage(): Language {
   useTranslation();
   return intlLocale();
+}
+
+export function useFormatLocale(): string {
+  useTranslation();
+  return formatLocale();
 }
 
 export default i18n;

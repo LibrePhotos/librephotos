@@ -287,7 +287,7 @@ over an older mirror.
 | `Crash`, `Reset` | the app is killed (queued writes lost); while it is down the mirror is wiped (profile reset, Store move) |
 
 The language is one more field of the same record (`language`: System, English or Deutsch), so it follows the same last-writer-wins
-rules; `i18n/index.ts` only reads it (`followLanguage` applies the stored choice and the system language) and passes the result to
+rules; `i18n/index.ts` only reads it (`refreshLanguage` applies the stored choice and the system language, and tells listeners when only the regional format changed) and passes the result to
 Rust (`set_language`), which keeps it in one atomic for its own texts and stores nothing.
 
 The clock never goes back in the model; the edit-count guard in `connect()` is what keeps a change made during the read
