@@ -80,7 +80,8 @@
         {
           "isAccessMediaLocationEnabled": true
         }
-      ]
+      ],
+      "./plugins/withAndroidRequestDeadline.js"
     ],
     "experiments": {
       "typedRoutes": true,
