@@ -313,6 +313,31 @@ Migration 0017 keeps the MD5 of rows hashed before (the first 32 hex of `hash`)
 and reads photos from Canon, Panasonic, Sony and Fujifilm cameras again for their
 burst tags.
 
+### Events on this computer
+
+`queries/events.ts` groups the library's event photos (`eventPhotoSql`: dated, in a folder root) the way the
+server does (`api/albums/auto_albums.py`): sorted by wall-clock time (`created_at` of a dated file), a new event
+after a gap of 36 hours or more (`EVENT_GAP_MS`), at least two photos. `local_event` holds `start_at`, `end_at`,
+`photo_count`, `shown_count`, `cover_asset_id` (the first shown photo) and `places` (a JSON array of the two most frequent towns, from
+the town counts in `local_event_place`); an event's photos are the event photos between its times
+(`localEventPhotos`, oldest first). Triggers of migration 0018 write each changed time into `local_event_dirty`:
+a file's old and new date, a file joining or leaving the library, a town that changes or a position that leaves or
+gets its town (not `requestPlaceLookups`, which keeps the towns). `rebuildLocalEvents` reads at most
+`EVENT_READ_LIMIT` photos per batch (and every photo of the last time it reads), starting where the stored
+events say the group of the earliest dirty time starts (an event that ends before it grows from its count and town
+counts), stops at the first closed event after the last dirty time it read, and when the limit cuts the read it
+stores the open event so far and marks the next time dirty. New groups take the stored ids they meet in time order,
+one each, so a batched rebuild gives the ids of one that reads everything: a changed event that reached past the
+batch keeps its old range in `local_event_old` for the groups after it, and an open event that took no id yet, or
+has one photo so far, is held hidden in `local_event_open` and matched again as it grows. It returns whether dirty
+times are left. `localEvents`, `localEventById` and `localEventTitleParts` (the server's `title_parts`: weekday and time of
+day of the first photo, whole days, weekend, towns) read them. Like the server, hidden and trashed photos still
+group; `shown_count` counts the others (`VISIBLE_SQL`), the cover is the first of them, `localEvents` leaves out an
+event with none and `localEventPhotos` lists only them; hiding, trashing or restoring marks the photo's time.
+Archived photos stay in events. A stack counts once, as on the timeline: a variant or a non-primary burst frame is
+not shown while its main picture or cover is a shown event photo, and stack changes or a change to that main
+picture mark the times of the photos under it. The model is `verification/desktop-data/LocalEvents.tla`.
+
 ### Edits of a file's own metadata
 
 `local_asset` also holds what the desktop viewer edits and reads from a file and

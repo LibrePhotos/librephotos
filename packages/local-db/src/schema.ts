@@ -390,6 +390,104 @@ export const localDuplicateDismissal = sqliteTable("local_duplicate_dismissal", 
   dismissedAt: integer("dismissed_at").notNull(),
 });
 
+export const localEvent = sqliteTable(
+  "local_event",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    startAt: integer("start_at").notNull(),
+    endAt: integer("end_at").notNull(),
+    photoCount: integer("photo_count").notNull(),
+    shownCount: integer("shown_count").notNull().default(0),
+    coverAssetId: text("cover_asset_id"),
+    places: text("places").notNull().default("[]"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("idx_local_event_start").on(t.startAt), index("idx_local_event_end").on(t.endAt)]
+);
+
+export const localEventPlace = sqliteTable(
+  "local_event_place",
+  {
+    eventId: integer("event_id").notNull(),
+    name: text("name").notNull(),
+    photoCount: integer("photo_count").notNull(),
+    firstAt: integer("first_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.name] })]
+);
+
+export const localEventDirty = sqliteTable("local_event_dirty", {
+  at: integer("at").primaryKey(),
+});
+
+export const localEventOld = sqliteTable(
+  "local_event_old",
+  {
+    id: integer("id").primaryKey(),
+    startAt: integer("start_at").notNull(),
+    endAt: integer("end_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("idx_local_event_old_end").on(t.endAt)]
+);
+
+export const localEventOpen = sqliteTable("local_event_open", {
+  eventId: integer("event_id").primaryKey(),
+  lastId: integer("last_id"),
+});
+
+export const localEventRange = sqliteTable("local_event_range", {
+  id: integer("id").primaryKey(),
+  lo: integer("lo").notNull(),
+  pAt: integer("p_at"),
+  holdId: integer("hold_id"),
+  holdStart: integer("hold_start"),
+  holdEnd: integer("hold_end"),
+  holdCount: integer("hold_count"),
+  holdShown: integer("hold_shown"),
+  holdCover: text("hold_cover"),
+  holdOpen: integer("hold_open"),
+  holdLast: integer("hold_last"),
+  seeded: integer("seeded").notNull().default(0),
+  fromAt: integer("from_at"),
+  countFrom: integer("count_from"),
+  nthAt: integer("nth_at"),
+  cut: integer("cut"),
+  hik: integer("hik"),
+  stopAt: integer("stop_at"),
+  openChain: integer("open_chain"),
+  pending: integer("pending").notNull().default(0),
+  keepFrom: integer("keep_from"),
+  mark: integer("mark").notNull().default(0),
+});
+
+export const localEventRead = sqliteTable(
+  "local_event_read",
+  {
+    at: integer("at").notNull(),
+    assetId: text("asset_id").notNull(),
+    town: text("town"),
+    shown: integer("shown").notNull(),
+    starts: integer("starts").notNull(),
+    chain: integer("chain").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.at, t.assetId] })]
+);
+
+export const localEventBuild = sqliteTable("local_event_build", {
+  chain: integer("chain").primaryKey(),
+  startAt: integer("start_at").notNull(),
+  endAt: integer("end_at").notNull(),
+  photoCount: integer("photo_count").notNull(),
+  shownCount: integer("shown_count").notNull(),
+  coverAssetId: text("cover_asset_id"),
+  firstId: integer("first_id"),
+  secondId: integer("second_id"),
+  pickId: integer("pick_id"),
+  lastId: integer("last_id"),
+  eventId: integer("event_id"),
+});
+
 /* ---------------------------------------------------------------------- *
  * App state
  * ---------------------------------------------------------------------- */

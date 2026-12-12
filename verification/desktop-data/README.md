@@ -531,6 +531,37 @@ Promise: a row whose `geocoded_lat`/`geocoded_lon` equal its `latitude`/`longitu
 
 Left out: the batch size (a pass claims every pending row), the lookup itself (a pure function of the position in Rust, `places.rs`), and positions that differ by float rounding (`applyPlaces` compares within 1e-9 and stores the row's own value, so a round trip never leaves a row pending). Another app writing a new position after the user removed one in the app stays hidden, as for every app-only field.
 
+## LocalEvents
+
+Promise: once nothing is left to regroup, the stored events are exactly the server's groups of the event photos (sorted by time, a new event after a gap of 36 hours or more, at least two photos), with the towns of their photos and the number of them neither hidden nor trashed, with nothing held or remembered (`Settled`); stored events never overlap and never share an id (`Disjoint`, `Unique`); after the last change they get there (`AllGrouped`); and, when no change came during the rebuild, the ids are those of one rebuild that reads everything: each group, in time order, takes the earliest-ending event of before it meets, unless the group before took that one, then the next (`Matched`), so an event whose photos did not change keeps its id (`Kept`). An event photo is a dated file in a library folder (`eventPhotoSql`); an event is its first and last time, count and towns, and holds every event photo between those times.
+
+| Action | Code |
+|---|---|
+| `Move` | a file gets another date (metadata pass, date edit), loses it, joins or leaves the library (scan, removal, folder removed): the triggers of migration 0018 on `local_asset`, `local_album_asset` and `local_album` write its old and new time into `local_event_dirty` (`DirtyOld`) |
+| `Rename` | the town of a dated file changes, or its position leaves or gets its town (`applyPlaces`, a location edit): the trigger writes its time (`DirtyPlace`). `requestPlaceLookups` keeps the towns and writes nothing |
+| `Hide` | a dated file is hidden, trashed, or comes back (`setLocalHidden`, `trashLocalAssets`, `restoreLocalAssets`): the trigger writes its time (`DirtyShown`). Like the server (`generate_event_albums` groups every dated photo, `visible_photo_q` counts), hidden and trashed photos still group, while an event counts (`v`, `shown_count`), covers and lists only the others, and `localEvents` leaves out an event with none. Archived photos stay in events. A photo stacked under a shown main picture (a variant or a non-primary burst frame, as on the timeline) is not shown either; stacking or unstacking it, or a main picture that is hidden, trashed, comes back, moves in time or leaves the library, writes the time of each photo under it, so this is the same flip of `v` with its time dirty |
+| `Rebuild` | `rebuildLocalEvents`, one batch: `lo` the earliest dirty time, `p` the latest event photo before it, `L` the stored event holding `p`. If `L` ends before `lo` the group continues from `L`'s count and town counts (`local_event_place`) and reads from `lo`; if `L` reaches `lo` its photos are read again from its start (`Straddle`); without `L`, `p` is read again (`Anchor`). At most `Cap` photos are read (`EVENT_READ_LIMIT`, 1,000), never splitting one time. The groups of what was read end at `x`: the first group that ends 36 hours before the next photo and reaches the latest dirty time read; else the last photo read, and `x + 1` is marked dirty (`Marker`), as when a replaced event reached past `x`. The events meeting `[start, x]` are replaced (a new group takes the earliest of them the group before it did not take), the dirty times up to `x` settled. A replaced event that reaches `keep` (`x + 1`, or the open group's start) keeps its range of before in `local_event_old` while the batches go on (`Remember`), and a range is matched only while no stored event outside the batch holds its id. An open group that took no id or has one photo is held in `local_event_open` (hidden from the lists, with the id taken before it) and matched again as it grows (`Hold`). Woken by `wakeEvents` when the change hub reports `local_asset` or `local_album_asset` (`Wake`) and at start; it loops while dirty times are left |
+
+Init is a library before the update: migration 0018 writes the time of every event photo into `local_event_dirty`. A time is the photo's wall clock in ms (`created_at` of a dated file). The model takes at least two photos as the code does (`EVENT_MIN_PHOTOS`): a photo before `lo` in no event is then a group of its own. Two old events and a group after a cut need six files, too many to start from every library, so Scenario 1 starts from one (Scenario 0, the other configs, starts from all). `Matched` and `Kept` compare with the events at the last time nothing was dirty, and skip a rebuild that saw a change after its first batch.
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| LocalEventsCode | nothing | 3 files, times 1..5, gap 2, 1 photo read per batch, 2 places, 2 changes | current code | ok |
+| LocalEventsWide | Cap 3: a batch reads every photo | same as code | current code | ok |
+| LocalEventsBig | nothing | times 1..6, 1 place, 2 changes | current code | ok |
+| LocalEventsNoOldDirty | DirtyOld FALSE | same as code | mutation | Settled |
+| LocalEventsNoPlaceDirty | DirtyPlace FALSE | same as code | mutation | Settled |
+| LocalEventsNoShownDirty | DirtyShown FALSE | same as code | mutation | Settled |
+| LocalEventsNoAnchor | Anchor FALSE: reads from `lo` with no stored event before it | same as code | mutation | Settled |
+| LocalEventsNoStraddle | Straddle FALSE: continues from an `L` that reaches `lo`, counting its changed photos again | same as code | mutation | TypeOK (a count above the number of files) |
+| LocalEventsNoMarker | Marker FALSE: a cut read marks nothing | same as code | mutation | Settled |
+| LocalEventsNoWake | Wake FALSE | same as code | mutation | AllGrouped (liveness) |
+| LocalEventsNoHold | Hold FALSE: an open group cut by the limit is stored like a closed one | same as code | mutation | Matched (a read that holds one photo of an event drops it; it comes back with a new id) |
+| LocalEventsRemember | Scenario 1: six photos at 1, 2, 4, 5, 6, 7 | 6 files, times 1..7, 1 place, 2 changes | current code | ok |
+| LocalEventsNoRemember | Remember FALSE, Scenario 1 | 1 change | mutation | Matched (moving 5 to 3 joins 1..4, the cut there drops 4..7, and 6..7 gets a new id) |
+
+Left out: the cover (the first photo, the continued event's cover), the top-two cut of the town counts (the model keeps the set of towns), and the interleaving inside a rebuild (one batch, one transaction on the connection).
+
 ## Needs no model
 
 - **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).
