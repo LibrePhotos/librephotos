@@ -33,6 +33,8 @@ Photos opened from outside the library (a double-click in Explorer or Finder) ca
 
 <Since version="1.9.0" /> **Events** on the **Albums** page groups the photos of your library by when they were taken, the way LibrePhotos does on the server, with no server and no network:
 
+![The Albums page with no server: Events, each with its first photo, title, date and number of photos](/img/shots/desktop/local-events.webp)
+
 - Photos taken less than 36 hours after the one before belong to the same event; a longer gap starts a new one. An event has at least two photos. Photos without a date taken are in no event.
 - An event is named after when it happened and the one or two towns most of its photos were [taken in](./library.md), such as **Saturday Morning in Lisbon**, **Weekend in Zermatt** or **4 days in Rome and Florence**, in the app's language.
 - Its card shows its first photo, its date and how many photos it has. Click it for its photos by day, oldest first; click a photo to open it in the viewer, where the arrow keys, the filmstrip and **Slideshow** go through the event. **Select** works as in the library.

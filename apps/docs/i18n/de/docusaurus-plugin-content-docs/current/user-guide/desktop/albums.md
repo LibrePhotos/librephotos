@@ -33,6 +33,8 @@ Fotos, die von außerhalb der Bibliothek geöffnet wurden (Doppelklick im Explor
 
 <Since version="1.9.0" /> **Events** (Ereignisse) auf der Seite **Albums** gruppiert die Fotos deiner Bibliothek danach, wann sie aufgenommen wurden, so wie LibrePhotos es auf dem Server tut, ohne Server und ohne Netzwerk:
 
+![Die Seite Albums ohne Server: Events, jedes mit seinem ersten Foto, Titel, Datum und der Zahl seiner Fotos](/img/shots/desktop/local-events.webp)
+
 - Fotos, die weniger als 36 Stunden nach dem vorigen aufgenommen wurden, gehören zum selben Ereignis; eine längere Pause beginnt ein neues. Ein Ereignis hat mindestens zwei Fotos. Fotos ohne Aufnahmedatum gehören zu keinem Ereignis.
 - Ein Ereignis heißt nach der Zeit, zu der es war, und nach den ein oder zwei Orten, in denen die meisten seiner Fotos [aufgenommen wurden](./library.md), etwa **Samstagmorgen in Lissabon**, **Wochenende in Zermatt** oder **4 Tage in Rom und Florenz**, in der Sprache der App.
 - Seine Karte zeigt sein erstes Foto, sein Datum und wie viele Fotos es hat. Ein Klick zeigt seine Fotos nach Tagen, das älteste zuerst; ein Klick auf ein Foto öffnet es im Betrachter, wo die Pfeiltasten, der Filmstreifen und **Slideshow** durch das Ereignis gehen. **Select** funktioniert wie in der Bibliothek.
