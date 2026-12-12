@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.9375560d.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.e7289464.js" defer="defer"></script>
 <script src="/assets/js/main.544d55e5.js" defer="defer"></script>
 </head>
 <body>
@@ -72,6 +72,11 @@ provider in a browser inside the app; after you sign in there, the browser close
 in. If the provider or the server refuses, the app says why, with the same messages as the web. If the
 browser was closed before the sign-in finished, the app shows its own address: when the browser showed
 an error, your administrator has to allow that address first.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <strong>Forgot password?</strong> under <strong>Sign in</strong> asks your server to email a reset
+link to the address you type. Without email, the person who runs LibrePhotos can set a new password.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> When signing in fails, the app says whether the name or password was wrong,
+whether no LibrePhotos server answers at that address, or whether the server could not be reached.
+The sign-in form scrolls above the keyboard.</p>
 <p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <strong>Change password</strong> in the <strong>Account</strong> card of the app&#x27;s settings asks for your current password first, then the new one, and signs the app in again with the new password; the app waits with everything else until it has, for at most a minute. Your other devices and browsers are signed out. If signing in again fails, the app says that the password changed and asks you to sign in. Signing out while the change is still running signs you out for good: the app does not sign itself in again afterwards.</p>
 <p>Your login is stored securely on the device. After the first sign-in the app
 begins downloading a copy of your library in the background (see
@@ -163,6 +168,13 @@ you hold. The video comes from the server, so it needs a connection.</p>
 <strong>Save edited to device</strong> and <strong>Save original to device</strong> instead of one
 <strong>Save to device</strong>. While the edited picture is still being made, its row says
 so.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The top bar shows the short date, with the time below
+it. <strong>More</strong> → <strong>Slideshow</strong> moves to the next photo every 4 seconds; tap the
+photo to stop. The menus and the info panel are dark, like the viewer.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> With the info panel open, the photo moves up so it
+stays visible above it, and the date shows only in the panel. <strong>Edit</strong> in the
+action bar rotates a photo; the date, the place and the tags are edited from the
+info panel.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="search">Search<a href="#search" class="hash-link" aria-label="Direct link to Search" title="Direct link to Search" translate="no">​</a></h2>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <strong>Filters</strong> under the search field opens a sheet
 with the same filters as the web&#x27;s search: the type (photos, videos or RAW),
@@ -189,6 +201,12 @@ them together, as in the timeline.</p>
 only the type (photos or videos) and the date taken apply there; the others
 are greyed out with &quot;Needs a connection&quot;, and searching by filters alone waits
 for a connection.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Before you type, search shows your recent searches,
+<strong>Filters</strong> and shortcuts to <strong>Favorites</strong>, <strong>Videos</strong>, <strong>Recently added</strong> and
+<strong>Places</strong>, then your people, tags, places and things to tap. The results start right
+under the search field. When nothing matches, one message says so, with <strong>Clear
+filters</strong> when filters are set, or else a few of your people and tags to try
+instead. While results load, grey tiles stand in for the photos.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="selecting-and-views">Selecting photos and library views<a href="#selecting-and-views" class="hash-link" aria-label="Direct link to Selecting photos and library views" title="Direct link to Selecting photos and library views" translate="no">​</a></h2>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> <strong>Collections</strong> → <strong>More</strong> has two more views:
 <strong>Without location</strong> lists your photos with no GPS position, and <strong>Not in an
@@ -241,6 +259,17 @@ were deleted, and which stay in the trash because their drive is not connected
 or their files are not recognised. If it loses track of the job, it says so.
 Then it syncs, and the deleted photos leave
 the phone. If you leave the view first, they leave with the next sync.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The top of the <strong>Photos</strong> tab shows how many photos
+the timeline has. Days with only a photo or two share a row, each with its own
+date. <strong>Favorites</strong>, <strong>Videos</strong> and <strong>Recently added</strong> are grouped by day
+(<strong>Recently added</strong> by the day they were added), and <strong>Videos</strong> and <strong>Recently
+added</strong> have a button to show the oldest first. Every view shows its count under
+its name. Video tiles show their length in the top corner. While selecting, the
+count and <strong>Select all</strong> sit at the top and the actions in one row at the bottom.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Photos without a date close the <strong>Photos</strong> tab under
+<strong>Without timestamp</strong>, and the count at the top includes them (&quot;219 photos · 18
+days&quot;). The tab bar hides while you select. A photo the server has no thumbnail
+for shows a grey tile with an icon.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="people-and-faces">People and faces<a href="#people-and-faces" class="hash-link" aria-label="Direct link to People and faces" title="Direct link to People and faces" translate="no">​</a></h2>
 <p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The <strong>People</strong> page lists everyone the app knows,
 most faces first. The sort button orders them by name or by number of faces.
@@ -248,7 +277,8 @@ Press and hold a person to rename them, merge them into another person, or
 delete them; merging and deleting need a connection. The faces button next to
 the sort button opens face tagging and shows how many suggested faces wait for
 review.</p>
-<p>A person&#x27;s page shows their birth date and age under the photo count. Tap the
+<p>A person&#x27;s page shows their birth date and age under the photo count, which
+counts photos, as on the web. Tap the
 line, or use <strong>Add birth date</strong> in the person&#x27;s menu, to set it; the menu can
 also change or remove it. <strong>Review faces</strong> in the same menu opens that person&#x27;s
 faces on the <strong>Named</strong> tab.</p>
@@ -277,7 +307,15 @@ with you</strong> in the row on the <strong>People</strong> page, with whose per
 to see the photos shared with you that show them.</p>
 <p>Groups and sharing need a connection: offline the row does not show until the
 app has loaded the groups once, and changing them says <em>Needs a connection</em>.</p>
-<p>Face tagging has four tabs:</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Face tagging is called <strong>Faces</strong>, as on the web. Open
+it from <strong>People</strong> in <strong>Collections</strong>, where the link says how many faces wait
+to be checked. Each tab shows how many faces it has. Above the faces, the
+group&#x27;s name, or <strong>Add a name</strong> for a group nobody named yet, names every face
+shown; under it are the face count and <strong>Review one by one</strong>, and the circle on
+the right selects all faces. The scan button next to the title (<strong>Find more
+photos</strong>) looks for the named people in all your photos. While faces load, grey
+placeholders show where they will be.</p>
+<p><strong>Faces</strong> has four tabs:</p>
 <ul>
 <li class=""><strong>Suggested</strong>: faces the server thinks belong to a person. Pick a person at
 the top, then confirm or reject each face.</li>
@@ -317,6 +355,10 @@ see.</li>
 <li class="">Set the conditions with <strong>Wi-Fi only</strong> and/or <strong>Charging only</strong>.</li>
 <li class="">Turn on <strong>Back up my photos</strong>.</li>
 </ol>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Without photo access, the Backup screen says <strong>No photo access</strong> and
+offers <strong>Allow access</strong>: the app asks the phone again, or opens its settings for the app when the
+phone no longer asks. The app asks for photos and videos only. <strong>Back up now</strong> shows once the backup
+is on and the app has access; the queue shows only while something is waiting.</p>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Each album has three choices: <strong>Off</strong>, <strong>Backed up</strong>
 and <strong>Excluded</strong>. One tap sets the one you want; a photo in an excluded album is
 never backed up, also when it is in <strong>All photos</strong> or in another album you back
@@ -487,10 +529,24 @@ asks you to connect.</p>
 <p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> After the server was updated, the app shows once what
 is new in the versions since you last looked, like the web app does. <strong>What&#x27;s new</strong>
 on the Account screen shows them at any time. The notes describe the whole
-release, so some of their steps are for the web app. Turn it off with <strong>Show
-what&#x27;s new after updates</strong> in Settings.</p>
+release, so some of their steps are for the web app. Turn it off with <strong>What&#x27;s
+new after updates</strong> in Settings.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The Account screen switches between a light and a
+dark look (<strong>System</strong> follows the phone) and links to the <strong>Trash</strong>.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The Account screen also shows how full the server&#x27;s disk is, and the
+server&#x27;s version next to its address. Tap a number under <strong>Library stats</strong> to open those photos.
+<strong>Photos</strong> counts photos and videos without the hidden and archived ones, as the web and the
+Library page do. In Settings, <strong>Backup</strong> opens the Backup screen, which holds the Wi-Fi and
+charging rules; <strong>Favorite from</strong> shows only when you mark your best photos with stars; and
+<strong>Memories row in Photos</strong> sits next to the memories reminder.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The light and dark choice is in Settings only. Sizes use the same units as
+the web (1 TB is 1000 GB), so the storage bar reads like the web&#x27;s. <strong>About</strong> on the Account screen
+shows the server version and links to the documentation and to <strong>Support us</strong>. Settings has
+<strong>Slideshow</strong> (seconds per photo in a memory), and <strong>Advanced</strong> holds <strong>Things per photo</strong>,
+<strong>Visual matches</strong> and how strictly <strong>Duplicates</strong> are matched, as on the web. <strong>People</strong> on the
+Account screen counts the people you named and opens them.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sync-status-and-repair">Sync status and repair<a href="#sync-status-and-repair" class="hash-link" aria-label="Direct link to Sync status and repair" title="Direct link to Sync status and repair" translate="no">​</a></h2>
-<p>Open <strong>Sync status</strong> (from Settings) to see what the app is doing:</p>
+<p>Open <strong>Sync details</strong> (at the end of Settings) to see what the app is doing:</p>
 <ul>
 <li class="">the last sync time and result,</li>
 <li class="">how many items were added, updated, or removed,</li>
@@ -512,6 +568,14 @@ server holds.</p>
 favorite, hidden, archived, trash or rating changes still waiting to be sent.
 If the server rejects a change, the app restores the server&#x27;s value once no
 other queued edit affects that value.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <strong>Problems</strong> lists each failing stage once, with how often it failed and a
+short reason such as <strong>No photo access</strong>; tap it to see the full error and <strong>Copy details</strong>. When
+photo access is the reason, <strong>Allow access</strong> opens the phone&#x27;s settings for the app.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The top of the screen says <strong>Up to date</strong>, <strong>Syncing</strong> with what is being
+updated, or what stops the sync (<strong>Paused · No photo access</strong>). The number next to <strong>Problems</strong> is
+the sum of its rows. <strong>Details</strong> opens the tasks, the progress per stage, what is on this phone, the
+log and <strong>Repair sync</strong>. The Account screen lists <strong>Sync</strong> only while something failed or waits to
+be sent.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="albums-events-and-tags">Albums, events and tags<a href="#albums-events-and-tags" class="hash-link" aria-label="Direct link to Albums, events and tags" title="Direct link to Albums, events and tags" translate="no">​</a></h2>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> The lists of <strong>My Albums</strong>, <strong>Events</strong>, <strong>Things</strong>,
 <strong>Places</strong> and <strong>Tags</strong> each have a sort button in the header. My Albums
@@ -535,6 +599,20 @@ next sync. A tag&#x27;s <strong>⋯</strong> renames it, merges another tag into
 (its photos stay); long-press a tag in the Tags list for the same menu. In
 Things, Places and Tags, long-press a photo to select photos, as in the
 timeline. All of these need a connection.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Under an album&#x27;s name the app shows how many photos
+it has and the months they were taken in, and who it is shared with. An event
+shows its date and photo count, and a tag, thing or place its photos and days.
+On your own albums a share button sits next to <strong>⋯</strong>. Photo tiles show a
+video&#x27;s length, <strong>RAW</strong> for a photo with a RAW file, and a star on favorites.
+In the <strong>Collections</strong> tab, tags show their cover photos, and the <strong>People</strong>
+section names everyone on two lines. <strong>Folders</strong>, and <strong>Places</strong> and <strong>Things</strong>
+while you have none, are rows of the <strong>More</strong> list, rows with no photos are
+dimmed, and <strong>Duplicates</strong> and <strong>Stacks</strong> show how many there are.</p>
+<p>The <strong>+</strong> at the top of <strong>Collections</strong> makes a new, empty album. <strong>My Albums</strong>
+counts only your own albums; albums others shared with you have their own
+<strong>Shared with you</strong> row. Tags and events are counted as tags and events, and
+each event card shows its date. Square tiles keep the upper part of a tall
+photo, where faces usually are.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="collections">Collections<a href="#collections" class="hash-link" aria-label="Direct link to Collections" title="Direct link to Collections" translate="no">​</a></h3>
 <p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <a class="" href="/docs/user-guide/albums#grouping-albums-into-collections">Collections</a>
 are your own groups of albums, the same ones as on the web. They are not the
@@ -581,6 +659,8 @@ it a name and tap <strong>Save place</strong>; the panel shows how many of your 
 inside. Your places show on the map as blue circles, and tapping one opens it.
 Your places, adding, renaming and deleting them need a connection. The phone
 does not edit a place&#x27;s circle or icon yet: do that on the web.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The map is titled <strong>Places</strong>. When none of your photos
+has a location, the title says so.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="memories-and-rewind">Memories and Rewind<a href="#memories-and-rewind" class="hash-link" aria-label="Direct link to Memories and Rewind" title="Direct link to Memories and Rewind" translate="no">​</a></h2>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Above the <strong>Photos</strong> timeline, <strong>Memories</strong> shows the
 same memories as the web app: one story card per earlier year with photos from
@@ -589,8 +669,8 @@ years (&quot;August 2019&quot;). <strong>See all</strong> lists them, with <stro
 year in a row. Without a connection, or with a server too old to send
 memories, the app shows the photos it has synced from this day in earlier
 years instead, and a tap opens them in the viewer.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <strong>Show memories above the timeline</strong> in the <strong>Server
-preferences</strong> card of Settings turns this row off or back on. It is the same
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <strong>Memories row in Photos</strong> in the <strong>Memories</strong> card of
+Settings turns this row off or back on. It is the same
 setting as <strong>Show memories above the timeline</strong> on the web, so turning it off on
 one turns it off on both. The row only shows once the app has your account&#x27;s
 settings from the server, so it never appears and then goes away. When the app
@@ -613,6 +693,12 @@ that opens LibrePhotos on GitHub to give it a star. While the server allows it (
 least 10 photos by itself once, when you are on the Photos tab with nothing
 open on top of it. Opening it from the app or the web during the season counts
 as seen on both. Rewind needs a connection.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Opened outside the season, Rewind shows the latest
+year with at least 10 photos. If no year has enough, it says so, and if the
+server cannot be reached, it offers <strong>Retry</strong>.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> A memory plays full screen. <strong>Share</strong> and <strong>Open
+photo</strong> at the bottom share the photo on screen or open it in the viewer; hold
+the photo to pause.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="duplicates-and-stacks">Duplicates and stacks<a href="#duplicates-and-stacks" class="hash-link" aria-label="Direct link to Duplicates and stacks" title="Direct link to Duplicates and stacks" translate="no">​</a></h2>
 <p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <strong>Collections</strong> has an <strong>Organizing</strong> list with
 <strong>Duplicates</strong> and <strong>Stacks</strong>, as on the web (see
@@ -624,10 +710,13 @@ side by side with resolution, file size, date, camera and path. Tap the photo to
 keep (the app picks the one kept before, the server&#x27;s suggestion or the
 largest), then <strong>Keep selected, trash the rest</strong>, or <strong>Not duplicates</strong>, or
 <strong>Skip</strong>. Swipe to move between groups. After you keep a photo, <strong>Undo</strong> brings
-the others back from the trash. The <strong>Resolved</strong> and <strong>Not duplicates</strong> tabs
+the others back from the trash. The <strong>Resolved</strong> and <strong>Ignored</strong> tabs
 show the groups you already reviewed; a resolved group can be undone or
 resolved again with another photo. <strong>Find duplicates</strong> in the <strong>⋯</strong> menu starts
 looking for duplicates on the server.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The tabs show how many groups each has, and the
+<strong>Not duplicates</strong> tab is called <strong>Ignored</strong>. With nothing to review, the page
+offers <strong>Find duplicates</strong>, and an empty <strong>Stacks</strong> page offers <strong>Find stacks</strong>.</p>
 <p><strong>Stacks</strong> lists your bursts, exposure brackets and stacks you made. Open one to
 see its photos; tap a photo to open it, make it the stack&#x27;s cover, or take it out
 of the stack. A stack left with one photo goes away. <strong>Unstack</strong> in the <strong>⋯</strong>
@@ -663,7 +752,8 @@ shared with you. On <strong>Shared by me</strong>, long-press a photo to select 
 it asks with whom, or with everyone. <strong>Share</strong> in the selection bar of any grid
 also offers <strong>Stop sharing with…</strong>.</p>
 <p><strong>Public links</strong> lists your albums with a public link (tap one to change its
-sharing) and your photo links. Each photo link can be copied, shared, given an
+sharing) and your photo links. <span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> The <strong>⋮</strong> of an album copies or shares its
+link, or stops sharing it. Each photo link can be copied, shared, given an
 expiry (in 7, 30 or 90 days, or never), replaced by a new link, or revoked. To
 make a link for one of your own photos, open it and choose <strong>More › Photo link</strong>.
 A link that expired says so under its address.</p>
@@ -672,6 +762,9 @@ A link that expired says so under its address.</p>
 camera information, captions, original files). Tap a person to change that or
 to <strong>Stop sharing</strong>. The libraries others share with you are listed below it:
 tap one to browse it, or tap the exit icon to leave it.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <strong>Shared by me</strong> shows each album with its cover, its number of photos and
+the people it is shared with. <strong>Public links</strong> shows how many links you have, and <strong>Library
+sharing</strong> with how many people you share your library.</p>
 <p>On <strong>Shared with me</strong>, the people, places and things of the photos others
 shared with you come before the albums and photos; tap one to see its photos.
 All of sharing needs a connection.</p>

@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.a77cd9be.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.bf195298.js" defer="defer"></script>
 <script src="/de/assets/js/main.cf33d7c3.js" defer="defer"></script>
 </head>
 <body>
@@ -73,6 +73,12 @@ angemeldet hast, schließt sich der Browser und die App ist angemeldet. Lehnt de
 ab, sagt die App warum, mit denselben Meldungen wie im Web. Wurde der Browser geschlossen, bevor die
 Anmeldung fertig war, zeigt die App ihre eigene Adresse: Hat der Browser einen Fehler gezeigt, muss dein
 Administrator diese Adresse erst erlauben.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <strong>Forgot password?</strong> (Passwort vergessen?) unter <strong>Sign in</strong> bittet deinen Server, einen
+Link zum Zurücksetzen an die eingegebene Adresse zu schicken. Ohne E-Mail kann die Person, die LibrePhotos betreibt,
+ein neues Passwort setzen.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Schlägt die Anmeldung fehl, sagt die App, ob Name oder Passwort falsch waren, ob unter
+dieser Adresse kein LibrePhotos-Server antwortet oder ob der Server nicht erreichbar war. Das Anmeldeformular
+lässt sich über der Tastatur scrollen.</p>
 <p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <strong>Change password</strong> (Passwort ändern) in der Karte <strong>Account</strong> (Konto) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.</p>
 <p>Deine Anmeldung wird sicher auf dem Gerät gespeichert. Nach der ersten Anmeldung
 beginnt die App, im Hintergrund eine Kopie deiner Bibliothek herunterzuladen (siehe
@@ -165,6 +171,14 @@ Das Video kommt vom Server und braucht deshalb eine Verbindung.</p>
 <strong>Save edited to device</strong> (bearbeitete Version speichern) und <strong>Save original
 to device</strong> (Original speichern). Solange die bearbeitete Version noch erstellt
 wird, steht das in ihrer Zeile.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Die obere Leiste zeigt das kurze Datum und darunter die
+Uhrzeit. <strong>Mehr</strong> → <strong>Diashow</strong> wechselt alle 4 Sekunden zum nächsten Foto; ein
+Tippen auf das Foto hält sie an. Die Menüs und der Infobereich sind dunkel wie die
+Ansicht selbst.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Ist der Infobereich offen, rückt das Foto nach oben,
+sodass es darüber sichtbar bleibt, und das Datum steht nur im Infobereich.
+<strong>Bearbeiten</strong> in der Aktionsleiste dreht ein Foto; Datum, Ort und Tags bearbeitest
+du im Infobereich.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="search">Suche<a href="#search" class="hash-link" aria-label="Direkter Link zur Suche" title="Direkter Link zur Suche" translate="no">​</a></h2>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> <strong>Filters</strong> (Filter) unter dem Suchfeld öffnet ein Blatt mit
 denselben Filtern wie die Suche im Web: die Art (Fotos, Videos oder RAW), das
@@ -194,6 +208,14 @@ weitere Ergebnisse an, um sie gemeinsam zu bearbeiten, wie in der Zeitleiste.</p
 Filtern gelten dort nur die Art (Fotos oder Videos) und das Aufnahmedatum; die
 anderen sind ausgegraut mit „Needs a connection“ (braucht eine Verbindung), und eine Suche nur nach
 Filtern wartet auf eine Verbindung.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Bevor du etwas eintippst, zeigt die Suche deine
+letzten Suchen, <strong>Filters</strong> und Abkürzungen zu <strong>Favorites</strong> (Favoriten),
+<strong>Videos</strong>, <strong>Recently added</strong> (Zuletzt hinzugefügt) und <strong>Places</strong> (Orte),
+darunter deine Personen, Tags, Orte und Dinge zum Antippen. Die Ergebnisse beginnen
+direkt unter dem Suchfeld. Passt nichts, sagt das eine einzige Meldung, mit
+<strong>Clear filters</strong> (Filter löschen), wenn Filter gesetzt sind, sonst mit ein paar
+deiner Personen und Tags, die du stattdessen suchen kannst. Während die
+Ergebnisse laden, stehen graue Kacheln an der Stelle der Fotos.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="selecting-and-views">Fotos auswählen und Ansichten der Mediathek<a href="#selecting-and-views" class="hash-link" aria-label="Direkter Link zur Fotos auswählen und Ansichten der Mediathek" title="Direkter Link zur Fotos auswählen und Ansichten der Mediathek" translate="no">​</a></h2>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Unter <strong>Collections</strong> → <strong>More</strong> (Sammlungen → Mehr) gibt es zwei weitere
 Ansichten: <strong>Without location</strong> (Ohne Ort) listet deine Fotos ohne GPS-Position, und <strong>Not in an
@@ -256,6 +278,18 @@ angeschlossen ist oder ihre Dateien nicht erkannt werden. Verliert sie den
 Auftrag aus den Augen, sagt sie das. Danach synchronisiert
 sie, und die gelöschten Fotos verschwinden vom Handy. Verlässt du die Ansicht
 vorher, verschwinden sie mit der nächsten Synchronisierung.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Oben im Tab <strong>Fotos</strong> steht, wie viele Fotos die
+Zeitleiste hat. Tage mit nur ein oder zwei Fotos teilen sich eine Reihe, jeder mit
+seinem eigenen Datum. <strong>Favoriten</strong>, <strong>Videos</strong> und <strong>Zuletzt hinzugefügt</strong> sind
+nach Tagen gruppiert (<strong>Zuletzt hinzugefügt</strong> nach dem Tag des Hinzufügens), und
+<strong>Videos</strong> und <strong>Zuletzt hinzugefügt</strong> haben einen Knopf, der die ältesten zuerst
+zeigt. Jede Ansicht zeigt unter ihrem Namen, wie viele Fotos sie hat. Videokacheln
+zeigen ihre Länge in der oberen Ecke. Beim Auswählen stehen die Anzahl und <strong>Alle
+auswählen</strong> oben und die Aktionen in einer Reihe unten.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Fotos ohne Datum stehen am Ende des Tabs <strong>Fotos</strong> unter
+<strong>Without timestamp</strong> (Ohne Zeitstempel), und die Anzahl oben zählt sie mit
+(„219 Fotos · 18 Tage“). Beim Auswählen verschwindet die Tab-Leiste. Ein Foto, für
+das der Server kein Vorschaubild hat, zeigt eine graue Kachel mit einem Symbol.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="people-and-faces">Personen und Gesichter<a href="#people-and-faces" class="hash-link" aria-label="Direkter Link zur Personen und Gesichter" title="Direkter Link zur Personen und Gesichter" translate="no">​</a></h2>
 <p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Die Seite <strong>People</strong> (Personen) zeigt alle Personen, die die
 App kennt, die mit den meisten Gesichtern zuerst. Die Sortier-Schaltfläche
@@ -264,8 +298,8 @@ um sie umzubenennen, mit einer anderen Person zusammenzuführen oder zu löschen
 Zusammenführen und Löschen brauchen eine Verbindung. Die Gesichter-Schaltfläche
 neben der Sortier-Schaltfläche öffnet die Gesichtszuordnung und zeigt, wie viele
 vorgeschlagene Gesichter auf eine Prüfung warten.</p>
-<p>Die Seite einer Person zeigt unter der Anzahl der Fotos das Geburtsdatum und das
-Alter. Tippe auf die Zeile oder auf <strong>Add birth date</strong> (Geburtsdatum hinzufügen) im Menü der
+<p>Die Seite einer Person zeigt unter der Anzahl der Fotos, die wie im Web Fotos
+zählt, das Geburtsdatum und das Alter. Tippe auf die Zeile oder auf <strong>Add birth date</strong> (Geburtsdatum hinzufügen) im Menü der
 Person, um es festzulegen; im Menü lässt es sich auch ändern oder entfernen.
 <strong>Review faces</strong> (Gesichter prüfen) im selben Menü öffnet die Gesichter dieser Person im Tab
 <strong>Named</strong> (Benannt).</p>
@@ -299,7 +333,17 @@ geteilten Fotos zu sehen, die sie zeigen.</p>
 <p>Gruppen und Teilen brauchen eine Verbindung: Offline erscheint die Zeile erst,
 wenn die App die Gruppen einmal geladen hat, und Änderungen sagen <em>Needs a
 connection</em> (Braucht eine Verbindung).</p>
-<p>Die Gesichtszuordnung hat vier Tabs:</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Die Gesichtszuordnung heißt wie im Web <strong>Faces</strong>
+(Gesichter). Du öffnest sie über <strong>People</strong> in <strong>Collections</strong>; der Link dort
+sagt, wie viele Gesichter auf eine Prüfung warten. Jeder Tab zeigt, wie viele
+Gesichter er hat. Über den Gesichtern benennt der Name der Gruppe, oder <strong>Add a
+name</strong> (Namen hinzufügen) bei einer Gruppe ohne Namen, alle gezeigten
+Gesichter; darunter stehen die Zahl der Gesichter und <strong>Review one by one</strong>, und
+der Kreis rechts wählt alle Gesichter aus. Die Scan-Taste neben dem Titel
+(<strong>Find more photos</strong>, Weitere Fotos finden) sucht die benannten Personen in all
+deinen Fotos. Während die Gesichter laden, zeigen graue Platzhalter, wo sie
+erscheinen.</p>
+<p><strong>Faces</strong> hat vier Tabs:</p>
 <ul>
 <li class=""><strong>Suggested</strong> (Vorgeschlagen): Gesichter, die der Server einer Person zuordnet. Wähle oben
 eine Person und bestätige oder verwirf jedes Gesicht.</li>
@@ -345,6 +389,11 @@ Fotos oder auf eine begrenzte Auswahl erteilen: Die App sichert, was sie sehen d
 <li class="">Lege die Bedingungen mit <strong>Wi-Fi only</strong> (nur über WLAN) und/oder <strong>Charging only</strong> (nur beim Laden) fest.</li>
 <li class="">Schalte <strong>Back up my photos</strong> (Meine Fotos sichern) ein.</li>
 </ol>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Ohne Zugriff auf die Fotos sagt der Bildschirm Backup <strong>No photo access</strong> (Kein
+Zugriff auf Fotos) und bietet <strong>Allow access</strong> (Zugriff erlauben) an: Die App fragt das Handy noch einmal oder
+öffnet dessen Einstellungen für die App, wenn das Handy nicht mehr fragt. Die App fragt nur nach Fotos und Videos.
+<strong>Back up now</strong> (Jetzt sichern) erscheint, sobald die Sicherung an ist und die App Zugriff hat; die Warteschlange
+nur, solange etwas wartet.</p>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Jedes Album hat drei Möglichkeiten: <strong>Off</strong> (Aus),
 <strong>Backed up</strong> (Gesichert) und <strong>Excluded</strong> (Ausgeschlossen). Ein Tippen setzt die,
 die du willst. Ein Foto in einem ausgeschlossenen Album wird nie gesichert, auch
@@ -522,9 +571,24 @@ mit <strong>Retry</strong> (Erneut versuchen); offline bittet sie dich, dich zu 
 was in den Versionen seit deinem letzten Blick neu ist, wie die Web-App. <strong>What&#x27;s
 new</strong> (Neuigkeiten) auf dem Konto-Bildschirm zeigt sie jederzeit. Die Hinweise
 beschreiben die ganze Version, daher sind manche Schritte für die Web-App gedacht.
-Abschalten kannst du das mit <strong>Show what&#x27;s new after updates</strong> in den Einstellungen.</p>
+Abschalten kannst du das mit <strong>What&#x27;s new after updates</strong> in den Einstellungen.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Der Kontobildschirm zeigt auch, wie voll die Platte des Servers ist, und neben
+seiner Adresse die Version des Servers. Tippe auf eine Zahl unter <strong>Library stats</strong>, um diese Fotos zu
+öffnen. <strong>Photos</strong> zählt Fotos und Videos ohne die ausgeblendeten und archivierten, wie das Web und die
+Seite Library. In den Einstellungen öffnet <strong>Backup</strong> den Bildschirm Backup mit den Regeln für WLAN und
+Laden; <strong>Favorite from</strong> (Favorit ab) erscheint nur, wenn du deine besten Fotos mit Sternen markierst; und
+<strong>Memories row in Photos</strong> (Erinnerungsreihe in Fotos) steht neben dem Erinnerungs-Hinweis.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Hell oder dunkel wählst du nur noch in den Einstellungen. Größen haben dieselben
+Einheiten wie im Web (1 TB sind 1000 GB), so liest sich der Speicherbalken wie im Web. <strong>About</strong> (Über) auf dem
+Account-Bildschirm zeigt die Version des Servers und verlinkt die Dokumentation und <strong>Support us</strong> (Unterstütze
+uns). Die Einstellungen haben <strong>Slideshow</strong> (Sekunden pro Foto in einer Erinnerung), und <strong>Advanced</strong>
+(Erweitert) enthält <strong>Things per photo</strong> (Dinge pro Foto), <strong>Visual matches</strong> (Visuelle Treffer) und wie streng
+<strong>Duplicates</strong> (Duplikate) verglichen werden, wie im Web. <strong>People</strong> (Personen) auf dem Account-Bildschirm
+zählt die Personen, die du benannt hast, und öffnet sie.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Der Kontobildschirm wechselt zwischen hellem und
+dunklem Aussehen (<strong>System</strong> folgt dem Telefon) und führt zum <strong>Papierkorb</strong>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sync-status-and-repair">Synchronisierungsstatus und Reparatur<a href="#sync-status-and-repair" class="hash-link" aria-label="Direkter Link zur Synchronisierungsstatus und Reparatur" title="Direkter Link zur Synchronisierungsstatus und Reparatur" translate="no">​</a></h2>
-<p>Öffne <strong>Sync status</strong> (aus den Einstellungen), um zu sehen, was die App tut:</p>
+<p>Öffne <strong>Sync details</strong> (Sync-Details, am Ende der Einstellungen), um zu sehen, was die App tut:</p>
 <ul>
 <li class="">die Zeit und das Ergebnis der letzten Synchronisierung,</li>
 <li class="">wie viele Elemente hinzugefügt, aktualisiert oder entfernt wurden,</li>
@@ -546,6 +610,15 @@ Server hat.</p>
 Änderungen an Favoriten, Ausblenden, Archiv, Papierkorb oder Bewertung, die noch auf das Senden warten.
 Lehnt der Server eine Änderung ab, stellt die App den Wert des Servers wieder her, sobald keine
 andere wartende Änderung diesen Wert betrifft.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <strong>Problems</strong> (Probleme) nennt jede Stufe, die scheitert, nur einmal, mit der Anzahl
+und einem kurzen Grund wie <strong>No photo access</strong>; tippe darauf, um den ganzen Fehler und <strong>Copy details</strong>
+(Details kopieren) zu sehen. Fehlt der Zugriff auf die Fotos, öffnet <strong>Allow access</strong> die Einstellungen des
+Handys für die App.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Oben steht <strong>Up to date</strong> (Aktuell), <strong>Syncing</strong> (Synchronisiert) mit dem, was gerade
+aktualisiert wird, oder was die Synchronisierung aufhält (<strong>Paused · No photo access</strong>). Die Zahl neben
+<strong>Problems</strong> ist die Summe ihrer Zeilen. <strong>Details</strong> öffnet die Aufgaben, den Fortschritt je Stufe, was auf
+diesem Handy liegt, das Protokoll und <strong>Repair sync</strong>. Der Account-Bildschirm zeigt <strong>Sync</strong> nur, solange etwas
+fehlgeschlagen ist oder auf das Senden wartet.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="albums-events-and-tags">Alben, Ereignisse und Tags<a href="#albums-events-and-tags" class="hash-link" aria-label="Direkter Link zur Alben, Ereignisse und Tags" title="Direkter Link zur Alben, Ereignisse und Tags" translate="no">​</a></h2>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Die Listen <strong>My Albums</strong>, <strong>Events</strong>, <strong>Things</strong>,
 <strong>Places</strong> und <strong>Tags</strong> haben jeweils einen Sortierknopf in der Kopfzeile. My
@@ -573,6 +646,22 @@ damit zusammen oder löscht es (seine Fotos bleiben); langes Drücken auf ein Ta
 in der Tags-Liste öffnet dasselbe Menü. In Things, Places und Tags wählst du mit
 langem Drücken auf ein Foto Fotos aus, wie in der Zeitleiste. All das braucht
 eine Verbindung.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Unter dem Namen eines Albums zeigt die App, wie
+viele Fotos es hat, in welchen Monaten sie aufgenommen wurden und mit wem es
+geteilt ist. Ein Ereignis zeigt sein Datum und die Zahl seiner Fotos, ein Tag,
+Ding oder Ort seine Fotos und Tage. Bei deinen eigenen Alben steht neben <strong>⋯</strong>
+eine Teilen-Taste. Die Kacheln zeigen die Länge eines Videos, <strong>RAW</strong> bei einem
+Foto mit RAW-Datei und einen Stern bei Favoriten. Im Tab <strong>Collections</strong> zeigen
+Tags ihre Titelbilder, und der Abschnitt <strong>People</strong> schreibt die Namen auf zwei
+Zeilen. <strong>Folders</strong> (Ordner), und <strong>Places</strong> und <strong>Things</strong> (Dinge), solange du
+keine hast, sind Zeilen der Liste <strong>More</strong> (Mehr); Zeilen ohne Fotos sind
+blasser, und <strong>Duplicates</strong> und <strong>Stacks</strong> zeigen ihre Anzahl.</p>
+<p>Das <strong>+</strong> oben in <strong>Collections</strong> legt ein neues, leeres Album an. <strong>My Albums</strong>
+(Meine Alben) zählt nur deine eigenen Alben; Alben, die andere mit dir geteilt
+haben, stehen in einer eigenen Zeile <strong>Shared with you</strong> (Mit dir geteilt). Tags
+und Ereignisse werden als Tags und Ereignisse gezählt, und jede Ereigniskarte
+zeigt ihr Datum. Quadratische Kacheln zeigen bei einem hohen Foto den oberen
+Teil, wo meist die Gesichter sind.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="collections">Sammlungen<a href="#collections" class="hash-link" aria-label="Direkter Link zur Sammlungen" title="Direkter Link zur Sammlungen" translate="no">​</a></h3>
 <p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <a class="" href="/de/docs/user-guide/albums#grouping-albums-into-collections">Sammlungen</a>
 sind deine eigenen Gruppen von Alben, dieselben wie im Web. Sie sind nicht der
@@ -627,6 +716,8 @@ zeigt, wie viele deiner Fotos darin liegen. Deine Orte erscheinen auf der Karte
 als blaue Kreise, und ein Tippen öffnet sie. Deine Orte, das Hinzufügen,
 Umbenennen und Löschen brauchen eine Verbindung. Kreis und Symbol eines Ortes
 bearbeitet das Telefon noch nicht: das geht im Web.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Die Karte heißt <strong>Places</strong> (Orte). Hat keines deiner
+Fotos einen Ort, sagt das der Titel.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="memories-and-rewind">Erinnerungen und Rückblick<a href="#memories-and-rewind" class="hash-link" aria-label="Direkter Link zur Erinnerungen und Rückblick" title="Direkter Link zur Erinnerungen und Rückblick" translate="no">​</a></h2>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Über der Zeitleiste <strong>Photos</strong> zeigt <strong>Memories</strong> (Erinnerungen) dieselben
 Erinnerungen wie die Web-App: eine Story-Karte für jedes frühere Jahr mit Fotos von
@@ -635,9 +726,8 @@ Jahren („August 2019“). <strong>See all</strong> (Alle ansehen) listet sie a
 um alle Jahre nacheinander abzuspielen. Ohne Verbindung, oder mit einem Server, der zu alt ist, um
 Erinnerungen zu schicken, zeigt die App stattdessen die synchronisierten Fotos von diesem Tag in früheren
 Jahren, und ein Tippen öffnet sie in der Ansicht.</p>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <strong>Show memories above the timeline</strong> (Erinnerungen über der
-Zeitleiste anzeigen) in der Karte <strong>Server preferences</strong> (Server-Einstellungen) der
-Einstellungen schaltet diese Reihe aus oder wieder ein. Es ist dieselbe Einstellung
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <strong>Memories row in Photos</strong> (Erinnerungsreihe in Fotos) in der Karte
+<strong>Memories</strong> (Erinnerungen) der Einstellungen schaltet diese Reihe aus oder wieder ein. Es ist dieselbe Einstellung
 wie <strong>Erinnerungen über der Zeitleiste anzeigen</strong> im Web: Schaltest du sie an einer
 Stelle aus, ist sie an beiden aus. Die Reihe erscheint erst, wenn die App die
 Einstellungen deines Kontos vom Server hat, damit sie nie auftaucht und wieder
@@ -658,6 +748,12 @@ dieses Jahr gekostet hätte, und einen Knopf, der LibrePhotos auf GitHub öffnet
 Solange der Server es erlaubt (die Website-Einstellung <strong>Show Rewind around
 Christmas</strong>), öffnet die App ein Jahr mit mindestens 10 Fotos einmal von selbst, wenn du auf dem Tab Photos bist und
 nichts darüber geöffnet ist. Ihn während der Saison in der App oder im Web zu öffnen, zählt auf beiden als gesehen. Der Rückblick braucht eine Verbindung.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Außerhalb der Saison zeigt der Rückblick das letzte
+Jahr mit mindestens 10 Fotos. Hat kein Jahr genug, sagt er das, und wenn der
+Server nicht erreichbar ist, bietet er <strong>Erneut versuchen</strong> an.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Eine Erinnerung läuft im Vollbild. <strong>Share</strong> (Teilen)
+und <strong>Open photo</strong> (Foto öffnen) unten teilen das Foto auf dem Bildschirm oder
+öffnen es in der Ansicht; halte das Foto gedrückt, um anzuhalten.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="duplicates-and-stacks">Duplikate und Stapel<a href="#duplicates-and-stacks" class="hash-link" aria-label="Direkter Link zur Duplikate und Stapel" title="Direkter Link zur Duplikate und Stapel" translate="no">​</a></h2>
 <p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <strong>Collections</strong> hat eine Liste <strong>Organizing</strong>
 (Organisieren) mit <strong>Duplicates</strong> (Duplikate) und <strong>Stacks</strong> (Stapel), wie im
@@ -671,11 +767,15 @@ Vorschlag des Servers oder das größte), dann auf <strong>Keep selected, trash 
 rest</strong> (Auswahl behalten, Rest in den Papierkorb), <strong>Not duplicates</strong> (keine
 Duplikate) oder <strong>Skip</strong> (Überspringen). Wische, um zwischen den Gruppen zu
 wechseln. Nachdem du ein Foto behalten hast, holt <strong>Undo</strong> (Rückgängig) die
-anderen aus dem Papierkorb zurück. Die Reiter <strong>Resolved</strong> (Erledigt) und <strong>Not
-duplicates</strong> zeigen die Gruppen, die du schon geprüft hast; eine erledigte
+anderen aus dem Papierkorb zurück. Die Reiter <strong>Resolved</strong> (Erledigt) und
+<strong>Ignored</strong> (Ignoriert) zeigen die Gruppen, die du schon geprüft hast; eine erledigte
 Gruppe lässt sich rückgängig machen oder mit einem anderen Foto neu erledigen.
 <strong>Find duplicates</strong> (Duplikate suchen) im <strong>⋯</strong>-Menü startet die Suche nach
 Duplikaten auf dem Server.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Die Reiter zeigen, wie viele Gruppen sie haben, und
+der Reiter <strong>Not duplicates</strong> heißt <strong>Ignored</strong>. Gibt es nichts zu prüfen,
+bietet die Seite <strong>Find duplicates</strong> an, und eine leere Seite <strong>Stacks</strong> bietet
+<strong>Find stacks</strong> (Stapel suchen) an.</p>
 <p><strong>Stacks</strong> listet deine Serienaufnahmen, Belichtungsreihen und selbst
 angelegten Stapel. Öffne einen, um seine Fotos zu sehen; tippe auf ein Foto, um
 es zu öffnen, es zum Titelbild des Stapels zu machen oder es aus dem Stapel zu
@@ -720,7 +820,8 @@ teilen): Bei einer Person fragt die App zur Bestätigung, bei mehreren, mit wem,
 oder mit allen. <strong>Share</strong> in der Auswahlleiste jedes Rasters bietet außerdem
 <strong>Stop sharing with…</strong>.</p>
 <p><strong>Public links</strong> listet deine Alben mit öffentlichem Link (tippe auf eines, um
-seine Freigabe zu ändern) und deine Foto-Links. Jeden Foto-Link kannst du
+seine Freigabe zu ändern) und deine Foto-Links. <span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Das <strong>⋮</strong> eines Albums kopiert
+oder teilt seinen Link oder beendet die Freigabe. Jeden Foto-Link kannst du
 kopieren, teilen, mit einem Ablaufdatum versehen (in 7, 30 oder 90 Tagen oder
 nie), durch einen neuen Link ersetzen oder widerrufen. Einen Link für ein
 einzelnes eigenes Foto erstellst du, indem du es öffnest und <strong>More › Photo link</strong>
@@ -731,6 +832,9 @@ von Personen, Kamerainformationen, Beschriftungen, Originaldateien). Tippe auf
 eine Person, um das zu ändern oder <strong>Stop sharing</strong> zu wählen. Darunter stehen
 die Bibliotheken, die andere mit dir teilen: Tippe auf eine, um sie
 anzusehen, oder auf das Verlassen-Symbol, um sie zu verlassen.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <strong>Shared by me</strong> zeigt jedes Album mit Titelbild, Anzahl der Fotos und den
+Personen, mit denen es geteilt ist. <strong>Public links</strong> zeigt, wie viele Links du hast, und <strong>Library
+sharing</strong>, mit wie vielen Personen du deine Bibliothek teilst.</p>
 <p>Unter <strong>Shared with me</strong> kommen vor den Alben und Fotos die Personen, Orte und
 Dinge der Fotos, die andere mit dir geteilt haben; tippe auf eines, um seine
 Fotos zu sehen. Alles rund ums Teilen braucht eine Verbindung.</p>
