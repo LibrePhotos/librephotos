@@ -1211,7 +1211,11 @@
     "emptyLocal": "Wähle Fotos in deiner Bibliothek aus und wähle „Zum Album hinzufügen“, um eines zu erstellen.",
     "emptyLocalAlbum": "Wähle irgendwo in deiner Bibliothek Fotos aus und wähle „Zum Album hinzufügen“, um sie hier hinzuzufügen.",
     "localNotFound": "Es wurde vielleicht gelöscht.",
-    "onThisComputer": "Meine Alben auf diesem Computer"
+    "onThisComputer": "Meine Alben auf diesem Computer",
+    "eventsOnThisComputer": "Ereignisse auf diesem Computer",
+    "emptyLocalEvents": "Fotos, die kurz nacheinander aufgenommen wurden, werden zu Ereignissen. Sie erscheinen hier, sobald deine Ordner Fotos mit Aufnahmedatum enthalten.",
+    "eventGone": "Ereignis nicht gefunden",
+    "eventGoneHint": "Seine Fotos gehören jetzt vielleicht zu einem anderen Ereignis."
   },
   "useralbum": {
     "empty": {
@@ -1274,7 +1278,8 @@
     "readingOf": "{{pending, number}} von {{count, number}} werden gelesen",
     "namingPlaces": "Orte werden benannt… {{count, number}}",
     "placesFailed": "Ortsnamen konnten nicht ermittelt werden",
-    "quoted": "„{{query}}“"
+    "quoted": "„{{query}}“",
+    "groupingEvents": "Ereignisse werden gruppiert…"
   },
   "matchChips": {
     "label": "Treffer"
@@ -1289,5 +1294,20 @@
     "loadmore_one": "{{count, number}} weiteres Foto laden",
     "loadmore_other": "{{count, number}} weitere Fotos laden"
   },
-  "rename": "Umbenennen"
+  "rename": "Umbenennen",
+  "autoalbum": {
+    "title": {
+      "weekend": "Wochenende",
+      "days_one": "{{count}} Tag",
+      "days_other": "{{count}} Tage",
+      "earlyMorning": "{{weekday}} früh",
+      "morning": "{{weekday}}morgen",
+      "afternoon": "{{weekday}}nachmittag",
+      "evening": "{{weekday}}abend",
+      "withPeople": "{{when}} mit {{people}}",
+      "inPlaces": "{{when}} in {{places}}",
+      "withPeopleInPlaces": "{{when}} mit {{people}} in {{places}}",
+      "fallback": "Album vom {{date}}"
+    }
+  }
 }

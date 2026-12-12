@@ -2,7 +2,9 @@ import {
   addFolderRoot,
   applyFileMetadata,
   applyPlaces,
+  countLocalEventWork,
   countPendingPlaces,
+  rebuildLocalEvents,
   hasPosition,
   pendingPlaces,
   requestPlaceLookups,
@@ -32,7 +34,7 @@ import {
   type FolderRoot,
   type WalkedFile,
 } from "@librephotos/local-db";
-import { db } from "../db/database";
+import { db, hub } from "../db/database";
 import {
   md5File,
   onFsChanged,
@@ -58,8 +60,11 @@ const META_READER_VERSION = "xmp-1";
 const VIDEO_LENGTHS_KEY = "desktop_video_lengths";
 const PLACES_VERSION_KEY = "places_data_version";
 const STAT_CHUNK = 4096;
+const EVENTS_QUIET_MS = 3000;
+const EVENTS_MAX_WAIT_MS = 60_000;
+const EVENT_TABLES = ["local_asset", "local_album_asset", "local_album"] as const;
 
-export type LibraryProgress = { walking: boolean; files: number; pending: number; places: number; placesFailed: boolean };
+export type LibraryProgress = { walking: boolean; files: number; pending: number; places: number; placesFailed: boolean; events: number };
 
 const isWindows = navigator.userAgent.includes("Windows");
 const SEP = isWindows ? "\\" : "/";
@@ -142,9 +147,9 @@ function reportProgress(): void {
   if (progressTimer || progressListeners.size === 0) return;
   progressTimer = window.setTimeout(() => {
     progressTimer = 0;
-    void Promise.all([libraryProgress(db), countPendingPlaces(db)]).then(
-      ([p, places]) => {
-        const out = { walking: walking.size > 0, files: p.files, pending: p.pendingMetadata, places: placesFailed ? 0 : places, placesFailed };
+    void Promise.all([libraryProgress(db), countPendingPlaces(db), countLocalEventWork(db)]).then(
+      ([p, places, events]) => {
+        const out = { walking: walking.size > 0, files: p.files, pending: p.pendingMetadata, places: placesFailed ? 0 : places, placesFailed, events };
         for (const l of progressListeners) l(out);
       },
       () => undefined,
@@ -249,6 +254,26 @@ async function hashPass(): Promise<boolean> {
 }
 
 const wakePlaces = worker(placePass);
+const wakeEvents = worker(() => rebuildLocalEvents(db));
+
+export function afterQuiet(run: () => void, quietMs: number, maxWaitMs: number, now: () => number = Date.now): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let first = 0;
+  return () => {
+    const at = now();
+    if (timer === null) first = at;
+    else clearTimeout(timer);
+    timer = setTimeout(
+      () => {
+        timer = null;
+        run();
+      },
+      Math.max(0, Math.min(quietMs, first + maxWaitMs - at)),
+    );
+  };
+}
+
+const nudgeEvents = afterQuiet(wakeEvents, EVENTS_QUIET_MS, EVENTS_MAX_WAIT_MS);
 const wakeMetadata = worker(metadataPass);
 const wakeHashes = worker(hashPass);
 
@@ -475,6 +500,7 @@ export function startLibrary(): void {
   onFsChanged(c => {
     applyChanges(c).catch((e: unknown) => console.warn("[library] change batch:", e));
   });
+  hub.watch(EVENT_TABLES, nudgeEvents);
   void (async () => {
     if ((await getMeta(db, META_READER_KEY)) !== META_READER_VERSION) {
       await requestMetadataReread(db);
@@ -489,6 +515,7 @@ export function startLibrary(): void {
     const all = await roots();
     for (const r of all) await watchRoot(r.path).catch((e: unknown) => console.warn(`[library] can't watch ${r.path}:`, e));
     wakeMetadata();
+    nudgeEvents();
     for (const r of all) await scan(r);
   })();
   if (isWindows) {

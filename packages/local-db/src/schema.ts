@@ -327,6 +327,31 @@ export const localMyAlbumAsset = sqliteTable(
   ]
 );
 
+export const localEvent = sqliteTable(
+  "local_event",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    startAt: integer("start_at").notNull(),
+    endAt: integer("end_at").notNull(),
+    photoCount: integer("photo_count").notNull(),
+    coverAssetId: text("cover_asset_id"),
+    places: text("places").notNull().default("[]"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("idx_local_event_start").on(t.startAt), index("idx_local_event_end").on(t.endAt)]
+);
+
+export const localEventDirty = sqliteTable("local_event_dirty", {
+  at: integer("at").primaryKey(),
+});
+
+export const localEventBuild = sqliteTable("local_event_build", {
+  startAt: integer("start_at").primaryKey(),
+  endAt: integer("end_at").notNull(),
+  photoCount: integer("photo_count").notNull(),
+  eventId: integer("event_id"),
+});
+
 /* ---------------------------------------------------------------------- *
  * App state
  * ---------------------------------------------------------------------- */

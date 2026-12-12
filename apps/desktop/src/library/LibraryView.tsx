@@ -333,7 +333,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
   const root = rootId === null ? null : (roots.find(r => r.id === rootId) ?? null);
   const fromServerCount = searchActive ? search.fromServer.filter(f => !(search.local ?? []).some(l => l.path === f.path)).length : 0;
-  const indexing = progress !== null && (progress.walking || progress.pending > 0 || progress.places > 0);
+  const indexing = progress !== null && (progress.walking || progress.pending > 0 || progress.places > 0 || progress.events > 0);
   const host = hostOf(status.url);
   const total = roots.reduce((n, r) => n + r.fileCount, 0);
   const days = useMemo(
@@ -729,7 +729,9 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                 ? t("library.lookingCount", { count: progress.files })
                 : progress.pending > 0
                   ? t("library.readingOf", { pending: progress.pending, count: progress.files })
-                  : t("library.namingPlaces", { count: progress.places })}
+                  : progress.places > 0
+                    ? t("library.namingPlaces", { count: progress.places })
+                    : t("library.groupingEvents")}
             </div>
           )}
           {!indexing && progress?.placesFailed && (

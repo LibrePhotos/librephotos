@@ -5,6 +5,7 @@ export * from "./backup";
 export * from "./counts";
 export * from "./detail";
 export * from "./device-backup";
+export * from "./events";
 export * from "./filters";
 export * from "./library";
 export * from "./library-memories";

@@ -1,6 +1,6 @@
 ---
 title: "Alben"
-description: "In der Desktop-App ohne Server Alben aus den Fotos auf deinem Computer anlegen und die Alben, Ereignisse, Personen, Orte und Dinge deines LibrePhotos-Servers ansehen."
+description: "In der Desktop-App ohne Server Alben aus den Fotos auf deinem Computer anlegen, sie nach Ereignissen gruppiert sehen und die Alben, Ereignisse, Personen, Orte und Dinge deines LibrePhotos-Servers ansehen."
 sidebar_position: 4.5
 ---
 
@@ -29,9 +29,23 @@ Die App erkennt ein Foto in einem Album an Größe und Änderungszeit seiner Dat
 
 Fotos, die von außerhalb der Bibliothek geöffnet wurden (Doppelklick im Explorer oder Finder), lassen sich hinzufügen, sobald ihr Ordner [in der Bibliothek](./library.md) ist.
 
+## Ereignisse auf diesem Computer {#events-on-this-computer}
+
+<Since version="1.9.0" /> **Events** (Ereignisse) auf der Seite **Albums** gruppiert die Fotos deiner Bibliothek danach, wann sie aufgenommen wurden, so wie LibrePhotos es auf dem Server tut, ohne Server und ohne Netzwerk:
+
+![Die Seite Albums ohne Server: Events, jedes mit seinem ersten Foto, Titel, Datum und der Zahl seiner Fotos](/img/shots/desktop/local-events.webp)
+
+- Fotos, die weniger als 36 Stunden nach dem vorigen aufgenommen wurden, gehören zum selben Ereignis; eine längere Pause beginnt ein neues. Ein Ereignis hat mindestens zwei Fotos. Fotos ohne Aufnahmedatum gehören zu keinem Ereignis.
+- Ein Ereignis heißt nach der Zeit, zu der es war, und nach den ein oder zwei Orten, in denen die meisten seiner Fotos [aufgenommen wurden](./library.md), etwa **Samstagmorgen in Lissabon**, **Wochenende in Zermatt** oder **4 Tage in Rom und Florenz**, in der Sprache der App.
+- Seine Karte zeigt sein erstes Foto, sein Datum und wie viele Fotos es hat. Ein Klick zeigt seine Fotos nach Tagen, das älteste zuerst; ein Klick auf ein Foto öffnet es im Betrachter, wo die Pfeiltasten, der Filmstreifen und **Slideshow** durch das Ereignis gehen. **Select** funktioniert wie in der Bibliothek.
+
+Die App hält die Ereignisse selbst aktuell: wenn sie neue Fotos liest, wenn du Datum oder Ort eines Fotos änderst und wenn eine Datei oder ein Ordner die Bibliothek verlässt. Die Statuszeile unter der Seitenleiste zeigt währenddessen **Grouping events…** (Ereignisse werden gruppiert). Ein Foto, dessen Datum du änderst, wandert in das Ereignis seines neuen Datums.
+
+Ist die App bei deinem Server angemeldet, heißen diese Ereignisse **Events on this computer** (Ereignisse auf diesem Computer), neben den **Events** des Servers weiter unten.
+
 ## Alben von deinem Server {#albums-from-your-server}
 
-Solange die App [bei deinem LibrePhotos-Server angemeldet](./server.md#signing-in) ist, zeigt die Seite **Albums** außerdem, wonach der Server deine Fotos sortiert hat, wie die Seite **Albums** der Web-App. Deine Alben auf diesem Computer kommen dann zuerst, als **My albums on this computer** (Meine Alben auf diesem Computer), danach die Reihen des Servers. **Add to album** fragt, wo das Album ist: **This computer** (Dieser Computer) oder **LibrePhotos**. Beim Hinzufügen zu einem Album auf dem Server kommen die Fotos hinein, die der Server hat, und die App sagt, wie viele sie ausgelassen hat.
+Solange die App [bei deinem LibrePhotos-Server angemeldet](./server.md#signing-in) ist, zeigt die Seite **Albums** außerdem, wonach der Server deine Fotos sortiert hat, wie die Seite **Albums** der Web-App. Deine Alben auf diesem Computer kommen dann zuerst, als **My albums on this computer** (Meine Alben auf diesem Computer), dann deine Ereignisse als **Events on this computer**, danach die Reihen des Servers. **Add to album** fragt, wo das Album ist: **This computer** (Dieser Computer) oder **LibrePhotos**. Beim Hinzufügen zu einem Album auf dem Server kommen die Fotos hinein, die der Server hat, und die App sagt, wie viele sie ausgelassen hat.
 
 ![Die Seite Albums der Desktop-App: Reihen von Albumcovern unter My albums, Porträts unter People, darunter Events](/img/shots/desktop/albums-hub.webp)
 

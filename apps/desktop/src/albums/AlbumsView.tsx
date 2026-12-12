@@ -28,6 +28,7 @@ import { ALBUM_KINDS, fetchAlbumCards, fetchAlbumPhotos, webPathOf, type AlbumCa
 import { albumErrorOf } from "./errors";
 import { LocalAlbumPage, LocalHubSection, LocalListPage, NewAlbumButton, NewAlbumModal, type LocalRoute } from "./LocalAlbumViews";
 import { useLocalAlbums } from "./localAlbums";
+import { LocalEventPage, LocalEventsHubSection, LocalEventsListPage, type EventRoute } from "./LocalEventViews";
 import type { PageState } from "./pageLoader";
 import { currentAccount, pageCache, useServerPage } from "./useServerPage";
 import "../library/Pages.css";
@@ -37,7 +38,8 @@ export type AlbumsRoute =
   | { view: "hub" }
   | { view: "list"; kind: AlbumKind }
   | { view: "detail"; kind: AlbumKind; id: number; title: string }
-  | LocalRoute;
+  | LocalRoute
+  | EventRoute;
 
 export const KIND_TEXT = {
   user: {
@@ -256,6 +258,7 @@ function Hub({
       <div className="page-scroll">
         <div className="page-body albums-hub">
           <LocalHubSection connected={connected} onRoute={onRoute} onNew={() => setCreating(true)} />
+          <LocalEventsHubSection connected={connected} onRoute={onRoute} />
           {connected && ALBUM_KINDS.map(kind => <HubSection key={kind} kind={kind} onRoute={onRoute} />)}
         </div>
       </div>
@@ -427,6 +430,10 @@ export function AlbumsView({
       return <LocalListPage connected={connected} onRoute={onRoute} onHub={() => onRoute({ view: "hub" })} />;
     case "local":
       return <LocalAlbumPage key={route.id} id={route.id} title={route.title} connected={connected} onRoute={onRoute} onOpen={onOpen} notify={notify} />;
+    case "localEvents":
+      return <LocalEventsListPage connected={connected} onRoute={onRoute} onHub={() => onRoute({ view: "hub" })} />;
+    case "localEvent":
+      return <LocalEventPage key={route.id} id={route.id} title={route.title} connected={connected} onRoute={onRoute} onOpen={onOpen} notify={notify} />;
     case "list":
       return connected ? <ListPage key={route.kind} kind={route.kind} onRoute={onRoute} notify={notify} /> : <Hub connected={false} onRoute={onRoute} notify={notify} />;
     case "detail":

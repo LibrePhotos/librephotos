@@ -1,6 +1,6 @@
 ---
 title: "Albums"
-description: "Make albums of the photos on your computer in the desktop app, with no server, and browse the albums, events, people, places and things of your LibrePhotos server."
+description: "Make albums of the photos on your computer in the desktop app, see them grouped into events, with no server, and browse the albums, events, people, places and things of your LibrePhotos server."
 sidebar_position: 4.5
 ---
 
@@ -29,9 +29,23 @@ The app recognises a photo in an album by its file's size and modification time,
 
 Photos opened from outside the library (a double-click in Explorer or Finder) can be added once their folder is [in the library](./library.md).
 
+## Events on this computer {#events-on-this-computer}
+
+<Since version="1.9.0" /> **Events** on the **Albums** page groups the photos of your library by when they were taken, the way LibrePhotos does on the server, with no server and no network:
+
+![The Albums page with no server: Events, each with its first photo, title, date and number of photos](/img/shots/desktop/local-events.webp)
+
+- Photos taken less than 36 hours after the one before belong to the same event; a longer gap starts a new one. An event has at least two photos. Photos without a date taken are in no event.
+- An event is named after when it happened and the one or two towns most of its photos were [taken in](./library.md), such as **Saturday Morning in Lisbon**, **Weekend in Zermatt** or **4 days in Rome and Florence**, in the app's language.
+- Its card shows its first photo, its date and how many photos it has. Click it for its photos by day, oldest first; click a photo to open it in the viewer, where the arrow keys, the filmstrip and **Slideshow** go through the event. **Select** works as in the library.
+
+The app keeps the events up to date by itself: when it reads new photos, when you change a photo's date or location, and when a file or folder leaves the library. The status line under the sidebar says **Grouping events…** while it does. A photo whose date you change moves to the event of its new date.
+
+While the app is signed in to your server, these events show as **Events on this computer**, next to the server's own **Events** below.
+
 ## Albums from your server {#albums-from-your-server}
 
-While the app is [signed in to your LibrePhotos server](./server.md#signing-in), the **Albums** page also shows what the server has sorted your photos into, as the **Albums** page of the web app does. Your albums on this computer then come first, as **My albums on this computer**, and the server's rows follow. **Add to album** asks where the album is: **This computer** or **LibrePhotos**. Adding to an album on the server adds the photos the server has, and says how many it left out.
+While the app is [signed in to your LibrePhotos server](./server.md#signing-in), the **Albums** page also shows what the server has sorted your photos into, as the **Albums** page of the web app does. Your albums on this computer then come first, as **My albums on this computer**, then your events as **Events on this computer**, and the server's rows follow. **Add to album** asks where the album is: **This computer** or **LibrePhotos**. Adding to an album on the server adds the photos the server has, and says how many it left out.
 
 ![The desktop app's Albums page: rows of album covers under My albums, portraits under People, and Events below](/img/shots/desktop/albums-hub.webp)
 
