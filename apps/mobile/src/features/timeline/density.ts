@@ -8,16 +8,15 @@ import { preferencesStorage } from "@/lib/preferencesStorage";
  * let you sweep through years.
  */
 export type GroupBy = "day" | "month" | "year";
-export type Density = { columns: number; groupBy: GroupBy };
+export type Density = { scale: number; groupBy: GroupBy };
 
 export const DENSITIES: readonly Density[] = [
-  { columns: 2, groupBy: "day" },
-  { columns: 3, groupBy: "day" },
-  { columns: 5, groupBy: "month" },
-  { columns: 7, groupBy: "year" },
+  { scale: 0.5, groupBy: "day" },
+  { scale: 1, groupBy: "day" },
+  { scale: 1.8, groupBy: "month" },
+  { scale: 2.6, groupBy: "year" },
 ];
 
-/** The default: three columns by day, as before. */
 export const DEFAULT_DENSITY_LEVEL = 1;
 
 /** Pinch scale past which the grid changes one step. */

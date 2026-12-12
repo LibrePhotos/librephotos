@@ -316,6 +316,12 @@ Auftrag aus den Augen, sagt sie das. Danach synchronisiert
 sie, und die gelöschten Fotos verschwinden vom Handy. Verlässt du die Ansicht
 vorher, verschwinden sie mit der nächsten Synchronisierung.
 
+<Since version="1.9.0" /> Fotos behalten in jedem Raster ihre eigene Form, wie im
+Web: Quer- und Hochformate stehen nebeneinander in Reihen, die die ganze Breite
+des Bildschirms füllen, statt zu Quadraten beschnitten zu werden. Ziehe die
+Zeitleiste mit zwei Fingern auf oder zu, um die Fotos größer oder kleiner zu
+sehen; sie bleibt bei den Fotos, die du gerade angesehen hast.
+
 <Since version="1.9.0" /> Oben im Tab **Fotos** steht, wie viele Fotos die
 Zeitleiste hat. Tage mit nur ein oder zwei Fotos teilen sich eine Reihe, jeder mit
 seinem eigenen Datum. **Favoriten**, **Videos** und **Zuletzt hinzugefügt** sind

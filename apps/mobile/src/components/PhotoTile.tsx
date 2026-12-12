@@ -7,13 +7,7 @@ import { Icon } from "./Icon";
 import { formatDuration } from "@/lib/format";
 import { useTheme } from "@/theme";
 
-export const GRID_GAP = 2;
-
 export const TILE_FOCUS = { top: "10%", left: "50%" } as const;
-
-export function tileSize(width: number, columns: number): number {
-  return (width - GRID_GAP * (columns - 1)) / columns;
-}
 
 /** Normalized grid item — the shape every mirror query maps onto for display. */
 export type GridItem = {
@@ -21,6 +15,7 @@ export type GridItem = {
   photoId: string | null;
   imageHash: string | null;
   type: string | null;
+  aspectRatio: number | null;
   dominantColor: string | null;
   localUri: string | null;
   /**
@@ -59,7 +54,8 @@ export function tileBadge(item: Pick<GridItem, "photoId" | "processing">): TileB
  */
 export function PhotoTile({
   item,
-  size,
+  width,
+  height,
   serverAddress,
   headers,
   onPress,
@@ -69,7 +65,8 @@ export function PhotoTile({
   favoriteMinRating = null,
 }: {
   item: GridItem;
-  size: number;
+  width: number;
+  height: number;
   serverAddress: string;
   headers: Record<string, string>;
   onPress?: (item: GridItem) => void;
@@ -92,7 +89,7 @@ export function PhotoTile({
       onPress={() => onPress?.(item)}
       onLongPress={() => onLongPress?.(item)}
       delayLongPress={250}
-      style={{ width: size, height: size, backgroundColor: inset ? "rgba(32,138,239,0.18)" : undefined }}
+      style={{ width, height, backgroundColor: inset ? "rgba(32,138,239,0.18)" : undefined }}
     >
       <View style={{ flex: 1, margin: inset, borderRadius: inset ? 6 : 0, overflow: "hidden" }}>
         {noPreview ? (
@@ -111,6 +108,7 @@ export function PhotoTile({
             testID={`thumb-${item.key}`}
             style={{ width: "100%", height: "100%", backgroundColor: item.dominantColor ?? theme.card }}
             source={uri ? { uri, headers } : undefined}
+            recyclingKey={item.key}
             contentFit="cover"
             contentPosition={TILE_FOCUS}
             cachePolicy="disk"

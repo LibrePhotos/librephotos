@@ -297,6 +297,11 @@ or their files are not recognised. If it loses track of the job, it says so.
 Then it syncs, and the deleted photos leave
 the phone. If you leave the view first, they leave with the next sync.
 
+<Since version="1.9.0" /> Photos keep their own shape in every grid, as on the
+web: landscape and portrait photos sit side by side in rows that fill the width
+of the screen, instead of being cut to squares. Pinch the timeline with two
+fingers for larger or smaller photos; it stays at the photos you were looking at.
+
 <Since version="1.9.0" /> The top of the **Photos** tab shows how many photos
 the timeline has. Days with only a photo or two share a row, each with its own
 date. **Favorites**, **Videos** and **Recently added** are grouped by day
