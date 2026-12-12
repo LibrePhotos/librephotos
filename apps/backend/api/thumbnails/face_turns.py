@@ -113,7 +113,7 @@ def turn_face_boxes(photo: Photo, unedited: Size | None) -> Size | None:
     faces = list(locked_faces(photo).filter(video_time__isnull=True))
     for face in faces:
         _turn_box(face, frame)
-    Face.objects.bulk_update(faces, [*FACE_BOX_FIELDS, "unmatched_by"])
+    Face.objects.bulk_update(faces, [*FACE_BOX_FIELDS, "unmatched_by", "relative_size"])
     return frame.unedited_size
 
 
@@ -132,3 +132,4 @@ def _turn_box(face: Face, frame: TurnFrame) -> None:
         )
     )
     face.unmatched_by = ""
+    face.relative_size = None

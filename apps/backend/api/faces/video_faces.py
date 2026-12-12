@@ -25,7 +25,8 @@ from typing import TYPE_CHECKING
 import PIL.Image
 
 from api.faces import extractor
-from api.faces.geometry import box_in_picture, min_face_height
+from api.faces.extractor import detection_of
+from api.faces.geometry import box_in_picture, min_face_height, relative_size
 from api.lazy_import import LazyModule
 from api.models.cluster import unit_length
 from api.photos.right_drive import on_wrong_drive
@@ -72,6 +73,8 @@ class FrameFace:
     # (top, right, bottom, left) in the frame's pixels.
     location: tuple[int, int, int, int]
     encoding: npt.NDArray[float64]
+    det_score: float | None = None
+    relative_size: float | None = None
 
     @property
     def height(self) -> int:
@@ -199,9 +202,9 @@ def _faces_in_frame(photo: Photo, seconds: float, frame_path: str) -> list[Frame
     min_height = min_face_height(picture.shape, photo.owner.min_face_size)
     found: list[FrameFace] = []
     for detection in detected:
-        top, right, bottom, left, _name, *rest = detection
-        encoding = rest[0] if rest else None
-        if not isinstance(encoding, np.ndarray) or bottom - top < min_height:
+        top, right, bottom, left = detection[:4]
+        encoding, det_score = detection_of(detection)
+        if encoding is None or bottom - top < min_height:
             continue
         box = box_in_picture((top, right, bottom, left), width, height)
         if box is None:
@@ -213,6 +216,8 @@ def _faces_in_frame(photo: Photo, seconds: float, frame_path: str) -> list[Frame
                 PIL.Image.fromarray(picture[top:bottom, left:right]),
                 box,
                 encoding,
+                det_score=det_score,
+                relative_size=relative_size(box, width, height),
             )
         )
     return found

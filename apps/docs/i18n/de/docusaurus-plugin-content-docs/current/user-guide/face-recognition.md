@@ -239,6 +239,8 @@ Gesichter erneut scannen geht noch einmal durch alle deine Fotos. Jedes Gesicht,
 
 <Since version="1.4.0" /> Jeder Gesichtsscan gibt jedem Gesicht ohne Vorschaubild ein neues. Das gilt für den Scan nach einem Fotoscan genauso wie für Gesichter erneut scannen. Das neue Vorschaubild wird aus dem Foto geschnitten, auf dem das Gesicht gefunden wurde. Hat ein Foto kein Vorschaubild, bleibt das graue Personensymbol, bis das Foto eines hat.
 
+<Since version="1.9.0" /> Danach misst jeder Gesichtsscan die Schärfe und die relative Größe deiner Gesichter, die noch keine haben. Ein Gesicht, das Gesichter erneut scannen wiederfindet, bekommt die Sicherheit des Detektors, wenn es noch keine hat. Siehe [Gesichtsqualität](#face-quality).
+
 :::note
 Ein erneuter Scan bringt Gesichter nicht zurück, die du mit der Aktion Gesicht löschen entfernt hast. Ein Löschen markiert das Gesicht als gelöscht und behält seinen Bereich in der Datenbank. Der erneute Scan überspringt jedes neu erkannte Gesicht, das sich mit einem vorhandenen Eintrag überschneidet. Dazu gehören auch gelöschte. Um ein gelöschtes Gesicht zurückzuholen, stelle es auf dem Reiter **Gelöscht** wieder her (siehe [Gelöschte Gesichter wiederherstellen](#restore-deleted-faces)).
 :::
@@ -295,6 +297,18 @@ Ein Gesicht aus einem späteren Bild hat sein Vorschaubild und seine Einbettung 
 ### Gesichtsqualität {#face-quality}
 
 Momentan wird, welche Erkennungsmethode wir auch nutzen, immer etwas als Gesicht erkannt, das gar keins ist. Der Benutzer muss diese Gesichter von Hand löschen. Künftig soll ein neuer Klassifikator bestimmen, ob es ein Gesicht ist und wie wahrscheinlich das ist.
+
+<Since version="1.9.0" /> Jedes Gesicht behält drei Messwerte. Sie helfen, echte Gesichter von Fehlerkennungen, Fremden im Hintergrund und schlechten Vorschaubildern zu unterscheiden:
+
+- **Sicherheit des Detektors**: wie sicher sich der Detektor war, dass in seinem Rahmen ein Gesicht ist, von 0,5 (dem niedrigsten Wert, den er behält) bis 1. Gesichter mit einem niedrigen Wert sind öfter gar keine Gesichter. Jedes Modell für Gesichtserkennung hat seinen eigenen Detektor, der anders bewertet. Vergleiche den Wert deshalb nur zwischen Gesichtern, die mit demselben Modell gefunden wurden.
+- **Schärfe**: wie scharf das Vorschaubild des Gesichts ist. Gemessen wird die Varianz des Laplace-Filters über das Vorschaubild in Graustufen, skaliert auf 112 × 112 Pixel. Verwackelte und unscharfe Gesichter bekommen niedrige Werte, ebenso sehr kleine Gesichter, deren Vorschaubilder auf diese Größe vergrößert werden. Nach oben gibt es keine Grenze.
+- **Relative Größe**: die Höhe des Gesichts als Anteil der kürzeren Seite des Fotos, dasselbe Maß wie bei **Kleine Gesichter auslassen**. 0,04 ist ein Gesicht, das 4 % so hoch ist wie diese Seite. Auf einem Foto im Hochformat kann ein Gesicht höher sein, als das Foto breit ist. Der Wert kann dann über 1 liegen.
+
+Die Seite Gesichter zeigt sie noch nicht an und sortiert noch nicht danach. Die Gesichtsliste der API liefert sie mit jedem Gesicht (`det_score`, `sharpness` und `relative_size` bei `GET /api/faces/`, leer, wo ein Gesicht keinen Wert hat).
+
+Gesichter, die vor 1.9.0 gefunden wurden, haben zunächst keinen der drei Werte. Jeder Gesichtsscan misst zuerst die Schärfe und die relative Größe deiner Gesichter, die noch keine haben, aus ihren Vorschaubildern und ihren Rahmen. Den Gesichtsdienst braucht er dafür nicht (siehe [Gesichter vermessen](./job-system.md#measure-faces)). Die Sicherheit des Detektors braucht den Detektor: [Gesichter erneut scannen](#re-scan-faces) oder **Gesichter erneut erkennen** für einige Fotos gibt sie jedem Gesicht, das dabei wiedergefunden wird. Ein Gesicht aus den Gesichtsbereichen deiner Datei bekommt die Sicherheit der Erkennung an derselben Stelle. Ein Gesicht, das du eingezeichnet hast, hat keine, bis ein späterer Scan des Fotos dort ein Gesicht findet. Ein Gesicht aus einem späteren Bild eines Videos hat seine relative Größe in diesem Bild. Wurde es vor 1.9.0 gefunden, bekommt es keine, denn das Bild wird nicht aufbewahrt.
+
+Drehst du ein Foto oder verschiebt eine Bearbeitung den Rahmen eines Gesichts, wird die relative Größe dieses Gesichts geleert. Der nächste Gesichtsscan misst sie neu.
 
 ### Gesichtserkennung {#face-recognition}
 

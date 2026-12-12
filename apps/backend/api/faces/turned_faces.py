@@ -163,7 +163,20 @@ def _merge(stale: Face, turned_box: FaceBox, found: Face, crop: bytes | None) ->
     # A new box and encoding: the face model's earlier "no face here" was
     # about the box a quarter turn off (#2888).
     stale.unmatched_by = ""
-    stale.save(update_fields=[*FACE_BOX_FIELDS, "encoding", "unmatched_by"])
+    stale.det_score = found.det_score
+    stale.relative_size = None
+    if crop is not None:
+        stale.sharpness = None
+    stale.save(
+        update_fields=[
+            *FACE_BOX_FIELDS,
+            "encoding",
+            "unmatched_by",
+            "det_score",
+            "sharpness",
+            "relative_size",
+        ]
+    )
     gone = found.pk
     found.delete()
     if crop is not None:

@@ -38,6 +38,7 @@ from api.faces.drawn_faces import (
     PixelBox,
     find_face_in_box,
 )
+from api.faces.geometry import relative_size
 from api.faces.labels import (
     PersonGoneError,
     RelabelResult,
@@ -612,6 +613,9 @@ class AddFaceView(APIView):
                 big_thumbnail.crop((left, top, right, bottom)),
                 box,
                 found.encoding if found is not None else None,
+                relative_size=relative_size(
+                    box, big_thumbnail.width, big_thumbnail.height
+                ),
             )
         with transaction.atomic():
             lock_account(user)

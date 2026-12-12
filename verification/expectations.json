@@ -3170,6 +3170,33 @@
       "mutation": "A crop saved on a face deleted meanwhile fails the whole Scan Faces job"
     },
     {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasureByPk.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuredOnItsFace"
+      },
+      "mutation": "measure_faces updates the face by pk only: a size read before a turn is stored with the turned box"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasurePictureUnchecked.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuredOnItsFace"
+      },
+      "mutation": "measure_faces checks the box and the crop but not the thumbnail: the size of the thumbnail before a turn is stored with the box the turn gave the face"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasureFaceUnchecked.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuredOnItsFace"
+      },
+      "mutation": "measure_faces checks the thumbnail but not the box and the crop: the turned-face repair moves the box and replaces the crop on the same thumbnail, and the old box's size and the old crop's sharpness are stored"
+    },
+    {
       "spec": "faces/FaceLockOrder.tla",
       "config": "faces/FaceLockOrderLabels.cfg",
       "expect": "ok"

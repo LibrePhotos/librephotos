@@ -86,7 +86,7 @@
     "**/migrations/**",
     "apps/backend/api/models/{time_zones,place_names}.py",
     "apps/backend/api/metadata/{date_patterns,date_rule_checks,gps_time_zone,orientation,projection,raw,reader}.py",
-    "apps/backend/api/faces/{geometry,pca}.py",
+    "apps/backend/api/faces/{geometry,pca,sharpness}.py",
     "apps/backend/api/albums/timeline_filter.py",
     "apps/backend/api/photos/{paths,photo_keys,selection,naming}.py",
     "apps/backend/api/editing/{geometry,tables,goldens,pipeline}.py",

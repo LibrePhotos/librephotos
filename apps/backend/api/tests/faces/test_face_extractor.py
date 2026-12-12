@@ -25,8 +25,8 @@ class FaceExtractorTest(TestCase):
         """Test that extract_from_face_service works correctly on success."""
         # Setup: make detect_faces return some faces, one without an encoding
         mock_detect_faces.return_value = [
-            ((10, 20, 30, 40), "encoding-1"),
-            ((50, 60, 70, 80), None),
+            ((10, 20, 30, 40), "encoding-1", 0.75),
+            ((50, 60, 70, 80), None, None),
         ]
 
         # Call the function
@@ -36,8 +36,8 @@ class FaceExtractorTest(TestCase):
 
         # Locations, no person name, and the encoding the service computed
         expected = [
-            (10, 20, 30, 40, None, "encoding-1"),
-            (50, 60, 70, 80, None, None),
+            (10, 20, 30, 40, None, "encoding-1", 0.75),
+            (50, 60, 70, 80, None, None, None),
         ]
         self.assertEqual(result, expected)
         mock_detect_faces.assert_called_once_with("/path/to/thumbnail.jpg")
