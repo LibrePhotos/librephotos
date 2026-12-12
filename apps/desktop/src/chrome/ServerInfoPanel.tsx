@@ -235,6 +235,7 @@ export function ServerInfoPanel({
               photo={photo}
               albums={data.albums}
               api={value ? api : null}
+              local={null}
               onChanged={() => void loadServerPhoto(file)}
               notify={notify}
             />

@@ -1,17 +1,18 @@
 import type { ApiClient, Photo, UserAlbumInfo } from "@librephotos/api-client/core";
-import { IconExternalLink, IconLibraryPhoto, IconMapPin, IconPencil, IconPlus } from "@tabler/icons-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { IconExternalLink, IconMapPin, IconPencil, IconPlus, IconX } from "@tabler/icons-react";
+import { useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { openExternal } from "../../ipc";
 import { errorText } from "../../lib/infoCache";
 import { formatCoordinate, formatLatLon } from "../../lib/format";
-import { addToServerAlbum, createServerAlbum, fetchAlbumList, type AlbumTarget } from "../../library/serverApi";
+import { AddToAlbum, AlbumRow, localDestination, serverDestination, type AlbumDestination } from "../../albums/AlbumPicker";
+import { addToLocalAlbum, createLocalAlbum, removeFromLocalAlbum, useLocalAlbumsOf } from "../../albums/localAlbums";
+import type { LibraryFile } from "../../library/api";
+import { addToServerAlbum, createServerAlbum } from "../../library/serverApi";
 import { Button } from "../../ui/Button";
 import { Avatar } from "../../ui/Display";
 import { IconButton } from "../../ui/IconButton";
 import type { FaceBox } from "../../viewer/faceHover";
-import { TextInput } from "../../ui/Inputs";
-import { Modal } from "../../ui/Modal";
 import { DetailRow, Section } from "../../ui/Panel";
 import "./Edit.css";
 
@@ -158,176 +159,101 @@ export function PeopleSection({ photo, onFace }: { photo: Photo; onFace?: (box: 
   );
 }
 
-function AlbumRow({ album }: { album: UserAlbumInfo }) {
-  const t = useT();
-  return (
-    <>
-      <IconLibraryPhoto className="album-icon" size={20} stroke={1.5} aria-hidden="true" />
-      <span className="album-text">
-        <span className="album-title">{album.title}</span>
-        <span className="album-count">
-          {t("modalalbum.items", { count: album.photo_count })}
-        </span>
-      </span>
-    </>
-  );
-}
-
 export function AlbumsSection({
   photo,
   albums,
   api,
+  local,
   onChanged,
   notify,
 }: {
-  photo: Photo;
+  photo: Photo | null;
   albums: UserAlbumInfo[] | null;
   api: ApiClient | null;
+  local: LibraryFile | null;
   onChanged(): void;
   notify(text: string, tone?: "error"): void;
 }) {
   const t = useT();
   const [picking, setPicking] = useState(false);
+  const localAlbums = useLocalAlbumsOf(local?.id ?? null);
+  const server = photo !== null && api !== null ? { photo, api } : null;
+  const destinations: AlbumDestination[] = [];
+  if (local) {
+    destinations.push(
+      localDestination(
+        t("library.thisComputer"),
+        async target => {
+          if ("album" in target) await addToLocalAlbum(target.album.id, [local]);
+          else await createLocalAlbum(target.title, [local]);
+        },
+        new Set((localAlbums ?? []).map(a => a.id)),
+      ),
+    );
+  }
+  if (server) {
+    destinations.push(
+      serverDestination(
+        t("productName"),
+        server.api,
+        async target => {
+          if ("album" in target) await addToServerAlbum(server.api, target.album, [server.photo.id]);
+          else await createServerAlbum(server.api, target.title, [server.photo.id]);
+        },
+        new Set((albums ?? []).map(a => a.id)),
+      ),
+    );
+  }
+  const removeLocal = (album: { id: number; title: string }) => {
+    if (!local) return;
+    removeFromLocalAlbum(album.id, [local]).then(
+      () => notify(t("albums.removedFrom", { title: album.title })),
+      (err: unknown) => notify(t("albums.removeFailed", { title: album.title, error: errorText(err) }), "error"),
+    );
+  };
+  if (destinations.length === 0 && (albums ?? []).length === 0) return null;
+  const both = localAlbums !== null && localAlbums.length > 0 && albums !== null && albums.length > 0;
   return (
     <section className="section" aria-label={t("lightbox.sidebar.albums")}>
       <h3 className="section-title">{t("lightbox.sidebar.albums")}</h3>
-      {albums && albums.length > 0 && (
-        <ul className="album-list" data-testid="album-list">
-          {albums.map(a => (
+      {localAlbums && localAlbums.length > 0 && (
+        <ul className="album-list" data-testid="local-album-list" aria-label={both ? t("library.thisComputer") : undefined}>
+          {localAlbums.map(a => (
             <li key={a.id} className="album-item">
-              <AlbumRow album={a} />
+              <AlbumRow title={a.title} count={null} />
+              <IconButton icon={IconX} label={t("albums.removeFrom", { title: a.title })} size="sm" onClick={() => removeLocal(a)} tipEnd />
             </li>
           ))}
         </ul>
       )}
-      {api && (
+      {albums && albums.length > 0 && (
+        <ul className="album-list" data-testid="album-list" aria-label={both ? t("productName") : undefined}>
+          {albums.map(a => (
+            <li key={a.id} className="album-item">
+              <AlbumRow title={a.title} count={a.photo_count} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {destinations.length > 0 && (
         <div>
-          <Button size="compact" variant="light" leftIcon={IconPlus} onClick={() => setPicking(true)}>
+          <Button size="compact" variant="light" leftIcon={IconPlus} onClick={() => setPicking(true)} data-testid="info-add-to-album">
             {t("modalalbum.title")}
           </Button>
         </div>
       )}
-      {api && picking && (
+      {picking && destinations.length > 0 && (
         <AddToAlbum
-          api={api}
-          add={async target => {
-            if ("album" in target) await addToServerAlbum(api, target.album, [photo.id]);
-            else await createServerAlbum(api, target.title, [photo.id]);
-          }}
-          inAlbums={new Set((albums ?? []).map(a => a.id))}
+          destinations={destinations}
           onClose={() => setPicking(false)}
-          onAdded={title => {
+          onAdded={(title, where) => {
             setPicking(false);
             notify(t("albums.addedTo", { title }));
-            onChanged();
+            if (where === "server") onChanged();
           }}
           onError={text => notify(text, "error")}
         />
       )}
     </section>
-  );
-}
-
-export function AddToAlbum({
-  api,
-  add,
-  inAlbums,
-  onClose,
-  onAdded,
-  onError,
-  note,
-}: {
-  api: ApiClient;
-  add(target: AlbumTarget): Promise<void>;
-  inAlbums: Set<number>;
-  onClose(): void;
-  onAdded(title: string): void;
-  onError(text: string): void;
-  note?: ReactNode;
-}) {
-  const t = useT();
-  const [albums, setAlbums] = useState<UserAlbumInfo[] | null>(null);
-  const [filter, setFilter] = useState("");
-  const [busy, setBusy] = useState(false);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  useEffect(() => {
-    let live = true;
-    fetchAlbumList(api).then(
-      list => live && setAlbums(list),
-      (err: unknown) => {
-        if (!live) return;
-        setAlbums([]);
-        errorRef.current(t("albums.loadFailed", { error: errorText(err) }));
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [api]);
-  const shown = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    return (albums ?? []).filter(a => !inAlbums.has(a.id) && (q === "" || a.title.toLowerCase().includes(q)));
-  }, [albums, filter, inAlbums]);
-  const exact = (albums ?? []).some(a => a.title.trim().toLowerCase() === filter.trim().toLowerCase());
-  const run = (title: string, target: AlbumTarget) => {
-    setBusy(true);
-    add(target).then(
-      () => onAdded(title),
-      (err: unknown) => {
-        setBusy(false);
-        onError(t("albums.addFailed", { title, error: errorText(err) }));
-      },
-    );
-  };
-  return (
-    <Modal
-      title={t("modalalbum.title")}
-      onClose={onClose}
-      actions={
-        <Button variant="default" onClick={onClose}>
-          {t("cancel")}
-        </Button>
-      }
-    >
-      {note && <p className="section-text">{note}</p>}
-      <TextInput
-        label={t("selectionactions.album")}
-        placeholder={t("albums.searchOrName")}
-        value={filter}
-        autoFocus
-        onChange={e => setFilter(e.target.value)}
-      />
-      <ul className="album-picker" aria-busy={albums === null || busy}>
-        {filter.trim() !== "" && !exact && (
-          <li>
-            <button
-              type="button"
-              className="album-pick"
-              disabled={busy}
-              onClick={() => run(filter.trim(), { title: filter.trim() })}
-            >
-              <IconPlus className="album-icon" size={20} stroke={1.5} aria-hidden="true" />
-              <span className="album-text">
-                <span className="album-title">{t("albums.newNamed", { title: filter.trim() })}</span>
-              </span>
-            </button>
-          </li>
-        )}
-        {shown.map(a => (
-          <li key={a.id}>
-            <button
-              type="button"
-              className="album-pick"
-              disabled={busy}
-              onClick={() => run(a.title, { album: a })}
-            >
-              <AlbumRow album={a} />
-            </button>
-          </li>
-        ))}
-        {albums !== null && shown.length === 0 && filter.trim() === "" && <li className="section-text">{t("albums.noOthers")}</li>}
-      </ul>
-    </Modal>
   );
 }

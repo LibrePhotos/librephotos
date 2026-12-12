@@ -65,7 +65,14 @@
     "archivephoto_other": "{{count}} photos archived. They are off your timeline and Memories, and still in albums and search.",
     "setlocation_one": "Location set for {{count}} photo.",
     "setlocation_other": "Location set for {{count}} photos.",
-    "locationsavedwithoutplace": "Location saved. The place name could not be looked up."
+    "locationsavedwithoutplace": "Location saved. The place name could not be looked up.",
+    "createnewalbum_one": "Added {{count, number}} photo to the new album {{title}}",
+    "createnewalbum_other": "Added {{count, number}} photos to the new album {{title}}",
+    "deletealbum": "{{albumTitle}} deleted.",
+    "removefromalbum_one": "Removed {{count, number}} photo from {{title}}",
+    "removefromalbum_other": "Removed {{count, number}} photos from {{title}}",
+    "renamealbum": "{{albumTitle}} was successfully renamed to {{newAlbumTitle}}.",
+    "setcoverphoto": "Cover photo set"
   },
   "platform": {
     "trash": "Trash",
@@ -663,7 +670,14 @@
     "addFailed": "Couldn't add it to {{title}}: {{error}}",
     "searchOrName": "Search or name a new album",
     "newNamed": "New album \"{{title}}\"",
-    "noOthers": "No other albums yet."
+    "noOthers": "No other albums yet.",
+    "coverFailed": "Couldn't set the cover: {{error}}",
+    "coverGone": "That photo is no longer in the album",
+    "noneYet": "No albums yet. Type a title to make one.",
+    "removeFailed": "Couldn't remove it from {{title}}: {{error}}",
+    "removeFrom": "Remove from {{title}}",
+    "removedFrom": "Removed from {{title}}",
+    "where": "Album on"
   },
   "selectionactions": {
     "album": "Album",
@@ -672,7 +686,9 @@
     "ratingstars_other": "{{count}} stars",
     "setrating": "Set rating",
     "changedatetime": "Change date and time…",
-    "photoactions": "Photo actions"
+    "photoactions": "Photo actions",
+    "albumcover": "Set album cover",
+    "removephotos": "Remove photos"
   },
   "photoofcount": "Photo {{index}} of {{count}}",
   "category": {
@@ -819,7 +835,6 @@
     "revealFailed": "Couldn't show the file: {{error}}",
     "lookingUp": "Looking up",
     "adding": "Adding",
-    "signInForAlbums": "Sign in to LibrePhotos to add photos to an album",
     "favourite": "Favourite",
     "unfavourite": "Unfavourite",
     "moveToTrash": "Move to {{trash}}",
@@ -837,7 +852,10 @@
     "partlyOnServer_one": "{{onServer, number}} of {{count, number}} photo is on LibrePhotos. Photos it doesn't have are left out.",
     "partlyOnServer_other": "{{onServer, number}} of {{count, number}} photos are on LibrePhotos. Photos it doesn't have are left out.",
     "adds_one": "Adds {{count, number}} photo.",
-    "adds_other": "Adds {{count, number}} photos."
+    "adds_other": "Adds {{count, number}} photos.",
+    "alreadyIn_one": "{{count, number}} already in it",
+    "alreadyIn_other": "{{count, number}} already in it",
+    "removing": "Removing"
   },
   "services": {
     "stop": "Stop"
@@ -1149,12 +1167,27 @@
     "loading": "Loading {{title}}",
     "emptyAlbum": "Add photos to it in the web app: select them, open the + menu and choose Album.",
     "loadedOf": "{{loaded}} of {{total, number}}",
-    "events": "Events"
+    "events": "Events",
+    "deleteExplanation": "This album will be deleted. Its photos and videos stay in your library.",
+    "deleteFailed": "Couldn't delete the album: {{error}}",
+    "emptyLocal": "Select photos in your library and choose Add to album to create one.",
+    "emptyLocalAlbum": "Select photos anywhere in your library and choose Add to album to add them here.",
+    "localNotFound": "It may have been deleted.",
+    "onThisComputer": "My albums on this computer"
   },
   "useralbum": {
     "empty": {
       "title": "This album is empty"
-    }
+    },
+    "albumActions": "Album actions",
+    "albumalreadyexists": "Album {{name}} already exists.",
+    "albumplaceholder": "Album title",
+    "create": "Create album",
+    "deletealbum": "Delete album",
+    "deletealbumtitle": "Delete {{title}}?",
+    "newalbum": "New album",
+    "newalbumtitle": "New album",
+    "renamealbum": "Rename album"
   },
   "searchFilters": {
     "folder": "Folder: {{value}}",
@@ -1205,5 +1238,16 @@
   },
   "matchChips": {
     "label": "Matches"
-  }
+  },
+  "errornameblank": "Enter a name.",
+  "modalalbumcover": {
+    "title": "Choose album cover",
+    "menuitem": "Set as cover…",
+    "automatic": "Automatic",
+    "automatichint": "First photo",
+    "selectphoto": "Select a photo to use as the cover for {{album}}",
+    "loadmore_one": "Load {{count, number}} more photo",
+    "loadmore_other": "Load {{count, number}} more photos"
+  },
+  "rename": "Rename"
 }

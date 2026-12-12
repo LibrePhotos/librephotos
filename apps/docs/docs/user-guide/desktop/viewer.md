@@ -50,7 +50,7 @@ On a Mac, press `⌘` wherever this page says `Ctrl`.
 
 <Since version="1.8.0" /> A rotated PNG keeps its colour profile and its EXIF and XMP metadata. An animated PNG turns on screen only, since saving it turned would keep only its first frame, and so does a PNG with more than 8 MB of compressed XMP metadata. On a Mac, saving details or a rotation into a file keeps its Finder tags and permissions. A rotation always shows at once, also for pictures on a memory card or a drive formatted as FAT32 or HFS+, whose file times are coarse: the app moves the file's modified time forward by up to 2 seconds when the file system would keep the old one.
 
-The **⋮** menu (**More actions**) holds the rest: **Show in folder**, **Add this folder to library**, **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows only), **Clear thumbnail cache** and **Keyboard shortcuts**. The buttons and their tooltips have the web app's names, such as **Rotate 90° clockwise**, **Copy to clipboard**, **Delete photo** and **Show info panel**.
+The **⋮** menu (**More actions**) holds the rest: **Show in folder**, **Add this folder to library**, **Add to album** (a picture in the library, see [Albums](./albums.md#albums-on-this-computer)), **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows only), **Clear thumbnail cache** and **Keyboard shortcuts**. The buttons and their tooltips have the web app's names, such as **Rotate 90° clockwise**, **Copy to clipboard**, **Delete photo** and **Show info panel**.
 
 ## Slideshow {#slideshow}
 
@@ -92,10 +92,10 @@ Favourites, ratings, captions, keywords and dates are explained in [Editing a pi
 - **Details**: the date taken (with the pencil to change it), the file (size, pixels, format), the camera, lens and exposure, the location, the folder, and where your edits are saved.
 - **Metadata**: other values from the file, such as the white balance and the software that wrote it.
 - **Keywords**, with the pencil to change them.
-- **Albums**: the server albums the picture is in, and **Add to album**, when it is on your server and you are connected.
+- **Albums**: <Since version="1.9.0" /> the [albums on this computer](./albums.md#albums-on-this-computer) the picture is in, each with **×** to take it out, and the server albums it is in when it is on your server and you are connected. **Add to album** adds it to one, on this computer or on the server, for a picture in the library or on your server.
 - **LibrePhotos**: whether the server has the picture, and the things it found in it. A picture that is not on the server yet has an **Upload to LibrePhotos** button.
 
-Without a server the People, Albums and LibrePhotos parts are not shown; everything else works the same.
+Without a server the People and LibrePhotos parts and the server's albums are not shown; everything else works the same.
 
 ### Location {#location}
 

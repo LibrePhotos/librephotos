@@ -288,6 +288,32 @@ export const localAlbumAsset = sqliteTable(
   ]
 );
 
+export const localMyAlbum = sqliteTable(
+  "local_my_album",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    title: text("title").notNull(),
+    titleKey: text("title_key").notNull(),
+    coverAssetId: text("cover_asset_id"),
+    createdAt: integer("created_at").notNull(),
+    modifiedAt: integer("modified_at").notNull(),
+  },
+  (t) => [uniqueIndex("idx_local_my_album_title_key").on(t.titleKey)]
+);
+
+export const localMyAlbumAsset = sqliteTable(
+  "local_my_album_asset",
+  {
+    albumId: integer("album_id").notNull(),
+    assetId: text("asset_id").notNull(),
+    addedAt: integer("added_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.albumId, t.assetId] }),
+    index("idx_local_my_album_asset_asset").on(t.assetId),
+  ]
+);
+
 /* ---------------------------------------------------------------------- *
  * App state
  * ---------------------------------------------------------------------- */

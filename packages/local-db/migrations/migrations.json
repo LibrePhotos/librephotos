@@ -153,5 +153,16 @@
       "UPDATE `sync_state` SET `cursor_id` = NULL, `cursor_modified` = NULL, `status` = 'idle', `sweep` = 1 WHERE `entity` = 'photo';",
       "DELETE FROM `sync_seen` WHERE `entity` = 'photo';"
     ]
+  },
+  {
+    "tag": "0013_local_my_album",
+    "statements": [
+      "CREATE TABLE `local_my_album` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`title` text NOT NULL,\n\t`title_key` text NOT NULL,\n\t`cover_asset_id` text,\n\t`created_at` integer NOT NULL,\n\t`modified_at` integer NOT NULL\n);",
+      "CREATE UNIQUE INDEX `idx_local_my_album_title_key` ON `local_my_album` (`title_key`);",
+      "CREATE TABLE `local_my_album_asset` (\n\t`album_id` integer NOT NULL,\n\t`asset_id` text NOT NULL,\n\t`added_at` integer NOT NULL,\n\tPRIMARY KEY(`album_id`, `asset_id`)\n);",
+      "CREATE INDEX `idx_local_my_album_asset_asset` ON `local_my_album_asset` (`asset_id`);",
+      "CREATE TRIGGER `local_my_album_asset_gone` AFTER DELETE ON `local_asset` BEGIN\n  DELETE FROM `local_my_album_asset` WHERE `asset_id` = OLD.`id`;\nEND;",
+      "CREATE TRIGGER `local_my_album_cover_gone` AFTER DELETE ON `local_my_album_asset` BEGIN\n  UPDATE `local_my_album` SET `cover_asset_id` = NULL WHERE `id` = OLD.`album_id` AND `cover_asset_id` = OLD.`asset_id`;\nEND;"
+    ]
   }
 ]

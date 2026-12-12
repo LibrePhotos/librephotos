@@ -50,7 +50,7 @@ Auf einem Mac drückst du `⌘`, wo diese Seite `Ctrl` sagt.
 
 <Since version="1.8.0" /> Ein gedrehtes PNG behält sein Farbprofil und seine EXIF- und XMP-Metadaten. Ein animiertes PNG wird nur auf dem Bildschirm gedreht, weil beim Speichern eines gedrehten nur sein erstes Einzelbild erhalten bliebe. Das Gleiche gilt für ein PNG mit mehr als 8 MB komprimierter XMP-Metadaten. Speicherst du auf einem Mac Details oder eine Drehung in eine Datei, behält sie ihre Finder-Tags und Berechtigungen. Eine Drehung ist immer sofort zu sehen, auch bei Bildern auf einer Speicherkarte oder einem Laufwerk, das mit FAT32 oder HFS+ formatiert ist und dessen Dateizeiten grob sind: Die App stellt die Änderungszeit der Datei um bis zu 2 Sekunden vor, wenn das Dateisystem sonst die alte behalten würde.
 
-Das Menü **⋮** (**More actions**, weitere Aktionen) enthält den Rest: **Show in folder** (im Ordner zeigen), **Add this folder to library** (diesen Ordner zur Bibliothek hinzufügen), **Upload to LibrePhotos** (zu LibrePhotos hochladen; solange ein Server verbunden ist), **Set as default photo viewer** (als Standard-Fotoanzeige festlegen; nur Windows), **Clear thumbnail cache** (Vorschaubild-Zwischenspeicher leeren) und **Keyboard shortcuts** (Tastenkürzel). Die Schaltflächen und ihre Tooltips heißen wie in der Web-App, etwa **Rotate 90° clockwise** (um 90° im Uhrzeigersinn drehen), **Copy to clipboard** (in die Zwischenablage kopieren), **Delete photo** (Foto löschen) und **Show info panel** (Infobereich zeigen).
+Das Menü **⋮** (**More actions**, weitere Aktionen) enthält den Rest: **Show in folder** (im Ordner zeigen), **Add this folder to library** (diesen Ordner zur Bibliothek hinzufügen), **Add to album** (zum Album hinzufügen; ein Bild in der Bibliothek, siehe [Alben](./albums.md#albums-on-this-computer)), **Upload to LibrePhotos** (zu LibrePhotos hochladen; solange ein Server verbunden ist), **Set as default photo viewer** (als Standard-Fotoanzeige festlegen; nur Windows), **Clear thumbnail cache** (Vorschaubild-Zwischenspeicher leeren) und **Keyboard shortcuts** (Tastenkürzel). Die Schaltflächen und ihre Tooltips heißen wie in der Web-App, etwa **Rotate 90° clockwise** (um 90° im Uhrzeigersinn drehen), **Copy to clipboard** (in die Zwischenablage kopieren), **Delete photo** (Foto löschen) und **Show info panel** (Infobereich zeigen).
 
 ## Diashow {#slideshow}
 
@@ -92,10 +92,10 @@ Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Datumsangaben sind
 - **Details**: das Aufnahmedatum (mit dem Stift zum Ändern), die Datei (Größe, Pixel, Format), die Kamera, das Objektiv und die Belichtung, der Ort, der Ordner und wo deine Änderungen gespeichert werden.
 - **Metadata** (Metadaten): weitere Werte aus der Datei, zum Beispiel der Weißabgleich und die Software, die sie geschrieben hat.
 - **Keywords** (Schlagwörter), mit dem Stift zum Ändern.
-- **Albums** (Alben): die Server-Alben, in denen das Bild ist, und **Add to album** (zu Album hinzufügen), wenn es auf deinem Server liegt und du verbunden bist.
+- **Albums** (Alben): <Since version="1.9.0" /> die [Alben auf diesem Computer](./albums.md#albums-on-this-computer), in denen das Bild ist, jedes mit **×** zum Herausnehmen, und die Server-Alben, in denen es ist, wenn es auf deinem Server liegt und du verbunden bist. **Add to album** (zum Album hinzufügen) fügt es einem hinzu, auf diesem Computer oder auf dem Server, für ein Bild in der Bibliothek oder auf deinem Server.
 - **LibrePhotos**: ob der Server das Bild hat, und was er darin gefunden hat. Bei einem Bild, das noch nicht auf dem Server liegt, gibt es den Knopf **Upload to LibrePhotos**.
 
-Ohne Server werden die Teile „People“, „Albums“ und „LibrePhotos“ nicht angezeigt. Alles andere funktioniert genauso.
+Ohne Server werden die Teile „People“ und „LibrePhotos“ und die Alben des Servers nicht angezeigt. Alles andere funktioniert genauso.
 
 ### Ort {#location}
 

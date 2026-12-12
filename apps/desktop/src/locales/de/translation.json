@@ -65,7 +65,14 @@
     "archivephoto_other": "{{count}} Fotos archiviert. Sie sind nicht mehr in deiner Zeitleiste und in Erinnerungen, aber weiterhin in Alben und in der Suche.",
     "setlocation_one": "Standort für {{count}} Foto festgelegt.",
     "setlocation_other": "Standort für {{count}} Fotos festgelegt.",
-    "locationsavedwithoutplace": "Standort gespeichert. Der Ortsname konnte nicht ermittelt werden."
+    "locationsavedwithoutplace": "Standort gespeichert. Der Ortsname konnte nicht ermittelt werden.",
+    "createnewalbum_one": "{{count, number}} Foto zum neuen Album {{title}} hinzugefügt",
+    "createnewalbum_other": "{{count, number}} Fotos zum neuen Album {{title}} hinzugefügt",
+    "deletealbum": "{{albumTitle}} gelöscht.",
+    "removefromalbum_one": "{{count, number}} Foto aus {{title}} entfernt",
+    "removefromalbum_other": "{{count, number}} Fotos aus {{title}} entfernt",
+    "renamealbum": "{{albumTitle}} wurde erfolgreich in {{newAlbumTitle}} umbenannt.",
+    "setcoverphoto": "Titelbild festgelegt"
   },
   "platform": {
     "trash": "Papierkorb",
@@ -663,7 +670,14 @@
     "addFailed": "Konnte nicht zu {{title}} hinzugefügt werden: {{error}}",
     "searchOrName": "Suchen oder neues Album benennen",
     "newNamed": "Neues Album „{{title}}“",
-    "noOthers": "Noch keine anderen Alben."
+    "noOthers": "Noch keine anderen Alben.",
+    "coverFailed": "Das Titelbild konnte nicht festgelegt werden: {{error}}",
+    "coverGone": "Dieses Foto ist nicht mehr im Album",
+    "noneYet": "Noch keine Alben. Gib einen Titel ein, um eines zu erstellen.",
+    "removeFailed": "Konnte es nicht aus {{title}} entfernen: {{error}}",
+    "removeFrom": "Aus {{title}} entfernen",
+    "removedFrom": "Aus {{title}} entfernt",
+    "where": "Album auf"
   },
   "selectionactions": {
     "album": "Album",
@@ -672,7 +686,9 @@
     "ratingstars_other": "{{count}} Sterne",
     "setrating": "Bewertung festlegen",
     "changedatetime": "Datum und Uhrzeit ändern…",
-    "photoactions": "Fotoaktionen"
+    "photoactions": "Fotoaktionen",
+    "albumcover": "Albumcover festlegen",
+    "removephotos": "Fotos entfernen"
   },
   "photoofcount": "Foto {{index}} von {{count}}",
   "category": {
@@ -819,7 +835,6 @@
     "revealFailed": "Die Datei konnte nicht angezeigt werden: {{error}}",
     "lookingUp": "Nachschlagen",
     "adding": "Hinzufügen",
-    "signInForAlbums": "Melde dich bei LibrePhotos an, um Fotos zu einem Album hinzuzufügen",
     "favourite": "Favorisieren",
     "unfavourite": "Nicht mehr favorisieren",
     "moveToTrash": "In den {{trash}} verschieben",
@@ -837,7 +852,10 @@
     "partlyOnServer_one": "{{onServer, number}} von {{count, number}} Foto ist in LibrePhotos. Fotos, die dort fehlen, werden ausgelassen.",
     "partlyOnServer_other": "{{onServer, number}} von {{count, number}} Fotos sind in LibrePhotos. Fotos, die dort fehlen, werden ausgelassen.",
     "adds_one": "Fügt {{count, number}} Foto hinzu.",
-    "adds_other": "Fügt {{count, number}} Fotos hinzu."
+    "adds_other": "Fügt {{count, number}} Fotos hinzu.",
+    "alreadyIn_one": "{{count, number}} schon darin",
+    "alreadyIn_other": "{{count, number}} schon darin",
+    "removing": "Entfernen"
   },
   "services": {
     "stop": "Stoppen"
@@ -1149,12 +1167,27 @@
     "loading": "{{title}} wird geladen",
     "emptyAlbum": "Füge in der Web-App Fotos hinzu: Wähle sie aus, öffne das +-Menü und wähle Album.",
     "loadedOf": "{{loaded}} von {{total, number}}",
-    "events": "Ereignisse"
+    "events": "Ereignisse",
+    "deleteExplanation": "Dieses Album wird gelöscht. Seine Fotos und Videos bleiben in deiner Bibliothek.",
+    "deleteFailed": "Das Album konnte nicht gelöscht werden: {{error}}",
+    "emptyLocal": "Wähle Fotos in deiner Bibliothek aus und wähle „Zum Album hinzufügen“, um eines zu erstellen.",
+    "emptyLocalAlbum": "Wähle irgendwo in deiner Bibliothek Fotos aus und wähle „Zum Album hinzufügen“, um sie hier hinzuzufügen.",
+    "localNotFound": "Es wurde vielleicht gelöscht.",
+    "onThisComputer": "Meine Alben auf diesem Computer"
   },
   "useralbum": {
     "empty": {
       "title": "Dieses Album ist leer"
-    }
+    },
+    "albumActions": "Albumaktionen",
+    "albumalreadyexists": "Album {{name}} existiert bereits.",
+    "albumplaceholder": "Albumtitel",
+    "create": "Album erstellen",
+    "deletealbum": "Album löschen",
+    "deletealbumtitle": "{{title}} löschen?",
+    "newalbum": "Neues Album",
+    "newalbumtitle": "Neues Album",
+    "renamealbum": "Album umbenennen"
   },
   "searchFilters": {
     "folder": "Ordner: {{value}}",
@@ -1205,5 +1238,16 @@
   },
   "matchChips": {
     "label": "Treffer"
-  }
+  },
+  "errornameblank": "Gib einen Namen ein.",
+  "modalalbumcover": {
+    "title": "Albumcover wählen",
+    "menuitem": "Als Cover festlegen…",
+    "automatic": "Automatisch",
+    "automatichint": "Erstes Foto",
+    "selectphoto": "Wähle ein Foto als Cover für {{album}}",
+    "loadmore_one": "{{count, number}} weiteres Foto laden",
+    "loadmore_other": "{{count, number}} weitere Fotos laden"
+  },
+  "rename": "Umbenennen"
 }

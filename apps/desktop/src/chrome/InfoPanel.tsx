@@ -30,6 +30,7 @@ import {
 import { useImageInfo } from "../lib/infoCache";
 import { exifLabel, exifValue } from "../lib/exifText";
 import { useT } from "../i18n";
+import { useLibraryStatus } from "../library/hooks";
 import { RemoteSection } from "../library/RemoteSection";
 import { DetailRow, Panel, Section } from "../ui/Panel";
 import { CaptionSection, DateEditor, InlineEdit, KeywordsSection, RatingStars } from "./edit/EditFields";
@@ -266,6 +267,7 @@ export function InfoPanel({
   const linkedPhoto = linkedState.status === "ready" ? linkedState.data.photo : null;
   const owner = linked !== null && linkedPhoto !== null && ownsPhoto(linked, linkedPhoto);
   const [picking, setPicking] = useState(false);
+  const libraryFile = useLibraryStatus(file.path)?.file ?? null;
   useEffect(() => () => clearFaceHover(file.path), [file.path]);
   useEffect(() => setPicking(false), [file.path]);
   const gps = state.status === "ready" ? state.info.gps : null;
@@ -324,7 +326,7 @@ export function InfoPanel({
               onSave={keywords => void editable.save({ keywords })}
             />
           )}
-          {photo && <AlbumsSection photo={photo} albums={albums} api={client} onChanged={reloadDetails} notify={notify} />}
+          <AlbumsSection photo={photo} albums={albums} api={photo ? client : null} local={libraryFile} onChanged={reloadDetails} notify={notify} />
           {linked && linkedPhoto && <SimilarSection file={linked} photo={linkedPhoto} onOpen={onOpen} />}
         </>
       )}

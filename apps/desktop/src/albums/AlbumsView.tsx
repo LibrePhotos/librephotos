@@ -1,7 +1,6 @@
 import {
   IconAlbum,
   IconAlertTriangle,
-  IconArrowLeft,
   IconChevronRight,
   IconExternalLink,
   IconMapPin,
@@ -13,7 +12,7 @@ import {
   type Icon,
 } from "@tabler/icons-react";
 import { faceUrl, squareThumbnailUrl } from "@librephotos/api-client/core";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { favoriteMinRating } from "../edits/photoEdits";
 import { t, useT } from "../i18n";
 import { openServerPage, remoteMediaUrl } from "../ipc";
@@ -22,12 +21,13 @@ import { Grid } from "../library/Grid";
 import type { ServerHit } from "../library/serverHit";
 import { Button, Loader } from "../ui/Button";
 import { EmptyState } from "../ui/Display";
-import { IconButton } from "../ui/IconButton";
 import { PageHeader } from "../ui/PageHeader";
 import { serverSource, type ViewerSource } from "../viewer/source";
-import { cardWindow } from "./cardWindow";
+import { BackTitle, CardGrid } from "./CardGrid";
 import { ALBUM_KINDS, fetchAlbumCards, fetchAlbumPhotos, webPathOf, type AlbumCard, type AlbumKind, type AlbumPhotos } from "./data";
 import { albumErrorOf } from "./errors";
+import { LocalAlbumPage, LocalHubSection, LocalListPage, NewAlbumButton, NewAlbumModal, type LocalRoute } from "./LocalAlbumViews";
+import { useLocalAlbums } from "./localAlbums";
 import type { PageState } from "./pageLoader";
 import { currentAccount, pageCache, useServerPage } from "./useServerPage";
 import "../library/Pages.css";
@@ -36,7 +36,8 @@ import "./Albums.css";
 export type AlbumsRoute =
   | { view: "hub" }
   | { view: "list"; kind: AlbumKind }
-  | { view: "detail"; kind: AlbumKind; id: number; title: string };
+  | { view: "detail"; kind: AlbumKind; id: number; title: string }
+  | LocalRoute;
 
 export const KIND_TEXT = {
   user: {
@@ -91,9 +92,6 @@ const photoCount = (n: number) => t("count.photos", { count: n });
 const PHOTOS_CACHE_HITS = 100_000;
 const cardsCache = pageCache<AlbumCard[]>();
 const photosCache = pageCache<AlbumPhotos>(PHOTOS_CACHE_HITS, album => Math.max(1, album.photos.length));
-
-const CARD_GAP = 16;
-const CARD_OVERSCAN = 2;
 
 function openInWeb(path: string, notify: (text: string, kind?: "error") => void) {
   openServerPage(path).catch((err: unknown) => notify(t("server.openWebFailed", { error: errorText(err) }), "error"));
@@ -152,63 +150,6 @@ function AlbumCardButton({ card, onOpen }: { card: AlbumCard; onOpen(card: Album
         </span>
       </span>
     </button>
-  );
-}
-
-function CardGrid({ cards, kind, onOpen }: { cards: AlbumCard[]; kind: AlbumKind; onOpen(card: AlbumCard): void }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState({ top: 0, viewport: 0, width: 0 });
-  useLayoutEffect(() => {
-    const scroller = scrollRef.current;
-    const grid = gridRef.current;
-    if (!scroller || !grid) return undefined;
-    let frame = 0;
-    const read = () => {
-      frame = 0;
-      const next = { top: scroller.scrollTop - grid.offsetTop, viewport: scroller.clientHeight, width: grid.clientWidth };
-      setView(prev => (prev.top === next.top && prev.viewport === next.viewport && prev.width === next.width ? prev : next));
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(read);
-    };
-    read();
-    const ro = new ResizeObserver(schedule);
-    ro.observe(scroller);
-    ro.observe(grid);
-    scroller.addEventListener("scroll", schedule, { passive: true });
-    return () => {
-      ro.disconnect();
-      scroller.removeEventListener("scroll", schedule);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
-  const people = kind === "person";
-  const w = cardWindow({
-    count: cards.length,
-    width: view.width,
-    minWidth: people ? 120 : 160,
-    gap: CARD_GAP,
-    ratio: people ? 4 / 3 : 1,
-    top: view.top,
-    viewport: view.viewport,
-    overscan: CARD_OVERSCAN,
-  });
-  return (
-    <div className="page-scroll albums-scroll" ref={scrollRef}>
-      <div className="page-body">
-        <div className="albums-window" ref={gridRef} style={{ height: w.height }}>
-          <div
-            className={`albums-grid${people ? " people" : ""}`}
-            style={{ transform: `translateY(${w.offset}px)`, gridTemplateColumns: `repeat(${w.columns}, minmax(0, 1fr))` }}
-          >
-            {cards.slice(w.first, w.end).map(card => (
-              <AlbumCardButton key={card.id} card={card} onOpen={onOpen} />
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -284,36 +225,51 @@ function HubSection({ kind, onRoute }: { kind: AlbumKind; onRoute(route: AlbumsR
   );
 }
 
-function Hub({ onRoute, notify }: { onRoute(route: AlbumsRoute): void; notify(text: string, kind?: "error"): void }) {
+function Hub({
+  connected,
+  onRoute,
+  notify,
+}: {
+  connected: boolean;
+  onRoute(route: AlbumsRoute): void;
+  notify(text: string, kind?: "error"): void;
+}) {
   useT();
+  const [creating, setCreating] = useState(false);
+  const albums = useLocalAlbums();
   return (
     <>
       <PageHeader
         title={t("sidemenu.albums")}
         testId="library-title"
         actions={
-          <Button variant="neutral" leftIcon={IconExternalLink} onClick={() => openInWeb("/album", notify)}>
-            {t("albumsPage.openInWeb")}
-          </Button>
+          <div className="page-toolbar">
+            <NewAlbumButton onClick={() => setCreating(true)} />
+            {connected && (
+              <Button variant="neutral" leftIcon={IconExternalLink} onClick={() => openInWeb("/album", notify)}>
+                {t("albumsPage.openInWeb")}
+              </Button>
+            )}
+          </div>
         }
       />
       <div className="page-scroll">
         <div className="page-body albums-hub">
-          {ALBUM_KINDS.map(kind => (
-            <HubSection key={kind} kind={kind} onRoute={onRoute} />
-          ))}
+          <LocalHubSection connected={connected} onRoute={onRoute} onNew={() => setCreating(true)} />
+          {connected && ALBUM_KINDS.map(kind => <HubSection key={kind} kind={kind} onRoute={onRoute} />)}
         </div>
       </div>
+      {creating && (
+        <NewAlbumModal
+          albums={albums ?? []}
+          onClose={() => setCreating(false)}
+          onCreated={album => {
+            setCreating(false);
+            onRoute({ view: "local", id: album.id, title: album.title });
+          }}
+        />
+      )}
     </>
-  );
-}
-
-function BackTitle({ title, back, onBack }: { title: string; back: string; onBack(): void }) {
-  return (
-    <span className="albums-title">
-      <IconButton icon={IconArrowLeft} label={t("albumsPage.backTo", { back })} onClick={onBack} size="sm" />
-      <span>{title}</span>
-    </span>
   );
 }
 
@@ -341,7 +297,17 @@ function ListPage({
   else if (cards.length === 0)
     body = <EmptyState icon={text.icon} title={t(text.emptyTitle)} description={t(text.emptyDescription)} testId="albums-empty" />;
   else
-    body = <CardGrid cards={cards} kind={kind} onOpen={c => onRoute({ view: "detail", kind, id: c.id, title: c.title })} />;
+    body = (
+      <CardGrid
+        count={cards.length}
+        people={kind === "person"}
+        render={(first, end) =>
+          cards.slice(first, end).map(card => (
+            <AlbumCardButton key={card.id} card={card} onOpen={c => onRoute({ view: "detail", kind, id: c.id, title: c.title })} />
+          ))
+        }
+      />
+    );
   return (
     <>
       <PageHeader
@@ -443,21 +409,31 @@ function DetailPage({
 
 export function AlbumsView({
   route,
+  connected,
   onRoute,
   onOpen,
   notify,
 }: {
   route: AlbumsRoute;
+  connected: boolean;
   onRoute(route: AlbumsRoute): void;
   onOpen(source: ViewerSource): void;
   notify(text: string, kind?: "error"): void;
 }) {
   switch (route.view) {
     case "hub":
-      return <Hub onRoute={onRoute} notify={notify} />;
+      return <Hub connected={connected} onRoute={onRoute} notify={notify} />;
+    case "localList":
+      return <LocalListPage connected={connected} onRoute={onRoute} onHub={() => onRoute({ view: "hub" })} />;
+    case "local":
+      return <LocalAlbumPage key={route.id} id={route.id} title={route.title} connected={connected} onRoute={onRoute} onOpen={onOpen} notify={notify} />;
     case "list":
-      return <ListPage key={route.kind} kind={route.kind} onRoute={onRoute} notify={notify} />;
+      return connected ? <ListPage key={route.kind} kind={route.kind} onRoute={onRoute} notify={notify} /> : <Hub connected={false} onRoute={onRoute} notify={notify} />;
     case "detail":
-      return <DetailPage key={`${route.kind}:${route.id}`} route={route} onRoute={onRoute} onOpen={onOpen} notify={notify} />;
+      return connected ? (
+        <DetailPage key={`${route.kind}:${route.id}`} route={route} onRoute={onRoute} onOpen={onOpen} notify={notify} />
+      ) : (
+        <Hub connected={false} onRoute={onRoute} notify={notify} />
+      );
   }
 }

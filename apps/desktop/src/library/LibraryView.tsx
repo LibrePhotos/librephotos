@@ -100,13 +100,14 @@ type Place = { page: Page; rootId: string | null; albums: AlbumsRoute; account: 
 
 const HUB: AlbumsRoute = { view: "hub" };
 let lastPlace: Place = { page: "photos", rootId: null, albums: HUB, account: null };
+const localRoute = (route: AlbumsRoute): AlbumsRoute => (route.view === "list" || route.view === "detail" ? HUB : route);
 type Scope = "all" | "local" | "remote";
 
 
 export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryViewProps) {
   const t = useT();
   const account = useAccountKey();
-  const remembered = lastPlace.account === account ? lastPlace : { ...lastPlace, albums: HUB };
+  const remembered = lastPlace.account === account ? lastPlace : { ...lastPlace, albums: localRoute(lastPlace.albums) };
   const [page, setPage] = useState<Page>(remembered.page);
   const [photosPage, setPhotosPage] = useState<PhotosPage>("all");
   const [rootId, setRootId] = useState<string | null>(remembered.rootId);
@@ -114,7 +115,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const [albumAccount, setAlbumAccount] = useState(account);
   if (albumAccount !== account) {
     setAlbumAccount(account);
-    setAlbumRoute(HUB);
+    setAlbumRoute(localRoute);
   }
   useEffect(() => {
     lastPlace = { page, rootId, albums: albumRoute, account };
@@ -161,10 +162,6 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   useEffect(() => {
     if (rootId !== null && roots.length > 0 && !roots.some(r => r.id === rootId)) setRootId(null);
   }, [roots, rootId]);
-
-  useEffect(() => {
-    if (page === "albums" && account === null) setPage("photos");
-  }, [page, account]);
 
   const searchActive = isSearchActive(request);
   const searching = searchActive || exploring;
@@ -465,8 +462,8 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         notify={notify}
       />
     );
-  } else if (page === "albums" && account !== null) {
-    content = <AlbumsView route={albumRoute} onRoute={setAlbumRoute} onOpen={onOpen} notify={notify} />;
+  } else if (page === "albums") {
+    content = <AlbumsView route={albumRoute} connected={account !== null} onRoute={setAlbumRoute} onOpen={onOpen} notify={notify} />;
   } else if (page === "server") {
     content = <ServerPanel status={status} onChanged={reloadStatus} />;
   } else if (page === "settings") {
@@ -672,9 +669,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
       <nav className="lib-navbar" aria-label={t("topmenu.library")}>
         <div className="lib-nav-links">
           <NavLink icon={IconPhoto} label={t("sidemenu.photos")} active={onPhotos && rootId === null} onClick={() => go("photos")} end={total > 0 ? formatNumber(total) : undefined} />
-          {account !== null && (
-            <NavLink icon={IconAlbum} label={t("sidemenu.albums")} active={!searching && page === "albums"} onClick={() => go("albums")} />
-          )}
+          <NavLink icon={IconAlbum} label={t("sidemenu.albums")} active={!searching && page === "albums"} onClick={() => go("albums")} />
           <NavLink icon={IconFolders} label={t("folders")} active={!searching && page === "folders"} onClick={() => go("folders")} />
           <NavLink icon={IconCloud} label={t("productName")} active={!searching && page === "server"} onClick={() => go("server")} />
           <NavLink icon={IconSettings} label={t("settings.header")} active={!searching && page === "settings"} onClick={() => go("settings")} />

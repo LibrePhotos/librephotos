@@ -299,6 +299,38 @@ when it does. Bounds: 2 values, 3 changes, 2 crashes, 1 reset.
 | PreferenceMirrorDatabaseWins | FALSE | TRUE | mutation: the database copy always wins | KeepsLastChoice |
 | PreferenceMirrorBefore | TRUE | FALSE | the first version of #3438 (localStorage only) | KeepsLastChoice |
 
+## LocalAlbums
+
+Albums on this computer (`packages/local-db/src/queries/local-my-albums.ts`, used by `apps/desktop/src/albums/`) against the
+library index removing files and folders. Promises: every photo of an album is a file still in a library folder, and the
+album still exists (`MembersInLibrary`); an album's chosen cover is one of its photos, or none (`CoverIsMember`). The UI acts on
+what it showed last: a grid selection and an album page that may be stale by the time the person clicks.
+
+| Action | Code |
+|---|---|
+| `Create` | `createLocalMyAlbum`: `INSERT ... ON CONFLICT(title_key) DO NOTHING` |
+| `Select`, `ShowAlbum` | the library or album grid (`useLibrarySelection`) and the album page (`localMyAlbumPhotos`), read before the click |
+| `Add` | `addToLocalMyAlbum` (and `createLocalMyAlbum` with photos): one `INSERT ... SELECT FROM local_asset ... JOIN local_my_album` that takes only rows in a library folder; with `CheckLibrary = FALSE` it takes the selection as shown |
+| `Remove` | `removeFromLocalMyAlbum`; with `ClearCover` the trigger `local_my_album_cover_gone` clears a cover that left |
+| `SetCover` | `setLocalMyAlbumCover`: `UPDATE ... WHERE` the photo is a member; with `CoverCheck = FALSE` it takes the photo as shown |
+| `Delete` | `deleteLocalMyAlbum`: members and album in one batch |
+| `FileGone` | `deleted`: `removeLocalPaths` or `removeFolderRoot` delete the row (explicit `DELETE FROM local_my_album_asset` and trigger `local_my_album_asset_gone`); `kept`: the row stays while its upload waits (the explicit delete only); `replaced`: `renameLocalPaths` renames another file onto the path and deletes its row (the trigger only) |
+| `FileBack` | the file is walked again (`upsertWalkedFiles`) |
+
+Every statement above is one SQLite statement or one batch (a transaction on the desktop's `Mutex<Connection>`), so each is
+one action. Renaming a file keeps its row id, so it is not an action. Bounds: 2 photos, 2 albums.
+
+| Config | CheckLibrary | Trigger | ExplicitDrop | ClearCover | CoverCheck | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| LocalAlbumsCode | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| LocalAlbumsNoLibraryCheck | FALSE | TRUE | TRUE | TRUE | TRUE | mutation: adds the selection as shown | MembersInLibrary |
+| LocalAlbumsNoTrigger | TRUE | FALSE | TRUE | TRUE | TRUE | mutation: no trigger on `local_asset` | MembersInLibrary |
+| LocalAlbumsNoExplicitDrop | TRUE | TRUE | FALSE | TRUE | TRUE | mutation: the trigger only | MembersInLibrary |
+| LocalAlbumsNoCoverClear | TRUE | TRUE | TRUE | FALSE | TRUE | mutation: no trigger on `local_my_album_asset` | CoverIsMember |
+| LocalAlbumsUncheckedCover | TRUE | TRUE | TRUE | TRUE | FALSE | mutation: Set as cover takes the photo as shown | CoverIsMember |
+
+Last confirmed against the code at feat/desktop-offline-local-albums (on dev f015d3ffe3).
+
 ## BulkEdit
 
 A bulk edit of the library's selection (`apps/desktop/src/edits/bulkEdits.ts`: `bulkEdit` -> `planPhotoEdit`) against a single edit of the same picture in the viewer (`savePhotoEdit`) and another app that saves the picture. The storage file a write lands in (the sidecar when there is one, else the photo) can be shared by `NPhotos` selected photos, as `IMG_1.CR2` and `IMG_1.JPG` share `IMG_1.xmp`. Confirmed against the code of the selection PR (feat/desktop-selection).

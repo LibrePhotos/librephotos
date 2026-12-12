@@ -92,6 +92,13 @@
       "when": 1797072434144,
       "tag": "0012_photo_thumbhash",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797073617996,
+      "tag": "0013_local_my_album",
+      "breakpoints": true
     }
   ]
 }

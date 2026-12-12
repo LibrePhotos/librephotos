@@ -4192,6 +4192,56 @@
       "mutation": "localStorage only: the database copy is never read back"
     },
     {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsNoLibraryCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MembersInLibrary"
+      },
+      "mutation": "adding takes the selection as it was shown, without checking the photos are still in the library"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsNoTrigger.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MembersInLibrary"
+      },
+      "mutation": "no trigger on local_asset: a row deleted by a rename onto its path stays in albums"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsNoExplicitDrop.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MembersInLibrary"
+      },
+      "mutation": "the trigger only: a file whose row stays for its waiting upload stays in albums"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsNoCoverClear.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CoverIsMember"
+      },
+      "mutation": "no trigger on local_my_album_asset: a cover that left the album stays its cover"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsUncheckedCover.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CoverIsMember"
+      },
+      "mutation": "Set as cover takes a photo from the album page as it was shown, without checking it is still in the album"
+    },
+    {
       "spec": "desktop-data/LiveQuery.tla",
       "config": "desktop-data/LiveQueryNoSeq.cfg",
       "expect": {

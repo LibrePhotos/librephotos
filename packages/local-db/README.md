@@ -110,7 +110,8 @@ The algorithm (`runMigrations`), to implement the same way in Rust:
    `INSERT INTO __local_db_migrations (tag, applied_at) VALUES (?, <ms epoch>)`.
 3. If a migration's transaction fails and its tag is now recorded (another
    connection applied it), go on. If anything else fails: **wipe and rebuild**.
-   Read every row of `outbox` and `upload_queue`, then in ONE transaction drop
+   Read every row of `outbox`, `upload_queue`, `local_my_album` and
+   `local_my_album_asset`, then in ONE transaction drop
    every view, then every table except FTS shadow tables (they go with their
    virtual table), recreate the bookkeeping table, apply all migrations
    (recording each), and re-insert the saved rows with only the columns the
@@ -202,6 +203,25 @@ only the row that was claimed, still in the state it was claimed in and with the
 same `enqueued_at`. `switchFolderAccount` deletes the queue and the next
 `enqueueBackups` inserts new rows, so an answer of the account that was signed in
 before never lands on the new account's row.
+
+### Albums on this computer
+
+The desktop's own albums ("My album" in the glossary, kept only in this
+database) are `local_my_album` (`title`, `title_key` = trimmed lower-case title,
+unique; `cover_asset_id`, null for the newest photo) and `local_my_album_asset`
+(album id, asset id). `local_album` is a different thing: a folder root or a
+camera-roll album. Queries (`src/queries/local-my-albums.ts`):
+`createLocalMyAlbum` (a title already taken returns that album), `addToLocalMyAlbum`
+(one `INSERT ... SELECT` that takes only rows still in a library folder),
+`removeFromLocalMyAlbum`, `renameLocalMyAlbum` (`renamed`, `taken` or `missing`),
+`deleteLocalMyAlbum`, `setLocalMyAlbumCover` (only one of its photos),
+`localMyAlbums`, `localMyAlbumById`, `localMyAlbumPhotos` (`LibraryAssetRow`s,
+newest first) and `localMyAlbumsOf`. A photo leaves its albums when its row goes
+(trigger `local_my_album_asset_gone`, which also covers `renameLocalPaths`
+replacing a file) and when `removeLocalPaths` or `removeFolderRoot` drop a file
+whose row stays for a waiting upload; the trigger `local_my_album_cover_gone`
+clears a cover that left. Both tables survive a wipe and rebuild. The model is
+`verification/desktop-data/LocalAlbums.tla`.
 
 ### Edits of a file's own metadata
 
