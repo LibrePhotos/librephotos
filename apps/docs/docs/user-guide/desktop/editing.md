@@ -1,10 +1,10 @@
 ---
 title: "Editing a picture's details"
-description: "Favourites, star ratings, captions, keywords and the date taken in the desktop app, where they are saved (XMP sidecar, the file itself, or the app only) and how they reach your LibrePhotos server."
+description: "Favourites, star ratings, captions, keywords, the date taken and the location in the desktop app, where they are saved (XMP sidecar, the file itself, or the app only) and how they reach your LibrePhotos server."
 sidebar_position: 2
 ---
 
-The viewer can change five details of a picture: whether it is a favourite, its star rating, its caption, its keywords and its date taken. They are the same details the web app's photo viewer edits, and they are saved where every photo app can read them, so they also work for pictures that are only on your computer.
+The viewer can change six details of a picture: whether it is a favourite, its star rating, its caption, its keywords, its date taken and its location. They are the same details the web app's photo viewer edits, and they are saved where every photo app can read them, so they also work for pictures that are only on your computer.
 
 Videos cannot be edited yet.
 
@@ -28,6 +28,16 @@ The keywords shown are the picture's own keywords, together with the last part o
 ## Date taken {#date-taken}
 
 Click the pencil next to the date under **Details**, pick the date and time, and click the check mark. The date is the local time the picture was taken, without a time zone, like the camera's own date. The picture moves to its new day in the library. The camera's original date in the file is kept: the new date is stored as the XMP date created, which LibrePhotos and other apps read before the camera's date.
+
+## Location {#location}
+
+<Since version="1.9.0" /> Under **Details**, the pencil next to the location (or next to **No location yet**) opens **Pick location**. Type a town to pick it from the list of towns that comes with the app, paste coordinates (`46.02, 7.75`), or click the map when **Show a map from OpenStreetMap** is on in [Settings](./settings.md#maps), then **Save**. Searching needs no internet and no server.
+
+The position is saved like the other details: in the sidecar as the XMP GPS position, in a JPEG file as its EXIF GPS position, or only in the app. The old position is replaced, also one in the picture's own XMP, and the other GPS details that belonged to it, such as the altitude and the direction, are removed with it. A picture that is also on your server gets the new location there too, also when you set it for many photos at once.
+
+**Remove location** asks first, then takes the picture off **Places** and the location search. With **Next to the photo (XMP sidecar)**, a position stored in the picture file itself stays in the file, but the app remembers that you removed it, so reading the file again does not bring it back. With **Into the photo file** the position is removed from the JPEG, leaving no trace of the old coordinates in it. A picture that is also on your server loses its location there too.
+
+To give many photos the same place, select them in the library and pick **Set location…** under **Photo actions** (⋮). When some of them already have a location, **Only the photos without a location** is ticked; untick it to replace theirs too.
 
 ## Where edits are saved {#where-edits-are-saved}
 

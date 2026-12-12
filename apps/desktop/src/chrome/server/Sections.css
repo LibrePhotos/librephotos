@@ -196,6 +196,7 @@
 }
 .picker-results {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   max-height: 180px;
   margin: 0;
@@ -234,5 +235,12 @@
 .picker-picked {
   display: flex;
   align-items: flex-start;
+  gap: var(--lp-space-2);
+}
+.picker-remove {
+  margin-right: auto;
+}
+.picker-bulk {
+  display: grid;
   gap: var(--lp-space-2);
 }

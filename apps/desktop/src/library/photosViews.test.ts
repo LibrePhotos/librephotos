@@ -28,7 +28,7 @@ function file(name: string, takenMs: number, addedMs: number | null = null): Lib
 
 describe("Photos views", () => {
   it("lists every view once in the switcher, in the web's order", () => {
-    expect(SWITCHER_GROUPS.flat()).toEqual(["all", "undated", "recent", "memories", "favorites", "videos"]);
+    expect(SWITCHER_GROUPS.flat()).toEqual(["all", "undated", "nolocation", "recent", "memories", "favorites", "videos"]);
     expect([...SWITCHER_GROUPS.flat()].sort()).toEqual([...PHOTOS_PAGES].sort());
     expect(isPhotosPage("recent")).toBe(true);
     expect(isPhotosPage("hidden")).toBe(false);

@@ -153,7 +153,8 @@ a TanStack Query observer per key, invalidated by hub flushes).
 included), kind ("raw photo", "video movie", "photo picture image"), `folder`
 words, date words from `bucket_day` (year, month name long and short,
 `yyyy-mm`, `yyyy-mm-dd`), "undated" when the metadata pass found no date, and
-format, camera, lens, caption and keywords. The terms are defined once, in the view
+format, camera, lens, caption, keywords and the place (town, subregion, region,
+country). The terms are defined once, in the view
 `local_asset_search_terms`; triggers on `local_asset` (insert, update of those
 columns, delete) keep the index in sync, so any runtime that applies the
 migrations gets it. The FTS rowid is `local_asset.rowid`: after a `VACUUM` run
@@ -255,7 +256,25 @@ and `keywords` from the metadata pass but never overwrites an app-only field,
 and a changed file keeps an app-only date. `refreshFavorites` recomputes
 `is_favorite` after `favorite_min_rating` changed. `requestMetadataReread` marks every
 file whose metadata was read as pending again (the desktop runs it once, when
-its reader learned the sidecar fields).
+its reader learned the sidecar fields). A `location` edit (`{ lat, lon }` or `null`)
+writes `latitude` and `longitude`; app-only, a later metadata read keeps it.
+
+### Places
+
+`queries/places.ts` stores a place name per file, looked up by the client from
+the file's position (the desktop names it offline, as the server's default
+provider does): `place_town`, `place_subregion`, `place_region`, `place_country`
+and `geocoded_lat`/`geocoded_lon`, the position they belong to. `pendingPlaces` +
+`applyPlaces` (written only while the row still has the position that was looked
+up; positions at 0, 0 get none, `hasPosition`), `countPendingPlaces`,
+`requestPlaceLookups` (every row again, for newer place data: a named row keeps
+showing its names for its position until it is named again), `localAssetPlace` (names and the
+server's label, `placeLabel`: finest first, a repeated name once), `localPlaces`
+(countries, then towns, with a count and the newest file as cover),
+`countWithPosition`, and the `place` filter of `searchLocalAssets` plus the
+`places` suggestions of `localSearchSuggestions`. Readers only use fresh names
+(`FRESH_PLACE`: named for the position the row has now). The Photos view `nolocation` lists files
+without a position once their metadata was read.
 
 ### Outbox
 

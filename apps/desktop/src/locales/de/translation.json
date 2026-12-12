@@ -52,6 +52,7 @@
     "logout": "Abmelden"
   },
   "toasts": {
+    "locationremoved": "Das Foto ist nicht mehr auf der Karte oder unter Orte.",
     "deletephoto_one": "{{count}} Foto in den Papierkorb verschoben",
     "deletephoto_other": "{{count}} Fotos in den Papierkorb verschoben",
     "undo": "Rückgängig",
@@ -317,6 +318,7 @@
     "recentlyadded": "Kürzlich hinzugefügt",
     "memories": "Erinnerungen",
     "withouttimestamp": "Ohne Zeitstempel",
+    "withoutlocation": "Ohne Ort",
     "people": "Personen",
     "places": "Orte",
     "myalbums": "Meine Alben",
@@ -683,6 +685,7 @@
     "alreadyInNamed": "Schon in {{title}}"
   },
   "selectionactions": {
+    "setlocation": "Ort festlegen…",
     "album": "Album",
     "norating": "Keine Bewertung",
     "ratingstars_one": "{{count}} Stern",
@@ -719,6 +722,26 @@
     "fileKeeps": "Der Standort wird nur in LibrePhotos gespeichert. Die Datei auf diesem Computer behält ihre eigene Position."
   },
   "locationpicker": {
+    "bulk_all_located_one": "Das Foto hat bereits einen Standort. Beim Speichern wird er ersetzt.",
+    "bulk_all_located_other": "Alle {{count}} Fotos haben bereits einen Standort. Beim Speichern werden sie ersetzt.",
+    "bulk_title_one": "Standort für {{count}} Foto festlegen",
+    "bulk_title_other": "Standort für {{count}} Fotos festlegen",
+    "bulk_located_one": "{{count}} der {{total}} Fotos hat bereits einen Standort.",
+    "bulk_located_other": "{{count}} der {{total}} Fotos haben bereits einen Standort.",
+    "bulk_only_missing_one": "Nur das {{count}} Foto ohne Standort",
+    "bulk_only_missing_other": "Nur die {{count}} Fotos ohne Standort",
+    "bulk_all_one": "{{count}} Foto, dessen Standort ersetzt wird",
+    "bulk_all_other": "Alle {{count}} Fotos, ihre {{located}} Standorte werden ersetzt",
+    "bulk_save_one": "Standort für {{count}} Foto festlegen",
+    "bulk_save_other": "Standort für {{count}} Fotos festlegen",
+    "remove_location": "Standort entfernen",
+    "remove_title": "Standort entfernen?",
+    "remove_message": "Das Foto verschwindet von der Karte, aus seinen Orte-Alben und aus der Standortsuche. Erneutes Scannen stellt den Standort nicht wieder her.",
+    "remove_file": {
+      "none": "Die Fotodatei wird nicht verändert.",
+      "sidecar": "Der Standort wird auch aus der Sidecar-Datei entfernt. Ein Standort, der in der Fotodatei selbst gespeichert ist, bleibt dort erhalten.",
+      "file": "Der Standort wird auch aus der Fotodatei entfernt."
+    },
     "search_placeholder": "Nach einem Ort suchen oder Koordinaten einfügen…",
     "use_coordinates": "Koordinaten {{lat}}, {{lon}} verwenden",
     "no_results": "Keine Orte gefunden",
@@ -742,7 +765,8 @@
     }
   },
   "photos": {
-    "notimestamp": "Fotos ohne Zeitstempel"
+    "notimestamp": "Fotos ohne Zeitstempel",
+    "nolocation": "Fotos ohne Ort"
   },
   "emptystate": {
     "videos": {
@@ -754,6 +778,10 @@
     "notimestamp": {
       "title": "Keine Fotos ohne Zeitstempel",
       "description": "Fotos ohne Datumsangabe erscheinen hier."
+    },
+    "nolocation": {
+      "title": "Keine Fotos ohne Standort",
+      "description": "Fotos ohne GPS-Koordinaten erscheinen hier."
     },
     "albumnotfound": {
       "title": "Album nicht gefunden",
@@ -1008,8 +1036,13 @@
     "manage": "Konto in der Web-App verwalten"
   },
   "explore": {
+    "allPhotos": "Alle Fotos",
+    "countryCount_one": "{{count}} Land",
+    "countryCount_other": "{{count}} Länder",
+    "townCount_one": "{{count}} Ort",
+    "townCount_other": "{{count}} Orte",
+    "connectOrPlaces": "Fotos mit Standort aus deinen Ordnern erscheinen hier nach Land und Ort. Verbinde dich mit LibrePhotos, um auch Personen und Dinge zu entdecken.",
     "connectTitle": "Verbinde dich mit LibrePhotos, um zu entdecken",
-    "connect": "Entdecken zeigt die Personen, Orte und Dinge, die dein LibrePhotos-Server in deinen Fotos gefunden hat.",
     "loading": "Personen, Orte und Dinge werden geladen",
     "emptyTitle": "Noch nichts zu entdecken",
     "empty": "Sobald LibrePhotos Personen, Orte und Dinge in deinen Fotos gefunden hat, erscheinen sie hier.",
@@ -1239,6 +1272,8 @@
     "notConnected": "Nicht verbunden. Verbinde einen LibrePhotos-Server, um zu sichern.",
     "lookingCount": "Bilder werden gesucht… {{count, number}}",
     "readingOf": "{{pending, number}} von {{count, number}} werden gelesen",
+    "namingPlaces": "Orte werden benannt… {{count, number}}",
+    "placesFailed": "Ortsnamen konnten nicht ermittelt werden",
     "quoted": "„{{query}}“"
   },
   "matchChips": {

@@ -94,22 +94,23 @@ describe("suggestions", () => {
     expect(flatSuggestions(serverSuggestions("bea", lists, face)).map(i => i.label)).toContain("Beach");
   });
 
-  it("puts Search for first, and offers Explore on an empty box when signed in", () => {
-    expect(withSearchFor(" dog ", [], true)[0]?.items[0]).toMatchObject({ kind: "search", label: "Search for “dog”", words: "dog" });
-    expect(withSearchFor("", [], true)[0]?.items[0]).toMatchObject({ kind: "explore" });
-    expect(withSearchFor("", [], false)).toEqual([]);
+  it("puts Search for first, and offers Explore on an empty box, also without a server for its places", () => {
+    expect(withSearchFor(" dog ", [])[0]?.items[0]).toMatchObject({ kind: "search", label: "Search for “dog”", words: "dog" });
+    expect(withSearchFor("", [])[0]?.items[0]).toMatchObject({ kind: "explore" });
   });
 
-  it("turns local matches into folders, files, keywords and cameras", () => {
+  it("turns local matches into folders, places, files, keywords and cameras", () => {
     const groups = localSuggestionGroups({
       folders: [{ value: "Pictures/Summer 2019/Day 1", count: 4 }],
       files: [],
       keywords: [{ value: "Holiday", count: 2 }],
       cameras: [{ value: "X-T5", count: 1 }],
+      places: [{ country: "Switzerland", region: "Valais", town: "Zermatt", label: "Zermatt", count: 3 }],
     });
-    expect(groups.map(g => g.title)).toEqual(["Folders", "Keywords", "Cameras"]);
+    expect(groups.map(g => g.title)).toEqual(["Folders", "Places", "Keywords", "Cameras"]);
     expect(groups[0]?.items[0]).toMatchObject({ kind: "folder", label: "Day 1", folder: "Pictures/Summer 2019/Day 1", detail: "Pictures › Summer 2019 › Day 1" });
-    expect(groups[2]?.items[0]).toMatchObject({ kind: "camera", camera: "X-T5" });
+    expect(groups[1]?.items[0]).toMatchObject({ kind: "place", label: "Zermatt", place: { country: "Switzerland", region: "Valais", town: "Zermatt" }, count: 3 });
+    expect(groups[3]?.items[0]).toMatchObject({ kind: "camera", camera: "X-T5" });
   });
 });
 

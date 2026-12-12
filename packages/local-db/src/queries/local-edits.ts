@@ -3,17 +3,20 @@ import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
 import { META_FAVORITE_MIN_RATING } from "./app-meta";
 
-export const EDIT_FIELDS = ["rating", "caption", "keywords", "takenAt"] as const;
+export const EDIT_FIELDS = ["rating", "caption", "keywords", "takenAt", "location"] as const;
 export type EditField = (typeof EDIT_FIELDS)[number];
 
 export const DEFAULT_FAVORITE_MIN_RATING = 4;
 export const MAX_RATING = 5;
+
+export type LatLon = { lat: number; lon: number };
 
 export type LocalEdits = {
   rating?: number;
   caption?: string | null;
   keywords?: readonly string[];
   takenAt?: string;
+  location?: LatLon | null;
 };
 
 export type LocalAssetEdits = {
@@ -23,6 +26,7 @@ export type LocalAssetEdits = {
   caption: string | null;
   keywords: string[];
   takenAt: string | null;
+  location: LatLon | null;
   editedAt: number | null;
   appOnly: EditField[];
 };
@@ -71,6 +75,11 @@ export function parseKeywords(json: string | null | undefined): string[] {
 }
 
 const ISO_LOCAL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/;
+
+export function validLocation(location: LatLon): boolean {
+  const { lat, lon } = location;
+  return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+}
 
 export function wallClockMs(iso: string): number | null {
   const m = ISO_LOCAL.exec(iso);
@@ -123,6 +132,11 @@ export async function setLocalAssetEdits(
     if (ms === null) throw new Error(`not a local date and time: ${edits.takenAt}`);
     sets.push(sql`taken_at = ${edits.takenAt}`, sql`created_at = ${ms}`, sql`bucket_day = ${edits.takenAt.slice(0, 10)}`);
   }
+  if (edits.location !== undefined) {
+    const location = edits.location;
+    if (location !== null && !validLocation(location)) throw new Error(`not a position: ${location.lat}, ${location.lon}`);
+    sets.push(sql`latitude = ${location?.lat ?? null}`, sql`longitude = ${location?.lon ?? null}`);
+  }
   sets.push(sql`edited_at = ${opts.now ?? Date.now()}`);
   sets.push(sql`app_only_fields = ${nextAppOnly(row.app_only_fields, fields, opts.appOnly)}`);
   await db.run(sql`UPDATE local_asset SET ${sql.join(sets, sql`, `)} WHERE uri = ${uri}`);
@@ -146,13 +160,15 @@ type EditsRow = {
   caption: string | null;
   keywords: string | null;
   taken_at: string | null;
+  latitude: number | null;
+  longitude: number | null;
   edited_at: number | null;
   app_only_fields: string | null;
 };
 
 export async function localAssetEdits(db: AppDatabase, uri: string): Promise<LocalAssetEdits | null> {
   const row = await db.get<EditsRow | undefined>(
-    sql`SELECT id, rating, is_favorite, caption, keywords, taken_at, edited_at, app_only_fields
+    sql`SELECT id, rating, is_favorite, caption, keywords, taken_at, latitude, longitude, edited_at, app_only_fields
         FROM local_asset WHERE uri = ${uri} LIMIT 1`
   );
   if (!row) return null;
@@ -163,6 +179,7 @@ export async function localAssetEdits(db: AppDatabase, uri: string): Promise<Loc
     caption: row.caption,
     keywords: parseKeywords(row.keywords),
     takenAt: row.taken_at,
+    location: row.latitude !== null && row.longitude !== null ? { lat: row.latitude, lon: row.longitude } : null,
     editedAt: row.edited_at,
     appOnly: EDIT_FIELDS.filter((f) => (row.app_only_fields ?? "").includes(`,${f},`)),
   };

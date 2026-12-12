@@ -1,11 +1,12 @@
 pub mod files;
+pub mod gps;
 pub mod orientation;
 pub mod xml;
 
 use std::collections::HashSet;
 use std::ops::Range;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 use xml::{Doc, XML_NS, escape_attr, escape_text};
 
@@ -66,6 +67,57 @@ fn hierarchy_leaf(path: &str) -> Option<String> {
     (!leaf.is_empty()).then(|| leaf.to_string())
 }
 
+const GPS_PROPERTIES: [&str; 27] = [
+    "GPSVersionID",
+    "GPSLatitude",
+    "GPSLongitude",
+    "GPSAltitudeRef",
+    "GPSAltitude",
+    "GPSTimeStamp",
+    "GPSSatellites",
+    "GPSStatus",
+    "GPSMeasureMode",
+    "GPSDOP",
+    "GPSSpeedRef",
+    "GPSSpeed",
+    "GPSTrackRef",
+    "GPSTrack",
+    "GPSImgDirectionRef",
+    "GPSImgDirection",
+    "GPSMapDatum",
+    "GPSDestLatitude",
+    "GPSDestLongitude",
+    "GPSDestBearingRef",
+    "GPSDestBearing",
+    "GPSDestDistanceRef",
+    "GPSDestDistance",
+    "GPSProcessingMethod",
+    "GPSAreaInformation",
+    "GPSDifferential",
+    "GPSHPositioningError",
+];
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+pub struct LatLon {
+    pub lat: f64,
+    pub lon: f64,
+}
+
+impl LatLon {
+    pub fn is_valid(&self) -> bool {
+        self.lat.is_finite()
+            && self.lon.is_finite()
+            && self.lat.abs() <= 90.0
+            && self.lon.abs() <= 180.0
+    }
+}
+
+fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<Option<T>>, D::Error> {
+    Option::<T>::deserialize(d).map(Some)
+}
+
 #[derive(Debug, Default, Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Edits {
@@ -73,6 +125,8 @@ pub struct Edits {
     pub caption: Option<String>,
     pub keywords: Option<Vec<String>>,
     pub taken_at: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub location: Option<Option<LatLon>>,
 }
 
 impl Edits {
@@ -81,7 +135,23 @@ impl Edits {
             && self.caption.is_none()
             && self.keywords.is_none()
             && self.taken_at.is_none()
+            && self.location.is_none()
     }
+
+    pub fn without_location(&self) -> Edits {
+        Edits {
+            location: None,
+            ..self.clone()
+        }
+    }
+}
+
+pub fn xmp_coordinate(value: f64, positive: char, negative: char) -> String {
+    let hemisphere = if value < 0.0 { negative } else { positive };
+    let micro = (value.abs() * 60_000_000.0).round() as u64;
+    let degrees = micro / 60_000_000;
+    let minutes = (micro % 60_000_000) as f64 / 1_000_000.0;
+    format!("{degrees},{minutes:.6}{hemisphere}")
 }
 
 enum Prop {
@@ -446,6 +516,27 @@ pub fn update_packet(src: &str, edits: &Edits) -> Result<String, String> {
         }
     }
 
+    if let Some(location) = &edits.location {
+        for name in GPS_PROPERTIES {
+            remove(NS_EXIF, name, &mut splices);
+        }
+        if let Some(at) = location {
+            if !at.is_valid() {
+                return Err(format!("not a position: {}, {}", at.lat, at.lon));
+            }
+            let lat = xmp_coordinate(at.lat, 'N', 'S');
+            let lon = xmp_coordinate(at.lon, 'E', 'W');
+            add.push(NewProp {
+                ns: NS_EXIF,
+                render: Box::new(move |p, _| element_text(p, "GPSLatitude", &lat)),
+            });
+            add.push(NewProp {
+                ns: NS_EXIF,
+                render: Box::new(move |p, _| element_text(p, "GPSLongitude", &lon)),
+            });
+        }
+    }
+
     if !add.is_empty() {
         splices.extend(insert_props(&doc, rdf_root, descs.first().copied(), &add)?);
     }
@@ -623,6 +714,7 @@ mod tests {
             caption: Some("New <caption> & more".into()),
             keywords: Some(vec!["beach".into(), "sunset".into(), "Summer".into()]),
             taken_at: Some("2020-01-02T03:04:05".into()),
+            location: None,
         };
         let out = update_packet(EXIFTOOL, &edits).unwrap();
         let f = read_fields(&out).unwrap();
@@ -650,6 +742,7 @@ mod tests {
             caption: Some("  ".into()),
             keywords: Some(vec![]),
             taken_at: Some(String::new()),
+            location: None,
         };
         let out = update_packet(EXIFTOOL, &edits).unwrap();
         let f = read_fields(&out).unwrap();
@@ -770,5 +863,90 @@ mod tests {
         assert_eq!(parse_gps("10,30,0S"), Some(-10.5));
         assert_eq!(parse_gps("10;30N"), None);
         assert_eq!(parse_gps("NaN"), None);
+    }
+
+    fn at(lat: f64, lon: f64) -> Edits {
+        Edits {
+            location: Some(Some(LatLon { lat, lon })),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn tells_a_removed_location_from_a_missing_one() {
+        let parse = |json: &str| serde_json::from_str::<Edits>(json).unwrap().location;
+        assert_eq!(parse("{}"), None);
+        assert_eq!(parse(r#"{"location":null}"#), Some(None));
+        assert_eq!(
+            parse(r#"{"location":{"lat":46.5,"lon":-7.25}}"#),
+            Some(Some(LatLon {
+                lat: 46.5,
+                lon: -7.25
+            }))
+        );
+        assert!(!at(1.0, 2.0).is_empty());
+        assert!(at(1.0, 2.0).without_location().is_empty());
+    }
+
+    #[test]
+    fn writes_moves_and_removes_the_position() {
+        let out = update_packet(EXIFTOOL, &at(-33.868_82, 151.209_29)).unwrap();
+        let (lat, lon) = read_fields(&out).unwrap().gps.unwrap();
+        assert!((lat + 33.868_82).abs() < 1e-6 && (lon - 151.209_29).abs() < 1e-6);
+        assert!(out.contains("33,52.129200S"));
+        assert!(out.contains("151,12.557400E"));
+        assert!(out.contains("Old caption"));
+
+        let moved = update_packet(&out, &at(46.0207, 7.7591)).unwrap();
+        let (lat, lon) = read_fields(&moved).unwrap().gps.unwrap();
+        assert!((lat - 46.0207).abs() < 1e-6 && (lon - 7.7591).abs() < 1e-6);
+        assert_eq!(moved.matches("GPSLatitude").count(), 2);
+
+        let cleared = update_packet(
+            &moved,
+            &Edits {
+                location: Some(None),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(read_fields(&cleared).unwrap().gps, None);
+        assert!(!cleared.contains("GPSLongitude"));
+        assert!(cleared.contains("Old caption"));
+
+        let fresh = new_packet(&at(0.5, -0.25)).unwrap();
+        assert_eq!(read_fields(&fresh).unwrap().gps, Some((0.5, -0.25)));
+    }
+
+    #[test]
+    fn a_new_or_removed_position_drops_the_altitude_and_the_rest() {
+        let src = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:exif="http://ns.adobe.com/exif/1.0/" xmlns:d="http://purl.org/dc/elements/1.1/"
+ exif:GPSLatitude="52,31.2N" exif:GPSLongitude="13,24.3W" exif:GPSAltitude="1234/10" exif:GPSAltitudeRef="0"
+ exif:GPSImgDirection="90/1"><d:description>plain &amp; simple</d:description></rdf:Description>
+</rdf:RDF></x:xmpmeta>"#;
+        assert!(src.contains("GPSAltitude="));
+        let moved = update_packet(src, &at(46.0207, 7.7591)).unwrap();
+        assert!(read_fields(&moved).unwrap().gps.is_some());
+        assert!(!moved.contains("GPSAltitude"));
+        assert!(!moved.contains("GPSImgDirection"));
+        let cleared = update_packet(
+            src,
+            &Edits {
+                location: Some(None),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(!cleared.contains("GPS"));
+        assert!(cleared.contains("plain"));
+    }
+
+    #[test]
+    fn refuses_a_position_off_the_globe() {
+        assert!(update_packet(EXIFTOOL, &at(91.0, 0.0)).is_err());
+        assert!(update_packet(EXIFTOOL, &at(0.0, f64::NAN)).is_err());
+        assert_eq!(xmp_coordinate(-0.5, 'N', 'S'), "0,30.000000S");
+        assert_eq!(xmp_coordinate(179.999_999_999, 'E', 'W'), "180,0.000000E");
     }
 }

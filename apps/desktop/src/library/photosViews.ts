@@ -19,6 +19,7 @@ export const PAGE_TITLE = {
   videos: "sidemenu.videos",
   recent: "sidemenu.recentlyadded",
   undated: "photos.notimestamp",
+  nolocation: "photos.nolocation",
   memories: "sidemenu.memories",
 } as const satisfies Record<PhotosPage, string>;
 
@@ -28,11 +29,12 @@ export const MENU_LABEL = {
   videos: "sidemenu.videos",
   recent: "sidemenu.recentlyadded",
   undated: "sidemenu.withouttimestamp",
+  nolocation: "sidemenu.withoutlocation",
   memories: "sidemenu.memories",
 } as const satisfies Record<PhotosPage, string>;
 
 export const SWITCHER_GROUPS: readonly (readonly PhotosPage[])[] = [
-  ["all", "undated"],
+  ["all", "undated", "nolocation"],
   ["recent", "memories"],
   ["favorites", "videos"],
 ];

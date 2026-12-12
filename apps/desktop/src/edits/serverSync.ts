@@ -50,12 +50,13 @@ const FOLDER_ACCOUNT_KEY = "folder_account";
 
 const Md5 = z.string().regex(/^[0-9a-f]{32}$/);
 const KeywordChange = z.object({ add: z.array(z.string()), remove: z.array(z.string()) });
+const Position = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
 const EditPayload = z.object({
   server: z.string().min(1),
   md5s: z.array(Md5).min(1),
   userId: z.number().int(),
-  field: z.enum(["rating", "caption", "keywords", "takenAt"]),
-  value: z.union([z.number(), z.string(), KeywordChange]),
+  field: z.enum(["rating", "caption", "keywords", "takenAt", "location"]),
+  value: z.union([z.number(), z.string(), KeywordChange, Position, z.null()]),
 });
 const LegacyEditPayload = z.object({
   md5: Md5,
@@ -64,7 +65,7 @@ const LegacyEditPayload = z.object({
   value: z.union([z.number(), z.string(), z.array(z.string())]),
 });
 export type EditPayload = z.infer<typeof EditPayload>;
-export type ServerEdit = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string };
+export type ServerEdit = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: z.infer<typeof Position> | null };
 export type EditTarget = { server: string; userId: number; md5s: string[] };
 
 const norm = (k: string) => k.trim().toLowerCase();
@@ -78,15 +79,24 @@ export function keywordChange(before: readonly string[] | null, after: readonly 
   };
 }
 
+function fieldValue(edit: ServerEdit, field: EditField, keywordsBefore: readonly string[] | null): FieldValue | undefined {
+  if (field === "keywords") {
+    if (edit.keywords === undefined) return undefined;
+    const change = keywordChange(keywordsBefore, edit.keywords);
+    return change.add.length === 0 && change.remove.length === 0 ? undefined : change;
+  }
+  if (field === "location") return edit.location === undefined ? undefined : edit.location && { lat: edit.location.lat, lon: edit.location.lon };
+  if (field === "takenAt") return edit.takenAt === "" ? undefined : edit.takenAt;
+  return edit[field];
+}
+
 export async function queueServerEdit(target: EditTarget, edit: ServerEdit, keywordsBefore: readonly string[] | null = null): Promise<number> {
   const first = target.md5s[0];
   if (first === undefined) return 0;
   let queued = 0;
-  for (const field of ["rating", "caption", "keywords", "takenAt"] as const) {
-    const raw = edit[field];
-    if (raw === undefined || (field === "takenAt" && raw === "")) continue;
-    const value = Array.isArray(raw) ? keywordChange(keywordsBefore, raw) : raw;
-    if (typeof value === "object" && value.add.length === 0 && value.remove.length === 0) continue;
+  for (const field of ["rating", "caption", "keywords", "takenAt", "location"] as const) {
+    const value = fieldValue(edit, field, keywordsBefore);
+    if (value === undefined) continue;
     const payload = EditPayload.parse({ ...target, field, value });
     const key = `${target.server}|${first}${target.userId}:${field}`;
     await enqueueOutboxEntry(db, EDIT_KIND, payload, { key: field === "keywords" ? `${key}:${crypto.randomUUID()}` : key });
@@ -187,8 +197,10 @@ export async function sendField(api: ApiClient, hash: string, field: EditField, 
     await serverCall(() => endpoints.savePhotoCaption(api, hash, value));
   } else if (field === "takenAt" && typeof value === "string") {
     await serverCall(() => endpoints.setPhotoTimestamp(api, hash, value));
-  } else if (field === "keywords" && typeof value === "object") {
+  } else if (field === "keywords" && value !== null && typeof value === "object" && "add" in value) {
     await sendKeywords(api, hash, value);
+  } else if (field === "location" && (value === null || (typeof value === "object" && "lat" in value))) {
+    await serverCall(() => endpoints.updatePhoto(api, hash, { exif_gps_lat: value?.lat ?? null, exif_gps_lon: value?.lon ?? null }));
   } else {
     throw new UnsendableEdit(t("editErrors.unsendable", { field, type: typeof value }));
   }

@@ -101,6 +101,7 @@ test("identical license texts are printed once and every component refers to the
   assert.ok(text.startsWith(HEADER.join("\n")));
   assert.match(text, /This product includes DNG technology under license by Adobe\./);
   assert.match(text, /based in part on the work of the Independent JPEG Group\./);
+  assert.match(text, /Place names come from GeoNames .* Creative Commons/);
   assert.equal(text.split("MIT text").length - 1, 1);
   assert.match(text, /\[T1\] used by a 1\.0\.0, b 1\.0\.0/);
   assert.ok(text.indexOf("a 1.0.0 (Rust crate)") < text.indexOf("b 1.0.0 (Rust crate)"));

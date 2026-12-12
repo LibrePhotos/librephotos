@@ -240,6 +240,12 @@ export const localAsset = sqliteTable(
     sidecarModifiedAt: integer("sidecar_modified_at"),
     uploadedHash: text("uploaded_hash"),
     addedAt: integer("added_at"),
+    placeTown: text("place_town"),
+    placeSubregion: text("place_subregion"),
+    placeRegion: text("place_region"),
+    placeCountry: text("place_country"),
+    geocodedLat: real("geocoded_lat"),
+    geocodedLon: real("geocoded_lon"),
   },
   (t) => [
     index("idx_local_asset_hash").on(t.hash),
@@ -254,6 +260,10 @@ export const localAsset = sqliteTable(
     index("idx_local_asset_added").on(t.addedAt, t.id),
     index("idx_local_asset_meta_pending").on(t.modifiedAt).where(sql`meta_state = 'pending'`),
     index("idx_local_asset_uri").on(t.uri),
+    index("idx_local_asset_place_pending")
+      .on(t.id)
+      .where(sql`latitude IS NOT geocoded_lat OR longitude IS NOT geocoded_lon`),
+    index("idx_local_asset_place").on(t.placeCountry, t.placeRegion, t.placeTown).where(sql`place_country IS NOT NULL`),
   ]
 );
 

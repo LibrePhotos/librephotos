@@ -394,7 +394,8 @@ export async function applyFileMetadata(
         const extra = edited.length > 0 ? sql`, ${sql.join(edited, sql`, `)}` : sql``;
         return sql`UPDATE local_asset SET meta_state = 'done', width = ${m.width}, height = ${m.height},
                      taken_at = CASE WHEN ${kept} THEN taken_at ELSE ${m.takenAt} END, camera = ${m.camera}, camera_make = ${m.cameraMake ?? null}, camera_model = ${m.cameraModel ?? null}, lens = ${m.lens}, ${exposureColumns(m)},
-                     latitude = ${m.lat}, longitude = ${m.lon}, format = ${m.format},
+                     latitude = CASE WHEN ${appOnlyHas("location")} THEN latitude ELSE ${m.lat} END,
+                     longitude = CASE WHEN ${appOnlyHas("location")} THEN longitude ELSE ${m.lon} END, format = ${m.format},
                      created_at = CASE WHEN ${kept} THEN created_at ELSE ${created} END,
                      bucket_day = CASE WHEN ${kept} THEN bucket_day ELSE ${day} END${extra}
                    WHERE uri = ${m.path}${sameVersion(m.path, claimed)}`;
@@ -503,7 +504,7 @@ export type LibraryFilter = { media: LibraryMedia; favorites: boolean; raw: bool
 
 export const NO_LIBRARY_FILTER: LibraryFilter = { media: "all", favorites: false, raw: false };
 
-export const PHOTOS_VIEWS = ["all", "favorites", "videos", "recent", "undated"] as const;
+export const PHOTOS_VIEWS = ["all", "favorites", "videos", "recent", "undated", "nolocation"] as const;
 export type PhotosView = (typeof PHOTOS_VIEWS)[number];
 
 export type LibraryQuery = LibraryScope & { order?: LibraryOrder; filter?: LibraryFilter; view?: PhotosView };
@@ -516,6 +517,8 @@ function photosViewSql(view: PhotosView | undefined): SQL {
       return sql`la.type = 'video'`;
     case "undated":
       return sql`la.taken_at IS NULL AND la.meta_state IN ('done', 'failed')`;
+    case "nolocation":
+      return sql`(la.latitude IS NULL OR la.longitude IS NULL) AND la.meta_state IN ('done', 'failed')`;
     default:
       return sql`1 = 1`;
   }

@@ -17,8 +17,9 @@ Diese Erklärung gilt für den LibrePhotos Viewer, die [Desktop-App](./index.md)
 
 - **Deine Bilder** werden dort gelesen, wo sie liegen. Die App verschiebt sie nie an einen anderen Ort, außer du bittest sie darum, zum Beispiel indem du ein Bild löschst. Das verschiebt es in den Papierkorb.
 - **Die Bibliothek**, die Liste deiner Bibliotheksordner mit dem, was die App über jedes Bild gelernt hat (Datumsangaben, Größen, Metadaten, Vorschaubilder), ist eine Datenbank im Datenordner der App.
-- **Deine Änderungen** (Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter, Datumsangaben) werden dort gespeichert, wo du es in den [Einstellungen](./settings.md#where-edits-are-saved) wählst: in XMP-Sidecar-Dateien neben den Bildern, in JPEG-Dateien oder nur in der Datenbank der App.
+- **Deine Änderungen** (Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter, Datumsangaben, Standorte) werden dort gespeichert, wo du es in den [Einstellungen](./settings.md#where-edits-are-saved) wählst: in XMP-Sidecar-Dateien neben den Bildern, in JPEG-Dateien oder nur in der Datenbank der App.
 - **Einstellungen** werden im Datenordner der App gespeichert.
+- **Ortsnamen** werden auf deinem Computer nachgeschlagen, in einer Liste von Orten, die mit der App kommt ([GeoNames](https://www.geonames.org) mit Stand vom 12. Dezember 2026, lizenziert unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Das Benennen des Orts eines Bilds sendet nichts irgendwohin.
 
 Wenn du das Microsoft-Store-Paket deinstallierst, wird sein Datenordner gelöscht. Wenn du die Installer-Version deinstallierst, bleibt er erhalten. Sidecar-Dateien und geänderte Bilder bleiben in beiden Fällen neben deinen Bildern.
 

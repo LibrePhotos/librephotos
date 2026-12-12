@@ -1,6 +1,5 @@
-import type { GeocodeResult } from "@librephotos/api-client/core";
-import { IconMapPin, IconMapPinFilled, IconMinus, IconPlus } from "@tabler/icons-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { IconMapPin, IconMapPinFilled, IconMapPinOff, IconMinus, IconPlus } from "@tabler/icons-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { formatLatLon } from "../../lib/format";
 import { errorText } from "../../lib/infoCache";
@@ -18,6 +17,17 @@ import "./Sections.css";
 const PLACE_ZOOM = 13;
 const WORLD = { center: { lat: 20, lon: 0 }, zoom: 2 };
 const CLICK_SLOP = 4;
+
+export type PickedPlace = { at: LatLon; name: string };
+
+export type LocationSource = {
+  search(query: string): Promise<PickedPlace[]>;
+  nameAt(at: LatLon): Promise<string | null>;
+  minQuery: number;
+  delayMs: number;
+};
+
+export type LocationRemoval = { message: string; run(): Promise<boolean> };
 
 type Place = { status: "idle" } | { status: "looking" } | { status: "named"; name: string } | { status: "unnamed" };
 
@@ -121,22 +131,22 @@ function PickerMap({
   );
 }
 
-function SearchBox({ file, onPick }: { file: ServerEntry; onPick(at: LatLon, name: string | null): void }) {
+function SearchBox({ source, onPick }: { source: LocationSource; onPick(at: LatLon, name: string | null): void }) {
   const t = useT();
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<GeocodeResult[] | null>(null);
+  const [results, setResults] = useState<PickedPlace[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const coords = parseCoordinates(query);
   useEffect(() => {
     const q = query.trim();
     setError(null);
-    if (q.length < 3 || parseCoordinates(q)) {
+    if (q.length < source.minQuery || parseCoordinates(q)) {
       setResults(null);
       return;
     }
     let live = true;
     const timer = window.setTimeout(() => {
-      searchPlaces(file, q).then(
+      source.search(q).then(
         found => live && setResults(found),
         (err: unknown) => {
           if (!live) return;
@@ -144,12 +154,12 @@ function SearchBox({ file, onPick }: { file: ServerEntry; onPick(at: LatLon, nam
           setError(errorText(err));
         },
       );
-    }, 400);
+    }, source.delayMs);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [file, query]);
+  }, [source, query]);
   const choose = (at: LatLon, name: string | null) => {
     onPick(at, name);
     setResults(null);
@@ -166,7 +176,7 @@ function SearchBox({ file, onPick }: { file: ServerEntry; onPick(at: LatLon, nam
           if (e.key !== "Enter") return;
           e.preventDefault();
           if (coords) choose(coords, null);
-          else if (results?.[0]) choose({ lat: results[0].lat, lon: results[0].lon }, results[0].display_name);
+          else if (results?.[0]) choose(results[0].at, results[0].name);
         }}
       />
       {(coords || (results && results.length > 0) || error || (results && results.length === 0)) && (
@@ -180,10 +190,10 @@ function SearchBox({ file, onPick }: { file: ServerEntry; onPick(at: LatLon, nam
             </li>
           )}
           {results?.map(r => (
-            <li key={`${r.lat},${r.lon},${r.display_name}`}>
-              <button type="button" className="album-pick" onClick={() => choose({ lat: r.lat, lon: r.lon }, r.display_name)}>
+            <li key={`${r.at.lat},${r.at.lon},${r.name}`}>
+              <button type="button" className="album-pick" onClick={() => choose(r.at, r.name)}>
                 <IconMapPin className="album-icon" size={18} stroke={1.5} aria-hidden="true" />
-                <span className="album-title">{r.display_name}</span>
+                <span className="album-title">{r.name}</span>
               </button>
             </li>
           ))}
@@ -192,6 +202,152 @@ function SearchBox({ file, onPick }: { file: ServerEntry; onPick(at: LatLon, nam
       )}
     </div>
   );
+}
+
+function ConfirmRemove({ removal, onCancel, onDone }: { removal: LocationRemoval; onCancel(): void; onDone(): void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal
+      title={t("locationpicker.remove_title")}
+      onClose={onCancel}
+      actions={
+        <>
+          <Button variant="default" onClick={onCancel}>
+            {t("cancel")}
+          </Button>
+          <Button
+            variant="danger"
+            loading={busy}
+            onClick={() => {
+              setBusy(true);
+              void removal.run().then(done => (done ? onDone() : setBusy(false)));
+            }}
+          >
+            {t("locationpicker.remove_location")}
+          </Button>
+        </>
+      }
+    >
+      <p className="section-text" data-testid="remove-location-message">
+        {removal.message}
+      </p>
+    </Modal>
+  );
+}
+
+export function PickerDialog({
+  title,
+  source,
+  initial,
+  initialPlace,
+  onlineMaps,
+  note,
+  removal,
+  onSave,
+  onClose,
+  saveLabel,
+  ready = true,
+}: {
+  title: string;
+  source: LocationSource;
+  initial: LatLon | null;
+  initialPlace: string | null;
+  onlineMaps: boolean;
+  note: ReactNode;
+  removal: LocationRemoval | null;
+  onSave(at: LatLon): Promise<boolean>;
+  onClose(): void;
+  saveLabel?: string;
+  ready?: boolean;
+}) {
+  const t = useT();
+  const [position, setPosition] = useState<LatLon | null>(initial);
+  const [place, setPlace] = useState<Place>(initialPlace ? { status: "named", name: initialPlace } : { status: "idle" });
+  const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const lookup = useRef(0);
+  const [mapStart] = useState(() => (initial ? { center: initial, zoom: PLACE_ZOOM } : WORLD));
+  const [focus, setFocus] = useState<{ at: LatLon; turn: number } | null>(null);
+
+  const pick = (at: LatLon, name: string | null) => {
+    setPosition(at);
+    const turn = ++lookup.current;
+    if (name) {
+      setPlace({ status: "named", name });
+      return;
+    }
+    setPlace({ status: "looking" });
+    source.nameAt(at).then(
+      found => turn === lookup.current && setPlace(found ? { status: "named", name: found } : { status: "unnamed" }),
+      () => turn === lookup.current && setPlace({ status: "unnamed" }),
+    );
+  };
+
+  const save = () => {
+    if (!position || !ready) return;
+    setSaving(true);
+    void onSave(position).then(done => (done ? onClose() : setSaving(false)));
+  };
+
+  return (
+    <Modal
+      title={title}
+      width={560}
+      onClose={onClose}
+      actions={
+        <>
+          {removal && initial && (
+            <Button variant="neutral" leftIcon={IconMapPinOff} className="picker-remove" disabled={saving} onClick={() => setConfirming(true)}>
+              {t("locationpicker.remove_location")}
+            </Button>
+          )}
+          <Button variant="default" onClick={onClose}>
+            {t("cancel")}
+          </Button>
+          <Button variant="filled" disabled={!position || !ready} loading={saving} onClick={save}>
+            {saveLabel ?? t("save")}
+          </Button>
+        </>
+      }
+    >
+      <div className="picker-body" data-testid="location-picker">
+        <SearchBox
+          source={source}
+          onPick={(at, name) => {
+            pick(at, name);
+            setFocus(f => ({ at, turn: (f?.turn ?? 0) + 1 }));
+          }}
+        />
+        <p className="section-text">{onlineMaps ? t("locationpicker.instructions") : t("picker.noMap")}</p>
+        {onlineMaps && <PickerMap initial={mapStart} position={position} focus={focus} onPick={at => pick(at, null)} />}
+        {position && (
+          <div className="picker-picked" data-testid="picked-place">
+            <IconMapPin size={18} stroke={1.5} aria-hidden="true" />
+            <div>
+              <div className="detail-title">
+                {place.status === "named" ? place.name : place.status === "looking" ? t("locationpicker.looking_up") : t("locationpicker.place_unavailable")}
+              </div>
+              <div className="detail-sub info-mono">{formatLatLon(position.lat, position.lon)}</div>
+            </div>
+          </div>
+        )}
+        {note}
+      </div>
+      {confirming && removal && <ConfirmRemove removal={removal} onCancel={() => setConfirming(false)} onDone={onClose} />}
+    </Modal>
+  );
+}
+
+const SERVER_SEARCH_DELAY_MS = 400;
+
+export function serverLocationSource(file: ServerEntry): LocationSource {
+  return {
+    search: async query => (await searchPlaces(file, query)).map(r => ({ at: { lat: r.lat, lon: r.lon }, name: r.display_name })),
+    nameAt: at => placeAt(file, at.lat, at.lon),
+    minQuery: 3,
+    delayMs: SERVER_SEARCH_DELAY_MS,
+  };
 }
 
 export function LocationPicker({
@@ -212,90 +368,36 @@ export function LocationPicker({
   notify: Notify;
 }) {
   const t = useT();
-  const [position, setPosition] = useState<LatLon | null>(initial);
-  const [place, setPlace] = useState<Place>(initialPlace ? { status: "named", name: initialPlace } : { status: "idle" });
-  const [saving, setSaving] = useState(false);
   const matches = useAccountMatches(file);
-  const lookup = useRef(0);
-  const [mapStart] = useState(() => (initial ? { center: initial, zoom: PLACE_ZOOM } : WORLD));
-  const [focus, setFocus] = useState<{ at: LatLon; turn: number } | null>(null);
+  const source = useMemo(() => serverLocationSource(file), [file]);
 
   useEffect(() => {
     if (!matches) onClose();
   }, [matches, onClose]);
 
-  const pick = (at: LatLon, name: string | null) => {
-    setPosition(at);
-    const turn = ++lookup.current;
-    if (name) {
-      setPlace({ status: "named", name });
-      return;
-    }
-    setPlace({ status: "looking" });
-    placeAt(file, at.lat, at.lon).then(
-      found => turn === lookup.current && setPlace(found ? { status: "named", name: found } : { status: "unnamed" }),
-      () => turn === lookup.current && setPlace({ status: "unnamed" }),
-    );
-  };
-
-  const save = () => {
-    if (!position) return;
-    setSaving(true);
-    setServerLocation(file, position.lat, position.lon).then(
+  const save = (at: LatLon) =>
+    setServerLocation(file, at.lat, at.lon).then(
       saved => {
         notify(saved.named ? t("toasts.setlocation", { count: 1 }) : t("toasts.locationsavedwithoutplace"));
-        onClose();
+        return true;
       },
       (err: unknown) => {
-        setSaving(false);
         notify(t("picker.saveFailed", { error: errorText(err) }), "error");
+        return false;
       },
     );
-  };
 
   return (
-    <Modal
+    <PickerDialog
       title={t("lightbox.sidebar.pick_location")}
-      width={560}
+      source={source}
+      initial={initial}
+      initialPlace={initialPlace}
+      onlineMaps={onlineMaps}
+      note={fileKeepsPosition && <p className="server-dim">{t("picker.fileKeeps")}</p>}
+      removal={null}
+      onSave={save}
       onClose={onClose}
-      actions={
-        <>
-          <Button variant="default" onClick={onClose}>
-            {t("cancel")}
-          </Button>
-          <Button variant="filled" disabled={!position} loading={saving} onClick={save}>
-            {t("save")}
-          </Button>
-        </>
-      }
-    >
-      <div className="picker-body" data-testid="location-picker">
-        <SearchBox
-          file={file}
-          onPick={(at, name) => {
-            pick(at, name);
-            setFocus(f => ({ at, turn: (f?.turn ?? 0) + 1 }));
-          }}
-        />
-        <p className="section-text">
-          {onlineMaps ? t("locationpicker.instructions") : t("picker.noMap")}
-        </p>
-        {onlineMaps && <PickerMap initial={mapStart} position={position} focus={focus} onPick={at => pick(at, null)} />}
-        {position && (
-          <div className="picker-picked" data-testid="picked-place">
-            <IconMapPin size={18} stroke={1.5} aria-hidden="true" />
-            <div>
-              <div className="detail-title">
-                {place.status === "named" ? place.name : place.status === "looking" ? t("locationpicker.looking_up") : t("locationpicker.place_unavailable")}
-              </div>
-              <div className="detail-sub info-mono">{formatLatLon(position.lat, position.lon)}</div>
-            </div>
-          </div>
-        )}
-        {fileKeepsPosition && (
-          <p className="server-dim">{t("picker.fileKeeps")}</p>
-        )}
-      </div>
-    </Modal>
+    />
   );
 }

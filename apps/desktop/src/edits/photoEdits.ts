@@ -13,15 +13,15 @@ import {
 import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
 import { t } from "../i18n";
-import { imageInfo, inTauri, writeMetadata, type FileEntry, type ImageInfo, type Seen, type WriteOutcome } from "../ipc";
+import { imageInfo, inTauri, writeMetadata, type FileEntry, type ImageInfo, type LatLon, type Seen, type WriteOutcome } from "../ipc";
 import { forgetInfo } from "../lib/infoCache";
 import { PartialFailure, reasonOf } from "../lib/runBounded";
-import { writeLooseFile } from "../library/indexer";
+import { placesChanged, writeLooseFile } from "../library/indexer";
 import { serverUrl, signedInUser } from "../server/session";
 import { EARLIER_MD5S, queueServerEdit } from "./serverSync";
 import { loadSettings, type MetadataTarget } from "./settings";
 
-export type PhotoEdit = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string };
+export type PhotoEdit = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: LatLon | null };
 
 export type SaveResult = {
   modifiedMs: number;
@@ -37,6 +37,7 @@ export type Editable = {
   caption: string;
   keywords: string[];
   takenAt: string | null;
+  location: LatLon | null;
   appOnly: EditField[];
   sidecar: string | null;
   writableInFile: boolean;
@@ -63,6 +64,7 @@ export function editableOf(info: ImageInfo, local: LocalAssetEdits | null, favor
     caption: has("caption") ? (local?.caption ?? "") : (info.caption ?? ""),
     keywords: has("keywords") ? (local?.keywords ?? []) : info.keywords,
     takenAt: has("takenAt") ? (local?.takenAt ?? info.takenAt) : info.takenAt,
+    location: has("location") ? (local?.location ?? null) : info.gps,
     appOnly,
     sidecar: info.sidecar,
     writableInFile: info.writableInFile,
@@ -78,6 +80,7 @@ export function applyEdit(value: Editable, edit: PhotoEdit): Editable {
     caption: edit.caption ?? value.caption,
     keywords: edit.keywords ?? value.keywords,
     takenAt: edit.takenAt ?? value.takenAt,
+    location: edit.location !== undefined ? edit.location : value.location,
   };
 }
 
@@ -178,7 +181,7 @@ export function planPhotoEdit(file: FileEntry, plan: EditPlan, run: BulkRun = ne
   });
 }
 
-const EDIT_FIELDS = ["rating", "caption", "keywords", "takenAt"] as const;
+const EDIT_FIELDS = ["rating", "caption", "keywords", "takenAt", "location"] as const;
 type Field = (typeof EDIT_FIELDS)[number];
 
 let generation = 0;
@@ -214,6 +217,7 @@ export function unsupersededPart(path: string, edit: PhotoEdit, stamp: number): 
   if (newest("caption")) part.caption = edit.caption;
   if (newest("keywords")) part.keywords = edit.keywords;
   if (newest("takenAt")) part.takenAt = edit.takenAt;
+  if (newest("location")) part.location = edit.location;
   return Object.keys(part).length === 0 ? null : part;
 }
 
@@ -225,10 +229,13 @@ type PendingSync = {
   stamp: number;
   row: { id: string; uri: string } | null;
   appOnly: boolean;
+  wroteFile: boolean;
   remember: { md5: string } | null;
   account: { server: string; userId: number; md5s: string[] } | null;
   dbDone: boolean;
 };
+
+export const keptInApp = (edit: PhotoEdit, wroteFile: boolean): boolean => edit.location === null && !wroteFile;
 
 async function changedElsewhere(s: PendingSync): Promise<boolean> {
   const ours = lastAppWrite.get(s.path);
@@ -245,8 +252,9 @@ async function finishSync(s: PendingSync): Promise<boolean> {
   const edit = unsupersededPart(s.path, s.edit, s.stamp);
   if (edit === null) return false;
   if (!s.dbDone) {
-    if (s.row) await setLocalAssetEdits(db, s.row.uri, edit, { appOnly: s.appOnly });
+    if (s.row) await setLocalAssetEdits(db, s.row.uri, edit, { appOnly: s.appOnly || keptInApp(edit, s.wroteFile) });
     s.dbDone = true;
+    if (edit.location !== undefined) placesChanged();
   }
   forgetInfo(s.path);
   return s.account !== null && s.account.md5s.length > 0 && (await queueServerEdit(s.account, edit, s.keywordsBefore)) > 0;
@@ -307,12 +315,14 @@ async function writePhotoEdit(
   let modifiedMs = file.modifiedMs;
   let sidecar: string | null = null;
   let remember: PendingSync["remember"] = null;
+  let wroteFile = false;
   if (metadataTarget !== "app") {
     const outcome = fileWrite.written ?? (await writeMetadata(file.path, edit, metadataTarget, seen));
     fileWrite.onWritten?.(outcome);
     modifiedMs = outcome.modifiedMs;
     sidecar = outcome.sidecar;
     lastAppWrite.set(file.path, { modifiedMs: outcome.modifiedMs, sidecarMs: outcome.sidecarMs });
+    wroteFile = outcome.wroteFile;
     if (outcome.wroteFile && md5 !== null) remember = { md5 };
   }
   const md5s = [...new Set([...earlier, ...(md5 === null ? [] : [md5])])];
@@ -324,6 +334,7 @@ async function writePhotoEdit(
     stamp: stampWrite(file.path, edit),
     row,
     appOnly: metadataTarget === "app",
+    wroteFile,
     remember,
     account: userId !== null && server !== null ? { server, userId, md5s } : null,
     dbDone: false,

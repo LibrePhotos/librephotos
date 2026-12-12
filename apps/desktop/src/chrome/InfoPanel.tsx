@@ -11,7 +11,7 @@ import {
   IconPhoto,
 } from "@tabler/icons-react";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { FileEntry, FileKind, ImageInfo } from "../ipc";
+import type { FileEntry, FileKind, ImageInfo, LatLon } from "../ipc";
 import type { Photo } from "@librephotos/api-client/core";
 import { useServerDetails } from "../edits/serverDetails";
 import { TARGET_LABEL, useAppSettings, type MetadataTarget } from "../edits/settings";
@@ -37,6 +37,8 @@ import { CaptionSection, DateEditor, InlineEdit, KeywordsSection, RatingStars } 
 import { client, serverUrl, signedInUser } from "../server/session";
 import { clearFaceHover, faceHoverOf } from "../viewer/faceHover";
 import { linkedServerEntry, ownsPhoto } from "../viewer/serverActions";
+import { useLibraryPlaceOf } from "../library/hooks";
+import { LocalLocationPicker } from "./edit/LocalLocationPicker";
 import { useServerPhoto } from "../viewer/serverPhoto";
 import type { ViewerSource } from "../viewer/source";
 import type { Notify } from "./Overlays";
@@ -270,11 +272,26 @@ export function InfoPanel({
   const libraryFile = useLibraryStatus(file.path)?.file ?? null;
   useEffect(() => () => clearFaceHover(file.path), [file.path]);
   useEffect(() => setPicking(false), [file.path]);
-  const gps = state.status === "ready" ? state.info.gps : null;
+  const localPlace = useLibraryPlaceOf(file.server ? null : file.path);
+  const cleared = editableValue !== null && editableValue.location === null && editableValue.appOnly.includes("location");
+  const gps = editableValue ? editableValue.location : state.status === "ready" ? state.info.gps : null;
   const serverGps =
-    linkedPhoto && linkedPhoto.exif_gps_lat !== null && linkedPhoto.exif_gps_lon !== null
+    !cleared && linkedPhoto && linkedPhoto.exif_gps_lat !== null && linkedPhoto.exif_gps_lon !== null
       ? { lat: linkedPhoto.exif_gps_lat, lon: linkedPhoto.exif_gps_lon }
       : null;
+  const place = cleared ? null : (localPlace?.label ?? linkedPhoto?.search_location ?? photo?.search_location ?? null);
+  const saveLocation = async (at: LatLon): Promise<boolean> => {
+    const saved = await editable.save({ location: at });
+    if (saved === null) return false;
+    notify(t("toasts.setlocation", { count: 1 }));
+    return true;
+  };
+  const removeLocation = async (): Promise<boolean> => {
+    const saved = await editable.save({ location: null });
+    if (saved === null) return false;
+    notify(t("toasts.locationremoved"));
+    return true;
+  };
   return (
     <Panel title={t("lightbox.sidebar.info")} label={t("info.fileInfo")} onClose={onClose} closeLabel={t("lightbox.toolbar.hideInfoPanel")} className="info-panel lp-dark">
       {state.status === "loading" && <Skeleton />}
@@ -305,17 +322,17 @@ export function InfoPanel({
             </Section>
           )}
           <Details
-            info={state.info}
+            info={{ ...state.info, gps }}
             kind={file.kind}
             takenAt={value?.takenAt ?? state.info.takenAt}
             onDate={editableValue ? takenAt => void editable.save({ takenAt }) : null}
             onlineMaps={settings.onlineMaps}
-            place={linkedPhoto?.search_location ?? photo?.search_location ?? null}
+            place={place}
             target={settings.metadataTarget}
             category={
               linked && linkedPhoto && owner && file.kind !== "video" ? <CategoryMenu file={linked} photo={linkedPhoto} notify={notify} /> : null
             }
-            onEditLocation={owner && file.kind !== "video" ? () => setPicking(true) : undefined}
+            onEditLocation={editableValue || (owner && file.kind !== "video") ? () => setPicking(true) : undefined}
             serverGps={serverGps}
           />
           {linked && linkedPhoto && <StackSection file={linked} photo={linkedPhoto} onOpen={onOpen} />}
@@ -331,7 +348,18 @@ export function InfoPanel({
         </>
       )}
       <RemoteSection file={file} details={details} setDetails={setDetails} />
-      {picking && linked && (
+      {picking && editableValue && (
+        <LocalLocationPicker
+          initial={gps ?? serverGps}
+          initialPlace={place}
+          onlineMaps={settings.onlineMaps}
+          target={settings.metadataTarget}
+          onSave={saveLocation}
+          onRemove={removeLocation}
+          onClose={() => setPicking(false)}
+        />
+      )}
+      {picking && !editableValue && linked && (
         <LocationPicker
           file={linked}
           initial={serverGps ?? gps}

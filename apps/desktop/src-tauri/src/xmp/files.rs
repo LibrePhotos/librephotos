@@ -224,20 +224,33 @@ fn write_sidecar(media: &Path, edits: &Edits) -> Result<PathBuf, String> {
 
 fn write_jpeg(path: &Path, edits: &Edits) -> Result<(), String> {
     let read = crate::filelock::stamp(path)?;
-    let data = std::fs::read(path).map_err(|e| e.to_string())?;
+    let mut data = std::fs::read(path).map_err(|e| e.to_string())?;
     let segs = jpegmeta::segments(&data).ok_or("not a JPEG file")?;
     if !segs.iter().any(|s| s.marker == 0xDA) {
         return Err("the JPEG header is truncated".into());
     }
+    if let Some(location) = edits.location
+        && let Some(moved) = super::gps::jpeg_with_gps(&data, location)?
+    {
+        data = moved;
+    }
+    let xmp_edits = Edits {
+        location: edits.location.map(|_| None),
+        ..edits.clone()
+    };
     let existing = jpeg_xmp_segment(&data);
+    if existing.is_none() && xmp_edits.without_location().is_empty() {
+        return crate::filelock::replace_file(path, &data, Some(read));
+    }
+    let segs = jpegmeta::segments(&data).ok_or("not a JPEG file")?;
     let packet = match &existing {
         Some(seg) => {
             let text =
                 std::str::from_utf8(&data[seg.payload.start + JPEG_XMP_ID.len()..seg.payload.end])
                     .map_err(|_| "the picture's XMP is not UTF-8 text".to_string())?;
-            update_packet(text, edits)?
+            update_packet(text, &xmp_edits)?
         }
-        None => new_packet(edits)?,
+        None => new_packet(&xmp_edits)?,
     };
     let len = 2 + JPEG_XMP_ID.len() + packet.len();
     if len > 0xFFFF {
@@ -632,5 +645,60 @@ mod tests {
         assert_eq!(m.date_created.as_deref(), Some("2001-01-01T00:00:00"));
         assert!(scan_packet(b"junk<x:xmpmeta a='1'></x:xmpmeta>junk").is_some());
         assert!(scan_packet(b"<x:xmpmeta>").is_none());
+    }
+
+    fn located(at: Option<super::super::LatLon>) -> Edits {
+        Edits {
+            location: Some(at),
+            ..Default::default()
+        }
+    }
+
+    fn gps_of(path: &Path) -> Option<(f64, f64)> {
+        crate::info::image_info(path.to_str().unwrap())
+            .unwrap()
+            .gps
+            .map(|g| (g.lat, g.lon))
+    }
+
+    #[test]
+    fn writes_and_removes_the_position_in_a_jpeg_or_its_sidecar() {
+        let dir = temp_dir("gps");
+        let zermatt = super::super::LatLon {
+            lat: 46.0207,
+            lon: 7.7591,
+        };
+        let near = |got: Option<(f64, f64)>| {
+            got.is_some_and(|(lat, lon)| {
+                (lat - 46.0207).abs() < 1e-5 && (lon - 7.7591).abs() < 1e-5
+            })
+        };
+
+        let jpg = dir.join("in-file.jpg");
+        std::fs::write(&jpg, tiny_jpeg()).unwrap();
+        let out = write(jpg.to_str().unwrap(), &located(Some(zermatt)), Target::File).unwrap();
+        assert!(out.wrote_file);
+        assert!(near(gps_of(&jpg)));
+        write(jpg.to_str().unwrap(), &rating(3), Target::File).unwrap();
+        assert!(near(gps_of(&jpg)));
+        write(jpg.to_str().unwrap(), &located(None), Target::File).unwrap();
+        assert_eq!(gps_of(&jpg), None);
+        assert!(image::load_from_memory(&std::fs::read(&jpg).unwrap()).is_ok());
+
+        let side = dir.join("sidecar.jpg");
+        let original = tiny_jpeg();
+        std::fs::write(&side, &original).unwrap();
+        let out = write(
+            side.to_str().unwrap(),
+            &located(Some(zermatt)),
+            Target::Sidecar,
+        )
+        .unwrap();
+        assert!(!out.wrote_file);
+        assert_eq!(std::fs::read(&side).unwrap(), original);
+        assert!(near(gps_of(&side)));
+        write(side.to_str().unwrap(), &located(None), Target::Sidecar).unwrap();
+        assert_eq!(gps_of(&side), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

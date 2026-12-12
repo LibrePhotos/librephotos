@@ -52,6 +52,7 @@
     "logout": "Log out"
   },
   "toasts": {
+    "locationremoved": "The photo is no longer on the map or in Places.",
     "deletephoto_one": "Moved {{count}} photo to the trash",
     "deletephoto_other": "Moved {{count}} photos to the trash",
     "undo": "Undo",
@@ -317,6 +318,7 @@
     "recentlyadded": "Recently added",
     "memories": "Memories",
     "withouttimestamp": "Without timestamp",
+    "withoutlocation": "Without location",
     "people": "People",
     "places": "Places",
     "myalbums": "My albums",
@@ -683,6 +685,7 @@
     "alreadyInNamed": "Already in {{title}}"
   },
   "selectionactions": {
+    "setlocation": "Set location…",
     "album": "Album",
     "norating": "No rating",
     "ratingstars_one": "{{count}} star",
@@ -719,6 +722,26 @@
     "fileKeeps": "The location is saved on LibrePhotos only. The file on this computer keeps its own position."
   },
   "locationpicker": {
+    "bulk_all_located_one": "The photo already has a location. Saving replaces it.",
+    "bulk_all_located_other": "All {{count}} photos already have a location. Saving replaces them.",
+    "bulk_title_one": "Set location for {{count}} photo",
+    "bulk_title_other": "Set location for {{count}} photos",
+    "bulk_located_one": "{{count}} of the {{total}} photos already has a location.",
+    "bulk_located_other": "{{count}} of the {{total}} photos already have a location.",
+    "bulk_only_missing_one": "Only the {{count}} photo without a location",
+    "bulk_only_missing_other": "Only the {{count}} photos without a location",
+    "bulk_all_one": "All {{count}} photo, replacing its location",
+    "bulk_all_other": "All {{count}} photos, replacing their {{located}} locations",
+    "bulk_save_one": "Set location for {{count}} photo",
+    "bulk_save_other": "Set location for {{count}} photos",
+    "remove_location": "Remove location",
+    "remove_title": "Remove the location?",
+    "remove_message": "The photo leaves the map, its Places albums and location search. A rescan does not bring the location back.",
+    "remove_file": {
+      "none": "The photo file is not changed.",
+      "sidecar": "The location is also removed from the sidecar file. A location stored in the photo file itself stays there.",
+      "file": "The location is also removed from the photo file."
+    },
     "search_placeholder": "Search for a place or paste coordinates...",
     "use_coordinates": "Use coordinates {{lat}}, {{lon}}",
     "no_results": "No locations found",
@@ -742,7 +765,8 @@
     }
   },
   "photos": {
-    "notimestamp": "Photos without timestamps"
+    "notimestamp": "Photos without timestamps",
+    "nolocation": "Photos without location"
   },
   "emptystate": {
     "videos": {
@@ -754,6 +778,10 @@
     "notimestamp": {
       "title": "No photos without timestamps",
       "description": "Photos without date information will appear here."
+    },
+    "nolocation": {
+      "title": "No photos without location",
+      "description": "Photos without GPS coordinates will appear here."
     },
     "albumnotfound": {
       "title": "Album not found",
@@ -1008,8 +1036,13 @@
     "manage": "Manage account in the web app"
   },
   "explore": {
+    "allPhotos": "All photos",
+    "countryCount_one": "{{count}} country",
+    "countryCount_other": "{{count}} countries",
+    "townCount_one": "{{count}} town",
+    "townCount_other": "{{count}} towns",
+    "connectOrPlaces": "Photos with a location in your folders show up here by country and town. Connect to LibrePhotos to explore people and things too.",
     "connectTitle": "Connect to LibrePhotos to explore",
-    "connect": "Explore shows the people, places and things your LibrePhotos server found in your photos.",
     "loading": "Loading people, places and things",
     "emptyTitle": "Nothing to explore yet",
     "empty": "Once LibrePhotos has found people, places and things in your photos, they show up here.",
@@ -1239,6 +1272,8 @@
     "notConnected": "Not connected. Connect a LibrePhotos server to back up.",
     "lookingCount": "Looking for pictures… {{count, number}}",
     "readingOf": "Reading {{pending, number}} of {{count, number}}",
+    "namingPlaces": "Naming places… {{count, number}}",
+    "placesFailed": "Place names could not be looked up",
     "quoted": "“{{query}}”"
   },
   "matchChips": {

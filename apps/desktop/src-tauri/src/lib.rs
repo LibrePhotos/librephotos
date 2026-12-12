@@ -17,6 +17,7 @@ pub mod orient;
 pub mod packaged;
 pub mod pipeline;
 pub mod pixels;
+pub mod places;
 pub mod platform;
 pub mod pngmeta;
 pub mod protocol;
@@ -415,7 +416,10 @@ pub fn run() {
             commands::fs_read_metadata,
             commands::fs_stat,
             commands::fs_md5,
-            commands::set_language
+            commands::set_language,
+            places::places_lookup,
+            places::places_search,
+            places::places_version
         ])
         .build(context())
         .expect("error while building the viewer")

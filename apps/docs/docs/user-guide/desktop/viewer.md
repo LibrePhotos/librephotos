@@ -100,3 +100,5 @@ Without a server the People and LibrePhotos parts and the server's albums are no
 ### Location {#location}
 
 A picture with a position shows its coordinates, a button to copy them, and **Open in map**, which opens the place on openstreetmap.org in your browser. The panel shows a small map as well when you turn on **Show a map from OpenStreetMap** in [Settings](./settings.md#maps). It is off at first, because the map pictures come from the internet and tell the map server roughly where your picture was taken. On a picture that is on your server, the place name the server found is shown above the coordinates.
+
+<Since version="1.9.0" /> Pictures on this computer show a place name too, without a server: the nearest town within 50 km, with its district, region and country, as **Zermatt, Visp District, Valais, Switzerland**. The app looks it up on your computer in a list of about 111,000 towns from [GeoNames](https://www.geonames.org) that comes with it, the same towns a LibrePhotos server uses by default, so the names match the web app. The pencil changes or removes the location: see [Location](./editing.md#location).

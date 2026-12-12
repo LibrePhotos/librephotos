@@ -1,14 +1,19 @@
-import { IconCompass, IconMap2, IconTag, type Icon } from "@tabler/icons-react";
-import { useState } from "react";
+import type { LocalPlaceFilter } from "@librephotos/local-db";
+import { IconArrowLeft, IconCompass, IconMap2, IconTag, type Icon } from "@tabler/icons-react";
+import { useState, type ReactNode } from "react";
 import { t, useT } from "../i18n";
 import { Loader } from "../ui/Button";
 import { Avatar, EmptyState } from "../ui/Display";
 import { PageHeader } from "../ui/PageHeader";
-import { remoteThumbUrl } from "./api";
+import { imageUrl } from "../ipc";
+import { Button } from "../ui/Button";
+import { remoteThumbUrl, type LibraryFile, type PlaceCountry } from "./api";
+import { useLibraryPlaces } from "./hooks";
 import type { SearchPerson } from "./searchModel";
 import { exploreSections, type ExploreTile, type OpenedResult } from "./searchSuggestions";
 import { serverImage } from "./serverSearch";
 import { useServerLists } from "./useSearchSuggestions";
+import { townTitles } from "./townTitles";
 import "./Search.css";
 
 
@@ -57,18 +62,116 @@ function Tiles({ title, summary, tiles, placeholder, onOpen }: { title: string; 
   );
 }
 
-export function ExplorePage({ account, onPerson, onOpenResult }: { account: string | null; onPerson(p: SearchPerson): void; onOpenResult(c: OpenedResult): void }) {
-  useT();
-  const { loaded } = useServerLists(account, true);
-  const header = <PageHeader title={t("search.explore")} subtitle={t("search.exploresubtitle")} loading={account !== null && loaded === null} testId="library-title" />;
-  if (account === null) {
+type PlaceTile = { key: string; title: string; count: number; cover: LibraryFile; open(): void };
+
+function LocalCover({ file }: { file: LibraryFile }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <span className="explore-cover explore-cover-empty" aria-hidden="true">
+        <IconMap2 size={32} stroke={1.5} />
+      </span>
+    );
+  }
+  return <img className="explore-cover" src={imageUrl(file, "thumb", 0, 0, "low")} alt="" onError={() => setFailed(true)} draggable={false} />;
+}
+
+function PlaceTiles({ title, summary, tiles, back }: { title: string; summary: string; tiles: PlaceTile[]; back: { label: string; onClick(): void; all: () => void } | null }) {
+  return (
+    <section className="explore-section" data-testid="explore-local-places">
+      <div className="explore-heading">
+        {back && (
+          <Button variant="subtle" size="xs" leftIcon={IconArrowLeft} onClick={back.onClick}>
+            {back.label}
+          </Button>
+        )}
+        <h2>{title}</h2>
+        <span>{summary}</span>
+        {back && (
+          <Button variant="subtle" size="xs" onClick={back.all}>
+            {t("explore.allPhotos")}
+          </Button>
+        )}
+      </div>
+      <div className="explore-tiles">
+        {tiles.map(tile => (
+          <button key={tile.key} type="button" className="explore-tile" onClick={tile.open}>
+            <LocalCover file={tile.cover} />
+            <span className="explore-tile-title">{tile.title}</span>
+            <span className="explore-tile-meta">{t("count.photos", { count: tile.count })}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function LocalPlaces({ countries, onPlace }: { countries: PlaceCountry[]; onPlace(place: LocalPlaceFilter): void }) {
+  const [opened, setOpened] = useState<string | null>(null);
+  const country = countries.find(c => c.country === opened) ?? null;
+  if (country === null) {
+    const tiles = countries.map(c => ({ key: c.country, title: c.country, count: c.count, cover: c.cover, open: () => setOpened(c.country) }));
+    return <PlaceTiles title={t("sidemenu.places")} summary={t("explore.countryCount", { count: countries.length })} tiles={tiles} back={null} />;
+  }
+  const titles = townTitles(country.towns);
+  const tiles = country.towns.map((p, i) => ({
+    key: `${p.region}|${p.town}`,
+    title: titles[i] ?? p.town,
+    count: p.count,
+    cover: p.cover,
+    open: () => onPlace({ country: p.country, region: p.region, town: p.town }),
+  }));
+  return (
+    <PlaceTiles
+      title={country.country}
+      summary={t("explore.townCount", { count: country.towns.length })}
+      tiles={tiles}
+      back={{ label: t("sidemenu.places"), onClick: () => setOpened(null), all: () => onPlace({ country: country.country }) }}
+    />
+  );
+}
+
+function OfflineExplore({ header, onPlace }: { header: ReactNode; onPlace(place: LocalPlaceFilter): void }) {
+  const countries = useLibraryPlaces(true);
+  if (countries === null) {
     return (
       <>
         {header}
-        <EmptyState icon={IconCompass} title={t("explore.connectTitle")} description={t("explore.connect")} />
+        <div className="page-loading">
+          <Loader size={28} label={t("explore.loading")} />
+        </div>
       </>
     );
   }
+  return (
+    <>
+      {header}
+      {countries.length === 0 ? (
+        <EmptyState icon={IconCompass} title={t("explore.connectTitle")} description={t("explore.connectOrPlaces")} />
+      ) : (
+        <div className="explore" data-testid="explore-page">
+          <LocalPlaces countries={countries} onPlace={onPlace} />
+        </div>
+      )}
+    </>
+  );
+}
+
+export function ExplorePage({
+  account,
+  onPerson,
+  onOpenResult,
+  onPlace,
+}: {
+  account: string | null;
+  onPerson(p: SearchPerson): void;
+  onOpenResult(c: OpenedResult): void;
+  onPlace(place: LocalPlaceFilter): void;
+}) {
+  useT();
+  const { loaded } = useServerLists(account, true);
+  const header = <PageHeader title={t("search.explore")} subtitle={t("search.exploresubtitle")} loading={account !== null && loaded === null} testId="library-title" />;
+  if (account === null) return <OfflineExplore header={header} onPlace={onPlace} />;
   if (loaded === null) {
     return (
       <>

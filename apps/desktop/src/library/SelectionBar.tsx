@@ -7,6 +7,7 @@ import {
   IconDotsVertical,
   IconFileMinus,
   IconFolderOpen,
+  IconMapPin,
   IconPhoto,
   IconPlus,
   IconStar,
@@ -34,6 +35,7 @@ import { IconButton } from "../ui/IconButton";
 import { Menu, type MenuItem } from "../ui/Menu";
 import type { LibraryFile } from "./api";
 import { ChangeDateTimeModal } from "./ChangeDateTimeModal";
+import { SetLocationModal } from "./SetLocationModal";
 import { selectionLabel } from "./selection";
 import { addFilesToAlbum, type AlbumTarget } from "./serverApi";
 import type { JobText, LibrarySelection } from "./useLibrarySelection";
@@ -89,7 +91,7 @@ function ratingLabel(rating: number): string {
 }
 
 type Account = { server: string; userId: number };
-type Dialog = { kind: "date" } | { kind: "album"; server: { account: Account; api: ApiClient } | null } | { kind: "trash" } | null;
+type Dialog = { kind: "date" } | { kind: "location" } | { kind: "album"; server: { account: Account; api: ApiClient } | null } | { kind: "trash" } | null;
 export type SelectionAlbum = { id: number; title: string };
 
 export function SelectionBar({
@@ -273,6 +275,13 @@ export function SelectionBar({
         onSelect: () => setDialog({ kind: "date" }),
         disabled: off || editable.length === 0,
       },
+      {
+        icon: IconMapPin,
+        label: t("selectionactions.setlocation"),
+        onSelect: () => setDialog({ kind: "location" }),
+        disabled: off || editable.length === 0,
+        testId: "set-location",
+      },
       ...(count === 1 ? [{ icon: IconFolderOpen, label: t(SHOW_IN_FOLDER_KEY), onSelect: reveal, disabled: busy }] : []),
     ],
     ...(album
@@ -373,6 +382,16 @@ export function SelectionBar({
           onApply={change => {
             setDialog(null);
             edit(change.plan, { done: n => t("selection.dateChanged", { count: n }) });
+          }}
+        />
+      )}
+      {dialog?.kind === "location" && (
+        <SetLocationModal
+          files={files}
+          onClose={() => setDialog(null)}
+          onApply={change => {
+            setDialog(null);
+            edit(change.plan, { done: n => t("toasts.setlocation", { count: n }) });
           }}
         />
       )}

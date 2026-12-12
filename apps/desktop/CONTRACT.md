@@ -24,6 +24,9 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 | `clear_cache` | none | `number`: bytes deleted from the disk cache (also cancels pre-warming) |
 | `open_default_apps_settings` | none | `null`; opens Settings > Apps > Default apps at this app's page (`ms-settings:defaultapps?registeredAppUser=LibrePhotos%20Viewer`, or `registeredAppMachine=`, or plain `ms-settings:defaultapps` when the app is not registered). Windows only; rejects with "not supported yet" elsewhere. |
 | `tile_info` | `{ path }` | `TileInfo \| null`: the deep-zoom pyramid of a big picture, or null when it is not tiled (see "Tiles"). Cheap (header only) except for RAW, where it develops the file once. Makes the picture the one whose pyramid is filled in the background. |
+| `places_lookup` | `{ points: { lat, lon }[] }` (at most 4,096) | `(Place \| null)[]`, one per point in order: the nearest bundled town within 50 km, or null (also for an invalid point). See "Places" |
+| `places_search` | `{ query, limit }` | `Place[]` (at most 20, `distanceKm` 0): the towns whose words start with the query's words, the first query word on the town's name; exact names first, then by population. Query, town, region and country words are compared folded (NFD without marks, lower case), so *zurich* finds Zürich |
+| `places_version` | none | the bundled data's version: `"GeoNames <date> <crc32 of places.bin>"` |
 | `tile_release` | `{ path }` | `null`; the UI no longer shows tiles of `path` (it moved on to another picture): stop the background fill. |
 
 ```ts
@@ -49,7 +52,8 @@ type ImageInfo = {
   sidecar: string | null;         // the XMP sidecar read (and written to), if any
   writableInFile: boolean;        // write_metadata can target "file" (JPEG)
 };
-type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string };  // "" clears a text
+type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: { lat: number; lon: number } | null };  // "" clears a text, location null removes the position
+type Place = { town: string; subregion: string; region: string; country: string; countryCode: string; lat: number; lon: number; distanceKm: number };
 type WriteOutcome = { modifiedMs: number; sidecar: string | null; sidecarMs: number | null; wroteFile: boolean };  // mtimes after the write, read under the lock
 ```
 
@@ -169,6 +173,7 @@ UI: `src/edits/`.
 | caption | `dc:description` `x-default` (other languages kept; empty removes it) |
 | keywords | `dc:subject` bag (the whole list); `lr:hierarchicalSubject` entries whose leaf was removed go too |
 | date taken | `photoshop:DateCreated` (`YYYY-MM-DDTHH:MM:SS`, local time) |
+| location | `exif:GPSLatitude` / `exif:GPSLongitude` (`D,M.mmmmmmN`), both removed for `null`; in a JPEG (`target: "file"`) the EXIF GPS IFD (`GPSVersionID`, `GPSLatitudeRef`, `GPSLatitude`, `GPSLongitudeRef`, `GPSLongitude`; altitude and the rest dropped, as on the server) and the embedded XMP GPS removed |
 
 - `target: "sidecar"`: the first existing of `IMG.xmp`, `IMG.XMP`, `IMG.jpg.xmp`, `IMG.jpg.XMP`
   (the server's order), else a new `IMG.jpg.xmp`. A sidecar that does not parse, or has no
@@ -236,7 +241,8 @@ UI: `src/edits/`.
   (`src/edits/serverSync.ts`; at start, after a sign-in, every 30 s and after each edit) claims
   only the signed-in account's entries (`claimOutboxEntry` with the scope `{ server, userId }`),
   asks `uploadExists` for each MD5 in turn (none known: done), then `setPhotoRating`,
-  `savePhotoCaption`, `setPhotoTimestamp`, or `fetchPhotoTags` + `createTag` / `addPhotosToTag` /
+  `savePhotoCaption`, `setPhotoTimestamp`, `updatePhoto` with `exif_gps_lat`/`exif_gps_lon` for a
+  location (`{ lat, lon }`, or `null` for both to remove it), or `fetchPhotoTags` + `createTag` / `addPhotosToTag` /
   `removePhotosFromTag` for the keywords added and removed. Each send uses its own client
   (`clientFor`, wrapped in `forUser`): its base URL, its access token and the fetch that hands the
   request to Rust all check that the session is still the entry's server and user, and the token
@@ -278,6 +284,49 @@ UI: `src/edits/`.
   from `fetchUserSelfDetails` at sign-in (`app_meta`, then `refreshFavorites`).
 - The metadata pass (`fs_read_metadata`) returns the same merged `rating`, `caption`, `keywords`;
   at the first start with this reader every read file is read again once (`requestMetadataReread`).
+
+## Places
+
+The place of a picture is named offline, the way the server's default provider does it (ExifTool's
+Geolocation, `apps/backend/api/geocode/exiftool_provider.py`): the nearest town within 50 km, with
+its admin2 (subregion), admin1 (region) and country names, so labels match the web app's
+`search_location` ("Zermatt, Visp District, Valais, Switzerland"; a name repeated at a coarser level is
+dropped). Rust: `src-tauri/src/places.rs`, over `src-tauri/data/places.bin` (built by
+`scripts/places/build.mjs` from the GeoNames dump, CC BY 4.0: `cities1000` towns with 2,000 people or
+more or a PPLA/PPLA2 seat, without PPLX sections; positions quantized to 20 bits and the nearest one
+searched like ExifTool, haversine on a 6,371 km sphere). The file is about 1.8 MB, deflated in the
+binary and decoded once on first use. GeoNames publishes only its latest dump, so
+`scripts/places/sources.json` pins the inputs of the bundled file (date, SHA-256 of each input, and of
+the file deflated and inflated); the build stops on other inputs unless `--update` pins them anew.
+
+- Columns of `local_asset`: `place_town`, `place_subregion`, `place_region`, `place_country`, and
+  `geocoded_lat`/`geocoded_lon`, the position they were looked up for. A row is pending while its
+  `latitude`/`longitude` differ from those (`idx_local_asset_place_pending`). `placePass` in
+  `indexer.ts` (a `worker()`, woken at start, after each metadata batch and after a location edit)
+  takes 1,024 pending rows (`pendingPlaces`), names their positions with `places_lookup` and writes them
+  with `applyPlaces`, only while the row still has that position (within 1e-9); geocoded is then the
+  row's own value. A row without a position, or at 0, 0, gets no names. The footer shows
+  "Naming places…" while rows are pending (`countPendingPlaces`). If `places_lookup` fails, the pass stops,
+  the progress reports `placesFailed` ("Place names could not be looked up") until a later pass works.
+- At start the indexer compares `places_version` with `app_meta` `places_data_version`; on a change
+  `requestPlaceLookups` marks every settled row with a position as named from older data
+  (`geocoded_lat` = latitude + 1000), which makes it pending while its names still show for that
+  position; a pending row not already marked so gets 2000 (never a position), so it stays pending even
+  if its position comes back. Then it stores the new version.
+- Readers use only fresh names (`FRESH_PLACE`: the row's position, named for it from the current or
+  older data): `localAssetPlace` (the info panel's label),
+  `localPlaces` (Explore offline: countries > towns with a count and the newest photo as cover), the
+  `place` search filter (`{ country, region?, town? }`, local only) and the `places` suggestions.
+  The place words are in the FTS terms (migration 0014 recreates the view and update trigger).
+- The `nolocation` Photos view lists files without a position once their metadata was read.
+- A location edit (`location` in `MetadataEdits` and `setLocalAssetEdits`) writes `latitude`/`longitude`.
+  Removing it when nothing was written into the file (`keptInApp`: sidecar or app target) makes
+  `location` app-only, so `applyFileMetadata` keeps the removal although the file keeps its EXIF
+  position. The edit is queued for the server like the other fields (field `location`), for one photo
+  and for a selection alike. Writing a position into a JPEG edits IFD0 in place, zeroes the old GPS
+  directory and its values and reuses their room, so no old coordinates stay behind and the EXIF block
+  does not grow; the XMP writer drops every `exif:GPS*` property of the old position. Model:
+  `verification/desktop-data` `PlaceLookup`.
 
 ## Library
 

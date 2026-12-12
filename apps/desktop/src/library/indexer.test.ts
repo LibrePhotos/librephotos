@@ -20,8 +20,8 @@ type Meta = {
   cameraModel: null;
   camera: null;
   lens: null;
-  lat: null;
-  lon: null;
+  lat: number | null;
+  lon: number | null;
   rating: number | null;
   caption: string | null;
   keywords: string[];
@@ -37,12 +37,19 @@ const fake = vi.hoisted(() => {
     watched: string[];
     dirMtime: Map<string, number>;
     sent: string[];
-  } = { handler: null, walk: null, readMetadata: null, md5: null, watched: [], dirMtime: new Map(), sent: [] };
+    lookup: ((points: { lat: number; lon: number }[]) => Promise<unknown[]>) | null;
+    placesVersion: string;
+  } = { handler: null, walk: null, readMetadata: null, md5: null, watched: [], dirMtime: new Map(), sent: [], lookup: null, placesVersion: "GeoNames 1" };
   return { disk, state };
 });
 
 vi.mock("../db/database", async () => ({ db: (await import("../test/nodeDb")).sharedNodeDb().db }));
-vi.mock("../ipc", () => ({ inTauri: true }));
+vi.mock("../ipc", () => ({
+  inTauri: true,
+  placesLookup: (points: { lat: number; lon: number }[]) =>
+    fake.state.lookup ? fake.state.lookup(points) : Promise.resolve(points.map(() => null)),
+  placesVersion: () => Promise.resolve(fake.state.placesVersion),
+}));
 vi.mock("../db/seams", () => {
   const under = (root: string) => [...fake.disk.values()].filter(e => e.path.startsWith(`${root}/`));
   return {
@@ -88,7 +95,8 @@ Object.assign(globalThis, {
   localStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
 });
 
-const { addRoot, lossBackoff, rootOf, safetyWalk, setLibraryAccount, startLibrary } = await import("./indexer");
+const { addRoot, lossBackoff, onLibraryProgress, placesChanged, renameForNewPlaceData, rootOf, safetyWalk, setLibraryAccount, startLibrary } =
+  await import("./indexer");
 const { addFolderRoot, setLocalAssetEdits, upsertWalkedFiles } = await import("@librephotos/local-db");
 const { settle, sharedNodeDb } = await import("../test/nodeDb");
 const { db, rows } = sharedNodeDb();
@@ -433,5 +441,43 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
     await settle();
     fake.state.walk = null;
     expect(inDb(x)).toHaveLength(0);
+  });
+
+  it("stops naming places and says so when the lookup fails, and names them once it works again", async () => {
+    const a = "/pl/a.jpg";
+    fake.disk.set(a, entry(a));
+    fake.state.readMetadata = async paths => paths.map(p => ({ ...meta(p, 0), lat: 46.0207, lon: 7.7591 }));
+    fake.state.lookup = () => Promise.reject(new Error("no place names"));
+    const seen: { places: number; placesFailed: boolean }[] = [];
+    const stop = onLibraryProgress(p => seen.push({ places: p.places, placesFailed: p.placesFailed }));
+    const until = async (done: () => boolean) => {
+      for (let i = 0; i < 100 && !done(); i++) await new Promise(r => setTimeout(r, 30));
+    };
+    try {
+      await addRoot("/pl");
+      await until(() => seen.at(-1)?.placesFailed === true);
+      expect(seen.at(-1)).toEqual({ places: 0, placesFailed: true });
+      expect(inDb(a)[0]?.place_town ?? null).toBeNull();
+      fake.state.lookup = async points =>
+        points.map(() => ({ town: "Zermatt", subregion: "Visp District", region: "Valais", country: "Switzerland", countryCode: "CH" }));
+      placesChanged();
+      await until(() => inDb(a)[0]?.place_town === "Zermatt" && seen.at(-1)?.placesFailed === false);
+      expect(inDb(a)[0]).toMatchObject({ place_town: "Zermatt", place_country: "Switzerland" });
+      expect(seen.at(-1)?.placesFailed).toBe(false);
+      await renameForNewPlaceData();
+      expect(await renameForNewPlaceData()).toBe(false);
+      fake.state.placesVersion = "GeoNames 2";
+      expect(await renameForNewPlaceData()).toBe(true);
+      expect(inDb(a)[0]).toMatchObject({ place_town: "Zermatt" });
+      expect(Number(inDb(a)[0]?.geocoded_lat)).toBeCloseTo(1046.0207, 9);
+      expect(await renameForNewPlaceData()).toBe(false);
+      placesChanged();
+      await until(() => inDb(a)[0]?.geocoded_lat === 46.0207);
+      expect(inDb(a)[0]).toMatchObject({ place_town: "Zermatt", geocoded_lat: 46.0207 });
+    } finally {
+      stop();
+      fake.state.readMetadata = null;
+      fake.state.lookup = null;
+    }
   });
 });

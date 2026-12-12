@@ -159,7 +159,7 @@ describe("local search filters, order and suggestions", () => {
     expect(f.cameras).toEqual([{ value: "X-T5", count: 1 }]);
     const a = await localSearchSuggestions(t.db, "iphone");
     expect(a.cameras).toEqual([{ value: "iPhone 15", count: 1 }]);
-    expect(await localSearchSuggestions(t.db, "  ")).toEqual({ folders: [], files: [], keywords: [], cameras: [] });
+    expect(await localSearchSuggestions(t.db, "  ")).toEqual({ folders: [], files: [], keywords: [], cameras: [], places: [] });
   });
 
   it("matches words at word starts only", () => {

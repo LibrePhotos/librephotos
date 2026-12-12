@@ -1,10 +1,10 @@
 ---
 title: "Details eines Bilds bearbeiten"
-description: "Favoriten, Sternebewertungen, Bildbeschreibungen, Schlagwörter und das Aufnahmedatum in der Desktop-App, wo sie gespeichert werden (XMP-Sidecar-Datei, die Datei selbst oder nur die App) und wie sie auf deinen LibrePhotos-Server kommen."
+description: "Favoriten, Sternebewertungen, Bildbeschreibungen, Schlagwörter, das Aufnahmedatum und den Standort in der Desktop-App, wo sie gespeichert werden (XMP-Sidecar-Datei, die Datei selbst oder nur die App) und wie sie auf deinen LibrePhotos-Server kommen."
 sidebar_position: 2
 ---
 
-Der Betrachter kann fünf Details eines Bilds ändern: ob es ein Favorit ist, seine Sternebewertung, seine Bildbeschreibung, seine Schlagwörter und sein Aufnahmedatum. Es sind dieselben Details, die der Foto-Betrachter der Web-App bearbeitet. Sie werden dort gespeichert, wo jede Foto-App sie lesen kann, deshalb funktionieren sie auch für Bilder, die nur auf deinem Computer liegen.
+Der Betrachter kann sechs Details eines Bilds ändern: ob es ein Favorit ist, seine Sternebewertung, seine Bildbeschreibung, seine Schlagwörter, sein Aufnahmedatum und seinen Standort. Es sind dieselben Details, die der Foto-Betrachter der Web-App bearbeitet. Sie werden dort gespeichert, wo jede Foto-App sie lesen kann, deshalb funktionieren sie auch für Bilder, die nur auf deinem Computer liegen.
 
 Videos lassen sich noch nicht bearbeiten.
 
@@ -28,6 +28,16 @@ Die angezeigten Schlagwörter sind die eigenen Schlagwörter des Bilds, zusammen
 ## Aufnahmedatum {#date-taken}
 
 Klicke unter **Details** auf den Stift neben dem Datum, wähle Datum und Uhrzeit und klicke auf das Häkchen. Das Datum ist die Ortszeit, zu der das Bild aufgenommen wurde, ohne Zeitzone, wie das eigene Datum der Kamera. Das Bild wandert in der Bibliothek an seinen neuen Tag. Das ursprüngliche Datum der Kamera in der Datei bleibt erhalten: Das neue Datum wird als XMP-Erstellungsdatum gespeichert. LibrePhotos und andere Apps lesen es vor dem Datum der Kamera.
+
+## Standort {#location}
+
+<Since version="1.9.0" /> Unter **Details** öffnet der Stift neben dem Standort (oder neben **No location yet**, noch kein Standort) **Pick location** (Standort wählen). Tippe einen Ort ein und wähle ihn aus der Liste der Orte, die mit der App kommt, füge Koordinaten ein (`46.02, 7.75`) oder klicke in die Karte, wenn **Show a map from OpenStreetMap** in den [Einstellungen](./settings.md#maps) an ist, dann **Save** (Speichern). Die Suche braucht weder Internet noch Server.
+
+Die Position wird wie die anderen Details gespeichert: in der Sidecar-Datei als XMP-GPS-Position, in einer JPEG-Datei als ihre EXIF-GPS-Position oder nur in der App. Die alte Position wird ersetzt, auch eine im eigenen XMP des Bilds, und die anderen GPS-Angaben, die zu ihr gehörten, etwa die Höhe und die Richtung, werden mit ihr entfernt. Ein Bild, das auch auf deinem Server liegt, bekommt den neuen Standort auch dort, auch wenn du ihn für viele Fotos auf einmal festlegst.
+
+**Remove location** (Standort entfernen) fragt zuerst und nimmt das Bild dann aus **Places** (Orte) und der Standortsuche. Mit **Next to the photo (XMP sidecar)** bleibt eine Position, die in der Bilddatei selbst steht, in der Datei, aber die App merkt sich, dass du sie entfernt hast, damit sie beim erneuten Lesen der Datei nicht zurückkommt. Mit **Into the photo file** wird die Position aus der JPEG-Datei entfernt, ohne Spur der alten Koordinaten darin. Ein Bild, das auch auf deinem Server liegt, verliert seinen Standort auch dort.
+
+Um vielen Fotos denselben Ort zu geben, wähle sie in der Bibliothek aus und nimm **Set location…** (Standort festlegen) unter **Photo actions** (⋮). Haben einige schon einen Standort, ist **Only the photos without a location** (nur die Fotos ohne Standort) angehakt; nimm den Haken weg, um auch ihren zu ersetzen.
 
 ## Wo Änderungen gespeichert werden {#where-edits-are-saved}
 
