@@ -84,7 +84,8 @@
             "video"
           ]
         }
-      ]
+      ],
+      "./plugins/withAndroidRequestDeadline.js"
     ],
     "experiments": {
       "typedRoutes": true,

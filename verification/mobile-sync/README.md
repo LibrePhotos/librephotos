@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer and HungRequest against d01d7ec55 with fix/foreign-answers applied. PersonRename against 93ceba4b9 with feat/mobile-people-faces applied; SharedListRefresh against the code of feat/mobile-sharing-parity (on top of 97bb9d648), and again against d2bc624b23 with design/mobile-polish-2026-12 applied: the screen also reads the public links, the library shares and the groups shared with the user, and shows the empty line only when nothing is shared; none of these reads or the empty line touches the list the model follows. Again against dcf723fd84 with design/mobile-polish-2026-12 applied: the screen can open on the Shared with me tab (`initialTab`) and groups its rows in cards, and the Sync screen counts problems from the same grouped failures it lists (`jobQueueSnapshot` with a higher limit, a read); neither writes or refreshes anything the models follow.
+Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer against d01d7ec55 with fix/foreign-answers applied; HungRequest against 94487a40d with the Android request deadline applied. PersonRename against 93ceba4b9 with feat/mobile-people-faces applied; SharedListRefresh against the code of feat/mobile-sharing-parity (on top of 97bb9d648), and again against d2bc624b23 with design/mobile-polish-2026-12 applied: the screen also reads the public links, the library shares and the groups shared with the user, and shows the empty line only when nothing is shared; none of these reads or the empty line touches the list the model follows. Again against dcf723fd84 with design/mobile-polish-2026-12 applied: the screen can open on the Shared with me tab (`initialTab`) and groups its rows in cards, and the Sync screen counts problems from the same grouped failures it lists (`jobQueueSnapshot` with a higher limit, a read); neither writes or refreshes anything the models follow.
 
 The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #2, #3, #4, #5 and #7 are fixed in 1.8.0 (MigrationBoot, OutboxReplay and SyncDrain last confirmed against the code of those fixes), and every configuration that recorded one of them is now a mutation of the code before it.
 
@@ -225,25 +225,27 @@ Left out: an answer that looks like the server's own. JSON that another service 
 
 ## HungRequest
 
-One request of a sync run that may never be answered, the triggers that come after it, and a logout. No timer fires while no screen is open.
+One request of a sync run that may never be answered, the triggers that come after it, and a logout. No JavaScript timer fires while no screen is open; on Android the native HTTP client's call deadline fires in every process.
 
-Promises: a logout or a sign-in never waits for a request (`StopEnds`, liveness), and what a trigger asks for is done, unless the account is left (`Served`, liveness).
+Promises: the system never has to end a pass whose work a request still holds (`NoPassLost`, invariant), a logout or a sign-in never waits for a request (`StopEnds`, liveness), and what a trigger asks for is done, unless the account is left (`Served`, liveness).
 
 | Action | Code |
 |---|---|
 | `Trigger` | `startRun` in `apps/mobile/src/sync/orchestrator.ts`, which first calls `expireRequests`; `runBackgroundPass` calls it too |
 | `Send`, `Answer` | `runClient` and `limited` in `apps/mobile/src/lib/requests.ts` |
-| `Grow`, `Timer` | the limit of `limited` and its `setTimeout` |
+| `Grow`, `Timer` | the limit of `limited`, its `setTimeout`, and the native OkHttp call deadline of `plugins/withAndroidRequestDeadline.js` |
+| `SystemAges`, `SystemEnds` | the background pass reaching the system's own limit while the request's limit cannot fire |
 | `Stop`, `Stopped` | `stopSync`; the signal ends the wait in `limited`, and `runWorker` hands the job back |
 
 | Config | Differs from the code | Kind | Expected |
 |---|---|---|---|
 | HungRequest | | current code | ok |
+| HungRequestNoNative | `Limit = "both"` | mutation: only a timer or a later trigger ends a request | NoPassLost (invariant) |
 | HungRequestNoSignal | `PassSignal = FALSE` | mutation: the signal is read between jobs only (before 1.8.0) | StopEnds (liveness) |
 | HungRequestNoLimit | `Limit = "none"` | mutation: before 1.8.0 | Served (liveness) |
 | HungRequestTimerOnly | `Limit = "timer"` | mutation: only the timer ends a request | Served (liveness) |
 
-Left out: a request that hangs in a background pass holds that pass until the system ends it or the next trigger comes. The transfer of a file and the download of an original from iCloud (`untilStopped` in `apps/mobile/src/sync/upload/worker.ts`) have the signal but no limit, so `Served` does not hold for them: on iOS a stuck one holds the run until a logout or a sign-in.
+Left out: the transfer of a file and the download of an original from iCloud (`untilStopped` in `apps/mobile/src/sync/upload/worker.ts`) have the signal but no limit, so `Served` does not hold for them: on iOS a stuck one holds the run until a logout or a sign-in.
 
 ## MigrationBoot
 
