@@ -1,8 +1,9 @@
-import { addFolderRoot, applyFileMetadata, upsertWalkedFiles, type FileMetadata, type WalkedFile } from "../queries/library";
+import { addFolderRoot, applyFileMetadata, localTimelinePage, upsertWalkedFiles, type FileMetadata, type WalkedFile } from "../queries/library";
 import { setLocalArchived, setLocalHidden, trashLocalAssets } from "../queries/local-flags";
 import { searchLocalAssets } from "../queries/local-search";
 import { localMapPoints, localMapSpot, mapPointBounds, type LocalMapBounds, type LocalMapPoint } from "../queries/map";
 import { applyPlaces, localPlaces, pendingPlaces, type PlaceNames } from "../queries/places";
+import { writeStackLayout, type StackLayout } from "../queries/stacks";
 import { createTestDb, type TestDb } from "../testing";
 
 const ROOT = "C:\\Pictures";
@@ -184,5 +185,43 @@ describe("the photos of a spot", () => {
     const huge = Array.from({ length: 300_000 }, (_, i): LocalMapPoint => [(i % 170) - 85, (i % 350) - 175, 1]);
     expect(mapPointBounds(huge)).toEqual({ south: -85.00002, west: -175.00002, north: 84.00002, east: 174.00002 });
     expect(mapPointBounds([])).toBeNull();
+  });
+});
+
+describe("stacked frames on the map", () => {
+  let t: TestDb;
+  const p = (name: string) => file(name).path;
+  const layout: StackLayout = {
+    variants: [{ assetId: p("d.cr3"), mainId: p("d.jpg") }],
+    stacks: [{ id: `burst:${p("a.jpg")}`, kind: "burst", primaryId: p("b.jpg"), members: [p("a.jpg"), p("b.jpg"), p("c.jpg")] }],
+  };
+  const MUNICH_TOWN: PlaceNames = { town: "Munich", subregion: "", region: "Bavaria", country: "Germany" };
+  beforeEach(async () => {
+    t = createTestDb();
+    await library(t, [
+      ["a.jpg", "2023-07-01", MUNICH],
+      ["b.jpg", "2023-07-02", MUNICH],
+      ["c.jpg", "2023-07-03", MUNICH],
+      ["d.jpg", "2023-07-04", BERLIN],
+      ["d.cr3", "2023-07-04", BERLIN],
+    ]);
+    await writeStackLayout(t.db, { variants: [], stacks: [] }, layout);
+  });
+  afterEach(() => t.close());
+
+  it("count a stack and a RAW+JPEG pair once, like the timeline", async () => {
+    const { points, photoCount } = await localMapPoints(t.db);
+    expect(points).toEqual([[...MUNICH, 1], [...BERLIN, 1]]);
+    expect(photoCount).toBe((await localTimelinePage(t.db, { limit: 10 })).rows.length);
+    expect((await localMapSpot(t.db, points)).map((r) => [r.name, r.stack_count])).toEqual([["d.jpg", null], ["b.jpg", 3]]);
+    await applyPlaces(t.db, (await pendingPlaces(t.db, 100)).map((x) => ({ ...x, place: MUNICH_TOWN })));
+    expect((await localPlaces(t.db)).map((c) => c.count)).toEqual([2]);
+  });
+
+  it("keep the members of an archived cover out, and show them when the cover is hidden", async () => {
+    await setLocalArchived(t.db, [p("b.jpg")], true);
+    expect((await localMapPoints(t.db)).points).toEqual([[...MUNICH, 1], [...BERLIN, 1]]);
+    await setLocalHidden(t.db, [p("b.jpg")], true);
+    expect((await localMapPoints(t.db)).points).toEqual([[...MUNICH, 2], [...BERLIN, 1]]);
   });
 });

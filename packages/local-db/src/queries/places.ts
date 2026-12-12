@@ -2,8 +2,8 @@ import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
 import { chunk, BATCH_SIZE } from "../writers";
-import { mapAreaSql, type LocalMapBounds } from "./map";
-import { libraryScope, LIBRARY_ASSET_COLUMNS, VISIBLE_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
+import { mapAreaSql, onTheMap, type LocalMapBounds } from "./map";
+import { LIBRARY_ASSET_COLUMNS, type LibraryAssetRow, type LibraryScope } from "./library";
 
 export type PlaceNames = { town: string; subregion: string; region: string; country: string };
 
@@ -139,7 +139,7 @@ export async function localPlaces(db: AppDatabase, scope: LibraryScope = {}, are
                                     ORDER BY la.created_at DESC, la.id DESC) AS place_rank
           FROM local_asset la
           WHERE la.place_country IS NOT NULL AND la.place_town IS NOT NULL AND la.created_at IS NOT NULL
-            AND ${FRESH_PLACE} AND ${libraryScope(scope)} AND ${VISIBLE_SQL} AND ${area === undefined ? sql`1 = 1` : mapAreaSql(area)}
+            AND ${FRESH_PLACE} AND ${onTheMap(scope)} AND ${area === undefined ? sql`1 = 1` : mapAreaSql(area)}
         ) WHERE place_rank = 1`
   );
   const countries = new Map<string, LocalCountry>();

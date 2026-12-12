@@ -345,7 +345,9 @@ the file deflated and inflated); the build stops on other inputs unless `--updat
 - The Places page (`src/library/PlacesPage.tsx`) maps the photos with a position: `localMapPoints` is the
   port of the server's `map_points` (`apps/backend/api/geocode/map_points.py`): one point per position
   rounded to 5 decimals with its photo count, without positions at 0, 0 and without hidden or trashed
-  photos (`VISIBLE_SQL`), sorted. The UI clusters them on the client (`src/library/map/clusters.ts`:
+  photos (`VISIBLE_SQL`), sorted. Like the timeline, a stack or a RAW+JPEG pair counts once, as its cover
+  (`onTheMap`: `stackedAway` with archived covers counted, since archived photos stay on the map); the
+  spot list and `localPlaces` use the same rule. The UI clusters them on the client (`src/library/map/clusters.ts`:
   points within 50 px join, up to zoom 14 like the web's `clusterMaxZoom`; each zoom's clusters are built
   once from the next zoom's, so a click zooms to where a cluster splits without clustering again), and a
   click on a spot opens exactly its points' photos (`localMapSpot`, no cap). **Photos in this area** and

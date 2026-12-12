@@ -142,7 +142,7 @@ When a server is connected, the server's search runs as well, which finds people
 
 <Since version="1.9.0" /> **Places** in the sidebar shows where your pictures were taken, with no server: a map of every picture on this computer with a position, and your countries and towns under it, as in the web app's Places page.
 
-- The map draws your photos as circles that count them; close ones join into one circle. Click a circle to zoom in until it splits, scroll to zoom, and drag to move. The target button shows all your photos again.
+- The map draws your photos as circles that count them; close ones join into one circle. Click a circle to zoom in until it splits, scroll to zoom, and drag to move. The target button shows all your photos again. A stack, or a picture with its RAW file, counts once, as it is one tile under **Photos**.
 - Click a single spot, or a circle when the map cannot zoom in further, for a card with the photos taken there: click a photo, or **Open N photos**, to look through them in the viewer, or **Show in grid** to see them as search results.
 - **Photos in this area** shows the photos inside the map's view as search results, with an **In this area** chip. It works with words and the other filters: add a date or a camera in **Filters**, or type a word, to narrow it down. Close the chip to search everywhere again.
 - The countries and towns under the map count only the photos in the map's view.

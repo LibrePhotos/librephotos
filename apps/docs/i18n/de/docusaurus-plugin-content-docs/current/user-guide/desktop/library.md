@@ -142,7 +142,7 @@ Ist ein Server verbunden, läuft zusätzlich die Suche des Servers. Sie findet P
 
 <Since version="1.9.0" /> **Places** (Orte) in der Seitenleiste zeigt, wo deine Bilder aufgenommen wurden, ohne Server: eine Karte aller Bilder auf diesem Computer mit Position und darunter deine Länder und Orte, wie die Seite Orte der Web-App.
 
-- Die Karte zeigt deine Fotos als Kreise, die sie zählen; nahe beieinander liegende werden zu einem Kreis. Ein Klick auf einen Kreis zoomt hinein, bis er sich teilt; mit dem Mausrad zoomst du, durch Ziehen verschiebst du die Karte. Die Zielscheibe zeigt wieder alle Fotos.
+- Die Karte zeigt deine Fotos als Kreise, die sie zählen; nahe beieinander liegende werden zu einem Kreis. Ein Klick auf einen Kreis zoomt hinein, bis er sich teilt; mit dem Mausrad zoomst du, durch Ziehen verschiebst du die Karte. Die Zielscheibe zeigt wieder alle Fotos. Ein Stapel, oder ein Bild mit seiner RAW-Datei, zählt einmal, so wie er unter **Photos** eine Kachel ist.
 - Ein Klick auf einen einzelnen Punkt, oder auf einen Kreis, wenn die Karte nicht weiter hineinzoomen kann, öffnet eine Karte mit den Fotos von dort: Ein Klick auf ein Foto oder **Open N photos** (N Fotos öffnen) blättert sie im Betrachter durch, **Show in grid** (im Raster zeigen) zeigt sie als Suchergebnis.
 - **Photos in this area** (Fotos in diesem Gebiet) zeigt die Fotos im sichtbaren Kartenausschnitt als Suchergebnis, mit einem Chip **In this area** (in diesem Gebiet). Das lässt sich mit Wörtern und den anderen Filtern kombinieren: Füge unter **Filters** ein Datum oder eine Kamera hinzu oder tippe ein Wort, um es einzugrenzen. Schließt du den Chip, sucht die Suche wieder überall.
 - Die Länder und Orte unter der Karte zählen nur die Fotos im Kartenausschnitt.

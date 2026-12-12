@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { AppDatabase } from "../types";
-import { libraryScope, LIBRARY_ASSET_COLUMNS, VISIBLE_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
+import { libraryScope, LIBRARY_ASSET_COLUMNS, stackedAway, VISIBLE_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
 
 export type LocalMapBounds = { south: number; west: number; north: number; east: number };
 
@@ -13,6 +13,10 @@ export const MAP_POINT_DECIMALS = 5;
 const SPOT_MARGIN = 0.00002;
 
 export const USABLE_POSITION = sql`(la.latitude IS NOT NULL AND la.longitude IS NOT NULL AND NOT (la.latitude = 0 AND la.longitude = 0))`;
+
+export function onTheMap(scope: LibraryScope): SQL {
+  return sql`${libraryScope(scope)} AND ${VISIBLE_SQL} AND NOT ${stackedAway({ ...scope, view: "recent" })}`;
+}
 
 export function mapAreaSql(bounds: LocalMapBounds): SQL {
   const latitude = sql`la.latitude >= ${bounds.south} AND la.latitude <= ${bounds.north}`;
@@ -29,7 +33,7 @@ export async function localMapPoints(db: AppDatabase, scope: LibraryScope = {}):
   const rows = await db.all<PointRow>(
     sql`SELECT round(la.latitude, ${MAP_POINT_DECIMALS}) AS lat, round(la.longitude, ${MAP_POINT_DECIMALS}) AS lon, COUNT(*) AS n
         FROM local_asset la
-        WHERE ${USABLE_POSITION} AND la.created_at IS NOT NULL AND ${libraryScope(scope)} AND ${VISIBLE_SQL}
+        WHERE ${USABLE_POSITION} AND la.created_at IS NOT NULL AND ${onTheMap(scope)}
         GROUP BY 1, 2
         ORDER BY 1, 2, 3`
   );
@@ -67,7 +71,7 @@ export async function localMapSpot(db: AppDatabase, points: readonly LocalMapPoi
   const rows = await db.all<SpotRow>(
     sql`SELECT ${LIBRARY_ASSET_COLUMNS}, round(la.latitude, ${MAP_POINT_DECIMALS}) AS spot_lat, round(la.longitude, ${MAP_POINT_DECIMALS}) AS spot_lon
         FROM local_asset la
-        WHERE ${USABLE_POSITION} AND la.created_at IS NOT NULL AND ${mapAreaSql(bounds)} AND ${libraryScope(scope)} AND ${VISIBLE_SQL}
+        WHERE ${USABLE_POSITION} AND la.created_at IS NOT NULL AND ${mapAreaSql(bounds)} AND ${onTheMap(scope)}
         ORDER BY la.created_at DESC, la.id DESC`
   );
   const wanted = new Set(points.map(([lat, lon]) => spotKey(lat, lon)));

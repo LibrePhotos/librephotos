@@ -117,12 +117,12 @@ const placesStore = createLiveStore<PlaceCountry[] | null>(null, Number.POSITIVE
 const placeStore = createLiveStore<AssetPlace | null>(null, 8);
 const PLACE_TABLES = ["local_asset"] as const;
 
-const MAP_TABLES = ["local_asset", "local_album_asset"] as const;
+const MAP_TABLES = ["local_asset", "local_album_asset", "local_stack", "local_stack_member", "local_variant"] as const;
 const placesInViewStore = createLiveStore<PlaceCountry[] | null>(null, 4, PLACES_GAP_MS);
 const mapStore = createLiveStore<LocalMapPoints | null>(null, 1, PLACES_GAP_MS);
 
 export function useLibraryPlaces(on: boolean): PlaceCountry[] | null {
-  return placesStore.use(on ? "places" : "places:off", on ? PLACE_TABLES : [], () => (on ? libraryPlaces() : Promise.resolve(null)))[0];
+  return placesStore.use(on ? "places" : "places:off", on ? MAP_TABLES : [], () => (on ? libraryPlaces() : Promise.resolve(null)))[0];
 }
 
 export function useLibraryPlacesIn(area: LocalMapBounds | null): PlaceCountry[] | null {
