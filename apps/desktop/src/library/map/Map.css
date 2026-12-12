@@ -19,12 +19,6 @@
   pointer-events: none;
 }
 .photo-map .map-credit {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  padding: 1px 4px;
-  background: var(--lp-scrim-white-80);
-  color: var(--lp-color-text);
   font-size: var(--lp-font-size-xs);
 }
 .map-cluster,
