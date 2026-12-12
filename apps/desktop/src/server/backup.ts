@@ -22,8 +22,8 @@ import { ApiError, endpoints, forUser, nativeFilePart, withRequest, type ApiClie
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { db, hub } from "../db/database";
-import { queueFlagSync } from "../edits/serverSync";
 import { md5File, statPaths } from "../db/seams";
+import { queueFlagSync } from "../edits/serverSync";
 import { t } from "../i18n";
 import { inTauri } from "../ipc";
 import { errorMessage, isUnreachable, NotSignedIn, serverCall } from "./errors";
