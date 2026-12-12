@@ -1205,5 +1205,41 @@
   },
   "matchChips": {
     "label": "Treffer"
+  },
+  "duplicates": {
+    "title": "Doppelte Fotos",
+    "pending": "Prüfung ausstehend",
+    "dismissed": "Verworfen",
+    "noduplicates": "Keine Duplikatgruppen gefunden",
+    "reviewgroup": "Duplikatgruppe prüfen",
+    "loading": "Duplikate werden geladen…",
+    "selectbest": "Wähle das Foto aus, das du behalten möchtest. Die anderen werden in den Papierkorb verschoben.",
+    "selected": "Behalten",
+    "select": "Auswählen",
+    "notduplicates": "Keine Duplikate",
+    "keepandtrash": "Auswahl behalten, Rest in den Papierkorb",
+    "subtitle": "Doppelte Fotos finden und entfernen, um Speicherplatz zu sparen",
+    "review": "Duplikat prüfen",
+    "desc": {
+      "exact_copy": "Dies sind exakte Kopien derselben Datei (identischer Inhalt).",
+      "visual_duplicate": "Diese Fotos sehen sich ähnlich, können aber unterschiedliche Auflösung oder Qualität haben."
+    },
+    "types": {
+      "exact_copy": "Exakte Kopien",
+      "visual_duplicate": "Visuelle Duplikate"
+    },
+    "potentialSavings": "Mögliche Speicherersparnis",
+    "statusfilter": "Prüfstatus"
+  },
+  "organize": {
+    "fingerprinting": "Bilder werden verglichen…",
+    "allReviewed": "Du hast dir jede Gruppe angesehen.",
+    "emptyDescription": "Kopien und ähnliche Bilder aus deinen Ordnern erscheinen hier.",
+    "unknownSize": "Größe unbekannt",
+    "trashed_one": "{{count, number}} Kopie in den Papierkorb verschoben",
+    "trashed_other": "{{count, number}} Kopien in den Papierkorb verschoben",
+    "stackOf_one": "Stapel mit {{count, number}} Foto",
+    "stackOf_other": "Stapel mit {{count, number}} Fotos",
+    "hasRaw": "Auch als RAW gespeichert"
   }
 }

@@ -290,6 +290,48 @@ pub async fn fs_md5(path: String) -> Result<String, String> {
     .await
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Fingerprint {
+    md5: Option<String>,
+    phash: Option<String>,
+    phash_error: Option<String>,
+}
+
+#[tauri::command]
+pub async fn fs_fingerprint(path: String, md5: bool, phash: bool) -> Result<Fingerprint, String> {
+    blocking(move || {
+        let p = std::path::Path::new(&path);
+        let md5 = if md5 {
+            Some(server::backup::md5_file(p).map_err(|e| format!("{path}: {e}"))?)
+        } else {
+            None
+        };
+        let (phash, phash_error) = if phash {
+            match crate::phash::phash_file(p) {
+                Ok(h) => (Some(h), None),
+                Err(e) => (None, Some(e)),
+            }
+        } else {
+            (None, None)
+        };
+        Ok(Fingerprint {
+            md5,
+            phash,
+            phash_error,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn phash_groups(
+    hashes: Vec<Option<String>>,
+    threshold: u32,
+) -> Result<Vec<Vec<usize>>, String> {
+    blocking(move || Ok(crate::phash::visual_groups(&hashes, threshold.min(64)))).await
+}
+
 pub static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
 fn emit_event<S: Serialize + Clone>(event: &str, payload: S) {

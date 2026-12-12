@@ -169,7 +169,11 @@ camera roll:
 | --- | --- |
 | a folder root | `local_album` with `source = 'folder'`, `path`, `added_at`, `backup_selection` |
 | a file | `local_asset` (`uri` = absolute path; `folder`, `size_bytes`, `taken_at`, `camera`, `lens`, `latitude`, `longitude`, `format`, `meta_state`, `bucket_day`) linked to its root by `local_album_asset` |
-| MD5 / server hash | `local_asset.hash` |
+| MD5 / server hash | `local_asset.md5` (with or without a server) / `local_asset.hash` (MD5 + user id) |
+| perceptual hash | `local_asset.phash` (16 hex), `phash_state` (`failed`: not a decodable picture) |
+| RAW+JPEG pair | `local_variant` (`asset_id` shown through `main_id`) |
+| burst | `local_stack` (`kind`, `primary_id`, `photo_count`) and `local_stack_member` (`position` in frame order) |
+| "Not duplicates" | `local_duplicate_dismissal` (`group_key`) |
 | backup state | `upload_queue` (`upload_id`, `upload_offset` for resumable uploads) |
 
 Queries (`src/queries/library.ts`, `upload-queue.ts`, `local-search.ts`):
@@ -202,6 +206,23 @@ only the row that was claimed, still in the state it was claimed in and with the
 same `enqueued_at`. `switchFolderAccount` deletes the queue and the next
 `enqueueBackups` inserts new rows, so an answer of the account that was signed in
 before never lands on the new account's row.
+
+### Duplicates and stacks
+
+`queries/fingerprints.ts`: `pendingFingerprints` (rows without an MD5, pictures
+without a perceptual hash), `setFingerprints` and `markFingerprintUnreadable`
+(only for the claimed size and `modified_at`), `fillServerHashes` (sets `hash` =
+MD5 + user id once signed in). A changed file loses `md5`, `phash` and
+`phash_state` with its `hash`. `queries/stacks.ts`: `stackCandidates`,
+`storedStackLayout`, `stackLayoutChanges` / `writeStackLayout` (the difference
+between two layouts, nothing when they are equal), `stackMembersOf`,
+`formatGroupOf`. The timeline (`localTimelinePage`) hides a
+variant and a burst frame that is not its stack's primary (`NOT_STACKED_AWAY`),
+unless the RAW filter is on, and returns `stack_id`, `stack_count` and
+`raw_variant_count`. `queries/duplicates.ts`: `duplicateCandidates` (main files
+with a fingerprint), `duplicateCopiesOf` (same `md5`) and the dismissals.
+Migration 0013 keeps the MD5 of rows hashed before (the first 32 hex of `hash`)
+and reads camera photos again for their burst tags.
 
 ### Edits of a file's own metadata
 

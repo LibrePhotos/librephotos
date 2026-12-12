@@ -92,6 +92,13 @@
       "when": 1797072434144,
       "tag": "0012_photo_thumbhash",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797075605924,
+      "tag": "0013_duplicates_stacks",
+      "breakpoints": true
     }
   ]
 }

@@ -57,6 +57,8 @@ export type LibraryFile = FileEntry & {
   favorite: boolean;
   durationMs: number | null;
   addedMs: number | null;
+  stack?: { id: string; count: number } | null;
+  rawVariants?: number;
 };
 
 export type Root = { id: string; path: string; fileCount: number };
@@ -154,11 +156,13 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
     dated,
     inLibrary: row.in_library === 1,
     remote: remoteOf(row),
-    md5: row.hash ? row.hash.slice(0, 32) : null,
+    md5: row.md5 ?? (row.hash ? row.hash.slice(0, 32) : null),
     rating: row.rating ?? 0,
     favorite: row.favorite === 1,
     durationMs: row.duration_ms,
     addedMs: row.added_at,
+    stack: row.stack_id !== null && row.stack_count !== null ? { id: row.stack_id, count: row.stack_count } : null,
+    rawVariants: row.raw_variant_count,
   };
 }
 
