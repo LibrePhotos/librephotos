@@ -408,6 +408,29 @@ Promise: a row whose `geocoded_lat`/`geocoded_lon` equal its `latitude`/`longitu
 
 Left out: the batch size (a pass claims every pending row), the lookup itself (a pure function of the position in Rust, `places.rs`), and positions that differ by float rounding (`applyPlaces` compares within 1e-9 and stores the row's own value, so a round trip never leaves a row pending). Another app writing a new position after the user removed one in the app stays hidden, as for every app-only field.
 
+## LocalEvents
+
+Promise: once nothing is left to regroup, the stored events are exactly the server's groups of the event photos (sorted by time, a new event after a gap of 36 hours or more, at least two photos), with the places of their photos (`Settled`); stored events never overlap (`Disjoint`); and after the last change they get there (`AllGrouped`). An event photo is a dated file in a library folder (`eventPhotoSql`); an event is its first and last time, count and places, and holds every event photo between those times.
+
+| Action | Code |
+|---|---|
+| `Move` | a file gets another date (metadata pass, date edit), loses it, joins or leaves the library (scan, removal, folder removed): the triggers of migration 0015 on `local_asset`, `local_album_asset` and `local_album` write its old and new time into `local_event_dirty` (`DirtyOld`) |
+| `Rename` | the place columns or the position of a dated file change (`applyPlaces`, a location edit): the trigger writes its time (`DirtyPlace`) |
+| `Rebuild` | `rebuildLocalEvents`, one batch: `lo` the earliest dirty time, `hi` the latest one less than 90 days later (`Window`); `S` the latest event photo before `lo` with none less than 36 hours before it, `E` the earliest one after `hi` with none less than 36 hours after it (`Extend`); the events meeting `[S, E]` are replaced by the groups of the event photos in `[S, E]` (a group keeps the oldest id of the events it meets), and the dirty times `lo..hi` are settled. Woken by `wakeEvents` when the change hub reports `local_asset` or `local_album_asset` (`Wake`) and at start; it loops while dirty times are left |
+
+Init is a library before the update: migration 0015 writes the time of every event photo into `local_event_dirty`. A time is the photo's wall clock in ms (`created_at` of a dated file).
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| LocalEventsCode | nothing | 3 files, times 1..5, gap 2, window 2, 2 places, 2 changes | current code | ok |
+| LocalEventsBig | nothing | times 1..6, 3 changes | current code | ok |
+| LocalEventsNoOldDirty | DirtyOld FALSE | same as code | mutation | Settled |
+| LocalEventsNoPlaceDirty | DirtyPlace FALSE | same as code | mutation | Settled |
+| LocalEventsNoExtend | Extend FALSE: `S = lo - Gap`, `E = hi + Gap` | same as code | mutation | Settled |
+| LocalEventsNoWake | Wake FALSE | same as code | mutation | AllGrouped (liveness) |
+
+Left out: event ids (a regrouped event keeps the oldest id it meets, so an open event page stays on it; nothing depends on it for correctness), the cover (the first photo, recomputed with the places), the top-two cut of the places (the model keeps the set), and the interleaving inside a rebuild (one batch, one transaction on the connection).
+
 ## Needs no model
 
 - **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).

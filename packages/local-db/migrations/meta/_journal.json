@@ -106,6 +106,13 @@
       "when": 1797089937208,
       "tag": "0014_local_asset_places",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1797095348542,
+      "tag": "0015_local_events",
+      "breakpoints": true
     }
   ]
 }

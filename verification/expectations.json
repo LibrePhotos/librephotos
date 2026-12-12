@@ -4195,6 +4195,52 @@
       "mutation": "a photo waiting for a name keeps its old geocoded position, so moving it back settles it on names from the older data"
     },
     {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoOldDirty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "a file that gets another date or leaves the library marks only its new time, so the event it left keeps it"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoPlaceDirty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "a new place name marks nothing, so the event keeps the places of before"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoExtend.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Settled"
+      },
+      "mutation": "the rebuild regroups only 36 hours around the changed times, cutting an event that reaches further"
+    },
+    {
+      "spec": "desktop-data/LocalEvents.tla",
+      "config": "desktop-data/LocalEventsNoWake.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllGrouped"
+      },
+      "mutation": "a change of the library does not wake the rebuild, so its events wait for the next start"
+    },
+    {
       "spec": "desktop-data/KeysetPage.tla",
       "config": "desktop-data/KeysetPageCode.cfg",
       "expect": "ok"

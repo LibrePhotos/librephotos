@@ -9,6 +9,7 @@ import {
   IconPlus,
   IconSparkles,
   IconTrash,
+  type Icon,
 } from "@tabler/icons-react";
 import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import { t, useT } from "../i18n";
@@ -48,14 +49,14 @@ export function localSectionTitle(connected: boolean): string {
   return connected ? t("albumsPage.onThisComputer") : t("sidemenu.myalbums");
 }
 
-function CoverImage({ cover }: { cover: FileEntry | null }) {
+export function CoverImage({ cover, icon: Placeholder = IconAlbum }: { cover: FileEntry | null; icon?: Icon }) {
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const src = cover ? imageUrl(cover, "thumb", 0, 0, "low") : null;
   if (src === null || failed === src) {
     return (
       <span className="albums-card-placeholder">
-        <IconAlbum size={36} stroke={1.5} aria-hidden="true" />
+        <Placeholder size={36} stroke={1.5} aria-hidden="true" />
       </span>
     );
   }

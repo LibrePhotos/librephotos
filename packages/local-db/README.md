@@ -243,6 +243,20 @@ except for files whose size or mtime changed while the app was closed.
 A file replaced in place while nothing watched (same path, same row) counts as an
 edit of the same photo. The model is `verification/desktop-data/LocalAlbums.tla`.
 
+### Events on this computer
+
+`queries/events.ts` groups the library's event photos (`eventPhotoSql`: dated, in a folder root) the way the
+server does (`api/albums/auto_albums.py`): sorted by wall-clock time (`created_at` of a dated file), a new event
+after a gap of 36 hours or more (`EVENT_GAP_MS`), at least two photos. `local_event` holds `start_at`, `end_at`,
+`photo_count`, `cover_asset_id` (the first photo) and `places` (a JSON array of the two most frequent place
+names); an event's photos are the event photos between its times (`localEventPhotos`, oldest first). Triggers of
+migration 0015 write each changed time into `local_event_dirty`: a file's old and new date, a file joining or
+leaving the library, a changed place or position. `rebuildLocalEvents` regroups, in one batch, from the earliest
+dirty time to the latest one within 90 days (`EVENT_WINDOW_MS`), widened to the nearest 36-hour gap on each side,
+keeps the oldest id of the events a group meets, and returns whether dirty times are left. `localEvents`,
+`localEventById` and `localEventTitleParts` (the server's `title_parts`: weekday and time of day of the first
+photo, whole days, weekend, places) read them. The model is `verification/desktop-data/LocalEvents.tla`.
+
 ### Edits of a file's own metadata
 
 `local_asset` also holds what the desktop viewer edits and reads from a file and

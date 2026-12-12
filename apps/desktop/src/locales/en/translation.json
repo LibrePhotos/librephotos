@@ -1211,7 +1211,11 @@
     "emptyLocal": "Select photos in your library and choose Add to album to create one.",
     "emptyLocalAlbum": "Select photos anywhere in your library and choose Add to album to add them here.",
     "localNotFound": "It may have been deleted.",
-    "onThisComputer": "My albums on this computer"
+    "onThisComputer": "My albums on this computer",
+    "eventsOnThisComputer": "Events on this computer",
+    "emptyLocalEvents": "Photos taken close together in time become events. They show up here once your folders have dated photos.",
+    "eventGone": "Event not found",
+    "eventGoneHint": "Its photos may now belong to another event."
   },
   "useralbum": {
     "empty": {
@@ -1274,7 +1278,8 @@
     "readingOf": "Reading {{pending, number}} of {{count, number}}",
     "namingPlaces": "Naming places… {{count, number}}",
     "placesFailed": "Place names could not be looked up",
-    "quoted": "“{{query}}”"
+    "quoted": "“{{query}}”",
+    "groupingEvents": "Grouping events…"
   },
   "matchChips": {
     "label": "Matches"
@@ -1289,5 +1294,20 @@
     "loadmore_one": "Load {{count, number}} more photo",
     "loadmore_other": "Load {{count, number}} more photos"
   },
-  "rename": "Rename"
+  "rename": "Rename",
+  "autoalbum": {
+    "title": {
+      "weekend": "Weekend",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "earlyMorning": "{{weekday}} Early Morning",
+      "morning": "{{weekday}} Morning",
+      "afternoon": "{{weekday}} Afternoon",
+      "evening": "{{weekday}} Evening",
+      "withPeople": "{{when}} with {{people}}",
+      "inPlaces": "{{when}} in {{places}}",
+      "withPeopleInPlaces": "{{when}} with {{people}} in {{places}}",
+      "fallback": "Album from {{date}}"
+    }
+  }
 }
