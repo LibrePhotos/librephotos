@@ -306,12 +306,13 @@ Albums on this computer (`packages/local-db/src/queries/local-my-albums.ts` and 
 the database. A file is its contents (size and mtime): a rename keeps it, another file is another. A row is separate from
 being in a library folder (a row kept for a waiting upload is not). Promises: an attached member is the file it was added as
 (`RightPhoto`); an album shows only files the person put in it (`NoStranger`); once the index agrees with the disk, every file
-put in an album that is on disk shows in it (`Kept`); a cover is one of the album's members (`CoverIsMember`).
+put in an album that is on disk shows in it (`Kept`); a cover is one of the album's members (`CoverIsMember`); the model keeps
+one member per (album, asset id), as the primary key does (`OneRowPerKey`).
 
 | Action | Code |
 |---|---|
 | `Add`, `Remove`, `SetCover`, `Delete` | `addToLocalMyAlbum` (rows in a library folder only), `removeFromLocalMyAlbum` (every member of the same file), `setLocalMyAlbumCover` (members only; `CoverCheck = FALSE` takes the photo as shown), `deleteLocalMyAlbum` |
-| `IndexNew` | `upsertWalkedFiles` inserts a row: `local_my_album_asset_reused` detaches members of a reused id whose file differs (`IdCheck`); the row joins the library and `local_my_album_asset_back` attaches detached members of the same file with their cover (`Reattach`) |
+| `IndexNew` | `upsertWalkedFiles` inserts a row: `local_my_album_asset_reused` detaches members of a reused id whose file differs (`IdCheck`) to a fresh `'~' \|\| id \|\| '#' \|\| hex` (`UniqueDetach`); the row joins the library and `local_my_album_asset_back` attaches detached members of the same file with their cover (`Reattach`) |
 | `IndexGone` | `removeLocalPaths`: the `local_album_asset` row goes first and `local_my_album_asset_moved` moves members and cover to another library row of the same file (`Successor`); then the row goes, or stays outside the library while its upload waits |
 | `IndexBack` | `upsertWalkedFiles` finds a kept row's file again; it joins the library (`local_my_album_asset_back`) |
 | `IndexRename` | `renameLocalPaths` for a rename the watcher paired; a row at the target leaves first |
@@ -323,15 +324,16 @@ put in an album that is on disk shows in it (`Kept`); a cover is one of the albu
 action. A file replaced in place while nothing watched keeps its row and counts as an edit of it: the model leaves that out.
 Bounds: 2 paths, 2 files, 1 album, ids `path` and `path#hex` per path.
 
-| Config | Successor | Reattach | IdCheck | DropOnGone | ClearCover | CoverCheck | Kind | Expected |
-|---|---|---|---|---|---|---|---|---|
-| LocalAlbumsCode | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | current code | ok |
-| LocalAlbumsNoSuccessor | FALSE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation: a rescan inserts the new path first and nothing moves the members | Kept |
-| LocalAlbumsNoReattach | TRUE | FALSE | TRUE | FALSE | TRUE | TRUE | mutation: a row read after a wipe or a move takes no detached members | Kept |
-| LocalAlbumsNoIdCheck | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | mutation: after a wipe another file at the old path joins by id | RightPhoto |
-| LocalAlbumsDropOnGone | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | mutation: the first version, members deleted with their row | Kept |
-| LocalAlbumsNoCoverClear | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | mutation: no trigger on `local_my_album_asset` | CoverIsMember |
-| LocalAlbumsUncheckedCover | TRUE | TRUE | TRUE | FALSE | TRUE | FALSE | mutation: Set as cover takes the photo as shown | CoverIsMember |
+| Config | Successor | Reattach | IdCheck | UniqueDetach | DropOnGone | ClearCover | CoverCheck | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|
+| LocalAlbumsCode | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | current code | ok |
+| LocalAlbumsNoSuccessor | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation: a rescan inserts the new path first and nothing moves the members | Kept |
+| LocalAlbumsNoReattach | TRUE | FALSE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation: a row read after a wipe or a move takes no detached members | Kept |
+| LocalAlbumsNoIdCheck | TRUE | TRUE | FALSE | TRUE | FALSE | TRUE | TRUE | mutation: after a wipe another file at the old path joins by id | RightPhoto |
+| LocalAlbumsSharedDetachId | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | mutation: detached to `'~' \|\| id`, which the key refuses after an earlier reuse, so the member is dropped | Kept |
+| LocalAlbumsDropOnGone | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | mutation: the first version, members deleted with their row | Kept |
+| LocalAlbumsNoCoverClear | TRUE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | mutation: no trigger on `local_my_album_asset` | CoverIsMember |
+| LocalAlbumsUncheckedCover | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | FALSE | mutation: Set as cover takes the photo as shown | CoverIsMember |
 
 Last confirmed against the code at feat/desktop-offline-local-albums (on dev f015d3ffe3).
 

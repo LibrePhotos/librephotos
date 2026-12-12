@@ -114,7 +114,7 @@ export async function createLocalMyAlbum(
     const result = await addToLocalMyAlbum(db, existing.id, assetIds, now);
     if (!created || result.inAlbum > 0) return { id: existing.id, created, ...result };
   } catch (e) {
-    if (created) await deleteLocalMyAlbum(db, existing.id);
+    if (created) await deleteLocalMyAlbum(db, existing.id).catch(() => undefined);
     throw e;
   }
   await deleteLocalMyAlbum(db, existing.id);

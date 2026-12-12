@@ -228,15 +228,17 @@ is detached and kept:
   That covers renames only a rescan sees, where the new path is inserted before the
   old one goes.
 - `local_my_album_asset_back`: when a row joins the library, detached members of the
-  same file (size and mtime) attach to it, with their cover. That covers a file put
+  same file (size and mtime, hash when both are known) attach to it, with their
+  cover. That covers a file put
   back, a folder added again, a move whose old path went first, and the rows read
   after a wipe.
 - `local_my_album_asset_reused`: a new row whose id is a detached member's
   (`path` again) but whose size or mtime differ takes no member: the member is
-  detached under `'~' || id`, and a cover on it is cleared.
+  detached under a fresh `'~' || id || '#' || hex`, and a cover on it is cleared.
 - `local_my_album_cover_gone` clears a cover whose member is deleted.
 
-Both tables survive a wipe and rebuild; their asset ids are then re-matched as above.
+Both tables survive a wipe and rebuild; their asset ids are then re-matched as above,
+except for files whose size or mtime changed while the app was closed.
 A file replaced in place while nothing watched (same path, same row) counts as an
 edit of the same photo. The model is `verification/desktop-data/LocalAlbums.tla`.
 

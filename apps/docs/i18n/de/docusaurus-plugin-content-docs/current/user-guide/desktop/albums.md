@@ -24,7 +24,7 @@ Die App erkennt ein Foto in einem Album an Größe und Änderungszeit seiner Dat
 - Ein Foto, das du umbenennst oder in einen anderen Ordner der Bibliothek verschiebst, bleibt in seinen Alben, auch wenn die App dabei geschlossen war.
 - Ein Foto, dessen Datei gelöscht wird oder dessen Ordner du aus der Bibliothek entfernst, wird in seinen Alben nicht mehr gezeigt. Es erscheint wieder, wenn dieselbe Datei zurückkommt: aus dem Papierkorb wiederhergestellt oder ihr Ordner wieder zur Bibliothek hinzugefügt.
 - Eine andere Datei, die unter dem Namen eines gelöschten Fotos gespeichert wird, kommt nicht in seine Alben. Eine Datei, die du an Ort und Stelle änderst, etwa wenn ein Detail in sie gespeichert wird, bleibt dasselbe Foto.
-- Muss die App ihre Datenbank nach einem Update neu aufbauen, bleiben deine Alben, und ihre Fotos kommen zurück, während die App deine Ordner neu liest.
+- Muss die App ihre Datenbank nach einem Update neu aufbauen, bleiben deine Alben, und ihre Fotos kommen zurück, während die App deine Ordner neu liest, außer Fotos, deren Datei sich geändert hat, während die App geschlossen war.
 - Ein Foto aus einem Album zu entfernen, entfernt auch eine exakte Kopie davon im selben Album.
 
 Fotos, die von außerhalb der Bibliothek geöffnet wurden (Doppelklick im Explorer oder Finder), lassen sich hinzufügen, sobald ihr Ordner [in der Bibliothek](./library.md) ist.

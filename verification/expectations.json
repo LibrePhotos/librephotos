@@ -4225,6 +4225,15 @@
     },
     {
       "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsSharedDetachId.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "a reused id detaches its member to '~' || id: when the album already holds that id from an earlier reuse of the path, the primary key refuses it and the DELETE drops the member for good"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
       "config": "desktop-data/LocalAlbumsDropOnGone.cfg",
       "expect": {
         "status": "invariant",

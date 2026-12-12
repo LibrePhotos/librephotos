@@ -8,8 +8,11 @@
 (* by id (the path, or path#hex when that id is taken), with its path, file  *)
 (* and whether it is in a library folder (local_album_asset). member:        *)
 (* local_my_album_asset as <<album, asset id, file snapshot>>; an id with no *)
-(* row in a library folder is detached; Gone stands for the '~' ids the    *)
-(* insert trigger detaches.                                                  *)
+(* row in a library folder is detached; <<Gone, id, file>> stands for the   *)
+(* fresh '~' || id || '#' || hex the insert trigger detaches a member to.    *)
+(* With UniqueDetach = FALSE it is <<Gone, id>> ('~' || id), and the         *)
+(* primary key (album, asset id) can refuse it: UPDATE OR IGNORE, then the   *)
+(* DELETE drops the member.                                                  *)
 (* wanted: what the person put in each album (ghost).                         *)
 (* Code:                                                                     *)
 (*  Add, Remove, SetCover, Delete   addToLocalMyAlbum, removeFromLocalMyAlbum *)
@@ -34,10 +37,12 @@
 (* (same path, same row): the model leaves that out.                         *)
 EXTENDS FiniteSets
 CONSTANTS Paths, Files, Albums, None, Gone,
-          Successor, Reattach, IdCheck, DropOnGone, ClearCover, CoverCheck
+          Successor, Reattach, IdCheck, UniqueDetach, DropOnGone, ClearCover, CoverCheck
 
 Ids == Paths \X {0, 1}
 NoRow == [path |-> None, file |-> None, lib |-> FALSE]
+Tokens == IF UniqueDetach THEN {<<Gone, i, f>> : i \in Ids, f \in Files} ELSE {<<Gone, i>> : i \in Ids}
+DetachedId(m) == IF UniqueDetach THEN <<Gone, m[2], m[3]>> ELSE <<Gone, m[2]>>
 
 VARIABLES disk, row, libOn, albums, member, cover, wanted
 vars == <<disk, row, libOn, albums, member, cover, wanted>>
@@ -49,7 +54,7 @@ Attached(m) == Live(m[2])
 TypeOK == /\ disk \in [Paths -> Files \cup {None}]
           /\ row \in [Ids -> [path : Paths \cup {None}, file : Files \cup {None}, lib : BOOLEAN]]
           /\ libOn \in BOOLEAN /\ albums \subseteq Albums
-          /\ member \subseteq (Albums \X (Ids \cup {Gone}) \X Files)
+          /\ member \subseteq (Albums \X (Ids \cup Tokens) \X Files)
           /\ cover \in [Albums -> Ids \cup {None}]
           /\ wanted \subseteq (Albums \X Files)
 
@@ -133,7 +138,9 @@ IndexNew(p) ==
   /\ LET id == IF ~Live(<<p, 0>>) THEN <<p, 0>> ELSE <<p, 1>>
          f == disk[p]
          wrong == IF IdCheck THEN {m \in member : m[2] = id /\ m[3] # f} ELSE {}
-         m1 == (member \ wrong) \cup {<<m[1], Gone, m[3]>> : m \in wrong}
+         stay == member \ wrong
+         moved == {m \in wrong : ~\E k \in stay : k[1] = m[1] /\ k[2] = DetachedId(m)}
+         m1 == stay \cup {<<m[1], DetachedId(m), m[3]>> : m \in moved}
          c1 == [al \in Albums |-> IF \E m \in wrong : m[1] = al /\ m[2] = cover[al] THEN None ELSE cover[al]] IN
      /\ row' = [row EXCEPT ![id] = [path |-> p, file |-> f, lib |-> TRUE]]
      /\ JoinLibrary(id, f, m1, c1)
@@ -188,5 +195,6 @@ Settled == /\ libOn
 RightPhoto == \A m \in member : Attached(m) => row[m[2]].file = m[3]
 NoStranger == \A al \in Albums : \A f \in Shown(al) : <<al, f>> \in wanted
 Kept == Settled => \A w \in wanted : OnDisk(w[2]) => w[2] \in Shown(w[1])
+OneRowPerKey == \A m, k \in member : m[1] = k[1] /\ m[2] = k[2] => m = k
 CoverIsMember == \A al \in Albums : cover[al] = None \/ \E m \in member : m[1] = al /\ m[2] = cover[al]
 =============================================================================

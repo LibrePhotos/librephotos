@@ -80,6 +80,7 @@ const pageStore = createLiveStore<LocalAlbumPage | null>(null, 4);
 const ofStore = createLiveStore<LocalMyAlbumRef[] | null>(null, 8);
 
 const loadList = oneAtATime(loadLocalAlbums);
+const PAGE_LOADS = 8;
 const pageLoads = new Map<number, () => Promise<LocalAlbumPage>>();
 
 function pageLoad(id: number): () => Promise<LocalAlbumPage> {
@@ -87,6 +88,10 @@ function pageLoad(id: number): () => Promise<LocalAlbumPage> {
   if (held) return held;
   const load = oneAtATime(() => loadLocalAlbumPage(id));
   pageLoads.set(id, load);
+  for (const old of pageLoads.keys()) {
+    if (pageLoads.size <= PAGE_LOADS) break;
+    pageLoads.delete(old);
+  }
   return load;
 }
 

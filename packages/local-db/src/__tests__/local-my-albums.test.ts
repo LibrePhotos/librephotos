@@ -157,6 +157,21 @@ describe("albums on this computer", () => {
     expect((await localMyAlbumById(t.db, album.id))?.cover_asset_id).toBeNull();
   });
 
+  it("keeps every photo that was at the same path, however often a new file takes it", async () => {
+    const ia = await idOf(t, a.path);
+    const album = await create(t.db, "Reused", [ia]);
+    await removeLocalPaths(t.db, [a.path]);
+    const second = { ...a, size: 200 };
+    await upsertWalkedFiles(t.db, pictures, [second]);
+    await addToLocalMyAlbum(t.db, album.id, [ia]);
+    await removeLocalPaths(t.db, [a.path]);
+    await upsertWalkedFiles(t.db, pictures, [{ ...a, size: 300 }]);
+    expect(await names(t, album.id)).toEqual([]);
+    await upsertWalkedFiles(t.db, phone, [{ ...second, path: `${PHONE}\\second.jpg`, name: "second.jpg", folder: PHONE }]);
+    await upsertWalkedFiles(t.db, phone, [{ ...a, path: `${PHONE}\\first.jpg`, name: "first.jpg", folder: PHONE }]);
+    expect(await names(t, album.id)).toEqual(["second.jpg", "first.jpg"]);
+  });
+
   it("hides a file whose upload is still waiting, though its row stays", async () => {
     const ia = await idOf(t, a.path);
     const album = await create(t.db, "Waiting", [ia]);

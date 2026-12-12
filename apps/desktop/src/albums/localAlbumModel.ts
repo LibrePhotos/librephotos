@@ -56,21 +56,25 @@ export function oneAtATime<T>(load: () => Promise<T>): () => Promise<T> {
   let running: Promise<T> | null = null;
   let next: Promise<T> | null = null;
   const start = (): Promise<T> => {
-    const mine = load().finally(() => {
-      if (running === mine) running = null;
-    });
+    const mine = load();
     running = mine;
+    const clear = () => {
+      if (running === mine) running = null;
+    };
+    mine.then(clear, clear);
     return mine;
   };
   return () => {
-    if (running === null) return start();
-    next ??= running.then(
-      () => undefined,
-      () => undefined,
-    ).then(() => {
-      next = null;
-      return start();
-    });
+    if (running === null && next === null) return start();
+    next ??= (running ?? Promise.resolve())
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+      .then(() => {
+        next = null;
+        return start();
+      });
     return next;
   };
 }

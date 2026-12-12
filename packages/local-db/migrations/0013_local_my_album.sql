@@ -56,30 +56,23 @@ WHEN EXISTS (SELECT 1 FROM `local_my_album_asset` m WHERE m.`asset_id` = NEW.`id
     WHERE `cover_asset_id` = NEW.`id`
       AND EXISTS (SELECT 1 FROM `local_my_album_asset` m WHERE m.`album_id` = `local_my_album`.`id` AND m.`asset_id` = NEW.`id`
                     AND (m.`size_bytes` IS NOT NEW.`size_bytes` OR m.`modified_at` IS NOT NEW.`modified_at`));
-  UPDATE OR IGNORE `local_my_album_asset` SET `asset_id` = '~' || `asset_id`
+  UPDATE OR IGNORE `local_my_album_asset` SET `asset_id` = '~' || `asset_id` || '#' || lower(hex(randomblob(6)))
     WHERE `asset_id` = NEW.`id` AND (`size_bytes` IS NOT NEW.`size_bytes` OR `modified_at` IS NOT NEW.`modified_at`);
   DELETE FROM `local_my_album_asset`
     WHERE `asset_id` = NEW.`id` AND (`size_bytes` IS NOT NEW.`size_bytes` OR `modified_at` IS NOT NEW.`modified_at`);
 END;--> statement-breakpoint
 CREATE TRIGGER `local_my_album_asset_back` AFTER INSERT ON `local_album_asset`
 WHEN NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = NEW.`asset_id` AND r.`album_id` <> NEW.`album_id`)
-  AND EXISTS (SELECT 1 FROM `local_asset` la JOIN `local_my_album_asset` m
-                ON m.`size_bytes` = la.`size_bytes` AND m.`modified_at` = la.`modified_at`
-              WHERE la.`id` = NEW.`asset_id` AND m.`asset_id` <> NEW.`asset_id`) BEGIN
+  AND EXISTS (SELECT 1 FROM `local_my_album_asset` m WHERE m.`size_bytes` = (SELECT la.`size_bytes` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`) AND m.`modified_at` = (SELECT la.`modified_at` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`) AND m.`asset_id` <> NEW.`asset_id`) BEGIN
   UPDATE `local_my_album` SET `cover_asset_id` = NEW.`asset_id`
-    WHERE EXISTS (SELECT 1 FROM `local_asset` la JOIN `local_my_album_asset` m
-                    ON m.`size_bytes` = la.`size_bytes` AND m.`modified_at` = la.`modified_at`
-                  WHERE la.`id` = NEW.`asset_id` AND m.`album_id` = `local_my_album`.`id`
-                    AND m.`asset_id` = `local_my_album`.`cover_asset_id` AND m.`asset_id` <> NEW.`asset_id`
-                    AND NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = m.`asset_id`));
+    WHERE EXISTS (SELECT 1 FROM `local_my_album_asset` m
+                  WHERE m.`album_id` = `local_my_album`.`id` AND m.`asset_id` = `local_my_album`.`cover_asset_id`
+                    AND m.`asset_id` <> NEW.`asset_id` AND m.`size_bytes` = (SELECT la.`size_bytes` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`) AND m.`modified_at` = (SELECT la.`modified_at` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)
+                    AND NOT EXISTS (SELECT 1 FROM `local_asset` o WHERE o.`id` = m.`asset_id` AND o.`hash` <> (SELECT la.`hash` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)) AND NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = m.`asset_id`));
   UPDATE OR IGNORE `local_my_album_asset` SET `asset_id` = NEW.`asset_id`
-    WHERE `asset_id` <> NEW.`asset_id`
-      AND EXISTS (SELECT 1 FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`
-                    AND la.`size_bytes` = `local_my_album_asset`.`size_bytes` AND la.`modified_at` = `local_my_album_asset`.`modified_at`)
-      AND NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = `local_my_album_asset`.`asset_id`);
+    WHERE `asset_id` <> NEW.`asset_id` AND `size_bytes` = (SELECT la.`size_bytes` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`) AND `modified_at` = (SELECT la.`modified_at` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)
+      AND NOT EXISTS (SELECT 1 FROM `local_asset` o WHERE o.`id` = `local_my_album_asset`.`asset_id` AND o.`hash` <> (SELECT la.`hash` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)) AND NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = `local_my_album_asset`.`asset_id`);
   DELETE FROM `local_my_album_asset`
-    WHERE `asset_id` <> NEW.`asset_id`
-      AND EXISTS (SELECT 1 FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`
-                    AND la.`size_bytes` = `local_my_album_asset`.`size_bytes` AND la.`modified_at` = `local_my_album_asset`.`modified_at`)
-      AND NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = `local_my_album_asset`.`asset_id`);
+    WHERE `asset_id` <> NEW.`asset_id` AND `size_bytes` = (SELECT la.`size_bytes` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`) AND `modified_at` = (SELECT la.`modified_at` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)
+      AND NOT EXISTS (SELECT 1 FROM `local_asset` o WHERE o.`id` = `local_my_album_asset`.`asset_id` AND o.`hash` <> (SELECT la.`hash` FROM `local_asset` la WHERE la.`id` = NEW.`asset_id`)) AND NOT EXISTS (SELECT 1 FROM `local_album_asset` r WHERE r.`asset_id` = `local_my_album_asset`.`asset_id`);
 END;
