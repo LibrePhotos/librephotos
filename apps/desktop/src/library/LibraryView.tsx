@@ -46,6 +46,7 @@ import { isWithin } from "./indexer";
 import { SelectButton, SelectionBar } from "./SelectionBar";
 import { ExplorePage } from "./ExplorePage";
 import { SearchBox } from "./SearchBox";
+import { SearchMatchChips } from "./SearchMatchChips";
 import {
   NO_SEARCH_FILTERS,
   addPerson,
@@ -384,12 +385,13 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                   ]}
                 />
               )}
-              {opened === null && <SearchFilterButton filters={searchFilters} onChange={setSearchFilters} connected={status.connected} />}
+              {opened === null && <SearchFilterButton filters={searchFilters} onChange={setSearchFilters} connected={status.connected} account={account} />}
               <SearchSortButton sort={effectiveSort} onChange={setSearchSort} ranked={ranked} />
             </div>
           }
         />
         {opened === null ? <SearchChips filters={searchFilters} onChange={setSearchFilters} /> : <OpenedChip label={openedLabel(opened)} onClose={clearSearch} />}
+        {opened === null && <SearchMatchChips words={query} account={account} onPerson={showPerson} onOpenResult={showOpened} />}
         {search.serverRejection !== null ? (
           <div className="page-alert">
             <Alert tone="red" icon={IconAlertTriangle} title="Search filter not applied">

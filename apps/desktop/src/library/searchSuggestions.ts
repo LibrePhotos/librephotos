@@ -213,3 +213,31 @@ export function withSearchFor(query: string, groups: readonly SuggestionGroup[],
 }
 
 export const flatSuggestions = (groups: readonly SuggestionGroup[]): Suggestion[] => groups.flatMap(g => g.items);
+
+const MATCHES_PER_KIND = 4;
+
+export function matchesTerm(name: string, term: string): boolean {
+  const words = term.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  const nameWords = name.toLocaleLowerCase().split(/[\s,/-]+/);
+  return words.every(word => nameWords.some(nameWord => nameWord.startsWith(word)));
+}
+
+export type SearchMatches = { people: SearchPerson[]; places: OpenedResult[]; things: OpenedResult[] };
+
+export function searchMatches(term: string, lists: SuggestionLists, face: (path: string | null) => string | null): SearchMatches {
+  return {
+    people: lists.people
+      .filter(p => p.name !== UNKNOWN_PERSON && matchesTerm(p.name, term))
+      .slice(0, MATCHES_PER_KIND)
+      .map(p => personOf(p, face)),
+    places: lists.places
+      .filter(p => matchesTerm(p.title, term))
+      .slice(0, MATCHES_PER_KIND)
+      .map(p => ({ kind: "place", id: p.id, title: p.title })),
+    things: lists.things
+      .filter(t => matchesTerm(t.title, term))
+      .slice(0, MATCHES_PER_KIND)
+      .map(t => ({ kind: "thing", id: t.id, title: displayLabel(t.title) })),
+  };
+}
