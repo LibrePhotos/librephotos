@@ -299,6 +299,44 @@ when it does. Bounds: 2 values, 3 changes, 2 crashes, 1 reset.
 | PreferenceMirrorDatabaseWins | FALSE | TRUE | mutation: the database copy always wins | KeepsLastChoice |
 | PreferenceMirrorBefore | TRUE | FALSE | the first version of #3438 (localStorage only) | KeepsLastChoice |
 
+## LocalAlbums
+
+Albums on this computer (`packages/local-db/src/queries/local-my-albums.ts` and the triggers of migration
+`0013_local_my_album`) against the library index, which sees files come, go and move in any order, and a wipe and rebuild of
+the database. A file is its contents (size and mtime): a rename keeps it, another file is another. A row is separate from
+being in a library folder (a row kept for a waiting upload is not). Promises: an attached member is the file it was added as
+(`RightPhoto`); an album shows only files the person put in it (`NoStranger`); once the index agrees with the disk, every file
+put in an album that is on disk shows in it (`Kept`); a cover is one of the album's members (`CoverIsMember`); the model keeps
+one member per (album, asset id), as the primary key does (`OneRowPerKey`).
+
+| Action | Code |
+|---|---|
+| `Add`, `Remove`, `SetCover`, `Delete` | `addToLocalMyAlbum` (rows in a library folder only), `removeFromLocalMyAlbum` (every member of the same file), `setLocalMyAlbumCover` (members only; `CoverCheck = FALSE` takes the photo as shown), `deleteLocalMyAlbum` |
+| `IndexNew` | `upsertWalkedFiles` inserts a row: `local_my_album_asset_reused` detaches members of a reused id whose file differs (`IdCheck`) to a fresh `'~' \|\| id \|\| '#' \|\| hex` (`UniqueDetach`); the row joins the library and `local_my_album_asset_back` attaches detached members of the same file with their cover (`Reattach`) |
+| `IndexGone` | `removeLocalPaths`: the `local_album_asset` row goes first and `local_my_album_asset_moved` moves members and cover to another library row of the same file (`Successor`); then the row goes, or stays outside the library while its upload waits |
+| `IndexBack` | `upsertWalkedFiles` finds a kept row's file again; it joins the library (`local_my_album_asset_back`) |
+| `IndexRename` | `renameLocalPaths` for a rename the watcher paired; a row at the target leaves first |
+| `Wipe` | `wipeAndRebuild`: `local_my_album` and `local_my_album_asset` stay, every `local_asset` row goes |
+| `RemoveFolder`, `AddFolder` | `removeFolderRoot`, `addFolderRoot` |
+| `Put`, `Erase`, `Move` | the disk, unseen until an index action |
+
+`DropOnGone` is the first version of the code: members were deleted with their row. Each SQL statement or batch is one
+action. A file replaced in place while nothing watched keeps its row and counts as an edit of it: the model leaves that out.
+Bounds: 2 paths, 2 files, 1 album, ids `path` and `path#hex` per path.
+
+| Config | Successor | Reattach | IdCheck | UniqueDetach | DropOnGone | ClearCover | CoverCheck | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|
+| LocalAlbumsCode | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | current code | ok |
+| LocalAlbumsNoSuccessor | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation: a rescan inserts the new path first and nothing moves the members | Kept |
+| LocalAlbumsNoReattach | TRUE | FALSE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation: a row read after a wipe or a move takes no detached members | Kept |
+| LocalAlbumsNoIdCheck | TRUE | TRUE | FALSE | TRUE | FALSE | TRUE | TRUE | mutation: after a wipe another file at the old path joins by id | RightPhoto |
+| LocalAlbumsSharedDetachId | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | mutation: detached to `'~' \|\| id`, which the key refuses after an earlier reuse, so the member is dropped | Kept |
+| LocalAlbumsDropOnGone | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | mutation: the first version, members deleted with their row | Kept |
+| LocalAlbumsNoCoverClear | TRUE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | mutation: no trigger on `local_my_album_asset` | CoverIsMember |
+| LocalAlbumsUncheckedCover | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | FALSE | mutation: Set as cover takes the photo as shown | CoverIsMember |
+
+Last confirmed against the code at feat/desktop-offline-local-albums (on dev f015d3ffe3).
+
 ## BulkEdit
 
 A bulk edit of the library's selection (`apps/desktop/src/edits/bulkEdits.ts`: `bulkEdit` -> `planPhotoEdit`) against a single edit of the same picture in the viewer (`savePhotoEdit`) and another app that saves the picture. The storage file a write lands in (the sidecar when there is one, else the photo) can be shared by `NPhotos` selected photos, as `IMG_1.CR2` and `IMG_1.JPG` share `IMG_1.xmp`. Confirmed against the code of the selection PR (feat/desktop-selection).

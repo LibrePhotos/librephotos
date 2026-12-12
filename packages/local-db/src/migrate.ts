@@ -2,7 +2,7 @@ import { getTableConfig } from "drizzle-orm/sqlite-core";
 import migrationsJson from "../migrations/migrations.json";
 import { rowsOf, rowsToObjects, type SqlExecutor, type SqlStatement, type SqlValue } from "./executor";
 import { META_ACCOUNT, META_LOGOUT_PENDING } from "./queries/app-meta";
-import { outbox, uploadQueue } from "./schema";
+import { localMyAlbum, localMyAlbumAsset, outbox, uploadQueue } from "./schema";
 
 export type Migration = { tag: string; statements: string[] };
 
@@ -10,11 +10,13 @@ export const MIGRATIONS: readonly Migration[] = migrationsJson;
 
 export const MIGRATIONS_TABLE = "__local_db_migrations";
 
-export const PRESERVED_TABLES = ["outbox", "upload_queue"] as const;
+export const PRESERVED_TABLES = ["outbox", "upload_queue", "local_my_album", "local_my_album_asset"] as const;
 
 const PRESERVED_COLUMNS: Record<(typeof PRESERVED_TABLES)[number], ReadonlySet<string>> = {
   outbox: new Set(getTableConfig(outbox).columns.map((c) => c.name)),
   upload_queue: new Set(getTableConfig(uploadQueue).columns.map((c) => c.name)),
+  local_my_album: new Set(getTableConfig(localMyAlbum).columns.map((c) => c.name)),
+  local_my_album_asset: new Set(getTableConfig(localMyAlbumAsset).columns.map((c) => c.name)),
 };
 
 export const PRESERVED_META_KEYS = [META_ACCOUNT, META_LOGOUT_PENDING] as const;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AddFileToLocalAlbum } from "./albums/AlbumPicker";
 import { Filmstrip } from "./chrome/Filmstrip";
 import { InfoPanel } from "./chrome/InfoPanel";
 import { ServerInfoPanel } from "./chrome/ServerInfoPanel";
@@ -138,6 +139,8 @@ export function App() {
   const [slideshow, setSlideshow] = useState(false);
   const [slideshowPaused, setSlideshowPaused] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [albumPicking, setAlbumPicking] = useState(false);
+  const pendingSlideshow = useRef(false);
   const { slideshowSeconds } = usePreferences();
   const [confirmFile, setConfirmFile] = useState<FileEntry | null>(null);
   const [dropHover, setDropHover] = useState(false);
@@ -167,6 +170,7 @@ export function App() {
   const openPath = useCallback(
     async (path: string) => {
       const seq = ++openSeq.current;
+      pendingSlideshow.current = false;
       try {
         const listing = await listFolder(path);
         if (seq !== openSeq.current) return;
@@ -274,8 +278,10 @@ export function App() {
   );
   const openFromLibrary = useCallback((source: ViewerSource) => {
     const list = source.files;
+    pendingSlideshow.current = false;
     if (list.length === 0) return;
     const seq = ++openSeq.current;
+    pendingSlideshow.current = source.slideshow === true;
     setView({ folder: source.title, files: list, index: clampIndex(source.index, list.length), limited: false });
     setOpenError(null);
     setMode("viewer");
@@ -340,6 +346,13 @@ export function App() {
     setSlideshowPaused(false);
     hideChromeNow();
   }, [current, fullscreen, toggleFullscreen, hideChromeNow]);
+
+  useEffect(() => {
+    if (mode !== "viewer") pendingSlideshow.current = false;
+    if (!pendingSlideshow.current || current === null) return;
+    pendingSlideshow.current = false;
+    startSlideshow();
+  }, [mode, current, startSlideshow]);
 
   const stopSlideshow = useCallback(() => {
     setSlideshow(false);
@@ -486,6 +499,7 @@ export function App() {
     clearCache,
     library: () => setMode("library"),
     addFolderToLibrary: libStatus && !libStatus.root && current && !onServer ? addFolderToLibrary : undefined,
+    addToAlbum: libFile && !onServer ? () => setAlbumPicking(true) : undefined,
     uploadToServer: server.connected && current && !onServer && libStatus?.file?.remote !== "present" ? uploadToServer : undefined,
     openInWeb: onServer && sameAccount ? openInWeb : undefined,
     toggleFavorite: edits.toggleFavorite,
@@ -698,6 +712,7 @@ export function App() {
           }}
         />
       )}
+      {albumPicking && libFile && <AddFileToLocalAlbum file={libFile} onClose={() => setAlbumPicking(false)} notify={push} />}
       {dropHover && <DropOverlay />}
       {shortcutsOpen && <ShortcutsOverlay onClose={() => setShortcutsOpen(false)} />}
     </div>

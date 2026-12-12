@@ -5,7 +5,9 @@ import {
   IconCheckbox,
   IconChecks,
   IconDotsVertical,
+  IconFileMinus,
   IconFolderOpen,
+  IconPhoto,
   IconPlus,
   IconStar,
   IconStarOff,
@@ -13,7 +15,8 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { useState } from "react";
-import { AddToAlbum } from "../chrome/edit/PlaceAndServer";
+import { AddToAlbum, localDestination, serverDestination, type AlbumDestination, type PickTarget } from "../albums/AlbumPicker";
+import { addFilesToLocalAlbum, removeFromLocalAlbum, setLocalAlbumCover } from "../albums/localAlbums";
 import { asksBeforeDelete, stopAskingBeforeDelete } from "../chrome/deleteConfirm";
 import { ConfirmDelete } from "../chrome/Overlays";
 import { bulkEdit, bulkTrash, favoritePlan, isEditable, ratingPlan } from "../edits/bulkEdits";
@@ -22,7 +25,7 @@ import { clientFor } from "../edits/serverSync";
 import { t, useT } from "../i18n";
 import { revealInFolder } from "../ipc";
 import { errorText } from "../lib/infoCache";
-import type { BulkResult } from "../lib/runBounded";
+import { emptyResult, type BulkResult } from "../lib/runBounded";
 import { SHOW_IN_FOLDER_KEY, TRASH_KEY } from "../platform";
 import { serverUrl, signedInUser } from "../server/session";
 import { Button } from "../ui/Button";
@@ -86,18 +89,21 @@ function ratingLabel(rating: number): string {
 }
 
 type Account = { server: string; userId: number };
-type Dialog = { kind: "date" } | { kind: "album"; account: Account; api: ApiClient } | { kind: "trash" } | null;
+type Dialog = { kind: "date" } | { kind: "album"; server: { account: Account; api: ApiClient } | null } | { kind: "trash" } | null;
+export type SelectionAlbum = { id: number; title: string };
 
 export function SelectionBar({
   sel,
   total,
   connected,
   notify,
+  album,
 }: {
   sel: LibrarySelection;
   total: number;
   connected: boolean;
   notify(text: string, kind?: "error"): void;
+  album?: SelectionAlbum;
 }) {
   useT();
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -166,15 +172,78 @@ export function SelectionBar({
       options => addFilesToAlbum(chosen, target, api, account.userId, options),
     );
   };
+  const addToLocal = async (target: PickTarget) => {
+    const chosen = files;
+    const title = "album" in target ? target.album.title : target.title;
+    let text = "";
+    sel.run(
+      { progress: t("selection.adding"), done: () => text, failed: () => text },
+      chosen,
+      async () => {
+        try {
+          const summary = await addFilesToLocalAlbum(target, chosen);
+          text = summary.text;
+          if (!summary.error) return { ...emptyResult<LibraryFile>(chosen.length), done: [...chosen] };
+        } catch (err) {
+          text = t("albums.addFailed", { title, error: errorText(err) });
+        }
+        return { ...emptyResult<LibraryFile>(chosen.length), failed: chosen.map(item => ({ item, error: text })) };
+      },
+    );
+  };
   const openAlbum = () => {
     const server = serverUrl();
     const userId = signedInUser();
-    if (server === null || userId === null) {
-      notify(t("selection.signInForAlbums"), "error");
+    if (!connected || server === null || userId === null) {
+      setDialog({ kind: "album", server: null });
       return;
     }
     const account = { server, userId };
-    setDialog({ kind: "album", account, api: clientFor(account) });
+    setDialog({ kind: "album", server: { account, api: clientFor(account) } });
+  };
+  const destinations = (server: { account: Account; api: ApiClient } | null): AlbumDestination[] => [
+    localDestination(t("library.thisComputer"), addToLocal),
+    ...(server
+      ? [
+          serverDestination(
+            t("productName"),
+            server.api,
+            target => addToAlbum(target, server.account, server.api),
+            undefined,
+            onServer.length < count ? t("selection.partlyOnServer", { onServer: onServer.length, count }) : t("selection.adds", { count }),
+          ),
+        ]
+      : []),
+  ];
+
+  const removeFromAlbum = (from: SelectionAlbum) => {
+    const chosen = files;
+    let removed = 0;
+    sel.run(
+      {
+        progress: t("selection.removing"),
+        done: () => t("toasts.removefromalbum", { count: removed, title: from.title }),
+        failed: result => result.failed[0]?.error ?? t("toasts.removefromalbum", { count: removed, title: from.title }),
+      },
+      chosen,
+      async () => {
+        try {
+          removed = await removeFromLocalAlbum(from.id, chosen);
+          return { ...emptyResult<LibraryFile>(chosen.length), done: [...chosen] };
+        } catch (err) {
+          const error = t("albums.removeFailed", { title: from.title, error: errorText(err) });
+          return { ...emptyResult<LibraryFile>(chosen.length), failed: chosen.map(item => ({ item, error })) };
+        }
+      },
+    );
+  };
+  const setCover = (of: SelectionAlbum) => {
+    const file = files[0];
+    if (!file) return;
+    setLocalAlbumCover(of.id, file.id).then(
+      ok => notify(ok ? t("toasts.setcoverphoto") : t("albums.coverGone"), ok ? undefined : "error"),
+      (err: unknown) => notify(t("albums.coverFailed", { error: errorText(err) }), "error"),
+    );
   };
 
   const ratingItems: MenuItem[] = RATINGS.map(r => ({
@@ -206,6 +275,20 @@ export function SelectionBar({
       },
       ...(count === 1 ? [{ icon: IconFolderOpen, label: t(SHOW_IN_FOLDER_KEY), onSelect: reveal, disabled: busy }] : []),
     ],
+    ...(album
+      ? [
+          [
+            {
+              icon: IconPhoto,
+              label: t("selectionactions.albumcover"),
+              onSelect: () => setCover(album),
+              disabled: busy || count !== 1,
+              testId: "set-album-cover",
+            },
+            { icon: IconFileMinus, label: t("selectionactions.removephotos"), onSelect: () => removeFromAlbum(album), disabled: off },
+          ],
+        ]
+      : []),
     [{ icon: IconTrash, label: t("selection.moveToTrash", { trash: t(TRASH_KEY) }), onSelect: askTrash, disabled: off, danger: true }],
   ];
 
@@ -250,7 +333,10 @@ export function SelectionBar({
               onClick={() => favorite(true)}
               disabled={off || editable.length === 0}
             />
-            {connected && <IconButton icon={IconPlus} label={t("modalalbum.title")} onClick={openAlbum} disabled={off} />}
+            <IconButton icon={IconPlus} label={t("modalalbum.title")} onClick={openAlbum} disabled={off} />
+            {album && (
+              <IconButton icon={IconFileMinus} label={t("selectionactions.removephotos")} onClick={() => removeFromAlbum(album)} disabled={off} />
+            )}
             <IconButton icon={IconTrash} label={t("selection.moveToTrash", { trash: t(TRASH_KEY) })} onClick={askTrash} disabled={off} />
             <Menu
               label={t("selectionactions.photoactions")}
@@ -292,14 +378,7 @@ export function SelectionBar({
       )}
       {dialog?.kind === "album" && (
         <AddToAlbum
-          add={target => addToAlbum(target, dialog.account, dialog.api)}
-          api={dialog.api}
-          inAlbums={new Set()}
-          note={
-            onServer.length < count
-              ? t("selection.partlyOnServer", { onServer: onServer.length, count })
-              : t("selection.adds", { count })
-          }
+          destinations={destinations(dialog.server)}
           onClose={() => setDialog(null)}
           onAdded={() => setDialog(null)}
           onError={text => notify(text, "error")}

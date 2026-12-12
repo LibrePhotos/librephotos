@@ -9,6 +9,7 @@ import {
   IconExternalLink,
   IconFolderOpen,
   IconFolderPlus,
+  IconLibraryPlus,
   IconInfoCircle,
   IconInfoCircleFilled,
   IconKeyboard,
@@ -63,6 +64,7 @@ export type TopBarActions = {
   clearCache(): void;
   library(): void;
   addFolderToLibrary?: () => void;
+  addToAlbum?: () => void;
   uploadToServer?: () => void;
   openInWeb?: () => void;
   toggleFavorite(): void;
@@ -296,6 +298,13 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
                 label: t("topbar.addFolder"),
                 onSelect: () => actions.addFolderToLibrary?.(),
                 disabled: none || !actions.addFolderToLibrary,
+              },
+              {
+                icon: IconLibraryPlus,
+                label: t("modalalbum.title"),
+                onSelect: () => actions.addToAlbum?.(),
+                disabled: none || !actions.addToAlbum,
+                testId: "viewer-add-to-album",
               },
               {
                 icon: IconUpload,

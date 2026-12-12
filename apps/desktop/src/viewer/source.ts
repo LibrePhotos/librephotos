@@ -6,7 +6,7 @@ export type ServerPhotoRef = { imageHash: string; video: boolean; date: string |
 export type ServerAccount = { server: string; userId: number };
 export type ServerEntry = FileEntry & { server: ServerMedia };
 
-export type ViewerSource = { title: string; files: FileEntry[]; index: number; more?: Promise<FileEntry[]> };
+export type ViewerSource = { title: string; files: FileEntry[]; index: number; more?: Promise<FileEntry[]>; slideshow?: boolean };
 
 export function isServerEntry(file: FileEntry | null | undefined): file is ServerEntry {
   return file?.server !== undefined;
