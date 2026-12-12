@@ -2,7 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
 import { chunk, inList } from "../writers";
-import { LIBRARY_ASSET_COLUMNS, libraryScope, type LibraryAssetRow } from "./library";
+import { LIBRARY_ASSET_COLUMNS, libraryScope, VISIBLE_SQL, type LibraryAssetRow } from "./library";
 
 export type LocalMyAlbumRow = {
   id: number;
@@ -31,7 +31,8 @@ function visibleMember(album: SQL, asset: SQL): SQL {
   return sql`EXISTS (SELECT 1 FROM local_my_album_asset m WHERE m.album_id = ${album} AND m.asset_id = ${asset})`;
 }
 
-const SHOWN = sql`la.uri IS NOT NULL AND la.created_at IS NOT NULL AND ${libraryScope({})}`;
+const IN_LIBRARY = sql`la.uri IS NOT NULL AND la.created_at IS NOT NULL AND ${libraryScope({})}`;
+const SHOWN = sql`${IN_LIBRARY} AND ${VISIBLE_SQL}`;
 
 const COVER_ID = sql`COALESCE(
   (SELECT la.id FROM local_asset la WHERE la.id = a.cover_asset_id AND ${visibleMember(sql`a.id`, sql`la.id`)} AND ${SHOWN}),
@@ -73,7 +74,7 @@ export function localMyAlbumsOf(db: AppDatabase, assetId: string): Promise<Local
   return db.all<LocalMyAlbumRef>(
     sql`SELECT a.id AS id, a.title AS title FROM local_my_album a
         JOIN local_my_album_asset m ON m.album_id = a.id AND m.asset_id = ${assetId}
-        JOIN local_asset la ON la.id = m.asset_id AND ${SHOWN}
+        JOIN local_asset la ON la.id = m.asset_id AND ${IN_LIBRARY}
         ORDER BY a.title COLLATE NOCASE ASC, a.id ASC`
   );
 }
@@ -81,7 +82,7 @@ export function localMyAlbumsOf(db: AppDatabase, assetId: string): Promise<Local
 function addSql(album: SQL, ids: readonly string[], now: number): SQL {
   return sql`INSERT INTO local_my_album_asset (album_id, asset_id, added_at, size_bytes, modified_at)
              SELECT a.id, la.id, ${now}, la.size_bytes, la.modified_at FROM local_asset la JOIN local_my_album a ON a.id = ${album}
-             WHERE la.id IN (${inList(ids)}) AND ${SHOWN}
+             WHERE la.id IN (${inList(ids)}) AND ${IN_LIBRARY}
              ON CONFLICT(album_id, asset_id) DO NOTHING`;
 }
 

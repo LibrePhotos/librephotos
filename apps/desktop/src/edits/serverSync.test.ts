@@ -10,6 +10,8 @@ const fake = vi.hoisted(() => ({
   addedTags: [] as string[],
   serverTags: [] as { id: number; name: string }[],
   locations: [] as { hash: string; patch: unknown }[],
+  flags: [] as { field: string; hashes: string[]; value: boolean }[],
+  flagKeys: null as Set<string> | null,
   fileMd5: "a".repeat(32),
   real: new Map<string, string>(),
   failWith: null as number | null,
@@ -81,6 +83,16 @@ vi.mock("@librephotos/api-client/core", async importOriginal => {
         fake.locations.push({ hash, patch });
         return {};
       },
+      setPhotosHidden: async (api: unknown, hashes: string[], value: boolean) => {
+        await net(api);
+        fake.flags.push({ field: "hidden", hashes, value });
+        return { updated_hashes: hashes.filter(h => fake.flagKeys?.has(h) ?? true), not_updated_hashes: [] };
+      },
+      setPhotosArchived: async (api: unknown, hashes: string[], value: boolean) => {
+        await net(api);
+        fake.flags.push({ field: "archived", hashes, value });
+        return { updated_hashes: hashes.filter(h => fake.flagKeys?.has(h) ?? true), not_updated_hashes: [] };
+      },
       fetchPhotoTags: async () => fake.serverTags,
       removePhotosFromTag: async (_c: unknown, id: number) => {
         fake.removedTags.push(id);
@@ -101,6 +113,7 @@ const {
   adoptLegacyEdits,
   clientFor,
   discardStuckEdits,
+  syncLocalFlags,
   queueServerEdit,
   sendEdit,
   wakeEditSync,
@@ -137,6 +150,8 @@ beforeEach(() => {
     addedTags: [],
     serverTags: [],
     locations: [],
+    flags: [],
+    flagKeys: null,
     fileMd5: md5A,
     failWith: null,
     answer: null,
@@ -352,6 +367,62 @@ describe("server edit sync", { timeout: 60_000 }, () => {
     await drainRounds();
     expect(fake.locations.at(-1)).toEqual({ hash: `${md5A}2`, patch: { exif_gps_lat: null, exif_gps_lon: null } });
     expect(await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, {})).toBe(0);
+  });
+
+  const flagged = (hidden: number, flagSync: number) =>
+    testDb.sqlite.exec(
+      `INSERT INTO local_asset (id, uri, name, hash, hidden, archived, flag_sync) VALUES ('h', '/p/h.jpg', 'h.jpg', '${md5A}2', ${hidden}, 0, ${flagSync})`,
+    );
+  const flagSync = () => testDb.rows("SELECT flag_sync FROM local_asset WHERE id = 'h'");
+
+  it("hides a photo on the server too and sends only the flags that changed", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    flagged(1, 1);
+    expect(await syncLocalFlags()).toBe(1);
+    await drainRounds();
+    expect(fake.flags).toEqual([{ field: "hidden", hashes: [`${md5A}2`], value: true }]);
+    expect(flagSync()).toEqual([{ flag_sync: 0 }]);
+    expect(await syncLocalFlags()).toBe(0);
+  });
+
+  it("sends a Hide made while signed out once the account signs in again", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    fake.user = null;
+    flagged(1, 1);
+    expect(await syncLocalFlags()).toBe(0);
+    expect(flagSync()).toEqual([{ flag_sync: 1 }]);
+    fake.user = 2;
+    expect(await syncLocalFlags()).toBe(1);
+    await drainRounds();
+    expect(fake.flags).toEqual([{ field: "hidden", hashes: [`${md5A}2`], value: true }]);
+  });
+
+  it("keeps the mark when the photo changes again while its flag is being queued", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    flagged(1, 1);
+    const first = syncLocalFlags();
+    testDb.sqlite.exec(`UPDATE local_asset SET hidden = 0, flag_sync = 1 WHERE id = 'h'`);
+    await first;
+    await syncLocalFlags();
+    await drainRounds();
+    expect(fake.flags.at(-1)).toEqual({ field: "hidden", hashes: [`${md5A}2`], value: false });
+    expect(flagSync()).toEqual([{ flag_sync: 0 }]);
+  });
+
+  it("hides the photo by its id when the server keys it by another hash, and tries again when nothing changed", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    fake.flagKeys = new Set(["p"]);
+    flagged(1, 1);
+    await syncLocalFlags();
+    await drainRounds();
+    expect(fake.flags.map(f => f.hashes)).toEqual([[`${md5A}2`], ["p"]]);
+    expect(outbox()).toEqual([]);
+    testDb.sqlite.exec("DELETE FROM local_asset");
+    fake.flagKeys = new Set();
+    flagged(0, 1);
+    await syncLocalFlags();
+    await drainRounds(1);
+    expect(outbox()).toEqual([expect.objectContaining({ state: "failed", attempts: 1 })]);
   });
 
   it("keeps two keyword edits queued while offline instead of the second replacing the first", async () => {

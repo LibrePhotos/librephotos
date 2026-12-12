@@ -2,10 +2,12 @@ import {
   addFolderRoot,
   applyFileMetadata,
   applyPlaces,
+  carryFlagsOfGone,
   countPendingPlaces,
   hasPosition,
   pendingPlaces,
   requestPlaceLookups,
+  classifyScreenshots,
   enqueueBackups,
   folderRoots,
   getMeta,
@@ -45,6 +47,7 @@ import {
   type FsChanges,
   type FsEntry,
 } from "../db/seams";
+import { syncLocalFlags } from "../edits/serverSync";
 import { t } from "../i18n";
 import { inTauri, placesLookup, placesVersion, type Place } from "../ipc";
 
@@ -118,7 +121,10 @@ async function syncPaths(root: FolderRoot, paths: readonly string[]): Promise<vo
     });
   if (renames.length > 0) await renameLocalPaths(db, root, renames);
   if (present.length > 0) await upsertWalkedFiles(db, root, present.map(walked));
-  if (gone.length > 0) await removeLocalPaths(db, gone);
+  if (gone.length > 0) {
+    await carryFlagsOfGone(db, gone);
+    await removeLocalPaths(db, gone);
+  }
 }
 
 export function writeLooseFile(entry: FsEntry): Promise<string> {
@@ -190,6 +196,7 @@ async function metadataPass(): Promise<boolean> {
   });
   await applyFileMetadata(db, read, failed, versionsOf(batch));
   wakePlaces();
+  wakeScreenshots();
   return true;
 }
 
@@ -214,6 +221,12 @@ async function placePass(): Promise<boolean> {
   const results = batch.map(r => ({ ...r, place: hasPosition(r) ? (found[next++] ?? null) : null }));
   await applyPlaces(db, results);
   return true;
+}
+
+const SCREENSHOT_BATCH = 500;
+
+async function screenshotPass(): Promise<boolean> {
+  return (await classifyScreenshots(db, SCREENSHOT_BATCH)) > 0;
 }
 
 let hashUser: number | null = null;
@@ -243,6 +256,7 @@ async function hashPass(): Promise<boolean> {
   };
   await Promise.all(Array.from({ length: HASH_CONCURRENCY }, lane));
   await setFileHashes(db, hashes, userId, Date.now(), versionsOf(batch));
+  if (hashes.length > 0) void syncLocalFlags().catch(() => 0);
   if (unreadable.length > 0) await markHashUnreadable(db, unreadable);
   if ((await enqueueBackups(db)) > 0) afterHashes();
   return userId === hashUser;
@@ -250,6 +264,7 @@ async function hashPass(): Promise<boolean> {
 
 const wakePlaces = worker(placePass);
 const wakeMetadata = worker(metadataPass);
+const wakeScreenshots = worker(screenshotPass);
 const wakeHashes = worker(hashPass);
 
 export async function setLibraryAccount(account: { url: string; userId: number } | null): Promise<void> {
@@ -426,6 +441,7 @@ async function applyChanges(c: FsChanges): Promise<void> {
     await syncPaths(root, [...c.removed, ...c.created.map(f => f.path), ...c.modified.map(f => f.path), ...files]);
   });
   wakeMetadata();
+  wakeScreenshots();
   wakeHashes();
   reportProgress();
 }
@@ -489,6 +505,7 @@ export function startLibrary(): void {
     const all = await roots();
     for (const r of all) await watchRoot(r.path).catch((e: unknown) => console.warn(`[library] can't watch ${r.path}:`, e));
     wakeMetadata();
+    wakeScreenshots();
     for (const r of all) await scan(r);
   })();
   if (isWindows) {

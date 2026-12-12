@@ -12,13 +12,21 @@ export type FolderRoot = {
   backup_selection: number;
   added_at: number | null;
   file_count: number;
+  shown_count: number;
+  timeline_count: number;
 };
+
+export const VISIBLE_SQL = sql`la.hidden = 0 AND la.trashed_at IS NULL`;
 
 export function folderRoots(db: AppDatabase): Promise<FolderRoot[]> {
   return db.all<FolderRoot>(
     sql`SELECT l.id AS id, l.path AS path, l.title AS title, l.backup_selection AS backup_selection,
                l.added_at AS added_at,
-               (SELECT COUNT(*) FROM local_album_asset laa WHERE laa.album_id = l.id) AS file_count
+               (SELECT COUNT(*) FROM local_album_asset laa WHERE laa.album_id = l.id) AS file_count,
+               (SELECT COUNT(*) FROM local_album_asset laa JOIN local_asset la ON la.id = laa.asset_id
+                WHERE laa.album_id = l.id AND ${VISIBLE_SQL}) AS shown_count,
+               (SELECT COUNT(*) FROM local_album_asset laa JOIN local_asset la ON la.id = laa.asset_id
+                WHERE laa.album_id = l.id AND ${VISIBLE_SQL} AND la.archived = 0) AS timeline_count
         FROM local_album l WHERE l.source = 'folder'
         ORDER BY l.path`
   );
@@ -170,6 +178,7 @@ export function upsertWalkedSql(root: { id: string; path: string }, batch: reado
           taken_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN NULL ELSE local_asset.taken_at END,
           created_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.mtime ELSE local_asset.created_at END,
           bucket_day = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.day ELSE local_asset.bucket_day END,
+          trashed_at = CASE WHEN ${changed} THEN NULL ELSE local_asset.trashed_at END,
           size_bytes = w.size, modified_at = w.mtime, sidecar_modified_at = w.sidecar,
           added_at = COALESCE(local_asset.added_at, ${movedFrom}, ${now})
         FROM w WHERE local_asset.uri = w.path`,
@@ -221,6 +230,27 @@ export async function upsertLooseFile(db: AppDatabase, f: WalkedFile): Promise<s
 const NO_LIVE_UPLOAD = sql`NOT EXISTS (SELECT 1 FROM upload_queue uq WHERE uq.asset_id = local_asset.id
                                        AND uq.state IN ('pending', 'checking', 'uploading'))`;
 
+export async function carryFlagsOfGone(db: AppDatabase, paths: readonly string[]): Promise<void> {
+  for (const batch of chunk(paths, 200)) {
+    const gone = sql.join(
+      batch.map((p) => atOrBelow(p, sql`g.uri`)),
+      sql` OR `
+    );
+    const leaving = sql.join(
+      batch.map((p) => atOrBelow(p, sql`local_asset.uri`)),
+      sql` OR `
+    );
+    await db.run(
+      sql`UPDATE local_asset SET hidden = MAX(local_asset.hidden, f.hidden), archived = MAX(local_asset.archived, f.archived)
+          FROM (SELECT g.name AS name, g.size_bytes AS size, g.modified_at AS mtime, MAX(g.hidden) AS hidden, MAX(g.archived) AS archived
+                FROM local_asset g WHERE (${gone}) AND (g.hidden = 1 OR g.archived = 1)
+                GROUP BY g.name, g.size_bytes, g.modified_at) f
+          WHERE local_asset.name = f.name AND local_asset.size_bytes = f.size AND local_asset.modified_at = f.mtime
+            AND NOT (${leaving})`
+    );
+  }
+}
+
 export async function removeLocalPaths(db: AppDatabase, paths: readonly string[]): Promise<void> {
   for (const batch of chunk(paths, 200)) {
     const anyOf = sql.join(
@@ -251,7 +281,7 @@ export async function renameLocalPaths(
         sql`DELETE FROM local_album_asset WHERE asset_id IN (SELECT id FROM local_asset WHERE uri = ${to} AND uri <> ${from})
             AND ${moving}`,
         sql`DELETE FROM local_asset WHERE uri = ${to} AND uri <> ${from} AND ${moving}`,
-        sql`UPDATE local_asset SET uri = ${to}, name = ${basename(to)}, folder = ${folderWords(root.path, dirname(to))}
+        sql`UPDATE local_asset SET uri = ${to}, name = ${basename(to)}, folder = ${folderWords(root.path, dirname(to))}, screenshot = NULL
             WHERE uri = ${from}`
       );
       continue;
@@ -261,6 +291,7 @@ export async function renameLocalPaths(
     statements.push(
       sql`UPDATE local_asset SET
             uri = ${to} || substr(uri, ${from.length + 1}),
+            screenshot = NULL,
             folder = CASE
               WHEN folder = ${fromWords} THEN ${toWords}
               WHEN substr(folder, 1, ${fromWords.length + 1}) = ${`${fromWords}/`} THEN ${toWords} || substr(folder, ${fromWords.length + 1})
@@ -392,7 +423,7 @@ export async function applyFileMetadata(
         const day = dated && m.takenMs != null ? sql`${wallClockDay(m.takenMs)}` : sql`bucket_day`;
         const edited = editedMetadata(m);
         const extra = edited.length > 0 ? sql`, ${sql.join(edited, sql`, `)}` : sql``;
-        return sql`UPDATE local_asset SET meta_state = 'done', width = ${m.width}, height = ${m.height},
+        return sql`UPDATE local_asset SET meta_state = 'done', screenshot = NULL, width = ${m.width}, height = ${m.height},
                      taken_at = CASE WHEN ${kept} THEN taken_at ELSE ${m.takenAt} END, camera = ${m.camera}, camera_make = ${m.cameraMake ?? null}, camera_model = ${m.cameraModel ?? null}, lens = ${m.lens}, ${exposureColumns(m)},
                      latitude = CASE WHEN ${appOnlyHas("location")} THEN latitude ELSE ${m.lat} END,
                      longitude = CASE WHEN ${appOnlyHas("location")} THEN longitude ELSE ${m.lon} END, format = ${m.format},
@@ -405,7 +436,7 @@ export async function applyFileMetadata(
   for (const batch of chunk(failed, BATCH_SIZE)) {
     await runBatch(
       db,
-      batch.map((path) => sql`UPDATE local_asset SET meta_state = 'failed' WHERE uri = ${path}${sameVersion(path, claimed)}`)
+      batch.map((path) => sql`UPDATE local_asset SET meta_state = 'failed', screenshot = NULL WHERE uri = ${path}${sameVersion(path, claimed)}`)
     );
   }
 }
@@ -479,6 +510,9 @@ export type LibraryAssetRow = {
   favorite: number;
   duration_ms: number | null;
   added_at: number | null;
+  hidden: number;
+  archived: number;
+  trashed_at: number | null;
 };
 
 export const LIBRARY_ASSET_COLUMNS = sql`la.id AS id, la.uri AS uri, la.name AS name, la.type AS type,
@@ -492,7 +526,7 @@ export const LIBRARY_ASSET_COLUMNS = sql`la.id AS id, la.uri AS uri, la.name AS 
   EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
           WHERE laa.asset_id = la.id AND l.source = 'folder') AS in_library,
   la.rating AS rating, COALESCE(${isFavoriteSql(sql`la.rating`)}, 0) AS favorite, la.duration_ms AS duration_ms,
-  la.added_at AS added_at`;
+  la.added_at AS added_at, la.hidden AS hidden, la.archived AS archived, la.trashed_at AS trashed_at`;
 
 export const LIBRARY_ORDERS = ["newest", "oldest", "largest", "smallest"] as const;
 export type LibraryOrder = (typeof LIBRARY_ORDERS)[number];
@@ -504,23 +538,33 @@ export type LibraryFilter = { media: LibraryMedia; favorites: boolean; raw: bool
 
 export const NO_LIBRARY_FILTER: LibraryFilter = { media: "all", favorites: false, raw: false };
 
-export const PHOTOS_VIEWS = ["all", "favorites", "videos", "recent", "undated", "nolocation"] as const;
+export const PHOTOS_VIEWS = ["all", "favorites", "videos", "recent", "undated", "nolocation", "hidden", "archived", "screenshots", "trash"] as const;
 export type PhotosView = (typeof PHOTOS_VIEWS)[number];
 
 export type LibraryQuery = LibraryScope & { order?: LibraryOrder; filter?: LibraryFilter; view?: PhotosView };
 
-function photosViewSql(view: PhotosView | undefined): SQL {
+function photosViewSql(view: PhotosView | undefined, inFolder: boolean): SQL {
   switch (view) {
     case "favorites":
-      return sql`${isFavoriteSql(sql`la.rating`)} = 1`;
+      return sql`${VISIBLE_SQL} AND ${isFavoriteSql(sql`la.rating`)} = 1`;
     case "videos":
-      return sql`la.type = 'video'`;
+      return sql`${VISIBLE_SQL} AND la.type = 'video'`;
     case "undated":
-      return sql`la.taken_at IS NULL AND la.meta_state IN ('done', 'failed')`;
+      return sql`${VISIBLE_SQL} AND la.taken_at IS NULL AND la.meta_state IN ('done', 'failed')`;
     case "nolocation":
-      return sql`(la.latitude IS NULL OR la.longitude IS NULL) AND la.meta_state IN ('done', 'failed')`;
+      return sql`${VISIBLE_SQL} AND (la.latitude IS NULL OR la.longitude IS NULL) AND la.meta_state IN ('done', 'failed')`;
+    case "recent":
+      return VISIBLE_SQL;
+    case "hidden":
+      return sql`la.hidden = 1 AND la.trashed_at IS NULL`;
+    case "archived":
+      return sql`${VISIBLE_SQL} AND la.archived = 1`;
+    case "screenshots":
+      return sql`${VISIBLE_SQL} AND la.screenshot = 1`;
+    case "trash":
+      return sql`la.trashed_at IS NOT NULL`;
     default:
-      return sql`1 = 1`;
+      return inFolder ? VISIBLE_SQL : sql`${VISIBLE_SQL} AND la.archived = 0`;
   }
 }
 
@@ -551,7 +595,7 @@ function orderKey(view: LibraryQuery): OrderKey {
 function viewWhere(view: LibraryQuery): SQL {
   const key = orderKey(view);
   const keyed = key.name === "created_at" ? sql`1 = 1` : sql`${key.column} IS NOT NULL`;
-  return sql`la.created_at IS NOT NULL AND ${keyed} AND ${photosViewSql(view.view)} AND ${filterSql(view.filter)} AND ${libraryScope(view)}`;
+  return sql`la.created_at IS NOT NULL AND ${keyed} AND ${photosViewSql(view.view, Boolean(view.rootId))} AND ${filterSql(view.filter)} AND ${libraryScope(view)}`;
 }
 
 export function localTimelineDays(db: AppDatabase, view: LibraryQuery = {}): Promise<{ bucket_day: string; count: number }[]> {

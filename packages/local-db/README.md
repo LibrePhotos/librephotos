@@ -243,6 +243,49 @@ except for files whose size or mtime changed while the app was closed.
 A file replaced in place while nothing watched (same path, same row) counts as an
 edit of the same photo. The model is `verification/desktop-data/LocalAlbums.tla`.
 
+### Hidden, archived, trashed and screenshots
+
+`local_asset` also holds the desktop's own marks, never written into files:
+`hidden` and `archived` (0/1) and `trashed_at` (ms, null when not in the app's
+Trash). `VISIBLE_SQL` (not hidden, not trashed) is part of every list a user
+sees: the views of `PHOTOS_VIEWS`, local search and its suggestions, library
+memories (also not archived), places (`localPlaces`) and the photos of albums
+on this computer. `folderRoots` gives `file_count` (every file, what removing
+the folder drops), `shown_count` (what the folder shows) and `timeline_count`
+(also not archived, the sidebar's Photos total). The
+`all` view leaves archived photos out unless it is scoped to a folder root;
+`hidden`, `archived`, `screenshots` and `trash` list those photos. Queries
+(`src/queries/local-flags.ts`): `setLocalHidden`, `setLocalArchived`,
+`trashLocalAssets` (keeps the first `trashed_at`), `restoreLocalAssets` (each
+returns the ids it changed, for Undo; Hide and Archive also set their bit in
+`flag_sync`, what the desktop still has to send to LibrePhotos),
+`markSetFlagsForSync` (after an upload: the flags the photo has),
+`flagsToSync` and `flagsQueued` (clears a bit only while the flag still has the
+value that was queued), `trashedLocalAsset` (the claim, with size and mtime, the
+emptying re-checks against the file before it goes to the Recycle Bin),
+`clearTrashMark` (for a row an upload keeps after its file was recycled),
+`localTrash`, `localTrashCount`, `expiredLocalTrash` (`LOCAL_TRASH_DAYS`, 30,
+paged by a `(trashed_at, id)` cursor) and `trashMarkedAfter` (a mark up to
+`CLOCK_SLACK_MS`, a day, in the future: the clock went back). `upsertWalkedFiles` drops `trashed_at` when the
+size or mtime at a path changed, so another file saved under the name is never
+emptied. A rename keeps the marks; `carryFlagsOfGone` gives a file a rescan
+finds moved (same name, size and mtime as a row about to be removed) that row's
+`hidden` and `archived`, never `trashed_at`, while a copy whose original is
+still there takes nothing. Trashed photos are never queued for backup, and `localBackupCounts` does not count them as waiting. The
+marks do not survive a
+wipe and rebuild, like app-only edits.
+
+`screenshot` (null until classified) is the server's rule
+(`api/classification/screenshots.py`, ported in `src/screenshots.ts` as
+`isScreenshot`): a screenshot name in one of seven languages or a
+`Screenshots` parent folder (`Capture d'écran` also matches with its accent,
+which the server's rule misses), else a PNG without camera model, aperture, ISO,
+focal length or location. `applyFileMetadata` and `renameLocalPaths` set it
+back to null; `classifyScreenshots(db, limit)` classifies rows whose metadata
+was read (through the partial index `idx_local_asset_unclassified`), writing a
+result only while its inputs are unchanged. Library memories leave screenshots
+out, like the server's.
+
 ### Edits of a file's own metadata
 
 `local_asset` also holds what the desktop viewer edits and reads from a file and

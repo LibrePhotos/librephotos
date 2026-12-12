@@ -337,6 +337,65 @@ Bounds: 2 paths, 2 files, 1 album, ids `path` and `path#hex` per path.
 
 Last confirmed against the code at feat/desktop-offline-local-albums (on dev f015d3ffe3).
 
+## LocalTrash
+
+The Trash on this computer (`apps/desktop/src/edits/localFlags.ts`, `packages/local-db/src/queries/local-flags.ts`). Deleting a photo of the library sets `trashed_at` on its row and leaves the file; Restore clears it; Empty trash and the cleaner that empties photos trashed 30 days ago send the file to the Recycle Bin (`trash_file`) and drop the row. Promise: a photo the user was told is restored keeps its file (`Kept`), the cleaner recycles only photos that have been in the trash for 30 days at that moment (`AutoOnlyExpired`), it never deletes a file for good on a drive without a Recycle Bin (`NoSilentDelete`), and no file another app saved under a trashed photo's name goes to the Recycle Bin (`NoStranger`).
+
+| Action | Code |
+|---|---|
+| `Trash` | `moveToTrash` -> `trashLocalAssets` |
+| `Age` | 30 days pass |
+| `Restore` | `restoreFromTrash` -> `restoreLocalAssets`, in the photo's lane (`inPhotoLane`); outside it with `Lane` FALSE |
+| `List` | Empty trash: the Trash view's list when the dialog is confirmed; the cleaner: `emptyExpiredTrash` -> `expiredLocalTrash` minus the paths `withoutRecycleBin` names (`BinCheck`) |
+| `Claim` | `recycle` -> `trashedLocalAsset` in the lane: a photo no longer in the trash is skipped (`ClaimCheck`), and the cleaner skips one trashed again since it listed it (`AgeCheck`, `trashedBefore`); the claim keeps the row's size and mtime |
+| `Recycle` | `statPaths`, then `trash_file`: the Recycle Bin, or gone for good on a drive without one; with `IdentityCheck` a file whose size or mtime differs from the claim is skipped |
+| `Drop` | `removeLocalPaths` and `clearTrashMark`; the lane is free again |
+| `Replace` | another app saves a different file under the photo's name (a new generation, `MaxGen` bounds them) |
+| `Rescan` | `upsertWalkedFiles` takes the new size and mtime; with `WalkClears` it drops `trashed_at` when they changed |
+
+Moving to the trash needs no lane: it only adds photos to what Empty trash may take, and the cleaner checks the date in the lane. `MaxTrash` bounds how often each photo is deleted. The user's Empty trash on a drive without a Recycle Bin is allowed: its dialog names those files and says they may be deleted for good. `NoBin` stands for every file `without_recycle_bin` cannot confirm (`recyclebin.rs`); whether that check is right for a drive is the Rust unit tests' job. The cleaner drops a photo whose file is gone without recycling anything (`onlyGone`: a file that is back when the lane rechecks is skipped), like `Drop` without `Recycle`. Left out: a replace between `statPaths` and `trash_file` (milliseconds, inside the user's own Empty trash or the cleaner), the row an upload keeps after its file was recycled (`clearTrashMark` leaves it out of the trash), and the clock: `emptyExpiredTrash` does nothing while a mark is up to a day in the future, which `Age` does not model.
+
+Every config has one replacement per file (`MaxGen` 1); the checks not named are TRUE.
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| LocalTrashCode | | 2 photos (one without a Recycle Bin), 2 deletes each | current code | ok |
+| LocalTrashBig | | 3 photos, 3 deletes each | current code | ok |
+| LocalTrashNoLane | `Lane` FALSE | 2, 2 | mutation: Restore outside the lane | Kept |
+| LocalTrashNoClaimCheck | `ClaimCheck` FALSE | 2, 2 | mutation: Empty trash recycles what it listed | Kept |
+| LocalTrashNoAgeCheck | `AgeCheck` FALSE | 2, 2 | mutation: the cleaner does not check the date again | AutoOnlyExpired |
+| LocalTrashNoBinCheck | `BinCheck` FALSE | 2, 2 | mutation: the cleaner takes drives without a Recycle Bin | NoSilentDelete |
+| LocalTrashNoIdentityCheck | `IdentityCheck` FALSE | 2, 2 | mutation: emptying checks only row and path (the code before review) | NoStranger |
+| LocalTrashKeepMarkOnWalk | `WalkClears` FALSE | 2, 2 | mutation: a rescan keeps `trashed_at` on a changed file | NoStranger |
+
+Last confirmed against the code at feat/desktop-offline-hide-trash (on dev e650649df2).
+
+## FlagMirror
+
+**Hide** and **Archive** of a library photo mirrored to the LibrePhotos server (`apps/desktop/src/edits/localFlags.ts`, `edits/serverSync.ts`, `server/backup.ts`, `library/indexer.ts`, `packages/local-db/src/queries/local-flags.ts`). Promise: once nothing is left to do and the account is signed in, a photo the server has is hidden there exactly when it is hidden on this computer (`Agree`). Archive is the same with its own bit.
+
+| Action | Code |
+|---|---|
+| `Toggle` | `setLocalHidden`: the flag and its `flag_sync` bit in one UPDATE, then `syncLocalFlags` |
+| `Read` | `syncLocalFlags` -> `flagsToSync`: signed out it does nothing; a row without an MD5 (not hashed yet) stays marked |
+| `Enqueue` | `queueServerEdit`, then `flagsQueued`; with `CondClear` the bit is cleared only while the flag still has the value read |
+| `SignIn`, `SignOut` | `onSessionChange` -> `syncLocalFlags` (`SignInSync`) |
+| `Hash` | `setFileHashes` in the indexer -> `syncLocalFlags` (`HashSync`) |
+| `Upload`, `Mark` | `runUpload` or `runCheck`: the server has the photo, not hidden; with `MarkOnUpload` `markSetFlagsForSync` marks the flags the photo has and `syncLocalFlags` runs |
+| `Send` | the drain -> `sendEdit` -> `sendFlag`: hidden on the server when it has the photo, else completed as not on the server |
+
+`syncLocalFlags` runs one pass at a time and runs again when asked meanwhile, so `Read` and `Enqueue` are one process. One outbox entry per photo and field, a newer enqueue replacing a waiting one; accounts and claims are `EditOutbox`'s. Left out: `sendFlag` trying the photo's id when the server keys the photo by another hash, and failing (to be tried again) when neither key changed a photo; that is a retry of `Send`, tested in `serverSync.test.ts`. The photo starts on the server (no backup) or waiting for its backup, signed in or out.
+
+| Config | CondClear | SignInSync | HashSync | MarkOnUpload | Bounds | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| FlagMirrorCode | TRUE | TRUE | TRUE | TRUE | 3 toggles, 2 sign-outs | current code | ok |
+| FlagMirrorNoSignInSync | TRUE | FALSE | TRUE | TRUE | 3, 2 | mutation: signed-out Hide only sent when made (the code before review 2) | Agree |
+| FlagMirrorNoHashSync | TRUE | TRUE | FALSE | TRUE | 3, 2 | mutation: hashing does not send marked flags | Agree |
+| FlagMirrorClearAlways | FALSE | TRUE | TRUE | TRUE | 3, 2 | mutation: the mark is cleared whatever the flag is now | Agree |
+| FlagMirrorNoUploadMark | TRUE | TRUE | TRUE | FALSE | 3, 2 | mutation: no mark after an upload | Agree |
+
+Last confirmed against the code at feat/desktop-offline-hide-trash.
+
 ## BulkEdit
 
 A bulk edit of the library's selection (`apps/desktop/src/edits/bulkEdits.ts`: `bulkEdit` -> `planPhotoEdit`) against a single edit of the same picture in the viewer (`savePhotoEdit`) and another app that saves the picture. The storage file a write lands in (the sidecar when there is one, else the photo) can be shared by `NPhotos` selected photos, as `IMG_1.CR2` and `IMG_1.JPG` share `IMG_1.xmp`. Confirmed against the code of the selection PR (feat/desktop-selection).

@@ -9,6 +9,7 @@ export * from "./filters";
 export * from "./library";
 export * from "./library-memories";
 export * from "./local-edits";
+export * from "./local-flags";
 export * from "./local-my-albums";
 export * from "./local-search";
 export * from "./outbox";

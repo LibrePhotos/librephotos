@@ -1,4 +1,5 @@
 import {
+  NO_LIBRARY_FILTER,
   folderRoots,
   libraryMemories as localMemories,
   localAssetByUri,
@@ -61,9 +62,12 @@ export type LibraryFile = FileEntry & {
   favorite: boolean;
   durationMs: number | null;
   addedMs: number | null;
+  hidden: boolean;
+  archived: boolean;
+  trashedMs: number | null;
 };
 
-export type Root = { id: string; path: string; fileCount: number };
+export type Root = { id: string; path: string; fileCount: number; shownCount: number; timelineCount: number };
 export type LibraryStatus = { root: Root | null; file: LibraryFile | null };
 
 export type RemoteCounts = {
@@ -163,6 +167,9 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
     favorite: row.favorite === 1,
     durationMs: row.duration_ms,
     addedMs: row.added_at,
+    hidden: row.hidden === 1,
+    archived: row.archived === 1,
+    trashedMs: row.trashed_at,
   };
 }
 
@@ -180,12 +187,12 @@ export const libraryPlaceOf = (path: string): Promise<AssetPlace | null> => (inT
 export const locatedCount = (paths: readonly string[]): Promise<number> => (inTauri ? countWithPosition(db, paths) : Promise.resolve(0));
 
 export const libraryRoots = async (): Promise<Root[]> =>
-  inTauri ? (await folderRoots(db)).map(r => ({ id: r.id, path: r.path, fileCount: r.file_count })) : [];
+  inTauri ? (await folderRoots(db)).map(r => ({ id: r.id, path: r.path, fileCount: r.file_count, shownCount: r.shown_count, timelineCount: r.timeline_count })) : [];
 
 export const addLibraryRoot = async (path: string): Promise<Root> => {
   if (!inTauri) return notInBrowser();
   const r = await addRoot(path);
-  return { id: r.id, path: r.path, fileCount: r.file_count };
+  return { id: r.id, path: r.path, fileCount: r.file_count, shownCount: r.shown_count, timelineCount: r.timeline_count };
 };
 
 export const removeLibraryRoot = (id: string): Promise<void> => (inTauri ? removeRoot(id) : notInBrowser());
@@ -193,6 +200,8 @@ export const removeLibraryRoot = (id: string): Promise<void> => (inTauri ? remov
 const PAGE_ROWS = 5000;
 
 export type LibraryView = { order: LibraryOrder; filter: LibraryFilter; photos: PhotosView };
+
+export const libraryTrash = (): Promise<LibraryFile[]> => libraryFiles(null, { order: "newest", filter: NO_LIBRARY_FILTER, photos: "trash" });
 
 export async function libraryFiles(rootId: string | null, view: LibraryView): Promise<LibraryFile[]> {
   if (!inTauri) return [];
@@ -271,7 +280,7 @@ export async function libraryStatus(path: string): Promise<LibraryStatus> {
   const r = await rootOf(path);
   const row = await localAssetByUri(db, path);
   return {
-    root: r ? { id: r.id, path: r.path, fileCount: r.file_count } : null,
+    root: r ? { id: r.id, path: r.path, fileCount: r.file_count, shownCount: r.shown_count, timelineCount: r.timeline_count } : null,
     file: row && row.in_library === 1 ? fileOf(row) : null,
   };
 }

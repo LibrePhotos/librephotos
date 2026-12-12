@@ -6,6 +6,7 @@ import {
   judgeFailure,
   serverAnswers,
   type ApiClient,
+  type BulkPhotoMutationResponse,
   type Failure,
 } from "@librephotos/api-client/core";
 import {
@@ -18,6 +19,10 @@ import {
   enqueueOutboxEntry,
   getMeta,
   getMetaEntry,
+  ARCHIVED_BIT,
+  flagsQueued,
+  flagsToSync,
+  HIDDEN_BIT,
   META_FAVORITE_MIN_RATING,
   outboxCounts,
   outboxEntries,
@@ -55,8 +60,8 @@ const EditPayload = z.object({
   server: z.string().min(1),
   md5s: z.array(Md5).min(1),
   userId: z.number().int(),
-  field: z.enum(["rating", "caption", "keywords", "takenAt", "location"]),
-  value: z.union([z.number(), z.string(), KeywordChange, Position, z.null()]),
+  field: z.enum(["rating", "caption", "keywords", "takenAt", "location", "hidden", "archived"]),
+  value: z.union([z.number(), z.string(), z.boolean(), KeywordChange, Position, z.null()]),
 });
 const LegacyEditPayload = z.object({
   md5: Md5,
@@ -65,7 +70,15 @@ const LegacyEditPayload = z.object({
   value: z.union([z.number(), z.string(), z.array(z.string())]),
 });
 export type EditPayload = z.infer<typeof EditPayload>;
-export type ServerEdit = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: z.infer<typeof Position> | null };
+export type ServerEdit = {
+  rating?: number;
+  caption?: string;
+  keywords?: string[];
+  takenAt?: string;
+  location?: z.infer<typeof Position> | null;
+  hidden?: boolean;
+  archived?: boolean;
+};
 export type EditTarget = { server: string; userId: number; md5s: string[] };
 
 const norm = (k: string) => k.trim().toLowerCase();
@@ -94,7 +107,7 @@ export async function queueServerEdit(target: EditTarget, edit: ServerEdit, keyw
   const first = target.md5s[0];
   if (first === undefined) return 0;
   let queued = 0;
-  for (const field of ["rating", "caption", "keywords", "takenAt", "location"] as const) {
+  for (const field of ["rating", "caption", "keywords", "takenAt", "location", "hidden", "archived"] as const) {
     const value = fieldValue(edit, field, keywordsBefore);
     if (value === undefined) continue;
     const payload = EditPayload.parse({ ...target, field, value });
@@ -104,6 +117,69 @@ export async function queueServerEdit(target: EditTarget, edit: ServerEdit, keyw
   }
   if (queued > 0) wakeEditSync();
   return queued;
+}
+
+const MD5_PREFIX = /^[0-9a-f]{32}/;
+
+async function knownMd5s(id: string, hash: string | null): Promise<string[]> {
+  const raw = await getMeta(db, EARLIER_MD5S + id);
+  let earlier: string[] = [];
+  try {
+    const parsed: unknown = raw === null ? [] : JSON.parse(raw);
+    if (Array.isArray(parsed)) earlier = parsed.filter((m): m is string => typeof m === "string");
+  } catch {
+    earlier = [];
+  }
+  const own = hash !== null && hash.length > 32 && MD5_PREFIX.test(hash) ? [hash.slice(0, 32)] : [];
+  return [...new Set([...earlier, ...own])];
+}
+
+const FLAG_PAGE = 200;
+let flagSyncRun: Promise<number> | null = null;
+let flagSyncAgain = false;
+
+export function syncLocalFlags(): Promise<number> {
+  if (flagSyncRun !== null) {
+    flagSyncAgain = true;
+    return flagSyncRun;
+  }
+  const run = (async () => {
+    let queued = 0;
+    try {
+      do {
+        flagSyncAgain = false;
+        queued += await queueChangedFlags();
+      } while (flagSyncAgain);
+    } finally {
+      flagSyncRun = null;
+    }
+    return queued;
+  })();
+  flagSyncRun = run;
+  return run;
+}
+
+async function queueChangedFlags(): Promise<number> {
+  const userId = signedInUser();
+  const server = serverUrl();
+  if (userId === null || server === null) return 0;
+  let queued = 0;
+  let after: string | null = null;
+  for (;;) {
+    const rows = await flagsToSync(db, after, FLAG_PAGE);
+    for (const row of rows) {
+      const md5s = await knownMd5s(row.id, row.hash);
+      if (md5s.length === 0) continue;
+      const edit: ServerEdit = {};
+      if ((row.flag_sync & HIDDEN_BIT) !== 0) edit.hidden = row.hidden === 1;
+      if ((row.flag_sync & ARCHIVED_BIT) !== 0) edit.archived = row.archived === 1;
+      queued += await queueServerEdit({ server, userId, md5s }, edit);
+      await flagsQueued(db, row);
+    }
+    const last = rows.at(-1);
+    if (rows.length < FLAG_PAGE || last === undefined) return queued;
+    after = last.id;
+  }
 }
 
 async function judge(error: unknown, account: Account): Promise<Failure> {
@@ -171,22 +247,41 @@ async function sendKeywords(api: ApiClient, hash: string, change: z.infer<typeof
   }
 }
 
-async function serverHash(api: ApiClient, md5s: readonly string[], userId: number): Promise<string | null> {
+type ServerPhoto = { hash: string; id: string | null };
+
+async function serverPhoto(api: ApiClient, md5s: readonly string[], userId: number): Promise<ServerPhoto | null> {
   for (const md5 of md5s) {
     const exists = await serverCall(() => endpoints.uploadExists(api, md5, userId));
-    if (exists.exists) return `${md5}${userId}`;
+    if (exists.exists) return { hash: `${md5}${userId}`, id: exists.photo_id ?? null };
   }
   return null;
 }
+
+function reached(answer: BulkPhotoMutationResponse, key: string): boolean {
+  if (answer.updated_hashes === undefined && answer.not_updated_hashes === undefined) return true;
+  return [...(answer.updated_hashes ?? []), ...(answer.not_updated_hashes ?? [])].includes(key);
+}
+
+async function sendFlag(api: ApiClient, photo: ServerPhoto, field: FlagField, value: boolean): Promise<void> {
+  const set = field === "hidden" ? endpoints.setPhotosHidden : endpoints.setPhotosArchived;
+  for (const key of photo.id === null ? [photo.hash] : [photo.hash, photo.id]) {
+    const answer = await serverCall(() => set(api, [key], value));
+    if (reached(answer, key)) return;
+  }
+  throw new Error(t("editErrors.flagNotApplied", { field }));
+}
+
+export type FlagField = "hidden" | "archived";
 
 export type EditField = EditPayload["field"];
 export type FieldValue = EditPayload["value"];
 
 export async function sendEdit(payload: EditPayload, api: ApiClient = clientFor(payload)): Promise<"sent" | "not-on-server"> {
   const { md5s, userId, field, value } = payload;
-  const hash = await serverHash(api, md5s, userId);
-  if (hash === null) return "not-on-server";
-  await sendField(api, hash, field, value);
+  const photo = await serverPhoto(api, md5s, userId);
+  if (photo === null) return "not-on-server";
+  if ((field === "hidden" || field === "archived") && typeof value === "boolean") await sendFlag(api, photo, field, value);
+  else await sendField(api, photo.hash, field, value);
   return "sent";
 }
 
@@ -367,8 +462,11 @@ export function startEditSync(): void {
     .then(() => adoptNow())
     .then(() => deleteMetaWithoutAsset(db, EARLIER_MD5S))
     .catch(() => 0)
+    .then(() => syncLocalFlags())
+    .catch(() => 0)
     .then(() => wakeEditSync());
   onSessionChange(() => {
+    void syncLocalFlags().catch(() => 0);
     void adoptNow()
       .catch(() => undefined)
       .then(() => wakeEditSync());

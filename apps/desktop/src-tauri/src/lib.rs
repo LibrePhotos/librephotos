@@ -21,6 +21,7 @@ pub mod places;
 pub mod platform;
 pub mod pngmeta;
 pub mod protocol;
+pub mod recyclebin;
 pub mod request;
 pub mod server;
 pub mod texts;
@@ -111,6 +112,11 @@ async fn open_external(url: String) -> Result<(), String> {
 #[tauri::command]
 async fn trash_file(path: String) -> Result<(), String> {
     blocking(move || ops::trash_file(&path)).await
+}
+
+#[tauri::command]
+async fn without_recycle_bin(paths: Vec<String>) -> Result<Vec<String>, String> {
+    blocking(move || Ok(recyclebin::unverified(&paths))).await
 }
 
 #[tauri::command]
@@ -380,6 +386,7 @@ pub fn run() {
             write_metadata,
             open_external,
             trash_file,
+            without_recycle_bin,
             rotate_file,
             reveal_in_folder,
             copy_image,

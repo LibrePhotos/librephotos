@@ -56,6 +56,8 @@ export function useServerMenu(
         );
       },
     });
+  }
+  if (owner && serverOnly) {
     const hidden = photo.hidden;
     items.push({
       icon: hidden ? IconEye : IconEyeOff,

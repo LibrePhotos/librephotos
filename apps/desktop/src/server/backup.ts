@@ -8,6 +8,7 @@ import {
   markAbsent,
   markDone,
   markFailed,
+  markSetFlagsForSync,
   markSkipped,
   refuseUpload,
   resetInFlightUploads,
@@ -23,6 +24,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { db, hub } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
+import { syncLocalFlags } from "../edits/serverSync";
 import { t } from "../i18n";
 import { inTauri } from "../ipc";
 import { errorMessage, isUnreachable, NotSignedIn, serverCall } from "./errors";
@@ -199,14 +201,25 @@ export async function checkServerInstance(force = false): Promise<boolean> {
   return await run;
 }
 
+async function syncFlags(assetId: string): Promise<void> {
+  try {
+    await markSetFlagsForSync(db, [assetId]);
+    await syncLocalFlags();
+  } catch (e: unknown) {
+    console.warn("[backup] hidden and archived:", e);
+  }
+}
+
 export async function runCheck(item: ClaimedCheck): Promise<void> {
   const claim = checkClaim(item);
   try {
     const account = { url: serverUrl(), user: userId() };
     const answer = await serverCall(() => endpoints.uploadExists(forUser(client, account.user), md5Of(item.hash), account.user));
     if (!sameAccount(account)) await setQueueState(db, claim, "pending");
-    else if (answer.exists) await markSkipped(db, claim);
-    else await markAbsent(db, claim);
+    else if (answer.exists) {
+      await markSkipped(db, claim);
+      await syncFlags(item.asset_id);
+    } else await markAbsent(db, claim);
   } catch (error) {
     if (await isUnreachable(error, client)) {
       await setQueueState(db, claim, "pending");
@@ -363,8 +376,11 @@ export async function runUpload(job: ClaimedUpload): Promise<{ offline: boolean 
     if (paused) stop.abort(new Stopped(t("backupErrors.paused")));
     const outcome = await upload(job, account, stop.signal);
     if (!sameAccount(account)) await setQueueState(db, claim, "pending");
-    else if (outcome.kind === "done") await markDone(db, claim, outcome.photoId);
-    else await markSkipped(db, claim);
+    else {
+      if (outcome.kind === "done") await markDone(db, claim, outcome.photoId);
+      else await markSkipped(db, claim);
+      await syncFlags(job.asset_id);
+    }
     setError(null);
   } catch (error) {
     if (!stop.signal.aborted && error instanceof ApiError && error.status === 413) {

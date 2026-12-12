@@ -7,6 +7,7 @@ import { watchStartup } from "./lib/startupMarks";
 import { onBackupWork, setLibraryAccount, setRootsBackup, startLibrary } from "./library/indexer";
 import { startBackup, wakeBackup } from "./server/backup";
 import { startEditSync } from "./edits/serverSync";
+import { startTrashCleaner } from "./edits/localFlags";
 import { loadSession, onSessionChange, serverUrl, signedInUser } from "./server/session";
 import { inTauri, setNativeLanguage } from "./ipc";
 import { getMeta, setMeta } from "@librephotos/local-db";
@@ -42,6 +43,7 @@ if (inTauri) {
   void loadSession()
     .catch(() => undefined)
     .then(syncAccount);
+  startTrashCleaner();
   void invoke<{ backup: boolean }>("server_status").then(s => setRootsBackup(s.backup), () => undefined);
 }
 

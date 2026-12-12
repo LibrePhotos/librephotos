@@ -38,7 +38,7 @@ import {
 } from "./viewOptions";
 
 const FILE_TABLES = ["local_asset", "local_album_asset", "upload_queue", "remote_photo"] as const;
-const ROOT_TABLES = ["local_album", "local_album_asset"] as const;
+const ROOT_TABLES = ["local_album", "local_album_asset", "local_asset"] as const;
 
 function useReloading<T>(
   load: () => Promise<T>,

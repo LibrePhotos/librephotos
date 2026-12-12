@@ -11,6 +11,7 @@ import {
   IconUsers,
   type Icon,
 } from "@tabler/icons-react";
+import type { Notify } from "../chrome/Overlays";
 import { faceUrl, squareThumbnailUrl } from "@librephotos/api-client/core";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { favoriteMinRating } from "../edits/photoEdits";
@@ -418,7 +419,7 @@ export function AlbumsView({
   connected: boolean;
   onRoute(route: AlbumsRoute): void;
   onOpen(source: ViewerSource): void;
-  notify(text: string, kind?: "error"): void;
+  notify: Notify;
 }) {
   switch (route.view) {
     case "hub":

@@ -1,5 +1,8 @@
 import {
   IconAppWindow,
+  IconArchive,
+  IconArchiveOff,
+  IconArrowBackUp,
   IconArrowLeft,
   IconArrowsMaximize,
   IconArrowsMinimize,
@@ -7,6 +10,8 @@ import {
   IconDotsVertical,
   IconEraser,
   IconExternalLink,
+  IconEye,
+  IconEyeOff,
   IconFolderOpen,
   IconFolderPlus,
   IconLibraryPlus,
@@ -39,7 +44,7 @@ import type { Notify } from "./Overlays";
 import { useServerMenu } from "./server/serverMenu";
 import { IconButton } from "../ui/IconButton";
 import { Logo } from "../ui/Logo";
-import { Menu } from "../ui/Menu";
+import { Menu, type MenuItem } from "../ui/Menu";
 import { SLIDESHOW_SECONDS } from "../db/preferences";
 import { useSlideshowProgress } from "../stage/slideshowClock";
 import "./TopBar.css";
@@ -65,6 +70,7 @@ export type TopBarActions = {
   library(): void;
   addFolderToLibrary?: () => void;
   addToAlbum?: () => void;
+  localFlags?: LocalFlags;
   uploadToServer?: () => void;
   openInWeb?: () => void;
   toggleFavorite(): void;
@@ -74,6 +80,26 @@ export type TopBarActions = {
   notify: Notify;
   openSource(source: ViewerSource): void;
 };
+
+export type LocalFlags = { hidden: boolean; archived: boolean; trashed: boolean; toggleHidden(): void; toggleArchived(): void };
+
+function localFlagItems(flags: LocalFlags | undefined, t: ReturnType<typeof useT>): MenuItem[] {
+  if (!flags || flags.trashed) return [];
+  return [
+    {
+      icon: flags.hidden ? IconEye : IconEyeOff,
+      label: flags.hidden ? t("lightbox.toolbar.showPhoto") : t("lightbox.toolbar.hidePhoto"),
+      onSelect: flags.toggleHidden,
+      testId: "viewer-hide",
+    },
+    {
+      icon: flags.archived ? IconArchiveOff : IconArchive,
+      label: flags.archived ? t("lightbox.toolbar.unarchivePhoto") : t("lightbox.toolbar.archivePhoto"),
+      onSelect: flags.toggleArchived,
+      testId: "viewer-archive",
+    },
+  ];
+}
 
 export type RunningSlideshow = { paused: boolean; seconds: number };
 
@@ -201,6 +227,8 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
   const fullscreenLabel = fullscreen ? t("lightbox.controls.exitfullscreen") : t("lightbox.controls.fullscreen");
   const fullscreenIcon = fullscreen ? IconArrowsMinimize : IconArrowsMaximize;
   const serverMenu = useServerMenu(server ? file : linked, server, actions.notify, actions.openSource);
+  const flagItems = localFlagItems(actions.localFlags, t);
+  const trashed = actions.localFlags?.trashed === true;
   return (
     <header className="topbar" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
       <div className="topbar-start">
@@ -260,8 +288,8 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
           className="needs-file"
         />
         <IconButton
-          icon={IconTrash}
-          label={server ? t("photopage.actions.trash") : t("keys.deletePhoto")}
+          icon={trashed ? IconArrowBackUp : IconTrash}
+          label={trashed ? t("trash.restorePhoto") : server ? t("photopage.actions.trash") : t("keys.deletePhoto")}
           shortcut="D"
           onClick={actions.remove}
           disabled={none || (server && !trashable)}
@@ -291,6 +319,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
               { icon: IconCopy, label: t("lightbox.controls.copy"), shortcut: shortcut("C"), onSelect: actions.copy, disabled: noLocalPicture },
               { icon: IconFolderOpen, label: t("topbar.showInFolder"), onSelect: actions.reveal, disabled: none || server },
             ],
+            ...(flagItems.length > 0 ? [flagItems] : []),
             ...(serverMenu.items.length > 0 ? [serverMenu.items] : []),
             [
               {

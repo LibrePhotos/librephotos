@@ -21,6 +21,9 @@ const file: LibraryFile = {
   favorite: false,
   durationMs: null,
   addedMs: null,
+  hidden: false,
+  archived: false,
+  trashedMs: null,
 };
 const files = [file];
 const hit: ServerHit = { imageHash: "h", date: null, video: false, videoMs: null, rating: 0, favorite: false, thumbhash: null };

@@ -4319,6 +4319,111 @@
       "mutation": "Set as cover takes a photo from the album page as it was shown, without checking it is still in the album"
     },
     {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoLane.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "Restore runs outside the photo's lane, so it lands between Empty trash's claim and trash_file and the restored photo's file goes to the Recycle Bin"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoClaimCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "Empty trash recycles every photo it listed without checking in the lane that it is still in the trash"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoAgeCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AutoOnlyExpired"
+      },
+      "mutation": "the 30-day cleaner does not check trashed_at again in the lane, so a photo restored and deleted again after it was listed goes to the Recycle Bin at once"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoBinCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSilentDelete"
+      },
+      "mutation": "the 30-day cleaner does not leave out drives without a Recycle Bin, so it deletes their files for good without asking"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoIdentityCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStranger"
+      },
+      "mutation": "emptying checks only the row and path, not the file's size and mtime, so a different file another app saved under a trashed photo's name goes to the Recycle Bin before a rescan sees it"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashKeepMarkOnWalk.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStranger"
+      },
+      "mutation": "a rescan takes the new file's size and mtime but keeps trashed_at, so the different file passes the identity check and is emptied"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorNoSignInSync.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "a Hide made while signed out is sent only when it is made (the code before review 2), so a photo already backed up stays visible on the server after the next sign-in"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorNoHashSync.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "hashing a file does not send the flags marked before it had an MD5, so a photo the server already has keeps the old flag"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorClearAlways.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "flagsQueued clears the mark whatever the flag is now, so an Unhide made while the Hide was being queued is never sent"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorNoUploadMark.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "backup does not mark the set flags after an upload, so a photo hidden before its backup is visible on the server (the outbox dropped the Hide as not on the server)"
+    },
+    {
       "spec": "desktop-data/LiveQuery.tla",
       "config": "desktop-data/LiveQueryNoSeq.cfg",
       "expect": {

@@ -22,6 +22,7 @@ import {
   revealInFolder,
   rotateFile,
   trashFile,
+  withoutRecycleBin,
   type FileEntry,
 } from "./ipc";
 import { useLanguage, useT } from "./i18n";
@@ -29,7 +30,8 @@ import { folderOf, formatBytes } from "./lib/format";
 import { errorText } from "./lib/infoCache";
 import { setPreferences, usePreferences } from "./db/preferences";
 import { setViewerShowing } from "./lib/colorScheme";
-import { addLibraryRoot, serverUploadFile } from "./library/api";
+import { addLibraryRoot, libraryStatus, serverUploadFile, type LibraryFile } from "./library/api";
+import { moveToTrash, restoreFromTrash, setArchived, setHidden } from "./edits/localFlags";
 import { useLibraryStatus, useServerStatus } from "./library/hooks";
 import { LibraryView } from "./library/LibraryView";
 import { contractErrorText, onContractError } from "./server/errors";
@@ -143,6 +145,7 @@ export function App() {
   const pendingSlideshow = useRef(false);
   const { slideshowSeconds } = usePreferences();
   const [confirmFile, setConfirmFile] = useState<FileEntry | null>(null);
+  const [confirmPermanent, setConfirmPermanent] = useState(false);
   const [dropHover, setDropHover] = useState(false);
   const stageRef = useRef<StageHandle | null>(null);
   const overChrome = useRef(false);
@@ -409,14 +412,88 @@ export function App() {
     [push, trashOnServer],
   );
 
+  const trashInApp = useCallback(
+    async (file: FileEntry, lib: LibraryFile) => {
+      const at = files.findIndex(f => f.path === file.path);
+      const seq = openSeq.current;
+      const moved = await moveToTrash([lib]);
+      if (moved.done.length === 0) return;
+      setView(v => (v && openSeq.current === seq ? withoutFile(v, file.path) : v));
+      push(t("toasts.deletephoto", { count: 1 }), "info", {
+        label: t("toasts.undo"),
+        run: () => {
+          restoreFromTrash([lib]).then(
+            restored => {
+              if (restored.done.length === 0) {
+                push(t("viewer.noLongerInTrash"));
+                return;
+              }
+              setView(v => (v && openSeq.current === seq ? withFileAt(v, file, at) : v));
+              push(t("toasts.recoverphoto", { count: 1 }));
+            },
+            (err: unknown) => push(t("viewer.restoreFailed", { error: errorText(err) }), "error"),
+          );
+        },
+      });
+    },
+    [files, push],
+  );
+
+  const restoreInViewer = useCallback(
+    async (lib: LibraryFile) => {
+      const restored = await restoreFromTrash([lib]);
+      push(restored.done.length > 0 ? t("toasts.recoverphoto", { count: 1 }) : t("viewer.noLongerInTrash"));
+    },
+    [push],
+  );
+
   const requestDelete = useCallback(
     (skipConfirm: boolean) => {
       if (!current) return;
-      if (isServerEntry(current) && !canTrashOnServer(current, trashFactsOf(peekServerPhoto(current)))) return;
-      if (skipConfirm || !asksBeforeDelete()) void performDelete(current);
-      else setConfirmFile(current);
+      if (isServerEntry(current)) {
+        if (!canTrashOnServer(current, trashFactsOf(peekServerPhoto(current)))) return;
+        if (skipConfirm || !asksBeforeDelete()) void performDelete(current);
+        else setConfirmFile(current);
+        return;
+      }
+      const file = current;
+      void (async () => {
+        const lib = (await libraryStatus(file.path)).file;
+        if (lib && lib.trashedMs !== null) return restoreInViewer(lib);
+        if (lib) return trashInApp(file, lib);
+        const permanent = (await withoutRecycleBin([file.path])).length > 0;
+        setConfirmPermanent(permanent);
+        if (!permanent && (skipConfirm || !asksBeforeDelete())) void performDelete(file);
+        else setConfirmFile(file);
+      })().catch((err: unknown) => push(t("viewer.trashFailed", { error: errorText(err) }), "error"));
     },
-    [current, performDelete],
+    [current, performDelete, push, restoreInViewer, trashInApp],
+  );
+
+  const toggleLocalFlag = useCallback(
+    (lib: LibraryFile, flag: "hidden" | "archived") => {
+      const on = !lib[flag];
+      const set = flag === "hidden" ? setHidden : setArchived;
+      const text =
+        flag === "hidden"
+          ? on
+            ? t("toasts.hidephoto", { count: 1 })
+            : t("toasts.unhidephoto", { count: 1 })
+          : on
+            ? t("toasts.archivephoto", { count: 1 })
+            : t("toasts.unarchivephoto", { count: 1 });
+      set([lib], on).then(
+        () =>
+          push(text, "info", {
+            label: t("toasts.undo"),
+            run: () => {
+              set([lib], !on).catch((err: unknown) => push(t("selection.undoFailed", { error: errorText(err) }), "error"));
+            },
+          }),
+        (err: unknown) => push(t(flag === "hidden" ? "serverMenu.hideFailed" : "serverMenu.archiveFailed", { error: errorText(err) }), "error"),
+      );
+    },
+    [push],
   );
 
   const rotate = useCallback(
@@ -500,6 +577,16 @@ export function App() {
     library: () => setMode("library"),
     addFolderToLibrary: libStatus && !libStatus.root && current && !onServer ? addFolderToLibrary : undefined,
     addToAlbum: libFile && !onServer ? () => setAlbumPicking(true) : undefined,
+    localFlags:
+      libFile && !onServer && current?.path === libFile.path
+        ? {
+            hidden: libFile.hidden,
+            archived: libFile.archived,
+            trashed: libFile.trashedMs !== null,
+            toggleHidden: () => toggleLocalFlag(libFile, "hidden"),
+            toggleArchived: () => toggleLocalFlag(libFile, "archived"),
+          }
+        : undefined,
     uploadToServer: server.connected && current && !onServer && libStatus?.file?.remote !== "present" ? uploadToServer : undefined,
     openInWeb: onServer && sameAccount ? openInWeb : undefined,
     toggleFavorite: edits.toggleFavorite,
@@ -704,6 +791,8 @@ export function App() {
         <ConfirmDelete
           file={confirmFile}
           label={confirmFile.name}
+          permanent={confirmPermanent && !isServerEntry(confirmFile)}
+          offerSkip={!confirmPermanent || isServerEntry(confirmFile)}
           onCancel={() => setConfirmFile(null)}
           onConfirm={dontAsk => {
             if (dontAsk) stopAskingBeforeDelete();
