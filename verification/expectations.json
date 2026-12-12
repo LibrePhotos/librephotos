@@ -4365,6 +4365,47 @@
       "mutation": "the 30-day cleaner does not leave out drives without a Recycle Bin, so it deletes their files for good without asking"
     },
     {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoIdentityCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStranger"
+      },
+      "mutation": "emptying checks only the row and path, not the file's size and mtime, so a different file another app saved under a trashed photo's name goes to the Recycle Bin before a rescan sees it"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashKeepMarkOnWalk.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStranger"
+      },
+      "mutation": "a rescan takes the new file's size and mtime but keeps trashed_at, so the different file passes the identity check and is emptied"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorUnserialized.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "queueFlagSync reads the flags and enqueues them without one queue, so an upload's sync that read Hidden enqueues it after the user's Unhide and the server stays hidden"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorNoUploadSync.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "backup does not queue the set flags after an upload, so a photo hidden before its backup is visible on the server (the outbox dropped the Hide as not on the server)"
+    },
+    {
       "spec": "desktop-data/LiveQuery.tla",
       "config": "desktop-data/LiveQueryNoSeq.cfg",
       "expect": {

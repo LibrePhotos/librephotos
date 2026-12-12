@@ -43,7 +43,7 @@ Der Betrachter öffnet, was die App zeigen kann: JPEG, PNG, GIF, WebP, BMP, TIFF
 | `Ctrl+1` bis `Ctrl+5` | Das Bild mit 1 bis 5 Sternen bewerten; dieselbe Taste noch einmal oder `Ctrl+0` löscht die Bewertung |
 | `R`, `Shift+R` | Um 90° im oder gegen den Uhrzeigersinn drehen. JPEG- und TIFF-Dateien werden gedreht, indem ihr Ausrichtungs-Tag geändert wird (ohne erneute Kompression). PNG- und BMP-Dateien werden verlustfrei neu gespeichert. Andere Formate werden nur auf dem Bildschirm gedreht |
 | `Ctrl+C` | Das Bild in die Zwischenablage kopieren |
-| `D` oder `Del` | <Since version="1.9.0" /> Ein Bild der Bibliothek kommt in den [Papierkorb der App](./library.md#trash), mit **Undo**; im Papierkorb holt `D` es zurück. Jede andere Datei kommt in den Papierkorb des Systems (fragt vorher nach; `Shift+D` und `Shift+Del` fragen nicht, außer auf einem Laufwerk ohne Papierkorb, wo die Datei endgültig gelöscht würde). Auf einem Mac macht `⌘⌫` dasselbe |
+| `D` oder `Del` | <Since version="1.9.0" /> Ein Bild der Bibliothek kommt in den [Papierkorb der App](./library.md#trash), mit **Undo**; im Papierkorb holt `D` es zurück. Jede andere Datei kommt in den Papierkorb des Systems (fragt vorher nach; `Shift+D` und `Shift+Del` fragen nicht, außer wenn die App nicht bestätigen kann, dass der Papierkorb die Datei aufnimmt, sodass sie vielleicht endgültig gelöscht wird: siehe [Papierkorb](./library.md#trash)). Auf einem Mac macht `⌘⌫` dasselbe |
 | `I` | Den Infobereich ein- oder ausblenden |
 
 Auf einem Mac drückst du `⌘`, wo diese Seite `Ctrl` sagt.

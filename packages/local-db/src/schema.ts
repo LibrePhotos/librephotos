@@ -254,6 +254,7 @@ export const localAsset = sqliteTable(
   (t) => [
     index("idx_local_asset_hash").on(t.hash),
     index("idx_local_asset_trashed").on(t.trashedAt).where(sql`trashed_at IS NOT NULL`),
+    index("idx_local_asset_unclassified").on(t.id).where(sql`screenshot IS NULL AND uri IS NOT NULL AND meta_state IN ('done', 'failed')`),
     index("idx_local_asset_modified").on(t.modifiedAt),
     // The merged timeline's local arm reads in (created_at, id) key order and
     // stops at its LIMIT. Without this index that arm is a full table scan plus

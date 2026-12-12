@@ -64,20 +64,21 @@ Filter, Sortierung (nicht bei Recently added) und Fotogröße gelten in jeder An
 
 ## Ausgeblendete, archivierte und gelöschte Fotos {#hidden-archived-trash}
 
-<Since version="1.9.0" /> Wie in der LibrePhotos-Web-App kannst du Fotos ohne Server beiseitelegen. Die App speichert diese Markierungen in ihrer eigenen Datenbank, nie in deinen Dateien, und behält sie, wenn eine Datei innerhalb der Bibliothek umbenannt oder verschoben wird.
+<Since version="1.9.0" /> Wie in der LibrePhotos-Web-App kannst du Fotos ohne Server beiseitelegen. Die App speichert diese Markierungen in ihrer eigenen Datenbank, nie in deinen Dateien, und behält sie, wenn eine Datei innerhalb der Bibliothek umbenannt oder verschoben wird (eine Kopie übernimmt sie nicht).
 
 - **Hide** (ausblenden) nimmt ein Foto aus dem Blick: Es verschwindet aus der Zeitleiste, allen Ansichten, der Suche, den Erinnerungen, den Orten und deinen Alben und erscheint nur in der Ansicht **Hidden** (Titel Photos > **Hidden**). **Unhide** (einblenden) holt es zurück.
 - **Archive** (archivieren) ist für Fotos, die du sortiert hast: Sie verschwinden aus der Zeitleiste und den Erinnerungen und bleiben in ihrem Ordner, in den anderen Ansichten (**Favourites**, **Videos**, **Recently added**, **Screenshots**), in der Suche, bei den Orten und in Alben. Die Ansicht **Archive** zeigt archivierte Fotos; **Unarchive** (Archivierung aufheben) bringt eines zurück in die Zeitleiste.
-- Beides steht in den **Photo actions** (⋮) der Auswahlleiste und im Menü **⋮** des Viewers (**Hide photo**, **Archive photo**). Bei einem Foto, das auch auf deinem LibrePhotos-Server liegt, ändern sie die Kopie auf diesem Computer.
+- Beides steht in den **Photo actions** (⋮) der Auswahlleiste und im Menü **⋮** des Viewers (**Hide photo**, **Archive photo**). Solange du bei LibrePhotos angemeldet bist, blenden sie das Foto auch auf dem Server aus oder archivieren es dort, sodass es auch in der Web-App und auf dem Handy ausgeblendet ist; ein Foto, das erst später gesichert wird, wird dort direkt nach dem Hochladen ausgeblendet oder archiviert. Fotos im Papierkorb werden nicht gesichert.
 
 ### Papierkorb {#trash}
 
 **Delete** (Löschen) im Viewer (`D` oder `Del`) und **Move to trash** in der Auswahlleiste verschieben ein Foto der Bibliothek in den **Trash** (Papierkorb) der App, in der Seitenleiste. Die Datei bleibt, wo sie ist, und das Foto verschwindet aus Zeitleiste, Ansichten, Suche, Erinnerungen, Orten und Alben. Direkt nach dem Löschen holt **Undo** (Rückgängig) in der Meldung es zurück.
 
 - Im Papierkorb wählst du Fotos aus und nimmst **Restore photo** (Foto wiederherstellen, der Pfeil) oder **Move to Recycle Bin** (auf dem Mac **Move to Trash**), um ihre Dateien sofort in den Papierkorb des Systems zu verschieben. Ein Foto aus dem Papierkorb zeigt im Viewer **Restore photo** (`D`) statt **Delete**.
-- **Empty trash** (Papierkorb leeren) verschiebt die Dateien aller Fotos im Papierkorb in den Papierkorb des Systems, aus dem du sie noch wiederherstellen kannst. Es fragt vorher nach.
-- Fotos, die seit 30 Tagen im Papierkorb liegen, kommen von selbst in den Papierkorb des Systems: beim Start der App und alle 6 Stunden, solange sie läuft.
-- Manche Laufwerke haben keinen Papierkorb: unter Windows USB-Sticks, Speicherkarten, Netzlaufwerke und CDs. Eine Datei dort würde endgültig gelöscht. **Empty trash** und **Move to Recycle Bin** sagen, wie viele Dateien das sind und dass es nicht rückgängig zu machen ist, und die 30-Tage-Bereinigung lässt sie im Papierkorb, damit du ihn selbst leerst. Ein Bild außerhalb der Bibliothek, aus dem Explorer geöffnet, fragt immer, bevor es auf einem solchen Laufwerk gelöscht wird.
+- **Empty trash** (Papierkorb leeren) verschiebt die Dateien aller Fotos im Papierkorb in den Papierkorb des Systems, aus dem du sie noch wiederherstellen kannst, auch die Fotos, die ein Filter ausblendet. Es fragt vorher nach.
+- Fotos, die seit 30 Tagen im Papierkorb liegen, kommen von selbst in den Papierkorb des Systems: beim Start der App und alle 6 Stunden, solange sie läuft. Solange die Uhr des Computers vor die Zeit zurückgestellt ist, zu der ein Foto gelöscht wurde, wird nichts verschoben.
+- Die Bereinigung löscht nie eine Datei endgültig: Sie verschiebt nur Dateien, von denen die App bestätigen kann, dass der Papierkorb des Systems sie aufnimmt. Unter Windows kommt eine Datei vielleicht nicht in den Papierkorb, wenn ihr Laufwerk keinen hat (USB-Sticks, Speicherkarten, Netzlaufwerke und -ordner, CDs, mit `subst` angelegte Laufwerke), wenn der Papierkorb für das Laufwerk ausgeschaltet ist oder wenn die Datei größer als der Papierkorb ist. Diese bleiben im Papierkorb, damit du ihn selbst leerst: **Empty trash** und **Move to Recycle Bin** sagen, wie viele Dateien vielleicht endgültig gelöscht werden und dass es nicht rückgängig zu machen ist. Ein Bild außerhalb der Bibliothek, aus dem Explorer geöffnet, fragt in so einem Fall immer, bevor es gelöscht wird.
+- Speichert eine andere App eine andere Datei unter dem Namen eines Fotos im Papierkorb, verlässt die neue Datei den Papierkorb und wird nicht geleert.
 
 Ein ausgeblendetes und gelöschtes Foto erscheint im Papierkorb. Eine Datei, die verschoben wurde, während die App sie nicht beobachtete (die App war geschlossen), behält **Hide** und **Archive**, verlässt aber den Papierkorb.
 

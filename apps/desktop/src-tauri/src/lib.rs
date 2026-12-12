@@ -21,6 +21,7 @@ pub mod places;
 pub mod platform;
 pub mod pngmeta;
 pub mod protocol;
+pub mod recyclebin;
 pub mod request;
 pub mod server;
 pub mod texts;
@@ -115,7 +116,7 @@ async fn trash_file(path: String) -> Result<(), String> {
 
 #[tauri::command]
 async fn without_recycle_bin(paths: Vec<String>) -> Result<Vec<String>, String> {
-    blocking(move || Ok(ops::without_recycle_bin(&paths))).await
+    blocking(move || Ok(recyclebin::unverified(&paths))).await
 }
 
 #[tauri::command]

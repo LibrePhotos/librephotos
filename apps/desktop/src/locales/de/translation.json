@@ -259,7 +259,7 @@
     "title": "In den {{trash}} verschieben?",
     "dontAsk": "Nicht mehr fragen",
     "permanentTitle": "Endgültig löschen?",
-    "noRecycleBin": "Dieses Laufwerk hat keinen {{trash}}: Die Datei wird endgültig gelöscht."
+    "noRecycleBin": "Die App kann nicht bestätigen, dass der {{trash}} diese Datei aufnimmt (kein {{trash}} auf dem Laufwerk, er ist ausgeschaltet oder die Datei ist zu groß): Sie wird vielleicht endgültig gelöscht."
   },
   "cancel": "Abbrechen",
   "delete": "Löschen",
@@ -1341,8 +1341,8 @@
     "recycleTitle_other": "{{count, number}} Fotos in den {{trash}} des Systems verschieben?",
     "recycleExplanation_one": "Das Foto verlässt deine Bibliothek, und seine Datei kommt in den {{trash}} des Systems, wo du sie noch wiederherstellen kannst.",
     "recycleExplanation_other": "Die {{count, number}} Fotos verlassen deine Bibliothek, und ihre Dateien kommen in den {{trash}} des Systems, wo du sie noch wiederherstellen kannst.",
-    "noRecycleBinTitle": "Manche Dateien haben keinen {{trash}}",
-    "noRecycleBin_one": "{{count, number}} Datei liegt auf einem Laufwerk ohne {{trash}}: Sie wird endgültig gelöscht.",
-    "noRecycleBin_other": "{{count, number}} Dateien liegen auf einem Laufwerk ohne {{trash}}: Sie werden endgültig gelöscht."
+    "noRecycleBinTitle": "Manche Dateien kommen vielleicht nicht in den {{trash}}",
+    "noRecycleBin_one": "Bei {{count, number}} Datei kann die App nicht bestätigen, dass der {{trash}} sie aufnimmt (kein {{trash}} auf dem Laufwerk, er ist ausgeschaltet oder die Datei ist zu groß): Sie wird vielleicht endgültig gelöscht.",
+    "noRecycleBin_other": "Bei {{count, number}} Dateien kann die App nicht bestätigen, dass der {{trash}} sie aufnimmt (kein {{trash}} auf dem Laufwerk, er ist ausgeschaltet oder die Dateien sind zu groß): Sie werden vielleicht endgültig gelöscht."
   }
 }

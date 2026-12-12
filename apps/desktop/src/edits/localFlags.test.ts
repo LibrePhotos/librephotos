@@ -1,7 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const fake = vi.hoisted(() => ({
-  disk: new Set<string>(),
+  disk: new Map<string, { size: number; mtimeMs: number }>(),
+  synced: [] as string[][],
   recycled: [] as string[],
   noBin: new Set<string>(),
   gate: null as Promise<void> | null,
@@ -18,7 +19,17 @@ vi.mock("../ipc", () => ({
   withoutRecycleBin: async (paths: string[]) => paths.filter(p => fake.noBin.has(p)),
 }));
 vi.mock("../db/seams", () => ({
-  statPaths: async (paths: string[]) => paths.map(path => (fake.disk.has(path) ? { path } : null)),
+  statPaths: async (paths: string[]) =>
+    paths.map(path => {
+      const file = fake.disk.get(path);
+      return file ? { path, ...file } : null;
+    }),
+}));
+vi.mock("./serverSync", () => ({
+  queueFlagSync: async (ids: string[]) => {
+    fake.synced.push(ids);
+    return ids.length;
+  },
 }));
 vi.mock("./photoEdits", () => ({
   inPhotoLane: <T,>(path: string, work: () => Promise<T>): Promise<T> => {
@@ -46,7 +57,7 @@ async function photo(): Promise<{ id: string; path: string }> {
   const name = `p${++n}.jpg`;
   const file: WalkedFile = { path: `${ROOT}/${name}`, folder: ROOT, name, size: 10, mtimeMs: n, kind: "image" };
   await upsertWalkedFiles(db, { id: "root", path: ROOT }, [file]);
-  fake.disk.add(file.path);
+  fake.disk.set(file.path, { size: file.size, mtimeMs: file.mtimeMs });
   const row = await localAssetByUri(db, file.path);
   if (!row) throw new Error("no row");
   return { id: row.id, path: file.path };
@@ -55,6 +66,7 @@ async function photo(): Promise<{ id: string; path: string }> {
 describe("the trash on this computer", () => {
   beforeEach(async () => {
     fake.recycled = [];
+    fake.synced = [];
     fake.noBin.clear();
     fake.gate = null;
     await addFolderRoot(db, { id: "root", path: ROOT, title: "pics" });
@@ -127,6 +139,44 @@ describe("the trash on this computer", () => {
     const left = (await localTrash(db)).map(r => r.uri);
     expect(left).toContain(fresh.path);
     expect(left).toContain(usb.path);
+  });
+
+  it("leaves a trashed photo alone when a different file now has its name", async () => {
+    const a = await photo();
+    await moveToTrash([a], NOW);
+    fake.disk.set(a.path, { size: 99, mtimeMs: 1 });
+    expect((await emptyTrash([a])).skipped).toEqual([a]);
+    expect(fake.recycled).toEqual([]);
+  });
+
+  it("does not empty anything while a photo was trashed in the future", async () => {
+    const old = await photo();
+    const ahead = await photo();
+    await moveToTrash([old], NOW - LOCAL_TRASH_MS - 1);
+    await moveToTrash([ahead], NOW + 60_000);
+    expect(await emptyExpiredTrash(NOW)).toBe(0);
+    expect(fake.recycled).toEqual([]);
+    await restoreFromTrash([ahead]);
+    await emptyExpiredTrash(NOW);
+    expect(fake.recycled).toContain(old.path);
+  });
+
+  it("empties expired photos that come after a full page of unverifiable ones", async () => {
+    const usb = await Promise.all(Array.from({ length: 501 }, () => photo()));
+    for (const f of usb) fake.noBin.add(f.path);
+    await moveToTrash(usb, NOW - LOCAL_TRASH_MS - 2);
+    const fixed = await photo();
+    await moveToTrash([fixed], NOW - LOCAL_TRASH_MS - 1);
+    await emptyExpiredTrash(NOW);
+    expect(fake.recycled).toContain(fixed.path);
+    expect(fake.recycled.filter(p => fake.noBin.has(p))).toEqual([]);
+  });
+
+  it("queues Hide for LibrePhotos only for the photos it changed", async () => {
+    const a = await photo();
+    await setHidden([a], true);
+    await setHidden([a], true);
+    expect(fake.synced).toEqual([[a.id], []]);
   });
 
   it("keeps hidden photos out of the trash flow", async () => {

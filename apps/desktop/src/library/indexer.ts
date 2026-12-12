@@ -2,6 +2,7 @@ import {
   addFolderRoot,
   applyFileMetadata,
   applyPlaces,
+  carryFlagsOfGone,
   countPendingPlaces,
   hasPosition,
   pendingPlaces,
@@ -119,7 +120,10 @@ async function syncPaths(root: FolderRoot, paths: readonly string[]): Promise<vo
     });
   if (renames.length > 0) await renameLocalPaths(db, root, renames);
   if (present.length > 0) await upsertWalkedFiles(db, root, present.map(walked));
-  if (gone.length > 0) await removeLocalPaths(db, gone);
+  if (gone.length > 0) {
+    await carryFlagsOfGone(db, gone);
+    await removeLocalPaths(db, gone);
+  }
 }
 
 export function writeLooseFile(entry: FsEntry): Promise<string> {

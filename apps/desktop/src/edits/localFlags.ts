@@ -1,4 +1,5 @@
 import {
+  clearTrashMark,
   expiredLocalTrash,
   LOCAL_TRASH_MS,
   removeLocalPaths,
@@ -7,12 +8,15 @@ import {
   setLocalHidden,
   trashedLocalAsset,
   trashLocalAssets,
+  trashMarkedAfter,
+  type TrashCursor,
 } from "@librephotos/local-db";
 import { db } from "../db/database";
 import { statPaths } from "../db/seams";
 import { trashFile, withoutRecycleBin } from "../ipc";
 import { emptyResult, runBounded, type BulkOptions, type BulkResult } from "../lib/runBounded";
 import { inPhotoLane } from "./photoEdits";
+import { queueFlagSync } from "./serverSync";
 
 export type LocalPhoto = { id: string; path: string };
 
@@ -21,12 +25,21 @@ function split<T extends LocalPhoto>(files: readonly T[], changed: readonly stri
   return { ...emptyResult<T>(files.length), done: files.filter(f => ids.has(f.id)), skipped: files.filter(f => !ids.has(f.id)) };
 }
 
+const warnSync = (e: unknown) => {
+  console.warn("[edits] queueing a flag for LibrePhotos:", e);
+  return 0;
+};
+
 export async function setHidden<T extends LocalPhoto>(files: readonly T[], hidden: boolean): Promise<BulkResult<T>> {
-  return split(files, await setLocalHidden(db, files.map(f => f.id), hidden));
+  const changed = await setLocalHidden(db, files.map(f => f.id), hidden);
+  await queueFlagSync(changed, ["hidden"]).catch(warnSync);
+  return split(files, changed);
 }
 
 export async function setArchived<T extends LocalPhoto>(files: readonly T[], archived: boolean): Promise<BulkResult<T>> {
-  return split(files, await setLocalArchived(db, files.map(f => f.id), archived));
+  const changed = await setLocalArchived(db, files.map(f => f.id), archived);
+  await queueFlagSync(changed, ["archived"]).catch(warnSync);
+  return split(files, changed);
 }
 
 export async function moveToTrash<T extends LocalPhoto>(files: readonly T[], now = Date.now()): Promise<BulkResult<T>> {
@@ -38,7 +51,7 @@ export async function restoreFromTrash<T extends LocalPhoto>(files: readonly T[]
   return split(files, restored.flat());
 }
 
-const EXPIRED_BATCH = 5000;
+const EXPIRED_PAGE = 500;
 
 export type EmptyOptions = BulkOptions & { trashedBefore?: number };
 
@@ -47,8 +60,10 @@ async function recycle(file: LocalPhoto, trashedBefore: number | undefined): Pro
   if (claim === null || claim.uri !== file.path) return "skipped";
   if (trashedBefore !== undefined && claim.trashed_at > trashedBefore) return "skipped";
   const [present] = await statPaths([file.path]);
+  if (present && (present.size !== claim.size_bytes || present.mtimeMs !== claim.modified_at)) return "skipped";
   if (present) await trashFile(file.path);
   await removeLocalPaths(db, [file.path]);
+  await clearTrashMark(db, file.path);
   return "done";
 }
 
@@ -57,11 +72,24 @@ export function emptyTrash<T extends LocalPhoto>(files: readonly T[], options: E
   return runBounded(files, file => inPhotoLane(file.path, () => recycle(file, trashedBefore)), bulk);
 }
 
+async function verifiedExpired(now: number): Promise<LocalPhoto[]> {
+  const out: LocalPhoto[] = [];
+  let after: TrashCursor | null = null;
+  for (;;) {
+    const page = await expiredLocalTrash(db, now, EXPIRED_PAGE, after);
+    if (page.length === 0) return out;
+    const unverified = new Set(await withoutRecycleBin(page.map(r => r.uri)));
+    out.push(...page.filter(r => !unverified.has(r.uri)).map(r => ({ id: r.id, path: r.uri })));
+    const last = page[page.length - 1];
+    if (page.length < EXPIRED_PAGE || last === undefined) return out;
+    after = { trashedAt: last.trashed_at, id: last.id };
+  }
+}
+
 export async function emptyExpiredTrash(now = Date.now()): Promise<number> {
-  const expired = (await expiredLocalTrash(db, now, EXPIRED_BATCH)).map(r => ({ id: r.id, path: r.uri }));
-  if (expired.length === 0) return 0;
-  const permanent = new Set(await withoutRecycleBin(expired.map(f => f.path)));
-  const recyclable = expired.filter(f => !permanent.has(f.path));
+  if (await trashMarkedAfter(db, now)) return 0;
+  const recyclable = await verifiedExpired(now);
+  if (recyclable.length === 0) return 0;
   const result = await emptyTrash(recyclable, { trashedBefore: now - LOCAL_TRASH_MS });
   return result.done.length;
 }

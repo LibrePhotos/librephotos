@@ -13,6 +13,7 @@ export type FolderRoot = {
   added_at: number | null;
   file_count: number;
   shown_count: number;
+  timeline_count: number;
 };
 
 export const VISIBLE_SQL = sql`la.hidden = 0 AND la.trashed_at IS NULL`;
@@ -23,7 +24,9 @@ export function folderRoots(db: AppDatabase): Promise<FolderRoot[]> {
                l.added_at AS added_at,
                (SELECT COUNT(*) FROM local_album_asset laa WHERE laa.album_id = l.id) AS file_count,
                (SELECT COUNT(*) FROM local_album_asset laa JOIN local_asset la ON la.id = laa.asset_id
-                WHERE laa.album_id = l.id AND ${VISIBLE_SQL}) AS shown_count
+                WHERE laa.album_id = l.id AND ${VISIBLE_SQL}) AS shown_count,
+               (SELECT COUNT(*) FROM local_album_asset laa JOIN local_asset la ON la.id = laa.asset_id
+                WHERE laa.album_id = l.id AND ${VISIBLE_SQL} AND la.archived = 0) AS timeline_count
         FROM local_album l WHERE l.source = 'folder'
         ORDER BY l.path`
   );
@@ -164,10 +167,6 @@ export function upsertWalkedSql(root: { id: string; path: string }, batch: reado
   const movedFrom = sql`(SELECT MIN(o.added_at) FROM local_asset o
                          WHERE o.size_bytes = w.size AND o.modified_at = w.mtime AND o.name = w.name
                            AND NOT EXISTS (SELECT 1 FROM w v WHERE v.path = o.uri))`;
-  const movedFlag = (column: "hidden" | "archived") =>
-    sql`COALESCE((SELECT MAX(o.${sql.raw(column)}) FROM local_asset o
-                  WHERE o.size_bytes = w.size AND o.modified_at = w.mtime AND o.name = w.name
-                    AND NOT EXISTS (SELECT 1 FROM w v WHERE v.path = o.uri)), 0)`;
   return [
     sql`${w}
         UPDATE local_asset SET
@@ -179,13 +178,14 @@ export function upsertWalkedSql(root: { id: string; path: string }, batch: reado
           taken_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN NULL ELSE local_asset.taken_at END,
           created_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.mtime ELSE local_asset.created_at END,
           bucket_day = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.day ELSE local_asset.bucket_day END,
+          trashed_at = CASE WHEN ${changed} THEN NULL ELSE local_asset.trashed_at END,
           size_bytes = w.size, modified_at = w.mtime, sidecar_modified_at = w.sidecar,
           added_at = COALESCE(local_asset.added_at, ${movedFrom}, ${now})
         FROM w WHERE local_asset.uri = w.path`,
     sql`${w}
-        INSERT INTO local_asset (id, uri, name, folder, size_bytes, modified_at, sidecar_modified_at, type, created_at, bucket_day, meta_state, added_at, hidden, archived)
+        INSERT INTO local_asset (id, uri, name, folder, size_bytes, modified_at, sidecar_modified_at, type, created_at, bucket_day, meta_state, added_at)
         SELECT ${newAssetId(sql`w.path`)}, w.path, w.name, w.folder, w.size, w.mtime, w.sidecar, w.kind, w.mtime, w.day, 'pending',
-               COALESCE(${movedFrom}, ${now}), ${movedFlag("hidden")}, ${movedFlag("archived")}
+               COALESCE(${movedFrom}, ${now})
         FROM w
         WHERE NOT EXISTS (SELECT 1 FROM local_asset la WHERE la.uri = w.path)`,
     sql`${w}
@@ -229,6 +229,27 @@ export async function upsertLooseFile(db: AppDatabase, f: WalkedFile): Promise<s
 
 const NO_LIVE_UPLOAD = sql`NOT EXISTS (SELECT 1 FROM upload_queue uq WHERE uq.asset_id = local_asset.id
                                        AND uq.state IN ('pending', 'checking', 'uploading'))`;
+
+export async function carryFlagsOfGone(db: AppDatabase, paths: readonly string[]): Promise<void> {
+  for (const batch of chunk(paths, 200)) {
+    const gone = sql.join(
+      batch.map((p) => atOrBelow(p, sql`g.uri`)),
+      sql` OR `
+    );
+    const leaving = sql.join(
+      batch.map((p) => atOrBelow(p, sql`local_asset.uri`)),
+      sql` OR `
+    );
+    await db.run(
+      sql`UPDATE local_asset SET hidden = MAX(local_asset.hidden, f.hidden), archived = MAX(local_asset.archived, f.archived)
+          FROM (SELECT g.name AS name, g.size_bytes AS size, g.modified_at AS mtime, MAX(g.hidden) AS hidden, MAX(g.archived) AS archived
+                FROM local_asset g WHERE (${gone}) AND (g.hidden = 1 OR g.archived = 1)
+                GROUP BY g.name, g.size_bytes, g.modified_at) f
+          WHERE local_asset.name = f.name AND local_asset.size_bytes = f.size AND local_asset.modified_at = f.mtime
+            AND NOT (${leaving})`
+    );
+  }
+}
 
 export async function removeLocalPaths(db: AppDatabase, paths: readonly string[]): Promise<void> {
   for (const batch of chunk(paths, 200)) {
@@ -462,7 +483,6 @@ export function libraryScope(scope: LibraryScope): SQL {
     : sql`EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
                   WHERE laa.asset_id = la.id AND l.source = 'folder')`;
 }
-
 
 const DAY = sql`COALESCE(la.bucket_day, strftime('%Y-%m-%d', la.created_at / 1000, 'unixepoch', 'localtime'))`;
 

@@ -18,6 +18,7 @@ import {
   enqueueOutboxEntry,
   getMeta,
   getMetaEntry,
+  localFlagStates,
   META_FAVORITE_MIN_RATING,
   outboxCounts,
   outboxEntries,
@@ -55,8 +56,8 @@ const EditPayload = z.object({
   server: z.string().min(1),
   md5s: z.array(Md5).min(1),
   userId: z.number().int(),
-  field: z.enum(["rating", "caption", "keywords", "takenAt", "location"]),
-  value: z.union([z.number(), z.string(), KeywordChange, Position, z.null()]),
+  field: z.enum(["rating", "caption", "keywords", "takenAt", "location", "hidden", "archived"]),
+  value: z.union([z.number(), z.string(), z.boolean(), KeywordChange, Position, z.null()]),
 });
 const LegacyEditPayload = z.object({
   md5: Md5,
@@ -65,7 +66,15 @@ const LegacyEditPayload = z.object({
   value: z.union([z.number(), z.string(), z.array(z.string())]),
 });
 export type EditPayload = z.infer<typeof EditPayload>;
-export type ServerEdit = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: z.infer<typeof Position> | null };
+export type ServerEdit = {
+  rating?: number;
+  caption?: string;
+  keywords?: string[];
+  takenAt?: string;
+  location?: z.infer<typeof Position> | null;
+  hidden?: boolean;
+  archived?: boolean;
+};
 export type EditTarget = { server: string; userId: number; md5s: string[] };
 
 const norm = (k: string) => k.trim().toLowerCase();
@@ -94,7 +103,7 @@ export async function queueServerEdit(target: EditTarget, edit: ServerEdit, keyw
   const first = target.md5s[0];
   if (first === undefined) return 0;
   let queued = 0;
-  for (const field of ["rating", "caption", "keywords", "takenAt", "location"] as const) {
+  for (const field of ["rating", "caption", "keywords", "takenAt", "location", "hidden", "archived"] as const) {
     const value = fieldValue(edit, field, keywordsBefore);
     if (value === undefined) continue;
     const payload = EditPayload.parse({ ...target, field, value });
@@ -103,6 +112,46 @@ export async function queueServerEdit(target: EditTarget, edit: ServerEdit, keyw
     queued++;
   }
   if (queued > 0) wakeEditSync();
+  return queued;
+}
+
+const MD5_PREFIX = /^[0-9a-f]{32}/;
+
+async function knownMd5s(id: string, hash: string | null): Promise<string[]> {
+  const raw = await getMeta(db, EARLIER_MD5S + id);
+  let earlier: string[] = [];
+  try {
+    const parsed: unknown = raw === null ? [] : JSON.parse(raw);
+    if (Array.isArray(parsed)) earlier = parsed.filter((m): m is string => typeof m === "string");
+  } catch {
+    earlier = [];
+  }
+  const own = hash !== null && hash.length > 32 && MD5_PREFIX.test(hash) ? [hash.slice(0, 32)] : [];
+  return [...new Set([...earlier, ...own])];
+}
+
+export type FlagField = "hidden" | "archived";
+
+let flagQueue: Promise<unknown> = Promise.resolve();
+
+export function queueFlagSync(ids: readonly string[], fields: readonly FlagField[], onlySet = false): Promise<number> {
+  const run = flagQueue.then(() => readAndQueueFlags(ids, fields, onlySet));
+  flagQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function readAndQueueFlags(ids: readonly string[], fields: readonly FlagField[], onlySet: boolean): Promise<number> {
+  const userId = signedInUser();
+  const server = serverUrl();
+  if (userId === null || server === null || ids.length === 0) return 0;
+  let queued = 0;
+  for (const row of await localFlagStates(db, ids)) {
+    const edit: ServerEdit = {};
+    for (const field of fields) if (!onlySet || row[field] === 1) edit[field] = row[field] === 1;
+    if (Object.keys(edit).length === 0) continue;
+    const md5s = await knownMd5s(row.id, row.hash);
+    if (md5s.length > 0) queued += await queueServerEdit({ server, userId, md5s }, edit);
+  }
   return queued;
 }
 
@@ -199,6 +248,10 @@ export async function sendField(api: ApiClient, hash: string, field: EditField, 
     await serverCall(() => endpoints.setPhotoTimestamp(api, hash, value));
   } else if (field === "keywords" && value !== null && typeof value === "object" && "add" in value) {
     await sendKeywords(api, hash, value);
+  } else if (field === "hidden" && typeof value === "boolean") {
+    await serverCall(() => endpoints.setPhotosHidden(api, [hash], value));
+  } else if (field === "archived" && typeof value === "boolean") {
+    await serverCall(() => endpoints.setPhotosArchived(api, [hash], value));
   } else if (field === "location" && (value === null || (typeof value === "object" && "lat" in value))) {
     await serverCall(() => endpoints.updatePhoto(api, hash, { exif_gps_lat: value?.lat ?? null, exif_gps_lon: value?.lon ?? null }));
   } else {

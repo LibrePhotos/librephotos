@@ -37,7 +37,7 @@ import { AlbumsView, type AlbumsRoute } from "../albums/AlbumsView";
 import { useAccountKey } from "../albums/useServerPage";
 import { serverUrl, signedInUser } from "../server/session";
 import { AccountMenu } from "./AccountMenu";
-import { addLibraryRoot, fileOf, removeLibraryRoot, type LibraryFile, type Memory, type Root } from "./api";
+import { addLibraryRoot, fileOf, libraryTrash, removeLibraryRoot, type LibraryFile, type Memory, type Root } from "./api";
 import { BackupCard } from "./BackupCard";
 import { FoldersPage, folderName } from "./FoldersPage";
 import { Grid } from "./Grid";
@@ -159,7 +159,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const [searchSort, setSearchSort] = useState<SearchSort>("relevance");
   const [opened, setOpened] = useState<OpenedResult | null>(null);
   const [exploring, setExploring] = useState(false);
-  const [emptying, setEmptying] = useState<string[] | null>(null);
+  const [emptying, setEmptying] = useState<{ files: LibraryFile[]; paths: string[] } | null>(null);
   const ranked = query.trim() !== "";
   const effectiveSort: SearchSort = !ranked && searchSort === "relevance" ? "newest" : searchSort;
   const request: SearchRequest = { words: query, filters: searchFilters, sort: effectiveSort, opened, account };
@@ -343,7 +343,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const fromServerCount = searchActive ? search.fromServer.filter(f => !(search.local ?? []).some(l => l.path === f.path)).length : 0;
   const indexing = progress !== null && (progress.walking || progress.pending > 0 || progress.places > 0);
   const host = hostOf(status.url);
-  const total = roots.reduce((n, r) => n + r.shownCount, 0);
+  const total = roots.reduce((n, r) => n + r.timelineCount, 0);
   const days = useMemo(
     () => new Set((files ?? []).map(f => (view === "recent" ? addedDayKey(f) : dayKey(f.takenMs)))).size,
     [files, view],
@@ -525,9 +525,15 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   } else {
     const list = files ?? [];
     const inTrash = root === null && isTrashView(view);
+    const askToEmpty = () => {
+      libraryTrash().then(
+        files => setEmptying({ files, paths: files.map(f => f.path) }),
+        (err: unknown) => notify(t("viewer.trashFailed", { error: errorText(err) }), "error"),
+      );
+    };
     const emptyAll = () => {
+      const chosen = emptying?.files ?? [];
       setEmptying(null);
-      const chosen = list;
       sel.run(
         {
           progress: t("trash.emptying"),
@@ -585,7 +591,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                     variant="danger"
                     leftIcon={IconTrashX}
                     disabled={list.length === 0 || sel.job !== null}
-                    onClick={() => setEmptying(list.map(f => f.path))}
+                    onClick={askToEmpty}
                     data-testid="empty-trash"
                   >
                     {t("trash.emptyTrash")}
@@ -610,7 +616,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         {selectionBar}
         {emptying && (
           <RecycleDialog
-            paths={emptying}
+            paths={emptying.paths}
             title={t("trash.emptyConfirmTitle")}
             confirmLabel={t("trash.emptyTrash")}
             onConfirm={emptyAll}

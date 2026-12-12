@@ -193,7 +193,8 @@
       "ALTER TABLE `local_asset` ADD `archived` integer DEFAULT 0 NOT NULL;",
       "ALTER TABLE `local_asset` ADD `trashed_at` integer;",
       "ALTER TABLE `local_asset` ADD `screenshot` integer;",
-      "CREATE INDEX `idx_local_asset_trashed` ON `local_asset` (`trashed_at`) WHERE trashed_at IS NOT NULL;"
+      "CREATE INDEX `idx_local_asset_trashed` ON `local_asset` (`trashed_at`) WHERE trashed_at IS NOT NULL;",
+      "CREATE INDEX `idx_local_asset_unclassified` ON `local_asset` (`id`) WHERE screenshot IS NULL AND uri IS NOT NULL AND meta_state IN ('done', 'failed');"
     ]
   }
 ]

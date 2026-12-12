@@ -45,6 +45,11 @@ describe("rule 1: path and file name", () => {
     expect(photo("/a/screenshots")).toBe(false);
   });
 
+  it("the French name matches with or without its accent, even as a JPEG with a camera", () => {
+    expect(photo("/a/Capture d\u2019\u00e9cran 2020.jpg", meta({ cameraModel: "Canon" }))).toBe(true);
+    expect(photo("/a/Capture d'ecran 2020.jpg", meta({ cameraModel: "Canon" }))).toBe(true);
+  });
+
   it("the Russian prefix is matched without regard to case", () => {
     expect(photo("C:\\Pictures\\СНИМОК ЭКРАНА 2020.jpg")).toBe(true);
   });

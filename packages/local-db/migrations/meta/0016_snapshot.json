@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e6e16426-360b-4a28-b5cb-a1582888ee26",
+  "id": "c52b0407-49e5-4f80-857b-54f5d407928e",
   "prevId": "bcda4b94-afa7-408e-8e32-79f2549fecbc",
   "tables": {
     "app_meta": {
@@ -751,6 +751,14 @@
           ],
           "isUnique": false,
           "where": "trashed_at IS NOT NULL"
+        },
+        "idx_local_asset_unclassified": {
+          "name": "idx_local_asset_unclassified",
+          "columns": [
+            "id"
+          ],
+          "isUnique": false,
+          "where": "screenshot IS NULL AND uri IS NOT NULL AND meta_state IN ('done', 'failed')"
         },
         "idx_local_asset_modified": {
           "name": "idx_local_asset_modified",

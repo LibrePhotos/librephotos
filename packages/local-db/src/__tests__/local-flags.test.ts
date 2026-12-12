@@ -1,6 +1,8 @@
+import { sql } from "drizzle-orm";
 import {
   addFolderRoot,
   applyFileMetadata,
+  carryFlagsOfGone,
   folderRoots,
   localAssetByUri,
   localTimelinePage,
@@ -13,6 +15,7 @@ import {
 import { libraryMemories } from "../queries/library-memories";
 import {
   classifyScreenshots,
+  clearTrashMark,
   expiredLocalTrash,
   LOCAL_TRASH_MS,
   localTrash,
@@ -22,7 +25,10 @@ import {
   setLocalHidden,
   trashedLocalAsset,
   trashLocalAssets,
+  trashMarkedAfter,
+  unclassifiedScreenshots,
 } from "../queries/local-flags";
+import { enqueueBackups } from "../queries/upload-queue";
 import { addToLocalMyAlbum, createLocalMyAlbum, localMyAlbumPhotos, localMyAlbums } from "../queries/local-my-albums";
 import { localMetadataValues, localSearchSuggestions, searchLocalAssets } from "../queries/local-search";
 import { createTestDb, type TestDb } from "../testing";
@@ -83,7 +89,7 @@ describe("hidden, archived and trashed photos on this computer", () => {
   });
 
   it("counts only the photos a folder shows, so hiding one does not give it away", async () => {
-    expect((await folderRoots(t.db)).map((r) => [r.file_count, r.shown_count])).toEqual([[4, 2]]);
+    expect((await folderRoots(t.db)).map((r) => [r.file_count, r.shown_count, r.timeline_count])).toEqual([[4, 2, 1]]);
   });
 
   it("shows archived photos in a folder, in Recently added and in the Archive view", async () => {
@@ -155,11 +161,58 @@ describe("hidden, archived and trashed photos on this computer", () => {
   it("carries hidden and archived, never the trash, to a file a rescan finds moved", async () => {
     const moved = (name: string) => ({ ...walked(name), path: `${ROOT}/sub/${name}`, folder: `${ROOT}/sub` });
     await upsertWalkedFiles(t.db, root, [moved("hidden.jpg"), moved("archived.jpg"), moved("trashed.jpg")]);
-    await removeLocalPaths(t.db, [`${ROOT}/hidden.jpg`, `${ROOT}/archived.jpg`, `${ROOT}/trashed.jpg`]);
+    const gone = [`${ROOT}/hidden.jpg`, `${ROOT}/archived.jpg`, `${ROOT}/trashed.jpg`];
+    await carryFlagsOfGone(t.db, gone);
+    await removeLocalPaths(t.db, gone);
     const row = async (name: string) => localAssetByUri(t.db, `${ROOT}/sub/${name}`);
     expect((await row("hidden.jpg"))?.hidden).toBe(1);
     expect((await row("archived.jpg"))?.archived).toBe(1);
     expect((await row("trashed.jpg"))?.trashed_at).toBeNull();
+  });
+
+  it("never hides a copy: only a file whose original vanished takes its marks", async () => {
+    const copy = { ...walked("hidden.jpg"), path: `${ROOT}/copy/hidden.jpg`, folder: `${ROOT}/copy` };
+    await upsertWalkedFiles(t.db, root, [copy]);
+    await carryFlagsOfGone(t.db, [`${ROOT}/elsewhere.jpg`]);
+    expect((await localAssetByUri(t.db, copy.path))?.hidden).toBe(0);
+  });
+
+  it("drops the trash mark when another file takes the trashed one's place", async () => {
+    await upsertWalkedFiles(t.db, root, [{ ...walked("trashed.jpg"), size: 2000 }]);
+    expect((await localAssetByUri(t.db, `${ROOT}/trashed.jpg`))?.trashed_at).toBeNull();
+    const kept = await idOf(t, "plain.jpg");
+    await trashLocalAssets(t.db, [kept], NOW);
+    await upsertWalkedFiles(t.db, root, [walked("plain.jpg")]);
+    expect((await trashedLocalAsset(t.db, kept))?.size_bytes).toBe(1000);
+  });
+
+  it("pages through the expired trash and notices marks from the future", async () => {
+    for (const name of ["a.jpg", "b.jpg", "c.jpg"]) {
+      await photo(t, name);
+      await trashLocalAssets(t.db, [await idOf(t, name)], NOW - LOCAL_TRASH_MS - 10);
+    }
+    const first = await expiredLocalTrash(t.db, NOW, 2);
+    const last = first[first.length - 1];
+    if (!last) throw new Error("no page");
+    const rest = await expiredLocalTrash(t.db, NOW, 2, { trashedAt: last.trashed_at, id: last.id });
+    expect(first.length + rest.length).toBe(3);
+    expect(await trashMarkedAfter(t.db, NOW)).toBe(false);
+    expect(await trashMarkedAfter(t.db, NOW - 1)).toBe(true);
+  });
+
+  it("clears the mark of a row kept after its file was recycled", async () => {
+    await clearTrashMark(t.db, `${ROOT}/trashed.jpg`);
+    expect((await localAssetByUri(t.db, `${ROOT}/trashed.jpg`))?.trashed_at).toBeNull();
+  });
+
+  it("never backs up a photo in the app's trash", async () => {
+    await t.db.run(sql`UPDATE local_album SET backup_selection = 1`);
+    await t.db.run(sql`UPDATE local_asset SET hash = 'h' || id`);
+    await enqueueBackups(t.db, NOW);
+    const queued = await t.db.all<{ name: string }>(
+      sql`SELECT la.name AS name FROM upload_queue uq JOIN local_asset la ON la.id = uq.asset_id ORDER BY la.name`
+    );
+    expect(queued.map((r) => r.name)).toEqual(["archived.jpg", "hidden.jpg", "plain.jpg"]);
   });
 });
 
@@ -200,6 +253,11 @@ describe("screenshots on this computer", () => {
     expect(await view(t, "screenshots")).toEqual(["Screenshot_2024.jpg", "random.png"]);
   });
 
+  it("finds the files left to classify through an index, not by scanning the library", async () => {
+    const plan = await t.db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${unclassifiedScreenshots(500)}`);
+    expect(plan.map((r) => r.detail).join("\n")).toMatch(/USING (COVERING )?INDEX idx_local_asset_unclassified/);
+  });
+
   it("classifies a file again after a rename or a new metadata read", async () => {
     await png("IMG_1.jpg", { camera: "Canon" });
     await classifyScreenshots(t.db);
@@ -207,6 +265,14 @@ describe("screenshots on this computer", () => {
     await renameLocalPaths(t.db, root, [{ from: ROOT, to: `${ROOT}/Screenshots`, dir: true }]);
     expect(await classifyScreenshots(t.db)).toBe(1);
     expect(await view(t, "screenshots")).toEqual(["IMG_1.jpg"]);
+  });
+
+  it("leaves screenshots out of memories, like the server", async () => {
+    await photo(t, "Screenshot_2025-12-11.jpg");
+    await photo(t, "beach.jpg");
+    await classifyScreenshots(t.db);
+    const memories = await libraryMemories(t.db, { today: TODAY });
+    expect(memories.flatMap((m) => m.items.map((r) => r.name))).toEqual(["beach.jpg"]);
   });
 
   it("leaves hidden and trashed screenshots out of the view", async () => {

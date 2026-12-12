@@ -259,7 +259,7 @@
     "title": "Move to {{trash}}?",
     "dontAsk": "Don't ask again",
     "permanentTitle": "Delete permanently?",
-    "noRecycleBin": "This drive has no {{trash}}: the file is deleted permanently."
+    "noRecycleBin": "The app cannot confirm the {{trash}} takes this file (no {{trash}} on its drive, it is turned off, or the file is too big): it may be deleted permanently."
   },
   "cancel": "Cancel",
   "delete": "Delete",
@@ -1341,8 +1341,8 @@
     "recycleTitle_other": "Move {{count, number}} photos to the {{trash}}?",
     "recycleExplanation_one": "The photo leaves your library and its file moves to the {{trash}}, where you can still restore it.",
     "recycleExplanation_other": "The {{count, number}} photos leave your library and their files move to the {{trash}}, where you can still restore them.",
-    "noRecycleBinTitle": "Some files have no {{trash}}",
-    "noRecycleBin_one": "{{count, number}} file is on a drive without a {{trash}}: it is deleted permanently.",
-    "noRecycleBin_other": "{{count, number}} files are on a drive without a {{trash}}: they are deleted permanently."
+    "noRecycleBinTitle": "Some files may skip the {{trash}}",
+    "noRecycleBin_one": "For {{count, number}} file the app cannot confirm the {{trash}} takes it (no {{trash}} on its drive, it is turned off, or the file is too big): it may be deleted permanently.",
+    "noRecycleBin_other": "For {{count, number}} files the app cannot confirm the {{trash}} takes them (no {{trash}} on their drive, it is turned off, or the files are too big): they may be deleted permanently."
   }
 }

@@ -43,7 +43,7 @@ The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC an
 | `Ctrl+1` to `Ctrl+5` | Rate the picture 1 to 5 stars; the same key again, or `Ctrl+0`, clears the rating |
 | `R`, `Shift+R` | Rotate 90° clockwise or counter-clockwise. JPEG and TIFF files are turned by changing their orientation tag (no re-compression), PNG and BMP files are saved again without loss; other formats turn on screen only |
 | `Ctrl+C` | Copy the picture to the clipboard |
-| `D` or `Del` | <Since version="1.9.0" /> A picture in the library moves to the app's [Trash](./library.md#trash), with **Undo**; in the Trash, `D` restores it. Any other file moves to the Recycle Bin (asks first; `Shift+D` and `Shift+Del` do not ask, except on a drive without a Recycle Bin, where the file would be deleted for good). On a Mac `⌘⌫` does the same |
+| `D` or `Del` | <Since version="1.9.0" /> A picture in the library moves to the app's [Trash](./library.md#trash), with **Undo**; in the Trash, `D` restores it. Any other file moves to the Recycle Bin (asks first; `Shift+D` and `Shift+Del` do not ask, except when the app cannot confirm the Recycle Bin takes the file, so it may be deleted for good: see [Trash](./library.md#trash)). On a Mac `⌘⌫` does the same |
 | `I` | Show or hide the info panel |
 
 On a Mac, press `⌘` wherever this page says `Ctrl`.

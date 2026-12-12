@@ -339,7 +339,7 @@ Last confirmed against the code at feat/desktop-offline-local-albums (on dev f01
 
 ## LocalTrash
 
-The Trash on this computer (`apps/desktop/src/edits/localFlags.ts`, `packages/local-db/src/queries/local-flags.ts`). Deleting a photo of the library sets `trashed_at` on its row and leaves the file; Restore clears it; Empty trash and the cleaner that empties photos trashed 30 days ago send the file to the Recycle Bin (`trash_file`) and drop the row. Promise: a photo the user was told is restored keeps its file (`Kept`), the cleaner recycles only photos that have been in the trash for 30 days at that moment (`AutoOnlyExpired`), and it never deletes a file for good on a drive without a Recycle Bin (`NoSilentDelete`).
+The Trash on this computer (`apps/desktop/src/edits/localFlags.ts`, `packages/local-db/src/queries/local-flags.ts`). Deleting a photo of the library sets `trashed_at` on its row and leaves the file; Restore clears it; Empty trash and the cleaner that empties photos trashed 30 days ago send the file to the Recycle Bin (`trash_file`) and drop the row. Promise: a photo the user was told is restored keeps its file (`Kept`), the cleaner recycles only photos that have been in the trash for 30 days at that moment (`AutoOnlyExpired`), it never deletes a file for good on a drive without a Recycle Bin (`NoSilentDelete`), and no file another app saved under a trashed photo's name goes to the Recycle Bin (`NoStranger`).
 
 | Action | Code |
 |---|---|
@@ -347,22 +347,50 @@ The Trash on this computer (`apps/desktop/src/edits/localFlags.ts`, `packages/lo
 | `Age` | 30 days pass |
 | `Restore` | `restoreFromTrash` -> `restoreLocalAssets`, in the photo's lane (`inPhotoLane`); outside it with `Lane` FALSE |
 | `List` | Empty trash: the Trash view's list when the dialog is confirmed; the cleaner: `emptyExpiredTrash` -> `expiredLocalTrash` minus the paths `withoutRecycleBin` names (`BinCheck`) |
-| `Claim` | `recycle` -> `trashedLocalAsset` in the lane: a photo no longer in the trash is skipped (`ClaimCheck`), and the cleaner skips one trashed again since it listed it (`AgeCheck`, `trashedBefore`) |
-| `Recycle` | `trash_file`: the Recycle Bin, or gone for good on a drive without one |
-| `Drop` | `removeLocalPaths`; the lane is free again |
+| `Claim` | `recycle` -> `trashedLocalAsset` in the lane: a photo no longer in the trash is skipped (`ClaimCheck`), and the cleaner skips one trashed again since it listed it (`AgeCheck`, `trashedBefore`); the claim keeps the row's size and mtime |
+| `Recycle` | `statPaths`, then `trash_file`: the Recycle Bin, or gone for good on a drive without one; with `IdentityCheck` a file whose size or mtime differs from the claim is skipped |
+| `Drop` | `removeLocalPaths` and `clearTrashMark`; the lane is free again |
+| `Replace` | another app saves a different file under the photo's name (a new generation, `MaxGen` bounds them) |
+| `Rescan` | `upsertWalkedFiles` takes the new size and mtime; with `WalkClears` it drops `trashed_at` when they changed |
 
-Moving to the trash needs no lane: it only adds photos to what Empty trash may take, and the cleaner checks the date in the lane. `MaxTrash` bounds how often each photo is deleted. The user's Empty trash on a drive without a Recycle Bin is allowed: its dialog names those files and says they are deleted for good.
+Moving to the trash needs no lane: it only adds photos to what Empty trash may take, and the cleaner checks the date in the lane. `MaxTrash` bounds how often each photo is deleted. The user's Empty trash on a drive without a Recycle Bin is allowed: its dialog names those files and says they may be deleted for good. `NoBin` stands for every file `without_recycle_bin` cannot confirm (`recyclebin.rs`); whether that check is right for a drive is the Rust unit tests' job. Left out: a replace between `statPaths` and `trash_file` (milliseconds, inside the user's own Empty trash or the cleaner), the row an upload keeps after its file was recycled (`clearTrashMark` leaves it out of the trash), and the clock: `emptyExpiredTrash` does nothing while a mark is in the future, which `Age` does not model.
 
-| Config | Lane | ClaimCheck | AgeCheck | BinCheck | Bounds | Kind | Expected |
-|---|---|---|---|---|---|---|---|
-| LocalTrashCode | TRUE | TRUE | TRUE | TRUE | 2 photos (one without a Recycle Bin), 2 deletes each | current code | ok |
-| LocalTrashBig | TRUE | TRUE | TRUE | TRUE | 3 photos, 3 deletes each | current code | ok |
-| LocalTrashNoLane | FALSE | TRUE | TRUE | TRUE | 2, 2 | mutation: Restore outside the lane | Kept |
-| LocalTrashNoClaimCheck | TRUE | FALSE | TRUE | TRUE | 2, 2 | mutation: Empty trash recycles what it listed | Kept |
-| LocalTrashNoAgeCheck | TRUE | TRUE | FALSE | TRUE | 2, 2 | mutation: the cleaner does not check the date again | AutoOnlyExpired |
-| LocalTrashNoBinCheck | TRUE | TRUE | TRUE | FALSE | 2, 2 | mutation: the cleaner takes drives without a Recycle Bin | NoSilentDelete |
+Every config has one replacement per file (`MaxGen` 1); the checks not named are TRUE.
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| LocalTrashCode | | 2 photos (one without a Recycle Bin), 2 deletes each | current code | ok |
+| LocalTrashBig | | 3 photos, 3 deletes each | current code | ok |
+| LocalTrashNoLane | `Lane` FALSE | 2, 2 | mutation: Restore outside the lane | Kept |
+| LocalTrashNoClaimCheck | `ClaimCheck` FALSE | 2, 2 | mutation: Empty trash recycles what it listed | Kept |
+| LocalTrashNoAgeCheck | `AgeCheck` FALSE | 2, 2 | mutation: the cleaner does not check the date again | AutoOnlyExpired |
+| LocalTrashNoBinCheck | `BinCheck` FALSE | 2, 2 | mutation: the cleaner takes drives without a Recycle Bin | NoSilentDelete |
+| LocalTrashNoIdentityCheck | `IdentityCheck` FALSE | 2, 2 | mutation: emptying checks only row and path (the code before review) | NoStranger |
+| LocalTrashKeepMarkOnWalk | `WalkClears` FALSE | 2, 2 | mutation: a rescan keeps `trashed_at` on a changed file | NoStranger |
 
 Last confirmed against the code at feat/desktop-offline-hide-trash (on dev e650649df2).
+
+## FlagMirror
+
+**Hide** and **Archive** of a library photo mirrored to the LibrePhotos server (`apps/desktop/src/edits/localFlags.ts`, `edits/serverSync.ts`, `server/backup.ts`). Promise: once nothing is left to do, the server copy is hidden exactly when the photo on this computer is (`Agree`). Archive is the same with another field.
+
+| Action | Code |
+|---|---|
+| `Toggle` | `setHidden` -> `setLocalHidden`, then `queueFlagSync` for the photos it changed |
+| `UserRead`, `UserEnq` | `queueFlagSync`: `localFlagStates`, then `queueServerEdit`; with `Serial` both run in one queue (`flagQueue`) for every caller |
+| `Upload` | `runUpload` or `runCheck` finds the photo on the server, not hidden |
+| `BackRead`, `BackEnq` | with `SyncAfterUpload`, `syncFlags` in `backup.ts`: `queueFlagSync(onlySet)` queues only a set flag |
+| `Send` | the drain -> `sendEdit`: `setPhotosHidden` when the server has the photo, else the entry is completed as not on the server |
+
+The outbox keeps one entry per photo and field, a newer enqueue replacing a waiting one; accounts and claims are `EditOutbox`'s. `MaxToggles` bounds how often the user hides and unhides.
+
+| Config | Serial | SyncAfterUpload | Bounds | Kind | Expected |
+|---|---|---|---|---|---|
+| FlagMirrorCode | TRUE | TRUE | 3 toggles | current code | ok |
+| FlagMirrorUnserialized | FALSE | TRUE | 3 | mutation: read and enqueue interleave | Agree |
+| FlagMirrorNoUploadSync | TRUE | FALSE | 3 | mutation: no sync after an upload | Agree |
+
+Last confirmed against the code at feat/desktop-offline-hide-trash.
 
 ## BulkEdit
 

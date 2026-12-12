@@ -14,6 +14,7 @@ const SCREENSHOT_PREFIXES = [
   "bildschirmfoto",
   "captura de pantalla",
   "capture d'ecran",
+  "capture d'écran",
   "снимок экрана",
   "スクリーンショット",
 ] as const;

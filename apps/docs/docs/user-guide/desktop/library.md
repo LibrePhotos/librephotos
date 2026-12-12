@@ -64,20 +64,21 @@ The filter, sort (not for Recently added) and photo size work in every view. Cli
 
 ## Hidden, archived and deleted photos {#hidden-archived-trash}
 
-<Since version="1.9.0" /> As in the LibrePhotos web app, you can put photos aside without a server. The app keeps these marks in its own database, never in your files, and keeps them when a file is renamed or moved inside the library.
+<Since version="1.9.0" /> As in the LibrePhotos web app, you can put photos aside without a server. The app keeps these marks in its own database, never in your files, and keeps them when a file is renamed or moved inside the library (a copy does not take them).
 
 - **Hide** a photo to keep it out of sight: it leaves the timeline, every view, search, Memories, places and your albums, and shows only in the **Hidden** view (Photos title > **Hidden**). **Unhide** brings it back.
 - **Archive** a photo you have sorted: it leaves the timeline and Memories, and stays in its folder, in the other views (**Favourites**, **Videos**, **Recently added**, **Screenshots**), in search, places and albums. The **Archive** view lists archived photos; **Unarchive** puts one back on the timeline.
-- Both are in the selection bar's **Photo actions** (⋮) and in the viewer's **⋮** menu (**Hide photo**, **Archive photo**). For a photo that is also on your LibrePhotos server, they change the copy on this computer.
+- Both are in the selection bar's **Photo actions** (⋮) and in the viewer's **⋮** menu (**Hide photo**, **Archive photo**). While you are signed in to LibrePhotos, they also hide or archive the photo on the server, so it is hidden in the web app and on your phone too; a photo that is backed up later is hidden or archived there right after its upload. Photos in the Trash are not backed up.
 
 ### Trash {#trash}
 
 **Delete** in the viewer (`D` or `Del`) and **Move to trash** in the selection bar move a library photo to the app's **Trash** (in the sidebar). The file stays where it is, and the photo leaves the timeline, the views, search, Memories, places and albums. Right after deleting, **Undo** in the message puts it back.
 
 - In the Trash, select photos and **Restore photo** (the arrow), or **Move to Recycle Bin** (**Move to Trash** on a Mac) to send their files there now. Opening a photo of the Trash shows **Restore photo** (`D`) in place of **Delete**.
-- **Empty trash** sends the files of every photo in the Trash to the Recycle Bin, where you can still restore them. It asks first.
-- Photos that have been in the Trash for 30 days move to the Recycle Bin by themselves: when the app starts, and every 6 hours while it runs.
-- Some drives have no Recycle Bin: on Windows, USB sticks, memory cards, network drives and CDs. A file there would be deleted for good. **Empty trash** and **Move to Recycle Bin** say how many files that are and that it cannot be undone, and the 30-day clean-up leaves them in the Trash for you to empty. A picture outside the library, opened from Explorer, always asks before it is deleted from such a drive.
+- **Empty trash** sends the files of every photo in the Trash to the Recycle Bin, where you can still restore them, also photos a filter hides. It asks first.
+- Photos that have been in the Trash for 30 days move to the Recycle Bin by themselves: when the app starts, and every 6 hours while it runs. While the computer's clock is set back before a photo was deleted, nothing moves.
+- The clean-up never deletes a file for good: it only moves files the app can confirm the Recycle Bin takes. On Windows a file may skip the Recycle Bin when its drive has none (USB sticks, memory cards, network drives and folders, CDs, drives made with `subst`), when the Recycle Bin is turned off for the drive, or when the file is bigger than the Recycle Bin. Those stay in the Trash for you to empty: **Empty trash** and **Move to Recycle Bin** say how many files may be deleted for good and that it cannot be undone. A picture outside the library, opened from Explorer, always asks before it is deleted in such a case.
+- When another app saves a different file under the name of a photo in the Trash, the new file leaves the Trash and is not emptied.
 
 A photo that is hidden and deleted shows in the Trash. A file the app was not watching when it was moved (the app was closed) keeps **Hide** and **Archive** but leaves the Trash.
 

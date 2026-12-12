@@ -45,13 +45,38 @@ export function restoreLocalAssets(db: AppDatabase, ids: readonly string[]): Pro
   );
 }
 
-export type TrashedLocalAsset = { id: string; uri: string; trashed_at: number };
+export type LocalFlagState = { id: string; hash: string | null; hidden: number; archived: number };
 
-export async function trashedLocalAsset(db: AppDatabase, id: string): Promise<TrashedLocalAsset | null> {
-  const row = await db.get<TrashedLocalAsset | undefined>(
-    sql`SELECT id, uri, trashed_at FROM local_asset WHERE id = ${id} AND trashed_at IS NOT NULL AND uri IS NOT NULL`
+export async function localFlagStates(db: AppDatabase, ids: readonly string[]): Promise<LocalFlagState[]> {
+  const out: LocalFlagState[] = [];
+  for (const part of chunk([...new Set(ids)], FLAG_CHUNK)) {
+    out.push(
+      ...(await db.all<LocalFlagState>(
+        sql`SELECT id, hash, hidden, archived FROM local_asset WHERE id IN (${inList(part)})`
+      ))
+    );
+  }
+  return out;
+}
+
+export type TrashedLocalAsset = { id: string; uri: string; trashed_at: number };
+export type TrashClaim = TrashedLocalAsset & { size_bytes: number | null; modified_at: number | null };
+
+export async function trashedLocalAsset(db: AppDatabase, id: string): Promise<TrashClaim | null> {
+  const row = await db.get<TrashClaim | undefined>(
+    sql`SELECT id, uri, trashed_at, size_bytes, modified_at FROM local_asset
+        WHERE id = ${id} AND trashed_at IS NOT NULL AND uri IS NOT NULL`
   );
   return row ?? null;
+}
+
+export async function clearTrashMark(db: AppDatabase, uri: string): Promise<void> {
+  await db.run(sql`UPDATE local_asset SET trashed_at = NULL WHERE uri = ${uri}`);
+}
+
+export async function trashMarkedAfter(db: AppDatabase, now: number): Promise<boolean> {
+  const row = await db.get<{ n: number } | undefined>(sql`SELECT COUNT(*) AS n FROM local_asset WHERE trashed_at > ${now}`);
+  return (row?.n ?? 0) > 0;
 }
 
 export function localTrash(db: AppDatabase): Promise<TrashedLocalAsset[]> {
@@ -62,10 +87,19 @@ export function localTrash(db: AppDatabase): Promise<TrashedLocalAsset[]> {
   );
 }
 
-export function expiredLocalTrash(db: AppDatabase, now = Date.now(), limit = 200): Promise<TrashedLocalAsset[]> {
+export type TrashCursor = { trashedAt: number; id: string };
+
+export function expiredLocalTrash(
+  db: AppDatabase,
+  now = Date.now(),
+  limit = 200,
+  after: TrashCursor | null = null
+): Promise<TrashedLocalAsset[]> {
+  const past = after === null ? sql`1 = 1` : sql`(la.trashed_at, la.id) > (${after.trashedAt}, ${after.id})`;
   return db.all<TrashedLocalAsset>(
     sql`SELECT la.id AS id, la.uri AS uri, la.trashed_at AS trashed_at FROM local_asset la
-        WHERE la.trashed_at IS NOT NULL AND la.trashed_at <= ${now - LOCAL_TRASH_MS} AND la.uri IS NOT NULL AND ${libraryScope({})}
+        WHERE la.trashed_at IS NOT NULL AND la.trashed_at <= ${now - LOCAL_TRASH_MS} AND la.uri IS NOT NULL
+          AND ${past} AND ${libraryScope({})}
         ORDER BY la.trashed_at, la.id LIMIT ${limit}`
   );
 }
@@ -88,13 +122,14 @@ type ScreenshotInput = {
   longitude: number | null;
 };
 
+export const unclassifiedScreenshots = (limit: number): SQL =>
+  sql`SELECT id, uri, COALESCE(NULLIF(camera_model, ''), camera) AS camera_model, aperture, iso, focal_length, latitude, longitude
+      FROM local_asset INDEXED BY idx_local_asset_unclassified
+      WHERE screenshot IS NULL AND uri IS NOT NULL AND meta_state IN ('done', 'failed')
+      LIMIT ${limit}`;
+
 export async function classifyScreenshots(db: AppDatabase, limit = 500): Promise<number> {
-  const rows = await db.all<ScreenshotInput>(
-    sql`SELECT id, uri, COALESCE(NULLIF(camera_model, ''), camera) AS camera_model, aperture, iso, focal_length, latitude, longitude
-        FROM local_asset
-        WHERE screenshot IS NULL AND uri IS NOT NULL AND meta_state IN ('done', 'failed')
-        LIMIT ${limit}`
-  );
+  const rows = await db.all<ScreenshotInput>(unclassifiedScreenshots(limit));
   if (rows.length === 0) return 0;
   await runBatch(
     db,
