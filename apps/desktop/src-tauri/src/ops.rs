@@ -337,7 +337,10 @@ mod tests {
             .to_string();
         assert!(without_recycle_bin(&[here]).is_empty());
         let share = r"\\nowhere.invalid\share\a.jpg".to_string();
-        assert_eq!(without_recycle_bin(std::slice::from_ref(&share)), vec![share]);
+        assert_eq!(
+            without_recycle_bin(std::slice::from_ref(&share)),
+            vec![share]
+        );
     }
 
     #[test]
