@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { t } from "../i18n";
 import { imageInfo, type FileEntry, type ImageInfo } from "../ipc";
 
 const pending = new Map<string, Promise<ImageInfo>>();
@@ -59,7 +60,7 @@ export type InfoState =
 export function errorText(err: unknown): string {
   if (typeof err === "string") return err;
   if (err instanceof Error) return err.message;
-  return "Unknown error";
+  return t("errors.unknown");
 }
 
 export function useImageInfo(file: FileEntry | null, delayMs = 80): InfoState {

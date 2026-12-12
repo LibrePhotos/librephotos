@@ -100,6 +100,24 @@
   font-size: var(--lp-font-size-sm);
   line-height: 1.45;
 }
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--lp-space-3);
+  color: var(--lp-color-dimmed);
+  font-size: var(--lp-font-size-xs);
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--lp-color-border);
+}
+.stack-xs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lp-space-2);
+}
 .auth-tagline {
   max-width: 400px;
   margin: 0;

@@ -1,21 +1,23 @@
 import { ApiError } from "@librephotos/api-client/core";
+import { t } from "../i18n";
 import type { AlbumKind } from "./data";
 
 export type AlbumError = { title: string; description: string; notFound: boolean };
 
-const NOT_FOUND: Record<AlbumKind, { title: string; description: string }> = {
-  user: { title: "Album not found", description: "It may have been deleted or rebuilt, or it is no longer shared with you." },
-  event: { title: "Album not found", description: "It may have been deleted or rebuilt, or it is no longer shared with you." },
-  place: { title: "Album not found", description: "It may have been deleted or rebuilt, or it is no longer shared with you." },
-  thing: { title: "Album not found", description: "It may have been deleted or rebuilt, or it is no longer shared with you." },
-  person: { title: "Person not found", description: "The person may have been deleted or merged into someone else." },
-};
+const ALBUM_NOT_FOUND = { title: "emptystate.albumnotfound.title", description: "emptystate.albumnotfound.description" } as const;
+
+const NOT_FOUND = {
+  user: ALBUM_NOT_FOUND,
+  event: ALBUM_NOT_FOUND,
+  place: ALBUM_NOT_FOUND,
+  thing: ALBUM_NOT_FOUND,
+  person: { title: "emptystate.personnotfound.title", description: "emptystate.personnotfound.description" },
+} as const satisfies Record<AlbumKind, { title: string; description: string }>;
 
 export function albumErrorOf(error: unknown, kind: AlbumKind | null): AlbumError {
-  if (kind !== null && error instanceof ApiError && error.status === 404) return { ...NOT_FOUND[kind], notFound: true };
-  return {
-    title: "Could not load this",
-    description: "The server did not answer or sent an error. Nothing was deleted: try again in a moment.",
-    notFound: false,
-  };
+  if (kind !== null && error instanceof ApiError && error.status === 404) {
+    const keys = NOT_FOUND[kind];
+    return { title: t(keys.title), description: t(keys.description), notFound: true };
+  }
+  return { title: t("errorstate.title"), description: t("errorstate.description"), notFound: false };
 }

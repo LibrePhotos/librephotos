@@ -126,5 +126,24 @@
       "UPDATE `local_asset` SET `added_at` = (SELECT MIN(l.`added_at`) FROM `local_album_asset` laa JOIN `local_album` l ON l.`id` = laa.`album_id` WHERE laa.`asset_id` = `local_asset`.`id` AND l.`source` = 'folder') WHERE `added_at` IS NULL;",
       "CREATE INDEX `idx_local_asset_added` ON `local_asset` (`added_at`,`id`);"
     ]
+  },
+  {
+    "tag": "0010_local_asset_camera_parts",
+    "statements": [
+      "ALTER TABLE `local_asset` ADD `camera_make` text;",
+      "ALTER TABLE `local_asset` ADD `camera_model` text;",
+      "UPDATE `local_asset` SET `meta_state` = 'pending' WHERE `meta_state` = 'done' AND `uri` IS NOT NULL AND `camera` IS NOT NULL;"
+    ]
+  },
+  {
+    "tag": "0011_local_asset_exposure",
+    "statements": [
+      "ALTER TABLE `local_asset` ADD `iso` integer;",
+      "ALTER TABLE `local_asset` ADD `aperture` real;",
+      "ALTER TABLE `local_asset` ADD `focal_length` real;",
+      "ALTER TABLE `local_asset` ADD `focal_length_35mm` integer;",
+      "ALTER TABLE `local_asset` ADD `shutter_seconds` real;",
+      "UPDATE `local_asset` SET `meta_state` = 'pending' WHERE `meta_state` = 'done' AND `uri` IS NOT NULL AND ((COALESCE(`type`, 'image') <> 'video' AND (`camera` IS NOT NULL OR `lens` IS NOT NULL)) OR (`type` = 'video' AND `latitude` IS NULL));"
+    ]
   }
 ]

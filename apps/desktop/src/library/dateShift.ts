@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 export type ShiftUnit = "days" | "hours" | "minutes" | "seconds";
 export type ShiftDirection = "earlier" | "later";
 export type ShiftAmount = Record<ShiftUnit, number> & { direction: ShiftDirection };
@@ -5,12 +6,12 @@ export type ShiftAmount = Record<ShiftUnit, number> & { direction: ShiftDirectio
 export const SHIFT_UNITS: readonly ShiftUnit[] = ["days", "hours", "minutes", "seconds"];
 export const UNIT_MAX: Record<ShiftUnit, number> = { days: 36500, hours: 23, minutes: 59, seconds: 59 };
 const UNIT_SECONDS: Record<ShiftUnit, number> = { days: 86400, hours: 3600, minutes: 60, seconds: 1 };
-const UNIT_NAME: Record<ShiftUnit, [string, string]> = {
-  days: ["day", "days"],
-  hours: ["hour", "hours"],
-  minutes: ["minute", "minutes"],
-  seconds: ["second", "seconds"],
-};
+const UNIT_NAME = {
+  days: "duration.days",
+  hours: "duration.hours",
+  minutes: "duration.minutes",
+  seconds: "duration.seconds",
+} as const satisfies Record<ShiftUnit, string>;
 
 export const NO_SHIFT: ShiftAmount = { direction: "earlier", days: 0, hours: 0, minutes: 0, seconds: 0 };
 
@@ -26,8 +27,7 @@ export function describeDuration(seconds: number): string {
   for (const unit of SHIFT_UNITS) {
     const n = Math.floor(left / UNIT_SECONDS[unit]);
     left -= n * UNIT_SECONDS[unit];
-    const [one, many] = UNIT_NAME[unit];
-    if (n > 0) parts.push(`${n.toLocaleString()} ${n === 1 ? one : many}`);
+    if (n > 0) parts.push(t(UNIT_NAME[unit], { count: n }));
   }
   return parts.join(", ");
 }

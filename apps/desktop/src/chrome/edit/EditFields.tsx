@@ -8,6 +8,7 @@ import {
   type Icon,
 } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useT } from "../../i18n";
 import { IconButton } from "../../ui/IconButton";
 import "./Edit.css";
 import { shortcut } from "../../platform";
@@ -25,13 +26,14 @@ export function RatingStars({
   disabled?: boolean;
   size?: number;
 }) {
+  const t = useT();
   const [hover, setHover] = useState<number | null>(null);
   const shown = hover ?? rating;
   return (
-    <div className="rating-stars" role="radiogroup" aria-label="Rating" onPointerLeave={() => setHover(null)}>
+    <div className="rating-stars" role="radiogroup" aria-label={t("photopage.tiles.rating")} onPointerLeave={() => setHover(null)}>
       {STARS.map(n => {
         const I = n <= shown ? IconStarFilled : IconStar;
-        const label = n === rating ? "Clear rating" : `Rate ${n} star${n === 1 ? "" : "s"}`;
+        const label = n === rating ? t("lightbox.toolbar.clearRating") : t("lightbox.toolbar.rateStars", { count: n });
         return (
           <button
             key={n}
@@ -72,13 +74,14 @@ export function EditHeader({
   saveDisabled?: boolean;
   icon?: Icon;
 }) {
+  const t = useT();
   return (
     <div className="edit-head">
       <h3 className="section-title">{title}</h3>
       {editing ? (
         <div className="edit-head-actions">
-          <IconButton icon={IconX} label="Cancel" size="sm" onClick={onCancel} tipEnd />
-          <IconButton icon={IconCheck} label="Save" size="sm" onClick={onSave} disabled={saveDisabled} tipEnd />
+          <IconButton icon={IconX} label={t("cancel")} size="sm" onClick={onCancel} tipEnd />
+          <IconButton icon={IconCheck} label={t("save")} size="sm" onClick={onSave} disabled={saveDisabled} tipEnd />
         </div>
       ) : (
         <IconButton icon={icon} label={editLabel} size="sm" onClick={onEdit} tipEnd />
@@ -97,6 +100,7 @@ function AddButton({ label, onClick }: { label: string; onClick(): void }) {
 }
 
 export function CaptionSection({ caption, onSave }: { caption: string; onSave(caption: string): void }) {
+  const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
   const editing = draft !== null;
   const save = () => {
@@ -114,11 +118,11 @@ export function CaptionSection({ caption, onSave }: { caption: string; onSave(ca
     }
   };
   return (
-    <section className="section" aria-label="Caption">
+    <section className="section" aria-label={t("lightbox.sidebar.caption")}>
       <EditHeader
-        title="Caption"
+        title={t("lightbox.sidebar.caption")}
         editing={editing}
-        editLabel="Edit caption"
+        editLabel={t("lightbox.sidebar.editCaption")}
         onEdit={() => setDraft(caption)}
         onCancel={() => setDraft(null)}
         onSave={save}
@@ -126,8 +130,8 @@ export function CaptionSection({ caption, onSave }: { caption: string; onSave(ca
       {editing ? (
         <textarea
           className="field-input edit-textarea"
-          aria-label="Caption"
-          placeholder="Describe this picture"
+          aria-label={t("lightbox.sidebar.caption")}
+          placeholder={t("edit.describe")}
           value={draft}
           autoFocus
           rows={3}
@@ -139,7 +143,7 @@ export function CaptionSection({ caption, onSave }: { caption: string; onSave(ca
           {caption}
         </p>
       ) : (
-        <AddButton label="Add a caption" onClick={() => setDraft("")} />
+        <AddButton label={t("lightbox.sidebar.addCaption")} onClick={() => setDraft("")} />
       )}
     </section>
   );
@@ -160,16 +164,35 @@ function withKeywords(list: string[], added: string[]): string[] {
   return out;
 }
 
+const KEYWORD_TEXT = {
+  keywords: {
+    title: "edit.keywords",
+    edit: "edit.editKeywords",
+    add: "edit.addKeywords",
+    addOne: "edit.addKeyword",
+    hint: "edit.addKeywordsHint",
+  },
+  tags: {
+    title: "lightbox.sidebar.tags",
+    edit: "lightbox.sidebar.editTags",
+    add: "lightbox.sidebar.addTags",
+    addOne: "edit.addTag",
+    hint: "edit.addTagsHint",
+  },
+} as const;
+
 export function KeywordsSection({
   keywords,
   onSave,
-  title = "Keywords",
+  kind = "keywords",
 }: {
   keywords: string[];
   onSave(keywords: string[]): void;
-  title?: "Keywords" | "Tags";
+  kind?: "keywords" | "tags";
 }) {
-  const word = title.toLowerCase();
+  const t = useT();
+  const labels = KEYWORD_TEXT[kind];
+  const title = t(labels.title);
   const [draft, setDraft] = useState<string[] | null>(null);
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -210,7 +233,7 @@ export function KeywordsSection({
       <EditHeader
         title={title}
         editing={editing}
-        editLabel={`Edit ${word}`}
+        editLabel={t(labels.edit)}
         onEdit={() => setDraft(keywords)}
         onCancel={cancel}
         onSave={save}
@@ -224,7 +247,7 @@ export function KeywordsSection({
                 <button
                   type="button"
                   className="keyword-remove"
-                  aria-label={`Remove ${k}`}
+                  aria-label={t("edit.remove", { name: k })}
                   onClick={() => setDraft(list.filter(x => x !== k))}
                 >
                   <IconX size={12} stroke={2} aria-hidden="true" />
@@ -236,8 +259,8 @@ export function KeywordsSection({
             <input
               ref={input}
               className="keyword-input"
-              aria-label={title === "Tags" ? "Add a tag" : "Add a keyword"}
-              placeholder={list.length === 0 ? `Add ${word}, then Enter` : "Add"}
+              aria-label={t(labels.addOne)}
+              placeholder={list.length === 0 ? t(labels.hint) : t("edit.add")}
               value={text}
               onChange={e => setText(e.target.value)}
               onKeyDown={onKey}
@@ -245,7 +268,7 @@ export function KeywordsSection({
           )}
         </div>
       ) : (
-        <AddButton label={`Add ${word}`} onClick={() => setDraft([])} />
+        <AddButton label={t(labels.add)} onClick={() => setDraft([])} />
       )}
     </section>
   );
@@ -270,6 +293,7 @@ export function DateEditor({
   onSave(takenAt: string): void;
   onCancel(): void;
 }) {
+  const t = useT();
   const [value, setValue] = useState(toDateInput(takenAt));
   const parsed = fromDateInput(value);
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -287,14 +311,14 @@ export function DateEditor({
         type="datetime-local"
         step={1}
         className="field-input"
-        aria-label="Date taken"
+        aria-label={t("albumsort.datetaken")}
         value={value}
         autoFocus
         onChange={e => setValue(e.target.value)}
         onKeyDown={onKey}
       />
-      <IconButton icon={IconX} label="Cancel" size="sm" onClick={onCancel} tipEnd />
-      <IconButton icon={IconCheck} label="Save" size="sm" disabled={!parsed} onClick={() => parsed && onSave(parsed)} tipEnd />
+      <IconButton icon={IconX} label={t("cancel")} size="sm" onClick={onCancel} tipEnd />
+      <IconButton icon={IconCheck} label={t("save")} size="sm" disabled={!parsed} onClick={() => parsed && onSave(parsed)} tipEnd />
     </div>
   );
 }

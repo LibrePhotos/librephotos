@@ -95,6 +95,7 @@ Promise: once quiet, the metadata (or hash) a row holds was read from the file's
 | `Claim` | `pendingMetadata` / `pendingHashes`, which return the size and stamp they claimed |
 | `Read` | `readMetadata` / `md5File` |
 | `Apply` | `applyFileMetadata` / `setFileHashes`; with `Guard` only `WHERE size_bytes IS ? AND modified_at IS ?` of the claim |
+| none (a re-mark) | local-db migrations that add columns read from the file (0010 the camera maker and model, 0011 ISO, aperture, focal lengths and shutter speed, and the location of videos without one) set `pending` on read rows without a new file version, so `ver` and `dbVer` stay as they are. The model has no action for it: it only starts one more `Claim`, `Read` and `Apply` of the current version, under the same guard |
 
 | Config | Guard | MaxVer | Kind | Expected |
 |---|---|---|---|---|
@@ -174,6 +175,54 @@ Promise: once quiet, a live query shows the last commit (`SeesLastCommit`) and i
 | LiveQueryBefore | TRUE | TRUE | FALSE | FALSE | the code before 1.8.0 | SeesLastCommit |
 | LiveQueryResetAfter | TRUE | FALSE | TRUE | TRUE | mutation | SeesLastCommit |
 
+## LibrarySearch
+
+Promise: once the search effect has run for what is on screen, the server results shown belong to the signed-in account (`ServerForAccount`), none show while signed out (`SignedOutNoServer`), an empty request shows nothing (`NothingWhenEmpty`), and when a search is no longer busy its results are the answer to the newest words, filters and sort (`LocalIsLatest`, `ServerIsLatest`), however typing, account switches and slow answers interleave. A request searches both places, only this computer (a folder filter) or only the server (people or an opened album, place or thing). Last confirmed against the code at cc5b27d6c plus the camera, exposure, location and extension filters (`apps/desktop/src/library/{searchState,useLibrarySearch,searchModel}.ts`).
+
+| Action | Code |
+|---|---|
+| `Type` | `LibraryView` `typeQuery`, a filter, the sort or a picked suggestion: the request (words and whether it searches this computer, the server or both) and its `requestKey` change. Every filter is part of `requestKey`: `filtersKey` reads `FILTER_KEY_PARTS`, a `Record` over every `SearchFilters` key, so TypeScript refuses a new filter that is missing from it, and `searchRanges.test.ts` changes each filter once and checks that the key changes. Every filter searches both places except the people (server only) and the folder (this computer only) |
+| `Switch` | sign in to another account or sign out (`NoAccount`): `useAccountKey()` changes; with `KeyHasAccount` it is part of `requestKey` |
+| `Start` | the `useLibrarySearch` effect (`useLibrarySearch.ts`): `gen.current + 1`, the previous effect's cleanup clears its timers. An empty request dispatches `reset` (`ResetClears`); otherwise `dispatch("start")`: `searchReducer` keeps the server results only for the same account (`ClearOnSwitch`) and shows no local results when `searchesLocally` is false (`LocalOffClears`), then the timers of the searches that are on are armed; the server one only when signed in (`searchesServer`, `ServerNeedsAccount`) |
+| `Fire` | a debounce timer fires (`LOCAL_DEBOUNCE_MS`, `SERVER_DEBOUNCE_MS`) with the request the effect captured |
+| `Answer`, `Fail` | `librarySearch` / `serverAnswer` settle: `dispatch("local" / "server" / "serverFailed")`, applied only when `action.gen === state.gen` (`GenCheck`) |
+
+Bounds: two words and the empty request, two accounts and none, four requests (`MaxGen`).
+
+| Config | GenCheck | ClearOnSwitch | KeyHasAccount | ResetClears | LocalOffClears | ServerNeedsAccount | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| LibrarySearchCode | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| LibrarySearchNoGenCheck | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | mutation | LocalIsLatest |
+| LibrarySearchKeepOnSwitch | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | mutation | ServerForAccount |
+| LibrarySearchAccountNotInKey | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | mutation | ServerForAccount |
+| LibrarySearchNoReset | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation | NothingWhenEmpty |
+| LibrarySearchKeepLocalWhenOff | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation | LocalIsLatest |
+| LibrarySearchServerSignedOut | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation | SignedOutNoServer |
+
+The model leaves out the render between a change and its effect (one frame can show the previous results), and the filters and the sort beyond which places they search (they change the request as words do). It also leaves out that `searchServer` and `openedResultHits` read the global `client` and `signedInUser()` when the timer fires, not when the request was made: that is safe only because every account change is part of `requestKey`, so it bumps `gen` and the answer is dropped.
+
+## SuggestionLists
+
+Promise: the cached suggestion lists always belong to the signed-in account (`CacheForAccount`), a load that failed is never served from the cache again (`NoFailedCache`), and the lists the search box shows are the signed-in account's (`ShownForAccount`), however account switches and slow loads interleave. Last confirmed against the code at d444faf23 plus this change (`apps/desktop/src/library/{serverSearch,useSearchSuggestions}.ts`).
+
+| Action | Code |
+|---|---|
+| `Switch` | sign in to another account or sign out: the `onSessionChange` listener in `serverSearch.ts` forgets `listsFor` unless it is the new account's (`ForgetOnSwitch`); `useServerLists`' effect for the old account is cleaned up |
+| `Ask` | `useServerLists`' effect calls `suggestionLists()`: the cached promise of this account, or `loadLists(account)`, whose requests go out at once with the signed-in client, cached in `listsFor` |
+| `Resolve` | `loadLists` settles, whole or with a failed list: a failed load forgets `listsFor` when it is still this account's (`DropFailed`); a live hook keeps the result when `result.account` is its account |
+| `Shown` | what `useServerLists` renders: the kept result only while its account is the signed-in one (`current`, `CheckAccount`) |
+
+Bounds: two accounts and none, four loads (`MaxLoads`).
+
+| Config | ForgetOnSwitch | DropFailed | CheckAccount | Kind | Expected |
+|---|---|---|---|---|---|
+| SuggestionListsCode | TRUE | TRUE | TRUE | current code | ok |
+| SuggestionListsKeepOnSwitch | FALSE | TRUE | TRUE | mutation | CacheForAccount |
+| SuggestionListsKeepFailed | TRUE | FALSE | TRUE | mutation | NoFailedCache |
+| SuggestionListsNoAccountCheck | TRUE | TRUE | FALSE | mutation | ShownForAccount |
+
+`CheckAccount` is the render check only. The `.then` check (`result.account === account`) is always on in the model, and there it never drops a result: a hook waits only on its own account's promise, because a switch cleans up the effect of the old account. So the model does not show that the `.then` check is needed; `ShownForAccount` rests on the render check. The model also leaves out which lists failed (one failed list fails the load) and the local suggestions, which are a debounced query per keystroke with no state kept between them.
+
 ## WriteBack
 
 Promises: the photo is always a whole file (`Intact`); no write of the app drops an edit another write of the app made after it read the file (`AppEditsKept`); and none drops an edit another app made after the read (`ExternalEditsKept`).
@@ -224,7 +273,7 @@ Every config has the fields `rating` and `caption`. Moving a server photo to the
 ## PreferenceMirror
 
 Promise: once the app is running and its writes have landed, the app database, the localStorage mirror and memory hold
-the same preferences (`CopiesAgree`), and that is the last look, slideshow interval or memories row setting the person chose, unless the
+the same preferences (`CopiesAgree`), and that is the last look, language, slideshow interval or memories row setting the person chose, unless the
 only copy of a choice was wiped: its database write was lost in a crash and the mirror was reset before the next start
 (`KeepsLastChoice`). A reset WebView2 profile or the move to the Store build keeps the choice, since the database wins
 over an older mirror.
@@ -236,6 +285,10 @@ over an older mirror.
 | `UserSet` | `set()`: `at = max(now, current.at + 1)`, mirrored, and a database write queued once connected |
 | `WriteLand` | the serialized `writes` chain (`setMeta`) |
 | `Crash`, `Reset` | the app is killed (queued writes lost); while it is down the mirror is wiped (profile reset, Store move) |
+
+The language is one more field of the same record (`language`: System, English or Deutsch), so it follows the same last-writer-wins
+rules; `i18n/index.ts` only reads it (`refreshLanguage` applies the stored choice and the system language, and tells listeners when only the regional format changed) and passes the result to
+Rust (`set_language`), which keeps it in one atomic for its own texts and stores nothing.
 
 The clock never goes back in the model; the edit-count guard in `connect()` is what keeps a change made during the read
 when it does. Bounds: 2 values, 3 changes, 2 crashes, 1 reset.

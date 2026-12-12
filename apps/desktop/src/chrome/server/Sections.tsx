@@ -13,6 +13,7 @@ import {
   type Icon,
 } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n";
 import { remoteMediaUrl } from "../../ipc";
 import { formatBytes } from "../../lib/format";
 import { errorText } from "../../lib/infoCache";
@@ -55,18 +56,19 @@ function Thumb({ src, label, current, onClick, tip }: { src: string; label: stri
 }
 
 export function SimilarSection({ file, photo, onOpen }: { file: ServerEntry; photo: Photo; onOpen: OpenSource }) {
+  const t = useT();
   const refs = similarRefs(photo);
   if (refs.length === 0) return null;
   const shown = refs.slice(0, SIMILAR_SHOWN);
   return (
-    <Section title="Similar photos">
+    <Section title={t("lightbox.sidebar.similarphotos")}>
       <div className="server-thumbs three" data-testid="similar-photos">
         {shown.map((ref, i) => (
           <Thumb
             key={ref.imageHash}
             src={squareThumbnailUrl(file.server.server, ref.imageHash)}
-            label={`Photo ${i + 1} of ${shown.length}`}
-            onClick={() => onOpen(serverSource("Similar photos", refs, i, accountOf(file)))}
+            label={t("photoofcount", { index: i + 1, count: shown.length })}
+            onClick={() => onOpen(serverSource(t("lightbox.sidebar.similarphotos"), refs, i, accountOf(file)))}
           />
         ))}
       </div>
@@ -82,20 +84,21 @@ const STACK_ICON: Record<StackTypeEnum, Icon> = {
   manual: IconStack2,
 };
 
-const STACK_LABEL: Record<StackTypeEnum, string> = {
-  raw_jpeg: "RAW + JPEG pair",
-  live_photo: "Live Photo",
-  burst: "Burst sequence",
-  bracket: "Exposure bracket",
-  manual: "Manual stack",
-};
+const STACK_LABEL = {
+  raw_jpeg: "stacks.typelabel.raw_jpeg",
+  live_photo: "stacks.typelabel.live_photo",
+  burst: "stacks.typelabel.burst",
+  bracket: "stacks.typelabel.bracket",
+  manual: "stacks.typelabel.manual",
+} as const satisfies Record<StackTypeEnum, string>;
 
 export function StackSection({ file, photo, onOpen }: { file: ServerEntry; photo: Photo; onOpen: OpenSource }) {
+  const t = useT();
   const stacks = photo.stacks ?? [];
   if (stacks.length === 0) return null;
   return (
-    <Section title={stacks.length === 1 ? "Stack" : "Stacks"}>
-      {stacks.length > 1 && <p className="section-text">This photo belongs to multiple groupings</p>}
+    <Section title={stacks.length === 1 ? t("lightbox.sidebar.stack") : t("lightbox.sidebar.stacks")}>
+      {stacks.length > 1 && <p className="section-text">{t("lightbox.sidebar.multipleStacksInfo")}</p>}
       {stacks.map(stack => {
         const I = STACK_ICON[stack.type];
         const refs = stackRefs(stack);
@@ -104,9 +107,9 @@ export function StackSection({ file, photo, onOpen }: { file: ServerEntry; photo
             <div className="server-stack-head">
               <Badge tone="gray">
                 <I size={12} stroke={2} aria-hidden="true" />
-                {STACK_LABEL[stack.type]}
+                {t(STACK_LABEL[stack.type])}
               </Badge>
-              <span className="server-dim">{stack.photo_count} photos</span>
+              <span className="server-dim">{t("lightbox.sidebar.stackPhotos", { count: stack.photo_count })}</span>
             </div>
             <div className="server-thumbs four">
               {stack.photos.map((p, i) => {
@@ -114,8 +117,8 @@ export function StackSection({ file, photo, onOpen }: { file: ServerEntry; photo
                 const tip = [
                   p.width && p.height ? `${p.width} × ${p.height}` : null,
                   p.size ? formatBytes(p.size) : null,
-                  p.is_primary ? "Primary" : null,
-                  current ? null : "Click to view",
+                  p.is_primary ? t("lightbox.sidebar.primary") : null,
+                  current ? null : t("lightbox.sidebar.clickToView"),
                 ]
                   .filter((part): part is string => part !== null)
                   .join(" · ");
@@ -123,10 +126,10 @@ export function StackSection({ file, photo, onOpen }: { file: ServerEntry; photo
                   <Thumb
                     key={p.id}
                     src={squareThumbnailUrl(file.server.server, p.image_hash)}
-                    label={`Photo ${i + 1} of ${stack.photos.length}`}
+                    label={t("photoofcount", { index: i + 1, count: stack.photos.length })}
                     current={current}
                     tip={tip}
-                    onClick={current ? undefined : () => onOpen(serverSource(STACK_LABEL[stack.type], refs, i, accountOf(file)))}
+                    onClick={current ? undefined : () => onOpen(serverSource(t(STACK_LABEL[stack.type]), refs, i, accountOf(file)))}
                   />
                 );
               })}
@@ -139,13 +142,14 @@ export function StackSection({ file, photo, onOpen }: { file: ServerEntry; photo
 }
 
 export function FileFormats({ photo }: { photo: Pick<Photo, "file_variants" | "image_path"> }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const { formats } = variantsOf(photo);
   if (formats.length === 0) return null;
   return (
     <>
       <button type="button" className="map-link" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-        {open ? "Hide formats" : `+${formats.length} ${formats.length === 1 ? "format" : "formats"}`}
+        {open ? t("exif.hideFormats") : t("exif.showFormats", { count: formats.length })}
       </button>
       {open && (
         <ul className="server-variants" data-testid="file-variants">
@@ -164,25 +168,36 @@ export function FileFormats({ photo }: { photo: Pick<Photo, "file_variants" | "i
 }
 
 export function DuplicatesRow({ photo }: { photo: Pick<Photo, "file_variants" | "image_path"> }) {
+  const t = useT();
   const { duplicates } = variantsOf(photo);
   if (duplicates.length === 0) return null;
   return (
     <DetailRow
       icon={IconCopy}
-      label="Duplicates"
-      title="Duplicates"
-      sub={["This photo has multiple file copies. Manage duplicates via the Duplicates page.", ...duplicates.map(p => <span className="info-path">{p}</span>)]}
+      label={t("exif.duplicates")}
+      title={t("exif.duplicates")}
+      sub={[t("exif.duplicatesManaged"), ...duplicates.map(p => <span className="info-path">{p}</span>)]}
     />
   );
 }
 
-const CATEGORY_LABEL: Record<Category, string> = { photo: "Photo", screenshot: "Screenshot", document: "Document" };
+const CATEGORY_LABEL = {
+  photo: "lightbox.category.photo",
+  screenshot: "lightbox.category.screenshot",
+  document: "lightbox.category.document",
+} as const satisfies Record<Category, string>;
+const CATEGORY_MARKED = {
+  photo: "lightbox.category.marked.photo",
+  screenshot: "lightbox.category.marked.screenshot",
+  document: "lightbox.category.marked.document",
+} as const satisfies Record<Category, string>;
 const CATEGORY_ICON: Record<Category, Icon> = { photo: IconPhoto, screenshot: IconScreenshot, document: IconFileText };
 const CATEGORIES: readonly Category[] = ["photo", "screenshot", "document"];
 
 type CategoryState = { hash: string; category: Category; source: "user" | "auto" };
 
 export function CategoryMenu({ file, photo, notify }: { file: ServerEntry; photo: Photo; notify: Notify }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [optimistic, setOptimistic] = useState<CategoryState | null>(null);
   const rootRef = useRef<HTMLSpanElement>(null);
@@ -218,21 +233,21 @@ export function CategoryMenu({ file, photo, notify }: { file: ServerEntry; photo
     setServerCategory(file, next.source === "auto" ? "auto" : next.category).then(
       () => {
         if (!undo) return;
-        notify(`Marked as ${CATEGORY_LABEL[next.category].toLowerCase()}`, "info", { label: "Undo", run: () => apply(undo, null) });
+        notify(t(CATEGORY_MARKED[next.category]), "info", { label: t("lightbox.category.undo"), run: () => apply(undo, null) });
       },
       (err: unknown) => {
         setOptimistic(null);
-        notify(`The category could not be changed: ${errorText(err)}`, "error");
+        notify(t("category.changeFailed", { error: errorText(err) }), "error");
       },
     );
   };
-  const label = CATEGORY_LABEL[state.category];
+  const label = t(CATEGORY_LABEL[state.category]);
   return (
     <span className="category-menu" ref={rootRef}>
       <button
         type="button"
         className="category-trigger"
-        aria-label={`Category: ${label}. Change category`}
+        aria-label={t("lightbox.category.change", { category: label })}
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
       >
@@ -240,8 +255,8 @@ export function CategoryMenu({ file, photo, notify }: { file: ServerEntry; photo
         <IconChevronDown size={12} stroke={2} aria-hidden="true" />
       </button>
       {open && (
-        <div className="menu category-dropdown lp-app-scheme" role="menu" aria-label="Category">
-          <div className="category-note">{state.source === "user" ? "Set by you" : "Detected automatically"}</div>
+        <div className="menu category-dropdown lp-app-scheme" role="menu" aria-label={t("category.label")}>
+          <div className="category-note">{state.source === "user" ? t("lightbox.category.setbyyou") : t("lightbox.category.detected")}</div>
           {CATEGORIES.map(category => {
             const I = CATEGORY_ICON[category];
             const isCurrent = category === state.category;
@@ -253,20 +268,20 @@ export function CategoryMenu({ file, photo, notify }: { file: ServerEntry; photo
                 aria-checked={isCurrent}
                 className="menu-item"
                 disabled={photo.video && category !== "photo"}
-                title={photo.video && category !== "photo" ? "A video can only be marked as a photo" : undefined}
+                title={photo.video && category !== "photo" ? t("lightbox.category.videoonlyphoto") : undefined}
                 onClick={() => {
                   setOpen(false);
                   if (!isCurrent) apply({ hash: state.hash, category, source: "user" }, state);
                 }}
               >
                 <I size={18} stroke={1.75} aria-hidden="true" />
-                <span className="menu-label">{CATEGORY_LABEL[category]}</span>
+                <span className="menu-label">{t(CATEGORY_LABEL[category])}</span>
                 {isCurrent && <IconCheck size={14} stroke={2} aria-hidden="true" />}
               </button>
             );
           })}
           <div className="menu-sep" role="separator" />
-          <div className="category-note">Your choice is kept, even when the library is rescanned or Classify Media runs again.</div>
+          <div className="category-note">{t("lightbox.category.kept")}</div>
         </div>
       )}
     </span>

@@ -8,8 +8,8 @@ Faker==40.69.0
 setuptools==84.2.1
 # Indirect dependencies, pinned to releases without known vulnerabilities:
 # virtualenv and filelock through pre-commit, anyio and idna through watchfiles.
-virtualenv==21.17.3
-filelock==4.5.0
+virtualenv==21.17.4
+filelock==4.5.1
 anyio==4.16.0
 idna==3.22
 pyfakefs==6.3.2

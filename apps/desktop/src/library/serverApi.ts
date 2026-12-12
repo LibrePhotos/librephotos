@@ -1,12 +1,14 @@
 import { endpoints, type ApiClient, type Photo, type UserAlbumInfo } from "@librephotos/api-client/core";
 import { serverPhotoIdsOf } from "@librephotos/local-db";
 import { db } from "../db/database";
+import { t } from "../i18n";
 import { emptyResult, reasonOf, runBounded, type BulkOptions, type BulkResult } from "../lib/runBounded";
 import { earlierMd5s, favoriteMinRating } from "../edits/photoEdits";
 import { serverCall } from "../server/errors";
 import { client, onSessionChange, signedInUser } from "../server/session";
 import type { LibraryFile } from "./api";
 import { hitOf, type ServerHit } from "./serverHit";
+import { NO_SEARCH_FILTERS, serverFiltersOf, serverSortOf, type SearchFilters, type SearchSort } from "./searchModel";
 
 let semanticFor: { userId: number; semantic: Promise<boolean> } | null = null;
 onSessionChange(() => {
@@ -27,11 +29,11 @@ function semanticSearch(userId: number): Promise<boolean> {
   return semanticFor.semantic;
 }
 
-export async function searchServer(query: string): Promise<ServerHit[]> {
+export async function searchServer(query: string, filters: SearchFilters = NO_SEARCH_FILTERS, sort: SearchSort = "relevance"): Promise<ServerHit[]> {
   const userId = signedInUser();
   if (userId === null) return [];
   const [semantic, favoriteMin] = await Promise.all([semanticSearch(userId), favoriteMinRating()]);
-  const result = await serverCall(() => endpoints.searchPhotos(client, query, semantic));
+  const result = await serverCall(() => endpoints.searchPhotos(client, query, semantic, serverFiltersOf(filters, favoriteMin), serverSortOf(sort)));
   return result.photosFlat.map(photo => hitOf(photo, favoriteMin));
 }
 
@@ -138,7 +140,7 @@ export async function addFilesToAlbum(
       found.set(file, id);
       return "done";
     },
-    { ...options, workers: ID_WORKERS, onProgress: p => options.onProgress?.({ ...p, label: "Looking up" }) },
+    { ...options, workers: ID_WORKERS, onProgress: p => options.onProgress?.({ ...p, label: t("selection.lookingUp") }) },
   );
   const result: BulkResult<LibraryFile> = { ...emptyResult(files.length), skipped: lookup.skipped, failed: lookup.failed };
   if (lookup.stopped) {
@@ -151,7 +153,7 @@ export async function addFilesToAlbum(
   };
   const hits = lookup.done;
   let sent = 0;
-  options.onProgress?.({ finished: 0, total: hits.length, label: "Adding" });
+  options.onProgress?.({ finished: 0, total: hits.length, label: t("selection.adding") });
   for (let at = 0; at < hits.length; at += ALBUM_CHUNK) {
     if (options.shouldStop?.()) {
       result.stopped = true;
@@ -164,7 +166,7 @@ export async function addFilesToAlbum(
       await add(ids);
       result.done.push(...chunk);
       sent += chunk.length;
-      options.onProgress?.({ finished: sent, total: hits.length, label: "Adding" });
+      options.onProgress?.({ finished: sent, total: hits.length, label: t("selection.adding") });
     } catch (err) {
       const rest = album ? chunk : hits.slice(at);
       result.failed.push(...rest.map(item => ({ item, error: reasonOf(err) })));

@@ -32,11 +32,6 @@ function presetLabel(field: RangeField, min: number | undefined, max: number | u
   return speed ? t("searchfilter.preset.faster", { high }) : t("searchfilter.preset.upto", { high });
 }
 
-/**
- * A min / max pair with optional one-click bands. The fields apply on blur or Enter; a lowest value
- * above the highest shows an error and is not applied. The parent re-keys it when the URL changes,
- * so the fields always start from the applied range.
- */
 export function RangeFilter({ field, low, high, onChange }: RangeFilterProps) {
   const { t } = useTranslation();
   const form = useForm<RangeFilterValues>({
@@ -45,6 +40,19 @@ export function RangeFilter({ field, low, high, onChange }: RangeFilterProps) {
   });
   const label = t(field.labelKey);
   const labelId = `search-filter-${field.id}`;
+  const shown = React.useRef({ low, high });
+  React.useEffect(() => {
+    const was = shown.current;
+    if (was.low === low && was.high === high) return;
+    shown.current = { low, high };
+    const kept = form.getValues();
+    const keptAsApplied =
+      (was.low !== low || kept.low === (low ?? "")) && (was.high !== high || kept.high === (high ?? ""));
+    if (was.low !== low) form.setFieldValue("low", low ?? "");
+    if (was.high !== high) form.setFieldValue("high", high ?? "");
+    if (keptAsApplied) form.clearErrors();
+    else form.validate();
+  }, [form, low, high]);
 
   const apply = () => {
     if (form.validate().hasErrors) return;

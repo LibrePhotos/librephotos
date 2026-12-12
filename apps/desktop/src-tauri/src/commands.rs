@@ -9,6 +9,11 @@ use crate::server::{self, Server};
 use crate::{appdirs, blocking, request};
 
 #[tauri::command]
+pub fn set_language(language: String) {
+    crate::texts::set_language(crate::texts::Language::parse(&language));
+}
+
+#[tauri::command]
 pub async fn server_status(server: State<'_, Arc<Server>>) -> Result<server::ServerState, String> {
     let server = server.inner().clone();
     blocking(move || Ok(server.state())).await
@@ -69,7 +74,7 @@ pub async fn server_save_original(
         let mut dialog = app
             .dialog()
             .file()
-            .set_title("Download")
+            .set_title(crate::texts::tr("Download", "Herunterladen"))
             .set_file_name(&name);
         if let Some(ext) = extension {
             dialog = dialog.add_filter(ext.to_uppercase(), &[ext.as_str()]);
@@ -90,6 +95,54 @@ pub async fn server_save_original(
         })
         .await
         .map(Some)
+}
+
+#[tauri::command]
+pub async fn server_rotated(
+    server: State<'_, Arc<Server>>,
+    rotated: server::Rotated,
+) -> Result<bool, String> {
+    let server = server.inner().clone();
+    blocking(move || server.rotated(rotated)).await
+}
+
+#[tauri::command]
+pub fn server_probe(server: State<'_, Arc<Server>>, url: String) -> Result<String, String> {
+    server.probe(&url)
+}
+
+#[tauri::command]
+pub fn server_sso_begin(
+    server: State<'_, Arc<Server>>,
+    url: String,
+) -> Result<server::sso::SsoFlow, String> {
+    server.sso_begin(&url)
+}
+
+#[tauri::command]
+pub async fn server_sso_wait(
+    server: State<'_, Arc<Server>>,
+    url: String,
+    flow: u64,
+    start: String,
+    state: String,
+) -> Result<server::sso::SsoAnswer, String> {
+    server.sso_start(&url, &start, &state)?;
+    if !server.sso.is_current(flow) {
+        return Ok(server::sso::SsoAnswer::Cancelled);
+    }
+    let server = server.inner().clone();
+    blocking(move || {
+        crate::ops::launch(&start)?;
+        let deadline = std::time::Instant::now() + server::sso::WAIT;
+        Ok(server.sso.wait(flow, &state, deadline))
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn server_sso_cancel(server: State<'_, Arc<Server>>) {
+    server.sso.cancel();
 }
 
 #[tauri::command]

@@ -1,6 +1,7 @@
 import type { PhotoShare } from "@librephotos/api-client/core";
 import { IconAlertTriangle, IconDownload, IconRefresh } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n";
 import { Button, Loader } from "../../ui/Button";
 import { Alert } from "../../ui/Display";
 import { Modal } from "../../ui/Modal";
@@ -21,9 +22,9 @@ type LinkState =
 type Confirm = "rotate" | "disable" | null;
 
 const PRESETS = [
-  { days: 7, label: "7 days" },
-  { days: 30, label: "30 days" },
-  { days: 90, label: "90 days" },
+  { days: 7, label: "sharing.days7" },
+  { days: 30, label: "sharing.days30" },
+  { days: 90, label: "sharing.days90" },
 ] as const;
 
 function shownOf(share: PhotoShare): LinkState {
@@ -41,6 +42,7 @@ export function ShareLinkDialog({
   onClose(): void;
   onDownload: (() => void) | null;
 }) {
+  const t = useT();
   const [link, setLink] = useState<LinkState>({ status: "creating" });
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [expiryFailed, setExpiryFailed] = useState(false);
@@ -117,28 +119,25 @@ export function ShareLinkDialog({
 
   return (
     <Modal
-      title="Share link"
+      title={t("sharing.photoLink")}
       width={480}
       onClose={onClose}
       actions={
         <Button variant="default" onClick={onClose}>
-          Close
+          {t("close")}
         </Button>
       }
     >
       <div className="share-body" data-testid="share-link-dialog">
-        <p className="section-text">
-          Anyone who can open this link can see this photo, without signing in. It does not make the photo public, and you can replace or revoke
-          the link at any time.
-        </p>
-        {link.status === "creating" && <Loader label="Creating the link" />}
-        {link.status === "failed" && <p className="share-error">Could not update the share link for this photo.</p>}
+        <p className="section-text">{t("sharing.photoLinkExplanation")}</p>
+        {link.status === "creating" && <Loader label={t("share.creating")} />}
+        {link.status === "failed" && <p className="share-error">{t("sharing.photoLinkFailed")}</p>}
         {link.status === "closed" && (
           <>
-            <p className="share-warn">Nothing was changed: this link was turned off in another window or on another device.</p>
+            <p className="share-warn">{t("sharing.linkRevokedElsewhere")}</p>
             <div className="share-actions">
               <Button variant="light" onClick={create}>
-                Create a new link
+                {t("share.createNew")}
               </Button>
             </div>
           </>
@@ -146,59 +145,53 @@ export function ShareLinkDialog({
         {link.status === "shown" && (
           <>
             <div className="share-url">
-              <input className="field-input" readOnly value={url} aria-label="Share link" onFocus={e => e.currentTarget.select()} />
-              <CopyButton text={url} label="Copy link" />
+              <input className="field-input" readOnly value={url} aria-label={t("sharing.photoLink")} onFocus={e => e.currentTarget.select()} />
+              <CopyButton text={url} label={t("sharing.copyLink")} />
             </div>
             {reach !== "anywhere" && (
               <Alert tone="orange" icon={IconAlertTriangle}>
-                <p className="share-reach">{REACH_NOTE[reach]}</p>
+                <p className="share-reach">{t(REACH_NOTE[reach])}</p>
                 {onDownload && (
                   <Button size="xs" variant="default" leftIcon={IconDownload} onClick={onDownload}>
-                    Download photo
+                    {t("sharing.reach.download")}
                   </Button>
                 )}
               </Alert>
             )}
             {expired && (
-              <p className="share-warn">
-                {expiryCaption(link.expiresAt)}. Visitors are told the link has expired; pick a new date or Never to open it again.
-              </p>
+              <p className="share-warn">{t("sharing.linkExpiredHint", { expired: expiryCaption(link.expiresAt) })}</p>
             )}
-            {link.replace === "failed" && <p className="share-error">The link could not be replaced. The link above still works.</p>}
-            <div className="share-expiry" role="group" aria-label="Expiration (optional)">
-              <span className="field-label">Expiration (optional)</span>
+            {link.replace === "failed" && <p className="share-error">{t("sharing.rotateLinkFailed")}</p>}
+            <div className="share-expiry" role="group" aria-label={t("sharing.expiration")}>
+              <span className="field-label">{t("sharing.expiration")}</span>
               <div className="share-presets">
                 {PRESETS.map(p => (
                   <Button key={p.days} size="xs" variant="light" onClick={() => setExpiry(link, expiryIn(p.days))}>
-                    {p.label}
+                    {t(p.label)}
                   </Button>
                 ))}
                 <Button size="xs" variant="subtle" onClick={() => setExpiry(link, "")}>
-                  Never
+                  {t("sharing.never")}
                 </Button>
               </div>
               {!expired && <span className="server-dim" data-testid="share-expiry">{expiryCaption(link.expiresAt)}</span>}
             </div>
-            {expiryFailed && <p className="share-error">Could not save the expiry. Try again.</p>}
+            {expiryFailed && <p className="share-error">{t("sharing.expirySaveFailed")}</p>}
             {confirm === null ? (
               <div className="share-actions">
                 <Button variant="subtle" leftIcon={IconRefresh} loading={link.replace === "running"} onClick={() => setConfirm("rotate")}>
-                  Replace link
+                  {t("sharing.rotateLink")}
                 </Button>
                 <Button variant="danger" onClick={() => setConfirm("disable")}>
-                  Revoke
+                  {t("sharing.revokeLink")}
                 </Button>
               </div>
             ) : (
-              <div className="share-confirm" role="alertdialog" aria-label={confirm === "rotate" ? "Replace link" : "Revoke"}>
-                <p>
-                  {confirm === "rotate"
-                    ? "The current link stops working right away. Anyone you sent it to will need the new one."
-                    : "The link stops working right away and cannot be restored."}
-                </p>
+              <div className="share-confirm" role="alertdialog" aria-label={confirm === "rotate" ? t("sharing.rotateLink") : t("sharing.revokeLink")}>
+                <p>{confirm === "rotate" ? t("sharing.rotateLinkConfirm") : t("sharing.revokeLinkConfirm")}</p>
                 <div className="share-actions">
                   <Button variant="default" onClick={() => setConfirm(null)}>
-                    Cancel
+                    {t("cancel")}
                   </Button>
                   <Button
                     variant={confirm === "rotate" ? "filled" : "danger"}
@@ -208,7 +201,7 @@ export function ShareLinkDialog({
                       else revoke();
                     }}
                   >
-                    {confirm === "rotate" ? "Replace link" : "Revoke"}
+                    {confirm === "rotate" ? t("sharing.rotateLink") : t("sharing.revokeLink")}
                   </Button>
                 </div>
               </div>

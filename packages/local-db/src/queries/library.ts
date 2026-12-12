@@ -326,7 +326,14 @@ export type FileMetadata = {
   takenAt: string | null;
   takenMs: number | null;
   camera: string | null;
+  cameraMake?: string | null;
+  cameraModel?: string | null;
   lens: string | null;
+  iso?: number | null;
+  aperture?: number | null;
+  focalLength?: number | null;
+  focalLength35mm?: number | null;
+  shutterSeconds?: number | null;
   lat: number | null;
   lon: number | null;
   durationMs?: number | null;
@@ -334,6 +341,19 @@ export type FileMetadata = {
   caption?: string | null;
   keywords?: readonly string[] | null;
 };
+
+const exposureValue = (value: number | null | undefined): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+
+const wholeExposureValue = (value: number | null | undefined): number | null => {
+  const v = exposureValue(value);
+  return v === null ? null : Math.round(v);
+};
+
+function exposureColumns(m: FileMetadata): SQL {
+  return sql`iso = ${wholeExposureValue(m.iso)}, aperture = ${exposureValue(m.aperture)}, focal_length = ${exposureValue(m.focalLength)},
+             focal_length_35mm = ${wholeExposureValue(m.focalLength35mm)}, shutter_seconds = ${exposureValue(m.shutterSeconds)}`;
+}
 
 function fileValue(field: "rating" | "caption" | "keywords", column: string, value: SQL): SQL {
   return sql`CASE WHEN ${appOnlyHas(field)} THEN ${sql.raw(column)} ELSE ${value} END`;
@@ -373,7 +393,7 @@ export async function applyFileMetadata(
         const edited = editedMetadata(m);
         const extra = edited.length > 0 ? sql`, ${sql.join(edited, sql`, `)}` : sql``;
         return sql`UPDATE local_asset SET meta_state = 'done', width = ${m.width}, height = ${m.height},
-                     taken_at = CASE WHEN ${kept} THEN taken_at ELSE ${m.takenAt} END, camera = ${m.camera}, lens = ${m.lens},
+                     taken_at = CASE WHEN ${kept} THEN taken_at ELSE ${m.takenAt} END, camera = ${m.camera}, camera_make = ${m.cameraMake ?? null}, camera_model = ${m.cameraModel ?? null}, lens = ${m.lens}, ${exposureColumns(m)},
                      latitude = ${m.lat}, longitude = ${m.lon}, format = ${m.format},
                      created_at = CASE WHEN ${kept} THEN created_at ELSE ${created} END,
                      bucket_day = CASE WHEN ${kept} THEN bucket_day ELSE ${day} END${extra}
@@ -433,6 +453,8 @@ export function libraryScope(scope: LibraryScope): SQL {
 }
 
 const DAY = sql`COALESCE(la.bucket_day, strftime('%Y-%m-%d', la.created_at / 1000, 'unixepoch', 'localtime'))`;
+
+export const LIBRARY_DAY_SQL = DAY;
 
 export type LibraryAssetRow = {
   id: string;

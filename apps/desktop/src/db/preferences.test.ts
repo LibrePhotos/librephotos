@@ -52,7 +52,14 @@ describe("parsePreferences", () => {
       colorScheme: "light",
       slideshowSeconds: 30,
       showMemories: true,
+      language: "system",
     });
+  });
+
+  it("keeps English or German as the language and falls back to the system one", () => {
+    expect(parsePreferences('{"language":"de"}').language).toBe("de");
+    expect(parsePreferences('{"language":"en"}').language).toBe("en");
+    expect(parsePreferences('{"language":"fr"}').language).toBe("system");
   });
 
   it("keeps the memories row on unless it was turned off", () => {
@@ -79,7 +86,7 @@ describe("createPreferenceStore", () => {
     store.set({ slideshowSeconds: 10 });
     store.set({ colorScheme: "dark" });
     expect(told).toBe(2);
-    expect(createPreferenceStore(storage).get()).toEqual({ colorScheme: "dark", slideshowSeconds: 10, showMemories: true });
+    expect(createPreferenceStore(storage).get()).toEqual({ colorScheme: "dark", slideshowSeconds: 10, showMemories: true, language: "system" });
   });
 
   it("refuses an interval the settings do not offer", () => {
@@ -131,7 +138,7 @@ describe("the app database copy", () => {
     store.set({ colorScheme: "dark" });
     store.set({ slideshowSeconds: 15 });
     await store.flushed();
-    expect(parseStamped(backend.stored())).toEqual({ value: { colorScheme: "dark", slideshowSeconds: 15, showMemories: true }, at: 21 });
+    expect(parseStamped(backend.stored())).toEqual({ value: { colorScheme: "dark", slideshowSeconds: 15, showMemories: true, language: "system" }, at: 21 });
   });
 
   it("is left alone when it cannot be read, so a reset profile does not overwrite it", async () => {

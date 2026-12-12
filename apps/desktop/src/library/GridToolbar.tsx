@@ -1,5 +1,7 @@
 import { IconAdjustmentsHorizontal, IconArrowsSort, IconCamera, IconCheck, IconChevronDown, IconFilter, IconStar } from "@tabler/icons-react";
 import type { CSSProperties } from "react";
+import { useT } from "../i18n";
+import { formatNumber } from "../lib/format";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { Popover } from "../ui/Popover";
@@ -35,13 +37,14 @@ export function FilterButton({
   onSaveDefault(): void;
   saving: boolean;
 }) {
+  const t = useT();
   const active = countActiveFilters(current);
   const isDefault = sameFilter(current, saved);
   const set = (patch: Partial<LibraryFilter>) => onChange({ ...current, ...patch });
-  const activeLabel = active > 0 ? `${active} ${active === 1 ? "filter" : "filters"} active` : null;
+  const activeLabel = active > 0 ? t("timelinefilter.activecount", { count: active }) : null;
   return (
     <Popover
-      label="Filter timeline"
+      label={t("timelinefilter.title")}
       testId="filter-popover"
       trigger={({ open, toggle, ref }) => (
         <Button
@@ -50,31 +53,31 @@ export function FilterButton({
           leftIcon={IconFilter}
           aria-expanded={open}
           aria-haspopup="dialog"
-          aria-label={activeLabel ? `Filter, ${activeLabel}` : "Filter"}
+          aria-label={activeLabel ? t("gridToolbar.filterActive", { active: activeLabel }) : t("timelinefilter.button")}
           onClick={toggle}
           data-testid="filter-button"
         >
-          Filter
+          {t("timelinefilter.button")}
           {active > 0 && <span className="toolbar-count">{active}</span>}
         </Button>
       )}
     >
       {() => (
         <div className="filter-panel">
-          <div className="filter-label">Media type</div>
+          <div className="filter-label">{t("timelinefilter.mediatype")}</div>
           <div className="filter-segmented">
             <SegmentedControl<LibraryMedia>
-              label="Media type"
+              label={t("timelinefilter.mediatype")}
               value={current.media}
               onChange={media => set({ media })}
               data={[
-                { value: "all", label: "All" },
-                { value: "photos", label: "Photos" },
-                { value: "videos", label: "Videos" },
+                { value: "all", label: t("gridToolbar.all") },
+                { value: "photos", label: t("timelinefilter.media.photos") },
+                { value: "videos", label: t("timelinefilter.media.videos") },
               ]}
             />
           </div>
-          <div className="filter-label">Show only</div>
+          <div className="filter-label">{t("timelinefilter.showonly")}</div>
           <Switch
             checked={current.favorites}
             onChange={favorites => set({ favorites })}
@@ -83,7 +86,7 @@ export function FilterButton({
             label={
               <span className="filter-option">
                 <IconStar size={16} stroke={1.75} className="filter-star" aria-hidden="true" />
-                Favourites
+                {t("views.favourites")}
               </span>
             }
           />
@@ -94,7 +97,7 @@ export function FilterButton({
             label={
               <span className="filter-option">
                 <IconCamera size={16} stroke={1.75} aria-hidden="true" />
-                RAW files
+                {t("gridToolbar.rawFiles")}
               </span>
             }
           />
@@ -102,17 +105,17 @@ export function FilterButton({
           {isDefault ? (
             <div className="filter-default">
               <IconCheck size={16} stroke={1.75} aria-hidden="true" />
-              This is your default view
+              {t("timelinefilter.isdefault")}
             </div>
           ) : (
             <>
-              <div className="filter-default">Your default: {describeFilter(saved)}</div>
+              <div className="filter-default">{t("timelinefilter.yourdefault", { summary: describeFilter(saved) })}</div>
               <div className="filter-actions">
                 <Button variant="subtle" size="compact" onClick={onReset} disabled={saving}>
-                  Reset to default
+                  {t("timelinefilter.reset")}
                 </Button>
                 <Button variant="filled" size="compact" onClick={onSaveDefault} loading={saving}>
-                  Save as default
+                  {t("timelinefilter.save")}
                 </Button>
               </div>
             </>
@@ -124,7 +127,8 @@ export function FilterButton({
 }
 
 export function SortButton({ order, onChange }: { order: LibraryOrder; onChange(order: LibraryOrder): void }) {
-  const name = `Sort: ${ORDER_LABEL[order]}`;
+  const t = useT();
+  const name = t("gridToolbar.sort", { label: t(ORDER_LABEL[order]) });
   return (
     <Popover
       label={name}
@@ -143,14 +147,14 @@ export function SortButton({ order, onChange }: { order: LibraryOrder; onChange(
           onClick={toggle}
           data-testid="sort-button"
         >
-          {ORDER_LABEL[order]}
+          {t(ORDER_LABEL[order])}
           <IconChevronDown size={14} stroke={1.75} className="toolbar-chevron" aria-hidden="true" />
         </Button>
       )}
     >
       {close => (
         <div className="menu-group" role="group">
-          <div className="menu-heading">Sort by</div>
+          <div className="menu-heading">{t("albumsort.sortby")}</div>
           {LIBRARY_ORDERS.map(value => (
             <button
               key={value}
@@ -163,7 +167,7 @@ export function SortButton({ order, onChange }: { order: LibraryOrder; onChange(
                 onChange(value);
               }}
             >
-              <span className="menu-label">{ORDER_LABEL[value]}</span>
+              <span className="menu-label">{t(ORDER_LABEL[value])}</span>
               {value === order && <IconCheck size={16} stroke={1.75} aria-hidden="true" />}
             </button>
           ))}
@@ -174,6 +178,7 @@ export function SortButton({ order, onChange }: { order: LibraryOrder; onChange(
 }
 
 function PhotoSizeSlider({ value, onChange }: { value: number; onChange(value: number): void }) {
+  const t = useT();
   const change = (next: number) => onChange(clampPhotoSize(next));
   const pct = ((value - MIN_PHOTO_SIZE) / (MAX_PHOTO_SIZE - MIN_PHOTO_SIZE)) * 100;
   return (
@@ -185,7 +190,7 @@ function PhotoSizeSlider({ value, onChange }: { value: number; onChange(value: n
         max={MAX_PHOTO_SIZE}
         step={PHOTO_SIZE_STEP}
         value={value}
-        aria-label="Photo size"
+        aria-label={t("photodisplay.photoSize")}
         style={{ "--size-fill": `${pct}%` } as CSSProperties}
         onChange={e => change(Number(e.target.value))}
         data-testid="photo-size"
@@ -197,25 +202,26 @@ function PhotoSizeSlider({ value, onChange }: { value: number; onChange(value: n
           </span>
         ))}
       </div>
-      <div className="size-hint">Lower = bigger thumbnails</div>
-      <div className="size-current">Current: {value.toFixed(2)}</div>
+      <div className="size-hint">{t("photodisplay.lowerBigger")}</div>
+      <div className="size-current">{t("photodisplay.current", { value: formatNumber(value, 2) })}</div>
     </div>
   );
 }
 
 export function ViewOptionsButton({ photoSize, onPhotoSize }: { photoSize: number; onPhotoSize(value: number): void }) {
+  const t = useT();
   return (
     <Popover
-      label="Photo display settings"
+      label={t("photodisplay.settings")}
       width={260}
       testId="view-options"
       trigger={({ open, toggle, ref }) => (
-        <IconButton ref={ref} icon={IconAdjustmentsHorizontal} label="View options" pressed={open} noTip={open} tipEnd onClick={toggle} />
+        <IconButton ref={ref} icon={IconAdjustmentsHorizontal} label={t("photodisplay.viewoptionsbutton")} pressed={open} noTip={open} tipEnd onClick={toggle} />
       )}
     >
       {() => (
         <div className="filter-panel">
-          <div className="filter-label">Photo size</div>
+          <div className="filter-label">{t("photodisplay.photoSize")}</div>
           <PhotoSizeSlider value={photoSize} onChange={onPhotoSize} />
         </div>
       )}

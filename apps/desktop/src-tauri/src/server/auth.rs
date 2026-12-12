@@ -11,7 +11,11 @@ pub fn normalize_url(input: &str) -> Result<String, String> {
     let s = rest.trim_end_matches('/');
     let s = s.strip_suffix("/api").unwrap_or(s).trim_end_matches('/');
     if s.is_empty() {
-        return Err("Enter the address of your LibrePhotos server".into());
+        return Err(crate::texts::tr(
+            "Enter the address of your LibrePhotos server",
+            "Gib die Adresse deines LibrePhotos-Servers ein",
+        )
+        .into());
     }
     let with_scheme = if let Some(sc) = scheme {
         format!("{sc}://{s}")
@@ -102,7 +106,12 @@ impl SecretStore for Keychain {
     fn set(&self, account: &str, secret: &str) -> Result<(), String> {
         keyring::Entry::new(&self.service, account)
             .and_then(|e| e.set_password(secret))
-            .map_err(|e| format!("couldn't save the sign-in in the system keychain: {e}"))
+            .map_err(|e| match crate::texts::language() {
+                crate::texts::Language::De => {
+                    format!("die Anmeldung konnte nicht im Schlüsselbund des Systems gespeichert werden: {e}")
+                }
+                crate::texts::Language::En => format!("couldn't save the sign-in in the system keychain: {e}"),
+            })
     }
     fn delete(&self, account: &str) {
         if let Ok(e) = keyring::Entry::new(&self.service, account) {

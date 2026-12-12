@@ -36,6 +36,7 @@ PASSWORD_CLAIM = "password_fingerprint"
 SESSION_UNTIL_CLAIM = "session_until"
 SIGNED_IN_CLAIM = "signed_in_at"
 SESSION_CLAIM = "sign_in_id"
+RENEWABLE_CLAIM = "renewable"
 
 
 def remember_me_days() -> int:
@@ -98,6 +99,7 @@ def session_token_for(
     remember: bool = False,
     until: int | None = None,
     signed_in_at: int | None = None,
+    renewable: bool = False,
 ) -> RefreshToken:
     token = _token_class(remember, until).for_user(user)
     token["name"] = user.get_username()
@@ -114,6 +116,8 @@ def session_token_for(
     token[SESSION_UNTIL_CLAIM] = token["exp"]
     token[SIGNED_IN_CLAIM] = signed_in_at or int(token.current_time.timestamp())
     token[SESSION_CLAIM] = str(token["jti"])
+    if renewable:
+        token[RENEWABLE_CLAIM] = True
     return token
 
 

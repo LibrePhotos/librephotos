@@ -78,7 +78,7 @@ export function mobileSsoStartPath(providerId: string, redirectUri: string, code
 
 export async function exchangeMobileSsoCode(
   client: ApiClient,
-  body: { code: string; code_verifier: string }
+  body: { code: string; code_verifier: string; renewable?: boolean }
 ): Promise<S.LoginResponse> {
   const res = await client.post<unknown>("/auth/sso/mobile/token/", body);
   return parseResponse(S.LoginResponse, res, "single sign-on");

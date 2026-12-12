@@ -1,5 +1,6 @@
 import { IconEye, IconEyeOff } from "@tabler/icons-react";
 import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useT } from "../i18n";
 import "./controls.css";
 
 type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
@@ -65,6 +66,7 @@ export function TextInput({ label, description, error, id: given, className, ...
 export function PasswordInput({ label, description, error, id: given, className, ...input }: Omit<FieldProps, "type">) {
   const auto = useId();
   const id = given ?? auto;
+  const t = useT();
   const [visible, setVisible] = useState(false);
   const Eye = visible ? IconEyeOff : IconEye;
   return (
@@ -80,7 +82,7 @@ export function PasswordInput({ label, description, error, id: given, className,
       <button
         type="button"
         className="field-right"
-        aria-label={visible ? "Hide password" : "Show password"}
+        aria-label={visible ? t("inputs.hidePassword") : t("inputs.showPassword")}
         aria-pressed={visible}
         onClick={() => setVisible(v => !v)}
       >

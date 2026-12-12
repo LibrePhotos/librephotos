@@ -1,6 +1,6 @@
 import type { Icon } from "@tabler/icons-react";
 import { IconInfoCircle } from "@tabler/icons-react";
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import "./controls.css";
 
 export type Tone = "primary" | "gray" | "orange" | "teal" | "red";
@@ -111,7 +111,21 @@ export function Alert({
   );
 }
 
-export function Avatar({ name, size = 34 }: { name: string; size?: number }) {
+export function Avatar({ name, size = 34, src }: { name: string; size?: number; src?: string | null }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  if (src && broken !== src) {
+    return (
+      <img
+        className="avatar avatar-img"
+        style={{ "--avatar-size": `${size}px` } as CSSProperties}
+        src={src}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        onError={() => setBroken(src)}
+      />
+    );
+  }
   const parts = name
     .trim()
     .split(/[\s._@-]+/)
