@@ -29,6 +29,7 @@ describe("the owner on a grid tile", () => {
       image_hash: "h1",
       local_uri: null,
       dominant_color: null,
+      thumbhash: null,
       processing: 0,
       owner_id: 3,
       video_length_ms: null,
@@ -44,5 +45,12 @@ describe("the marks on an online grid tile", () => {
     expect(item.durationMs).toBe(15000);
     expect(item.rating).toBe(4);
     expect(pigPhotoToItem(pig({ has_raw_variant: true })).isRaw).toBe(true);
+  });
+});
+
+describe("the blur on an online grid tile", () => {
+  it("is the server's ThumbHash, and missing from a server that sends none", () => {
+    expect(pigPhotoToItem(pig({ thumbhash: "sky" })).thumbhash).toBe("sky");
+    expect(pigPhotoToItem(pig({})).thumbhash).toBeNull();
   });
 });

@@ -43,6 +43,7 @@ export const remotePhoto = sqliteTable(
     longitude: real("longitude"),
     searchLocation: text("search_location"),
     dominantColor: text("dominant_color"),
+    thumbhash: text("thumbhash"),
     /** 'YYYY-MM-DD' precomputed at insert (local tz) — trivial timeline GROUP BY. */
     bucketDay: text("bucket_day").notNull(),
     bucketMonth: text("bucket_month").notNull(),

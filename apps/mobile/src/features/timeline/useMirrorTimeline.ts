@@ -27,6 +27,7 @@ export function rowToItem(r: MergedTimelineRow): TimelineItem {
     type: r.type,
     aspectRatio: r.aspect_ratio,
     dominantColor: r.dominant_color,
+    thumbhash: r.thumbhash,
     localUri: r.local_uri,
     processing: r.processing === 1,
     isFavorite: r.is_favorite === 1,

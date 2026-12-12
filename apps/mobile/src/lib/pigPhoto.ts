@@ -12,6 +12,7 @@ export function pigPhotoToItem(photo: PigPhoto): GridItem {
     type: photo.type ?? "image",
     aspectRatio: photo.aspectRatio,
     dominantColor: photo.dominantColor ?? null,
+    thumbhash: photo.thumbhash ?? null,
     localUri: null,
     ownerId: photo.owner?.id,
     rating: photo.rating,

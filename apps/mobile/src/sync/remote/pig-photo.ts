@@ -45,6 +45,7 @@ export function pigPhotoToRemoteRow(pig: PigPhoto, opts: MapOptions): RemotePhot
     longitude: pig.exif_gps_lon ?? null,
     searchLocation: pig.location ?? null,
     dominantColor: pig.dominantColor ?? null,
+    thumbhash: pig.thumbhash ?? null,
     bucketDay: bucketDayFromMs(bucketBasis),
     bucketMonth: bucketMonthFromMs(bucketBasis),
   };

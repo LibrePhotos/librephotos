@@ -54,6 +54,7 @@ export function syncPhotoToRow(item: SyncPhotoItem, now: number): RemotePhotoInp
     longitude: item.longitude ?? null,
     searchLocation: item.search_location || null,
     dominantColor: item.dominant_color ?? null,
+    thumbhash: item.thumbhash ?? null,
     bucketDay: bucketDayFromMs(bucketBasis),
     bucketMonth: bucketMonthFromMs(bucketBasis),
   };

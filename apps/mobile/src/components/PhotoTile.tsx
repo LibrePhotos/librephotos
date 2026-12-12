@@ -17,6 +17,7 @@ export type GridItem = {
   type: string | null;
   aspectRatio: number | null;
   dominantColor: string | null;
+  thumbhash: string | null;
   localUri: string | null;
   /**
    * Uploaded, but the server is still making its thumbnail (#2740). Only the
@@ -79,7 +80,8 @@ export function PhotoTile({
   const theme = useTheme();
   const uri = useThumbSource(item, serverAddress);
   const [failedUri, setFailedUri] = useState<string | null>(null);
-  const noPreview = uri === null || (uri !== undefined && failedUri === uri);
+  const failed = uri === null || (uri !== undefined && failedUri === uri);
+  const noPreview = failed && !item.thumbhash;
   const badge = tileBadge(item);
   const isVideo = item.type === "video";
   const inset = selectionActive && selected ? 6 : 0;
@@ -108,6 +110,8 @@ export function PhotoTile({
             testID={`thumb-${item.key}`}
             style={{ width: "100%", height: "100%", backgroundColor: item.dominantColor ?? theme.card }}
             source={uri ? { uri, headers } : undefined}
+            placeholder={item.thumbhash ? { thumbhash: item.thumbhash } : undefined}
+            placeholderContentFit="cover"
             recyclingKey={item.key}
             contentFit="cover"
             contentPosition={TILE_FOCUS}

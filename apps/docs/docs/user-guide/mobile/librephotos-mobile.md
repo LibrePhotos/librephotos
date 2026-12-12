@@ -301,6 +301,7 @@ the phone. If you leave the view first, they leave with the next sync.
 web: landscape and portrait photos sit side by side in rows that fill the width
 of the screen, instead of being cut to squares. Pinch the timeline with two
 fingers for larger or smaller photos; it stays at the photos you were looking at.
+Until a photo has loaded, its tile shows a blurred preview of it, also offline.
 
 <Since version="1.9.0" /> The top of the **Photos** tab shows how many photos
 the timeline has. Days with only a photo or two share a row, each with its own
