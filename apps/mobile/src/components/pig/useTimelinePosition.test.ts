@@ -13,6 +13,7 @@ const photos: TimelineItem[] = ["2021-02-27", "2020-05-01", "2019-09-11"].flatMa
     type: "image",
     aspectRatio: 1.5,
     dominantColor: null,
+    thumbhash: null,
     localUri: null,
     day,
   }))

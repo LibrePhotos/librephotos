@@ -99,7 +99,7 @@ Where the apps rely on this:
 
 `deleteOwnedRemotePhotosByHash` drops the owner's photos with the given image hashes after the server deleted them for good. It matches the server, which deletes every row of the requester's that carries the hash (`image_hash` is not unique) and only theirs, so another user's shared photo with the same hash stays. Each statement selects by owner and hash itself, so the batch is atomic without reading ids first.
 
-Mapping API responses onto the writers' inputs is the app's job (`apps/mobile/src/sync/remote/mappers.ts`, `pig-photo.ts`): the package does not depend on the API client. The seed's timeline list does not carry the media categories; the delta feed does. The delta feed's photo rows also carry `thumbhash`, the base64 ThumbHash the web grid shows until a thumbnail loads (null until the server has sampled it, sent to a library share's recipient like the thumbnail itself); the mirror does not store it yet. A new ThumbHash, from a rotation, an edit or the upgrade job that samples the missing ones, moves the photo's `last_modified`, so the feed sends the row again. `is_favorite` is materialised from `rating >= favorite_min_rating` when a row is mapped.
+Mapping API responses onto the writers' inputs is the app's job (`apps/mobile/src/sync/remote/mappers.ts`, `pig-photo.ts`): the package does not depend on the API client. The seed's timeline list does not carry the media categories; the delta feed does. The delta feed's photo rows also carry `thumbhash`, the base64 ThumbHash the grids show until a thumbnail loads (null until the server has sampled it, sent to a library share's recipient like the thumbnail itself). <Since version="1.9.0" /> The mirror stores it in `remote_photo.thumbhash`, and the phone's tile gives it to `expo-image` as its placeholder. A new ThumbHash, from a rotation, an edit or the upgrade job that samples the missing ones, moves the photo's `last_modified`, so the feed sends the row again. `is_favorite` is materialised from `rating >= favorite_min_rating` when a row is mapped.
 
 ## The schema
 
@@ -130,6 +130,7 @@ Columns whose meaning is not in their name:
 | `local_album.path`, `added_at` | Desktop folder root: its absolute path and when it was added. Null for a device album. |
 | `upload_queue.upload_id`, `upload_offset` | Resumable chunked upload: the server's upload id and the bytes it acknowledged, so a restart continues from the offset. |
 | `remote_photo.archived` | Off the timeline and Memories (#545). |
+| `remote_photo.thumbhash` | The blurred preview a grid tile shows until its picture has loaded (base64 ThumbHash). Migration `0010_photo_thumbhash` also resets the photo cursor with `sweep` set, as `scheduleReseed` does: photos synced before it stay on screen while the next sync reads them again. |
 
 The local full-text index (`local_asset_fts`, its terms view and triggers) is hand-written SQL in `migrations/0001_local_search.sql`, because drizzle-kit does not model FTS5.
 
@@ -216,7 +217,7 @@ The rules for callers:
 
 `DatabaseGate.tsx` opens the database, runs the migrations, and reads the timeline's first page and day buckets into the live-query cache (`prefetchTimeline`) before it renders the app, waiting at most `WARM_UP_BUDGET_MS`, so the timeline paints rows in its first frame after a cold start. It is mounted inside the signed-in area, so the mirror is always migrated before any live query runs.
 
-Grid tiles find their offline thumbnail through one loader (`apps/mobile/src/components/useThumbSource.ts`): one query per tile would be hundreds of bridge round trips per screen, so every photo id requested in the same tick is answered by one `IN (...)` query, cached per photo as a live query on `thumb_cache`. While that lookup runs the tile shows its dominant colour, so it never loads the server thumbnail first and then the cached file.
+Grid tiles find their offline thumbnail through one loader (`apps/mobile/src/components/useThumbSource.ts`): one query per tile would be hundreds of bridge round trips per screen, so every photo id requested in the same tick is answered by one `IN (...)` query, cached per photo as a live query on `thumb_cache`. While that lookup runs the tile shows its ThumbHash, or its dominant colour without one, so it never loads the server thumbnail first and then the cached file.
 
 ## How the apps use it
 

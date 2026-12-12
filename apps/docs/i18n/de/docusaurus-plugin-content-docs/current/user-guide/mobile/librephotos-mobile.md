@@ -320,7 +320,8 @@ vorher, verschwinden sie mit der nächsten Synchronisierung.
 Web: Quer- und Hochformate stehen nebeneinander in Reihen, die die ganze Breite
 des Bildschirms füllen, statt zu Quadraten beschnitten zu werden. Ziehe die
 Zeitleiste mit zwei Fingern auf oder zu, um die Fotos größer oder kleiner zu
-sehen; sie bleibt bei den Fotos, die du gerade angesehen hast.
+sehen; sie bleibt bei den Fotos, die du gerade angesehen hast. Bis ein Foto
+geladen ist, zeigt seine Kachel eine unscharfe Vorschau davon, auch offline.
 
 <Since version="1.9.0" /> Oben im Tab **Fotos** steht, wie viele Fotos die
 Zeitleiste hat. Tage mit nur ein oder zwei Fotos teilen sich eine Reihe, jeder mit

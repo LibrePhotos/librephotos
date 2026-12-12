@@ -10,6 +10,7 @@ export type MergedTimelineRow = {
   image_hash: string | null;
   local_uri: string | null;
   dominant_color: string | null;
+  thumbhash: string | null;
   processing: number;
   owner_id: number | null;
   video_length_ms: number | null;

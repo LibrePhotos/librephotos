@@ -10,6 +10,7 @@ function photos(day: string, count: number, aspectRatio = 1.5): TimelineItem[] {
     type: "image",
     aspectRatio,
     dominantColor: null,
+    thumbhash: null,
     localUri: null,
     day,
   }));

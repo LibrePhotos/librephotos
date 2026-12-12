@@ -416,6 +416,27 @@ forgets the base.
 `WaitingEditShown`: a displayed row shows the latest waiting edit, or the last
 fetched server value when the queue is empty.
 
+## PhotoPlaceholder
+
+One photo's ThumbHash (the blurred preview in the grid) on its way from the server to the phone: the server samples it while the phone pulls, and an app version that starts to keep the column already holds the photo.
+
+Promise: `PlaceholderFollows`: once the phone keeps the column and has pulled everything, its ThumbHash is the server's, also after a photo was turned or its ThumbHash cleared.
+
+| Action | Code |
+|---|---|
+| `SampleFirst`, `SampleSecond` | the server stores the ThumbHash, then moves `last_modified`: `refresh_thumbhash` in `apps/backend/api/thumbnails/render.py`, `make_thumbhashes` in `apps/backend/api/thumbnails/placeholders.py` |
+| `Upgrade` | `packages/local-db/migrations/0010_photo_thumbhash.sql`: adds the column and resets the photo cursor in one transaction; it runs before any sync, so no page is on its way |
+| `Fetch`, `Apply` | the `photo` step of `remote_delta`: `syncPhotoToRow` in `apps/mobile/src/sync/remote/mappers.ts`, `upsertRemotePhotosSql` in `packages/local-db/src/writers.ts`; the page and its cursor are one batch |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| PhotoPlaceholder | | current code | ok |
+| PhotoPlaceholderNoReread | `RereadOnUpgrade = FALSE` | mutation: the migration only adds the column | PlaceholderFollows |
+| PhotoPlaceholderFirstKept | `PageWritesHash = FALSE` | mutation: a page leaves the ThumbHash of a photo the phone already holds | PlaceholderFollows |
+| PhotoPlaceholderStampFirst | `StampAfterHash = FALSE` | mutation: the server moves `last_modified` before it stores the ThumbHash | PlaceholderFollows |
+
+Bounds: one photo, two ThumbHashes, three samples. Left out: what the re-read does with photos the server no longer has, which is the sweep every reseed uses (`sweepUnseen`, covered by `packages/local-db/src/__tests__/photo-thumbhash.test.ts`).
+
 ## Not modelled: read-only queries
 
 `offlineSearch` in `packages/local-db/src/queries/search.ts` runs `SELECT`s over the mirror and writes nothing, so no

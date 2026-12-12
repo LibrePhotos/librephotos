@@ -5871,6 +5871,38 @@
       "mutation": "A page inserted after a mirror clear stores no server values, so a rejected edit stays on screen"
     },
     {
+      "spec": "mobile-sync/PhotoPlaceholder.tla",
+      "config": "mobile-sync/PhotoPlaceholder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/PhotoPlaceholder.tla",
+      "config": "mobile-sync/PhotoPlaceholderNoReread.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceholderFollows"
+      },
+      "mutation": "the migration only adds the column, so photos already on the phone stay without a ThumbHash"
+    },
+    {
+      "spec": "mobile-sync/PhotoPlaceholder.tla",
+      "config": "mobile-sync/PhotoPlaceholderFirstKept.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceholderFollows"
+      },
+      "mutation": "a page leaves the ThumbHash of a photo the phone already holds, so a turned photo keeps the old blur"
+    },
+    {
+      "spec": "mobile-sync/PhotoPlaceholder.tla",
+      "config": "mobile-sync/PhotoPlaceholderStampFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceholderFollows"
+      },
+      "mutation": "the server marks the photo as changed before it stores the ThumbHash, so a pull in between misses it"
+    },
+    {
       "spec": "mobile-sync/AlbumEdits.tla",
       "config": "mobile-sync/AlbumEdits.cfg",
       "expect": "ok"

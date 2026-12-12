@@ -11,6 +11,7 @@ function item(over: Partial<GridItem>): GridItem {
     type: "image",
     aspectRatio: 1.5,
     dominantColor: null,
+    thumbhash: null,
     localUri: "ph://k1",
     ...over,
   };
@@ -86,12 +87,31 @@ describe("PhotoTile badges", () => {
     expect(untimed.getByTestId("video-badge-k1")).not.toHaveTextContent(/\d/);
   });
 
+  it("fills the tile with the photo's blur until the picture has loaded", async () => {
+    const blurred = await render({ photoId: "p1", thumbhash: "4QYKhJqGh4eAh4iHiHeAdQj4iA==" });
+    expect(blurred.getByTestId("thumb-k1").props).toMatchObject({
+      placeholder: { thumbhash: "4QYKhJqGh4eAh4iHiHeAdQj4iA==" },
+      placeholderContentFit: "cover",
+    });
+    blurred.unmount();
+    const plain = await render({ photoId: "p1", dominantColor: "#915330" });
+    expect(plain.getByTestId("thumb-k1").props.placeholder).toBeUndefined();
+    expect(plain.getByTestId("thumb-k1")).toHaveStyle({ backgroundColor: "#915330" });
+  });
+
   it("draws a no-preview tile when the thumbnail fails to load", async () => {
     const { getByTestId, queryByTestId } = await render({ photoId: null, localUri: "file:///gone.jpg" });
     expect(queryByTestId("no-preview-k1")).toBeNull();
     fireEvent(getByTestId("thumb-k1"), "error");
     expect(getByTestId("no-preview-k1").props.accessibilityLabel).toBe("No preview");
     expect(queryByTestId("thumb-k1")).toBeNull();
+  });
+
+  it("keeps the blur when the thumbnail cannot be loaded, as offline", async () => {
+    const { getByTestId, queryByTestId } = await render({ photoId: "p1", thumbhash: "4QYKhJqGh4eAh4iHiHeAdQj4iA==" });
+    fireEvent(getByTestId("thumb-k1"), "error");
+    expect(getByTestId("thumb-k1").props.placeholder).toEqual({ thumbhash: "4QYKhJqGh4eAh4iHiHeAdQj4iA==" });
+    expect(queryByTestId("no-preview-k1")).toBeNull();
   });
 
   it("draws a no-preview tile when there is nothing to load", async () => {

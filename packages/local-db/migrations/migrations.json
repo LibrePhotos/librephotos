@@ -126,5 +126,13 @@
       "UPDATE `local_asset` SET `added_at` = (SELECT MIN(l.`added_at`) FROM `local_album_asset` laa JOIN `local_album` l ON l.`id` = laa.`album_id` WHERE laa.`asset_id` = `local_asset`.`id` AND l.`source` = 'folder') WHERE `added_at` IS NULL;",
       "CREATE INDEX `idx_local_asset_added` ON `local_asset` (`added_at`,`id`);"
     ]
+  },
+  {
+    "tag": "0010_photo_thumbhash",
+    "statements": [
+      "ALTER TABLE `remote_photo` ADD `thumbhash` text;",
+      "UPDATE `sync_state` SET `cursor_id` = NULL, `cursor_modified` = NULL, `status` = 'idle', `sweep` = 1 WHERE `entity` = 'photo';",
+      "DELETE FROM `sync_seen` WHERE `entity` = 'photo';"
+    ]
   }
 ]
