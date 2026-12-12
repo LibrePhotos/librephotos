@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useRouter, type Href } from "expo-router";
 import { ExploreSection, type ExploreItem } from "@/components/ExploreSection";
-import { FloatingTopBar, useTopBarInset } from "@/components/FloatingTopBar";
+import { FloatingTopBar, TopBarButton, useTopBarInset } from "@/components/FloatingTopBar";
+import { TextPromptModal } from "@/components/TextPromptModal";
 import { Icon, type IconName } from "@/components/Icon";
 import {
   allSyncState,
@@ -25,17 +27,27 @@ import { useReactiveQuery } from "@/db/provider";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useAuthStore } from "@/stores/auth";
 import { useTheme, type ThemeColors } from "@/theme";
+import { useFacesReviewCount } from "@/features/faces/useFaceList";
+import { useDuplicateCounts, useStackCount } from "@/features/organize/organizeCounts";
+import { useMutations } from "@/mutations/useMutations";
+import { useTagCovers, withFallbackCovers } from "./tagCovers";
+import { canManageAlbum } from "./useDeleteAlbum";
+import { joinSummary, shortDay } from "./albumSummary";
 
 const CARD_PREVIEW = 12;
+const PENDING = ["pending"] as const;
 const AVATAR_PREVIEW = 16;
+
+type EventItem = ExploreItem & { timestamp: number | null };
 
 type ExploreData = {
   user: ExploreItem[];
+  sharedWithMe: ExploreItem[];
   people: ExploreItem[];
   things: ExploreItem[];
   tags: ExploreItem[];
   places: ExploreItem[];
-  events: ExploreItem[];
+  events: EventItem[];
   /** Photo counts of the library views (favorites, videos, trash, …). */
   counts: Record<PhotoFilter, number>;
   /** Entities whose first full sync has not finished yet → show skeletons. */
@@ -44,6 +56,7 @@ type ExploreData = {
 
 const LOADING_EXPLORE: ExploreData = {
   user: [],
+  sharedWithMe: [],
   people: [],
   things: [],
   tags: [],
@@ -78,14 +91,18 @@ export async function readExplore(
     )
   );
 
+  const albums = await userAlbums(db);
+  const toAlbumItem = (a: (typeof albums)[number]): ExploreItem => ({
+    id: a.id,
+    title: a.title,
+    coverHash: a.cover_hash,
+    photoCount: a.photo_count,
+    href: `/albums/user/${a.id}` as Href,
+  });
+
   return {
-    user: (await userAlbums(db)).map(a => ({
-      id: a.id,
-      title: a.title,
-      coverHash: a.cover_hash,
-      photoCount: a.photo_count,
-      href: `/albums/user/${a.id}` as Href,
-    })),
+    user: albums.filter((a) => canManageAlbum(a.owner_id, ownerId)).map(toAlbumItem),
+    sharedWithMe: albums.filter((a) => !canManageAlbum(a.owner_id, ownerId)).map(toAlbumItem),
     people: (await people(db)).map(p => ({
       id: p.id,
       title: p.name ?? labels.unknownPerson,
@@ -118,6 +135,7 @@ export async function readExplore(
       title: a.title,
       coverHash: a.cover_hash,
       photoCount: a.photo_count,
+      timestamp: a.timestamp,
       href: `/albums/events/${a.id}` as Href,
     })),
     counts: await filterCounts(db, LIBRARY_VIEWS.map((v) => v.filter), { ownerId }),
@@ -132,14 +150,9 @@ export async function readExplore(
  * `/album` route — one section per category (My Albums, People, Things, Tags,
  * Places, Auto Created Albums, Folders), each with a category icon, a live
  * count, a "View all ›" affordance and a horizontal strip of preview cards.
- *
- * Everything except Folders renders from the SQLite mirror, so the screen is
- * fully usable offline. Folders are a server-side directory walk with no mirror
- * table, so that row degrades to an explanatory notice rather than a broken
- * strip.
  */
 export function ExploreScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const isOnline = useOnlineStatus();
   const unknownPerson = t("faces.unknown");
@@ -152,10 +165,35 @@ export function ExploreScreen() {
   const topInset = useTopBarInset();
   const router = useRouter();
   const moreViews = LIBRARY_VIEWS.filter((v) => !QUICK_VIEWS.includes(v.filter));
+  const tagCovers = useTagCovers();
+  const tags = withFallbackCovers(data.tags, tagCovers);
+  const facesToCheck = useFacesReviewCount(isOnline);
+  const duplicates = useDuplicateCounts(PENDING, isOnline).pending;
+  const stacks = useStackCount(isOnline);
+  const showThings = data.things.length > 0 || data.seeding.has("thing_album");
+  const showPlaces = data.places.length > 0 || data.seeding.has("place_album");
+  const mutations = useMutations();
+  const [creating, setCreating] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const events = data.events.map((event) => ({
+    ...event,
+    subtitle: joinSummary([
+      shortDay(event.timestamp, i18n.language),
+      event.photoCount != null ? t("explore.photoCount", { count: event.photoCount }) : null,
+    ]),
+  }));
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <ScrollView testID="explore-screen" contentContainerStyle={{ paddingTop: topInset, paddingBottom: 32 }}>
+      <ScrollView
+        testID="explore-screen"
+        contentContainerStyle={{ paddingTop: topInset, paddingBottom: 32 }}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const next = e.nativeEvent.contentOffset.y > 0;
+          if (next !== scrolled) setScrolled(next);
+        }}
+      >
         <View testID="collections-quick" style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, paddingHorizontal: 16, paddingBottom: 8 }}>
           {QUICK_VIEWS.map((filter) => {
             const view = LIBRARY_VIEWS.find((v) => v.filter === filter);
@@ -195,13 +233,15 @@ export function ExploreScreen() {
           items={data.people}
           isSeeding={data.seeding.has("person")}
           emptyMessage={t("explore.noPeople")}
-          action={{ label: t("explore.manageFaces"), icon: "faces", href: "/profile/faces" }}
+          action={{
+            label: facesToCheck ? t("explore.facesToCheck", { count: facesToCheck }) : t("faces.title"),
+            href: "/albums/faces",
+          }}
           variant="avatar"
           maxItems={AVATAR_PREVIEW}
         />
 
-        {/* Hidden while empty: an empty strip is noise on a phone. */}
-        {data.things.length > 0 || data.seeding.has("thing_album") ? (
+        {showThings ? (
           <ExploreSection
             sectionKey="things"
             title={t("explore.things")}
@@ -215,21 +255,21 @@ export function ExploreScreen() {
           />
         ) : null}
 
-        {data.tags.length > 0 || data.seeding.has("tag_album") ? (
+        {tags.length > 0 || data.seeding.has("tag_album") ? (
           <ExploreSection
             sectionKey="tags"
             title={t("explore.tags")}
             icon="tags"
-            countLabel={t("explore.albumCount", { count: data.tags.length })}
+            countLabel={t("explore.tagCount", { count: tags.length })}
             viewAllHref="/albums/tags/all"
-            items={data.tags}
+            items={tags}
             isSeeding={data.seeding.has("tag_album")}
             emptyMessage={t("explore.noTags")}
             maxItems={CARD_PREVIEW}
           />
         ) : null}
 
-        {data.places.length > 0 || data.seeding.has("place_album") ? (
+        {showPlaces ? (
           <ExploreSection
             sectionKey="places"
             title={t("explore.places")}
@@ -239,40 +279,68 @@ export function ExploreScreen() {
             items={data.places}
             isSeeding={data.seeding.has("place_album")}
             emptyMessage={t("explore.noPlaces")}
+            action={{ label: t("explore.map"), href: "/albums/places/map" }}
             maxItems={CARD_PREVIEW}
           />
         ) : null}
 
-        {data.events.length > 0 || data.seeding.has("auto_album") ? (
+        {events.length > 0 || data.seeding.has("auto_album") ? (
           <ExploreSection
             sectionKey="events"
             title={t("explore.autoAlbums")}
             icon="events"
-            countLabel={t("explore.albumCount", { count: data.events.length })}
+            countLabel={t("explore.eventCount", { count: events.length })}
             viewAllHref="/albums/events/all"
-            items={data.events}
+            items={events}
             isSeeding={data.seeding.has("auto_album")}
             emptyMessage={t("explore.noEvents")}
             maxItems={CARD_PREVIEW}
           />
         ) : null}
 
-        <ExploreSection
-          sectionKey="folders"
-          title={t("explore.folders")}
-          icon="folders"
-          countLabel={isOnline ? t("explore.foldersOnServer") : t("common.offline")}
-          viewAllHref="/albums/folders/root"
-          items={[]}
-          emptyMessage={t("explore.foldersOnline")}
-          notice={isOnline ? t("explore.foldersOnline") : t("explore.foldersOffline")}
-          maxItems={CARD_PREVIEW}
-        />
+        {data.sharedWithMe.length > 0 ? (
+          <ExploreSection
+            sectionKey="shared"
+            title={t("explore.sharedWithYou")}
+            icon="sharing"
+            countLabel={t("explore.albumCount", { count: data.sharedWithMe.length })}
+            viewAllHref="/albums/user/all"
+            items={data.sharedWithMe}
+            emptyMessage={t("explore.noAlbums")}
+            maxItems={CARD_PREVIEW}
+          />
+        ) : null}
 
         <Text style={{ color: theme.text, fontSize: 17, fontWeight: "700", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 8 }}>
           {t("collections.more")}
         </Text>
         <View style={{ marginHorizontal: 16, backgroundColor: theme.card, borderRadius: 14, overflow: "hidden" }}>
+          {showPlaces ? null : (
+            <MoreRow
+              testID="collections-more-places"
+              icon="places"
+              label={t("explore.places")}
+              onPress={() => router.push("/albums/places/map")}
+              theme={theme}
+            />
+          )}
+          {showThings ? null : (
+            <MoreRow
+              testID="collections-more-things"
+              icon="things"
+              label={t("explore.things")}
+              count={0}
+              onPress={() => router.push("/albums/things/all")}
+              theme={theme}
+            />
+          )}
+          <MoreRow
+            testID="collections-more-folders"
+            icon="folders"
+            label={t("explore.folders")}
+            onPress={() => router.push("/albums/folders/root")}
+            theme={theme}
+          />
           {moreViews.map((view) => (
             <MoreRow
               key={view.filter}
@@ -302,6 +370,7 @@ export function ExploreScreen() {
             testID="collections-organize-duplicates"
             icon="similar"
             label={t("collections.duplicates")}
+            count={duplicates}
             onPress={() => router.push("/albums/duplicates")}
             theme={theme}
           />
@@ -309,13 +378,28 @@ export function ExploreScreen() {
             testID="collections-organize-stacks"
             icon="stack"
             label={t("collections.stacks")}
+            count={stacks}
             onPress={() => router.push("/albums/stacks")}
             theme={theme}
             last
           />
         </View>
       </ScrollView>
-      <FloatingTopBar />
+      <FloatingTopBar divider={scrolled}>
+        <TopBarButton testID="collections-new-album" icon="plus" label={t("mutations.newAlbum")} onPress={() => setCreating(true)} />
+      </FloatingTopBar>
+      <TextPromptModal
+        visible={creating}
+        title={t("mutations.newAlbum")}
+        placeholder={t("mutations.albumName")}
+        submitLabel={t("mutations.create")}
+        testID="collections-new-album-prompt"
+        onSubmit={(value) => {
+          setCreating(false);
+          if (value) void mutations.createAlbum(value, []);
+        }}
+        onCancel={() => setCreating(false)}
+      />
     </View>
   );
 }
@@ -381,9 +465,11 @@ function MoreRow({
         borderBottomColor: theme.border,
       }}
     >
-      <Icon name={icon} size={20} color={theme.text} />
-      <Text style={{ color: theme.text, fontWeight: "600", flex: 1 }}>{label}</Text>
-      {count != null ? <Text style={{ color: theme.muted }}>{count}</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, opacity: count === 0 ? 0.5 : 1 }}>
+        <Icon name={icon} size={20} color={theme.text} />
+        <Text style={{ color: theme.text, fontWeight: "600", flex: 1 }}>{label}</Text>
+        {count != null ? <Text style={{ color: theme.muted }}>{count}</Text> : null}
+      </View>
       <Icon name="viewAll" size={18} color={theme.muted} />
     </Pressable>
   );

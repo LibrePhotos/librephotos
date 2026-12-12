@@ -24,9 +24,12 @@ import {
   formatDateParts,
   formatLatLon,
   formatMegapixels,
+  formatNumber,
   pathParts,
 } from "../lib/format";
 import { useImageInfo } from "../lib/infoCache";
+import { exifLabel, exifValue } from "../lib/exifText";
+import { useT } from "../i18n";
 import { RemoteSection } from "../library/RemoteSection";
 import { DetailRow, Panel, Section } from "../ui/Panel";
 import { CaptionSection, DateEditor, InlineEdit, KeywordsSection, RatingStars } from "./edit/EditFields";
@@ -41,9 +44,10 @@ import { CategoryMenu, SimilarSection, StackSection } from "./server/Sections";
 import { AlbumsSection, LocationSection, PeopleSection } from "./edit/PlaceAndServer";
 import "./InfoPanel.css";
 
-const KIND_LABEL: Record<FileKind, string> = { image: "Photo", raw: "RAW photo", video: "Video" };
+const KIND_LABEL = { image: "phototile.photo", raw: "info.rawPhoto", video: "phototile.video" } as const satisfies Record<FileKind, string>;
 
 export function CopyButton({ text, label }: { text: string; label: string }) {
+  const t = useT();
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (!done) return;
@@ -56,7 +60,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
       type="button"
       className="copy-btn"
       aria-label={label}
-      data-tip={done ? "Copied" : label}
+      data-tip={done ? t("exif.coordinatescopied") : label}
       data-tip-end=""
       onClick={() => {
         navigator.clipboard.writeText(text).then(
@@ -83,10 +87,10 @@ type DetailsProps = {
   serverGps: { lat: number; lon: number } | null;
 };
 
-function savedIn(info: ImageInfo, target: MetadataTarget): string {
-  if (target === "app") return "Kept in this app's database; the file is not changed";
-  if (target === "file") return info.writableInFile ? `Inside ${info.name}` : `Not possible for ${info.format} files`;
-  return info.sidecar ? baseName(info.sidecar) : `${info.name}.xmp (made on the first edit)`;
+function savedIn(info: ImageInfo, target: MetadataTarget, t: ReturnType<typeof useT>): string {
+  if (target === "app") return t("info.savedInApp");
+  if (target === "file") return info.writableInFile ? t("info.savedInside", { name: info.name }) : t("info.savedNotPossible", { format: info.format });
+  return info.sidecar ? baseName(info.sidecar) : t("info.savedNewSidecar", { name: `${info.name}.xmp` });
 }
 
 function localIso(ms: number): string {
@@ -94,6 +98,7 @@ function localIso(ms: number): string {
 }
 
 function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, category, onEditLocation, serverGps }: DetailsProps) {
+  const t = useT();
   const gps = info.gps ?? serverGps;
   const [editingDate, setEditingDate] = useState(false);
   const camera = cameraName(info.cameraMake, info.cameraModel);
@@ -103,25 +108,25 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
   const taken = takenAt ? formatDateParts(takenAt) : formatDateParts(info.modifiedMs);
   const size =
     info.width !== null && info.height !== null
-      ? [`${info.width.toLocaleString()} × ${info.height.toLocaleString()}`, formatMegapixels(info.width, info.height)]
+      ? [`${formatNumber(info.width)} × ${formatNumber(info.height)}`, formatMegapixels(info.width, info.height)]
       : [];
   const folder = folderOf(info.path);
   return (
     <>
-      <Section title="Details">
+      <Section title={t("lightbox.sidebar.details")}>
         <DetailRow
           icon={takenAt ? IconCalendar : IconClockEdit}
-          label={takenAt ? "Date taken" : "Modified"}
+          label={takenAt ? t("albumsort.datetaken") : t("daterules.file_property_mtime")}
           title={
             onDate && !editingDate ? (
-              <InlineEdit label="Edit date taken" onEdit={() => setEditingDate(true)}>
+              <InlineEdit label={t("info.editDate")} onEdit={() => setEditingDate(true)}>
                 <span data-testid="date-taken">{taken.date}</span>
               </InlineEdit>
             ) : (
               <span data-testid="date-taken">{taken.date}</span>
             )
           }
-          sub={[taken.detail, !takenAt && "File modified date (no date taken in this file)"]}
+          sub={[taken.detail, !takenAt && t("info.modifiedHint")]}
         >
           {onDate && editingDate && (
             <DateEditor
@@ -136,7 +141,7 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
         </DetailRow>
         <DetailRow
           icon={kind === "video" ? IconMovie : IconPhoto}
-          label="File"
+          label={t("photopage.file.title")}
           title={<span className="info-file-name">{info.name}</span>}
           sub={[
             <span className="dot-list">
@@ -146,14 +151,14 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
             </span>,
             <span className="dot-list">
               <span>{info.format}</span>
-              {category ?? <span>{KIND_LABEL[kind]}</span>}
+              {category ?? <span>{t(KIND_LABEL[kind])}</span>}
             </span>,
           ]}
         />
         {(camera || info.lens || chips.length > 0) && (
-          <DetailRow icon={IconCamera} label="Camera" title={camera ?? "Camera"} sub={[info.lens]}>
+          <DetailRow icon={IconCamera} label={t("photopage.camera.title")} title={camera ?? t("photopage.camera.title")} sub={[info.lens]}>
             {chips.length > 0 && (
-              <ul className="chip-strip" aria-label="Exposure">
+              <ul className="chip-strip" aria-label={t("searchfilter.section.exposure")}>
                 {chips.map(c => (
                   <li key={c}>{c}</li>
                 ))}
@@ -167,13 +172,13 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
             lon={gps?.lon ?? null}
             place={place}
             onlineMaps={onlineMaps}
-            copyButton={gps && <CopyButton text={formatLatLon(gps.lat, gps.lon)} label="Copy coordinates" />}
+            copyButton={gps && <CopyButton text={formatLatLon(gps.lat, gps.lon)} label={t("exif.copycoordinates")} />}
             onEdit={onEditLocation}
           />
         )}
         <DetailRow
           icon={IconFolder}
-          label="Folder"
+          label={t("folder")}
           title={baseName(folder)}
           sub={[
             <span className="info-path" title={folder}>
@@ -189,19 +194,19 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
         {kind !== "video" && (
           <DetailRow
             icon={IconDeviceFloppy}
-            label="Edits are saved"
-            title={TARGET_LABEL[target]}
-            sub={[<span data-testid="saved-in">{savedIn(info, target)}</span>]}
+            label={t("info.editsSaved")}
+            title={t(TARGET_LABEL[target])}
+            sub={[<span data-testid="saved-in">{savedIn(info, target, t)}</span>]}
           />
         )}
       </Section>
       {info.extra.length > 0 && (
-        <Section title="Metadata">
+        <Section title={t("stacks.filetype.metadata")}>
           <dl className="info-extra">
             {info.extra.map(([k, v], i) => (
               <div key={`${k}-${i}`} className="info-extra-row">
-                <dt>{k}</dt>
-                <dd>{v}</dd>
+                <dt>{exifLabel(k)}</dt>
+                <dd>{exifValue(k, v)}</dd>
               </div>
             ))}
           </dl>
@@ -212,9 +217,10 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
 }
 
 export function Skeleton() {
+  const t = useT();
   return (
-    <Section title="Details">
-      <div className="info-skeleton" aria-busy="true" aria-label="Loading file info">
+    <Section title={t("lightbox.sidebar.details")}>
+      <div className="info-skeleton" aria-busy="true" aria-label={t("info.loading")}>
         {[55, 80, 65, 70].map((w, i) => (
           <div key={i} className="sk-row">
             <div className="skeleton sk-icon" />
@@ -242,6 +248,7 @@ export function InfoPanel({
   notify: Notify;
   onOpen(source: ViewerSource): void;
 }) {
+  const t = useT();
   const state = useImageInfo(file, 120);
   const [details, reloadDetails, setDetails] = useServerDetails(file);
   const [settings] = useAppSettings();
@@ -267,13 +274,13 @@ export function InfoPanel({
       ? { lat: linkedPhoto.exif_gps_lat, lon: linkedPhoto.exif_gps_lon }
       : null;
   return (
-    <Panel title="Info" label="File info" onClose={onClose} closeLabel="Hide info panel (I)" className="info-panel lp-dark">
+    <Panel title={t("lightbox.sidebar.info")} label={t("info.fileInfo")} onClose={onClose} closeLabel={t("lightbox.toolbar.hideInfoPanel")} className="info-panel lp-dark">
       {state.status === "loading" && <Skeleton />}
       {state.status === "error" && (
         <div className="info-error" role="alert">
           <IconAlertTriangle size={20} stroke={1.5} aria-hidden="true" />
           <div>
-            <div className="detail-title">Couldn't read the file info</div>
+            <div className="detail-title">{t("info.readFailed")}</div>
             <div className="detail-sub">{state.error}</div>
           </div>
         </div>
@@ -291,7 +298,7 @@ export function InfoPanel({
             <PeopleSection photo={photo} onFace={linked && linkedPhoto ? faceHoverOf(file.path, linked, linkedPhoto, true) : undefined} />
           )}
           {editableValue && (
-            <Section title="Rating">
+            <Section title={t("photopage.tiles.rating")}>
               <RatingStars rating={editableValue.rating} onRate={editable.setRating} />
             </Section>
           )}

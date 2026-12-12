@@ -1,10 +1,10 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { EXTENSION_ERROR } from "./ExtensionFilter";
+import { extensionError } from "./ExtensionFilter";
 import { NO_SEARCH_FILTERS, type SearchFilters } from "./searchModel";
 import { FilterPanel } from "./SearchFilterPanel";
-import { RANGE_ERROR, type RangeField } from "./searchRanges";
+import { rangeError, type RangeField } from "./searchRanges";
 
 vi.mock("./api", () => ({ libraryMetadataValues: () => Promise.resolve([]) }));
 vi.mock("./serverSearch", () => ({ serverImage: () => "", serverMetadataValues: () => Promise.resolve([]) }));
@@ -115,7 +115,7 @@ describe("a range field", () => {
     typeInto(min, "8");
     typeInto(max, "2.8");
     moveFocusTo(min);
-    expect(host.textContent).toContain(RANGE_ERROR);
+    expect(host.textContent).toContain(rangeError());
     expect(host.textContent).not.toContain("A number like 2.8");
     expect(applied()).toBe(JSON.stringify({ min: 8 }));
   });
@@ -161,14 +161,14 @@ describe("the extension field", () => {
     const ext = input("search-filter-extension");
     typeInto(ext, "raw files");
     press(ext, "Enter");
-    expect(host.textContent).toContain(EXTENSION_ERROR);
+    expect(host.textContent).toContain(extensionError());
     expect(ext.value).toBe("raw files");
     expect(applied()).toBe("null");
     typeInto(ext, ".CR3");
     press(ext, "Enter");
     expect(applied()).toBe(JSON.stringify("cr3"));
     expect(ext.value).toBe("cr3");
-    expect(host.textContent).not.toContain(EXTENSION_ERROR);
+    expect(host.textContent).not.toContain(extensionError());
     expect(document.activeElement).toBe(ext);
   });
 

@@ -1,14 +1,16 @@
 import { useMemo } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { endpoints, faceKeys, useApiClient, type PersonFace } from "@librephotos/api-client";
 import {
   faceListParams,
+  faceTabCounts,
   groupListParams,
   groupsShown,
   SUGGESTION_METHOD,
   SUGGESTION_MIN_CONFIDENCE,
   type FaceGroup,
   type FaceTab,
+  type FaceTabCounts,
 } from "./faceTabs";
 
 export function useFaceGroups(tab: FaceTab, enabled: boolean) {
@@ -60,4 +62,19 @@ export function useFacesReviewCount(enabled: boolean) {
     enabled,
   });
   return query.data?.suggested ?? null;
+}
+
+const COUNTED_TABS = ["inferred", "labeled", "deleted"] as const;
+
+export function useFaceTabCounts(enabled: boolean): FaceTabCounts {
+  const client = useApiClient();
+  const results = useQueries({
+    queries: COUNTED_TABS.map((tab) => ({
+      queryKey: [...faceKeys.incomplete(), "phone", tab],
+      queryFn: () => endpoints.fetchIncompleteFaces(client, groupListParams(tab) ?? {}),
+      enabled,
+    })),
+  });
+  const [inferred, labeled, deleted] = results.map((result) => result.data);
+  return useMemo(() => faceTabCounts({ inferred, labeled, deleted }), [inferred, labeled, deleted]);
 }

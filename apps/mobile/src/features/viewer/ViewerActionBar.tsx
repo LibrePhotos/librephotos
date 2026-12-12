@@ -84,7 +84,7 @@ export function ViewerActionBar(props: ViewerActionBarProps) {
           <BarAction
             testID="viewer-favorite"
             icon={props.isFavorite ? "star" : "starOutline"}
-            label={props.isFavorite ? t("selection.unfavorite") : t("selection.favorite")}
+            label={t("selection.favorite")}
             active={props.isFavorite}
             onPress={props.onToggleFavorite}
           />

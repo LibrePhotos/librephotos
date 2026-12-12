@@ -17,7 +17,9 @@ import {
   IconSettings,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { t as translate, useT } from "../i18n";
 import { openServerPage, prewarmThumbs, rememberFolder, revealInFolder } from "../ipc";
+import { formatNumber } from "../lib/format";
 import { errorText } from "../lib/infoCache";
 import { Button, Loader } from "../ui/Button";
 import { Alert, EmptyState, Progress } from "../ui/Display";
@@ -62,15 +64,17 @@ import { openedLabel, type OpenedResult, type Suggestion } from "./searchSuggest
 import { OpenedChip, SearchChips, SearchFilterButton, SearchSortButton } from "./SearchToolbar";
 import type { ServerHit } from "./serverHit";
 import { useLibrarySearch } from "./useLibrarySearch";
-import { ServerPanel, hostOf } from "./ServerPanel";
+import { hostOf } from "./host";
+import { ServerPanel } from "./ServerPanel";
 import { useLogOut } from "./LogOut";
 import { SettingsPage } from "./SettingsPage";
 import { useLibrarySelection } from "./useLibrarySelection";
 import { NO_LIBRARY_FILTER, countActiveFilters, describeFilter, isSizeOrder, sameFilter, type LibraryFilter } from "./viewOptions";
 import "./Library.css";
-import { FILE_MANAGER } from "../platform";
+import { SHOW_IN_FOLDER_KEY } from "../platform";
 
 const PREWARM_DELAY_MS = 2500;
+const addedOnText = (date: string): string => translate("library.addedOn", { date });
 const SIZE_SAVE_PAUSE_MS = 500;
 const STRIP_MEMORY_ITEMS = 30;
 const PAGE_MEMORY_ITEMS = 200;
@@ -84,7 +88,7 @@ export type LibraryViewProps = {
 
 export async function pickFolder(): Promise<string | null> {
   const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({ directory: true, multiple: false, title: "Add a folder to the library" });
+  const picked = await open({ directory: true, multiple: false, title: translate("library.pickFolderTitle") });
   if (typeof picked !== "string") return null;
   await rememberFolder(picked).catch(() => false);
   return picked;
@@ -98,9 +102,9 @@ const HUB: AlbumsRoute = { view: "hub" };
 let lastPlace: Place = { page: "photos", rootId: null, albums: HUB, account: null };
 type Scope = "all" | "local" | "remote";
 
-const photos = (n: number) => `${n.toLocaleString()} ${n === 1 ? "photo" : "photos"}`;
 
 export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryViewProps) {
+  const t = useT();
   const account = useAccountKey();
   const remembered = lastPlace.account === account ? lastPlace : { ...lastPlace, albums: HUB };
   const [page, setPage] = useState<Page>(remembered.page);
@@ -242,10 +246,10 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
   useEffect(() => {
     if (searching || shown.length < 2) return;
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       prewarmThumbs(shown.map(f => f.path)).catch(() => undefined);
     }, PREWARM_DELAY_MS);
-    return () => window.clearTimeout(t);
+    return () => window.clearTimeout(timer);
   }, [shown, searching]);
 
   useEffect(() => {
@@ -272,28 +276,28 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         if (!path) return;
         const root = await addLibraryRoot(path);
         reloadRoots();
-        notify(`Added ${folderName(root.path)} to the library`);
+        notify(t("viewer.addedToLibrary", { path: folderName(root.path) }));
       })
-      .catch((err: unknown) => notify(`Couldn't add the folder: ${errorText(err)}`, "error"));
-  }, [notify, reloadRoots]);
+      .catch((err: unknown) => notify(t("viewer.addToLibraryFailed", { error: errorText(err) }), "error"));
+  }, [notify, reloadRoots, t]);
 
   const removeRoot = useCallback(
     (root: Root) => {
       removeLibraryRoot(root.id).then(
         () => {
           reloadRoots();
-          notify(`Removed ${folderName(root.path)} from the library. The files stay where they are.`);
+          notify(t("library.removed", { name: folderName(root.path) }));
         },
-        (err: unknown) => notify(`Couldn't remove the folder: ${errorText(err)}`, "error"),
+        (err: unknown) => notify(t("library.removeFailed", { error: errorText(err) }), "error"),
       );
     },
-    [notify, reloadRoots],
+    [notify, reloadRoots, t],
   );
 
-  const searchTitle = opened ? opened.title : query.trim() !== "" ? `“${query.trim()}”` : "Filtered photos";
+  const searchTitle = opened ? opened.title : query.trim() !== "" ? t("library.quoted", { query: query.trim() }) : t("searchfilter.filteredtitle");
   const open = useCallback(
     (index: number) =>
-      onOpen({ title: searchActive ? searchTitle : view === "all" ? "Library" : PAGE_TITLE[view], files: shown, index }),
+      onOpen({ title: searchActive ? searchTitle : view === "all" ? t("topmenu.library") : t(PAGE_TITLE[view]), files: shown, index }),
     [onOpen, shown, searchActive, searchTitle, view],
   );
   const gridFiles = useMemo(() => (searching ? shown : (files ?? [])), [searching, shown, files]);
@@ -332,13 +336,13 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     setSizeDraft(value);
     window.clearTimeout(sizeTimer.current);
     sizeTimer.current = window.setTimeout(() => {
-      savePrefs({ photoSize: value }).catch((err: unknown) => notify(`Couldn't save the photo size: ${errorText(err)}`, "error"));
+      savePrefs({ photoSize: value }).catch((err: unknown) => notify(t("library.sizeSaveFailed", { error: errorText(err) }), "error"));
     }, SIZE_SAVE_PAUSE_MS);
   };
   const saveDefaultFilter = () => {
     setSavingFilter(true);
     savePrefs({ defaultFilter: filter })
-      .catch(() => notify("Your default view could not be saved. Please try again.", "error"))
+      .catch(() => notify(t("timelinefilter.savefailed"), "error"))
       .finally(() => setSavingFilter(false));
   };
   const filtered = countActiveFilters(filter) > 0;
@@ -349,10 +353,10 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   } else if (searchActive) {
     const localShown = scope === "remote" ? [] : shown;
     const remoteShown = scope === "local" ? [] : remoteSorted;
-    const parts = [`${shown.length.toLocaleString()} on this computer`];
-    if (fromServerCount > 0) parts.push(`${fromServerCount.toLocaleString()} found by LibrePhotos`);
-    if (search.serverOnly.length > 0) parts.push(`${search.serverOnly.length.toLocaleString()} only on LibrePhotos`);
-    if (search.serverBusy) parts.push(`asking ${host}…`);
+    const parts = [t("library.onComputer", { count: shown.length })];
+    if (fromServerCount > 0) parts.push(t("library.foundByServer", { count: fromServerCount }));
+    if (search.serverOnly.length > 0) parts.push(t("library.onlyOnServer", { count: search.serverOnly.length }));
+    if (search.serverBusy) parts.push(t("library.asking", { host }));
     const openRemote = (hit: ServerHit) => {
       const server = serverUrl();
       const userId = signedInUser();
@@ -368,20 +372,20 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
       <>
         <PageHeader
           title={searchTitle}
-          subtitle={search.local === null ? "Searching…" : parts.join(" · ")}
+          subtitle={search.local === null ? t("library.searching") : parts.join(" · ")}
           loading={search.local === null || search.localBusy || search.serverBusy}
           testId="library-title"
           actions={
             <div className="page-toolbar">
               {status.connected && (shown.length > 0 || search.serverOnly.length > 0) && (
                 <SegmentedControl<Scope>
-                  label="Where to show results from"
+                  label={t("library.scope")}
                   value={scope}
                   onChange={setScope}
                   data={[
-                    { value: "all", label: "All", count: shown.length + search.serverOnly.length },
-                    { value: "local", label: "This computer", count: shown.length },
-                    { value: "remote", label: "LibrePhotos", count: search.serverOnly.length },
+                    { value: "all", label: t("gridToolbar.all"), count: shown.length + search.serverOnly.length },
+                    { value: "local", label: t("library.thisComputer"), count: shown.length },
+                    { value: "remote", label: t("productName"), count: search.serverOnly.length },
                   ]}
                 />
               )}
@@ -394,16 +398,16 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         {opened === null && <SearchMatchChips words={query} account={account} onPerson={showPerson} onOpenResult={showOpened} />}
         {search.serverRejection !== null ? (
           <div className="page-alert">
-            <Alert tone="red" icon={IconAlertTriangle} title="Search filter not applied">
-              {`${search.serverRejection}. Remove or change the filter to see results.`}
+            <Alert tone="red" icon={IconAlertTriangle} title={t("searchfilter.rejected.title")}>
+              {t("searchfilter.rejected.description", { message: search.serverRejection })}
               <Button variant="subtle" onClick={() => setSearchFilters(NO_SEARCH_FILTERS)}>
-                Clear filters
+                {t("searchfilter.empty.action")}
               </Button>
             </Alert>
           </div>
         ) : search.serverError && (
           <div className="page-alert">
-            <Alert tone="red" icon={IconAlertTriangle} title="LibrePhotos search failed">
+            <Alert tone="red" icon={IconAlertTriangle} title={t("library.serverSearchFailed")}>
               {search.serverError}
             </Alert>
           </div>
@@ -411,24 +415,26 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         {selectionBar}
         {nothing ? (
           filtered ? (
-            <EmptyState icon={IconFilter} title="No photos match these filters" description="Remove a filter or change it to see more of your library." testId="library-no-results">
+            <EmptyState icon={IconFilter} title={t("searchfilter.empty.title")} description={t("searchfilter.empty.description")} testId="library-no-results">
               <Button variant="subtle" onClick={() => setSearchFilters(NO_SEARCH_FILTERS)}>
-                Clear filters
+                {t("searchfilter.empty.action")}
               </Button>
             </EmptyState>
           ) : (
             <EmptyState
               icon={IconSearch}
-              title="No results"
+              title={t("library.noResults")}
               description={
                 words === ""
-                  ? `Nothing in ${searchTitle} yet.`
-                  : `Nothing on this computer${status.connected ? ` or on ${host}` : ""} matches “${words}”. Search looks at names, folders, dates, cameras and lenses${status.connected ? ", and LibrePhotos at people, things and captions" : ""}.`
+                  ? t("library.nothingIn", { title: searchTitle })
+                  : status.connected
+                    ? t("library.noMatchConnected", { host, words })
+                    : t("library.noMatchLocal", { words })
               }
               testId="library-no-results"
             >
               <Button variant="subtle" onClick={clearSearch}>
-                Clear search
+                {t("search.clear")}
               </Button>
             </EmptyState>
           )
@@ -466,18 +472,18 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   } else if (page === "settings") {
     content = <SettingsPage notify={notify} />;
   } else if (onMemories) {
-    const switcher = <ViewSwitcher title={PAGE_TITLE.memories} current="memories" onChange={setPhotosPage} />;
+    const switcher = <ViewSwitcher title={t(PAGE_TITLE.memories)} current="memories" onChange={setPhotosPage} />;
     content = (
       <>
         <PageHeader
           title={switcher}
-          subtitle={memoryList.length > 0 ? `Photos you took on this day in earlier years · ${photos(memoryList.length)}` : "Photos you took on this day in earlier years"}
+          subtitle={memoryList.length > 0 ? `${t("memories.subtitle")} · ${t("count.photos", { count: memoryList.length })}` : t("memories.subtitle")}
           loading={memories === null}
           testId="library-title"
         />
         {memories === null ? (
           <div className="page-loading">
-            <Loader size={28} label="Loading memories" />
+            <Loader size={28} label={t("library.loadingMemories")} />
           </div>
         ) : memoryList.length === 0 ? (
           <ViewEmptyState page="memories" />
@@ -485,7 +491,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
           <Grid
             files={memoryList}
             showRemote={status.connected}
-            onOpen={index => onOpen({ title: PAGE_TITLE.memories, files: memoryList, index })}
+            onOpen={index => onOpen({ title: t(PAGE_TITLE.memories), files: memoryList, index })}
             scrollKey="memories"
             scale={photoSize}
           />
@@ -497,13 +503,17 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     content = (
       <>
         <PageHeader
-          title={root ? folderName(root.path) : <ViewSwitcher title={PAGE_TITLE[view]} current={view} onChange={setPhotosPage} />}
+          title={root ? folderName(root.path) : <ViewSwitcher title={t(PAGE_TITLE[view])} current={view} onChange={setPhotosPage} />}
           subtitle={
             list.length === 0
               ? filtered
-                ? `Filtered: ${describeFilter(filter)}`
+                ? t("timelinefilter.filtered", { summary: describeFilter(filter) })
                 : undefined
-              : `${photos(list.length)}${isFlatView(view) ? "" : ` · ${days.toLocaleString()} ${days === 1 ? "day" : "days"}`}${filtered ? ` · Filtered: ${describeFilter(filter)}` : ""}`
+              : [
+                  t("count.photos", { count: list.length }),
+                  ...(isFlatView(view) ? [] : [t("duration.days", { count: days })]),
+                  ...(filtered ? [t("timelinefilter.filtered", { summary: describeFilter(filter) })] : []),
+                ].join(" · ")
           }
           loading={files === null}
           testId="library-title"
@@ -526,18 +536,22 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                   <SortButton
                     order={prefs.order}
                     onChange={order => {
-                      savePrefs({ order }).catch((err: unknown) => notify(`Couldn't change the order: ${errorText(err)}`, "error"));
+                      savePrefs({ order }).catch((err: unknown) => notify(t("library.orderFailed", { error: errorText(err) }), "error"));
                     }}
                   />
                 )}
                 <ViewOptionsButton photoSize={photoSize} onPhotoSize={changePhotoSize} />
                 {root ? (
-                  <Button variant="neutral" leftIcon={IconFolderOpen} onClick={() => revealInFolder(root.path).catch((err: unknown) => notify(`Couldn't show the folder: ${errorText(err)}`, "error"))}>
-                    Show in {FILE_MANAGER}
+                  <Button
+                    variant="neutral"
+                    leftIcon={IconFolderOpen}
+                    onClick={() => revealInFolder(root.path).catch((err: unknown) => notify(t("viewer.revealFailed", { error: errorText(err) }), "error"))}
+                  >
+                    {t(SHOW_IN_FOLDER_KEY)}
                   </Button>
                 ) : (
                   <Button variant="neutral" leftIcon={IconFolderPlus} onClick={addFolder}>
-                    Add a folder
+                    {t("foldersPage.add")}
                   </Button>
                 )}
               </div>
@@ -548,26 +562,26 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         {roots.length === 0 && files !== null ? (
           <EmptyState
             icon={IconPhotoPlus}
-            title="Your library is empty"
-            description="Add the folders where your pictures are. They stay where they are, and the library keeps up with changes."
+            title={t("library.emptyTitle")}
+            description={t("library.emptyDescription")}
             testId="library-empty"
           >
             <Button variant="light" leftIcon={IconFolderPlus} onClick={addFolder}>
-              Add a folder
+              {t("foldersPage.add")}
             </Button>
             <Button variant="subtle" onClick={onOpenPicture}>
-              Open a picture
+              {t("platform.openPicture")}
             </Button>
           </EmptyState>
         ) : files !== null && list.length === 0 && filtered ? (
           <EmptyState
             icon={IconFilter}
-            title="Nothing matches this filter"
-            description="Change the filter to see more of your library."
+            title={t("timelinefilter.empty.title")}
+            description={t("timelinefilter.empty.description")}
             testId="library-filtered-empty"
           >
             <Button variant="subtle" onClick={() => setFilterOverride(NO_LIBRARY_FILTER)}>
-              Show everything
+              {t("timelinefilter.empty.action")}
             </Button>
           </EmptyState>
         ) : files !== null && list.length === 0 && view !== "all" ? (
@@ -576,16 +590,12 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
           <EmptyState
             icon={indexing ? IconPhoto : IconFolder}
             primary={indexing}
-            title={indexing ? "Looking for pictures…" : "No pictures here"}
-            description={
-              indexing
-                ? "The library is reading your folders. Pictures show up here as they are found."
-                : "This folder has no pictures or videos the viewer can show."
-            }
+            title={indexing ? t("foldersPage.looking") : t("library.noPictures")}
+            description={indexing ? t("library.indexingHint") : t("library.noMediaHint")}
           />
         ) : files === null ? (
           <div className="page-loading">
-            <Loader size={28} label="Loading the library" />
+            <Loader size={28} label={t("library.loading")} />
           </div>
         ) : (
           <Grid
@@ -597,7 +607,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
             flat={isFlatView(view) || (hasOrder(view) && isSizeOrder(prefs.order))}
             selection={sel.grid}
             dayOf={view === "recent" ? addedDayKey : undefined}
-            dayPrefix={view === "recent" ? "Added on " : undefined}
+            dayText={view === "recent" ? addedOnText : undefined}
             header={
               showStrip && memories !== null && memories.length > 0 ? (
                 <MemoriesStrip memories={memories} onPlay={playMemory} onSeeAll={() => setPhotosPage("memories")} />
@@ -619,27 +629,27 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
       <header className="lib-header">
         <div className="lib-brand">
           <Logo size={26} className="lib-logo" />
-          <span className="lib-wordmark">LibrePhotos</span>
+          <span className="lib-wordmark">{t("productName")}</span>
         </div>
         <div className="lib-header-main">
           <SearchBox
             inputRef={searchRef}
             query={query}
             onQuery={typeQuery}
-            placeholder={status.connected ? `Search this computer and ${host}` : "Search photos by name, folder, date, camera"}
+            placeholder={status.connected ? t("library.searchConnected", { host }) : t("library.searchLocal")}
             account={account}
             onPick={pickSuggestion}
           />
           <div className="lib-header-actions">
             {onBack && (
               <Button variant="neutral" leftIcon={IconArrowLeft} onClick={onBack}>
-                Back to picture
+                {t("library.backToPicture")}
               </Button>
             )}
-            <IconButton icon={IconFolderOpen} label="Open a picture" onClick={onOpenPicture} />
+            <IconButton icon={IconFolderOpen} label={t("platform.openPicture")} onClick={onOpenPicture} />
             <IconButton
               icon={BackupIcon}
-              label={status.connected ? `Backup to ${host}` : "Connect to LibrePhotos"}
+              label={status.connected ? t("library.backupTo", { host }) : t("server.connectLabel")}
               onClick={() => go("server")}
               pressed={page === "server" && !searching}
               tipEnd={!status.connected}
@@ -650,7 +660,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                 username={status.username ?? ""}
                 current={page === "server" && !searching}
                 onBackup={() => go("server")}
-                onManage={() => openServerPage("/profile").catch((err: unknown) => notify(`Couldn't open the web app: ${errorText(err)}`, "error"))}
+                onManage={() => openServerPage("/profile").catch((err: unknown) => notify(t("viewer.openWebFailed", { error: errorText(err) }), "error"))}
                 onLogOut={logOut.request}
               />
             )}
@@ -659,16 +669,16 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         </div>
       </header>
 
-      <nav className="lib-navbar" aria-label="Library">
+      <nav className="lib-navbar" aria-label={t("topmenu.library")}>
         <div className="lib-nav-links">
-          <NavLink icon={IconPhoto} label="Photos" active={onPhotos && rootId === null} onClick={() => go("photos")} end={total > 0 ? total.toLocaleString() : undefined} />
+          <NavLink icon={IconPhoto} label={t("sidemenu.photos")} active={onPhotos && rootId === null} onClick={() => go("photos")} end={total > 0 ? formatNumber(total) : undefined} />
           {account !== null && (
-            <NavLink icon={IconAlbum} label="Albums" active={!searching && page === "albums"} onClick={() => go("albums")} />
+            <NavLink icon={IconAlbum} label={t("sidemenu.albums")} active={!searching && page === "albums"} onClick={() => go("albums")} />
           )}
-          <NavLink icon={IconFolders} label="Folders" active={!searching && page === "folders"} onClick={() => go("folders")} />
-          <NavLink icon={IconCloud} label="LibrePhotos" active={!searching && page === "server"} onClick={() => go("server")} />
-          <NavLink icon={IconSettings} label="Settings" active={!searching && page === "settings"} onClick={() => go("settings")} />
-          {roots.length > 0 && <div className="lib-nav-group">Folders</div>}
+          <NavLink icon={IconFolders} label={t("folders")} active={!searching && page === "folders"} onClick={() => go("folders")} />
+          <NavLink icon={IconCloud} label={t("productName")} active={!searching && page === "server"} onClick={() => go("server")} />
+          <NavLink icon={IconSettings} label={t("settings.header")} active={!searching && page === "settings"} onClick={() => go("settings")} />
+          {roots.length > 0 && <div className="lib-nav-group">{t("folders")}</div>}
           {roots.map(r => (
             <NavLink
               key={r.id}
@@ -676,34 +686,32 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
               label={folderName(r.path)}
               title={r.path}
               active={onPhotos && rootId === r.id}
-              end={r.fileCount.toLocaleString()}
+              end={formatNumber(r.fileCount)}
               onClick={() => go("photos", r.id)}
             />
           ))}
-          <NavLink icon={IconFolderPlus} label="Add a folder" dimmed onClick={addFolder} />
+          <NavLink icon={IconFolderPlus} label={t("foldersPage.add")} dimmed onClick={addFolder} />
         </div>
         <div className="lib-nav-bottom">
           <button type="button" className="lib-storage" onClick={() => go("server")} data-testid="sidebar-backup">
             <span className="lib-storage-title">
-              <IconCloud size={16} stroke={1.75} aria-hidden="true" /> Backup
+              <IconCloud size={16} stroke={1.75} aria-hidden="true" /> {t("backup.title")}
             </span>
             {status.connected ? (
               <>
-                <Progress value={backupPct} size={4} label={`Backed up to ${host}`} gray={!status.backup || status.paused} />
+                <Progress value={backupPct} size={4} label={t("library.backedUpTo", { host })} gray={!status.backup || status.paused} />
                 <span className="lib-storage-text">
-                  {c.total > 0 ? `${c.present.toLocaleString()} of ${c.total.toLocaleString()} on ${host}` : `Connected to ${host}`}
+                  {c.total > 0 ? t("server.presentOf", { present: c.present, count: c.total, host }) : t("server.connectedTo", { host })}
                 </span>
               </>
             ) : (
-              <span className="lib-storage-text">Not connected. Connect a LibrePhotos server to back up.</span>
+              <span className="lib-storage-text">{t("library.notConnected")}</span>
             )}
           </button>
           {indexing && progress && (
             <div className="lib-footer-line" role="status" data-testid="library-progress">
               <Loader size={12} />
-              {progress.walking
-                ? `Looking for pictures… ${progress.files.toLocaleString()}`
-                : `Reading ${progress.pending.toLocaleString()} of ${progress.files.toLocaleString()}`}
+              {progress.walking ? t("library.lookingCount", { count: progress.files }) : t("library.readingOf", { pending: progress.pending, count: progress.files })}
             </div>
           )}
         </div>

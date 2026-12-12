@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Toggle } from "@/components/Toggle";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -72,7 +73,7 @@ function PublicLinkSection({ album }: { album: UserAlbum }) {
           <Text style={{ color: theme.text, fontWeight: "700", fontSize: 15 }}>{t("albumShare.publicLink")}</Text>
           <Text style={{ color: theme.muted, fontSize: 12 }}>{t("albumShare.publicLinkDesc")}</Text>
         </View>
-        <Switch
+        <Toggle
           testID="album-public-switch"
           accessibilityLabel={t("albumShare.publicLink")}
           value={isPublic}

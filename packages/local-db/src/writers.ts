@@ -29,6 +29,7 @@ export type RemotePhotoInput = {
   longitude: number | null;
   searchLocation: string | null;
   dominantColor: string | null;
+  thumbhash: string | null;
   bucketDay: string;
   bucketMonth: string;
 };
@@ -56,8 +57,8 @@ async function chunked<T>(db: AppDatabase, rows: readonly T[], build: (batch: T[
 const REMOTE_PHOTO_COLUMNS = [
   "id", "image_hash", "owner_id", "timestamp", "added_on", "last_modified", "type", "video_length_ms",
   "rating", "is_favorite", "hidden", "archived", "is_screenshot", "is_document", "in_trashcan", "removed",
-  "is_public", "aspect_ratio", "latitude", "longitude", "search_location", "dominant_color", "bucket_day",
-  "bucket_month",
+  "is_public", "aspect_ratio", "latitude", "longitude", "search_location", "dominant_color", "thumbhash",
+  "bucket_day", "bucket_month",
 ] as const;
 
 function remotePhotoValues(r: RemotePhotoInput): unknown[] {
@@ -65,7 +66,7 @@ function remotePhotoValues(r: RemotePhotoInput): unknown[] {
     r.id, r.imageHash, r.ownerId, r.timestamp, r.addedOn, r.lastModified, r.type, r.videoLengthMs,
     r.rating, b(r.isFavorite), b(r.hidden), b(r.archived), b(r.isScreenshot), b(r.isDocument), b(r.inTrashcan),
     b(r.removed), b(r.isPublic), r.aspectRatio, r.latitude, r.longitude, r.searchLocation, r.dominantColor,
-    r.bucketDay, r.bucketMonth,
+    r.thumbhash, r.bucketDay, r.bucketMonth,
   ];
 }
 
@@ -89,6 +90,7 @@ export function upsertRemotePhotosSql(rows: readonly RemotePhotoInput[]): SQL[] 
           removed = excluded.removed, is_public = excluded.is_public, aspect_ratio = excluded.aspect_ratio,
           latitude = excluded.latitude, longitude = excluded.longitude,
           search_location = excluded.search_location, dominant_color = excluded.dominant_color,
+          thumbhash = excluded.thumbhash,
           bucket_day = excluded.bucket_day, bucket_month = excluded.bucket_month`,
     ...reapplyPhotoEditsSql(rows),
     ...refreshPhotoEditBaseSql(rows),

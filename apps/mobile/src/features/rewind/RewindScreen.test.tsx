@@ -104,6 +104,56 @@ describe("RewindScreen", () => {
     expect(mockRouter().back).not.toHaveBeenCalled();
   });
 
+  it("opened outside the season, looks back to the latest year with enough photos", async () => {
+    globalThis.__mockSearchParams = {};
+    const asked: string[] = [];
+    const lookBack = makeMockClient(async (url) => {
+      if (url.includes("/rewind/")) {
+        asked.push(url);
+        const empty = !url.includes("year=2021");
+        return jsonResponse(empty ? { ...rewindJson(), photo_count: 0, video_count: 0 } : rewindJson());
+      }
+      if (url.includes("/user/1/")) return jsonResponse({ ...SELF_USER, id: 1, rewind_seen_year: 2026 });
+      if (url.includes("/stats/")) return jsonResponse({ ...COUNT_STATS, library_bytes: 0 });
+      return jsonResponse({}, 404);
+    });
+    const { getByTestId } = renderWithProviders(<RewindScreen today={new Date(2026, 11, 11)} />, lookBack);
+    await waitFor(() => expect(getByTestId("rewind-slide-intro")).toBeTruthy());
+    expect(asked.some((url) => url.includes("year=2026"))).toBe(true);
+    expect(asked.some((url) => url.includes("year=2021"))).toBe(true);
+  });
+
+  it("offers Retry and Close when the year cannot be loaded", async () => {
+    let calls = 0;
+    const failing = makeMockClient(async (url) => {
+      if (url.includes("/rewind/")) {
+        calls += 1;
+        return jsonResponse({}, 500);
+      }
+      if (url.includes("/user/1/")) return jsonResponse({ ...SELF_USER, id: 1, rewind_seen_year: 2026 });
+      return jsonResponse({}, 404);
+    });
+    const { getByTestId, getByText } = renderWithProviders(<RewindScreen today={CHRISTMAS} />, failing);
+    await waitFor(() => expect(getByTestId("rewind-retry")).toBeTruthy());
+    expect(getByText("Something went wrong")).toBeTruthy();
+    fireEvent.press(getByTestId("rewind-retry"));
+    await waitFor(() => expect(calls).toBe(2));
+    fireEvent.press(getByTestId("rewind-empty-close"));
+    expect(mockRouter().back).toHaveBeenCalled();
+  });
+
+  it("can be closed while the year is still loading", async () => {
+    const pending = makeMockClient(async (url) => {
+      if (url.includes("/rewind/")) return new Promise<Response>(() => undefined);
+      if (url.includes("/user/1/")) return jsonResponse({ ...SELF_USER, id: 1, rewind_seen_year: 2026 });
+      return jsonResponse({}, 404);
+    });
+    const { getByTestId } = renderWithProviders(<RewindScreen today={CHRISTMAS} />, pending);
+    await waitFor(() => expect(getByTestId("rewind-loading")).toBeTruthy());
+    fireEvent.press(getByTestId("rewind-loading-close"));
+    expect(mockRouter().back).toHaveBeenCalled();
+  });
+
   it("counts as open while it is shown", async () => {
     const view = renderWithProviders(<RewindScreen today={CHRISTMAS} />, client(2026, []));
     await waitFor(() => expect(view.getByTestId("rewind-slide-intro")).toBeTruthy());

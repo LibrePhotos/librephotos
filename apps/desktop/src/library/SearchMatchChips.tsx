@@ -1,5 +1,6 @@
 import { IconMapPin, IconTag, IconUser } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
+import { useT } from "../i18n";
 import { searchMatches, type SearchMatches } from "./searchSuggestions";
 import type { OpenedResult } from "./searchSuggestions";
 import type { SearchPerson } from "./searchModel";
@@ -31,12 +32,13 @@ export function SearchMatchChips({
   onPerson(person: SearchPerson): void;
   onOpenResult(opened: OpenedResult): void;
 }) {
+  const t = useT();
   const wanted = account !== null && words.trim() !== "";
   const { loaded } = useServerLists(account, wanted);
   const matches = useMemo(() => (loaded && wanted ? searchMatches(words, loaded.lists, serverImage) : NO_MATCHES), [loaded, wanted, words]);
   if (matches.people.length + matches.places.length + matches.things.length === 0) return null;
   return (
-    <div className="search-matches" role="group" aria-label="Matches" data-testid="search-matches">
+    <div className="search-matches" role="group" aria-label={t("matchChips.label")} data-testid="search-matches">
       {matches.people.map(person => (
         <button key={`person-${person.id}`} type="button" className="search-match" onClick={() => onPerson(person)}>
           <Face person={person} />

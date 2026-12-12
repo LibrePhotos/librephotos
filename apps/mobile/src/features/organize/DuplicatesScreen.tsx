@@ -5,6 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "expo-router";
 import { duplicateKeys, endpoints, mediaHeaders, useApiClient, type ReviewStatus } from "@librephotos/api-client";
+import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { OptionSheet } from "@/components/OptionSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -14,6 +15,7 @@ import { serverAddress } from "@/lib/apiClient";
 import { useTheme } from "@/theme";
 import { DuplicateCard } from "./DuplicateCard";
 import { useDuplicateActions, type DuplicateOutcome } from "./useDuplicateActions";
+import { useDuplicateCounts } from "./organizeCounts";
 
 const PAGE_SIZE = 20;
 export const SETTLE_MS = 800;
@@ -80,6 +82,7 @@ export function DuplicatesScreen() {
     [tab, settle]
   );
   const actions = useDuplicateActions(onDone);
+  const counts = useDuplicateCounts(TABS, isOnline);
 
   const switchTab = (next: ReviewStatus) => {
     setTab(next);
@@ -133,9 +136,12 @@ export function DuplicatesScreen() {
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === key }}
             onPress={() => switchTab(key)}
-            style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: tab === key ? theme.background : "transparent", alignItems: "center" }}
+            style={{ flex: 1, flexDirection: "row", justifyContent: "center", gap: 4, paddingVertical: 8, borderRadius: 8, backgroundColor: tab === key ? theme.background : "transparent", alignItems: "center" }}
           >
-            <Text style={{ color: tab === key ? theme.text : theme.muted, fontWeight: "600" }}>{t(`duplicates.tab.${key}`)}</Text>
+            <Text numberOfLines={1} style={{ flexShrink: 1, color: tab === key ? theme.text : theme.muted, fontWeight: "600" }}>{t(`duplicates.tab.${key}`)}</Text>
+            {counts[key] !== undefined ? (
+              <Text testID={`duplicates-tab-count-${key}`} style={{ color: theme.muted, fontSize: 12 }}>{counts[key]}</Text>
+            ) : null}
           </Pressable>
         ))}
       </View>
@@ -149,20 +155,13 @@ export function DuplicatesScreen() {
       ) : query.isError ? (
         <Centered testID="duplicates-error" text={t("duplicates.loadFailed")} />
       ) : ids.length === 0 ? (
-        <View testID="duplicates-empty" style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 16 }}>
-          <Text style={{ color: theme.muted, textAlign: "center" }}>{t(`duplicates.empty.${tab}`)}</Text>
-          {tab === "pending" ? (
-            <Pressable
-              testID="duplicates-detect-empty"
-              accessibilityRole="button"
-              onPress={() => actions.detect.mutate()}
-              disabled={actions.detect.isPending}
-              style={{ backgroundColor: theme.brand, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 10 }}
-            >
-              <Text style={{ color: "#fff", fontWeight: "700" }}>{t("duplicates.detect")}</Text>
-            </Pressable>
-          ) : null}
-        </View>
+        <EmptyState
+          testID="duplicates-empty"
+          icon="similar"
+          title={t(`duplicates.empty.${tab}`)}
+          actionLabel={tab === "pending" ? t("duplicates.detect") : undefined}
+          onAction={tab === "pending" && !actions.detect.isPending ? () => actions.detect.mutate() : undefined}
+        />
       ) : (
         <>
           <Text testID="duplicates-progress" style={{ color: theme.muted, fontSize: 13, paddingHorizontal: 16, paddingBottom: 4 }}>

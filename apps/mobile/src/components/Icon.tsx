@@ -39,6 +39,7 @@ export type IconName =
   | "trash"
   | "restore"
   | "edit"
+  | "caption"
   | "camera"
   | "calendar"
   | "location"
@@ -96,7 +97,21 @@ export type IconName =
   | "person"
   | "zoomIn"
   | "zoomOut"
-  | "pin";
+  | "pin"
+  | "film"
+  | "link"
+  | "sunny"
+  | "moon"
+  | "themeAuto"
+  | "jobs"
+  | "pause"
+  | "slideshow"
+  | "alert"
+  | "checkCircle"
+  | "circle"
+  | "plus"
+  | "scanFaces"
+  | "moreVertical";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -125,6 +140,7 @@ const GLYPHS: Record<IconName, IoniconName> = {
   trash: "trash-outline",
   restore: "arrow-undo-outline",
   edit: "pencil",
+  caption: "text-outline",
   camera: "camera-outline",
   calendar: "calendar-outline",
   location: "location-outline",
@@ -179,6 +195,20 @@ const GLYPHS: Record<IconName, IoniconName> = {
   zoomIn: "add",
   zoomOut: "remove",
   pin: "pin-outline",
+  film: "film-outline",
+  link: "link-outline",
+  sunny: "sunny-outline",
+  moon: "moon-outline",
+  themeAuto: "contrast-outline",
+  jobs: "list-outline",
+  pause: "pause",
+  slideshow: "play-circle-outline",
+  alert: "alert-circle-outline",
+  checkCircle: "checkmark-circle",
+  circle: "ellipse-outline",
+  plus: "add",
+  scanFaces: "scan-outline",
+  moreVertical: "ellipsis-vertical",
 };
 
 export function Icon({

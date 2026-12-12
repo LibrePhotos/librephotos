@@ -40,6 +40,7 @@ import {
   type FsChanges,
   type FsEntry,
 } from "../db/seams";
+import { t } from "../i18n";
 import { inTauri } from "../ipc";
 
 const META_BATCH = 256;
@@ -405,7 +406,7 @@ export async function addRoot(path: string): Promise<FolderRoot> {
     await mergeFolderRoot(db, inner.id, id);
   }
   const root = (await roots()).find(r => r.id === id);
-  if (!root) throw new Error("the folder vanished");
+  if (!root) throw new Error(t("errors.folderVanished"));
   void scan(root);
   return root;
 }

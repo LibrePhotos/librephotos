@@ -1,6 +1,8 @@
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "expo-router";
+import { EmptyState } from "@/components/EmptyState";
+import { GridSkeleton } from "@/components/GridSkeleton";
 import { MirrorGrid, type GridItem } from "@/components/MirrorGrid";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
@@ -21,6 +23,7 @@ export function OnlinePhotoGrid({
   isError,
   offlineMessage,
   emptyMessage,
+  onRetry,
   testID = "online-grid",
   ListHeaderComponent,
   onEndReached,
@@ -30,7 +33,8 @@ export function OnlinePhotoGrid({
   isLoading: boolean;
   isError: boolean;
   offlineMessage?: string;
-  emptyMessage?: string;
+  emptyMessage?: string | null;
+  onRetry?: () => void;
   testID?: string;
   ListHeaderComponent?: React.ComponentType | React.ReactElement | null;
   /** Load the next chunk (an infinite query) as the end comes into view. */
@@ -65,25 +69,30 @@ export function OnlinePhotoGrid({
 
   if (!isOnline && items.length === 0) {
     return (
-      <View testID={`${testID}-offline`} style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32 }}>
-        <Text style={{ color: theme.text, fontWeight: "600", marginBottom: 6 }}>{t("common.offline")}</Text>
-        <Text style={{ color: theme.muted, textAlign: "center" }}>{offlineMessage ?? t("common.offlineHint")}</Text>
+      <View testID={`${testID}-offline`} style={{ flex: 1 }}>
+        <EmptyState icon="offline" title={t("common.offline")} body={offlineMessage ?? t("common.offlineHint")} testID={`${testID}-offline-state`} />
       </View>
     );
   }
 
   if (isLoading && items.length === 0) {
     return (
-      <View testID={`${testID}-loading`} style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32 }}>
-        <ActivityIndicator color={theme.brand} />
+      <View testID={`${testID}-loading`} style={{ flex: 1 }}>
+        <GridSkeleton />
       </View>
     );
   }
 
   if (isError && items.length === 0) {
     return (
-      <View testID={`${testID}-error`} style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32 }}>
-        <Text style={{ color: theme.muted }}>{t("common.error")}</Text>
+      <View testID={`${testID}-error`} style={{ flex: 1 }}>
+        <EmptyState
+          icon="alert"
+          title={t("common.loadFailedShort")}
+          actionLabel={onRetry ? t("common.tryAgain") : undefined}
+          onAction={onRetry}
+          testID={`${testID}-error-state`}
+        />
       </View>
     );
   }
@@ -101,9 +110,11 @@ export function OnlinePhotoGrid({
       onEndReached={onEndReached}
       ListHeaderComponent={ListHeaderComponent}
       ListEmptyComponent={
-        <View testID={`${testID}-empty`} style={{ padding: 32, alignItems: "center" }}>
-          <Text style={{ color: theme.muted }}>{emptyMessage ?? t("common.empty")}</Text>
-        </View>
+        emptyMessage === null ? null : (
+          <View testID={`${testID}-empty`} style={{ padding: 32, alignItems: "center" }}>
+            <Text style={{ color: theme.muted }}>{emptyMessage ?? t("common.empty")}</Text>
+          </View>
+        )
       }
     />
   );

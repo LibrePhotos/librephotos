@@ -1,16 +1,17 @@
 import { ApiError } from "@librephotos/api-client/core";
+import { t } from "../i18n";
 import { SAVE_TIMEOUT_MS, settleWithin } from "../lib/settleWithin";
 
 export class ShareWriteDropped extends Error {
   constructor() {
-    super("a newer change or a revoke replaced this one before it was sent");
+    super(t("share.dropped"));
     this.name = "ShareWriteDropped";
   }
 }
 
 export class ShareLinkClosed extends Error {
   constructor() {
-    super("Nothing was changed: this link was turned off in another window or on another device.");
+    super(t("sharing.linkRevokedElsewhere"));
     this.name = "ShareLinkClosed";
   }
 }

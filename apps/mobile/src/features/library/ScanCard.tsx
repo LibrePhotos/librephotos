@@ -21,11 +21,13 @@ export function ScanCard({
   jobs,
   disabled,
   note,
+  folder,
   onStarted,
 }: {
   jobs: readonly Job[];
   disabled: boolean;
   note: string | null;
+  folder?: string | null;
   onStarted: () => void;
 }) {
   const { t } = useTranslation();
@@ -55,9 +57,13 @@ export function ScanCard({
 
   return (
     <LibraryCard title={t("libraryScreen.scanTitle")} testID="library-scan">
-      <Text style={{ color: theme.muted, fontSize: 13 }}>{t("libraryScreen.scanDescription")}</Text>
+      {folder ? (
+        <Text testID="library-scan-folder" selectable numberOfLines={2} style={{ color: theme.muted, fontSize: 13 }}>
+          {folder}
+        </Text>
+      ) : null}
       {note ? (
-        <Text testID="library-scan-blocked" style={{ color: "#d97706", fontSize: 12 }}>
+        <Text testID="library-scan-blocked" style={{ color: theme.warning, fontSize: 12 }}>
           {note}
         </Text>
       ) : null}
@@ -80,7 +86,7 @@ export function ScanCard({
       </View>
       {followed ? (
         <View testID="library-scan-progress" style={{ gap: 6, marginTop: 4 }}>
-          <Text testID="library-scan-status" style={{ color: outcome === "failed" ? "#dc2626" : theme.text, fontSize: 13 }}>
+          <Text testID="library-scan-status" style={{ color: outcome === "failed" ? theme.danger : theme.text, fontSize: 13 }}>
             {outcome ? t(OUTCOME_KEY[outcome], { current, target }) : t("libraryScreen.scanStarting")}
           </Text>
           {outcome === "running" && target > 0 ? <ProgressBar current={current} target={target} testID="library-scan-bar" /> : null}

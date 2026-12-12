@@ -135,7 +135,7 @@ describe("DuplicatesScreen", () => {
     const sent: Sent[] = [];
     const screen = await renderWithDb(<DuplicatesScreen />, t.db, server(sent, { groups: [] }));
     await waitFor(() => expect(screen.getByTestId("duplicates-empty")).toBeTruthy());
-    fireEvent.press(screen.getByTestId("duplicates-detect-empty"));
+    fireEvent.press(screen.getByTestId("duplicates-empty-action"));
     await waitFor(() => expect(toasts()).toContain("Looking for duplicates. Refresh in a moment to review them."));
     expect(sent.map((s) => s.call)).toEqual(["POST /api/duplicates/detect"]);
   });

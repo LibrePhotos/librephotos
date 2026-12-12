@@ -37,6 +37,8 @@ export function ChoiceChips<T extends string | number>({
               disabled={disabled}
               onPress={() => onSelect(choice.value)}
               style={{
+                flexGrow: 1,
+                alignItems: "center",
                 paddingHorizontal: 12,
                 paddingVertical: 8,
                 borderRadius: 8,

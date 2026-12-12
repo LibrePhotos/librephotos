@@ -4,19 +4,14 @@ import { useTranslation } from "react-i18next";
 import { endpoints, useApiClient, type CountStats } from "@librephotos/api-client";
 import { useToastStore } from "@/stores/toasts";
 import { useTheme } from "@/theme";
-import { hasFailed, isWaiting, useArchivedPhotoCount, useCountStats } from "./libraryQueries";
+import { hasFailed, isWaiting, useCountStats } from "./libraryQueries";
 import { LibraryCard, LoadFailed, SmallButton } from "./parts";
 
 type Tile = { key: string; label: string; value: number; detail?: string };
 
-function tiles(stats: CountStats, archived: number, t: (key: string) => string): Tile[] {
+function tiles(stats: CountStats, t: (key: string) => string): Tile[] {
   const list: Tile[] = [
-    {
-      key: "photos",
-      label: t("libraryScreen.count.photos"),
-      value: Math.max(0, stats.num_photos - archived),
-      detail: `/ ${stats.num_albumdate} ${t("libraryScreen.count.days")}`,
-    },
+    { key: "days", label: t("libraryScreen.count.dayCount"), value: stats.num_albumdate },
     {
       key: "people",
       label: t("libraryScreen.count.people"),
@@ -33,7 +28,6 @@ export function CountsCard({ isOnline, blockedReason, onStarted }: { isOnline: b
   const { t } = useTranslation();
   const theme = useTheme();
   const counts = useCountStats(isOnline);
-  const archived = useArchivedPhotoCount(isOnline);
   const stats = counts.data;
 
   return (
@@ -43,15 +37,12 @@ export function CountsCard({ isOnline, blockedReason, onStarted }: { isOnline: b
         <LoadFailed
           testID="library-counts-failed"
           isOnline={isOnline}
-          onRetry={() => {
-            void counts.refetch();
-            void archived.refetch();
-          }}
+          onRetry={() => void counts.refetch()}
         />
       ) : null}
       {stats ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-          {tiles(stats, archived.data ?? 0, t).map((tile) => (
+          {tiles(stats, t).map((tile) => (
             <View key={tile.key} testID={`count-${tile.key}`} style={{ width: "50%", paddingVertical: 6 }}>
               <Text style={{ color: theme.muted, fontSize: 12 }}>{tile.label}</Text>
               <Text style={{ color: theme.text }}>
@@ -101,7 +92,7 @@ function MissingPhotos({ stats, blockedReason, onStarted }: { stats: CountStats;
   return (
     <View testID="library-missing" style={{ flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: 1, borderTopColor: theme.border, paddingTop: 8 }}>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: "#dc2626", fontWeight: "600" }}>{t("libraryScreen.missingCount", { count })}</Text>
+        <Text style={{ color: theme.danger, fontWeight: "600" }}>{t("libraryScreen.missingCount", { count })}</Text>
         <Text style={{ color: theme.muted, fontSize: 12 }}>{t("libraryScreen.missingDescription")}</Text>
       </View>
       <SmallButton testID="library-missing-remove" label={t("libraryScreen.missingRemove")} disabled={blockedReason !== null} busy={starting} onPress={confirm} />

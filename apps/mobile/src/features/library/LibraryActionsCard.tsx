@@ -42,7 +42,6 @@ export function LibraryActionsCard({ blockedReason, onStarted }: { blockedReason
           key={action.key}
           testID={`library-action-${action.key}`}
           title={t(`libraryScreen.action.${action.key}.title`)}
-          description={t(`libraryScreen.action.${action.key}.description`)}
           label={t(`libraryScreen.action.${action.key}.button`)}
           disabled={blockedReason !== null}
           busy={starting === action.key}

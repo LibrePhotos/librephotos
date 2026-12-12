@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
 
+use crate::texts::tr;
+
 pub const CALLBACK_PATH: &str = "/sso";
 pub const WAIT: Duration = Duration::from_secs(300);
 const POLL: Duration = Duration::from_millis(100);
@@ -101,8 +103,9 @@ pub fn answer_of(target: &str, state: &str) -> Option<SsoAnswer> {
 }
 
 fn page(title: &str, text: &str) -> String {
+    let lang = crate::texts::language().code();
     let body = format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><title>{title}</title>\
+        "<!doctype html><html lang=\"{lang}\"><head><meta charset=\"utf-8\"><title>{title}</title>\
          <style>body{{font:16px system-ui,sans-serif;margin:15vh auto;max-width:28rem;text-align:center;color:#222}}</style>\
          </head><body><h1>{title}</h1><p>{text}</p></body></html>"
     );
@@ -127,12 +130,21 @@ fn read_target(stream: &TcpStream) -> Option<String> {
 fn respond(mut stream: &TcpStream, answer: Option<&SsoAnswer>) {
     let reply = match answer {
         Some(SsoAnswer::Code { .. }) => page(
-            "Signed in",
-            "You can close this tab and go back to LibrePhotos Viewer.",
+            tr("Signed in", "Angemeldet"),
+            tr(
+                "You can close this tab and go back to LibrePhotos Viewer.",
+                "Du kannst diesen Tab schließen und zu LibrePhotos Viewer zurückkehren.",
+            ),
         ),
         Some(_) => page(
-            "Sign-in didn't finish",
-            "Go back to LibrePhotos Viewer to see why.",
+            tr(
+                "Sign-in didn't finish",
+                "Die Anmeldung wurde nicht abgeschlossen",
+            ),
+            tr(
+                "Go back to LibrePhotos Viewer to see why.",
+                "Geh zurück zu LibrePhotos Viewer, um zu sehen, warum.",
+            ),
         ),
         None => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
     };

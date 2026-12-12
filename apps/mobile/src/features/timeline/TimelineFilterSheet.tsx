@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Modal, Pressable, Switch, Text, View } from "react-native";
+import { Modal, Pressable, Text, View } from "react-native";
+import { Toggle as BrandSwitch } from "@/components/Toggle";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -176,7 +177,7 @@ function Toggle({
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
       <Text style={{ color: theme.text, fontSize: 15 }}>{label}</Text>
-      <Switch testID={testID} value={value} onValueChange={onChange} trackColor={{ true: theme.brand }} />
+      <BrandSwitch testID={testID} value={value} onValueChange={onChange} />
     </View>
   );
 }

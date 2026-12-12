@@ -76,6 +76,13 @@ in. If the provider or the server refuses, the app says why, with the same messa
 browser was closed before the sign-in finished, the app shows its own address: when the browser showed
 an error, your administrator has to allow that address first.
 
+<Since version="1.9.0" /> **Forgot password?** under **Sign in** asks your server to email a reset
+link to the address you type. Without email, the person who runs LibrePhotos can set a new password.
+
+<Since version="1.9.0" /> When signing in fails, the app says whether the name or password was wrong,
+whether no LibrePhotos server answers at that address, or whether the server could not be reached.
+The sign-in form scrolls above the keyboard.
+
 <Since version="1.9.0" /> **Change password** in the **Account** card of the app's settings asks for your current password first, then the new one, and signs the app in again with the new password; the app waits with everything else until it has, for at most a minute. Your other devices and browsers are signed out. If signing in again fails, the app says that the password changed and asks you to sign in. Signing out while the change is still running signs you out for good: the app does not sign itself in again afterwards.
 
 Your login is stored securely on the device. After the first sign-in the app
@@ -184,6 +191,15 @@ you hold. The video comes from the server, so it needs a connection.
 **Save to device**. While the edited picture is still being made, its row says
 so.
 
+<Since version="1.9.0" /> The top bar shows the short date, with the time below
+it. **More** → **Slideshow** moves to the next photo every 4 seconds; tap the
+photo to stop. The menus and the info panel are dark, like the viewer.
+
+<Since version="1.9.0" /> With the info panel open, the photo moves up so it
+stays visible above it, and the date shows only in the panel. **Edit** in the
+action bar rotates a photo; the date, the place and the tags are edited from the
+info panel.
+
 ## Search {#search}
 
 <Since version="1.8.0" /> **Filters** under the search field opens a sheet
@@ -216,6 +232,13 @@ Offline, the app searches its local copy by place and date. Of the filters,
 only the type (photos or videos) and the date taken apply there; the others
 are greyed out with "Needs a connection", and searching by filters alone waits
 for a connection.
+
+<Since version="1.9.0" /> Before you type, search shows your recent searches,
+**Filters** and shortcuts to **Favorites**, **Videos**, **Recently added** and
+**Places**, then your people, tags, places and things to tap. The results start right
+under the search field. When nothing matches, one message says so, with **Clear
+filters** when filters are set, or else a few of your people and tags to try
+instead. While results load, grey tiles stand in for the photos.
 
 ## Selecting photos and library views {#selecting-and-views}
 
@@ -274,6 +297,25 @@ or their files are not recognised. If it loses track of the job, it says so.
 Then it syncs, and the deleted photos leave
 the phone. If you leave the view first, they leave with the next sync.
 
+<Since version="1.9.0" /> Photos keep their own shape in every grid, as on the
+web: landscape and portrait photos sit side by side in rows that fill the width
+of the screen, instead of being cut to squares. Pinch the timeline with two
+fingers for larger or smaller photos; it stays at the photos you were looking at.
+Until a photo has loaded, its tile shows a blurred preview of it, also offline.
+
+<Since version="1.9.0" /> The top of the **Photos** tab shows how many photos
+the timeline has. Days with only a photo or two share a row, each with its own
+date. **Favorites**, **Videos** and **Recently added** are grouped by day
+(**Recently added** by the day they were added), and **Videos** and **Recently
+added** have a button to show the oldest first. Every view shows its count under
+its name. Video tiles show their length in the top corner. While selecting, the
+count and **Select all** sit at the top and the actions in one row at the bottom.
+
+<Since version="1.9.0" /> Photos without a date close the **Photos** tab under
+**Without timestamp**, and the count at the top includes them ("219 photos · 18
+days"). The tab bar hides while you select. A photo the server has no thumbnail
+for shows a grey tile with an icon.
+
 ## People and faces {#people-and-faces}
 
 <Since version="1.9.0" /> The **People** page lists everyone the app knows,
@@ -283,7 +325,8 @@ delete them; merging and deleting need a connection. The faces button next to
 the sort button opens face tagging and shows how many suggested faces wait for
 review.
 
-A person's page shows their birth date and age under the photo count. Tap the
+A person's page shows their birth date and age under the photo count, which
+counts photos, as on the web. Tap the
 line, or use **Add birth date** in the person's menu, to set it; the menu can
 also change or remove it. **Review faces** in the same menu opens that person's
 faces on the **Named** tab.
@@ -318,7 +361,16 @@ to see the photos shared with you that show them.
 Groups and sharing need a connection: offline the row does not show until the
 app has loaded the groups once, and changing them says *Needs a connection*.
 
-Face tagging has four tabs:
+<Since version="1.9.0" /> Face tagging is called **Faces**, as on the web. Open
+it from **People** in **Collections**, where the link says how many faces wait
+to be checked. Each tab shows how many faces it has. Above the faces, the
+group's name, or **Add a name** for a group nobody named yet, names every face
+shown; under it are the face count and **Review one by one**, and the circle on
+the right selects all faces. The scan button next to the title (**Find more
+photos**) looks for the named people in all your photos. While faces load, grey
+placeholders show where they will be.
+
+**Faces** has four tabs:
 
 - **Suggested**: faces the server thinks belong to a person. Pick a person at
   the top, then confirm or reject each face.
@@ -360,6 +412,11 @@ LibrePhotos server.
 3. Choose **which albums** to back up (for example only your Camera roll).
 4. Set the conditions with **Wi-Fi only** and/or **Charging only**.
 5. Turn on **Back up my photos**.
+
+<Since version="1.9.0" /> Without photo access, the Backup screen says **No photo access** and
+offers **Allow access**: the app asks the phone again, or opens its settings for the app when the
+phone no longer asks. The app asks for photos and videos only. **Back up now** shows once the backup
+is on and the app has access; the queue shows only while something is waiting.
 
 <Since version="1.8.0" /> Each album has three choices: **Off**, **Backed up**
 and **Excluded**. One tap sets the one you want; a photo in an excluded album is
@@ -550,12 +607,29 @@ asks you to connect.
 <Since version="1.9.0" /> After the server was updated, the app shows once what
 is new in the versions since you last looked, like the web app does. **What's new**
 on the Account screen shows them at any time. The notes describe the whole
-release, so some of their steps are for the web app. Turn it off with **Show
-what's new after updates** in Settings.
+release, so some of their steps are for the web app. Turn it off with **What's
+new after updates** in Settings.
+
+<Since version="1.9.0" /> The Account screen switches between a light and a
+dark look (**System** follows the phone) and links to the **Trash**.
+
+<Since version="1.9.0" /> The Account screen also shows how full the server's disk is, and the
+server's version next to its address. Tap a number under **Library stats** to open those photos.
+**Photos** counts photos and videos without the hidden and archived ones, as the web and the
+Library page do. In Settings, **Backup** opens the Backup screen, which holds the Wi-Fi and
+charging rules; **Favorite from** shows only when you mark your best photos with stars; and
+**Memories row in Photos** sits next to the memories reminder.
+
+<Since version="1.9.0" /> The light and dark choice is in Settings only. Sizes use the same units as
+the web (1 TB is 1000 GB), so the storage bar reads like the web's. **About** on the Account screen
+shows the server version and links to the documentation and to **Support us**. Settings has
+**Slideshow** (seconds per photo in a memory), and **Advanced** holds **Things per photo**,
+**Visual matches** and how strictly **Duplicates** are matched, as on the web. **People** on the
+Account screen counts the people you named and opens them.
 
 ## Sync status and repair {#sync-status-and-repair}
 
-Open **Sync status** (from Settings) to see what the app is doing:
+Open **Sync details** (at the end of Settings) to see what the app is doing:
 
 - the last sync time and result,
 - how many items were added, updated, or removed,
@@ -579,6 +653,16 @@ server holds.
 favorite, hidden, archived, trash or rating changes still waiting to be sent.
 If the server rejects a change, the app restores the server's value once no
 other queued edit affects that value.
+
+<Since version="1.9.0" /> **Problems** lists each failing stage once, with how often it failed and a
+short reason such as **No photo access**; tap it to see the full error and **Copy details**. When
+photo access is the reason, **Allow access** opens the phone's settings for the app.
+
+<Since version="1.9.0" /> The top of the screen says **Up to date**, **Syncing** with what is being
+updated, or what stops the sync (**Paused · No photo access**). The number next to **Problems** is
+the sum of its rows. **Details** opens the tasks, the progress per stage, what is on this phone, the
+log and **Repair sync**. The Account screen lists **Sync** only while something failed or waits to
+be sent.
 
 ## Albums, events and tags {#albums-events-and-tags}
 
@@ -606,6 +690,22 @@ next sync. A tag's **⋯** renames it, merges another tag into it, or deletes it
 (its photos stay); long-press a tag in the Tags list for the same menu. In
 Things, Places and Tags, long-press a photo to select photos, as in the
 timeline. All of these need a connection.
+
+<Since version="1.9.0" /> Under an album's name the app shows how many photos
+it has and the months they were taken in, and who it is shared with. An event
+shows its date and photo count, and a tag, thing or place its photos and days.
+On your own albums a share button sits next to **⋯**. Photo tiles show a
+video's length, **RAW** for a photo with a RAW file, and a star on favorites.
+In the **Collections** tab, tags show their cover photos, and the **People**
+section names everyone on two lines. **Folders**, and **Places** and **Things**
+while you have none, are rows of the **More** list, rows with no photos are
+dimmed, and **Duplicates** and **Stacks** show how many there are.
+
+The **+** at the top of **Collections** makes a new, empty album. **My Albums**
+counts only your own albums; albums others shared with you have their own
+**Shared with you** row. Tags and events are counted as tags and events, and
+each event card shows its date. Square tiles keep the upper part of a tall
+photo, where faces usually are.
 
 ### Collections {#collections}
 
@@ -660,6 +760,9 @@ inside. Your places show on the map as blue circles, and tapping one opens it.
 Your places, adding, renaming and deleting them need a connection. The phone
 does not edit a place's circle or icon yet: do that on the web.
 
+<Since version="1.9.0" /> The map is titled **Places**. When none of your photos
+has a location, the title says so.
+
 ## Memories and Rewind {#memories-and-rewind}
 
 <Since version="1.8.0" /> Above the **Photos** timeline, **Memories** shows the
@@ -670,8 +773,8 @@ year in a row. Without a connection, or with a server too old to send
 memories, the app shows the photos it has synced from this day in earlier
 years instead, and a tap opens them in the viewer.
 
-<Since version="1.9.0" /> **Show memories above the timeline** in the **Server
-preferences** card of Settings turns this row off or back on. It is the same
+<Since version="1.9.0" /> **Memories row in Photos** in the **Memories** card of
+Settings turns this row off or back on. It is the same
 setting as **Show memories above the timeline** on the web, so turning it off on
 one turns it off on both. The row only shows once the app has your account's
 settings from the server, so it never appears and then goes away. When the app
@@ -697,6 +800,14 @@ least 10 photos by itself once, when you are on the Photos tab with nothing
 open on top of it. Opening it from the app or the web during the season counts
 as seen on both. Rewind needs a connection.
 
+<Since version="1.9.0" /> Opened outside the season, Rewind shows the latest
+year with at least 10 photos. If no year has enough, it says so, and if the
+server cannot be reached, it offers **Retry**.
+
+<Since version="1.9.0" /> A memory plays full screen. **Share** and **Open
+photo** at the bottom share the photo on screen or open it in the viewer; hold
+the photo to pause.
+
 ## Duplicates and stacks {#duplicates-and-stacks}
 
 <Since version="1.9.0" /> **Collections** has an **Organizing** list with
@@ -710,10 +821,14 @@ side by side with resolution, file size, date, camera and path. Tap the photo to
 keep (the app picks the one kept before, the server's suggestion or the
 largest), then **Keep selected, trash the rest**, or **Not duplicates**, or
 **Skip**. Swipe to move between groups. After you keep a photo, **Undo** brings
-the others back from the trash. The **Resolved** and **Not duplicates** tabs
+the others back from the trash. The **Resolved** and **Ignored** tabs
 show the groups you already reviewed; a resolved group can be undone or
 resolved again with another photo. **Find duplicates** in the **⋯** menu starts
 looking for duplicates on the server.
+
+<Since version="1.9.0" /> The tabs show how many groups each has, and the
+**Not duplicates** tab is called **Ignored**. With nothing to review, the page
+offers **Find duplicates**, and an empty **Stacks** page offers **Find stacks**.
 
 **Stacks** lists your bursts, exposure brackets and stacks you made. Open one to
 see its photos; tap a photo to open it, make it the stack's cover, or take it out
@@ -755,7 +870,8 @@ it asks with whom, or with everyone. **Share** in the selection bar of any grid
 also offers **Stop sharing with…**.
 
 **Public links** lists your albums with a public link (tap one to change its
-sharing) and your photo links. Each photo link can be copied, shared, given an
+sharing) and your photo links. <Since version="1.9.0" /> The **⋮** of an album copies or shares its
+link, or stops sharing it. Each photo link can be copied, shared, given an
 expiry (in 7, 30 or 90 days, or never), replaced by a new link, or revoked. To
 make a link for one of your own photos, open it and choose **More › Photo link**.
 A link that expired says so under its address.
@@ -765,6 +881,10 @@ A link that expired says so under its address.
 camera information, captions, original files). Tap a person to change that or
 to **Stop sharing**. The libraries others share with you are listed below it:
 tap one to browse it, or tap the exit icon to leave it.
+
+<Since version="1.9.0" /> **Shared by me** shows each album with its cover, its number of photos and
+the people it is shared with. **Public links** shows how many links you have, and **Library
+sharing** with how many people you share your library.
 
 On **Shared with me**, the people, places and things of the photos others
 shared with you come before the albums and photos; tap one to see its photos.

@@ -8,6 +8,7 @@ import { useToastStore } from "@/stores/toasts";
 import { jsonResponse, makeMockClient, renderWithDb } from "@/test/test-utils";
 import { PhotoLinkSheet } from "./PhotoLinkSheet";
 import { PublicLinksScreen } from "./PublicLinksScreen";
+import * as Clipboard from "expo-clipboard";
 
 jest.mock("@/sync/run", () => ({ runSync: () => Promise.resolve(null) }));
 
@@ -75,6 +76,21 @@ describe("Public links", () => {
     expect(queryByTestId("public-album-6")).toBeNull();
     expect(getByTestId(`photo-link-${PHOTO}-url`)).toHaveTextContent("https://demo.local/public/p/abc");
     expect(getByTestId(`photo-link-${PHOTO}`)).toHaveTextContent(/Never expires/);
+  });
+
+  it("copies an album's link and stops sharing it from the row's menu", async () => {
+    const sent: Sent[] = [];
+    const alert: AlertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const { getByTestId } = await renderWithDb(<PublicLinksScreen />, t.db, server(sent));
+    await waitFor(() => expect(getByTestId("public-album-5-more")).toBeTruthy());
+    fireEvent.press(getByTestId("public-album-5-more"));
+    fireEvent.press(getByTestId("public-album-menu-copy"));
+    await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledWith("https://demo.local/public/s/zoo"));
+    fireEvent.press(getByTestId("public-album-5-more"));
+    fireEvent.press(getByTestId("public-album-menu-stop"));
+    pressDestructive(alert);
+    await waitFor(() => expect(sent.map((request) => request.path)).toEqual(["/useralbum/makepublic"]));
+    expect(sent[0]?.body).toMatchObject({ album_id: "5", val_public: false });
   });
 
   it("shows a still for a shared video, not its clip", async () => {

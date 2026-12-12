@@ -261,7 +261,7 @@ describe("PhotoViewerScreen", () => {
       expect(utils.getByText("ƒ / 1.8 · 1/250 · 24 mm · ISO400")).toBeTruthy();
       expect(utils.getByText("IMG_0001.JPG")).toBeTruthy();
       expect(utils.getByText("4032 × 3024 · 12.2 MP")).toBeTruthy();
-      expect(utils.getByText("2.4 MB")).toBeTruthy();
+      expect(utils.getByText("2.5 MB")).toBeTruthy();
       expect(utils.getByTestId("viewer-person-7")).toBeTruthy();
       expect(utils.getByTestId("viewer-similar-hashB")).toBeTruthy();
       // Scene labels come from the same payload and route into search.
@@ -776,9 +776,9 @@ describe("PhotoViewerScreen", () => {
       });
       try {
         const utils = await renderWithDb(<PhotoViewerScreen />, t.db, client);
-        fireEvent.press(utils.getByTestId("viewer-edit"));
-        await settleDb();
-        fireEvent.press(utils.getByTestId("viewer-menu-location"));
+        await openSheet(utils);
+        await waitFor(() => expect(utils.getByTestId("viewer-location-edit")).toBeTruthy());
+        fireEvent.press(utils.getByTestId("viewer-location-edit"));
         await settleDb();
         fireEvent.press(utils.getByTestId("viewer-location-remove"));
         await settleDb();

@@ -1,5 +1,6 @@
 import { IconChevronLeft, IconChevronRight, IconPhotoOff } from "@tabler/icons-react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
+import { t, useT } from "../i18n";
 import { imageUrl, serverVideoConverting, tileInfo, type FileEntry, type TileInfo } from "../ipc";
 import { load } from "../lib/imageCache";
 import { useImageInfo } from "../lib/infoCache";
@@ -71,6 +72,7 @@ export function useStageSize(ref: React.RefObject<HTMLElement | null>): { size: 
 }
 
 export function Stage({ file, neighbours, handleRef, hasPrev, hasNext, onPrev, onNext, idle }: Props) {
+  useT();
   const rootRef = useRef<HTMLDivElement>(null);
   const { size, box } = useStageSize(rootRef);
   const isVideo = file.kind === "video";
@@ -83,12 +85,12 @@ export function Stage({ file, neighbours, handleRef, hasPrev, hasNext, onPrev, o
         <PhotoView file={file} neighbours={neighbours} size={size} box={box} handleRef={handleRef} />
       )}
       {hasPrev && (
-        <button type="button" className="stage-nav prev" aria-label="Previous (Left arrow)" onClick={onPrev}>
+        <button type="button" className="stage-nav prev" aria-label={t("viewer.previousArrow")} onClick={onPrev}>
           <IconChevronLeft size={22} stroke={2} aria-hidden="true" />
         </button>
       )}
       {hasNext && (
-        <button type="button" className="stage-nav next" aria-label="Next (Right arrow)" onClick={onNext}>
+        <button type="button" className="stage-nav next" aria-label={t("viewer.nextArrow")} onClick={onNext}>
           <IconChevronRight size={22} stroke={2} aria-hidden="true" />
         </button>
       )}
@@ -97,21 +99,22 @@ export function Stage({ file, neighbours, handleRef, hasPrev, hasNext, onPrev, o
 }
 
 function unsupportedText(video: boolean, server: boolean): string {
-  if (server) return video ? "This video can't be played here" : "This photo couldn't be loaded from LibrePhotos";
-  return video ? "This video can't be played yet" : "This format can't be shown yet";
+  if (server) return video ? t("viewer.unsupported.serverVideo") : t("viewer.unsupported.serverPhoto");
+  return video ? t("viewer.unsupported.video") : t("viewer.unsupported.format");
 }
 
 function Unsupported({ name, video, server, onRetry }: { name: string; video: boolean; server: boolean; onRetry?: () => void }) {
+  useT();
   return (
     <div className="stage-message" role="status">
       <IconPhotoOff size={40} stroke={1.25} aria-hidden="true" />
       <div className="stage-message-name">{name}</div>
       <div className="stage-message-text">
-        {onRetry ? "LibrePhotos is converting this video. Try again in a moment." : unsupportedText(video, server)}
+        {onRetry ? t("viewer.unsupported.converting") : unsupportedText(video, server)}
       </div>
       {onRetry && (
         <Button size="compact" variant="light" onClick={onRetry}>
-          Retry
+          {t("lightbox.videoerror.retry")}
         </Button>
       )}
     </div>
@@ -199,6 +202,7 @@ function PhotoView({
   handleRef: Ref<StageHandle | null>;
 }) {
   const token = tokenOf(file);
+  useT();
   const [fullFor, setFullFor] = useState<string | null>(null);
   const [tiled, setTiled] = useState<{ token: string; info: TileInfo } | null>(null);
   const shown = useProgressiveImage(file, box, fullFor === token);
@@ -393,7 +397,7 @@ function PhotoView({
         <FaceFrame path={file.path} />
       </div>
       {failed && <Unsupported name={file.name} video={false} server={server} />}
-      {showSpinner && <div className="stage-spinner" aria-label="Loading" role="progressbar" />}
+      {showSpinner && <div className="stage-spinner" aria-label={t("loading")} role="progressbar" />}
       <span className="sr-only" aria-live="polite">
         {file.name}
       </span>

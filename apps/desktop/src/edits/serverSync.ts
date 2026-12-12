@@ -35,6 +35,7 @@ import {
 import { z } from "zod";
 import { db } from "../db/database";
 import { createLiveStore } from "../db/live";
+import { t } from "../i18n";
 import { inTauri } from "../ipc";
 import { ContractError, errorMessage, NotSignedIn, serverCall } from "../server/errors";
 import { accessToken, client, loadSession, onSessionChange, serverUrl, sessionTokens, signedInUser } from "../server/session";
@@ -42,7 +43,7 @@ import { nativeFetch } from "../server/transport";
 
 export const EDIT_KIND = "desktop_photo_edit";
 const RETRY_EVERY_MS = 30_000;
-export const LEGACY_EDIT_ERROR = "queued before the update for another account, so the app cannot tell which server it is for";
+export const LEGACY_EDIT_MARKER = "queued before the update for another account, so the app cannot tell which server it is for";
 const ADOPTED_KEY = "desktop_edit_outbox_adopted";
 export const EARLIER_MD5S = "server_md5s:";
 const FOLDER_ACCOUNT_KEY = "folder_account";
@@ -104,7 +105,7 @@ async function judge(error: unknown, account: Account): Promise<Failure> {
 
 export class AccountChanged extends Error {
   constructor() {
-    super("the signed-in account changed while the edit was being sent");
+    super(t("editErrors.accountChanged"));
     this.name = "AccountChanged";
   }
 }
@@ -189,7 +190,7 @@ export async function sendField(api: ApiClient, hash: string, field: EditField, 
   } else if (field === "keywords" && typeof value === "object") {
     await sendKeywords(api, hash, value);
   } else {
-    throw new UnsendableEdit(`a ${field} edit with a ${typeof value} value`);
+    throw new UnsendableEdit(t("editErrors.unsendable", { field, type: typeof value }));
   }
 }
 
@@ -232,7 +233,7 @@ async function drain(): Promise<void> {
         if (!entry) break;
         const parsed = EditPayload.safeParse(outboxPayload(entry));
         if (!parsed.success) {
-          await rejectOutboxEntry(db, entry.id, "an entry this app cannot read");
+          await rejectOutboxEntry(db, entry.id, t("editErrors.unreadable"));
           continue;
         }
         try {
@@ -312,8 +313,8 @@ export async function adoptLegacyEdits(
       });
       const key = `${account.server}|${md5}${userId}:${field}${field === "keywords" ? `:${entry.id}` : ""}`;
       if (await rewriteOutboxEntry(db, entry.id, payload, key)) adopted++;
-    } else if (entry.state !== "rejected" || entry.last_error !== LEGACY_EDIT_ERROR) {
-      await rejectOutboxEntry(db, entry.id, LEGACY_EDIT_ERROR);
+    } else if (entry.state !== "rejected" || entry.last_error !== LEGACY_EDIT_MARKER) {
+      await rejectOutboxEntry(db, entry.id, LEGACY_EDIT_MARKER);
       parked++;
     }
   }
@@ -383,7 +384,7 @@ export function useStuckEdits(): StuckEdits {
     if (!inTauri) return { refused: 0, gaveUp: 0, parked: 0 };
     const [{ refused, gaveUp }, parked] = await Promise.all([
       countStuckOutbox(db, EDIT_KIND),
-      countOutboxWithError(db, EDIT_KIND, LEGACY_EDIT_ERROR),
+      countOutboxWithError(db, EDIT_KIND, LEGACY_EDIT_MARKER),
     ]);
     return { refused: refused - parked, gaveUp, parked };
   })[0];

@@ -1,5 +1,35 @@
+import { formatLocale, t } from "../i18n";
+
+const formatters = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>();
+
+function dateFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${formatLocale()}|date|${JSON.stringify(options)}`;
+  const cached = formatters.get(key);
+  if (cached instanceof Intl.DateTimeFormat) return cached;
+  const made = new Intl.DateTimeFormat(formatLocale(), options);
+  formatters.set(key, made);
+  return made;
+}
+
+function numberFormatter(digits: number): Intl.NumberFormat {
+  const key = `${formatLocale()}|number|${digits}`;
+  const cached = formatters.get(key);
+  if (cached instanceof Intl.NumberFormat) return cached;
+  const made = new Intl.NumberFormat(formatLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  formatters.set(key, made);
+  return made;
+}
+
+export function formatNumber(value: number, digits = 0): string {
+  return numberFormatter(digits).format(value);
+}
+
+export function formatDate(date: Date, options: Intl.DateTimeFormatOptions): string {
+  return dateFormatter(options).format(date);
+}
+
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024) return t("format.bytes", { count: bytes });
   const units = ["KB", "MB", "GB", "TB"];
   let value = bytes / 1024;
   let unit = 0;
@@ -7,22 +37,22 @@ export function formatBytes(bytes: number): string {
     value /= 1024;
     unit += 1;
   }
-  return `${value.toFixed(value < 10 ? 2 : value < 100 ? 1 : 0)} ${units[unit] ?? "TB"}`;
+  return `${formatNumber(value, value < 10 ? 2 : value < 100 ? 1 : 0)} ${units[unit] ?? "TB"}`;
 }
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short" });
+const FULL: Intl.DateTimeFormatOptions = { dateStyle: "full", timeStyle: "short" };
 
 export function formatTaken(iso: string): string {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : dateFormat.format(date);
+  return Number.isNaN(date.getTime()) ? iso : formatDate(date, FULL);
 }
 
 export function formatModified(ms: number): string {
-  return dateFormat.format(new Date(ms));
+  return formatDate(new Date(ms), FULL);
 }
 
 export function formatMegapixels(w: number, h: number): string {
-  return `${((w * h) / 1_000_000).toFixed(1)} MP`;
+  return `${formatNumber((w * h) / 1_000_000, 1)} MP`;
 }
 
 export function formatCoordinate(value: number, positive: string, negative: string): string {
@@ -41,9 +71,9 @@ export function cameraName(make: string | null, model: string | null): string | 
   return model.toLowerCase().startsWith(firstWord.toLowerCase()) ? model : `${make} ${model}`;
 }
 
-const mediumDate = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
-const weekdayTime = new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "numeric", minute: "2-digit" });
-const shortDate = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const MEDIUM_DATE: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+const WEEKDAY_TIME: Intl.DateTimeFormatOptions = { weekday: "long", hour: "numeric", minute: "2-digit" };
+const SHORT_DATE: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", year: "numeric" };
 
 function parseLocal(iso: string): Date | null {
   const date = new Date(iso);
@@ -53,12 +83,12 @@ function parseLocal(iso: string): Date | null {
 export function formatDateParts(value: string | number): { date: string; detail: string } {
   const date = typeof value === "number" ? new Date(value) : parseLocal(value);
   if (!date) return { date: String(value), detail: "" };
-  return { date: mediumDate.format(date), detail: weekdayTime.format(date) };
+  return { date: formatDate(date, MEDIUM_DATE), detail: formatDate(date, WEEKDAY_TIME) };
 }
 
 export function formatShortDate(iso: string): string {
   const date = parseLocal(iso);
-  return date ? shortDate.format(date) : iso;
+  return date ? formatDate(date, SHORT_DATE) : iso;
 }
 
 export function formatLatLon(lat: number, lon: number): string {

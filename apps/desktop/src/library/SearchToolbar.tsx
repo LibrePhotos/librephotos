@@ -1,5 +1,6 @@
 import { IconArrowsSort, IconCheck, IconChevronDown, IconFilter, IconX } from "@tabler/icons-react";
 import { type Dispatch, type SetStateAction } from "react";
+import { useT } from "../i18n";
 import { Button } from "../ui/Button";
 import { Popover } from "../ui/Popover";
 import { FilterPanel } from "./SearchFilterPanel";
@@ -20,11 +21,12 @@ export function SearchFilterButton({
   connected: boolean;
   account: string | null;
 }) {
+  const t = useT();
   const active = countSearchFilters(filters);
-  const activeLabel = active > 0 ? `${active} ${active === 1 ? "filter" : "filters"} active` : null;
+  const activeLabel = active > 0 ? t("searchfilter.activecount", { count: active }) : null;
   return (
     <Popover
-      label="Search filters"
+      label={t("searchfilter.title")}
       width={440}
       testId="search-filter-popover"
       trigger={({ open, toggle, ref }) => (
@@ -34,11 +36,11 @@ export function SearchFilterButton({
           leftIcon={IconFilter}
           aria-expanded={open}
           aria-haspopup="dialog"
-          aria-label={activeLabel ? `Filter, ${activeLabel}` : "Filter"}
+          aria-label={activeLabel ? t("searchFilters.buttonActive", { active: activeLabel }) : t("searchfilter.button")}
           onClick={toggle}
           data-testid="search-filter-button"
         >
-          Filter
+          {t("searchfilter.button")}
           {active > 0 && <span className="toolbar-count">{active}</span>}
         </Button>
       )}
@@ -51,7 +53,8 @@ export function SearchFilterButton({
 export function SearchSortButton({ sort, onChange, ranked }: { sort: SearchSort; onChange(sort: SearchSort): void; ranked: boolean }) {
   const sorts = ranked ? SEARCH_SORTS : SEARCH_SORTS.filter(s => s !== "relevance");
   const shown = ranked || sort !== "relevance" ? sort : "newest";
-  const name = `Sort: ${SEARCH_SORT_LABEL[shown]}`;
+  const t = useT();
+  const name = t("gridToolbar.sort", { label: t(SEARCH_SORT_LABEL[shown]) });
   return (
     <Popover
       label={name}
@@ -70,14 +73,14 @@ export function SearchSortButton({ sort, onChange, ranked }: { sort: SearchSort;
           onClick={toggle}
           data-testid="search-sort-button"
         >
-          {SEARCH_SORT_LABEL[shown]}
+          {t(SEARCH_SORT_LABEL[shown])}
           <IconChevronDown size={14} stroke={1.75} className="toolbar-chevron" aria-hidden="true" />
         </Button>
       )}
     >
       {close => (
         <div className="menu-group" role="group">
-          <div className="menu-heading">Sort by</div>
+          <div className="menu-heading">{t("albumsort.sortby")}</div>
           {sorts.map(value => (
             <button
               key={value}
@@ -90,7 +93,7 @@ export function SearchSortButton({ sort, onChange, ranked }: { sort: SearchSort;
                 onChange(value);
               }}
             >
-              <span className="menu-label">{SEARCH_SORT_LABEL[value]}</span>
+              <span className="menu-label">{t(SEARCH_SORT_LABEL[value])}</span>
               {value === shown && <IconCheck size={16} stroke={1.75} aria-hidden="true" />}
             </button>
           ))}
@@ -101,11 +104,12 @@ export function SearchSortButton({ sort, onChange, ranked }: { sort: SearchSort;
 }
 
 export function OpenedChip({ label, onClose }: { label: string; onClose(): void }) {
+  const t = useT();
   return (
-    <div className="search-chips" role="group" aria-label="Opened from search" data-testid="search-opened">
+    <div className="search-chips" role="group" aria-label={t("search.opened")} data-testid="search-opened">
       <span className="search-chip">
         <span>{label}</span>
-        <button type="button" className="search-chip-remove" aria-label={`Close ${label}`} onClick={onClose}>
+        <button type="button" className="search-chip-remove" aria-label={t("search.closeOpened", { label })} onClick={onClose}>
           <IconX size={14} stroke={2} />
         </button>
       </span>
@@ -114,21 +118,22 @@ export function OpenedChip({ label, onClose }: { label: string; onClose(): void 
 }
 
 export function SearchChips({ filters, onChange }: { filters: SearchFilters; onChange: UpdateFilters }) {
+  const t = useT();
   const chips = searchChips(filters);
   if (chips.length === 0) return null;
   return (
-    <div className="search-chips" role="group" aria-label="Search filters" data-testid="search-chips">
+    <div className="search-chips" role="group" aria-label={t("searchfilter.title")} data-testid="search-chips">
       {chips.map(chip => (
         <span key={chip.id} className="search-chip">
           {chip.face && <img className="search-chip-face" src={chip.face} alt="" draggable={false} />}
           <span>{chip.label}</span>
-          <button type="button" className="search-chip-remove" aria-label={`Remove filter: ${chip.label}`} onClick={() => onChange(f => chip.remove(f))}>
+          <button type="button" className="search-chip-remove" aria-label={t("searchfilter.chip.remove", { label: chip.label })} onClick={() => onChange(f => chip.remove(f))}>
             <IconX size={14} stroke={2} />
           </button>
         </span>
       ))}
       <Button variant="subtle" size="compact" onClick={() => onChange(NO_SEARCH_FILTERS)}>
-        Clear all
+        {t("searchfilter.clearall")}
       </Button>
     </div>
   );

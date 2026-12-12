@@ -1,5 +1,6 @@
 import { IconChevronLeft, IconChevronRight, IconPlayerPlayFilled, IconSparkles } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import { t, useT } from "../i18n";
 import { imageUrl } from "../ipc";
 import type { Memory } from "./api";
 import { memoryDetails, memoryTitle } from "./photosViews";
@@ -12,14 +13,15 @@ const edgesOf = (el: HTMLElement): Edges => ({
   atEnd: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1,
 });
 
-const photos = (n: number) => `${n.toLocaleString()} ${n === 1 ? "photo" : "photos"}`;
+const photos = (n: number) => t("count.photos", { count: n });
 
 export function MemoryCard({ memory, onPlay }: { memory: Memory; onPlay(): void }) {
+  useT();
   const [loaded, setLoaded] = useState(false);
   const title = memoryTitle(memory);
   const details = [memoryDetails(memory), photos(memory.count)].filter(Boolean).join(" · ");
   return (
-    <button type="button" className="memory-card" onClick={onPlay} title="Play this memory" data-testid="memory-card">
+    <button type="button" className="memory-card" onClick={onPlay} title={t("memories.play")} data-testid="memory-card">
       <img
         src={imageUrl(memory.cover, "thumb", 0, 0, "low")}
         alt=""
@@ -41,6 +43,7 @@ export function MemoryCard({ memory, onPlay }: { memory: Memory; onPlay(): void 
 }
 
 export function MemoriesStrip({ memories, onPlay, onSeeAll }: { memories: readonly Memory[]; onPlay(memory: Memory): void; onSeeAll(): void }) {
+  useT();
   const viewport = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState<Edges>({ atStart: true, atEnd: true });
   const count = memories.length;
@@ -66,15 +69,15 @@ export function MemoriesStrip({ memories, onPlay, onSeeAll }: { memories: readon
   };
 
   return (
-    <section className="memories-strip" aria-label="Memories" data-testid="memories-strip">
+    <section className="memories-strip" aria-label={t("sidemenu.memories")} data-testid="memories-strip">
       <div className="memories-heading">
         <IconSparkles size={18} stroke={1.75} aria-hidden="true" />
-        <span className="memories-heading-title">Memories</span>
+        <span className="memories-heading-title">{t("sidemenu.memories")}</span>
         <span className="memories-heading-dot" aria-hidden="true">
           ·
         </span>
         <button type="button" className="memories-see-all" onClick={onSeeAll} data-testid="memories-see-all">
-          See all
+          {t("memories.seeall")}
           <IconChevronRight size={14} stroke={1.75} aria-hidden="true" />
         </button>
       </div>
@@ -92,12 +95,12 @@ export function MemoriesStrip({ memories, onPlay, onSeeAll }: { memories: readon
           ))}
         </div>
         {!edges.atStart && (
-          <button type="button" className="memories-arrow" data-side="start" aria-label="Earlier memories" onClick={() => scrollBy(-1)}>
+          <button type="button" className="memories-arrow" data-side="start" aria-label={t("memories.scrollback")} onClick={() => scrollBy(-1)}>
             <IconChevronLeft size={18} stroke={1.75} />
           </button>
         )}
         {!edges.atEnd && (
-          <button type="button" className="memories-arrow" data-side="end" aria-label="More memories" onClick={() => scrollBy(1)}>
+          <button type="button" className="memories-arrow" data-side="end" aria-label={t("memories.scrollon")} onClick={() => scrollBy(1)}>
             <IconChevronRight size={18} stroke={1.75} />
           </button>
         )}

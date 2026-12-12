@@ -13,6 +13,7 @@ import {
   useApiClient,
   type PhotoStackListItem,
 } from "@librephotos/api-client";
+import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { OptionSheet } from "@/components/OptionSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -76,7 +77,13 @@ export function StacksScreen() {
       ) : query.isError ? (
         <Message testID="stacks-error" text={t("stacks.loadFailed")} theme={theme} />
       ) : stacks.length === 0 ? (
-        <Message testID="stacks-empty" text={t("stacks.empty")} theme={theme} />
+        <EmptyState
+          testID="stacks-empty"
+          icon="stack"
+          title={t("stacks.empty")}
+          actionLabel={t("stacks.detect")}
+          onAction={actions.detect.isPending ? undefined : () => actions.detect.mutate()}
+        />
       ) : (
         <FlatList
           testID="stacks-list"

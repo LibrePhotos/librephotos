@@ -1,5 +1,6 @@
 import { IconCamera, IconMovie, IconPhoto } from "@tabler/icons-react";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useT } from "../i18n";
 import { imageUrl, type FileEntry } from "../ipc";
 import { enqueueThumb, filmRank, type Ticket } from "../lib/thumbQueue";
 import "./Filmstrip.css";
@@ -88,6 +89,7 @@ const Thumb = memo(function Thumb({
 });
 
 export function Filmstrip({ files, index, onSelect, onPointerEnter, onPointerLeave }: Props) {
+  const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ left: 0, width: 0 });
   const centred = useRef(false);
@@ -151,7 +153,7 @@ export function Filmstrip({ files, index, onSelect, onPointerEnter, onPointerLea
   }
 
   return (
-    <nav className="filmstrip lp-dark" aria-label="Filmstrip" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
+    <nav className="filmstrip lp-dark" aria-label={t("viewer.filmstrip")} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
       <div ref={scrollRef} className="film-scroll">
         <div className="film-track" style={{ width: files.length * STEP - GAP + pad * 2 }}>
           <div className="film-items" style={{ left: pad }}>

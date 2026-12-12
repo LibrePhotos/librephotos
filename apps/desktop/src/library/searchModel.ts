@@ -1,16 +1,17 @@
 import { ApiError, type SearchFilters as ServerSearchFilters, type SearchSort as ServerSearchSort } from "@librephotos/api-client/core";
 import type { LocalSearchFileType, LocalSearchFilter, LocalSearchOrder } from "@librephotos/local-db";
+import { formatLocale, t } from "../i18n";
 import type { LibraryFile } from "./api";
 import { RANGE_FIELDS, isRangeSet, rangeChipLabel, serverRangesOf, type SearchRange, type SearchRangeId } from "./searchRanges";
 import type { ServerHit } from "./serverHit";
 
 export type SearchSort = LocalSearchOrder;
 export const SEARCH_SORTS: readonly SearchSort[] = ["relevance", "newest", "oldest"];
-export const SEARCH_SORT_LABEL: Record<SearchSort, string> = {
-  relevance: "Best match",
-  newest: "Newest first",
-  oldest: "Oldest first",
-};
+export const SEARCH_SORT_LABEL = {
+  relevance: "photosort.bestmatch",
+  newest: "photodisplay.newestFirst",
+  oldest: "photodisplay.oldestFirst",
+} as const satisfies Record<SearchSort, string>;
 
 export type SearchFileType = LocalSearchFileType;
 export const SEARCH_FILE_TYPES: readonly SearchFileType[] = ["image", "video", "raw"];
@@ -140,21 +141,21 @@ export function filtersKey(f: SearchFilters): string {
 
 export type SearchChip = { id: string; label: string; face: string | null; remove(f: SearchFilters): SearchFilters };
 
-const FILE_TYPE_CHIP: Record<SearchFileType, string> = {
-  image: "Main file is an image",
-  video: "Main file is a video",
-  raw: "Has a RAW file",
-};
+const FILE_TYPE_CHIP = {
+  image: "searchfilter.chip.filetype.image",
+  video: "searchfilter.chip.filetype.video",
+  raw: "searchfilter.chip.filetype.raw",
+} as const satisfies Record<SearchFileType, string>;
 
-export const FILE_TYPE_LABEL: Record<SearchFileType, string> = {
-  image: "Photos",
-  video: "Videos",
-  raw: "RAW",
-};
+export const FILE_TYPE_LABEL = {
+  image: "timelinefilter.media.photos",
+  video: "timelinefilter.media.videos",
+  raw: "grid.raw",
+} as const satisfies Record<SearchFileType, string>;
 
 export function ratingLabel(rating: SearchRating): string {
-  if (rating === "favorites") return "Favorites only";
-  return `${rating} ${rating === 1 ? "star" : "stars"} or more`;
+  if (rating === "favorites") return t("searchfilter.chip.favorites");
+  return t("searchfilter.chip.rating", { count: rating });
 }
 
 const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -163,13 +164,13 @@ export function formatDay(day: string, locale?: string): string {
   const m = CALENDAR_DAY.exec(day);
   if (!m) return day;
   const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return date.toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });
+  return date.toLocaleDateString(locale ?? formatLocale(), { year: "numeric", month: "short", day: "numeric" });
 }
 
 function takenLabel(after: string | undefined, before: string | undefined, locale?: string): string | null {
-  if (after && before) return `Taken ${formatDay(after, locale)} to ${formatDay(before, locale)}`;
-  if (after) return `Taken on or after ${formatDay(after, locale)}`;
-  if (before) return `Taken on or before ${formatDay(before, locale)}`;
+  if (after && before) return t("searchfilter.chip.takenbetween", { after: formatDay(after, locale), before: formatDay(before, locale) });
+  if (after) return t("searchfilter.chip.takenafter", { day: formatDay(after, locale) });
+  if (before) return t("searchfilter.chip.takenbefore", { day: formatDay(before, locale) });
   return null;
 }
 
@@ -180,7 +181,7 @@ export function searchChips(f: SearchFilters, locale?: string): SearchChip[] {
   for (const person of f.people ?? []) {
     chips.push({
       id: `person-${person.id}`,
-      label: `With ${person.name}`,
+      label: t("searchfilter.chip.person", { name: person.name }),
       face: person.face,
       remove: g => {
         const rest = (g.people ?? []).filter(p => p.id !== person.id);
@@ -188,9 +189,9 @@ export function searchChips(f: SearchFilters, locale?: string): SearchChip[] {
       },
     });
   }
-  if (f.make !== undefined) chips.push({ id: "make", label: `Maker: ${f.make}`, face: null, remove: g => ({ ...g, make: undefined }) });
-  if (f.camera !== undefined) chips.push({ id: "camera", label: `Camera: ${f.camera}`, face: null, remove: g => ({ ...g, camera: undefined }) });
-  if (f.lens !== undefined) chips.push({ id: "lens", label: `Lens: ${f.lens}`, face: null, remove: g => ({ ...g, lens: undefined }) });
+  if (f.make !== undefined) chips.push({ id: "make", label: t("searchfilter.chip.make", { value: f.make }), face: null, remove: g => ({ ...g, make: undefined }) });
+  if (f.camera !== undefined) chips.push({ id: "camera", label: t("searchfilter.chip.camera", { value: f.camera }), face: null, remove: g => ({ ...g, camera: undefined }) });
+  if (f.lens !== undefined) chips.push({ id: "lens", label: t("searchfilter.chip.lens", { value: f.lens }), face: null, remove: g => ({ ...g, lens: undefined }) });
   for (const field of RANGE_FIELDS) {
     const range = f[field.id];
     const label = range === undefined ? null : rangeChipLabel(field, range, locale);
@@ -200,11 +201,12 @@ export function searchChips(f: SearchFilters, locale?: string): SearchChip[] {
   const taken = takenLabel(f.takenAfter, f.takenBefore, locale);
   if (taken !== null) chips.push({ id: "taken", label: taken, face: null, remove: g => ({ ...g, takenAfter: undefined, takenBefore: undefined }) });
   if (f.hasLocation !== undefined) {
-    chips.push({ id: "location", label: f.hasLocation ? "Has location" : "No location", face: null, remove: g => ({ ...g, hasLocation: undefined }) });
+    const label = f.hasLocation ? t("searchfilter.chip.withlocation") : t("searchfilter.chip.withoutlocation");
+    chips.push({ id: "location", label, face: null, remove: g => ({ ...g, hasLocation: undefined }) });
   }
-  if (f.fileType !== undefined) chips.push({ id: "filetype", label: FILE_TYPE_CHIP[f.fileType], face: null, remove: g => ({ ...g, fileType: undefined }) });
-  if (f.extension !== undefined) chips.push({ id: "extension", label: `.${f.extension} files`, face: null, remove: g => ({ ...g, extension: undefined }) });
-  if (f.folder !== undefined) chips.push({ id: "folder", label: `Folder: ${lastFolder(f.folder)}`, face: null, remove: g => ({ ...g, folder: undefined }) });
+  if (f.fileType !== undefined) chips.push({ id: "filetype", label: t(FILE_TYPE_CHIP[f.fileType]), face: null, remove: g => ({ ...g, fileType: undefined }) });
+  if (f.extension !== undefined) chips.push({ id: "extension", label: t("searchfilter.chip.extension", { value: f.extension }), face: null, remove: g => ({ ...g, extension: undefined }) });
+  if (f.folder !== undefined) chips.push({ id: "folder", label: t("searchFilters.folder", { value: lastFolder(f.folder) }), face: null, remove: g => ({ ...g, folder: undefined }) });
   return chips;
 }
 
@@ -217,11 +219,11 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const dayOf = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export type TakenPreset = "thisyear" | "lastyear" | "last12months";
-export const TAKEN_PRESETS: readonly { id: TakenPreset; label: string }[] = [
-  { id: "thisyear", label: "This year" },
-  { id: "lastyear", label: "Last year" },
-  { id: "last12months", label: "Last 12 months" },
-];
+export const TAKEN_PRESETS = [
+  { id: "thisyear", label: "searchfilter.taken.thisyear" },
+  { id: "lastyear", label: "searchfilter.taken.lastyear" },
+  { id: "last12months", label: "searchfilter.taken.last12months" },
+] as const satisfies readonly { id: TakenPreset; label: string }[];
 
 export function takenPreset(id: TakenPreset, now: Date): { takenAfter: string; takenBefore: string | undefined } {
   const year = now.getFullYear();

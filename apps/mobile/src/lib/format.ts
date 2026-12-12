@@ -18,6 +18,7 @@ export type DateFormatOptions = {
   /** Reference "now" for the today/yesterday window. Defaults to the clock. */
   now?: Date;
   labels?: DayLabels;
+  weekday?: boolean;
 };
 
 /**
@@ -84,11 +85,39 @@ export function formatDayHeading(day: string, opts: DateFormatOptions = {}): str
   }
   const sameYear = date.getFullYear() === now.getFullYear();
   return date.toLocaleDateString(intlLocale(opts.locale), {
-    weekday: "long",
+    ...(opts.weekday === false ? {} : { weekday: "short" }),
     day: "numeric",
-    month: "long",
+    month: "short",
     ...(sameYear ? {} : { year: "numeric" }),
   });
+}
+
+export function formatShortDate(value: string | number | Date | null | undefined, opts: { locale?: string } = {}): string {
+  if (value == null || value === "") return "";
+  const date = toDate(value);
+  if (!date) return "";
+  return date.toLocaleDateString(intlLocale(opts.locale), {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export function formatTime(value: string | number | Date | null | undefined, opts: { locale?: string } = {}): string {
+  if (value == null || value === "") return "";
+  const date = toDate(value);
+  if (!date) return "";
+  return date.toLocaleTimeString(intlLocale(opts.locale), { timeStyle: "short" });
+}
+
+export function formatDuration(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms) || ms <= 0) return "";
+  const total = Math.round(ms / 1000);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`;
 }
 
 /** A month bucket header: `2026-07` → "July 2026" (never the raw key). */
@@ -117,13 +146,14 @@ export function formatFullDate(
   });
 }
 
-/** Human-readable byte size (e.g. 1536 → "1.5 KB", 0 → "0 B"). */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  const value = bytes / Math.pow(1024, i);
-  // One decimal for sub-10 fractional values; drop a trailing ".0".
-  const rounded = i === 0 ? Math.round(value) : Math.round(value * 10) / 10;
-  return `${rounded} ${units[i]}`;
+  const units = ["B", "kB", "MB", "GB", "TB", "PB"];
+  let i = 0;
+  let value = bytes;
+  while (i < units.length - 1 && Number(value.toPrecision(3)) >= 1000) {
+    value /= 1000;
+    i += 1;
+  }
+  return `${i === 0 ? Math.round(value) : Number(value.toPrecision(3))} ${units[i]}`;
 }

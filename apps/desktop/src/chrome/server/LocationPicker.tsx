@@ -1,6 +1,7 @@
 import type { GeocodeResult } from "@librephotos/api-client/core";
 import { IconMapPin, IconMapPinFilled, IconMinus, IconPlus } from "@tabler/icons-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useT } from "../../i18n";
 import { formatLatLon } from "../../lib/format";
 import { errorText } from "../../lib/infoCache";
 import { Button } from "../../ui/Button";
@@ -31,6 +32,7 @@ function PickerMap({
   focus: { at: LatLon; turn: number } | null;
   onPick(at: LatLon): void;
 }) {
+  const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ w: 0, h: 0 });
   const [center, setCenter] = useState(initial.center);
@@ -97,29 +99,30 @@ function PickerMap({
         drag.current = null;
       }}
     >
-      {tiles.map(t => (
+      {tiles.map(tile => (
         <img
-          key={t.key}
+          key={tile.key}
           className="map-tile"
           alt=""
           draggable={false}
-          src={`https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png`}
-          style={{ left: t.left, top: t.top }}
+          src={`https://tile.openstreetmap.org/${tile.z}/${tile.x}/${tile.y}.png`}
+          style={{ left: tile.left, top: tile.top }}
         />
       ))}
       {pin && (
-        <IconMapPinFilled className="picker-pin" size={32} style={{ left: pin.x, top: pin.y }} aria-label="Picked location" />
+        <IconMapPinFilled className="picker-pin" size={32} style={{ left: pin.x, top: pin.y }} aria-label={t("picker.picked")} />
       )}
       <div className="picker-zoom">
-        <IconButton icon={IconPlus} label="Zoom in" size="sm" noTip onClick={() => setZoom(z => clampZoom(z + 1))} />
-        <IconButton icon={IconMinus} label="Zoom out" size="sm" noTip onClick={() => setZoom(z => clampZoom(z - 1))} />
+        <IconButton icon={IconPlus} label={t("lightbox.controls.zoomin")} size="sm" noTip onClick={() => setZoom(z => clampZoom(z + 1))} />
+        <IconButton icon={IconMinus} label={t("lightbox.controls.zoomout")} size="sm" noTip onClick={() => setZoom(z => clampZoom(z - 1))} />
       </div>
-      <span className="map-credit">© OpenStreetMap contributors</span>
+      <span className="map-credit">{t("map.credit")}</span>
     </div>
   );
 }
 
 function SearchBox({ file, onPick }: { file: ServerEntry; onPick(at: LatLon, name: string | null): void }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -154,8 +157,8 @@ function SearchBox({ file, onPick }: { file: ServerEntry; onPick(at: LatLon, nam
   return (
     <div className="picker-search">
       <TextInput
-        label="Place"
-        placeholder="Search for a place or paste coordinates..."
+        label={t("photopage.place")}
+        placeholder={t("locationpicker.search_placeholder")}
         value={query}
         autoFocus
         onChange={e => setQuery(e.target.value)}
@@ -167,12 +170,12 @@ function SearchBox({ file, onPick }: { file: ServerEntry; onPick(at: LatLon, nam
         }}
       />
       {(coords || (results && results.length > 0) || error || (results && results.length === 0)) && (
-        <ul className="picker-results" role="listbox" aria-label="Places">
+        <ul className="picker-results" role="listbox" aria-label={t("lightbox.sidebar.places")}>
           {coords && (
             <li>
               <button type="button" className="album-pick" onClick={() => choose(coords, null)}>
                 <IconMapPin className="album-icon" size={18} stroke={1.5} aria-hidden="true" />
-                Use coordinates {coords.lat}, {coords.lon}
+                {t("locationpicker.use_coordinates", { lat: String(coords.lat), lon: String(coords.lon) })}
               </button>
             </li>
           )}
@@ -184,7 +187,7 @@ function SearchBox({ file, onPick }: { file: ServerEntry; onPick(at: LatLon, nam
               </button>
             </li>
           ))}
-          {results && results.length === 0 && !coords && <li className="section-text">{error ?? "No locations found"}</li>}
+          {results && results.length === 0 && !coords && <li className="section-text">{error ?? t("locationpicker.no_results")}</li>}
         </ul>
       )}
     </div>
@@ -208,6 +211,7 @@ export function LocationPicker({
   onClose(): void;
   notify: Notify;
 }) {
+  const t = useT();
   const [position, setPosition] = useState<LatLon | null>(initial);
   const [place, setPlace] = useState<Place>(initialPlace ? { status: "named", name: initialPlace } : { status: "idle" });
   const [saving, setSaving] = useState(false);
@@ -239,28 +243,28 @@ export function LocationPicker({
     setSaving(true);
     setServerLocation(file, position.lat, position.lon).then(
       saved => {
-        notify(saved.named ? "Location set for 1 photo." : "Location saved. The place name could not be looked up.");
+        notify(saved.named ? t("toasts.setlocation", { count: 1 }) : t("toasts.locationsavedwithoutplace"));
         onClose();
       },
       (err: unknown) => {
         setSaving(false);
-        notify(`The location could not be set: ${errorText(err)}`, "error");
+        notify(t("picker.saveFailed", { error: errorText(err) }), "error");
       },
     );
   };
 
   return (
     <Modal
-      title="Pick location"
+      title={t("lightbox.sidebar.pick_location")}
       width={560}
       onClose={onClose}
       actions={
         <>
           <Button variant="default" onClick={onClose}>
-            Cancel
+            {t("cancel")}
           </Button>
           <Button variant="filled" disabled={!position} loading={saving} onClick={save}>
-            Save
+            {t("save")}
           </Button>
         </>
       }
@@ -274,9 +278,7 @@ export function LocationPicker({
           }}
         />
         <p className="section-text">
-          {onlineMaps
-            ? "Click the map to set the location, search for a place, or paste coordinates."
-            : "Search above or paste coordinates. The map is turned off in Settings."}
+          {onlineMaps ? t("locationpicker.instructions") : t("picker.noMap")}
         </p>
         {onlineMaps && <PickerMap initial={mapStart} position={position} focus={focus} onPick={at => pick(at, null)} />}
         {position && (
@@ -284,14 +286,14 @@ export function LocationPicker({
             <IconMapPin size={18} stroke={1.5} aria-hidden="true" />
             <div>
               <div className="detail-title">
-                {place.status === "named" ? place.name : place.status === "looking" ? "Looking up the place…" : "Place name unavailable"}
+                {place.status === "named" ? place.name : place.status === "looking" ? t("locationpicker.looking_up") : t("locationpicker.place_unavailable")}
               </div>
               <div className="detail-sub info-mono">{formatLatLon(position.lat, position.lon)}</div>
             </div>
           </div>
         )}
         {fileKeepsPosition && (
-          <p className="server-dim">The location is saved on LibrePhotos only. The file on this computer keeps its own position.</p>
+          <p className="server-dim">{t("picker.fileKeeps")}</p>
         )}
       </div>
     </Modal>

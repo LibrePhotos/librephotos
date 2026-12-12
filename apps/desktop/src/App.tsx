@@ -23,6 +23,7 @@ import {
   trashFile,
   type FileEntry,
 } from "./ipc";
+import { useLanguage, useT } from "./i18n";
 import { folderOf, formatBytes } from "./lib/format";
 import { errorText } from "./lib/infoCache";
 import { setPreferences, usePreferences } from "./db/preferences";
@@ -31,7 +32,7 @@ import { addLibraryRoot, serverUploadFile } from "./library/api";
 import { useLibraryStatus, useServerStatus } from "./library/hooks";
 import { LibraryView } from "./library/LibraryView";
 import { contractErrorText, onContractError } from "./server/errors";
-import { TRASH, focusWindow, onFileDrop, onFullscreenChange, pickFile, pickFolderAccess, setFullscreen, setWindowTitle } from "./platform";
+import { TRASH_KEY, focusWindow, onFileDrop, onFullscreenChange, pickFile, pickFolderAccess, setFullscreen, setWindowTitle } from "./platform";
 import { Slideshow } from "./stage/Slideshow";
 import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
 import { toggleStageVideo } from "./stage/videoPlayback";
@@ -126,6 +127,8 @@ function useIdle(ms: number, keepAwake: () => boolean): { idle: boolean; hideNow
 }
 
 export function App() {
+  const t = useT();
+  const language = useLanguage();
   const [view, setView] = useState<View | null>(null);
   const [mode, setMode] = useState<"viewer" | "library">("viewer");
   const [starting, setStarting] = useState(true);
@@ -167,13 +170,13 @@ export function App() {
       try {
         const listing = await listFolder(path);
         if (seq !== openSeq.current) return;
-        if (listing.files.length === 0) throw new Error(`No pictures or videos in ${listing.folder}`);
+        if (listing.files.length === 0) throw new Error(t("viewer.noPictures", { folder: listing.folder }));
         setView({ folder: listing.folder, files: listing.files, index: clampIndex(listing.index, listing.files.length), limited: listing.limited });
         setOpenError(null);
         setMode("viewer");
       } catch (err) {
         if (seq !== openSeq.current) return;
-        const text = `Couldn't open ${path}: ${errorText(err)}`;
+        const text = t("viewer.openFailed", { path, error: errorText(err) });
         if (hasView.current) push(text, "error");
         else setOpenError(text);
       } finally {
@@ -236,9 +239,9 @@ export function App() {
 
   useEffect(() => setViewerShowing(mode === "viewer"), [mode]);
   useEffect(() => {
-    if (mode === "library") setWindowTitle(`Library - ${APP_NAME}`);
-    else setWindowTitle(current ? `${current.name} - ${APP_NAME}` : APP_NAME);
-  }, [current, mode]);
+    if (mode === "library") setWindowTitle(t("viewer.windowTitle", { page: t("topmenu.library"), app: APP_NAME }));
+    else setWindowTitle(current ? t("viewer.windowTitle", { page: current.name, app: APP_NAME }) : APP_NAME);
+  }, [current, mode, language, t]);
 
   const onSaved = useCallback(
     (file: FileEntry, result: SaveResult, edit: PhotoEdit) => {
@@ -247,16 +250,16 @@ export function App() {
           v ? { ...v, files: v.files.map(f => (f.path === file.path ? { ...f, modifiedMs: result.modifiedMs } : f)) } : v,
         );
       }
-      if (edit.takenAt !== undefined) push(`Saved the date of ${file.name}`);
+      if (edit.takenAt !== undefined) push(t("viewer.savedDate", { name: file.name }));
     },
     [push],
   );
   const onEditError = useCallback(
-    (file: FileEntry, message: string) => push(`Couldn't save the change to ${file.name}: ${message}`, "error"),
+    (file: FileEntry, message: string) => push(t("viewer.saveFailed", { name: file.name, error: message }), "error"),
     [push],
   );
   const editable = useEditable(mode === "viewer" && !onServer ? current : null, { onSaved, onError: onEditError });
-  const onServerEditError = useCallback((message: string) => push(`Couldn't save the change on LibrePhotos: ${message}`, "error"), [push]);
+  const onServerEditError = useCallback((message: string) => push(t("viewer.serverSaveFailed", { error: message }), "error"), [push, t]);
   const serverEditable = useServerEditable(mode === "viewer" && onServer ? current : null, onServerEditError);
   const edits: EditControls = onServer ? serverEditable : editable;
   const libStatus = useLibraryStatus(mode === "viewer" && !onServer ? (current?.path ?? null) : null);
@@ -284,23 +287,23 @@ export function App() {
   const addFolderToLibrary = useCallback(() => {
     if (!current || isServerEntry(current)) return;
     addLibraryRoot(folderOf(current.path)).then(
-      root => push(`Added ${root.path} to the library`),
-      (err: unknown) => push(`Couldn't add the folder: ${errorText(err)}`, "error"),
+      root => push(t("viewer.addedToLibrary", { path: root.path })),
+      (err: unknown) => push(t("viewer.addToLibraryFailed", { error: errorText(err) }), "error"),
     );
   }, [current, push]);
   const uploadToServer = useCallback(() => {
     if (!current) return;
     const name = current.name;
     serverUploadFile(current.path).then(
-      r => push(r.state === "present" ? `${name} is already on LibrePhotos` : `Uploading ${name} to LibrePhotos`),
-      (err: unknown) => push(`Couldn't upload ${name}: ${errorText(err)}`, "error"),
+      r => push(r.state === "present" ? t("viewer.alreadyUploaded", { name }) : t("viewer.uploading", { name })),
+      (err: unknown) => push(t("viewer.uploadFailed", { name, error: errorText(err) }), "error"),
     );
   }, [current, push]);
 
   const sameAccount = useAccountMatches(isServerEntry(current) ? current : null);
   const openInWeb = useCallback(() => {
     if (!isServerEntry(current)) return;
-    openServerPage(`/photo/${current.server.imageHash}`).catch((err: unknown) => push(`Couldn't open the web app: ${errorText(err)}`, "error"));
+    openServerPage(`/photo/${current.server.imageHash}`).catch((err: unknown) => push(t("viewer.openWebFailed", { error: errorText(err) }), "error"));
   }, [current, push]);
 
   const go = useCallback((target: number | ((i: number) => number)) => {
@@ -321,7 +324,7 @@ export function App() {
       setFullscreen(target).catch((err: unknown) => {
         if (!inTauri) return;
         setFs(!target);
-        push(`Fullscreen isn't available: ${errorText(err)}`, "error");
+        push(t("viewer.fullscreenFailed", { error: errorText(err) }), "error");
       });
     },
     [fullscreen, push, showChrome],
@@ -352,28 +355,28 @@ export function App() {
       const seq = openSeq.current;
       try {
         if (!(await setServerTrashed(file, true))) {
-          push("Couldn't move the photo to the trash: it isn't yours or is already there", "error");
+          push(t("viewer.trashNotYours"), "error");
           return;
         }
         setView(v => (v && openSeq.current === seq ? withoutFile(v, file.path) : v));
-        push("Moved 1 photo to the trash", "info", {
-          label: "Undo",
+        push(t("toasts.deletephoto", { count: 1 }), "info", {
+          label: t("toasts.undo"),
           run: () => {
             setServerTrashed(file, false).then(
               restored => {
                 if (!restored) {
-                  push("The photo is no longer in the trash");
+                  push(t("viewer.noLongerInTrash"));
                   return;
                 }
                 setView(v => (v && openSeq.current === seq ? withFileAt(v, file, at) : v));
-                push("Restored 1 photo");
+                push(t("viewer.restored", { count: 1 }));
               },
-              (err: unknown) => push(`Couldn't restore the photo: ${errorText(err)}`, "error"),
+              (err: unknown) => push(t("viewer.restoreFailed", { error: errorText(err) }), "error"),
             );
           },
         });
       } catch (err) {
-        push(`Couldn't move the photo to the trash: ${errorText(err)}`, "error");
+        push(t("viewer.trashFailed", { error: errorText(err) }), "error");
       }
     },
     [files, push],
@@ -385,9 +388,9 @@ export function App() {
       try {
         await inPhotoLane(file.path, () => trashFile(file.path));
         setView(v => (v ? withoutFile(v, file.path) : v));
-        push(`Moved ${file.name} to the ${TRASH}`);
+        push(t("viewer.movedToTrash", { name: file.name, trash: t(TRASH_KEY) }));
       } catch (err) {
-        push(`Couldn't delete ${file.name}: ${errorText(err)}`, "error");
+        push(t("viewer.deleteFailed", { name: file.name, error: errorText(err) }), "error");
       }
     },
     [push, trashOnServer],
@@ -415,7 +418,7 @@ export function App() {
             v ? { ...v, files: v.files.map(f => (f.path === file.path ? { ...f, modifiedMs } : f)) } : v,
           );
         } catch (err) {
-          push(`Rotated in view only. Couldn't rotate ${file.name}: ${errorText(err)}`, "error");
+          push(t("viewer.rotateFailed", { name: file.name, error: errorText(err) }), "error");
         }
       });
     },
@@ -426,20 +429,20 @@ export function App() {
     if (!current || current.kind === "video" || isServerEntry(current)) return;
     const name = current.name;
     copyImage(current.path).then(
-      () => push(`Copied ${name}`),
-      (err: unknown) => push(`Couldn't copy ${name}: ${errorText(err)}`, "error"),
+      () => push(t("viewer.copied", { name })),
+      (err: unknown) => push(t("viewer.copyFailed", { name, error: errorText(err) }), "error"),
     );
   }, [current, push]);
 
   const reveal = useCallback(() => {
     if (!current || isServerEntry(current)) return;
-    revealInFolder(current.path).catch((err: unknown) => push(`Couldn't show the folder: ${errorText(err)}`, "error"));
+    revealInFolder(current.path).catch((err: unknown) => push(t("viewer.revealFailed", { error: errorText(err) }), "error"));
   }, [current, push]);
 
   const openDialog = useCallback(() => {
     pickFile().then(
       path => path && void openPath(path),
-      (err: unknown) => push(`Couldn't open the file dialog: ${errorText(err)}`, "error"),
+      (err: unknown) => push(t("viewer.fileDialogFailed", { error: errorText(err) }), "error"),
     );
   }, [openPath, push]);
 
@@ -452,17 +455,17 @@ export function App() {
         await rememberFolder(folder).catch(() => false);
         await openPath(path);
       })
-      .catch((err: unknown) => push(`Couldn't open the folder dialog: ${errorText(err)}`, "error"));
+      .catch((err: unknown) => push(t("viewer.folderDialogFailed", { error: errorText(err) }), "error"));
   }, [view, current, openPath, push]);
 
   const setDefaultViewer = useCallback(() => {
-    openDefaultAppsSettings().catch((err: unknown) => push(`Couldn't open the default apps settings: ${errorText(err)}`, "error"));
+    openDefaultAppsSettings().catch((err: unknown) => push(t("viewer.defaultAppsFailed", { error: errorText(err) }), "error"));
   }, [push]);
 
   const clearCache = useCallback(() => {
     clearThumbnailCache().then(
-      bytes => push(`Cleared the thumbnail cache (${formatBytes(bytes)})`),
-      (err: unknown) => push(`Couldn't clear the thumbnail cache: ${errorText(err)}`, "error"),
+      bytes => push(t("viewer.cacheCleared", { size: formatBytes(bytes) })),
+      (err: unknown) => push(t("viewer.cacheClearFailed", { error: errorText(err) }), "error"),
     );
   }, [push]);
 
@@ -659,7 +662,7 @@ export function App() {
             <div className="stage" />
           ) : (
             <EmptyState
-              error={openError ?? (view ? `No more pictures in ${view.folder}` : null)}
+              error={openError ?? (view ? t("viewer.noMorePictures", { folder: view.folder }) : null)}
               onOpen={openDialog}
               onSetDefault={setDefaultViewer}
             />

@@ -1,5 +1,6 @@
 import { IconCompass, IconMap2, IconTag, type Icon } from "@tabler/icons-react";
 import { useState } from "react";
+import { t, useT } from "../i18n";
 import { Loader } from "../ui/Button";
 import { Avatar, EmptyState } from "../ui/Display";
 import { PageHeader } from "../ui/PageHeader";
@@ -10,7 +11,6 @@ import { serverImage } from "./serverSearch";
 import { useServerLists } from "./useSearchSuggestions";
 import "./Search.css";
 
-const count = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 function Cover({ hash, placeholder: P }: { hash: string | null; placeholder: Icon }) {
   const [failed, setFailed] = useState(false);
@@ -45,11 +45,11 @@ function Tiles({ title, summary, tiles, placeholder, onOpen }: { title: string; 
         <span>{summary}</span>
       </div>
       <div className="explore-tiles">
-        {tiles.map(t => (
-          <button key={t.key} type="button" className="explore-tile" onClick={() => onOpen(t.opened)}>
-            <Cover hash={t.cover} placeholder={placeholder} />
-            <span className="explore-tile-title">{t.title}</span>
-            <span className="explore-tile-meta">{count(t.photos, "photo", "photos")}</span>
+        {tiles.map(tile => (
+          <button key={tile.key} type="button" className="explore-tile" onClick={() => onOpen(tile.opened)}>
+            <Cover hash={tile.cover} placeholder={placeholder} />
+            <span className="explore-tile-title">{tile.title}</span>
+            <span className="explore-tile-meta">{t("count.photos", { count: tile.photos })}</span>
           </button>
         ))}
       </div>
@@ -58,13 +58,14 @@ function Tiles({ title, summary, tiles, placeholder, onOpen }: { title: string; 
 }
 
 export function ExplorePage({ account, onPerson, onOpenResult }: { account: string | null; onPerson(p: SearchPerson): void; onOpenResult(c: OpenedResult): void }) {
+  useT();
   const { loaded } = useServerLists(account, true);
-  const header = <PageHeader title="Explore" subtitle="People, places and things in your library" loading={account !== null && loaded === null} testId="library-title" />;
+  const header = <PageHeader title={t("search.explore")} subtitle={t("search.exploresubtitle")} loading={account !== null && loaded === null} testId="library-title" />;
   if (account === null) {
     return (
       <>
         {header}
-        <EmptyState icon={IconCompass} title="Connect to LibrePhotos to explore" description="Explore shows the people, places and things your LibrePhotos server found in your photos." />
+        <EmptyState icon={IconCompass} title={t("explore.connectTitle")} description={t("explore.connect")} />
       </>
     );
   }
@@ -73,7 +74,7 @@ export function ExplorePage({ account, onPerson, onOpenResult }: { account: stri
       <>
         {header}
         <div className="page-loading">
-          <Loader size={28} label="Loading people, places and things" />
+          <Loader size={28} label={t("explore.loading")} />
         </div>
       </>
     );
@@ -84,14 +85,14 @@ export function ExplorePage({ account, onPerson, onOpenResult }: { account: stri
     <>
       {header}
       {empty ? (
-        <EmptyState icon={IconCompass} title="Nothing to explore yet" description="Once LibrePhotos has found people, places and things in your photos, they show up here." />
+        <EmptyState icon={IconCompass} title={t("explore.emptyTitle")} description={t("explore.empty")} />
       ) : (
         <div className="explore" data-testid="explore-page">
           {people.length > 0 && (
             <section className="explore-section">
               <div className="explore-heading">
-                <h2>People</h2>
-                <span>{count(people.length, "person", "people")}</span>
+                <h2>{t("sidemenu.people")}</h2>
+                <span>{t("explore.peopleCount", { count: people.length })}</span>
               </div>
               <div className="explore-people">
                 {people.map(p => (
@@ -103,8 +104,8 @@ export function ExplorePage({ account, onPerson, onOpenResult }: { account: stri
               </div>
             </section>
           )}
-          <Tiles title="Places" summary={count(places.length, "place", "places")} tiles={places} placeholder={IconMap2} onOpen={onOpenResult} />
-          <Tiles title="Things" summary={count(things.length, "thing", "things")} tiles={things} placeholder={IconTag} onOpen={onOpenResult} />
+          <Tiles title={t("sidemenu.places")} summary={t("explore.placeCount", { count: places.length })} tiles={places} placeholder={IconMap2} onOpen={onOpenResult} />
+          <Tiles title={t("sidemenu.things")} summary={t("explore.thingCount", { count: things.length })} tiles={things} placeholder={IconTag} onOpen={onOpenResult} />
         </div>
       )}
     </>

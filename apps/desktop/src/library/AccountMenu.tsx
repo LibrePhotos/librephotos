@@ -1,4 +1,5 @@
 import { IconCloud, IconExternalLink, IconLogout, IconUser } from "@tabler/icons-react";
+import { useT } from "../i18n";
 import { Avatar } from "../ui/Display";
 import { Menu } from "../ui/Menu";
 import { refreshAccount, useAccount } from "./account";
@@ -19,11 +20,12 @@ export function AccountMenu({
   onManage(): void;
   onLogOut(): void;
 }) {
+  const t = useT();
   const account = useAccount();
   const name = account?.name ?? username;
   return (
     <Menu
-      label={`Account menu, signed in to ${host} as ${username}`}
+      label={t("account.menu", { host, username })}
       icon={IconUser}
       triggerClassName={`lib-avatar${current ? " current" : ""}`}
       face={<Avatar name={name} src={account?.avatar} size={30} />}
@@ -33,18 +35,16 @@ export function AccountMenu({
           <Avatar name={name} src={account?.avatar} size={36} />
           <div className="account-who" data-testid="account-menu-who">
             <div className="account-host">{name}</div>
-            <div className="account-sub">
-              Logged in as {account?.username ?? username} on {host}
-            </div>
+            <div className="account-sub">{t("account.loggedInAs", { username: account?.username ?? username, host })}</div>
           </div>
         </>
       }
       groups={[
         [
-          { icon: IconCloud, label: "Backup", onSelect: onBackup },
-          { icon: IconExternalLink, label: "Manage account in the web app", onSelect: onManage, testId: "account-manage" },
+          { icon: IconCloud, label: t("backup.title"), onSelect: onBackup },
+          { icon: IconExternalLink, label: t("account.manage"), onSelect: onManage, testId: "account-manage" },
         ],
-        [{ icon: IconLogout, label: "Log out", onSelect: onLogOut, testId: "account-log-out" }],
+        [{ icon: IconLogout, label: t("topmenu.logout"), onSelect: onLogOut, testId: "account-log-out" }],
       ]}
     />
   );

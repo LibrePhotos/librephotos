@@ -1,4 +1,5 @@
 import type { ApiClient } from "@librephotos/api-client/core";
+import { t } from "../i18n";
 import type { ServerAccount } from "../viewer/source";
 
 export type PageState<T> =
@@ -14,7 +15,7 @@ export const accountKeyOf = (account: ServerAccount | null): string | null =>
 
 export class Cancelled extends Error {
   constructor() {
-    super("The load was cancelled");
+    super(t("errors.loadCancelled"));
     this.name = "Cancelled";
   }
 }

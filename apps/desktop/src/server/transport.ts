@@ -1,5 +1,6 @@
 import { createNativeFetch, type NativeRequest, type NativeResponse } from "@librephotos/api-client/core";
 import { invoke } from "@tauri-apps/api/core";
+import { t } from "../i18n";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -37,7 +38,7 @@ async function sendThroughRust(request: NativeRequest): Promise<NativeResponse> 
       throw new TypeError(typeof err === "string" ? err : String(err));
     });
     const { head: answer, body } = unframe(raw);
-    if (!isHead(answer)) throw new TypeError("http_fetch answered without a status");
+    if (!isHead(answer)) throw new TypeError(t("errors.noStatus"));
     return { status: answer.status, statusText: answer.statusText, headers: answer.headers, body };
   } finally {
     request.signal.removeEventListener("abort", onAbort);

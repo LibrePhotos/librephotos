@@ -1,8 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useCallback, useState } from "react";
 import { Tabs } from "expo-router";
 import type { ColorValue } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@/theme";
+import { HideTabBarProvider } from "@/components/tabBarVisibility";
 
 /**
  * Bottom tabs: Photos, Collections, Search (doc 08). Backup and the profile
@@ -26,14 +28,20 @@ import { useTheme } from "@/theme";
 export default function TabsLayout() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const [hiders, setHiders] = useState(0);
+  const hide = useCallback(() => {
+    setHiders((n) => n + 1);
+    return () => setHiders((n) => n - 1);
+  }, []);
 
   return (
+    <HideTabBarProvider value={hide}>
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.brand,
         tabBarInactiveTintColor: theme.muted,
-        tabBarStyle: { backgroundColor: theme.background, borderTopColor: theme.border },
+        tabBarStyle: hiders > 0 ? { display: "none" } : { backgroundColor: theme.background, borderTopColor: theme.border },
         tabBarLabelStyle: { fontSize: 11, marginBottom: 2 },
         tabBarLabelPosition: "below-icon",
         tabBarAllowFontScaling: false,
@@ -64,6 +72,7 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    </HideTabBarProvider>
   );
 }
 

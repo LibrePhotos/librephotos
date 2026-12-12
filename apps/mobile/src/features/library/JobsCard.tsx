@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
+import { Toggle } from "@/components/Toggle";
 import { useTranslation } from "react-i18next";
 import { endpoints, useApiClient, type Job } from "@librephotos/api-client";
 import { Icon } from "@/components/Icon";
@@ -113,7 +114,7 @@ export function JobsCard({
         isAdmin ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Text style={{ color: theme.muted, fontSize: 12 }}>{t("libraryScreen.everyonesJobs")}</Text>
-            <Switch testID="jobs-everyone" value={everyone} onValueChange={onEveryoneChange} />
+            <Toggle testID="jobs-everyone" value={everyone} onValueChange={onEveryoneChange} />
           </View>
         ) : null
       }

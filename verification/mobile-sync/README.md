@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer against d01d7ec55 with fix/foreign-answers applied; HungRequest against 94487a40d with the Android request deadline applied. PersonRename against 93ceba4b9 with feat/mobile-people-faces applied; SharedListRefresh against the code of feat/mobile-sharing-parity (on top of 97bb9d648).
+Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer against d01d7ec55 with fix/foreign-answers applied; HungRequest against 94487a40d with the Android request deadline applied. PersonRename against 93ceba4b9 with feat/mobile-people-faces applied; SharedListRefresh against the code of feat/mobile-sharing-parity (on top of 97bb9d648), and again against d2bc624b23 with design/mobile-polish-2026-12 applied: the screen also reads the public links, the library shares and the groups shared with the user, and shows the empty line only when nothing is shared; none of these reads or the empty line touches the list the model follows. Again against dcf723fd84 with design/mobile-polish-2026-12 applied: the screen can open on the Shared with me tab (`initialTab`) and groups its rows in cards, and the Sync screen counts problems from the same grouped failures it lists (`jobQueueSnapshot` with a higher limit, a read); neither writes or refreshes anything the models follow.
 
 The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #2, #3, #4, #5 and #7 are fixed in 1.8.0 (MigrationBoot, OutboxReplay and SyncDrain last confirmed against the code of those fixes), and every configuration that recorded one of them is now a mutation of the code before it.
 
@@ -417,6 +417,27 @@ forgets the base.
 
 `WaitingEditShown`: a displayed row shows the latest waiting edit, or the last
 fetched server value when the queue is empty.
+
+## PhotoPlaceholder
+
+One photo's ThumbHash (the blurred preview in the grid) on its way from the server to the phone: the server samples it while the phone pulls, and an app version that starts to keep the column already holds the photo.
+
+Promise: `PlaceholderFollows`: once the phone keeps the column and has pulled everything, its ThumbHash is the server's, also after a photo was turned or its ThumbHash cleared.
+
+| Action | Code |
+|---|---|
+| `SampleFirst`, `SampleSecond` | the server stores the ThumbHash, then moves `last_modified`: `refresh_thumbhash` in `apps/backend/api/thumbnails/render.py`, `make_thumbhashes` in `apps/backend/api/thumbnails/placeholders.py` |
+| `Upgrade` | `packages/local-db/migrations/0012_photo_thumbhash.sql`: adds the column and resets the photo cursor in one transaction; it runs before any sync, so no page is on its way |
+| `Fetch`, `Apply` | the `photo` step of `remote_delta`: `syncPhotoToRow` in `apps/mobile/src/sync/remote/mappers.ts`, `upsertRemotePhotosSql` in `packages/local-db/src/writers.ts`; the page and its cursor are one batch |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| PhotoPlaceholder | | current code | ok |
+| PhotoPlaceholderNoReread | `RereadOnUpgrade = FALSE` | mutation: the migration only adds the column | PlaceholderFollows |
+| PhotoPlaceholderFirstKept | `PageWritesHash = FALSE` | mutation: a page leaves the ThumbHash of a photo the phone already holds | PlaceholderFollows |
+| PhotoPlaceholderStampFirst | `StampAfterHash = FALSE` | mutation: the server moves `last_modified` before it stores the ThumbHash | PlaceholderFollows |
+
+Bounds: one photo, two ThumbHashes, three samples. Left out: what the re-read does with photos the server no longer has, which is the sweep every reseed uses (`sweepUnseen`, covered by `packages/local-db/src/__tests__/photo-thumbhash.test.ts`).
 
 ## Not modelled: read-only queries
 

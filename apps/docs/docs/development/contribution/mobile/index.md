@@ -2,12 +2,14 @@
 title: "Mobile"
 description: "Development Information regarding the LibrePhotos Mobile App."
 sidebar_position: 3
-last_modified_at: 2026-12-10
+last_modified_at: 2026-12-12
 ---
 
 The LibrePhotos mobile app lives in [`apps/mobile/`](https://github.com/LibrePhotos/librephotos/tree/dev/apps/mobile). It is an [Expo](https://expo.dev/) (React Native, New Architecture) app for Android and iOS with an offline-first data model: a local SQLite mirror of the library, kept current by delta sync against the backend, plus camera-roll backup. The [app README](https://github.com/LibrePhotos/librephotos/tree/dev/apps/mobile#readme) is the full developer guide, and the design documents are in [`plans/mobile-v2/`](https://github.com/LibrePhotos/librephotos/tree/dev/plans/mobile-v2). How the delta feeds page and resume is in [Delta sync cursor](../backend/delta-sync.md).
 
 The database on the phone is the shared package `packages/local-db`, which the desktop app uses too; `apps/mobile/src/db/` only opens it (the expo-sqlite executor), migrates it and provides `useReactiveQuery`. [On-device database](../../local-database.md) describes the package, the executor contract, migrations and live queries.
+
+The photo grids are in `apps/mobile/src/components/pig/`, the phone's version of the web's `react-pig`. `justify.ts` turns photos into rows of equal height that fill the width, with the same row target as the web's `getMinAspectRatio`; `timelineRows.ts` adds the date headings and lets short days share a row. FlashList draws one list item per row and recycles the rows. `useTimelinePosition.ts` keeps the timeline at the same photo when a pinch changes the rows. Use `MirrorGrid` for a plain grid and `TimelineList` for one with date headings.
 
 ## 🔨 Setup
 

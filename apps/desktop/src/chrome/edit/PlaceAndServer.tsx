@@ -1,6 +1,7 @@
 import type { ApiClient, Photo, UserAlbumInfo } from "@librephotos/api-client/core";
 import { IconExternalLink, IconLibraryPhoto, IconMapPin, IconPencil, IconPlus } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useT } from "../../i18n";
 import { openExternal } from "../../ipc";
 import { errorText } from "../../lib/infoCache";
 import { formatCoordinate, formatLatLon } from "../../lib/format";
@@ -32,6 +33,7 @@ export function tileOf(lat: number, lon: number, zoom: number): { x: number; y: 
 }
 
 function TileMap({ lat, lon }: { lat: number; lon: number }) {
+  const t = useT();
   const { x, y } = tileOf(lat, lon, ZOOM);
   const cx = Math.floor(x);
   const cy = Math.floor(y);
@@ -58,16 +60,17 @@ function TileMap({ lat, lon }: { lat: number; lon: number }) {
     }
   }
   return (
-    <div className="map-box" role="img" aria-label="Map of where the picture was taken">
+    <div className="map-box" role="img" aria-label={t("map.label")}>
       {tiles}
       <IconMapPin className="map-pin" size={30} stroke={2} aria-hidden="true" />
-      <span className="map-credit">© OpenStreetMap contributors</span>
+      <span className="map-credit">{t("map.credit")}</span>
     </div>
   );
 }
 
 function EditLocation({ onEdit }: { onEdit(): void }) {
-  return <IconButton icon={IconPencil} label="Update location" size="sm" onClick={onEdit} tipEnd />;
+  const t = useT();
+  return <IconButton icon={IconPencil} label={t("lightbox.sidebar.update_location")} size="sm" onClick={onEdit} tipEnd />;
 }
 
 export function LocationSection({
@@ -85,14 +88,15 @@ export function LocationSection({
   copyButton: ReactNode;
   onEdit?: () => void;
 }) {
+  const t = useT();
   if (lat === null || lon === null) {
     return (
       <DetailRow
         icon={IconMapPin}
-        label="Location"
+        label={t("lightbox.sidebar.location")}
         title={
           <span className="inline-edit">
-            <span className="lp-remote-dim">No location yet</span>
+            <span className="lp-remote-dim">{t("lightbox.sidebar.no_location")}</span>
             {onEdit && <EditLocation onEdit={onEdit} />}
           </span>
         }
@@ -100,11 +104,11 @@ export function LocationSection({
     );
   }
   const open = () => void openExternal(mapLink(lat, lon)).catch(() => undefined);
-  const name = place ?? `${formatCoordinate(lat, "N", "S")}, ${formatCoordinate(lon, "E", "W")}`;
+  const name = place ?? `${formatCoordinate(lat, t("map.north"), t("map.south"))}, ${formatCoordinate(lon, t("map.east"), t("map.west"))}`;
   return (
     <DetailRow
       icon={IconMapPin}
-      label="Location"
+      label={t("lightbox.sidebar.location")}
       title={
         onEdit ? (
           <span className="inline-edit">
@@ -122,7 +126,7 @@ export function LocationSection({
         </>,
         <button type="button" className="map-link" onClick={open}>
           <IconExternalLink size={13} stroke={1.75} aria-hidden="true" />
-          Open in map
+          {t("map.open")}
         </button>,
       ]}
     >
@@ -132,10 +136,11 @@ export function LocationSection({
 }
 
 export function PeopleSection({ photo, onFace }: { photo: Photo; onFace?: (box: FaceBox | null) => void }) {
+  const t = useT();
   const people = photo.people;
   if (people.length === 0) return null;
   return (
-    <Section title="People">
+    <Section title={t("lightbox.sidebar.people")}>
       <ul className="people-list" data-testid="people-list">
         {people.map(p => (
           <li
@@ -145,7 +150,7 @@ export function PeopleSection({ photo, onFace }: { photo: Photo; onFace?: (box: 
             onPointerLeave={onFace ? () => onFace(null) : undefined}
           >
             <Avatar name={p.name || "?"} size={32} />
-            <span>{p.name || "Unknown"}</span>
+            <span>{p.name || t("info.unknownPerson")}</span>
           </li>
         ))}
       </ul>
@@ -154,13 +159,14 @@ export function PeopleSection({ photo, onFace }: { photo: Photo; onFace?: (box: 
 }
 
 function AlbumRow({ album }: { album: UserAlbumInfo }) {
+  const t = useT();
   return (
     <>
       <IconLibraryPhoto className="album-icon" size={20} stroke={1.5} aria-hidden="true" />
       <span className="album-text">
         <span className="album-title">{album.title}</span>
         <span className="album-count">
-          {album.photo_count.toLocaleString()} {album.photo_count === 1 ? "item" : "items"}
+          {t("modalalbum.items", { count: album.photo_count })}
         </span>
       </span>
     </>
@@ -180,10 +186,11 @@ export function AlbumsSection({
   onChanged(): void;
   notify(text: string, tone?: "error"): void;
 }) {
+  const t = useT();
   const [picking, setPicking] = useState(false);
   return (
-    <section className="section" aria-label="Albums">
-      <h3 className="section-title">Albums</h3>
+    <section className="section" aria-label={t("lightbox.sidebar.albums")}>
+      <h3 className="section-title">{t("lightbox.sidebar.albums")}</h3>
       {albums && albums.length > 0 && (
         <ul className="album-list" data-testid="album-list">
           {albums.map(a => (
@@ -196,7 +203,7 @@ export function AlbumsSection({
       {api && (
         <div>
           <Button size="compact" variant="light" leftIcon={IconPlus} onClick={() => setPicking(true)}>
-            Add to album
+            {t("modalalbum.title")}
           </Button>
         </div>
       )}
@@ -211,7 +218,7 @@ export function AlbumsSection({
           onClose={() => setPicking(false)}
           onAdded={title => {
             setPicking(false);
-            notify(`Added to ${title}`);
+            notify(t("albums.addedTo", { title }));
             onChanged();
           }}
           onError={text => notify(text, "error")}
@@ -238,6 +245,7 @@ export function AddToAlbum({
   onError(text: string): void;
   note?: ReactNode;
 }) {
+  const t = useT();
   const [albums, setAlbums] = useState<UserAlbumInfo[] | null>(null);
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
@@ -250,7 +258,7 @@ export function AddToAlbum({
       (err: unknown) => {
         if (!live) return;
         setAlbums([]);
-        errorRef.current(`Couldn't load your albums: ${errorText(err)}`);
+        errorRef.current(t("albums.loadFailed", { error: errorText(err) }));
       },
     );
     return () => {
@@ -268,24 +276,24 @@ export function AddToAlbum({
       () => onAdded(title),
       (err: unknown) => {
         setBusy(false);
-        onError(`Couldn't add it to ${title}: ${errorText(err)}`);
+        onError(t("albums.addFailed", { title, error: errorText(err) }));
       },
     );
   };
   return (
     <Modal
-      title="Add to album"
+      title={t("modalalbum.title")}
       onClose={onClose}
       actions={
         <Button variant="default" onClick={onClose}>
-          Cancel
+          {t("cancel")}
         </Button>
       }
     >
       {note && <p className="section-text">{note}</p>}
       <TextInput
-        label="Album"
-        placeholder="Search or name a new album"
+        label={t("selectionactions.album")}
+        placeholder={t("albums.searchOrName")}
         value={filter}
         autoFocus
         onChange={e => setFilter(e.target.value)}
@@ -301,7 +309,7 @@ export function AddToAlbum({
             >
               <IconPlus className="album-icon" size={20} stroke={1.5} aria-hidden="true" />
               <span className="album-text">
-                <span className="album-title">New album "{filter.trim()}"</span>
+                <span className="album-title">{t("albums.newNamed", { title: filter.trim() })}</span>
               </span>
             </button>
           </li>
@@ -318,7 +326,7 @@ export function AddToAlbum({
             </button>
           </li>
         ))}
-        {albums !== null && shown.length === 0 && filter.trim() === "" && <li className="section-text">No other albums yet.</li>}
+        {albums !== null && shown.length === 0 && filter.trim() === "" && <li className="section-text">{t("albums.noOthers")}</li>}
       </ul>
     </Modal>
   );

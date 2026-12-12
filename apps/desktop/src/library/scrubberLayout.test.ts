@@ -21,8 +21,7 @@ describe("scrubber", () => {
   it("marks months within a few years and drops markers that would overlap", () => {
     const points = Array.from({ length: 12 }, (_, i) => pointOfDay(`d${i}`, i * 100, day(2024, 12 - i, 1)));
     const markers = markersFor(placePoints(points, 600, 1200));
-    const december = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 11, 1)));
-    expect(markers[0]?.label).toBe(december);
+    expect(markers[0]?.label).toBe("Dec 2024");
     expect(markers.length).toBe(12);
     const tight = markersFor(placePoints(points, 100, 1200));
     expect(tight.length).toBeLessThan(12);

@@ -26,6 +26,7 @@ import {
   IconZoomOut,
   IconZoomReset,
 } from "@tabler/icons-react";
+import { useT } from "../i18n";
 import type { FileEntry } from "../ipc";
 import { formatShortDate } from "../lib/format";
 import { useImageInfo } from "../lib/infoCache";
@@ -89,13 +90,14 @@ type Props = {
 };
 
 function ZoomReadout({ onClick, disabled }: { onClick(): void; disabled: boolean }) {
+  const t = useT();
   const percent = useZoomPercent();
   return (
     <button
       type="button"
       className="zoom-readout"
-      aria-label="Toggle fit and 100 %"
-      data-tip="Fit / 100 %  Z"
+      aria-label={t("topbar.toggleZoom")}
+      data-tip={`${t("keys.fitOrActual")}  Z`}
       disabled={disabled || percent === null}
       onClick={onClick}
     >
@@ -108,12 +110,13 @@ const RING_RADIUS = 19;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
 function SlideshowControls({ slideshow, actions }: { slideshow: RunningSlideshow; actions: TopBarActions }) {
+  const t = useT();
   const progress = useSlideshowProgress();
   return (
-    <div className="slideshow-controls" role="group" aria-label="Slideshow">
+    <div className="slideshow-controls" role="group" aria-label={t("lightbox.controls.slideshow")}>
       <select
         className="slideshow-interval"
-        aria-label="Time per photo in a slideshow"
+        aria-label={t("usersettings.look.slideshow")}
         value={slideshow.seconds}
         onChange={e => {
           actions.setSlideshowSeconds(Number(e.target.value));
@@ -122,7 +125,7 @@ function SlideshowControls({ slideshow, actions }: { slideshow: RunningSlideshow
       >
         {SLIDESHOW_SECONDS.map(s => (
           <option key={s} value={s}>
-            {s}s
+            {t("topbar.secondsShort", { count: s })}
           </option>
         ))}
       </select>
@@ -142,8 +145,8 @@ function SlideshowControls({ slideshow, actions }: { slideshow: RunningSlideshow
         </svg>
         <IconButton
           icon={slideshow.paused ? IconPlayerPlay : IconPlayerPause}
-          label={slideshow.paused ? "Play slideshow" : "Pause slideshow"}
-          shortcut="Space"
+          label={slideshow.paused ? t("publicalbum.playSlideshow") : t("topbar.pauseSlideshow")}
+          shortcut={t("keys.space")}
           onClick={actions.pauseSlideshow}
         />
       </div>
@@ -152,6 +155,7 @@ function SlideshowControls({ slideshow, actions }: { slideshow: RunningSlideshow
 }
 
 function Title({ file, index, count }: { file: FileEntry | null; index: number; count: number }) {
+  const t = useT();
   const server = isServerEntry(file);
   const info = useImageInfo(server ? null : file);
   const remote = useServerPhoto(server ? file : null);
@@ -159,7 +163,7 @@ function Title({ file, index, count }: { file: FileEntry | null; index: number; 
     return (
       <div className="topbar-title brand">
         <Logo size={24} />
-        <span className="topbar-name">LibrePhotos</span>
+        <span className="topbar-name">{t("sidemenu.name")}</span>
       </div>
     );
   }
@@ -174,8 +178,8 @@ function Title({ file, index, count }: { file: FileEntry | null; index: number; 
       </span>
       <span className="topbar-meta">
         {taken && <span className="topbar-date">{taken}</span>}
-        <span className="topbar-count" aria-label={`Item ${index + 1} of ${count}`}>
-          {index + 1} of {count}
+        <span className="topbar-count" aria-label={t("topbar.itemOf", { index: index + 1, count })}>
+          {t("topbar.indexOf", { index: index + 1, count })}
         </span>
       </span>
     </div>
@@ -188,29 +192,30 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
   const noPicture = none || video;
   const server = isServerEntry(file);
   const noLocalPicture = noPicture || server;
+  const t = useT();
   const trashable = useServerTrashable(server ? file : null);
-  const slideshowLabel = slideshow ? "Stop slideshow" : "Slideshow";
+  const slideshowLabel = slideshow ? t("lightbox.controls.stopslideshow") : t("lightbox.controls.slideshow");
   const slideshowIcon = slideshow ? IconPlayerStop : IconPlayerPlay;
-  const fullscreenLabel = fullscreen ? "Exit fullscreen" : "Fullscreen";
+  const fullscreenLabel = fullscreen ? t("lightbox.controls.exitfullscreen") : t("lightbox.controls.fullscreen");
   const fullscreenIcon = fullscreen ? IconArrowsMinimize : IconArrowsMaximize;
   const serverMenu = useServerMenu(server ? file : linked, server, actions.notify, actions.openSource);
   return (
     <header className="topbar" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
       <div className="topbar-start">
-        <IconButton icon={IconArrowLeft} label="Library" shortcut="L" onClick={actions.library} />
-        <IconButton icon={IconPhotoPlus} label="Open" shortcut={shortcut("O")} onClick={actions.open} />
-        <div className="zoom-group needs-file opt-2" role="group" aria-label="Zoom">
-          <IconButton icon={IconZoomOut} label="Zoom out" shortcut="-" onClick={actions.zoomOut} disabled={noPicture} />
+        <IconButton icon={IconArrowLeft} label={t("topmenu.library")} shortcut="L" onClick={actions.library} />
+        <IconButton icon={IconPhotoPlus} label={t("keys.open")} shortcut={shortcut("O")} onClick={actions.open} />
+        <div className="zoom-group needs-file opt-2" role="group" aria-label={t("topbar.zoom")}>
+          <IconButton icon={IconZoomOut} label={t("lightbox.controls.zoomout")} shortcut="-" onClick={actions.zoomOut} disabled={noPicture} />
           <ZoomReadout onClick={actions.toggleActual} disabled={noPicture} />
-          <IconButton icon={IconZoomIn} label="Zoom in" shortcut="+" onClick={actions.zoomIn} disabled={noPicture} />
+          <IconButton icon={IconZoomIn} label={t("lightbox.controls.zoomin")} shortcut="+" onClick={actions.zoomIn} disabled={noPicture} />
         </div>
       </div>
       <Title file={file} index={index} count={count} />
-      <div className="topbar-actions" role="toolbar" aria-label="Viewer actions">
+      <div className="topbar-actions" role="toolbar" aria-label={t("topbar.viewerActions")}>
         {slideshow && <SlideshowControls slideshow={slideshow} actions={actions} />}
         <IconButton
           icon={favorite ? IconStarFilled : IconStar}
-          label={favorite ? "Remove from favorites" : "Add to favorites"}
+          label={favorite ? t("photopage.actions.unfavorite") : t("photopage.actions.favorite")}
           shortcut="F"
           onClick={actions.toggleFavorite}
           disabled={noPicture || favorite === null}
@@ -218,7 +223,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
         />
         <IconButton
           icon={IconRotateClockwise2}
-          label="Rotate 90° clockwise"
+          label={t("lightbox.toolbar.rotateCW")}
           shortcut="R"
           onClick={() => actions.rotate(true)}
           disabled={noLocalPicture}
@@ -244,7 +249,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
         />
         <IconButton
           icon={infoOpen ? IconInfoCircleFilled : IconInfoCircle}
-          label={infoOpen ? "Hide info panel" : "Show info panel"}
+          label={infoOpen ? t("topbar.hideInfo") : t("keys.showInfo")}
           shortcut="I"
           onClick={actions.toggleInfo}
           disabled={none}
@@ -254,7 +259,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
         />
         <IconButton
           icon={IconTrash}
-          label={server ? "Move to trash" : "Delete photo"}
+          label={server ? t("photopage.actions.trash") : t("keys.deletePhoto")}
           shortcut="D"
           onClick={actions.remove}
           disabled={none || (server && !trashable)}
@@ -262,7 +267,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
           className="needs-file"
         />
         <Menu
-          label="More actions"
+          label={t("moreactions")}
           icon={IconDotsVertical}
           groups={[
             [
@@ -274,38 +279,38 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
                 onSelect: actions.toggleFullscreen,
                 className: "menu-narrow-2",
               },
-              { icon: IconZoomIn, label: "Zoom in", shortcut: "+", onSelect: actions.zoomIn, disabled: noPicture, className: "menu-narrow-2" },
-              { icon: IconZoomOut, label: "Zoom out", shortcut: "-", onSelect: actions.zoomOut, disabled: noPicture, className: "menu-narrow-2" },
-              { icon: IconZoomReset, label: "Fit to window", shortcut: "0", onSelect: actions.fit, disabled: noPicture },
-              { icon: IconRotate2, label: "Rotate 90° counter-clockwise", shortcut: "Shift+R", onSelect: () => actions.rotate(false), disabled: noLocalPicture },
-              { icon: IconRotateClockwise2, label: "Rotate 90° clockwise", shortcut: "R", onSelect: () => actions.rotate(true), disabled: noLocalPicture, className: "menu-narrow-1" },
+              { icon: IconZoomIn, label: t("lightbox.controls.zoomin"), shortcut: "+", onSelect: actions.zoomIn, disabled: noPicture, className: "menu-narrow-2" },
+              { icon: IconZoomOut, label: t("lightbox.controls.zoomout"), shortcut: "-", onSelect: actions.zoomOut, disabled: noPicture, className: "menu-narrow-2" },
+              { icon: IconZoomReset, label: t("keys.fit"), shortcut: "0", onSelect: actions.fit, disabled: noPicture },
+              { icon: IconRotate2, label: t("lightbox.toolbar.rotateCCW"), shortcut: `${t("keys.shift")}+R`, onSelect: () => actions.rotate(false), disabled: noLocalPicture },
+              { icon: IconRotateClockwise2, label: t("lightbox.toolbar.rotateCW"), shortcut: "R", onSelect: () => actions.rotate(true), disabled: noLocalPicture, className: "menu-narrow-1" },
             ],
             [
-              { icon: IconCopy, label: "Copy to clipboard", shortcut: shortcut("C"), onSelect: actions.copy, disabled: noLocalPicture },
-              { icon: IconFolderOpen, label: "Show in folder", onSelect: actions.reveal, disabled: none || server },
+              { icon: IconCopy, label: t("lightbox.controls.copy"), shortcut: shortcut("C"), onSelect: actions.copy, disabled: noLocalPicture },
+              { icon: IconFolderOpen, label: t("topbar.showInFolder"), onSelect: actions.reveal, disabled: none || server },
             ],
             ...(serverMenu.items.length > 0 ? [serverMenu.items] : []),
             [
               {
                 icon: IconFolderPlus,
-                label: "Add this folder to library",
+                label: t("topbar.addFolder"),
                 onSelect: () => actions.addFolderToLibrary?.(),
                 disabled: none || !actions.addFolderToLibrary,
               },
               {
                 icon: IconUpload,
-                label: "Upload to LibrePhotos",
+                label: t("topbar.upload"),
                 onSelect: () => actions.uploadToServer?.(),
                 disabled: none || !actions.uploadToServer,
               },
               ...(server
-                ? [{ icon: IconExternalLink, label: "Open in the web app", onSelect: () => actions.openInWeb?.(), disabled: !actions.openInWeb }]
+                ? [{ icon: IconExternalLink, label: t("topbar.openInWeb"), onSelect: () => actions.openInWeb?.(), disabled: !actions.openInWeb }]
                 : []),
             ],
             [
-              ...(isMac ? [] : [{ icon: IconAppWindow, label: "Set as default photo viewer", onSelect: actions.setDefaultViewer }]),
-              { icon: IconEraser, label: "Clear thumbnail cache", onSelect: actions.clearCache },
-              { icon: IconKeyboard, label: "Keyboard shortcuts", shortcut: "?", onSelect: actions.shortcuts },
+              ...(isMac ? [] : [{ icon: IconAppWindow, label: t("defaultViewer.set"), onSelect: actions.setDefaultViewer }]),
+              { icon: IconEraser, label: t("topbar.clearCache"), onSelect: actions.clearCache },
+              { icon: IconKeyboard, label: t("shortcuts.title"), shortcut: "?", onSelect: actions.shortcuts },
             ],
           ]}
         />
