@@ -1,6 +1,7 @@
 import { IconMapPin, IconMapPinFilled, IconMapPinOff, IconMinus, IconPlus } from "@tabler/icons-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
+import { mapTileUrl } from "../../ipc";
 import { formatLatLon } from "../../lib/format";
 import { errorText } from "../../lib/infoCache";
 import { Button } from "../../ui/Button";
@@ -115,7 +116,7 @@ function PickerMap({
           className="map-tile"
           alt=""
           draggable={false}
-          src={`https://tile.openstreetmap.org/${tile.z}/${tile.x}/${tile.y}.png`}
+          src={mapTileUrl(tile.z, tile.x, tile.y)}
           style={{ left: tile.left, top: tile.top }}
         />
       ))}

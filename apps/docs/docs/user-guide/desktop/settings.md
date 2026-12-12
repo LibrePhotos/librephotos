@@ -39,7 +39,7 @@ The details are in [Where edits are saved](./editing.md#where-edits-are-saved).
 
 ## Maps {#maps}
 
-**Show a map from OpenStreetMap** adds a small map to the location of a picture in the info panel. It is off at first: the map is loaded from `tile.openstreetmap.org`, which then learns roughly where your pictures were taken. When it is off, the panel shows the coordinates and **Open in map**, which opens the place in your browser.
+**Show a map from OpenStreetMap** adds a small map to the location of a picture in the info panel. <Since version="1.9.0" /> It also shows the [map of your photos](./library.md#map) in **Places**. It is off at first: the map is loaded from `tile.openstreetmap.org`, which then learns roughly where your pictures were taken. When it is off, the panel shows the coordinates and **Open in map**, which opens the place in your browser.
 
 ## Changes for the server {#changes-for-the-server}
 

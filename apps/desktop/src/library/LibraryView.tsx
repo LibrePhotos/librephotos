@@ -12,6 +12,7 @@ import {
   IconFolderOpen,
   IconFolderPlus,
   IconFolders,
+  IconMapPin,
   IconMapPinOff,
   IconPhoto,
   IconPhotoPlus,
@@ -20,7 +21,7 @@ import {
   IconTrash,
   IconTrashX,
 } from "@tabler/icons-react";
-import type { LocalPlaceFilter } from "@librephotos/local-db";
+import type { LocalMapBounds, LocalPlaceFilter } from "@librephotos/local-db";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t as translate, useT } from "../i18n";
 import { openServerPage, prewarmThumbs, rememberFolder, revealInFolder } from "../ipc";
@@ -57,6 +58,7 @@ import { ViewEmptyState, ViewSwitcher } from "./ViewSwitcher";
 import { isWithin } from "./indexer";
 import { SelectButton, SelectionBar } from "./SelectionBar";
 import { ExplorePage } from "./ExplorePage";
+import { PlacesPage } from "./PlacesPage";
 import { SearchBox } from "./SearchBox";
 import { SearchMatchChips } from "./SearchMatchChips";
 import {
@@ -109,7 +111,7 @@ export async function pickFolder(): Promise<string | null> {
   return picked;
 }
 
-type Page = "photos" | "albums" | "duplicates" | "folders" | "server" | "settings";
+type Page = "photos" | "albums" | "places" | "duplicates" | "folders" | "server" | "settings";
 
 type Place = { page: Page; rootId: string | null; albums: AlbumsRoute; account: string | null };
 
@@ -210,6 +212,12 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     setOpened(null);
     setExploring(false);
     setSearchFilters(f => ({ ...f, place, people: undefined }));
+  };
+  const showArea = (area: LocalMapBounds) => {
+    setQuery("");
+    setOpened(null);
+    setExploring(false);
+    setSearchFilters(f => ({ ...f, area, people: undefined }));
   };
   const showPerson = (person: SearchPerson) => {
     setQuery("");
@@ -322,7 +330,9 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
       ? t("library.quoted", { query: query.trim() })
       : searchFilters.place && countSearchFilters(searchFilters) === 1
         ? placeTitle(searchFilters.place)
-        : t("searchfilter.filteredtitle");
+        : searchFilters.area && countSearchFilters(searchFilters) === 1
+          ? t("map.inArea")
+          : t("searchfilter.filteredtitle");
   const open = useCallback(
     (index: number) => {
       const title = searchActive ? searchTitle : view === "all" ? t("topmenu.library") : t(PAGE_TITLE[view]);
@@ -502,6 +512,15 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         onAdd={addFolder}
         onShow={r => go("photos", r.id)}
         onRemove={removeRoot}
+        notify={notify}
+      />
+    );
+  } else if (page === "places") {
+    content = (
+      <PlacesPage
+        onOpen={(title, list, index) => onOpen({ title, files: list, index })}
+        onArea={showArea}
+        onPlace={showPlace}
         notify={notify}
       />
     );
@@ -753,6 +772,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         <div className="lib-nav-links">
           <NavLink icon={IconPhoto} label={t("sidemenu.photos")} active={onPhotos && rootId === null && photosPage !== "trash"} onClick={() => go("photos")} end={total > 0 ? formatNumber(total) : undefined} />
           <NavLink icon={IconAlbum} label={t("sidemenu.albums")} active={!searching && page === "albums"} onClick={() => go("albums")} />
+          <NavLink icon={IconMapPin} label={t("sidemenu.places")} active={!searching && page === "places"} onClick={() => go("places")} />
           <NavLink icon={IconCopy} label={t("duplicates.title")} active={!searching && page === "duplicates"} onClick={() => go("duplicates")} />
           <NavLink icon={IconFolders} label={t("folders")} active={!searching && page === "folders"} onClick={() => go("folders")} />
           <NavLink icon={IconTrash} label={t("photos.deleted")} active={onPhotos && rootId === null && photosPage === "trash"} onClick={() => go("photos", null, "trash")} />

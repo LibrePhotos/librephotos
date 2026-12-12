@@ -5492,6 +5492,37 @@
       "mutation": "no 400 or 401 to the refresh ends the session, so a revoked or expired refresh token stays"
     },
     {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesNoCoalesce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneDownloadPerTile"
+      },
+      "mutation": "a request for a tile that is already being downloaded starts its own download instead of waiting for the first"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesNoLimit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TwoAtATime"
+      },
+      "mutation": "downloads do not take a permit of the two-slot semaphore, so three tiles download at once"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesFollowersForgotten.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the leader takes the tile out of waiting without answering the requests that joined it, so they never get a tile"
+    },
+    {
       "spec": "desktop-io/SaveOriginal.tla",
       "config": "desktop-io/SaveOriginal.cfg",
       "expect": "ok"

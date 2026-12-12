@@ -160,6 +160,21 @@ when that answers a `TileInfo` it draws tiles instead (null: small, has alpha, G
   canvas over the stage (plus level+1 first as a fallback), corners snapped to device pixels, at most
   6 requests in flight and ~128 decoded tiles kept.
 
+## Map tiles (OpenStreetMap)
+
+`<lpview base>/osm/<z>/<x>/<y>.png` (built by `src/ipc.ts` `mapTileUrl()`; in a plain browser the UI asks
+`tile.openstreetmap.org` itself) is one OpenStreetMap tile for every map of the UI (the info panel, the
+location picker and the Places map), asked for only while `desktop_online_maps` is on. Rust
+(`src-tauri/src/osm.rs`) follows the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/):
+it downloads from `https://tile.openstreetmap.org` with the User-Agent
+`LibrePhotos-Viewer/<version> (+https://github.com/LibrePhotos/librephotos)`, at most two tiles at a time
+and one download per tile however many requests wait for it, and keeps each tile in
+`<tile cache>/../map-tiles/<z>/<x>/<y>.tile` (8-byte keep-until, then the PNG) until the server's
+`max-age`, at least 7 days. Past that it downloads again, serving the stale copy if the download fails.
+The folder is capped at 256 MB (oldest files first) and emptied by `clear_cache`. Answers: 200
+`image/png` (`Cache-Control: max-age=86400`), 400 for a path outside the map (zoom > 19, x or y >= 2^z),
+502 when there is neither a download nor a copy. Model: `verification/desktop-io` `MapTiles`.
+
 ## Edits
 
 A picture's own metadata (favourite = rating at or above `favorite_min_rating`, rating, caption,
@@ -320,6 +335,14 @@ the file deflated and inflated); the build stops on other inputs unless `--updat
   `place` search filter (`{ country, region?, town? }`, local only) and the `places` suggestions.
   The place words are in the FTS terms (migration 0014 recreates the view and update trigger).
 - The `nolocation` Photos view lists files without a position once their metadata was read.
+- The Places page (`src/library/PlacesPage.tsx`) maps the photos with a position: `localMapPoints` is the
+  port of the server's `map_points` (`apps/backend/api/geocode/map_points.py`): one point per position
+  rounded to 5 decimals with its photo count, without positions at 0, 0, sorted. The UI clusters them
+  on the client (`src/library/map/clusters.ts`: points within 50 px join, up to zoom 14 like the web's
+  `clusterMaxZoom`), and a click on a spot asks for its photos with the `area` search filter, the port
+  of `in_bounds_q` (`{ south, west, north, east }`, edges included, west > east crosses the
+  antimeridian; local only, combined with the other filters). `localPlaces(db, scope, area)` lists the
+  places with a photo in the map's view.
 - A location edit (`location` in `MetadataEdits` and `setLocalAssetEdits`) writes `latitude`/`longitude`.
   Removing it when nothing was written into the file (`keptInApp`: sidecar or app target) makes
   `location` app-only, so `applyFileMetadata` keeps the removal although the file keeps its EXIF

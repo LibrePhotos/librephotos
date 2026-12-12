@@ -390,3 +390,28 @@ The sweep is narrower than "every leftover part": `sweep_stale_parts` only runs 
 | SaveOriginalNoCommitCheck | FALSE | TRUE | FALSE | TRUE | 3 | 2 | 2 | mutation | SavedForAsker |
 | SaveOriginalUnchecked | FALSE | FALSE | FALSE | TRUE | 3 | 2 | 2 | mutation | SavedForAsker |
 | SaveOriginalNoSweep | FALSE | TRUE | TRUE | FALSE | 3 | 2 | 2 | mutation | OldPartsSwept |
+
+## MapTiles
+
+The OpenStreetMap tiles of the desktop's maps (`apps/desktop/src-tauri/src/osm.rs`): the webview asks `lpview://localhost/osm/z/x/y.png`, and Rust answers from its own disk cache or downloads the tile from `tile.openstreetmap.org` with the app's User-Agent, as OpenStreetMap's tile usage policy asks. Last confirmed against the code of feat/desktop-offline-map.
+
+Promise: a tile is downloaded once at a time however many requests ask for it (`OneDownloadPerTile`), no more than two tiles download at once (`TwoAtATime`), and every request gets an answer (`AllAnswered`): the tile, a stale copy when the download fails, or an error when there is neither.
+
+| Action | Code |
+|---|---|
+| `Read` | `OsmTiles::get`: `read_cached`; a tile before its keep-until is the answer |
+| `Join` | `get` under the `waiting` lock: a follower of the download already running (a `oneshot` sender), or the leader that inserts the tile |
+| `Acquire` | `download`: a permit of `slots` (`MAX_DOWNLOADS`, 2) |
+| `Finish` | the fetch answers; success writes the tile with `keep_until` (the server's `max-age`, at least 7 days), failure serves a stale copy if there is one; the tile leaves `waiting` and every follower gets the leader's answer |
+| `Expire` | a cached tile passes its keep-until |
+
+Requests 1 and 2 ask for tile 1, requests 3 and 4 for tiles 2 and 3; each tile may start cached (stale) or not; one download may fail.
+
+| Config | Coalesce | Limit | AnswerFollowers | Kind | Expected |
+|---|---|---|---|---|---|
+| MapTilesCode | TRUE | TRUE | TRUE | current code | ok |
+| MapTilesNoCoalesce | FALSE | TRUE | TRUE | mutation | OneDownloadPerTile |
+| MapTilesNoLimit | TRUE | FALSE | TRUE | mutation | TwoAtATime |
+| MapTilesFollowersForgotten | TRUE | TRUE | FALSE | mutation | liveness |
+
+The model leaves out the size cap's sweep (it only deletes files, which a later request downloads again) and the webview's own HTTP cache.

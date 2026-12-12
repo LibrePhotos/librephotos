@@ -137,3 +137,14 @@ Ist ein Server verbunden, läuft zusätzlich die Suche des Servers. Sie findet P
 
 - **Die Suche** findet Bilder nach ihrem Ort, Bezirk, ihrer Region oder ihrem Land (*zermatt*, *valais*), und die Vorschläge zeigen die passenden Orte und Länder unter **Places** (Orte). Ein Klick fügt einen Orts-Chip hinzu: nur die Bilder, die dort aufgenommen wurden.
 - **Explore** zeigt ohne Server **Places**: deine Länder mit einem Titelbild und der Zahl ihrer Fotos. Ein Klick auf ein Land zeigt seine Orte, ein Klick auf einen Ort seine Fotos; **All photos** (alle Fotos) zeigt das ganze Land. Zwei gleichnamige Orte eines Landes zeigen ihre Region (*Paris, Texas*).
+
+### Die Karte {#map}
+
+<Since version="1.9.0" /> **Places** (Orte) in der Seitenleiste zeigt, wo deine Bilder aufgenommen wurden, ohne Server: eine Karte aller Bilder auf diesem Computer mit Position und darunter deine Länder und Orte, wie die Seite Orte der Web-App.
+
+- Die Karte zeigt deine Fotos als Kreise, die sie zählen; nahe beieinander liegende werden zu einem Kreis. Ein Klick auf einen Kreis zoomt hinein, bis er sich teilt; mit dem Mausrad zoomst du, durch Ziehen verschiebst du die Karte. Die Zielscheibe zeigt wieder alle Fotos.
+- Ein Klick auf einen einzelnen Punkt, oder auf einen Kreis, wenn die Karte nicht weiter hineinzoomen kann, öffnet eine Karte mit den Fotos von dort: Ein Klick auf ein Foto oder **Open N photos** (N Fotos öffnen) blättert sie im Betrachter durch, **Show in grid** (im Raster zeigen) zeigt sie als Suchergebnis.
+- **Photos in this area** (Fotos in diesem Gebiet) zeigt die Fotos im sichtbaren Kartenausschnitt als Suchergebnis, mit einem Chip **In this area** (in diesem Gebiet). Das lässt sich mit Wörtern und den anderen Filtern kombinieren: Füge unter **Filters** ein Datum oder eine Kamera hinzu oder tippe ein Wort, um es einzugrenzen. Schließt du den Chip, sucht die Suche wieder überall.
+- Die Länder und Orte unter der Karte zählen nur die Fotos im Kartenausschnitt.
+
+Die Kartenbilder kommen von OpenStreetMap aus dem Internet, deshalb ist die Karte aus, bis du sie einschaltest. Ist sie aus, zeigt **Places** deine Länder und Orte und **Show map tiles** (Kartenkacheln zeigen), das in den [Einstellungen](./settings.md#maps) **Show a map from OpenStreetMap** einschaltet (siehe [Datenschutz](./privacy.md#when-you-turn-on-the-map)).

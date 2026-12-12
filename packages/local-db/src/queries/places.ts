@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
 import { chunk, BATCH_SIZE } from "../writers";
+import { mapAreaSql, type LocalMapBounds } from "./map";
 import { libraryScope, LIBRARY_ASSET_COLUMNS, VISIBLE_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
 
 export type PlaceNames = { town: string; subregion: string; region: string; country: string };
@@ -128,7 +129,7 @@ export function placeFilterSql(filter: LocalPlaceFilter | undefined): SQL | null
 
 type TownRow = LibraryAssetRow & { place_country: string; place_region: string | null; place_town: string; place_count: number; place_rank: number };
 
-export async function localPlaces(db: AppDatabase, scope: LibraryScope = {}): Promise<LocalCountry[]> {
+export async function localPlaces(db: AppDatabase, scope: LibraryScope = {}, area?: LocalMapBounds): Promise<LocalCountry[]> {
   const rows = await db.all<TownRow>(
     sql`SELECT * FROM (
           SELECT ${LIBRARY_ASSET_COLUMNS}, la.place_country AS place_country, la.place_region AS place_region,
@@ -138,7 +139,7 @@ export async function localPlaces(db: AppDatabase, scope: LibraryScope = {}): Pr
                                     ORDER BY la.created_at DESC, la.id DESC) AS place_rank
           FROM local_asset la
           WHERE la.place_country IS NOT NULL AND la.place_town IS NOT NULL AND la.created_at IS NOT NULL
-            AND ${FRESH_PLACE} AND ${libraryScope(scope)} AND ${VISIBLE_SQL}
+            AND ${FRESH_PLACE} AND ${libraryScope(scope)} AND ${VISIBLE_SQL} AND ${area === undefined ? sql`1 = 1` : mapAreaSql(area)}
         ) WHERE place_rank = 1`
   );
   const countries = new Map<string, LocalCountry>();

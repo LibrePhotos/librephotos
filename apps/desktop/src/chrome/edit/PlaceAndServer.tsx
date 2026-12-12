@@ -2,7 +2,7 @@ import type { ApiClient, Photo, UserAlbumInfo } from "@librephotos/api-client/co
 import { IconExternalLink, IconMapPin, IconPencil, IconPlus, IconX } from "@tabler/icons-react";
 import { useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
-import { openExternal } from "../../ipc";
+import { mapTileUrl, openExternal } from "../../ipc";
 import { errorText } from "../../lib/infoCache";
 import { formatCoordinate, formatLatLon } from "../../lib/format";
 import { AddToAlbum, AlbumRow, localDestination, serverDestination, type AlbumDestination } from "../../albums/AlbumPicker";
@@ -51,7 +51,7 @@ function TileMap({ lat, lon }: { lat: number; lon: number }) {
           className="map-tile"
           alt=""
           draggable={false}
-          src={`https://tile.openstreetmap.org/${ZOOM}/${tx}/${ty}.png`}
+          src={mapTileUrl(ZOOM, tx, ty)}
           style={{
             left: `calc(50% + ${(cx + dx - x) * TILE}px)`,
             top: `calc(50% + ${(cy + dy - y) * TILE}px)`,

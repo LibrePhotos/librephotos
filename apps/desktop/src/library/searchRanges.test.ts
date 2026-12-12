@@ -161,6 +161,7 @@ describe("the new filters on both sides", () => {
       { people: [{ id: 1, name: "A", face: null }] },
       { folder: "x" },
       { place: { country: "Switzerland", town: "Zermatt" } },
+      { area: { south: 47, west: 10, north: 49, east: 13 } },
     ];
     expect(changed.flatMap(f => Object.keys(f)).sort()).toEqual([...SEARCH_FILTER_KEYS].sort());
     for (const f of changed) expect(filtersKey(f)).not.toBe(base);

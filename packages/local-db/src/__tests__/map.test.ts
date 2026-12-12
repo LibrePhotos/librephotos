@@ -1,0 +1,128 @@
+import { addFolderRoot, applyFileMetadata, upsertWalkedFiles, type FileMetadata, type WalkedFile } from "../queries/library";
+import { searchLocalAssets } from "../queries/local-search";
+import { localMapPoints, type LocalMapBounds } from "../queries/map";
+import { applyPlaces, localPlaces, pendingPlaces, type PlaceNames } from "../queries/places";
+import { createTestDb, type TestDb } from "../testing";
+
+const ROOT = "C:\\Pictures";
+const root = { id: "root-1", path: ROOT };
+
+const MUNICH: [number, number] = [48.13743, 11.57549];
+const BERLIN: [number, number] = [52.52001, 13.40495];
+const FIJI: [number, number] = [-17.71337, 178.06503];
+const SAMOA: [number, number] = [-13.75903, -172.10462];
+const AROUND_MUNICH: LocalMapBounds = { south: 47.0, west: 10.0, north: 49.0, east: 13.0 };
+const PACIFIC: LocalMapBounds = { south: -20, west: 170, north: -10, east: -170 };
+
+function file(name: string): WalkedFile {
+  return { path: `${ROOT}\\${name}`, folder: ROOT, name, size: 1000, mtimeMs: Date.UTC(2023, 0, 1), kind: "image" };
+}
+
+function meta(f: WalkedFile, day: string, at: [number, number] | null): FileMetadata {
+  return {
+    path: f.path,
+    format: "JPEG",
+    width: 4000,
+    height: 3000,
+    takenAt: `${day}T12:00:00`,
+    takenMs: Date.parse(`${day}T12:00:00Z`),
+    camera: null,
+    cameraMake: null,
+    cameraModel: null,
+    lens: null,
+    lat: at?.[0] ?? null,
+    lon: at?.[1] ?? null,
+  };
+}
+
+async function library(t: TestDb, photos: [string, string, [number, number] | null][]): Promise<void> {
+  await addFolderRoot(t.db, { ...root, title: "Pictures", backup: false });
+  const files = photos.map(([name]) => file(name));
+  await upsertWalkedFiles(t.db, root, files);
+  await applyFileMetadata(
+    t.db,
+    photos.map(([name, day, at], i) => meta(files[i] ?? file(name), day, at))
+  );
+}
+
+const names = (rows: { name: string | null }[]) => rows.map((r) => r.name).sort();
+
+describe("map points of local files", () => {
+  let t: TestDb;
+  beforeEach(() => {
+    t = createTestDb();
+  });
+  afterEach(() => t.close());
+
+  it("draws one point per spot that counts its photos", async () => {
+    await library(t, [
+      ["a.jpg", "2023-07-01", MUNICH],
+      ["b.jpg", "2023-07-02", [MUNICH[0] + 0.000001, MUNICH[1]]],
+      ["c.jpg", "2023-07-03", BERLIN],
+    ]);
+    expect(await localMapPoints(t.db)).toEqual({ points: [[...MUNICH, 2], [...BERLIN, 1]], photoCount: 3 });
+  });
+
+  it("leaves out photos without a usable position", async () => {
+    await library(t, [
+      ["a.jpg", "2023-07-01", null],
+      ["b.jpg", "2023-07-02", [0, 0]],
+    ]);
+    expect(await localMapPoints(t.db)).toEqual({ points: [], photoCount: 0 });
+  });
+
+  it("counts only the folder asked for", async () => {
+    await library(t, [["a.jpg", "2023-07-01", MUNICH]]);
+    expect((await localMapPoints(t.db, { rootId: "root-1" })).photoCount).toBe(1);
+    expect((await localMapPoints(t.db, { rootId: "elsewhere" })).photoCount).toBe(0);
+  });
+});
+
+describe("the map-area filter", () => {
+  let t: TestDb;
+  beforeEach(async () => {
+    t = createTestDb();
+    await library(t, [
+      ["fiji.jpg", "2023-01-01", FIJI],
+      ["samoa.jpg", "2023-01-02", SAMOA],
+      ["munich.jpg", "2023-01-03", MUNICH],
+      ["munich-old.jpg", "2019-01-03", MUNICH],
+      ["berlin.jpg", "2023-01-04", BERLIN],
+      ["nowhere.jpg", "2023-01-05", null],
+    ]);
+  });
+  afterEach(() => t.close());
+
+  it("takes the photos inside a view", async () => {
+    expect(names(await searchLocalAssets(t.db, "", { filter: { area: AROUND_MUNICH } }))).toEqual(["munich-old.jpg", "munich.jpg"]);
+  });
+
+  it("takes a view across the antimeridian", async () => {
+    expect(names(await searchLocalAssets(t.db, "", { filter: { area: PACIFIC } }))).toEqual(["fiji.jpg", "samoa.jpg"]);
+  });
+
+  it("includes the edges", async () => {
+    const edge = { south: MUNICH[0], west: MUNICH[1], north: MUNICH[0], east: MUNICH[1] };
+    expect(names(await searchLocalAssets(t.db, "", { filter: { area: edge } }))).toEqual(["munich-old.jpg", "munich.jpg"]);
+  });
+
+  it("combines with the other filters and with words", async () => {
+    const filter = { area: AROUND_MUNICH, takenAfter: "2022-01-01" };
+    expect(names(await searchLocalAssets(t.db, "", { filter }))).toEqual(["munich.jpg"]);
+    expect(names(await searchLocalAssets(t.db, "old", { filter: { area: AROUND_MUNICH } }))).toEqual(["munich-old.jpg"]);
+  });
+
+  it("names only the places with a photo inside the view", async () => {
+    const GERMANY = (town: string): PlaceNames => ({ town, subregion: "", region: "Bavaria", country: "Germany" });
+    const pending = await pendingPlaces(t.db, 100);
+    await applyPlaces(
+      t.db,
+      pending.map((p) => ({ ...p, place: p.latitude === null ? null : p.latitude > 50 ? GERMANY("Berlin") : p.latitude > 40 ? GERMANY("Munich") : null }))
+    );
+    const all = await localPlaces(t.db);
+    expect(all.map((c) => [c.country, c.count])).toEqual([["Germany", 3]]);
+    const inView = await localPlaces(t.db, {}, AROUND_MUNICH);
+    expect(inView.map((c) => [c.country, c.count, c.towns.map((x) => x.town)])).toEqual([["Germany", 2, ["Munich"]]]);
+    expect(await localPlaces(t.db, {}, PACIFIC)).toEqual([]);
+  });
+});

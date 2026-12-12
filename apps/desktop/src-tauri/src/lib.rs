@@ -15,6 +15,7 @@ pub mod makernote;
 pub mod opened;
 pub mod ops;
 pub mod orient;
+pub mod osm;
 pub mod packaged;
 pub mod phash;
 pub mod pipeline;
@@ -160,11 +161,15 @@ async fn prewarm_thumbs(
 }
 
 #[tauri::command]
-async fn clear_cache(pipeline: State<'_, Arc<Pipeline>>) -> Result<u64, String> {
+async fn clear_cache(
+    pipeline: State<'_, Arc<Pipeline>>,
+    map_tiles: State<'_, Arc<osm::OsmTiles>>,
+) -> Result<u64, String> {
     let pipeline = pipeline.inner().clone();
+    let map_tiles = map_tiles.inner().clone();
     blocking(move || {
         pipeline.prewarm(Vec::new());
-        Ok(pipeline.disk().map_or(0, |d| d.clear()))
+        Ok(pipeline.disk().map_or(0, |d| d.clear()) + map_tiles.clear())
     })
     .await
 }
@@ -333,9 +338,12 @@ pub fn run() {
     let for_protocol = pipeline.clone();
     let tiles = TileService::new(tiles::disk::default_root(), tiles::disk::DEFAULT_CAP_BYTES);
     let tile_handler = tiles.clone();
+    let map_tiles = osm::open();
+    let map_tile_handler = map_tiles.clone();
     let watchers = commands::open_watchers();
     let builder = tauri::Builder::default()
         .manage(tiles)
+        .manage(map_tiles)
         .manage(watchers)
         .manage(opened::Launch::default());
     with_single_instance(builder)
@@ -374,6 +382,10 @@ pub fn run() {
                     .inner()
                     .clone();
                 commands::handle_remote(server, query, range, move |r| responder.respond(r));
+            } else if osm::is_osm_url(request.uri().path()) {
+                osm::handle(map_tile_handler.clone(), request.uri().path(), move |r| {
+                    responder.respond(r)
+                });
             } else if tiles::is_tile_url(request.uri().path()) {
                 let query = request.uri().query();
                 tiles::handle(&tile_handler, query, move |r| responder.respond(r));

@@ -137,3 +137,14 @@ When a server is connected, the server's search runs as well, which finds people
 
 - **Search** finds pictures by their town, district, region or country (*zermatt*, *valais*), and the suggestions list the matching towns and countries under **Places**. Picking one adds a place chip: only the pictures taken there.
 - **Explore** without a server shows **Places**: your countries with a cover picture and how many photos each has. Click a country for its towns, and a town for its photos; **All photos** shows the whole country. Two towns of a country with the same name show their region (*Paris, Texas*).
+
+### The map {#map}
+
+<Since version="1.9.0" /> **Places** in the sidebar shows where your pictures were taken, with no server: a map of every picture on this computer with a position, and your countries and towns under it, as in the web app's Places page.
+
+- The map draws your photos as circles that count them; close ones join into one circle. Click a circle to zoom in until it splits, scroll to zoom, and drag to move. The target button shows all your photos again.
+- Click a single spot, or a circle when the map cannot zoom in further, for a card with the photos taken there: click a photo, or **Open N photos**, to look through them in the viewer, or **Show in grid** to see them as search results.
+- **Photos in this area** shows the photos inside the map's view as search results, with an **In this area** chip. It works with words and the other filters: add a date or a camera in **Filters**, or type a word, to narrow it down. Close the chip to search everywhere again.
+- The countries and towns under the map count only the photos in the map's view.
+
+The map pictures come from OpenStreetMap on the internet, so the map is off until you turn it on. With it off, **Places** shows your countries and towns and **Show map tiles**, which turns on **Show a map from OpenStreetMap** in [Settings](./settings.md#maps) (see [Privacy](./privacy.md#when-you-turn-on-the-map)).

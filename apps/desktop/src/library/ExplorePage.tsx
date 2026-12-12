@@ -106,7 +106,7 @@ function PlaceTiles({ title, summary, tiles, back }: { title: string; summary: s
   );
 }
 
-function LocalPlaces({ countries, onPlace }: { countries: PlaceCountry[]; onPlace(place: LocalPlaceFilter): void }) {
+export function LocalPlaces({ countries, onPlace }: { countries: PlaceCountry[]; onPlace(place: LocalPlaceFilter): void }) {
   const [opened, setOpened] = useState<string | null>(null);
   const country = countries.find(c => c.country === opened) ?? null;
   if (country === null) {

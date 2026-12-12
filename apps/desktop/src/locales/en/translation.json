@@ -666,7 +666,15 @@
     "south": "S",
     "east": "E",
     "west": "W",
-    "open": "Open in map"
+    "open": "Open in map",
+    "libraryLabel": "Map of your photos",
+    "searchArea": "Photos in this area",
+    "fitAll": "Show all photos",
+    "inArea": "In this area",
+    "spotFailed": "The photos could not be loaded",
+    "showInGrid": "Show in grid",
+    "tilesOff": "The map comes from openstreetmap.org, which then learns roughly where your photos were taken.",
+    "showTiles": "Show map tiles"
   },
   "modalalbum": {
     "items_one": "{{count}} item",
@@ -1406,5 +1414,19 @@
       "withPeopleInPlaces": "{{when}} with {{people}} in {{places}}",
       "fallback": "Album from {{date}}"
     }
+  },
+  "placealbum": {
+    "maploading": "Map loading...",
+    "placecount_one": "{{count}} place",
+    "placecount_other": "{{count}} places",
+    "photosOnMap_one": "{{count}} photo on the map",
+    "photosOnMap_other": "{{count}} photos on the map",
+    "placesInView_one": "{{count}} place in view",
+    "placesInView_other": "{{count}} places in view",
+    "photosHere_one": "{{count}} photo here",
+    "photosHere_other": "{{count}} photos here",
+    "openPhotos_one": "Open {{count}} photo",
+    "openPhotos_other": "Open {{count}} photos",
+    "openPhoto": "Open this photo"
   }
 }
