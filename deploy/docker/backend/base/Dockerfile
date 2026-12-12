@@ -1,4 +1,4 @@
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:43f53fe2a02ba1a9484cc560ccf188da32f4a4b38055752514d78a3923ff05c8 AS perl-brotli
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b AS perl-brotli
 
 ARG IO_COMPRESS_BROTLI_VERSION=0.023
 ARG IO_COMPRESS_BROTLI_SHA256=fb30386115589dbdc71ff3ab0af1b67c33c202df4bbdb4e00093f1c50a2cf2f8
@@ -16,7 +16,7 @@ RUN curl -fsSL -o io-compress-brotli.tar.gz "https://cpan.metacpan.org/authors/i
     rm -rf /out/usr/bin /out/usr/share/man && \
     find /out -name .packlist -delete -o -name perllocal.pod -delete
 
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:43f53fe2a02ba1a9484cc560ccf188da32f4a4b38055752514d78a3923ff05c8 AS mesa-vulkan
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b AS mesa-vulkan
 
 ARG SPIRV_LLVM_TRANSLATOR_VERSION=23.1.3
 ARG SPIRV_LLVM_TRANSLATOR_SHA256=9ed57de3f31c575c836bef8f05ce5dfa98a8d80e64d948a02aac83c2e124f842
@@ -53,7 +53,7 @@ RUN curl -fsSL -o mesa.tar.xz "https://archive.mesa3d.org/mesa-${MESA_VERSION}.t
     rm /out/usr/share/drirc.d/00-mesa-defaults.conf && \
     rm -rf mesa mesa.tar.xz
 
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:43f53fe2a02ba1a9484cc560ccf188da32f4a4b38055752514d78a3923ff05c8 AS runtime
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b AS runtime
 
 RUN sed -i 's/=.*//' /etc/apk/world && apk upgrade --no-cache && \
     apk add --no-cache bash python-3.14 py3.14-pip perl libstdc++ vulkan-loader-libs mesa spirv-tools libxext && \
