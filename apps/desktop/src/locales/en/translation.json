@@ -206,7 +206,13 @@
     "clear": "Clear search",
     "suggestions": "Search suggestions",
     "suggestionsFailed": "Search suggestions could not be loaded. Try again",
-    "explore": "Explore"
+    "explore": "Explore",
+    "matches": "Matches",
+    "opened": "Opened from search",
+    "closeOpened": "Close {{label}}",
+    "try": "Try",
+    "keywords": "Keywords",
+    "searchFor": "Search for “{{query}}”"
   },
   "shortcuts": {
     "everywhere": "Everywhere",
@@ -303,7 +309,8 @@
     "people": "People",
     "places": "Places",
     "myalbums": "My albums",
-    "albums": "Albums"
+    "albums": "Albums",
+    "cameras": "Cameras"
   },
   "moreactions": "More actions",
   "exifLabels": {
@@ -387,7 +394,110 @@
   },
   "searchfilter": {
     "section": {
-      "exposure": "Exposure"
+      "exposure": "Exposure",
+      "people": "People",
+      "camera": "Camera",
+      "rating": "Rating",
+      "taken": "Taken",
+      "location": "Location",
+      "file": "File"
+    },
+    "chip": {
+      "filetype": {
+        "image": "Main file is an image",
+        "raw": "Has a RAW file",
+        "video": "Main file is a video"
+      },
+      "favorites": "Favorites only",
+      "rating_one": "{{count}} star or more",
+      "rating_other": "{{count}} stars or more",
+      "takenbetween": "Taken {{after}} to {{before}}",
+      "takenafter": "Taken on or after {{day}}",
+      "takenbefore": "Taken on or before {{day}}",
+      "person": "With {{name}}",
+      "make": "Maker: {{value}}",
+      "camera": "Camera: {{value}}",
+      "lens": "Lens: {{value}}",
+      "withlocation": "Has location",
+      "withoutlocation": "No location",
+      "extension": ".{{value}} files",
+      "equals": "{{name}} {{value}}",
+      "between": "{{name}} {{low}} to {{high}}",
+      "betweenseconds": "{{name}} {{low}}–{{high}} s",
+      "longer": "{{name}} {{low}} or longer",
+      "atleast": "{{name}} {{low}} or more",
+      "faster": "{{name}} {{high}} or faster",
+      "atmost": "{{name}} up to {{high}}",
+      "remove": "Remove filter: {{label}}"
+    },
+    "taken": {
+      "thisyear": "This year",
+      "lastyear": "Last year",
+      "last12months": "Last 12 months",
+      "after": "On or after",
+      "before": "On or before"
+    },
+    "range": {
+      "iso": "ISO",
+      "aperture": "Aperture",
+      "focal": "Focal length",
+      "focal35": "35 mm equivalent",
+      "shutter": "Shutter speed"
+    },
+    "rangeerror": "Lower than the lowest value",
+    "exposuretimeerror": "A time like 1/250 or 2 s",
+    "preset": {
+      "upto": "Up to {{high}}",
+      "between": "{{low}} to {{high}}",
+      "atleast": "{{low}} or more",
+      "faster": "{{high}} or faster",
+      "betweenseconds": "{{low}}–{{high}} s",
+      "longer": "{{low}} or longer"
+    },
+    "min": "Min",
+    "max": "Max",
+    "file": {
+      "extension": "File extension",
+      "extensionplaceholder": "Any, for example cr3"
+    },
+    "make": {
+      "label": "Maker",
+      "placeholder": "Any maker"
+    },
+    "camera": {
+      "label": "Camera",
+      "placeholder": "Any camera"
+    },
+    "lens": {
+      "label": "Lens",
+      "placeholder": "Any lens"
+    },
+    "people": {
+      "placeholder": "Add a person",
+      "hint": "Photos with all of them together"
+    },
+    "rating": {
+      "any": "Any"
+    },
+    "location": {
+      "any": "Any",
+      "with": "Has location",
+      "without": "No location"
+    },
+    "clearall": "Clear all",
+    "activecount_one": "{{count}} filter active",
+    "activecount_other": "{{count}} filters active",
+    "title": "Search filters",
+    "button": "Filter",
+    "filteredtitle": "Filtered photos",
+    "rejected": {
+      "title": "Search filter not applied",
+      "description": "{{message}}. Remove or change the filter to see results."
+    },
+    "empty": {
+      "title": "No photos match these filters",
+      "description": "Remove a filter or change it to see more of your library.",
+      "action": "Clear filters"
     }
   },
   "folder": "Folder",
@@ -441,7 +551,8 @@
     "play": "Play this memory",
     "seeall": "See all",
     "scrollback": "Earlier memories",
-    "scrollon": "More memories"
+    "scrollon": "More memories",
+    "subtitle": "Photos you took on this day in earlier years"
   },
   "editTarget": {
     "sidecar": "Next to the photo (XMP sidecar)",
@@ -764,7 +875,8 @@
   },
   "photosort": {
     "largestfirst": "Largest files first",
-    "smallestfirst": "Smallest files first"
+    "smallestfirst": "Smallest files first",
+    "bestmatch": "Best match"
   },
   "timelinefilter": {
     "summary": {
@@ -785,7 +897,14 @@
     "isdefault": "This is your default view",
     "yourdefault": "Your default: {{summary}}",
     "reset": "Reset to default",
-    "save": "Save as default"
+    "save": "Save as default",
+    "savefailed": "Your default view could not be saved. Please try again.",
+    "filtered": "Filtered: {{summary}}",
+    "empty": {
+      "title": "Nothing matches this filter",
+      "description": "Change the filter to see more of your library.",
+      "action": "Show everything"
+    }
   },
   "viewOptions": {
     "favouritesOnly": "favourites only",
@@ -1029,5 +1148,49 @@
     "empty": {
       "title": "This album is empty"
     }
+  },
+  "searchFilters": {
+    "folder": "Folder: {{value}}",
+    "numberLike": "A number like {{example}}",
+    "extensionLike": "An extension like cr3",
+    "fileType": "File type"
+  },
+  "fileactions": {
+    "files": "Files"
+  },
+  "library": {
+    "pickFolderTitle": "Add a folder to the library",
+    "removed": "Removed {{name}} from the library. The files stay where they are.",
+    "removeFailed": "Couldn't remove the folder: {{error}}",
+    "sizeSaveFailed": "Couldn't save the photo size: {{error}}",
+    "onComputer": "{{count, number}} on this computer",
+    "foundByServer": "{{count, number}} found by LibrePhotos",
+    "onlyOnServer": "{{count, number}} only on LibrePhotos",
+    "asking": "asking {{host}}…",
+    "searching": "Searching…",
+    "scope": "Where to show results from",
+    "thisComputer": "This computer",
+    "serverSearchFailed": "LibrePhotos search failed",
+    "noResults": "No results",
+    "nothingIn": "Nothing in {{title}} yet.",
+    "noMatchLocal": "Nothing on this computer matches “{{words}}”. Search looks at names, folders, dates, cameras and lenses.",
+    "noMatchConnected": "Nothing on this computer or on {{host}} matches “{{words}}”. Search looks at names, folders, dates, cameras and lenses, and LibrePhotos at people, things and captions.",
+    "loadingMemories": "Loading memories",
+    "orderFailed": "Couldn't change the order: {{error}}",
+    "emptyTitle": "Your library is empty",
+    "emptyDescription": "Add the folders where your pictures are. They stay where they are, and the library keeps up with changes.",
+    "noPictures": "No pictures here",
+    "indexingHint": "The library is reading your folders. Pictures show up here as they are found.",
+    "noMediaHint": "This folder has no pictures or videos the viewer can show.",
+    "loading": "Loading the library",
+    "addedOn": "Added on",
+    "searchConnected": "Search this computer and {{host}}",
+    "searchLocal": "Search photos by name, folder, date, camera",
+    "backToPicture": "Back to picture",
+    "backupTo": "Backup to {{host}}",
+    "backedUpTo": "Backed up to {{host}}",
+    "notConnected": "Not connected. Connect a LibrePhotos server to back up.",
+    "lookingCount": "Looking for pictures… {{count, number}}",
+    "readingOf": "Reading {{pending, number}} of {{count, number}}"
   }
 }

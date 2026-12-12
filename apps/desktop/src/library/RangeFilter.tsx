@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
+import { useT } from "../i18n";
 import { Button } from "../ui/Button";
 import { TextInput } from "../ui/Inputs";
-import { RANGE_ERROR, formatExposureTime, parseRangeEnd, presetLabel, rangeInputError, rangeOf, type RangeField, type SearchRange } from "./searchRanges";
+import { formatExposureTime, parseRangeEnd, presetLabel, rangeError, rangeInputError, rangeOf, type RangeField, type SearchRange } from "./searchRanges";
 
 type End = "low" | "high";
 
@@ -9,6 +10,7 @@ const asText = (field: RangeField, value: number | undefined): string =>
   value === undefined ? "" : field.unit === "seconds" ? formatExposureTime(value) : String(value);
 
 export function RangeFilter({ field, range, onChange }: { field: RangeField; range: SearchRange | undefined; onChange(range: SearchRange | undefined): void }) {
+  const t = useT();
   const low = range?.min;
   const high = range?.max;
   const [shown, setShown] = useState({ low, high });
@@ -31,18 +33,19 @@ export function RangeFilter({ field, range, onChange }: { field: RangeField; ran
       return;
     }
     if (nextLow !== undefined && nextHigh !== undefined && nextLow > nextHigh) {
-      setError(RANGE_ERROR);
+      setError(rangeError());
       return;
     }
     setError(null);
     if (nextLow !== low || nextHigh !== high) onChange(rangeOf(nextLow, nextHigh));
   };
+  const end = (key: End) => (key === "low" ? t("searchfilter.min") : t("searchfilter.max"));
   const input = (key: End) => ({
-    label: key === "low" ? "Min" : "Max",
+    label: end(key),
     value: draft[key],
-    placeholder: key === "low" ? "Min" : "Max",
+    placeholder: end(key),
     inputMode: field.unit === "seconds" ? ("text" as const) : field.integer ? ("numeric" as const) : ("decimal" as const),
-    "aria-label": `${field.label}, ${key === "low" ? "Min" : "Max"}`,
+    "aria-label": `${t(field.label)}, ${end(key)}`,
     error: key === "high" ? error : null,
     onChange: (e: { target: { value: string } }) => setDraft(d => ({ ...d, [key]: e.target.value })),
     onBlur: apply,
@@ -54,7 +57,7 @@ export function RangeFilter({ field, range, onChange }: { field: RangeField; ran
   return (
     <div className="search-range">
       <div id={labelId} className="search-range-label">
-        {field.label}
+        {t(field.label)}
       </div>
       <div className="search-dates search-hidden-label">
         <TextInput {...input("low")} />

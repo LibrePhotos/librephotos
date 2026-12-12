@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { exifLabel, exifValue } from "../lib/exifText";
 import { formatBytes, formatDate, formatNumber } from "../lib/format";
+import { searchChips } from "../library/searchModel";
+import { RANGE_FIELDS, presetLabel } from "../library/searchRanges";
 import { describeFilter, NO_LIBRARY_FILTER } from "../library/viewOptions";
 import i18n, { intlLocale, resolveLanguage, t } from ".";
 
@@ -35,6 +37,14 @@ describe("the app language", () => {
     expect(formatDate(day, options)).toBe("December 24, 2024");
     await i18n.changeLanguage("de");
     expect(formatDate(day, options)).toBe("24. Dezember 2024");
+  });
+
+  it("words search filters and their numbers in the chosen language", async () => {
+    await i18n.changeLanguage("de");
+    const chips = searchChips({ iso: { min: 400, max: 1600 }, rating: 1, takenAfter: "2024-12-24", extension: "cr3" }).map(c => c.label);
+    expect(chips).toEqual(["ISO 400 bis 1.600", "1 Stern oder mehr", "Aufgenommen ab 24. Dez. 2024", ".cr3-Dateien"]);
+    const shutter = RANGE_FIELDS.find(f => f.id === "shutter");
+    expect(shutter && presetLabel(shutter, { min: 1 })).toBe("1 s oder länger");
   });
 
   it("translates the EXIF labels and flash values the native side reads in English", async () => {

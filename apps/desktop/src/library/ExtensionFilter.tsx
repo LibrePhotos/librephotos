@@ -1,12 +1,14 @@
 import { normalizeExtension } from "@librephotos/local-db";
 import { useId, useState } from "react";
+import { t, useT } from "../i18n";
 import { TextInput } from "../ui/Inputs";
 
 export const COMMON_EXTENSIONS = ["jpg", "heic", "png", "webp", "avif", "jxl", "tif", "dng", "cr3", "cr2", "nef", "arw", "raf", "orf", "rw2", "mp4", "mov"];
 
-export const EXTENSION_ERROR = "An extension like cr3";
+export const extensionError = (): string => t("searchFilters.extensionLike");
 
 export function ExtensionFilter({ value, onChange }: { value: string | undefined; onChange(extension: string | undefined): void }) {
+  useT();
   const [shown, setShown] = useState(value);
   const [draft, setDraft] = useState(value ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +21,7 @@ export function ExtensionFilter({ value, onChange }: { value: string | undefined
   const apply = (text: string) => {
     const extension = text.trim() === "" ? undefined : normalizeExtension(text);
     if (extension === null) {
-      setError(EXTENSION_ERROR);
+      setError(extensionError());
       return;
     }
     setError(null);
@@ -29,8 +31,8 @@ export function ExtensionFilter({ value, onChange }: { value: string | undefined
   return (
     <>
       <TextInput
-        label="File extension"
-        placeholder="Any, for example cr3"
+        label={t("searchfilter.file.extension")}
+        placeholder={t("searchfilter.file.extensionplaceholder")}
         value={draft}
         list={listId}
         error={error}

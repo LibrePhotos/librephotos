@@ -19,16 +19,20 @@ const TEXT_ATTRIBUTES = new Set([
   "confirmLabel",
   "cancelLabel",
   "emptyText",
+  "subtitle",
+  "caption",
+  "detail",
+  "data-tip",
 ]);
 
-const TEXT_PROPERTIES = new Set([...TEXT_ATTRIBUTES, "ariaLabel", "detail", "body", "subtitle", "caption"]);
+const TEXT_PROPERTIES = new Set([...TEXT_ATTRIBUTES, "ariaLabel", "body"]);
 
 const MESSAGE_CALLS = new Set(["notify", "push", "setError", "setMessage"]);
 const TRANSLATION_CALLS = new Set(["t", "useTranslation", "Trans"]);
 const MATCHING_CALLS = new Set(["includes", "startsWith", "endsWith", "test", "match", "indexOf", "querySelector", "querySelectorAll", "closest", "matchMedia"]);
 
 const HAS_WORD = /\p{L}[^]*\p{L}/u;
-const STORED_CONSTANT = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
+const STORED_CONSTANT = /^[A-Z][A-Z0-9_]*_MARKERS?$/;
 const KEY =/^[a-z][\w-]*(?:\.[\w-]+)+$/i;
 const SENTENCE = /^\s*\p{Lu}\p{Ll}+(?:'\p{Ll}+)?[ ,:]+[^]*\p{Ll}/u;
 const PLAIN_WORDS = /^\s*(?:\p{Ll}+(?:'\p{Ll}+)?|\$\{\})(?:[ ,:]+(?:\p{L}+(?:'\p{Ll}+)?|\$\{\}))+[ .,:;!?…]*$/u;
@@ -77,7 +81,7 @@ function contextOf(node: ts.Node): Context {
       const name = ts.isIdentifier(parent.name) || ts.isStringLiteral(parent.name) ? parent.name.text : "";
       return TEXT_PROPERTIES.has(name) ? "property" : "code";
     }
-    if (ts.isVariableDeclaration(parent) && parent.initializer === child && child === node && STORED_CONSTANT.test(parent.name.getText())) return "ignored";
+    if (ts.isVariableDeclaration(parent) && parent.initializer === child && (child === node || ts.isArrayLiteralExpression(child)) && STORED_CONSTANT.test(parent.name.getText())) return "ignored";
     if (ts.isBlock(parent) || ts.isSourceFile(parent)) return "code";
     if (ts.isCallExpression(parent) || ts.isNewExpression(parent)) return "code";
     child = parent;

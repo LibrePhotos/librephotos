@@ -1,5 +1,6 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { t } from "../i18n";
 import type { FileKind } from "../ipc";
 
 export type FsEntry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: FileKind };
@@ -33,7 +34,7 @@ export type FsRenamed = { from: string; to: string; dir: boolean };
 export type FsChanges = { root: string; created: FsEntry[]; modified: FsEntry[]; removed: string[]; renamed: FsRenamed[]; rescan: boolean };
 
 function needTauri(): void {
-  if (!isTauri()) throw new Error("file access needs the desktop app");
+  if (!isTauri()) throw new Error(t("errors.desktopOnly"));
 }
 
 export async function walkRoot(

@@ -33,6 +33,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
+import { t } from "../i18n";
 import { inTauri, remoteMediaUrl, type FileEntry, type FileKind } from "../ipc";
 import { wakeBackup } from "../server/backup";
 import { serverCall } from "../server/errors";
@@ -112,10 +113,10 @@ export const OFFLINE_STATUS: ServerStatus = {
   uploadedBytes: 0,
 };
 
-const notInBrowser = () => Promise.reject(new Error("only in the desktop app"));
+const notInBrowser = () => Promise.reject(new Error(t("errors.desktopOnly")));
 
 const KINDS: readonly FileKind[] = ["image", "raw", "video"];
-const kindOf = (t: string | null): FileKind => KINDS.find(k => k === t) ?? "image";
+const kindOf = (kind: string | null): FileKind => KINDS.find(k => k === kind) ?? "image";
 
 const wallClock = (ms: number) => ms - new Date(ms).getTimezoneOffset() * 60_000;
 
@@ -307,7 +308,7 @@ export const serverRetryFailed = async (): Promise<number> => {
 async function localRow(path: string): Promise<{ row: LibraryAssetRow; md5: string | null }> {
   let row = await localAssetByUri(db, path);
   const [entry] = await statPaths([path]);
-  if (!entry) throw new Error(`${path} is not a picture or video`);
+  if (!entry) throw new Error(t("editErrors.notMedia", { path }));
   if (!row || row.size_bytes !== entry.size || row.modified_at !== entry.mtimeMs) {
     await writeLooseFile(entry);
     row = await localAssetByUri(db, path);

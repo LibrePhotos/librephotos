@@ -9,7 +9,6 @@ export const RAW_EXTENSIONS = ["dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", 
 export const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm", "mkv", "avi"];
 
 export const isMac = navigator.userAgent.includes("Mac OS X") || navigator.userAgent.includes("Macintosh");
-export const FILE_MANAGER = isMac ? "Finder" : "Explorer";
 export const TRASH_KEY = isMac ? "platform.trash" : "platform.recycleBin";
 export const SHOW_IN_FOLDER_KEY = isMac ? "showinfolder.macos" : "showinfolder.windows";
 

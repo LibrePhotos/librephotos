@@ -206,7 +206,13 @@
     "clear": "Suche leeren",
     "suggestions": "Suchvorschläge",
     "suggestionsFailed": "Suchvorschläge konnten nicht geladen werden. Erneut versuchen",
-    "explore": "Entdecken"
+    "explore": "Entdecken",
+    "matches": "Treffer",
+    "opened": "Aus der Suche geöffnet",
+    "closeOpened": "{{label}} schließen",
+    "try": "Probiere",
+    "keywords": "Schlagwörter",
+    "searchFor": "Nach „{{query}}“ suchen"
   },
   "shortcuts": {
     "everywhere": "Überall",
@@ -303,7 +309,8 @@
     "people": "Personen",
     "places": "Orte",
     "myalbums": "Meine Alben",
-    "albums": "Alben"
+    "albums": "Alben",
+    "cameras": "Kameras"
   },
   "moreactions": "Weitere Aktionen",
   "exifLabels": {
@@ -387,7 +394,110 @@
   },
   "searchfilter": {
     "section": {
-      "exposure": "Belichtung"
+      "exposure": "Belichtung",
+      "people": "Personen",
+      "camera": "Kamera",
+      "rating": "Bewertung",
+      "taken": "Aufnahmedatum",
+      "location": "Standort",
+      "file": "Datei"
+    },
+    "chip": {
+      "filetype": {
+        "image": "Hauptdatei ist ein Bild",
+        "raw": "Hat eine RAW-Datei",
+        "video": "Hauptdatei ist ein Video"
+      },
+      "favorites": "Nur Favoriten",
+      "rating_one": "{{count}} Stern oder mehr",
+      "rating_other": "{{count}} Sterne oder mehr",
+      "takenbetween": "Aufgenommen {{after}} bis {{before}}",
+      "takenafter": "Aufgenommen ab {{day}}",
+      "takenbefore": "Aufgenommen bis {{day}}",
+      "person": "Mit {{name}}",
+      "make": "Hersteller: {{value}}",
+      "camera": "Kamera: {{value}}",
+      "lens": "Objektiv: {{value}}",
+      "withlocation": "Mit Standort",
+      "withoutlocation": "Ohne Standort",
+      "extension": ".{{value}}-Dateien",
+      "equals": "{{name}} {{value}}",
+      "between": "{{name}} {{low}} bis {{high}}",
+      "betweenseconds": "{{name}} {{low}}–{{high}} s",
+      "longer": "{{name}} {{low}} oder länger",
+      "atleast": "{{name}} {{low}} oder mehr",
+      "faster": "{{name}} {{high}} oder schneller",
+      "atmost": "{{name}} bis {{high}}",
+      "remove": "Filter entfernen: {{label}}"
+    },
+    "taken": {
+      "thisyear": "Dieses Jahr",
+      "lastyear": "Letztes Jahr",
+      "last12months": "Letzte 12 Monate",
+      "after": "Ab",
+      "before": "Bis"
+    },
+    "range": {
+      "iso": "ISO",
+      "aperture": "Blende",
+      "focal": "Brennweite",
+      "focal35": "Kleinbildäquivalent",
+      "shutter": "Belichtungszeit"
+    },
+    "rangeerror": "Kleiner als der Mindestwert",
+    "exposuretimeerror": "Eine Zeit wie 1/250 oder 2 s",
+    "preset": {
+      "upto": "Bis {{high}}",
+      "between": "{{low}} bis {{high}}",
+      "atleast": "{{low}} oder mehr",
+      "faster": "{{high}} oder schneller",
+      "betweenseconds": "{{low}}–{{high}} s",
+      "longer": "{{low}} oder länger"
+    },
+    "min": "Min",
+    "max": "Max",
+    "file": {
+      "extension": "Dateiendung",
+      "extensionplaceholder": "Beliebig, zum Beispiel cr3"
+    },
+    "make": {
+      "label": "Hersteller",
+      "placeholder": "Beliebiger Hersteller"
+    },
+    "camera": {
+      "label": "Kamera",
+      "placeholder": "Beliebige Kamera"
+    },
+    "lens": {
+      "label": "Objektiv",
+      "placeholder": "Beliebiges Objektiv"
+    },
+    "people": {
+      "placeholder": "Person hinzufügen",
+      "hint": "Fotos, auf denen alle gemeinsam zu sehen sind"
+    },
+    "rating": {
+      "any": "Beliebig"
+    },
+    "location": {
+      "any": "Beliebig",
+      "with": "Mit Standort",
+      "without": "Ohne Standort"
+    },
+    "clearall": "Alle löschen",
+    "activecount_one": "{{count}} Filter aktiv",
+    "activecount_other": "{{count}} Filter aktiv",
+    "title": "Suchfilter",
+    "button": "Filter",
+    "filteredtitle": "Gefilterte Fotos",
+    "rejected": {
+      "title": "Suchfilter nicht angewendet",
+      "description": "{{message}}. Entferne oder ändere den Filter, um Ergebnisse zu sehen."
+    },
+    "empty": {
+      "title": "Keine Fotos passen zu diesen Filtern",
+      "description": "Entferne oder ändere einen Filter, um mehr aus deiner Bibliothek zu sehen.",
+      "action": "Filter löschen"
     }
   },
   "folder": "Ordner",
@@ -441,7 +551,8 @@
     "play": "Diese Erinnerung abspielen",
     "seeall": "Alle ansehen",
     "scrollback": "Frühere Erinnerungen",
-    "scrollon": "Weitere Erinnerungen"
+    "scrollon": "Weitere Erinnerungen",
+    "subtitle": "Fotos, die du an diesem Tag in früheren Jahren aufgenommen hast"
   },
   "editTarget": {
     "sidecar": "Neben dem Foto (XMP-Sidecar)",
@@ -764,7 +875,8 @@
   },
   "photosort": {
     "largestfirst": "Größte Dateien zuerst",
-    "smallestfirst": "Kleinste Dateien zuerst"
+    "smallestfirst": "Kleinste Dateien zuerst",
+    "bestmatch": "Beste Treffer"
   },
   "timelinefilter": {
     "summary": {
@@ -785,7 +897,14 @@
     "isdefault": "Das ist deine Standardansicht",
     "yourdefault": "Dein Standard: {{summary}}",
     "reset": "Auf Standard zurücksetzen",
-    "save": "Als Standard speichern"
+    "save": "Als Standard speichern",
+    "savefailed": "Deine Standardansicht konnte nicht gespeichert werden. Bitte versuch es noch einmal.",
+    "filtered": "Gefiltert: {{summary}}",
+    "empty": {
+      "title": "Nichts passt zu diesem Filter",
+      "description": "Ändere den Filter, um mehr aus deiner Bibliothek zu sehen.",
+      "action": "Alles anzeigen"
+    }
   },
   "viewOptions": {
     "favouritesOnly": "nur Favoriten",
@@ -1029,5 +1148,49 @@
     "empty": {
       "title": "Dieses Album ist leer"
     }
+  },
+  "searchFilters": {
+    "folder": "Ordner: {{value}}",
+    "numberLike": "Eine Zahl wie {{example}}",
+    "extensionLike": "Eine Endung wie cr3",
+    "fileType": "Dateityp"
+  },
+  "fileactions": {
+    "files": "Dateien"
+  },
+  "library": {
+    "pickFolderTitle": "Ordner zur Bibliothek hinzufügen",
+    "removed": "{{name}} wurde aus der Bibliothek entfernt. Die Dateien bleiben, wo sie sind.",
+    "removeFailed": "Der Ordner konnte nicht entfernt werden: {{error}}",
+    "sizeSaveFailed": "Die Fotogröße konnte nicht gespeichert werden: {{error}}",
+    "onComputer": "{{count, number}} auf diesem Computer",
+    "foundByServer": "{{count, number}} von LibrePhotos gefunden",
+    "onlyOnServer": "{{count, number}} nur in LibrePhotos",
+    "asking": "{{host}} wird gefragt…",
+    "searching": "Suche läuft…",
+    "scope": "Woher die Ergebnisse kommen",
+    "thisComputer": "Dieser Computer",
+    "serverSearchFailed": "Die Suche in LibrePhotos ist fehlgeschlagen",
+    "noResults": "Keine Ergebnisse",
+    "nothingIn": "In {{title}} ist noch nichts.",
+    "noMatchLocal": "Nichts auf diesem Computer passt zu „{{words}}“. Die Suche schaut auf Namen, Ordner, Daten, Kameras und Objektive.",
+    "noMatchConnected": "Nichts auf diesem Computer oder auf {{host}} passt zu „{{words}}“. Die Suche schaut auf Namen, Ordner, Daten, Kameras und Objektive, und LibrePhotos auf Personen, Dinge und Bildbeschreibungen.",
+    "loadingMemories": "Erinnerungen werden geladen",
+    "orderFailed": "Die Reihenfolge konnte nicht geändert werden: {{error}}",
+    "emptyTitle": "Deine Bibliothek ist leer",
+    "emptyDescription": "Füge die Ordner hinzu, in denen deine Bilder liegen. Sie bleiben, wo sie sind, und die Bibliothek folgt ihren Änderungen.",
+    "noPictures": "Hier sind keine Bilder",
+    "indexingHint": "Die Bibliothek liest deine Ordner. Bilder erscheinen hier, sobald sie gefunden werden.",
+    "noMediaHint": "Dieser Ordner hat keine Bilder oder Videos, die der Betrachter anzeigen kann.",
+    "loading": "Bibliothek wird geladen",
+    "addedOn": "Hinzugefügt am",
+    "searchConnected": "Diesen Computer und {{host}} durchsuchen",
+    "searchLocal": "Fotos nach Name, Ordner, Datum und Kamera durchsuchen",
+    "backToPicture": "Zurück zum Bild",
+    "backupTo": "Sicherung auf {{host}}",
+    "backedUpTo": "Gesichert auf {{host}}",
+    "notConnected": "Nicht verbunden. Verbinde einen LibrePhotos-Server, um zu sichern.",
+    "lookingCount": "Bilder werden gesucht… {{count, number}}",
+    "readingOf": "{{pending, number}} von {{count, number}} werden gelesen"
   }
 }

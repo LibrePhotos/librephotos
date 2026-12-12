@@ -73,6 +73,8 @@ describe("the hard-coded text check", () => {
     'const f = <kbd className="kbd">O</kbd>;',
     'export const STORED_MARKER = "queued before the update for another account";',
     'const e = <p>{open ? "Open" : null}{" · "}</p>;',
+    'export const RANGE_ERROR = "Lower than the lowest value";',
+    'const HINT_MARKERS = ["for people and places"];',
   ].join("\n");
 
   it("finds text in JSX, text props, messages and sentences, not keys, classes or logs", () => {
@@ -85,6 +87,7 @@ describe("the hard-coded text check", () => {
       "6:Something went wrong here",
       "9:Undo",
       "13:Open",
+      "14:Lower than the lowest value",
     ]);
   });
 });

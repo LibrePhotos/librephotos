@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { t } from "../i18n";
 import { countSearchFilters, filtersKey, localFilterOf, searchChips, serverFiltersOf, SEARCH_FILTER_KEYS, type SearchFilters } from "./searchModel";
 import {
-  EXPOSURE_TIME_ERROR,
+  exposureTimeError,
   RANGE_FIELDS,
   formatExposureTime,
   parseExposureTime,
@@ -35,7 +36,7 @@ const exposure: SearchFilters = {
 
 describe("exposure filters", () => {
   it("lists the web's ranges in its order, with its labels", () => {
-    expect(RANGE_FIELDS.map(f => f.label)).toEqual(["ISO", "Aperture", "Focal length", "35 mm equivalent", "Shutter speed"]);
+    expect(RANGE_FIELDS.map(f => t(f.label))).toEqual(["ISO", "Aperture", "Focal length", "35 mm equivalent", "Shutter speed"]);
   });
 
   it("reads exposure times as the web does", () => {
@@ -82,7 +83,7 @@ describe("exposure filters", () => {
     expect(rangeInputError(field("aperture"))).toBe("A number like 2.8");
     expect(rangeInputError(field("iso"))).toBe("A number like 400");
     expect(rangeInputError(field("focal"))).toBe("A number like 35");
-    expect(rangeInputError(field("shutter"))).toBe(EXPOSURE_TIME_ERROR);
+    expect(rangeInputError(field("shutter"))).toBe(exposureTimeError());
   });
 
   it("words the presets and chips as the web does", () => {
