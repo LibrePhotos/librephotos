@@ -341,7 +341,10 @@ no library SQL.
 | Table | Holds |
 |---|---|
 | `local_album` (`source = 'folder'`) | a root: `path`, `added_at`, `backup_selection` (1: backed up) |
-| `local_asset` | a file: `uri` = absolute path (also its id), `folder` words, size, mtime, metadata, `meta_state`, `hash` (MD5 + user id), `bucket_day` |
+| `local_asset` | a file: `uri` = absolute path (also its id), `folder` words, size, mtime, metadata (with the burst tags `subsec`, `serial_number`, `image_number`, `burst_mode`, `continuous_drive`, `sequence_number`), `meta_state`, `md5`, `phash` (64-bit perceptual hash, 16 hex), `phash_state`, `hash` (MD5 + user id), `bucket_day` |
+| `local_variant` | a RAW file shown through the rendered picture of the same stem in the same folder (`.jpg`, `.heic`, `.png`, ... as the server's `RAW_PAIR_EXTENSIONS`; `asset_id` -> `main_id`); videos and two rendered pictures are never variants |
+| `local_stack`, `local_stack_member` | a burst: its kind, primary (the middle frame) and members in frame order |
+| `local_duplicate_dismissal` | one row per file of a group marked **Not duplicates** (`kind\|set\|id`); a group stays dismissed while one set holds all its files, so a removed file keeps it dismissed and a new look-alike shows it again |
 | `local_album_asset` | which root a file is in (a "loose" file, opened from elsewhere, has none) |
 | `upload_queue` | backup state, the resumable upload's id and offset |
 | `local_asset_fts` | the search index (FTS5, kept by triggers) |
@@ -356,7 +359,9 @@ type LibraryFile = FileEntry & {
   dated: boolean;       // takenMs comes from the picture's metadata
   inLibrary: boolean;   // in a root (not a loose file)
   remote: RemoteState;  // on the server (mirror or upload_queue done/skipped) > uploading/checking/failed > queued ("absent") > unknown
-  md5: string | null;   // hex, once hashed (only while signed in)
+  md5: string | null;   // hex, once fingerprinted
+  stack?: { id: string; count: number } | null;  // the primary of a burst
+  rawVariants?: number; // RAW files shown through this picture
 };
 ```
 
@@ -390,11 +395,39 @@ type LibraryFile = FileEntry & {
   threads) -> `applyFileMetadata` (unreadable files are `failed` until they change). Both
   `applyFileMetadata` writes only while the row still has the size, mtime and sidecar time the pass
   claimed, `setFileHashes` the size and mtime; a file that changed meanwhile stays pending.
-- Hash pass (only while signed in: a server hash is MD5 + user id): `pendingHashes` (32) ->
-  `fs_md5`, 4 at a time -> `setFileHashes`; unreadable files are skipped until they change
-  (`markHashUnreadable`); then `enqueueBackups`. The account the hashes belong to is kept in
-  `app_meta` (`folder_account` = `url|userId`); signing in to another one runs
-  `switchFolderAccount` (hashes rebuilt for the new user id, upload queue starts over).
+- Fingerprint pass (with or without a server): `pendingFingerprints` (48: rows without an MD5 first,
+  then pictures without a perceptual hash, newest first) -> `fs_fingerprint`, 4 at a time ->
+  `setFingerprints` (only while the row has the claimed size and mtime). While signed in, a row that
+  needs an MD5 is asked for the MD5 only, so backups never wait for decoding. Unreadable files are
+  skipped until they change (`markFingerprintUnreadable`, or `hash_state = 'unreadable'` from an MD5
+  error); a picture that cannot be decoded keeps its MD5 (`phash_state = 'failed'`), a file that could not
+  be opened (locked) gets `hash_state` and `phash_state = 'retry'` and is asked again on the next start
+  (`retryFingerprints`). While signed in, `fillServerHashes` then sets `hash` = MD5 + user id and
+  `enqueueBackups` runs, in one lane with account changes (`inAccountLane`). The account the hashes
+  belong to is kept in `app_meta` (`folder_account` = `url|userId`); signing in to another one runs
+  `switchFolderAccount` (upload queue starts over) and fills the hashes for the new user id.
+- Stack pass (`stackPass`, 1.5 s after a walk that removed or renamed files, a removed root, or the
+  metadata or fingerprint pass running out of batches after it wrote some, so a first scan plans once;
+  one at a time, again when woken while it runs): `stackCandidates` -> `planStackLayout` (`src/organize`:
+  RAW+JPEG pairs as the server's `file_grouping.py`, bursts as its `burst_rules.py`, but every burst key
+  holds the folder, so a stack never spans two folders, and of files with the same MD5 in one folder only
+  the shortest path joins a burst) -> `writeStackLayout`, which writes only what changed. A view hides a
+  variant or a non-primary frame only when its main picture or cover shows in the same view
+  (`stackedAway`: same view, filter and folder scope; the RAW filter hides nothing), so a RAW rated on
+  its own shows in Favourites and an undated frame of a dated burst shows in Undated. Opening a burst
+  tile opens its frames in place of the tile. Trash, hide, archive, rating and favourite on a stack tile
+  act on every frame and RAW file (`src/organize/stackActions.ts`; trash, hide and archive through
+  `src/edits/localFlags.ts`, with Undo); the done message counts the tiles the user selected. Hidden and
+  trashed photos (`VISIBLE_SQL`) are no stack candidates and no listed members; a flag change wakes the
+  stack pass (`wakeStacksSoon`).
+- Duplicates (`src/organize/duplicates.ts`): exact copies by `md5`, visual duplicates by `phash` with
+  `phash_groups` (Hamming distance at most 10, union-find, as the server's `detection.py`); exact copies
+  count once there. The page loads once when opened, then 2 s after file changes settle (at most 15 s
+  after the first), one load at a time (`settledLoader`). **Keep selected & trash others** stats the group first
+  (`fs_stat`): nothing moves when the kept file changed or is gone, a copy whose size or mtime changed
+  is skipped; then `moveToTrash` puts the rest in the app's Trash, with Undo (`restoreFromTrash`). Hidden
+  and trashed photos are no candidates.
+  **Not duplicates** stores one `local_duplicate_dismissal` row per file of the group.
 - Views: the timeline is `localTimelinePage` (keyset pages of 5,000 on `(created_at, id)` for newest or
   oldest first, `(size_bytes, id)` for largest or smallest first, both indexed; the filter narrows to photos,
   videos, favourites (rating at or above `favorite_min_rating`) or RAW files). A row whose key changes between
@@ -473,6 +506,8 @@ modules hand over the camera roll). None of these write a database. UI: `src/db/
 | `fs_read_metadata` | `{ paths }` (at most 4096) | `(FileMeta \| null)[]` in the order given: headers only, 4 threads; null when unreadable |
 | `fs_stat` | `{ paths }` (at most 4096) | `(FsEntry \| null)[]`: null for missing files, folders and unsupported kinds; `path` and `name` as on disk, folders included (`GetFinalPathNameByHandleW` / `fcntl(F_GETPATH)`; a path asked in another case on a case-insensitive volume answers the file's real path; components down to the deepest symlink or junction keep the asked spelling, and a respelled path that does not exist is not used). A folder with 16 or more of the asked files is listed once |
 | `fs_md5` | `{ path }` | `string`: MD5, lower-case hex (streamed) |
+| `fs_fingerprint` | `{ path, md5, phash }` | `{ md5: string \| null; md5Error: string \| null; md5Retry: boolean; phash: string \| null; phashError: string \| null; phashRetry: boolean }`: the MD5 when asked (`md5Error` when the file cannot be read; the pHash is still made), `md5Retry` and `phashRetry` when the file could not be opened, and the 64-bit perceptual hash of the decoded thumbnail (320 px, oriented) when asked: Pillow's `L` conversion, a Lanczos resize to 32x32, a 2-D DCT-II and the top-left 8x8 against its median, bit for bit the server's `perceptual_hash.py` |
+| `phash_groups` | `{ hashes: (string \| null)[], threshold }` | `number[][]`: groups of indices whose hashes are at most `threshold` bits apart, transitively (union-find in each of up to 8 threads, merged after; no pair list); groups of one are left out |
 
 ```ts
 type FsEntry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: FileKind };
@@ -485,6 +520,8 @@ type FileMeta = {
   lens: string | null; lat: number | null; lon: number | null;
   durationMs: number | null;     // a video's length from its movie header (MP4, M4V, MOV); null otherwise
   rating: number | null; caption: string | null; keywords: string[];  // as in ImageInfo (sidecar merged)
+  subsec: string | null; serial: string | null; imageNumber: number | null;  // SubSecTimeOriginal, BodySerialNumber, ImageNumber
+  burstMode: number | null; continuousDrive: number | null; sequenceNumber: number | null;  // maker notes: Panasonic, Canon, Sony, Fujifilm
 };
 type FsChanges = { root: string; created: FsEntry[]; modified: FsEntry[]; removed: string[];
                    renamed: { from: string; to: string; dir: boolean }[]; rescan: boolean };

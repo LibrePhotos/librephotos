@@ -189,6 +189,12 @@ export const HASH_STATE_ICLOUD = "icloud";
 export const HASH_STATE_ON_UPLOAD = "on_upload";
 export const HASH_STATE_UNREADABLE = "unreadable";
 
+export const PHASH_STATE_FAILED = "failed";
+export const PHASH_STATE_RETRY = "retry";
+export const HASH_STATE_RETRY = "retry";
+export const FINGERPRINT_PENDING =
+  "(md5 IS NULL AND hash_state IS NULL) OR (phash IS NULL AND phash_state IS NULL AND type IN ('image', 'raw'))";
+
 export const META_STATES = ["pending", "done", "failed"] as const;
 export type MetaState = (typeof META_STATES)[number];
 
@@ -246,6 +252,15 @@ export const localAsset = sqliteTable(
     placeCountry: text("place_country"),
     geocodedLat: real("geocoded_lat"),
     geocodedLon: real("geocoded_lon"),
+    md5: text("md5"),
+    phash: text("phash"),
+    phashState: text("phash_state"),
+    subsec: text("subsec"),
+    serialNumber: text("serial_number"),
+    imageNumber: integer("image_number"),
+    burstMode: integer("burst_mode"),
+    continuousDrive: integer("continuous_drive"),
+    sequenceNumber: integer("sequence_number"),
     hidden: integer("hidden").notNull().default(0),
     archived: integer("archived").notNull().default(0),
     trashedAt: integer("trashed_at"),
@@ -254,6 +269,8 @@ export const localAsset = sqliteTable(
   },
   (t) => [
     index("idx_local_asset_hash").on(t.hash),
+    index("idx_local_asset_md5").on(t.md5),
+    index("idx_local_asset_fingerprint_pending").on(t.modifiedAt).where(sql`${sql.raw(FINGERPRINT_PENDING)}`),
     index("idx_local_asset_trashed").on(t.trashedAt).where(sql`trashed_at IS NOT NULL`),
     index("idx_local_asset_flag_sync").on(t.id).where(sql`flag_sync <> 0`),
     index("idx_local_asset_unclassified").on(t.id).where(sql`screenshot IS NULL AND uri IS NOT NULL AND meta_state IN ('done', 'failed')`),
@@ -334,6 +351,44 @@ export const localMyAlbumAsset = sqliteTable(
     index("idx_local_my_album_asset_file").on(t.sizeBytes, t.modifiedAt),
   ]
 );
+
+export const LOCAL_STACK_KINDS = ["burst"] as const;
+export type LocalStackKind = (typeof LOCAL_STACK_KINDS)[number];
+
+export const localVariant = sqliteTable(
+  "local_variant",
+  {
+    assetId: text("asset_id").primaryKey(),
+    mainId: text("main_id").notNull(),
+  },
+  (t) => [index("idx_local_variant_main").on(t.mainId)]
+);
+
+export const localStack = sqliteTable(
+  "local_stack",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    primaryId: text("primary_id").notNull(),
+    photoCount: integer("photo_count").notNull(),
+  },
+  (t) => [uniqueIndex("idx_local_stack_primary").on(t.primaryId)]
+);
+
+export const localStackMember = sqliteTable(
+  "local_stack_member",
+  {
+    assetId: text("asset_id").primaryKey(),
+    stackId: text("stack_id").notNull(),
+    position: integer("position").notNull(),
+  },
+  (t) => [index("idx_local_stack_member_stack").on(t.stackId, t.position)]
+);
+
+export const localDuplicateDismissal = sqliteTable("local_duplicate_dismissal", {
+  groupKey: text("group_key").primaryKey(),
+  dismissedAt: integer("dismissed_at").notNull(),
+});
 
 /* ---------------------------------------------------------------------- *
  * App state
@@ -536,6 +591,10 @@ export const schema = {
   localAsset,
   localAlbum,
   localAlbumAsset,
+  localVariant,
+  localStack,
+  localStackMember,
+  localDuplicateDismissal,
   syncState,
   outbox,
   uploadQueue,

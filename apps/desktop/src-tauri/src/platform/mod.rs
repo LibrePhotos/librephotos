@@ -138,6 +138,12 @@ pub struct FileMeta {
     pub rating: Option<u8>,
     pub caption: Option<String>,
     pub keywords: Vec<String>,
+    pub subsec: Option<String>,
+    pub serial: Option<String>,
+    pub image_number: Option<i64>,
+    pub burst_mode: Option<i64>,
+    pub continuous_drive: Option<i64>,
+    pub sequence_number: Option<i64>,
 }
 
 fn camera_label(make: Option<&str>, model: Option<&str>) -> Option<String> {
@@ -183,6 +189,12 @@ pub fn file_meta(path: &str) -> Option<FileMeta> {
         rating: info.rating,
         caption: info.caption,
         keywords: info.keywords,
+        subsec: info.subsec,
+        serial: info.serial,
+        image_number: info.image_number,
+        burst_mode: info.burst.burst_mode,
+        continuous_drive: info.burst.continuous_drive,
+        sequence_number: info.burst.sequence_number,
     })
 }
 

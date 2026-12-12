@@ -294,3 +294,33 @@ describe("change tracking", () => {
     }
   });
 });
+
+describe("0017 duplicates and stacks", () => {
+  it("keeps the MD5 of hashed files and re-reads only photos of cameras with burst maker notes", async () => {
+    const sqlite = new Database(":memory:");
+    try {
+      const executor = createBetterSqliteExecutor(sqlite);
+      const upTo = MIGRATIONS.findIndex((m) => m.tag === "0017_duplicates_stacks");
+      await runMigrations(executor, { migrations: MIGRATIONS.slice(0, upTo) });
+      const insert = sqlite.prepare("INSERT INTO local_asset (id, uri, type, hash, meta_state, camera_make) VALUES (?, ?, ?, ?, ?, ?)");
+      const md5 = "0123456789abcdef0123456789abcdef";
+      insert.run("canon", "/a.jpg", "image", `${md5}12`, "done", "Canon");
+      insert.run("fuji", "/f.raf", "raw", null, "done", "FUJIFILM");
+      insert.run("sony", "/s.arw", "raw", null, "done", "SONY");
+      insert.run("phone", "/b.jpg", "image", null, "done", "Apple");
+      insert.run("video", "/c.mp4", "video", `${md5}x`, "done", "Panasonic");
+      insert.run("device", null, "image", `${md5}12`, "done", "Canon");
+      await runMigrations(executor);
+      expect(sqlite.prepare("SELECT id, md5, meta_state, phash FROM local_asset ORDER BY id").all()).toEqual([
+        { id: "canon", md5, meta_state: "pending", phash: null },
+        { id: "device", md5: null, meta_state: "done", phash: null },
+        { id: "fuji", md5: null, meta_state: "pending", phash: null },
+        { id: "phone", md5: null, meta_state: "done", phash: null },
+        { id: "sony", md5: null, meta_state: "pending", phash: null },
+        { id: "video", md5: null, meta_state: "done", phash: null },
+      ]);
+    } finally {
+      sqlite.close();
+    }
+  });
+});

@@ -87,21 +87,85 @@ Promise: once the disk, the watcher and the walk are quiet, the rows of a root a
 
 ## StaleRead
 
-Promise: once quiet, the metadata (or hash) a row holds was read from the file's current version (`StoredIsCurrent`).
+Promise: once quiet, the metadata (or fingerprint) a row holds was read from the file's current version (`StoredIsCurrent`).
 
 | Action | Code |
 |---|---|
 | `Modify`, `Upsert` | another app saves the file (or its XMP sidecar); the watcher's batch marks the row pending again |
-| `Claim` | `pendingMetadata` / `pendingHashes`, which return the size and stamp they claimed |
-| `Read` | `readMetadata` / `md5File` |
-| `Apply` | `applyFileMetadata` / `setFileHashes`; with `Guard` only `WHERE size_bytes IS ? AND modified_at IS ?` of the claim |
-| none (a re-mark) | local-db migrations that add columns read from the file (0010 the camera maker and model, 0011 ISO, aperture, focal lengths and shutter speed, and the location of videos without one) set `pending` on read rows without a new file version, so `ver` and `dbVer` stay as they are. The model has no action for it: it only starts one more `Claim`, `Read` and `Apply` of the current version, under the same guard |
+| `Claim` | `pendingMetadata` / `pendingFingerprints`, which return the size and stamp they claimed |
+| `Read` | `readMetadata` / `fingerprintFile` (the MD5 and the perceptual hash of the decoded thumbnail, `fs_fingerprint`) |
+| `Apply` | `applyFileMetadata` / `setFingerprints` and `markFingerprintUnreadable`; with `Guard` only `WHERE size_bytes IS ? AND modified_at IS ?` of the claim |
+| none (a re-mark) | local-db migrations that add columns read from the file (0010 the camera maker and model, 0011 ISO, aperture, focal lengths and shutter speed, and the location of videos without one, 0017 the burst tags of Canon, Panasonic, Sony and Fujifilm photos) set `pending` on read rows without a new file version, so `ver` and `dbVer` stay as they are. The model has no action for it: it only starts one more `Claim`, `Read` and `Apply` of the current version, under the same guard |
 
 | Config | Guard | MaxVer | Kind | Expected |
 |---|---|---|---|---|
 | StaleReadCode | TRUE | 3 | current code | ok |
 | StaleReadFixed | TRUE | 5 | current code, more versions | ok |
 | StaleReadBefore | FALSE | 3 | the code before 1.8.0 | StoredIsCurrent |
+
+## StackLayout
+
+Promise: once no pass is due and no metadata batch waits to wake it, the stored RAW+JPEG pairs and burst stacks are the ones the current rows give (`LayoutIsCurrent`). The pass computes the whole layout from the rows and writes only the difference, so a pass that runs again on the same rows writes nothing.
+
+| Action | Code |
+|---|---|
+| `Change` | a walk that removes or renames files, a removed folder, or Hide, Unhide, Trash or Restore (`setHidden`, `moveToTrash`, `restoreFromTrash`) writes rows, then `wakeStacksSoon()` starts the debounce timer unless it runs |
+| `Meta` | `metadataPass` writes a batch (new burst tags) and sets `metadataWritten`, or `fingerprintPass` writes MD5s (copies leave bursts) and sets `md5sWritten`; neither wakes the stack pass |
+| `Drained` | that pass finds no batch left: when its flag is set, it clears it and calls `wakeStacksSoon()`, so a first scan plans stacks once, not per batch |
+| `Fire` | the timer: `stackTimer = null`, then `wakeStacks()`: a worker that runs sets `again`, otherwise it starts |
+| `Start` | `worker()`: `again = false` at the top of each round |
+| `Read` | `stackPass`: `stackCandidates` and `storedStackLayout`, then `planStackLayout` |
+| `Write` | `writeStackLayout`: one batch of deletes and inserts |
+| `Check` | `worker()`: `while (again)` another round, else `running = false` |
+
+| Config | Rerun | ResetFirst | DrainWakes | MaxChanges | Kind | Expected |
+|---|---|---|---|---|---|---|
+| StackLayoutCode | TRUE | TRUE | TRUE | 3 | current code | ok |
+| StackLayoutWider | TRUE | TRUE | TRUE | 5 | current code, more changes | ok |
+| StackLayoutNoRerun | FALSE | TRUE | TRUE | 3 | mutation: a wake during a round is dropped | LayoutIsCurrent |
+| StackLayoutResetLate | TRUE | FALSE | TRUE | 3 | mutation: `again` is cleared after the write | LayoutIsCurrent |
+| StackLayoutNoDrainWake | TRUE | TRUE | FALSE | 3 | mutation: the drained metadata pass never wakes the stack pass | LayoutIsCurrent |
+
+The layout is one value in the model: the pass is the only writer of `local_variant`, `local_stack` and `local_stack_member`, so which rows changed does not matter, only whether the stored layout was computed from the current rows. A removed file leaves its pair or stack row until the next round; the timeline only hides a variant or stack member, so the file shows again once that round has run.
+
+## DuplicatesLoad
+
+Promise: once no load is due, the Duplicates page shows the groups and dismissals of the current rows (`ShownIsCurrent`), with one load at a time: each load compares every pHash, so overlapping loads would repeat that work.
+
+| Action | Code |
+|---|---|
+| `Change` | a write to a file table: `loader.poke()` restarts the quiet timer (2 s, at most 15 s after the first poke) |
+| `Fire` | the timer calls `run()` |
+| `Dismiss` | a write to `local_duplicate_dismissal`: `loader.now()` calls `run()` at once |
+| `Read` | `loadDuplicates`: `duplicateCandidates`, `phash_groups`, the dismissals |
+| `Done` | `deliver(value)` unless `again`; `while (again)` loads once more, else `running = false` |
+
+`run()` sets `again` when a load runs, otherwise starts one. The page starts with a load (`Init`).
+
+| Config | Rerun | NowRuns | MaxChanges | Kind | Expected |
+|---|---|---|---|---|---|
+| DuplicatesLoadCode | TRUE | TRUE | 3 | current code | ok |
+| DuplicatesLoadWider | TRUE | TRUE | 5 | current code, more changes | ok |
+| DuplicatesLoadNoRerun | FALSE | TRUE | 3 | mutation: a run during a load is dropped | ShownIsCurrent |
+| DuplicatesLoadNowWaits | TRUE | FALSE | 3 | mutation: a dismissal waits for a file change | ShownIsCurrent |
+
+## ServerHashFill
+
+Promise: when signed in and quiet, a fingerprinted file's server hash (`hash` = MD5 and user id, which the upload queue dedupes by) names the signed-in user (`HashIsTheUsers`). The MD5 is stored without a user, so files are fingerprinted with no server at all.
+
+| Action | Code |
+|---|---|
+| `Hash` | `fingerprintPass` stores the MD5, then `backUpHashed(paths)` |
+| `Account` | `setLibraryAccount`: `switchFolderAccount` and `hashUser`, then `backUpHashed()` for every row |
+| `FillRead` | `backUpHashed` reads `hashUser` |
+| `FillWrite` | `fillServerHashes` writes `md5 \|\| user` where it differs, then `enqueueBackups` |
+
+`Lane` is `inAccountLane`: account changes and fills run one after the other in the order they were asked for.
+
+| Config | Lane | Users, Slots, MaxSwitches | Kind | Expected |
+|---|---|---|---|---|
+| ServerHashFillCode | TRUE | 2, 2, 3 | current code | ok |
+| ServerHashFillNoLane | FALSE | 2, 2, 3 | mutation: fills outside the lane | HashIsTheUsers |
 
 ## KeysetPage
 

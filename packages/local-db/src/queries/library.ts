@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
-import { HASH_STATE_UNREADABLE } from "../schema";
+import { FINGERPRINT_PENDING, HASH_STATE_UNREADABLE } from "../schema";
 import type { AppDatabase } from "../types";
 import { chunk, inList, BATCH_SIZE } from "../writers";
 import { appOnlyHas, clampRating, isFavoriteSql, keywordsJson } from "./local-edits";
@@ -174,6 +174,9 @@ export function upsertWalkedSql(root: { id: string; path: string }, batch: reado
           hash = CASE WHEN ${changed} THEN NULL ELSE local_asset.hash END,
           hashed_at = CASE WHEN ${changed} THEN NULL ELSE local_asset.hashed_at END,
           hash_state = CASE WHEN ${changed} THEN NULL ELSE local_asset.hash_state END,
+          md5 = CASE WHEN ${changed} THEN NULL ELSE local_asset.md5 END,
+          phash = CASE WHEN ${changed} THEN NULL ELSE local_asset.phash END,
+          phash_state = CASE WHEN ${changed} THEN NULL ELSE local_asset.phash_state END,
           meta_state = CASE WHEN ${changed} OR ${sidecarChanged} THEN 'pending' ELSE local_asset.meta_state END,
           taken_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN NULL ELSE local_asset.taken_at END,
           created_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.mtime ELSE local_asset.created_at END,
@@ -214,6 +217,9 @@ export async function upsertLooseFile(db: AppDatabase, f: WalkedFile): Promise<s
             hash = CASE WHEN ${changed} THEN NULL ELSE hash END,
             hashed_at = CASE WHEN ${changed} THEN NULL ELSE hashed_at END,
             hash_state = CASE WHEN ${changed} THEN NULL ELSE hash_state END,
+            md5 = CASE WHEN ${changed} THEN NULL ELSE md5 END,
+            phash = CASE WHEN ${changed} THEN NULL ELSE phash END,
+            phash_state = CASE WHEN ${changed} THEN NULL ELSE phash_state END,
             size_bytes = ${f.size}, modified_at = ${f.mtimeMs}, sidecar_modified_at = ${f.sidecarMs ?? null}
           WHERE uri = ${f.path}`
     ),
@@ -371,7 +377,28 @@ export type FileMetadata = {
   rating?: number | null;
   caption?: string | null;
   keywords?: readonly string[] | null;
+  subsec?: string | null;
+  serial?: string | null;
+  imageNumber?: number | null;
+  burstMode?: number | null;
+  continuousDrive?: number | null;
+  sequenceNumber?: number | null;
 };
+
+const wholeOrNull = (value: number | null | undefined): number | null =>
+  typeof value === "number" && Number.isSafeInteger(value) ? value : null;
+
+function sequenceColumns(m: FileMetadata): SQL[] {
+  if (m.subsec === undefined && m.burstMode === undefined && m.sequenceNumber === undefined) return [];
+  return [
+    sql`subsec = ${m.subsec ?? null}`,
+    sql`serial_number = ${m.serial?.trim() ? m.serial.trim() : null}`,
+    sql`image_number = ${wholeOrNull(m.imageNumber)}`,
+    sql`burst_mode = ${wholeOrNull(m.burstMode)}`,
+    sql`continuous_drive = ${wholeOrNull(m.continuousDrive)}`,
+    sql`sequence_number = ${wholeOrNull(m.sequenceNumber)}`,
+  ];
+}
 
 const exposureValue = (value: number | null | undefined): number | null =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
@@ -421,7 +448,7 @@ export async function applyFileMetadata(
         const kept = appOnlyHas("takenAt");
         const created = dated ? sql`${m.takenMs}` : sql`created_at`;
         const day = dated && m.takenMs != null ? sql`${wallClockDay(m.takenMs)}` : sql`bucket_day`;
-        const edited = editedMetadata(m);
+        const edited = [...editedMetadata(m), ...sequenceColumns(m)];
         const extra = edited.length > 0 ? sql`, ${sql.join(edited, sql`, `)}` : sql``;
         return sql`UPDATE local_asset SET meta_state = 'done', screenshot = NULL, width = ${m.width}, height = ${m.height},
                      taken_at = CASE WHEN ${kept} THEN taken_at ELSE ${m.takenAt} END, camera = ${m.camera}, camera_make = ${m.cameraMake ?? null}, camera_model = ${m.cameraModel ?? null}, lens = ${m.lens}, ${exposureColumns(m)},
@@ -460,7 +487,7 @@ export async function setFileHashes(
       db,
       batch.map(
         (h) =>
-          sql`UPDATE local_asset SET hash = ${h.md5 + String(userId)}, hashed_at = ${now}, hash_state = NULL
+          sql`UPDATE local_asset SET hash = ${h.md5 + String(userId)}, md5 = ${h.md5}, hashed_at = ${now}, hash_state = NULL
               WHERE uri = ${h.path}${sameVersion(h.path, claimed)}`
       )
     );
@@ -477,11 +504,11 @@ export async function markHashUnreadable(db: AppDatabase, paths: readonly string
 
 export type LibraryScope = { rootId?: string | null };
 
-export function libraryScope(scope: LibraryScope): SQL {
+export function libraryScope(scope: LibraryScope, row: SQL = sql`la`): SQL {
   return scope.rootId
-    ? sql`EXISTS (SELECT 1 FROM local_album_asset laa WHERE laa.asset_id = la.id AND laa.album_id = ${scope.rootId})`
+    ? sql`EXISTS (SELECT 1 FROM local_album_asset laa WHERE laa.asset_id = ${row}.id AND laa.album_id = ${scope.rootId})`
     : sql`EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
-                  WHERE laa.asset_id = la.id AND l.source = 'folder')`;
+                  WHERE laa.asset_id = ${row}.id AND l.source = 'folder')`;
 }
 
 const DAY = sql`COALESCE(la.bucket_day, strftime('%Y-%m-%d', la.created_at / 1000, 'unixepoch', 'localtime'))`;
@@ -513,6 +540,10 @@ export type LibraryAssetRow = {
   hidden: number;
   archived: number;
   trashed_at: number | null;
+  md5: string | null;
+  stack_id: string | null;
+  stack_count: number | null;
+  raw_variant_count: number;
 };
 
 export const LIBRARY_ASSET_COLUMNS = sql`la.id AS id, la.uri AS uri, la.name AS name, la.type AS type,
@@ -526,7 +557,12 @@ export const LIBRARY_ASSET_COLUMNS = sql`la.id AS id, la.uri AS uri, la.name AS 
   EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
           WHERE laa.asset_id = la.id AND l.source = 'folder') AS in_library,
   la.rating AS rating, COALESCE(${isFavoriteSql(sql`la.rating`)}, 0) AS favorite, la.duration_ms AS duration_ms,
-  la.added_at AS added_at, la.hidden AS hidden, la.archived AS archived, la.trashed_at AS trashed_at`;
+  la.added_at AS added_at, la.hidden AS hidden, la.archived AS archived, la.trashed_at AS trashed_at, la.md5 AS md5,
+
+  (SELECT s.id FROM local_stack s WHERE s.primary_id = la.id) AS stack_id,
+  (SELECT s.photo_count FROM local_stack s WHERE s.primary_id = la.id) AS stack_count,
+  (SELECT COUNT(*) FROM local_variant v JOIN local_asset r ON r.id = v.asset_id
+   WHERE v.main_id = la.id AND r.type = 'raw') AS raw_variant_count`;
 
 export const LIBRARY_ORDERS = ["newest", "oldest", "largest", "smallest"] as const;
 export type LibraryOrder = (typeof LIBRARY_ORDERS)[number];
@@ -543,38 +579,56 @@ export type PhotosView = (typeof PHOTOS_VIEWS)[number];
 
 export type LibraryQuery = LibraryScope & { order?: LibraryOrder; filter?: LibraryFilter; view?: PhotosView };
 
-function photosViewSql(view: PhotosView | undefined, inFolder: boolean): SQL {
+function visibleSql(row: SQL): SQL {
+  return sql`${row}.hidden = 0 AND ${row}.trashed_at IS NULL`;
+}
+
+function photosViewSql(view: PhotosView | undefined, inFolder: boolean, row: SQL = sql`la`): SQL {
+  const visible = visibleSql(row);
   switch (view) {
     case "favorites":
-      return sql`${VISIBLE_SQL} AND ${isFavoriteSql(sql`la.rating`)} = 1`;
+      return sql`${visible} AND ${isFavoriteSql(sql`${row}.rating`)} = 1`;
     case "videos":
-      return sql`${VISIBLE_SQL} AND la.type = 'video'`;
+      return sql`${visible} AND ${row}.type = 'video'`;
     case "undated":
-      return sql`${VISIBLE_SQL} AND la.taken_at IS NULL AND la.meta_state IN ('done', 'failed')`;
+      return sql`${visible} AND ${row}.taken_at IS NULL AND ${row}.meta_state IN ('done', 'failed')`;
     case "nolocation":
-      return sql`${VISIBLE_SQL} AND (la.latitude IS NULL OR la.longitude IS NULL) AND la.meta_state IN ('done', 'failed')`;
+      return sql`${visible} AND (${row}.latitude IS NULL OR ${row}.longitude IS NULL) AND ${row}.meta_state IN ('done', 'failed')`;
     case "recent":
-      return VISIBLE_SQL;
+      return visible;
     case "hidden":
-      return sql`la.hidden = 1 AND la.trashed_at IS NULL`;
+      return sql`${row}.hidden = 1 AND ${row}.trashed_at IS NULL`;
     case "archived":
-      return sql`${VISIBLE_SQL} AND la.archived = 1`;
+      return sql`${visible} AND ${row}.archived = 1`;
     case "screenshots":
-      return sql`${VISIBLE_SQL} AND la.screenshot = 1`;
+      return sql`${visible} AND ${row}.screenshot = 1`;
     case "trash":
-      return sql`la.trashed_at IS NOT NULL`;
+      return sql`${row}.trashed_at IS NOT NULL`;
     default:
-      return inFolder ? VISIBLE_SQL : sql`${VISIBLE_SQL} AND la.archived = 0`;
+      return inFolder ? visible : sql`${visible} AND ${row}.archived = 0`;
   }
 }
 
-function filterSql(filter: LibraryFilter | undefined): SQL {
+function filterSql(filter: LibraryFilter | undefined, row: SQL = sql`la`): SQL {
   const parts: SQL[] = [];
-  if (filter?.media === "photos") parts.push(sql`COALESCE(la.type, 'image') <> 'video'`);
-  if (filter?.media === "videos") parts.push(sql`la.type = 'video'`);
-  if (filter?.favorites) parts.push(sql`${isFavoriteSql(sql`la.rating`)} = 1`);
-  if (filter?.raw) parts.push(sql`la.type = 'raw'`);
+  if (filter?.media === "photos") parts.push(sql`COALESCE(${row}.type, 'image') <> 'video'`);
+  if (filter?.media === "videos") parts.push(sql`${row}.type = 'video'`);
+  if (filter?.favorites) parts.push(sql`${isFavoriteSql(sql`${row}.rating`)} = 1`);
+  if (filter?.raw) parts.push(sql`${row}.type = 'raw'`);
   return parts.length > 0 ? sql.join(parts, sql` AND `) : sql`1 = 1`;
+}
+
+function shownIn(view: LibraryQuery, row: SQL): SQL {
+  return sql`${row}.created_at IS NOT NULL AND ${photosViewSql(view.view, Boolean(view.rootId), row)} AND ${filterSql(view.filter, row)} AND ${libraryScope(view, row)}`;
+}
+
+export function stackedAway(view: LibraryQuery): SQL {
+  if (view.filter?.raw) return sql`1 = 0`;
+  return sql`(EXISTS (SELECT 1 FROM local_variant v JOIN local_asset vm ON vm.id = v.main_id
+                      WHERE v.asset_id = la.id AND ${shownIn(view, sql`vm`)})
+           OR EXISTS (SELECT 1 FROM local_stack_member m JOIN local_stack s ON s.id = m.stack_id
+                      JOIN local_asset sp ON sp.id = s.primary_id
+                      WHERE m.asset_id = la.id AND s.primary_id <> la.id AND ${shownIn(view, sql`sp`)}))`;
 }
 
 type OrderKey = { column: SQL; desc: boolean; name: "created_at" | "size_bytes" | "added_at" };
@@ -595,7 +649,7 @@ function orderKey(view: LibraryQuery): OrderKey {
 function viewWhere(view: LibraryQuery): SQL {
   const key = orderKey(view);
   const keyed = key.name === "created_at" ? sql`1 = 1` : sql`${key.column} IS NOT NULL`;
-  return sql`la.created_at IS NOT NULL AND ${keyed} AND ${photosViewSql(view.view, Boolean(view.rootId))} AND ${filterSql(view.filter)} AND ${libraryScope(view)}`;
+  return sql`la.created_at IS NOT NULL AND ${keyed} AND ${photosViewSql(view.view, Boolean(view.rootId))} AND ${filterSql(view.filter)} AND NOT ${stackedAway(view)} AND ${libraryScope(view)}`;
 }
 
 export function localTimelineDays(db: AppDatabase, view: LibraryQuery = {}): Promise<{ bucket_day: string; count: number }[]> {
@@ -664,7 +718,7 @@ export async function libraryProgress(
 ): Promise<{ files: number; pendingMetadata: number; pendingHashes: number }> {
   const row = await db.get<{ files: number; pending_meta: number | null; pending_hash: number | null } | undefined>(
     sql`SELECT COUNT(*) AS files, SUM(la.meta_state = 'pending') AS pending_meta,
-               SUM(la.hash IS NULL AND la.hash_state IS NULL) AS pending_hash
+               SUM(${sql.raw(FINGERPRINT_PENDING)}) AS pending_hash
         FROM local_asset la WHERE ${libraryScope({})}`
   );
   return { files: row?.files ?? 0, pendingMetadata: row?.pending_meta ?? 0, pendingHashes: row?.pending_hash ?? 0 };

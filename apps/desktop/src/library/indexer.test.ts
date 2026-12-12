@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-type Entry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: "image" };
+type Entry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: "image" | "raw" | "video" };
 type Changes = {
   root: string;
   created: Entry[];
@@ -39,7 +39,8 @@ const fake = vi.hoisted(() => {
     sent: string[];
     lookup: ((points: { lat: number; lon: number }[]) => Promise<unknown[]>) | null;
     placesVersion: string;
-  } = { handler: null, walk: null, readMetadata: null, md5: null, watched: [], dirMtime: new Map(), sent: [], lookup: null, placesVersion: "GeoNames 1" };
+    asked: { path: string; md5: boolean; phash: boolean }[];
+  } = { handler: null, walk: null, readMetadata: null, md5: null, watched: [], dirMtime: new Map(), sent: [], lookup: null, placesVersion: "GeoNames 1", asked: [] };
   return { disk, state };
 });
 
@@ -82,7 +83,17 @@ vi.mock("../db/seams", () => {
       fake.state.readMetadata ? fake.state.readMetadata(paths) : Promise.resolve(paths.map(() => null)),
     statPaths: async (paths: string[]) =>
       paths.map(p => [...fake.disk.values()].find(e => e.path.toLowerCase() === p.toLowerCase()) ?? null),
-    md5File: (path: string) => (fake.state.md5 ? fake.state.md5(path) : Promise.resolve("f".repeat(32))),
+    fingerprintFile: async (path: string, wants: { md5: boolean; phash: boolean }) => {
+      fake.state.asked.push({ path, ...wants });
+      return {
+        md5: wants.md5 ? await (fake.state.md5 ? fake.state.md5(path) : Promise.resolve("f".repeat(32))) : null,
+        md5Error: null,
+        md5Retry: false,
+        phash: wants.phash ? "0000000000000000" : null,
+        phashError: null,
+        phashRetry: false,
+      };
+    },
     onFsChanged: (h: (c: Changes) => void) => {
       fake.state.handler = h;
       return () => undefined;
@@ -95,9 +106,9 @@ Object.assign(globalThis, {
   localStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
 });
 
-const { addRoot, lossBackoff, onLibraryProgress, placesChanged, renameForNewPlaceData, rootOf, safetyWalk, setLibraryAccount, startLibrary } =
+const { addRoot, lossBackoff, onLibraryProgress, placesChanged, renameForNewPlaceData, rootOf, safetyWalk, setLibraryAccount, stackPass, startLibrary } =
   await import("./indexer");
-const { addFolderRoot, setLocalAssetEdits, upsertWalkedFiles } = await import("@librephotos/local-db");
+const { addFolderRoot, localTimelinePage, setLocalAssetEdits, upsertWalkedFiles } = await import("@librephotos/local-db");
 const { settle, sharedNodeDb } = await import("../test/nodeDb");
 const { db, rows } = sharedNodeDb();
 
@@ -119,6 +130,13 @@ function emit(c: Partial<Changes> & { root: string }): void {
 }
 
 const inDb = (uri: string) => rows("SELECT * FROM local_asset WHERE uri = ?", uri);
+
+const md5Of = (path: string) =>
+  [...path]
+    .map(c => c.charCodeAt(0).toString(16))
+    .join("")
+    .slice(-32)
+    .padStart(32, "0");
 
 function meta(path: string, rating: number): Meta {
   return {
@@ -288,6 +306,57 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
     await settle();
     fake.state.md5 = null;
     expect(inDb(a)[0]).toMatchObject({ modified_at: 2000, hash: `${"2".repeat(32)}7` });
+  });
+
+  it("fingerprints files without a server and stacks RAW+JPEG pairs and bursts", async () => {
+    await setLibraryAccount(null);
+    fake.state.md5 = async p => (p.includes("BURST") ? md5Of(p) : "f".repeat(32));
+    const files = ["/s9/IMG_1.jpg", "/s9/IMG_1.CR3", "/s9/IMG_20151009_143426_BURST1.jpg", "/s9/IMG_20151009_143426_BURST2.jpg"];
+    for (const f of files) fake.disk.set(f, { ...entry(f), kind: f.endsWith(".CR3") ? "raw" : "image" });
+    await addRoot("/s9");
+    await settle();
+    fake.state.md5 = null;
+    expect(inDb(files[0] ?? "")[0]).toMatchObject({ md5: "f".repeat(32), phash: "0000000000000000", hash: null });
+    await stackPass();
+    const stacked = rows("SELECT asset_id FROM local_stack_member ORDER BY asset_id");
+    expect(stacked.map(r => r.asset_id)).toEqual([files[2], files[3]]);
+    expect(rows("SELECT asset_id, main_id FROM local_variant")).toEqual([{ asset_id: files[1], main_id: files[0] }]);
+    await setLibraryAccount({ url: "https://photos.example", userId: 7 });
+    await settle();
+    expect(inDb(files[0] ?? "")[0]).toMatchObject({ hash: `${"f".repeat(32)}7` });
+  });
+
+  it("keeps a Live Photo video, a PNG twin and a favourite burst frame in their views", async () => {
+    await setLibraryAccount(null);
+    const burst = (n: number) => `/s11/IMG_20151009_143426_BURST${n}.jpg`;
+    const files = ["/s11/IMG_1.HEIC", "/s11/IMG_1.MOV", "/s11/IMG_2.jpg", "/s11/IMG_2.png", burst(1), burst(2), burst(3)];
+    for (const f of files) fake.disk.set(f, { ...entry(f), kind: f.endsWith(".MOV") ? "video" : "image" });
+    fake.state.readMetadata = async paths => paths.map(p => meta(p, p === burst(1) ? 5 : 0));
+    fake.state.md5 = async p => md5Of(p);
+    await addRoot("/s11");
+    await settle();
+    fake.state.readMetadata = null;
+    fake.state.md5 = null;
+    await stackPass();
+    expect(rows("SELECT asset_id FROM local_variant WHERE asset_id LIKE '/s11/%'")).toEqual([]);
+    const names = async (view: "all" | "videos" | "favorites") =>
+      (await localTimelinePage(db, { view, limit: 50, cursor: null })).rows.flatMap(r => (r.uri?.startsWith("/s11/") ? [r.uri] : [])).sort();
+    expect(await names("all")).toEqual(["/s11/IMG_1.HEIC", "/s11/IMG_1.MOV", "/s11/IMG_2.jpg", "/s11/IMG_2.png", burst(2)]);
+    expect(await names("videos")).toEqual(["/s11/IMG_1.MOV"]);
+    expect(await names("favorites")).toEqual([burst(1)]);
+  });
+
+  it("hashes for the backup before it decodes pictures while signed in", async () => {
+    await setLibraryAccount({ url: "https://photos.example", userId: 7 });
+    const files = ["/s10/a.jpg", "/s10/b.jpg"];
+    for (const f of files) fake.disk.set(f, entry(f));
+    fake.state.asked = [];
+    await addRoot("/s10");
+    await settle();
+    const mine = fake.state.asked.filter(a => a.path.startsWith("/s10/"));
+    expect(mine.slice(0, 2).every(a => a.md5 && !a.phash)).toBe(true);
+    expect(mine.slice(2).every(a => !a.md5 && a.phash)).toBe(true);
+    expect(inDb(files[0] ?? "")[0]).toMatchObject({ hash: `${"f".repeat(32)}7`, phash: "0000000000000000" });
   });
 
   it("reads a picture again when its XMP sidecar changed", async () => {
