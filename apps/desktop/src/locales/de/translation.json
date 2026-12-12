@@ -677,7 +677,10 @@
     "removeFailed": "Konnte es nicht aus {{title}} entfernen: {{error}}",
     "removeFrom": "Aus {{title}} entfernen",
     "removedFrom": "Aus {{title}} entfernt",
-    "where": "Album auf"
+    "where": "Album auf",
+    "noneAdded": "Nichts wurde zu {{title}} hinzugefügt: Die Fotos sind nicht mehr in deiner Bibliothek",
+    "notInLibrary": "es ist nicht mehr in deiner Bibliothek",
+    "alreadyInNamed": "Schon in {{title}}"
   },
   "selectionactions": {
     "album": "Album",
@@ -855,7 +858,9 @@
     "adds_other": "Fügt {{count, number}} Fotos hinzu.",
     "alreadyIn_one": "{{count, number}} schon darin",
     "alreadyIn_other": "{{count, number}} schon darin",
-    "removing": "Entfernen"
+    "removing": "Entfernen",
+    "notInLibrary_one": "{{count, number}} nicht mehr in der Bibliothek",
+    "notInLibrary_other": "{{count, number}} nicht mehr in der Bibliothek"
   },
   "services": {
     "stop": "Stoppen"

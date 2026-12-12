@@ -171,6 +171,7 @@ export function NewAlbumModal({ albums, onCreated, onClose }: { albums: readonly
       onClose={onClose}
       onSubmit={async title => {
         const made = await createLocalAlbum(title);
+        if (made.id === null) throw new Error(t("errors.unknown"));
         onCreated({ id: made.id, title });
       }}
     />
@@ -475,7 +476,7 @@ export function LocalAlbumPage({
       {album && dialog === "rename" && (
         <TitleModal
           heading={t("useralbum.renamealbum")}
-          label={album.title}
+          label={t("useralbum.albumplaceholder")}
           submit={t("rename")}
           initial={album.title}
           others={(albums ?? []).filter(a => a.id !== id)}

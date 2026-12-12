@@ -278,6 +278,7 @@ export function App() {
   );
   const openFromLibrary = useCallback((source: ViewerSource) => {
     const list = source.files;
+    pendingSlideshow.current = false;
     if (list.length === 0) return;
     const seq = ++openSeq.current;
     pendingSlideshow.current = source.slideshow === true;
@@ -347,7 +348,8 @@ export function App() {
   }, [current, fullscreen, toggleFullscreen, hideChromeNow]);
 
   useEffect(() => {
-    if (!pendingSlideshow.current || mode !== "viewer" || current === null) return;
+    if (mode !== "viewer") pendingSlideshow.current = false;
+    if (!pendingSlideshow.current || current === null) return;
     pendingSlideshow.current = false;
     startSlideshow();
   }, [mode, current, startSlideshow]);

@@ -6,7 +6,7 @@ import { openExternal } from "../../ipc";
 import { errorText } from "../../lib/infoCache";
 import { formatCoordinate, formatLatLon } from "../../lib/format";
 import { AddToAlbum, AlbumRow, localDestination, serverDestination, type AlbumDestination } from "../../albums/AlbumPicker";
-import { addToLocalAlbum, createLocalAlbum, removeFromLocalAlbum, useLocalAlbumsOf } from "../../albums/localAlbums";
+import { addFileToLocalAlbum, removeFromLocalAlbum, useLocalAlbumsOf } from "../../albums/localAlbums";
 import type { LibraryFile } from "../../library/api";
 import { addToServerAlbum, createServerAlbum } from "../../library/serverApi";
 import { Button } from "../../ui/Button";
@@ -183,10 +183,7 @@ export function AlbumsSection({
     destinations.push(
       localDestination(
         t("library.thisComputer"),
-        async target => {
-          if ("album" in target) await addToLocalAlbum(target.album.id, [local]);
-          else await createLocalAlbum(target.title, [local]);
-        },
+        target => addFileToLocalAlbum(target, local),
         new Set((localAlbums ?? []).map(a => a.id)),
       ),
     );

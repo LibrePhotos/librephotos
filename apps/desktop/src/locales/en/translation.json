@@ -677,7 +677,10 @@
     "removeFailed": "Couldn't remove it from {{title}}: {{error}}",
     "removeFrom": "Remove from {{title}}",
     "removedFrom": "Removed from {{title}}",
-    "where": "Album on"
+    "where": "Album on",
+    "noneAdded": "Nothing was added to {{title}}: the photos are no longer in your library",
+    "notInLibrary": "it is no longer in your library",
+    "alreadyInNamed": "Already in {{title}}"
   },
   "selectionactions": {
     "album": "Album",
@@ -855,7 +858,9 @@
     "adds_other": "Adds {{count, number}} photos.",
     "alreadyIn_one": "{{count, number}} already in it",
     "alreadyIn_other": "{{count, number}} already in it",
-    "removing": "Removing"
+    "removing": "Removing",
+    "notInLibrary_one": "{{count, number}} no longer in the library",
+    "notInLibrary_other": "{{count, number}} no longer in the library"
   },
   "services": {
     "stop": "Stop"

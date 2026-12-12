@@ -1,94 +1,192 @@
 ----------------------------- MODULE LocalAlbums -----------------------------
-(* Albums on this computer (packages/local-db/src/queries/local-my-albums.ts) *)
-(* against the library index removing files and folders.                    *)
-(* local_my_album holds an album and its cover, local_my_album_asset its     *)
-(* photos (asset ids). The UI acts on what it showed last: a selection in a  *)
-(* grid (sel) and an album page (shown), both possibly stale.                *)
+(* Albums on this computer (packages/local-db/src/queries/local-my-albums.ts *)
+(* and the triggers of migration 0013_local_my_album) against the library    *)
+(* index, which sees files come, go and move in any order, and a wipe and    *)
+(* rebuild of the database.                                                   *)
+(* disk: the file at each path. A file is its contents (size and mtime): a   *)
+(* rename or move keeps it, a new file is another. row: local_asset, keyed   *)
+(* by id (the path, or path#hex when that id is taken), with its path, file  *)
+(* and whether it is in a library folder (local_album_asset). member:        *)
+(* local_my_album_asset as <<album, asset id, file snapshot>>; an id with no *)
+(* row in a library folder is detached; Gone stands for the '~' ids the    *)
+(* insert trigger detaches.                                                  *)
+(* wanted: what the person put in each album (ghost).                         *)
 (* Code:                                                                     *)
-(*  Create      createLocalMyAlbum (INSERT ... ON CONFLICT(title_key))       *)
-(*  Select      the library or album grid: the person picks shown photos     *)
-(*  ShowAlbum   the album page reads localMyAlbumPhotos                      *)
-(*  Add         addToLocalMyAlbum / createLocalMyAlbum: one INSERT ...       *)
-(*              SELECT FROM local_asset ... WHERE in a library folder        *)
-(*  Remove      removeFromLocalMyAlbum: DELETE; the trigger                  *)
-(*              local_my_album_cover_gone clears a cover that left           *)
-(*  SetCover    setLocalMyAlbumCover: UPDATE ... WHERE it is a member        *)
-(*  Delete      deleteLocalMyAlbum: members and album in one batch           *)
-(*  FileGone    "deleted": removeLocalPaths or removeFolderRoot delete the   *)
-(*              row (explicit DELETE and trigger local_my_album_asset_gone); *)
-(*              "kept": the row stays while its upload waits (the explicit   *)
-(*              DELETE FROM local_my_album_asset only); "replaced":          *)
-(*              renameLocalPaths renames another file onto its path and     *)
-(*              deletes its row (the trigger only)                           *)
-(*  FileBack    the file is walked again (upsertWalkedFiles)                 *)
+(*  Add, Remove, SetCover, Delete   addToLocalMyAlbum, removeFromLocalMyAlbum *)
+(*                                  (with every member of the same file),    *)
+(*                                  setLocalMyAlbumCover, deleteLocalMyAlbum *)
+(*  IndexNew      upsertWalkedFiles inserts a row: trigger                   *)
+(*                local_my_album_asset_reused detaches members of a reused   *)
+(*                id whose file differs; the row joins the library and       *)
+(*                trigger local_my_album_asset_back attaches the detached    *)
+(*                members of the same file, moving the cover with them       *)
+(*  IndexGone     removeLocalPaths: local_album_asset goes first (trigger    *)
+(*                local_my_album_asset_moved re-points members and cover to  *)
+(*                another library row of the same file), then the row, or    *)
+(*                the row stays outside the library while its upload waits   *)
+(*  IndexBack     upsertWalkedFiles finds the kept row's file again and it    *)
+(*                joins the library (local_my_album_asset_back)              *)
+(*  IndexRename   renameLocalPaths for a rename the watcher paired; a row    *)
+(*                at the target leaves first                                 *)
+(*  Wipe          wipeAndRebuild keeps local_my_album(_asset), drops rows    *)
+(*  RemoveFolder, AddFolder   removeFolderRoot and addFolderRoot             *)
+(* A file replaced in place while nothing watched looks like an edit of it   *)
+(* (same path, same row): the model leaves that out.                         *)
 EXTENDS FiniteSets
-CONSTANTS Assets, Albums, None, CheckLibrary, Trigger, ExplicitDrop, ClearCover, CoverCheck
+CONSTANTS Paths, Files, Albums, None, Gone,
+          Successor, Reattach, IdCheck, DropOnGone, ClearCover, CoverCheck
 
-VARIABLES lib, albums, member, cover, sel, shown
-vars == <<lib, albums, member, cover, sel, shown>>
+Ids == Paths \X {0, 1}
+NoRow == [path |-> None, file |-> None, lib |-> FALSE]
 
-TypeOK == /\ lib \subseteq Assets /\ albums \subseteq Albums
-          /\ member \subseteq (Albums \X Assets)
-          /\ cover \in [Albums -> Assets \cup {None}]
-          /\ sel \subseteq Assets /\ shown \in [Albums -> SUBSET Assets]
+VARIABLES disk, row, libOn, albums, member, cover, wanted
+vars == <<disk, row, libOn, albums, member, cover, wanted>>
 
-Init == /\ lib = Assets /\ albums = {} /\ member = {} /\ cover = [al \in Albums |-> None]
-        /\ sel = {} /\ shown = [al \in Albums |-> {}]
+Live(id) == id \in Ids /\ row[id].path # None
+InLib(id) == Live(id) /\ row[id].lib
+Attached(m) == Live(m[2])
 
-PhotosOf(al) == {x \in Assets : <<al, x>> \in member}
+TypeOK == /\ disk \in [Paths -> Files \cup {None}]
+          /\ row \in [Ids -> [path : Paths \cup {None}, file : Files \cup {None}, lib : BOOLEAN]]
+          /\ libOn \in BOOLEAN /\ albums \subseteq Albums
+          /\ member \subseteq (Albums \X (Ids \cup {Gone}) \X Files)
+          /\ cover \in [Albums -> Ids \cup {None}]
+          /\ wanted \subseteq (Albums \X Files)
+
+Init == /\ disk \in [Paths -> Files \cup {None}]
+        /\ \A p, q \in Paths : p # q /\ disk[p] # None => disk[p] # disk[q]
+        /\ row = [id \in Ids |-> NoRow] /\ libOn = TRUE
+        /\ albums = {} /\ member = {} /\ cover = [al \in Albums |-> None] /\ wanted = {}
+
+OnDisk(f) == \E p \in Paths : disk[p] = f
+RowAt(p) == {id \in Ids : row[id].path = p}
+
+Put(p, f) == /\ disk[p] = None /\ ~OnDisk(f) /\ disk' = [disk EXCEPT ![p] = f]
+             /\ UNCHANGED <<row, libOn, albums, member, cover, wanted>>
+Erase(p) == /\ disk[p] # None /\ disk' = [disk EXCEPT ![p] = None]
+            /\ UNCHANGED <<row, libOn, albums, member, cover, wanted>>
+Move(p, q) == /\ p # q /\ disk[p] # None
+              /\ disk' = [disk EXCEPT ![q] = disk[p], ![p] = None]
+              /\ UNCHANGED <<row, libOn, albums, member, cover, wanted>>
 
 Create(al) == /\ al \notin albums /\ albums' = albums \cup {al}
-              /\ UNCHANGED <<lib, member, cover, sel, shown>>
+              /\ UNCHANGED <<disk, row, libOn, member, cover, wanted>>
 
-Select(s) == /\ s \subseteq lib /\ sel' = s
-             /\ UNCHANGED <<lib, albums, member, cover, shown>>
+Add(al, id) == /\ al \in albums /\ InLib(id)
+               /\ member' = member \cup {<<al, id, row[id].file>>}
+               /\ wanted' = wanted \cup {<<al, row[id].file>>}
+               /\ UNCHANGED <<disk, row, libOn, albums, cover>>
 
-ShowAlbum(al) == /\ al \in albums /\ shown' = [shown EXCEPT ![al] = PhotosOf(al)]
-                 /\ UNCHANGED <<lib, albums, member, cover, sel>>
+ClearedCover(gone) == [al \in Albums |-> IF ClearCover /\ \E m \in gone : m[1] = al /\ m[2] = cover[al]
+                                         THEN None ELSE cover[al]]
 
-Add(al) == /\ al \in albums /\ sel # {}
-           /\ LET ok == IF CheckLibrary THEN sel \cap lib ELSE sel IN
-              member' = member \cup {<<al, x>> : x \in ok}
-           /\ UNCHANGED <<lib, albums, cover, sel, shown>>
+Remove(al, id) ==
+  /\ al \in albums /\ InLib(id) /\ \E m \in member : m[1] = al /\ m[2] = id
+  /\ LET f == row[id].file
+         gone == {m \in member : m[1] = al /\ m[3] = f} IN
+     /\ member' = member \ gone
+     /\ cover' = ClearedCover(gone)
+     /\ wanted' = wanted \ {<<al, f>>}
+  /\ UNCHANGED <<disk, row, libOn, albums>>
 
-DropCover(gone) == [al \in Albums |-> IF ClearCover /\ <<al, cover[al]>> \in gone THEN None ELSE cover[al]]
-
-Remove(al, x) == /\ al \in albums /\ x \in shown[al]
-                 /\ member' = member \ {<<al, x>>}
-                 /\ cover' = DropCover({<<al, x>>} \cap member)
-                 /\ UNCHANGED <<lib, albums, sel, shown>>
-
-SetCover(al, x) == /\ al \in albums /\ x \in shown[al]
-                   /\ IF ~CoverCheck \/ <<al, x>> \in member
-                      THEN cover' = [cover EXCEPT ![al] = x]
-                      ELSE UNCHANGED cover
-                   /\ UNCHANGED <<lib, albums, member, sel, shown>>
+SetCover(al, id) ==
+  /\ al \in albums /\ InLib(id)
+  /\ CoverCheck => \E m \in member : m[1] = al /\ m[2] = id
+  /\ cover' = [cover EXCEPT ![al] = id]
+  /\ UNCHANGED <<disk, row, libOn, albums, member, wanted>>
 
 Delete(al) == /\ al \in albums /\ albums' = albums \ {al}
               /\ member' = {m \in member : m[1] # al}
               /\ cover' = [cover EXCEPT ![al] = None]
-              /\ UNCHANGED <<lib, sel, shown>>
+              /\ wanted' = {w \in wanted : w[1] # al}
+              /\ UNCHANGED <<disk, row, libOn>>
 
-FileGone(x, how) ==
-  /\ x \in lib /\ lib' = lib \ {x}
-  /\ LET drops == CASE how = "deleted" -> Trigger \/ ExplicitDrop
-                     [] how = "kept" -> ExplicitDrop
-                     [] how = "replaced" -> Trigger
-         dropped == IF drops THEN {m \in member : m[2] = x} ELSE {} IN
+Repoint(old, new) ==
+  /\ member' = {IF m[2] = old THEN <<m[1], new, m[3]>> ELSE m : m \in member}
+  /\ cover' = [al \in Albums |-> IF cover[al] = old THEN new ELSE cover[al]]
+
+LeaveLibrary(id, nextRow) ==
+  LET heirs == {n \in Ids : n # id /\ InLib(n) /\ row[n].file = row[id].file}
+      mine == {m \in member : m[2] = id} IN
+  /\ row' = nextRow
+  /\ IF Successor /\ heirs # {}
+     THEN Repoint(id, CHOOSE n \in heirs : TRUE)
+     ELSE IF DropOnGone
+          THEN /\ member' = member \ mine
+               /\ cover' = ClearedCover(mine)
+          ELSE UNCHANGED <<member, cover>>
+
+IndexGone(p, kept) ==
+  /\ disk[p] = None /\ \E id \in RowAt(p) : row[id].lib
+  /\ LET id == CHOOSE id \in RowAt(p) : row[id].lib IN
+     LeaveLibrary(id, [row EXCEPT ![id] = IF kept THEN [@ EXCEPT !.lib = FALSE] ELSE NoRow])
+  /\ UNCHANGED <<disk, libOn, albums, wanted>>
+
+JoinLibrary(id, f, m0, c0) ==
+  LET back == IF Reattach THEN {m \in m0 : m[3] = f /\ m[2] # id /\ ~InLib(m[2])} ELSE {} IN
+  /\ member' = (m0 \ back) \cup {<<m[1], id, m[3]>> : m \in back}
+  /\ cover' = [al \in Albums |-> IF \E m \in back : m[1] = al /\ m[2] = c0[al] THEN id ELSE c0[al]]
+
+IndexNew(p) ==
+  /\ libOn /\ disk[p] # None /\ RowAt(p) = {}
+  /\ \E k \in {0, 1} : ~Live(<<p, k>>)
+  /\ LET id == IF ~Live(<<p, 0>>) THEN <<p, 0>> ELSE <<p, 1>>
+         f == disk[p]
+         wrong == IF IdCheck THEN {m \in member : m[2] = id /\ m[3] # f} ELSE {}
+         m1 == (member \ wrong) \cup {<<m[1], Gone, m[3]>> : m \in wrong}
+         c1 == [al \in Albums |-> IF \E m \in wrong : m[1] = al /\ m[2] = cover[al] THEN None ELSE cover[al]] IN
+     /\ row' = [row EXCEPT ![id] = [path |-> p, file |-> f, lib |-> TRUE]]
+     /\ JoinLibrary(id, f, m1, c1)
+  /\ UNCHANGED <<disk, libOn, albums, wanted>>
+
+IndexBack(p) ==
+  /\ libOn /\ \E id \in RowAt(p) : ~row[id].lib /\ disk[p] = row[id].file
+  /\ LET id == CHOOSE id \in RowAt(p) : ~row[id].lib IN
+     /\ row' = [row EXCEPT ![id].lib = TRUE]
+     /\ JoinLibrary(id, row[id].file, member, cover)
+  /\ UNCHANGED <<disk, libOn, albums, wanted>>
+
+IndexRename(p, q) ==
+  /\ p # q /\ disk[p] = None /\ disk[q] # None
+  /\ \E id \in RowAt(p) : row[id].lib /\ row[id].file = disk[q]
+  /\ LET id == CHOOSE id \in RowAt(p) : row[id].lib /\ row[id].file = disk[q]
+         renamed == [row EXCEPT ![id].path = q] IN
+     IF \E t \in RowAt(q) : row[t].lib
+     THEN LET t == CHOOSE t \in RowAt(q) : row[t].lib IN
+          LeaveLibrary(t, [renamed EXCEPT ![t] = NoRow])
+     ELSE /\ RowAt(q) = {} /\ row' = renamed /\ UNCHANGED <<member, cover>>
+  /\ UNCHANGED <<disk, libOn, albums, wanted>>
+
+Wipe == /\ row' = [id \in Ids |-> NoRow]
+        /\ UNCHANGED <<disk, libOn, albums, member, cover, wanted>>
+
+RemoveFolder ==
+  /\ libOn /\ libOn' = FALSE
+  /\ row' = [id \in Ids |-> IF row[id].lib THEN NoRow ELSE row[id]]
+  /\ LET dropped == IF DropOnGone THEN {m \in member : InLib(m[2])} ELSE {} IN
      /\ member' = member \ dropped
-     /\ cover' = DropCover(dropped)
-  /\ UNCHANGED <<albums, sel, shown>>
+     /\ cover' = ClearedCover(dropped)
+  /\ UNCHANGED <<disk, albums, wanted>>
 
-FileBack(x) == /\ x \notin lib /\ lib' = lib \cup {x}
-               /\ UNCHANGED <<albums, member, cover, sel, shown>>
+AddFolder == /\ ~libOn /\ libOn' = TRUE
+             /\ UNCHANGED <<disk, row, albums, member, cover, wanted>>
 
-Next == \/ \E al \in Albums : Create(al) \/ ShowAlbum(al) \/ Add(al) \/ Delete(al)
-        \/ \E s \in SUBSET Assets : Select(s)
-        \/ \E al \in Albums, x \in Assets : Remove(al, x) \/ SetCover(al, x)
-        \/ \E x \in Assets, how \in {"deleted", "kept", "replaced"} : FileGone(x, how)
-        \/ \E x \in Assets : FileBack(x)
+Next == \/ \E p \in Paths, f \in Files : Put(p, f)
+        \/ \E p \in Paths : Erase(p) \/ IndexNew(p) \/ IndexBack(p)
+        \/ \E p, q \in Paths : Move(p, q) \/ IndexRename(p, q)
+        \/ \E p \in Paths, kept \in BOOLEAN : IndexGone(p, kept)
+        \/ Wipe \/ RemoveFolder \/ AddFolder
+        \/ \E al \in Albums : Create(al) \/ Delete(al)
+        \/ \E al \in Albums, id \in Ids : Add(al, id) \/ Remove(al, id) \/ SetCover(al, id)
 Spec == Init /\ [][Next]_vars
 
-MembersInLibrary == \A m \in member : m[1] \in albums /\ m[2] \in lib
-CoverIsMember == \A al \in Albums : cover[al] = None \/ <<al, cover[al]>> \in member
+Shown(al) == {m[3] : m \in {m \in member : m[1] = al /\ InLib(m[2])}}
+Settled == /\ libOn
+           /\ \A id \in Ids : InLib(id) => disk[row[id].path] = row[id].file
+           /\ \A p \in Paths : disk[p] # None => \E id \in RowAt(p) : row[id].lib
+
+RightPhoto == \A m \in member : Attached(m) => row[m[2]].file = m[3]
+NoStranger == \A al \in Albums : \A f \in Shown(al) : <<al, f>> \in wanted
+Kept == Settled => \A w \in wanted : OnDisk(w[2]) => w[2] \in Shown(w[1])
+CoverIsMember == \A al \in Albums : cover[al] = None \/ \E m \in member : m[1] = al /\ m[2] = cover[al]
 =============================================================================

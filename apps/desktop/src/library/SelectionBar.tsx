@@ -16,7 +16,7 @@ import {
 } from "@tabler/icons-react";
 import { useState } from "react";
 import { AddToAlbum, localDestination, serverDestination, type AlbumDestination, type PickTarget } from "../albums/AlbumPicker";
-import { addToLocalAlbum, createLocalAlbum, removeFromLocalAlbum, setLocalAlbumCover } from "../albums/localAlbums";
+import { addFilesToLocalAlbum, removeFromLocalAlbum, setLocalAlbumCover } from "../albums/localAlbums";
 import { asksBeforeDelete, stopAskingBeforeDelete } from "../chrome/deleteConfirm";
 import { ConfirmDelete } from "../chrome/Overlays";
 import { bulkEdit, bulkTrash, favoritePlan, isEditable, ratingPlan } from "../edits/bulkEdits";
@@ -91,12 +91,6 @@ function ratingLabel(rating: number): string {
 type Account = { server: string; userId: number };
 type Dialog = { kind: "date" } | { kind: "album"; server: { account: Account; api: ApiClient } | null } | { kind: "trash" } | null;
 export type SelectionAlbum = { id: number; title: string };
-
-function localAlbumSummary(added: number, count: number, title: string, created: boolean): string {
-  if (created) return t("toasts.createnewalbum", { count: added, title });
-  const text = added === count ? t("selection.addedAll", { count: added, title }) : t("selection.addedSome", { added, count, title });
-  return added < count ? `${text}, ${t("selection.alreadyIn", { count: count - added })}` : text;
-}
 
 export function SelectionBar({
   sel,
@@ -186,10 +180,14 @@ export function SelectionBar({
       { progress: t("selection.adding"), done: () => text, failed: () => text },
       chosen,
       async () => {
-        const made = "album" in target ? { id: target.album.id, created: false } : await createLocalAlbum(title);
-        const result = await addToLocalAlbum(made.id, chosen);
-        text = localAlbumSummary(result.added, chosen.length, title, made.created);
-        return { ...emptyResult<LibraryFile>(chosen.length), done: [...chosen] };
+        try {
+          const summary = await addFilesToLocalAlbum(target, chosen);
+          text = summary.text;
+          if (!summary.error) return { ...emptyResult<LibraryFile>(chosen.length), done: [...chosen] };
+        } catch (err) {
+          text = t("albums.addFailed", { title, error: errorText(err) });
+        }
+        return { ...emptyResult<LibraryFile>(chosen.length), failed: chosen.map(item => ({ item, error: text })) };
       },
     );
   };
@@ -225,12 +223,17 @@ export function SelectionBar({
       {
         progress: t("selection.removing"),
         done: () => t("toasts.removefromalbum", { count: removed, title: from.title }),
-        failed: () => t("toasts.removefromalbum", { count: removed, title: from.title }),
+        failed: result => result.failed[0]?.error ?? t("toasts.removefromalbum", { count: removed, title: from.title }),
       },
       chosen,
       async () => {
-        removed = await removeFromLocalAlbum(from.id, chosen);
-        return { ...emptyResult<LibraryFile>(chosen.length), done: [...chosen] };
+        try {
+          removed = await removeFromLocalAlbum(from.id, chosen);
+          return { ...emptyResult<LibraryFile>(chosen.length), done: [...chosen] };
+        } catch (err) {
+          const error = t("albums.removeFailed", { title: from.title, error: errorText(err) });
+          return { ...emptyResult<LibraryFile>(chosen.length), failed: chosen.map(item => ({ item, error })) };
+        }
       },
     );
   };

@@ -10,6 +10,7 @@ import {
   renameLocalMyAlbum,
   setLocalMyAlbumCover,
   type AddedToLocalMyAlbum,
+  type CreatedLocalMyAlbum,
   type LocalMyAlbumRef,
 } from "@librephotos/local-db";
 import { db } from "../db/database";
@@ -17,9 +18,9 @@ import { createLiveStore } from "../db/live";
 import { t } from "../i18n";
 import { inTauri } from "../ipc";
 import { fileOf, type LibraryFile } from "../library/api";
-import { byTitle, localAlbumOf, type LocalAlbum } from "./localAlbumModel";
+import { addedText, byTitle, localAlbumOf, oneAtATime, type LocalAlbum } from "./localAlbumModel";
 
-export { byTitle, localAlbumOf, titleKey, titleTaken, type LocalAlbum } from "./localAlbumModel";
+export { addedText, byTitle, localAlbumOf, titleKey, titleTaken, type LocalAlbum } from "./localAlbumModel";
 
 export type LocalAlbumPage = { album: LocalAlbum | null; files: LibraryFile[] };
 
@@ -43,7 +44,7 @@ export async function localAlbumsOfFile(assetId: string): Promise<LocalMyAlbumRe
   return byTitle(await localMyAlbumsOf(db, assetId));
 }
 
-export const createLocalAlbum = (title: string, files: readonly LibraryFile[] = []): Promise<{ id: number; created: boolean }> =>
+export const createLocalAlbum = (title: string, files: readonly LibraryFile[] = []): Promise<CreatedLocalMyAlbum> =>
   inTauri ? createLocalMyAlbum(db, title, files.map(f => f.id)) : desktopOnly();
 
 export const addToLocalAlbum = (id: number, files: readonly LibraryFile[]): Promise<AddedToLocalMyAlbum> =>
@@ -60,16 +61,41 @@ export const deleteLocalAlbum = (id: number): Promise<void> => (inTauri ? delete
 export const setLocalAlbumCover = (id: number, assetId: string | null): Promise<boolean> =>
   inTauri ? setLocalMyAlbumCover(db, id, assetId) : desktopOnly();
 
+export async function addFilesToLocalAlbum(
+  target: { album: { id: number; title: string } } | { title: string },
+  files: readonly LibraryFile[],
+): Promise<{ text: string; error: boolean }> {
+  const title = "album" in target ? target.album.title : target.title;
+  const result = "album" in target ? { ...(await addToLocalAlbum(target.album.id, files)), created: false } : await createLocalAlbum(title, files);
+  return addedText({ title, requested: files.length, added: result.added, inAlbum: result.inAlbum, created: result.created });
+}
+
+export async function addFileToLocalAlbum(target: { album: { id: number; title: string } } | { title: string }, file: LibraryFile): Promise<void> {
+  const { error } = await addFilesToLocalAlbum(target, [file]);
+  if (error) throw new Error(t("albums.notInLibrary"));
+}
+
 const listStore = createLiveStore<LocalAlbum[] | null>(null);
 const pageStore = createLiveStore<LocalAlbumPage | null>(null, 4);
 const ofStore = createLiveStore<LocalMyAlbumRef[] | null>(null, 8);
 
+const loadList = oneAtATime(loadLocalAlbums);
+const pageLoads = new Map<number, () => Promise<LocalAlbumPage>>();
+
+function pageLoad(id: number): () => Promise<LocalAlbumPage> {
+  const held = pageLoads.get(id);
+  if (held) return held;
+  const load = oneAtATime(() => loadLocalAlbumPage(id));
+  pageLoads.set(id, load);
+  return load;
+}
+
 export function useLocalAlbums(): LocalAlbum[] | null {
-  return listStore.use("local-albums", LOCAL_ALBUM_TABLES, loadLocalAlbums)[0];
+  return listStore.use("local-albums", LOCAL_ALBUM_TABLES, loadList)[0];
 }
 
 export function useLocalAlbumPage(id: number): LocalAlbumPage | null {
-  return pageStore.use(`local-album:${id}`, LOCAL_ALBUM_TABLES, () => loadLocalAlbumPage(id))[0];
+  return pageStore.use(`local-album:${id}`, LOCAL_ALBUM_TABLES, pageLoad(id))[0];
 }
 
 export function useLocalAlbumsOf(assetId: string | null): LocalMyAlbumRef[] | null {

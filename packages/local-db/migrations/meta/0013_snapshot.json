@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4d27b3db-c6b4-41cb-beb4-626a3fbd0864",
+  "id": "c5e58f7b-c112-4728-8f20-4accb4e169f7",
   "prevId": "eee1a349-9f92-491a-b6ce-bf1967f8aa52",
   "tables": {
     "app_meta": {
@@ -814,6 +814,20 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "modified_at": {
+          "name": "modified_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -821,6 +835,14 @@
           "name": "idx_local_my_album_asset_asset",
           "columns": [
             "asset_id"
+          ],
+          "isUnique": false
+        },
+        "idx_local_my_album_asset_file": {
+          "name": "idx_local_my_album_asset_file",
+          "columns": [
+            "size_bytes",
+            "modified_at"
           ],
           "isUnique": false
         }

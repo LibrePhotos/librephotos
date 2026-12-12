@@ -307,10 +307,13 @@ export const localMyAlbumAsset = sqliteTable(
     albumId: integer("album_id").notNull(),
     assetId: text("asset_id").notNull(),
     addedAt: integer("added_at").notNull(),
+    sizeBytes: integer("size_bytes"),
+    modifiedAt: integer("modified_at"),
   },
   (t) => [
     primaryKey({ columns: [t.albumId, t.assetId] }),
     index("idx_local_my_album_asset_asset").on(t.assetId),
+    index("idx_local_my_album_asset_file").on(t.sizeBytes, t.modifiedAt),
   ]
 );
 

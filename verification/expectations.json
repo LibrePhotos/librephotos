@@ -4198,30 +4198,39 @@
     },
     {
       "spec": "desktop-data/LocalAlbums.tla",
-      "config": "desktop-data/LocalAlbumsNoLibraryCheck.cfg",
+      "config": "desktop-data/LocalAlbumsNoSuccessor.cfg",
       "expect": {
         "status": "invariant",
-        "name": "MembersInLibrary"
+        "name": "Kept"
       },
-      "mutation": "adding takes the selection as it was shown, without checking the photos are still in the library"
+      "mutation": "a rename only a rescan sees inserts the new path before the old one goes, and nothing moves the album photos to the new row"
     },
     {
       "spec": "desktop-data/LocalAlbums.tla",
-      "config": "desktop-data/LocalAlbumsNoTrigger.cfg",
+      "config": "desktop-data/LocalAlbumsNoReattach.cfg",
       "expect": {
         "status": "invariant",
-        "name": "MembersInLibrary"
+        "name": "Kept"
       },
-      "mutation": "no trigger on local_asset: a row deleted by a rename onto its path stays in albums"
+      "mutation": "a row inserted for a file the albums still hold, after a wipe or after its old path went first, does not take the detached members back"
     },
     {
       "spec": "desktop-data/LocalAlbums.tla",
-      "config": "desktop-data/LocalAlbumsNoExplicitDrop.cfg",
+      "config": "desktop-data/LocalAlbumsNoIdCheck.cfg",
       "expect": {
         "status": "invariant",
-        "name": "MembersInLibrary"
+        "name": "RightPhoto"
       },
-      "mutation": "the trigger only: a file whose row stays for its waiting upload stays in albums"
+      "mutation": "after a wipe a different file at a photo's old path gets the old id and silently joins its albums"
+    },
+    {
+      "spec": "desktop-data/LocalAlbums.tla",
+      "config": "desktop-data/LocalAlbumsDropOnGone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "members are deleted with their row, as before: a move to another folder or a rescan drops the photo from every album"
     },
     {
       "spec": "desktop-data/LocalAlbums.tla",

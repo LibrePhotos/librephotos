@@ -31,7 +31,7 @@ function visibleMember(album: SQL, asset: SQL): SQL {
   return sql`EXISTS (SELECT 1 FROM local_my_album_asset m WHERE m.album_id = ${album} AND m.asset_id = ${asset})`;
 }
 
-const SHOWN = sql`la.uri IS NOT NULL AND ${libraryScope({})}`;
+const SHOWN = sql`la.uri IS NOT NULL AND la.created_at IS NOT NULL AND ${libraryScope({})}`;
 
 const COVER_ID = sql`COALESCE(
   (SELECT la.id FROM local_asset la WHERE la.id = a.cover_asset_id AND ${visibleMember(sql`a.id`, sql`la.id`)} AND ${SHOWN}),
@@ -64,7 +64,7 @@ export async function localMyAlbumById(db: AppDatabase, id: number): Promise<Loc
 export function localMyAlbumPhotos(db: AppDatabase, id: number): Promise<LibraryAssetRow[]> {
   return db.all<LibraryAssetRow>(
     sql`SELECT ${LIBRARY_ASSET_COLUMNS} FROM local_my_album_asset m JOIN local_asset la ON la.id = m.asset_id
-        WHERE m.album_id = ${id} AND la.created_at IS NOT NULL AND ${SHOWN}
+        WHERE m.album_id = ${id} AND ${SHOWN}
         ORDER BY la.created_at DESC, la.id DESC`
   );
 }
@@ -73,13 +73,14 @@ export function localMyAlbumsOf(db: AppDatabase, assetId: string): Promise<Local
   return db.all<LocalMyAlbumRef>(
     sql`SELECT a.id AS id, a.title AS title FROM local_my_album a
         JOIN local_my_album_asset m ON m.album_id = a.id AND m.asset_id = ${assetId}
+        JOIN local_asset la ON la.id = m.asset_id AND ${SHOWN}
         ORDER BY a.title COLLATE NOCASE ASC, a.id ASC`
   );
 }
 
 function addSql(album: SQL, ids: readonly string[], now: number): SQL {
-  return sql`INSERT INTO local_my_album_asset (album_id, asset_id, added_at)
-             SELECT a.id, la.id, ${now} FROM local_asset la JOIN local_my_album a ON a.id = ${album}
+  return sql`INSERT INTO local_my_album_asset (album_id, asset_id, added_at, size_bytes, modified_at)
+             SELECT a.id, la.id, ${now}, la.size_bytes, la.modified_at FROM local_asset la JOIN local_my_album a ON a.id = ${album}
              WHERE la.id IN (${inList(ids)}) AND ${SHOWN}
              ON CONFLICT(album_id, asset_id) DO NOTHING`;
 }
@@ -88,16 +89,17 @@ function touchSql(album: SQL, now: number): SQL {
   return sql`UPDATE local_my_album SET modified_at = ${now} WHERE id = ${album}`;
 }
 
+export type CreatedLocalMyAlbum = AddedToLocalMyAlbum & { id: number | null; created: boolean };
+
 export async function createLocalMyAlbum(
   db: AppDatabase,
   title: string,
   assetIds: readonly string[] = [],
   now = Date.now()
-): Promise<{ id: number; created: boolean }> {
+): Promise<CreatedLocalMyAlbum> {
   const name = title.trim();
   const key = localMyAlbumTitleKey(name);
   if (key === "") throw new Error("An album needs a title");
-  const album = sql`(SELECT id FROM local_my_album WHERE title_key = ${key})`;
   const [made, existing] = await db.batch([
     db.all<{ id: number }>(
       sql`INSERT INTO local_my_album (title, title_key, created_at, modified_at)
@@ -107,11 +109,16 @@ export async function createLocalMyAlbum(
   ]);
   if (!existing) throw new Error("The album could not be created");
   const created = made.length > 0;
-  const ids = [...new Set(assetIds)];
-  for (const part of chunk(ids, ADD_CHUNK)) {
-    await runBatch(db, [addSql(album, part, now), touchSql(album, now)]);
+  if (assetIds.length === 0) return { id: existing.id, created, added: 0, inAlbum: 0 };
+  try {
+    const result = await addToLocalMyAlbum(db, existing.id, assetIds, now);
+    if (!created || result.inAlbum > 0) return { id: existing.id, created, ...result };
+  } catch (e) {
+    if (created) await deleteLocalMyAlbum(db, existing.id);
+    throw e;
   }
-  return { id: existing.id, created };
+  await deleteLocalMyAlbum(db, existing.id);
+  return { id: null, created: false, added: 0, inAlbum: 0 };
 }
 
 export async function addToLocalMyAlbum(
@@ -148,7 +155,14 @@ export async function removeFromLocalMyAlbum(
 ): Promise<number> {
   let removed = 0;
   for (const part of chunk([...new Set(assetIds)], ADD_CHUNK)) {
-    const [gone] = await db.batch([
+    const [, gone] = await db.batch([
+      db.run(
+        sql`DELETE FROM local_my_album_asset
+            WHERE album_id = ${albumId} AND asset_id NOT IN (${inList(part)})
+              AND EXISTS (SELECT 1 FROM local_my_album_asset k
+                          WHERE k.album_id = ${albumId} AND k.asset_id IN (${inList(part)})
+                            AND k.size_bytes = local_my_album_asset.size_bytes AND k.modified_at = local_my_album_asset.modified_at)`
+      ),
       db.all<{ asset_id: string }>(
         sql`DELETE FROM local_my_album_asset WHERE album_id = ${albumId} AND asset_id IN (${inList(part)}) RETURNING asset_id`
       ),

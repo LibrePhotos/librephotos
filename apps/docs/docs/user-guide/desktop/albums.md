@@ -17,7 +17,17 @@ sidebar_position: 4.5
 - The album's **⋮** menu: **Rename**, **Set as cover…** (any of its photos, or **Automatic**, its newest photo) and **Delete album**. Deleting an album leaves its photos in your library. With one photo selected, **Set album cover** in the selection bar's **⋮** makes it the cover.
 - The info panel lists the albums a photo is in; the **×** next to an album takes the photo out of it.
 
-Two albums cannot have the same title, whatever the case. A photo whose file is deleted, or whose folder you remove from the library, leaves its albums; a photo you rename stays in them. Photos opened from outside the library (a double-click in Explorer or Finder) can be added once their folder is [in the library](./library.md).
+Two albums cannot have the same title, whatever the case.
+
+The app recognises a photo in an album by its file's size and modification time, so:
+
+- A photo you rename or move to another folder of the library stays in its albums, also when the app was closed at the time.
+- A photo whose file is deleted, or whose folder you remove from the library, is no longer shown in its albums. It shows again when the same file comes back: restored from the Recycle Bin (the Trash on a Mac), or its folder added to the library again.
+- A different file saved under a deleted photo's name does not join its albums. A file you change in place, as when a detail is saved into it, stays the same photo.
+- If the app has to rebuild its database after an update, your albums stay, and their photos come back as the app reads your folders again.
+- Removing a photo from an album also removes an exact copy of it in the same album.
+
+Photos opened from outside the library (a double-click in Explorer or Finder) can be added once their folder is [in the library](./library.md).
 
 ## Albums from your server {#albums-from-your-server}
 

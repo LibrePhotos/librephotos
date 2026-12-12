@@ -54,9 +54,6 @@ export async function removeFolderRoot(db: AppDatabase, rootId: string): Promise
   await runBatch(db, [
     sql`DELETE FROM upload_queue WHERE asset_id IN (${orphansOf(rootId)})`,
     sql`DELETE FROM local_asset WHERE id IN (${orphansOf(rootId)})`,
-    sql`DELETE FROM local_my_album_asset WHERE asset_id IN (
-          SELECT laa.asset_id FROM local_album_asset laa WHERE laa.album_id = ${rootId}
-            AND NOT EXISTS (SELECT 1 FROM local_album_asset o WHERE o.asset_id = laa.asset_id AND o.album_id <> ${rootId}))`,
     sql`DELETE FROM local_album_asset WHERE album_id = ${rootId}`,
     sql`DELETE FROM local_album WHERE id = ${rootId}`,
   ]);
@@ -234,7 +231,6 @@ export async function removeLocalPaths(db: AppDatabase, paths: readonly string[]
     await runBatch(db, [
       sql`DELETE FROM upload_queue WHERE asset_id IN (${ids}) AND state NOT IN ('pending', 'checking', 'uploading')`,
       sql`DELETE FROM local_album_asset WHERE asset_id IN (${ids})`,
-      sql`DELETE FROM local_my_album_asset WHERE asset_id IN (${ids})`,
       sql`DELETE FROM local_asset WHERE (${anyOf}) AND ${NO_LIVE_UPLOAD}`,
     ]);
   }

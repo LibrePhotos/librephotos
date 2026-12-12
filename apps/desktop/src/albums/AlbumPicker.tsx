@@ -9,7 +9,7 @@ import { TextInput } from "../ui/Inputs";
 import { Modal } from "../ui/Modal";
 import { SegmentedControl } from "../ui/Toggles";
 import type { LibraryFile } from "../library/api";
-import { addToLocalAlbum, createLocalAlbum, loadLocalAlbums, titleKey, useLocalAlbumsOf } from "./localAlbums";
+import { addFileToLocalAlbum, loadLocalAlbums, titleKey, useLocalAlbumsOf } from "./localAlbums";
 import "../chrome/edit/Edit.css";
 
 export type PickerAlbum = { id: number; title: string; count: number };
@@ -25,7 +25,7 @@ export type AlbumDestination = {
   note?: ReactNode;
 };
 
-let lastDestination: DestinationKey = "local";
+let lastDestination: DestinationKey | null = null;
 
 export function localDestination(label: string, add: (target: PickTarget) => Promise<void>, exclude?: ReadonlySet<number>): AlbumDestination {
   return {
@@ -80,7 +80,7 @@ export function AddToAlbum({
 }) {
   const t = useT();
   const [chosen, setChosen] = useState<DestinationKey>(() =>
-    destinations.some(d => d.key === lastDestination) ? lastDestination : (destinations[0]?.key ?? "local"),
+    destinations.find(d => d.key === lastDestination)?.key ?? destinations.find(d => d.key === "server")?.key ?? destinations[0]?.key ?? "local",
   );
   const destination = destinations.find(d => d.key === chosen) ?? destinations[0];
   const [lists, setLists] = useState<Partial<Record<DestinationKey, PickerAlbum[]>>>({});
@@ -113,7 +113,9 @@ export function AddToAlbum({
     const q = titleKey(filter);
     return (albums ?? []).filter(a => !exclude?.has(a.id) && (q === "" || titleKey(a.title).includes(q)));
   }, [albums, filter, exclude]);
-  const exact = (albums ?? []).some(a => titleKey(a.title) === titleKey(name));
+  const exactAlbum = (albums ?? []).find(a => titleKey(a.title) === titleKey(name));
+  const exact = exactAlbum !== undefined;
+  const alreadyIn = exactAlbum !== undefined && exclude?.has(exactAlbum.id) === true;
   if (!destination) return null;
   const pickDestination = (key: DestinationKey) => {
     lastDestination = key;
@@ -174,6 +176,7 @@ export function AddToAlbum({
             </button>
           </li>
         ))}
+        {alreadyIn && <li className="section-text">{t("albums.alreadyInNamed", { title: exactAlbum.title })}</li>}
         {albums !== null && shown.length === 0 && name === "" && (
           <li className="section-text">{(albums.length === 0 ? t("albums.noneYet") : t("albums.noOthers"))}</li>
         )}
@@ -199,10 +202,7 @@ export function AddFileToLocalAlbum({
       destinations={[
         localDestination(
           t("library.thisComputer"),
-          async target => {
-            if ("album" in target) await addToLocalAlbum(target.album.id, [file]);
-            else await createLocalAlbum(target.title, [file]);
-          },
+          target => addFileToLocalAlbum(target, file),
           new Set(albums.map(a => a.id)),
         ),
       ]}
