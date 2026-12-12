@@ -407,6 +407,31 @@ describe("the release posts in blog/", () => {
   });
 });
 
+describe("the 1.8.0 delta-sync migration note", () => {
+  const link = "/docs/development/contribution/backend/delta-sync#clients-written-for-version-1";
+
+  it("is in the release post and resolves against compiled output", (t) => {
+    const release = readReleasePosts().find((post) => post.data.release === "1.8.0");
+    assert.ok(release);
+    assert.match(release.body, /envelope version 2/);
+    assert.match(release.body, /store its `resume_cursor`/);
+    assert.match(release.body, /`next_cursor` is `null`/);
+    assert.ok(release.body.includes(`](${link})`));
+
+    const build = tempDir(t);
+    writeFile(
+      path.join(build, "docs/development/contribution/backend/delta-sync/index.html"),
+      '<h2 id="clients-written-for-version-1">Clients written for version 1</h2>',
+    );
+    const linkedOnly = {
+      ...release,
+      data: { ...release.data, highlights: [], after_update: [] },
+      body: `[Delta sync cursor](${link})\n`,
+    };
+    assert.deepEqual(buildErrors(build, [linkedOnly]).errors, []);
+  });
+});
+
 function tempDir(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "release-posts-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
