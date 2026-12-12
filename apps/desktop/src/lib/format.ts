@@ -1,21 +1,21 @@
-import { intlLocale, t } from "../i18n";
+import { formatLocale, t } from "../i18n";
 
 const formatters = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>();
 
 function dateFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = `${intlLocale()}|date|${JSON.stringify(options)}`;
+  const key = `${formatLocale()}|date|${JSON.stringify(options)}`;
   const cached = formatters.get(key);
   if (cached instanceof Intl.DateTimeFormat) return cached;
-  const made = new Intl.DateTimeFormat(intlLocale(), options);
+  const made = new Intl.DateTimeFormat(formatLocale(), options);
   formatters.set(key, made);
   return made;
 }
 
 function numberFormatter(digits: number): Intl.NumberFormat {
-  const key = `${intlLocale()}|number|${digits}`;
+  const key = `${formatLocale()}|number|${digits}`;
   const cached = formatters.get(key);
   if (cached instanceof Intl.NumberFormat) return cached;
-  const made = new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const made = new Intl.NumberFormat(formatLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
   formatters.set(key, made);
   return made;
 }

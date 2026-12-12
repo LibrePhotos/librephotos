@@ -26,6 +26,10 @@ const TEXT_ATTRIBUTES = new Set([
 ]);
 
 const TEXT_PROPERTIES = new Set([...TEXT_ATTRIBUTES, "ariaLabel", "body"]);
+const TEXT_NAME = /(label|title|text|tip|hint|placeholder|caption|message|heading|description)$/i;
+const ERROR_TYPES = new Set(["Error", "TypeError", "RangeError"]);
+
+const isTextName = (name: string, known: ReadonlySet<string>) => known.has(name) || TEXT_NAME.test(name);
 
 const MESSAGE_CALLS = new Set(["notify", "push", "setError", "setMessage"]);
 const TRANSLATION_CALLS = new Set(["t", "useTranslation", "Trans"]);
@@ -34,8 +38,9 @@ const MATCHING_CALLS = new Set(["includes", "startsWith", "endsWith", "test", "m
 const HAS_WORD = /\p{L}[^]*\p{L}/u;
 const STORED_CONSTANT = /^[A-Z][A-Z0-9_]*_MARKERS?$/;
 const KEY =/^[a-z][\w-]*(?:\.[\w-]+)+$/i;
-const SENTENCE = /^\s*\p{Lu}\p{Ll}+(?:'\p{Ll}+)?[ ,:]+[^]*\p{Ll}/u;
-const PLAIN_WORDS = /^\s*(?:\p{Ll}+(?:'\p{Ll}+)?|\$\{\})(?:[ ,:]+(?:\p{L}+(?:'\p{Ll}+)?|\$\{\}))+[ .,:;!?…]*$/u;
+const SENTENCE = /^\s*["'(]?\p{Lu}\p{Ll}+(?:[-'’]\p{L}+)*["')]?[ ,:]+[^]*\p{Ll}/u;
+const PLAIN_WORDS = /^\s*(?:["'(]?\p{Ll}+(?:[-'’]\p{L}+)*["')]?|\$\{\})(?:[ ,:]+(?:["'(]?\p{L}+(?:[-'’]\p{L}+)*["')]?|\$\{\}))+[ .,:;!?…]*$/u;
+const WORD = /^\s*\p{Lu}\p{Ll}+/u;
 
 const isSentence = (text: string) => SENTENCE.test(text) || (PLAIN_WORDS.test(text) && text.trim().split(/\s+/).length >= 3);
 
@@ -51,7 +56,7 @@ function calleeObject(call: ts.CallExpression): string | null {
   return ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) ? callee.expression.text : null;
 }
 
-type Context = "attribute" | "child" | "property" | "code" | "ignored";
+type Context = "attribute" | "child" | "property" | "returned" | "code" | "ignored";
 
 function contextOf(node: ts.Node): Context {
   let child: ts.Node = node;
@@ -74,14 +79,16 @@ function contextOf(node: ts.Node): Context {
     if (ts.isJsxAttribute(parent)) {
       const name = parent.name.getText();
       if (name === "className") return "ignored";
-      return TEXT_ATTRIBUTES.has(name) ? "attribute" : "code";
+      return isTextName(name, TEXT_ATTRIBUTES) ? "attribute" : "code";
     }
     if (ts.isJsxExpression(parent) && parent.parent && (ts.isJsxElement(parent.parent) || ts.isJsxFragment(parent.parent))) return "child";
     if (ts.isPropertyAssignment(parent) && parent.initializer === child) {
       const name = ts.isIdentifier(parent.name) || ts.isStringLiteral(parent.name) ? parent.name.text : "";
-      return TEXT_PROPERTIES.has(name) ? "property" : "code";
+      return isTextName(name, TEXT_PROPERTIES) ? "property" : "code";
     }
     if (ts.isVariableDeclaration(parent) && parent.initializer === child && (child === node || ts.isArrayLiteralExpression(child)) && STORED_CONSTANT.test(parent.name.getText())) return "ignored";
+    if (ts.isNewExpression(parent) && parent.arguments?.[0] === child && ERROR_TYPES.has(calleeName(parent) ?? "")) return "property";
+    if (ts.isReturnStatement(parent) || (ts.isArrowFunction(parent) && parent.body === child)) return "returned";
     if (ts.isBlock(parent) || ts.isSourceFile(parent)) return "code";
     if (ts.isCallExpression(parent) || ts.isNewExpression(parent)) return "code";
     child = parent;
@@ -113,7 +120,11 @@ export function findHardcodedText(path: string, source: string): HardcodedText[]
     if (text !== null && !KEY.test(text)) {
       const context = contextOf(node);
       const flagged =
-        context === "attribute" || context === "child" || context === "property" ? HAS_WORD.test(text.replaceAll("${}", "")) : context === "code" && isSentence(text);
+        context === "attribute" || context === "child" || context === "property"
+          ? HAS_WORD.test(text.replaceAll("${}", ""))
+          : context === "returned"
+            ? WORD.test(text) || isSentence(text)
+            : context === "code" && isSentence(text);
       if (flagged) report(node, text);
     }
     ts.forEachChild(node, visit);

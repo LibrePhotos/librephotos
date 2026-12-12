@@ -38,7 +38,7 @@ export function SearchMatchChips({
   const matches = useMemo(() => (loaded && wanted ? searchMatches(words, loaded.lists, serverImage) : NO_MATCHES), [loaded, wanted, words]);
   if (matches.people.length + matches.places.length + matches.things.length === 0) return null;
   return (
-    <div className="search-matches" role="group" aria-label={t("search.matches")} data-testid="search-matches">
+    <div className="search-matches" role="group" aria-label={t("matchChips.label")} data-testid="search-matches">
       {matches.people.map(person => (
         <button key={`person-${person.id}`} type="button" className="search-match" onClick={() => onPerson(person)}>
           <Face person={person} />

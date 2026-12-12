@@ -1,4 +1,4 @@
-import { intlLocale } from "../i18n";
+import { formatLocale } from "../i18n";
 import { formatDate } from "../lib/format";
 
 const MONTH: Intl.DateTimeFormatOptions = { month: "long", year: "numeric", timeZone: "UTC" };
@@ -18,7 +18,7 @@ const dayCache = new Map<string, string>();
 
 export function monthLabel(wallMs: number): string {
   const d = new Date(wallMs);
-  const key = `${intlLocale()}|${d.getUTCFullYear() * 12 + d.getUTCMonth()}`;
+  const key = `${formatLocale()}|${d.getUTCFullYear() * 12 + d.getUTCMonth()}`;
   let label = monthCache.get(key);
   if (label === undefined) {
     label = formatDate(d, MONTH);
@@ -36,7 +36,7 @@ export function dayKey(wallMs: number): number {
 }
 
 export function groupDayLabel(key: number): string {
-  const cacheKey = `${intlLocale()}|${key}`;
+  const cacheKey = `${formatLocale()}|${key}`;
   let label = dayCache.get(cacheKey);
   if (label === undefined) {
     const d = new Date(key * DAY_MS);

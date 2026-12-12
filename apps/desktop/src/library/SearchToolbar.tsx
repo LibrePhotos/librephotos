@@ -36,7 +36,7 @@ export function SearchFilterButton({
           leftIcon={IconFilter}
           aria-expanded={open}
           aria-haspopup="dialog"
-          aria-label={activeLabel ? `${t("searchfilter.button")}, ${activeLabel}` : t("searchfilter.button")}
+          aria-label={activeLabel ? t("searchFilters.buttonActive", { active: activeLabel }) : t("searchfilter.button")}
           onClick={toggle}
           data-testid="search-filter-button"
         >

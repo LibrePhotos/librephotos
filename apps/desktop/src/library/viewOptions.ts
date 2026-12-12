@@ -1,5 +1,5 @@
 import { LIBRARY_MEDIA, LIBRARY_ORDERS, NO_LIBRARY_FILTER, type LibraryFilter, type LibraryMedia, type LibraryOrder } from "@librephotos/local-db";
-import { intlLocale, t } from "../i18n";
+import { formatLocale, t } from "../i18n";
 
 export type { LibraryFilter, LibraryMedia, LibraryOrder };
 export { LIBRARY_ORDERS, NO_LIBRARY_FILTER };
@@ -71,7 +71,7 @@ export function describeFilter(filter: LibraryFilter): string {
   if (filter.favorites) parts.push(t("viewOptions.favouritesOnly"));
   if (filter.raw) parts.push(t("viewOptions.rawOnly"));
   if (parts.length === 0) return t("timelinefilter.summary.everything");
-  return new Intl.ListFormat(intlLocale(), { style: "long", type: "unit" }).format(parts);
+  return new Intl.ListFormat(formatLocale(), { style: "long", type: "unit" }).format(parts);
 }
 
 export const filterKey = (filter: LibraryFilter): string => `${filter.media}|${filter.favorites ? 1 : 0}|${filter.raw ? 1 : 0}`;

@@ -6,7 +6,7 @@ import { Button, Loader } from "../ui/Button";
 import { Progress } from "../ui/Display";
 import { IconButton } from "../ui/IconButton";
 import { serverRetryFailed, serverSetPaused, type ServerStatus } from "./api";
-import { hostOf } from "./ServerPanel";
+import { hostOf } from "./host";
 import "./Pages.css";
 
 function heading(status: ServerStatus): { title: string; detail: string | null; done: boolean } {

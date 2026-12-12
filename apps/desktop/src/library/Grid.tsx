@@ -39,7 +39,9 @@ function aspectOf(f: LibraryFile | undefined): number {
   return Math.min(4, Math.max(0.25, f.width / f.height));
 }
 
-function dayParts<T>(items: T[], source: Source, keyOf: (item: T) => number | null, out: Part[], prefix = "") {
+const plainDay = (day: string): string => day;
+
+function dayParts<T>(items: T[], source: Source, keyOf: (item: T) => number | null, out: Part[], dayText: (day: string) => string = plainDay) {
   let i = 0;
   while (i < items.length) {
     const first = items[i];
@@ -51,7 +53,7 @@ function dayParts<T>(items: T[], source: Source, keyOf: (item: T) => number | nu
       if (next === undefined || keyOf(next) !== key) break;
       end++;
     }
-    out.push({ kind: "group", label: key === null ? t("grid.noDate") : `${prefix}${groupDayLabel(key)}`, day: key, count: end - i, source, start: i, end });
+    out.push({ kind: "group", label: key === null ? t("grid.noDate") : dayText(groupDayLabel(key)), day: key, count: end - i, source, start: i, end });
     i = end;
   }
 }
@@ -309,7 +311,7 @@ export function Grid({
   remoteBadge = true,
   selection,
   dayOf = takenDay,
-  dayPrefix = "",
+  dayText = plainDay,
   header,
 }: {
   files: LibraryFile[];
@@ -324,7 +326,7 @@ export function Grid({
   remoteBadge?: boolean;
   selection?: GridSelection;
   dayOf?(file: LibraryFile): number | null;
-  dayPrefix?: string;
+  dayText?(day: string): string;
   header?: ReactNode;
 }) {
   const language = useLanguage();
@@ -390,7 +392,7 @@ export function Grid({
       if (files.length > 0)
         out.push({ kind: "group", label: null, day: null, count: files.length, source: 0, start: 0, end: files.length });
     } else {
-      dayParts(files, 0, dayOf, out, dayPrefix);
+      dayParts(files, 0, dayOf, out, dayText);
     }
     if (hits.length > 0) {
       if (sections) out.push({ kind: "section", id: "remote", title: t("grid.onlyOnServer"), count: hits.length });
@@ -398,7 +400,7 @@ export function Grid({
       else dayParts(hits, 1, h => dayKeyOfIso(h.date), out);
     }
     return out;
-  }, [files, hits, sections, flat, dayOf, dayPrefix, language]);
+  }, [files, hits, sections, flat, dayOf, dayText, language]);
 
   const width = Math.max(0, view.width - 2 * GUTTER);
   const layout = useMemo(

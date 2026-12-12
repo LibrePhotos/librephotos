@@ -74,7 +74,7 @@ pub async fn server_save_original(
         let mut dialog = app
             .dialog()
             .file()
-            .set_title("Download")
+            .set_title(crate::texts::tr("Download", "Herunterladen"))
             .set_file_name(&name);
         if let Some(ext) = extension {
             dialog = dialog.add_filter(ext.to_uppercase(), &[ext.as_str()]);

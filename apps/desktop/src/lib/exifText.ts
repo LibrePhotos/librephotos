@@ -9,6 +9,7 @@ const LABELS: Record<string, ParseKeys | undefined> = {
   "White balance": "exif.whitebalance",
   "Color space": "exifLabels.colorSpace",
   Altitude: "exifLabels.altitude",
+  "35 mm equivalent": "searchfilter.range.focal35",
   Software: "exifLabels.software",
   Artist: "exifLabels.artist",
   Copyright: "rights.copyright",

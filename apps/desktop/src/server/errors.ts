@@ -27,7 +27,7 @@ export function contractErrorText(error: ResponseParseError): string {
 
 export class ContractError extends Error {
   constructor(readonly parseError: ResponseParseError) {
-    super(`unexpected answer to "${parseError.context}" (details in the console)`, { cause: parseError });
+    super(t("errors.unexpectedAnswerDetails", { request: parseError.context }), { cause: parseError });
     this.name = "ContractError";
   }
 }
@@ -60,8 +60,8 @@ export class NotSignedIn extends Error {
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.serverMessage ? `HTTP ${error.status}: ${error.serverMessage}` : `HTTP ${error.status}`;
-  if (error instanceof ResponseParseError) return `unexpected answer to "${error.context}"`;
+  if (error instanceof ResponseParseError) return t("errors.unexpectedAnswer", { request: error.context });
   if (error instanceof ContractError) return error.message;
   if (error instanceof Error) return error.message;
-  return typeof error === "string" ? error : "unknown error";
+  return typeof error === "string" ? error : t("errors.unknown");
 }

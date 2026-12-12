@@ -21,17 +21,9 @@ import { PageHeader } from "../ui/PageHeader";
 import { Switch } from "../ui/Toggles";
 import { ssoButtonLabel, useAccount, type SsoChoice } from "./account";
 import { serverConnect, serverRetryFailed, serverSetBackup, serverSetPaused, type ServerStatus } from "./api";
+import { hostOf } from "./host";
 import { useLogOut } from "./LogOut";
 import "./Pages.css";
-
-export function hostOf(url: string | null): string {
-  if (!url) return t("server.yours");
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
 
 function useSsoChoice(url: string, initial: string): { choice: SsoChoice | null; lookUp(typed: string): void } {
   const [choice, setChoice] = useState<SsoChoice | null>(null);

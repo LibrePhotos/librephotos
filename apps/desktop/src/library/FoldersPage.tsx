@@ -90,7 +90,7 @@ export function FoldersPage({
       <PageHeader
         narrow
         title={t("folders")}
-        subtitle={t("foldersPage.subtitle", { folders: t("foldersPage.folderCount", { count: roots.length }), items: t("foldersPage.totalItems", { count: total }) })}
+        subtitle={t("foldersPage.subtitle", { folders: t("foldersPage.folderCount", { count: roots.length }), items: t("foldersPage.items", { count: total }) })}
         actions={
           <Button variant="filled" leftIcon={IconFolderPlus} onClick={onAdd}>
             {t("foldersPage.add")}

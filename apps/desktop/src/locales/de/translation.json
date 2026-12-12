@@ -207,12 +207,16 @@
     "suggestions": "Suchvorschläge",
     "suggestionsFailed": "Suchvorschläge konnten nicht geladen werden. Erneut versuchen",
     "explore": "Entdecken",
-    "matches": "Treffer",
     "opened": "Aus der Suche geöffnet",
     "closeOpened": "{{label}} schließen",
     "try": "Probiere",
     "keywords": "Schlagwörter",
-    "searchFor": "Nach „{{query}}“ suchen"
+    "searchFor": "Nach „{{query}}“ suchen",
+    "openedKind": {
+      "album": "Album: {{title}}",
+      "place": "Ort: {{title}}",
+      "thing": "Ding: {{title}}"
+    }
   },
   "shortcuts": {
     "everywhere": "Überall",
@@ -617,7 +621,14 @@
     "loadCancelled": "Das Laden wurde abgebrochen",
     "contract": "Die Antwort des Servers auf „{{request}}“ passt nicht zur LibrePhotos-API, die diese App spricht. Details stehen in der Konsole.",
     "notSignedIn": "nicht angemeldet",
-    "mockEmpty": "Mock: keine Dateien"
+    "mockEmpty": "Mock: keine Dateien",
+    "noUserId": "das Anmeldetoken des Servers enthält keine Benutzer-ID",
+    "vanished": "{{path}} ist verschwunden",
+    "unexpectedAnswerDetails": "unerwartete Antwort auf „{{request}}“ (Details in der Konsole)",
+    "unexpectedAnswer": "unerwartete Antwort auf „{{request}}“",
+    "http": "HTTP {{status}}",
+    "noStatus": "die Verbindung der App hat ohne Status geantwortet",
+    "noRoot": "index.html hat kein #root"
   },
   "save": "Speichern",
   "edit": {
@@ -642,7 +653,6 @@
     "open": "In Karte öffnen"
   },
   "modalalbum": {
-    "items": "{{count}} Element(e)",
     "items_one": "{{count}} Element",
     "items_other": "{{count}} Elemente",
     "title": "Zum Album hinzufügen"
@@ -843,8 +853,6 @@
     "subtitle": "{{folders}} · {{items}}",
     "folderCount_one": "{{count, number}} Ordner",
     "folderCount_other": "{{count, number}} Ordner",
-    "totalItems_one": "{{count, number}} Bilder und Videos",
-    "totalItems_other": "{{count, number}} Bilder und Videos",
     "add": "Ordner hinzufügen",
     "looking": "Bilder werden gesucht…",
     "reading": "Bilder werden gelesen…",
@@ -1008,10 +1016,9 @@
   },
   "productName": "LibrePhotos",
   "server": {
-    "yours": "deinem Server",
     "connectLabel": "Mit LibrePhotos verbinden",
     "connectTitle": "Mit deinem Server verbinden",
-    "connectDescription": "Sichere diese Bibliothek und durchsuche sie nach Personen, Dingen und Bildunterschriften.",
+    "connectDescription": "Sichere diese Bibliothek und durchsuche sie nach Personen, Dingen und Bildbeschreibungen.",
     "connectFailed": "Verbindung fehlgeschlagen",
     "finishSso": "Schließe die Anmeldung mit {{provider}} in deinem Browser ab.",
     "passwordNote": "Dein Passwort wird nur an deinen Server gesendet.",
@@ -1153,7 +1160,9 @@
     "folder": "Ordner: {{value}}",
     "numberLike": "Eine Zahl wie {{example}}",
     "extensionLike": "Eine Endung wie cr3",
-    "fileType": "Dateityp"
+    "fileType": "Dateityp",
+    "rangeEnd": "{{field}}, {{end}}",
+    "buttonActive": "Filter, {{active}}"
   },
   "fileactions": {
     "files": "Dateien"
@@ -1181,9 +1190,9 @@
     "emptyDescription": "Füge die Ordner hinzu, in denen deine Bilder liegen. Sie bleiben, wo sie sind, und die Bibliothek folgt ihren Änderungen.",
     "noPictures": "Hier sind keine Bilder",
     "indexingHint": "Die Bibliothek liest deine Ordner. Bilder erscheinen hier, sobald sie gefunden werden.",
-    "noMediaHint": "Dieser Ordner hat keine Bilder oder Videos, die der Betrachter anzeigen kann.",
+    "noMediaHint": "Dieser Ordner hat keine Bilder oder Videos, die die Fotoansicht anzeigen kann.",
     "loading": "Bibliothek wird geladen",
-    "addedOn": "Hinzugefügt am",
+    "addedOn": "Hinzugefügt am {{date}}",
     "searchConnected": "Diesen Computer und {{host}} durchsuchen",
     "searchLocal": "Fotos nach Name, Ordner, Datum und Kamera durchsuchen",
     "backToPicture": "Zurück zum Bild",
@@ -1191,6 +1200,10 @@
     "backedUpTo": "Gesichert auf {{host}}",
     "notConnected": "Nicht verbunden. Verbinde einen LibrePhotos-Server, um zu sichern.",
     "lookingCount": "Bilder werden gesucht… {{count, number}}",
-    "readingOf": "{{pending, number}} von {{count, number}} werden gelesen"
+    "readingOf": "{{pending, number}} von {{count, number}} werden gelesen",
+    "quoted": "„{{query}}“"
+  },
+  "matchChips": {
+    "label": "Treffer"
   }
 }

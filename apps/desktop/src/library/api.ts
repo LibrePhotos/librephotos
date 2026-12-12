@@ -313,7 +313,7 @@ async function localRow(path: string): Promise<{ row: LibraryAssetRow; md5: stri
     await writeLooseFile(entry);
     row = await localAssetByUri(db, path);
   }
-  if (!row) throw new Error(`${path} vanished`);
+  if (!row) throw new Error(t("errors.vanished", { path }));
   const userId = signedInUser();
   if (row.hash || userId === null) return { row, md5: row.hash ? row.hash.slice(0, 32) : null };
   const md5 = await md5File(path);

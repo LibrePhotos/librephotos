@@ -19,7 +19,7 @@ Open **Settings** in the library's sidebar. Settings are saved on this computer.
 
 <Since version="1.9.0" />
 
-**Language** in the **Look** card picks the language of the app: **Like the device**, the default, **English** or **Deutsch**. Like the device uses the first of English and German in the languages of Windows or macOS, and English when neither is there; it follows a change there without a restart. Any other choice keeps the app in that language. Dates and numbers follow the same language (`1.234` and `24. Dezember 2024` in German).
+**Language** in the **Look** card picks the language of the app: **Like the device**, the default, **English** or **Deutsch**. Like the device uses the first of English and German in the languages of Windows or macOS, and English when neither is there; it follows a change there without a restart. Any other choice keeps the app in that language. Dates and numbers follow the language in the way your region writes it: English with British settings shows `24 December 2024`, German shows `1.234` and `24. Dezember 2024`, and Swiss German its own numbers. When Like the device falls back to English because Windows or macOS uses neither language, dates and numbers keep the system's own format.
 
 The page that opens in your browser after [signing in with single sign-on](./server.md#signing-in) and the app's messages follow the language too; a few technical error details stay in English. Most values the info panel reads from a picture's file, such as the white balance or the exposure program, are shown in English, and the names of the things LibrePhotos finds in a picture come from the server in its language.
 

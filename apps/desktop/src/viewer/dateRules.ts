@@ -1,10 +1,10 @@
 import type { DateRuleOutcome } from "@librephotos/api-client/core";
-import { intlLocale, t } from "../i18n";
+import { formatLocale, t } from "../i18n";
 
 export function wallClockText(iso: string): string {
   const date = new Date(iso.slice(0, 19));
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(intlLocale(), { dateStyle: "medium", timeStyle: "medium" });
+  return date.toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "medium" });
 }
 
 export function utcOffsetText(minutes: number): string {

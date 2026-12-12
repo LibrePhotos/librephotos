@@ -41,6 +41,12 @@ describe("desktop translations", () => {
     expect(differ.map(([key]) => key), "Use the same {{placeholders}} in the German text as in the English one").toEqual([]);
   });
 
+  it("a counted text has only its plural forms", () => {
+    const counted = new Set([...enKeys.keys()].filter(key => PLURAL_SUFFIX.test(key)).map(key => key.replace(PLURAL_SUFFIX, "")));
+    const bare = [...enKeys.keys()].filter(key => counted.has(key));
+    expect(bare, "Delete these keys from src/locales/en and src/locales/de: t() with a count always picks the _one/_other forms").toEqual([]);
+  });
+
   it("every English key is used by the app", () => {
     const { literals, patterns } = references();
     const unused = [...new Set([...enKeys.keys()].map(key => key.replace(PLURAL_SUFFIX, "")))].filter(
@@ -75,6 +81,13 @@ describe("the hard-coded text check", () => {
     'const e = <p>{open ? "Open" : null}{" · "}</p>;',
     'export const RANGE_ERROR = "Lower than the lowest value";',
     'const HINT_MARKERS = ["for people and places"];',
+    'const p = <Panel closeLabel="Close" />;',
+    'const q = <Button tip="Delete" />;',
+    'const g = { tip: "Remove" };',
+    'function h() { return "Deleted"; }',
+    'throw new Error("not found");',
+    'function k() { return "image"; }',
+    'const m = "re-run the scan (it\'s quick)";',
   ].join("\n");
 
   it("finds text in JSX, text props, messages and sentences, not keys, classes or logs", () => {
@@ -88,6 +101,12 @@ describe("the hard-coded text check", () => {
       "9:Undo",
       "13:Open",
       "14:Lower than the lowest value",
+      "16:Close",
+      "17:Delete",
+      "18:Remove",
+      "19:Deleted",
+      "20:not found",
+      "22:re-run the scan (it's quick)",
     ]);
   });
 });

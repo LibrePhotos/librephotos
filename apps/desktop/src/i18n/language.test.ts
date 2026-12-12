@@ -1,14 +1,19 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { exifLabel, exifValue } from "../lib/exifText";
 import { formatBytes, formatDate, formatNumber } from "../lib/format";
 import { searchChips } from "../library/searchModel";
 import { RANGE_FIELDS, presetLabel } from "../library/searchRanges";
+import { openedLabel } from "../library/searchSuggestions";
+import { hostOf } from "../library/host";
 import { describeFilter, NO_LIBRARY_FILTER } from "../library/viewOptions";
-import i18n, { intlLocale, resolveLanguage, t } from ".";
+import i18n, { formatLocaleFor, intlLocale, resolveLanguage, t } from ".";
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await i18n.changeLanguage("en");
 });
+
+const systemLanguages = (tags: readonly string[]) => vi.spyOn(navigator, "languages", "get").mockReturnValue(tags);
 
 describe("the app language", () => {
   it("follows the system language unless English or German was chosen", () => {
@@ -31,6 +36,33 @@ describe("the app language", () => {
     expect(describeFilter({ ...NO_LIBRARY_FILTER, media: "photos", favorites: true })).toBe("Fotos, nur Favoriten");
   });
 
+  it("formats in the system's region of the chosen language, and in the system's own formats when it fell back to English", () => {
+    expect(formatLocaleFor("en", "system", ["en-GB", "de-DE"])).toBe("en-GB");
+    expect(formatLocaleFor("de", "system", ["de-CH", "en-US"])).toBe("de-CH");
+    expect(formatLocaleFor("de", "de", ["en-AU", "de-AT"])).toBe("de-AT");
+    expect(formatLocaleFor("en", "system", ["fr-FR", "es"])).toBe("fr-FR");
+    expect(formatLocaleFor("en", "en", ["fr-FR"])).toBe("en");
+    expect(formatLocaleFor("de", "de", ["en-IN"])).toBe("de");
+    expect(formatLocaleFor("en", "system", ["en_GB"])).toBe("en-GB");
+    expect(formatLocaleFor("en", "system", [])).toBe("en");
+  });
+
+  it("gives a British or French system its own dates and numbers", () => {
+    const day = new Date(Date.UTC(2024, 11, 24, 12));
+    const options: Intl.DateTimeFormatOptions = { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" };
+    systemLanguages(["en-GB"]);
+    expect(formatDate(day, options)).toBe("24 December 2024");
+    systemLanguages(["fr-FR"]);
+    expect(formatDate(day, options)).toBe("24 décembre 2024");
+    expect(t("count.photos", { count: 1234 })).toBe("1\u202f234 photos");
+  });
+
+  it("groups the digits of every count, also where the text has no number format", async () => {
+    expect(t("searchfilter.activecount", { count: 1234 })).toBe("1,234 filters active");
+    await i18n.changeLanguage("de");
+    expect(t("searchfilter.activecount", { count: 1234 })).toBe("1.234 Filter aktiv");
+  });
+
   it("formats dates in the chosen language, not the machine's", async () => {
     const day = new Date(Date.UTC(2024, 11, 24, 12));
     const options: Intl.DateTimeFormatOptions = { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" };
@@ -45,12 +77,22 @@ describe("the app language", () => {
     expect(chips).toEqual(["ISO 400 bis 1.600", "1 Stern oder mehr", "Aufgenommen ab 24. Dez. 2024", ".cr3-Dateien"]);
     const shutter = RANGE_FIELDS.find(f => f.id === "shutter");
     expect(shutter && presetLabel(shutter, { min: 1 })).toBe("1 s oder länger");
+    expect(openedLabel({ kind: "place", id: 2, title: "Berlin" })).toBe("Ort: Berlin");
+    expect(openedLabel({ kind: "thing", id: 3, title: "Hund" })).toBe("Ding: Hund");
+  });
+
+  it("names a server without an address so every German case reads right", async () => {
+    await i18n.changeLanguage("de");
+    expect(t("server.connectedTo", { host: hostOf(null) })).toBe("Verbunden mit LibrePhotos");
+    expect(t("library.asking", { host: hostOf(null) })).toBe("LibrePhotos wird gefragt…");
+    expect(hostOf("https://photos.example.org/api")).toBe("photos.example.org");
   });
 
   it("translates the EXIF labels and flash values the native side reads in English", async () => {
     await i18n.changeLanguage("de");
     expect(exifLabel("White balance")).toBe(t("exif.whitebalance"));
     expect(exifLabel("Lens profile")).toBe("Lens profile");
+    expect(exifLabel("35 mm equivalent")).toBe("Kleinbildäquivalent");
     expect(exifValue("Flash", "Fired (auto), red-eye reduction")).toBe(t("exifLabels.flash.redEye", { flash: t("exifLabels.flash.firedAuto") }));
     expect(exifValue("Flash", "Strobe")).toBe("Strobe");
     expect(exifValue("Model", "Off")).toBe("Off");

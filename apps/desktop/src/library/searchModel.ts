@@ -1,6 +1,6 @@
 import { ApiError, type SearchFilters as ServerSearchFilters, type SearchSort as ServerSearchSort } from "@librephotos/api-client/core";
 import type { LocalSearchFileType, LocalSearchFilter, LocalSearchOrder } from "@librephotos/local-db";
-import { intlLocale, t } from "../i18n";
+import { formatLocale, t } from "../i18n";
 import type { LibraryFile } from "./api";
 import { RANGE_FIELDS, isRangeSet, rangeChipLabel, serverRangesOf, type SearchRange, type SearchRangeId } from "./searchRanges";
 import type { ServerHit } from "./serverHit";
@@ -164,7 +164,7 @@ export function formatDay(day: string, locale?: string): string {
   const m = CALENDAR_DAY.exec(day);
   if (!m) return day;
   const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return date.toLocaleDateString(locale ?? intlLocale(), { year: "numeric", month: "short", day: "numeric" });
+  return date.toLocaleDateString(locale ?? formatLocale(), { year: "numeric", month: "short", day: "numeric" });
 }
 
 function takenLabel(after: string | undefined, before: string | undefined, locale?: string): string | null {

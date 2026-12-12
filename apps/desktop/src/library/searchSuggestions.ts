@@ -6,9 +6,13 @@ import { fuzzyMatch, lastFolder, type SearchPerson } from "./searchModel";
 export type OpenedResultKind = "place" | "thing" | "album";
 export type OpenedResult = { kind: OpenedResultKind; id: number; title: string };
 
-const OPENED_KIND_LABEL: Record<OpenedResultKind, string> = { album: "Album", place: "Place", thing: "Thing" };
+const OPENED_KIND_LABEL = {
+  album: "search.openedKind.album",
+  place: "search.openedKind.place",
+  thing: "search.openedKind.thing",
+} as const satisfies Record<OpenedResultKind, string>;
 
-export const openedLabel = (opened: OpenedResult): string => `${OPENED_KIND_LABEL[opened.kind]}: ${opened.title}`;
+export const openedLabel = (opened: OpenedResult): string => t(OPENED_KIND_LABEL[opened.kind], { title: opened.title });
 
 export type SuggestionAlbum = Pick<UserAlbumInfo, "id" | "title" | "cover_photo" | "photo_count">;
 

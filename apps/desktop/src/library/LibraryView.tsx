@@ -64,7 +64,8 @@ import { openedLabel, type OpenedResult, type Suggestion } from "./searchSuggest
 import { OpenedChip, SearchChips, SearchFilterButton, SearchSortButton } from "./SearchToolbar";
 import type { ServerHit } from "./serverHit";
 import { useLibrarySearch } from "./useLibrarySearch";
-import { ServerPanel, hostOf } from "./ServerPanel";
+import { hostOf } from "./host";
+import { ServerPanel } from "./ServerPanel";
 import { useLogOut } from "./LogOut";
 import { SettingsPage } from "./SettingsPage";
 import { useLibrarySelection } from "./useLibrarySelection";
@@ -73,6 +74,7 @@ import "./Library.css";
 import { SHOW_IN_FOLDER_KEY } from "../platform";
 
 const PREWARM_DELAY_MS = 2500;
+const addedOnText = (date: string): string => translate("library.addedOn", { date });
 const SIZE_SAVE_PAUSE_MS = 500;
 const STRIP_MEMORY_ITEMS = 30;
 const PAGE_MEMORY_ITEMS = 200;
@@ -292,7 +294,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     [notify, reloadRoots, t],
   );
 
-  const searchTitle = opened ? opened.title : query.trim() !== "" ? `“${query.trim()}”` : t("searchfilter.filteredtitle");
+  const searchTitle = opened ? opened.title : query.trim() !== "" ? t("library.quoted", { query: query.trim() }) : t("searchfilter.filteredtitle");
   const open = useCallback(
     (index: number) =>
       onOpen({ title: searchActive ? searchTitle : view === "all" ? t("topmenu.library") : t(PAGE_TITLE[view]), files: shown, index }),
@@ -605,7 +607,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
             flat={isFlatView(view) || (hasOrder(view) && isSizeOrder(prefs.order))}
             selection={sel.grid}
             dayOf={view === "recent" ? addedDayKey : undefined}
-            dayPrefix={view === "recent" ? `${t("library.addedOn")} ` : undefined}
+            dayText={view === "recent" ? addedOnText : undefined}
             header={
               showStrip && memories !== null && memories.length > 0 ? (
                 <MemoriesStrip memories={memories} onPlay={playMemory} onSeeAll={() => setPhotosPage("memories")} />

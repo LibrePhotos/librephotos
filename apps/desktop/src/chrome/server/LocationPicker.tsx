@@ -175,7 +175,7 @@ function SearchBox({ file, onPick }: { file: ServerEntry; onPick(at: LatLon, nam
             <li>
               <button type="button" className="album-pick" onClick={() => choose(coords, null)}>
                 <IconMapPin className="album-icon" size={18} stroke={1.5} aria-hidden="true" />
-                {t("locationpicker.use_coordinates", { lat: coords.lat, lon: coords.lon })}
+                {t("locationpicker.use_coordinates", { lat: String(coords.lat), lon: String(coords.lon) })}
               </button>
             </li>
           )}

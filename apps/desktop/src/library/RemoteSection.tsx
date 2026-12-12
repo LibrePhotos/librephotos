@@ -10,7 +10,7 @@ import { DetailRow } from "../ui/Panel";
 import type { ServerDetails } from "../edits/serverDetails";
 import { serverUploadFile } from "./api";
 import { useServerStatus } from "./hooks";
-import { hostOf } from "./ServerPanel";
+import { hostOf } from "./host";
 import { serverPhotoOf } from "./serverApi";
 import "./Library.css";
 

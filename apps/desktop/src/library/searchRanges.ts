@@ -1,6 +1,6 @@
 import type { SearchFilters as ServerSearchFilters } from "@librephotos/api-client/core";
 import type { LocalSearchRange, LocalSearchRangeKey } from "@librephotos/local-db";
-import { intlLocale, t } from "../i18n";
+import { formatLocale, t } from "../i18n";
 
 export type SearchRange = LocalSearchRange;
 export type SearchRangeId = LocalSearchRangeKey;
@@ -59,7 +59,7 @@ export const exposureTimeError = (): string => t("searchfilter.exposuretimeerror
 const formatters = new Map<string, Intl.NumberFormat>();
 
 function numberFormat(locale: string | undefined, digits: number): Intl.NumberFormat {
-  const tag = locale ?? intlLocale();
+  const tag = locale ?? formatLocale();
   const key = `${tag}|${digits}`;
   let format = formatters.get(key);
   if (!format) {

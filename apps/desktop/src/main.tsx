@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { followLanguage, intlLocale, onLanguageChange } from "./i18n";
+import { followLanguage, intlLocale, onLanguageChange, t } from "./i18n";
 import { startColorScheme } from "./lib/colorScheme";
 import { watchStartup } from "./lib/startupMarks";
 import { onBackupWork, setLibraryAccount, setRootsBackup, startLibrary } from "./library/indexer";
@@ -55,7 +55,7 @@ window.__lpDbBench = opts => import("./db/bench").then(m => m.runDbBench(opts));
 window.__lpDev = () => import("./library/dev").then(m => m.dev);
 
 const root = document.getElementById("root");
-if (!root) throw new Error("index.html has no #root");
+if (!root) throw new Error(t("errors.noRoot"));
 
 createRoot(root).render(
   <StrictMode>

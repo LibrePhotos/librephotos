@@ -36,7 +36,7 @@ function NoticesModal({ onClose }: { onClose(): void }) {
   useEffect(() => {
     let live = true;
     fetch(NOTICES_URL)
-      .then(r => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then(r => (r.ok ? r.text() : Promise.reject(new Error(t("errors.http", { status: String(r.status) })))))
       .then(
         notices => live && setText(notices),
         (err: unknown) => live && setError(errorText(err)),

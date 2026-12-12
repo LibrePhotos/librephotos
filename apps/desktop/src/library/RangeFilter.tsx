@@ -45,7 +45,7 @@ export function RangeFilter({ field, range, onChange }: { field: RangeField; ran
     value: draft[key],
     placeholder: end(key),
     inputMode: field.unit === "seconds" ? ("text" as const) : field.integer ? ("numeric" as const) : ("decimal" as const),
-    "aria-label": `${t(field.label)}, ${end(key)}`,
+    "aria-label": t("searchFilters.rangeEnd", { field: t(field.label), end: end(key) }),
     error: key === "high" ? error : null,
     onChange: (e: { target: { value: string } }) => setDraft(d => ({ ...d, [key]: e.target.value })),
     onBlur: apply,

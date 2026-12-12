@@ -174,7 +174,7 @@ async function commitSignIn(base: string, username: string, userId: number, pair
 
 async function finishSignIn(base: string, username: string, pair: LoginResponse, turn: number): Promise<void> {
   const userId = userIdFromAccessToken(pair.access);
-  if (userId === null) throw new Error("the server's sign-in token has no user id");
+  if (userId === null) throw new Error(t("errors.noUserId"));
   const committed = committing.then(() => commitSignIn(base, username, userId, pair, turn));
   committing = committed.catch(() => undefined);
   if (await committed) return;

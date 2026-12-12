@@ -207,12 +207,16 @@
     "suggestions": "Search suggestions",
     "suggestionsFailed": "Search suggestions could not be loaded. Try again",
     "explore": "Explore",
-    "matches": "Matches",
     "opened": "Opened from search",
     "closeOpened": "Close {{label}}",
     "try": "Try",
     "keywords": "Keywords",
-    "searchFor": "Search for “{{query}}”"
+    "searchFor": "Search for “{{query}}”",
+    "openedKind": {
+      "album": "Album: {{title}}",
+      "place": "Place: {{title}}",
+      "thing": "Thing: {{title}}"
+    }
   },
   "shortcuts": {
     "everywhere": "Everywhere",
@@ -617,7 +621,14 @@
     "loadCancelled": "The load was cancelled",
     "contract": "The server's answer to \"{{request}}\" doesn't match the LibrePhotos API this app speaks. Details are in the console.",
     "notSignedIn": "not signed in",
-    "mockEmpty": "mock: no files"
+    "mockEmpty": "mock: no files",
+    "noUserId": "the server's sign-in token has no user id",
+    "vanished": "{{path}} vanished",
+    "unexpectedAnswerDetails": "unexpected answer to \"{{request}}\" (details in the console)",
+    "unexpectedAnswer": "unexpected answer to \"{{request}}\"",
+    "http": "HTTP {{status}}",
+    "noStatus": "the app's connection answered without a status",
+    "noRoot": "index.html has no #root"
   },
   "save": "Save",
   "edit": {
@@ -642,7 +653,6 @@
     "open": "Open in map"
   },
   "modalalbum": {
-    "items": "{{count}} item(s)",
     "items_one": "{{count}} item",
     "items_other": "{{count}} items",
     "title": "Add to album"
@@ -843,8 +853,6 @@
     "subtitle": "{{folders}} · {{items}}",
     "folderCount_one": "{{count, number}} folder",
     "folderCount_other": "{{count, number}} folders",
-    "totalItems_one": "{{count, number}} pictures and videos",
-    "totalItems_other": "{{count, number}} pictures and videos",
     "add": "Add a folder",
     "looking": "Looking for pictures…",
     "reading": "Reading pictures…",
@@ -1008,7 +1016,6 @@
   },
   "productName": "LibrePhotos",
   "server": {
-    "yours": "your server",
     "connectLabel": "Connect to LibrePhotos",
     "connectTitle": "Connect to your server",
     "connectDescription": "Back up this library and search it by people, things and captions.",
@@ -1153,7 +1160,9 @@
     "folder": "Folder: {{value}}",
     "numberLike": "A number like {{example}}",
     "extensionLike": "An extension like cr3",
-    "fileType": "File type"
+    "fileType": "File type",
+    "rangeEnd": "{{field}}, {{end}}",
+    "buttonActive": "Filter, {{active}}"
   },
   "fileactions": {
     "files": "Files"
@@ -1183,7 +1192,7 @@
     "indexingHint": "The library is reading your folders. Pictures show up here as they are found.",
     "noMediaHint": "This folder has no pictures or videos the viewer can show.",
     "loading": "Loading the library",
-    "addedOn": "Added on",
+    "addedOn": "Added on {{date}}",
     "searchConnected": "Search this computer and {{host}}",
     "searchLocal": "Search photos by name, folder, date, camera",
     "backToPicture": "Back to picture",
@@ -1191,6 +1200,10 @@
     "backedUpTo": "Backed up to {{host}}",
     "notConnected": "Not connected. Connect a LibrePhotos server to back up.",
     "lookingCount": "Looking for pictures… {{count, number}}",
-    "readingOf": "Reading {{pending, number}} of {{count, number}}"
+    "readingOf": "Reading {{pending, number}} of {{count, number}}",
+    "quoted": "“{{query}}”"
+  },
+  "matchChips": {
+    "label": "Matches"
   }
 }

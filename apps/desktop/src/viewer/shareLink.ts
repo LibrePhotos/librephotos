@@ -1,4 +1,4 @@
-import { intlLocale, t } from "../i18n";
+import { formatLocale, t } from "../i18n";
 
 export type ShareReach = "computer" | "home" | "anywhere";
 
@@ -53,7 +53,7 @@ export function isExpired(expiresAt: string | null | undefined, now: number = Da
 }
 
 function relative(at: number, now: number): string {
-  const format = new Intl.RelativeTimeFormat(intlLocale(), { numeric: "auto" });
+  const format = new Intl.RelativeTimeFormat(formatLocale(), { numeric: "auto" });
   const diff = at - now;
   const days = Math.round(diff / 86_400_000);
   if (Math.abs(days) >= 1) return format.format(days, "day");
