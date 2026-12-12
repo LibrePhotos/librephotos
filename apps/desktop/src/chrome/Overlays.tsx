@@ -13,12 +13,14 @@ export function ConfirmDelete({
   file,
   label,
   offerSkip = true,
+  permanent = false,
   onConfirm,
   onCancel,
 }: {
   file: FileEntry | null;
   label: string;
   offerSkip?: boolean;
+  permanent?: boolean;
   onConfirm(dontAskAgain: boolean): void;
   onCancel(): void;
 }) {
@@ -59,9 +61,16 @@ export function ConfirmDelete({
           <span className="dialog-icon" aria-hidden="true">
             <IconTrash size={20} stroke={1.75} />
           </span>
-          <h2 id="confirm-title">{server ? t("confirmDelete.serverTitle") : t("confirmDelete.title", { trash: t(TRASH_KEY) })}</h2>
+          <h2 id="confirm-title">
+            {server ? t("confirmDelete.serverTitle") : permanent ? t("confirmDelete.permanentTitle") : t("confirmDelete.title", { trash: t(TRASH_KEY) })}
+          </h2>
         </div>
         <p className="dialog-file">{name}</p>
+        {permanent && (
+          <p className="dialog-warning" role="alert">
+            {t("confirmDelete.noRecycleBin", { trash: t(TRASH_KEY) })} {t("confirmdialog.cannotbeundone")}
+          </p>
+        )}
         {offerSkip && (
           <label className="check">
             <input className="lp-checkbox" type="checkbox" checked={dontAsk} onChange={e => setDontAsk(e.target.checked)} />

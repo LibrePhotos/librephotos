@@ -43,14 +43,14 @@ Der Betrachter öffnet, was die App zeigen kann: JPEG, PNG, GIF, WebP, BMP, TIFF
 | `Ctrl+1` bis `Ctrl+5` | Das Bild mit 1 bis 5 Sternen bewerten; dieselbe Taste noch einmal oder `Ctrl+0` löscht die Bewertung |
 | `R`, `Shift+R` | Um 90° im oder gegen den Uhrzeigersinn drehen. JPEG- und TIFF-Dateien werden gedreht, indem ihr Ausrichtungs-Tag geändert wird (ohne erneute Kompression). PNG- und BMP-Dateien werden verlustfrei neu gespeichert. Andere Formate werden nur auf dem Bildschirm gedreht |
 | `Ctrl+C` | Das Bild in die Zwischenablage kopieren |
-| `D` oder `Del` | Die Datei in den Papierkorb verschieben (fragt vorher nach; `Shift+D` und `Shift+Del` fragen nicht). Auf einem Mac verschiebt `⌘⌫` sie in den Papierkorb |
+| `D` oder `Del` | <Since version="1.9.0" /> Ein Bild der Bibliothek kommt in den [Papierkorb der App](./library.md#trash), mit **Undo**; im Papierkorb holt `D` es zurück. Jede andere Datei kommt in den Papierkorb des Systems (fragt vorher nach; `Shift+D` und `Shift+Del` fragen nicht, außer auf einem Laufwerk ohne Papierkorb, wo die Datei endgültig gelöscht würde). Auf einem Mac macht `⌘⌫` dasselbe |
 | `I` | Den Infobereich ein- oder ausblenden |
 
 Auf einem Mac drückst du `⌘`, wo diese Seite `Ctrl` sagt.
 
 <Since version="1.8.0" /> Ein gedrehtes PNG behält sein Farbprofil und seine EXIF- und XMP-Metadaten. Ein animiertes PNG wird nur auf dem Bildschirm gedreht, weil beim Speichern eines gedrehten nur sein erstes Einzelbild erhalten bliebe. Das Gleiche gilt für ein PNG mit mehr als 8 MB komprimierter XMP-Metadaten. Speicherst du auf einem Mac Details oder eine Drehung in eine Datei, behält sie ihre Finder-Tags und Berechtigungen. Eine Drehung ist immer sofort zu sehen, auch bei Bildern auf einer Speicherkarte oder einem Laufwerk, das mit FAT32 oder HFS+ formatiert ist und dessen Dateizeiten grob sind: Die App stellt die Änderungszeit der Datei um bis zu 2 Sekunden vor, wenn das Dateisystem sonst die alte behalten würde.
 
-Das Menü **⋮** (**More actions**, weitere Aktionen) enthält den Rest: **Show in folder** (im Ordner zeigen), **Add this folder to library** (diesen Ordner zur Bibliothek hinzufügen), **Add to album** (zum Album hinzufügen; ein Bild in der Bibliothek, siehe [Alben](./albums.md#albums-on-this-computer)), **Upload to LibrePhotos** (zu LibrePhotos hochladen; solange ein Server verbunden ist), **Set as default photo viewer** (als Standard-Fotoanzeige festlegen; nur Windows), **Clear thumbnail cache** (Vorschaubild-Zwischenspeicher leeren) und **Keyboard shortcuts** (Tastenkürzel). Die Schaltflächen und ihre Tooltips heißen wie in der Web-App, etwa **Rotate 90° clockwise** (um 90° im Uhrzeigersinn drehen), **Copy to clipboard** (in die Zwischenablage kopieren), **Delete photo** (Foto löschen) und **Show info panel** (Infobereich zeigen).
+Das Menü **⋮** (**More actions**, weitere Aktionen) enthält den Rest: **Show in folder** (im Ordner zeigen), **Add this folder to library** (diesen Ordner zur Bibliothek hinzufügen), **Add to album** (zum Album hinzufügen; ein Bild in der Bibliothek, siehe [Alben](./albums.md#albums-on-this-computer)), <Since version="1.9.0" /> **Hide photo** und **Archive photo** (ein Bild in der Bibliothek, siehe [Ausgeblendete, archivierte und gelöschte Fotos](./library.md#hidden-archived-trash)), **Upload to LibrePhotos** (zu LibrePhotos hochladen; solange ein Server verbunden ist), **Set as default photo viewer** (als Standard-Fotoanzeige festlegen; nur Windows), **Clear thumbnail cache** (Vorschaubild-Zwischenspeicher leeren) und **Keyboard shortcuts** (Tastenkürzel). Die Schaltflächen und ihre Tooltips heißen wie in der Web-App, etwa **Rotate 90° clockwise** (um 90° im Uhrzeigersinn drehen), **Copy to clipboard** (in die Zwischenablage kopieren), **Delete photo** (Foto löschen) und **Show info panel** (Infobereich zeigen).
 
 ## Diashow {#slideshow}
 
@@ -76,7 +76,7 @@ Bewege die Maus, um oben rechts die Steuerung zu sehen, wie in der Web-App: die 
 
 ![Der Dialog Keyboard shortcuts mit den Tasten des Betrachters, der Diashow und der Bibliothek](/img/shots/desktop/keyboard-shortcuts.webp)
 
-<Since version="1.9.0" /> Bei einem Bild auf deinem LibrePhotos-Server enthält es außerdem **Share link**, **Find similar photos**, **Hide photo** und **Archive photo**, und **Download** bei einem Foto, das nur auf dem Server liegt; siehe [Ähnliche Fotos, Stapel und mehr](./server.md#similar-photos-stacks-and-more).
+<Since version="1.9.0" /> Bei einem Bild auf deinem LibrePhotos-Server enthält es außerdem **Share link** und **Find similar photos**, und **Download**, **Hide photo** und **Archive photo** bei einem Foto, das nur auf dem Server liegt; siehe [Ähnliche Fotos, Stapel und mehr](./server.md#similar-photos-stacks-and-more).
 
 Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Datumsangaben sind unter [Details eines Bilds bearbeiten](./editing.md) erklärt.
 

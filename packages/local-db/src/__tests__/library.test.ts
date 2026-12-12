@@ -121,7 +121,7 @@ describe("folder library", () => {
     expect(await addFolderRoot(t.db, { id: "other-id", path: ROOT, title: "Pictures" })).toBe("root-1");
     await upsertWalkedFiles(t.db, root, [file("a.jpg"), file("b.cr3", { kind: "raw" })]);
     expect(await folderRoots(t.db)).toEqual([
-      { id: "root-1", path: ROOT, title: "Pictures", backup_selection: 1, added_at: 5, file_count: 2 },
+      { id: "root-1", path: ROOT, title: "Pictures", backup_selection: 1, added_at: 5, file_count: 2, shown_count: 2 },
     ]);
   });
 

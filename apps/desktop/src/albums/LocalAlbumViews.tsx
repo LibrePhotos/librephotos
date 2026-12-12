@@ -1,3 +1,4 @@
+import type { Notify } from "../chrome/Overlays";
 import {
   IconAlbum,
   IconCheck,
@@ -37,7 +38,6 @@ import {
   type LocalAlbum,
 } from "./localAlbums";
 
-type Notify = (text: string, kind?: "error") => void;
 
 export type LocalRoute = { view: "localList" } | { view: "local"; id: number; title: string };
 

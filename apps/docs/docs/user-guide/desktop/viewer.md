@@ -43,14 +43,14 @@ The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC an
 | `Ctrl+1` to `Ctrl+5` | Rate the picture 1 to 5 stars; the same key again, or `Ctrl+0`, clears the rating |
 | `R`, `Shift+R` | Rotate 90° clockwise or counter-clockwise. JPEG and TIFF files are turned by changing their orientation tag (no re-compression), PNG and BMP files are saved again without loss; other formats turn on screen only |
 | `Ctrl+C` | Copy the picture to the clipboard |
-| `D` or `Del` | Move the file to the Recycle Bin (asks first; `Shift+D` and `Shift+Del` do not ask). On a Mac `⌘⌫` moves it to the Trash |
+| `D` or `Del` | <Since version="1.9.0" /> A picture in the library moves to the app's [Trash](./library.md#trash), with **Undo**; in the Trash, `D` restores it. Any other file moves to the Recycle Bin (asks first; `Shift+D` and `Shift+Del` do not ask, except on a drive without a Recycle Bin, where the file would be deleted for good). On a Mac `⌘⌫` does the same |
 | `I` | Show or hide the info panel |
 
 On a Mac, press `⌘` wherever this page says `Ctrl`.
 
 <Since version="1.8.0" /> A rotated PNG keeps its colour profile and its EXIF and XMP metadata. An animated PNG turns on screen only, since saving it turned would keep only its first frame, and so does a PNG with more than 8 MB of compressed XMP metadata. On a Mac, saving details or a rotation into a file keeps its Finder tags and permissions. A rotation always shows at once, also for pictures on a memory card or a drive formatted as FAT32 or HFS+, whose file times are coarse: the app moves the file's modified time forward by up to 2 seconds when the file system would keep the old one.
 
-The **⋮** menu (**More actions**) holds the rest: **Show in folder**, **Add this folder to library**, **Add to album** (a picture in the library, see [Albums](./albums.md#albums-on-this-computer)), **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows only), **Clear thumbnail cache** and **Keyboard shortcuts**. The buttons and their tooltips have the web app's names, such as **Rotate 90° clockwise**, **Copy to clipboard**, **Delete photo** and **Show info panel**.
+The **⋮** menu (**More actions**) holds the rest: **Show in folder**, **Add this folder to library**, **Add to album** (a picture in the library, see [Albums](./albums.md#albums-on-this-computer)), <Since version="1.9.0" /> **Hide photo** and **Archive photo** (a picture in the library, see [Hidden, archived and deleted photos](./library.md#hidden-archived-trash)), **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows only), **Clear thumbnail cache** and **Keyboard shortcuts**. The buttons and their tooltips have the web app's names, such as **Rotate 90° clockwise**, **Copy to clipboard**, **Delete photo** and **Show info panel**.
 
 ## Slideshow {#slideshow}
 
@@ -76,7 +76,7 @@ Move the mouse to see the controls at the top right, like in the web app: the ti
 
 ![The Keyboard shortcuts dialog listing the keys of the viewer, the slideshow and the library](/img/shots/desktop/keyboard-shortcuts.webp)
 
-<Since version="1.9.0" /> For a picture on your LibrePhotos server it also has **Share link**, **Find similar photos**, **Hide photo** and **Archive photo**, and **Download** for a photo that is only on the server; see [Similar photos, stacks and more](./server.md#similar-photos-stacks-and-more).
+<Since version="1.9.0" /> For a picture on your LibrePhotos server it also has **Share link** and **Find similar photos**, and **Download**, **Hide photo** and **Archive photo** for a photo that is only on the server; see [Similar photos, stacks and more](./server.md#similar-photos-stacks-and-more).
 
 Favourites, ratings, captions, keywords and dates are explained in [Editing a picture's details](./editing.md).
 

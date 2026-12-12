@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { AppDatabase } from "../types";
-import { LIBRARY_ASSET_COLUMNS, libraryScope, type LibraryAssetRow, type LibraryScope } from "./library";
+import { LIBRARY_ASSET_COLUMNS, libraryScope, VISIBLE_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
 
 export const LIBRARY_MEMORY_WINDOW_DAYS = 3;
 export const LIBRARY_MEMORY_ITEMS = 30;
@@ -72,7 +72,7 @@ export function representativeDay(days: readonly string[], anchor: string): stri
 }
 
 function candidates(scope: LibraryScope): SQL {
-  return sql`la.taken_at IS NOT NULL AND la.bucket_day IS NOT NULL AND la.created_at IS NOT NULL AND ${libraryScope(scope)}`;
+  return sql`la.taken_at IS NOT NULL AND la.bucket_day IS NOT NULL AND la.created_at IS NOT NULL AND ${VISIBLE_SQL} AND la.archived = 0 AND ${libraryScope(scope)}`;
 }
 
 async function firstYear(db: AppDatabase, scope: LibraryScope): Promise<number | null> {

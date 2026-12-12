@@ -73,7 +73,9 @@
     "removefromalbum_one": "Removed {{count, number}} photo from {{title}}",
     "removefromalbum_other": "Removed {{count, number}} photos from {{title}}",
     "renamealbum": "{{albumTitle}} was successfully renamed to {{newAlbumTitle}}.",
-    "setcoverphoto": "Cover photo set"
+    "setcoverphoto": "Cover photo set",
+    "recoverphoto_one": "Restored {{count}} photo from the trash",
+    "recoverphoto_other": "Restored {{count}} photos from the trash"
   },
   "platform": {
     "trash": "Trash",
@@ -255,7 +257,9 @@
   "confirmDelete": {
     "serverTitle": "Move to the trash on LibrePhotos?",
     "title": "Move to {{trash}}?",
-    "dontAsk": "Don't ask again"
+    "dontAsk": "Don't ask again",
+    "permanentTitle": "Delete permanently?",
+    "noRecycleBin": "This drive has no {{trash}}: the file is deleted permanently."
   },
   "cancel": "Cancel",
   "delete": "Delete",
@@ -323,7 +327,10 @@
     "places": "Places",
     "myalbums": "My albums",
     "albums": "Albums",
-    "cameras": "Cameras"
+    "cameras": "Cameras",
+    "hidden": "Hidden",
+    "archive": "Archive",
+    "screenshots": "Screenshots"
   },
   "moreactions": "More actions",
   "exifLabels": {
@@ -694,7 +701,12 @@
     "changedatetime": "Change date and time…",
     "photoactions": "Photo actions",
     "albumcover": "Set album cover",
-    "removephotos": "Remove photos"
+    "removephotos": "Remove photos",
+    "hide": "Hide",
+    "unhide": "Unhide",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "deleted": "Move to trash"
   },
   "photoofcount": "Photo {{index}} of {{count}}",
   "category": {
@@ -761,12 +773,19 @@
       "favourites": "Mark photos as favourites and they'll appear here.",
       "videos": "Videos in the folders of your library appear here.",
       "recent": "Pictures the library finds in your folders appear here, the newest first.",
-      "memories": "Memories show photos taken around this date in earlier years. Your library has none from this month in past years, so check back next month or add a folder with older photos."
+      "memories": "Memories show photos taken around this date in earlier years. Your library has none from this month in past years, so check back next month or add a folder with older photos.",
+      "screenshots": "Screenshots in the folders of your library appear here.",
+      "trash_one": "Photos you delete appear here. After {{count, number}} day they move to the {{trash}}.",
+      "trash_other": "Photos you delete appear here. After {{count, number}} days they move to the {{trash}}."
     }
   },
   "photos": {
     "notimestamp": "Photos without timestamps",
-    "nolocation": "Photos without location"
+    "nolocation": "Photos without location",
+    "hidden": "Hidden photos",
+    "archived": "Archive",
+    "screenshots": "Screenshots",
+    "deleted": "Trash"
   },
   "emptystate": {
     "videos": {
@@ -807,6 +826,20 @@
     "things": {
       "title": "No things detected",
       "description": "Objects and scenes are detected automatically during photo scanning."
+    },
+    "hidden": {
+      "title": "No hidden photos",
+      "description": "Photos you hide will appear here."
+    },
+    "archived": {
+      "title": "No archived photos",
+      "description": "Archive photos you have sorted to take them off your timeline. They stay in albums and search, and appear here."
+    },
+    "screenshots": {
+      "title": "No screenshots yet"
+    },
+    "deleted": {
+      "title": "Trash is empty"
     }
   },
   "source": {
@@ -888,7 +921,9 @@
     "alreadyIn_other": "{{count, number}} already in it",
     "removing": "Removing",
     "notInLibrary_one": "{{count, number}} no longer in the library",
-    "notInLibrary_other": "{{count, number}} no longer in the library"
+    "notInLibrary_other": "{{count, number}} no longer in the library",
+    "restoring": "Restoring",
+    "undoFailed": "Couldn't undo: {{error}}"
   },
   "services": {
     "stop": "Stop"
@@ -1289,5 +1324,25 @@
     "loadmore_one": "Load {{count, number}} more photo",
     "loadmore_other": "Load {{count, number}} more photos"
   },
-  "rename": "Rename"
+  "rename": "Rename",
+  "trash": {
+    "restorePhoto": "Restore photo",
+    "emptyTrash": "Empty trash",
+    "emptying": "Emptying the trash",
+    "emptyConfirmTitle": "Empty the trash?"
+  },
+  "confirmdialog": {
+    "cannotbeundone": "This action cannot be undone."
+  },
+  "trashView": {
+    "retention_one": "Moved to the {{trash}} after {{count, number}} day",
+    "retention_other": "Moved to the {{trash}} after {{count, number}} days",
+    "recycleTitle_one": "Move {{count, number}} photo to the {{trash}}?",
+    "recycleTitle_other": "Move {{count, number}} photos to the {{trash}}?",
+    "recycleExplanation_one": "The photo leaves your library and its file moves to the {{trash}}, where you can still restore it.",
+    "recycleExplanation_other": "The {{count, number}} photos leave your library and their files move to the {{trash}}, where you can still restore them.",
+    "noRecycleBinTitle": "Some files have no {{trash}}",
+    "noRecycleBin_one": "{{count, number}} file is on a drive without a {{trash}}: it is deleted permanently.",
+    "noRecycleBin_other": "{{count, number}} files are on a drive without a {{trash}}: they are deleted permanently."
+  }
 }

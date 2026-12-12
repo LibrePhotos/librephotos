@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useSyncExternalStore } from "react";
+import type { Notify, ToastAction } from "../chrome/Overlays";
 import type { BulkOptions, BulkResult } from "../lib/runBounded";
 import type { LibraryFile } from "./api";
 import type { GridSelection } from "./Grid";
@@ -19,6 +20,7 @@ export type JobText = {
   progress: string;
   done(result: BulkResult<LibraryFile>): string;
   failed(result: BulkResult<LibraryFile>): string;
+  action?(result: BulkResult<LibraryFile>): ToastAction | undefined;
 };
 
 type JobState = { job: BulkJob | null; report: BulkReport | null };
@@ -67,7 +69,7 @@ export function useLibrarySelection(
   list: readonly LibraryFile[],
   enabled: boolean,
   scope: string,
-  notify: (text: string, kind?: "error") => void,
+  notify: Notify,
 ): LibrarySelection {
   const [selection, rawDispatch] = useReducer(nextSelection, SELECTION_OFF);
   const { job, report } = useSyncExternalStore(subscribe, jobSnapshot);
@@ -159,7 +161,7 @@ export function useLibrarySelection(
         if (untouched) rawDispatch(left.length === 0 ? { type: "clear" } : { type: "only", ids: left });
         const problems = result.failed.length + result.partial.length;
         if (problems === 0) {
-          notifyRef.current(text.done(result));
+          notifyRef.current(text.done(result), "info", text.action?.(result));
           return;
         }
         const title = text.failed(result);

@@ -16,6 +16,7 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 | `write_metadata` | `{ path, edits: MetadataEdits, target: "sidecar" \| "file", seen: { modifiedMs, sidecarMs } \| null }` | `WriteOutcome`; saves rating, caption, keywords and date taken (see "Edits") |
 | `open_external` | `{ url }` | `null`; opens an `https://` link in the default browser (anything else rejects) |
 | `trash_file` | `{ path }` | `null`; moves the file to the Recycle Bin / Trash |
+| `without_recycle_bin` | `{ paths }` | `string[]`: the paths on a drive where `trash_file` would delete for good. On Windows every drive that is not a fixed disk (USB sticks, network shares, CD/DVD, RAM disks; a path whose volume cannot be found counts as one); elsewhere none, as the Trash there refuses such a file instead. |
 | `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode; an animated PNG, or one whose compressed XMP inflates to more than 8 MB in all, rejects, and the UI says it rotated in view only). The UI busts its cache with the new mtime. |
 | `reveal_in_folder` | `{ path }` | `null`; opens Explorer/Finder/file manager with the file selected |
 | `copy_image` | `{ path }` | `null`; puts the decoded image (orientation applied) on the clipboard |

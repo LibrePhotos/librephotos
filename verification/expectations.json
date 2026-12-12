@@ -4319,6 +4319,52 @@
       "mutation": "Set as cover takes a photo from the album page as it was shown, without checking it is still in the album"
     },
     {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoLane.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "Restore runs outside the photo's lane, so it lands between Empty trash's claim and trash_file and the restored photo's file goes to the Recycle Bin"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoClaimCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Kept"
+      },
+      "mutation": "Empty trash recycles every photo it listed without checking in the lane that it is still in the trash"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoAgeCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AutoOnlyExpired"
+      },
+      "mutation": "the 30-day cleaner does not check trashed_at again in the lane, so a photo restored and deleted again after it was listed goes to the Recycle Bin at once"
+    },
+    {
+      "spec": "desktop-data/LocalTrash.tla",
+      "config": "desktop-data/LocalTrashNoBinCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSilentDelete"
+      },
+      "mutation": "the 30-day cleaner does not leave out drives without a Recycle Bin, so it deletes their files for good without asking"
+    },
+    {
       "spec": "desktop-data/LiveQuery.tla",
       "config": "desktop-data/LiveQueryNoSeq.cfg",
       "expect": {
