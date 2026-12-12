@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { clientFor } from "../edits/serverSync";
 import type { EditControls } from "../edits/useEditable";
 import { useAppSettings } from "../edits/settings";
-import { cameraName, formatBytes, formatDateParts, formatLatLon, formatMegapixels } from "../lib/format";
+import { useT } from "../i18n";
+import { cameraName, formatBytes, formatDateParts, formatLatLon, formatMegapixels, formatNumber } from "../lib/format";
 import { ServerOnlyRow } from "../library/RemoteSection";
 import { thingsOf } from "../library/serverApi";
 import { Badge } from "../ui/Display";
@@ -50,6 +51,7 @@ export function exposureChips(photo: Pick<Photo, "iso" | "focal_length" | "fstop
 }
 
 function Details({ file, photo, name, edits, notify }: { file: ServerEntry; photo: Photo; name: string; edits: EditControls; notify: Notify }) {
+  const t = useT();
   const [settings] = useAppSettings();
   const [editingDate, setEditingDate] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -59,7 +61,7 @@ function Details({ file, photo, name, edits, notify }: { file: ServerEntry; phot
   const taken = takenAt ? formatDateParts(takenAt) : null;
   const size =
     photo.width && photo.height
-      ? [`${photo.width.toLocaleString()} × ${photo.height.toLocaleString()}`, formatMegapixels(photo.width, photo.height)]
+      ? [`${formatNumber(photo.width)} × ${formatNumber(photo.height)}`, formatMegapixels(photo.width, photo.height)]
       : [];
   const camera = cameraName(null, photo.camera);
   const chips = exposureChips(photo);
@@ -67,18 +69,18 @@ function Details({ file, photo, name, edits, notify }: { file: ServerEntry; phot
   const lon = photo.exif_gps_lon;
   const format = formatLabel(photo.original_mime_type);
   return (
-    <Section title="Details">
+    <Section title={t("lightbox.sidebar.details")}>
       <DetailRow
         icon={IconCalendar}
-        label="Date taken"
+        label={t("albumsort.datetaken")}
         title={
           <span className="inline-edit">
             {value && !editingDate ? (
-              <InlineEdit label="Edit date taken" onEdit={() => setEditingDate(true)}>
-                <span data-testid="date-taken">{taken?.date ?? "No date"}</span>
+              <InlineEdit label={t("info.editDate")} onEdit={() => setEditingDate(true)}>
+                <span data-testid="date-taken">{taken?.date ?? t("info.noDate")}</span>
               </InlineEdit>
             ) : (
-              <span data-testid="date-taken">{taken?.date ?? "No date"}</span>
+              <span data-testid="date-taken">{taken?.date ?? t("info.noDate")}</span>
             )}
             <WhyThisDate file={file} photo={photo} />
           </span>
@@ -98,7 +100,7 @@ function Details({ file, photo, name, edits, notify }: { file: ServerEntry; phot
       </DetailRow>
       <DetailRow
         icon={photo.video ? IconMovie : IconPhoto}
-        label="File"
+        label={t("photopage.file.title")}
         title={<span className="info-file-name">{name}</span>}
         sub={[
           <span className="dot-list">
@@ -113,7 +115,7 @@ function Details({ file, photo, name, edits, notify }: { file: ServerEntry; phot
             {owner && (!photo.video || photo.is_screenshot || photo.is_document) ? (
               <CategoryMenu file={file} photo={photo} notify={notify} />
             ) : (
-              <span>{photo.video ? "Video" : "Photo"}</span>
+              <span>{photo.video ? t("phototile.video") : t("phototile.photo")}</span>
             )}
           </span>,
         ]}
@@ -121,9 +123,9 @@ function Details({ file, photo, name, edits, notify }: { file: ServerEntry; phot
         <FileFormats photo={photo} />
       </DetailRow>
       {(camera || photo.lens || chips.length > 0) && (
-        <DetailRow icon={IconCamera} label="Camera" title={camera ?? "Camera"} sub={[photo.lens]}>
+        <DetailRow icon={IconCamera} label={t("photopage.camera.title")} title={camera ?? t("photopage.camera.title")} sub={[photo.lens]}>
           {chips.length > 0 && (
-            <ul className="chip-strip" aria-label="Exposure">
+            <ul className="chip-strip" aria-label={t("searchfilter.section.exposure")}>
               {chips.map(c => (
                 <li key={c}>{c}</li>
               ))}
@@ -137,7 +139,7 @@ function Details({ file, photo, name, edits, notify }: { file: ServerEntry; phot
           lon={lon}
           place={photo.search_location}
           onlineMaps={settings.onlineMaps}
-          copyButton={lat !== null && lon !== null && <CopyButton text={formatLatLon(lat, lon)} label="Copy coordinates" />}
+          copyButton={lat !== null && lon !== null && <CopyButton text={formatLatLon(lat, lon)} label={t("exif.copycoordinates")} />}
           onEdit={owner ? () => setPicking(true) : undefined}
         />
       )}
@@ -170,6 +172,7 @@ export function ServerInfoPanel({
   notify: Notify;
   onOpen(source: ViewerSource): void;
 }) {
+  const t = useT();
   const state = useServerPhoto(file);
   const { server, userId } = file.server;
   const api = useMemo(() => clientFor({ server, userId }), [server, userId]);
@@ -181,13 +184,13 @@ export function ServerInfoPanel({
   const things = photo ? thingsOf(photo.captions_json ?? {}) : [];
   useEffect(() => () => clearFaceHover(file.path), [file.path]);
   return (
-    <Panel title="Info" label="Photo info" onClose={onClose} closeLabel="Close info (I)" className="info-panel lp-dark">
+    <Panel title={t("lightbox.sidebar.info")} label={t("info.photoInfo")} onClose={onClose} closeLabel={t("info.close")} className="info-panel lp-dark">
       {state.status === "loading" && <Skeleton />}
       {state.status === "error" && (
         <div className="info-error" role="alert">
           <IconAlertTriangle size={20} stroke={1.5} aria-hidden="true" />
           <div>
-            <div className="detail-title">Couldn't load the photo's details</div>
+            <div className="detail-title">{t("info.detailsFailed")}</div>
             <div className="detail-sub">{state.error}</div>
           </div>
         </div>
@@ -198,7 +201,7 @@ export function ServerInfoPanel({
             <CaptionSection key={file.path} caption={value.caption} onSave={next => void edits.save({ caption: next })} />
           ) : (
             caption !== "" && (
-              <Section title="Caption">
+              <Section title={t("lightbox.sidebar.caption")}>
                 <p className="edit-caption" data-testid="caption-text">
                   {caption}
                 </p>
@@ -207,21 +210,21 @@ export function ServerInfoPanel({
           )}
           <PeopleSection photo={photo} onFace={faceHoverOf(file.path, file, photo, false)} />
           {value && (
-            <Section title="Rating">
+            <Section title={t("photopage.tiles.rating")}>
               <RatingStars rating={value.rating} onRate={edits.setRating} />
             </Section>
           )}
           <Details file={file} photo={photo} name={serverPhotoName(photo, file.name)} edits={edits} notify={notify} />
           <StackSection file={file} photo={photo} onOpen={onOpen} />
           {value && (
-            <KeywordsSection key={file.path} title="Tags" keywords={value.keywords} onSave={keywords => void edits.save({ keywords })} />
+            <KeywordsSection key={file.path} kind="tags" keywords={value.keywords} onSave={keywords => void edits.save({ keywords })} />
           )}
           {things.length > 0 && (
-            <Section title="Things">
-              <div className="lp-remote-tags" aria-label="Things LibrePhotos found">
-                {things.slice(0, 16).map(t => (
-                  <Badge key={t} tone="gray">
-                    {t}
+            <Section title={t("sidemenu.things")}>
+              <div className="lp-remote-tags" aria-label={t("info.thingsFound")}>
+                {things.slice(0, 16).map(thing => (
+                  <Badge key={thing} tone="gray">
+                    {thing}
                   </Badge>
                 ))}
               </div>

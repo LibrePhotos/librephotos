@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { isEditable, setDatePlan, shiftPlan } from "../edits/bulkEdits";
 import type { EditPlan } from "../edits/photoEdits";
 import { TARGET_LABEL, useAppSettings } from "../edits/settings";
+import { useT } from "../i18n";
 import { Button } from "../ui/Button";
 import { TextInput } from "../ui/Inputs";
 import { Modal } from "../ui/Modal";
@@ -24,11 +25,14 @@ import "./Selection.css";
 
 type Mode = "shift" | "set";
 
-const UNIT_LABEL: Record<ShiftUnit, string> = { days: "Days", hours: "Hours", minutes: "Minutes", seconds: "Seconds" };
+const UNIT_LABEL = {
+  days: "changedatetime.days",
+  hours: "changedatetime.hours",
+  minutes: "changedatetime.minutes",
+  seconds: "changedatetime.seconds",
+} as const satisfies Record<ShiftUnit, string>;
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
-
-const photos = (n: number) => `${n.toLocaleString()} ${n === 1 ? "photo" : "photos"}`;
 
 function shown(iso: string | null): string {
   if (!iso) return "—";
@@ -47,6 +51,7 @@ export function ChangeDateTimeModal({
   onClose(): void;
   onApply(change: DateChange): void;
 }) {
+  const t = useT();
   const [settings] = useAppSettings();
   const editable = useMemo(() => files.filter(isEditable), [files]);
   const dated = useMemo(() => editable.filter(f => f.dated).sort((a, b) => a.takenMs - b.takenMs), [editable]);
@@ -61,7 +66,7 @@ export function ChangeDateTimeModal({
   const setIso = setTakenAt(day, time);
   const count = mode === "shift" ? dated.length : editable.length;
   const ready = count > 0 && (mode === "shift" ? seconds !== 0 : setIso !== null);
-  const reason = mode === "shift" ? "Enter how far to move the photos" : "Pick a day and a whole time";
+  const reason = mode === "shift" ? t("changedatetime.entershift") : t("changedatetime.pickdatetime");
   const left = files.length - editable.length;
 
   const apply = () => {
@@ -79,16 +84,16 @@ export function ChangeDateTimeModal({
 
   return (
     <Modal
-      title={`Change date and time of ${photos(editable.length)}`}
+      title={t("changedatetime.title", { count: editable.length })}
       onClose={onClose}
       width={520}
       actions={
         <>
           <Button variant="default" onClick={onClose}>
-            Cancel
+            {t("cancel")}
           </Button>
           <Button variant="filled" disabled={!ready} title={ready ? undefined : reason} onClick={apply} data-testid="date-apply">
-            {mode === "shift" ? `Shift ${photos(count)}` : `Set ${photos(count)}`}
+            {mode === "shift" ? t("changedatetime.shiftbutton", { count }) : t("changedatetime.setbutton", { count })}
           </Button>
         </>
       }
@@ -101,44 +106,40 @@ export function ChangeDateTimeModal({
         }}
       >
         <SegmentedControl<Mode>
-          label="Change"
+          label={t("dateChange.change")}
           value={mode}
           onChange={setMode}
           data={[
-            { value: "shift", label: "Shift" },
-            { value: "set", label: "Set" },
+            { value: "shift", label: t("changedatetime.shift") },
+            { value: "set", label: t("changedatetime.set") },
           ]}
         />
-        {dated.length === 0 && (
-          <p className="date-note">None of the selected photos has a date, so there is nothing to shift. Set gives them one.</p>
-        )}
+        {dated.length === 0 && <p className="date-note">{t("dateChange.nothingToShift")}</p>}
         {mode === "shift" ? (
           <>
-            <p className="date-note">
-              Move every selected photo by the same amount. Their order and the time between them stay the same.
-            </p>
+            <p className="date-note">{t("changedatetime.shifthint")}</p>
             <div className="date-row">
               <SegmentedControl<ShiftDirection>
-                label="Direction"
+                label={t("changedatetime.direction")}
                 value={amount.direction}
                 onChange={direction => setAmount(a => ({ ...a, direction }))}
                 data={[
-                  { value: "earlier", label: "Earlier" },
-                  { value: "later", label: "Later" },
+                  { value: "earlier", label: t("changedatetime.earlier") },
+                  { value: "later", label: t("changedatetime.later") },
                 ]}
               />
               <Button size="compact" variant="light" onClick={() => oneHour("earlier")}>
-                1 h earlier
+                {t("changedatetime.hourearlier")}
               </Button>
               <Button size="compact" variant="light" onClick={() => oneHour("later")}>
-                1 h later
+                {t("changedatetime.hourlater")}
               </Button>
             </div>
             <div className="date-units">
               {SHIFT_UNITS.map(unit => (
                 <TextInput
                   key={unit}
-                  label={UNIT_LABEL[unit]}
+                  label={t(UNIT_LABEL[unit])}
                   type="number"
                   min={0}
                   max={UNIT_MAX[unit]}
@@ -149,26 +150,30 @@ export function ChangeDateTimeModal({
               ))}
             </div>
             <p className={`date-summary${seconds === 0 ? " dim" : ""}`} aria-live="polite">
-              {seconds === 0 ? "No change yet" : `${describeDuration(seconds)} ${seconds < 0 ? "earlier" : "later"}`}
+              {seconds === 0
+                ? t("changedatetime.nochange")
+                : seconds < 0
+                  ? t("changedatetime.summaryearlier", { duration: describeDuration(seconds) })
+                  : t("changedatetime.summarylater", { duration: describeDuration(seconds) })}
             </p>
             {oldest && newest && (
-              <table className="date-preview" aria-label="The oldest and newest selected photo, now and after the change">
+              <table className="date-preview" aria-label={t("changedatetime.previewcaption")}>
                 <thead>
                   <tr>
                     <th />
-                    <th>Now</th>
-                    <th>After</th>
+                    <th>{t("changedatetime.now")}</th>
+                    <th>{t("changedatetime.after")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <th>Oldest</th>
+                    <th>{t("changedatetime.oldest")}</th>
                     <td>{shown(wallClockIso(oldest.takenMs))}</td>
                     <td>{shown(after(oldest))}</td>
                   </tr>
                   {newest !== oldest && (
                     <tr>
-                      <th>Newest</th>
+                      <th>{t("changedatetime.newest")}</th>
                       <td>{shown(wallClockIso(newest.takenMs))}</td>
                       <td>{shown(after(newest))}</td>
                     </tr>
@@ -177,44 +182,29 @@ export function ChangeDateTimeModal({
               </table>
             )}
             {editable.length > dated.length && dated.length > 0 && (
-              <p className="date-warning">
-                {editable.length - dated.length === 1
-                  ? "1 of the selected photos has no date and is left alone; use Set to give it one."
-                  : `${(editable.length - dated.length).toLocaleString()} of the selected photos have no date and are left alone; use Set to give them one.`}
-              </p>
+              <p className="date-warning">{t("dateChange.skipped", { count: editable.length - dated.length })}</p>
             )}
           </>
         ) : (
           <>
-            <p className="date-note">Give every selected photo the same date and time.</p>
+            <p className="date-note">{t("changedatetime.sethint")}</p>
             <div className="date-row">
-              <TextInput label="Day" type="date" value={day} onChange={e => setDay(e.target.value)} required />
+              <TextInput label={t("changedatetime.day")} type="date" value={day} onChange={e => setDay(e.target.value)} required />
               <TextInput
-                label="Time"
+                label={t("changedatetime.time")}
                 type="time"
                 step={1}
                 value={time}
                 onChange={e => setTime(e.target.value)}
-                description="24-hour clock, the photo's local time."
+                description={t("changedatetime.timehint")}
                 required
               />
             </div>
-            {editable.length > 1 && (
-              <p className="date-warning">They will share one time, so their order in the timeline is lost.</p>
-            )}
+            {editable.length > 1 && <p className="date-warning">{t("changedatetime.setorderlost")}</p>}
           </>
         )}
-        {left > 0 && (
-          <p className="date-note">
-            {left === 1
-              ? "1 video is left alone: the app edits the details of pictures only."
-              : `${left.toLocaleString()} videos are left alone: the app edits the details of pictures only.`}
-          </p>
-        )}
-        <p className="date-note">
-          Saved {lowerFirst(TARGET_LABEL[settings.metadataTarget])}, as for one picture, and sent to LibrePhotos while you are
-          signed in.
-        </p>
+        {left > 0 && <p className="date-note">{t("dateChange.videosLeft", { count: left })}</p>}
+        <p className="date-note">{t("dateChange.savedTo", { target: lowerFirst(t(TARGET_LABEL[settings.metadataTarget])) })}</p>
         <button type="submit" hidden />
       </form>
     </Modal>

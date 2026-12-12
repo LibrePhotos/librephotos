@@ -53,8 +53,8 @@ export function useAppSettings(): [AppSettings, (patch: Partial<AppSettings>) =>
   return [settings, save];
 }
 
-export const TARGET_LABEL: Record<MetadataTarget, string> = {
-  sidecar: "Next to the photo (XMP sidecar)",
-  file: "Into the photo file",
-  app: "Only in this app",
-};
+export const TARGET_LABEL = {
+  sidecar: "editTarget.sidecar",
+  file: "editTarget.file",
+  app: "editTarget.app",
+} as const satisfies Record<MetadataTarget, string>;

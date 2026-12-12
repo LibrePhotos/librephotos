@@ -11,11 +11,19 @@ import {
   retryFailed,
   cancelFolderBackups,
   searchLocalAssets,
+  localSearchSuggestions,
+  localMetadataValues,
   setFileHashes,
+  NO_LOCAL_SUGGESTIONS,
   type LibraryAssetRow,
   type LibraryFilter,
   type LibraryMemory,
   type LibraryMemoryType,
+  type LocalMetadataField,
+  type LocalSearchFilter,
+  type LocalSearchOrder,
+  type LocalSearchSuggestions,
+  type LocalSuggestionCount,
   type LibraryOrder,
   type LocalTimelineCursor,
   type PhotosView,
@@ -25,6 +33,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
+import { t } from "../i18n";
 import { inTauri, remoteMediaUrl, type FileEntry, type FileKind } from "../ipc";
 import { wakeBackup } from "../server/backup";
 import { serverCall } from "../server/errors";
@@ -104,10 +113,10 @@ export const OFFLINE_STATUS: ServerStatus = {
   uploadedBytes: 0,
 };
 
-const notInBrowser = () => Promise.reject(new Error("only in the desktop app"));
+const notInBrowser = () => Promise.reject(new Error(t("errors.desktopOnly")));
 
 const KINDS: readonly FileKind[] = ["image", "raw", "video"];
-const kindOf = (t: string | null): FileKind => KINDS.find(k => k === t) ?? "image";
+const kindOf = (kind: string | null): FileKind => KINDS.find(k => k === kind) ?? "image";
 
 const wallClock = (ms: number) => ms - new Date(ms).getTimezoneOffset() * 60_000;
 
@@ -217,8 +226,16 @@ export async function libraryMemoriesFor(size?: number, today?: Date): Promise<M
   return (await localMemories(db, { size, today })).map(memoryOf);
 }
 
-export const librarySearch = async (query: string, rootId: string | null = null): Promise<LibraryFile[]> =>
-  inTauri ? (await searchLocalAssets(db, query, { rootId, limit: 5000 })).map(fileOf) : [];
+export type LibrarySearchOptions = { rootId?: string | null; filter?: LocalSearchFilter; order?: LocalSearchOrder };
+
+export const librarySearch = async (query: string, opts: LibrarySearchOptions = {}): Promise<LibraryFile[]> =>
+  inTauri ? (await searchLocalAssets(db, query, { ...opts, limit: 5000 })).map(fileOf) : [];
+
+export const librarySuggestions = async (query: string): Promise<LocalSearchSuggestions> =>
+  inTauri ? localSearchSuggestions(db, query) : NO_LOCAL_SUGGESTIONS;
+
+export const libraryMetadataValues = async (field: LocalMetadataField): Promise<LocalSuggestionCount[]> =>
+  inTauri ? localMetadataValues(db, field) : [];
 
 export async function libraryByHashes(hashes: string[]): Promise<HashMatch[]> {
   if (!inTauri || hashes.length === 0) return [];
@@ -291,12 +308,12 @@ export const serverRetryFailed = async (): Promise<number> => {
 async function localRow(path: string): Promise<{ row: LibraryAssetRow; md5: string | null }> {
   let row = await localAssetByUri(db, path);
   const [entry] = await statPaths([path]);
-  if (!entry) throw new Error(`${path} is not a picture or video`);
+  if (!entry) throw new Error(t("editErrors.notMedia", { path }));
   if (!row || row.size_bytes !== entry.size || row.modified_at !== entry.mtimeMs) {
     await writeLooseFile(entry);
     row = await localAssetByUri(db, path);
   }
-  if (!row) throw new Error(`${path} vanished`);
+  if (!row) throw new Error(t("errors.vanished", { path }));
   const userId = signedInUser();
   if (row.hash || userId === null) return { row, md5: row.hash ? row.hash.slice(0, 32) : null };
   const md5 = await md5File(path);

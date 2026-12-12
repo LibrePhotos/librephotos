@@ -22,6 +22,7 @@ pub mod pngmeta;
 pub mod protocol;
 pub mod request;
 pub mod server;
+pub mod texts;
 pub mod tiles;
 pub mod videometa;
 pub mod xmp;
@@ -393,6 +394,11 @@ pub fn run() {
             commands::server_signed_in,
             commands::server_set_access,
             commands::server_signed_out,
+            commands::server_rotated,
+            commands::server_probe,
+            commands::server_sso_begin,
+            commands::server_sso_wait,
+            commands::server_sso_cancel,
             commands::server_video_converting,
             commands::server_open_web,
             commands::server_save_original,
@@ -408,7 +414,8 @@ pub fn run() {
             commands::fs_unwatch,
             commands::fs_read_metadata,
             commands::fs_stat,
-            commands::fs_md5
+            commands::fs_md5,
+            commands::set_language
         ])
         .build(context())
         .expect("error while building the viewer")

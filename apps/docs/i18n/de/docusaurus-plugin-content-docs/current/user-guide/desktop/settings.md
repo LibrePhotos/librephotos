@@ -1,6 +1,6 @@
 ---
 title: "Einstellungen"
-description: "Die Einstellungen der Desktop-App: hell oder dunkel, die Zeit pro Foto in der Diashow, wo Änderungen gespeichert werden (XMP-Sidecar-Datei, die Datei oder nur die App), die OpenStreetMap-Karte und Änderungen, die auf den Server warten."
+description: "Die Einstellungen der Desktop-App: hell oder dunkel, die Sprache, die Zeit pro Foto in der Diashow, wo Änderungen gespeichert werden (XMP-Sidecar-Datei, die Datei oder nur die App), die OpenStreetMap-Karte und Änderungen, die auf den Server warten."
 sidebar_position: 5
 ---
 
@@ -14,6 +14,16 @@ sidebar_position: 5
 - **Time per photo in a slideshow** (Zeit pro Foto in einer Diashow): 3, 5, 10, 15 oder 30 Sekunden (anfangs 5). Die [Diashow](./viewer.md#slideshow) kann sie auch während des Abspielens ändern.
 
 ![Die Bibliothek im hellen Farbschema](/img/shots/desktop/library-light.webp)
+
+## Sprache {#language}
+
+<Since version="1.9.0" />
+
+**Language** (Sprache auswählen) in der Karte **Look** (Aussehen) legt die Sprache der App fest: **Like the device** (wie das Gerät), die Voreinstellung, **English** oder **Deutsch**. Like the device nimmt die erste von Deutsch und Englisch in den Sprachen von Windows oder macOS und Englisch, wenn keine von beiden dabei ist. Ändert sich die Sprache dort, folgt die App ohne Neustart. Jede andere Wahl hält die App in dieser Sprache. Datumsangaben und Zahlen folgen der Sprache so, wie deine Region sie schreibt: Deutsch zeigt `1.234` und `24. Dezember 2024`, Schweizer Deutsch seine eigenen Zahlen und Englisch mit britischen Einstellungen `24 December 2024`. Weicht Like the device auf Englisch aus, weil Windows oder macOS keine der beiden Sprachen nutzt, bleiben die Wörter englisch, und Datumsangaben und Zahlen nutzen Reihenfolge und Trennzeichen deiner Region, in Frankreich etwa `24/12/2024` und `1 234,5`.
+
+Die Seite, die sich nach der [Anmeldung mit Single Sign-On](./server.md#signing-in) im Browser öffnet, und die Meldungen der App folgen ebenfalls der Sprache; einige technische Fehlerdetails bleiben auf Englisch. Die meisten Werte, die der Infobereich aus der Datei eines Bildes liest, etwa der Weißabgleich oder das Belichtungsprogramm, erscheinen auf Englisch, und die Namen der Dinge, die LibrePhotos auf einem Bild findet, kommen vom Server in dessen Sprache.
+
+Die Beschriftungen in dieser Anleitung nennen die englischen Namen der App mit der deutschen Übersetzung in Klammern; mit **Deutsch** zeigt die App die deutschen Namen.
 
 ## Wo Änderungen gespeichert werden {#where-edits-are-saved}
 

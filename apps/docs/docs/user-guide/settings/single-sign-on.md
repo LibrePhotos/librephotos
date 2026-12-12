@@ -220,6 +220,20 @@ leave the variable empty to turn single sign-on in the app off.
 A user who only ever signed in through the provider has no LibrePhotos password; they can set one
 with **Forgot password?** on the login page (this needs email to be configured).
 
+## Desktop app {#desktop-app}
+
+<Since version="1.9.0" /> The [desktop app](../desktop/server.md#signing-in) shows the same buttons once
+it has found your server. It opens the provider in your usual browser, never in a window of its own.
+After the sign-in the server sends the one-time code to an address on the computer itself,
+`http://127.0.0.1:<port>/sso`, where the app listens until the sign-in ends, and the app trades the code
+for its session as the mobile app does.
+
+That address, `http://127.0.0.1:<port>/sso` and nothing else, is allowed without an entry in
+`MOBILE_SSO_REDIRECTS`: it reaches only a program on the computer the browser runs on, and the code works
+only together with the secret that stays in the app that started the sign-in. `DESKTOP_SSO_LOOPBACK=false`
+turns single sign-on off in the desktop app; an empty `MOBILE_SSO_REDIRECTS` turns it off in the mobile
+app only. See [environment variables](../../installation/environment-variables.md).
+
 ## When something goes wrong {#when-something-goes-wrong}
 
 A failed attempt returns to the login page with an explanation. The usual causes:

@@ -6,9 +6,12 @@ export type ResolvedScheme = "light" | "dark";
 export const COLOR_SCHEMES: readonly ColorScheme[] = ["light", "dark", "auto"];
 export const SLIDESHOW_SECONDS: readonly number[] = [3, 5, 10, 15, 30];
 
-export type Preferences = { colorScheme: ColorScheme; slideshowSeconds: number; showMemories: boolean };
+export type LanguageChoice = "system" | "en" | "de";
+export const LANGUAGE_CHOICES: readonly LanguageChoice[] = ["system", "en", "de"];
 
-export const DEFAULT_PREFERENCES: Preferences = { colorScheme: "auto", slideshowSeconds: 5, showMemories: true };
+export type Preferences = { colorScheme: ColorScheme; slideshowSeconds: number; showMemories: boolean; language: LanguageChoice };
+
+export const DEFAULT_PREFERENCES: Preferences = { colorScheme: "auto", slideshowSeconds: 5, showMemories: true, language: "system" };
 
 export const PREFERENCES_KEY = "desktop_preferences";
 const STORAGE_KEY = "lp-desktop-preferences";
@@ -21,6 +24,7 @@ export type PreferenceBackend = { read(): Promise<string | null>; write(raw: str
 
 const isScheme = (v: unknown): v is ColorScheme => typeof v === "string" && (COLOR_SCHEMES as readonly string[]).includes(v);
 const isSeconds = (v: unknown): v is number => typeof v === "number" && SLIDESHOW_SECONDS.includes(v);
+const isLanguage = (v: unknown): v is LanguageChoice => typeof v === "string" && (LANGUAGE_CHOICES as readonly string[]).includes(v);
 
 function readObject(raw: string | null): object | null {
   if (!raw) return null;
@@ -37,10 +41,12 @@ function pickPreferences(source: object | null): Preferences {
   const scheme: unknown = Reflect.get(source, "colorScheme");
   const seconds: unknown = Reflect.get(source, "slideshowSeconds");
   const memories: unknown = Reflect.get(source, "showMemories");
+  const language: unknown = Reflect.get(source, "language");
   return {
     colorScheme: isScheme(scheme) ? scheme : DEFAULT_PREFERENCES.colorScheme,
     slideshowSeconds: isSeconds(seconds) ? seconds : DEFAULT_PREFERENCES.slideshowSeconds,
     showMemories: typeof memories === "boolean" ? memories : DEFAULT_PREFERENCES.showMemories,
+    language: isLanguage(language) ? language : DEFAULT_PREFERENCES.language,
   };
 }
 

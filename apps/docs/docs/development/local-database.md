@@ -130,7 +130,7 @@ Columns whose meaning is not in their name:
 | `local_album.path`, `added_at` | Desktop folder root: its absolute path and when it was added. Null for a device album. |
 | `upload_queue.upload_id`, `upload_offset` | Resumable chunked upload: the server's upload id and the bytes it acknowledged, so a restart continues from the offset. |
 | `remote_photo.archived` | Off the timeline and Memories (#545). |
-| `remote_photo.thumbhash` | The blurred preview a grid tile shows until its picture has loaded (base64 ThumbHash). Migration `0010_photo_thumbhash` also resets the photo cursor with `sweep` set, as `scheduleReseed` does: photos synced before it stay on screen while the next sync reads them again. |
+| `remote_photo.thumbhash` | The blurred preview a grid tile shows until its picture has loaded (base64 ThumbHash). Migration `0012_photo_thumbhash` also resets the photo cursor with `sweep` set, as `scheduleReseed` does: photos synced before it stay on screen while the next sync reads them again. |
 
 The local full-text index (`local_asset_fts`, its terms view and triggers) is hand-written SQL in `migrations/0001_local_search.sql`, because drizzle-kit does not model FTS5.
 

@@ -492,6 +492,11 @@
   color: var(--lp-color-warning-text);
 }
 
+.avatar-img {
+  object-fit: cover;
+  background: var(--lp-color-default-hover);
+}
+
 .avatar {
   display: inline-grid;
   place-items: center;

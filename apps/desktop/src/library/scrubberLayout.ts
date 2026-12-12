@@ -1,3 +1,5 @@
+import { formatDate } from "../lib/format";
+
 export const THUMB_HEIGHT = 36;
 const MIN_MARKER_GAP = 20;
 const DAY_MS = 86_400_000;
@@ -6,7 +8,7 @@ export type ScrubPoint = { label: string; targetY: number; year: number | null; 
 export type Placed = ScrubPoint & { y: number };
 export type Marker = { label: string; y: number; targetY: number };
 
-const monthFormat = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", timeZone: "UTC" });
+const MONTH: Intl.DateTimeFormatOptions = { year: "numeric", month: "short", timeZone: "UTC" };
 
 export function pointOfDay(label: string, targetY: number, day: number | null): ScrubPoint {
   if (day === null) return { label, targetY, year: null, month: null };
@@ -28,7 +30,7 @@ export function placePoints(points: readonly ScrubPoint[], height: number, scrol
 
 function monthLabel(p: Placed): string | null {
   if (p.year === null || p.month === null) return null;
-  return monthFormat.format(new Date(Date.UTC(p.year, p.month - 1, 1)));
+  return formatDate(new Date(Date.UTC(p.year, p.month - 1, 1)), MONTH);
 }
 
 function unitLabel(p: Placed, unit: "years" | "months" | "labels"): string {

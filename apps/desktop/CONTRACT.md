@@ -464,7 +464,10 @@ by `scripts/check-shared-deps.mjs`).
 | Endpoint (api-client) | Used for |
 |---|---|
 | `login` (`POST /api/auth/token/obtain/`) | sign-in |
-| `refreshAccessToken` (`POST /api/auth/token/refresh/`) | a minute before the access token expires, and at start; the transport also refreshes before/after a request on its own |
+| `refreshAccessToken` (`POST /api/auth/token/refresh/`) | a minute before the access token expires, and at start; the transport also refreshes before/after a request on its own. With less than a third of the refresh token's lifetime left it sends `rotate: true` and stores the new refresh token too (`setTokensFor`) |
+| `fetchSsoConfig` (`GET /api/auth/sso/config/`) | the sign-in form's single sign-on buttons, 500 ms after the address stops changing |
+| `exchangeMobileSsoCode` (`POST /api/auth/sso/mobile/token/`) | trades the single sign-on code and the PKCE verifier for the tokens |
+| `fetchUserSelfDetails` (`GET /api/user/<id>/`) | the account menu's name and avatar, each time it opens |
 | `logout` (`POST /api/auth/token/blacklist/`) | sign-out (best effort) |
 | `uploadExists` (`GET /api/exists/<md5><user id>`) | checker, dedupe before an upload, the info panel |
 | `uploadChunk` (`POST /api/upload/`) | 8 MB chunks, multipart (`file`, `offset`, `md5`, `upload_id` after the first; `Content-Range`) |
@@ -486,9 +489,14 @@ empty answer.
 | `server_status` | none | `ServerState` |
 | `server_session` | none | `{ url, username, userId, refresh }`: the saved sign-in the UI's token supplier starts from (`refresh` from the keychain, null when signed out) |
 | `server_prepare_sign_in` | `{ url }` | `string`: the normalised address (`https://` assumed, `http://` for localhost and private addresses, a trailing `/api` dropped; rejects for a bad one). `http_fetch` may reach it from now on. |
+| `server_probe` | `{ url }` | `string`: the normalised address, like `server_prepare_sign_in`, but `http_fetch` may reach only `<url>/api/auth/sso/config/` there (the SSO buttons of a typed address) |
 | `server_signed_in` | `{ signIn: { url, username, userId, refresh, access } }` | `ServerState`; after `endpoints.login` succeeded: the refresh token goes to the keychain (service `LibrePhotos Viewer`, `LPVIEW_KEYRING_SERVICE` for tests; account `<url>\|<username>`), url/username/userId to `<data dir>/settings.json`. (The library follows the account itself: see "Library", hash pass.) Rejects for a URL that was not prepared. |
 | `server_set_access` | `{ token }` | `null`; the access token the client holds now (for the media proxy only) |
-| `server_signed_out` | `{ reason }` | `null`; forgets the tokens (keychain too); url and username stay. `reason` (an expired session) shows as `error` until the next sign-in. |
+| `server_rotated` | `{ rotated: { sent, refresh, access } }` | `boolean`; a rotation's answer: under the keychain lock, only while the stored refresh token is still `sent`, the keychain and Rust's copy take `refresh` and `access`. When the keychain refuses, Rust keeps the new pair for this run anyway (the old token is blacklisted on the server), sets `error` to say the sign-in may be asked for again at the next start, and emits `server://status`; the next rotation the keychain takes clears it. `false` when they no longer hold `sent` (a sign-out or another sign-in came first); the UI then logs `refresh` out |
+| `server_sso_begin` | `{ url }` | `{ flow, redirectUri }`: listens on a new `127.0.0.1` port, `redirectUri` is `http://127.0.0.1:<port>/sso`; ends the wait of an earlier flow. Rejects for a URL that was not prepared |
+| `server_sso_wait` | `{ url, flow, start, state }` | `{ kind: "code", code } | { kind: "refused", reason } | { kind: "cancelled" }`; opens `start` (only under `<url>/api/auth/sso/mobile/start/`) in the default browser and waits up to five minutes for `/sso?state=<state>` (`state`: 16 to 128 of `A-Za-z0-9_-`). A request with another state, or to another path, gets 404 and the wait goes on; the answer gets a page that says to go back to the app. `cancelled` when a newer flow, `server_sso_cancel` or a sign-out ended it, or the time ran out |
+| `server_sso_cancel` | none | `null`; ends the waiting flow |
+| `server_signed_out` | `{ reason }` | `null`; forgets the tokens (keychain too, under the keychain lock); url and username stay. Deletes the user's cached server media (`server-media/<folder>-<userId>`) and ends a waiting single sign-on. `reason` (an expired session) shows as `error` until the next sign-in. |
 | `server_set_backup` | `{ on }` | `null`; the switch is saved here; the UI sets every root's `backup_selection` to it (new roots follow it) and, when off, drops the queued uploads of library files (`cancelFolderBackups`) |
 | `server_set_paused` | `{ paused }` | `null`; pause uploads (checks go on) |
 | `server_open_web` | `{ path }` | `null`; opens `<server address><path>` in the default browser, `http://` too (the saved address of the sign-in); `path` starts with `/` and holds only letters, digits and `/-_.~?=&`, no `..` or `//`; rejects when no address is saved |
@@ -528,7 +536,24 @@ type RemoteOf = { state: RemoteState; photoId: string | null; md5: string | null
   (never web storage), loaded from `server_session` at start. Each new access token goes to Rust
   (`server_set_access`) and is refreshed a minute before it expires, so server thumbnails keep
   loading while no API request is due. A refused refresh signs out (`server_signed_out` with the
-  "expired" reason).
+  "expired" reason) only while the refused token is still the stored one.
+- Renewal (#3186): the api-client's single flight rotates a refresh token with less than a third of
+  its lifetime left (`renewalDue`); `storeRotated` hands the answer to `server_rotated`, then takes it
+  only while the session still holds the token sent. A request that started with the old token goes
+  on with the new one (`renewedFrom`). A renewed token nobody stores is logged out (`revokeUnstored`).
+  TLA+: `DesktopSessionRenewal`.
+- Single sign-on: `signInWithSso` takes a turn (`signInTurn`, also taken by a password sign-in,
+  Cancel and a sign-out), makes the PKCE verifier (64 hex characters) and challenge (S256) and a
+  state, calls `server_sso_begin`, `server_sso_wait` with the server's
+  `/api/auth/sso/mobile/start/<provider>/?redirect_uri=...&code_challenge=...`, and trades the code.
+  A session that arrives after its turn has passed is logged out, also when the turn passes while
+  `server_signed_in` saves it (`server_signed_out` then). TLA+: `DesktopSso`.
+- Both sign-ins ask for `renewable: true`: only such a sign-in may rotate, and its log-out ends
+  every token of it on the server. A retry of a rotation whose answer was lost gets the same renewed
+  token again; the transport never logs out a renewed token that is already the stored one.
+- Sign-out (`signOut`): takes a turn, forgets the tokens (`server_signed_out`), then logs the refresh
+  token out once the flights settled. The backup engine stops the account's uploads and the server
+  pages drop their caches through `onSessionChange`.
 - Identity: a server photo's `image_hash` is the file's MD5 (hex) followed by the user id, so a
   local MD5 maps to the server without a lookup and back (`localAssetsByHash`).
 
@@ -581,7 +606,8 @@ nothing is lost on a restart or a reloaded UI. Rust only hashes (`fs_md5`) and r
 `<lpview base>/remote?src=<url>`: a server thumbnail, where `src` is the URL the api-client's media
 helpers build (`squareThumbnailUrl` / `bigThumbnailUrl` / `faceUrl` of the connected server; only
 `<server>/media/square_thumbnails/<hash>[.webp]`, `.../thumbnails_big/<hash>` and a face crop
-`.../faces/<letters, digits, _>.jpg` are served),
+`.../faces/<letters, digits, _>.jpg` are served, and the account avatar
+`.../avatars/<letters, digits, _-.>`, which is never cached on disk),
 fetched with the access token of the same sign-in as the address and cached in
 `<data dir>/server-media/<folder>-<userId>/<file>` (`Cache-Control: immutable`). 400 for any other
 `src`, the server's status otherwise (502 when it cannot be reached). A 401, also to a request sent

@@ -425,7 +425,7 @@ Promise: `PlaceholderFollows`: once the phone keeps the column and has pulled ev
 | Action | Code |
 |---|---|
 | `SampleFirst`, `SampleSecond` | the server stores the ThumbHash, then moves `last_modified`: `refresh_thumbhash` in `apps/backend/api/thumbnails/render.py`, `make_thumbhashes` in `apps/backend/api/thumbnails/placeholders.py` |
-| `Upgrade` | `packages/local-db/migrations/0010_photo_thumbhash.sql`: adds the column and resets the photo cursor in one transaction; it runs before any sync, so no page is on its way |
+| `Upgrade` | `packages/local-db/migrations/0012_photo_thumbhash.sql`: adds the column and resets the photo cursor in one transaction; it runs before any sync, so no page is on its way |
 | `Fetch`, `Apply` | the `photo` step of `remote_delta`: `syncPhotoToRow` in `apps/mobile/src/sync/remote/mappers.ts`, `upsertRemotePhotosSql` in `packages/local-db/src/writers.ts`; the page and its cursor are one batch |
 
 | Config | Differs from the code | Kind | Expected |

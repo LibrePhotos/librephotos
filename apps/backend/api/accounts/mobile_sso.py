@@ -42,8 +42,35 @@ class AppRedirect(HttpResponseRedirect):
         super().__init__(url)
 
 
+LOOPBACK_HOST = "127.0.0.1"
+LOOPBACK_PATH = "/sso"
+
+
+def is_loopback_redirect(uri: str) -> bool:
+    if not settings.DESKTOP_SSO_LOOPBACK:
+        return False
+    try:
+        parts = urlsplit(uri)
+        port = parts.port
+    except ValueError:
+        return False
+    return (
+        parts.scheme == "http"
+        and parts.netloc == f"{LOOPBACK_HOST}:{port}"
+        and port is not None
+        and port > 0
+        and parts.path == LOOPBACK_PATH
+        and not parts.fragment
+    )
+
+
 def allowed_redirect(uri: str) -> bool:
-    parts = urlsplit(uri)
+    if is_loopback_redirect(uri):
+        return True
+    try:
+        parts = urlsplit(uri)
+    except ValueError:
+        return False
     if not parts.scheme or parts.scheme in {"http", "https"}:
         return False
     for entry in settings.MOBILE_SSO_REDIRECTS:

@@ -1,9 +1,10 @@
 import type { DateRuleOutcome } from "@librephotos/api-client/core";
+import { formatLocale, t } from "../i18n";
 
 export function wallClockText(iso: string): string {
   const date = new Date(iso.slice(0, 19));
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+  return date.toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "medium" });
 }
 
 export function utcOffsetText(minutes: number): string {
@@ -13,5 +14,5 @@ export function utcOffsetText(minutes: number): string {
 }
 
 export function ruleName(outcome: Pick<DateRuleOutcome, "name">, index: number): string {
-  return outcome.name || `Rule ${index + 1}`;
+  return outcome.name || t("daterules.test_unnamed", { position: index + 1 });
 }

@@ -12,6 +12,7 @@ import {
 } from "@tabler/icons-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { markInteraction } from "../db/database";
+import { t, useFormatLocale, useT } from "../i18n";
 import { imageUrl } from "../ipc";
 import { enqueueThumb, type Ticket } from "../lib/thumbQueue";
 import { remoteThumbUrl, type LibraryFile } from "./api";
@@ -31,14 +32,16 @@ const MIN_WIDTH_WITH_COUNT = 250;
 const GUTTER = 20;
 const GLYPH = 14;
 
-const photos = (n: number) => `${n.toLocaleString()} ${n === 1 ? "photo" : "photos"}`;
+const photos = (n: number) => t("count.photos", { count: n });
 
 function aspectOf(f: LibraryFile | undefined): number {
   if (!f || !f.width || !f.height) return FALLBACK_ASPECT;
   return Math.min(4, Math.max(0.25, f.width / f.height));
 }
 
-function dayParts<T>(items: T[], source: Source, keyOf: (item: T) => number | null, out: Part[], prefix = "") {
+const plainDay = (day: string): string => day;
+
+function dayParts<T>(items: T[], source: Source, keyOf: (item: T) => number | null, out: Part[], dayText: (day: string) => string = plainDay) {
   let i = 0;
   while (i < items.length) {
     const first = items[i];
@@ -50,7 +53,7 @@ function dayParts<T>(items: T[], source: Source, keyOf: (item: T) => number | nu
       if (next === undefined || keyOf(next) !== key) break;
       end++;
     }
-    out.push({ kind: "group", label: key === null ? "No date" : `${prefix}${groupDayLabel(key)}`, day: key, count: end - i, source, start: i, end });
+    out.push({ kind: "group", label: key === null ? t("grid.noDate") : dayText(groupDayLabel(key)), day: key, count: end - i, source, start: i, end });
     i = end;
   }
 }
@@ -58,30 +61,31 @@ function dayParts<T>(items: T[], source: Source, keyOf: (item: T) => number | nu
 const takenDay = (f: LibraryFile) => dayKey(f.takenMs);
 
 function RemoteBadge({ file }: { file: LibraryFile }) {
+  useT();
   switch (file.remote) {
     case "present":
       return (
-        <span className="tile-badge" title="On LibrePhotos" data-remote="present">
-          <IconCloudCheck size={14} stroke={2} aria-label="On LibrePhotos" />
+        <span className="tile-badge" title={t("grid.onServer")} data-remote="present">
+          <IconCloudCheck size={14} stroke={2} aria-label={t("grid.onServer")} />
         </span>
       );
     case "uploading":
     case "checking":
       return (
-        <span className="tile-badge busy" title="Uploading to LibrePhotos" data-remote="uploading">
-          <IconCloudUpload size={14} stroke={2} aria-label="Uploading" />
+        <span className="tile-badge busy" title={t("grid.uploadingTo")} data-remote="uploading">
+          <IconCloudUpload size={14} stroke={2} aria-label={t("upload.status.uploading")} />
         </span>
       );
     case "failed":
       return (
-        <span className="tile-badge" title="Upload failed" data-remote="failed">
-          <IconAlertTriangle size={14} stroke={2} aria-label="Upload failed" />
+        <span className="tile-badge" title={t("upload.unknown_error")} data-remote="failed">
+          <IconAlertTriangle size={14} stroke={2} aria-label={t("upload.unknown_error")} />
         </span>
       );
     case "absent":
       return (
-        <span className="tile-badge" title="Only on this computer" data-remote="absent">
-          <IconCloudOff size={14} stroke={2} aria-label="Only on this computer" />
+        <span className="tile-badge" title={t("grid.onlyHere")} data-remote="absent">
+          <IconCloudOff size={14} stroke={2} aria-label={t("grid.onlyHere")} />
         </span>
       );
     default:
@@ -90,8 +94,9 @@ function RemoteBadge({ file }: { file: LibraryFile }) {
 }
 
 function DurationBadge({ ms }: { ms: number | null }) {
+  const t = useT();
   return (
-    <span className="tile-badge" aria-label="Video">
+    <span className="tile-badge" aria-label={t("phototile.video")}>
       <IconPlayerPlayFilled size={GLYPH - 2} aria-hidden="true" />
       {ms !== null && ms > 0 && formatVideoTime(ms)}
     </span>
@@ -99,7 +104,8 @@ function DurationBadge({ ms }: { ms: number | null }) {
 }
 
 function FavoriteBadge({ rating }: { rating: number }) {
-  const label = `Favourite, rated ${rating} of 5 stars`;
+  const t = useT();
+  const label = t("grid.favouriteRated", { rating });
   return (
     <span className="tile-badge" role="img" aria-label={label} title={label} data-testid="tile-favorite">
       <IconStarFilled size={GLYPH} aria-hidden="true" />
@@ -144,6 +150,7 @@ const Tile = memo(function Tile({
   selected,
   onSelect,
 }: TileProps) {
+  useT();
   const [src, setSrc] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -200,7 +207,7 @@ const Tile = memo(function Tile({
         )}
         {(file.kind === "raw" || file.kind === "video") && (
           <span className="tile-corner top-right">
-            {file.kind === "raw" && <span className="tile-badge">RAW</span>}
+            {file.kind === "raw" && <span className="tile-badge">{t("grid.raw")}</span>}
             {file.kind === "video" && <DurationBadge ms={file.durationMs} />}
           </span>
         )}
@@ -220,7 +227,7 @@ const Tile = memo(function Tile({
           type="checkbox"
           className="tile-check"
           checked={selected}
-          aria-label={`Select ${file.name}`}
+          aria-label={t("grid.select", { name: file.name })}
           tabIndex={selecting ? -1 : 0}
           onChange={() => undefined}
           onClick={e => {
@@ -250,6 +257,7 @@ const RemoteTile = memo(function RemoteTile({
   badge: boolean;
   onOpen(hit: ServerHit): void;
 }) {
+  useT();
   const [loaded, setLoaded] = useState(false);
   const placeholder = useMemo(() => thumbhashUrl(hit.thumbhash), [hit.thumbhash]);
   return (
@@ -257,7 +265,7 @@ const RemoteTile = memo(function RemoteTile({
       type="button"
       className="tile"
       style={{ left, top, width, height, backgroundImage: placeholder ? `url(${placeholder})` : undefined }}
-      aria-label="Photo on LibrePhotos"
+      aria-label={t("source.serverPhoto")}
       onClick={() => onOpen(hit)}
       data-testid="remote-tile"
     >
@@ -281,8 +289,8 @@ const RemoteTile = memo(function RemoteTile({
       )}
       {badge && (
         <span className="tile-corner bottom-right">
-          <span className="tile-badge" title="Only on LibrePhotos">
-            <IconCloud size={GLYPH} stroke={2} aria-label="Only on LibrePhotos" />
+          <span className="tile-badge" title={t("grid.onlyOnServer")}>
+            <IconCloud size={GLYPH} stroke={2} aria-label={t("grid.onlyOnServer")} />
           </span>
         </span>
       )}
@@ -303,7 +311,7 @@ export function Grid({
   remoteBadge = true,
   selection,
   dayOf = takenDay,
-  dayPrefix = "",
+  dayText = plainDay,
   header,
 }: {
   files: LibraryFile[];
@@ -318,9 +326,10 @@ export function Grid({
   remoteBadge?: boolean;
   selection?: GridSelection;
   dayOf?(file: LibraryFile): number | null;
-  dayPrefix?: string;
+  dayText?(day: string): string;
   header?: ReactNode;
 }) {
+  const formats = useFormatLocale();
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -378,19 +387,20 @@ export function Grid({
   const hits = remote ?? NO_HITS;
   const parts = useMemo(() => {
     const out: Part[] = [];
-    if (sections && files.length > 0) out.push({ kind: "section", id: "local", title: "On this computer", count: files.length });
+    if (sections && files.length > 0) out.push({ kind: "section", id: "local", title: t("grid.onThisComputer"), count: files.length });
     if (flat) {
       if (files.length > 0)
         out.push({ kind: "group", label: null, day: null, count: files.length, source: 0, start: 0, end: files.length });
     } else {
-      dayParts(files, 0, dayOf, out, dayPrefix);
+      dayParts(files, 0, dayOf, out, dayText);
     }
     if (hits.length > 0) {
-      if (sections) out.push({ kind: "section", id: "remote", title: "Only on LibrePhotos", count: hits.length });
-      dayParts(hits, 1, h => dayKeyOfIso(h.date), out);
+      if (sections) out.push({ kind: "section", id: "remote", title: t("grid.onlyOnServer"), count: hits.length });
+      if (flat) out.push({ kind: "group", label: null, day: null, count: hits.length, source: 1, start: 0, end: hits.length });
+      else dayParts(hits, 1, h => dayKeyOfIso(h.date), out);
     }
     return out;
-  }, [files, hits, sections, flat, dayOf, dayPrefix]);
+  }, [files, hits, sections, flat, dayOf, dayText, formats]);
 
   const width = Math.max(0, view.width - 2 * GUTTER);
   const layout = useMemo(

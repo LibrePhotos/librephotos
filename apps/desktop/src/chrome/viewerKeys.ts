@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 export type ViewerCommand =
   | {
       type:
@@ -155,52 +157,52 @@ export type ShortcutSection = { title: string; rows: ShortcutRow[] };
 export function shortcutSections(mod: string): ShortcutSection[] {
   return [
     {
-      title: "Viewer",
+      title: t("keys.viewer"),
       rows: [
-        { label: "Previous and next", keys: [["←", "→"]] },
-        { label: "First and last", keys: [["Home", "End"]] },
-        { label: "Zoom in and out", keys: [["+", "-"]] },
-        { label: "Fit to window", keys: [["0"]] },
-        { label: "100 %", keys: [["1"]] },
-        { label: "Fit or 100 %", keys: [["Z"]] },
-        { label: "Fullscreen", keys: [["G"], ["F11"]] },
-        { label: "Slideshow", keys: [["S"], ["F5"], ["Space"]] },
-        { label: "Leave fullscreen or fit", keys: [["Esc"]] },
-        { label: "Library", keys: [["L"]] },
+        { label: t("keys.prevNext"), keys: [["←", "→"]] },
+        { label: t("keys.firstLast"), keys: [[t("keys.home"), t("keys.end")]] },
+        { label: t("keys.zoomInOut"), keys: [["+", "-"]] },
+        { label: t("keys.fit"), keys: [["0"]] },
+        { label: t("keys.actualSize"), keys: [["1"]] },
+        { label: t("keys.fitOrActual"), keys: [["Z"]] },
+        { label: t("lightbox.controls.fullscreen"), keys: [["G"], ["F11"]] },
+        { label: t("lightbox.controls.slideshow"), keys: [["S"], ["F5"], [t("keys.space")]] },
+        { label: t("keys.leaveFullscreen"), keys: [["Esc"]] },
+        { label: t("topmenu.library"), keys: [["L"]] },
       ],
     },
     {
-      title: "Actions",
+      title: t("keys.actions"),
       rows: [
-        { label: "Play or pause a video", keys: [["Space"]] },
-        { label: "Add to favorites", keys: [["F"]] },
-        { label: "Rating", keys: [[mod, "0–5"]] },
-        { label: "Rotate 90° clockwise", keys: [["R"]] },
-        { label: "Rotate 90° counter-clockwise", keys: [["Shift", "R"]] },
-        { label: "Copy to clipboard", keys: [[mod, "C"]] },
-        { label: "Delete photo", keys: [["D"], ["Del"]] },
-        { label: "Show info panel", keys: [["I"]] },
-        { label: "Open", keys: [[mod, "O"]] },
+        { label: t("keys.playPause"), keys: [[t("keys.space")]] },
+        { label: t("photopage.actions.favorite"), keys: [["F"]] },
+        { label: t("photopage.tiles.rating"), keys: [[mod, "0–5"]] },
+        { label: t("lightbox.toolbar.rotateCW"), keys: [["R"]] },
+        { label: t("lightbox.toolbar.rotateCCW"), keys: [[t("keys.shift"), "R"]] },
+        { label: t("lightbox.controls.copy"), keys: [[mod, "C"]] },
+        { label: t("keys.deletePhoto"), keys: [["D"], [t("keys.del")]] },
+        { label: t("keys.showInfo"), keys: [["I"]] },
+        { label: t("keys.open"), keys: [[mod, "O"]] },
       ],
     },
     {
-      title: "Slideshow",
+      title: t("lightbox.controls.slideshow"),
       rows: [
-        { label: "Pause or play", keys: [["Space"]] },
-        { label: "Previous and next", keys: [["←", "→"]] },
-        { label: "Stop slideshow", keys: [["S"], ["Esc"]] },
+        { label: t("keys.pausePlay"), keys: [[t("keys.space")]] },
+        { label: t("keys.prevNext"), keys: [["←", "→"]] },
+        { label: t("lightbox.controls.stopslideshow"), keys: [["S"], ["Esc"]] },
       ],
     },
     {
-      title: "Library",
+      title: t("topmenu.library"),
       rows: [
-        { label: "Search", keys: [[mod, "F"]] },
-        { label: "Clear the search", keys: [["Esc"]] },
+        { label: t("search.search"), keys: [[mod, "F"]] },
+        { label: t("keys.clearSearch"), keys: [["Esc"]] },
       ],
     },
     {
-      title: "Everywhere",
-      rows: [{ label: "This list", keys: [["?"]] }],
+      title: t("shortcuts.everywhere"),
+      rows: [{ label: t("shortcuts.thislist"), keys: [["?"]] }],
     },
   ];
 }

@@ -62,7 +62,7 @@ describe("a photo's ThumbHash", () => {
 
 describe("photos synced before the phone kept ThumbHashes", () => {
   it("stay on screen and are read again, without the ones the server dropped", async () => {
-    const before = MIGRATIONS.findIndex((m) => m.tag === "0010_photo_thumbhash");
+    const before = MIGRATIONS.findIndex((m) => m.tag === "0012_photo_thumbhash");
     const sqlite = new Database(":memory:");
     const executor = createBetterSqliteExecutor(sqlite);
     const db = createDatabase(executor);

@@ -2505,7 +2505,7 @@
               "minLength": 1,
               "maxLength": 500
             },
-            "description": "Where the browser hands the app its one-time code. Must match MOBILE_SSO_REDIRECTS.",
+            "description": "Where the browser hands the app its one-time code. Must match MOBILE_SSO_REDIRECTS, or be the desktop app's loopback address http://127.0.0.1:<port>/sso while DESKTOP_SSO_LOOPBACK is on.",
             "required": true
           }
         ],
@@ -2577,17 +2577,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TokenBlacklistRequest"
+                "$ref": "#/components/schemas/SignInEndingRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/TokenBlacklistRequest"
+                "$ref": "#/components/schemas/SignInEndingRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/TokenBlacklistRequest"
+                "$ref": "#/components/schemas/SignInEndingRequest"
               }
             }
           },
@@ -2675,7 +2675,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TokenRefresh"
+                  "$ref": "#/components/schemas/TokenRefreshAnswer"
                 }
               }
             },
@@ -19579,6 +19579,12 @@
             "default": false,
             "description": "Stay signed in: a refresh token for REMEMBER_ME_DAYS instead of REFRESH_TOKEN_DAYS, and auth cookies that outlive the browser session. Ignored when REMEMBER_ME_DAYS is 0."
           },
+          "renewable": {
+            "type": "boolean",
+            "writeOnly": true,
+            "default": false,
+            "description": "For an app that keeps the refresh token: the sign-in may be renewed with rotate on /api/auth/token/refresh/."
+          },
           "username": {
             "type": "string",
             "writeOnly": true,
@@ -25141,6 +25147,11 @@
             "minLength": 1,
             "description": "The secret whose SHA-256 the sign-in started with.",
             "pattern": "^[A-Za-z0-9._~-]{43,128}$"
+          },
+          "renewable": {
+            "type": "boolean",
+            "default": false,
+            "description": "For an app that keeps the refresh token: the sign-in may be renewed with rotate on /api/auth/token/refresh/."
           }
         },
         "required": [
@@ -33270,6 +33281,19 @@
           "shown"
         ]
       },
+      "SignInEndingRequest": {
+        "type": "object",
+        "properties": {
+          "refresh": {
+            "type": "string",
+            "writeOnly": true,
+            "minLength": 1
+          }
+        },
+        "required": [
+          "refresh"
+        ]
+      },
       "SignupUser": {
         "type": "object",
         "properties": {
@@ -35325,25 +35349,15 @@
         "type": "string",
         "description": "* `early_morning` - early_morning\n* `morning` - morning\n* `afternoon` - afternoon\n* `evening` - evening"
       },
-      "TokenBlacklistRequest": {
-        "type": "object",
-        "properties": {
-          "refresh": {
-            "type": "string",
-            "writeOnly": true,
-            "minLength": 1
-          }
-        },
-        "required": [
-          "refresh"
-        ]
-      },
-      "TokenRefresh": {
+      "TokenRefreshAnswer": {
         "type": "object",
         "properties": {
           "access": {
+            "type": "string"
+          },
+          "refresh": {
             "type": "string",
-            "readOnly": true
+            "description": "Only when rotate was asked for a renewable sign-in: the refresh token to use from now on. The one sent is blacklisted."
           }
         },
         "required": [
@@ -35357,6 +35371,12 @@
             "type": "string",
             "writeOnly": true,
             "minLength": 1
+          },
+          "rotate": {
+            "type": "boolean",
+            "writeOnly": true,
+            "default": false,
+            "description": "Renew the sign-in: answer a new refresh token as well and blacklist the one sent. Only for a sign-in that asked to be renewable; for any other it is a plain refresh."
           }
         },
         "required": [

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "db15ec68-8e2e-4893-84fc-78009456b0a7",
+  "id": "dc92bee9-a88d-4352-9705-cecf1e3475df",
   "prevId": "5da4a9a9-cf74-46df-8461-415b2f3675c8",
   "tables": {
     "app_meta": {
@@ -525,6 +525,20 @@
         },
         "camera": {
           "name": "camera",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "camera_make": {
+          "name": "camera_make",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "camera_model": {
+          "name": "camera_model",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -1098,13 +1112,6 @@
         },
         "dominant_color": {
           "name": "dominant_color",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "thumbhash": {
-          "name": "thumbhash",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

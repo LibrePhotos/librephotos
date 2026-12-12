@@ -37,6 +37,7 @@ test("the App Store build is sandboxed with only what the viewer needs", () => {
   assert.deepEqual(base, {
     "com.apple.security.app-sandbox": true,
     "com.apple.security.network.client": true,
+    "com.apple.security.network.server": true,
     "com.apple.security.files.user-selected.read-write": true,
     "com.apple.security.files.bookmarks.app-scope": true,
     "com.apple.security.assets.pictures.read-write": true,

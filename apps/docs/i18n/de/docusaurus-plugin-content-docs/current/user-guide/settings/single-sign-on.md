@@ -219,6 +219,21 @@ der App auszuschalten.
 Ein Benutzer, der sich bisher nur über den Anbieter angemeldet hat, hat kein LibrePhotos-Passwort. Er kann
 eins mit **Passwort vergessen?** auf der Anmeldeseite festlegen (dafür muss E-Mail eingerichtet sein).
 
+## Desktop-App {#desktop-app}
+
+<Since version="1.9.0" /> Die [Desktop-App](../desktop/server.md#signing-in) zeigt dieselben
+Schaltflächen, sobald sie deinen Server gefunden hat. Sie öffnet den Anbieter in deinem gewohnten Browser,
+nie in einem eigenen Fenster. Nach der Anmeldung schickt der Server den einmaligen Code an eine Adresse auf
+dem Computer selbst, `http://127.0.0.1:<port>/sso`, an der die App wartet, bis die Anmeldung endet. Die App
+tauscht den Code gegen ihre Sitzung ein wie die Handy-App.
+
+Diese Adresse, `http://127.0.0.1:<port>/sso` und keine andere, ist ohne Eintrag in
+`MOBILE_SSO_REDIRECTS` erlaubt: Sie erreicht nur ein Programm auf dem Computer, auf dem der Browser läuft,
+und der Code gilt nur zusammen mit dem Geheimnis, das in der App bleibt, die die Anmeldung begonnen hat.
+`DESKTOP_SSO_LOOPBACK=false` schaltet Single Sign-on in der Desktop-App aus; ein leeres
+`MOBILE_SSO_REDIRECTS` schaltet es nur in der Handy-App aus. Siehe
+[Umgebungsvariablen](../../installation/environment-variables.md).
+
 ## Wenn etwas schiefgeht {#when-something-goes-wrong}
 
 Ein fehlgeschlagener Versuch führt mit einer Erklärung zur Anmeldeseite zurück. Die üblichen Ursachen:

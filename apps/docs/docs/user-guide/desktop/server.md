@@ -8,7 +8,17 @@ The desktop app works on its own. Connecting it to your LibrePhotos server adds 
 
 ## Signing in {#signing-in}
 
-Open **LibrePhotos** in the sidebar, enter the **Server address** (`photos.example.com`; `https://` is assumed, `http://` for `localhost` and addresses in your home network), your **Username** and **Password**, and click **Sign in**. Your password is sent to your server only. The app keeps the sign-in in the Windows Credential Manager (on a Mac, in the login Keychain), so it stays signed in after a restart. **Sign out** on the same page forgets it.
+Open **LibrePhotos** in the sidebar, enter the **Server address** (`photos.example.com`; `https://` is assumed, `http://` for `localhost` and addresses in your home network), your **Username** and **Password**, and click **Sign in**. Your password is sent to your server only. The app keeps the sign-in in the Windows Credential Manager (on a Mac, in the login Keychain), so it stays signed in after a restart. **Log out** forgets it, see [Your account](#your-account).
+
+<Since version="1.9.0" /> When your server has [single sign-on](../settings/single-sign-on.md#desktop-app) set up, the page shows a button for each provider under the password fields, as the web login page does. Enter the **Server address** first; the buttons appear once you leave the field and the app has found the server. A button opens the provider in your usual browser. Sign in there, and the browser tab tells you to go back to the app, which is signed in by then. **Cancel** stops waiting; after five minutes the app stops waiting on its own.
+
+<Since version="1.9.0" /> The app stays signed in while you use it: when less than a third of the sign-in's lifetime is left (7 days by default, set by the server's `REFRESH_TOKEN_DAYS`), it renews it, at the latest a minute before the next server request would need it. An app you open at least every two days stays signed in; one you open less often asks you to sign in again once the sign-in has run out. A password change still signs it out, as it does every other sign-in. If a copy of the sign-in is used after the app renewed it, the server ends the sign-in and the app asks you to sign in again. If the Windows Credential Manager (on a Mac, the login Keychain) can't save a renewed sign-in, the **LibrePhotos** page says so; the app stays signed in until you quit it and may ask you to sign in at the next start.
+
+### Your account {#your-account}
+
+<Since version="1.9.0" /> The round button at the top right of the library shows your picture from LibrePhotos, or your initials. It opens the account menu: your name, the user and server you are signed in to, **Backup**, **Manage account in the web app**, which opens your profile in LibrePhotos in your browser, and **Log out**. The **LibrePhotos** page shows the same at the top.
+
+**Log out** signs the app out of the server, deletes the sign-in from the Windows Credential Manager (on a Mac, the login Keychain), stops the uploads of the account and forgets the server's pictures the app kept. When uploads are under way, the app asks first: **Keep uploading** or **Stop and log out**. Your library folders and the backup state of your files stay; signing in again continues where the backup stopped.
 
 ## Backup {#backup}
 

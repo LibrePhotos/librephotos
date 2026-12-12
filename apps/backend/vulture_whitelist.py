@@ -101,3 +101,6 @@ _.are_duplicates  # function in api/duplicates/perceptual_hash.py
 _.find_similar_hashes  # function in api/duplicates/perceptual_hash.py
 _.create_thumbnail  # function in api/thumbnails/render.py
 _.is_safe_server_address  # function in nextcloud/server_address.py
+
+# simplejwt hooks: Token.verify calls it.
+_.check_blacklist  # method in api/accounts/renewal.py (SignedRefreshToken)

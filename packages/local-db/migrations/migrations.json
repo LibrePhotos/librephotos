@@ -128,7 +128,26 @@
     ]
   },
   {
-    "tag": "0010_photo_thumbhash",
+    "tag": "0010_local_asset_camera_parts",
+    "statements": [
+      "ALTER TABLE `local_asset` ADD `camera_make` text;",
+      "ALTER TABLE `local_asset` ADD `camera_model` text;",
+      "UPDATE `local_asset` SET `meta_state` = 'pending' WHERE `meta_state` = 'done' AND `uri` IS NOT NULL AND `camera` IS NOT NULL;"
+    ]
+  },
+  {
+    "tag": "0011_local_asset_exposure",
+    "statements": [
+      "ALTER TABLE `local_asset` ADD `iso` integer;",
+      "ALTER TABLE `local_asset` ADD `aperture` real;",
+      "ALTER TABLE `local_asset` ADD `focal_length` real;",
+      "ALTER TABLE `local_asset` ADD `focal_length_35mm` integer;",
+      "ALTER TABLE `local_asset` ADD `shutter_seconds` real;",
+      "UPDATE `local_asset` SET `meta_state` = 'pending' WHERE `meta_state` = 'done' AND `uri` IS NOT NULL AND ((COALESCE(`type`, 'image') <> 'video' AND (`camera` IS NOT NULL OR `lens` IS NOT NULL)) OR (`type` = 'video' AND `latitude` IS NULL));"
+    ]
+  },
+  {
+    "tag": "0012_photo_thumbhash",
     "statements": [
       "ALTER TABLE `remote_photo` ADD `thumbhash` text;",
       "UPDATE `sync_state` SET `cursor_id` = NULL, `cursor_modified` = NULL, `status` = 'idle', `sweep` = 1 WHERE `entity` = 'photo';",

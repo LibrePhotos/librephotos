@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { tileRelease, tileUrl, type FileEntry, type TileInfo } from "../ipc";
 
 const MAX_INFLIGHT = 6;
@@ -284,7 +285,7 @@ export class TileLayer {
     const ac = new AbortController();
     this.inflight.set(k, ac);
     fetch(tileUrl(this.file, l, x, y), { signal: ac.signal })
-      .then(r => (r.ok ? r.blob() : Promise.reject(new Error(`tile ${k}: HTTP ${r.status}`))))
+      .then(r => (r.ok ? r.blob() : Promise.reject(new Error(t("errors.tile", { key: k, status: r.status })))))
       .then(b => createImageBitmap(b))
       .then(
         bmp => {

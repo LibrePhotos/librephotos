@@ -4219,6 +4219,97 @@
       "mutation": "no re-read once the db://changed listener is registered: a commit between the first read and the registration is never shown"
     },
     {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchNoGenCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LocalIsLatest"
+      },
+      "mutation": "an answer is applied whatever request it belongs to, so a slow answer to older words replaces the newer one"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchKeepOnSwitch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ServerForAccount"
+      },
+      "mutation": "the reducer keeps the server results across an account switch, so the other account's photos stay on screen while the new search runs"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchAccountNotInKey.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ServerForAccount"
+      },
+      "mutation": "the account is not part of the request key, so switching accounts does not search again and the old account's results stay"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchNoReset.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingWhenEmpty"
+      },
+      "mutation": "clearing the box keeps the last results, so an empty search still shows them"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchKeepLocalWhenOff.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LocalIsLatest"
+      },
+      "mutation": "a search for the server only (people or an opened album) keeps the previous local results on screen"
+    },
+    {
+      "spec": "desktop-data/LibrarySearch.tla",
+      "config": "desktop-data/LibrarySearchServerSignedOut.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignedOutNoServer"
+      },
+      "mutation": "the server search runs while signed out, so a result from no account shows"
+    },
+    {
+      "spec": "desktop-data/SuggestionLists.tla",
+      "config": "desktop-data/SuggestionListsCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/SuggestionLists.tla",
+      "config": "desktop-data/SuggestionListsKeepOnSwitch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CacheForAccount"
+      },
+      "mutation": "the session change does not forget the cached lists of the account that signed out"
+    },
+    {
+      "spec": "desktop-data/SuggestionLists.tla",
+      "config": "desktop-data/SuggestionListsKeepFailed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFailedCache"
+      },
+      "mutation": "a load that failed stays cached, so the retry gets the same failed lists"
+    },
+    {
+      "spec": "desktop-data/SuggestionLists.tla",
+      "config": "desktop-data/SuggestionListsNoAccountCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownForAccount"
+      },
+      "mutation": "the hook shows the lists it loaded whatever account they belong to"
+    },
+    {
       "spec": "desktop-data/LiveQuery.tla",
       "config": "desktop-data/LiveQueryBefore.cfg",
       "expect": {
@@ -4553,6 +4644,126 @@
         "name": "WholeListOfViewerAccount"
       },
       "mutation": "a stopped page takes the viewer's kept load out of the table, so forget() misses it, and the load does not check the account: the viewer merges the old account's whole list after a switch"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewal.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalLarger.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalTwoFlights.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoNeedlessSignOut"
+      },
+      "mutation": "two rotating refreshes of one token at once (no single flight): Rust stores the first answer, the second is the same replayed token but JS still holds the old one, so revokeUnstored logs it out and ends the sign-in"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalNoRustCas.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignOutEndsEverything"
+      },
+      "mutation": "server_rotated stores the renewed token without checking it still holds the token sent, so a rotation answered after the sign-out writes it back into the keychain"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalNoRevoke.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignOutEndsEverything"
+      },
+      "mutation": "without the family logout, a renewed token that arrives after the sign-out is dropped instead of logged out, so the server keeps accepting it"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalPlainClears.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverSignsOutALiveSession"
+      },
+      "mutation": "a refresh outside the single flight (the edit sync, Rust's media proxy) clears the tokens when refused, so its refusal of the rotated-away token signs the app out before the renewed one is stored"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalNoGrace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoNeedlessSignOut"
+      },
+      "mutation": "no grace window: the retry after a lost rotation answer is taken for reuse and ends the sign-in"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalNoFamilyRevoke.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignOutEndsEverything"
+      },
+      "mutation": "logout blacklists only the token it sends, so a rotation the logout aborted after 10 s is answered on the server and its token stays valid"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalLateWire.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSessionRenewal.tla",
+      "config": "desktop-io/DesktopSessionRenewalFreshRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoNeedlessSignOut"
+      },
+      "mutation": "a retry within the grace window mints a fresh successor and blacklists the unseen one (review 1's design): a request the client gave up on that arrives after the retry blacklists the token the retry stored, and the next rotation ends the sign-in"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSso.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoNoTurnCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStaleSignIn"
+      },
+      "mutation": "finishSignIn keeps the session of a single sign-on the user cancelled or replaced by a password sign-in"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStaleSignIn"
+      },
+      "mutation": "commitSignIn does not check the turn again after server_signed_in, so a password sign-in or Cancel during the save is overwritten by the SSO session"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoNoState.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoNoPkce.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoNoStateNoPkce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyOwnCode"
+      },
+      "mutation": "neither the state nor PKCE is checked, so another program's request to the loopback port signs the app in with someone else's code"
     },
     {
       "spec": "desktop-io/DesktopSession.tla",

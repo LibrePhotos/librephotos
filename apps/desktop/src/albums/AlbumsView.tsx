@@ -15,6 +15,7 @@ import {
 import { faceUrl, squareThumbnailUrl } from "@librephotos/api-client/core";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { favoriteMinRating } from "../edits/photoEdits";
+import { t, useT } from "../i18n";
 import { openServerPage, remoteMediaUrl } from "../ipc";
 import { errorText } from "../lib/infoCache";
 import { Grid } from "../library/Grid";
@@ -37,55 +38,55 @@ export type AlbumsRoute =
   | { view: "list"; kind: AlbumKind }
   | { view: "detail"; kind: AlbumKind; id: number; title: string };
 
-type KindText = {
-  title: string;
-  icon: Icon;
-  count(n: number): string;
-  emptyTitle: string;
-  emptyDescription: string;
-};
-
-const counted = (one: string, other: string) => (n: number) => `${n.toLocaleString()} ${n === 1 ? one : other}`;
-
-export const KIND_TEXT: Record<AlbumKind, KindText> = {
+export const KIND_TEXT = {
   user: {
-    title: "My albums",
+    title: "sidemenu.myalbums",
     icon: IconAlbum,
-    count: counted("album", "albums"),
-    emptyTitle: "No albums yet",
-    emptyDescription: "Select photos in the web app, open the + menu and choose Album to create one.",
+    count: "explore.albumCount",
+    emptyTitle: "emptystate.useralbums.title",
+    emptyDescription: "albumsPage.emptyUser",
+    loading: "albumsPage.loadingUser",
+    showAll: "albumsPage.showAllUser",
   },
   person: {
-    title: "People",
+    title: "sidemenu.people",
     icon: IconUsers,
-    count: counted("person", "people"),
-    emptyTitle: "No people found",
-    emptyDescription: "LibrePhotos finds the faces in your photos. Say who they are in the web app, and each person gets a page here.",
+    count: "explore.peopleCount",
+    emptyTitle: "emptystate.people.title",
+    emptyDescription: "albumsPage.emptyPeople",
+    loading: "albumsPage.loadingPeople",
+    showAll: "albumsPage.showAllPeople",
   },
   event: {
-    title: "Events",
+    title: "albumsPage.events",
     icon: IconSettingsAutomation,
-    count: counted("event", "events"),
-    emptyTitle: "No events detected",
-    emptyDescription: "Events are auto-generated from your photos based on time and location.",
+    count: "explore.eventCount",
+    emptyTitle: "emptystate.events.title",
+    emptyDescription: "albumsPage.emptyEvents",
+    loading: "albumsPage.loadingEvents",
+    showAll: "albumsPage.showAllEvents",
   },
   place: {
-    title: "Places",
+    title: "sidemenu.places",
     icon: IconMapPin,
-    count: counted("place", "places"),
-    emptyTitle: "No places found",
-    emptyDescription: "Photos with GPS location data will be automatically grouped by place.",
+    count: "explore.placeCount",
+    emptyTitle: "emptystate.places.title",
+    emptyDescription: "emptystate.places.description",
+    loading: "albumsPage.loadingPlaces",
+    showAll: "albumsPage.showAllPlaces",
   },
   thing: {
-    title: "Things",
+    title: "sidemenu.things",
     icon: IconTags,
-    count: counted("thing", "things"),
-    emptyTitle: "No things detected",
-    emptyDescription: "Objects and scenes are detected automatically during photo scanning.",
+    count: "explore.thingCount",
+    emptyTitle: "emptystate.things.title",
+    emptyDescription: "emptystate.things.description",
+    loading: "albumsPage.loadingThings",
+    showAll: "albumsPage.showAllThings",
   },
-};
+} as const satisfies Record<AlbumKind, { title: string; icon: Icon; count: string; emptyTitle: string; emptyDescription: string; loading: string; showAll: string }>;
 
-const photoCount = counted("photo", "photos");
+const photoCount = (n: number) => t("count.photos", { count: n });
 
 const PHOTOS_CACHE_HITS = 100_000;
 const cardsCache = pageCache<AlbumCard[]>();
@@ -95,7 +96,7 @@ const CARD_GAP = 16;
 const CARD_OVERSCAN = 2;
 
 function openInWeb(path: string, notify: (text: string, kind?: "error") => void) {
-  openServerPage(path).catch((err: unknown) => notify(`Couldn't open the web app: ${errorText(err)}`, "error"));
+  openServerPage(path).catch((err: unknown) => notify(t("server.openWebFailed", { error: errorText(err) }), "error"));
 }
 
 function coverSrc(card: AlbumCard): { face: string | null; cover: string | null } {
@@ -212,6 +213,7 @@ function CardGrid({ cards, kind, onOpen }: { cards: AlbumCard[]; kind: AlbumKind
 }
 
 function ErrorBlock({ error, onRetry, compact }: { error: unknown; onRetry(): void; compact?: boolean }) {
+  useT();
   const { title, description } = albumErrorOf(error, null);
   if (compact) {
     return (
@@ -219,7 +221,7 @@ function ErrorBlock({ error, onRetry, compact }: { error: unknown; onRetry(): vo
         <IconAlertTriangle size={16} stroke={1.75} aria-hidden="true" />
         <span>{title}</span>
         <Button variant="subtle" size="compact" onClick={onRetry}>
-          Retry
+          {t("errorstate.retry")}
         </Button>
       </div>
     );
@@ -227,7 +229,7 @@ function ErrorBlock({ error, onRetry, compact }: { error: unknown; onRetry(): vo
   return (
     <EmptyState icon={IconAlertTriangle} title={title} description={description} testId="albums-error">
       <Button variant="light" onClick={onRetry}>
-        Retry
+        {t("errorstate.retry")}
       </Button>
     </EmptyState>
   );
@@ -240,6 +242,7 @@ function useCards(kind: AlbumKind): [PageState<AlbumCard[]>, () => void] {
 }
 
 function HubSection({ kind, onRoute }: { kind: AlbumKind; onRoute(route: AlbumsRoute): void }) {
+  useT();
   const [state, retry] = useCards(kind);
   const text = KIND_TEXT[kind];
   const cards = state.status === "ready" ? state.data : null;
@@ -254,7 +257,7 @@ function HubSection({ kind, onRoute }: { kind: AlbumKind; onRoute(route: AlbumsR
         ))}
       </div>
     );
-  else if (cards.length === 0) body = <div className="albums-row-note">{text.emptyTitle}</div>;
+  else if (cards.length === 0) body = <div className="albums-row-note">{t(text.emptyTitle)}</div>;
   else
     body = (
       <div className={`albums-row${kind === "person" ? " people" : ""}`}>
@@ -266,12 +269,12 @@ function HubSection({ kind, onRoute }: { kind: AlbumKind; onRoute(route: AlbumsR
   return (
     <section className="albums-section" data-testid={`albums-section-${kind}`}>
       <button type="button" className="albums-section-head" onClick={() => onRoute({ view: "list", kind })}>
-        <h2 className="albums-section-title">{text.title}</h2>
+        <h2 className="albums-section-title">{t(text.title)}</h2>
         <span className="albums-section-meta">
-          {cards !== null && <span>{text.count(cards.length)}</span>}
+          {cards !== null && <span>{t(text.count, { count: cards.length })}</span>}
           {cards !== null && <span aria-hidden="true">·</span>}
           <span className="albums-section-all">
-            View all
+            {t("explore.viewAll")}
             <IconChevronRight size={14} stroke={2} aria-hidden="true" />
           </span>
         </span>
@@ -282,14 +285,15 @@ function HubSection({ kind, onRoute }: { kind: AlbumKind; onRoute(route: AlbumsR
 }
 
 function Hub({ onRoute, notify }: { onRoute(route: AlbumsRoute): void; notify(text: string, kind?: "error"): void }) {
+  useT();
   return (
     <>
       <PageHeader
-        title="Albums"
+        title={t("sidemenu.albums")}
         testId="library-title"
         actions={
           <Button variant="neutral" leftIcon={IconExternalLink} onClick={() => openInWeb("/album", notify)}>
-            Open in the web app
+            {t("albumsPage.openInWeb")}
           </Button>
         }
       />
@@ -307,7 +311,7 @@ function Hub({ onRoute, notify }: { onRoute(route: AlbumsRoute): void; notify(te
 function BackTitle({ title, back, onBack }: { title: string; back: string; onBack(): void }) {
   return (
     <span className="albums-title">
-      <IconButton icon={IconArrowLeft} label={`Back to ${back}`} onClick={onBack} size="sm" />
+      <IconButton icon={IconArrowLeft} label={t("albumsPage.backTo", { back })} onClick={onBack} size="sm" />
       <span>{title}</span>
     </span>
   );
@@ -322,6 +326,7 @@ function ListPage({
   onRoute(route: AlbumsRoute): void;
   notify(text: string, kind?: "error"): void;
 }) {
+  useT();
   const [state, retry] = useCards(kind);
   const text = KIND_TEXT[kind];
   const cards = state.status === "ready" ? state.data : null;
@@ -330,23 +335,23 @@ function ListPage({
   else if (cards === null)
     body = (
       <div className="page-loading">
-        <Loader size={28} label={`Loading ${text.title.toLowerCase()}`} />
+        <Loader size={28} label={t(text.loading)} />
       </div>
     );
   else if (cards.length === 0)
-    body = <EmptyState icon={text.icon} title={text.emptyTitle} description={text.emptyDescription} testId="albums-empty" />;
+    body = <EmptyState icon={text.icon} title={t(text.emptyTitle)} description={t(text.emptyDescription)} testId="albums-empty" />;
   else
     body = <CardGrid cards={cards} kind={kind} onOpen={c => onRoute({ view: "detail", kind, id: c.id, title: c.title })} />;
   return (
     <>
       <PageHeader
-        title={<BackTitle title={text.title} back="Albums" onBack={() => onRoute({ view: "hub" })} />}
-        subtitle={cards === null ? undefined : text.count(cards.length)}
+        title={<BackTitle title={t(text.title)} back={t("sidemenu.albums")} onBack={() => onRoute({ view: "hub" })} />}
+        subtitle={cards === null ? undefined : t(text.count, { count: cards.length })}
         loading={state.status === "loading"}
         testId="library-title"
         actions={
           <Button variant="neutral" leftIcon={IconExternalLink} onClick={() => openInWeb(webPathOf(kind), notify)}>
-            Open in the web app
+            {t("albumsPage.openInWeb")}
           </Button>
         }
       />
@@ -366,6 +371,7 @@ function DetailPage({
   onOpen(source: ViewerSource): void;
   notify(text: string, kind?: "error"): void;
 }) {
+  useT();
   const { kind, id } = route;
   const load = useCallback(
     async (api: Parameters<typeof fetchAlbumPhotos>[0], emit: (p: AlbumPhotos) => void, live: () => boolean) =>
@@ -395,37 +401,38 @@ function DetailPage({
       <EmptyState icon={notFound ? text.icon : IconAlertTriangle} title={errTitle} description={description} testId="albums-error">
         {!notFound && (
           <Button variant="light" onClick={retry}>
-            Retry
+            {t("errorstate.retry")}
           </Button>
         )}
         <Button variant="subtle" onClick={() => onRoute({ view: "list", kind })}>
-          {`Show all ${text.title.toLowerCase()}`}
+          {t(text.showAll)}
         </Button>
       </EmptyState>
     );
   } else if (album === null) {
     body = (
       <div className="page-loading">
-        <Loader size={28} label={`Loading ${title}`} />
+        <Loader size={28} label={t("albumsPage.loading", { title })} />
       </div>
     );
   } else if (album.photos.length === 0 && state.status === "ready") {
-    body = <EmptyState icon={IconPhoto} title="This album is empty" description="Add photos to it in the web app: select them, open the + menu and choose Album." testId="albums-empty" />;
+    body = <EmptyState icon={IconPhoto} title={t("useralbum.empty.title")} description={t("albumsPage.emptyAlbum")} testId="albums-empty" />;
   } else {
     body = <Grid files={[]} showRemote={false} onOpen={() => undefined} scrollKey={`${kind}:${id}`} remote={hits} onOpenRemote={open} remoteBadge={false} />;
   }
-  const subtitle =
-    album === null ? text.title : `${text.title} · ${album.done ? photoCount(album.photos.length) : `${photoCount(album.photos.length)} of ${album.total.toLocaleString()}`}`;
+  const kindTitle = t(text.title);
+  const loaded = album === null ? null : album.done ? photoCount(album.photos.length) : t("albumsPage.loadedOf", { loaded: photoCount(album.photos.length), total: album.total });
+  const subtitle = loaded === null ? kindTitle : `${kindTitle} · ${loaded}`;
   return (
     <>
       <PageHeader
-        title={<BackTitle title={title} back={text.title} onBack={() => onRoute({ view: "list", kind })} />}
+        title={<BackTitle title={title} back={kindTitle} onBack={() => onRoute({ view: "list", kind })} />}
         subtitle={subtitle}
         loading={state.status === "loading"}
         testId="library-title"
         actions={
           <Button variant="neutral" leftIcon={IconExternalLink} onClick={() => openInWeb(webPathOf(kind, id), notify)}>
-            Open in the web app
+            {t("albumsPage.openInWeb")}
           </Button>
         }
       />

@@ -12,6 +12,7 @@ import {
 } from "@librephotos/local-db";
 import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
+import { t } from "../i18n";
 import { imageInfo, inTauri, writeMetadata, type FileEntry, type ImageInfo, type Seen, type WriteOutcome } from "../ipc";
 import { forgetInfo } from "../lib/infoCache";
 import { PartialFailure, reasonOf } from "../lib/runBounded";
@@ -88,7 +89,7 @@ async function ensureRow(path: string): Promise<{ id: string; uri: string; hash:
   const row = await localAssetByUri(db, path);
   if (row) return { id: row.id, uri: path, hash: row.hash };
   const [entry] = await statPaths([path]);
-  if (!entry) throw new Error(`${path} is not a picture or video`);
+  if (!entry) throw new Error(t("editErrors.notMedia", { path }));
   const real = entry.path === path ? null : await localAssetByUri(db, entry.path);
   if (real) return { id: real.id, uri: entry.path, hash: real.hash };
   return { id: await writeLooseFile(entry), uri: entry.path, hash: null };
@@ -269,7 +270,7 @@ function tell(text: string): void {
 
 async function resync(s: PendingSync): Promise<void> {
   if (await changedElsewhere(s)) {
-    tell(`${s.name} changed in another app before its edit was sent, so the other app's version is kept`);
+    tell(t("editErrors.changedElsewhere", { name: s.name }));
     return;
   }
   await finishSync(s);
@@ -278,9 +279,7 @@ async function resync(s: PendingSync): Promise<void> {
 function resyncLater(s: PendingSync, attempt: number): void {
   const delay = RESYNC_DELAYS_MS[attempt];
   if (delay === undefined) {
-    tell(
-      `Couldn't send the edit of ${s.name} to ${s.dbDone ? "LibrePhotos" : "the library"}. It is saved in the photo; edit it again to send it`,
-    );
+    tell(s.dbDone ? t("editErrors.notSentServer", { name: s.name }) : t("editErrors.notSentLibrary", { name: s.name }));
     settle(s.path, true);
     return;
   }
@@ -340,9 +339,7 @@ async function writePhotoEdit(
     }
     waitingSyncs.set(file.path, (waitingSyncs.get(file.path) ?? 0) + 1);
     resyncLater(sync, 0);
-    const missing = sync.dbDone ? "LibrePhotos" : "the library";
-    throw new PartialFailure(
-      `saved, but not yet sent to ${missing} (${reasonOf(err)}). The app tries again for about a quarter of an hour and tells you if it can't`,
-    );
+    const reason = reasonOf(err);
+    throw new PartialFailure(sync.dbDone ? t("editErrors.retryingServer", { reason }) : t("editErrors.retryingLibrary", { reason }));
   }
 }

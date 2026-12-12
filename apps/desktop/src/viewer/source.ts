@@ -1,4 +1,5 @@
 import { bigThumbnailUrl, photoUrl, squareThumbnailUrl, videoUrl } from "@librephotos/api-client/core";
+import { t } from "../i18n";
 import type { FileEntry, ServerMedia } from "../ipc";
 
 export type ServerPhotoRef = { imageHash: string; video: boolean; date: string | null };
@@ -19,7 +20,7 @@ export function serverEntry(photo: ServerPhotoRef, account: ServerAccount): Serv
   const taken = photo.date ? Date.parse(photo.date) : NaN;
   return {
     path: photoUrl(server, hash),
-    name: photo.video ? "Video on LibrePhotos" : "Photo on LibrePhotos",
+    name: photo.video ? t("source.serverVideo") : t("source.serverPhoto"),
     size: 0,
     modifiedMs: Number.isFinite(taken) ? taken : 0,
     kind: photo.video ? "video" : "image",
