@@ -3,13 +3,20 @@
 (* portal that swallows it).  React Native sets no time limit of its own, so  *)
 (* the run would wait for good, and with it everything that waits for the run. *)
 (* Code (apps/mobile/src): sync/orchestrator.ts startRun and stopSync,        *)
-(* lib/requests.ts runClient, limited and expireRequests, sync/run.ts.        *)
+(* lib/requests.ts runClient, limited and expireRequests, sync/run.ts,        *)
+(* plugins/withAndroidRequestDeadline.js.                                     *)
 (*  Trigger  startRun: a new run, or the request joins the one in flight; it  *)
 (*           comes again and again (the app opened, the next background pass) *)
 (*  Send     a job sends a request                                           *)
 (*  Answer   it is answered, or the connection fails; never promised          *)
-(*  Grow     the request is older than its limit                             *)
-(*  Timer    its setTimeout fires, which it does only while a screen is open *)
+(*  Grow     the request reaches its time limit                              *)
+(*  SystemAges                                                            *)
+(*           the pass reaches the system's own limit while the request's      *)
+(*           limit cannot fire                                               *)
+(*  Timer    the request's time limit fires; a JavaScript timer does so only *)
+(*           while a screen is open, the native deadline in every process     *)
+(*  SystemEnds                                                            *)
+(*           the system ends the pass, losing the work it was still doing     *)
 (*  Serve    the run does the jobs of the trigger                            *)
 (*  Stop     stopSync of a logout or a sign-in, which waits for the run; no  *)
 (*           trigger is accepted from then on                                *)
@@ -21,37 +28,45 @@
 (* for them StopEnds holds and Served does not: on iOS a stuck one holds the  *)
 (* run until a logout or a sign-in.                                           *)
 (* Limit: "none" before 1.8.0; "timer" the setTimeout alone; "both" a trigger *)
-(*        also ends the requests that are over their limit                   *)
+(*        also ends the requests that are over their limit; "native" adds the *)
+(*        native client's call deadline, which does not depend on a screen    *)
 EXTENDS Naturals
 CONSTANTS PassSignal, Limit
-VARIABLES run, old, open, want, stop
-vars == <<run, old, open, want, stop>>
-TypeOK == /\ run \in {"none", "working", "requesting"} /\ old \in BOOLEAN
-          /\ open \in BOOLEAN /\ want \in BOOLEAN /\ stop \in BOOLEAN
-Init == run = "none" /\ old = FALSE /\ open \in BOOLEAN /\ want = FALSE /\ stop = FALSE
+VARIABLES run, age, open, want, stop, lost
+vars == <<run, age, open, want, stop, lost>>
+TypeOK == /\ run \in {"none", "working", "requesting"} /\ age \in {"fresh", "over", "system"}
+          /\ open \in BOOLEAN /\ want \in BOOLEAN /\ stop \in BOOLEAN /\ lost \in BOOLEAN
+Init == run = "none" /\ age = "fresh" /\ open \in BOOLEAN /\ want = FALSE /\ stop = FALSE /\ lost = FALSE
 
-Screen == open' = ~open /\ UNCHANGED <<run, old, want, stop>>
+Screen == open' = ~open /\ UNCHANGED <<run, age, want, stop, lost>>
 Trigger == /\ ~stop /\ want' = TRUE
-           /\ run' = IF run = "none" \/ (run = "requesting" /\ old /\ Limit = "both") THEN "working" ELSE run
-           /\ old' = IF run' = "requesting" THEN old ELSE FALSE
-           /\ UNCHANGED <<open, stop>>
-Send == /\ run = "working" /\ ~stop /\ run' = "requesting" /\ old' = FALSE
-        /\ UNCHANGED <<open, want, stop>>
-Back == run' = "working" /\ old' = FALSE /\ UNCHANGED <<open, want, stop>>
+           /\ run' = IF run = "none" \/ (run = "requesting" /\ age # "fresh" /\ Limit \in {"both", "native"}) THEN "working" ELSE run
+           /\ age' = IF run' = "requesting" THEN age ELSE "fresh"
+           /\ UNCHANGED <<open, stop, lost>>
+Send == /\ run = "working" /\ ~stop /\ run' = "requesting" /\ age' = "fresh"
+        /\ UNCHANGED <<open, want, stop, lost>>
+Back == run' = "working" /\ age' = "fresh" /\ UNCHANGED <<open, want, stop, lost>>
 Answer == run = "requesting" /\ Back
-Grow == run = "requesting" /\ ~old /\ old' = TRUE /\ UNCHANGED <<run, open, want, stop>>
-Timer == run = "requesting" /\ old /\ open /\ Limit # "none" /\ Back
+Grow == run = "requesting" /\ age = "fresh" /\ age' = "over" /\ UNCHANGED <<run, open, want, stop, lost>>
+SystemAges == /\ run = "requesting" /\ age = "over"
+              /\ (Limit = "none" \/ (Limit # "native" /\ ~open))
+              /\ age' = "system" /\ UNCHANGED <<run, open, want, stop, lost>>
+Timer == run = "requesting" /\ age # "fresh" /\ (open \/ Limit = "native") /\ Limit # "none" /\ Back
+SystemEnds == /\ run = "requesting" /\ age = "system" /\ run' = "none" /\ age' = "fresh" /\ lost' = TRUE
+              /\ UNCHANGED <<open, want, stop>>
 Serve == /\ run = "working" /\ want /\ ~stop /\ want' = FALSE
-         /\ UNCHANGED <<run, old, open, stop>>
-Finish == /\ run = "working" /\ ~want /\ ~stop /\ run' = "none"
-          /\ UNCHANGED <<old, open, want, stop>>
-Stop == ~stop /\ stop' = TRUE /\ UNCHANGED <<run, old, open, want>>
+         /\ UNCHANGED <<run, age, open, stop, lost>>
+Finish == /\ run = "working" /\ ~want /\ ~stop /\ run' = "none" /\ age' = "fresh"
+          /\ UNCHANGED <<open, want, stop, lost>>
+Stop == ~stop /\ stop' = TRUE /\ UNCHANGED <<run, age, open, want, lost>>
 Stopped == /\ stop /\ (run = "working" \/ (run = "requesting" /\ PassSignal))
-           /\ run' = "none" /\ old' = FALSE /\ UNCHANGED <<open, want, stop>>
-Next == Screen \/ Trigger \/ Send \/ Answer \/ Grow \/ Timer \/ Serve \/ Finish \/ Stop \/ Stopped
-Spec == /\ Init /\ [][Next]_vars /\ WF_vars(Trigger) /\ WF_vars(Grow) /\ WF_vars(Timer)
+           /\ run' = "none" /\ age' = "fresh" /\ UNCHANGED <<open, want, stop, lost>>
+Next == Screen \/ Trigger \/ Send \/ Answer \/ Grow \/ SystemAges \/ Timer \/ SystemEnds \/ Serve \/ Finish \/ Stop \/ Stopped
+Spec == /\ Init /\ [][Next]_vars /\ WF_vars(Trigger) /\ WF_vars(Grow) /\ WF_vars(SystemAges) /\ WF_vars(Timer)
         /\ SF_vars(Serve) /\ WF_vars(Stopped)
 
+(* the system never has to end a pass whose work a request still holds         *)
+NoPassLost == ~lost
 (* a logout or a sign-in never waits for a request                           *)
 StopEnds == stop ~> run = "none"
 (* what a trigger asked for is done, unless the account is left              *)

@@ -6653,6 +6653,15 @@
     },
     {
       "spec": "mobile-sync/HungRequest.tla",
+      "config": "mobile-sync/HungRequestNoNative.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoPassLost"
+      },
+      "mutation": "the request limit still depends on a JavaScript timer or a later trigger, so the system can end the pass while the request holds it"
+    },
+    {
+      "spec": "mobile-sync/HungRequest.tla",
       "config": "mobile-sync/HungRequestNoLimit.cfg",
       "expect": {
         "status": "liveness",
