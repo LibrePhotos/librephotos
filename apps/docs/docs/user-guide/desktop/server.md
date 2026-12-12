@@ -65,7 +65,7 @@ The **⋮** menu has more for a picture on the server:
 - **Download** (photos that are only on the server): saves the original file where you pick. Signing in to another account while it downloads stops it, and the file you picked stays as it was.
 - **Share link**: makes a link that opens the photo without signing in, with **Copy link**, an expiry (7, 30 or 90 days, or never), **Replace link** and **Revoke**. A link to a server on this computer or your home network works only there, and the dialog says so.
 - **Find similar photos**: opens the photos that look like this one.
-- **Hide photo** and **Archive photo**, and **Unhide photo** and **Unarchive photo** to take it back. A hidden photo is only shown when you choose to see hidden photos in LibrePhotos; an archived one is off your timeline and Memories but still in albums and search.
+- **Hide photo** and **Archive photo** (photos that are only on the server; for a file on this computer they change the [copy on this computer](./library.md#hidden-archived-trash)), and **Unhide photo** and **Unarchive photo** to take it back. A hidden photo is only shown when you choose to see hidden photos in LibrePhotos; an archived one is off your timeline and Memories but still in albums and search.
 
 **Share link**, **Find similar photos**, hiding, archiving, the kind, the location and **Why this date?** are offered for your own photos only; photos someone shares with you show the rest.
 

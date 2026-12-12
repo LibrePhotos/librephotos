@@ -40,11 +40,11 @@ A video's length is read from MP4 and MOV files; videos that were already in the
 <Since version="1.9.0" /> Select photos to change many at once, as in the LibrePhotos web app:
 
 - **Select** in the toolbar starts selecting; then a click on a photo picks it or leaves it out. Pointing at a photo shows a round check in its corner: a click on the check starts selecting with that photo. `Shift`+click picks every photo between the one you picked last and this one. `Ctrl+A` (`⌘A` on a Mac) selects every photo shown, and `Esc` or **Done selecting** (the ✕) ends selecting. The selection stays while you scroll, and photos that leave the list (a filter, a deleted file) leave the selection.
-- **The selection bar** shows how many photos are selected, with **Select all** or **Deselect all**, and the actions: **Favourite** (the star), **Add to album** (the +), **Move to Recycle Bin** (**Move to Trash** on a Mac) and **Photo actions** (⋮), which has **Favourite** or **Unfavourite**, **Set rating** (5 to 1 stars or **No rating**), **Change date and time…**, **Set location…**, **Show in Explorer** (**Show in Finder** on a Mac) for a single photo, and **Move to Recycle Bin**.
+- **The selection bar** shows how many photos are selected, with **Select all** or **Deselect all**, and the actions: **Favourite** (the star), **Add to album** (the +), **Move to trash** and **Photo actions** (⋮), which has **Favourite** or **Unfavourite**, **Set rating** (5 to 1 stars or **No rating**), **Change date and time…**, **Set location…**, **Show in Explorer** (**Show in Finder** on a Mac) for a single photo, <Since version="1.9.0" /> **Hide** or **Unhide**, **Archive** or **Unarchive**, and **Move to trash**.
 - **Change date and time…** either **Shift**s every selected photo by the same amount (days, hours, minutes and seconds, earlier or later; **1 h earlier** and **1 h later** fix a camera left on summer time), keeping their order, or **Set**s one date and time for all of them. It shows the oldest and newest photo before and after the change. A photo without a date is left alone by **Shift**.
 - **Saving**: every change goes through the same save as a change of one picture in the viewer: into the place [Settings](./settings.md) picks (next to the photo, into the photo file, or only in this app), and to your LibrePhotos server while you are signed in. Two photos are saved at a time; a bar shows how far it got, and **Stop** ends it after the photos being saved. While it runs the bar stays, even if you leave the library and come back. Photos that already have the value are left as they were, and so are videos, whose details the app does not edit. Afterwards only the photos that could not be saved or were not reached stay selected, so trying again never changes a photo twice. Photos that share one sidecar, such as `IMG_1.CR2` and `IMG_1.JPG` with `IMG_1.xmp`, are changed once, so a shift does not move their date twice. A photo that changed in another app after it was read is not saved; try again. If a photo was saved but could not be sent to the library or to LibrePhotos yet, the message says so, and the app tries again for about a quarter of an hour while it stays open. If the photo changes in another app in the meantime, or the last try fails, a message tells you; edit the photo again to send it.
 - <Since version="1.9.0" /> **Add to album** adds the selected photos to one of your [albums on this computer](./albums.md#albums-on-this-computer) or a new one, with no server. While a server is connected it asks whether the album is on **This computer** or on **LibrePhotos**; on the server it adds the selected photos that are on your LibrePhotos server to one of your albums or a new one, also photos you edited after they were backed up. Looking them up shows the same bar with **Stop**. Photos LibrePhotos does not have are left out, and the message at the end says how many were added, how many are not on LibrePhotos and how many failed.
-- **Move to Recycle Bin** always asks first when more than one photo is selected. For a single photo it asks like **Delete** in the viewer (with **Don't ask again** for the rest of the session). The files go to the Recycle Bin (the Trash on a Mac), where you can restore them; the app has no undo.
+- <Since version="1.9.0" /> **Move to trash** moves the photos to the app's [Trash](#trash) without asking; **Undo** in the message puts them back. **Hide**, **Unhide**, **Archive** and **Unarchive** also have **Undo**. See [Hidden, archived and deleted photos](#hidden-archived-trash).
 
 ## Views {#views}
 
@@ -55,10 +55,31 @@ A video's length is read from MP4 and MOV files; videos that were already in the
 - <Since version="1.9.0" /> **Without location**: pictures and videos with no position, to find the ones to give a place with **Set location…**. A file shows here once its details have been read.
 - **Recently added**: the newest files in your library first, grouped by the day they were added (*Added on ...*). A file keeps that day when it changes, is renamed or is moved to another folder of the library, also while the app is closed. Files that were in the library before 1.9.0 count as added on the day their folder was added.
 - **Memories**: see [Memories](#memories).
+- <Since version="1.9.0" /> **Hidden** and **Archive**: see [Hidden, archived and deleted photos](#hidden-archived-trash).
 - **Favourites**: the pictures rated at or above the favourite rating.
 - **Videos**: only videos.
+- <Since version="1.9.0" /> **Screenshots**: pictures the server's rules take for screenshots. A file counts when its name starts like a screenshot's in English, German, Spanish, French, Russian or Japanese (`Screenshot_2024-…`, `Screen Shot …`, `Bildschirmfoto …`, `Captura de pantalla …`, `Снимок экрана …`, `スクリーンショット …`), when it is in a folder called `Screenshots`, or when it is a PNG with no camera, exposure or location in its metadata. A file shows here once its details have been read.
 
 The filter, sort (not for Recently added) and photo size work in every view. Clicking **Photos** in the sidebar goes back to all photos.
+
+## Hidden, archived and deleted photos {#hidden-archived-trash}
+
+<Since version="1.9.0" /> As in the LibrePhotos web app, you can put photos aside without a server. The app keeps these marks in its own database, never in your files, and keeps them when a file is renamed or moved inside the library.
+
+- **Hide** a photo to keep it out of sight: it leaves the timeline, every view, search, Memories, places and your albums, and shows only in the **Hidden** view (Photos title > **Hidden**). **Unhide** brings it back.
+- **Archive** a photo you have sorted: it leaves the timeline and Memories, and stays in its folder, in the other views (**Favourites**, **Videos**, **Recently added**, **Screenshots**), in search, places and albums. The **Archive** view lists archived photos; **Unarchive** puts one back on the timeline.
+- Both are in the selection bar's **Photo actions** (⋮) and in the viewer's **⋮** menu (**Hide photo**, **Archive photo**). For a photo that is also on your LibrePhotos server, they change the copy on this computer.
+
+### Trash {#trash}
+
+**Delete** in the viewer (`D` or `Del`) and **Move to trash** in the selection bar move a library photo to the app's **Trash** (in the sidebar). The file stays where it is, and the photo leaves the timeline, the views, search, Memories, places and albums. Right after deleting, **Undo** in the message puts it back.
+
+- In the Trash, select photos and **Restore photo** (the arrow), or **Move to Recycle Bin** (**Move to Trash** on a Mac) to send their files there now. Opening a photo of the Trash shows **Restore photo** (`D`) in place of **Delete**.
+- **Empty trash** sends the files of every photo in the Trash to the Recycle Bin, where you can still restore them. It asks first.
+- Photos that have been in the Trash for 30 days move to the Recycle Bin by themselves: when the app starts, and every 6 hours while it runs.
+- Some drives have no Recycle Bin: on Windows, USB sticks, memory cards, network drives and CDs. A file there would be deleted for good. **Empty trash** and **Move to Recycle Bin** say how many files that are and that it cannot be undone, and the 30-day clean-up leaves them in the Trash for you to empty. A picture outside the library, opened from Explorer, always asks before it is deleted from such a drive.
+
+A photo that is hidden and deleted shows in the Trash. A file the app was not watching when it was moved (the app was closed) keeps **Hide** and **Archive** but leaves the Trash.
 
 ## Memories {#memories}
 

@@ -114,6 +114,11 @@ async fn trash_file(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn without_recycle_bin(paths: Vec<String>) -> Result<Vec<String>, String> {
+    blocking(move || Ok(ops::without_recycle_bin(&paths))).await
+}
+
+#[tauri::command]
 async fn rotate_file(path: String, clockwise: bool) -> Result<i64, String> {
     blocking(move || ops::rotate_file(&path, clockwise)).await
 }
@@ -380,6 +385,7 @@ pub fn run() {
             write_metadata,
             open_external,
             trash_file,
+            without_recycle_bin,
             rotate_file,
             reveal_in_folder,
             copy_image,

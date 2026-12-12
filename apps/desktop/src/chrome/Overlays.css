@@ -58,6 +58,11 @@
   color: var(--lp-color-dimmed);
   overflow-wrap: anywhere;
 }
+.dialog-warning {
+  margin: 0;
+  color: var(--lp-color-danger-text);
+  max-width: 360px;
+}
 .check {
   display: inline-flex;
   align-items: center;

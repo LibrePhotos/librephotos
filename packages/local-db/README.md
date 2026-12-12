@@ -243,6 +243,35 @@ except for files whose size or mtime changed while the app was closed.
 A file replaced in place while nothing watched (same path, same row) counts as an
 edit of the same photo. The model is `verification/desktop-data/LocalAlbums.tla`.
 
+### Hidden, archived, trashed and screenshots
+
+`local_asset` also holds the desktop's own marks, never written into files:
+`hidden` and `archived` (0/1) and `trashed_at` (ms, null when not in the app's
+Trash). `VISIBLE_SQL` (not hidden, not trashed) is part of every list a user
+sees: the views of `PHOTOS_VIEWS`, local search and its suggestions, library
+memories (also not archived), places (`localPlaces`) and the photos of albums
+on this computer. `folderRoots` gives both `file_count` (every file, what removing
+the folder drops) and `shown_count` (what the folder shows). The
+`all` view leaves archived photos out unless it is scoped to a folder root;
+`hidden`, `archived`, `screenshots` and `trash` list those photos. Queries
+(`src/queries/local-flags.ts`): `setLocalHidden`, `setLocalArchived`,
+`trashLocalAssets` (keeps the first `trashed_at`), `restoreLocalAssets` (each
+returns the ids it changed, for Undo), `trashedLocalAsset` (the claim the
+emptying re-checks before the file goes to the Recycle Bin), `localTrash`,
+`localTrashCount` and `expiredLocalTrash` (`LOCAL_TRASH_DAYS`, 30). A rename
+keeps the marks; a file a rescan finds moved (same name, size and mtime) takes
+`hidden` and `archived` from the vanished row, never `trashed_at`, so a copy
+never goes to the Recycle Bin with its original. The marks do not survive a
+wipe and rebuild, like app-only edits.
+
+`screenshot` (null until classified) is the server's rule
+(`api/classification/screenshots.py`, ported in `src/screenshots.ts` as
+`isScreenshot`): a screenshot name in one of seven languages or a
+`Screenshots` parent folder, else a PNG without camera model, aperture, ISO,
+focal length or location. `applyFileMetadata` and `renameLocalPaths` set it
+back to null; `classifyScreenshots(db, limit)` classifies rows whose metadata
+was read, writing a result only while its inputs are unchanged.
+
 ### Edits of a file's own metadata
 
 `local_asset` also holds what the desktop viewer edits and reads from a file and

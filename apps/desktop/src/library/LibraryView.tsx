@@ -16,6 +16,8 @@ import {
   IconPhotoPlus,
   IconSearch,
   IconSettings,
+  IconTrash,
+  IconTrashX,
 } from "@tabler/icons-react";
 import type { LocalPlaceFilter } from "@librephotos/local-db";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -44,7 +46,12 @@ import { FilterButton, SortButton, ViewOptionsButton } from "./GridToolbar";
 import { useLibraryFiles, useLibraryProgress, useMemories, useRoots, useServerStatus, useViewPrefs } from "./hooks";
 import { usePreferences } from "../db/preferences";
 import { MemoriesStrip } from "./MemoriesStrip";
-import { PAGE_TITLE, addedDayKey, hasOrder, isFlatView, memoryFiles, memoryTitle, type PhotosPage } from "./photosViews";
+import { PAGE_TITLE, addedDayKey, hasOrder, isFlatView, isTrashView, memoryFiles, memoryTitle, type PhotosPage } from "./photosViews";
+import { RecycleDialog } from "./RecycleDialog";
+import { emptyTrash } from "../edits/localFlags";
+import { LOCAL_TRASH_DAYS } from "@librephotos/local-db";
+import type { Notify } from "../chrome/Overlays";
+import { TRASH_KEY } from "../platform";
 import { ViewEmptyState, ViewSwitcher } from "./ViewSwitcher";
 import { isWithin } from "./indexer";
 import { SelectButton, SelectionBar } from "./SelectionBar";
@@ -87,7 +94,7 @@ export type LibraryViewProps = {
   onOpen(source: ViewerSource): void;
   onOpenPicture(): void;
   onBack: (() => void) | null;
-  notify(text: string, kind?: "error"): void;
+  notify: Notify;
 };
 
 export async function pickFolder(): Promise<string | null> {
@@ -152,6 +159,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const [searchSort, setSearchSort] = useState<SearchSort>("relevance");
   const [opened, setOpened] = useState<OpenedResult | null>(null);
   const [exploring, setExploring] = useState(false);
+  const [emptying, setEmptying] = useState<string[] | null>(null);
   const ranked = query.trim() !== "";
   const effectiveSort: SearchSort = !ranked && searchSort === "relevance" ? "newest" : searchSort;
   const request: SearchRequest = { words: query, filters: searchFilters, sort: effectiveSort, opened, account };
@@ -319,14 +327,14 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const gridFiles = useMemo(() => (searching ? shown : (files ?? [])), [searching, shown, files]);
   const sel = useLibrarySelection(gridFiles, (searching && scope !== "remote") || (page === "photos" && !onMemories), `${page}|${photosPage}|${rootId}|${searching}`, notify);
   const selectionBar = (sel.selection.selecting || sel.job !== null) && (
-    <SelectionBar sel={sel} total={gridFiles.length} connected={status.connected} notify={notify} />
+    <SelectionBar sel={sel} total={gridFiles.length} connected={status.connected} notify={notify} inTrash={!searching && isTrashView(view)} />
   );
   const playMemory = useCallback((memory: Memory) => onOpen({ title: memoryTitle(memory), files: memory.files, index: 0 }), [onOpen]);
 
-  const go = (next: Page, root: string | null = null) => {
+  const go = (next: Page, root: string | null = null, photos: PhotosPage = "all") => {
     setPage(next);
     setRootId(root);
-    setPhotosPage("all");
+    setPhotosPage(photos);
     clearSearch();
     if (next === "albums") setAlbumRoute(HUB);
   };
@@ -335,7 +343,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const fromServerCount = searchActive ? search.fromServer.filter(f => !(search.local ?? []).some(l => l.path === f.path)).length : 0;
   const indexing = progress !== null && (progress.walking || progress.pending > 0 || progress.places > 0);
   const host = hostOf(status.url);
-  const total = roots.reduce((n, r) => n + r.fileCount, 0);
+  const total = roots.reduce((n, r) => n + r.shownCount, 0);
   const days = useMemo(
     () => new Set((files ?? []).map(f => (view === "recent" ? addedDayKey(f) : dayKey(f.takenMs)))).size,
     [files, view],
@@ -516,10 +524,24 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     );
   } else {
     const list = files ?? [];
+    const inTrash = root === null && isTrashView(view);
+    const emptyAll = () => {
+      setEmptying(null);
+      const chosen = list;
+      sel.run(
+        {
+          progress: t("trash.emptying"),
+          done: r => t("selection.trashed", { count: r.done.length, trash: t(TRASH_KEY) }),
+          failed: r => t("selection.trashFailed", { problems: r.failed.length + r.partial.length, count: r.total, trash: t(TRASH_KEY) }),
+        },
+        chosen,
+        options => emptyTrash(chosen, options),
+      );
+    };
     content = (
       <>
         <PageHeader
-          title={root ? folderName(root.path) : <ViewSwitcher title={t(PAGE_TITLE[view])} current={view} onChange={setPhotosPage} />}
+          title={root ? folderName(root.path) : inTrash ? t(PAGE_TITLE.trash) : <ViewSwitcher title={t(PAGE_TITLE[view])} current={view} onChange={setPhotosPage} />}
           subtitle={
             list.length === 0
               ? filtered
@@ -529,6 +551,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                   t("count.photos", { count: list.length }),
                   ...(isFlatView(view) ? [] : [t("duration.days", { count: days })]),
                   ...(filtered ? [t("timelinefilter.filtered", { summary: describeFilter(filter) })] : []),
+                  ...(inTrash ? [t("trashView.retention", { count: LOCAL_TRASH_DAYS, trash: t(TRASH_KEY) })] : []),
                 ].join(" · ")
           }
           loading={files === null}
@@ -557,7 +580,17 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                   />
                 )}
                 <ViewOptionsButton photoSize={photoSize} onPhotoSize={changePhotoSize} />
-                {root ? (
+                {inTrash ? (
+                  <Button
+                    variant="danger"
+                    leftIcon={IconTrashX}
+                    disabled={list.length === 0 || sel.job !== null}
+                    onClick={() => setEmptying(list.map(f => f.path))}
+                    data-testid="empty-trash"
+                  >
+                    {t("trash.emptyTrash")}
+                  </Button>
+                ) : root ? (
                   <Button
                     variant="neutral"
                     leftIcon={IconFolderOpen}
@@ -575,6 +608,15 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
           }
         />
         {selectionBar}
+        {emptying && (
+          <RecycleDialog
+            paths={emptying}
+            title={t("trash.emptyConfirmTitle")}
+            confirmLabel={t("trash.emptyTrash")}
+            onConfirm={emptyAll}
+            onClose={() => setEmptying(null)}
+          />
+        )}
         {roots.length === 0 && files !== null ? (
           <EmptyState
             icon={IconPhotoPlus}
@@ -687,9 +729,10 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
       <nav className="lib-navbar" aria-label={t("topmenu.library")}>
         <div className="lib-nav-links">
-          <NavLink icon={IconPhoto} label={t("sidemenu.photos")} active={onPhotos && rootId === null} onClick={() => go("photos")} end={total > 0 ? formatNumber(total) : undefined} />
+          <NavLink icon={IconPhoto} label={t("sidemenu.photos")} active={onPhotos && rootId === null && photosPage !== "trash"} onClick={() => go("photos")} end={total > 0 ? formatNumber(total) : undefined} />
           <NavLink icon={IconAlbum} label={t("sidemenu.albums")} active={!searching && page === "albums"} onClick={() => go("albums")} />
           <NavLink icon={IconFolders} label={t("folders")} active={!searching && page === "folders"} onClick={() => go("folders")} />
+          <NavLink icon={IconTrash} label={t("photos.deleted")} active={onPhotos && rootId === null && photosPage === "trash"} onClick={() => go("photos", null, "trash")} />
           <NavLink icon={IconCloud} label={t("productName")} active={!searching && page === "server"} onClick={() => go("server")} />
           <NavLink icon={IconSettings} label={t("settings.header")} active={!searching && page === "settings"} onClick={() => go("settings")} />
           {roots.length > 0 && <div className="lib-nav-group">{t("folders")}</div>}
@@ -700,7 +743,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
               label={folderName(r.path)}
               title={r.path}
               active={onPhotos && rootId === r.id}
-              end={formatNumber(r.fileCount)}
+              end={formatNumber(r.shownCount)}
               onClick={() => go("photos", r.id)}
             />
           ))}

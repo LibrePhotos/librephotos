@@ -19,6 +19,60 @@ pub fn trash_file(path: &str) -> Result<(), String> {
     trash_context().delete(path).map_err(|e| e.to_string())
 }
 
+pub fn without_recycle_bin(paths: &[String]) -> Vec<String> {
+    let mut volumes: std::collections::HashMap<String, bool> = std::collections::HashMap::new();
+    paths
+        .iter()
+        .filter(|path| {
+            let volume = volume_of(Path::new(path.as_str()));
+            !*volumes
+                .entry(volume.clone())
+                .or_insert_with(|| volume_recycles(&volume))
+        })
+        .cloned()
+        .collect()
+}
+
+#[cfg(windows)]
+const DRIVE_FIXED: u32 = 3;
+
+#[cfg(windows)]
+fn volume_of(path: &Path) -> String {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::Win32::Storage::FileSystem::GetVolumePathNameW;
+    use windows::core::PCWSTR;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut root = [0u16; 1024];
+    match unsafe { GetVolumePathNameW(PCWSTR(wide.as_ptr()), &mut root) } {
+        Ok(()) => {
+            let end = root.iter().position(|&c| c == 0).unwrap_or(root.len());
+            String::from_utf16_lossy(&root[..end])
+        }
+        Err(_) => String::new(),
+    }
+}
+
+#[cfg(windows)]
+fn volume_recycles(volume: &str) -> bool {
+    use windows::Win32::Storage::FileSystem::GetDriveTypeW;
+    use windows::core::PCWSTR;
+    if volume.is_empty() {
+        return false;
+    }
+    let wide: Vec<u16> = volume.encode_utf16().chain(Some(0)).collect();
+    unsafe { GetDriveTypeW(PCWSTR(wide.as_ptr())) == DRIVE_FIXED }
+}
+
+#[cfg(not(windows))]
+fn volume_of(_path: &Path) -> String {
+    String::new()
+}
+
+#[cfg(not(windows))]
+fn volume_recycles(_volume: &str) -> bool {
+    true
+}
+
 #[cfg(target_os = "macos")]
 fn trash_context() -> trash::TrashContext {
     use trash::macos::{DeleteMethod, TrashContextExtMacos};
@@ -273,6 +327,18 @@ pub fn open_default_apps_settings() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_fixed_drive_has_a_recycle_bin_and_a_network_share_has_none() {
+        let here = std::env::current_dir()
+            .unwrap()
+            .to_string_lossy()
+            .to_string();
+        assert!(without_recycle_bin(&[here]).is_empty());
+        let share = r"\\nowhere.invalid\share\a.jpg".to_string();
+        assert_eq!(without_recycle_bin(std::slice::from_ref(&share)), vec![share]);
+    }
 
     #[test]
     fn opens_only_plain_https_links() {

@@ -6,6 +6,7 @@ import {
   hasPosition,
   pendingPlaces,
   requestPlaceLookups,
+  classifyScreenshots,
   enqueueBackups,
   folderRoots,
   getMeta,
@@ -190,6 +191,7 @@ async function metadataPass(): Promise<boolean> {
   });
   await applyFileMetadata(db, read, failed, versionsOf(batch));
   wakePlaces();
+  wakeScreenshots();
   return true;
 }
 
@@ -214,6 +216,12 @@ async function placePass(): Promise<boolean> {
   const results = batch.map(r => ({ ...r, place: hasPosition(r) ? (found[next++] ?? null) : null }));
   await applyPlaces(db, results);
   return true;
+}
+
+const SCREENSHOT_BATCH = 500;
+
+async function screenshotPass(): Promise<boolean> {
+  return (await classifyScreenshots(db, SCREENSHOT_BATCH)) > 0;
 }
 
 let hashUser: number | null = null;
@@ -250,6 +258,7 @@ async function hashPass(): Promise<boolean> {
 
 const wakePlaces = worker(placePass);
 const wakeMetadata = worker(metadataPass);
+const wakeScreenshots = worker(screenshotPass);
 const wakeHashes = worker(hashPass);
 
 export async function setLibraryAccount(account: { url: string; userId: number } | null): Promise<void> {
@@ -426,6 +435,7 @@ async function applyChanges(c: FsChanges): Promise<void> {
     await syncPaths(root, [...c.removed, ...c.created.map(f => f.path), ...c.modified.map(f => f.path), ...files]);
   });
   wakeMetadata();
+  wakeScreenshots();
   wakeHashes();
   reportProgress();
 }
@@ -489,6 +499,7 @@ export function startLibrary(): void {
     const all = await roots();
     for (const r of all) await watchRoot(r.path).catch((e: unknown) => console.warn(`[library] can't watch ${r.path}:`, e));
     wakeMetadata();
+    wakeScreenshots();
     for (const r of all) await scan(r);
   })();
   if (isWindows) {

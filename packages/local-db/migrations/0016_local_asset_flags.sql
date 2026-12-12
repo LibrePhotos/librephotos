@@ -1,0 +1,5 @@
+ALTER TABLE `local_asset` ADD `hidden` integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE `local_asset` ADD `archived` integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE `local_asset` ADD `trashed_at` integer;--> statement-breakpoint
+ALTER TABLE `local_asset` ADD `screenshot` integer;--> statement-breakpoint
+CREATE INDEX `idx_local_asset_trashed` ON `local_asset` (`trashed_at`) WHERE trashed_at IS NOT NULL;

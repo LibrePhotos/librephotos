@@ -15,6 +15,8 @@ import {
   type PendingPlace,
   type PlaceNames,
 } from "../queries/places";
+import { localAssetByUri } from "../queries/library";
+import { setLocalArchived, setLocalHidden, trashLocalAssets } from "../queries/local-flags";
 import { createTestDb, type TestDb } from "../testing";
 
 const ROOT = "C:\\Pictures";
@@ -131,6 +133,16 @@ describe("places of local files", () => {
       ["Portugal", 1, "tram.jpg"],
     ]);
     expect(places[0]?.towns.map((p) => [p.town, p.region, p.count, p.cover.name])).toEqual([["Zermatt", "Valais", 2, "village.jpg"]]);
+  });
+
+  it("leaves hidden and trashed photos out of places and keeps archived ones, like the web", async () => {
+    await geocode();
+    const id = async (f: WalkedFile) => (await localAssetByUri(t.db, f.path))?.id ?? "";
+    await setLocalHidden(t.db, [await id(village)], true);
+    await trashLocalAssets(t.db, [await id(tram)], 1);
+    await setLocalArchived(t.db, [await id(matterhorn)], true);
+    const places = await localPlaces(t.db);
+    expect(places.map((c) => [c.country, c.count, c.cover.name])).toEqual([["Switzerland", 1, "matterhorn.jpg"]]);
   });
 
   it("looks a moved file up again and drops a place whose file lost its position", async () => {

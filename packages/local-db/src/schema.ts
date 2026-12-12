@@ -246,9 +246,14 @@ export const localAsset = sqliteTable(
     placeCountry: text("place_country"),
     geocodedLat: real("geocoded_lat"),
     geocodedLon: real("geocoded_lon"),
+    hidden: integer("hidden").notNull().default(0),
+    archived: integer("archived").notNull().default(0),
+    trashedAt: integer("trashed_at"),
+    screenshot: integer("screenshot"),
   },
   (t) => [
     index("idx_local_asset_hash").on(t.hash),
+    index("idx_local_asset_trashed").on(t.trashedAt).where(sql`trashed_at IS NOT NULL`),
     index("idx_local_asset_modified").on(t.modifiedAt),
     // The merged timeline's local arm reads in (created_at, id) key order and
     // stops at its LIMIT. Without this index that arm is a full table scan plus

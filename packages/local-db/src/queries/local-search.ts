@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
-import { libraryScope, LIBRARY_ASSET_COLUMNS, LIBRARY_DAY_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
+import { libraryScope, LIBRARY_ASSET_COLUMNS, LIBRARY_DAY_SQL, VISIBLE_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
 import { isFavoriteSql } from "./local-edits";
 import { FRESH_PLACE, placeFilterSql, type LocalPlaceFilter } from "./places";
 
@@ -169,7 +169,7 @@ export function searchLocalAssetsSql(query: string, opts: LocalSearchOptions = {
   const match = ftsQuery(query);
   const filtered = hasLocalSearchFilter(opts.filter);
   const limit = opts.limit ?? 200;
-  const where = sql`${libraryScope(opts)} AND ${localSearchFilterSql(opts.filter)}`;
+  const where = sql`${libraryScope(opts)} AND ${VISIBLE_SQL} AND ${localSearchFilterSql(opts.filter)}`;
   const order = opts.order ?? "newest";
   if (match == null) {
     if (!filtered) return null;
@@ -320,7 +320,7 @@ export async function localSearchSuggestions(
         CASE WHEN ${FRESH_PLACE} THEN la.place_region END AS placeRegion,
         CASE WHEN ${FRESH_PLACE} THEN la.place_country END AS placeCountry
         FROM local_asset_fts JOIN local_asset la ON la.rowid = local_asset_fts.rowid
-        WHERE local_asset_fts MATCH ${match} AND ${libraryScope(opts)}
+        WHERE local_asset_fts MATCH ${match} AND ${libraryScope(opts)} AND ${VISIBLE_SQL}
         ORDER BY la.created_at DESC, la.id DESC
         LIMIT ${opts.scan ?? 2000}`
   );
@@ -344,7 +344,7 @@ export function localMetadataValues(
   const column = sql.raw(VALUE_COLUMNS[field]);
   return db.all<LocalSuggestionCount>(
     sql`SELECT ${column} AS value, COUNT(*) AS count FROM local_asset la
-        WHERE ${column} IS NOT NULL AND ${column} <> '' AND ${libraryScope(opts)}
+        WHERE ${column} IS NOT NULL AND ${column} <> '' AND ${libraryScope(opts)} AND ${VISIBLE_SQL}
         GROUP BY ${column} COLLATE NOCASE ORDER BY count DESC, value COLLATE NOCASE LIMIT ${opts.limit ?? 50}`
   );
 }

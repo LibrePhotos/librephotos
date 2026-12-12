@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LibraryFile, Memory } from "./api";
 import { dayKey } from "./dates";
-import { PHOTOS_PAGES, SWITCHER_GROUPS, addedDayKey, hasOrder, isFlatView, isPhotosPage, memoryDetails, memoryFiles, memoryTitle } from "./photosViews";
+import { PHOTOS_PAGES, SWITCHER_GROUPS, addedDayKey, hasOrder, isFlatView, isPhotosPage, isTrashView, memoryDetails, memoryFiles, memoryTitle } from "./photosViews";
 
 function file(name: string, takenMs: number, addedMs: number | null = null): LibraryFile {
   return {
@@ -23,15 +23,19 @@ function file(name: string, takenMs: number, addedMs: number | null = null): Lib
     favorite: false,
     durationMs: null,
     addedMs,
+    hidden: false,
+    archived: false,
+    trashedMs: null,
   };
 }
 
 describe("Photos views", () => {
   it("lists every view once in the switcher, in the web's order", () => {
-    expect(SWITCHER_GROUPS.flat()).toEqual(["all", "undated", "nolocation", "recent", "memories", "favorites", "videos"]);
-    expect([...SWITCHER_GROUPS.flat()].sort()).toEqual([...PHOTOS_PAGES].sort());
+    expect(SWITCHER_GROUPS.flat()).toEqual(["all", "undated", "nolocation", "recent", "memories", "hidden", "archived", "favorites", "videos", "screenshots"]);
+    expect([...SWITCHER_GROUPS.flat(), "trash"].sort()).toEqual([...PHOTOS_PAGES].sort());
     expect(isPhotosPage("recent")).toBe(true);
-    expect(isPhotosPage("hidden")).toBe(false);
+    expect(isPhotosPage("trash")).toBe(true);
+    expect(isPhotosPage("deleted")).toBe(false);
   });
 
   it("sorts every view but Recently added, and lists undated photos without day headers", () => {
@@ -39,6 +43,8 @@ describe("Photos views", () => {
     expect(hasOrder("favorites")).toBe(true);
     expect(isFlatView("undated")).toBe(true);
     expect(isFlatView("all")).toBe(false);
+    expect(isTrashView("trash")).toBe(true);
+    expect(isTrashView("hidden")).toBe(false);
   });
 
   it("groups Recently added by the local day the file was added", () => {

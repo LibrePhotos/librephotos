@@ -41,6 +41,9 @@ function file(path: string, takenMs: number): LibraryFile {
     favorite: false,
     durationMs: null,
   addedMs: null,
+  hidden: false,
+  archived: false,
+  trashedMs: null,
   };
 }
 

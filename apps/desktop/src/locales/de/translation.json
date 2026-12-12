@@ -73,7 +73,9 @@
     "removefromalbum_one": "{{count, number}} Foto aus {{title}} entfernt",
     "removefromalbum_other": "{{count, number}} Fotos aus {{title}} entfernt",
     "renamealbum": "{{albumTitle}} wurde erfolgreich in {{newAlbumTitle}} umbenannt.",
-    "setcoverphoto": "Titelbild festgelegt"
+    "setcoverphoto": "Titelbild festgelegt",
+    "recoverphoto_one": "{{count}} Foto aus dem Papierkorb wiederhergestellt",
+    "recoverphoto_other": "{{count}} Fotos aus dem Papierkorb wiederhergestellt"
   },
   "platform": {
     "trash": "Papierkorb",
@@ -255,7 +257,9 @@
   "confirmDelete": {
     "serverTitle": "In LibrePhotos in den Papierkorb verschieben?",
     "title": "In den {{trash}} verschieben?",
-    "dontAsk": "Nicht mehr fragen"
+    "dontAsk": "Nicht mehr fragen",
+    "permanentTitle": "Endgültig löschen?",
+    "noRecycleBin": "Dieses Laufwerk hat keinen {{trash}}: Die Datei wird endgültig gelöscht."
   },
   "cancel": "Abbrechen",
   "delete": "Löschen",
@@ -323,7 +327,10 @@
     "places": "Orte",
     "myalbums": "Meine Alben",
     "albums": "Alben",
-    "cameras": "Kameras"
+    "cameras": "Kameras",
+    "hidden": "Ausgeblendet",
+    "archive": "Archiv",
+    "screenshots": "Screenshots"
   },
   "moreactions": "Weitere Aktionen",
   "exifLabels": {
@@ -694,7 +701,12 @@
     "changedatetime": "Datum und Uhrzeit ändern…",
     "photoactions": "Fotoaktionen",
     "albumcover": "Albumcover festlegen",
-    "removephotos": "Fotos entfernen"
+    "removephotos": "Fotos entfernen",
+    "hide": "Ausblenden",
+    "unhide": "Einblenden",
+    "archive": "Archivieren",
+    "unarchive": "Archivierung aufheben",
+    "deleted": "In den Papierkorb verschieben"
   },
   "photoofcount": "Foto {{index}} von {{count}}",
   "category": {
@@ -761,12 +773,19 @@
       "favourites": "Markiere Fotos als Favoriten, dann erscheinen sie hier.",
       "videos": "Videos aus den Ordnern deiner Bibliothek erscheinen hier.",
       "recent": "Bilder, die die Bibliothek in deinen Ordnern findet, erscheinen hier, die neuesten zuerst.",
-      "memories": "Erinnerungen zeigen Fotos, die in früheren Jahren um dieses Datum aufgenommen wurden. Deine Bibliothek hat keine aus diesem Monat in vergangenen Jahren. Schau nächsten Monat wieder vorbei oder füge einen Ordner mit älteren Fotos hinzu."
+      "memories": "Erinnerungen zeigen Fotos, die in früheren Jahren um dieses Datum aufgenommen wurden. Deine Bibliothek hat keine aus diesem Monat in vergangenen Jahren. Schau nächsten Monat wieder vorbei oder füge einen Ordner mit älteren Fotos hinzu.",
+      "screenshots": "Screenshots aus den Ordnern deiner Bibliothek erscheinen hier.",
+      "trash_one": "Fotos, die du löschst, erscheinen hier. Nach {{count, number}} Tag kommen sie in den {{trash}} des Systems.",
+      "trash_other": "Fotos, die du löschst, erscheinen hier. Nach {{count, number}} Tagen kommen sie in den {{trash}} des Systems."
     }
   },
   "photos": {
     "notimestamp": "Fotos ohne Zeitstempel",
-    "nolocation": "Fotos ohne Ort"
+    "nolocation": "Fotos ohne Ort",
+    "hidden": "Ausgeblendete Fotos",
+    "archived": "Archiv",
+    "screenshots": "Screenshots",
+    "deleted": "Papierkorb"
   },
   "emptystate": {
     "videos": {
@@ -807,6 +826,20 @@
     "things": {
       "title": "Keine Dinge erkannt",
       "description": "Objekte und Szenen werden beim Scannen der Fotos automatisch erkannt."
+    },
+    "hidden": {
+      "title": "Keine ausgeblendeten Fotos",
+      "description": "Fotos, die du ausblendest, erscheinen hier."
+    },
+    "archived": {
+      "title": "Keine archivierten Fotos",
+      "description": "Archiviere Fotos, die du sortiert hast, um sie aus deiner Zeitleiste zu nehmen. In Alben und der Suche bleiben sie erhalten und erscheinen außerdem hier."
+    },
+    "screenshots": {
+      "title": "Noch keine Screenshots"
+    },
+    "deleted": {
+      "title": "Der Papierkorb ist leer"
     }
   },
   "source": {
@@ -888,7 +921,9 @@
     "alreadyIn_other": "{{count, number}} schon darin",
     "removing": "Entfernen",
     "notInLibrary_one": "{{count, number}} nicht mehr in der Bibliothek",
-    "notInLibrary_other": "{{count, number}} nicht mehr in der Bibliothek"
+    "notInLibrary_other": "{{count, number}} nicht mehr in der Bibliothek",
+    "restoring": "Wiederherstellen",
+    "undoFailed": "Rückgängig machen fehlgeschlagen: {{error}}"
   },
   "services": {
     "stop": "Stoppen"
@@ -1289,5 +1324,25 @@
     "loadmore_one": "{{count, number}} weiteres Foto laden",
     "loadmore_other": "{{count, number}} weitere Fotos laden"
   },
-  "rename": "Umbenennen"
+  "rename": "Umbenennen",
+  "trash": {
+    "restorePhoto": "Foto wiederherstellen",
+    "emptyTrash": "Papierkorb leeren",
+    "emptying": "Papierkorb wird geleert",
+    "emptyConfirmTitle": "Papierkorb leeren?"
+  },
+  "confirmdialog": {
+    "cannotbeundone": "Diese Aktion kann nicht rückgängig gemacht werden."
+  },
+  "trashView": {
+    "retention_one": "Nach {{count, number}} Tag in den {{trash}} des Systems",
+    "retention_other": "Nach {{count, number}} Tagen in den {{trash}} des Systems",
+    "recycleTitle_one": "{{count, number}} Foto in den {{trash}} des Systems verschieben?",
+    "recycleTitle_other": "{{count, number}} Fotos in den {{trash}} des Systems verschieben?",
+    "recycleExplanation_one": "Das Foto verlässt deine Bibliothek, und seine Datei kommt in den {{trash}} des Systems, wo du sie noch wiederherstellen kannst.",
+    "recycleExplanation_other": "Die {{count, number}} Fotos verlassen deine Bibliothek, und ihre Dateien kommen in den {{trash}} des Systems, wo du sie noch wiederherstellen kannst.",
+    "noRecycleBinTitle": "Manche Dateien haben keinen {{trash}}",
+    "noRecycleBin_one": "{{count, number}} Datei liegt auf einem Laufwerk ohne {{trash}}: Sie wird endgültig gelöscht.",
+    "noRecycleBin_other": "{{count, number}} Dateien liegen auf einem Laufwerk ohne {{trash}}: Sie werden endgültig gelöscht."
+  }
 }

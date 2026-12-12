@@ -163,6 +163,11 @@ export async function trashFile(path: string): Promise<void> {
   if (inTauri) await invoke("trash_file", { path });
 }
 
+export async function withoutRecycleBin(paths: readonly string[]): Promise<string[]> {
+  if (!inTauri || paths.length === 0) return [];
+  return invoke<string[]>("without_recycle_bin", { paths });
+}
+
 export async function rotateFile(path: string, clockwise: boolean): Promise<number> {
   if (inTauri) return invoke<number>("rotate_file", { path, clockwise });
   mockRotation.set(path, ((mockRotation.get(path) ?? 0) + (clockwise ? 1 : 3)) % 4);

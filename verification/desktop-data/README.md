@@ -337,6 +337,33 @@ Bounds: 2 paths, 2 files, 1 album, ids `path` and `path#hex` per path.
 
 Last confirmed against the code at feat/desktop-offline-local-albums (on dev f015d3ffe3).
 
+## LocalTrash
+
+The Trash on this computer (`apps/desktop/src/edits/localFlags.ts`, `packages/local-db/src/queries/local-flags.ts`). Deleting a photo of the library sets `trashed_at` on its row and leaves the file; Restore clears it; Empty trash and the cleaner that empties photos trashed 30 days ago send the file to the Recycle Bin (`trash_file`) and drop the row. Promise: a photo the user was told is restored keeps its file (`Kept`), the cleaner recycles only photos that have been in the trash for 30 days at that moment (`AutoOnlyExpired`), and it never deletes a file for good on a drive without a Recycle Bin (`NoSilentDelete`).
+
+| Action | Code |
+|---|---|
+| `Trash` | `moveToTrash` -> `trashLocalAssets` |
+| `Age` | 30 days pass |
+| `Restore` | `restoreFromTrash` -> `restoreLocalAssets`, in the photo's lane (`inPhotoLane`); outside it with `Lane` FALSE |
+| `List` | Empty trash: the Trash view's list when the dialog is confirmed; the cleaner: `emptyExpiredTrash` -> `expiredLocalTrash` minus the paths `withoutRecycleBin` names (`BinCheck`) |
+| `Claim` | `recycle` -> `trashedLocalAsset` in the lane: a photo no longer in the trash is skipped (`ClaimCheck`), and the cleaner skips one trashed again since it listed it (`AgeCheck`, `trashedBefore`) |
+| `Recycle` | `trash_file`: the Recycle Bin, or gone for good on a drive without one |
+| `Drop` | `removeLocalPaths`; the lane is free again |
+
+Moving to the trash needs no lane: it only adds photos to what Empty trash may take, and the cleaner checks the date in the lane. `MaxTrash` bounds how often each photo is deleted. The user's Empty trash on a drive without a Recycle Bin is allowed: its dialog names those files and says they are deleted for good.
+
+| Config | Lane | ClaimCheck | AgeCheck | BinCheck | Bounds | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| LocalTrashCode | TRUE | TRUE | TRUE | TRUE | 2 photos (one without a Recycle Bin), 2 deletes each | current code | ok |
+| LocalTrashBig | TRUE | TRUE | TRUE | TRUE | 3 photos, 3 deletes each | current code | ok |
+| LocalTrashNoLane | FALSE | TRUE | TRUE | TRUE | 2, 2 | mutation: Restore outside the lane | Kept |
+| LocalTrashNoClaimCheck | TRUE | FALSE | TRUE | TRUE | 2, 2 | mutation: Empty trash recycles what it listed | Kept |
+| LocalTrashNoAgeCheck | TRUE | TRUE | FALSE | TRUE | 2, 2 | mutation: the cleaner does not check the date again | AutoOnlyExpired |
+| LocalTrashNoBinCheck | TRUE | TRUE | TRUE | FALSE | 2, 2 | mutation: the cleaner takes drives without a Recycle Bin | NoSilentDelete |
+
+Last confirmed against the code at feat/desktop-offline-hide-trash (on dev e650649df2).
+
 ## BulkEdit
 
 A bulk edit of the library's selection (`apps/desktop/src/edits/bulkEdits.ts`: `bulkEdit` -> `planPhotoEdit`) against a single edit of the same picture in the viewer (`savePhotoEdit`) and another app that saves the picture. The storage file a write lands in (the sidecar when there is one, else the photo) can be shared by `NPhotos` selected photos, as `IMG_1.CR2` and `IMG_1.JPG` share `IMG_1.xmp`. Confirmed against the code of the selection PR (feat/desktop-selection).
