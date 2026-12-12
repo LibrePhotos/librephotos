@@ -406,11 +406,12 @@ export async function localBackupCounts(db: AppDatabase, source?: "device" | "fo
                SUM(la.hash IS NOT NULL) AS hashed,
                SUM(EXISTS (SELECT 1 FROM remote_photo rp WHERE la.hash IS NOT NULL AND rp.image_hash = la.hash)
                    OR uq.state IN ('done', 'skipped_exists')) AS on_server,
-               SUM(uq.state = 'pending') AS pending,
+               SUM(uq.state = 'pending' AND la.trashed_at IS NULL) AS pending,
                SUM(uq.state = 'checking') AS checking,
                SUM(uq.state = 'uploading') AS uploading,
                SUM(uq.state = 'failed') AS failed,
-               SUM(CASE WHEN uq.state IN ('pending', 'checking', 'uploading', 'failed')
+               SUM(CASE WHEN uq.state IN ('checking', 'uploading', 'failed')
+                          OR (uq.state = 'pending' AND la.trashed_at IS NULL)
                         THEN COALESCE(la.size_bytes, 0) ELSE 0 END) AS pending_bytes
         FROM local_asset la LEFT JOIN upload_queue uq ON uq.asset_id = la.id
         WHERE ${scope}`

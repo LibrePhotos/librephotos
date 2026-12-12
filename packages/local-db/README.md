@@ -257,18 +257,21 @@ the folder drops), `shown_count` (what the folder shows) and `timeline_count`
 `hidden`, `archived`, `screenshots` and `trash` list those photos. Queries
 (`src/queries/local-flags.ts`): `setLocalHidden`, `setLocalArchived`,
 `trashLocalAssets` (keeps the first `trashed_at`), `restoreLocalAssets` (each
-returns the ids it changed, for Undo), `localFlagStates` (what the server edit
-outbox sends), `trashedLocalAsset` (the claim, with size and mtime, the
+returns the ids it changed, for Undo; Hide and Archive also set their bit in
+`flag_sync`, what the desktop still has to send to LibrePhotos),
+`markSetFlagsForSync` (after an upload: the flags the photo has),
+`flagsToSync` and `flagsQueued` (clears a bit only while the flag still has the
+value that was queued), `trashedLocalAsset` (the claim, with size and mtime, the
 emptying re-checks against the file before it goes to the Recycle Bin),
 `clearTrashMark` (for a row an upload keeps after its file was recycled),
 `localTrash`, `localTrashCount`, `expiredLocalTrash` (`LOCAL_TRASH_DAYS`, 30,
-paged by a `(trashed_at, id)` cursor) and `trashMarkedAfter` (a mark in the
-future: the clock went back). `upsertWalkedFiles` drops `trashed_at` when the
+paged by a `(trashed_at, id)` cursor) and `trashMarkedAfter` (a mark up to
+`CLOCK_SLACK_MS`, a day, in the future: the clock went back). `upsertWalkedFiles` drops `trashed_at` when the
 size or mtime at a path changed, so another file saved under the name is never
 emptied. A rename keeps the marks; `carryFlagsOfGone` gives a file a rescan
 finds moved (same name, size and mtime as a row about to be removed) that row's
 `hidden` and `archived`, never `trashed_at`, while a copy whose original is
-still there takes nothing. Trashed photos are never queued for backup. The
+still there takes nothing. Trashed photos are never queued for backup, and `localBackupCounts` does not count them as waiting. The
 marks do not survive a
 wipe and rebuild, like app-only edits.
 

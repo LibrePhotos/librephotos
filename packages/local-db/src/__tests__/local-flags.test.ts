@@ -27,8 +27,14 @@ import {
   trashLocalAssets,
   trashMarkedAfter,
   unclassifiedScreenshots,
+  ARCHIVED_BIT,
+  CLOCK_SLACK_MS,
+  flagsQueued,
+  flagsToSync,
+  HIDDEN_BIT,
+  markSetFlagsForSync,
 } from "../queries/local-flags";
-import { enqueueBackups } from "../queries/upload-queue";
+import { enqueueBackups, localBackupCounts } from "../queries/upload-queue";
 import { addToLocalMyAlbum, createLocalMyAlbum, localMyAlbumPhotos, localMyAlbums } from "../queries/local-my-albums";
 import { localMetadataValues, localSearchSuggestions, searchLocalAssets } from "../queries/local-search";
 import { createTestDb, type TestDb } from "../testing";
@@ -198,6 +204,28 @@ describe("hidden, archived and trashed photos on this computer", () => {
     expect(first.length + rest.length).toBe(3);
     expect(await trashMarkedAfter(t.db, NOW)).toBe(false);
     expect(await trashMarkedAfter(t.db, NOW - 1)).toBe(true);
+    expect(await trashMarkedAfter(t.db, NOW - 2 * CLOCK_SLACK_MS)).toBe(false);
+  });
+
+  it("marks a changed Hide or Archive for the server and clears it only while the flag is unchanged", async () => {
+    const plain = await idOf(t, "plain.jpg");
+    await t.db.run(sql`UPDATE local_asset SET flag_sync = 0`);
+    await setLocalHidden(t.db, [plain], true);
+    await setLocalArchived(t.db, [plain], true);
+    const [row] = await flagsToSync(t.db, null, 10);
+    expect(row).toMatchObject({ id: plain, hidden: 1, archived: 1, flag_sync: HIDDEN_BIT | ARCHIVED_BIT });
+    if (!row) throw new Error("no row");
+    await setLocalHidden(t.db, [plain], false);
+    await flagsQueued(t.db, row);
+    expect(await flagsToSync(t.db, null, 10)).toEqual([expect.objectContaining({ id: plain, hidden: 0, flag_sync: HIDDEN_BIT })]);
+  });
+
+  it("marks only the flags a photo has once it reaches the server", async () => {
+    const ids = await Promise.all(["plain.jpg", "hidden.jpg", "archived.jpg"].map((n) => idOf(t, n)));
+    await t.db.run(sql`UPDATE local_asset SET flag_sync = 0`);
+    await markSetFlagsForSync(t.db, ids);
+    const rows = await flagsToSync(t.db, null, 10);
+    expect(rows.map((r) => r.flag_sync).sort()).toEqual([HIDDEN_BIT, ARCHIVED_BIT].sort());
   });
 
   it("clears the mark of a row kept after its file was recycled", async () => {
@@ -213,6 +241,8 @@ describe("hidden, archived and trashed photos on this computer", () => {
       sql`SELECT la.name AS name FROM upload_queue uq JOIN local_asset la ON la.id = uq.asset_id ORDER BY la.name`
     );
     expect(queued.map((r) => r.name)).toEqual(["archived.jpg", "hidden.jpg", "plain.jpg"]);
+    await t.db.run(sql`INSERT INTO upload_queue (asset_id, state) SELECT id, 'pending' FROM local_asset WHERE name = 'trashed.jpg'`);
+    expect((await localBackupCounts(t.db)).pending).toBe(3);
   });
 });
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const fake = vi.hoisted(() => ({
   disk: new Map<string, { size: number; mtimeMs: number }>(),
-  synced: [] as string[][],
+  synced: 0,
   recycled: [] as string[],
   noBin: new Set<string>(),
   gate: null as Promise<void> | null,
@@ -26,9 +26,9 @@ vi.mock("../db/seams", () => ({
     }),
 }));
 vi.mock("./serverSync", () => ({
-  queueFlagSync: async (ids: string[]) => {
-    fake.synced.push(ids);
-    return ids.length;
+  syncLocalFlags: async () => {
+    fake.synced++;
+    return 0;
   },
 }));
 vi.mock("./photoEdits", () => ({
@@ -46,6 +46,7 @@ vi.mock("./photoEdits", () => ({
 }));
 
 import { addFolderRoot, LOCAL_TRASH_MS, localAssetByUri, localTrash, upsertWalkedFiles, type WalkedFile } from "@librephotos/local-db";
+import { sql } from "drizzle-orm";
 import { db } from "../db/database";
 import { emptyExpiredTrash, emptyTrash, moveToTrash, restoreFromTrash, setHidden } from "./localFlags";
 
@@ -66,9 +67,10 @@ async function photo(): Promise<{ id: string; path: string }> {
 describe("the trash on this computer", () => {
   beforeEach(async () => {
     fake.recycled = [];
-    fake.synced = [];
+    fake.synced = 0;
     fake.noBin.clear();
     fake.gate = null;
+    await db.run(sql`DELETE FROM local_asset`);
     await addFolderRoot(db, { id: "root", path: ROOT, title: "pics" });
   });
 
@@ -161,7 +163,7 @@ describe("the trash on this computer", () => {
     expect(fake.recycled).toContain(old.path);
   });
 
-  it("empties expired photos that come after a full page of unverifiable ones", async () => {
+  it("empties expired photos that come after a full page of unverifiable ones", { timeout: 60_000 }, async () => {
     const usb = await Promise.all(Array.from({ length: 501 }, () => photo()));
     for (const f of usb) fake.noBin.add(f.path);
     await moveToTrash(usb, NOW - LOCAL_TRASH_MS - 2);
@@ -172,11 +174,32 @@ describe("the trash on this computer", () => {
     expect(fake.recycled.filter(p => fake.noBin.has(p))).toEqual([]);
   });
 
-  it("queues Hide for LibrePhotos only for the photos it changed", async () => {
+  it("drops an expired photo whose file is gone from the Trash, and leaves one it cannot confirm", async () => {
+    const gone = await photo();
+    const usb = await photo();
+    fake.noBin.add(gone.path);
+    fake.noBin.add(usb.path);
+    await moveToTrash([gone, usb], NOW - LOCAL_TRASH_MS - 1);
+    fake.disk.delete(gone.path);
+    expect(await emptyExpiredTrash(NOW)).toBe(1);
+    expect(fake.recycled).toEqual([]);
+    expect((await localTrash(db)).map(r => r.uri)).toEqual([usb.path]);
+  });
+
+  it("is not held up for good by a mark more than a day ahead", async () => {
+    const old = await photo();
+    const far = await photo();
+    await moveToTrash([old], NOW - LOCAL_TRASH_MS - 1);
+    await moveToTrash([far], NOW + 7 * 24 * 60 * 60 * 1000);
+    await emptyExpiredTrash(NOW);
+    expect(fake.recycled).toEqual([old.path]);
+  });
+
+  it("queues Hide for LibrePhotos only when a photo changed", async () => {
     const a = await photo();
     await setHidden([a], true);
     await setHidden([a], true);
-    expect(fake.synced).toEqual([[a.id], []]);
+    expect(fake.synced).toBe(1);
   });
 
   it("keeps hidden photos out of the trash flow", async () => {

@@ -21,12 +21,12 @@ async function changedIds(db: AppDatabase, ids: readonly string[], update: (part
 
 export function setLocalHidden(db: AppDatabase, ids: readonly string[], hidden: boolean): Promise<string[]> {
   const value = hidden ? 1 : 0;
-  return changedIds(db, ids, (part) => sql`UPDATE local_asset SET hidden = ${value} WHERE id IN (${inList(part)}) AND hidden <> ${value} RETURNING id`);
+  return changedIds(db, ids, (part) => sql`UPDATE local_asset SET hidden = ${value}, flag_sync = flag_sync | ${HIDDEN_BIT} WHERE id IN (${inList(part)}) AND hidden <> ${value} RETURNING id`);
 }
 
 export function setLocalArchived(db: AppDatabase, ids: readonly string[], archived: boolean): Promise<string[]> {
   const value = archived ? 1 : 0;
-  return changedIds(db, ids, (part) => sql`UPDATE local_asset SET archived = ${value} WHERE id IN (${inList(part)}) AND archived <> ${value} RETURNING id`);
+  return changedIds(db, ids, (part) => sql`UPDATE local_asset SET archived = ${value}, flag_sync = flag_sync | ${ARCHIVED_BIT} WHERE id IN (${inList(part)}) AND archived <> ${value} RETURNING id`);
 }
 
 export function trashLocalAssets(db: AppDatabase, ids: readonly string[], now = Date.now()): Promise<string[]> {
@@ -45,18 +45,34 @@ export function restoreLocalAssets(db: AppDatabase, ids: readonly string[]): Pro
   );
 }
 
-export type LocalFlagState = { id: string; hash: string | null; hidden: number; archived: number };
+export const HIDDEN_BIT = 1;
+export const ARCHIVED_BIT = 2;
 
-export async function localFlagStates(db: AppDatabase, ids: readonly string[]): Promise<LocalFlagState[]> {
-  const out: LocalFlagState[] = [];
+export type FlagToSync = { id: string; hash: string | null; hidden: number; archived: number; flag_sync: number };
+
+export async function markSetFlagsForSync(db: AppDatabase, ids: readonly string[]): Promise<void> {
   for (const part of chunk([...new Set(ids)], FLAG_CHUNK)) {
-    out.push(
-      ...(await db.all<LocalFlagState>(
-        sql`SELECT id, hash, hidden, archived FROM local_asset WHERE id IN (${inList(part)})`
-      ))
+    await db.run(
+      sql`UPDATE local_asset SET flag_sync = flag_sync | (hidden * ${HIDDEN_BIT}) | (archived * ${ARCHIVED_BIT})
+          WHERE id IN (${inList(part)}) AND (hidden = 1 OR archived = 1)`
     );
   }
-  return out;
+}
+
+export function flagsToSync(db: AppDatabase, after: string | null, limit: number): Promise<FlagToSync[]> {
+  return db.all<FlagToSync>(
+    sql`SELECT id, hash, hidden, archived, flag_sync FROM local_asset
+        WHERE flag_sync <> 0 AND id > ${after ?? ""} ORDER BY id LIMIT ${limit}`
+  );
+}
+
+export async function flagsQueued(db: AppDatabase, row: FlagToSync): Promise<void> {
+  await runBatch(db, [
+    sql`UPDATE local_asset SET flag_sync = flag_sync & ${~HIDDEN_BIT}
+        WHERE id = ${row.id} AND ${row.flag_sync & HIDDEN_BIT} <> 0 AND hidden = ${row.hidden}`,
+    sql`UPDATE local_asset SET flag_sync = flag_sync & ${~ARCHIVED_BIT}
+        WHERE id = ${row.id} AND ${row.flag_sync & ARCHIVED_BIT} <> 0 AND archived = ${row.archived}`,
+  ]);
 }
 
 export type TrashedLocalAsset = { id: string; uri: string; trashed_at: number };
@@ -74,8 +90,12 @@ export async function clearTrashMark(db: AppDatabase, uri: string): Promise<void
   await db.run(sql`UPDATE local_asset SET trashed_at = NULL WHERE uri = ${uri}`);
 }
 
+export const CLOCK_SLACK_MS = 24 * 60 * 60 * 1000;
+
 export async function trashMarkedAfter(db: AppDatabase, now: number): Promise<boolean> {
-  const row = await db.get<{ n: number } | undefined>(sql`SELECT COUNT(*) AS n FROM local_asset WHERE trashed_at > ${now}`);
+  const row = await db.get<{ n: number } | undefined>(
+    sql`SELECT COUNT(*) AS n FROM local_asset WHERE trashed_at > ${now} AND trashed_at <= ${now + CLOCK_SLACK_MS}`
+  );
   return (row?.n ?? 0) > 0;
 }
 

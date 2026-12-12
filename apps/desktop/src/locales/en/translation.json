@@ -1219,7 +1219,8 @@
     "notSentLibrary": "Couldn't send the edit of {{name}} to the library. It is saved in the photo; edit it again to send it",
     "retryingServer": "saved, but not yet sent to LibrePhotos ({{reason}}). The app tries again for about a quarter of an hour and tells you if it can't",
     "retryingLibrary": "saved, but not yet sent to the library ({{reason}}). The app tries again for about a quarter of an hour and tells you if it can't",
-    "dateOutOfRange": "the new date would be outside the years 1 to 9999"
+    "dateOutOfRange": "the new date would be outside the years 1 to 9999",
+    "flagNotApplied": "LibrePhotos found no photo to set {{field}} on"
   },
   "albumsPage": {
     "emptyUser": "Select photos in the web app, open the + menu and choose Album to create one.",

@@ -1219,7 +1219,8 @@
     "notSentLibrary": "Die Änderung an {{name}} konnte nicht an die Bibliothek gesendet werden. Sie ist im Foto gespeichert; bearbeite es erneut, um sie zu senden",
     "retryingServer": "gespeichert, aber noch nicht an LibrePhotos gesendet ({{reason}}). Die App versucht es etwa eine Viertelstunde lang erneut und sagt dir Bescheid, wenn es nicht klappt",
     "retryingLibrary": "gespeichert, aber noch nicht an die Bibliothek gesendet ({{reason}}). Die App versucht es etwa eine Viertelstunde lang erneut und sagt dir Bescheid, wenn es nicht klappt",
-    "dateOutOfRange": "das neue Datum läge außerhalb der Jahre 1 bis 9999"
+    "dateOutOfRange": "das neue Datum läge außerhalb der Jahre 1 bis 9999",
+    "flagNotApplied": "LibrePhotos fand kein Foto, bei dem es {{field}} setzen konnte"
   },
   "albumsPage": {
     "emptyUser": "Wähle in der Web-App Fotos aus, öffne das +-Menü und wähle Album, um eines zu erstellen.",

@@ -8,6 +8,7 @@ import {
   markAbsent,
   markDone,
   markFailed,
+  markSetFlagsForSync,
   markSkipped,
   refuseUpload,
   resetInFlightUploads,
@@ -23,7 +24,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { db, hub } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
-import { queueFlagSync } from "../edits/serverSync";
+import { syncLocalFlags } from "../edits/serverSync";
 import { t } from "../i18n";
 import { inTauri } from "../ipc";
 import { errorMessage, isUnreachable, NotSignedIn, serverCall } from "./errors";
@@ -201,7 +202,12 @@ export async function checkServerInstance(force = false): Promise<boolean> {
 }
 
 async function syncFlags(assetId: string): Promise<void> {
-  await queueFlagSync([assetId], ["hidden", "archived"], true).catch((e: unknown) => console.warn("[backup] hidden and archived:", e));
+  try {
+    await markSetFlagsForSync(db, [assetId]);
+    await syncLocalFlags();
+  } catch (e: unknown) {
+    console.warn("[backup] hidden and archived:", e);
+  }
 }
 
 export async function runCheck(item: ClaimedCheck): Promise<void> {

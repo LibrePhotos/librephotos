@@ -4389,21 +4389,39 @@
     },
     {
       "spec": "desktop-data/FlagMirror.tla",
-      "config": "desktop-data/FlagMirrorUnserialized.cfg",
+      "config": "desktop-data/FlagMirrorNoSignInSync.cfg",
       "expect": {
         "status": "invariant",
         "name": "Agree"
       },
-      "mutation": "queueFlagSync reads the flags and enqueues them without one queue, so an upload's sync that read Hidden enqueues it after the user's Unhide and the server stays hidden"
+      "mutation": "a Hide made while signed out is sent only when it is made (the code before review 2), so a photo already backed up stays visible on the server after the next sign-in"
     },
     {
       "spec": "desktop-data/FlagMirror.tla",
-      "config": "desktop-data/FlagMirrorNoUploadSync.cfg",
+      "config": "desktop-data/FlagMirrorNoHashSync.cfg",
       "expect": {
         "status": "invariant",
         "name": "Agree"
       },
-      "mutation": "backup does not queue the set flags after an upload, so a photo hidden before its backup is visible on the server (the outbox dropped the Hide as not on the server)"
+      "mutation": "hashing a file does not send the flags marked before it had an MD5, so a photo the server already has keeps the old flag"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorClearAlways.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "flagsQueued clears the mark whatever the flag is now, so an Unhide made while the Hide was being queued is never sent"
+    },
+    {
+      "spec": "desktop-data/FlagMirror.tla",
+      "config": "desktop-data/FlagMirrorNoUploadMark.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Agree"
+      },
+      "mutation": "backup does not mark the set flags after an upload, so a photo hidden before its backup is visible on the server (the outbox dropped the Hide as not on the server)"
     },
     {
       "spec": "desktop-data/LiveQuery.tla",

@@ -353,7 +353,7 @@ The Trash on this computer (`apps/desktop/src/edits/localFlags.ts`, `packages/lo
 | `Replace` | another app saves a different file under the photo's name (a new generation, `MaxGen` bounds them) |
 | `Rescan` | `upsertWalkedFiles` takes the new size and mtime; with `WalkClears` it drops `trashed_at` when they changed |
 
-Moving to the trash needs no lane: it only adds photos to what Empty trash may take, and the cleaner checks the date in the lane. `MaxTrash` bounds how often each photo is deleted. The user's Empty trash on a drive without a Recycle Bin is allowed: its dialog names those files and says they may be deleted for good. `NoBin` stands for every file `without_recycle_bin` cannot confirm (`recyclebin.rs`); whether that check is right for a drive is the Rust unit tests' job. Left out: a replace between `statPaths` and `trash_file` (milliseconds, inside the user's own Empty trash or the cleaner), the row an upload keeps after its file was recycled (`clearTrashMark` leaves it out of the trash), and the clock: `emptyExpiredTrash` does nothing while a mark is in the future, which `Age` does not model.
+Moving to the trash needs no lane: it only adds photos to what Empty trash may take, and the cleaner checks the date in the lane. `MaxTrash` bounds how often each photo is deleted. The user's Empty trash on a drive without a Recycle Bin is allowed: its dialog names those files and says they may be deleted for good. `NoBin` stands for every file `without_recycle_bin` cannot confirm (`recyclebin.rs`); whether that check is right for a drive is the Rust unit tests' job. The cleaner drops a photo whose file is gone without recycling anything (`onlyGone`: a file that is back when the lane rechecks is skipped), like `Drop` without `Recycle`. Left out: a replace between `statPaths` and `trash_file` (milliseconds, inside the user's own Empty trash or the cleaner), the row an upload keeps after its file was recycled (`clearTrashMark` leaves it out of the trash), and the clock: `emptyExpiredTrash` does nothing while a mark is up to a day in the future, which `Age` does not model.
 
 Every config has one replacement per file (`MaxGen` 1); the checks not named are TRUE.
 
@@ -372,23 +372,27 @@ Last confirmed against the code at feat/desktop-offline-hide-trash (on dev e6506
 
 ## FlagMirror
 
-**Hide** and **Archive** of a library photo mirrored to the LibrePhotos server (`apps/desktop/src/edits/localFlags.ts`, `edits/serverSync.ts`, `server/backup.ts`). Promise: once nothing is left to do, the server copy is hidden exactly when the photo on this computer is (`Agree`). Archive is the same with another field.
+**Hide** and **Archive** of a library photo mirrored to the LibrePhotos server (`apps/desktop/src/edits/localFlags.ts`, `edits/serverSync.ts`, `server/backup.ts`, `library/indexer.ts`, `packages/local-db/src/queries/local-flags.ts`). Promise: once nothing is left to do and the account is signed in, a photo the server has is hidden there exactly when it is hidden on this computer (`Agree`). Archive is the same with its own bit.
 
 | Action | Code |
 |---|---|
-| `Toggle` | `setHidden` -> `setLocalHidden`, then `queueFlagSync` for the photos it changed |
-| `UserRead`, `UserEnq` | `queueFlagSync`: `localFlagStates`, then `queueServerEdit`; with `Serial` both run in one queue (`flagQueue`) for every caller |
-| `Upload` | `runUpload` or `runCheck` finds the photo on the server, not hidden |
-| `BackRead`, `BackEnq` | with `SyncAfterUpload`, `syncFlags` in `backup.ts`: `queueFlagSync(onlySet)` queues only a set flag |
-| `Send` | the drain -> `sendEdit`: `setPhotosHidden` when the server has the photo, else the entry is completed as not on the server |
+| `Toggle` | `setLocalHidden`: the flag and its `flag_sync` bit in one UPDATE, then `syncLocalFlags` |
+| `Read` | `syncLocalFlags` -> `flagsToSync`: signed out it does nothing; a row without an MD5 (not hashed yet) stays marked |
+| `Enqueue` | `queueServerEdit`, then `flagsQueued`; with `CondClear` the bit is cleared only while the flag still has the value read |
+| `SignIn`, `SignOut` | `onSessionChange` -> `syncLocalFlags` (`SignInSync`) |
+| `Hash` | `setFileHashes` in the indexer -> `syncLocalFlags` (`HashSync`) |
+| `Upload`, `Mark` | `runUpload` or `runCheck`: the server has the photo, not hidden; with `MarkOnUpload` `markSetFlagsForSync` marks the flags the photo has and `syncLocalFlags` runs |
+| `Send` | the drain -> `sendEdit` -> `sendFlag`: hidden on the server when it has the photo, else completed as not on the server |
 
-The outbox keeps one entry per photo and field, a newer enqueue replacing a waiting one; accounts and claims are `EditOutbox`'s. `MaxToggles` bounds how often the user hides and unhides.
+`syncLocalFlags` runs one pass at a time and runs again when asked meanwhile, so `Read` and `Enqueue` are one process. One outbox entry per photo and field, a newer enqueue replacing a waiting one; accounts and claims are `EditOutbox`'s. Left out: `sendFlag` trying the photo's id when the server keys the photo by another hash, and failing (to be tried again) when neither key changed a photo; that is a retry of `Send`, tested in `serverSync.test.ts`. The photo starts on the server (no backup) or waiting for its backup, signed in or out.
 
-| Config | Serial | SyncAfterUpload | Bounds | Kind | Expected |
-|---|---|---|---|---|---|
-| FlagMirrorCode | TRUE | TRUE | 3 toggles | current code | ok |
-| FlagMirrorUnserialized | FALSE | TRUE | 3 | mutation: read and enqueue interleave | Agree |
-| FlagMirrorNoUploadSync | TRUE | FALSE | 3 | mutation: no sync after an upload | Agree |
+| Config | CondClear | SignInSync | HashSync | MarkOnUpload | Bounds | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| FlagMirrorCode | TRUE | TRUE | TRUE | TRUE | 3 toggles, 2 sign-outs | current code | ok |
+| FlagMirrorNoSignInSync | TRUE | FALSE | TRUE | TRUE | 3, 2 | mutation: signed-out Hide only sent when made (the code before review 2) | Agree |
+| FlagMirrorNoHashSync | TRUE | TRUE | FALSE | TRUE | 3, 2 | mutation: hashing does not send marked flags | Agree |
+| FlagMirrorClearAlways | FALSE | TRUE | TRUE | TRUE | 3, 2 | mutation: the mark is cleared whatever the flag is now | Agree |
+| FlagMirrorNoUploadMark | TRUE | TRUE | TRUE | FALSE | 3, 2 | mutation: no mark after an upload | Agree |
 
 Last confirmed against the code at feat/desktop-offline-hide-trash.
 

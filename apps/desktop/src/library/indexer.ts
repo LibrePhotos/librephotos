@@ -47,6 +47,7 @@ import {
   type FsChanges,
   type FsEntry,
 } from "../db/seams";
+import { syncLocalFlags } from "../edits/serverSync";
 import { t } from "../i18n";
 import { inTauri, placesLookup, placesVersion, type Place } from "../ipc";
 
@@ -255,6 +256,7 @@ async function hashPass(): Promise<boolean> {
   };
   await Promise.all(Array.from({ length: HASH_CONCURRENCY }, lane));
   await setFileHashes(db, hashes, userId, Date.now(), versionsOf(batch));
+  if (hashes.length > 0) void syncLocalFlags().catch(() => 0);
   if (unreadable.length > 0) await markHashUnreadable(db, unreadable);
   if ((await enqueueBackups(db)) > 0) afterHashes();
   return userId === hashUser;

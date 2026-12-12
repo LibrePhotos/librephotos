@@ -1,101 +1,123 @@
 ------------------------------ MODULE FlagMirror ------------------------------
 (* Hide on this computer mirrored to the LibrePhotos server through the    *)
-(* edit outbox, for a library photo that is backed up at some point.      *)
-(* Promise: once nothing is left to do, the server copy is hidden exactly  *)
-(* when the photo on this computer is (Agree). Archive works the same.    *)
+(* edit outbox. Promise: once nothing is left to do and the account is    *)
+(* signed in, a photo the server has is hidden there exactly when it is   *)
+(* hidden on this computer (Agree). Archive works the same.               *)
 (* Code (apps/desktop/src/edits/localFlags.ts, edits/serverSync.ts,       *)
-(* server/backup.ts):                                                      *)
-(*  Toggle   setHidden -> setLocalHidden, then queueFlagSync(changed)     *)
-(*  UserRead, UserEnq   queueFlagSync: localFlagStates, then              *)
-(*           queueServerEdit; with Serial the read and the enqueue run in  *)
-(*           one queue (flagQueue) shared by every caller                  *)
-(*  Upload   runUpload or runCheck: the server has the photo, not hidden   *)
-(*  BackRead, BackEnq   with SyncAfterUpload, backup's syncFlags:          *)
-(*           queueFlagSync(onlySet): only a set flag is queued             *)
-(*  Send     drain -> sendEdit: setPhotosHidden when the server has the   *)
-(*           photo, else the entry is completed as not on the server       *)
-(* The outbox keeps one entry per photo and field: a newer enqueue         *)
-(* replaces a waiting one (EditOutbox checks the accounts and the claim). *)
+(* server/backup.ts, library/indexer.ts, packages/local-db                *)
+(* src/queries/local-flags.ts):                                            *)
+(*  Toggle   setLocalHidden: the flag and flag_sync's bit in one UPDATE,  *)
+(*           then syncLocalFlags                                           *)
+(*  Read     syncLocalFlags -> flagsToSync: signed out, nothing; without  *)
+(*           an MD5 (not hashed yet), the row stays marked                 *)
+(*  Enqueue  queueServerEdit, then flagsQueued: with CondClear the bit is *)
+(*           cleared only while the flag still has the value read          *)
+(*  SignIn   onSessionChange -> syncLocalFlags (SignInSync)               *)
+(*  Hash     setFileHashes in the indexer -> syncLocalFlags (HashSync)    *)
+(*  Upload, Mark   runUpload or runCheck: the server has the photo, not   *)
+(*           hidden; with MarkOnUpload markSetFlagsForSync marks the set   *)
+(*           flags and syncLocalFlags runs                                 *)
+(*  Send     drain -> sendEdit: hidden on the server when it has the      *)
+(*           photo, else completed as not on the server                    *)
+(* One outbox entry per photo and field: a newer enqueue replaces a        *)
+(* waiting one (EditOutbox checks the accounts and the claim).            *)
 EXTENDS Naturals
 
-CONSTANTS Serial, SyncAfterUpload, MaxToggles
+CONSTANTS CondClear, SignInSync, HashSync, MarkOnUpload, MaxToggles, MaxSwitches
 
 None == "none"
 Val(b) == IF b THEN "on" ELSE "off"
 
-VARIABLES local, server, onServer, outbox, upc, uval, bpc, bval, lock, toggles
-vars == <<local, server, onServer, outbox, upc, uval, bpc, bval, lock, toggles>>
+VARIABLES local, dirty, kick, signedIn, hashed, onServer, server, outbox,
+          bpc, fpc, fval, toggles, switches
+vars == <<local, dirty, kick, signedIn, hashed, onServer, server, outbox,
+          bpc, fpc, fval, toggles, switches>>
 
 TypeOK == /\ local \in BOOLEAN
-          /\ server \in BOOLEAN
+          /\ dirty \in BOOLEAN
+          /\ kick \in BOOLEAN
+          /\ signedIn \in BOOLEAN
+          /\ hashed \in BOOLEAN
           /\ onServer \in BOOLEAN
+          /\ server \in BOOLEAN
           /\ outbox \in {None, "on", "off"}
-          /\ upc \in {"idle", "read", "enq"}
-          /\ uval \in BOOLEAN
-          /\ bpc \in {"waiting", "read", "enq", "done"}
-          /\ bval \in BOOLEAN
-          /\ lock \in {None, "user", "backup"}
+          /\ bpc \in {"off", "waiting", "marking", "done"}
+          /\ fpc \in {"idle", "enq"}
+          /\ fval \in BOOLEAN
           /\ toggles \in 0..MaxToggles
+          /\ switches \in 0..MaxSwitches
 
 Init == /\ local = FALSE
+        /\ dirty = FALSE
+        /\ kick = FALSE
+        /\ signedIn \in BOOLEAN
+        /\ hashed = FALSE
+        /\ onServer \in BOOLEAN
         /\ server = FALSE
-        /\ onServer = FALSE
         /\ outbox = None
-        /\ upc = "idle"
-        /\ uval = FALSE
-        /\ bpc = "waiting"
-        /\ bval = FALSE
-        /\ lock = None
+        /\ bpc = IF onServer THEN "off" ELSE "waiting"
+        /\ fpc = "idle"
+        /\ fval = FALSE
         /\ toggles = 0
+        /\ switches = 0
 
-Free == Serial => lock = None
-Take(who) == lock' = IF Serial THEN who ELSE None
-
-Toggle == /\ upc = "idle" /\ toggles < MaxToggles
+Toggle == /\ toggles < MaxToggles
           /\ local' = ~local
+          /\ dirty' = TRUE
+          /\ kick' = TRUE
           /\ toggles' = toggles + 1
-          /\ upc' = "read"
-          /\ UNCHANGED <<server, onServer, outbox, uval, bpc, bval, lock>>
+          /\ UNCHANGED <<signedIn, hashed, onServer, server, outbox, bpc, fpc, fval, switches>>
 
-UserRead == /\ upc = "read" /\ Free
-            /\ uval' = local
-            /\ upc' = "enq"
-            /\ Take("user")
-            /\ UNCHANGED <<local, server, onServer, outbox, bpc, bval, toggles>>
+SignOut == /\ signedIn /\ switches < MaxSwitches
+           /\ signedIn' = FALSE
+           /\ switches' = switches + 1
+           /\ UNCHANGED <<local, dirty, kick, hashed, onServer, server, outbox, bpc, fpc, fval, toggles>>
 
-UserEnq == /\ upc = "enq"
-           /\ outbox' = Val(uval)
-           /\ upc' = "idle"
-           /\ lock' = None
-           /\ UNCHANGED <<local, server, onServer, uval, bpc, bval, toggles>>
+SignIn == /\ ~signedIn
+          /\ signedIn' = TRUE
+          /\ kick' = (kick \/ SignInSync)
+          /\ UNCHANGED <<local, dirty, hashed, onServer, server, outbox, bpc, fpc, fval, toggles, switches>>
 
-Upload == /\ bpc = "waiting"
+Hash == /\ ~hashed /\ signedIn
+        /\ hashed' = TRUE
+        /\ kick' = (kick \/ HashSync)
+        /\ UNCHANGED <<local, dirty, signedIn, onServer, server, outbox, bpc, fpc, fval, toggles, switches>>
+
+Read == /\ fpc = "idle" /\ kick
+        /\ kick' = FALSE
+        /\ IF signedIn /\ hashed /\ dirty
+             THEN /\ fpc' = "enq"
+                  /\ fval' = local
+             ELSE UNCHANGED <<fpc, fval>>
+        /\ UNCHANGED <<local, dirty, signedIn, hashed, onServer, server, outbox, bpc, toggles, switches>>
+
+Enqueue == /\ fpc = "enq"
+           /\ outbox' = Val(fval)
+           /\ dirty' = IF CondClear THEN (dirty /\ local # fval) ELSE FALSE
+           /\ fpc' = "idle"
+           /\ UNCHANGED <<local, kick, signedIn, hashed, onServer, server, bpc, fval, toggles, switches>>
+
+Upload == /\ bpc = "waiting" /\ signedIn /\ hashed
           /\ onServer' = TRUE
           /\ server' = FALSE
-          /\ bpc' = IF SyncAfterUpload THEN "read" ELSE "done"
-          /\ UNCHANGED <<local, outbox, upc, uval, bval, lock, toggles>>
+          /\ bpc' = "marking"
+          /\ UNCHANGED <<local, dirty, kick, signedIn, hashed, outbox, fpc, fval, toggles, switches>>
 
-BackRead == /\ bpc = "read" /\ Free
-            /\ bval' = local
-            /\ bpc' = "enq"
-            /\ Take("backup")
-            /\ UNCHANGED <<local, server, onServer, outbox, upc, uval, toggles>>
+Mark == /\ bpc = "marking"
+        /\ dirty' = (dirty \/ (MarkOnUpload /\ local))
+        /\ kick' = (kick \/ MarkOnUpload)
+        /\ bpc' = "done"
+        /\ UNCHANGED <<local, signedIn, hashed, onServer, server, outbox, fpc, fval, toggles, switches>>
 
-BackEnq == /\ bpc = "enq"
-           /\ outbox' = IF bval THEN "on" ELSE outbox
-           /\ bpc' = "done"
-           /\ lock' = None
-           /\ UNCHANGED <<local, server, onServer, upc, uval, bval, toggles>>
-
-Send == /\ outbox # None
+Send == /\ signedIn /\ outbox # None
         /\ server' = IF onServer THEN outbox = "on" ELSE server
         /\ outbox' = None
-        /\ UNCHANGED <<local, onServer, upc, uval, bpc, bval, lock, toggles>>
+        /\ UNCHANGED <<local, dirty, kick, signedIn, hashed, onServer, bpc, fpc, fval, toggles, switches>>
 
-Next == Toggle \/ UserRead \/ UserEnq \/ Upload \/ BackRead \/ BackEnq \/ Send
+Next == Toggle \/ SignOut \/ SignIn \/ Hash \/ Read \/ Enqueue \/ Upload \/ Mark \/ Send
 
 Spec == Init /\ [][Next]_vars
 
-Quiet == upc = "idle" /\ bpc = "done" /\ outbox = None
-Agree == Quiet => server = local
+Quiet == signedIn /\ hashed /\ ~kick /\ fpc = "idle" /\ outbox = None /\ bpc \in {"off", "done"}
+Agree == (Quiet /\ onServer) => server = local
 =============================================================================

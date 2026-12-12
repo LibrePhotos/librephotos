@@ -16,7 +16,7 @@ import { statPaths } from "../db/seams";
 import { trashFile, withoutRecycleBin } from "../ipc";
 import { emptyResult, runBounded, type BulkOptions, type BulkResult } from "../lib/runBounded";
 import { inPhotoLane } from "./photoEdits";
-import { queueFlagSync } from "./serverSync";
+import { syncLocalFlags } from "./serverSync";
 
 export type LocalPhoto = { id: string; path: string };
 
@@ -32,13 +32,13 @@ const warnSync = (e: unknown) => {
 
 export async function setHidden<T extends LocalPhoto>(files: readonly T[], hidden: boolean): Promise<BulkResult<T>> {
   const changed = await setLocalHidden(db, files.map(f => f.id), hidden);
-  await queueFlagSync(changed, ["hidden"]).catch(warnSync);
+  if (changed.length > 0) await syncLocalFlags().catch(warnSync);
   return split(files, changed);
 }
 
 export async function setArchived<T extends LocalPhoto>(files: readonly T[], archived: boolean): Promise<BulkResult<T>> {
   const changed = await setLocalArchived(db, files.map(f => f.id), archived);
-  await queueFlagSync(changed, ["archived"]).catch(warnSync);
+  if (changed.length > 0) await syncLocalFlags().catch(warnSync);
   return split(files, changed);
 }
 
@@ -53,13 +53,14 @@ export async function restoreFromTrash<T extends LocalPhoto>(files: readonly T[]
 
 const EXPIRED_PAGE = 500;
 
-export type EmptyOptions = BulkOptions & { trashedBefore?: number };
+export type EmptyOptions = BulkOptions & { trashedBefore?: number; onlyGone?: boolean };
 
-async function recycle(file: LocalPhoto, trashedBefore: number | undefined): Promise<"done" | "skipped"> {
+async function recycle(file: LocalPhoto, trashedBefore: number | undefined, onlyGone: boolean): Promise<"done" | "skipped"> {
   const claim = await trashedLocalAsset(db, file.id);
   if (claim === null || claim.uri !== file.path) return "skipped";
   if (trashedBefore !== undefined && claim.trashed_at > trashedBefore) return "skipped";
   const [present] = await statPaths([file.path]);
+  if (present && onlyGone) return "skipped";
   if (present && (present.size !== claim.size_bytes || present.mtimeMs !== claim.modified_at)) return "skipped";
   if (present) await trashFile(file.path);
   await removeLocalPaths(db, [file.path]);
@@ -68,18 +69,24 @@ async function recycle(file: LocalPhoto, trashedBefore: number | undefined): Pro
 }
 
 export function emptyTrash<T extends LocalPhoto>(files: readonly T[], options: EmptyOptions = {}): Promise<BulkResult<T>> {
-  const { trashedBefore, ...bulk } = options;
-  return runBounded(files, file => inPhotoLane(file.path, () => recycle(file, trashedBefore)), bulk);
+  const { trashedBefore, onlyGone = false, ...bulk } = options;
+  return runBounded(files, file => inPhotoLane(file.path, () => recycle(file, trashedBefore, onlyGone)), bulk);
 }
 
-async function verifiedExpired(now: number): Promise<LocalPhoto[]> {
-  const out: LocalPhoto[] = [];
+type Expired = { recyclable: LocalPhoto[]; gone: LocalPhoto[] };
+
+async function sortExpired(now: number): Promise<Expired> {
+  const out: Expired = { recyclable: [], gone: [] };
   let after: TrashCursor | null = null;
   for (;;) {
     const page = await expiredLocalTrash(db, now, EXPIRED_PAGE, after);
     if (page.length === 0) return out;
     const unverified = new Set(await withoutRecycleBin(page.map(r => r.uri)));
-    out.push(...page.filter(r => !unverified.has(r.uri)).map(r => ({ id: r.id, path: r.uri })));
+    const photos = page.map(r => ({ id: r.id, path: r.uri }));
+    out.recyclable.push(...photos.filter(p => !unverified.has(p.path)));
+    const doubtful = photos.filter(p => unverified.has(p.path));
+    const found = await statPaths(doubtful.map(p => p.path));
+    out.gone.push(...doubtful.filter((_, i) => !found[i]));
     const last = page[page.length - 1];
     if (page.length < EXPIRED_PAGE || last === undefined) return out;
     after = { trashedAt: last.trashed_at, id: last.id };
@@ -88,10 +95,11 @@ async function verifiedExpired(now: number): Promise<LocalPhoto[]> {
 
 export async function emptyExpiredTrash(now = Date.now()): Promise<number> {
   if (await trashMarkedAfter(db, now)) return 0;
-  const recyclable = await verifiedExpired(now);
-  if (recyclable.length === 0) return 0;
-  const result = await emptyTrash(recyclable, { trashedBefore: now - LOCAL_TRASH_MS });
-  return result.done.length;
+  const { recyclable, gone } = await sortExpired(now);
+  const trashedBefore = now - LOCAL_TRASH_MS;
+  const recycled = recyclable.length === 0 ? 0 : (await emptyTrash(recyclable, { trashedBefore })).done.length;
+  const dropped = gone.length === 0 ? 0 : (await emptyTrash(gone, { trashedBefore, onlyGone: true })).done.length;
+  return recycled + dropped;
 }
 
 const CLEAN_EVERY_MS = 6 * 60 * 60 * 1000;

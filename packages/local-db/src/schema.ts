@@ -250,10 +250,12 @@ export const localAsset = sqliteTable(
     archived: integer("archived").notNull().default(0),
     trashedAt: integer("trashed_at"),
     screenshot: integer("screenshot"),
+    flagSync: integer("flag_sync").notNull().default(0),
   },
   (t) => [
     index("idx_local_asset_hash").on(t.hash),
     index("idx_local_asset_trashed").on(t.trashedAt).where(sql`trashed_at IS NOT NULL`),
+    index("idx_local_asset_flag_sync").on(t.id).where(sql`flag_sync <> 0`),
     index("idx_local_asset_unclassified").on(t.id).where(sql`screenshot IS NULL AND uri IS NOT NULL AND meta_state IN ('done', 'failed')`),
     index("idx_local_asset_modified").on(t.modifiedAt),
     // The merged timeline's local arm reads in (created_at, id) key order and

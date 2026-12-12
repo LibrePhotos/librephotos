@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c52b0407-49e5-4f80-857b-54f5d407928e",
+  "id": "ad2a9b13-3b27-4ed4-8e91-810df51645e6",
   "prevId": "bcda4b94-afa7-408e-8e32-79f2549fecbc",
   "tables": {
     "app_meta": {
@@ -734,6 +734,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "flag_sync": {
+          "name": "flag_sync",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         }
       },
       "indexes": {
@@ -751,6 +759,14 @@
           ],
           "isUnique": false,
           "where": "trashed_at IS NOT NULL"
+        },
+        "idx_local_asset_flag_sync": {
+          "name": "idx_local_asset_flag_sync",
+          "columns": [
+            "id"
+          ],
+          "isUnique": false,
+          "where": "flag_sync <> 0"
         },
         "idx_local_asset_unclassified": {
           "name": "idx_local_asset_unclassified",
