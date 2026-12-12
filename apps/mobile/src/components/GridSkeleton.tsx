@@ -1,16 +1,21 @@
+import { useMemo } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { Skeleton } from "./Skeleton";
-import { GRID_GAP, tileSize } from "./PhotoTile";
+import { GRID_GAP, justifyRows } from "./pig/justify";
 
-const COLUMNS = 3;
-const TILES = Array.from({ length: 15 }, (_, i) => i);
+const SHAPES = [1.5, 0.75, 1.33, 1.5, 1.5, 0.75, 0.75, 1.5, 1.78, 1.33, 1.5, 0.67, 1, 1.5, 1.33].map((aspectRatio) => ({ aspectRatio }));
 
 export function GridSkeleton({ testID = "grid-skeleton" }: { testID?: string }) {
-  const size = tileSize(useWindowDimensions().width, COLUMNS);
+  const { width } = useWindowDimensions();
+  const rows = useMemo(() => justifyRows(SHAPES, width), [width]);
   return (
-    <View testID={testID} style={{ flexDirection: "row", flexWrap: "wrap", gap: GRID_GAP }}>
-      {TILES.map((i) => (
-        <Skeleton key={i} width={size} height={size} radius={0} />
+    <View testID={testID} style={{ gap: GRID_GAP }}>
+      {rows.map((row, r) => (
+        <View key={r} style={{ flexDirection: "row", gap: GRID_GAP }}>
+          {row.tiles.map((tile, i) => (
+            <Skeleton key={i} width={tile.width} height={row.height} radius={0} />
+          ))}
+        </View>
       ))}
     </View>
   );

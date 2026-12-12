@@ -25,11 +25,6 @@ import { runSync } from "@/sync/run";
 import { useTheme } from "@/theme";
 import { photoRoute } from "@/features/viewer/route";
 
-/**
- * The photos timeline, rendered from SQLite via a live query (day section
- * headers + 3-column grid). Pull-to-refresh runs a forced delta sync (not a full
- * re-seed). Tapping a photo opens the full-screen viewer by hash.
- */
 export function TimelineScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -156,7 +151,7 @@ export function TimelineScreen() {
               isSelected={selection.isSelected}
               onEndReached={loadMore}
               topInset={topInset}
-              columns={density.columns}
+              scale={density.scale}
               groupBy={density.groupBy}
               scrollTarget={scrollTarget}
               onScrolledToTarget={clearScrollTarget}

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -9,7 +9,7 @@ import { useReactiveQuery } from "@/db/provider";
 import { bucketDayFromMs, filterPhotos, type PhotoFilter, type PhotoTileRow } from "@librephotos/local-db";
 import { TimelineList, UNDATED_DAY, type TimelineItem } from "@/components/TimelineList";
 import { EmptyState } from "@/components/EmptyState";
-import { Skeleton } from "@/components/Skeleton";
+import { GridSkeleton } from "@/components/GridSkeleton";
 import { useGridSelection, type SelectionDirections } from "@/features/selection/useGridSelection";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
@@ -43,6 +43,7 @@ export function tileRowToItem(r: PhotoTileRow): GridItem {
     photoId: r.id,
     imageHash: r.image_hash,
     type: r.type,
+    aspectRatio: r.aspect_ratio,
     dominantColor: r.dominant_color,
     localUri: null,
     isFavorite: r.is_favorite === 1,
@@ -66,7 +67,6 @@ const EMPTY_ICONS: Record<PhotoFilter, IconName> = {
   nolocation: "noLocation",
   noalbum: "noAlbum",
 };
-const SKELETON_TILES = Array.from({ length: 12 }, (_, i) => i);
 
 export function tileRowToTimelineItem(r: PhotoTileRow, filter: PhotoFilter): TimelineItem {
   const day = filter === "recent" ? bucketDayFromMs(r.added_on) : r.timestamp == null ? UNDATED_DAY : r.bucket_day;
@@ -85,7 +85,6 @@ export function FilterScreen({ filter, title }: { filter: PhotoFilter; title: st
   const base = serverAddress();
   const userId = useAuthStore((s) => s.userId);
   const [oldestFirst, setOldestFirst] = useState(false);
-  const tile = Math.floor((useWindowDimensions().width - 4) / 3);
   const { data: rows, loading } = useReactiveQuery(
     ["filter-photos", filter, userId],
     async (db) => (await filterPhotos(db, filter, { ownerId: userId })).map((r) => tileRowToTimelineItem(r, filter)),
@@ -112,11 +111,7 @@ export function FilterScreen({ filter, title }: { filter: PhotoFilter; title: st
     items.length === 0 ? null : filter === "videos" ? t("library.videoCount", { count: items.length }) : t("library.count", { count: items.length });
   const offerLibrary = filter === "screenshots" || filter === "documents";
   const empty = loading ? (
-    <View testID="filter-loading" style={{ flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
-      {SKELETON_TILES.map((i) => (
-        <Skeleton key={i} width={tile} height={tile} radius={0} />
-      ))}
-    </View>
+    <GridSkeleton testID="filter-loading" />
   ) : (
     <EmptyState
       testID="filter-empty"

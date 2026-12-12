@@ -9,6 +9,7 @@ function item(over: Partial<GridItem>): GridItem {
     photoId: null,
     imageHash: "h1",
     type: "image",
+    aspectRatio: 1.5,
     dominantColor: null,
     localUri: "ph://k1",
     ...over,
@@ -50,7 +51,7 @@ describe("PhotoTile badges", () => {
   afterEach(() => t.close());
 
   async function render(over: Partial<GridItem>) {
-    return await renderWithDb(<PhotoTile item={item(over)} size={100} serverAddress="https://lp.test" headers={{}} />, t.db);
+    return await renderWithDb(<PhotoTile item={item(over)} width={150} height={100} serverAddress="https://lp.test" headers={{}} />, t.db);
   }
 
   it("swaps the arrow for a labelled hourglass while the server processes", async () => {

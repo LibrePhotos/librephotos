@@ -77,7 +77,8 @@ jest.mock("@shopify/flash-list", () => {
       )
     );
   };
-  return { FlashList, MasonryFlashList: FlashList };
+  const useMappingHelper = () => ({ getMappingKey: (key) => key });
+  return { FlashList, MasonryFlashList: FlashList, useMappingHelper };
 });
 
 // expo-network → connectivity flag (default connected; override via global).
