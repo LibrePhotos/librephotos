@@ -22,7 +22,10 @@ import {
   type SearchSort,
 } from "@librephotos/api-client";
 import { Image } from "expo-image";
-import { Icon } from "@/components/Icon";
+import { EmptyState } from "@/components/EmptyState";
+import { GridSkeleton } from "@/components/GridSkeleton";
+import { ExploreSection, type ExploreItem } from "@/components/ExploreSection";
+import { Icon, type IconName } from "@/components/Icon";
 import { SearchField } from "@/components/SearchField";
 import { AccountButton } from "@/features/account/AccountButton";
 import { MirrorGrid } from "@/components/MirrorGrid";
@@ -33,8 +36,12 @@ import {
   getRecentSearches,
   NO_OFFLINE_RESULTS,
   offlineSearch,
+  firstCoverHash,
   people as mirrorPeople,
+  placeAlbumsList,
   pushRecentSearch,
+  tagAlbumsList,
+  thingAlbumsList,
   type PersonRow,
   type OfflineSearchResult,
   type SearchAlbumHit,
@@ -46,6 +53,8 @@ import { useAuthStore } from "@/stores/auth";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
 import { useTheme, type ThemeColors } from "@/theme";
+import { libraryHref } from "@/features/photos/libraryViews";
+import { useTagCovers, withFallbackCovers } from "@/features/albums/tagCovers";
 import { photoRoute } from "@/features/viewer/route";
 import { useGridSelection } from "@/features/selection/useGridSelection";
 import type { GridItem } from "@/components/MirrorGrid";
@@ -187,6 +196,7 @@ export function SearchScreen() {
   });
   const rejection = searchRejection(server.error);
   const { data: persons } = useReactiveQuery(["people"], (d) => mirrorPeople(d), [] as PersonRow[], { tables: ["person"] });
+  const suggestions = useSearchSuggestions(persons);
   const refetchServer = server.refetch;
   const pending = useSearchPreparation(isOnline && searching, refetchServer);
   const selection = useGridSelection();
@@ -228,19 +238,27 @@ export function SearchScreen() {
         <AccountButton />
       </View>
 
-      <SearchFilterBar
-        filters={filters}
-        people={persons}
-        locale={i18n.language}
-        sort={shownSort}
-        showSort={searching}
-        onOpenFilters={() => setFilterOpen(true)}
-        onOpenSort={() => setSortOpen(true)}
-        onChange={setFilters}
-      />
+      {searching ? (
+        <SearchFilterBar
+          filters={filters}
+          people={persons}
+          locale={i18n.language}
+          sort={shownSort}
+          showSort={searching}
+          onOpenFilters={() => setFilterOpen(true)}
+          onOpenSort={() => setSortOpen(true)}
+          onChange={setFilters}
+        />
+      ) : null}
 
       {!searching ? (
-        <SearchIntro recent={recent} onPick={setText} onClear={async () => await clearRecentSearches(db)} />
+        <SearchIntro
+          recent={recent}
+          people={persons}
+          onPick={setText}
+          onClear={async () => await clearRecentSearches(db)}
+          onOpenFilters={() => setFilterOpen(true)}
+        />
       ) : isOnline ? (
         <OnlineResults
           query={query}
@@ -255,9 +273,17 @@ export function SearchScreen() {
           onClearFilters={() => setFilters({})}
           pending={pending}
           selection={selection}
+          suggestions={suggestions.filter((term) => term.toLowerCase() !== query.toLowerCase())}
+          onPick={setText}
         />
       ) : query.length > 0 ? (
-        <OfflineResults query={query} offline={offline} filters={filters} />
+        <OfflineResults
+          query={query}
+          offline={offline}
+          filters={filters}
+          suggestions={suggestions.filter((term) => term.toLowerCase() !== query.toLowerCase())}
+          onPick={setText}
+        />
       ) : (
         <View testID="search-filters-offline" style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 6 }}>
           <Icon name="offline" size={32} color={theme.muted} />
@@ -290,17 +316,106 @@ export function SearchScreen() {
 
 /* ---- empty query: recent searches + a friendly prompt -------------------- */
 
+const SUGGESTION_LIMIT = 4;
+
+function useSearchSuggestions(persons: readonly PersonRow[]): string[] {
+  const { data: albums } = useReactiveQuery(["search-intro-albums"], readIntroAlbums, NO_INTRO_ALBUMS, {
+    tables: ["tag_album", "place_album", "thing_album"],
+  });
+  const names = persons.flatMap((p) => (p.name ? [p.name] : []));
+  const tags = albums.tags.map((tag) => tag.title);
+  const half = Math.ceil(SUGGESTION_LIMIT / 2);
+  const picked = [...names.slice(0, half), ...tags.slice(0, half)];
+  const rest = [...names.slice(half), ...tags.slice(half)];
+  return [...picked, ...rest].slice(0, SUGGESTION_LIMIT);
+}
+
+function SuggestionChips({ suggestions, onPick }: { suggestions: string[]; onPick: (term: string) => void }) {
+  const theme = useTheme();
+  if (suggestions.length === 0) return null;
+  return (
+    <View
+      testID="search-suggestions"
+      style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8, paddingHorizontal: 24, paddingTop: 20 }}
+    >
+      {suggestions.map((term) => (
+        <Pressable
+          key={term}
+          testID={`search-suggestion-${term}`}
+          accessibilityRole="button"
+          accessibilityLabel={term}
+          onPress={() => onPick(term)}
+          style={{
+            minHeight: 40,
+            justifyContent: "center",
+            paddingHorizontal: 16,
+            borderRadius: 20,
+            backgroundColor: theme.card,
+            borderWidth: 1,
+            borderColor: theme.border,
+          }}
+        >
+          <Text style={{ color: theme.text, fontSize: 14, fontWeight: "600" }}>{term}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const SHORTCUTS: readonly { key: string; icon: IconName; labelKey: string; href: Href }[] = [
+  { key: "favorites", icon: "heart", labelKey: "library.favorites", href: libraryHref("favorites") },
+  { key: "videos", icon: "video", labelKey: "library.videos", href: libraryHref("videos") },
+  { key: "recent", icon: "recent", labelKey: "library.recent", href: libraryHref("recent") },
+  { key: "map", icon: "places", labelKey: "explore.places", href: "/albums/places/map" },
+];
+
+type IntroAlbums = { tags: ExploreItem[]; places: ExploreItem[]; things: ExploreItem[] };
+
+const NO_INTRO_ALBUMS: IntroAlbums = { tags: [], places: [], things: [] };
+
+async function readIntroAlbums(db: Parameters<typeof placeAlbumsList>[0]): Promise<IntroAlbums> {
+  const toItem = (path: "tags" | "places" | "things") => (a: { id: number; title: string; cover_hashes: string | null; photo_count: number }) => ({
+    id: a.id,
+    title: a.title,
+    coverHash: firstCoverHash(a.cover_hashes),
+    photoCount: a.photo_count,
+    href: `/albums/${path}/${a.id}` as Href,
+  });
+  return {
+    tags: (await tagAlbumsList(db)).map(toItem("tags")),
+    places: (await placeAlbumsList(db)).map(toItem("places")),
+    things: (await thingAlbumsList(db)).map(toItem("things")),
+  };
+}
+
 function SearchIntro({
   recent,
+  people,
   onPick,
   onClear,
+  onOpenFilters,
 }: {
   recent: string[];
+  people: PersonRow[];
   onPick: (term: string) => void;
   onClear: () => void;
+  onOpenFilters: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const router = useRouter();
+  const { data: albums } = useReactiveQuery(["search-intro-albums"], readIntroAlbums, NO_INTRO_ALBUMS, {
+    tables: ["tag_album", "place_album", "thing_album"],
+  });
+  const tagCovers = useTagCovers();
+  const tags = withFallbackCovers(albums.tags, tagCovers);
+  const peopleItems: ExploreItem[] = people.map((p) => ({
+    id: p.id,
+    title: p.name ?? t("faces.unknown"),
+    coverHash: p.cover_photo_hash,
+    href: `/albums/people/${p.id}` as Href,
+  }));
+  const nothingToShow = peopleItems.length + tags.length + albums.places.length + albums.things.length === 0;
 
   return (
     <ScrollView testID="search-intro" contentContainerStyle={{ paddingBottom: 24 }}>
@@ -329,7 +444,7 @@ function SearchIntro({
               <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("search.clearRecent")}</Text>
             </Pressable>
           </View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingBottom: 8 }}>
             {recent.map(term => (
               <Pressable
                 key={term}
@@ -338,12 +453,12 @@ function SearchIntro({
                 accessibilityLabel={term}
                 onPress={() => onPick(term)}
                 style={{
-                  minHeight: 44,
+                  minHeight: 40,
                   justifyContent: "center",
                   backgroundColor: theme.card,
                   borderColor: theme.border,
                   borderWidth: 1,
-                  borderRadius: 22,
+                  borderRadius: 20,
                   paddingHorizontal: 16,
                 }}
               >
@@ -352,18 +467,110 @@ function SearchIntro({
             ))}
           </View>
         </View>
-      ) : (
-        <View testID="search-recent-empty" style={{ paddingHorizontal: 16 }}>
-          <Text style={{ color: theme.muted, fontSize: 13 }}>{t("search.noRecent")}</Text>
-        </View>
-      )}
+      ) : null}
 
-      <View style={{ alignItems: "center", paddingHorizontal: 32, paddingTop: 48, gap: 8 }}>
-        <Icon name="search" size={44} color={theme.muted} />
-        <Text style={{ color: theme.text, fontSize: 17, fontWeight: "700" }}>{t("search.emptyTitle")}</Text>
-        <Text style={{ color: theme.muted, fontSize: 13, textAlign: "center" }}>{t("search.emptyHint")}</Text>
-      </View>
+      <ScrollView
+        horizontal
+        testID="search-shortcuts"
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingTop: recent.length > 0 ? 12 : 4, paddingBottom: 8 }}
+      >
+        <ShortcutChip testID="search-filters-open" icon="filter" label={t("search.filters.button")} onPress={onOpenFilters} />
+        {SHORTCUTS.map((shortcut) => (
+          <ShortcutChip
+            key={shortcut.key}
+            testID={`search-shortcut-${shortcut.key}`}
+            icon={shortcut.icon}
+            label={t(shortcut.labelKey)}
+            onPress={() => router.push(shortcut.href)}
+          />
+        ))}
+      </ScrollView>
+
+      {peopleItems.length > 0 ? (
+        <ExploreSection
+          sectionKey="search-people"
+          title={t("explore.people")}
+          icon="people"
+          countLabel={t("explore.peopleCount", { count: peopleItems.length })}
+          viewAllHref="/albums/people/all"
+          items={peopleItems}
+          emptyMessage={t("explore.noPeople")}
+          variant="avatar"
+          maxItems={16}
+        />
+      ) : null}
+      {tags.length > 0 ? (
+        <ExploreSection
+          sectionKey="search-tags"
+          title={t("explore.tags")}
+          icon="tags"
+          countLabel={t("explore.tagCount", { count: tags.length })}
+          viewAllHref="/albums/tags/all"
+          items={tags}
+          emptyMessage={t("explore.noTags")}
+          maxItems={12}
+        />
+      ) : null}
+      {albums.places.length > 0 ? (
+        <ExploreSection
+          sectionKey="search-places"
+          title={t("explore.places")}
+          icon="places"
+          countLabel={t("explore.albumCount", { count: albums.places.length })}
+          viewAllHref="/albums/places/all"
+          items={albums.places}
+          emptyMessage={t("explore.noPlaces")}
+          maxItems={12}
+        />
+      ) : null}
+      {albums.things.length > 0 ? (
+        <ExploreSection
+          sectionKey="search-things"
+          title={t("explore.things")}
+          icon="things"
+          countLabel={t("explore.albumCount", { count: albums.things.length })}
+          viewAllHref="/albums/things/all"
+          items={albums.things}
+          emptyMessage={t("explore.noThings")}
+          maxItems={12}
+        />
+      ) : null}
+
+      {nothingToShow ? (
+        <View testID="search-intro-empty" style={{ alignItems: "center", paddingHorizontal: 32, paddingTop: 48, gap: 8 }}>
+          <Icon name="search" size={44} color={theme.muted} />
+          <Text style={{ color: theme.text, fontSize: 17, fontWeight: "700" }}>{t("search.emptyTitle")}</Text>
+          <Text style={{ color: theme.muted, fontSize: 13, textAlign: "center" }}>{t("search.emptyHint")}</Text>
+        </View>
+      ) : null}
     </ScrollView>
+  );
+}
+
+function ShortcutChip({ icon, label, onPress, testID }: { icon: IconName; label: string; onPress: () => void; testID: string }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        minHeight: 40,
+        paddingHorizontal: 14,
+        borderRadius: 20,
+        backgroundColor: theme.card,
+        borderWidth: 1,
+        borderColor: theme.border,
+      }}
+    >
+      <Icon name={icon} size={16} color={theme.brand} />
+      <Text style={{ color: theme.text, fontSize: 14, fontWeight: "600" }}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -371,9 +578,9 @@ function SearchIntro({
 
 type GridSelection = ReturnType<typeof useGridSelection>;
 
-function onlineTitle(query: string, filters: SearchFilters, t: ReturnType<typeof useTranslation>["t"]): string {
+function onlineTitle(query: string, filters: SearchFilters, t: ReturnType<typeof useTranslation>["t"]): string | null {
   if (filters.similar_to !== undefined) return t("search.similarTitle");
-  if (query.length > 0) return t("search.resultsFor", { query });
+  if (query.length > 0) return null;
   return t("search.filteredResults");
 }
 
@@ -390,6 +597,8 @@ function OnlineResults({
   onClearFilters,
   pending,
   selection,
+  suggestions,
+  onPick,
 }: {
   query: string;
   filters: SearchFilters;
@@ -403,26 +612,45 @@ function OnlineResults({
   onClearFilters: () => void;
   pending: PendingSearch | undefined;
   selection: GridSelection;
+  suggestions: string[];
+  onPick: (term: string) => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const title = onlineTitle(query, filters, t);
+  const hasGroups = offline.people.length + offline.albums.length > 0;
+  const noPhotos = !isLoading && !isError && rejection === undefined && items.length === 0;
+
+  if (noPhotos && !hasGroups) {
+    return (
+      <View testID="search-results" style={{ flex: 1 }}>
+        {title ? <ResultBanner testID="search-banner-online" icon="search" color={theme.muted} title={title} /> : null}
+        {pending ? <PreparationNotice pending={pending} /> : null}
+        <EmptyState
+          testID="search-server-grid-empty"
+          icon="search"
+          title={query.length > 0 ? t("search.noResults", { query }) : t("search.noFilteredResults")}
+          actionLabel={hasFilters(filters) ? t("search.filters.clear") : undefined}
+          onAction={hasFilters(filters) ? onClearFilters : undefined}
+        />
+        {hasFilters(filters) ? null : <SuggestionChips suggestions={suggestions} onPick={onPick} />}
+      </View>
+    );
+  }
 
   return (
     <View testID="search-results" style={{ flex: 1 }}>
-      <ResultBanner
-        testID="search-banner-online"
-        icon="search"
-        color={theme.muted}
-        title={onlineTitle(query, filters, t)}
-      />
+      {title ? <ResultBanner testID="search-banner-online" icon="search" color={theme.muted} title={title} /> : null}
       {pending ? <PreparationNotice pending={pending} /> : null}
       <MirrorMatches offline={offline} />
       <View style={{ flex: 1 }}>
-        <SectionLabel
-          testID="search-photos-label"
-          title={t("search.sectionPhotos")}
-          count={isLoading || items.length === 0 ? undefined : total}
-        />
+        {noPhotos ? null : (
+          <SectionLabel
+            testID="search-photos-label"
+            title={t("search.sectionPhotos")}
+            count={isLoading || items.length === 0 ? undefined : total}
+          />
+        )}
         <PhotoResults
           testID="search-server-grid"
           items={items}
@@ -483,10 +711,14 @@ function OfflineResults({
   query,
   offline,
   filters,
+  suggestions,
+  onPick,
 }: {
   query: string;
   offline: OfflineSearchResult;
   filters: SearchFilters;
+  suggestions: string[];
+  onPick: (term: string) => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -513,9 +745,12 @@ function OfflineResults({
       ) : null}
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         {empty ? (
-          <View testID="search-offline-empty" style={{ padding: 32, alignItems: "center", gap: 6 }}>
-            <Icon name="search" size={32} color={theme.muted} />
-            <Text style={{ color: theme.muted, textAlign: "center" }}>{t("search.noResults", { query })}</Text>
+          <View>
+            <View testID="search-offline-empty" style={{ padding: 32, alignItems: "center", gap: 6 }}>
+              <Icon name="search" size={32} color={theme.muted} />
+              <Text style={{ color: theme.muted, textAlign: "center" }}>{t("search.noResults", { query })}</Text>
+            </View>
+            <SuggestionChips suggestions={suggestions} onPick={onPick} />
           </View>
         ) : null}
 
@@ -577,7 +812,7 @@ function MirrorMatches({ offline, capHeight = true }: { offline: OfflineSearchRe
 
   if (!capHeight) return <View testID="search-groups">{body}</View>;
   return (
-    <ScrollView testID="search-groups" style={{ maxHeight: Math.round(height * 0.38) }}>
+    <ScrollView testID="search-groups" style={{ flexGrow: 0, maxHeight: Math.round(height * 0.38) }}>
       {body}
     </ScrollView>
   );
@@ -606,11 +841,11 @@ function PeopleStrip({ people }: { people: SearchPersonHit[] }) {
             accessibilityRole="button"
             accessibilityLabel={p.name ?? t("faces.unknown")}
             onPress={() => router.push(`/albums/people/${p.id}`)}
-            style={{ alignItems: "center", width: 72 }}
+            style={{ alignItems: "center", width: 80 }}
           >
             {p.cover_photo_hash ? (
               <Image
-                style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: theme.card }}
+                style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: theme.card }}
                 source={{ uri: squareThumbnailUrl(base, p.cover_photo_hash), headers }}
                 contentFit="cover"
                 cachePolicy="disk"
@@ -618,9 +853,9 @@ function PeopleStrip({ people }: { people: SearchPersonHit[] }) {
             ) : (
               <View
                 style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 32,
+                  width: 72,
+                  height: 72,
+                  borderRadius: 36,
                   backgroundColor: theme.card,
                   borderWidth: 1,
                   borderColor: theme.border,
@@ -631,7 +866,7 @@ function PeopleStrip({ people }: { people: SearchPersonHit[] }) {
                 <Icon name="people" size={24} color={theme.muted} />
               </View>
             )}
-            <Text numberOfLines={1} style={{ color: theme.text, fontSize: 12, marginTop: 4 }}>
+            <Text numberOfLines={2} style={{ color: theme.text, fontSize: 13, marginTop: 4, textAlign: "center" }}>
               {p.name ?? t("faces.unknown")}
             </Text>
           </Pressable>
@@ -719,9 +954,8 @@ function PhotoResults({
 
   if (isLoading && items.length === 0) {
     return (
-      <View testID={`${testID}-loading`} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 8 }}>
-        <ActivityIndicator color={theme.brand} />
-        <Text style={{ color: theme.muted, fontSize: 13 }}>{t("search.searching")}</Text>
+      <View testID={`${testID}-loading`} accessibilityLabel={t("search.searching")} style={{ flex: 1 }}>
+        <GridSkeleton />
       </View>
     );
   }

@@ -31,8 +31,18 @@ describe("the owner on a grid tile", () => {
       dominant_color: null,
       processing: 0,
       owner_id: 3,
+      video_length_ms: null,
     };
     expect(rowToItem(row).ownerId).toBe(3);
     expect(rowToItem({ ...row, remote_id: null, local_id: "l1", owner_id: null }).ownerId).toBeUndefined();
+  });
+});
+
+describe("the marks on an online grid tile", () => {
+  it("carries the video length, the RAW file and the rating the server sends", () => {
+    const item = pigPhotoToItem(pig({ type: "video", video_length: "15", rating: 4, has_raw_variant: false }));
+    expect(item.durationMs).toBe(15000);
+    expect(item.rating).toBe(4);
+    expect(pigPhotoToItem(pig({ has_raw_variant: true })).isRaw).toBe(true);
   });
 });

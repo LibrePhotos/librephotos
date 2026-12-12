@@ -77,6 +77,14 @@ ab, sagt die App warum, mit denselben Meldungen wie im Web. Wurde der Browser ge
 Anmeldung fertig war, zeigt die App ihre eigene Adresse: Hat der Browser einen Fehler gezeigt, muss dein
 Administrator diese Adresse erst erlauben.
 
+<Since version="1.9.0" /> **Forgot password?** (Passwort vergessen?) unter **Sign in** bittet deinen Server, einen
+Link zum Zurücksetzen an die eingegebene Adresse zu schicken. Ohne E-Mail kann die Person, die LibrePhotos betreibt,
+ein neues Passwort setzen.
+
+<Since version="1.9.0" /> Schlägt die Anmeldung fehl, sagt die App, ob Name oder Passwort falsch waren, ob unter
+dieser Adresse kein LibrePhotos-Server antwortet oder ob der Server nicht erreichbar war. Das Anmeldeformular
+lässt sich über der Tastatur scrollen.
+
 <Since version="1.9.0" /> **Change password** (Passwort ändern) in der Karte **Account** (Konto) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.
 
 Deine Anmeldung wird sicher auf dem Gerät gespeichert. Nach der ersten Anmeldung
@@ -186,6 +194,16 @@ Das Video kommt vom Server und braucht deshalb eine Verbindung.
 to device** (Original speichern). Solange die bearbeitete Version noch erstellt
 wird, steht das in ihrer Zeile.
 
+<Since version="1.9.0" /> Die obere Leiste zeigt das kurze Datum und darunter die
+Uhrzeit. **Mehr** → **Diashow** wechselt alle 4 Sekunden zum nächsten Foto; ein
+Tippen auf das Foto hält sie an. Die Menüs und der Infobereich sind dunkel wie die
+Ansicht selbst.
+
+<Since version="1.9.0" /> Ist der Infobereich offen, rückt das Foto nach oben,
+sodass es darüber sichtbar bleibt, und das Datum steht nur im Infobereich.
+**Bearbeiten** in der Aktionsleiste dreht ein Foto; Datum, Ort und Tags bearbeitest
+du im Infobereich.
+
 ## Suche {#search}
 
 <Since version="1.8.0" /> **Filters** (Filter) unter dem Suchfeld öffnet ein Blatt mit
@@ -221,6 +239,15 @@ Offline durchsucht die App ihre lokale Kopie nach Ort und Datum. Von den
 Filtern gelten dort nur die Art (Fotos oder Videos) und das Aufnahmedatum; die
 anderen sind ausgegraut mit „Needs a connection“ (braucht eine Verbindung), und eine Suche nur nach
 Filtern wartet auf eine Verbindung.
+
+<Since version="1.9.0" /> Bevor du etwas eintippst, zeigt die Suche deine
+letzten Suchen, **Filters** und Abkürzungen zu **Favorites** (Favoriten),
+**Videos**, **Recently added** (Zuletzt hinzugefügt) und **Places** (Orte),
+darunter deine Personen, Tags, Orte und Dinge zum Antippen. Die Ergebnisse beginnen
+direkt unter dem Suchfeld. Passt nichts, sagt das eine einzige Meldung, mit
+**Clear filters** (Filter löschen), wenn Filter gesetzt sind, sonst mit ein paar
+deiner Personen und Tags, die du stattdessen suchen kannst. Während die
+Ergebnisse laden, stehen graue Kacheln an der Stelle der Fotos.
 
 ## Fotos auswählen und Ansichten der Mediathek {#selecting-and-views}
 
@@ -289,6 +316,20 @@ Auftrag aus den Augen, sagt sie das. Danach synchronisiert
 sie, und die gelöschten Fotos verschwinden vom Handy. Verlässt du die Ansicht
 vorher, verschwinden sie mit der nächsten Synchronisierung.
 
+<Since version="1.9.0" /> Oben im Tab **Fotos** steht, wie viele Fotos die
+Zeitleiste hat. Tage mit nur ein oder zwei Fotos teilen sich eine Reihe, jeder mit
+seinem eigenen Datum. **Favoriten**, **Videos** und **Zuletzt hinzugefügt** sind
+nach Tagen gruppiert (**Zuletzt hinzugefügt** nach dem Tag des Hinzufügens), und
+**Videos** und **Zuletzt hinzugefügt** haben einen Knopf, der die ältesten zuerst
+zeigt. Jede Ansicht zeigt unter ihrem Namen, wie viele Fotos sie hat. Videokacheln
+zeigen ihre Länge in der oberen Ecke. Beim Auswählen stehen die Anzahl und **Alle
+auswählen** oben und die Aktionen in einer Reihe unten.
+
+<Since version="1.9.0" /> Fotos ohne Datum stehen am Ende des Tabs **Fotos** unter
+**Without timestamp** (Ohne Zeitstempel), und die Anzahl oben zählt sie mit
+(„219 Fotos · 18 Tage“). Beim Auswählen verschwindet die Tab-Leiste. Ein Foto, für
+das der Server kein Vorschaubild hat, zeigt eine graue Kachel mit einem Symbol.
+
 ## Personen und Gesichter {#people-and-faces}
 
 <Since version="1.9.0" /> Die Seite **People** (Personen) zeigt alle Personen, die die
@@ -299,8 +340,8 @@ Zusammenführen und Löschen brauchen eine Verbindung. Die Gesichter-Schaltfläc
 neben der Sortier-Schaltfläche öffnet die Gesichtszuordnung und zeigt, wie viele
 vorgeschlagene Gesichter auf eine Prüfung warten.
 
-Die Seite einer Person zeigt unter der Anzahl der Fotos das Geburtsdatum und das
-Alter. Tippe auf die Zeile oder auf **Add birth date** (Geburtsdatum hinzufügen) im Menü der
+Die Seite einer Person zeigt unter der Anzahl der Fotos, die wie im Web Fotos
+zählt, das Geburtsdatum und das Alter. Tippe auf die Zeile oder auf **Add birth date** (Geburtsdatum hinzufügen) im Menü der
 Person, um es festzulegen; im Menü lässt es sich auch ändern oder entfernen.
 **Review faces** (Gesichter prüfen) im selben Menü öffnet die Gesichter dieser Person im Tab
 **Named** (Benannt).
@@ -340,7 +381,18 @@ Gruppen und Teilen brauchen eine Verbindung: Offline erscheint die Zeile erst,
 wenn die App die Gruppen einmal geladen hat, und Änderungen sagen *Needs a
 connection* (Braucht eine Verbindung).
 
-Die Gesichtszuordnung hat vier Tabs:
+<Since version="1.9.0" /> Die Gesichtszuordnung heißt wie im Web **Faces**
+(Gesichter). Du öffnest sie über **People** in **Collections**; der Link dort
+sagt, wie viele Gesichter auf eine Prüfung warten. Jeder Tab zeigt, wie viele
+Gesichter er hat. Über den Gesichtern benennt der Name der Gruppe, oder **Add a
+name** (Namen hinzufügen) bei einer Gruppe ohne Namen, alle gezeigten
+Gesichter; darunter stehen die Zahl der Gesichter und **Review one by one**, und
+der Kreis rechts wählt alle Gesichter aus. Die Scan-Taste neben dem Titel
+(**Find more photos**, Weitere Fotos finden) sucht die benannten Personen in all
+deinen Fotos. Während die Gesichter laden, zeigen graue Platzhalter, wo sie
+erscheinen.
+
+**Faces** hat vier Tabs:
 
 - **Suggested** (Vorgeschlagen): Gesichter, die der Server einer Person zuordnet. Wähle oben
   eine Person und bestätige oder verwirf jedes Gesicht.
@@ -388,6 +440,12 @@ LibrePhotos-Server sichern.
 3. Wähle, **welche Alben** gesichert werden sollen (zum Beispiel nur deine Kamerarolle).
 4. Lege die Bedingungen mit **Wi-Fi only** (nur über WLAN) und/oder **Charging only** (nur beim Laden) fest.
 5. Schalte **Back up my photos** (Meine Fotos sichern) ein.
+
+<Since version="1.9.0" /> Ohne Zugriff auf die Fotos sagt der Bildschirm Backup **No photo access** (Kein
+Zugriff auf Fotos) und bietet **Allow access** (Zugriff erlauben) an: Die App fragt das Handy noch einmal oder
+öffnet dessen Einstellungen für die App, wenn das Handy nicht mehr fragt. Die App fragt nur nach Fotos und Videos.
+**Back up now** (Jetzt sichern) erscheint, sobald die Sicherung an ist und die App Zugriff hat; die Warteschlange
+nur, solange etwas wartet.
 
 <Since version="1.8.0" /> Jedes Album hat drei Möglichkeiten: **Off** (Aus),
 **Backed up** (Gesichert) und **Excluded** (Ausgeschlossen). Ein Tippen setzt die,
@@ -585,11 +643,29 @@ mit **Retry** (Erneut versuchen); offline bittet sie dich, dich zu verbinden.
 was in den Versionen seit deinem letzten Blick neu ist, wie die Web-App. **What's
 new** (Neuigkeiten) auf dem Konto-Bildschirm zeigt sie jederzeit. Die Hinweise
 beschreiben die ganze Version, daher sind manche Schritte für die Web-App gedacht.
-Abschalten kannst du das mit **Show what's new after updates** in den Einstellungen.
+Abschalten kannst du das mit **What's new after updates** in den Einstellungen.
+
+<Since version="1.9.0" /> Der Kontobildschirm zeigt auch, wie voll die Platte des Servers ist, und neben
+seiner Adresse die Version des Servers. Tippe auf eine Zahl unter **Library stats**, um diese Fotos zu
+öffnen. **Photos** zählt Fotos und Videos ohne die ausgeblendeten und archivierten, wie das Web und die
+Seite Library. In den Einstellungen öffnet **Backup** den Bildschirm Backup mit den Regeln für WLAN und
+Laden; **Favorite from** (Favorit ab) erscheint nur, wenn du deine besten Fotos mit Sternen markierst; und
+**Memories row in Photos** (Erinnerungsreihe in Fotos) steht neben dem Erinnerungs-Hinweis.
+
+<Since version="1.9.0" /> Hell oder dunkel wählst du nur noch in den Einstellungen. Größen haben dieselben
+Einheiten wie im Web (1 TB sind 1000 GB), so liest sich der Speicherbalken wie im Web. **About** (Über) auf dem
+Account-Bildschirm zeigt die Version des Servers und verlinkt die Dokumentation und **Support us** (Unterstütze
+uns). Die Einstellungen haben **Slideshow** (Sekunden pro Foto in einer Erinnerung), und **Advanced**
+(Erweitert) enthält **Things per photo** (Dinge pro Foto), **Visual matches** (Visuelle Treffer) und wie streng
+**Duplicates** (Duplikate) verglichen werden, wie im Web. **People** (Personen) auf dem Account-Bildschirm
+zählt die Personen, die du benannt hast, und öffnet sie.
+
+<Since version="1.9.0" /> Der Kontobildschirm wechselt zwischen hellem und
+dunklem Aussehen (**System** folgt dem Telefon) und führt zum **Papierkorb**.
 
 ## Synchronisierungsstatus und Reparatur {#sync-status-and-repair}
 
-Öffne **Sync status** (aus den Einstellungen), um zu sehen, was die App tut:
+Öffne **Sync details** (Sync-Details, am Ende der Einstellungen), um zu sehen, was die App tut:
 
 - die Zeit und das Ergebnis der letzten Synchronisierung,
 - wie viele Elemente hinzugefügt, aktualisiert oder entfernt wurden,
@@ -613,6 +689,17 @@ Server hat.
 Änderungen an Favoriten, Ausblenden, Archiv, Papierkorb oder Bewertung, die noch auf das Senden warten.
 Lehnt der Server eine Änderung ab, stellt die App den Wert des Servers wieder her, sobald keine
 andere wartende Änderung diesen Wert betrifft.
+
+<Since version="1.9.0" /> **Problems** (Probleme) nennt jede Stufe, die scheitert, nur einmal, mit der Anzahl
+und einem kurzen Grund wie **No photo access**; tippe darauf, um den ganzen Fehler und **Copy details**
+(Details kopieren) zu sehen. Fehlt der Zugriff auf die Fotos, öffnet **Allow access** die Einstellungen des
+Handys für die App.
+
+<Since version="1.9.0" /> Oben steht **Up to date** (Aktuell), **Syncing** (Synchronisiert) mit dem, was gerade
+aktualisiert wird, oder was die Synchronisierung aufhält (**Paused · No photo access**). Die Zahl neben
+**Problems** ist die Summe ihrer Zeilen. **Details** öffnet die Aufgaben, den Fortschritt je Stufe, was auf
+diesem Handy liegt, das Protokoll und **Repair sync**. Der Account-Bildschirm zeigt **Sync** nur, solange etwas
+fehlgeschlagen ist oder auf das Senden wartet.
 
 ## Alben, Ereignisse und Tags {#albums-events-and-tags}
 
@@ -644,6 +731,24 @@ damit zusammen oder löscht es (seine Fotos bleiben); langes Drücken auf ein Ta
 in der Tags-Liste öffnet dasselbe Menü. In Things, Places und Tags wählst du mit
 langem Drücken auf ein Foto Fotos aus, wie in der Zeitleiste. All das braucht
 eine Verbindung.
+
+<Since version="1.9.0" /> Unter dem Namen eines Albums zeigt die App, wie
+viele Fotos es hat, in welchen Monaten sie aufgenommen wurden und mit wem es
+geteilt ist. Ein Ereignis zeigt sein Datum und die Zahl seiner Fotos, ein Tag,
+Ding oder Ort seine Fotos und Tage. Bei deinen eigenen Alben steht neben **⋯**
+eine Teilen-Taste. Die Kacheln zeigen die Länge eines Videos, **RAW** bei einem
+Foto mit RAW-Datei und einen Stern bei Favoriten. Im Tab **Collections** zeigen
+Tags ihre Titelbilder, und der Abschnitt **People** schreibt die Namen auf zwei
+Zeilen. **Folders** (Ordner), und **Places** und **Things** (Dinge), solange du
+keine hast, sind Zeilen der Liste **More** (Mehr); Zeilen ohne Fotos sind
+blasser, und **Duplicates** und **Stacks** zeigen ihre Anzahl.
+
+Das **+** oben in **Collections** legt ein neues, leeres Album an. **My Albums**
+(Meine Alben) zählt nur deine eigenen Alben; Alben, die andere mit dir geteilt
+haben, stehen in einer eigenen Zeile **Shared with you** (Mit dir geteilt). Tags
+und Ereignisse werden als Tags und Ereignisse gezählt, und jede Ereigniskarte
+zeigt ihr Datum. Quadratische Kacheln zeigen bei einem hohen Foto den oberen
+Teil, wo meist die Gesichter sind.
 
 ### Sammlungen {#collections}
 
@@ -706,6 +811,9 @@ als blaue Kreise, und ein Tippen öffnet sie. Deine Orte, das Hinzufügen,
 Umbenennen und Löschen brauchen eine Verbindung. Kreis und Symbol eines Ortes
 bearbeitet das Telefon noch nicht: das geht im Web.
 
+<Since version="1.9.0" /> Die Karte heißt **Places** (Orte). Hat keines deiner
+Fotos einen Ort, sagt das der Titel.
+
 ## Erinnerungen und Rückblick {#memories-and-rewind}
 
 <Since version="1.8.0" /> Über der Zeitleiste **Photos** zeigt **Memories** (Erinnerungen) dieselben
@@ -716,9 +824,8 @@ um alle Jahre nacheinander abzuspielen. Ohne Verbindung, oder mit einem Server, 
 Erinnerungen zu schicken, zeigt die App stattdessen die synchronisierten Fotos von diesem Tag in früheren
 Jahren, und ein Tippen öffnet sie in der Ansicht.
 
-<Since version="1.9.0" /> **Show memories above the timeline** (Erinnerungen über der
-Zeitleiste anzeigen) in der Karte **Server preferences** (Server-Einstellungen) der
-Einstellungen schaltet diese Reihe aus oder wieder ein. Es ist dieselbe Einstellung
+<Since version="1.9.0" /> **Memories row in Photos** (Erinnerungsreihe in Fotos) in der Karte
+**Memories** (Erinnerungen) der Einstellungen schaltet diese Reihe aus oder wieder ein. Es ist dieselbe Einstellung
 wie **Erinnerungen über der Zeitleiste anzeigen** im Web: Schaltest du sie an einer
 Stelle aus, ist sie an beiden aus. Die Reihe erscheint erst, wenn die App die
 Einstellungen deines Kontos vom Server hat, damit sie nie auftaucht und wieder
@@ -742,6 +849,14 @@ Solange der Server es erlaubt (die Website-Einstellung **Show Rewind around
 Christmas**), öffnet die App ein Jahr mit mindestens 10 Fotos einmal von selbst, wenn du auf dem Tab Photos bist und
 nichts darüber geöffnet ist. Ihn während der Saison in der App oder im Web zu öffnen, zählt auf beiden als gesehen. Der Rückblick braucht eine Verbindung.
 
+<Since version="1.9.0" /> Außerhalb der Saison zeigt der Rückblick das letzte
+Jahr mit mindestens 10 Fotos. Hat kein Jahr genug, sagt er das, und wenn der
+Server nicht erreichbar ist, bietet er **Erneut versuchen** an.
+
+<Since version="1.9.0" /> Eine Erinnerung läuft im Vollbild. **Share** (Teilen)
+und **Open photo** (Foto öffnen) unten teilen das Foto auf dem Bildschirm oder
+öffnen es in der Ansicht; halte das Foto gedrückt, um anzuhalten.
+
 ## Duplikate und Stapel {#duplicates-and-stacks}
 
 <Since version="1.9.0" /> **Collections** hat eine Liste **Organizing**
@@ -757,11 +872,16 @@ Vorschlag des Servers oder das größte), dann auf **Keep selected, trash the
 rest** (Auswahl behalten, Rest in den Papierkorb), **Not duplicates** (keine
 Duplikate) oder **Skip** (Überspringen). Wische, um zwischen den Gruppen zu
 wechseln. Nachdem du ein Foto behalten hast, holt **Undo** (Rückgängig) die
-anderen aus dem Papierkorb zurück. Die Reiter **Resolved** (Erledigt) und **Not
-duplicates** zeigen die Gruppen, die du schon geprüft hast; eine erledigte
+anderen aus dem Papierkorb zurück. Die Reiter **Resolved** (Erledigt) und
+**Ignored** (Ignoriert) zeigen die Gruppen, die du schon geprüft hast; eine erledigte
 Gruppe lässt sich rückgängig machen oder mit einem anderen Foto neu erledigen.
 **Find duplicates** (Duplikate suchen) im **⋯**-Menü startet die Suche nach
 Duplikaten auf dem Server.
+
+<Since version="1.9.0" /> Die Reiter zeigen, wie viele Gruppen sie haben, und
+der Reiter **Not duplicates** heißt **Ignored**. Gibt es nichts zu prüfen,
+bietet die Seite **Find duplicates** an, und eine leere Seite **Stacks** bietet
+**Find stacks** (Stapel suchen) an.
 
 **Stacks** listet deine Serienaufnahmen, Belichtungsreihen und selbst
 angelegten Stapel. Öffne einen, um seine Fotos zu sehen; tippe auf ein Foto, um
@@ -812,7 +932,8 @@ oder mit allen. **Share** in der Auswahlleiste jedes Rasters bietet außerdem
 **Stop sharing with…**.
 
 **Public links** listet deine Alben mit öffentlichem Link (tippe auf eines, um
-seine Freigabe zu ändern) und deine Foto-Links. Jeden Foto-Link kannst du
+seine Freigabe zu ändern) und deine Foto-Links. <Since version="1.9.0" /> Das **⋮** eines Albums kopiert
+oder teilt seinen Link oder beendet die Freigabe. Jeden Foto-Link kannst du
 kopieren, teilen, mit einem Ablaufdatum versehen (in 7, 30 oder 90 Tagen oder
 nie), durch einen neuen Link ersetzen oder widerrufen. Einen Link für ein
 einzelnes eigenes Foto erstellst du, indem du es öffnest und **More › Photo link**
@@ -824,6 +945,10 @@ von Personen, Kamerainformationen, Beschriftungen, Originaldateien). Tippe auf
 eine Person, um das zu ändern oder **Stop sharing** zu wählen. Darunter stehen
 die Bibliotheken, die andere mit dir teilen: Tippe auf eine, um sie
 anzusehen, oder auf das Verlassen-Symbol, um sie zu verlassen.
+
+<Since version="1.9.0" /> **Shared by me** zeigt jedes Album mit Titelbild, Anzahl der Fotos und den
+Personen, mit denen es geteilt ist. **Public links** zeigt, wie viele Links du hast, und **Library
+sharing**, mit wie vielen Personen du deine Bibliothek teilst.
 
 Unter **Shared with me** kommen vor den Alben und Fotos die Personen, Orte und
 Dinge der Fotos, die andere mit dir geteilt haben; tippe auf eines, um seine

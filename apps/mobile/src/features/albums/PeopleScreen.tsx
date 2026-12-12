@@ -145,7 +145,7 @@ export function PeopleScreen() {
         testID="people-review-faces"
         accessibilityRole="button"
         accessibilityLabel={t("person.reviewFaces")}
-        onPress={() => router.push("/profile/faces")}
+        onPress={() => router.push("/albums/faces")}
         hitSlop={8}
         style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
       >

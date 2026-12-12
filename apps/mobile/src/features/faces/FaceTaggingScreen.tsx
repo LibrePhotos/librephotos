@@ -1,24 +1,29 @@
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, FlatList, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
+import type { Href } from "expo-router";
 import { endpoints, mediaHeaders, UNKNOWN_PERSON_NAME, useApiClient, type PersonFace } from "@librephotos/api-client";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
 import { useToastStore } from "@/stores/toasts";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { Icon } from "@/components/Icon";
+import { Skeleton } from "@/components/Skeleton";
 import { useTheme } from "@/theme";
 import { faceImageUrl } from "./faceImage";
 import { AssignNameSheet } from "./AssignNameSheet";
 import { FaceReview } from "./FaceReview";
 import { rejectLabel } from "./reviewAnswers";
-import { answersFor, FACE_TABS, type FaceAnswers, type FaceGroup, type FaceTab } from "./faceTabs";
+import { answersFor, FACE_TABS, isNameless, type FaceAnswers, type FaceGroup, type FaceTab } from "./faceTabs";
 import { useFaceEdits } from "./useFaceEdits";
-import { useFaceGroups, useFacePages, useFacesReviewCount } from "./useFaceList";
+import { useFaceGroups, useFacePages, useFacesReviewCount, useFaceTabCounts } from "./useFaceList";
 
 const CONFIRM_COLOR = "#16a34a";
+const GRID_PADDING = 8;
+const TILE_PADDING = 4;
 const REJECT_COLOR = "#dc2626";
 
 const TAB_LABEL_KEYS: Record<FaceTab, string> = {
@@ -42,9 +47,11 @@ const EMPTY_KEYS: Record<FaceTab, string> = {
 export function FaceTaggingScreen({
   initialTab = "inferred",
   initialPerson = null,
+  fallback = "/profile",
 }: {
   initialTab?: FaceTab;
   initialPerson?: number | null;
+  fallback?: Href;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -66,6 +73,9 @@ export function FaceTaggingScreen({
   const [training, setTraining] = useState(false);
 
   const reviewCount = useFacesReviewCount(isOnline);
+  const tabCounts = useFaceTabCounts(isOnline);
+  const { width } = useWindowDimensions();
+  const tileWidth = Math.floor((width - GRID_PADDING * 2) / 3);
   const { groups, isLoading: groupsLoading } = useFaceGroups(tab, isOnline);
   const group: FaceGroup | null =
     tab === "unknown" ? null : (groups.find((g) => g.id === personByTab[tab]) ?? groups[0] ?? null);
@@ -148,11 +158,19 @@ export function FaceTaggingScreen({
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
       <ScreenHeader
         title={t("faces.title")}
-        fallback="/profile"
+        fallback={fallback}
         testID="faces"
         right={
-          <Pressable testID="faces-train" onPress={() => void train()} disabled={training || !isOnline} hitSlop={8} style={{ paddingHorizontal: 8 }}>
-            <Text style={{ color: isOnline ? theme.brand : theme.muted, fontWeight: "600" }}>{t("faces.train")}</Text>
+          <Pressable
+            testID="faces-train"
+            onPress={() => void train()}
+            disabled={training || !isOnline}
+            accessibilityRole="button"
+            accessibilityLabel={t("faces.train")}
+            hitSlop={8}
+            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: training ? 0.5 : 1 }}
+          >
+            <Icon name="scanFaces" size={24} color={isOnline ? theme.text : theme.muted} />
           </Pressable>
         }
       />
@@ -176,13 +194,17 @@ export function FaceTaggingScreen({
               backgroundColor: tab === key ? theme.background : "transparent",
             }}
           >
-            <Text numberOfLines={1} style={{ color: tab === key ? theme.text : theme.muted, fontWeight: "600", fontSize: 13 }}>
+            <Text numberOfLines={1} style={{ flexShrink: 1, color: tab === key ? theme.text : theme.muted, fontWeight: "600", fontSize: 13 }}>
               {t(TAB_LABEL_KEYS[key])}
             </Text>
             {key === "inferred" && reviewCount ? (
               <View testID="faces-review-count" style={{ backgroundColor: theme.brand, borderRadius: 9, minWidth: 18, paddingHorizontal: 5, alignItems: "center" }}>
                 <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>{reviewCount > 999 ? "999+" : reviewCount}</Text>
               </View>
+            ) : key !== "inferred" && tabCounts[key] !== undefined ? (
+              <Text testID={`faces-tab-count-${key}`} style={{ color: theme.muted, fontSize: 12 }}>
+                {tabCounts[key]}
+              </Text>
             ) : null}
           </Pressable>
         ))}
@@ -217,7 +239,7 @@ export function FaceTaggingScreen({
                     }}
                   >
                     <Text style={{ color: g.id === group?.id ? "#fff" : theme.text, fontWeight: "600", fontSize: 13 }}>
-                      {`${g.name} · ${g.face_count}`}
+                      {isNameless(g) ? t("faces.faceCount", { count: g.face_count }) : `${g.name} · ${g.face_count}`}
                     </Text>
                   </Pressable>
                 ))}
@@ -226,25 +248,29 @@ export function FaceTaggingScreen({
           ) : null}
 
           {faces.length > 0 ? (
-            <View style={{ flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: 16, paddingBottom: 4 }}>
-              <Pressable
-                testID="faces-review-start"
-                onPress={() => {
-                  clearSelection();
-                  if (group) setPersonByTab((prev) => ({ ...prev, [tab]: group.id }));
-                  setReview({ group });
-                }}
-                hitSlop={8}
-                accessibilityRole="button"
-              >
-                <Text style={{ color: theme.brand, fontWeight: "700" }}>{t("faces.reviewOneByOne")}</Text>
-              </Pressable>
-            </View>
+            <GroupHeader
+              group={group}
+              count={group?.face_count ?? tabCounts.unknown ?? faces.length}
+              naming={answers.naming && group !== null && isNameless(group)}
+              allSelected={faces.every((f) => selected.has(f.id))}
+              onName={() => {
+                setSelected(new Set(faces.map((f) => f.id)));
+                setAssigning(true);
+              }}
+              onSelectAll={() =>
+                setSelected(faces.every((f) => selected.has(f.id)) ? new Set() : new Set(faces.map((f) => f.id)))
+              }
+              onReview={() => {
+                clearSelection();
+                if (group) setPersonByTab((prev) => ({ ...prev, [tab]: group.id }));
+                setReview({ group });
+              }}
+            />
           ) : null}
 
           {loading ? (
-            <View testID="faces-loading" style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-              <ActivityIndicator color={theme.brand} />
+            <View testID="faces-loading" style={{ flex: 1 }}>
+              <FacesSkeleton tileWidth={tileWidth} chips={groupsLoading && tab !== "unknown"} />
             </View>
           ) : (
             <FlatList
@@ -252,7 +278,7 @@ export function FaceTaggingScreen({
               data={faces}
               numColumns={3}
               keyExtractor={(f) => String(f.id)}
-              contentContainerStyle={{ padding: 8, paddingBottom: selected.size > 0 ? 140 : 24 }}
+              contentContainerStyle={{ padding: GRID_PADDING, paddingBottom: selected.size > 0 ? 140 : 24 }}
               onEndReached={loadMore}
               onEndReachedThreshold={0.5}
               ListEmptyComponent={
@@ -262,6 +288,7 @@ export function FaceTaggingScreen({
               }
               renderItem={({ item }) => (
                 <FaceCard
+                  width={tileWidth}
                   face={item}
                   answers={answers}
                   base={base}
@@ -392,7 +419,65 @@ function SelectionBar({
   );
 }
 
+function GroupHeader({
+  group,
+  count,
+  naming,
+  allSelected,
+  onName,
+  onSelectAll,
+  onReview,
+}: {
+  group: FaceGroup | null;
+  count: number;
+  naming: boolean;
+  allSelected: boolean;
+  onName: () => void;
+  onSelectAll: () => void;
+  onReview: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <View testID="faces-group-header" style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 6 }}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: theme.card, alignItems: "center", justifyContent: "center" }}>
+        <Icon name="person" size={22} color={theme.muted} />
+      </View>
+      <View style={{ flex: 1 }}>
+        {naming ? (
+          <Pressable testID="faces-add-name" accessibilityRole="button" onPress={onName} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Text style={{ color: theme.brand, fontWeight: "700", fontSize: 16 }}>{t("faces.addName")}</Text>
+            <Icon name="edit" size={16} color={theme.brand} />
+          </Pressable>
+        ) : (
+          <Text numberOfLines={1} style={{ color: theme.text, fontWeight: "700", fontSize: 16 }}>
+            {group && !isNameless(group) ? group.name : t("faces.unknownFaces")}
+          </Text>
+        )}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text style={{ color: theme.muted, fontSize: 13 }}>{t("faces.faceCount", { count })}</Text>
+          <Text style={{ color: theme.muted, fontSize: 13 }}>·</Text>
+          <Pressable testID="faces-review-start" onPress={onReview} hitSlop={8} accessibilityRole="button">
+            <Text style={{ color: theme.brand, fontWeight: "600", fontSize: 13 }}>{t("faces.reviewOneByOne")}</Text>
+          </Pressable>
+        </View>
+      </View>
+      <Pressable
+        testID="faces-select-all"
+        accessibilityRole="checkbox"
+        accessibilityLabel={t("faces.selectAll")}
+        accessibilityState={{ checked: allSelected }}
+        onPress={onSelectAll}
+        hitSlop={8}
+      >
+        <Icon name={allSelected ? "checkCircle" : "circle"} size={26} color={allSelected ? theme.brand : theme.muted} />
+      </Pressable>
+    </View>
+  );
+}
+
 function FaceCard({
+  width,
   face,
   answers,
   base,
@@ -403,6 +488,7 @@ function FaceCard({
   onAccept,
   onReject,
 }: {
+  width: number;
   face: PersonFace;
   answers: FaceAnswers;
   base: string;
@@ -418,7 +504,7 @@ function FaceCard({
   const inline = answers.confirmAs !== null;
 
   return (
-    <View style={{ flex: 1 / 3, padding: 4 }}>
+    <View style={{ width, padding: TILE_PADDING }}>
       <Pressable testID={`face-${face.id}`} onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}>
         <Image
           style={{ width: "100%", aspectRatio: 1, borderRadius: 8, backgroundColor: theme.card, borderWidth: selected ? 3 : 0, borderColor: theme.brand }}
@@ -437,6 +523,34 @@ function FaceCard({
           </Pressable>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+const SKELETON_FACES = Array.from({ length: 12 }, (_, i) => i);
+const SKELETON_CHIPS = [96, 80, 72, 88];
+
+function FacesSkeleton({ tileWidth, chips }: { tileWidth: number; chips: boolean }) {
+  return (
+    <View>
+      {chips ? (
+        <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingBottom: 8 }}>
+          {SKELETON_CHIPS.map((width) => (
+            <Skeleton key={width} width={width} height={30} radius={16} />
+          ))}
+        </View>
+      ) : null}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
+        <Skeleton width={40} height={40} radius={20} />
+        <Skeleton width={120} height={14} radius={4} />
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", padding: GRID_PADDING }}>
+        {SKELETON_FACES.map((i) => (
+          <View key={i} style={{ width: tileWidth, padding: TILE_PADDING }}>
+            <Skeleton width="100%" height={tileWidth - TILE_PADDING * 2} />
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

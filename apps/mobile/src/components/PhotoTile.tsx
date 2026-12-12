@@ -1,8 +1,19 @@
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
 import { useThumbSource } from "./useThumbSource";
 import { Icon } from "./Icon";
+import { formatDuration } from "@/lib/format";
+import { useTheme } from "@/theme";
+
+export const GRID_GAP = 2;
+
+export const TILE_FOCUS = { top: "10%", left: "50%" } as const;
+
+export function tileSize(width: number, columns: number): number {
+  return (width - GRID_GAP * (columns - 1)) / columns;
+}
 
 /** Normalized grid item — the shape every mirror query maps onto for display. */
 export type GridItem = {
@@ -18,8 +29,16 @@ export type GridItem = {
    */
   processing?: boolean;
   isFavorite?: boolean;
+  rating?: number;
+  isRaw?: boolean;
   ownerId?: number;
+  durationMs?: number | null;
 };
+
+export function showsFavorite(item: Pick<GridItem, "isFavorite" | "rating">, favoriteMinRating: number | null): boolean {
+  if (item.isFavorite !== undefined) return item.isFavorite;
+  return favoriteMinRating !== null && item.rating !== undefined && item.rating > 0 && item.rating >= favoriteMinRating;
+}
 
 /** Which corner badge a tile carries. */
 export type TileBadge = "processing" | "local" | null;
@@ -47,6 +66,7 @@ export function PhotoTile({
   onLongPress,
   selectionActive = false,
   selected = false,
+  favoriteMinRating = null,
 }: {
   item: GridItem;
   size: number;
@@ -56,51 +76,70 @@ export function PhotoTile({
   onLongPress?: (item: GridItem) => void;
   selectionActive?: boolean;
   selected?: boolean;
+  favoriteMinRating?: number | null;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const uri = useThumbSource(item, serverAddress);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const noPreview = uri === null || (uri !== undefined && failedUri === uri);
   const badge = tileBadge(item);
+  const isVideo = item.type === "video";
+  const inset = selectionActive && selected ? 6 : 0;
   return (
     <Pressable
       testID={`tile-${item.key}`}
       onPress={() => onPress?.(item)}
       onLongPress={() => onLongPress?.(item)}
       delayLongPress={250}
-      style={{ width: size, height: size, opacity: selectionActive && !selected ? 0.6 : 1 }}
+      style={{ width: size, height: size, backgroundColor: inset ? "rgba(32,138,239,0.18)" : undefined }}
     >
-      <Image
-        testID={`thumb-${item.key}`}
-        style={{ width: "100%", height: "100%", backgroundColor: item.dominantColor ?? "#e5e7eb" }}
-        source={uri ? { uri, headers } : undefined}
-        contentFit="cover"
-        cachePolicy="disk"
-        transition={120}
-      />
-      {item.isFavorite ? (
+      <View style={{ flex: 1, margin: inset, borderRadius: inset ? 6 : 0, overflow: "hidden" }}>
+        {noPreview ? (
+          <View
+            testID={`no-preview-${item.key}`}
+            accessible
+            accessibilityLabel={t("timeline.noPreview")}
+            style={{ flex: 1, backgroundColor: theme.card, alignItems: "center", justifyContent: "center" }}
+          >
+            <View style={{ opacity: 0.6 }}>
+              <Icon name={isVideo ? "film" : "photo"} size={28} color={theme.muted} />
+            </View>
+          </View>
+        ) : (
+          <Image
+            testID={`thumb-${item.key}`}
+            style={{ width: "100%", height: "100%", backgroundColor: item.dominantColor ?? theme.card }}
+            source={uri ? { uri, headers } : undefined}
+            contentFit="cover"
+            contentPosition={TILE_FOCUS}
+            cachePolicy="disk"
+            transition={120}
+            onError={() => {
+              if (uri) setFailedUri(uri);
+            }}
+          />
+        )}
+      </View>
+      {showsFavorite(item, favoriteMinRating) ? (
         <View
           testID={`favorite-badge-${item.key}`}
           accessible
           accessibilityLabel={t("timeline.favoriteBadge")}
-          style={{
-            position: "absolute",
-            left: 3,
-            top: 3,
-            width: 18,
-            height: 18,
-            borderRadius: 9,
-            backgroundColor: "rgba(0,0,0,0.35)",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
+          style={{ position: "absolute", left: 4 + inset, bottom: 3 + inset }}
         >
-          <Icon name="star" size={11} color="#fff" />
+          <Text style={BADGE_SHADOW}>
+            <Icon name="star" size={16} color="#fff" />
+          </Text>
         </View>
       ) : null}
-      {item.type === "video" ? (
-        <View
-          testID={`video-badge-${item.key}`}
-          style={{ position: "absolute", right: 4, bottom: 4, width: 8, height: 8, borderRadius: 4, backgroundColor: "#fff" }}
-        />
+      {isVideo ? (
+        <VideoBadge testID={`video-badge-${item.key}`} durationMs={item.durationMs} inset={inset} color={noPreview ? theme.muted : "#fff"} />
+      ) : null}
+      {!isVideo && item.isRaw ? (
+        <View testID={`raw-badge-${item.key}`} pointerEvents="none" style={[BADGE_PILL, { position: "absolute", right: 4 + inset, top: 4 + inset }]}>
+          <Text style={[BADGE_TEXT, BADGE_SHADOW]}>{t("timeline.rawBadge")}</Text>
+        </View>
       ) : null}
       {/* Uploaded, and the server is still making the thumbnail: an hourglass
           rather than the ↑, which would claim the photo is only on this phone.
@@ -112,7 +151,7 @@ export function PhotoTile({
           accessibilityLabel={t("timeline.processingOnServer")}
           style={{
             position: "absolute",
-            left: 3,
+            right: 3,
             bottom: 3,
             width: 14,
             height: 14,
@@ -133,7 +172,7 @@ export function PhotoTile({
           testID={`local-badge-${item.key}`}
           style={{
             position: "absolute",
-            left: 3,
+            right: 3,
             bottom: 3,
             width: 14,
             height: 14,
@@ -149,23 +188,37 @@ export function PhotoTile({
       {selectionActive ? (
         <View
           testID={`select-mark-${item.key}`}
-          style={{
-            position: "absolute",
-            right: 4,
-            top: 4,
-            width: 20,
-            height: 20,
-            borderRadius: 10,
-            borderWidth: 2,
-            borderColor: "#fff",
-            backgroundColor: selected ? "#208AEF" : "rgba(0,0,0,0.25)",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
+          style={{ position: "absolute", left: 4, top: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: selected ? "#fff" : "rgba(0,0,0,0.2)", alignItems: "center", justifyContent: "center" }}
         >
-          {selected ? <Text style={{ color: "#fff", fontSize: 11, fontWeight: "900", lineHeight: 13 }}>✓</Text> : null}
+          <Icon name={selected ? "checkCircle" : "circle"} size={22} color={selected ? "#208AEF" : "#fff"} />
         </View>
       ) : null}
     </Pressable>
+  );
+}
+
+const BADGE_SHADOW = { textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } } as const;
+
+const BADGE_TEXT = { color: "#fff", fontSize: 11, fontWeight: "600" } as const;
+
+const BADGE_PILL = { backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 } as const;
+
+function VideoBadge({ durationMs, inset, color, testID }: { durationMs?: number | null; inset: number; color: string; testID: string }) {
+  const duration = formatDuration(durationMs);
+  const shadow = color === "#fff" ? BADGE_SHADOW : null;
+  return (
+    <View
+      testID={testID}
+      pointerEvents="none"
+      style={[
+        shadow ? BADGE_PILL : null,
+        { position: "absolute", right: 4 + inset, top: 4 + inset, flexDirection: "row", alignItems: "center", gap: 3 },
+      ]}
+    >
+      <Text style={shadow}>
+        <Icon name="play" size={12} color={color} />
+      </Text>
+      {duration ? <Text style={[BADGE_TEXT, { color }, shadow]}>{duration}</Text> : null}
+    </View>
   );
 }

@@ -104,8 +104,8 @@ describe("LibraryScreen", () => {
   it("shows the server counts, the processing status and the user's jobs", async () => {
     const { api } = client();
     const { getByTestId, queryByTestId } = renderWithProviders(<LibraryScreen />, api);
-    await waitFor(() => expect(getByTestId("count-photos-value")).toHaveTextContent("100"));
-    expect(getByTestId("count-photos")).toHaveTextContent(/\/ 20 days/);
+    await waitFor(() => expect(getByTestId("count-days-value")).toHaveTextContent("20"));
+    expect(queryByTestId("count-photos")).toBeNull();
     expect(getByTestId("count-people")).toHaveTextContent(/\/ 40 faces/);
     expect(getByTestId("count-events-value")).toHaveTextContent("6");
     expect(queryByTestId("count-albums")).toBeNull();
@@ -195,7 +195,7 @@ describe("LibraryScreen", () => {
     await waitFor(() => expect(getByTestId("library-counts-failed")).toHaveTextContent("Couldn't load this.Retry"));
     expect(queryByText("Connect to the internet to load this.")).toBeNull();
     fireEvent.press(getByTestId("library-counts-failed-retry"));
-    await waitFor(() => expect(getByTestId("count-photos-value")).toHaveTextContent("100"));
+    await waitFor(() => expect(getByTestId("count-days-value")).toHaveTextContent("20"));
     expect(queryByText("Couldn't load this.")).toBeNull();
   });
 

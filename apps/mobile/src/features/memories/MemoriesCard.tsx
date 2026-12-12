@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "expo-router";
@@ -14,6 +14,10 @@ import { MemoryCard } from "./MemoryCard";
 import { useServerMemories } from "./useServerMemories";
 
 const CARD_WIDTH = 132;
+
+export function memoryCardWidth(screenWidth: number): number {
+  return Math.max(CARD_WIDTH, Math.round(screenWidth * 0.4));
+}
 
 export function memoryStoryRoute(id: string) {
   return { pathname: "/memory/[id]", params: { id } } as const;
@@ -41,6 +45,7 @@ function ServerStrip({ memories }: { memories: readonly Memory[] }) {
   const token = useAccessToken();
   const base = serverAddress();
   const headers = useMemo(() => mediaHeaders(token), [token]);
+  const cardWidth = memoryCardWidth(useWindowDimensions().width);
   if (memories.length === 0) return null;
   return (
     <View testID="memories-card" style={{ paddingTop: 8, paddingBottom: 4 }}>
@@ -50,7 +55,7 @@ function ServerStrip({ memories }: { memories: readonly Memory[] }) {
           <MemoryCard
             key={memory.id}
             memory={memory}
-            width={CARD_WIDTH}
+            width={cardWidth}
             base={base}
             headers={headers}
             onPress={() => router.push(memoryStoryRoute(memory.id))}

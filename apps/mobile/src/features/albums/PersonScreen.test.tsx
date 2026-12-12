@@ -106,6 +106,28 @@ describe("PersonScreen", () => {
     expect(getByTestId("person-count").props.children).toBe("2 photos");
   });
 
+  it("never shows the face count while the photo count is on its way", async () => {
+    await seedPeople(t.db);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const slow = makeMockClient(async (url) => {
+      if (url.includes("/api/days/?")) {
+        await held;
+        return jsonResponse(LIST);
+      }
+      if (url.includes("/api/days/1/photos/")) return jsonResponse(DAY);
+      if (url.endsWith("/persons/7/")) return jsonResponse(ADA);
+      return jsonResponse({}, 404);
+    });
+    const { getByTestId, queryByText } = await renderWithDb(<PersonScreen id={7} />, t.db, slow);
+    expect(getByTestId("person-count-loading")).toBeTruthy();
+    expect(queryByText("3 faces")).toBeNull();
+    release();
+    await waitFor(() => expect(getByTestId("person-count").props.children).toBe("2 photos"));
+  });
+
   it("falls back to the server's person when it is not mirrored", async () => {
     const { getByTestId } = await renderWithDb(<PersonScreen id={7} />, t.db, server());
     await waitFor(() => expect(getByTestId("person-title").props.children).toBe("Ada"));
@@ -298,6 +320,6 @@ describe("PersonScreen", () => {
     fireEvent.press(getByTestId("person-menu-button"));
     await settleDb();
     fireEvent.press(getByTestId("person-action-review-faces"));
-    expect(mockRouter().push).toHaveBeenCalledWith("/profile/faces?tab=labeled&person=7");
+    expect(mockRouter().push).toHaveBeenCalledWith("/albums/faces?tab=labeled&person=7");
   });
 });

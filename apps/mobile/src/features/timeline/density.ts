@@ -32,7 +32,10 @@ export function levelAfterPinch(level: number, scale: number): number {
 }
 
 /** The group a `YYYY-MM-DD` day falls into at this grouping. */
+export const UNDATED_DAY = "undated";
+
 export function groupKey(day: string, groupBy: GroupBy): string {
+  if (day === UNDATED_DAY) return day;
   if (groupBy === "year") return day.slice(0, 4);
   if (groupBy === "month") return day.slice(0, 7);
   return day;

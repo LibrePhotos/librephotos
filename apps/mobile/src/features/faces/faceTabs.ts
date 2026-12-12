@@ -74,3 +74,24 @@ export function answersFor(tab: FaceTab, group: FaceGroup | null): FaceAnswers {
     restore: false,
   };
 }
+
+export type FaceTabCounts = Partial<Record<FaceTab, number>>;
+
+function sumFaces(groups: readonly FaceGroup[]): number {
+  return groups.reduce((sum, group) => sum + group.face_count, 0);
+}
+
+export function faceTabCounts(lists: Partial<Record<"inferred" | "labeled" | "deleted", readonly FaceGroup[]>>): FaceTabCounts {
+  const counts: FaceTabCounts = {};
+  if (lists.inferred) {
+    counts.inferred = sumFaces(groupsShown("inferred", lists.inferred));
+    counts.unknown = sumFaces(lists.inferred.filter(isUnknownGroup));
+  }
+  if (lists.labeled) counts.labeled = sumFaces(groupsShown("labeled", lists.labeled));
+  if (lists.deleted) counts.deleted = sumFaces(groupsShown("deleted", lists.deleted));
+  return counts;
+}
+
+export function isNameless(group: Pick<FaceGroup, "kind" | "name">): boolean {
+  return !isNamedPerson(group) || isUnknownGroup(group);
+}

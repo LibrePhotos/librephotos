@@ -66,8 +66,8 @@ export function PersonBirthDateLine({
       hitSlop={8}
       style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
     >
-      <Icon name="calendar" size={14} color={birthDate ? theme.muted : theme.brand} />
-      <Text testID="person-birth-date-text" style={{ color: birthDate ? theme.muted : theme.brand, fontSize: 13 }}>
+      <Icon name="calendar" size={14} color={theme.muted} />
+      <Text testID="person-birth-date-text" style={{ color: theme.muted, fontSize: 13 }}>
         {text}
       </Text>
     </Pressable>

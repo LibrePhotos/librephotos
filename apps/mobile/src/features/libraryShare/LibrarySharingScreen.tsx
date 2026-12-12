@@ -87,10 +87,10 @@ export function LibrarySharingScreen() {
       <ActivityIndicator color={theme.brand} />
     </View>
   ) : (
-    <ScrollView testID="library-sharing" contentContainerStyle={{ padding: 16, gap: 20 }}>
+    <ScrollView testID="library-sharing" contentContainerStyle={{ padding: 16, gap: 12 }}>
       <View style={{ backgroundColor: theme.card, borderRadius: 12, padding: 14 }}>
         <Text style={{ color: theme.text, fontWeight: "700", fontSize: 15 }}>{t("librarySharing.yourLibrary")}</Text>
-        <Text style={{ color: theme.muted, fontSize: 12, marginBottom: 6 }}>{t("librarySharing.yourLibraryIntro")}</Text>
+        <Text style={{ color: theme.muted, fontSize: 13, marginBottom: 6 }}>{t("librarySharing.yourLibraryIntro")}</Text>
         {given.map((share) => (
           <Pressable
             key={share.id}
@@ -112,10 +112,20 @@ export function LibrarySharingScreen() {
           accessibilityRole="button"
           disabled={create.isPending}
           onPress={() => setPicking(true)}
-          style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12 }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+            minHeight: 48,
+            marginTop: 8,
+            borderRadius: 10,
+            backgroundColor: `${theme.brand}22`,
+            opacity: create.isPending ? 0.5 : 1,
+          }}
         >
           <Icon name="person" size={18} color={theme.brand} />
-          <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("librarySharing.shareMyLibrary")}</Text>
+          <Text style={{ color: theme.brand, fontWeight: "700" }}>{t("librarySharing.shareMyLibrary")}</Text>
         </Pressable>
       </View>
 

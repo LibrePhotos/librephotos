@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Pressable, Switch, Text, View } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
+import { Toggle } from "@/components/Toggle";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -156,7 +157,7 @@ export function AlbumMembersSection({ album }: { album: UserAlbum }) {
         {CEILING_FIELDS.map(({ field, label }) => (
           <View key={field} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 6 }}>
             <Text style={{ color: theme.text, flex: 1 }}>{t(label)}</Text>
-            <Switch
+            <Toggle
               testID={`album-ceiling-${field}`}
               accessibilityLabel={t(label)}
               value={album[field] ?? true}

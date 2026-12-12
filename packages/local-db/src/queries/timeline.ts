@@ -172,7 +172,7 @@ function remotePageSql(opts: TimelinePageOptions): SQL {
   const { limit, cursor = null, direction = "older", inclusive = false } = opts;
   const dir = order(direction);
   return sql`SELECT id AS remote_id, NULL AS local_id, timestamp, type, aspect_ratio, is_favorite,
-               bucket_day, image_hash, NULL AS local_uri, dominant_color, 0 AS processing, owner_id, id AS sort_id
+               bucket_day, image_hash, NULL AS local_uri, dominant_color, 0 AS processing, owner_id, video_length_ms, id AS sort_id
         FROM remote_photo
         WHERE ${VISIBLE}${remoteFilter(opts.filter ?? NO_TIMELINE_FILTER, "")}
           AND ${keyset("timestamp", "id", cursor, direction, inclusive)}
@@ -218,7 +218,8 @@ const REMOTE_ARM = `
          rp.timestamp AS timestamp, rp.type AS type, rp.aspect_ratio AS aspect_ratio,
          rp.is_favorite AS is_favorite, rp.bucket_day AS bucket_day, rp.image_hash AS image_hash,
          (SELECT la.uri FROM local_asset la WHERE la.hash = rp.image_hash LIMIT 1) AS local_uri,
-         rp.dominant_color AS dominant_color, 0 AS processing, rp.owner_id AS owner_id, rp.id AS sort_id
+         rp.dominant_color AS dominant_color, 0 AS processing, rp.owner_id AS owner_id,
+         rp.video_length_ms AS video_length_ms, rp.id AS sort_id
   FROM remote_photo rp`;
 
 /**
@@ -237,7 +238,7 @@ const LOCAL_ARM = `
          la.hash AS image_hash, la.uri AS local_uri, NULL AS dominant_color,
          EXISTS (SELECT 1 FROM upload_queue uq
                  WHERE uq.asset_id = la.id AND ${PROCESSING_ON_SERVER}) AS processing,
-         NULL AS owner_id, la.id AS sort_id
+         NULL AS owner_id, la.duration_ms AS video_length_ms, la.id AS sort_id
   FROM local_asset la`;
 
 /*
@@ -303,7 +304,7 @@ function mergedPageSql(opts: TimelinePageOptions): SQL {
   const dir = order(direction);
   return sql`
     SELECT remote_id, local_id, timestamp, type, aspect_ratio, is_favorite,
-           bucket_day, image_hash, local_uri, dominant_color, processing, owner_id, sort_id
+           bucket_day, image_hash, local_uri, dominant_color, processing, owner_id, video_length_ms, sort_id
     FROM (
       SELECT * FROM (
         ${sql.raw(REMOTE_ARM)}
@@ -338,6 +339,38 @@ export async function mergedTimelineBuckets(
     sql`SELECT bucket_day, COUNT(*) AS count FROM (${mergedSelect(filter)})
         GROUP BY bucket_day ORDER BY bucket_day DESC`
   );
+}
+
+function undatedWhere(filter: TimelineFilter): SQL {
+  return sql`rp.hidden = 0 AND rp.in_trashcan = 0 AND rp.removed = 0 AND rp.archived = 0 AND rp.timestamp IS NULL
+    ${remoteFilter(filter, "rp.")}
+    AND NOT EXISTS (SELECT 1 FROM local_asset la WHERE la.hash = rp.image_hash AND ${sql.raw(LOCAL_ARM_WHERE)})`;
+}
+
+export async function undatedTimelineRows(
+  db: AppDatabase,
+  opts: { limit: number; filter?: TimelineFilter }
+): Promise<MergedTimelineRow[]> {
+  return await db.all<MergedTimelineRow>(
+    sql`SELECT rp.id AS remote_id, NULL AS local_id, rp.timestamp AS timestamp, rp.type AS type,
+               rp.aspect_ratio AS aspect_ratio, rp.is_favorite AS is_favorite, rp.bucket_day AS bucket_day,
+               rp.image_hash AS image_hash, NULL AS local_uri, rp.dominant_color AS dominant_color,
+               0 AS processing, rp.owner_id AS owner_id, rp.video_length_ms AS video_length_ms
+        FROM remote_photo rp
+        WHERE ${undatedWhere(opts.filter ?? NO_TIMELINE_FILTER)}
+        ORDER BY rp.added_on DESC, rp.id DESC
+        LIMIT ${opts.limit}`
+  );
+}
+
+export async function undatedTimelineCount(
+  db: AppDatabase,
+  filter: TimelineFilter = NO_TIMELINE_FILTER
+): Promise<number> {
+  const row = await db.get<{ c: number } | undefined>(
+    sql`SELECT COUNT(*) AS c FROM remote_photo rp WHERE ${undatedWhere(filter)}`
+  );
+  return row?.c ?? 0;
 }
 
 /* ---- dispatch --------------------------------------------------------- */

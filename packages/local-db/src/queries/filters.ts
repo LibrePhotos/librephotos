@@ -24,9 +24,10 @@ export type PhotoTileRow = {
   dominant_color: string | null;
   bucket_day: string;
   owner_id: number;
+  video_length_ms: number | null;
 };
 
-const COLS = sql`id, image_hash, timestamp, added_on, type, aspect_ratio, is_favorite, dominant_color, bucket_day, owner_id`;
+const COLS = sql`id, image_hash, timestamp, added_on, type, aspect_ratio, is_favorite, dominant_color, bucket_day, owner_id, video_length_ms`;
 
 export type PhotoFilter =
   | "favorites"

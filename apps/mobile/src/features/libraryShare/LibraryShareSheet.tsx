@@ -1,4 +1,5 @@
-import { Alert, Modal, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Toggle } from "@/components/Toggle";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { endpoints, useApiClient, type LibraryShare, type LibraryShareSwitches } from "@librephotos/api-client";
@@ -67,7 +68,7 @@ export function LibraryShareSheet({ share, onClose }: { share: LibraryShare; onC
                     <Text style={{ color: "#d97706", fontSize: 12 }}>{t("librarySharing.originalsWarning")}</Text>
                   ) : null}
                 </View>
-                <Switch
+                <Toggle
                   testID={`library-switch-${field}`}
                   accessibilityLabel={t(label)}
                   value={share[field]}

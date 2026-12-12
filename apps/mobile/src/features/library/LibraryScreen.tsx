@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useUserSelfDetailsQuery, useWorkerAvailabilityQuery, type JobDetail } from "@librephotos/api-client";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { CARD_RADIUS } from "@/components/Card";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useAuthStore } from "@/stores/auth";
 import { useTheme } from "@/theme";
@@ -47,7 +48,7 @@ export function LibraryScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
       <ScreenHeader title={t("libraryScreen.title")} fallback="/profile" testID="library" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}>
         {busy ? <RunningJob job={workerJob} /> : null}
         {blockedReason ? (
           <Text testID="library-blocked" style={{ color: theme.muted, fontSize: 13 }}>
@@ -55,7 +56,7 @@ export function LibraryScreen() {
           </Text>
         ) : null}
         <CountsCard isOnline={isOnline} blockedReason={blockedReason} onStarted={refresh} />
-        <ScanCard jobs={mineJobs.data?.results ?? []} disabled={blockedReason !== null || scanNote !== null} note={scanNote} onStarted={refresh} />
+        <ScanCard jobs={mineJobs.data?.results ?? []} disabled={blockedReason !== null || scanNote !== null} note={scanNote} folder={user.data?.scan_directory} onStarted={refresh} />
         <ProcessingCard
           isOnline={isOnline}
           blockedReason={blockedReason}
@@ -84,7 +85,7 @@ function RunningJob({ job }: { job: JobDetail | null }) {
   const { t } = useTranslation();
   const theme = useTheme();
   return (
-    <View testID="worker-job" style={{ backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 12, gap: 6 }}>
+    <View testID="worker-job" style={{ backgroundColor: theme.card, borderRadius: CARD_RADIUS, padding: 16, gap: 6 }}>
       {job && job.started_at === null ? (
         <Text testID="worker-status" style={{ color: theme.text, fontWeight: "600" }}>
           {t("libraryScreen.workerQueued", { job: job.job_type_str })}

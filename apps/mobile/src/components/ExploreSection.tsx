@@ -6,6 +6,7 @@ import { useRouter, type Href } from "expo-router";
 import { mediaHeaders, squareThumbnailUrl } from "@librephotos/api-client";
 import { Icon, type IconName } from "./Icon";
 import { Skeleton } from "./Skeleton";
+import { TILE_FOCUS } from "./PhotoTile";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
 import { useTheme } from "@/theme";
@@ -17,6 +18,7 @@ export type ExploreItem = {
   coverHash: string | null;
   /** Omitted for people (a face count is not a photo count). */
   photoCount?: number | null;
+  subtitle?: string;
   href: Href;
 };
 
@@ -35,7 +37,7 @@ export type ExploreSectionProps = {
   /** Replaces the strip entirely (e.g. Folders while offline). */
   notice?: string;
   /** Secondary affordance next to the header (People → "Manage Faces"). */
-  action?: { label: string; icon: IconName; href: Href };
+  action?: { label: string; href: Href };
   variant?: "card" | "avatar";
   maxItems?: number;
 };
@@ -122,20 +124,11 @@ export function ExploreSection({
             accessibilityRole="button"
             accessibilityLabel={action.label}
             onPress={() => router.push(action.href)}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              minHeight: 44,
-              paddingHorizontal: 12,
-              borderRadius: 20,
-              backgroundColor: theme.card,
-              borderWidth: 1,
-              borderColor: theme.border,
-            }}
+            hitSlop={8}
+            style={{ flexDirection: "row", alignItems: "center", gap: 2, minHeight: 44 }}
           >
-            <Icon name={action.icon} size={16} color={theme.brand} />
             <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "600" }}>{action.label}</Text>
+            <Icon name="viewAll" size={14} color={theme.brand} />
           </Pressable>
         ) : null}
       </View>
@@ -258,6 +251,7 @@ function ExploreCard({
           style={{ width: size, height: size, borderRadius: radius, backgroundColor: theme.card }}
           source={{ uri, headers }}
           contentFit="cover"
+          contentPosition={variant === "avatar" ? "center" : TILE_FOCUS}
           cachePolicy="disk"
         />
       ) : (
@@ -282,7 +276,7 @@ function ExploreCard({
         </View>
       )}
       <Text
-        numberOfLines={1}
+        numberOfLines={variant === "avatar" ? 2 : 1}
         style={{
           color: theme.text,
           fontSize: 13,
@@ -294,7 +288,11 @@ function ExploreCard({
       >
         {item.title}
       </Text>
-      {item.photoCount != null ? (
+      {item.subtitle ? (
+        <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 11, maxWidth: size }}>
+          {item.subtitle}
+        </Text>
+      ) : item.photoCount != null ? (
         <Text style={{ color: theme.muted, fontSize: 11 }}>
           {t("explore.photoCount", { count: item.photoCount })}
         </Text>

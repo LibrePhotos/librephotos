@@ -10,6 +10,7 @@ import { useReactiveQuery, type ReactiveQueryKey } from "@/db/provider";
 import type { AppDatabase } from "@librephotos/local-db";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { Icon, type IconName } from "@/components/Icon";
+import { TILE_FOCUS } from "@/components/PhotoTile";
 import { OptionSheet } from "@/components/OptionSheet";
 import { useMutations } from "@/mutations/useMutations";
 import { useAccessToken } from "@/hooks/use-access-token";
@@ -63,6 +64,7 @@ export function AlbumsListScreen({
   badgesFor,
   onLongPressItem,
   listHeader,
+  fallbackCovers,
   testID = "albums-list",
 }: {
   title: string;
@@ -79,6 +81,7 @@ export function AlbumsListScreen({
   /** My Albums: long-press a card to delete the album. */
   onLongPressItem?: (album: AlbumCard) => void;
   listHeader?: ReactElement;
+  fallbackCovers?: ReadonlyMap<number, string>;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -143,6 +146,7 @@ export function AlbumsListScreen({
           }
         renderItem={({ item }) => {
           const badges = badgesFor?.(item) ?? [];
+          const coverHash = item.coverHash ?? fallbackCovers?.get(item.id) ?? null;
           return (
           <Pressable
             testID={`album-${item.id}`}
@@ -153,8 +157,9 @@ export function AlbumsListScreen({
             <Image
               testID={`album-cover-${item.id}`}
               style={{ width: size, height: size, borderRadius: 10, backgroundColor: theme.card }}
-              source={item.coverHash ? { uri: squareThumbnailUrl(base, item.coverHash), headers } : undefined}
+              source={coverHash ? { uri: squareThumbnailUrl(base, coverHash), headers } : undefined}
               contentFit="cover"
+              contentPosition={TILE_FOCUS}
               cachePolicy="disk"
             />
             {badges.length > 0 ? (

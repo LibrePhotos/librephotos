@@ -87,7 +87,7 @@ describe("PeopleScreen", () => {
     const { getByTestId } = await renderWithDb(<PeopleScreen />, t.db, server());
     await waitFor(() => expect(getByTestId("people-review-count")).toHaveTextContent("3"));
     fireEvent.press(getByTestId("people-review-faces"));
-    expect(mockRouter().push).toHaveBeenCalledWith("/profile/faces");
+    expect(mockRouter().push).toHaveBeenCalledWith("/albums/faces");
   });
 
   it("merges a long-pressed person into another after confirming", async () => {

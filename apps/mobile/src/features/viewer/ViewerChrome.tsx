@@ -95,7 +95,8 @@ export function ViewerTopBar({
         left: 0,
         right: 0,
         paddingTop: topInset,
-        paddingHorizontal: 4,
+        paddingLeft: 8,
+        paddingRight: 12,
         paddingBottom: 6,
         flexDirection: "row",
         alignItems: "center",
@@ -105,11 +106,11 @@ export function ViewerTopBar({
     >
       <ChromeButton testID="viewer-close" icon="back" label={t("common.close")} onPress={onClose} />
       <View style={{ flex: 1 }}>
-        <Text numberOfLines={1} style={{ color: ON_SCRIM, fontWeight: "700", fontSize: 15 }}>
+        <Text numberOfLines={1} style={{ color: ON_SCRIM, fontWeight: "600", fontSize: 17 }}>
           {title}
         </Text>
         {subtitle ? (
-          <Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.75)", fontSize: 12 }}>
+          <Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.7)", fontSize: 13 }}>
             {subtitle}
           </Text>
         ) : null}
