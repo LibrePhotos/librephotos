@@ -56,9 +56,9 @@ export function useSearchSuggestions(query: string, open: boolean, account: stri
   return useMemo(() => {
     if (account !== null) {
       const groups = q === "" ? [] : serverSuggestions(q, loaded?.lists ?? NO_LISTS, serverImage);
-      return { groups: withSearchFor(q, groups, true), loading: loaded === null, failed: loaded?.failed ?? false, retry };
+      return { groups: withSearchFor(q, groups), loading: loaded === null, failed: loaded?.failed ?? false, retry };
     }
     const found = local !== null && local.query === q ? local.found : NO_LOCAL_SUGGESTIONS;
-    return { groups: withSearchFor(q, localSuggestionGroups(found), false), loading: q !== "" && local?.query !== q, failed: false, retry };
+    return { groups: withSearchFor(q, localSuggestionGroups(found)), loading: q !== "" && local?.query !== q, failed: false, retry };
   }, [account, q, loaded, local, retry]);
 }

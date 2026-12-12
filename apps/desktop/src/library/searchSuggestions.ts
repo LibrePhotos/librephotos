@@ -1,5 +1,5 @@
 import type { Person, PlaceAlbumInfo, ThingAlbumInfo, UserAlbumInfo } from "@librephotos/api-client/core";
-import type { LibraryAssetRow, LocalSearchSuggestions } from "@librephotos/local-db";
+import type { LibraryAssetRow, LocalPlaceFilter, LocalSearchSuggestions } from "@librephotos/local-db";
 import { t } from "../i18n";
 import { fuzzyMatch, lastFolder, type SearchPerson } from "./searchModel";
 
@@ -73,7 +73,8 @@ export type Suggestion =
   | { id: string; kind: "folder"; label: string; folder: string; detail: string; count: number }
   | { id: string; kind: "file"; label: string; row: LibraryAssetRow }
   | { id: string; kind: "keyword"; label: string; words: string; count: number }
-  | { id: string; kind: "camera"; label: string; camera: string; count: number };
+  | { id: string; kind: "camera"; label: string; camera: string; count: number }
+  | { id: string; kind: "place"; label: string; place: LocalPlaceFilter; count: number };
 
 export type SuggestionGroup = { id: string; title: string; items: Suggestion[] };
 
@@ -195,6 +196,17 @@ export function localSuggestionGroups(s: LocalSearchSuggestions): SuggestionGrou
     })),
   );
   addGroup(
+    "places",
+    t("sidemenu.places"),
+    s.places.map(p => ({
+      id: `place-${JSON.stringify([p.country, p.region ?? null, p.town ?? null])}`,
+      kind: "place",
+      label: p.label,
+      place: { country: p.country, region: p.region, town: p.town },
+      count: p.count,
+    })),
+  );
+  addGroup(
     "files",
     t("fileactions.files"),
     s.files.map(row => ({ id: `file-${row.id}`, kind: "file", label: row.name ?? row.id, row })),
@@ -212,9 +224,9 @@ export function localSuggestionGroups(s: LocalSearchSuggestions): SuggestionGrou
   return groups;
 }
 
-export function withSearchFor(query: string, groups: readonly SuggestionGroup[], exploreOffered: boolean): SuggestionGroup[] {
+export function withSearchFor(query: string, groups: readonly SuggestionGroup[]): SuggestionGroup[] {
   const q = query.trim();
-  if (q === "") return exploreOffered ? [{ id: "explore", title: "", items: [{ id: "explore", kind: "explore", label: t("search.explore") }] }] : [];
+  if (q === "") return [{ id: "explore", title: "", items: [{ id: "explore", kind: "explore", label: t("search.explore") }] }];
   return [{ id: "search", title: "", items: [{ id: "search", kind: "search", label: t("search.searchFor", { query: q }), words: q }] }, ...groups];
 }
 

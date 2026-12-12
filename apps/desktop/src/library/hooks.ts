@@ -1,4 +1,4 @@
-import { getMeta, setMeta } from "@librephotos/local-db";
+import { getMeta, setMeta, type AssetPlace } from "@librephotos/local-db";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { db, hub } from "../db/database";
 import { createLiveStore } from "../db/live";
@@ -8,6 +8,8 @@ import {
   OFFLINE_STATUS,
   libraryFiles,
   libraryMemoriesFor,
+  libraryPlaceOf,
+  libraryPlaces,
   libraryRoots,
   libraryStatus,
   onServerStatus,
@@ -17,6 +19,7 @@ import {
   type LibraryStatus,
   type LibraryView,
   type Memory,
+  type PlaceCountry,
   type Root,
   type ServerStatus,
 } from "./api";
@@ -106,6 +109,19 @@ export function useLibraryFiles(rootId: string | null, view: LibraryView | null)
   const key = view === null ? "files:waiting" : `files:${rootId ?? "*"}|${view.photos}|${view.order}|${filterKey(view.filter)}`;
   const load = () => (view === null ? Promise.resolve(null) : libraryFiles(rootId, view));
   return filesStore.use(key, view === null ? [] : FILE_TABLES, load);
+}
+
+const PLACES_GAP_MS = 2000;
+const placesStore = createLiveStore<PlaceCountry[] | null>(null, Number.POSITIVE_INFINITY, PLACES_GAP_MS);
+const placeStore = createLiveStore<AssetPlace | null>(null, 8);
+const PLACE_TABLES = ["local_asset"] as const;
+
+export function useLibraryPlaces(on: boolean): PlaceCountry[] | null {
+  return placesStore.use(on ? "places" : "places:off", on ? PLACE_TABLES : [], () => (on ? libraryPlaces() : Promise.resolve(null)))[0];
+}
+
+export function useLibraryPlaceOf(path: string | null): AssetPlace | null {
+  return placeStore.use(`place:${path ?? ""}`, path === null ? [] : PLACE_TABLES, () => (path === null ? Promise.resolve(null) : libraryPlaceOf(path)))[0];
 }
 
 const memoriesStore = createLiveStore<Memory[] | null>(null, 2);

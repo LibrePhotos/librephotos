@@ -380,6 +380,34 @@ Not modelled:
 - `useEditable.save` in the viewer reads the value it changes (the rating for Favourite, the keywords before a change) from the panel, outside the lane. A bulk edit of the same picture that lands between the read and the save is overwritten by the viewer's value, as if the viewer had saved last. Its file, library row and outbox still agree, because the save itself runs in the lane.
 - The photos that share a storage file are one value in the model: their library rows and outbox entries move together.
 
+## PlaceLookup
+
+Promise: a row whose `geocoded_lat`/`geocoded_lon` equal its `latitude`/`longitude` has the names of that position from the bundled data (`PlaceOfPosition`), a place name the library shows (`FRESH_PLACE`, read by `localAssetPlace`, the place search, its suggestions and `localPlaces`) belongs to the position the file has now, from this or an older version of the data (`ShownIsOfPosition`), a location the user removed stays removed when the file is read again (`RemovedStaysRemoved`), and once the edits stop every row is named from the current data (`AllNamed`).
+
+| Action | Code |
+|---|---|
+| `Set` | `savePhotoEdit({ location })` -> `writeMetadata` (sidecar `exif:GPSLatitude`/`GPSLongitude`, or the JPEG's EXIF GPS IFD) and `setLocalAssetEdits`, which writes `latitude`/`longitude` and drops `location` from `app_only_fields`; `finishSync` calls `placesChanged` |
+| `ClearSidecar` | `savePhotoEdit({ location: null })` into the sidecar: the file keeps its EXIF position; `keptInApp` (nothing written into the file) makes `location` app-only |
+| `ClearFile` | the same into a JPEG (`xmp/gps.rs` `jpeg_with_gps` without a position): the file loses it too |
+| `Reread` | `applyFileMetadata` after a change or a rescan: `latitude`/`longitude` from the file unless `location` is app-only; `metadataPass` then calls `wakePlaces` |
+| `Claim` | `placePass` in `worker()`: `pendingPlaces` (rows whose position differs from the geocoded one) and `places_lookup`; a pass with nothing to do ends the worker until the next wake |
+| `Apply` | `applyPlaces` for one row: `WHERE` the row still has the looked-up position (`ClaimCheck`), then the names and `geocoded = latitude, longitude` |
+| `Update` | at start, `renameForNewPlaceData`: `places_version` differs from `app_meta` `places_data_version`, so `requestPlaceLookups` gives a settled row with a position `geocoded_lat = latitude + 1000` (`Older`, still shown for that position, `ResetSettledOnly`) and a pending row not already named from older data for its position `2000` (`Stale`, never a position, `MarkStale`); then `wakePlaces` |
+
+`Origin` is the position 0, 0: it gets no names (`hasPosition`), as on the server.
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| PlaceLookupCode | nothing | 2 files, 2 positions and 0, 0, 3 edits, 2 data versions | current code | ok |
+| PlaceLookupNoClaimCheck | ClaimCheck FALSE | one data version | mutation | PlaceOfPosition |
+| PlaceLookupNoKeepInApp | KeepInApp FALSE | one data version | mutation | RemovedStaysRemoved |
+| PlaceLookupNoWakeOnEdit | WakeOnEdit FALSE | one data version | mutation | AllNamed (liveness) |
+| PlaceLookupNoRename | RenameOnUpdate FALSE: a new version renames nothing | same as code | mutation | PlaceOfPosition |
+| PlaceLookupResetPending | ResetSettledOnly FALSE: a pending row is marked as named for its new position | same as code | mutation | ShownIsOfPosition |
+| PlaceLookupNoStale | MarkStale FALSE: a pending row keeps its geocoded, and settles on old names when its position comes back | same as code | mutation | PlaceOfPosition |
+
+Left out: the batch size (a pass claims every pending row), the lookup itself (a pure function of the position in Rust, `places.rs`), and positions that differ by float rounding (`applyPlaces` compares within 1e-9 and stores the row's own value, so a round trip never leaves a row pending). Another app writing a new position after the user removed one in the app stays hidden, as for every app-only field.
+
 ## Needs no model
 
 - **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).

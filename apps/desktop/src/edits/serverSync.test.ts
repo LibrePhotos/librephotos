@@ -9,6 +9,7 @@ const fake = vi.hoisted(() => ({
   removedTags: [] as number[],
   addedTags: [] as string[],
   serverTags: [] as { id: number; name: string }[],
+  locations: [] as { hash: string; patch: unknown }[],
   fileMd5: "a".repeat(32),
   real: new Map<string, string>(),
   failWith: null as number | null,
@@ -75,6 +76,11 @@ vi.mock("@librephotos/api-client/core", async importOriginal => {
         if (fake.failWith !== null) throw new real.ApiError(fake.failWith, "/photosedit/rating/", "failed");
         fake.sent.push({ server: fake.server, hash, value });
       },
+      updatePhoto: async (api: unknown, hash: string, patch: unknown) => {
+        await net(api);
+        fake.locations.push({ hash, patch });
+        return {};
+      },
       fetchPhotoTags: async () => fake.serverTags,
       removePhotosFromTag: async (_c: unknown, id: number) => {
         fake.removedTags.push(id);
@@ -130,6 +136,7 @@ beforeEach(() => {
     removedTags: [],
     addedTags: [],
     serverTags: [],
+    locations: [],
     fileMd5: md5A,
     failWith: null,
     answer: null,
@@ -333,6 +340,18 @@ describe("server edit sync", { timeout: 60_000 }, () => {
     expect(fake.addedTags).toEqual([`${md5A}2`]);
     expect(await sendEdit({ server: X, md5s: [md5A], userId: 2, field: "keywords", value: { add: [], remove: ["gone"] } })).toBe("sent");
     expect(fake.removedTags).toEqual([3]);
+  });
+
+  it("sends a new or removed location, the newest one last", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { location: { lat: 1, lon: 2 } });
+    await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { location: { lat: 46.02, lon: 7.75 } });
+    await drainRounds();
+    expect(fake.locations.at(-1)).toEqual({ hash: `${md5A}2`, patch: { exif_gps_lat: 46.02, exif_gps_lon: 7.75 } });
+    await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { location: null });
+    await drainRounds();
+    expect(fake.locations.at(-1)).toEqual({ hash: `${md5A}2`, patch: { exif_gps_lat: null, exif_gps_lon: null } });
+    expect(await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, {})).toBe(0);
   });
 
   it("keeps two keyword edits queued while offline instead of the second replacing the first", async () => {

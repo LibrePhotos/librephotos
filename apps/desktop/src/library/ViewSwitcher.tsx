@@ -4,6 +4,7 @@ import {
   IconCheck,
   IconChevronDown,
   IconClock,
+  IconMapPinOff,
   IconSparkles,
   IconStar,
   IconVideo,
@@ -18,6 +19,7 @@ import "./Memories.css";
 const ICON: Record<PhotosPage, Icon> = {
   all: IconCalendar,
   undated: IconCalendar,
+  nolocation: IconMapPinOff,
   recent: IconClock,
   memories: IconSparkles,
   favorites: IconStar,
@@ -87,6 +89,7 @@ const EMPTY = {
   videos: { icon: IconVideo, title: "emptystate.videos.title", description: "views.empty.videos" },
   recent: { icon: IconClock, title: "emptystate.recent.title", description: "views.empty.recent" },
   undated: { icon: IconCalendarOff, title: "emptystate.notimestamp.title", description: "emptystate.notimestamp.description" },
+  nolocation: { icon: IconMapPinOff, title: "emptystate.nolocation.title", description: "emptystate.nolocation.description" },
   memories: { icon: IconSparkles, title: "memories.emptytitle", description: "views.empty.memories" },
 } as const satisfies Record<Exclude<PhotosPage, "all">, { icon: Icon; title: string; description: string }>;
 

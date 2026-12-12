@@ -13,8 +13,12 @@ import {
   searchLocalAssets,
   localSearchSuggestions,
   localMetadataValues,
+  localAssetPlace,
+  localPlaces,
+  countWithPosition,
   setFileHashes,
   NO_LOCAL_SUGGESTIONS,
+  type AssetPlace,
   type LibraryAssetRow,
   type LibraryFilter,
   type LibraryMemory,
@@ -161,6 +165,19 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
     addedMs: row.added_at,
   };
 }
+
+export type PlaceTown = { country: string; region: string; town: string; count: number; cover: LibraryFile };
+export type PlaceCountry = { country: string; count: number; cover: LibraryFile; towns: PlaceTown[] };
+
+export async function libraryPlaces(): Promise<PlaceCountry[]> {
+  if (!inTauri) return [];
+  const countries = await localPlaces(db);
+  return countries.map(c => ({ ...c, cover: fileOf(c.cover), towns: c.towns.map(town => ({ ...town, cover: fileOf(town.cover) })) }));
+}
+
+export const libraryPlaceOf = (path: string): Promise<AssetPlace | null> => (inTauri ? localAssetPlace(db, path) : Promise.resolve(null));
+
+export const locatedCount = (paths: readonly string[]): Promise<number> => (inTauri ? countWithPosition(db, paths) : Promise.resolve(0));
 
 export const libraryRoots = async (): Promise<Root[]> =>
   inTauri ? (await folderRoots(db)).map(r => ({ id: r.id, path: r.path, fileCount: r.file_count })) : [];

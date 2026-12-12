@@ -78,6 +78,7 @@ describe("local edits", () => {
       caption: "Sunset at the pier",
       keywords: ["Holiday", "Pier"],
       takenAt: "2020-01-02T03:04:05",
+      location: null,
       editedAt: 42,
       appOnly: [],
     });

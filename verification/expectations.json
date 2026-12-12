@@ -4136,6 +4136,65 @@
       "mutation": "syncPaths removes gone paths before it upserts, so the old row of a move the watcher could not pair is gone before the new path looks for it"
     },
     {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupNoClaimCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceOfPosition"
+      },
+      "mutation": "applyPlaces writes the names without checking that the row still has the position it looked up, so a location changed during the lookup keeps the old town and counts as named"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupNoKeepInApp.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RemovedStaysRemoved"
+      },
+      "mutation": "removing a location in the sidecar does not make it app-only, so the next metadata read brings back the position the photo file keeps"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupNoWakeOnEdit.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllNamed"
+      },
+      "mutation": "a location edit does not wake the sleeping place pass, so the edited photo is never named"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupNoRename.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceOfPosition"
+      },
+      "mutation": "newer bundled place data renames nothing, so photos keep the older names"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupResetPending.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownIsOfPosition"
+      },
+      "mutation": "a photo waiting for a name is marked as named from older data for its new position, so it shows the names of the old one"
+    },
+    {
+      "spec": "desktop-data/PlaceLookup.tla",
+      "config": "desktop-data/PlaceLookupNoStale.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceOfPosition"
+      },
+      "mutation": "a photo waiting for a name keeps its old geocoded position, so moving it back settles it on names from the older data"
+    },
+    {
       "spec": "desktop-data/KeysetPage.tla",
       "config": "desktop-data/KeysetPageCode.cfg",
       "expect": "ok"

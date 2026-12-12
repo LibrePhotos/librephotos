@@ -60,6 +60,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Test the notices generator
         run: node --test apps/desktop/scripts/notices/generate.test.mjs
+      - name: Test the place names build
+        run: node --test apps/desktop/scripts/places/build.test.mjs
       - name: Typecheck
         working-directory: apps/desktop
         run: npm run typecheck

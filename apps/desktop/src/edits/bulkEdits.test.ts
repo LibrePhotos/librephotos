@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const fake = vi.hoisted(() => ({
   ratings: new Map<string, number>(),
   dates: new Map<string, string | null>(),
+  gps: new Map<string, { lat: number; lon: number } | null>(),
   gate: null as Promise<void> | null,
-  writes: [] as { path: string; rating?: number; takenAt?: string; outboxRows: number }[],
+  writes: [] as { path: string; rating?: number; takenAt?: string; location?: { lat: number; lon: number } | null; outboxRows: number }[],
   countOutbox: (): number => 0,
   trashed: [] as string[],
   seen: [] as unknown[],
@@ -33,10 +34,17 @@ vi.mock("../ipc", () => ({
     takenAt: fake.dates.has(storeOf(path)) ? fake.dates.get(storeOf(path)) : "2020-01-01T10:00:00",
     caption: null,
     keywords: [],
+    gps: fake.gps.get(storeOf(path)) ?? null,
     sidecar: fake.sidecars.get(path) ?? null,
     writableInFile: true,
   }),
-  writeMetadata: async (path: string, edits: { rating?: number; takenAt?: string }, _target: string, seen: unknown) => {
+  placesLookup: async () => [],
+  writeMetadata: async (
+    path: string,
+    edits: { rating?: number; takenAt?: string; location?: { lat: number; lon: number } | null },
+    _target: string,
+    seen: unknown,
+  ) => {
     fake.seen.push(seen);
     fake.writes.push({ path, ...edits, outboxRows: fake.countOutbox() });
     const gate = fake.gate;
@@ -44,6 +52,7 @@ vi.mock("../ipc", () => ({
     if (fake.refuse.has(path)) throw new Error("the file is open in another app");
     if (edits.rating !== undefined) fake.ratings.set(storeOf(path), edits.rating);
     if (edits.takenAt !== undefined) fake.dates.set(storeOf(path), edits.takenAt);
+    if (edits.location !== undefined) fake.gps.set(storeOf(path), edits.location);
     const sidecarMs = fake.sidecarMs;
     if (fake.extAfterWrite) fake.sidecarMs++;
     return { modifiedMs: fake.mtime, sidecar: `${path}.xmp`, sidecarMs, wroteFile: fake.wroteFile };
@@ -98,7 +107,7 @@ vi.mock("./serverSync", async importOriginal => {
   return { ...real, wakeEditSync: () => undefined };
 });
 
-const { bulkEdit, bulkTrash, favoritePlan, ratingPlan, setDatePlan, shiftPlan } = await import("./bulkEdits");
+const { bulkEdit, bulkTrash, favoritePlan, locationChoice, locationPlan, ratingPlan, setDatePlan, shiftPlan } = await import("./bulkEdits");
 const { BULK_WORKERS, PartialFailure, runBounded } = await import("../lib/runBounded");
 const { savePhotoEdit, editableOf, inPhotoLane, earlierMd5s, onLateSyncProblem, trackedWrites, RESYNC_DELAYS_MS } =
   await import("./photoEdits");
@@ -121,6 +130,8 @@ const outboxValues = () =>
     .rows("SELECT payload FROM outbox ORDER BY id")
     .map(r => (JSON.parse(String(r.payload)) as { payload: { value: unknown } }).payload.value);
 const dbDate = (path: string) => testDb.rows("SELECT taken_at FROM local_asset WHERE uri = ?", path)[0]?.taken_at;
+const dbLocation = (path: string) =>
+  testDb.rows("SELECT latitude, longitude, app_only_fields FROM local_asset WHERE uri = ?", path)[0];
 const dbRating = (path: string) => testDb.rows("SELECT rating FROM local_asset WHERE uri = ?", path)[0]?.rating;
 
 beforeEach(() => {
@@ -128,6 +139,7 @@ beforeEach(() => {
   Object.assign(fake, {
     ratings: new Map(),
     dates: new Map(),
+    gps: new Map(),
     gate: null,
     writes: [],
     trashed: [],
@@ -195,6 +207,34 @@ describe("runBounded", () => {
   });
 });
 
+function info(gps: { lat: number; lon: number } | null) {
+  return {
+    path: "/p/a.jpg",
+    name: "a.jpg",
+    size: 1,
+    modifiedMs: 1,
+    format: "JPEG",
+    width: null,
+    height: null,
+    takenAt: null,
+    cameraMake: null,
+    cameraModel: null,
+    lens: null,
+    exposure: null,
+    fNumber: null,
+    iso: null,
+    focalLength: null,
+    gps,
+    extra: [],
+    rating: 0,
+    caption: null,
+    keywords: [],
+    sidecar: null,
+    sidecarMs: null,
+    writableInFile: true,
+  };
+}
+
 describe("edit plans", () => {
   const current = (rating: number, takenAt: string | null) =>
     editableOf(
@@ -246,6 +286,50 @@ describe("edit plans", () => {
     expect(() => shiftPlan(-86400)(current(0, "0001-01-01T00:00:00"))).toThrow();
     expect(setDatePlan("2021-01-01T00:00:00")(current(0, null))).toEqual({ takenAt: "2021-01-01T00:00:00" });
     expect(setDatePlan("2021-01-01T00:00:00")(current(0, "2021-01-01T00:00:00"))).toBeNull();
+  });
+});
+
+describe("location edits", { timeout: 60_000 }, () => {
+  const ZERMATT = { lat: 46.0207, lon: 7.7591 };
+
+  it("sets a location only where it differs, or only on photos without one", () => {
+    const at = (location: { lat: number; lon: number } | null) => ({ ...editableOf(info(location), null, 4) });
+    expect(locationPlan(ZERMATT, false)(at(null))).toEqual({ location: ZERMATT });
+    expect(locationPlan(ZERMATT, false)(at({ lat: 46.0207000001, lon: 7.7591 }))).toBeNull();
+    expect(locationPlan(ZERMATT, false)(at({ lat: 1, lon: 2 }))).toEqual({ location: ZERMATT });
+    expect(locationPlan(ZERMATT, true)(at({ lat: 1, lon: 2 }))).toBeNull();
+  });
+
+  it("waits for the count of located photos before it can overwrite any, and keeps them when the count fails", () => {
+    expect(locationChoice(null, 5, false)).toMatchObject({ ready: false, mixed: false });
+    expect(locationChoice(2, 5, true)).toEqual({ ready: true, located: 2, missing: 3, mixed: true, keepExisting: true, count: 3 });
+    expect(locationChoice(2, 5, false)).toMatchObject({ keepExisting: false, count: 5 });
+    expect(locationChoice(0, 5, false)).toMatchObject({ mixed: false, keepExisting: false, count: 5 });
+    expect(locationChoice("failed", 5, false)).toMatchObject({ ready: true, keepExisting: true, count: 5 });
+  });
+
+  it("writes the location to the file and the library, and queues it for the server", async () => {
+    const result = await bulkEdit([file("a.jpg"), file("b.jpg")], locationPlan(ZERMATT, true));
+    expect(result.done).toHaveLength(2);
+    expect(fake.writes.map(w => w.location)).toEqual([ZERMATT, ZERMATT]);
+    expect(dbLocation("/p/a.jpg")).toMatchObject({ latitude: ZERMATT.lat, longitude: ZERMATT.lon });
+    expect(outboxValues()).toEqual([ZERMATT, ZERMATT]);
+  });
+
+  it("keeps a removed location removed in the app when only the sidecar could drop it", async () => {
+    fake.gps.set("/p/a.jpg", ZERMATT);
+    await savePhotoEdit(file("a.jpg"), { location: null });
+    expect(fake.writes.map(w => w.location)).toEqual([null]);
+    expect(dbLocation("/p/a.jpg")).toMatchObject({ latitude: null, longitude: null });
+    expect(String(dbLocation("/p/a.jpg")?.app_only_fields)).toContain("location");
+    expect(outboxValues()).toEqual([null]);
+  });
+
+  it("lets the file speak for itself again once the location was removed from the photo file", async () => {
+    fake.wroteFile = true;
+    fake.gps.set("/p/a.jpg", ZERMATT);
+    await savePhotoEdit(file("a.jpg"), { location: null });
+    expect(String(dbLocation("/p/a.jpg")?.app_only_fields ?? "")).not.toContain("location");
   });
 });
 

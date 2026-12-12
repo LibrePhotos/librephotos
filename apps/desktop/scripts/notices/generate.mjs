@@ -21,6 +21,10 @@ const COMMON_HEADER = [
   "This product includes DNG technology under license by Adobe.",
   "This software is based in part on the work of the Independent JPEG Group.",
   "",
+  "Place names come from GeoNames (https://www.geonames.org), licensed under the Creative Commons",
+  "Attribution 4.0 License (https://creativecommons.org/licenses/by/4.0/). The app stores them in a",
+  "smaller form: towns with at least 2,000 people or an administrative seat, with region and country.",
+  "",
   "Components under the Mozilla Public License 2.0 are used unmodified. Their source code is",
   "available at the repository or crates.io address given with each of them.",
 ];

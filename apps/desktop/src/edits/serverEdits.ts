@@ -116,7 +116,7 @@ export function useServerEditable(file: FileEntry | null, onError: (message: str
   const data = state.status === "ready" ? state.data : null;
   const owned = matches && entry !== null && data !== null && data.photo.owner.id === entry.server.userId;
   const base = owned && data && favoriteMin !== null ? serverValueOf(data.photo, data.tags, favoriteMin) : null;
-  const value = base && key !== null ? applyEdit({ ...base, appOnly: [], sidecar: null, writableInFile: false }, overlayEdit(overlayOf(key))) : null;
+  const value = base && key !== null ? applyEdit({ ...base, location: null, appOnly: [], sidecar: null, writableInFile: false }, overlayEdit(overlayOf(key))) : null;
   const valueRef = useRef(value);
   valueRef.current = value;
   const errorRef = useRef(onError);

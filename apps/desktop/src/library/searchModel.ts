@@ -1,5 +1,5 @@
 import { ApiError, type SearchFilters as ServerSearchFilters, type SearchSort as ServerSearchSort } from "@librephotos/api-client/core";
-import type { LocalSearchFileType, LocalSearchFilter, LocalSearchOrder } from "@librephotos/local-db";
+import type { LocalPlaceFilter, LocalSearchFileType, LocalSearchFilter, LocalSearchOrder } from "@librephotos/local-db";
 import { formatLocale, t } from "../i18n";
 import type { LibraryFile } from "./api";
 import { RANGE_FIELDS, isRangeSet, rangeChipLabel, serverRangesOf, type SearchRange, type SearchRangeId } from "./searchRanges";
@@ -32,6 +32,7 @@ export type SearchFilters = {
   extension?: string;
   people?: readonly SearchPerson[];
   folder?: string;
+  place?: LocalPlaceFilter;
 } & Partial<Record<SearchRangeId, SearchRange>>;
 
 export type SearchFilterKey = keyof SearchFilters;
@@ -57,6 +58,7 @@ const FILTER_KEY_PARTS: Record<SearchFilterKey, (f: SearchFilters) => unknown> =
   extension: f => f.extension,
   people: f => f.people?.map(p => p.id) ?? [],
   folder: f => f.folder,
+  place: f => (f.place ? [f.place.country, f.place.region ?? null, f.place.town ?? null] : null),
 };
 
 export const SEARCH_FILTER_KEYS = Object.keys(FILTER_KEY_PARTS).filter((k): k is SearchFilterKey => k in FILTER_KEY_PARTS);
@@ -72,6 +74,7 @@ const SEARCH_FILTER_GROUPS: readonly (readonly SearchFilterKey[])[] = [
   ["fileType"],
   ["extension"],
   ["folder"],
+  ["place"],
 ];
 
 function isSet(f: SearchFilters, key: SearchFilterKey): boolean {
@@ -88,7 +91,9 @@ export const hasSearchFilters = (f: SearchFilters): boolean => countSearchFilter
 
 export const needsServer = (f: SearchFilters): boolean => (f.people?.length ?? 0) > 0;
 
-export const localOnly = (f: SearchFilters): boolean => f.folder !== undefined;
+export const localOnly = (f: SearchFilters): boolean => f.folder !== undefined || f.place !== undefined;
+
+export const placeTitle = (place: LocalPlaceFilter): string => place.town ?? place.country;
 
 export function filterRejection(error: unknown): string | null {
   if (!(error instanceof ApiError) || error.status !== 400) return null;
@@ -113,6 +118,7 @@ export function localFilterOf(f: SearchFilters): LocalSearchFilter {
     fileType: f.fileType,
     extension: f.extension,
     folder: f.folder,
+    place: f.place,
   };
 }
 
@@ -207,6 +213,7 @@ export function searchChips(f: SearchFilters, locale?: string): SearchChip[] {
   if (f.fileType !== undefined) chips.push({ id: "filetype", label: t(FILE_TYPE_CHIP[f.fileType]), face: null, remove: g => ({ ...g, fileType: undefined }) });
   if (f.extension !== undefined) chips.push({ id: "extension", label: t("searchfilter.chip.extension", { value: f.extension }), face: null, remove: g => ({ ...g, extension: undefined }) });
   if (f.folder !== undefined) chips.push({ id: "folder", label: t("searchFilters.folder", { value: lastFolder(f.folder) }), face: null, remove: g => ({ ...g, folder: undefined }) });
+  if (f.place !== undefined) chips.push({ id: "place", label: t("search.openedKind.place", { title: placeTitle(f.place) }), face: null, remove: g => ({ ...g, place: undefined }) });
   return chips;
 }
 

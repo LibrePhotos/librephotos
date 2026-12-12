@@ -11,11 +11,13 @@ import {
   IconFolderOpen,
   IconFolderPlus,
   IconFolders,
+  IconMapPinOff,
   IconPhoto,
   IconPhotoPlus,
   IconSearch,
   IconSettings,
 } from "@tabler/icons-react";
+import type { LocalPlaceFilter } from "@librephotos/local-db";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t as translate, useT } from "../i18n";
 import { openServerPage, prewarmThumbs, rememberFolder, revealInFolder } from "../ipc";
@@ -52,7 +54,9 @@ import { SearchMatchChips } from "./SearchMatchChips";
 import {
   NO_SEARCH_FILTERS,
   addPerson,
+  countSearchFilters,
   hasSearchFilters,
+  placeTitle,
   mergeResults,
   sortHits,
   type SearchFilters,
@@ -189,6 +193,12 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     setOpened(null);
     setExploring(false);
   };
+  const showPlace = (place: LocalPlaceFilter) => {
+    setQuery("");
+    setOpened(null);
+    setExploring(false);
+    setSearchFilters(f => ({ ...f, place, people: undefined }));
+  };
   const showPerson = (person: SearchPerson) => {
     setQuery("");
     setOpened(null);
@@ -232,6 +242,9 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         setOpened(null);
         setExploring(false);
         setSearchFilters(f => ({ ...f, camera: item.camera }));
+        return;
+      case "place":
+        showPlace(item.place);
         return;
       case "file": {
         const file = fileOf(item.row);
@@ -291,7 +304,13 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     [notify, reloadRoots, t],
   );
 
-  const searchTitle = opened ? opened.title : query.trim() !== "" ? t("library.quoted", { query: query.trim() }) : t("searchfilter.filteredtitle");
+  const searchTitle = opened
+    ? opened.title
+    : query.trim() !== ""
+      ? t("library.quoted", { query: query.trim() })
+      : searchFilters.place && countSearchFilters(searchFilters) === 1
+        ? placeTitle(searchFilters.place)
+        : t("searchfilter.filteredtitle");
   const open = useCallback(
     (index: number) =>
       onOpen({ title: searchActive ? searchTitle : view === "all" ? t("topmenu.library") : t(PAGE_TITLE[view]), files: shown, index }),
@@ -314,7 +333,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
   const root = rootId === null ? null : (roots.find(r => r.id === rootId) ?? null);
   const fromServerCount = searchActive ? search.fromServer.filter(f => !(search.local ?? []).some(l => l.path === f.path)).length : 0;
-  const indexing = progress !== null && (progress.walking || progress.pending > 0);
+  const indexing = progress !== null && (progress.walking || progress.pending > 0 || progress.places > 0);
   const host = hostOf(status.url);
   const total = roots.reduce((n, r) => n + r.fileCount, 0);
   const days = useMemo(
@@ -346,7 +365,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
   let content;
   if (exploring && !searchActive) {
-    content = <ExplorePage account={account} onPerson={showPerson} onOpenResult={showOpened} />;
+    content = <ExplorePage account={account} onPerson={showPerson} onOpenResult={showOpened} onPlace={showPlace} />;
   } else if (searchActive) {
     const localShown = scope === "remote" ? [] : shown;
     const remoteShown = scope === "local" ? [] : remoteSorted;
@@ -706,7 +725,17 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
           {indexing && progress && (
             <div className="lib-footer-line" role="status" data-testid="library-progress">
               <Loader size={12} />
-              {progress.walking ? t("library.lookingCount", { count: progress.files }) : t("library.readingOf", { pending: progress.pending, count: progress.files })}
+              {progress.walking
+                ? t("library.lookingCount", { count: progress.files })
+                : progress.pending > 0
+                  ? t("library.readingOf", { pending: progress.pending, count: progress.files })
+                  : t("library.namingPlaces", { count: progress.places })}
+            </div>
+          )}
+          {!indexing && progress?.placesFailed && (
+            <div className="lib-footer-line" role="status" data-testid="places-failed">
+              <IconMapPinOff size={12} aria-hidden="true" />
+              {t("library.placesFailed")}
             </div>
           )}
         </div>

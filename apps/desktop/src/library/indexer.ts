@@ -1,6 +1,11 @@
 import {
   addFolderRoot,
   applyFileMetadata,
+  applyPlaces,
+  countPendingPlaces,
+  hasPosition,
+  pendingPlaces,
+  requestPlaceLookups,
   enqueueBackups,
   folderRoots,
   getMeta,
@@ -41,18 +46,20 @@ import {
   type FsEntry,
 } from "../db/seams";
 import { t } from "../i18n";
-import { inTauri } from "../ipc";
+import { inTauri, placesLookup, placesVersion, type Place } from "../ipc";
 
 const META_BATCH = 256;
+const PLACE_BATCH = 1024;
 const HASH_BATCH = 32;
 const HASH_CONCURRENCY = 4;
 const ACCOUNT_KEY = "folder_account";
 const META_READER_KEY = "desktop_meta_reader";
 const META_READER_VERSION = "xmp-1";
 const VIDEO_LENGTHS_KEY = "desktop_video_lengths";
+const PLACES_VERSION_KEY = "places_data_version";
 const STAT_CHUNK = 4096;
 
-export type LibraryProgress = { walking: boolean; files: number; pending: number };
+export type LibraryProgress = { walking: boolean; files: number; pending: number; places: number; placesFailed: boolean };
 
 const isWindows = navigator.userAgent.includes("Windows");
 const SEP = isWindows ? "\\" : "/";
@@ -135,9 +142,9 @@ function reportProgress(): void {
   if (progressTimer || progressListeners.size === 0) return;
   progressTimer = window.setTimeout(() => {
     progressTimer = 0;
-    void libraryProgress(db).then(
-      p => {
-        const out = { walking: walking.size > 0, files: p.files, pending: p.pendingMetadata };
+    void Promise.all([libraryProgress(db), countPendingPlaces(db)]).then(
+      ([p, places]) => {
+        const out = { walking: walking.size > 0, files: p.files, pending: p.pendingMetadata, places: placesFailed ? 0 : places, placesFailed };
         for (const l of progressListeners) l(out);
       },
       () => undefined,
@@ -182,6 +189,30 @@ async function metadataPass(): Promise<boolean> {
     else if (paths[i] !== undefined) failed.push(paths[i]);
   });
   await applyFileMetadata(db, read, failed, versionsOf(batch));
+  wakePlaces();
+  return true;
+}
+
+let placesFailed = false;
+
+async function placePass(): Promise<boolean> {
+  const batch = await pendingPlaces(db, PLACE_BATCH);
+  if (batch.length === 0) return false;
+  const points = batch.flatMap(r => (hasPosition(r) && r.latitude !== null && r.longitude !== null ? [{ lat: r.latitude, lon: r.longitude }] : []));
+  let found: (Place | null)[] = [];
+  if (points.length > 0) {
+    try {
+      found = await placesLookup(points);
+    } catch (e) {
+      console.warn("[library] places:", e);
+      placesFailed = true;
+      return false;
+    }
+  }
+  placesFailed = false;
+  let next = 0;
+  const results = batch.map(r => ({ ...r, place: hasPosition(r) ? (found[next++] ?? null) : null }));
+  await applyPlaces(db, results);
   return true;
 }
 
@@ -217,6 +248,7 @@ async function hashPass(): Promise<boolean> {
   return userId === hashUser;
 }
 
+const wakePlaces = worker(placePass);
 const wakeMetadata = worker(metadataPass);
 const wakeHashes = worker(hashPass);
 
@@ -231,6 +263,18 @@ export async function setLibraryAccount(account: { url: string; userId: number }
   }
   hashUser = account?.userId ?? null;
   if (hashUser !== null) wakeHashes();
+}
+
+export async function renameForNewPlaceData(): Promise<boolean> {
+  const version = await placesVersion();
+  if ((await getMeta(db, PLACES_VERSION_KEY)) === version) return false;
+  await requestPlaceLookups(db);
+  await setMeta(db, PLACES_VERSION_KEY, version);
+  return true;
+}
+
+export function placesChanged(): void {
+  wakePlaces();
 }
 
 export function onBackupWork(listener: () => void): void {
@@ -440,6 +484,8 @@ export function startLibrary(): void {
       await requestVideoDurations(db);
       await setMeta(db, VIDEO_LENGTHS_KEY, "1");
     }
+    await renameForNewPlaceData().catch((e: unknown) => console.warn("[library] place names version:", e));
+    wakePlaces();
     const all = await roots();
     for (const r of all) await watchRoot(r.path).catch((e: unknown) => console.warn(`[library] can't watch ${r.path}:`, e));
     wakeMetadata();

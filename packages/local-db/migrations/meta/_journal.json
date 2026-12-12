@@ -99,6 +99,13 @@
       "when": 1797084603586,
       "tag": "0013_local_my_album",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797089937208,
+      "tag": "0014_local_asset_places",
+      "breakpoints": true
     }
   ]
 }

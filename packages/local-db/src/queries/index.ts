@@ -15,6 +15,7 @@ export * from "./outbox";
 export * from "./memories";
 export * from "./people";
 export * from "./photo-edits";
+export * from "./places";
 export * from "./search";
 export * from "./sync-log";
 export * from "./sync-state";

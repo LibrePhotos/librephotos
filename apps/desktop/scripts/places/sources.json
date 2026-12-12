@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-12",
+  "url": "https://download.geonames.org/export/dump/",
+  "sources": {
+    "cities1000.zip": "8145ab65fd9f63035857cfb7e0b4085981ba88cd4cddaf51bb0bd3a1e18e642e",
+    "admin1CodesASCII.txt": "2e4867f5397acb056ea26377601b57af37cb4c81399770225018e9e439e91ad3",
+    "admin2Codes.txt": "2ba983fe7b9896e3afbc0a7178d3e9a323bb59b6bcde8d85487ce26026a9dc6d",
+    "countryInfo.txt": "79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04"
+  },
+  "output": {
+    "file": "src-tauri/data/places.bin",
+    "bytes": 1762204,
+    "sha256": "eae2bd6f8cd627df094ca080f827e486a0434ef466891abe92189f23829bd03e",
+    "rawSha256": "b2057390745b12bd05e569dc8f56d8647d5ddc08f6eb2d7eca0bbdf184e61958"
+  }
+}

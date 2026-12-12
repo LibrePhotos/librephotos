@@ -2,6 +2,7 @@ import type { LocalAssetEdits } from "@librephotos/local-db";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createLiveStore } from "../db/live";
 import type { FileEntry } from "../ipc";
+import { sameLocation } from "./bulkEdits";
 import { errorText, useImageInfo } from "../lib/infoCache";
 import {
   applyEdit,
@@ -27,7 +28,8 @@ function reflects(value: Editable, edit: PhotoEdit): boolean {
     (edit.rating === undefined || edit.rating === value.rating) &&
     (edit.caption === undefined || edit.caption.trim() === value.caption.trim()) &&
     (edit.keywords === undefined || sameList(edit.keywords.filter(k => k.trim() !== ""), value.keywords)) &&
-    (edit.takenAt === undefined || edit.takenAt === value.takenAt)
+    (edit.takenAt === undefined || edit.takenAt === value.takenAt) &&
+    (edit.location === undefined || sameLocation(edit.location, value.location))
   );
 }
 

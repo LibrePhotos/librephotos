@@ -40,7 +40,18 @@ export type ImageInfo = {
   writableInFile: boolean;
 };
 export type Seen = { modifiedMs: number; sidecarMs: number | null };
-export type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string };
+export type LatLon = { lat: number; lon: number };
+export type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: LatLon | null };
+export type Place = {
+  town: string;
+  subregion: string;
+  region: string;
+  country: string;
+  countryCode: string;
+  lat: number;
+  lon: number;
+  distanceKm: number;
+};
 export type WriteTarget = "sidecar" | "file";
 export type WriteOutcome = { modifiedMs: number; sidecar: string | null; sidecarMs: number | null; wroteFile: boolean };
 export type ImageKind = "thumb" | "screen" | "full";
@@ -119,6 +130,23 @@ export async function writeMetadata(path: string, edits: MetadataEdits, target: 
   const known = mockEdits.get(path) ?? {};
   mockEdits.set(path, { ...known, ...edits });
   return { modifiedMs: mockFiles.find(f => f.path === path)?.modifiedMs ?? 0, sidecar: `${path}.xmp`, sidecarMs: null, wroteFile: false };
+}
+
+const MOCK_PLACE: Place = { town: "Berlin", subregion: "", region: "Berlin", country: "Germany", countryCode: "DE", lat: 52.52437, lon: 13.41053, distanceKm: 1.5 };
+
+export function placesLookup(points: readonly LatLon[]): Promise<(Place | null)[]> {
+  if (inTauri) return invoke<(Place | null)[]>("places_lookup", { points });
+  return Promise.resolve(points.map(p => (Math.abs(p.lat - MOCK_PLACE.lat) < 0.5 && Math.abs(p.lon - MOCK_PLACE.lon) < 0.5 ? MOCK_PLACE : null)));
+}
+
+export function placesSearch(query: string, limit: number): Promise<Place[]> {
+  if (inTauri) return invoke<Place[]>("places_search", { query, limit });
+  return Promise.resolve(MOCK_PLACE.town.toLowerCase().startsWith(query.trim().toLowerCase()) ? [MOCK_PLACE] : []);
+}
+
+export function placesVersion(): Promise<string> {
+  if (inTauri) return invoke<string>("places_version");
+  return Promise.resolve("mock");
 }
 
 export async function openExternal(url: string): Promise<void> {
@@ -245,7 +273,7 @@ function mockInfo(path: string): ImageInfo {
     fNumber: "f/2.8",
     iso: 400,
     focalLength: "35 mm",
-    gps: { lat: 52.52, lon: 13.405 },
+    gps: mockEdits.get(path)?.location === undefined ? { lat: 52.52, lon: 13.405 } : (mockEdits.get(path)?.location ?? null),
     extra: [["Flash", "Off"]],
     rating: mockEdits.get(path)?.rating ?? null,
     caption: mockEdits.get(path)?.caption || null,

@@ -56,7 +56,7 @@ Without a connection, or for a picture the server does not have, these parts are
 
 - **People**: point at a name, and a frame marks that face on the picture, also when you zoomed in or turned it.
 - **Details**: the **ⓘ** button next to the date taken opens **Why this date?**, which shows each of your date rules and what it read from this photo. On your own photos the kind (**Photo**, **Screenshot** or **Document**) is a menu to change it; your choice stays even when the library is scanned again. **+1 format** lists the other files of the same photo, such as the RAW next to a JPEG, and **Duplicates** says when the server has more copies of the file.
-- **Location**: the pencil opens **Pick location**. Search for a place, paste coordinates (`48.137, 11.575`, or `48,137 11,575` with decimal commas), or click the map, which is shown when **Show a map from OpenStreetMap** is on in [Settings](./settings.md#maps), then **Save**. The server looks up the place name. For a file on this computer the location is saved on the server only; the file keeps its own position.
+- **Location**: the pencil opens **Pick location**. Search for a place, paste coordinates (`48.137, 11.575`, or `48,137 11,575` with decimal commas), or click the map, which is shown when **Show a map from OpenStreetMap** is on in [Settings](./settings.md#maps), then **Save**. The server looks up the place name. <Since version="1.9.0" /> For a file on this computer the pencil edits the file's own location, which is saved on the server too: see [Location](./editing.md#location).
 - **Stack**: the photos grouped with it, such as a burst or a RAW + JPEG pair. Click one to open it.
 - **Similar photos**: photos that look alike. Click one to step through them in the viewer.
 
