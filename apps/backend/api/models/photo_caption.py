@@ -130,11 +130,11 @@ class PhotoCaption(models.Model):
             )
             previous = dict(row.captions_json or {})
             self.captions_json = _merged_captions(previous, values)
-            if reindex:
-                self.recreate_search_captions()
             PhotoCaption.objects.filter(pk=row.pk).update(
                 captions_json=self.captions_json, updated_at=timezone.now()
             )
+            if reindex:
+                self.recreate_search_captions()
         return previous
 
     def apply_user_caption(
@@ -191,21 +191,9 @@ class PhotoCaption(models.Model):
                 album_thing.save()
 
     def recreate_search_captions(self) -> None:
-        """Rebuild the photo's search index with this caption row's captions.
+        from api.models.photo_search import rebuild_search_text
 
-        ``PhotoSearch.recreate_search_captions`` reads ``photo.caption_instance``
-        of its own ``photo``. An existing search row loads that photo, and so
-        the caption, from the database, which still holds the caption being
-        replaced; both are pointed at this instance instead.
-        """
-        from api.models.photo_search import PhotoSearch
-
-        photo = self.photo
-        photo.caption_instance = self
-        search_instance, created = PhotoSearch.objects.get_or_create(photo=photo)
-        search_instance.photo = photo
-        search_instance.recreate_search_captions()
-        search_instance.save()
+        rebuild_search_text(self.photo_id, create=True)
 
     def store_tags(self, tags: Iterable[str]) -> None:
         """File OpenCLIP's tags for this photo: ``captions_json``, the search

@@ -1,10 +1,13 @@
 import logging
 import re
 import unicodedata
+from collections.abc import Iterable
 from typing import Any
+from uuid import UUID
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db import models
+from django.db import models, transaction
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -166,3 +169,65 @@ class PhotoSearch(models.Model):
                 part for part in (self.search_captions, self.search_location) if part
             )
         )
+
+
+def rebuild_search_text(photo_id: UUID, *, create: bool = True) -> PhotoSearch | None:
+    rebuilt = rebuild_search_texts([photo_id], create=create)
+    return rebuilt[0] if rebuilt else None
+
+
+def rebuild_search_texts(
+    photo_ids: Iterable[UUID], *, create: bool = True
+) -> list[PhotoSearch]:
+    from api.models.photo import Photo
+
+    ordered_ids = sorted(set(photo_ids))
+    if not ordered_ids:
+        return []
+
+    with transaction.atomic():
+        if create:
+            existing_ids = set(
+                PhotoSearch.objects.filter(photo_id__in=ordered_ids).values_list(
+                    "photo_id", flat=True
+                )
+            )
+            missing = [pid for pid in ordered_ids if pid not in existing_ids]
+            if missing:
+                PhotoSearch.objects.bulk_create(
+                    [PhotoSearch(photo_id=pid) for pid in missing],
+                    ignore_conflicts=True,
+                )
+
+        locked = list(
+            PhotoSearch.objects.select_for_update()
+            .filter(photo_id__in=ordered_ids)
+            .order_by("photo_id")
+        )
+        if not locked:
+            return []
+
+        locked_ids = [row.photo_id for row in locked]
+        fresh_photos = {
+            p.pk: p
+            for p in Photo.objects.filter(pk__in=locked_ids)
+            .select_related("caption_instance", "main_file", "metadata")
+            .prefetch_related("faces__person", "files")
+        }
+
+        now = timezone.now()
+        to_update: list[PhotoSearch] = []
+        for search_instance in locked:
+            photo = fresh_photos.get(search_instance.photo_id)
+            if photo is None:
+                continue
+            search_instance.photo = photo
+            search_instance.recreate_search_captions()
+            search_instance.updated_at = now
+            to_update.append(search_instance)
+
+        if to_update:
+            PhotoSearch.objects.bulk_update(
+                to_update, ["search_captions", "search_folded", "updated_at"]
+            )
+        return to_update

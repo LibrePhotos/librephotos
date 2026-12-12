@@ -141,9 +141,8 @@ class MovePhotoFilesTest(LibraryTestCase):
 
     def test_a_failed_row_update_moves_the_files_back(self) -> None:
         photo = self.photo()
-        with patch(
-            "api.photos.files.PhotoSearch.objects.filter", side_effect=RuntimeError
-        ):
+        PhotoSearch.objects.create(photo=photo)
+        with patch.object(PhotoSearch.objects, "bulk_update", side_effect=RuntimeError):
             with self.assertRaises(MoveError):
                 move_photo_files(photo, self.target, "skip")
 

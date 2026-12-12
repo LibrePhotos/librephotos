@@ -1,6 +1,20 @@
 {
   "checks": [
     {
+      "spec": "derived/SearchTextRebuild.tla",
+      "config": "derived/SearchTextRebuild.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/SearchTextRebuild.tla",
+      "config": "derived/SearchTextRebuildEarlyRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SearchTextMatchesSources"
+      },
+      "mutation": "a rebuild captures its input before taking the search-row lock and overwrites another writer's indexed values"
+    },
+    {
       "spec": "derived/RotateRegen.tla",
       "config": "derived/RotateRegen.cfg",
       "expect": "ok"

@@ -57,7 +57,7 @@ from api.models.file import (
 )
 from api.models.person import recount_people
 from api.models.photo import CategorySource, PhotoQuerySet
-from api.models.photo_search import PhotoSearch
+from api.models.photo_search import rebuild_search_text
 from api.photos import indexed_mtimes
 from api.photos.file_removal import remove_file, remove_files_named_after
 from api.photos.media_files import (
@@ -1414,9 +1414,7 @@ def _process_photo(
     elapsed = (datetime.datetime.now() - start).total_seconds()
     logger.debug("job %s: get dominant color: %s, elapsed: %s", job_id, path, elapsed)
 
-    search_instance, created = PhotoSearch.objects.get_or_create(photo=photo)
-    search_instance.recreate_search_captions()
-    search_instance.save()
+    rebuild_search_text(photo.pk, create=True)
     elapsed = (datetime.datetime.now() - start).total_seconds()
     logger.debug(
         "job %s: search caption recreated: %s, elapsed: %s", job_id, path, elapsed
