@@ -2,6 +2,7 @@ import { IconMapPin, IconMapPinFilled, IconMapPinOff, IconMinus, IconPlus } from
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { mapTileUrl } from "../../ipc";
+import { useWantedTiles } from "../edit/useWantedTiles";
 import { formatLatLon } from "../../lib/format";
 import { errorText } from "../../lib/infoCache";
 import { Button } from "../../ui/Button";
@@ -78,6 +79,7 @@ function PickerMap({
   }, []);
 
   const tiles = view.w > 0 ? tilesFor(center, zoom, view) : [];
+  useWantedTiles("picker", tiles);
   const pin = position && view.w > 0 ? screenOf(position, center, zoom, view) : null;
   return (
     <div
@@ -116,7 +118,7 @@ function PickerMap({
           className="map-tile"
           alt=""
           draggable={false}
-          src={mapTileUrl(tile.z, tile.x, tile.y)}
+          src={mapTileUrl(tile.z, tile.x, tile.y, "picker")}
           style={{ left: tile.left, top: tile.top }}
         />
       ))}

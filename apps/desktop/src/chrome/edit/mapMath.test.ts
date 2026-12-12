@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampZoom, panBy, parseCoordinates, pointAt, project, screenOf, tilesFor, unproject, wrapLon } from "./mapMath";
+import { clampZoom, panBy, parseCoordinates, pointAt, project, screenOf, tilesAt, tilesFor, unproject, wrapLon } from "./mapMath";
 
 describe("mapMath", () => {
   it("projects and unprojects the same spot", () => {
@@ -35,6 +35,19 @@ describe("mapMath", () => {
       expect(t.y).toBeLessThan(4);
     }
     expect(new Set(tiles.map(t => t.key)).size).toBe(tiles.length);
+  });
+
+  it("draws the settled zoom's tiles scaled while a zoom is under way", () => {
+    const view = { w: 800, h: 600 };
+    const center = { lat: 48, lon: 11 };
+    expect(tilesAt(center, 6, view, 6)).toEqual(tilesFor(center, 6, view).map(t => ({ ...t, size: 256 })));
+    const zoomedIn = tilesAt(center, 8, view, 6);
+    expect(zoomedIn.every(t => t.z === 6 && t.size === 1024)).toBe(true);
+    expect(zoomedIn.length).toBeLessThanOrEqual(tilesFor(center, 6, view).length);
+    const covering = zoomedIn.some(t => t.left <= 400 && t.left + t.size >= 400 && t.top <= 300 && t.top + t.size >= 300);
+    expect(covering).toBe(true);
+    expect(tilesAt(center, 2, view, 18)).toEqual([]);
+    expect(tilesAt(center, 5, view, 6).length).toBeGreaterThan(0);
   });
 
   it("keeps the zoom and longitude in range", () => {

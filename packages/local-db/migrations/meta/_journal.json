@@ -127,6 +127,13 @@
       "when": 1797116271047,
       "tag": "0018_local_events",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797117829582,
+      "tag": "0019_local_asset_position",
+      "breakpoints": true
     }
   ]
 }

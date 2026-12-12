@@ -4,8 +4,8 @@ import { useT } from "../../i18n";
 import { imageUrl } from "../../ipc";
 import { Button } from "../../ui/Button";
 import { IconButton } from "../../ui/IconButton";
-import { librarySearch, type LibraryFile } from "../api";
-import type { MapSpot } from "./PhotoMap";
+import { libraryMapSpot, type LibraryFile } from "../api";
+import type { MapSpot } from "./clusters";
 
 const PREVIEWS = 4;
 
@@ -26,7 +26,7 @@ export function SpotCard({
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   useEffect(() => {
     let live = true;
-    librarySearch("", { filter: { area: spot.bounds }, order: "newest" }).then(
+    libraryMapSpot(spot.points).then(
       files => live && setLoaded({ spot, files }),
       () => live && setLoaded({ spot, error: true }),
     );
@@ -36,7 +36,7 @@ export function SpotCard({
   }, [spot]);
   const current = loaded !== null && loaded.spot === spot ? loaded : null;
   const files = current && "files" in current ? current.files : null;
-  const title = files ? t("placealbum.photosHere", { count: files.length }) : current ? t("map.spotFailed") : t("loading");
+  const title = current && !files ? t("map.spotFailed") : t("placealbum.photosHere", { count: spot.photos });
   return (
     <div className="map-spot" role="dialog" aria-label={title} data-testid="map-spot">
       <div className="map-spot-head">

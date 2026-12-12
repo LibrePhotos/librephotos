@@ -17,6 +17,7 @@ import {
   localAssetPlace,
   localPlaces,
   localMapPoints,
+  localMapSpot,
   countWithPosition,
   setFileHashes,
   NO_LOCAL_SUGGESTIONS,
@@ -26,6 +27,7 @@ import {
   type LibraryMemory,
   type LibraryMemoryType,
   type LocalMapBounds,
+  type LocalMapPoint,
   type LocalMapPoints,
   type LocalMetadataField,
   type LocalSearchFilter,
@@ -192,6 +194,9 @@ export async function libraryPlaces(area?: LocalMapBounds): Promise<PlaceCountry
 const NO_MAP_POINTS: LocalMapPoints = { points: [], photoCount: 0 };
 
 export const libraryMapPoints = (): Promise<LocalMapPoints> => (inTauri ? localMapPoints(db) : Promise.resolve(NO_MAP_POINTS));
+
+export const libraryMapSpot = async (points: readonly LocalMapPoint[]): Promise<LibraryFile[]> =>
+  inTauri ? (await localMapSpot(db, points)).map(fileOf) : [];
 
 export const libraryPlaceOf = (path: string): Promise<AssetPlace | null> => (inTauri ? localAssetPlace(db, path) : Promise.resolve(null));
 

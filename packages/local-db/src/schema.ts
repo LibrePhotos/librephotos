@@ -289,6 +289,7 @@ export const localAsset = sqliteTable(
       .on(t.id)
       .where(sql`latitude IS NOT geocoded_lat OR longitude IS NOT geocoded_lon`),
     index("idx_local_asset_place").on(t.placeCountry, t.placeRegion, t.placeTown).where(sql`place_country IS NOT NULL`),
+    index("idx_local_asset_position").on(t.latitude, t.longitude).where(sql`latitude IS NOT NULL`),
   ]
 );
 

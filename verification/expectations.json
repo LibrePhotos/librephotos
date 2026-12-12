@@ -5523,6 +5523,24 @@
       "mutation": "the leader takes the tile out of waiting without answering the requests that joined it, so they never get a tile"
     },
     {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesNoReread.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoErrorWithATileOnDisk"
+      },
+      "mutation": "a request that becomes the leader after the previous leader wrote the tile does not read the file again, downloads it again and answers an error when that download fails"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesDropAsksLeaderOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverDropAWantedTile"
+      },
+      "mutation": "a leader whose own map moved on drops the download although a follower still wants the tile"
+    },
+    {
       "spec": "desktop-io/SaveOriginal.tla",
       "config": "desktop-io/SaveOriginal.cfg",
       "expect": "ok"

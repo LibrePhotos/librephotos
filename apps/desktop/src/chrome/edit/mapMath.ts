@@ -68,6 +68,19 @@ export function tilesFor(center: LatLon, zoom: number, view: { w: number; h: num
   return tiles;
 }
 
+export type ScaledTile = Tile & { size: number };
+
+export const MAX_SCALED_TILES = 64;
+
+export function tilesAt(center: LatLon, zoom: number, view: { w: number; h: number }, tileZoom: number, maxTiles = MAX_SCALED_TILES): ScaledTile[] {
+  const scale = 2 ** (zoom - tileZoom);
+  const inTiles = { w: view.w / scale, h: view.h / scale };
+  const across = Math.ceil(inTiles.w / TILE_SIZE) + 1;
+  const down = Math.min(2 ** tileZoom, Math.ceil(inTiles.h / TILE_SIZE) + 1);
+  if (across * down > maxTiles) return [];
+  return tilesFor(center, tileZoom, inTiles).map(t => ({ ...t, left: t.left * scale, top: t.top * scale, size: TILE_SIZE * scale }));
+}
+
 const NUMBER = /^-?\d+(?:[.,]\d+)?$/;
 const DOTTED_PAIR = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/;
 

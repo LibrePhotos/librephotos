@@ -1,6 +1,7 @@
 import { addFolderRoot, applyFileMetadata, upsertWalkedFiles, type FileMetadata, type WalkedFile } from "../queries/library";
+import { setLocalArchived, setLocalHidden, trashLocalAssets } from "../queries/local-flags";
 import { searchLocalAssets } from "../queries/local-search";
-import { localMapPoints, type LocalMapBounds } from "../queries/map";
+import { localMapPoints, localMapSpot, mapPointBounds, type LocalMapBounds, type LocalMapPoint } from "../queries/map";
 import { applyPlaces, localPlaces, pendingPlaces, type PlaceNames } from "../queries/places";
 import { createTestDb, type TestDb } from "../testing";
 
@@ -71,6 +72,23 @@ describe("map points of local files", () => {
     expect(await localMapPoints(t.db)).toEqual({ points: [], photoCount: 0 });
   });
 
+  it("leaves out hidden and trashed photos, keeps archived ones", async () => {
+    await library(t, [
+      ["a.jpg", "2023-07-01", MUNICH],
+      ["b.jpg", "2023-07-02", MUNICH],
+      ["c.jpg", "2023-07-03", MUNICH],
+      ["d.jpg", "2023-07-04", BERLIN],
+    ]);
+    const id = async (name: string) => (await searchLocalAssets(t.db, name)).find((r) => r.name === name)?.id ?? "";
+    const [a, b, c] = [await id("a.jpg"), await id("b.jpg"), await id("c.jpg")];
+    await setLocalHidden(t.db, [a], true);
+    await trashLocalAssets(t.db, [b]);
+    await setLocalArchived(t.db, [c], true);
+    const { points } = await localMapPoints(t.db);
+    expect(points).toEqual([[...MUNICH, 1], [...BERLIN, 1]]);
+    expect((await localMapSpot(t.db, points.slice(0, 1))).map((r) => r.name)).toEqual(["c.jpg"]);
+  });
+
   it("counts only the folder asked for", async () => {
     await library(t, [["a.jpg", "2023-07-01", MUNICH]]);
     expect((await localMapPoints(t.db, { rootId: "root-1" })).photoCount).toBe(1);
@@ -124,5 +142,47 @@ describe("the map-area filter", () => {
     const inView = await localPlaces(t.db, {}, AROUND_MUNICH);
     expect(inView.map((c) => [c.country, c.count, c.towns.map((x) => x.town)])).toEqual([["Germany", 2, ["Munich"]]]);
     expect(await localPlaces(t.db, {}, PACIFIC)).toEqual([]);
+  });
+});
+
+describe("the photos of a spot", () => {
+  let t: TestDb;
+  afterEach(() => t.close());
+
+  it("are the photos of the spot's own points, newest first, and no neighbour's", async () => {
+    t = createTestDb();
+    const NEXT_DOOR: [number, number] = [MUNICH[0] + 0.00001, MUNICH[1]];
+    await library(t, [
+      ["a.jpg", "2023-07-01", MUNICH],
+      ["b.jpg", "2023-07-03", [MUNICH[0] + 0.000001, MUNICH[1]]],
+      ["c.jpg", "2023-07-02", NEXT_DOOR],
+      ["d.jpg", "2023-07-04", BERLIN],
+    ]);
+    const { points } = await localMapPoints(t.db);
+    const munich = points.filter(([lat]) => lat === MUNICH[0]);
+    expect((await localMapSpot(t.db, munich)).map((r) => r.name)).toEqual(["b.jpg", "a.jpg"]);
+    const both = points.filter(([lat]) => lat < 50);
+    expect((await localMapSpot(t.db, both)).map((r) => r.name)).toEqual(["b.jpg", "c.jpg", "a.jpg"]);
+    expect(await localMapSpot(t.db, [])).toEqual([]);
+  });
+
+  it("has no cap on how many photos it opens", async () => {
+    t = createTestDb();
+    const many = Array.from({ length: 5200 }, (_, i): [string, string, [number, number]] => [`p${i}.jpg`, "2023-07-01", MUNICH]);
+    await library(t, many);
+    const { points } = await localMapPoints(t.db);
+    expect(points).toEqual([[...MUNICH, 5200]]);
+    expect(await localMapSpot(t.db, points)).toHaveLength(5200);
+  });
+
+  it("bounds a spot's points with a metre to spare, in a loop that takes any number of points", () => {
+    const b = mapPointBounds([[...MUNICH, 1], [...BERLIN, 1]]);
+    expect(b?.south).toBeCloseTo(MUNICH[0] - 0.00002, 8);
+    expect(b?.north).toBeCloseTo(BERLIN[0] + 0.00002, 8);
+    expect(b?.west).toBeCloseTo(MUNICH[1] - 0.00002, 8);
+    expect(b?.east).toBeCloseTo(BERLIN[1] + 0.00002, 8);
+    const huge = Array.from({ length: 300_000 }, (_, i): LocalMapPoint => [(i % 170) - 85, (i % 350) - 175, 1]);
+    expect(mapPointBounds(huge)).toEqual({ south: -85.00002, west: -175.00002, north: 84.00002, east: 174.00002 });
+    expect(mapPointBounds([])).toBeNull();
   });
 });

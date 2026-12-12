@@ -104,8 +104,16 @@ export function tileUrl(file: FileEntry, level: number, x: number, y: number): s
   return `${base}/tile?${q.toString()}`;
 }
 
-export function mapTileUrl(z: number, x: number, y: number): string {
-  return inTauri ? `${schemeBase()}/osm/${z}/${x}/${y}.png` : `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+export type MapOwner = "library" | "picker";
+
+export function mapTileUrl(z: number, x: number, y: number, owner?: MapOwner): string {
+  if (!inTauri) return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+  return `${schemeBase()}/osm/${z}/${x}/${y}.png${owner ? `?map=${owner}` : ""}`;
+}
+
+export function wantMapTiles(owner: MapOwner, tiles: readonly { z: number; x: number; y: number }[]): void {
+  if (!inTauri) return;
+  invoke("map_tiles_wanted", { owner, tiles: tiles.map(t => [t.z, t.x, t.y]) }).catch(() => undefined);
 }
 
 export async function tileInfo(path: string): Promise<TileInfo | null> {

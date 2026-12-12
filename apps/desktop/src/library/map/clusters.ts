@@ -1,4 +1,4 @@
-import type { LocalMapBounds, LocalMapPoint } from "@librephotos/local-db";
+import { mapPointBounds, type LocalMapBounds, type LocalMapPoint } from "@librephotos/local-db";
 import { MAX_ZOOM, MIN_ZOOM, TILE_SIZE, pointAt, project, unproject, type LatLon } from "../../chrome/edit/mapMath";
 
 export const CLUSTER_RADIUS_PX = 50;
@@ -7,120 +7,220 @@ export const FIT_PADDING_PX = 40;
 export const FIT_MAX_ZOOM = 10;
 export const WORLD_VIEW = { center: { lat: 20, lon: 0 }, zoom: 2 } as const;
 
-const POINT_MARGIN = 0.00002;
 const EDGE_DECIMALS = 4;
 
 export type Cluster = {
   key: string;
   lat: number;
   lon: number;
+  nx: number;
+  ny: number;
   photos: number;
-  members: readonly number[];
+  size: number;
+  first: number;
+  splits: number;
+  children: readonly Cluster[];
 };
 
 export type MapView = { center: LatLon; zoom: number };
 
-type Seed = { x: number; y: number; members: number[]; photos: number; sumLat: number; sumLon: number };
+export type MapSpot = { lat: number; lon: number; photos: number; points: readonly LocalMapPoint[]; bounds: LocalMapBounds };
 
-const cellOf = (v: number, size: number) => Math.floor(v / size);
+type Hierarchy = { radius: number; maxZoom: number; levels: Map<number, readonly Cluster[]> };
 
-export function clusterPoints(points: readonly LocalMapPoint[], zoom: number, radius = CLUSTER_RADIUS_PX, maxZoom = CLUSTER_MAX_ZOOM): Cluster[] {
-  if (zoom > maxZoom) {
-    return points.map(([lat, lon, photos], i) => ({ key: `p${i}`, lat, lon, photos, members: [i] }));
+const hierarchies = new WeakMap<readonly LocalMapPoint[], Hierarchy>();
+
+const unitX = (lon: number) => (lon + 180) / 360;
+
+const unitY = (lat: number) => project({ lat, lon: 0 }, 0).y / TILE_SIZE;
+
+function leaves(points: readonly LocalMapPoint[], maxZoom: number): Cluster[] {
+  const out = points.map(([lat, lon, photos], i): Cluster => ({ key: `p${i}`, lat, lon, nx: unitX(lon), ny: unitY(lat), photos, size: 1, first: i, splits: maxZoom + 1, children: [] }));
+  return out.sort((a, b) => b.photos - a.photos || a.first - b.first);
+}
+
+function joined(members: readonly Cluster[], zoom: number): Cluster {
+  const [only] = members;
+  if (members.length === 1 && only) return only;
+  let photos = 0;
+  let size = 0;
+  let first = Infinity;
+  let sumLat = 0;
+  let sumLon = 0;
+  for (const m of members) {
+    photos += m.photos;
+    size += m.size;
+    first = Math.min(first, m.first);
+    sumLat += m.lat * m.photos;
+    sumLon += m.lon * m.photos;
   }
-  const order = points.map((_, i) => i).sort((a, b) => (points[b]?.[2] ?? 0) - (points[a]?.[2] ?? 0) || a - b);
-  const grid = new Map<string, Seed[]>();
-  const seeds: Seed[] = [];
-  for (const i of order) {
-    const point = points[i];
-    if (!point) continue;
-    const [lat, lon, photos] = point;
-    const { x, y } = project({ lat, lon }, zoom);
-    const cx = cellOf(x, radius);
-    const cy = cellOf(y, radius);
-    let joined: Seed | null = null;
-    let best = radius * radius;
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        for (const seed of grid.get(`${cx + dx},${cy + dy}`) ?? []) {
-          const d = (seed.x - x) ** 2 + (seed.y - y) ** 2;
+  const lat = sumLat / photos;
+  const lon = sumLon / photos;
+  return { key: `c${first}-${size}`, lat, lon, nx: unitX(lon), ny: unitY(lat), photos, size, first, splits: zoom + 1, children: members };
+}
+
+type Grid = {
+  mask: number;
+  used: Uint8Array;
+  cellX: Int32Array;
+  cellY: Int32Array;
+  head: Int32Array;
+};
+
+function gridFor(items: number): Grid {
+  let cap = 16;
+  while (cap < items * 2) cap *= 2;
+  return { mask: cap - 1, used: new Uint8Array(cap), cellX: new Int32Array(cap), cellY: new Int32Array(cap), head: new Int32Array(cap).fill(-1) };
+}
+
+function slot(g: Grid, cx: number, cy: number): number {
+  let h = (Math.imul(cx, 0x9e3779b1) ^ Math.imul(cy, 0x85ebca6b)) & g.mask;
+  while (g.used[h] === 1 && (g.cellX[h] !== cx || g.cellY[h] !== cy)) h = (h + 1) & g.mask;
+  return h;
+}
+
+function merge(items: readonly Cluster[], zoom: number, radius: number): Cluster[] {
+  const world = TILE_SIZE * 2 ** zoom;
+  const cell = radius * 2;
+  const reach = radius * radius;
+  const grid = gridFor(items.length);
+  const seedX = new Float64Array(items.length);
+  const seedY = new Float64Array(items.length);
+  const next = new Int32Array(items.length);
+  const members: Cluster[][] = [];
+  for (const item of items) {
+    const x = item.nx * world;
+    const y = item.ny * world;
+    const cx = Math.floor(x / cell);
+    const cy = Math.floor(y / cell);
+    const sideX = x - cx * cell < radius ? -1 : 1;
+    const sideY = y - cy * cell < radius ? -1 : 1;
+    let near = -1;
+    let best = reach;
+    for (let i = 0; i < 4; i++) {
+      {
+        const h = slot(grid, cx + (i & 1 ? sideX : 0), cy + (i & 2 ? sideY : 0));
+        if (grid.used[h] !== 1) continue;
+        for (let s = grid.head[h] ?? -1; s >= 0; s = next[s] ?? -1) {
+          const d = ((seedX[s] ?? 0) - x) ** 2 + ((seedY[s] ?? 0) - y) ** 2;
           if (d <= best) {
             best = d;
-            joined = seed;
+            near = s;
           }
         }
       }
     }
-    if (joined) {
-      joined.members.push(i);
-      joined.photos += photos;
-      joined.sumLat += lat * photos;
-      joined.sumLon += lon * photos;
+    const group = members[near];
+    if (group) {
+      group.push(item);
       continue;
     }
-    const seed: Seed = { x, y, members: [i], photos, sumLat: lat * photos, sumLon: lon * photos };
-    seeds.push(seed);
-    const key = `${cx},${cy}`;
-    grid.set(key, [...(grid.get(key) ?? []), seed]);
-  }
-  return seeds.map(s => {
-    const members = [...s.members].sort((a, b) => a - b);
-    if (members.length === 1) {
-      const [lat, lon] = points[members[0] ?? 0] ?? [0, 0];
-      return { key: `p${members[0]}`, lat, lon, photos: s.photos, members };
+    const s = members.length;
+    seedX[s] = x;
+    seedY[s] = y;
+    members.push([item]);
+    const h = slot(grid, cx, cy);
+    if (grid.used[h] !== 1) {
+      grid.used[h] = 1;
+      grid.cellX[h] = cx;
+      grid.cellY[h] = cy;
     }
-    return { key: `c${members[0]}-${members.length}`, lat: s.sumLat / s.photos, lon: s.sumLon / s.photos, photos: s.photos, members };
-  });
-}
-
-export function expansionZoom(points: readonly LocalMapPoint[], cluster: Cluster, zoom: number, maxZoom = CLUSTER_MAX_ZOOM): number {
-  const first = cluster.members[0];
-  for (let z = zoom + 1; z <= maxZoom; z++) {
-    const holding = clusterPoints(points, z, CLUSTER_RADIUS_PX, maxZoom).find(c => first !== undefined && c.members.includes(first));
-    if (holding && holding.members.length < cluster.members.length) return z;
+    next[s] = grid.head[h] ?? -1;
+    grid.head[h] = s;
   }
-  return maxZoom + 1;
+  return members.map(m => joined(m, zoom));
 }
 
-export const opensSpot = (cluster: Cluster, zoom: number, maxZoom = CLUSTER_MAX_ZOOM): boolean => cluster.members.length === 1 || zoom >= maxZoom;
+function hierarchyOf(points: readonly LocalMapPoint[], radius: number, maxZoom: number): Hierarchy {
+  const known = hierarchies.get(points);
+  if (known && known.radius === radius && known.maxZoom === maxZoom) return known;
+  const fresh: Hierarchy = { radius, maxZoom, levels: new Map([[maxZoom + 1, leaves(points, maxZoom)]]) };
+  hierarchies.set(points, fresh);
+  return fresh;
+}
+
+export function clusterPoints(
+  points: readonly LocalMapPoint[],
+  zoom: number,
+  radius = CLUSTER_RADIUS_PX,
+  maxZoom = CLUSTER_MAX_ZOOM,
+): readonly Cluster[] {
+  const h = hierarchyOf(points, radius, maxZoom);
+  const want = Math.min(maxZoom + 1, Math.max(MIN_ZOOM, Math.floor(zoom)));
+  let z = want;
+  while (!h.levels.has(z)) z++;
+  let level = h.levels.get(z) ?? [];
+  while (z > want) {
+    z--;
+    level = merge(level, z, radius);
+    h.levels.set(z, level);
+  }
+  return level;
+}
+
+export const expansionZoom = (cluster: Cluster): number => cluster.splits;
+
+export const opensSpot = (cluster: Cluster, zoom: number, maxZoom = CLUSTER_MAX_ZOOM): boolean => cluster.size === 1 || zoom >= maxZoom;
+
+export function memberPoints(points: readonly LocalMapPoint[], cluster: Cluster): LocalMapPoint[] {
+  const out: LocalMapPoint[] = [];
+  const stack: Cluster[] = [cluster];
+  for (let c = stack.pop(); c; c = stack.pop()) {
+    if (c.children.length === 0) {
+      const p = points[c.first];
+      if (p) out.push(p);
+    } else {
+      for (const child of c.children) stack.push(child);
+    }
+  }
+  return out;
+}
+
+export function spotOf(points: readonly LocalMapPoint[], cluster: Cluster): MapSpot | null {
+  const members = memberPoints(points, cluster);
+  const bounds = mapPointBounds(members);
+  return bounds && { lat: cluster.lat, lon: cluster.lon, photos: cluster.photos, points: members, bounds };
+}
 
 const clampLat = (lat: number) => Math.min(90, Math.max(-90, lat));
-
-export function boundsAround(points: readonly LocalMapPoint[], members: readonly number[]): LocalMapBounds | null {
-  const located = members.flatMap(i => {
-    const p = points[i];
-    return p ? [p] : [];
-  });
-  if (located.length === 0) return null;
-  const lats = located.map(p => p[0]);
-  const lons = located.map(p => p[1]);
-  return {
-    south: clampLat(Math.min(...lats) - POINT_MARGIN),
-    west: Math.max(-180, Math.min(...lons) - POINT_MARGIN),
-    north: clampLat(Math.max(...lats) + POINT_MARGIN),
-    east: Math.min(180, Math.max(...lons) + POINT_MARGIN),
-  };
-}
 
 const round = (v: number) => Math.round(v * 10 ** EDGE_DECIMALS) / 10 ** EDGE_DECIMALS;
 
 export function viewBounds(view: MapView, size: { w: number; h: number }): LocalMapBounds {
   const nw = pointAt(view.center, view.zoom, size, { x: 0, y: 0 });
   const se = pointAt(view.center, view.zoom, size, { x: size.w, y: size.h });
-  const south = round(clampLat(se.lat));
-  const north = round(clampLat(nw.lat));
-  if (size.w >= TILE_SIZE * 2 ** view.zoom) return { south, west: -180, north, east: 180 };
+  const world = TILE_SIZE * 2 ** view.zoom;
+  const middle = project(view.center, view.zoom).y;
+  const north = middle - size.h / 2 <= 0 ? 90 : round(clampLat(nw.lat));
+  const south = middle + size.h / 2 >= world ? -90 : round(clampLat(se.lat));
+  if (size.w >= world) return { south, west: -180, north, east: 180 };
   return { south, west: round(nw.lon), north, east: round(se.lon) };
+}
+
+type Extent = { south: number; north: number; west: number; east: number };
+
+function extentOf(points: readonly LocalMapPoint[]): Extent {
+  let south = Infinity;
+  let north = -Infinity;
+  let west = Infinity;
+  let east = -Infinity;
+  let shiftedWest = Infinity;
+  let shiftedEast = -Infinity;
+  for (const [lat, lon] of points) {
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+    west = Math.min(west, lon);
+    east = Math.max(east, lon);
+    const shifted = lon < 0 ? lon + 360 : lon;
+    shiftedWest = Math.min(shiftedWest, shifted);
+    shiftedEast = Math.max(shiftedEast, shifted);
+  }
+  return shiftedEast - shiftedWest < east - west ? { south, north, west: shiftedWest, east: shiftedEast } : { south, north, west, east };
 }
 
 export function fitView(points: readonly LocalMapPoint[], size: { w: number; h: number }, padding = FIT_PADDING_PX, maxZoom = FIT_MAX_ZOOM): MapView {
   if (points.length === 0 || size.w <= 0 || size.h <= 0) return { center: { ...WORLD_VIEW.center }, zoom: WORLD_VIEW.zoom };
-  const lats = points.map(p => p[0]);
-  const lons = points.map(p => p[1]);
-  const north = Math.max(...lats);
-  const south = Math.min(...lats);
-  const west = Math.min(...lons);
-  const east = Math.max(...lons);
+  const { north, south, west, east } = extentOf(points);
   let zoom = MIN_ZOOM;
   for (let z = Math.min(maxZoom, MAX_ZOOM); z >= MIN_ZOOM; z--) {
     const a = project({ lat: north, lon: west }, z);

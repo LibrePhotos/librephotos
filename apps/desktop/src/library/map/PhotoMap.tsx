@@ -3,28 +3,29 @@ import { IconFocus2, IconMinus, IconPlus, IconSearch } from "@tabler/icons-react
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { mapTileUrl } from "../../ipc";
-import { MAX_ZOOM, MIN_ZOOM, clampZoom, panBy, screenOf, tilesFor } from "../../chrome/edit/mapMath";
+import { MAX_ZOOM, MIN_ZOOM, clampZoom, panBy, screenOf, tilesAt } from "../../chrome/edit/mapMath";
+import { useWantedTiles } from "../../chrome/edit/useWantedTiles";
 import { Button } from "../../ui/Button";
 import { IconButton } from "../../ui/IconButton";
 import {
-  boundsAround,
   clusterPoints,
   countLabel,
   expansionZoom,
   fitView,
   nearestCopyX,
   opensSpot,
+  spotOf,
   viewBounds,
   zoomAround,
   type Cluster,
+  type MapSpot,
   type MapView,
 } from "./clusters";
 import "./Map.css";
 
-export type MapSpot = { lat: number; lon: number; photos: number; bounds: LocalMapBounds };
-
 const CLICK_SLOP = 4;
 const VIEW_SETTLE_MS = 250;
+const TILE_SETTLE_MS = 200;
 const MARGIN_PX = 40;
 const WHEEL_STEP = 60;
 
@@ -49,6 +50,7 @@ export function PhotoMap({
   const boxRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<MapView | null>(lastView);
+  const [tileZoom, setTileZoom] = useState<number | null>(lastView?.zoom ?? null);
   const drag = useRef<{ id: number; x: number; y: number; moved: number } | null>(null);
   const onViewRef = useRef(onView);
   onViewRef.current = onView;
@@ -75,6 +77,15 @@ export function PhotoMap({
   }, [view, size]);
 
   const zoom = view?.zoom ?? MIN_ZOOM;
+  useEffect(() => {
+    if (view === null || tileZoom === view.zoom) return;
+    if (tileZoom === null) {
+      setTileZoom(view.zoom);
+      return;
+    }
+    const timer = window.setTimeout(() => setTileZoom(view.zoom), TILE_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [view, tileZoom]);
   const clusters = useMemo(() => clusterPoints(points, zoom), [points, zoom]);
 
   useEffect(() => {
@@ -106,12 +117,11 @@ export function PhotoMap({
   const pick = (cluster: Cluster) => {
     if (!view) return;
     if (opensSpot(cluster, view.zoom)) {
-      const bounds = boundsAround(points, cluster.members);
-      if (bounds) onSpot({ lat: cluster.lat, lon: cluster.lon, photos: cluster.photos, bounds });
+      onSpot(spotOf(points, cluster));
       return;
     }
     onSpot(null);
-    setView({ center: { lat: cluster.lat, lon: cluster.lon }, zoom: Math.min(MAX_ZOOM, expansionZoom(points, cluster, view.zoom)) });
+    setView({ center: { lat: cluster.lat, lon: cluster.lon }, zoom: Math.min(MAX_ZOOM, expansionZoom(cluster)) });
   };
 
   const placed = (lat: number, lon: number) => {
@@ -122,7 +132,8 @@ export function PhotoMap({
     return { x, y: p.y };
   };
 
-  const tiles = view && size.w > 0 ? tilesFor(view.center, view.zoom, size) : [];
+  const tiles = view && size.w > 0 && tileZoom !== null ? tilesAt(view.center, view.zoom, size, tileZoom) : [];
+  useWantedTiles("library", tiles);
   const ring = spot ? placed(spot.lat, spot.lon) : null;
   return (
     <div
@@ -161,8 +172,8 @@ export function PhotoMap({
           className="map-tile"
           alt=""
           draggable={false}
-          src={mapTileUrl(tile.z, tile.x, tile.y)}
-          style={{ left: tile.left, top: tile.top }}
+          src={mapTileUrl(tile.z, tile.x, tile.y, "library")}
+          style={{ left: tile.left, top: tile.top, width: tile.size, height: tile.size }}
         />
       ))}
       {clusters.map(c => {

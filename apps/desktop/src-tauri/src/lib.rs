@@ -175,6 +175,15 @@ async fn clear_cache(
 }
 
 #[tauri::command]
+fn map_tiles_wanted(
+    map_tiles: State<'_, Arc<osm::OsmTiles>>,
+    owner: String,
+    tiles: Vec<[u32; 3]>,
+) -> Result<(), String> {
+    map_tiles.want(&owner, &tiles)
+}
+
+#[tauri::command]
 async fn remember_folder(app: AppHandle, path: String) -> Result<bool, String> {
     blocking(move || app.state::<folder_access::FolderAccess>().remember(&path)).await
 }
@@ -383,9 +392,12 @@ pub fn run() {
                     .clone();
                 commands::handle_remote(server, query, range, move |r| responder.respond(r));
             } else if osm::is_osm_url(request.uri().path()) {
-                osm::handle(map_tile_handler.clone(), request.uri().path(), move |r| {
-                    responder.respond(r)
-                });
+                osm::handle(
+                    map_tile_handler.clone(),
+                    request.uri().path(),
+                    request.uri().query(),
+                    move |r| responder.respond(r),
+                );
             } else if tiles::is_tile_url(request.uri().path()) {
                 let query = request.uri().query();
                 tiles::handle(&tile_handler, query, move |r| responder.respond(r));
@@ -406,6 +418,7 @@ pub fn run() {
             copy_image,
             prewarm_thumbs,
             clear_cache,
+            map_tiles_wanted,
             open_default_apps_settings,
             remember_folder,
             tile_info,
