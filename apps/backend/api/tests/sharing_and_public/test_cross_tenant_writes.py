@@ -897,6 +897,11 @@ class CrossTenantWriteTest(TestCase):
                 f"/api/persons/{self.v_person.pk}/merge/",
                 {"person": self.a_person.pk},
             ),
+            (
+                "post",
+                "/api/persons/merge-suggestions/dismiss/",
+                {"person": self.a_person.pk, "other": self.v_person.pk},
+            ),
             # your places (#1365): another user's place is not there, and the
             # attacker's own place never takes the victim's photos inside it
             (

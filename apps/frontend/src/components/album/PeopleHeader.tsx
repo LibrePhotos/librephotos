@@ -1,11 +1,12 @@
 import type { PersonGroup } from "@librephotos/api-client";
-import { ActionIcon, Group, Indicator, Menu, Tooltip, useMantineTheme } from "@mantine/core";
+import { ActionIcon, Button, Group, Indicator, Menu, Tooltip, useMantineTheme } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
-import { IconDots } from "@tabler/icons-react";
+import { IconArrowMerge, IconDots } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { ICON_SIZE, TOOLBAR_ACTION_SIZE } from "../../uiConstants";
+import { ICON_SIZE, TOOLBAR_ACTION_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { toolbarLook } from "../common/toolbarLook";
+import { useCompactToolbar } from "../common/useCompactToolbar";
 import { PageHeader } from "../PageHeader";
 import { sameSort } from "./albumSort";
 import { AlbumSortMenu, AlbumSortMenuItems } from "./AlbumSortMenu";
@@ -13,6 +14,7 @@ import { FacesReviewLink } from "./FacesReviewLink";
 import { ManagePersonGroupsModal } from "./ManagePersonGroupsModal";
 import classes from "./PeopleHeader.module.css";
 import { PersonGroupFilter, PersonGroupMenuItems } from "./PersonGroupFilter";
+import { PersonMergeSuggestionsModal } from "./PersonMergeSuggestionsModal";
 import type { AlbumSortMenuState } from "./useAlbumSort";
 
 type Props = Readonly<{
@@ -34,6 +36,7 @@ type ControlsProps = Omit<Props, "loading" | "shown">;
 function PeopleOverflowMenu({ groups, group, onGroupChange, sort }: ControlsProps) {
   const { t } = useTranslation();
   const [manageOpened, manage] = useDisclosure(false);
+  const [suggestionsOpened, suggestions] = useDisclosure(false);
   // A dot on the ⋮ while the list is not in its default order or narrowed to a group
   const changed = group !== undefined || !sameSort(sort.sort, sort.defaultSort);
   return (
@@ -53,9 +56,37 @@ function PeopleOverflowMenu({ groups, group, onGroupChange, sort }: ControlsProp
           <Menu.Divider />
           <Menu.Label>{t("persongroups.title")}</Menu.Label>
           <PersonGroupMenuItems groups={groups} value={group?.id} onChange={onGroupChange} onManage={manage.open} />
+          <Menu.Divider />
+          <Menu.Item leftSection={<IconArrowMerge size={ICON_SIZE.menu} />} onClick={suggestions.open}>
+            {t("mergesuggestions.open")}
+          </Menu.Item>
         </Menu.Dropdown>
       </Menu>
       <ManagePersonGroupsModal opened={manageOpened} onClose={manage.close} />
+      <PersonMergeSuggestionsModal opened={suggestionsOpened} onClose={suggestions.close} />
+    </>
+  );
+}
+
+function SuggestedMergesButton() {
+  const { t } = useTranslation();
+  const compact = useCompactToolbar();
+  const [opened, { open, close }] = useDisclosure(false);
+  const label = t("mergesuggestions.open");
+  return (
+    <>
+      {compact ? (
+        <Tooltip label={label} position="bottom">
+          <ActionIcon {...toolbarLook()} size={TOOLBAR_ACTION_SIZE} aria-label={label} onClick={open}>
+            <IconArrowMerge size={ICON_SIZE.toolbar} />
+          </ActionIcon>
+        </Tooltip>
+      ) : (
+        <Button {...toolbarLook()} h={TOOLBAR_CONTROL_HEIGHT} leftSection={<IconArrowMerge size={18} />} onClick={open}>
+          {label}
+        </Button>
+      )}
+      <PersonMergeSuggestionsModal opened={opened} onClose={close} />
     </>
   );
 }
@@ -64,6 +95,7 @@ function PeopleOverflowMenu({ groups, group, onGroupChange, sort }: ControlsProp
 function PeopleToolbar({ groups, group, onGroupChange, sort }: ControlsProps) {
   return (
     <Group gap={4} wrap="nowrap">
+      <SuggestedMergesButton />
       <AlbumSortMenu {...sort} />
       <PersonGroupFilter groups={groups} value={group?.id} onChange={onGroupChange} />
     </Group>

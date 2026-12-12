@@ -8540,7 +8540,7 @@
     "/api/persons/{id}/merge/": {
       "post": {
         "operationId": "api_persons_merge_create",
-        "description": "Merge another person into this one: all of their faces (labelled and suggested) and clusters move here, this person keeps their name and cover, and the merged person is deleted. Both must be the requester's own named people.",
+        "description": "Merge another person into this one: all of their faces (labelled and suggested) and clusters move here, this person keeps their name and cover, and the merged person is deleted. Both must be the requester's own people, named or unnamed (a face cluster); an unnamed person's faces arrive as suggestions. A named person cannot be merged into an unnamed one.",
         "parameters": [
           {
             "in": "path",
@@ -8593,6 +8593,15 @@
               }
             },
             "description": ""
+          },
+          "400": {
+            "description": "self_merge: the same person twice; named_into_unnamed: a named person into an unnamed one"
+          },
+          "404": {
+            "description": "Either person is not one of the requester's people"
+          },
+          "409": {
+            "description": "merge_race: the merged person's dismissed pairs kept changing during the merge; try again"
           }
         }
       }
@@ -8653,6 +8662,111 @@
               }
             },
             "description": ""
+          }
+        }
+      }
+    },
+    "/api/persons/merge-suggestions/": {
+      "get": {
+        "operationId": "api_persons_merge_suggestions_retrieve",
+        "description": "Pairs of the requester's people who probably are the same person, by the cosine similarity of their mean face encodings, most alike first. Each pair once; a pair dismissed as not the same person is left out. Merge one with POST /api/persons/{person}/merge/ {\"person\": other}.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50
+            },
+            "description": "The most pairs to return"
+          },
+          {
+            "in": "query",
+            "name": "people",
+            "schema": {
+              "enum": [
+                "named",
+                "unnamed",
+                "all"
+              ],
+              "type": "string",
+              "default": "all",
+              "minLength": 1
+            },
+            "description": "Which people to pair: named (people you named), unnamed (face clusters) or all\n\n* `named` - named\n* `unnamed` - unnamed\n* `all` - all"
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeSuggestionsResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/persons/merge-suggestions/dismiss/": {
+      "post": {
+        "operationId": "api_persons_merge_suggestions_dismiss_create",
+        "description": "Remember that two of the requester's people are not the same person: the pair is no longer suggested for a merge, also after either is merged into someone else.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DifferentPeopleRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/DifferentPeopleRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/DifferentPeopleRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          },
+          "400": {
+            "description": "same_person: one person twice; or a missing or malformed person or other"
+          },
+          "404": {
+            "description": "Either person is not one of the requester's people"
           }
         }
       }
@@ -20827,6 +20941,23 @@
         "type": "string",
         "description": "* `this_computer` - this_computer\n* `home_network` - home_network\n* `given` - given\n* `server` - server"
       },
+      "DifferentPeopleRequestRequest": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "integer",
+            "description": "One of the two people"
+          },
+          "other": {
+            "type": "integer",
+            "description": "The other one"
+          }
+        },
+        "required": [
+          "other",
+          "person"
+        ]
+      },
       "DirTree": {
         "type": "object",
         "properties": {
@@ -25032,6 +25163,88 @@
           "photo_count",
           "stack_id",
           "status"
+        ]
+      },
+      "MergeSuggestion": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MergeSuggestionPerson"
+              }
+            ],
+            "description": "The person to keep: a named one over an unnamed one, then the one with more faces, then the older one"
+          },
+          "other": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MergeSuggestionPerson"
+              }
+            ],
+            "description": "The person to merge into the one kept"
+          },
+          "similarity": {
+            "type": "number",
+            "format": "double",
+            "description": "Cosine similarity of the two people's mean face encodings, 0.6 to 1"
+          }
+        },
+        "required": [
+          "other",
+          "person",
+          "similarity"
+        ]
+      },
+      "MergeSuggestionPerson": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/KindEnum"
+          },
+          "face_count": {
+            "type": "integer",
+            "description": "A named person's labelled faces; for an unnamed one, the faces its cluster suggests"
+          },
+          "face_url": {
+            "type": "string",
+            "description": "The person's cover face crop, as on the People list"
+          },
+          "sample_face_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 4 face crops of the person"
+          }
+        },
+        "required": [
+          "face_count",
+          "face_url",
+          "id",
+          "kind",
+          "name",
+          "sample_face_urls"
+        ]
+      },
+      "MergeSuggestionsResponse": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergeSuggestion"
+            }
+          }
+        },
+        "required": [
+          "results"
         ]
       },
       "MetadataEdit": {
