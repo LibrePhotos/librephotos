@@ -1428,5 +1428,25 @@
     "openPhotos_one": "{{count}} Foto öffnen",
     "openPhotos_other": "{{count}} Fotos öffnen",
     "openPhoto": "Dieses Foto öffnen"
+  },
+  "smartSearch": {
+    "title": "Intelligente Suche",
+    "description": "Finde Fotos nach ihrem Inhalt, etwa „Hund am Strand“. Alles läuft auf diesem Computer: kein Bild verlässt ihn.",
+    "switch": "Intelligente Suche",
+    "size": "Lädt einmal {{size}} herunter, danach offline",
+    "unavailable": "Auf diesem Computer noch nicht verfügbar",
+    "downloading": "Intelligente Suche wird heruntergeladen",
+    "downloadedOf": "{{done}} von {{total}}",
+    "paused": "Angehalten bei {{done}} von {{total}}",
+    "resume": "Fortsetzen",
+    "cancel": "Abbrechen",
+    "ready": "Bereit",
+    "analyzing_one": "Sieht sich {{count, number}} Foto an…",
+    "analyzing_other": "Sieht sich {{count, number}} Fotos an…",
+    "offTitle": "Intelligente Suche ausschalten?",
+    "offBody": "Die heruntergeladenen Dateien ({{size}}) und das in deinen Fotos Gefundene löschen? Behalte sie, um die Suche ohne neuen Download wieder einzuschalten.",
+    "keep": "Dateien behalten",
+    "delete": "Dateien löschen",
+    "thingsFound": "Auf diesem Computer gefundene Dinge"
   }
 }

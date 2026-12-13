@@ -34,6 +34,7 @@ export type SearchFilters = {
   folder?: string;
   place?: LocalPlaceFilter;
   area?: LocalMapBounds;
+  thing?: string;
 } & Partial<Record<SearchRangeId, SearchRange>>;
 
 export type SearchFilterKey = keyof SearchFilters;
@@ -61,6 +62,7 @@ const FILTER_KEY_PARTS: Record<SearchFilterKey, (f: SearchFilters) => unknown> =
   folder: f => f.folder,
   place: f => (f.place ? [f.place.country, f.place.region ?? null, f.place.town ?? null] : null),
   area: f => (f.area ? [f.area.south, f.area.west, f.area.north, f.area.east] : null),
+  thing: f => f.thing,
 };
 
 export const SEARCH_FILTER_KEYS = Object.keys(FILTER_KEY_PARTS).filter((k): k is SearchFilterKey => k in FILTER_KEY_PARTS);
@@ -78,6 +80,7 @@ const SEARCH_FILTER_GROUPS: readonly (readonly SearchFilterKey[])[] = [
   ["folder"],
   ["place"],
   ["area"],
+  ["thing"],
 ];
 
 function isSet(f: SearchFilters, key: SearchFilterKey): boolean {
@@ -94,9 +97,11 @@ export const hasSearchFilters = (f: SearchFilters): boolean => countSearchFilter
 
 export const needsServer = (f: SearchFilters): boolean => (f.people?.length ?? 0) > 0;
 
-export const localOnly = (f: SearchFilters): boolean => f.folder !== undefined || f.place !== undefined || f.area !== undefined;
+export const localOnly = (f: SearchFilters): boolean => f.folder !== undefined || f.place !== undefined || f.area !== undefined || f.thing !== undefined;
 
 export const placeTitle = (place: LocalPlaceFilter): string => place.town ?? place.country;
+
+const displayThing = (thing: string): string => thing.charAt(0).toLocaleUpperCase() + thing.slice(1);
 
 export function filterRejection(error: unknown): string | null {
   if (!(error instanceof ApiError) || error.status !== 400) return null;
@@ -123,6 +128,7 @@ export function localFilterOf(f: SearchFilters): LocalSearchFilter {
     folder: f.folder,
     place: f.place,
     area: f.area,
+    thing: f.thing,
   };
 }
 
@@ -219,6 +225,7 @@ export function searchChips(f: SearchFilters, locale?: string): SearchChip[] {
   if (f.folder !== undefined) chips.push({ id: "folder", label: t("searchFilters.folder", { value: lastFolder(f.folder) }), face: null, remove: g => ({ ...g, folder: undefined }) });
   if (f.place !== undefined) chips.push({ id: "place", label: t("search.openedKind.place", { title: placeTitle(f.place) }), face: null, remove: g => ({ ...g, place: undefined }) });
   if (f.area !== undefined) chips.push({ id: "area", label: t("map.inArea"), face: null, remove: g => ({ ...g, area: undefined }) });
+  if (f.thing !== undefined) chips.push({ id: "thing", label: t("search.openedKind.thing", { title: displayThing(f.thing) }), face: null, remove: g => ({ ...g, thing: undefined }) });
   return chips;
 }
 

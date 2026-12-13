@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  blob,
   index,
   integer,
   primaryKey,
@@ -488,6 +489,50 @@ export const localEventBuild = sqliteTable("local_event_build", {
   lastId: integer("last_id"),
   eventId: integer("event_id"),
 });
+
+export const localAssetSmart = sqliteTable(
+  "local_asset_smart",
+  {
+    assetId: text("asset_id").primaryKey(),
+    state: text("state").notNull().default("pending"),
+    createdAt: integer("created_at"),
+    shown: integer("shown").notNull().default(1),
+  },
+  (t) => [
+    index("idx_local_asset_smart_pending")
+      .on(t.createdAt)
+      .where(sql`state = 'pending' AND shown = 1`),
+    index("idx_local_asset_smart_retry")
+      .on(t.assetId)
+      .where(sql`state = 'retry'`),
+    index("idx_local_asset_smart_unshown")
+      .on(t.assetId)
+      .where(sql`shown = 0`),
+  ]
+);
+
+export const localAssetEmbedding = sqliteTable("local_asset_embedding", {
+  seq: integer("seq").primaryKey({ autoIncrement: true }),
+  assetId: text("asset_id").notNull().unique(),
+  model: text("model").notNull(),
+  sizeBytes: integer("size_bytes"),
+  modifiedAt: integer("modified_at"),
+  embedding: blob("embedding").notNull(),
+});
+
+export const localAssetThing = sqliteTable(
+  "local_asset_thing",
+  {
+    assetId: text("asset_id").notNull(),
+    position: integer("position").notNull(),
+    thing: text("thing").notNull(),
+    createdAt: integer("created_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.assetId, t.position] }),
+    index("idx_local_asset_thing_thing").on(t.thing, t.createdAt, t.assetId),
+  ]
+);
 
 /* ---------------------------------------------------------------------- *
  * App state

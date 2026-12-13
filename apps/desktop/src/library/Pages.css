@@ -377,3 +377,16 @@
   font-size: var(--lp-font-size-xs);
   color: var(--lp-color-text);
 }
+.smart-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lp-space-3);
+  margin-top: var(--lp-space-3);
+}
+.smart-download {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lp-space-2);
+  margin-top: var(--lp-space-3);
+}

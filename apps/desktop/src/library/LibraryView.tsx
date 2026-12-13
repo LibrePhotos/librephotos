@@ -219,6 +219,12 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
     setExploring(false);
     setSearchFilters(f => ({ ...f, area, people: undefined }));
   };
+  const showThing = (thing: string) => {
+    setQuery("");
+    setOpened(null);
+    setExploring(false);
+    setSearchFilters(f => ({ ...f, thing, people: undefined }));
+  };
   const showPerson = (person: SearchPerson) => {
     setQuery("");
     setOpened(null);
@@ -265,6 +271,9 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
         return;
       case "place":
         showPlace(item.place);
+        return;
+      case "thing":
+        showThing(item.thing);
         return;
       case "file": {
         const file = fileOf(item.row);
@@ -365,7 +374,8 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
   const root = rootId === null ? null : (roots.find(r => r.id === rootId) ?? null);
   const fromServerCount = searchActive ? search.fromServer.filter(f => !(search.local ?? []).some(l => l.path === f.path)).length : 0;
-  const indexing = progress !== null && (progress.walking || progress.pending > 0 || progress.places > 0 || progress.events > 0);
+  const indexing =
+    progress !== null && (progress.walking || progress.pending > 0 || progress.places > 0 || progress.events > 0 || progress.smart > 0);
   const host = hostOf(status.url);
   const total = roots.reduce((n, r) => n + r.timelineCount, 0);
   const days = useMemo(
@@ -397,7 +407,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
 
   let content;
   if (exploring && !searchActive) {
-    content = <ExplorePage account={account} onPerson={showPerson} onOpenResult={showOpened} onPlace={showPlace} />;
+    content = <ExplorePage account={account} onPerson={showPerson} onOpenResult={showOpened} onPlace={showPlace} onThing={showThing} />;
   } else if (searchActive) {
     const localShown = scope === "remote" ? [] : shown;
     const remoteShown = scope === "local" ? [] : remoteSorted;
@@ -525,7 +535,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
       />
     );
   } else if (page === "albums") {
-    content = <AlbumsView route={albumRoute} connected={account !== null} onRoute={setAlbumRoute} onOpen={onOpen} notify={notify} />;
+    content = <AlbumsView route={albumRoute} connected={account !== null} onRoute={setAlbumRoute} onOpen={onOpen} onThing={showThing} notify={notify} />;
   } else if (page === "server") {
     content = <ServerPanel status={status} onChanged={reloadStatus} />;
   } else if (page === "settings") {
@@ -817,7 +827,9 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                   ? t("library.readingOf", { pending: progress.pending, count: progress.files })
                   : progress.places > 0
                     ? t("library.namingPlaces", { count: progress.places })
-                    : t("library.groupingEvents")}
+                    : progress.events > 0
+                      ? t("library.groupingEvents")
+                      : t("smartSearch.analyzing", { count: progress.smart })}
             </div>
           )}
           {!indexing && progress?.placesFailed && (

@@ -345,7 +345,7 @@ pub async fn phash_groups(
 
 pub static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
-fn emit_event<S: Serialize + Clone>(event: &str, payload: S) {
+pub(crate) fn emit_event<S: Serialize + Clone>(event: &str, payload: S) {
     if let Some(app) = APP.get() {
         let _ = app.emit(event, payload);
     }

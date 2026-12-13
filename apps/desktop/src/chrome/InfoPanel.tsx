@@ -47,6 +47,7 @@ import { CategoryMenu, SimilarSection, StackSection } from "./server/Sections";
 import { useLocalOrganize } from "../organize/data";
 import { LocalDuplicatesRow, LocalFormats, LocalStackSection } from "../organize/LocalSections";
 import { AlbumsSection, LocationSection, PeopleSection } from "./edit/PlaceAndServer";
+import { LocalSimilarSection, LocalThingsSection } from "../smart/LocalSmartSections";
 import "./InfoPanel.css";
 
 const KIND_LABEL = { image: "phototile.photo", raw: "info.rawPhoto", video: "phototile.video" } as const satisfies Record<FileKind, string>;
@@ -357,7 +358,9 @@ export function InfoPanel({
             />
           )}
           <AlbumsSection photo={photo} albums={albums} api={photo ? client : null} local={libraryFile} onChanged={reloadDetails} notify={notify} />
+          {libraryFile && <LocalThingsSection path={libraryFile.path} />}
           {linked && linkedPhoto && <SimilarSection file={linked} photo={linkedPhoto} onOpen={onOpen} />}
+          {!linked && libraryFile && <LocalSimilarSection file={libraryFile} onOpen={onOpen} />}
         </>
       )}
       <RemoteSection file={file} details={details} setDetails={setDetails} />

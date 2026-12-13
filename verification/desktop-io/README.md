@@ -361,6 +361,32 @@ Promises: a page shows only an answer of the account signed in (`ShownIsSignedIn
 
 Left out: the cache's weight limit (which entry it drops changes no account), a person's parts (shown like the answer, under the same `live()`), and `AnswerCheck` alone: with `Forget` every running `Flight` is cancelled at the switch, so the check is a second guard.
 
+## ModelDownload
+
+The model packs of smart search (`src-tauri/src/ml/download.rs` `Manager`, `fetch_file`; `smart/packs.ts`). Promise: a pack that counts as ready has only files whose sha256 matched the pin in `model-packs.json` (`ReadyIsVerified`); after the user deleted it, it is not ready until turned on again, also while Windows keeps the loaded `onnxruntime.dll` (`RemovedStaysRemoved`); a download runs only when the user asked for it and did not cancel it since, also after a new start of the app (`RunsOnlyWhenAsked`); a cancel ends the download, and a delete finishes even when the app quits in the middle (`CancelStops`, `RemoveFinishes`).
+
+| Action | Code |
+|---|---|
+| `Install` | `turnSmartSearchOn` (after a running deletion) or `retrySmartSearch` -> `Manager::install`: one thread per pack; under the `changing` lock it waits for a removal and for a cancelled run to end (`Serial`); `run` refuses while the folder has `.remove` |
+| `Chunk` | `fetch_file`: one read of the HTTP body (`Range` from the part's length, so a resumed part is kept) appended to `<name>.part`; the hash covers the old part plus the new bytes |
+| `Complete` | `finish`: sha256 (of the inflated bytes for a zip member) against the pin; a mismatch deletes the part and fails the run; else the rename |
+| `Stop`, `Cancel` | `cancelSmartDownload` saves `smartPaused` (`PauseSaved`), then `ml_pack_cancel` sets the job's flag; the loop checks it between reads, a waiting request or read polls it (`unless_cancelled`), and the part stays |
+| `Quit`, `Start` | the app quits; at start `purge_marked` deletes every folder with `.remove`, and `startSmartSearch` finishes a saved deletion or goes on with the download unless it was cancelled |
+| `RemoveStart`, `RemoveDone` | `turnSmartSearchOff(true)` saves `smartDeleting` (`IntentSaved`) until everything is deleted; `ml_pack_remove`: cancel, wait for the thread, then `remove_dir_all`, or the marker when the runtime is loaded or the delete fails |
+| `Load` | `model::environment` loads `onnxruntime.dll` from a ready pack |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| ModelDownloadCode | nothing: 2 files of 2 chunks, 1 bad read, 2 quits | current code | ok |
+| ModelDownloadNoVerify | Verify FALSE | mutation | ReadyIsVerified |
+| ModelDownloadNoStop | StopOnRemove FALSE | mutation | RunsOnlyWhenAsked |
+| ModelDownloadMarkerIgnored | MarkerBlocksReady FALSE | mutation | RemovedStaysRemoved |
+| ModelDownloadInstallRevives | Serial FALSE: an install clears the cancel flag of the run a deletion waits for | mutation | RemoveFinishes (liveness) |
+| ModelDownloadCancelForgotten | PauseSaved FALSE: the next start goes on with a cancelled download | mutation | RunsOnlyWhenAsked |
+| ModelDownloadDeleteForgotten | IntentSaved FALSE: a quit during the deletion leaves the rest | mutation | RemoveFinishes (liveness) |
+
+Left out: required packs (the runtime pack is fetched first in the same run and removed only when no other ready pack needs it), progress events, and the byte range of a zip member (a fixed offset into the pinned release zip).
+
 ## SaveOriginal
 
 **Download** in the viewer's ⋮ menu for a photo that is only on the server (`src-tauri/src/server/download.rs` `Server::save_original`), against an account switch or sign-out while the bytes arrive, a lost connection, a failed rename, a failed remove of the part file, a quit and a new start of the app.

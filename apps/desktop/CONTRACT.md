@@ -28,6 +28,15 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 | `places_lookup` | `{ points: { lat, lon }[] }` (at most 4,096) | `(Place \| null)[]`, one per point in order: the nearest bundled town within 50 km, or null (also for an invalid point). See "Places" |
 | `places_search` | `{ query, limit }` | `Place[]` (at most 20, `distanceKm` 0): the towns whose words start with the query's words, the first query word on the town's name; exact names first, then by population. Query, town, region and country words are compared folded (NFD without marks, lower case), so *zurich* finds Zürich |
 | `places_version` | none | the bundled data's version: `"GeoNames <date> <crc32 of places.bin>"` |
+| `ml_pack_status` | `{ id }` | `PackStatus \| null` (null for an unknown pack). See "Smart search" |
+| `ml_pack_install` | `{ id }` | `PackStatus`; starts the download of the pack and the packs it requires (or keeps a running one going; a cancelled one ends first). Rejects where the pack cannot run |
+| `ml_pack_cancel` | `{ id }` | `boolean`: a download was running and stops within about 100 ms, also while it waits for the server; its `.part` files stay for a resume |
+| `ml_pack_remove` | `{ id }` | `null`; cancels, waits for the download to end, deletes the pack's folder and the packs only it needs. A folder that cannot be deleted (Windows keeps a loaded `onnxruntime.dll`) gets a `.remove` marker: not ready, purged at the next start |
+| `smart_release` | none | `null`; frees the models and the vectors in memory (smart search was turned off) |
+| `smart_info` | none | `{ model, thingsVersion }`: what an embedding row is computed with (`openclip_vitb32`, a hash of `tags.txt` and the rules) |
+| `smart_embed` | `{ items: { id, path, embedding: base64 \| null }[] }` (16 at a time) | `{ onBattery, results: { id, outcome: "done" \| "failed" \| "retry", embedding: base64 \| null, things: string[] }[] }`: the 512 raw values (float16, little-endian) of the visual tower for each picture, decoded to fit 1080 px like the server's big thumbnail, and its Things; an item with `embedding` is only tagged again and answered without one. `failed`: the file can be read but not decoded (a decoder that panics counts too); `retry`: it cannot be read now. On battery (Windows) one picture is decoded at a time |
+| `smart_search` | `{ query }` | `{ id, score }[]`: library rows by cosine to the query (`[query, "a photo of {query}."]`, each normalised, summed, normalised), at least 0.15, best first, at most 1,000 |
+| `smart_similar` | `{ id }` | `{ id, score }[]`: rows whose raw inner product with the row's embedding is at least 138.9, best first, at most 100, without the row itself |
 | `tile_release` | `{ path }` | `null`; the UI no longer shows tiles of `path` (it moved on to another picture): stop the background fill. |
 
 ```ts
@@ -73,6 +82,7 @@ Sort order: natural, case-insensitive by file name (`IMG_2.jpg` before `IMG_10.j
 
 | Event | Payload | When |
 |---|---|---|
+| `ml://pack` | `PackStatus` | A pack's download moved (at most every 250 ms) or ended (ready, failed, cancelled, removed). |
 | `viewer://open` | `{ path: string }` | A file to show now: on Windows and Linux a second launch (double-click in Explorer while running) forwarded it; on macOS Finder or `open` sent it as an Apple Event to the running app. The UI switches to it and focuses. |
 
 Drag and drop of files onto the window is handled in the UI with `getCurrentWebview().onDragDropEvent`.
@@ -375,6 +385,65 @@ the file deflated and inflated); the build stops on other inputs unless `--updat
   directory and its values and reuses their room, so no old coordinates stay behind and the EXIF block
   does not grow; the XMP writer drops every `exif:GPS*` property of the old position. Model:
   `verification/desktop-data` `PlaceLookup`.
+
+## Smart search
+
+Opt-in, offline search by what a picture shows, with the server's model (OpenCLIP ViT-B/32 of
+`derneuere/librephotos_models` `openclip_vitb32/`), so embeddings match the server's.
+
+```ts
+type PackState = "unavailable" | "absent" | "downloading" | "ready" | "failed";
+type PackStatus = { id: string; state: PackState; done: number; total: number; error: string | null }; // bytes
+```
+
+- Model packs (`src-tauri/data/model-packs.json`, `src/ml/manifest.rs`, `download.rs`): each pack lists its
+  files with an https URL pinned to a revision, the size, the sha256, a licence and per-model settings, and
+  the packs it requires. `smart-search` needs `onnxruntime` on Windows x64: Microsoft's `onnxruntime.dll`
+  v1.32.0, fetched as a byte range (one deflated member) of the release zip and inflated. Files go to
+  `<data dir>/models/<pack>/`, written to `<name>.part` with HTTP `Range` from the part's length (resume) and
+  renamed only after the sha256 matches. A pack is ready when every file has its size and there is no
+  `.remove`. The download size the switch shows is the sum over the pack and what it requires. A server that
+  answers a resume with the whole file (200) starts the part over; only https is followed, also in redirects.
+- Runtime (`ort` 2.0.0-rc.15, `model.rs`, build cfg `ml_runtime`): Windows x64 loads the downloaded DLL
+  (`load-dynamic`) after checking its sha256 again; macOS arm64 links ONNX Runtime statically, with
+  clang's `clang_rt.osx` for its OS version checks (`build.rs`); it needs no symbol newer than macOS 12. Elsewhere
+  `ml_pack_status` answers `unavailable`. CPU only, half the cores (1 to 8). Telemetry off
+  (`ORT_DISABLE_TELEMETRY` set at start on every platform, `with_telemetry(false)`). A model unloads after 5 minutes unused.
+- Text (`tokenize.rs`): the CLIP BPE from the pack's `tokenizer.json`, after two HTML unescapes, giving the same ids
+  as the server's `ClipTokenizer`. `tests/clip-tokens/fixture.json` holds the expected ids and the part of the
+  vocabulary they need; `scripts/clip-tokens/generate.py` writes it.
+- Things (`tags.rs`): `apps/backend/service/tags/tags.txt` is compiled in; the server's prompts, sections
+  (`max`, `min`), softmax at the model's logit scale, at most 5 per picture, none under 0.5 %. The thing
+  embeddings are cached next to the model with the prompt hash.
+- Storage (migration 0020, `queries/smart.ts`): `local_asset_smart` has one small row per file of a library folder
+  (triggers on `local_album_asset` and `local_asset` add, reset and delete it) with `state` `pending`, `done`,
+  `failed` or `retry`, so the next batch, the count of what is left and "nothing left" are answered by partial
+  indexes. `local_asset_embedding` holds the vector (512 float16, 1,024 bytes) with `model` and the file's
+  `size_bytes`/`modified_at` it was computed from; its `seq` grows with every write. `local_asset_thing` holds the
+  Things, one row each. Things are not in the FTS terms: search and suggestions read them with `things: true`,
+  which the app passes while the switch is on.
+- The pass (`smartPass` in `indexer.ts`, a `worker()`): while the switch is on and the pack ready,
+  `pendingEmbeddings` (newest first, 16; with the stored embedding when only the things are stale), `smart_embed`,
+  then `applyEmbeddings` only while the file still has the claimed size and modified time, and only if smart search
+  was not turned off meanwhile (`smartRun`). Woken after each metadata batch, when pictures are shown again, at
+  start and when the pack becomes ready. `retry` files are looked at again after the next walk of the folders. A
+  failing `smart_embed` stops the pass; Settings shows the error and Retry. On battery (Windows) it rests twice as
+  long as each batch took. The footer counts down from one count per wake (`LibraryProgress.smart`). Models:
+  `verification/desktop-data` `EmbeddingPass`; the download: `verification/desktop-io` `ModelDownload`.
+- Search (`librarySearch`): with words and smart search ready, the lexical list (FTS) and the semantic list
+  (`smart_search`, then `smartCandidates`: visible library rows that pass the filters, first 100) are fused
+  by reciprocal rank (k 60, ties in order of appearance), as `apps/backend/api/search/hybrid.py`. Relevance
+  keeps the fused order; newest and oldest sort it by date. If `smart_search` fails the words answer alone;
+  if it takes over 250 ms (the model is loading) they are shown first. The vectors are held in Rust as float16 in
+  blocks of 4,096 (`index.rs`); a search reads only the rows with a new `seq`, 1,000 at a time, so the database
+  is free between them. They are dropped after 5 minutes unused and when smart search is turned off.
+- Info panel: `localAssetThings` (only of the file's current version) and, for a file not on the server,
+  `smart_similar`. Explore and Albums show `localThings` (count and newest cover per thing) without a
+  server; a thing opens the search with the `thing` filter (local only). Suggestions list matching things.
+- The switch (`desktop_smart_search` in `app_meta`) is off at first. Off asks to delete the files and the
+  rows (`clearEmbeddings`) or keep them; a deletion is saved first (`desktop_smart_deleting`) and finished at the
+  next start if the app quits. A cancelled download is saved too (`desktop_smart_paused`) and only goes on when
+  the user presses Resume.
 
 ## Library
 

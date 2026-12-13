@@ -93,6 +93,7 @@ Favourites, ratings, captions, keywords and dates are explained in [Editing a pi
 - **Metadata**: other values from the file, such as the white balance and the software that wrote it.
 - **Keywords**, with the pencil to change them.
 - **Albums**: <Since version="1.9.0" /> the [albums on this computer](./albums.md#albums-on-this-computer) the picture is in, each with **×** to take it out, and the server albums it is in when it is on your server and you are connected. **Add to album** adds it to one, on this computer or on the server, for a picture in the library or on your server.
+- <Since version="1.9.0" /> **Things** and **Similar photos** that [smart search](./library.md#smart-search) found, for a picture in the library when smart search is on. For a picture on your server, its similar photos come from the server.
 - **LibrePhotos**: whether the server has the picture, and the things it found in it. A picture that is not on the server yet has an **Upload to LibrePhotos** button.
 
 Without a server the People and LibrePhotos parts and the server's albums are not shown; everything else works the same.

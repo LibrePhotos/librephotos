@@ -118,6 +118,9 @@ test("the header names the system codecs of the platform the notices ship with",
   assert.match(mac, /On macOS, pictures in the formats HEIC, HEIF and AVIF are decoded by ImageIO/);
   assert.doesNotMatch(mac, /Windows Imaging Component|WebView2/);
   assert.match(mac, /This product includes DNG technology under license by Adobe\./);
+  assert.match(mac, /contains ONNX Runtime/);
+  assert.doesNotMatch(header(["x86_64-apple-darwin"]).join("\n"), /contains ONNX Runtime/);
+  assert.match(windows, /Smart search downloads ONNX Runtime/);
 
   const dir = crate(scratch(t), "a", { LICENSE: "MIT text" });
   const text = render([{ kind: "crate", name: "a", version: "1.0.0", license: "MIT", source: "https://a", dir }], MACOS_TARGETS);

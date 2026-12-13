@@ -57,11 +57,12 @@
     "apps/mobile/src/features/timeline/timelineFilter.ts",
     "apps/desktop/src/{db,edits,server}/**/*.{ts,tsx}",
     "apps/desktop/src/library/{indexer,hooks,searchState,useLibrarySearch,serverSearch,useSearchSuggestions}.ts",
+    "apps/desktop/src/smart/{state,packs}.ts",
     "apps/desktop/src/albums/{pageLoader,useServerPage}.ts",
     "apps/desktop/src/library/map/clusterFeed.ts",
     "apps/desktop/src/lib/{imageCache,infoCache,thumbQueue,zoomStore}.ts",
     "apps/desktop/src/stage/{tileLayer,useProgressiveImage}.ts",
-    "apps/desktop/src-tauri/src/{localdb,server,xmp,tiles,platform}/**/*.rs",
+    "apps/desktop/src-tauri/src/{localdb,server,xmp,tiles,platform,ml}/**/*.rs",
     "apps/desktop/src-tauri/src/{ops,diskcache,cache,pipeline,request,protocol,opened,folder_access,commands,lib,osm}.rs",
     "apps/desktop/src-tauri/src/packaged/import.rs"
   ],
@@ -108,6 +109,7 @@
     "apps/desktop/src/server/transport.ts",
     "apps/desktop/src-tauri/src/xmp/xml.rs",
     "apps/desktop/src-tauri/src/tiles/geom.rs",
-    "apps/desktop/src-tauri/src/server/http.rs"
+    "apps/desktop/src-tauri/src/server/http.rs",
+    "apps/desktop/src-tauri/src/ml/{clip,tags,manifest}.rs"
   ]
 }

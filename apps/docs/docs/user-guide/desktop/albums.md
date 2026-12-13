@@ -45,6 +45,10 @@ The app keeps the events up to date by itself: when it reads new photos, when yo
 
 While the app is signed in to your server, these events show as **Events on this computer**, next to the server's own **Events** below.
 
+## Things on this computer {#things-on-this-computer}
+
+<Since version="1.9.0" /> With [smart search](./library.md#smart-search) on and no server connected, **Albums** also shows the **Things** found in your pictures; click one to see its pictures.
+
 ## Albums from your server {#albums-from-your-server}
 
 While the app is [signed in to your LibrePhotos server](./server.md#signing-in), the **Albums** page also shows what the server has sorted your photos into, as the **Albums** page of the web app does. Your albums on this computer then come first, as **My albums on this computer**, then your events as **Events on this computer**, and the server's rows follow. **Add to album** asks where the album is: **This computer** or **LibrePhotos**. Adding to an album on the server adds the photos the server has, and says how many it left out.

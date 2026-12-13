@@ -12,6 +12,7 @@ pub mod jpegmeta;
 pub mod listing;
 pub mod localdb;
 pub mod makernote;
+pub mod ml;
 pub mod opened;
 pub mod ops;
 pub mod orient;
@@ -335,6 +336,9 @@ fn restore_folder_access() -> folder_access::FolderAccess {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    unsafe {
+        std::env::set_var("ORT_DISABLE_TELEMETRY", "1");
+    }
     let pipeline = Arc::new(Pipeline::with_disk(
         pipeline::DEFAULT_WORKERS,
         pipeline::DEFAULT_CACHE_BYTES,
@@ -366,6 +370,7 @@ pub fn run() {
             app.manage(restore_folder_access());
             app.manage(commands::open_local_db());
             app.manage(commands::open_server());
+            app.manage(ml::open());
             if let Some(win) = app.get_webview_window("main")
                 && let (Ok(size), Ok(scale)) = (win.inner_size(), win.scale_factor())
             {
@@ -455,7 +460,16 @@ pub fn run() {
             commands::set_language,
             places::places_lookup,
             places::places_search,
-            places::places_version
+            places::places_version,
+            ml::ml_pack_status,
+            ml::ml_pack_install,
+            ml::ml_pack_cancel,
+            ml::ml_pack_remove,
+            ml::smart_info,
+            ml::smart_embed,
+            ml::smart_release,
+            ml::smart_search,
+            ml::smart_similar
         ])
         .build(context())
         .expect("error while building the viewer")

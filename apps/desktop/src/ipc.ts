@@ -162,6 +162,61 @@ export function placesVersion(): Promise<string> {
   return Promise.resolve("mock");
 }
 
+export type PackState = "unavailable" | "absent" | "downloading" | "ready" | "failed";
+export type PackStatus = { id: string; state: PackState; done: number; total: number; error: string | null };
+export type SmartInfo = { model: string; thingsVersion: string };
+export type EmbedItem = { id: string; path: string; embedding: string | null };
+export type EmbedOutcome = "done" | "failed" | "retry";
+export type EmbedReply = { onBattery: boolean; results: { id: string; outcome: EmbedOutcome; embedding: string | null; things: string[] }[] };
+export type Scored = { id: string; score: number };
+
+const MOCK_PACK: PackStatus = { id: "smart-search", state: "absent", done: 0, total: 608_351_196, error: null };
+
+export function mlPackStatus(id: string): Promise<PackStatus | null> {
+  if (inTauri) return invoke<PackStatus | null>("ml_pack_status", { id });
+  return Promise.resolve(id === MOCK_PACK.id ? MOCK_PACK : null);
+}
+
+export function mlPackInstall(id: string): Promise<PackStatus> {
+  if (inTauri) return invoke<PackStatus>("ml_pack_install", { id });
+  return Promise.resolve({ ...MOCK_PACK, id, state: "downloading" });
+}
+
+export function mlPackCancel(id: string): Promise<boolean> {
+  return inTauri ? invoke<boolean>("ml_pack_cancel", { id }) : Promise.resolve(false);
+}
+
+export async function mlPackRemove(id: string): Promise<void> {
+  if (inTauri) await invoke("ml_pack_remove", { id });
+}
+
+export async function onPackStatus(handler: (status: PackStatus) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => undefined;
+  return listen<PackStatus>("ml://pack", event => handler(event.payload));
+}
+
+export function smartInfo(): Promise<SmartInfo> {
+  if (inTauri) return invoke<SmartInfo>("smart_info");
+  return Promise.resolve({ model: "mock", thingsVersion: "mock" });
+}
+
+export function smartEmbed(items: readonly EmbedItem[]): Promise<EmbedReply> {
+  if (inTauri) return invoke<EmbedReply>("smart_embed", { items });
+  return Promise.reject(new Error(t("errors.desktopOnly")));
+}
+
+export async function smartRelease(): Promise<void> {
+  if (inTauri) await invoke("smart_release");
+}
+
+export function smartSearch(query: string): Promise<Scored[]> {
+  return inTauri ? invoke<Scored[]>("smart_search", { query }) : Promise.resolve([]);
+}
+
+export function smartSimilar(id: string): Promise<Scored[]> {
+  return inTauri ? invoke<Scored[]>("smart_similar", { id }) : Promise.resolve([]);
+}
+
 export async function openExternal(url: string): Promise<void> {
   if (inTauri) await invoke("open_external", { url });
   else window.open(url, "_blank", "noopener");
