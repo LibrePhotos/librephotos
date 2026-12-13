@@ -41,7 +41,7 @@ Die Einzelheiten stehen unter [Wo Änderungen gespeichert werden](./editing.md#w
 
 ## Karten {#maps}
 
-**Show a map from OpenStreetMap** (eine Karte von OpenStreetMap anzeigen) fügt dem Ort eines Bilds im Infobereich eine kleine Karte hinzu. Sie ist zuerst aus: Die Karte wird von `tile.openstreetmap.org` geladen, und dieser Server erfährt dann ungefähr, wo deine Bilder aufgenommen wurden. Ist sie aus, zeigt der Bereich die Koordinaten und **Open in map** (in Karte öffnen). Das öffnet den Ort in deinem Browser.
+**Show a map from OpenStreetMap** (eine Karte von OpenStreetMap anzeigen) fügt dem Ort eines Bilds im Infobereich eine kleine Karte hinzu. <Since version="1.9.0" /> Sie zeigt auch die [Karte deiner Fotos](./library.md#map) unter **Places** (Orte). Sie ist zuerst aus: Die Karte wird von `tile.openstreetmap.org` geladen, und dieser Server erfährt dann ungefähr, wo deine Bilder aufgenommen wurden. Ist sie aus, zeigt der Bereich die Koordinaten und **Open in map** (in Karte öffnen). Das öffnet den Ort in deinem Browser.
 
 ## Änderungen für den Server {#changes-for-the-server}
 

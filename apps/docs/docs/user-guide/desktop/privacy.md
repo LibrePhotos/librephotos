@@ -38,6 +38,8 @@ What the server does with this data is up to whoever runs it. On a server you ru
 
 The map in the info panel is off until you turn on **Show a map from OpenStreetMap** in [Settings](./settings.md#maps). When it is on, the app loads map tiles from `tile.openstreetmap.org`. The OpenStreetMap Foundation then sees your IP address and, from the tiles requested, roughly where the pictures you look at were taken. Its [privacy policy](https://osmfoundation.org/wiki/Privacy_Policy) applies.
 
+<Since version="1.9.0" /> The same switch shows the [map of your photos](./library.md#map) in **Places**, whose tiles show the OpenStreetMap Foundation roughly where your photos were taken. The app asks for the tiles itself, as the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) asks: it names itself (LibrePhotos-Viewer), downloads at most two tiles at a time, and keeps each tile on your computer for at least a week (up to 256 MB, emptied by **Clear thumbnail cache** in the viewer's **⋮** menu), so a place you look at again is not asked for again. Tiles of a place you have already moved away from are not downloaded, a tile older than a week is only downloaded again if it changed, and when openstreetmap.org asks the app to wait, it waits and shows the tiles it already has.
+
 With the map off, **Open in map** opens the place in your web browser only when you click it.
 
 ## Microsoft and Windows {#microsoft-and-windows}

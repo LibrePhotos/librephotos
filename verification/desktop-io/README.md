@@ -390,3 +390,36 @@ The sweep is narrower than "every leftover part": `sweep_stale_parts` only runs 
 | SaveOriginalNoCommitCheck | FALSE | TRUE | FALSE | TRUE | 3 | 2 | 2 | mutation | SavedForAsker |
 | SaveOriginalUnchecked | FALSE | FALSE | FALSE | TRUE | 3 | 2 | 2 | mutation | SavedForAsker |
 | SaveOriginalNoSweep | FALSE | TRUE | TRUE | FALSE | 3 | 2 | 2 | mutation | OldPartsSwept |
+
+## MapTiles
+
+The OpenStreetMap tiles of the desktop's maps (`apps/desktop/src-tauri/src/osm.rs`): the webview asks `lpview://localhost/osm/z/x/y.png`, and Rust answers from its own disk cache or downloads the tile from `tile.openstreetmap.org` with the app's User-Agent, as OpenStreetMap's tile usage policy asks. Last confirmed against the code of feat/desktop-offline-map after review 2.
+
+Promise: a tile is downloaded once at a time however many requests ask for it (`OneDownloadPerTile`), no more than two tiles download at once (`TwoAtATime`), and every request gets an answer (`AllAnswered`): the tile, a stale copy when the download fails, an error when there is neither (never while a copy is on disk: `NoErrorWithATileOnDisk`), or "unwanted" (HTTP 204) when every map that asked for it moved on before it got a download slot (never while one still wants it: `NeverDropAWantedTile`). While openstreetmap.org asks to wait, nothing downloads (`NeverFetchWhilePaused`).
+
+| Action | Code |
+|---|---|
+| `Read` | `OsmTiles::get`: `read_cached`; a tile before its keep-until is the answer |
+| `Join` | `get` under the `waiting` lock: a follower of the download already running (a `oneshot` sender), or the leader that inserts the tile |
+| `ReadAgain` | `OsmTiles::lead`: `read_cached` again, since the previous leader may have written the tile between `Read` and `Join`; a fresh tile answers the leader and its followers |
+| `Leave` | `map_tiles_wanted` (`OsmTiles::want`): the map sends a view without the tile |
+| `Rewant` | a later `map_tiles_wanted` has the tile again |
+| `Acquire` | `lead`: a permit of `slots` (`MAX_DOWNLOADS`, 2), then `wanted`: if no request waiting for the tile still wants it, all are answered "unwanted"; then, while `paused_until` is ahead, the stale copy or an error answers without a download |
+| `Finish` | the fetch answers; success writes the tile with `keep_until` (the server's `max-age`, at least 7 days), failure serves the stale copy the leader read, if there was one; the tile leaves `waiting` and every follower gets the leader's answer |
+| `Refuse` | the fetch answers 429/403/418 (`Fetched::Refused`): `paused_until` moves ahead (`back_off`), the stale copy or an error answers |
+| `Resume` | `paused_until` passes |
+| `Expire` | a cached tile passes its keep-until |
+
+Requests 1 and 2 ask for tile 1, requests 3 and 4 for tiles 2 and 3; each tile may start cached (stale) or not; one download may fail or be refused; any request's map may move on and come back.
+
+| Config | Coalesce | Limit | AnswerFollowers | Reread | DropAsksFollowers | HonourPause | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| MapTilesCode | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| MapTilesNoCoalesce | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | mutation | OneDownloadPerTile |
+| MapTilesNoLimit | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | mutation | TwoAtATime |
+| MapTilesFollowersForgotten | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | mutation | liveness |
+| MapTilesNoReread | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation | NoErrorWithATileOnDisk |
+| MapTilesDropAsksLeaderOnly | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation | NeverDropAWantedTile |
+| MapTilesIgnorePause | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation | NeverFetchWhilePaused |
+
+The model leaves out the size cap's sweep (it only deletes files, which a later request downloads again; it runs on its own blocking task, one at a time, after the write and outside the download slot), the webview's own HTTP cache, and the Places map asking again for a tile that answered 204 or failed (a new request on the next settled view).

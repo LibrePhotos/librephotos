@@ -1,5 +1,5 @@
 import { ApiError, type SearchFilters as ServerSearchFilters, type SearchSort as ServerSearchSort } from "@librephotos/api-client/core";
-import type { LocalPlaceFilter, LocalSearchFileType, LocalSearchFilter, LocalSearchOrder } from "@librephotos/local-db";
+import type { LocalMapBounds, LocalPlaceFilter, LocalSearchFileType, LocalSearchFilter, LocalSearchOrder } from "@librephotos/local-db";
 import { formatLocale, t } from "../i18n";
 import type { LibraryFile } from "./api";
 import { RANGE_FIELDS, isRangeSet, rangeChipLabel, serverRangesOf, type SearchRange, type SearchRangeId } from "./searchRanges";
@@ -33,6 +33,7 @@ export type SearchFilters = {
   people?: readonly SearchPerson[];
   folder?: string;
   place?: LocalPlaceFilter;
+  area?: LocalMapBounds;
 } & Partial<Record<SearchRangeId, SearchRange>>;
 
 export type SearchFilterKey = keyof SearchFilters;
@@ -59,6 +60,7 @@ const FILTER_KEY_PARTS: Record<SearchFilterKey, (f: SearchFilters) => unknown> =
   people: f => f.people?.map(p => p.id) ?? [],
   folder: f => f.folder,
   place: f => (f.place ? [f.place.country, f.place.region ?? null, f.place.town ?? null] : null),
+  area: f => (f.area ? [f.area.south, f.area.west, f.area.north, f.area.east] : null),
 };
 
 export const SEARCH_FILTER_KEYS = Object.keys(FILTER_KEY_PARTS).filter((k): k is SearchFilterKey => k in FILTER_KEY_PARTS);
@@ -75,6 +77,7 @@ const SEARCH_FILTER_GROUPS: readonly (readonly SearchFilterKey[])[] = [
   ["extension"],
   ["folder"],
   ["place"],
+  ["area"],
 ];
 
 function isSet(f: SearchFilters, key: SearchFilterKey): boolean {
@@ -91,7 +94,7 @@ export const hasSearchFilters = (f: SearchFilters): boolean => countSearchFilter
 
 export const needsServer = (f: SearchFilters): boolean => (f.people?.length ?? 0) > 0;
 
-export const localOnly = (f: SearchFilters): boolean => f.folder !== undefined || f.place !== undefined;
+export const localOnly = (f: SearchFilters): boolean => f.folder !== undefined || f.place !== undefined || f.area !== undefined;
 
 export const placeTitle = (place: LocalPlaceFilter): string => place.town ?? place.country;
 
@@ -119,6 +122,7 @@ export function localFilterOf(f: SearchFilters): LocalSearchFilter {
     extension: f.extension,
     folder: f.folder,
     place: f.place,
+    area: f.area,
   };
 }
 
@@ -214,6 +218,7 @@ export function searchChips(f: SearchFilters, locale?: string): SearchChip[] {
   if (f.extension !== undefined) chips.push({ id: "extension", label: t("searchfilter.chip.extension", { value: f.extension }), face: null, remove: g => ({ ...g, extension: undefined }) });
   if (f.folder !== undefined) chips.push({ id: "folder", label: t("searchFilters.folder", { value: lastFolder(f.folder) }), face: null, remove: g => ({ ...g, folder: undefined }) });
   if (f.place !== undefined) chips.push({ id: "place", label: t("search.openedKind.place", { title: placeTitle(f.place) }), face: null, remove: g => ({ ...g, place: undefined }) });
+  if (f.area !== undefined) chips.push({ id: "area", label: t("map.inArea"), face: null, remove: g => ({ ...g, area: undefined }) });
   return chips;
 }
 

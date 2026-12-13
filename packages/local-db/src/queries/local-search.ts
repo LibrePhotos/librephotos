@@ -3,6 +3,7 @@ import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
 import { libraryScope, LIBRARY_ASSET_COLUMNS, LIBRARY_DAY_SQL, VISIBLE_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
 import { isFavoriteSql } from "./local-edits";
+import { mapAreaSql, type LocalMapBounds } from "./map";
 import { FRESH_PLACE, placeFilterSql, type LocalPlaceFilter } from "./places";
 
 export const foldWord = (text: string): string => text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
@@ -42,6 +43,7 @@ export type LocalSearchFilter = {
   extension?: string;
   folder?: string;
   place?: LocalPlaceFilter;
+  area?: LocalMapBounds;
 } & Partial<Record<LocalSearchRangeKey, LocalSearchRange>>;
 
 const RANGE_COLUMNS: Record<LocalSearchRangeKey, string> = {
@@ -87,7 +89,8 @@ export function hasLocalSearchFilter(filter: LocalSearchFilter | undefined): boo
     filter.fileType !== undefined ||
     filter.extension !== undefined ||
     filter.folder !== undefined ||
-    filter.place !== undefined
+    filter.place !== undefined ||
+    filter.area !== undefined
   );
 }
 
@@ -161,6 +164,7 @@ export function localSearchFilterSql(filter: LocalSearchFilter | undefined): SQL
     extensionSql(filter.extension),
     filter.folder === undefined ? null : sql`la.folder = ${filter.folder}`,
     placeFilterSql(filter.place),
+    filter.area === undefined ? null : mapAreaSql(filter.area),
   ].filter((p): p is SQL => p !== null);
   return parts.length > 0 ? sql.join(parts, sql` AND `) : sql`1 = 1`;
 }

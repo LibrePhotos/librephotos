@@ -4085,6 +4085,28 @@
       "mutation": "the metadata pass never wakes the stack pass once its batches are done"
     },
     {
+      "spec": "desktop-data/ClusterFeed.tla",
+      "config": "desktop-data/ClusterFeedCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ClusterFeed.tla",
+      "config": "desktop-data/ClusterFeedCancelOnChange.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "every reload cancels the build under way, so a library that keeps changing never shows its clusters"
+    },
+    {
+      "spec": "desktop-data/ClusterFeed.tla",
+      "config": "desktop-data/ClusterFeedNoRerun.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownIsCurrent"
+      },
+      "mutation": "points that came during a build are forgotten, so the map keeps the older clusters"
+    },
+    {
       "spec": "desktop-data/DuplicatesLoad.tla",
       "config": "desktop-data/DuplicatesLoadCode.cfg",
       "expect": "ok"
@@ -5490,6 +5512,64 @@
         "name": "RefusalEnds"
       },
       "mutation": "no 400 or 401 to the refresh ends the session, so a revoked or expired refresh token stays"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesNoCoalesce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneDownloadPerTile"
+      },
+      "mutation": "a request for a tile that is already being downloaded starts its own download instead of waiting for the first"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesNoLimit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TwoAtATime"
+      },
+      "mutation": "downloads do not take a permit of the two-slot semaphore, so three tiles download at once"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesFollowersForgotten.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the leader takes the tile out of waiting without answering the requests that joined it, so they never get a tile"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesNoReread.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoErrorWithATileOnDisk"
+      },
+      "mutation": "a request that becomes the leader after the previous leader wrote the tile does not read the file again, downloads it again and answers an error when that download fails"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesDropAsksLeaderOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverDropAWantedTile"
+      },
+      "mutation": "a leader whose own map moved on drops the download although a follower still wants the tile"
+    },
+    {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesIgnorePause.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverFetchWhilePaused"
+      },
+      "mutation": "the leader downloads although openstreetmap.org asked to wait (429/403/418), instead of answering with the stale copy or an error"
     },
     {
       "spec": "desktop-io/SaveOriginal.tla",

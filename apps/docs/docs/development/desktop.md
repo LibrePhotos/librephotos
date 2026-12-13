@@ -254,7 +254,7 @@ For test runs over the Chrome DevTools Protocol the page exposes `window.__lpDev
 | --- | --- |
 | `LPVIEW_DATA_DIR` | moves the database, settings, every cache and the WebView2 profile |
 | `LPVIEW_CACHE_DIR`, `LPVIEW_DISK_CACHE=0` | move or turn off the thumbnail disk cache |
-| `LPVIEW_TILE_CACHE=<dir>` or `=off`, `LPVIEW_TILES=off` | move or turn off the tile disk cache; no tiling at all (big pictures load `full`, for comparisons) |
+| `LPVIEW_TILE_CACHE=<dir>` or `=off`, `LPVIEW_TILES=off` | move or turn off the tile disk cache (not the OpenStreetMap tile cache, which stays in `map-tiles` next to the default one); no tiling at all (big pictures load `full`, for comparisons) |
 | `LPVIEW_SCREEN_PASSTHROUGH=<n>` | see [Decode pipeline](#decode-pipeline) |
 | `LPVIEW_TRACE=1`, `LPVIEW_TILE_TRACE=1`, `LPVIEW_DB_TRACE=1` | log every `lpview` request (queued, memory or disk hit, decode), the cost of every tile band, every database call's statements, time and answer size to stderr |
 | `LPVIEW_KEYRING_SERVICE` | the keychain service the refresh token is stored under (tests) |

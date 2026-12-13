@@ -15,6 +15,7 @@ export * from "./local-edits";
 export * from "./local-flags";
 export * from "./local-my-albums";
 export * from "./local-search";
+export * from "./map";
 export * from "./outbox";
 export * from "./memories";
 export * from "./people";

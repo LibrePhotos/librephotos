@@ -252,5 +252,11 @@
       "CREATE TRIGGER `local_event_dirty_stack_out` AFTER DELETE ON `local_stack_member` BEGIN\n  INSERT OR IGNORE INTO `local_event_dirty` (`at`)\n  SELECT la.`created_at` FROM `local_asset` la WHERE la.`id` = OLD.`asset_id` AND la.`taken_at` IS NOT NULL AND la.`created_at` IS NOT NULL;\nEND;",
       "INSERT OR IGNORE INTO `local_event_dirty` (`at`)\nSELECT `created_at` FROM `local_asset` WHERE `taken_at` IS NOT NULL AND `created_at` IS NOT NULL;"
     ]
+  },
+  {
+    "tag": "0019_local_asset_position",
+    "statements": [
+      "CREATE INDEX `idx_local_asset_position` ON `local_asset` (`latitude`,`longitude`) WHERE latitude IS NOT NULL;"
+    ]
   }
 ]

@@ -1,4 +1,4 @@
-import { getMeta, setMeta, type AssetPlace } from "@librephotos/local-db";
+import { getMeta, setMeta, type AssetPlace, type LocalMapPoints } from "@librephotos/local-db";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { db, hub } from "../db/database";
 import { createLiveStore } from "../db/live";
@@ -9,6 +9,7 @@ import {
   libraryFiles,
   libraryMemoriesFor,
   libraryPlaceOf,
+  libraryMapPoints,
   libraryPlaces,
   libraryRoots,
   libraryStatus,
@@ -24,6 +25,7 @@ import {
   type ServerStatus,
 } from "./api";
 import { onLibraryProgress } from "./indexer";
+import { sameMapPoints } from "./map/clusters";
 import { inTauri } from "../ipc";
 import {
   DEFAULT_PHOTO_SIZE,
@@ -116,8 +118,23 @@ const placesStore = createLiveStore<PlaceCountry[] | null>(null, Number.POSITIVE
 const placeStore = createLiveStore<AssetPlace | null>(null, 8);
 const PLACE_TABLES = ["local_asset"] as const;
 
+const MAP_TABLES = ["local_asset", "local_album_asset", "local_stack", "local_stack_member", "local_variant"] as const;
+const mapStore = createLiveStore<LocalMapPoints | null>(null, 1, PLACES_GAP_MS);
+
 export function useLibraryPlaces(on: boolean): PlaceCountry[] | null {
-  return placesStore.use(on ? "places" : "places:off", on ? PLACE_TABLES : [], () => (on ? libraryPlaces() : Promise.resolve(null)))[0];
+  return placesStore.use(on ? "places" : "places:off", on ? MAP_TABLES : [], () => (on ? libraryPlaces() : Promise.resolve(null)))[0];
+}
+
+let lastMapPoints: LocalMapPoints | null = null;
+
+async function mapPointsOnce(): Promise<LocalMapPoints> {
+  const next = await libraryMapPoints();
+  if (!sameMapPoints(lastMapPoints, next)) lastMapPoints = next;
+  return lastMapPoints ?? next;
+}
+
+export function useLibraryMapPoints(): LocalMapPoints | null {
+  return mapStore.use("map", MAP_TABLES, mapPointsOnce)[0];
 }
 
 export function useLibraryPlaceOf(path: string | null): AssetPlace | null {

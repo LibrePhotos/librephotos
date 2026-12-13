@@ -666,7 +666,15 @@
     "south": "S",
     "east": "O",
     "west": "W",
-    "open": "In Karte öffnen"
+    "open": "In Karte öffnen",
+    "libraryLabel": "Karte deiner Fotos",
+    "searchArea": "Fotos in diesem Gebiet",
+    "fitAll": "Alle Fotos zeigen",
+    "inArea": "In diesem Gebiet",
+    "spotFailed": "Die Fotos konnten nicht geladen werden",
+    "showInGrid": "Im Raster zeigen",
+    "tilesOff": "Die Karte kommt von openstreetmap.org, das dadurch ungefähr erfährt, wo deine Fotos aufgenommen wurden.",
+    "showTiles": "Kartenkacheln zeigen"
   },
   "modalalbum": {
     "items_one": "{{count}} Element",
@@ -1406,5 +1414,19 @@
       "withPeopleInPlaces": "{{when}} mit {{people}} in {{places}}",
       "fallback": "Album vom {{date}}"
     }
+  },
+  "placealbum": {
+    "maploading": "Karte wird geladen…",
+    "placecount_one": "{{count}} Ort",
+    "placecount_other": "{{count}} Orte",
+    "photosOnMap_one": "{{count}} Foto auf der Karte",
+    "photosOnMap_other": "{{count}} Fotos auf der Karte",
+    "placesInView_one": "{{count}} Ort im Ausschnitt",
+    "placesInView_other": "{{count}} Orte im Ausschnitt",
+    "photosHere_one": "{{count}} Foto hier",
+    "photosHere_other": "{{count}} Fotos hier",
+    "openPhotos_one": "{{count}} Foto öffnen",
+    "openPhotos_other": "{{count}} Fotos öffnen",
+    "openPhoto": "Dieses Foto öffnen"
   }
 }
