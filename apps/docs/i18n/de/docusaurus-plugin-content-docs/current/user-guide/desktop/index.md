@@ -22,6 +22,7 @@ Alles, was du mit deinen eigenen Bildern machst, bleibt auf deinem Computer und 
 | Seite | Worum es geht |
 | --- | --- |
 | [Bilder ansehen](./viewer.md) | Bilder öffnen, durch einen Ordner blättern, zoomen, drehen, löschen, Diashow, der Infobereich, Tastenkürzel |
+| [Fotos bearbeiten](./photo-editor.md) | Fotos zuschneiden und anpassen, ohne die Datei zu ändern, eine bearbeitete Kopie exportieren |
 | [Details eines Bilds bearbeiten](./editing.md) | Favoriten, Sternebewertung, Bildbeschreibungen, Schlagwörter und Aufnahmedatum, und wo diese Änderungen gespeichert werden |
 | [Bibliothek und Suche](./library.md) | Ordner hinzufügen, die Zeitleiste, deine Bilder durchsuchen |
 | [Einen Server verbinden und sichern](./server.md) | Anmelden, Ordner sichern, ein einzelnes Bild hochladen, was der Server im Betrachter ergänzt |

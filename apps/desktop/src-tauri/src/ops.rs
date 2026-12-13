@@ -3,6 +3,7 @@ use std::path::Path;
 
 use image::ImageDecoder;
 
+use crate::editing::{Edit, render::Cancel, show};
 use crate::filelock;
 use crate::formats::{ext_of, is_jpeg};
 use crate::jpegmeta;
@@ -160,8 +161,15 @@ pub fn launch(url: &str) -> Result<(), String> {
 
 pub const CLIPBOARD_EDGE: u32 = 5120;
 
-pub fn copy_image(path: &str) -> Result<(), String> {
-    let px = crate::decode::pixels(Path::new(path), CLIPBOARD_EDGE)?;
+pub fn copy_image(path: &str, edit: Option<&Edit>) -> Result<(), String> {
+    let path = Path::new(path);
+    let px = match edit {
+        Some(edit) => {
+            let within = Some((CLIPBOARD_EDGE, CLIPBOARD_EDGE));
+            show::rendered(path, edit.recipe(), within, &Cancel::default())?
+        }
+        None => crate::decode::pixels(path, CLIPBOARD_EDGE)?,
+    };
     let (width, height) = (px.width as usize, px.height as usize);
     let bytes = px.into_rgba();
     let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;

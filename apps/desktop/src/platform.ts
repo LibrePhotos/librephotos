@@ -73,6 +73,26 @@ export function focusWindow(): void {
     .catch(() => undefined);
 }
 
+export function onWindowClose(ask: (close: () => void) => void): () => void {
+  if (!inTauri) return () => undefined;
+  const win = getCurrentWindow();
+  let disposed = false;
+  let unlisten: UnlistenFn | null = null;
+  void win
+    .onCloseRequested(event => {
+      event.preventDefault();
+      ask(() => void win.destroy());
+    })
+    .then(fn => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+  return () => {
+    disposed = true;
+    unlisten?.();
+  };
+}
+
 export async function pickFile(): Promise<string | null> {
   if (!inTauri) return null;
   const { open } = await import("@tauri-apps/plugin-dialog");

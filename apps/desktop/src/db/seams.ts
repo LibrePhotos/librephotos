@@ -76,6 +76,8 @@ export const readMetadata = (paths: string[]): Promise<(FileMeta | null)[]> =>
 export const statPaths = (paths: string[]): Promise<(FsEntry | null)[]> =>
   paths.length === 0 ? Promise.resolve([]) : (needTauri(), invoke<(FsEntry | null)[]>("fs_stat", { paths }));
 
+export const goneFrom = (path: string, folder: string): Promise<boolean> => (needTauri(), invoke<boolean>("fs_gone", { path, folder }));
+
 export const md5File = (path: string): Promise<string> => (needTauri(), invoke<string>("fs_md5", { path }));
 
 export const fingerprintFile = (path: string, wants: { md5: boolean; phash: boolean }): Promise<Fingerprint> =>

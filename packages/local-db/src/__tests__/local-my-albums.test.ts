@@ -14,6 +14,7 @@ import {
   renameLocalMyAlbum,
   setLocalMyAlbumCover,
 } from "../queries/local-my-albums";
+import { saveLocalPhotoEdit } from "../queries/local-photo-edits";
 import { requestUpload } from "../queries/upload-queue";
 import { createTestDb, type TestDb } from "../testing";
 
@@ -71,6 +72,13 @@ describe("albums on this computer", () => {
       cover_uri: c.path,
       created_at: 10,
     });
+  });
+
+  it("shows the edit of its cover photo", async () => {
+    const made = await create(t.db, "Trip", [await idOf(t, a.path)], 10);
+    const edit = { uri: a.path, file: { sizeBytes: a.size, modifiedAt: a.mtimeMs }, md5: null, baseVersion: 0 };
+    await saveLocalPhotoEdit(t.db, { ...edit, recipe: "bright", history: "[]", historyCursor: -1, width: 3, height: 2 });
+    expect(await localMyAlbumById(t.db, made.id)).toMatchObject({ cover_edit: '["bright",3,2]' });
   });
 
   it("keeps titles unique the way the web compares them", async () => {

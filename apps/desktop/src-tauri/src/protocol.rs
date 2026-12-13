@@ -4,6 +4,7 @@ use std::path::Path;
 use tauri::http::{Request, Response, StatusCode};
 
 use crate::decode::RenderError;
+use crate::editing::{queue::EditedPictures, sources::EditSources};
 use crate::formats::{FileKind, ext_of, kind_of_ext, mime_for_ext};
 use crate::pipeline::{Pipeline, Reply};
 use crate::request::{self, Kind};
@@ -45,8 +46,30 @@ pub fn reply_response(r: Reply) -> Response<Vec<u8>> {
     }
 }
 
+pub fn source_file(
+    sources: &EditSources,
+    query: Option<&str>,
+    respond: impl FnOnce(Response<Vec<u8>>) + Send + 'static,
+) {
+    let query = query.unwrap_or("");
+    let Some(path) = request::query_param(query, "path") else {
+        return respond(text(StatusCode::BAD_REQUEST, "missing path"));
+    };
+    let number = request::query_param(query, "n").and_then(|n| n.parse().ok());
+    sources.ask(number.unwrap_or(0), path.into(), move |loaded| {
+        respond(match loaded {
+            Ok(bytes) => base(StatusCode::OK, "application/octet-stream")
+                .header("Cache-Control", "no-store")
+                .body(bytes)
+                .unwrap(),
+            Err(e) => text(StatusCode::INTERNAL_SERVER_ERROR, e),
+        });
+    });
+}
+
 pub fn handle(
     pipeline: &Pipeline,
+    edited: &EditedPictures,
     request: &Request<Vec<u8>>,
     respond: impl FnOnce(Response<Vec<u8>>) + Send + 'static,
 ) {
@@ -62,6 +85,9 @@ pub fn handle(
             format!("unsupported file type '.{ext}'"),
         ));
     };
+    if let Some(edit) = &req.edit {
+        return edited.submit(&req, edit, Box::new(move |r| respond(reply_response(r))));
+    }
     if fk == FileKind::Video && req.kind == Kind::Full {
         let range = request
             .headers()
@@ -188,6 +214,7 @@ mod tests {
     #[test]
     fn handles_bad_requests() {
         let pipe = Pipeline::new(2, 1 << 20);
+        let edited = EditedPictures::new(None);
         let (tx, rx) = std::sync::mpsc::channel();
         let req = |u: &str| Request::builder().uri(u).body(Vec::new()).unwrap();
         for (u, status) in [
@@ -197,9 +224,19 @@ mod tests {
                 "http://lpview.localhost/thumb?path=C%3A%5Cmissing%5Cx.jpg&v=1",
                 404,
             ),
+            (
+                "http://lpview.localhost/screen?path=C%3A%5Cmissing%5Cx.jpg&edit=%7B%22version%22%3A1%7D",
+                404,
+            ),
+            (
+                "http://lpview.localhost/screen?path=C%3A%5Cmissing%5Cx.jpg&edit=%7B%22version%22%3A9%7D",
+                400,
+            ),
         ] {
             let tx = tx.clone();
-            handle(&pipe, &req(u), move |r| _ = tx.send(r.status().as_u16()));
+            handle(&pipe, &edited, &req(u), move |r| {
+                _ = tx.send(r.status().as_u16())
+            });
             assert_eq!(rx.recv().unwrap(), status, "{u}");
         }
     }

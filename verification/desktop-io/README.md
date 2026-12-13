@@ -451,3 +451,60 @@ Requests 1 and 2 ask for tile 1, requests 3 and 4 for tiles 2 and 3; each tile m
 | MapTilesIgnorePause | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation | NeverFetchWhilePaused |
 
 The model leaves out the size cap's sweep (it only deletes files, which a later request downloads again; it runs on its own blocking task, one at a time, after the write and outside the download slot), the webview's own HTTP cache, and the Places map asking again for a tile that answered 204 or failed (a new request on the next settled view).
+
+## EditedPictures
+
+The queue that renders edited pictures (`apps/desktop/src-tauri/src/editing/queue.rs`, `apps/desktop/src/lib/imageCache.ts`). A view that moves on sends `edited_give_up` with the picture, not the request. Promises: a view that still waits is never refused because another one gave up (`NeverRefused`); nothing is rendered that nobody waits for when it starts (`NothingUnwanted`); a waiting view gets its picture (`Answered`).
+
+| Action | Code |
+|---|---|
+| `Ask` | `submit`: the memory cache, the picture's job, or a new job with a ticket |
+| `Leave`, `GiveUp` | `imageCache.ts` `notWanted` -> `edited_give_up` -> `State::give_up`: the job goes once all its requests gave up (`CountAll`) |
+| `Start`, `Finish` | `work`: answers a job only when its ticket is the one it took (`TicketCheck`); full sizes go in front of the queue |
+| `Reuse` | `work`: a picture that was made meanwhile is not rendered again |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| EditedPicturesCode | | current code | ok |
+| EditedPicturesNoTicket | `TicketCheck` FALSE | mutation: a cancelled render answers the request that asked for the same picture again | NeverRefused |
+| EditedPicturesGiveUpAny | `CountAll` FALSE | mutation: one view that moves on cancels the picture for the others | NeverRefused |
+
+Last confirmed against the code at feat/desktop-offline-editor.
+
+## EditSource
+
+Loading a photo into the editor (`apps/desktop/src-tauri/src/editing/sources.rs`): one decoder thread, one request that can wait, numbered requests. Promises: an open editor's request is never refused, also when the message of the editor that closed before it arrives late (`OpenIsNotRefused`); an open editor gets its photo or an error (`Answered`).
+
+| Action | Code |
+|---|---|
+| `Ask` | `EditSources::ask`: takes the waiting place, and refuses the request that had it |
+| `Close`, `GiveUp` | `PhotoEditor.tsx` unmounts -> `edit_source_give_up` with the last number (`NumberCheck`) |
+| `Start`, `Finish`, `Panic` | `Inner::run`; a decoder that panics is caught (`Catch`) |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| EditSourceCode | | current code | ok |
+| EditSourceAnyNumber | `NumberCheck` FALSE | mutation: closing one editor refuses whatever waits, also the next editor's photo | OpenIsNotRefused |
+| EditSourceNoCatch | `Catch` FALSE | mutation: a decoder that panics ends the thread, and the editor loads forever | liveness |
+
+Last confirmed against the code at feat/desktop-offline-editor.
+
+## ExportCopy
+
+**Export a copy** of an edited photo (`apps/desktop/src-tauri/src/editing/export.rs`) while another program writes the photo or takes a name in its folder, and while a second export of it runs (the app makes one copy at a time; the model does not rely on it). Promises: no existing file is replaced (`NothingOverwritten`); a copy shows the photo the edit was made for (`OfTheEditedPhoto`); an export ends (`Ends`).
+
+| Action | Code |
+|---|---|
+| `Open` | `export`: the file's stamp, compared with the edit's size and time (`FirstCheck`) |
+| `Read`, `Check` | `rendered`, then the stamp again (`SecondCheck`) |
+| `Look`, `Publish` | `publish`: the next name that is free, then `move_to_free_name`, which fails when the name was taken meanwhile (`MoveRefusesTaken`) |
+| `Rewrite`, `TakeName` | another program |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| ExportCopyCode | | current code | ok |
+| ExportCopyNoFirstCheck | `FirstCheck` FALSE | mutation: an export does not compare the file with the one the edit was made for | OfTheEditedPhoto |
+| ExportCopyNoSecondCheck | `SecondCheck` FALSE | mutation: an export does not look at the file again after it read the picture | OfTheEditedPhoto |
+| ExportCopyMoveReplaces | `MoveRefusesTaken` FALSE | mutation: the copy is moved over a name that was taken since it was found free | NothingOverwritten |
+
+Last confirmed against the code at feat/desktop-offline-editor.

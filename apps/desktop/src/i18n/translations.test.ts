@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import de from "../locales/de/translation.json";
 import en from "../locales/en/translation.json";
 import { findHardcodedText } from "./hardcoded";
-import { appSources, flattenKeys } from "./sources";
+import { appSources, flattenKeys, photoEditorSources } from "./sources";
 
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
 const PLACEHOLDER = /\{\{\s*([^,}\s]+)[^}]*\}\}|\$t\(([^)]+)\)/g;
@@ -14,7 +14,7 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&
 function references(): { literals: Set<string>; patterns: RegExp[] } {
   const literals = new Set<string>();
   const patterns: RegExp[] = [];
-  for (const { text } of appSources()) {
+  for (const text of [...appSources().map(s => s.text), ...photoEditorSources()]) {
     for (const m of text.matchAll(/(["'])((?:[a-z][A-Za-z0-9]*\.)+[A-Za-z0-9_]+)\1/g)) literals.add(m[2] ?? "");
     for (const m of text.matchAll(/\bt\(\s*(["'])([A-Za-z0-9_]+)\1/g)) literals.add(m[2] ?? "");
     for (const m of text.matchAll(/`((?:[A-Za-z0-9_.]|\$\{[^}]+\})+)`/g)) {

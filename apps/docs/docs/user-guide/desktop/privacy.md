@@ -18,6 +18,7 @@ This policy covers the LibrePhotos Viewer, the [desktop app](./index.md), in eve
 - **Your pictures** are read where they are. The app never moves them to another place unless you ask it to, for example by deleting a picture, which moves it to the Recycle Bin (on a Mac, the Trash).
 - **The library**, the list of your library folders with what the app learned about each picture (dates, sizes, metadata, thumbnails), is a database in the app's data folder.
 - **Your edits** (favourites, ratings, captions, keywords, dates, locations) are saved where you choose in [Settings](./settings.md#where-edits-are-saved): in XMP sidecar files next to the pictures, inside JPEG files, or only in the app's database.
+- <Since version="1.9.0" /> **Photo edits** made in the [photo editor](./photo-editor.md) are saved in the app's database on this computer and sent nowhere. The app keeps edited pictures it has shown in its picture cache.
 - **Settings** are saved in the app's data folder.
 - **Place names** are looked up on your computer, in a list of towns that comes with the app ([GeoNames](https://www.geonames.org) as of 12 December 2026, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Naming the place of a picture sends nothing anywhere.
 - <Since version="1.9.0" /> **Smart search**, when you turn it on, looks at your pictures on your computer. What it finds (a list of numbers per picture, and its [things](./library.md#smart-search)) is kept in the app's database, never in your files. No picture, search word or result leaves your computer.

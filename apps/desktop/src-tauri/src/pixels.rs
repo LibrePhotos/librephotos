@@ -145,6 +145,18 @@ impl Pixels {
     }
 
     pub fn encode_jpeg_rust(&self, quality: u8) -> Result<Encoded, String> {
+        self.encode_jpeg_sampled(quality, jpeg_encoder::SamplingFactor::R_4_2_0)
+    }
+
+    pub fn encode_jpeg_full_chroma(&self, quality: u8) -> Result<Encoded, String> {
+        self.encode_jpeg_sampled(quality, jpeg_encoder::SamplingFactor::R_4_4_4)
+    }
+
+    fn encode_jpeg_sampled(
+        &self,
+        quality: u8,
+        sampling: jpeg_encoder::SamplingFactor,
+    ) -> Result<Encoded, String> {
         if self.width > 65535 || self.height > 65535 {
             return Err("image too large for JPEG".into());
         }
@@ -156,7 +168,7 @@ impl Pixels {
         };
         let mut out = Vec::with_capacity(self.data.len() / 8 + 4096);
         let mut enc = jpeg_encoder::Encoder::new(&mut out, quality);
-        enc.set_sampling_factor(jpeg_encoder::SamplingFactor::R_4_2_0);
+        enc.set_sampling_factor(sampling);
         enc.encode(&self.data, self.width as u16, self.height as u16, ct)
             .map_err(|e| e.to_string())?;
         Ok(Encoded {

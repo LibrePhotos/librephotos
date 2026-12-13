@@ -17,6 +17,7 @@ import {
   enqueueBackups,
   folderRoots,
   getMeta,
+  localAssetByUri,
   knownFilesIn,
   knownFolderFiles,
   fillServerHashes,
@@ -62,7 +63,9 @@ import {
   type DirStamp,
   type FsChanges,
   type FsEntry,
+  type FsRenamed,
 } from "../db/seams";
+import { editsReplacedBy, moveEditsWithTheirFiles } from "../edits/movedEdits";
 import { syncLocalFlags } from "../edits/serverSync";
 import { t } from "../i18n";
 import { inTauri, placesLookup, placesVersion, smartEmbed, smartInfo, type EmbedReply, type Place, type SmartInfo } from "../ipc";
@@ -134,43 +137,68 @@ function inLane<T>(step: () => Promise<T>): Promise<T> {
   return run;
 }
 
-async function restat(paths: readonly string[]): Promise<{ present: FsEntry[]; gone: string[] }> {
-  const present: FsEntry[] = [];
+async function restat(paths: readonly string[]): Promise<{ present: FsEntry[]; gone: string[]; respelled: FsRenamed[] }> {
+  const present = new Map<string, FsEntry>();
   const gone: string[] = [];
+  const respelled: FsRenamed[] = [];
   const unique = [...new Set(paths)];
   for (let i = 0; i < unique.length; i += STAT_CHUNK) {
     const part = unique.slice(i, i + STAT_CHUNK);
     const stats = await statPaths(part);
     part.forEach((path, j) => {
       const entry = stats[j];
-      if (entry) present.push(entry);
-      else gone.push(path);
+      if (!entry) {
+        gone.push(path);
+        return;
+      }
+      present.set(entry.path, entry);
+      if (entry.path !== path && entry.path.toLowerCase() === path.toLowerCase()) respelled.push({ from: path, to: entry.path, dir: false });
     });
   }
-  return { present, gone };
+  return { present: [...present.values()], gone, respelled };
+}
+
+async function renamePaths(root: FolderRoot, renames: readonly FsRenamed[]): Promise<void> {
+  if (renames.length > 0) await renameLocalPaths(db, root, renames, await editsReplacedBy(renames));
 }
 
 async function syncPaths(root: FolderRoot, paths: readonly string[]): Promise<void> {
-  const unique = [...new Set(paths)];
-  const { present, gone } = await restat(unique);
-  const asked = new Set(unique);
-  const renames = present
-    .filter(entry => !asked.has(entry.path))
-    .flatMap(entry => {
-      const from = unique.find(p => p !== entry.path && p.toLowerCase() === entry.path.toLowerCase());
-      return from === undefined ? [] : [{ from, to: entry.path, dir: false }];
-    });
-  if (renames.length > 0) await renameLocalPaths(db, root, renames);
-  if (present.length > 0) await upsertWalkedFiles(db, root, present.map(walked));
+  const { present, gone, respelled } = await restat(paths);
+  await renamePaths(root, respelled);
+  if (present.length > 0) {
+    await moveEditsWithTheirFiles(present, async path => (await rootOf(path))?.path ?? null);
+    await upsertWalkedFiles(db, root, present.map(walked));
+  }
   if (gone.length > 0) {
     await carryFlagsOfGone(db, gone);
     await removeLocalPaths(db, gone);
   }
-  if (gone.length > 0 || renames.length > 0) wakeStacksSoon();
+  if (gone.length > 0 || respelled.length > 0) wakeStacksSoon();
 }
 
 export function writeLooseFile(entry: FsEntry): Promise<string> {
   return inLane(() => upsertLooseFile(db, entry));
+}
+
+async function readPathAgain(path: string): Promise<void> {
+  const root = await rootOf(path);
+  if (root) return syncPaths(root, [path]);
+  const row = await localAssetByUri(db, path);
+  const [entry] = await statPaths([path]);
+  if (row && entry) await upsertLooseFile(db, entry);
+}
+
+export function syncPath(path: string): Promise<void> {
+  return inLane(() => readPathAgain(path));
+}
+
+export function changingFile<T>(path: string, change: () => Promise<T>, followed: () => Promise<void>): Promise<T> {
+  return inLane(async () => {
+    const result = await change();
+    await followed();
+    await readPathAgain(path);
+    return result;
+  });
 }
 
 const versionsOf = (rows: readonly ({ uri: string } & FileVersion)[]): Map<string, FileVersion> =>
@@ -705,7 +733,7 @@ async function applyChanges(c: FsChanges): Promise<void> {
     else window.setTimeout(() => void recover(root), wait);
   }
   await inLane(async () => {
-    if (c.renamed.length > 0) await renameLocalPaths(db, root, c.renamed);
+    await renamePaths(root, c.renamed);
     const files = c.renamed.filter(r => !r.dir).flatMap(r => [r.from, r.to]);
     await syncPaths(root, [...c.removed, ...c.created.map(f => f.path), ...c.modified.map(f => f.path), ...files]);
   });

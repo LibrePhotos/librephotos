@@ -11,6 +11,7 @@ import {
   type WalkedFile,
 } from "../queries/library";
 import { setLocalHidden, trashLocalAssets } from "../queries/local-flags";
+import { revertLocalPhotoEdits, saveLocalPhotoEdit } from "../queries/local-photo-edits";
 import { localSearchSuggestions, searchLocalAssets } from "../queries/local-search";
 import {
   adoptSmartVersion,
@@ -90,6 +91,33 @@ describe("smart search data of local files", () => {
     }
   };
   const id = async (f: WalkedFile) => (await localAssetByUri(t.db, f.path))?.id ?? "";
+
+  it("keeps what it knows of the original file while the photo is edited, and shows the edited picture", async () => {
+    await run();
+    const recipe = '{"version":1,"light":{"exposure":1}}';
+    const edit = JSON.stringify([recipe, 4000, 3000]);
+    const shown = async () => ({
+      pending: await countPendingEmbeddings(t.db),
+      found: (await smartCandidates(t.db, [await id(dog)])).map((r) => r.edit),
+      thing: (await localThings(t.db)).find((x) => x.thing === "dog")?.cover.edit,
+    });
+    for (const baseVersion of [0, 1]) {
+      await saveLocalPhotoEdit(t.db, {
+        uri: dog.path,
+        file: { sizeBytes: dog.size, modifiedAt: dog.mtimeMs },
+        md5: null,
+        baseVersion,
+        recipe,
+        history: "[]",
+        historyCursor: -1,
+        width: 4000,
+        height: 3000,
+      });
+      expect(await shown()).toEqual({ pending: 0, found: [edit], thing: edit });
+    }
+    await revertLocalPhotoEdits(t.db, dog.path);
+    expect(await shown()).toEqual({ pending: 0, found: [null], thing: null });
+  });
 
   it("embeds every library file once, newest first", async () => {
     expect(await countPendingEmbeddings(t.db)).toBe(3);

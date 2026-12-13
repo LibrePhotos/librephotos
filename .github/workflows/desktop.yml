@@ -9,6 +9,8 @@ on:
       - 'apps/backend/service/tags/tags.txt'
       - 'packages/api-client/**'
       - 'packages/local-db/**'
+      - 'packages/photo-editor/**'
+      - 'apps/backend/api/editing/testdata/**'
       - '.github/workflows/desktop.yml'
   push:
     branches: [dev]
@@ -17,6 +19,8 @@ on:
       - 'apps/backend/service/tags/tags.txt'
       - 'packages/api-client/**'
       - 'packages/local-db/**'
+      - 'packages/photo-editor/**'
+      - 'apps/backend/api/editing/testdata/**'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
     inputs:
