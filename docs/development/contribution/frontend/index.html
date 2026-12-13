@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.095b7bf3.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.6849be12.js" defer="defer"></script>
 <script src="/assets/js/main.ca41eca8.js" defer="defer"></script>
 </head>
 <body>
@@ -228,8 +228,9 @@ component that renders it, not by <code>index.tsx</code>: <code>maplibre-gl/dist
 <code>components/map/ThemedMap.tsx</code> (every map renders through it). Vite loads a lazy chunk&#x27;s CSS before
 the chunk runs, and after <code>@mantine/core/styles.css</code>, so the order Mantine asks for holds and nothing
 renders unstyled. <code>index.tsx</code> keeps only the core styles and the app&#x27;s colour variables.</li>
-<li class=""><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/blog/1-7-0">New in 1.7.0</a> Touch, pen and mouse gestures go through <code>hooks/useViewerGestures.ts</code>
-(<code>trackViewerGestures</code> in <code>hooks/viewerGestures.ts</code>). It reads pointer events on one element and
+<li class=""><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/blog/1-7-0">New in 1.7.0</a> Touch, pen and mouse gestures go through <code>useViewerGestures</code> in
+<code>packages/photo-editor/src/canvas/</code>
+(<code>trackViewerGestures</code> in <code>viewerGestures.ts</code>). It reads pointer events on one element and
 reports a drag (locked to the axis it started on, with the velocity of its last 100 ms), a pinch
 (scale and the fingers&#x27; midpoint), the wheel (in pixels; return true to keep the page from scrolling)
 and a double tap. A pointer that starts inside <code>[data-own-gesture]</code> is left to that element (the
@@ -238,7 +239,7 @@ live text, the face drawing layer, the editor&#x27;s crop overlay and split divi
 <code>lightboxView.ts</code>) lays the previous, current and next photo side by side and moves them with
 <code>--lb-swipe-x</code>. It zooms and pans the current one with <code>--lb-x</code>, <code>--lb-y</code> and <code>--lb-scale</code>, written
 to the element while a gesture runs and kept in React state (<code>useLightboxZoom</code>) only when it ends, so
-a gesture never re-renders per frame. The photo editor&#x27;s canvas (<code>editor/canvas/useStageGestures.ts</code>)
+a gesture never re-renders per frame. The photo editor&#x27;s canvas (<code>packages/photo-editor/src/canvas/useStageGestures.ts</code>)
 uses the same hook.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="session-end">Token refresh and the end of a session<a href="#session-end" class="hash-link" aria-label="Direct link to Token refresh and the end of a session" title="Direct link to Token refresh and the end of a session" translate="no">​</a></h3>
