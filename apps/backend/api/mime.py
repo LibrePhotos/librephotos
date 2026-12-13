@@ -17,6 +17,7 @@ here reaches every consumer that should know about it.
 import mimetypes
 import os
 from collections.abc import Callable
+from typing import BinaryIO
 
 # Image formats the scanner indexes: what image_decoding's libvips and Pillow
 # plugins load.
@@ -402,15 +403,82 @@ def sniff(head: bytes) -> str | None:
     return _3gpp_mime_type(head)
 
 
+_QUICKTIME_TOP_LEVEL_ATOMS = frozenset(
+    {b"mdat", b"moov", b"free", b"skip", b"wide", b"pnot", b"uuid"}
+)
+_QUICKTIME_MAX_TOP_LEVEL_ATOMS = 64
+
+
+def _atom_header(
+    handle: BinaryIO, offset: int, end: int
+) -> tuple[bytes, int, int] | None:
+    handle.seek(offset)
+    header = handle.read(16)
+    if len(header) < 8:
+        return None
+    size = int.from_bytes(header[:4], "big")
+    header_size = 8
+    if size == 1:
+        if len(header) < 16:
+            return None
+        size = int.from_bytes(header[8:16], "big")
+        header_size = 16
+    elif size == 0:
+        size = end - offset
+    if size < header_size or offset + size > end:
+        return None
+    return header[4:8], size, header_size
+
+
+def _has_movie_header(handle: BinaryIO, offset: int, end: int) -> bool:
+    while offset < end:
+        atom = _atom_header(handle, offset, end)
+        if atom is None:
+            return False
+        kind, size, _ = atom
+        if kind == b"mvhd":
+            return True
+        offset += size
+    return False
+
+
+def _is_classic_quicktime(handle: BinaryIO, head: bytes) -> bool:
+    if head[4:8] not in _QUICKTIME_TOP_LEVEL_ATOMS:
+        return False
+    end = os.fstat(handle.fileno()).st_size
+    offset = 0
+    has_movie = False
+    for _ in range(_QUICKTIME_MAX_TOP_LEVEL_ATOMS):
+        if offset == end:
+            return has_movie
+        atom = _atom_header(handle, offset, end)
+        if atom is None:
+            return False
+        kind, size, header_size = atom
+        if kind not in _QUICKTIME_TOP_LEVEL_ATOMS:
+            return False
+        if kind == b"moov":
+            if has_movie or not _has_movie_header(
+                handle, offset + header_size, offset + size
+            ):
+                return False
+            has_movie = True
+        offset += size
+    return False
+
+
 def sniffed_mime_type(path: str) -> str | None:
     """MIME type from the file's magic bytes, or None when nothing recognises
     them or the file cannot be read."""
     try:
         with open(path, "rb") as handle:
             head = handle.read(SNIFF_BYTES)
+            found = sniff(head)
+            if found is None and _is_classic_quicktime(handle, head):
+                return "video/quicktime"
     except OSError:
         return None
-    return sniff(head)
+    return found
 
 
 def mime_type(path: str) -> str:
