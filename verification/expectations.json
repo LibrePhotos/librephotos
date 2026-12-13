@@ -4237,6 +4237,129 @@
       "mutation": "syncPaths removes gone paths before it upserts, so the old row of a move the watcher could not pair is gone before the new path looks for it"
     },
     {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsStoreUnread.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DoneWasRead"
+      },
+      "mutation": "a file whose drive went away while it was read is stored as a file without details, and is never read again until it changes"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsRetryAtOnce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneTry"
+      },
+      "mutation": "an unread file stays pending, so the metadata pass reads it over and over while the drive is away"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsNoTimer.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllRead"
+      },
+      "mutation": "nothing asks again for an unread file while the app runs, so a drive that comes back is not read"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsNoRetryAtStart.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllRead"
+      },
+      "mutation": "a start does not ask again for the files left unread, and the timer ended with the app"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsMarkFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DoneWasRead"
+      },
+      "mutation": "the reread of the videos is marked as asked before the rows are pending, so a quit in between leaves them without details for good"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsSideGone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DoneWasRead"
+      },
+      "mutation": "a sidecar that could not be read counts as no sidecar"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardNoMarker.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FewDeaths"
+      },
+      "mutation": "the files are not noted before they are read"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardGiveUpBatch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyBadGivenUp"
+      },
+      "mutation": "every file of the batch is given up"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardNoSuspects.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FewDeaths"
+      },
+      "mutation": "the files of the batch that ended the app are read together again"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardTwoBad.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardQuitCounts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyBadGivenUp"
+      },
+      "mutation": "closing the app leaves the files under way in the marker, so closing it while it reads counts against them"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardOneStrike.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyBadGivenUp"
+      },
+      "mutation": "one end of the app while a file is read alone is enough to give it up, so a forced shutdown can do it"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardGiveUpRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadStaysRead"
+      },
+      "mutation": "a file whose details were stored before the app ended is given up all the same"
+    },
+    {
       "spec": "desktop-data/PlaceLookup.tla",
       "config": "desktop-data/PlaceLookupCode.cfg",
       "expect": "ok"
@@ -4905,6 +5028,20 @@
         "name": "LibraryFollowsFile"
       },
       "mutation": "a late sync does not compare the file's mtimes with the app's write, so after another app saved the file and the library read it, the retry puts the app's older value back into the library"
+    },
+    {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditInFile.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/BulkEdit.tla",
+      "config": "desktop-data/BulkEditSkipOwn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OwnFileWritten"
+      },
+      "mutation": "a photo whose shared sidecar was written counts as done without its own file"
     },
     {
       "spec": "desktop-data/EmbeddingPass.tla",

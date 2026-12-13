@@ -98,7 +98,7 @@ Favourites, ratings, captions, keywords and dates are explained in [Editing a pi
 - **Caption**: what you wrote about the picture, with the pencil to change it.
 - **People**: who is in the picture, when it is on your LibrePhotos server and you are connected.
 - **Rating**: five stars.
-- **Details**: the date taken (with the pencil to change it), the file (size, pixels, format), the camera, lens and exposure, the location, the folder, and where your edits are saved.
+- **Details**: the date taken (with the pencil to change it), the file (size, pixels, format; for a video its length and codec), the camera, lens and exposure, the location, the folder, and where your edits are saved.
 - **Metadata**: other values from the file, such as the white balance and the software that wrote it.
 - **Keywords**, with the pencil to change them.
 - **Albums**: <Since version="1.9.0" /> the [albums on this computer](./albums.md#albums-on-this-computer) the picture is in, each with **×** to take it out, and the server albums it is in when it is on your server and you are connected. **Add to album** adds it to one, on this computer or on the server, for a picture in the library or on your server.

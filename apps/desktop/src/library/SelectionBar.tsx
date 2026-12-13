@@ -25,7 +25,7 @@ import { useState } from "react";
 import { AddToAlbum, localDestination, serverDestination, type AlbumDestination, type PickTarget } from "../albums/AlbumPicker";
 import { addFilesToLocalAlbum, removeFromLocalAlbum, setLocalAlbumCover } from "../albums/localAlbums";
 import type { Notify } from "../chrome/Overlays";
-import { bulkEdit, favoritePlan, isEditable, ratingPlan } from "../edits/bulkEdits";
+import { bulkEdit, favoritePlan, ratingPlan } from "../edits/bulkEdits";
 import { emptyTrash, moveToTrash, restoreFromTrash, setArchived, setHidden } from "../edits/localFlags";
 import { withStacked } from "../organize/stackActions";
 import type { EditPlan } from "../edits/photoEdits";
@@ -128,9 +128,8 @@ export function SelectionBar({
   const none = count === 0;
   const busy = sel.job !== null;
   const off = none || busy;
-  const editable = files.filter(isEditable);
-  const anyFavorite = editable.some(f => f.favorite);
-  const anyPlain = editable.some(f => !f.favorite);
+  const anyFavorite = files.some(f => f.favorite);
+  const anyPlain = files.some(f => !f.favorite);
   const onServer = files.filter(f => f.remote === "present");
   const allSelected = count > 0 && count === total;
   const label = selectionLabel(count);
@@ -351,13 +350,13 @@ export function SelectionBar({
         icon: IconCalendarTime,
         label: t("selectionactions.changedatetime"),
         onSelect: () => setDialog({ kind: "date" }),
-        disabled: off || editable.length === 0,
+        disabled: off || files.length === 0,
       },
       {
         icon: IconMapPin,
         label: t("selectionactions.setlocation"),
         onSelect: () => setDialog({ kind: "location" }),
-        disabled: off || editable.length === 0,
+        disabled: off || files.length === 0,
         testId: "set-location",
       },
       ...(count === 1 ? [{ icon: IconFolderOpen, label: t(SHOW_IN_FOLDER_KEY), onSelect: reveal, disabled: busy }] : []),
@@ -457,7 +456,7 @@ export function SelectionBar({
               icon={IconStar}
               label={t("selection.favourite")}
               onClick={() => favorite(true)}
-              disabled={off || editable.length === 0}
+              disabled={off || files.length === 0}
             />
             <IconButton icon={IconPlus} label={t("modalalbum.title")} onClick={openAlbum} disabled={off} />
             {album && (

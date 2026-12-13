@@ -579,13 +579,14 @@
   },
   "editTarget": {
     "sidecar": "Next to the photo (XMP sidecar)",
+    "videoSidecar": "Next to the video (XMP sidecar)",
     "file": "Into the photo file",
     "app": "Only in this app"
   },
   "settingsPage": {
     "targetHelp": {
-      "sidecar": "A small .xmp file next to the picture holds the rating, caption, keywords and date. The picture itself is never changed. LibrePhotos, digiKam and darktable read the same file, and a Lightroom sidecar that is already there is updated.",
-      "file": "Written into the picture itself, without re-compressing it. Only JPEG files can be changed this way; for other formats saving is refused. A sidecar the picture already has is updated too, since apps read it first. A changed file counts as a new file for backups.",
+      "sidecar": "A small .xmp file next to the picture or video holds the rating, caption, keywords and date. The picture or video itself is never changed. LibrePhotos, digiKam and darktable read the same file, and a Lightroom sidecar that is already there is updated.",
+      "file": "Written into the picture itself, without re-compressing it. Only JPEG files can be changed this way; for other picture formats saving is refused. Videos are never changed: their edits go into a sidecar. A sidecar the picture already has is updated too, since apps read it first. A changed file counts as a new file for backups.",
       "app": "Kept only in this app's database. Files and other apps never see these changes."
     },
     "look": "Look",
@@ -757,12 +758,14 @@
     "bulk_all_other": "All {{count}} photos, replacing their {{located}} locations",
     "bulk_save_one": "Set location for {{count}} photo",
     "bulk_save_other": "Set location for {{count}} photos",
+    "videos_beside_one": "The location of {{count, number}} video goes into an XMP sidecar next to it.",
+    "videos_beside_other": "The locations of {{count, number}} videos go into XMP sidecars next to them.",
     "remove_location": "Remove location",
     "remove_title": "Remove the location?",
     "remove_message": "The photo leaves the map, its Places albums and location search. A rescan does not bring the location back.",
     "remove_file": {
-      "none": "The photo file is not changed.",
-      "sidecar": "The location is also removed from the sidecar file. A location stored in the photo file itself stays there.",
+      "none": "The file itself is not changed.",
+      "sidecar": "The location is also removed from the sidecar file. A location stored in the file itself stays there.",
       "file": "The location is also removed from the photo file."
     },
     "search_placeholder": "Search for a place or paste coordinates...",
@@ -1195,11 +1198,11 @@
   },
   "dateChange": {
     "change": "Change",
-    "nothingToShift": "None of the selected photos has a date, so there is nothing to shift. Set gives them one.",
-    "skipped_one": "{{count, number}} of the selected photos has no date and is left alone; use Set to give it one.",
-    "skipped_other": "{{count, number}} of the selected photos have no date and are left alone; use Set to give them one.",
-    "videosLeft_one": "{{count, number}} video is left alone: the app edits the details of pictures only.",
-    "videosLeft_other": "{{count, number}} videos are left alone: the app edits the details of pictures only.",
+    "nothingToShift": "None of the selected files has a date, so there is nothing to shift. Set gives them one.",
+    "skipped_one": "{{count, number}} of the selected files has no date and is left alone; use Set to give it one.",
+    "skipped_other": "{{count, number}} of the selected files have no date and are left alone; use Set to give them one.",
+    "videosBeside_one": "The date of {{count, number}} video goes into an XMP sidecar next to it.",
+    "videosBeside_other": "The dates of {{count, number}} videos go into XMP sidecars next to them.",
     "savedTo": "Saved {{target}}, as for one picture, and sent to LibrePhotos while you are signed in."
   },
   "errorstate": {
@@ -1231,10 +1234,12 @@
     "accountChanged": "the signed-in account changed while the edit was being sent",
     "notMedia": "{{path}} is not a picture or video",
     "changedElsewhere": "{{name}} changed in another app before its edit was sent, so the other app's version is kept",
-    "notSentServer": "Couldn't send the edit of {{name}} to LibrePhotos. It is saved in the photo; edit it again to send it",
-    "notSentLibrary": "Couldn't send the edit of {{name}} to the library. It is saved in the photo; edit it again to send it",
+    "notSentServer": "Couldn't send the edit of {{name}} to LibrePhotos. It is saved; edit it again to send it",
+    "notSentLibrary": "Couldn't send the edit of {{name}} to the library. It is saved; edit it again to send it",
     "retryingServer": "saved, but not yet sent to LibrePhotos ({{reason}}). The app tries again for about a quarter of an hour and tells you if it can't",
     "retryingLibrary": "saved, but not yet sent to the library ({{reason}}). The app tries again for about a quarter of an hour and tells you if it can't",
+    "detailsUnread": "its details could not be read, so nothing was changed",
+    "onlyBeside": "saved in the XMP sidecar, but not in the file itself ({{reason}})",
     "dateOutOfRange": "the new date would be outside the years 1 to 9999",
     "flagNotApplied": "LibrePhotos found no photo to set {{field}} on"
   },

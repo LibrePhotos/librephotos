@@ -58,8 +58,6 @@ export function locationChoice(located: number | "failed" | null, total: number,
   };
 }
 
-export const isEditable = (file: FileEntry) => file.kind !== "video";
-
 export async function bulkEdit<T extends FileEntry>(
   files: readonly T[],
   plan: EditPlan,
@@ -69,7 +67,6 @@ export async function bulkEdit<T extends FileEntry>(
   const result = await runBounded(
     files,
     async file => {
-      if (!isEditable(file)) return "skipped";
       const saved = await planPhotoEdit(file, plan, run);
       return saved === null ? "skipped" : "done";
     },

@@ -640,7 +640,7 @@ export function App() {
       case "playPauseVideo":
         return toggleStageVideo();
       case "rate":
-        if (edits.value && current?.kind !== "video") {
+        if (edits.value) {
           void edits.save({ rating: command.stars === edits.value.rating ? 0 : command.stars });
         }
         return;
@@ -653,7 +653,7 @@ export function App() {
       case "open":
         return openDialog();
       case "favorite":
-        if (current?.kind !== "video") edits.toggleFavorite();
+        edits.toggleFavorite();
         return;
       case "info":
         return setInfoOpen(o => !o);
@@ -738,7 +738,7 @@ export function App() {
         count={files.length}
         infoOpen={infoOpen}
         fullscreen={fullscreen}
-        favorite={current && current.kind !== "video" && edits.value ? edits.value.favorite : null}
+        favorite={current && edits.value ? edits.value.favorite : null}
         slideshow={slideshow ? { paused: slideshowPaused, seconds: slideshowSeconds } : null}
         linked={linked}
         liveText={liveText}

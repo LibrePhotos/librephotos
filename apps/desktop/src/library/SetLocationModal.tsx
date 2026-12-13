@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { LOCAL_PLACES } from "../chrome/edit/LocalLocationPicker";
 import { PickerDialog } from "../chrome/server/LocationPicker";
-import { isEditable, locationChoice, locationPlan } from "../edits/bulkEdits";
+import { locationChoice, locationPlan } from "../edits/bulkEdits";
 import type { EditPlan } from "../edits/photoEdits";
+import { videosBeside } from "../edits/metadataTarget";
 import { useAppSettings } from "../edits/settings";
 import { useT } from "../i18n";
 import type { LatLon } from "../ipc";
@@ -22,18 +23,18 @@ export function SetLocationModal({
 }) {
   const t = useT();
   const [settings] = useAppSettings();
-  const editable = useMemo(() => files.filter(isEditable), [files]);
-  const total = editable.length;
+  const total = files.length;
   const [located, setLocated] = useState<number | "failed" | null>(null);
   const [onlyMissing, setOnlyMissing] = useState(true);
   useEffect(() => {
     let live = true;
-    void locatedCount(editable.map(f => f.path)).then(n => live && setLocated(n), () => live && setLocated("failed"));
+    void locatedCount(files.map(f => f.path)).then(n => live && setLocated(n), () => live && setLocated("failed"));
     return () => {
       live = false;
     };
-  }, [editable]);
+  }, [files]);
   const { ready, located: known, missing, mixed, keepExisting, count } = locationChoice(located, total, onlyMissing);
+  const beside = videosBeside(files, settings.metadataTarget);
 
   const note = (
     <div className="picker-bulk" data-testid="bulk-location-choice">
@@ -50,6 +51,7 @@ export function SetLocationModal({
         </>
       )}
       {known > 0 && missing === 0 && <p className="section-text">{t("locationpicker.bulk_all_located", { count: total })}</p>}
+      {beside > 0 && <p className="section-text">{t("locationpicker.videos_beside", { count: beside })}</p>}
     </div>
   );
 

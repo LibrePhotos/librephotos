@@ -98,7 +98,7 @@ Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Datumsangaben sind
 - **Caption** (Bildbeschreibung): was du über das Bild geschrieben hast, mit dem Stift zum Ändern.
 - **People** (Personen): wer auf dem Bild ist, wenn es auf deinem LibrePhotos-Server liegt und du verbunden bist.
 - **Rating** (Bewertung): fünf Sterne.
-- **Details**: das Aufnahmedatum (mit dem Stift zum Ändern), die Datei (Größe, Pixel, Format), die Kamera, das Objektiv und die Belichtung, der Ort, der Ordner und wo deine Änderungen gespeichert werden.
+- **Details**: das Aufnahmedatum (mit dem Stift zum Ändern), die Datei (Größe, Pixel, Format; bei einem Video Länge und Codec), die Kamera, das Objektiv und die Belichtung, der Ort, der Ordner und wo deine Änderungen gespeichert werden.
 - **Metadata** (Metadaten): weitere Werte aus der Datei, zum Beispiel der Weißabgleich und die Software, die sie geschrieben hat.
 - **Keywords** (Schlagwörter), mit dem Stift zum Ändern.
 - **Albums** (Alben): <Since version="1.9.0" /> die [Alben auf diesem Computer](./albums.md#albums-on-this-computer), in denen das Bild ist, jedes mit **×** zum Herausnehmen, und die Server-Alben, in denen es ist, wenn es auf deinem Server liegt und du verbunden bist. **Add to album** (zum Album hinzufügen) fügt es einem hinzu, auf diesem Computer oder auf dem Server, für ein Bild in der Bibliothek oder auf deinem Server.

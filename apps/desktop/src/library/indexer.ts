@@ -31,11 +31,16 @@ import {
   pendingFingerprints,
   retryEmbeddings,
   retryFingerprints,
+<<<<<<< HEAD
   retryTexts,
+=======
+  retryMetadata,
+>>>>>>> origin/dev
   pendingMetadata,
   removeFolderRoot,
+  giveUpMetadata,
   requestMetadataReread,
-  requestVideoDurations,
+  requestVideoDetails,
   removeLocalPaths,
   renameLocalPaths,
   setFingerprints,
@@ -73,7 +78,12 @@ import { t } from "../i18n";
 import { inTauri, placesLookup, placesVersion, smartEmbed, smartInfo, textModel, textRead, type EmbedReply, type Place, type SmartInfo, type TextReply } from "../ipc";
 import { errorText } from "../lib/infoCache";
 import { planStackLayout } from "../organize/stackLayout";
+<<<<<<< HEAD
 import { smartFeature, textFeature, type PackFeature } from "../smart/state";
+=======
+import { createReadGuard } from "./readGuard";
+import { onSmartChange, setSmartFailed, smartReady, smartRun, smartState } from "../smart/state";
+>>>>>>> origin/dev
 
 const META_BATCH = 256;
 const PLACE_BATCH = 1024;
@@ -86,7 +96,10 @@ const HASH_CONCURRENCY = 4;
 const ACCOUNT_KEY = "folder_account";
 const META_READER_KEY = "desktop_meta_reader";
 const META_READER_VERSION = "xmp-1";
-const VIDEO_LENGTHS_KEY = "desktop_video_lengths";
+const VIDEO_DETAILS_KEY = "desktop_video_details";
+const UNREAD_FIRST_MS = 60_000;
+const UNREAD_MAX_MS = 6 * 60 * 60_000;
+const READING_KEY = "desktop_meta_reading";
 const PLACES_VERSION_KEY = "places_data_version";
 const STAT_CHUNK = 4096;
 const EVENTS_QUIET_MS = 3000;
@@ -247,10 +260,41 @@ function worker(pass: () => Promise<boolean>, report: () => void = reportProgres
 }
 
 let metadataWritten = false;
+let unreadTimer: ReturnType<typeof setTimeout> | null = null;
+let unreadWait = 0;
+let retrying = false;
+
+async function retryUnreadDetails(): Promise<void> {
+  if (unreadTimer !== null) clearTimeout(unreadTimer);
+  unreadTimer = null;
+  retrying = true;
+  await retryMetadata(db).then(wakeMetadata, retryUnreadLater);
+}
+
+function retryUnreadLater(): void {
+  if (!retrying && unreadTimer !== null) {
+    clearTimeout(unreadTimer);
+    unreadTimer = null;
+  }
+  if (!retrying) unreadWait = 0;
+  if (unreadTimer !== null) return;
+  unreadWait = Math.min(Math.max(unreadWait * 2, UNREAD_FIRST_MS), UNREAD_MAX_MS);
+  unreadTimer = setTimeout(() => void retryUnreadDetails(), unreadWait);
+}
+
+const awayRoots = new Set<string>();
+
+function reachable(root: FolderRoot): void {
+  if (awayRoots.delete(root.id) && unreadTimer !== null) void retryUnreadDetails();
+}
+
+const readGuard = createReadGuard({ get: () => getMeta(db, READING_KEY), set: value => setMeta(db, READING_KEY, value ?? "") });
 
 async function metadataPass(): Promise<boolean> {
-  const batch = await pendingMetadata(db, META_BATCH);
+  const batch = readGuard.next(await pendingMetadata(db, META_BATCH));
   if (batch.length === 0) {
+    await readGuard.idle();
+    retrying = false;
     if (metadataWritten) {
       metadataWritten = false;
       wakeStacksSoon();
@@ -258,14 +302,19 @@ async function metadataPass(): Promise<boolean> {
     return false;
   }
   const paths = batch.flatMap(r => (r.uri ? [r.uri] : []));
+  await readGuard.reading(batch);
   const metas = await readMetadata(paths);
   const read: FileMetadata[] = [];
   const failed: string[] = [];
+  const unread: string[] = [];
   metas.forEach((m, i) => {
-    if (m) read.push(m);
+    if (m?.unread === "file") unread.push(m.path);
+    else if (m) read.push({ ...m, sidecarUnread: m.unread === "sidecar" });
     else if (paths[i] !== undefined) failed.push(paths[i]);
   });
-  await applyFileMetadata(db, read, failed, versionsOf(batch));
+  await applyFileMetadata(db, read, failed, versionsOf(batch), unread);
+  readGuard.read(batch);
+  if (unread.length > 0 || read.some(m => m.sidecarUnread)) retryUnreadLater();
   metadataWritten = true;
   wakePlaces();
   wakeScreenshots();
@@ -658,8 +707,10 @@ export async function safetyWalk(root: FolderRoot): Promise<"skipped" | "full" |
       await syncPaths(root, [...files.filter(f => isFresh(known, f)).map(f => f.path), ...gone, ...under]);
     });
     if (now.size > 0) dirStamps.set(root.id, now);
+    reachable(root);
     await retryUnread(root);
   } catch (e) {
+    awayRoots.add(root.id);
     console.warn(`[library] can't read ${root.path}:`, e);
   } finally {
     walking.delete(root.id);
@@ -698,11 +749,13 @@ async function scan(root: FolderRoot): Promise<void> {
       return missing;
     });
     dirStamps.set(root.id, stamps);
+    reachable(root);
     await retryUnread(root);
     if (localStorage.getItem("lpLibraryTrace")) {
       console.info(`[library] walked ${root.path}: ${total} files, ${written} new/changed, ${gone.length} gone in ${Math.round(performance.now() - t0)} ms`);
     }
   } catch (e) {
+    awayRoots.add(root.id);
     console.warn(`[library] can't read ${root.path}:`, e);
   } finally {
     walking.delete(root.id);
@@ -787,14 +840,16 @@ export function startLibrary(): void {
     });
   }
   void (async () => {
+    await giveUpMetadata(db, await readGuard.start());
     if ((await getMeta(db, META_READER_KEY)) !== META_READER_VERSION) {
       await requestMetadataReread(db);
       await setMeta(db, META_READER_KEY, META_READER_VERSION);
     }
-    if ((await getMeta(db, VIDEO_LENGTHS_KEY)) === null) {
-      await requestVideoDurations(db);
-      await setMeta(db, VIDEO_LENGTHS_KEY, "1");
+    if ((await getMeta(db, VIDEO_DETAILS_KEY)) === null) {
+      await requestVideoDetails(db);
+      await setMeta(db, VIDEO_DETAILS_KEY, "1");
     }
+    await retryMetadata(db);
     await renameForNewPlaceData().catch((e: unknown) => console.warn("[library] place names version:", e));
     wakePlaces();
     await retryFingerprints(db);

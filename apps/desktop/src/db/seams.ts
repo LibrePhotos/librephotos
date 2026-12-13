@@ -1,7 +1,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { t } from "../i18n";
-import type { FileKind } from "../ipc";
+import type { FileKind, Unread } from "../ipc";
 
 export type FsEntry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: FileKind };
 export type DirStamp = { path: string; mtimeMs: number; skipped: boolean };
@@ -26,6 +26,7 @@ export type FileMeta = {
   lat: number | null;
   lon: number | null;
   durationMs: number | null;
+  unread: Unread | null;
   rating: number | null;
   caption: string | null;
   keywords: string[];

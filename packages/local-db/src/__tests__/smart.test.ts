@@ -1,4 +1,15 @@
-import { addFolderRoot, applyFileMetadata, localAssetByUri, upsertLooseFile, upsertWalkedFiles, type FileMetadata, type WalkedFile } from "../queries/library";
+import {
+  addFolderRoot,
+  applyFileMetadata,
+  localAssetByUri,
+  pendingMetadata,
+  requestVideoDetails,
+  retryMetadata,
+  upsertLooseFile,
+  upsertWalkedFiles,
+  type FileMetadata,
+  type WalkedFile,
+} from "../queries/library";
 import { setLocalHidden, trashLocalAssets } from "../queries/local-flags";
 import { localSearchSuggestions, searchLocalAssets } from "../queries/local-search";
 import {
@@ -105,6 +116,27 @@ describe("smart search data of local files", () => {
     await upsertWalkedFiles(t.db, root, [{ ...beach, mtimeMs: Date.UTC(2024, 0, 1) }]);
     expect(await countPendingEmbeddings(t.db)).toBe(1);
     expect(await localAssetThings(t.db, beach.path)).toEqual([]);
+  });
+
+  it("reading the details of an unchanged video again keeps its embedding and things", async () => {
+    const clip: WalkedFile = { ...file("clip.mp4", 4), kind: "video" };
+    THINGS["clip.mp4"] = ["lake"];
+    await upsertWalkedFiles(t.db, root, [clip]);
+    await applyFileMetadata(t.db, [meta(clip, "2023-07-03")]);
+    await run();
+    const embedding = () => t.sqlite.prepare("SELECT * FROM local_asset_embedding WHERE asset_id = (SELECT id FROM local_asset WHERE uri = ?)").get(clip.path);
+    const before = embedding();
+    const rereadAs = async (next: FileMetadata | null) => {
+      expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([clip.path]);
+      await applyFileMetadata(t.db, next === null ? [] : [next], [], undefined, next === null ? [clip.path] : []);
+      expect(await countPendingEmbeddings(t.db)).toBe(0);
+      expect(embedding()).toEqual(before);
+      expect(await localAssetThings(t.db, clip.path)).toEqual(["lake"]);
+    };
+    expect(await requestVideoDetails(t.db)).toBe(1);
+    await rereadAs(null);
+    await retryMetadata(t.db);
+    await rereadAs({ ...meta(clip, "2022-05-05"), cameraMake: "Apple", cameraModel: "iPhone 15" });
   });
 
   it("a new tag list only recomputes things and hands back the stored embedding", async () => {

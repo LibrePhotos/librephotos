@@ -579,13 +579,14 @@
   },
   "editTarget": {
     "sidecar": "Neben dem Foto (XMP-Sidecar)",
+    "videoSidecar": "Neben dem Video (XMP-Sidecar)",
     "file": "In die Fotodatei",
     "app": "Nur in dieser App"
   },
   "settingsPage": {
     "targetHelp": {
-      "sidecar": "Eine kleine .xmp-Datei neben dem Bild enthält Bewertung, Bildbeschreibung, Schlagwörter und Datum. Das Bild selbst wird nie geändert. LibrePhotos, digiKam und darktable lesen dieselbe Datei, und ein vorhandenes Lightroom-Sidecar wird aktualisiert.",
-      "file": "Wird in das Bild selbst geschrieben, ohne es neu zu komprimieren. Nur JPEG-Dateien lassen sich so ändern; bei anderen Formaten wird das Speichern abgelehnt. Ein vorhandenes Sidecar des Bildes wird ebenfalls aktualisiert, weil Apps es zuerst lesen. Eine geänderte Datei zählt für Backups als neue Datei.",
+      "sidecar": "Eine kleine .xmp-Datei neben dem Bild oder Video enthält Bewertung, Bildbeschreibung, Schlagwörter und Datum. Das Bild oder Video selbst wird nie geändert. LibrePhotos, digiKam und darktable lesen dieselbe Datei, und ein vorhandenes Lightroom-Sidecar wird aktualisiert.",
+      "file": "Wird in das Bild selbst geschrieben, ohne es neu zu komprimieren. Nur JPEG-Dateien lassen sich so ändern; bei anderen Bildformaten wird das Speichern abgelehnt. Videos werden nie geändert: Ihre Änderungen kommen in ein Sidecar. Ein vorhandenes Sidecar des Bildes wird ebenfalls aktualisiert, weil Apps es zuerst lesen. Eine geänderte Datei zählt für Backups als neue Datei.",
       "app": "Wird nur in der Datenbank dieser App gespeichert. Dateien und andere Apps sehen diese Änderungen nie."
     },
     "look": "Aussehen",
@@ -757,12 +758,14 @@
     "bulk_all_other": "Alle {{count}} Fotos, ihre {{located}} Standorte werden ersetzt",
     "bulk_save_one": "Standort für {{count}} Foto festlegen",
     "bulk_save_other": "Standort für {{count}} Fotos festlegen",
+    "videos_beside_one": "Der Standort von {{count, number}} Video kommt in ein XMP-Sidecar daneben.",
+    "videos_beside_other": "Die Standorte von {{count, number}} Videos kommen in XMP-Sidecars daneben.",
     "remove_location": "Standort entfernen",
     "remove_title": "Standort entfernen?",
     "remove_message": "Das Foto verschwindet von der Karte, aus seinen Orte-Alben und aus der Standortsuche. Erneutes Scannen stellt den Standort nicht wieder her.",
     "remove_file": {
-      "none": "Die Fotodatei wird nicht verändert.",
-      "sidecar": "Der Standort wird auch aus der Sidecar-Datei entfernt. Ein Standort, der in der Fotodatei selbst gespeichert ist, bleibt dort erhalten.",
+      "none": "Die Datei selbst wird nicht verändert.",
+      "sidecar": "Der Standort wird auch aus der Sidecar-Datei entfernt. Ein Standort, der in der Datei selbst gespeichert ist, bleibt dort erhalten.",
       "file": "Der Standort wird auch aus der Fotodatei entfernt."
     },
     "search_placeholder": "Nach einem Ort suchen oder Koordinaten einfügen…",
@@ -1195,11 +1198,11 @@
   },
   "dateChange": {
     "change": "Ändern",
-    "nothingToShift": "Keines der ausgewählten Fotos hat ein Datum, daher gibt es nichts zu verschieben. Mit „Festlegen“ bekommen sie eines.",
-    "skipped_one": "{{count, number}} der ausgewählten Fotos hat kein Datum. Beim Verschieben wird es übersprungen; mit „Festlegen“ gibst du ihm eines.",
-    "skipped_other": "{{count, number}} der ausgewählten Fotos haben kein Datum. Beim Verschieben werden sie übersprungen; mit „Festlegen“ gibst du ihnen eines.",
-    "videosLeft_one": "{{count, number}} Video bleibt unverändert: Die App bearbeitet nur die Details von Bildern.",
-    "videosLeft_other": "{{count, number}} Videos bleiben unverändert: Die App bearbeitet nur die Details von Bildern.",
+    "nothingToShift": "Keine der ausgewählten Dateien hat ein Datum, daher gibt es nichts zu verschieben. Mit „Festlegen“ bekommen sie eines.",
+    "skipped_one": "{{count, number}} der ausgewählten Dateien hat kein Datum. Beim Verschieben wird sie übersprungen; mit „Festlegen“ gibst du ihr eines.",
+    "skipped_other": "{{count, number}} der ausgewählten Dateien haben kein Datum. Beim Verschieben werden sie übersprungen; mit „Festlegen“ gibst du ihnen eines.",
+    "videosBeside_one": "Das Datum von {{count, number}} Video kommt in ein XMP-Sidecar daneben.",
+    "videosBeside_other": "Das Datum von {{count, number}} Videos kommt in XMP-Sidecars daneben.",
     "savedTo": "Gespeichert: {{target}}, wie bei einem einzelnen Bild, und an LibrePhotos gesendet, solange du angemeldet bist."
   },
   "errorstate": {
@@ -1231,10 +1234,12 @@
     "accountChanged": "das angemeldete Konto hat gewechselt, während die Änderung gesendet wurde",
     "notMedia": "{{path}} ist kein Bild und kein Video",
     "changedElsewhere": "{{name}} wurde in einer anderen App geändert, bevor die Änderung gesendet wurde. Die Version der anderen App bleibt erhalten",
-    "notSentServer": "Die Änderung an {{name}} konnte nicht an LibrePhotos gesendet werden. Sie ist im Foto gespeichert; bearbeite es erneut, um sie zu senden",
-    "notSentLibrary": "Die Änderung an {{name}} konnte nicht an die Bibliothek gesendet werden. Sie ist im Foto gespeichert; bearbeite es erneut, um sie zu senden",
+    "notSentServer": "Die Änderung an {{name}} konnte nicht an LibrePhotos gesendet werden. Sie ist gespeichert; bearbeite die Datei erneut, um sie zu senden",
+    "notSentLibrary": "Die Änderung an {{name}} konnte nicht an die Bibliothek gesendet werden. Sie ist gespeichert; bearbeite die Datei erneut, um sie zu senden",
     "retryingServer": "gespeichert, aber noch nicht an LibrePhotos gesendet ({{reason}}). Die App versucht es etwa eine Viertelstunde lang erneut und sagt dir Bescheid, wenn es nicht klappt",
     "retryingLibrary": "gespeichert, aber noch nicht an die Bibliothek gesendet ({{reason}}). Die App versucht es etwa eine Viertelstunde lang erneut und sagt dir Bescheid, wenn es nicht klappt",
+    "detailsUnread": "die Details konnten nicht gelesen werden, daher wurde nichts geändert",
+    "onlyBeside": "im XMP-Sidecar gespeichert, aber nicht in der Datei selbst ({{reason}})",
     "dateOutOfRange": "das neue Datum läge außerhalb der Jahre 1 bis 9999",
     "flagNotApplied": "LibrePhotos fand kein Foto, bei dem es {{field}} setzen konnte"
   },
