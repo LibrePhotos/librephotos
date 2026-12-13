@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
+import { isArray, parseJson } from "../guards";
 import type { AppDatabase } from "../types";
 import { getMeta } from "./app-meta";
 import { recheckDocuments } from "./documents";
@@ -88,6 +89,18 @@ export async function clearTexts(db: AppDatabase): Promise<void> {
   await recheckDocuments(db);
 }
 
+const isCorner = (value: unknown): value is [number, number] =>
+  isArray(value) && value.length === 2 && value.every((at) => typeof at === "number");
+
+const isTextBlock = (value: unknown): value is TextBlock =>
+  typeof value === "object" &&
+  value !== null &&
+  "text" in value &&
+  typeof value.text === "string" &&
+  "box" in value &&
+  isArray(value.box) &&
+  value.box.every(isCorner);
+
 export async function localAssetTextBlocks(db: AppDatabase, uri: string): Promise<TextBlock[]> {
   const row = await db.get<{ blocks: string } | undefined>(
     sql`SELECT t.blocks AS blocks FROM local_asset la
@@ -95,8 +108,8 @@ export async function localAssetTextBlocks(db: AppDatabase, uri: string): Promis
         WHERE la.uri = ${uri}`
   );
   if (!row) return [];
-  const blocks: TextBlock[] = JSON.parse(row.blocks);
-  return blocks;
+  const blocks = parseJson(row.blocks);
+  return isArray(blocks) ? blocks.filter(isTextBlock) : [];
 }
 
 export function wordEndingsMatch(word: string): string {
