@@ -50,6 +50,13 @@ describe("mapMath", () => {
     expect(tilesAt(center, 5, view, 6).length).toBeGreaterThan(0);
   });
 
+  it("covers a map as wide as a 4K screen", () => {
+    const wide = { w: 3840, h: 2160 };
+    const center = { lat: 48, lon: 11 };
+    expect(tilesAt(center, 8, wide, 8)).toEqual(tilesFor(center, 8, wide).map(t => ({ ...t, size: 256 })));
+    expect(tilesAt(center, 9, wide, 8).length).toBeGreaterThan(0);
+  });
+
   it("keeps the zoom and longitude in range", () => {
     expect(clampZoom(0)).toBe(1);
     expect(clampZoom(40)).toBe(18);

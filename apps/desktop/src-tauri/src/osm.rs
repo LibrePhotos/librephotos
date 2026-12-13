@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -292,6 +292,7 @@ pub struct OsmTiles {
     waiting: Mutex<HashMap<TileId, Waiting>>,
     wants: Mutex<HashMap<String, Want>>,
     writes: AtomicU64,
+    sweeping: Arc<AtomicBool>,
     paused_until: AtomicU64,
     now: fn() -> u64,
 }
@@ -310,6 +311,7 @@ impl OsmTiles {
             waiting: Mutex::new(HashMap::new()),
             wants: Mutex::new(HashMap::new()),
             writes: AtomicU64::new(0),
+            sweeping: Arc::new(AtomicBool::new(false)),
             paused_until: AtomicU64::new(0),
             now,
         })
@@ -379,14 +381,19 @@ impl OsmTiles {
         let Some(dir) = self.dir.clone() else { return };
         let sweep_now =
             self.writes.fetch_add(1, Ordering::Relaxed) % SWEEP_EVERY == SWEEP_EVERY - 1;
-        let cap = self.cap;
+        let write_dir = dir.clone();
         let _ = tokio::task::spawn_blocking(move || {
-            let _ = write_cached(&dir, id, &bytes, until, &validators);
-            if sweep_now {
-                sweep(&dir, cap);
-            }
+            write_cached(&write_dir, id, &bytes, until, &validators)
         })
         .await;
+        if sweep_now && !self.sweeping.swap(true, Ordering::AcqRel) {
+            let sweeping = self.sweeping.clone();
+            let cap = self.cap;
+            tokio::task::spawn_blocking(move || {
+                sweep(&dir, cap);
+                sweeping.store(false, Ordering::Release);
+            });
+        }
     }
 
     pub async fn get(self: &Arc<Self>, id: TileId, owner: Option<&str>) -> Answer {

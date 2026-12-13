@@ -1,14 +1,17 @@
-import type { LocalMapPoint } from "@librephotos/local-db";
+import type { LocalMapPoint, LocalMapPoints } from "@librephotos/local-db";
 import { describe, expect, it } from "vitest";
 import {
   CLUSTER_MAX_ZOOM,
+  builtClusters,
   clusterPoints,
+  clusterPointsInSlices,
   countLabel,
   expansionZoom,
   fitView,
   memberPoints,
   nearestCopyX,
   opensSpot,
+  sameMapPoints,
   spotOf,
   viewBounds,
   zoomAround,
@@ -67,6 +70,39 @@ describe("clusterPoints", () => {
     if (!biggest) throw new Error("no cluster");
     expect(memberPoints(points, biggest)).toHaveLength(biggest.size);
   }, 60_000);
+
+  it("builds a large map in short slices to the same clusters, and stops when asked", async () => {
+    const points = many(50_000);
+    expect(builtClusters(points, 2)).toBeNull();
+    let slices = 0;
+    const sliced = await clusterPointsInSlices(points, 2, () => {
+      slices++;
+      return false;
+    });
+    expect(slices).toBeGreaterThan(1);
+    expect(sliced).toBe(builtClusters(points, 2));
+    expect(sliced).toEqual(clusterPoints([...points], 2));
+    const other = many(50_001);
+    expect(await clusterPointsInSlices(other, 2, () => true)).toBeNull();
+    expect(builtClusters(other, 2)).toBeNull();
+  }, 60_000);
+});
+
+describe("sameMapPoints", () => {
+  const data = (n: number): LocalMapPoints => ({
+    points: [[48, 11, n]],
+    photoCount: n,
+    places: { names: [{ country: "Germany", region: "Bavaria", town: "Munich" }], at: [[48, 11, 0, n]] },
+  });
+
+  it("tells a reload with the same points from a changed one", () => {
+    expect(sameMapPoints(data(2), data(2))).toBe(true);
+    expect(sameMapPoints(null, data(2))).toBe(false);
+    expect(sameMapPoints(data(2), data(3))).toBe(false);
+    const renamed = data(2);
+    renamed.places.names = [{ country: "Germany", region: "Bavaria", town: "Munchen" }];
+    expect(sameMapPoints(data(2), renamed)).toBe(false);
+  });
 });
 
 describe("a click on a cluster", () => {

@@ -1,8 +1,8 @@
 import { addFolderRoot, applyFileMetadata, localTimelinePage, upsertWalkedFiles, type FileMetadata, type WalkedFile } from "../queries/library";
 import { setLocalArchived, setLocalHidden, trashLocalAssets } from "../queries/local-flags";
 import { searchLocalAssets } from "../queries/local-search";
-import { localMapPoints, localMapSpot, mapPointBounds, type LocalMapBounds, type LocalMapPoint } from "../queries/map";
-import { applyPlaces, localPlaces, pendingPlaces, type PlaceNames } from "../queries/places";
+import { localMapSpot, mapPointBounds, type LocalMapBounds, type LocalMapPoint } from "../queries/map";
+import { applyPlaces, localMapPoints, localPlaces, pendingPlaces, placesInArea, type PlaceNames } from "../queries/places";
 import { writeStackLayout, type StackLayout } from "../queries/stacks";
 import { createTestDb, type TestDb } from "../testing";
 
@@ -62,7 +62,7 @@ describe("map points of local files", () => {
       ["b.jpg", "2023-07-02", [MUNICH[0] + 0.000001, MUNICH[1]]],
       ["c.jpg", "2023-07-03", BERLIN],
     ]);
-    expect(await localMapPoints(t.db)).toEqual({ points: [[...MUNICH, 2], [...BERLIN, 1]], photoCount: 3 });
+    expect(await localMapPoints(t.db)).toEqual({ points: [[...MUNICH, 2], [...BERLIN, 1]], photoCount: 3, places: { names: [], at: [] } });
   });
 
   it("leaves out photos without a usable position", async () => {
@@ -70,7 +70,7 @@ describe("map points of local files", () => {
       ["a.jpg", "2023-07-01", null],
       ["b.jpg", "2023-07-02", [0, 0]],
     ]);
-    expect(await localMapPoints(t.db)).toEqual({ points: [], photoCount: 0 });
+    expect(await localMapPoints(t.db)).toEqual({ points: [], photoCount: 0, places: { names: [], at: [] } });
   });
 
   it("leaves out hidden and trashed photos, keeps archived ones", async () => {
@@ -143,6 +143,27 @@ describe("the map-area filter", () => {
     const inView = await localPlaces(t.db, {}, AROUND_MUNICH);
     expect(inView.map((c) => [c.country, c.count, c.towns.map((x) => x.town)])).toEqual([["Germany", 2, ["Munich"]]]);
     expect(await localPlaces(t.db, {}, PACIFIC)).toEqual([]);
+  });
+
+  it("counts the places in a view from the map's points, with no query per view", async () => {
+    const GERMANY = (town: string): PlaceNames => ({ town, subregion: "", region: "Bavaria", country: "Germany" });
+    const pending = await pendingPlaces(t.db, 100);
+    await applyPlaces(
+      t.db,
+      pending.map((p) => ({ ...p, place: p.latitude === null ? null : p.latitude > 50 ? GERMANY("Berlin") : p.latitude > 40 ? GERMANY("Munich") : null }))
+    );
+    const all = await localPlaces(t.db);
+    const { places } = await localMapPoints(t.db);
+    expect(places.names).toEqual([
+      { country: "Germany", region: "Bavaria", town: "Munich" },
+      { country: "Germany", region: "Bavaria", town: "Berlin" },
+    ]);
+    const newer = (a: { created_at: number | null }, b: { created_at: number | null }) => (a.created_at ?? 0) > (b.created_at ?? 0);
+    const summary = (countries: Awaited<ReturnType<typeof localPlaces>>) =>
+      countries.map((c) => [c.country, c.count, c.cover.name, c.towns.map((x) => [x.town, x.count, x.cover.name])]);
+    expect(summary(placesInArea(all, places, AROUND_MUNICH, newer))).toEqual(summary(await localPlaces(t.db, {}, AROUND_MUNICH)));
+    expect(summary(placesInArea(all, places, { south: -90, west: -180, north: 90, east: 180 }, newer))).toEqual(summary(all));
+    expect(placesInArea(all, places, PACIFIC, newer)).toEqual([]);
   });
 });
 
@@ -223,5 +244,12 @@ describe("stacked frames on the map", () => {
     expect((await localMapPoints(t.db)).points).toEqual([[...MUNICH, 1], [...BERLIN, 1]]);
     await setLocalHidden(t.db, [p("b.jpg")], true);
     expect((await localMapPoints(t.db)).points).toEqual([[...MUNICH, 2], [...BERLIN, 1]]);
+  });
+
+  it("put a stack whose cover has no position at its first member that has one", async () => {
+    await applyFileMetadata(t.db, [meta(file("b.jpg"), "2023-07-02", null), meta(file("d.jpg"), "2023-07-04", null)]);
+    const { points } = await localMapPoints(t.db);
+    expect(points).toEqual([[...MUNICH, 1], [...BERLIN, 1]]);
+    expect(names(await localMapSpot(t.db, points))).toEqual(["a.jpg", "d.cr3"]);
   });
 });

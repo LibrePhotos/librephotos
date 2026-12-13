@@ -1,6 +1,6 @@
 import type { LocalMapBounds, LocalMapPoint } from "@librephotos/local-db";
 import { IconFocus2, IconMinus, IconPlus, IconSearch } from "@tabler/icons-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { mapTileUrl } from "../../ipc";
 import { MAX_ZOOM, MIN_ZOOM, clampZoom, panBy, screenOf, tilesAt } from "../../chrome/edit/mapMath";
@@ -8,7 +8,6 @@ import { useWantedTiles } from "../../chrome/edit/useWantedTiles";
 import { Button } from "../../ui/Button";
 import { IconButton } from "../../ui/IconButton";
 import {
-  clusterPoints,
   countLabel,
   expansionZoom,
   fitView,
@@ -21,6 +20,7 @@ import {
   type MapSpot,
   type MapView,
 } from "./clusters";
+import { useClusters } from "./useClusters";
 import "./Map.css";
 
 const CLICK_SLOP = 4;
@@ -28,6 +28,7 @@ const VIEW_SETTLE_MS = 250;
 const TILE_SETTLE_MS = 200;
 const MARGIN_PX = 40;
 const WHEEL_STEP = 60;
+const MAX_RETRIED_TILES = 1024;
 
 let lastView: MapView | null = null;
 
@@ -54,6 +55,8 @@ export function PhotoMap({
   const drag = useRef<{ id: number; x: number; y: number; moved: number } | null>(null);
   const onViewRef = useRef(onView);
   onViewRef.current = onView;
+  const failedTiles = useRef(new Set<string>());
+  const [attempts, setAttempts] = useState<ReadonlyMap<string, number>>(new Map());
 
   useLayoutEffect(() => {
     const el = boxRef.current;
@@ -72,7 +75,13 @@ export function PhotoMap({
   useEffect(() => {
     if (view === null || size.w === 0) return;
     lastView = view;
-    const timer = window.setTimeout(() => onViewRef.current(viewBounds(view, size)), VIEW_SETTLE_MS);
+    const timer = window.setTimeout(() => {
+      onViewRef.current(viewBounds(view, size));
+      const failed = [...failedTiles.current];
+      failedTiles.current.clear();
+      if (failed.length > 0)
+        setAttempts(prev => new Map([...(prev.size > MAX_RETRIED_TILES ? [] : prev), ...failed.map((key): [string, number] => [key, (prev.get(key) ?? 0) + 1])]));
+    }, VIEW_SETTLE_MS);
     return () => window.clearTimeout(timer);
   }, [view, size]);
 
@@ -86,7 +95,8 @@ export function PhotoMap({
     const timer = window.setTimeout(() => setTileZoom(view.zoom), TILE_SETTLE_MS);
     return () => window.clearTimeout(timer);
   }, [view, tileZoom]);
-  const clusters = useMemo(() => clusterPoints(points, zoom), [points, zoom]);
+  const shown = useClusters(points, zoom);
+  const clusters = shown?.clusters ?? [];
 
   useEffect(() => {
     const el = boxRef.current;
@@ -115,9 +125,9 @@ export function PhotoMap({
     setView(v => (v === null ? v : { center: v.center, zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.zoom + step)) }));
 
   const pick = (cluster: Cluster) => {
-    if (!view) return;
+    if (!view || !shown) return;
     if (opensSpot(cluster, view.zoom)) {
-      onSpot(spotOf(points, cluster));
+      onSpot(spotOf(shown.points, cluster));
       return;
     }
     onSpot(null);
@@ -172,7 +182,8 @@ export function PhotoMap({
           className="map-tile"
           alt=""
           draggable={false}
-          src={mapTileUrl(tile.z, tile.x, tile.y, "library")}
+          src={mapTileUrl(tile.z, tile.x, tile.y, "library", attempts.get(tile.key) ?? 0)}
+          onError={() => failedTiles.current.add(tile.key)}
           style={{ left: tile.left, top: tile.top, width: tile.size, height: tile.size }}
         />
       ))}

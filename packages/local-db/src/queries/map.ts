@@ -1,22 +1,45 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { AppDatabase } from "../types";
-import { libraryScope, LIBRARY_ASSET_COLUMNS, stackedAway, VISIBLE_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
+import { libraryScope, LIBRARY_ASSET_COLUMNS, VISIBLE_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
 
 export type LocalMapBounds = { south: number; west: number; north: number; east: number };
 
 export type LocalMapPoint = [lat: number, lon: number, photos: number];
 
-export type LocalMapPoints = { points: LocalMapPoint[]; photoCount: number };
+export type LocalPlaceName = { country: string; region: string; town: string };
+
+export type LocalPlacePoint = [lat: number, lon: number, place: number, photos: number];
+
+export type LocalMapPlaces = { names: LocalPlaceName[]; at: LocalPlacePoint[] };
+
+export type LocalMapPoints = { points: LocalMapPoint[]; photoCount: number; places: LocalMapPlaces };
 
 export const MAP_POINT_DECIMALS = 5;
 
 const SPOT_MARGIN = 0.00002;
 
-export const USABLE_POSITION = sql`(la.latitude IS NOT NULL AND la.longitude IS NOT NULL AND NOT (la.latitude = 0 AND la.longitude = 0))`;
+const usable = (row: SQL): SQL =>
+  sql`(${row}.latitude IS NOT NULL AND ${row}.longitude IS NOT NULL AND NOT (${row}.latitude = 0 AND ${row}.longitude = 0))`;
+
+export const USABLE_POSITION = usable(sql`la`);
+
+const shownAs = (scope: LibraryScope, row: SQL): SQL =>
+  sql`${row}.created_at IS NOT NULL AND ${row}.hidden = 0 AND ${row}.trashed_at IS NULL AND ${libraryScope(scope, row)}`;
 
 export function onTheMap(scope: LibraryScope): SQL {
-  return sql`${libraryScope(scope)} AND ${VISIBLE_SQL} AND NOT ${stackedAway({ ...scope, view: "recent" })}`;
+  const variantOfAMapped = sql`EXISTS (SELECT 1 FROM local_variant v JOIN local_asset vm ON vm.id = v.main_id
+    WHERE v.asset_id = la.id AND ${shownAs(scope, sql`vm`)} AND ${usable(sql`vm`)})`;
+  const earlierMappedMember = sql`EXISTS (SELECT 1 FROM local_stack_member e JOIN local_asset ea ON ea.id = e.asset_id
+    WHERE e.stack_id = m.stack_id AND e.position < m.position AND ${shownAs(scope, sql`ea`)} AND ${usable(sql`ea`)})`;
+  const memberOfAShownStack = sql`EXISTS (SELECT 1 FROM local_stack_member m JOIN local_stack s ON s.id = m.stack_id
+    JOIN local_asset sp ON sp.id = s.primary_id
+    WHERE m.asset_id = la.id AND s.primary_id <> la.id AND ${shownAs(scope, sql`sp`)}
+      AND (${usable(sql`sp`)} OR ${earlierMappedMember}))`;
+  return sql`${libraryScope(scope)} AND ${VISIBLE_SQL} AND NOT ${variantOfAMapped} AND NOT ${memberOfAShownStack}`;
 }
+
+export const inMapArea = (lat: number, lon: number, b: LocalMapBounds): boolean =>
+  lat >= b.south && lat <= b.north && (b.west <= b.east ? lon >= b.west && lon <= b.east : lon >= b.west || lon <= b.east);
 
 export function mapAreaSql(bounds: LocalMapBounds): SQL {
   const latitude = sql`la.latitude >= ${bounds.south} AND la.latitude <= ${bounds.north}`;
@@ -25,20 +48,6 @@ export function mapAreaSql(bounds: LocalMapBounds): SQL {
       ? sql`la.longitude >= ${bounds.west} AND la.longitude <= ${bounds.east}`
       : sql`(la.longitude >= ${bounds.west} OR la.longitude <= ${bounds.east})`;
   return sql`(${latitude} AND ${longitude})`;
-}
-
-type PointRow = { lat: number; lon: number; n: number };
-
-export async function localMapPoints(db: AppDatabase, scope: LibraryScope = {}): Promise<LocalMapPoints> {
-  const rows = await db.all<PointRow>(
-    sql`SELECT round(la.latitude, ${MAP_POINT_DECIMALS}) AS lat, round(la.longitude, ${MAP_POINT_DECIMALS}) AS lon, COUNT(*) AS n
-        FROM local_asset la
-        WHERE ${USABLE_POSITION} AND la.created_at IS NOT NULL AND ${onTheMap(scope)}
-        GROUP BY 1, 2
-        ORDER BY 1, 2, 3`
-  );
-  const points = rows.map((r): LocalMapPoint => [r.lat, r.lon, r.n]);
-  return { points, photoCount: points.reduce((sum, [, , n]) => sum + n, 0) };
 }
 
 export function mapPointBounds(points: readonly LocalMapPoint[], margin = SPOT_MARGIN): LocalMapBounds | null {

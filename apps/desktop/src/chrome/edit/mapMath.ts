@@ -70,9 +70,18 @@ export function tilesFor(center: LatLon, zoom: number, view: { w: number; h: num
 
 export type ScaledTile = Tile & { size: number };
 
-export const MAX_SCALED_TILES = 64;
+export const SCALED_TILES_PER_VIEW = 2;
+export const MIN_SCALED_TILES = 64;
 
-export function tilesAt(center: LatLon, zoom: number, view: { w: number; h: number }, tileZoom: number, maxTiles = MAX_SCALED_TILES): ScaledTile[] {
+const tilesToCover = (view: { w: number; h: number }) => (Math.ceil(view.w / TILE_SIZE) + 1) * (Math.ceil(view.h / TILE_SIZE) + 1);
+
+export function tilesAt(
+  center: LatLon,
+  zoom: number,
+  view: { w: number; h: number },
+  tileZoom: number,
+  maxTiles = Math.max(MIN_SCALED_TILES, SCALED_TILES_PER_VIEW * tilesToCover(view)),
+): ScaledTile[] {
   const scale = 2 ** (zoom - tileZoom);
   const inTiles = { w: view.w / scale, h: view.h / scale };
   const across = Math.ceil(inTiles.w / TILE_SIZE) + 1;

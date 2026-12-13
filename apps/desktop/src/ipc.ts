@@ -106,9 +106,10 @@ export function tileUrl(file: FileEntry, level: number, x: number, y: number): s
 
 export type MapOwner = "library" | "picker";
 
-export function mapTileUrl(z: number, x: number, y: number, owner?: MapOwner): string {
+export function mapTileUrl(z: number, x: number, y: number, owner?: MapOwner, attempt = 0): string {
   if (!inTauri) return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
-  return `${schemeBase()}/osm/${z}/${x}/${y}.png${owner ? `?map=${owner}` : ""}`;
+  const query = [owner ? `map=${owner}` : "", attempt > 0 ? `attempt=${attempt}` : ""].filter(Boolean).join("&");
+  return `${schemeBase()}/osm/${z}/${x}/${y}.png${query ? `?${query}` : ""}`;
 }
 
 export function wantMapTiles(owner: MapOwner, tiles: readonly { z: number; x: number; y: number }[]): void {

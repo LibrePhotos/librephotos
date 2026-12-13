@@ -1,15 +1,15 @@
 import type { LocalMapBounds, LocalPlaceFilter } from "@librephotos/local-db";
 import { IconMap2, IconMapOff } from "@tabler/icons-react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useAppSettings } from "../edits/settings";
 import { useT } from "../i18n";
 import { errorText } from "../lib/infoCache";
 import { Button, Loader } from "../ui/Button";
 import { EmptyState } from "../ui/Display";
 import { PageHeader } from "../ui/PageHeader";
-import type { LibraryFile, PlaceCountry } from "./api";
+import { placesInView, type LibraryFile, type PlaceCountry } from "./api";
 import { LocalPlaces } from "./ExplorePage";
-import { useLibraryMapPoints, useLibraryPlaces, useLibraryPlacesIn } from "./hooks";
+import { useLibraryMapPoints, useLibraryPlaces } from "./hooks";
 import { PhotoMap } from "./map/PhotoMap";
 import type { MapSpot } from "./map/clusters";
 import { SpotCard } from "./map/SpotCard";
@@ -50,8 +50,11 @@ export function PlacesPage({
   const [spot, setSpot] = useState<MapSpot | null>(null);
   const tiles = settings.onlineMaps;
   const all = useLibraryPlaces(true);
-  const inView = useLibraryPlacesIn(tiles ? view : null);
-  const countries = tiles && view !== null ? (inView ?? all) : all;
+  const inView = useMemo(
+    () => (tiles && view !== null && points !== null && all !== null ? placesInView(all, points, view) : null),
+    [tiles, view, points, all],
+  );
+  const countries = inView ?? all;
   const onView = useCallback((bounds: LocalMapBounds) => setView(bounds), []);
 
   const showTiles = () => {

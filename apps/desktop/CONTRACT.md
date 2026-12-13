@@ -168,7 +168,9 @@ location picker and the Places map), asked for only while `desktop_online_maps` 
 map add `?map=picker` / `?map=library` and send the tiles they draw with `map_tiles_wanted(owner, tiles: [z, x, y][])`
 (at most 512); a request still waiting for a download slot is answered 204 `no-store`, without a download, once a
 later view of its map leaves the tile out and no other request for it still wants it. The Places map draws only
-the tiles of the zoom it settled on (200 ms), scaled, while a zoom is under way. Rust
+the tiles of the zoom it settled on (200 ms), scaled, while a zoom is under way (at most twice the tiles its
+view needs, and at least 64, so a 4K-wide map still gets tiles); a tile answered 204 or 502 is asked again
+(`&attempt=n`) once the view settles next. Rust
 (`src-tauri/src/osm.rs`) follows the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/):
 it downloads from `https://tile.openstreetmap.org` with the User-Agent
 `LibrePhotos-Viewer/<version> (+https://github.com/LibrePhotos/librephotos)`, at most two tiles at a time
@@ -178,7 +180,8 @@ folder does not follow `LPVIEW_TILE_CACHE`) until the server's `max-age`, at lea
 with `If-None-Match` / `If-Modified-Since` (a 304 keeps the copy another week), serving the stale copy if the
 download fails. After a 429, 403 or 418 it asks nothing for `Retry-After` seconds (default 10 minutes for 429, an
 hour otherwise, at most a day) and serves what it has. The folder is capped at 256 MB (oldest files first,
-checked at start-up and every 200 writes) and emptied by `clear_cache`. Answers: 200
+checked at start-up and every 200 writes, one sweep at a time on its own blocking task, outside the
+download slot) and emptied by `clear_cache`. Answers: 200
 `image/png` (`Cache-Control: max-age=86400`), 400 for a path outside the map (zoom > 19, x or y >= 2^z),
 502 when there is neither a download nor a copy. Model: `verification/desktop-io` `MapTiles`.
 
@@ -346,15 +349,24 @@ the file deflated and inflated); the build stops on other inputs unless `--updat
   port of the server's `map_points` (`apps/backend/api/geocode/map_points.py`): one point per position
   rounded to 5 decimals with its photo count, without positions at 0, 0 and without hidden or trashed
   photos (`VISIBLE_SQL`), sorted. Like the timeline, a stack or a RAW+JPEG pair counts once, as its cover
-  (`onTheMap`: `stackedAway` with archived covers counted, since archived photos stay on the map); the
-  spot list and `localPlaces` use the same rule. The UI clusters them on the client (`src/library/map/clusters.ts`:
+  (`onTheMap`: the rule of `stackedAway` with archived covers counted, since archived photos stay on the
+  map); a cover without a position hands the stack to its first member with one, a main file without one
+  its variant. The spot list and `localPlaces` use the same rule. The same grouped query returns, per
+  position, the photos of each fresh place (`places: { names, at: [lat, lon, place, photos][] }`), so the
+  places in the map's view are counted in JS (`placesInArea`, with each town's cover from `localPlaces`)
+  and a pan runs no query. `localMapPoints` and `localPlaces` scan the library (`NOT INDEXED`, and `+la.place_country` in the
+  grouping: walking `idx_local_asset_place` or `idx_local_asset_position` row by row was 4-7x slower), and
+  `localPlaces` then reads only the covers' rows. A reload with the
+  same points keeps the same object (`sameMapPoints`), so nothing is clustered again. The UI clusters them on
+  the client (`src/library/map/clusters.ts`:
   points within 50 px join, up to zoom 14 like the web's `clusterMaxZoom`; each zoom's clusters are built
-  once from the next zoom's, so a click zooms to where a cluster splits without clustering again), and a
+  once from the next zoom's, so a click zooms to where a cluster splits without clustering again; from 5,000
+  points on, a new set is clustered in 8 ms slices between tasks while the map keeps drawing the clusters
+  it had, with the points they were built from), and a
   click on a spot opens exactly its points' photos (`localMapSpot`, no cap). **Photos in this area** and
   **Show in grid** use the `area` search filter, the port of `in_bounds_q` (`{ south, west, north, east }`,
   edges included, west > east crosses the antimeridian, the poles at the whole map's height; local only,
-  combined with the other filters). `localPlaces(db, scope, area)` lists the places with a photo in the
-  map's view. `idx_local_asset_position` (migration 0019) serves the area queries.
+  combined with the other filters). `idx_local_asset_position` (migration 0019) serves the area queries.
 - A location edit (`location` in `MetadataEdits` and `setLocalAssetEdits`) writes `latitude`/`longitude`.
   Removing it when nothing was written into the file (`keptInApp`: sidecar or app target) makes
   `location` app-only, so `applyFileMetadata` keeps the removal although the file keeps its EXIF

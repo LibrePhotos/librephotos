@@ -2,7 +2,19 @@ import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
 import { chunk, BATCH_SIZE } from "../writers";
-import { mapAreaSql, onTheMap, type LocalMapBounds } from "./map";
+import {
+  inMapArea,
+  MAP_POINT_DECIMALS,
+  mapAreaSql,
+  onTheMap,
+  USABLE_POSITION,
+  type LocalMapBounds,
+  type LocalMapPlaces,
+  type LocalMapPoint,
+  type LocalMapPoints,
+  type LocalPlaceName,
+  type LocalPlacePoint,
+} from "./map";
 import { LIBRARY_ASSET_COLUMNS, type LibraryAssetRow, type LibraryScope } from "./library";
 
 export type PlaceNames = { town: string; subregion: string; region: string; country: string };
@@ -13,9 +25,13 @@ export type PlaceResult = { id: string; latitude: number | null; longitude: numb
 
 export type LocalPlaceFilter = { country: string; region?: string; town?: string };
 
-export type LocalTown = { country: string; region: string; town: string; count: number; cover: LibraryAssetRow };
+export type PlaceTownOf<T> = { country: string; region: string; town: string; count: number; cover: T };
 
-export type LocalCountry = { country: string; count: number; cover: LibraryAssetRow; towns: LocalTown[] };
+export type PlaceCountryOf<T> = { country: string; count: number; cover: T; towns: PlaceTownOf<T>[] };
+
+export type LocalTown = PlaceTownOf<LibraryAssetRow>;
+
+export type LocalCountry = PlaceCountryOf<LibraryAssetRow>;
 
 export type AssetPlace = PlaceNames & { label: string };
 
@@ -127,32 +143,112 @@ export function placeFilterSql(filter: LocalPlaceFilter | undefined): SQL | null
   return sql.join(parts, sql` AND `);
 }
 
-type TownRow = LibraryAssetRow & { place_country: string; place_region: string | null; place_town: string; place_count: number; place_rank: number };
+const WHOLE_LIBRARY = sql`NOT INDEXED`;
 
-export async function localPlaces(db: AppDatabase, scope: LibraryScope = {}, area?: LocalMapBounds): Promise<LocalCountry[]> {
-  const rows = await db.all<TownRow>(
-    sql`SELECT * FROM (
-          SELECT ${LIBRARY_ASSET_COLUMNS}, la.place_country AS place_country, la.place_region AS place_region,
-                 la.place_town AS place_town,
-                 COUNT(*) OVER (PARTITION BY la.place_country, la.place_region, la.place_town) AS place_count,
-                 ROW_NUMBER() OVER (PARTITION BY la.place_country, la.place_region, la.place_town
-                                    ORDER BY la.created_at DESC, la.id DESC) AS place_rank
-          FROM local_asset la
-          WHERE la.place_country IS NOT NULL AND la.place_town IS NOT NULL AND la.created_at IS NOT NULL
-            AND ${FRESH_PLACE} AND ${onTheMap(scope)} AND ${area === undefined ? sql`1 = 1` : mapAreaSql(area)}
-        ) WHERE place_rank = 1`
-  );
-  const countries = new Map<string, LocalCountry>();
-  for (const row of rows) {
-    const { place_country: country, place_region: region, place_town: town, place_count: count, place_rank: _rank, ...cover } = row;
-    const entry = countries.get(country) ?? { country, count: 0, cover, towns: [] };
-    entry.count += count;
-    if ((cover.created_at ?? 0) > (entry.cover.created_at ?? 0)) entry.cover = cover;
-    entry.towns.push({ country, region: region ?? "", town, count, cover });
-    countries.set(country, entry);
+const PLACED = sql`(la.place_country IS NOT NULL AND la.place_town IS NOT NULL AND ${FRESH_PLACE})`;
+
+const placeKey = (p: LocalPlaceName): string => `${p.country}\u0000${p.region}\u0000${p.town}`;
+
+const byCount = <T extends { count: number }>(a: T, b: T, name: (x: T) => string) => b.count - a.count || name(a).localeCompare(name(b));
+
+function groupPlaces<T>(towns: readonly PlaceTownOf<T>[], newer: (a: T, b: T) => boolean): PlaceCountryOf<T>[] {
+  const countries = new Map<string, PlaceCountryOf<T>>();
+  for (const town of towns) {
+    const entry = countries.get(town.country);
+    if (!entry) {
+      countries.set(town.country, { country: town.country, count: town.count, cover: town.cover, towns: [town] });
+      continue;
+    }
+    entry.count += town.count;
+    if (newer(town.cover, entry.cover)) entry.cover = town.cover;
+    entry.towns.push(town);
   }
-  const byCount = <T extends { count: number }>(a: T, b: T, name: (x: T) => string) => b.count - a.count || name(a).localeCompare(name(b));
   return [...countries.values()]
     .map((c) => ({ ...c, towns: c.towns.sort((a, b) => byCount(a, b, (x) => x.town)) }))
     .sort((a, b) => byCount(a, b, (x) => x.country));
+}
+
+const newerRow = (a: LibraryAssetRow, b: LibraryAssetRow): boolean => (a.created_at ?? 0) > (b.created_at ?? 0);
+
+type TownRow = LibraryAssetRow & { place_country: string; place_region: string; place_town: string; place_count: number };
+
+export async function localPlaces(db: AppDatabase, scope: LibraryScope = {}, area?: LocalMapBounds): Promise<LocalCountry[]> {
+  const rows = await db.all<TownRow>(
+    sql`SELECT ${LIBRARY_ASSET_COLUMNS}, g.country AS place_country, g.region AS place_region, g.town AS place_town, g.n AS place_count
+        FROM (SELECT la.id AS cover_id, MAX(la.created_at) AS newest, COUNT(*) AS n,
+                     la.place_country AS country, COALESCE(la.place_region, '') AS region, la.place_town AS town
+              FROM local_asset la ${area === undefined ? WHOLE_LIBRARY : sql``}
+              WHERE ${PLACED} AND la.created_at IS NOT NULL AND ${onTheMap(scope)} AND ${area === undefined ? sql`1 = 1` : mapAreaSql(area)}
+              GROUP BY +la.place_country, COALESCE(la.place_region, ''), +la.place_town) g
+        JOIN local_asset la ON la.id = g.cover_id`
+  );
+  const towns = rows.map(({ place_country: country, place_region: region, place_town: town, place_count: count, ...cover }): LocalTown => ({
+    country,
+    region,
+    town,
+    count,
+    cover,
+  }));
+  return groupPlaces(towns, newerRow);
+}
+
+export function placesInArea<T>(
+  countries: readonly PlaceCountryOf<T>[],
+  places: LocalMapPlaces,
+  area: LocalMapBounds,
+  newer: (a: T, b: T) => boolean
+): PlaceCountryOf<T>[] {
+  const counts = new Map<string, number>();
+  for (const [lat, lon, place, photos] of places.at) {
+    const name = places.names[place];
+    if (name === undefined || !inMapArea(lat, lon, area)) continue;
+    const key = placeKey(name);
+    counts.set(key, (counts.get(key) ?? 0) + photos);
+  }
+  const towns = countries.flatMap((c) =>
+    c.towns.flatMap((t) => {
+      const count = counts.get(placeKey(t)) ?? 0;
+      return count > 0 ? [{ ...t, count }] : [];
+    })
+  );
+  return groupPlaces(towns, newer);
+}
+
+type MapRow = { lat: number; lon: number; country: string | null; region: string | null; town: string | null; n: number };
+
+export async function localMapPoints(db: AppDatabase, scope: LibraryScope = {}): Promise<LocalMapPoints> {
+  const rows = await db.all<MapRow>(
+    sql`SELECT lat, lon, country, region, town, COUNT(*) AS n FROM (
+          SELECT round(la.latitude, ${MAP_POINT_DECIMALS}) AS lat, round(la.longitude, ${MAP_POINT_DECIMALS}) AS lon,
+                 CASE WHEN ${PLACED} THEN la.place_country END AS country,
+                 CASE WHEN ${PLACED} THEN COALESCE(la.place_region, '') END AS region,
+                 CASE WHEN ${PLACED} THEN la.place_town END AS town
+          FROM local_asset la ${WHOLE_LIBRARY}
+          WHERE ${USABLE_POSITION} AND la.created_at IS NOT NULL AND ${onTheMap(scope)}
+        )
+        GROUP BY 1, 2, 3, 4, 5
+        ORDER BY 1, 2`
+  );
+  const points: LocalMapPoint[] = [];
+  const names: LocalPlaceName[] = [];
+  const at: LocalPlacePoint[] = [];
+  const index = new Map<string, number>();
+  let photoCount = 0;
+  for (const r of rows) {
+    photoCount += r.n;
+    const last = points[points.length - 1];
+    if (last !== undefined && last[0] === r.lat && last[1] === r.lon) last[2] += r.n;
+    else points.push([r.lat, r.lon, r.n]);
+    if (r.country === null || r.town === null) continue;
+    const name = { country: r.country, region: r.region ?? "", town: r.town };
+    const key = placeKey(name);
+    let place = index.get(key);
+    if (place === undefined) {
+      place = names.length;
+      index.set(key, place);
+      names.push(name);
+    }
+    at.push([r.lat, r.lon, place, r.n]);
+  }
+  return { points, photoCount, places: { names, at } };
 }

@@ -1,4 +1,4 @@
-import { mapPointBounds, type LocalMapBounds, type LocalMapPoint } from "@librephotos/local-db";
+import { mapPointBounds, type LocalMapBounds, type LocalMapPoint, type LocalMapPoints } from "@librephotos/local-db";
 import { MAX_ZOOM, MIN_ZOOM, TILE_SIZE, pointAt, project, unproject, type LatLon } from "../../chrome/edit/mapMath";
 
 export const CLUSTER_RADIUS_PX = 50;
@@ -8,6 +8,8 @@ export const FIT_MAX_ZOOM = 10;
 export const WORLD_VIEW = { center: { lat: 20, lon: 0 }, zoom: 2 } as const;
 
 const EDGE_DECIMALS = 4;
+const SLICE = 4096;
+const SLICE_BUDGET_MS = 8;
 
 export type Cluster = {
   key: string;
@@ -34,8 +36,14 @@ const unitX = (lon: number) => (lon + 180) / 360;
 
 const unitY = (lat: number) => project({ lat, lon: 0 }, 0).y / TILE_SIZE;
 
-function leaves(points: readonly LocalMapPoint[], maxZoom: number): Cluster[] {
-  const out = points.map(([lat, lon, photos], i): Cluster => ({ key: `p${i}`, lat, lon, nx: unitX(lon), ny: unitY(lat), photos, size: 1, first: i, splits: maxZoom + 1, children: [] }));
+type Steps<T> = Generator<void, T, void>;
+
+function* leafSteps(points: readonly LocalMapPoint[], maxZoom: number): Steps<Cluster[]> {
+  const out: Cluster[] = [];
+  for (const [i, [lat, lon, photos]] of points.entries()) {
+    out.push({ key: `p${i}`, lat, lon, nx: unitX(lon), ny: unitY(lat), photos, size: 1, first: i, splits: maxZoom + 1, children: [] });
+    if (i % SLICE === SLICE - 1) yield;
+  }
   return out.sort((a, b) => b.photos - a.photos || a.first - b.first);
 }
 
@@ -79,7 +87,7 @@ function slot(g: Grid, cx: number, cy: number): number {
   return h;
 }
 
-function merge(items: readonly Cluster[], zoom: number, radius: number): Cluster[] {
+function* mergeSteps(items: readonly Cluster[], zoom: number, radius: number): Steps<Cluster[]> {
   const world = TILE_SIZE * 2 ** zoom;
   const cell = radius * 2;
   const reach = radius * radius;
@@ -88,7 +96,9 @@ function merge(items: readonly Cluster[], zoom: number, radius: number): Cluster
   const seedY = new Float64Array(items.length);
   const next = new Int32Array(items.length);
   const members: Cluster[][] = [];
+  let done = 0;
   for (const item of items) {
+    if (++done % SLICE === 0) yield;
     const x = item.nx * world;
     const y = item.ny * world;
     const cx = Math.floor(x / cell);
@@ -134,9 +144,24 @@ function merge(items: readonly Cluster[], zoom: number, radius: number): Cluster
 function hierarchyOf(points: readonly LocalMapPoint[], radius: number, maxZoom: number): Hierarchy {
   const known = hierarchies.get(points);
   if (known && known.radius === radius && known.maxZoom === maxZoom) return known;
-  const fresh: Hierarchy = { radius, maxZoom, levels: new Map([[maxZoom + 1, leaves(points, maxZoom)]]) };
+  const fresh: Hierarchy = { radius, maxZoom, levels: new Map() };
   hierarchies.set(points, fresh);
   return fresh;
+}
+
+const levelOf = (zoom: number, maxZoom: number) => Math.min(maxZoom + 1, Math.max(MIN_ZOOM, Math.floor(zoom)));
+
+function* levelSteps(points: readonly LocalMapPoint[], h: Hierarchy, want: number): Steps<readonly Cluster[]> {
+  if (!h.levels.has(h.maxZoom + 1)) h.levels.set(h.maxZoom + 1, yield* leafSteps(points, h.maxZoom));
+  let z = want;
+  while (!h.levels.has(z)) z++;
+  let level = h.levels.get(z) ?? [];
+  while (z > want) {
+    z--;
+    level = yield* mergeSteps(level, z, h.radius);
+    h.levels.set(z, level);
+  }
+  return level;
 }
 
 export function clusterPoints(
@@ -145,17 +170,54 @@ export function clusterPoints(
   radius = CLUSTER_RADIUS_PX,
   maxZoom = CLUSTER_MAX_ZOOM,
 ): readonly Cluster[] {
-  const h = hierarchyOf(points, radius, maxZoom);
-  const want = Math.min(maxZoom + 1, Math.max(MIN_ZOOM, Math.floor(zoom)));
-  let z = want;
-  while (!h.levels.has(z)) z++;
-  let level = h.levels.get(z) ?? [];
-  while (z > want) {
-    z--;
-    level = merge(level, z, radius);
-    h.levels.set(z, level);
+  const steps = levelSteps(points, hierarchyOf(points, radius, maxZoom), levelOf(zoom, maxZoom));
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
   }
-  return level;
+}
+
+export function builtClusters(
+  points: readonly LocalMapPoint[],
+  zoom: number,
+  radius = CLUSTER_RADIUS_PX,
+  maxZoom = CLUSTER_MAX_ZOOM,
+): readonly Cluster[] | null {
+  return hierarchyOf(points, radius, maxZoom).levels.get(levelOf(zoom, maxZoom)) ?? null;
+}
+
+const nextTask = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+export async function clusterPointsInSlices(
+  points: readonly LocalMapPoint[],
+  zoom: number,
+  stopped: () => boolean,
+  radius = CLUSTER_RADIUS_PX,
+  maxZoom = CLUSTER_MAX_ZOOM,
+): Promise<readonly Cluster[] | null> {
+  const steps = levelSteps(points, hierarchyOf(points, radius, maxZoom), levelOf(zoom, maxZoom));
+  for (;;) {
+    const until = performance.now() + SLICE_BUDGET_MS;
+    let step = steps.next();
+    while (!step.done && performance.now() < until) step = steps.next();
+    if (step.done) return step.value;
+    await nextTask();
+    if (stopped()) return null;
+  }
+}
+
+const sameNumbers = (a: readonly (readonly number[])[], b: readonly (readonly number[])[]) =>
+  a.length === b.length && a.every((row, i) => { const other = b[i]; return other !== undefined && row.length === other.length && row.every((v, k) => v === other[k]); });
+
+export function sameMapPoints(a: LocalMapPoints | null, b: LocalMapPoints): boolean {
+  if (a === null || a.photoCount !== b.photoCount) return false;
+  const names = a.places.names;
+  return (
+    sameNumbers(a.points, b.points) &&
+    sameNumbers(a.places.at, b.places.at) &&
+    names.length === b.places.names.length &&
+    names.every((n, i) => { const o = b.places.names[i]; return o !== undefined && n.country === o.country && n.region === o.region && n.town === o.town; })
+  );
 }
 
 export const expansionZoom = (cluster: Cluster): number => cluster.splits;

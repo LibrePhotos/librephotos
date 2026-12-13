@@ -5541,6 +5541,15 @@
       "mutation": "a leader whose own map moved on drops the download although a follower still wants the tile"
     },
     {
+      "spec": "desktop-io/MapTiles.tla",
+      "config": "desktop-io/MapTilesIgnorePause.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverFetchWhilePaused"
+      },
+      "mutation": "the leader downloads although openstreetmap.org asked to wait (429/403/418), instead of answering with the stale copy or an error"
+    },
+    {
       "spec": "desktop-io/SaveOriginal.tla",
       "config": "desktop-io/SaveOriginal.cfg",
       "expect": "ok"
