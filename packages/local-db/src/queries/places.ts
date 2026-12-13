@@ -198,13 +198,11 @@ export function placesInArea<T>(
   area: LocalMapBounds,
   newer: (a: T, b: T) => boolean
 ): PlaceCountryOf<T>[] {
-  const counts = new Map<string, number>();
+  const inView = new Array<number>(places.names.length).fill(0);
   for (const [lat, lon, place, photos] of places.at) {
-    const name = places.names[place];
-    if (name === undefined || !inMapArea(lat, lon, area)) continue;
-    const key = placeKey(name);
-    counts.set(key, (counts.get(key) ?? 0) + photos);
+    if (inMapArea(lat, lon, area)) inView[place] = (inView[place] ?? 0) + photos;
   }
+  const counts = new Map(places.names.map((name, i) => [placeKey(name), inView[i] ?? 0]));
   const towns = countries.flatMap((c) =>
     c.towns.flatMap((t) => {
       const count = counts.get(placeKey(t)) ?? 0;

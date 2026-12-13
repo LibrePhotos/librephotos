@@ -8,7 +8,7 @@ export const FIT_MAX_ZOOM = 10;
 export const WORLD_VIEW = { center: { lat: 20, lon: 0 }, zoom: 2 } as const;
 
 const EDGE_DECIMALS = 4;
-const SLICE = 4096;
+const SLICE = 1024;
 const SLICE_BUDGET_MS = 8;
 
 export type Cluster = {
@@ -38,13 +38,19 @@ const unitY = (lat: number) => project({ lat, lon: 0 }, 0).y / TILE_SIZE;
 
 type Steps<T> = Generator<void, T, void>;
 
+const NO_CHILDREN: readonly Cluster[] = [];
+
 function* leafSteps(points: readonly LocalMapPoint[], maxZoom: number): Steps<Cluster[]> {
-  const out: Cluster[] = [];
-  for (const [i, [lat, lon, photos]] of points.entries()) {
-    out.push({ key: `p${i}`, lat, lon, nx: unitX(lon), ny: unitY(lat), photos, size: 1, first: i, splits: maxZoom + 1, children: [] });
-    if (i % SLICE === SLICE - 1) yield;
+  const byPhotos = new Map<number, Cluster[]>();
+  let i = 0;
+  for (const [lat, lon, photos] of points) {
+    const leaf: Cluster = { key: `p${i}`, lat, lon, nx: unitX(lon), ny: unitY(lat), photos, size: 1, first: i, splits: maxZoom + 1, children: NO_CHILDREN };
+    const same = byPhotos.get(photos);
+    if (same) same.push(leaf);
+    else byPhotos.set(photos, [leaf]);
+    if (++i % SLICE === 0) yield;
   }
-  return out.sort((a, b) => b.photos - a.photos || a.first - b.first);
+  return [...byPhotos.entries()].sort(([a], [b]) => b - a).flatMap(([, same]) => same);
 }
 
 function joined(members: readonly Cluster[], zoom: number): Cluster {
@@ -138,7 +144,12 @@ function* mergeSteps(items: readonly Cluster[], zoom: number, radius: number): S
     next[s] = grid.head[h] ?? -1;
     grid.head[h] = s;
   }
-  return members.map(m => joined(m, zoom));
+  const out: Cluster[] = [];
+  for (const m of members) {
+    out.push(joined(m, zoom));
+    if (out.length % SLICE === 0) yield;
+  }
+  return out;
 }
 
 function hierarchyOf(points: readonly LocalMapPoint[], radius: number, maxZoom: number): Hierarchy {

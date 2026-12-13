@@ -149,6 +149,26 @@ Promise: once no load is due, the Duplicates page shows the groups and dismissal
 | DuplicatesLoadNoRerun | FALSE | TRUE | 3 | mutation: a run during a load is dropped | ShownIsCurrent |
 | DuplicatesLoadNowWaits | TRUE | FALSE | 3 | mutation: a dismissal waits for a file change | ShownIsCurrent |
 
+## ClusterFeed
+
+Promise: the Places map of a large library shows clusters even while its points keep changing (`SomethingShows`), and once no build runs they are those of the newest points (`ShownIsCurrent`).
+
+| Action | Code |
+|---|---|
+| `Change` | the map's live store delivers new points: `clusterFeed.want` keeps the newest and starts a build if none runs |
+| `Slice` | `clusterPointsInSlices` works for 8 ms, then yields to other tasks |
+| `Done` | `show`; another build if newer points came meanwhile |
+
+The versions go round, so changes never stop coming.
+
+| Config | CancelOnChange | Rerun | Kind | Expected |
+|---|---|---|---|---|
+| ClusterFeedCode | FALSE | TRUE | current code | ok |
+| ClusterFeedCancelOnChange | TRUE | TRUE | mutation: every reload cancels the build under way | liveness |
+| ClusterFeedNoRerun | FALSE | FALSE | mutation: points that came during a build are forgotten | ShownIsCurrent |
+
+The model leaves out the zoom: a zoom change on the same points only stops a build whose result the map no longer needs.
+
 ## ServerHashFill
 
 Promise: when signed in and quiet, a fingerprinted file's server hash (`hash` = MD5 and user id, which the upload queue dedupes by) names the signed-in user (`HashIsTheUsers`). The MD5 is stored without a user, so files are fingerprinted with no server at all.

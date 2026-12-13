@@ -362,7 +362,7 @@ the file deflated and inflated); the build stops on other inputs unless `--updat
   points within 50 px join, up to zoom 14 like the web's `clusterMaxZoom`; each zoom's clusters are built
   once from the next zoom's, so a click zooms to where a cluster splits without clustering again; from 5,000
   points on, a new set is clustered in 8 ms slices between tasks while the map keeps drawing the clusters
-  it had, with the points they were built from), and a
+  it had, with the points they were built from; a reload never cancels a build under way, `clusterFeed.ts`), and a
   click on a spot opens exactly its points' photos (`localMapSpot`, no cap). **Photos in this area** and
   **Show in grid** use the `area` search filter, the port of `in_bounds_q` (`{ south, west, north, east }`,
   edges included, west > east crosses the antimeridian, the poles at the whole map's height; local only,

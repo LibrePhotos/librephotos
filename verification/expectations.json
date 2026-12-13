@@ -4085,6 +4085,28 @@
       "mutation": "the metadata pass never wakes the stack pass once its batches are done"
     },
     {
+      "spec": "desktop-data/ClusterFeed.tla",
+      "config": "desktop-data/ClusterFeedCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ClusterFeed.tla",
+      "config": "desktop-data/ClusterFeedCancelOnChange.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "every reload cancels the build under way, so a library that keeps changing never shows its clusters"
+    },
+    {
+      "spec": "desktop-data/ClusterFeed.tla",
+      "config": "desktop-data/ClusterFeedNoRerun.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownIsCurrent"
+      },
+      "mutation": "points that came during a build are forgotten, so the map keeps the older clusters"
+    },
+    {
       "spec": "desktop-data/DuplicatesLoad.tla",
       "config": "desktop-data/DuplicatesLoadCode.cfg",
       "expect": "ok"
