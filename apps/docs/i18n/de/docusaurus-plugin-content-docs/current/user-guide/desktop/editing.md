@@ -6,7 +6,7 @@ sidebar_position: 2
 
 Der Betrachter kann sechs Details eines Bilds ändern: ob es ein Favorit ist, seine Sternebewertung, seine Bildbeschreibung, seine Schlagwörter, sein Aufnahmedatum und seinen Standort. Es sind dieselben Details, die der Foto-Betrachter der Web-App bearbeitet. Sie werden dort gespeichert, wo jede Foto-App sie lesen kann, deshalb funktionieren sie auch für Bilder, die nur auf deinem Computer liegen.
 
-Videos lassen sich noch nicht bearbeiten.
+<Since version="1.9.0" /> Videos haben dieselben sechs Details. Die App schreibt nie in eine Videodatei: Die Änderungen kommen in eine [XMP-Sidecar-Datei](#the-xmp-sidecar) daneben, auch mit **Into the photo file**, oder bleiben mit **Only in this app** in der App. Eine Sidecar-Datei einer anderen App wird gelesen und aktualisiert, sowohl `clip.mp4.xmp` als auch `clip.xmp`.
 
 ![Der Desktop-Betrachter nach dem Bearbeiten eines Bilds: Eine Meldung sagt, dass das Datum gespeichert wurde. Der Infobereich zeigt die neue Bildbeschreibung, fünf Sterne, das Aufnahmedatum und Schlagwörter, die neben dem Foto in einer XMP-Sidecar-Datei gespeichert sind](/img/shots/desktop/editing-details.webp)
 
@@ -46,7 +46,7 @@ Wohin deine Änderungen gehen, stellst du in den [Einstellungen](./settings.md#w
 | Einstellung | Was passiert |
 | --- | --- |
 | **Next to the photo (XMP sidecar)** (neben dem Foto, in einer XMP-Sidecar-Datei; die Voreinstellung) | Eine kleine Textdatei neben dem Bild enthält die Änderungen. Die Bilddatei selbst wird nie geändert. |
-| **Into the photo file** (in die Foto-Datei) | Die Änderungen werden in den eigenen XMP-Block des Bilds geschrieben, ohne es erneut zu komprimieren. Nur JPEG-Dateien lassen sich so ändern: Bei anderen Formaten wird das Speichern mit einer Meldung abgelehnt, und du kannst zur Sidecar-Datei wechseln. Eine Sidecar-Datei, die das Bild schon hat, wird auch aktualisiert, weil Apps zuerst die Sidecar-Datei lesen. Die Datei ändert sich, deshalb sieht eine Sicherung eine neue Datei. |
+| **Into the photo file** (in die Foto-Datei) | Die Änderungen werden in den eigenen XMP-Block des Bilds geschrieben, ohne es erneut zu komprimieren. Nur JPEG-Dateien lassen sich so ändern: Bei anderen Formaten wird das Speichern mit einer Meldung abgelehnt, und du kannst zur Sidecar-Datei wechseln. Eine Sidecar-Datei, die das Bild schon hat, wird auch aktualisiert, weil Apps zuerst die Sidecar-Datei lesen. Die Datei ändert sich, deshalb sieht eine Sicherung eine neue Datei. Videos werden nie geändert: Ihre Änderungen kommen in eine Sidecar-Datei. |
 | **Only in this app** (nur in dieser App) | Die Änderungen bleiben nur in der Datenbank der App. Das Bild und seine Sidecar-Datei werden nicht berührt, und andere Apps sehen die Änderungen nicht. |
 
 Jeder Infobereich zeigt unter **Edits are saved** (Änderungen werden gespeichert) in **Details**, wohin die Änderungen seines Bilds gehen.

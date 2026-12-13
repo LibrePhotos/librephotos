@@ -3,8 +3,9 @@ import { useCallback } from "react";
 import { db } from "../db/database";
 import { createLiveStore } from "../db/live";
 import { inTauri } from "../ipc";
+import type { MetadataTarget } from "./metadataTarget";
 
-export type MetadataTarget = "sidecar" | "file" | "app";
+export type { MetadataTarget };
 
 export type AppSettings = {
   metadataTarget: MetadataTarget;
@@ -82,6 +83,8 @@ export function useAppSettings(): [AppSettings, (patch: Partial<AppSettings>) =>
   );
   return [settings, save];
 }
+
+export const VIDEO_SIDECAR_LABEL = "editTarget.videoSidecar";
 
 export const TARGET_LABEL = {
   sidecar: "editTarget.sidecar",

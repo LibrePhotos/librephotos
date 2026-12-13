@@ -576,13 +576,14 @@
   },
   "editTarget": {
     "sidecar": "Neben dem Foto (XMP-Sidecar)",
+    "videoSidecar": "Neben dem Video (XMP-Sidecar)",
     "file": "In die Fotodatei",
     "app": "Nur in dieser App"
   },
   "settingsPage": {
     "targetHelp": {
-      "sidecar": "Eine kleine .xmp-Datei neben dem Bild enthält Bewertung, Bildbeschreibung, Schlagwörter und Datum. Das Bild selbst wird nie geändert. LibrePhotos, digiKam und darktable lesen dieselbe Datei, und ein vorhandenes Lightroom-Sidecar wird aktualisiert.",
-      "file": "Wird in das Bild selbst geschrieben, ohne es neu zu komprimieren. Nur JPEG-Dateien lassen sich so ändern; bei anderen Formaten wird das Speichern abgelehnt. Ein vorhandenes Sidecar des Bildes wird ebenfalls aktualisiert, weil Apps es zuerst lesen. Eine geänderte Datei zählt für Backups als neue Datei.",
+      "sidecar": "Eine kleine .xmp-Datei neben dem Bild oder Video enthält Bewertung, Bildbeschreibung, Schlagwörter und Datum. Das Bild oder Video selbst wird nie geändert. LibrePhotos, digiKam und darktable lesen dieselbe Datei, und ein vorhandenes Lightroom-Sidecar wird aktualisiert.",
+      "file": "Wird in das Bild selbst geschrieben, ohne es neu zu komprimieren. Nur JPEG-Dateien lassen sich so ändern; bei anderen Bildformaten wird das Speichern abgelehnt. Videos werden nie geändert: Ihre Änderungen kommen in ein Sidecar. Ein vorhandenes Sidecar des Bildes wird ebenfalls aktualisiert, weil Apps es zuerst lesen. Eine geänderte Datei zählt für Backups als neue Datei.",
       "app": "Wird nur in der Datenbank dieser App gespeichert. Dateien und andere Apps sehen diese Änderungen nie."
     },
     "look": "Aussehen",
@@ -1190,8 +1191,8 @@
     "nothingToShift": "Keines der ausgewählten Fotos hat ein Datum, daher gibt es nichts zu verschieben. Mit „Festlegen“ bekommen sie eines.",
     "skipped_one": "{{count, number}} der ausgewählten Fotos hat kein Datum. Beim Verschieben wird es übersprungen; mit „Festlegen“ gibst du ihm eines.",
     "skipped_other": "{{count, number}} der ausgewählten Fotos haben kein Datum. Beim Verschieben werden sie übersprungen; mit „Festlegen“ gibst du ihnen eines.",
-    "videosLeft_one": "{{count, number}} Video bleibt unverändert: Die App bearbeitet nur die Details von Bildern.",
-    "videosLeft_other": "{{count, number}} Videos bleiben unverändert: Die App bearbeitet nur die Details von Bildern.",
+    "videosBeside_one": "{{count, number}} Video wird nicht verändert: Sein Datum kommt in ein XMP-Sidecar daneben.",
+    "videosBeside_other": "{{count, number}} Videos werden nicht verändert: Ihr Datum kommt in XMP-Sidecars daneben.",
     "savedTo": "Gespeichert: {{target}}, wie bei einem einzelnen Bild, und an LibrePhotos gesendet, solange du angemeldet bist."
   },
   "errorstate": {

@@ -1,14 +1,16 @@
 pub mod files;
 pub mod watch;
 
-use std::path::Path;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::Serialize;
 
 use crate::formats::FileKind;
 use files::{FileStat, Visit, stat_one, taken_ms, walk_since};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub const WALK_BATCH: usize = 500;
 pub const META_THREADS: usize = 4;
@@ -135,6 +137,7 @@ pub struct FileMeta {
     pub lat: Option<f64>,
     pub lon: Option<f64>,
     pub duration_ms: Option<u64>,
+    pub unread: bool,
     pub rating: Option<u8>,
     pub caption: Option<String>,
     pub keywords: Vec<String>,
@@ -156,19 +159,21 @@ fn camera_label(make: Option<&str>, model: Option<&str>) -> Option<String> {
     }
 }
 
-fn duration_of(path: &str) -> Option<u64> {
-    let p = std::path::Path::new(path);
-    if crate::videometa::is_iso_media(&crate::formats::ext_of(p)) {
-        crate::videometa::video_duration_ms(p)
-    } else {
-        None
+fn unread(path: &str) -> FileMeta {
+    FileMeta {
+        path: path.to_string(),
+        unread: true,
+        ..FileMeta::default()
     }
 }
 
-pub fn file_meta(path: &str) -> Option<FileMeta> {
-    let info = crate::info::image_info(path).ok()?;
-    Some(FileMeta {
-        duration_ms: duration_of(path),
+pub fn file_meta(path: &str) -> FileMeta {
+    let Ok(info) = crate::info::image_info(path) else {
+        return unread(path);
+    };
+    FileMeta {
+        unread: info.unread,
+        duration_ms: info.duration_ms,
         path: path.to_string(),
         camera: camera_label(info.camera_make.as_deref(), info.camera_model.as_deref()),
         format: info.format,
@@ -195,11 +200,40 @@ pub fn file_meta(path: &str) -> Option<FileMeta> {
         burst_mode: info.burst.burst_mode,
         continuous_drive: info.burst.continuous_drive,
         sequence_number: info.burst.sequence_number,
-    })
+    }
+}
+
+fn volume_of(path: &str) -> PathBuf {
+    Path::new(path)
+        .components()
+        .take_while(|c| matches!(c, Component::Prefix(_) | Component::RootDir))
+        .collect()
+}
+
+#[derive(Default)]
+struct GoneVolumes(Mutex<HashSet<PathBuf>>);
+
+impl GoneVolumes {
+    fn read(&self, path: &str) -> Option<FileMeta> {
+        let volume = volume_of(path);
+        if self.0.lock().is_ok_and(|gone| gone.contains(&volume)) {
+            return Some(unread(path));
+        }
+        let meta = catch_unwind(AssertUnwindSafe(|| file_meta(path))).ok()?;
+        if meta.unread
+            && !volume.as_os_str().is_empty()
+            && !volume.is_dir()
+            && let Ok(mut gone) = self.0.lock()
+        {
+            gone.insert(volume);
+        }
+        Some(meta)
+    }
 }
 
 pub fn read_metadata(paths: &[String]) -> Vec<Option<FileMeta>> {
     let next = AtomicUsize::new(0);
+    let gone = GoneVolumes::default();
     let mut out: Vec<Option<FileMeta>> = vec![None; paths.len()];
     std::thread::scope(|s| {
         let workers: Vec<_> = (0..META_THREADS.min(paths.len()))
@@ -209,7 +243,7 @@ pub fn read_metadata(paths: &[String]) -> Vec<Option<FileMeta>> {
                     loop {
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         let Some(path) = paths.get(i) else { break };
-                        mine.push((i, file_meta(path)));
+                        mine.push((i, gone.read(path)));
                     }
                     mine
                 })
@@ -227,7 +261,6 @@ pub fn read_metadata(paths: &[String]) -> Vec<Option<FileMeta>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     pub(crate) fn temp_dir(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("lpview-seam-{tag}-{}", std::process::id()));
@@ -493,7 +526,7 @@ mod tests {
         paths.insert(0, "C:/does/not/exist.jpg".into());
         let metas = read_metadata(&paths);
         assert_eq!(metas.len(), paths.len());
-        assert_eq!(metas[0], None);
+        assert_eq!(metas[0], Some(unread(&paths[0])));
         for (p, m) in paths.iter().zip(&metas).skip(1) {
             let m = m.as_ref().expect("a corpus JPEG has metadata");
             assert_eq!(&m.path, p);

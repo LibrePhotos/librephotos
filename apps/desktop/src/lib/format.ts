@@ -55,6 +55,21 @@ export function formatMegapixels(w: number, h: number): string {
   return `${formatNumber((w * h) / 1_000_000, 1)} MP`;
 }
 
+const CODEC_NAMES = new Map([
+  ["h264", "H.264"],
+  ["hevc", "HEVC"],
+  ["av1", "AV1"],
+  ["mpeg4", "MPEG-4"],
+  ["mpeg2video", "MPEG-2"],
+  ["prores", "ProRes"],
+  ["mjpeg", "Motion JPEG"],
+]);
+
+export function formatVideoCodec(codec: string | null | undefined): string | null {
+  const name = codec?.trim().toLowerCase();
+  return name ? (CODEC_NAMES.get(name) ?? name.toUpperCase()) : null;
+}
+
 export function formatCoordinate(value: number, positive: string, negative: string): string {
   return `${Math.abs(value).toFixed(5)}° ${value >= 0 ? positive : negative}`;
 }

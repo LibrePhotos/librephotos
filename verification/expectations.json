@@ -4237,6 +4237,56 @@
       "mutation": "syncPaths removes gone paths before it upserts, so the old row of a move the watcher could not pair is gone before the new path looks for it"
     },
     {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsStoreUnread.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DoneWasRead"
+      },
+      "mutation": "a file whose drive went away while it was read is stored as a file without details, and is never read again until it changes"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsRetryAtOnce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneTry"
+      },
+      "mutation": "an unread file stays pending, so the metadata pass reads it over and over while the drive is away"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsNoTimer.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllRead"
+      },
+      "mutation": "nothing asks again for an unread file while the app runs, so a drive that comes back is not read"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsNoRetryAtStart.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllRead"
+      },
+      "mutation": "a start does not ask again for the files left unread, and the timer ended with the app"
+    },
+    {
+      "spec": "desktop-data/FileDetails.tla",
+      "config": "desktop-data/FileDetailsMarkFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DoneWasRead"
+      },
+      "mutation": "the reread of the videos is marked as asked before the rows are pending, so a quit in between leaves them without details for good"
+    },
+    {
       "spec": "desktop-data/PlaceLookup.tla",
       "config": "desktop-data/PlaceLookupCode.cfg",
       "expect": "ok"

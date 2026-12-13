@@ -87,6 +87,8 @@ pub struct Doc<'a> {
     pub roots: Vec<Node>,
 }
 
+const MAX_DEPTH: usize = 128;
+
 pub const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 
 impl<'a> Doc<'a> {
@@ -189,6 +191,9 @@ impl<'a> Parser<'a> {
                     None => roots.push(Node::Element(idx)),
                 }
                 if !empty {
+                    if stack.len() == MAX_DEPTH {
+                        return Err("the markup is nested too deeply".into());
+                    }
                     stack.push(idx);
                 }
                 None
@@ -391,6 +396,7 @@ mod tests {
         assert!(Doc::parse("<a b=c/>").is_err());
         assert!(Doc::parse("</a>").is_err());
         assert!(Doc::parse("<a b='x/>").is_err());
+        assert!(Doc::parse(&"<a>".repeat(100_000)).is_err());
     }
 
     #[test]

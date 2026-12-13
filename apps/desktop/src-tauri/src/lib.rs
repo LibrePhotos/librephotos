@@ -30,7 +30,7 @@ pub mod request;
 pub mod server;
 pub mod texts;
 pub mod tiles;
-pub mod videometa;
+pub mod video;
 pub mod xmp;
 
 use std::path::PathBuf;

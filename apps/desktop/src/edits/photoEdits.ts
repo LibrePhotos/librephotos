@@ -19,7 +19,8 @@ import { PartialFailure, reasonOf } from "../lib/runBounded";
 import { placesChanged, writeLooseFile } from "../library/indexer";
 import { serverUrl, signedInUser } from "../server/session";
 import { EARLIER_MD5S, queueServerEdit } from "./serverSync";
-import { loadSettings, type MetadataTarget } from "./settings";
+import { targetFor, type MetadataTarget } from "./metadataTarget";
+import { loadSettings } from "./settings";
 
 export type PhotoEdit = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: LatLon | null };
 
@@ -306,7 +307,7 @@ async function writePhotoEdit(
   seen: Seen | null,
   fileWrite: { written?: WriteOutcome; onWritten?: (outcome: WriteOutcome) => void } = {},
 ): Promise<SaveResult> {
-  const { metadataTarget } = await loadSettings();
+  const metadataTarget = targetFor(file.kind, (await loadSettings()).metadataTarget);
   const row = inTauri ? await ensureRow(file.path) : null;
   const userId = inTauri ? signedInUser() : null;
   const server = inTauri ? serverUrl() : null;

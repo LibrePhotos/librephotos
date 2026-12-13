@@ -609,6 +609,33 @@ Smart search on this computer (`library/indexer.ts` `smartPass` in a `worker()`,
 
 Left out: the batch size, a file that cannot be decoded (it gets the state `failed`, so it is not tried again until it changes), the rest between batches on battery, a failing runtime (the pass stops and Settings offers Retry), and the search side (it reads the rows; a stale row of an older version is not shown as Things, `localAssetThings` checks the version).
 
+## FileDetails
+
+Promise: a file counts as read (`done`) only after its current version was really read (`DoneWasRead`): a drive or network share that goes away while details are read is never stored as a file without details, and what the library knew of the file before stays (`NothingForgotten`). Such a file is tried once per round, not in a loop (`OneTry`), and once the drive stays every file is read (`AllRead`), however drives, changes and quits interleave. The same holds for the one reread of all videos that an app before 1.9.0 indexed without their camera, size and date.
+
+| Action | Code |
+|---|---|
+| `Request` | `requestVideoDetails` at start: every `done` or `failed` video is `pending`, unless `app_meta` `desktop_video_details` is set. `pending` is in the database, so a reread cut off by a quit goes on at the next start |
+| `Mark` | `setMeta(desktop_video_details)`, after the request (before it with `MarkFirst`) |
+| `Begin` | `retryMetadata` (`RetryAtStart`) and `wakeMetadata` in `startLibrary` |
+| `Claim` | `pendingMetadata` in `metadataPass` |
+| `Read` | `platform::read_metadata` for one file: its details, or `unread` when the file, its sidecar or its drive could not be read (`image_info`, `video::read` returns the I/O error; a broken file is no error and has no details) |
+| `Apply` | `applyFileMetadata` `WHERE` the row has the claimed size and times: details and `done`, or only `meta_state = 'retry'` for an unread file. `retryUnreadLater` starts the timer (`Timer`) |
+| `Fire` | `retryMetadata` after 1 minute, doubling up to 15 minutes while files stay unread, then `wakeMetadata` |
+| `Change`, `Notice` | another app writes the file; `upsertWalkedFiles` makes the row `pending` with the new version |
+| `Quit` | the app ends anywhere; only the database stays |
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| FileDetailsCode | nothing | 2 files, 1 change each, the drive goes 2 times, 1 quit | current code | ok |
+| FileDetailsStoreUnread | StoreUnread TRUE: an unread file is stored as one without details | 1 unplug | mutation | DoneWasRead |
+| FileDetailsRetryAtOnce | RetryAtOnce TRUE: an unread file stays `pending` | 1 unplug | mutation | OneTry |
+| FileDetailsNoTimer | Timer FALSE | 1 unplug | mutation | AllRead (liveness) |
+| FileDetailsNoRetryAtStart | RetryAtStart FALSE: the timer is lost with the app | 1 unplug | mutation | AllRead (liveness) |
+| FileDetailsMarkFirst | MarkFirst TRUE: the mark is set before the rows are `pending` | 1 unplug | mutation | DoneWasRead |
+
+Left out: the batch size (a claim takes every pending row), a parser that panics (`failed`, read again when the file changes), and the skip of the other files of a volume that is gone (they come back as `unread` too). Confirmed against the code of feat/desktop-offline-video-meta (on dev 1166f9be6e).
+
 ## Needs no model
 
 - **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).

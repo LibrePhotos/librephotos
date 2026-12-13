@@ -18,6 +18,8 @@ const fake = vi.hoisted(() => ({
   refuse: new Set<string>(),
   sidecarMs: 41,
   extAfterWrite: false,
+  target: "sidecar",
+  targets: [] as string[],
 }));
 
 const storeOf = (path: string) => fake.sidecars.get(path) ?? path;
@@ -37,15 +39,19 @@ vi.mock("../ipc", () => ({
     gps: fake.gps.get(storeOf(path)) ?? null,
     sidecar: fake.sidecars.get(path) ?? null,
     writableInFile: true,
+    durationMs: null,
+    videoCodec: null,
+    unread: false,
   }),
   placesLookup: async () => [],
   writeMetadata: async (
     path: string,
     edits: { rating?: number; takenAt?: string; location?: { lat: number; lon: number } | null },
-    _target: string,
+    target: string,
     seen: unknown,
   ) => {
     fake.seen.push(seen);
+    fake.targets.push(target);
     fake.writes.push({ path, ...edits, outboxRows: fake.countOutbox() });
     const gate = fake.gate;
     if (gate) await gate;
@@ -77,7 +83,7 @@ vi.mock("@librephotos/local-db", async importOriginal => {
   };
 });
 vi.mock("../db/seams", () => ({
-  md5File: async (path: string) => fake.md5 ?? (path.endsWith("b.jpg") ? "b" : path.endsWith(".CR2") ? "d" : "a").repeat(32),
+  md5File: async (path: string) => fake.md5 ?? (path.endsWith("b.jpg") ? "b" : path.endsWith(".CR2") ? "d" : path.endsWith(".mp4") ? "c" : "a").repeat(32),
   statPaths: async (paths: string[]) =>
     paths.map(path => ({
       path,
@@ -93,7 +99,7 @@ vi.mock("../lib/infoCache", () => ({
   forgetInfo: () => undefined,
   errorText: (err: unknown) => (err instanceof Error ? err.message : String(err)),
 }));
-vi.mock("./settings", () => ({ loadSettings: async () => ({ metadataTarget: "sidecar" }) }));
+vi.mock("./settings", () => ({ loadSettings: async () => ({ metadataTarget: fake.target }) }));
 vi.mock("../server/session", () => ({
   client: {},
   onSessionChange: () => () => undefined,
@@ -135,6 +141,8 @@ const dbLocation = (path: string) =>
 const dbRating = (path: string) => testDb.rows("SELECT rating FROM local_asset WHERE uri = ?", path)[0]?.rating;
 
 beforeEach(() => {
+  fake.target = "sidecar";
+  fake.targets = [];
   testDb.sqlite.exec("DELETE FROM outbox; DELETE FROM app_meta; DELETE FROM local_asset;");
   Object.assign(fake, {
     ratings: new Map(),
@@ -232,6 +240,9 @@ function info(gps: { lat: number; lon: number } | null) {
     sidecar: null,
     sidecarMs: null,
     writableInFile: true,
+    durationMs: null,
+    videoCodec: null,
+    unread: false,
   };
 }
 
@@ -262,6 +273,9 @@ describe("edit plans", () => {
         sidecar: null,
         sidecarMs: null,
         writableInFile: true,
+        durationMs: null,
+        videoCodec: null,
+        unread: false,
       },
       null,
       4,
@@ -334,14 +348,28 @@ describe("location edits", { timeout: 60_000 }, () => {
 });
 
 describe("bulk edits", { timeout: 60_000 }, () => {
-  it("writes each picture through the same save as one edit, and leaves videos alone", async () => {
+  it("never asks to write into a video, whatever the setting", async () => {
+    const video = { ...file("v.mp4"), kind: "video" as const };
+    const picture = file("a.jpg");
+    fake.target = "file";
+    const saved = await savePhotoEdit(video, { rating: 4 });
+    expect(saved.savedTo).toBe("sidecar");
+    await savePhotoEdit(picture, { rating: 4 });
+    expect(fake.targets).toEqual(["sidecar", "file"]);
+    fake.target = "app";
+    expect((await savePhotoEdit(video, { rating: 5 })).savedTo).toBe("app");
+    expect(fake.targets).toHaveLength(2);
+  });
+
+  it("writes each picture and video through the same save as one edit", async () => {
     const video = { ...file("v.mp4"), kind: "video" as const };
     const result = await bulkEdit([file("a.jpg"), file("b.jpg"), video], ratingPlan(3));
-    expect(result.done.map(f => f.name).sort()).toEqual(["a.jpg", "b.jpg"]);
-    expect(result.skipped).toEqual([video]);
+    expect(result.done.map(f => f.name).sort()).toEqual(["a.jpg", "b.jpg", "v.mp4"]);
+    expect(result.skipped).toEqual([]);
     expect(fake.ratings.get("/p/a.jpg")).toBe(3);
     expect(dbRating("/p/b.jpg")).toBe(3);
-    expect(outboxValues()).toEqual([3, 3]);
+    expect(dbRating("/p/v.mp4")).toBe(3);
+    expect(outboxValues()).toEqual([3, 3, 3]);
   });
 
   it("runs a single edit and a bulk edit of the same picture one after the other, so file, library and server agree", async () => {
@@ -350,6 +378,7 @@ describe("bulk edits", { timeout: 60_000 }, () => {
     const a = file("a.jpg");
     const single = savePhotoEdit(a, { rating: 5 });
     const bulk = bulkEdit([a], ratingPlan(2));
+    await vi.waitFor(() => expect(fake.writes).toHaveLength(1), { timeout: 20_000 });
     await new Promise(r => setTimeout(r, 20));
     expect(fake.writes).toHaveLength(1);
     fake.gate = null;

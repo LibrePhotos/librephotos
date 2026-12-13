@@ -26,6 +26,7 @@ export type FileMeta = {
   lat: number | null;
   lon: number | null;
   durationMs: number | null;
+  unread: boolean;
   rating: number | null;
   caption: string | null;
   keywords: string[];

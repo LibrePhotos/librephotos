@@ -26,10 +26,11 @@ import {
   pendingFingerprints,
   retryEmbeddings,
   retryFingerprints,
+  retryMetadata,
   pendingMetadata,
   removeFolderRoot,
   requestMetadataReread,
-  requestVideoDurations,
+  requestVideoDetails,
   removeLocalPaths,
   renameLocalPaths,
   setFingerprints,
@@ -78,7 +79,9 @@ const HASH_CONCURRENCY = 4;
 const ACCOUNT_KEY = "folder_account";
 const META_READER_KEY = "desktop_meta_reader";
 const META_READER_VERSION = "xmp-1";
-const VIDEO_LENGTHS_KEY = "desktop_video_lengths";
+const VIDEO_DETAILS_KEY = "desktop_video_details";
+const UNREAD_FIRST_MS = 60_000;
+const UNREAD_MAX_MS = 15 * 60_000;
 const PLACES_VERSION_KEY = "places_data_version";
 const STAT_CHUNK = 4096;
 const EVENTS_QUIET_MS = 3000;
@@ -238,10 +241,22 @@ function worker(pass: () => Promise<boolean>, report: () => void = reportProgres
 }
 
 let metadataWritten = false;
+let unreadTimer: ReturnType<typeof setTimeout> | null = null;
+let unreadWait = 0;
+
+function retryUnreadLater(): void {
+  if (unreadTimer !== null) return;
+  unreadWait = Math.min(Math.max(unreadWait * 2, UNREAD_FIRST_MS), UNREAD_MAX_MS);
+  unreadTimer = setTimeout(() => {
+    unreadTimer = null;
+    void retryMetadata(db).then(wakeMetadata, retryUnreadLater);
+  }, unreadWait);
+}
 
 async function metadataPass(): Promise<boolean> {
   const batch = await pendingMetadata(db, META_BATCH);
   if (batch.length === 0) {
+    if (unreadTimer === null) unreadWait = 0;
     if (metadataWritten) {
       metadataWritten = false;
       wakeStacksSoon();
@@ -252,11 +267,14 @@ async function metadataPass(): Promise<boolean> {
   const metas = await readMetadata(paths);
   const read: FileMetadata[] = [];
   const failed: string[] = [];
+  const unread: string[] = [];
   metas.forEach((m, i) => {
-    if (m) read.push(m);
+    if (m?.unread) unread.push(m.path);
+    else if (m) read.push(m);
     else if (paths[i] !== undefined) failed.push(paths[i]);
   });
-  await applyFileMetadata(db, read, failed, versionsOf(batch));
+  await applyFileMetadata(db, read, failed, versionsOf(batch), unread);
+  if (unread.length > 0) retryUnreadLater();
   metadataWritten = true;
   wakePlaces();
   wakeScreenshots();
@@ -726,10 +744,11 @@ export function startLibrary(): void {
       await requestMetadataReread(db);
       await setMeta(db, META_READER_KEY, META_READER_VERSION);
     }
-    if ((await getMeta(db, VIDEO_LENGTHS_KEY)) === null) {
-      await requestVideoDurations(db);
-      await setMeta(db, VIDEO_LENGTHS_KEY, "1");
+    if ((await getMeta(db, VIDEO_DETAILS_KEY)) === null) {
+      await requestVideoDetails(db);
+      await setMeta(db, VIDEO_DETAILS_KEY, "1");
     }
+    await retryMetadata(db);
     await renameForNewPlaceData().catch((e: unknown) => console.warn("[library] place names version:", e));
     wakePlaces();
     await retryFingerprints(db);

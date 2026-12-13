@@ -6,7 +6,7 @@ sidebar_position: 2
 
 The viewer can change six details of a picture: whether it is a favourite, its star rating, its caption, its keywords, its date taken and its location. They are the same details the web app's photo viewer edits, and they are saved where every photo app can read them, so they also work for pictures that are only on your computer.
 
-Videos cannot be edited yet.
+<Since version="1.9.0" /> Videos have the same six details. The app never writes into a video file: its edits go into an [XMP sidecar](#the-xmp-sidecar) next to it, also with **Into the photo file**, or stay in the app with **Only in this app**. A sidecar another app wrote is read and updated, both `clip.mp4.xmp` and `clip.xmp`.
 
 ![The desktop viewer after editing a picture: a toast says the date was saved, and the Info panel shows the new caption, five stars, the date taken, and keywords saved next to the photo in an XMP sidecar](/img/shots/desktop/editing-details.webp)
 
@@ -46,7 +46,7 @@ Where your edits go is set under **Where edits are saved** in [Settings](./setti
 | Setting | What happens |
 | --- | --- |
 | **Next to the photo (XMP sidecar)** (the default) | A small text file next to the picture holds the edits. The picture file itself is never changed. |
-| **Into the photo file** | The edits are written into the picture's own XMP block, without re-compressing it. Only JPEG files can be changed this way: for other formats saving is refused with a message, and you can switch to the sidecar. A sidecar the picture already has is updated too, because apps read the sidecar first. The file changes, so a backup sees a new file. |
+| **Into the photo file** | The edits are written into the picture's own XMP block, without re-compressing it. Only JPEG files can be changed this way: for other formats saving is refused with a message, and you can switch to the sidecar. A sidecar the picture already has is updated too, because apps read the sidecar first. The file changes, so a backup sees a new file. Videos are never changed: their edits go into a sidecar. |
 | **Only in this app** | The edits are kept in the app's database only. The picture and its sidecar are not touched, and other apps do not see them. |
 
 Each panel shows where its picture's edits go, under **Edits are saved** in **Details**.

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::{Edits, XmpFields, merge_keywords, new_packet, read_fields, update_packet};
-use crate::formats::{ext_of, is_jpeg};
+use crate::formats::{FileKind, ext_of, is_jpeg, kind_of};
 use crate::jpegmeta;
 use crate::listing::modified_ms;
 
@@ -116,10 +116,21 @@ fn read_text(path: &Path) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| format!("{} is not UTF-8 text", path.display()))
 }
 
+pub fn try_read_sidecar(media: &Path) -> std::io::Result<Option<(PathBuf, XmpFields)>> {
+    let Some(path) = existing_sidecar(media) else {
+        return Ok(None);
+    };
+    if std::fs::metadata(&path)?.len() > MAX_SIDECAR_BYTES {
+        return Ok(None);
+    }
+    let fields = String::from_utf8(std::fs::read(&path)?)
+        .ok()
+        .and_then(|text| read_fields(&text).ok());
+    Ok(fields.map(|f| (path, f)))
+}
+
 pub fn read_sidecar(media: &Path) -> Option<(PathBuf, XmpFields)> {
-    let path = existing_sidecar(media)?;
-    let fields = read_text(&path).ok().and_then(|t| read_fields(&t).ok())?;
-    Some((path, fields))
+    try_read_sidecar(media).ok().flatten()
 }
 
 fn jpeg_xmp_segment(data: &[u8]) -> Option<jpegmeta::Segment> {
@@ -203,6 +214,14 @@ pub fn read_merged(path: &Path) -> Merged {
 
 pub fn writes_into_file(path: &Path) -> bool {
     is_jpeg(&ext_of(path))
+}
+
+fn target_for(path: &Path, target: Target) -> Target {
+    if kind_of(path) == Some(FileKind::Video) {
+        Target::Sidecar
+    } else {
+        target
+    }
 }
 
 fn write_sidecar(media: &Path, edits: &Edits) -> Result<PathBuf, String> {
@@ -314,7 +333,7 @@ pub fn write_unless_changed(
     }
     let mut sidecar = None;
     let mut wrote_file = false;
-    match target {
+    match target_for(p, target) {
         Target::Sidecar => sidecar = Some(write_sidecar(p, edits)?),
         Target::File => {
             if !writes_into_file(p) {
@@ -551,6 +570,28 @@ mod tests {
         let merged = read_merged(&jpg);
         assert_eq!(merged.rating, None);
         assert_eq!(merged.caption.as_deref(), Some("fresh"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn never_writes_into_a_video() {
+        let dir = temp_dir("video");
+        let clip = dir.join("v.mp4");
+        std::fs::write(&clip, b"the movie").unwrap();
+        let path = clip.to_str().unwrap();
+        let out = write(path, &rating(4), Target::File).unwrap();
+        assert!(!out.wrote_file);
+        assert_eq!(std::fs::read(&clip).unwrap(), b"the movie");
+        let beside = dir.join("v.mp4.xmp");
+        assert_eq!(out.sidecar.as_deref(), beside.to_str());
+        assert_eq!(read_sidecar(&clip).unwrap().1.rating, Some(4));
+
+        let other = dir.join("v.xmp");
+        std::fs::rename(&beside, &other).unwrap();
+        let out = write(path, &rating(2), Target::Sidecar).unwrap();
+        assert_eq!(out.sidecar.as_deref(), other.to_str());
+        assert!(!beside.exists());
+        assert_eq!(read_sidecar(&clip).unwrap().1.rating, Some(2));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

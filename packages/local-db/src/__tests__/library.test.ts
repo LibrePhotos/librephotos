@@ -16,7 +16,8 @@ import {
   removeFolderRoot,
   removeLocalPaths,
   renameLocalPaths,
-  requestVideoDurations,
+  requestVideoDetails,
+  retryMetadata,
   setFolderBackup,
   setFileHashes,
   upsertLooseFile,
@@ -429,13 +430,28 @@ describe("folder library", () => {
     }
   });
 
-  it("asks once for the length of videos read before lengths were kept", async () => {
-    await upsertWalkedFiles(t.db, root, [file("c.mp4", { kind: "video" }), file("a.jpg")]);
-    await applyFileMetadata(t.db, [meta(file("c.mp4").path), meta(file("a.jpg").path)]);
-    expect(await requestVideoDurations(t.db)).toBe(1);
-    expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([file("c.mp4").path]);
-    await applyFileMetadata(t.db, [meta(file("c.mp4").path, { durationMs: 1200 })]);
-    expect(await requestVideoDurations(t.db)).toBe(0);
+  it("asks again for the details of every video, and of no picture", async () => {
+    await upsertWalkedFiles(t.db, root, [file("c.mp4", { kind: "video" }), file("d.mov", { kind: "video" }), file("a.jpg")]);
+    await applyFileMetadata(t.db, [meta(file("c.mp4").path), meta(file("a.jpg").path)], [file("d.mov").path]);
+    expect(await requestVideoDetails(t.db)).toBe(2);
+    const pending = (await pendingMetadata(t.db, 10)).map((r) => r.uri);
+    expect(pending.sort()).toEqual([file("c.mp4").path, file("d.mov").path]);
+    await applyFileMetadata(t.db, [meta(file("c.mp4").path, { camera: "Apple iPhone 15", lens: "back camera" })]);
+    expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([file("d.mov").path]);
+  });
+
+  it("keeps what it knows of a file it could not read just now, and reads it again later", async () => {
+    const clip = file("c.mp4", { kind: "video" });
+    await upsertWalkedFiles(t.db, root, [clip, file("a.jpg")]);
+    await applyFileMetadata(t.db, [meta(clip.path, { camera: "Apple iPhone 15" }), meta(file("a.jpg").path)]);
+    await requestVideoDetails(t.db);
+    await applyFileMetadata(t.db, [], [], undefined, [clip.path]);
+    expect(await pendingMetadata(t.db, 10)).toEqual([]);
+    const row = async () => t.db.all<{ camera: string; meta_state: string }>(sql`SELECT camera, meta_state FROM local_asset WHERE uri = ${clip.path}`);
+    expect(await row()).toEqual([{ camera: "Apple iPhone 15", meta_state: "retry" }]);
+    expect(await retryMetadata(t.db)).toBe(1);
+    expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([clip.path]);
+    expect(await retryMetadata(t.db)).toBe(0);
   });
 
   it("removes a root but keeps files with a live upload", async () => {

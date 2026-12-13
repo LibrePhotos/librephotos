@@ -438,7 +438,8 @@ export async function applyFileMetadata(
   db: AppDatabase,
   metas: readonly FileMetadata[],
   failed: readonly string[] = [],
-  claimed?: ReadonlyMap<string, FileVersion>
+  claimed?: ReadonlyMap<string, FileVersion>,
+  unread: readonly string[] = []
 ): Promise<void> {
   for (const batch of chunk(metas, BATCH_SIZE)) {
     await runBatch(
@@ -466,6 +467,19 @@ export async function applyFileMetadata(
       batch.map((path) => sql`UPDATE local_asset SET meta_state = 'failed', screenshot = NULL WHERE uri = ${path}${sameVersion(path, claimed)}`)
     );
   }
+  for (const batch of chunk(unread, BATCH_SIZE)) {
+    await runBatch(
+      db,
+      batch.map((path) => sql`UPDATE local_asset SET meta_state = 'retry' WHERE uri = ${path}${sameVersion(path, claimed)}`)
+    );
+  }
+}
+
+export async function retryMetadata(db: AppDatabase): Promise<number> {
+  const rows = await db.all<{ id: string }>(
+    sql`UPDATE local_asset SET meta_state = 'pending' WHERE meta_state = 'retry' AND uri IS NOT NULL RETURNING id`
+  );
+  return rows.length;
 }
 
 export async function requestMetadataReread(db: AppDatabase): Promise<number> {
@@ -690,10 +704,10 @@ export async function localTimelinePage(
   return { rows, nextCursor };
 }
 
-export async function requestVideoDurations(db: AppDatabase): Promise<number> {
+export async function requestVideoDetails(db: AppDatabase): Promise<number> {
   const rows = await db.all<{ id: string }>(
     sql`UPDATE local_asset SET meta_state = 'pending'
-        WHERE meta_state = 'done' AND type = 'video' AND duration_ms IS NULL AND uri IS NOT NULL RETURNING id`
+        WHERE meta_state IN ('done', 'failed') AND type = 'video' AND uri IS NOT NULL RETURNING id`
   );
   return rows.length;
 }

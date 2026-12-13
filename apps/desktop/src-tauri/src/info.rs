@@ -7,7 +7,8 @@ use crate::formats::{FileKind, ext_of, format_name, is_jpeg, kind_of_ext};
 use crate::jpegmeta;
 use crate::listing::modified_ms;
 use crate::orient;
-use crate::xmp;
+use crate::video::VideoMeta;
+use crate::xmp::{self, XmpFields};
 
 const CAMERA_PLACEHOLDER_CAPTIONS: [&str; 7] = [
     "olympus digital camera",
@@ -74,6 +75,9 @@ pub struct ImageInfo {
     pub sidecar: Option<String>,
     pub sidecar_ms: Option<i64>,
     pub writable_in_file: bool,
+    pub duration_ms: Option<u64>,
+    pub video_codec: Option<String>,
+    pub unread: bool,
     #[serde(skip)]
     pub subsec: Option<String>,
     #[serde(skip)]
@@ -221,7 +225,7 @@ fn fill_from_exif(info: &mut ImageInfo, exif: &Exif) {
     });
     info.camera_make = info.camera_make.take().or_else(|| ascii(exif, Tag::Make));
     info.camera_model = info.camera_model.take().or_else(|| ascii(exif, Tag::Model));
-    info.exif_lens = ascii(exif, Tag::LensModel);
+    info.exif_lens = ascii(exif, Tag::LensModel).or(info.exif_lens.take());
     info.lens = info.lens.take().or_else(|| info.exif_lens.clone());
     info.exposure = info
         .exposure
@@ -333,15 +337,12 @@ fn fill_sequence_tags(info: &mut ImageInfo, exif: &Exif) {
     b.sequence_number = b.sequence_number.or(tags.sequence_number);
 }
 
-fn apply_xmp(info: &mut ImageInfo, path: &Path, embedded: bool) {
-    let merged = xmp::files::merge(
-        xmp::files::read_sidecar(path),
-        if embedded {
-            xmp::files::read_embedded(path)
-        } else {
-            None
-        },
-    );
+fn apply_xmp(info: &mut ImageInfo, path: &Path, embedded: Option<XmpFields>) {
+    let sidecar = xmp::files::try_read_sidecar(path).unwrap_or_else(|_| {
+        info.unread = true;
+        None
+    });
+    let merged = xmp::files::merge(sidecar, embedded);
     if let Some(r) = merged.rating {
         info.rating = Some(r.clamp(0, 5) as u8);
     }
@@ -463,6 +464,58 @@ fn raw_info(path: &Path, info: &mut ImageInfo) -> Result<(), String> {
     Ok(())
 }
 
+fn fill_from_video(info: &mut ImageInfo, video: VideoMeta) -> Option<XmpFields> {
+    for tiff in video.exif {
+        if let Ok(exif) = exif::Reader::new().read_raw(tiff) {
+            fill_from_exif(info, &exif);
+        }
+    }
+    let camera = video.camera;
+    (info.width, info.height) = (video.width, video.height);
+    info.duration_ms = video.duration_ms;
+    info.video_codec = video.codec;
+    info.camera_make = info.camera_make.take().or(camera.make);
+    info.camera_model = info.camera_model.take().or(camera.model);
+    info.exif_lens = info.exif_lens.take().or(camera.lens);
+    info.lens = info.exif_lens.clone();
+    info.serial = info.serial.take().or(camera.serial);
+    info.exposure_s = info
+        .exposure_s
+        .or_else(|| camera.exposure_s.and_then(exif_number));
+    info.aperture = info
+        .aperture
+        .or_else(|| camera.f_number.and_then(exif_number));
+    info.focal_mm = info
+        .focal_mm
+        .or_else(|| camera.focal_mm.and_then(exif_number));
+    info.iso = info.iso.or(camera.iso);
+    info.exposure = info.exposure_s.and_then(fmt_exposure);
+    info.f_number = info.aperture.and_then(fmt_f_number);
+    info.focal_length = info.focal_mm.and_then(fmt_focal);
+    if info.focal_35mm.is_none()
+        && let Some(focal) = camera.focal_35mm
+    {
+        info.focal_35mm = Some(focal);
+        info.extra
+            .push(("35 mm equivalent".into(), format!("{focal} mm")));
+    }
+    if info.taken_at.is_none()
+        && let Some(taken) = camera.taken
+    {
+        info.taken_at = Some(taken.local);
+        let zone = taken.zone.map(|z| ("Time zone".into(), z));
+        info.extra.extend(zone);
+    }
+    if !info.extra.iter().any(|(label, _)| label == "Software") {
+        let software = camera.software.map(|s| ("Software".into(), s));
+        info.extra.extend(software);
+    }
+    info.gps = info
+        .gps
+        .or_else(|| camera.gps.and_then(|(lat, lon)| usable_gps(lat, lon)));
+    video.xmp.and_then(|packet| xmp::read_fields(&packet).ok())
+}
+
 pub fn image_info(path: &str) -> Result<ImageInfo, String> {
     let p = Path::new(path);
     let meta = std::fs::metadata(p).map_err(|e| format!("{path}: {e}"))?;
@@ -493,12 +546,19 @@ pub fn image_info(path: &str) -> Result<ImageInfo, String> {
                 fill_from_exif(&mut info, &exif);
             }
         }
-        Some(FileKind::Video) if crate::videometa::is_iso_media(&ext) => {
-            info.gps = crate::videometa::video_gps(p).and_then(|(lat, lon)| usable_gps(lat, lon));
-        }
         Some(FileKind::Video) | None => {}
     }
-    let embedded = matches!(kind_of_ext(&ext), Some(FileKind::Raw | FileKind::Image));
+    let embedded = match kind_of_ext(&ext) {
+        Some(FileKind::Raw | FileKind::Image) => xmp::files::read_embedded(p),
+        Some(FileKind::Video) => match crate::video::read(p) {
+            Ok(video) => fill_from_video(&mut info, video),
+            Err(_) => {
+                info.unread = true;
+                None
+            }
+        },
+        None => None,
+    };
     apply_xmp(&mut info, p, embedded);
     Ok(info)
 }
@@ -644,16 +704,49 @@ mod tests {
         );
     }
 
-    fn movie_at(name: &str, iso6709: &str) -> std::path::PathBuf {
-        let boxed = |kind: &[u8], body: &[u8]| {
-            let mut out = u32::try_from(body.len() + 8)
-                .unwrap()
-                .to_be_bytes()
-                .to_vec();
-            out.extend_from_slice(kind);
-            out.extend_from_slice(body);
-            out
+    fn boxed(kind: &[u8], body: &[u8]) -> Vec<u8> {
+        let mut out = u32::try_from(body.len() + 8)
+            .unwrap()
+            .to_be_bytes()
+            .to_vec();
+        out.extend_from_slice(kind);
+        out.extend_from_slice(body);
+        out
+    }
+
+    #[test]
+    fn a_sidecar_wins_over_the_packet_inside_a_video() {
+        let packet = |rating: u8, words: &[&str]| {
+            xmp::new_packet(&xmp::Edits {
+                rating: Some(rating),
+                caption: Some(format!("caption {rating}")),
+                keywords: Some(words.iter().map(|w| w.to_string()).collect()),
+                ..Default::default()
+            })
+            .unwrap()
         };
+        let mut file = boxed(b"ftyp", b"isom\0\0\0\0");
+        let inside = boxed(b"XMP_", packet(2, &["inside"]).as_bytes());
+        file.extend(boxed(b"moov", &boxed(b"udta", &inside)));
+        let dir = std::env::temp_dir().join(format!("lpview-info-packet-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let clip = dir.join("c.mov");
+        std::fs::write(&clip, file).unwrap();
+        let read = || {
+            let i = image_info(clip.to_str().unwrap()).unwrap();
+            assert!(!i.unread && !i.writable_in_file);
+            (i.rating, i.caption.unwrap(), i.keywords)
+        };
+        let of = |n: u8, word: &str| (Some(n), format!("caption {n}"), vec![word.to_string()]);
+        assert_eq!(read(), of(2, "inside"));
+        std::fs::write(dir.join("c.mov.xmp"), packet(4, &["beside"])).unwrap();
+        assert_eq!(read(), of(4, "beside"));
+        std::fs::write(dir.join("c.xmp"), packet(5, &["short"])).unwrap();
+        assert_eq!(read(), of(5, "short"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn movie_at(name: &str, iso6709: &str) -> std::path::PathBuf {
         let mut text = u16::try_from(iso6709.len()).unwrap().to_be_bytes().to_vec();
         text.extend_from_slice(&[0x15, 0xc7]);
         text.extend_from_slice(iso6709.as_bytes());

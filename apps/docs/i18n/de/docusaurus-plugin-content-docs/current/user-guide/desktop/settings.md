@@ -30,7 +30,7 @@ Die Beschriftungen in dieser Anleitung nennen die englischen Namen der App mit d
 Wo Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Datumsangaben gespeichert werden, die du im Betrachter änderst:
 
 - **Next to the photo (XMP sidecar)** (neben dem Foto, in einer XMP-Sidecar-Datei), die Voreinstellung: in einer kleinen `.xmp`-Datei neben dem Bild. Das Bild wird nie geändert. LibrePhotos, digiKam und darktable lesen dieselbe Datei, und eine Lightroom-Sidecar-Datei (`IMG_1234.xmp`), die schon da ist, wird aktualisiert.
-- **Into the photo file** (in die Foto-Datei): im Bild selbst, ohne es erneut zu komprimieren. Nur JPEG-Dateien lassen sich so ändern. Bei anderen Formaten wird das Speichern abgelehnt. Eine Sidecar-Datei, die das Bild schon hat, wird auch aktualisiert, weil Apps zuerst die Sidecar-Datei lesen. Eine geänderte Datei ist für eine Sicherung eine neue Datei: Eine gesicherte Bibliothek lädt sie noch einmal hoch.
+- **Into the photo file** (in die Foto-Datei): im Bild selbst, ohne es erneut zu komprimieren. Nur JPEG-Dateien lassen sich so ändern. Bei anderen Formaten wird das Speichern abgelehnt. Eine Sidecar-Datei, die das Bild schon hat, wird auch aktualisiert, weil Apps zuerst die Sidecar-Datei lesen. Eine geänderte Datei ist für eine Sicherung eine neue Datei: Eine gesicherte Bibliothek lädt sie noch einmal hoch. Videos werden nie geändert: Ihre Änderungen kommen in eine Sidecar-Datei.
 - **Only in this app** (nur in dieser App): nur in der Datenbank der App. Dateien und andere Apps sehen diese Änderungen nie.
 
 Die Einzelheiten stehen unter [Wo Änderungen gespeichert werden](./editing.md#where-edits-are-saved).
