@@ -147,7 +147,7 @@ Before submitting a PR, from `deploy/compose/`. Include the dev overlay on every
 4. **Test basic functionality**: Upload a photo, trigger a scan, verify it works
 
 :::note
-On a fresh stack, uploads are **off** by default: `librephotos.env` ships without an `allowUpload` entry, so `docker-compose.yml` passes `ALLOW_UPLOAD=false` and the upload button is hidden in the UI entirely. Enable it by adding `allowUpload=true` to your `.env` before the first start, or by turning on **Allow uploads** under the app's Admin → Site Settings.
+On a fresh stack, uploads are **off** by default: `librephotos.env` ships without an `allowUpload` entry, so `docker-compose.yml` passes `ALLOW_UPLOAD=false` and the upload icon (on a phone) is hidden; on a computer only admins still see the phone icon in its place. Enable it by adding `allowUpload=true` to your `.env` before the first start, or by turning on **Allow uploads** under the app's Admin → Site Settings.
 :::
 
 ## GPU Support
