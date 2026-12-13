@@ -584,18 +584,18 @@ Left out: the cover (the first photo, the continued event's cover), the top-two 
 
 ## EmbeddingPass
 
-Smart search on this computer (`library/indexer.ts` `smartPass` in a `worker()`, local-db `queries/smart.ts`, `smart_embed` in `src-tauri/src/ml`). Promise: a row of `local_asset_embedding` that counts as current for a file (same `size_bytes` and `modified_at`) was computed from that version of the file (`RecordedIsOfItsVersion`, `CurrentIsTrue`); after **Delete files** nothing is stored until smart search is turned on again (`ClearedStaysEmpty`); and once files stop changing and smart search is on, every file that can be read has a current embedding with the Things of the current tag list (`AllEmbedded`).
+Smart search and text in pictures on this computer. The two are one shape: the table names `smartPass`, and `textPass` does the same with `text_state`, `local_asset_text`, `adoptTextVersion`, `pendingTexts`, `text_read`, `applyTexts` and `clearTexts`; both ask the model through `askModel`, which holds `RunGuard` and `WalkGuard`, and one `worker()` runs them one after the other. Smart search (`library/indexer.ts` `smartPass` in a `worker()`, local-db `queries/smart.ts`, `smart_embed` in `src-tauri/src/ml`). Promise: a row of `local_asset_embedding` that counts as current for a file (same `size_bytes` and `modified_at`) was computed from that version of the file (`RecordedIsOfItsVersion`, `CurrentIsTrue`); after **Delete files** nothing is stored until smart search is turned on again (`ClearedStaysEmpty`); and once files stop changing and smart search is on, every file that can be read has a current embedding with the Things of the current tag list (`AllEmbedded`).
 
 | Action | Code |
 |---|---|
-| `Edit` | the walk or the watcher writes the file's new size and modified time; the trigger `local_asset_smart_file` sets its state to pending and `metadataPass` calls `wakeSmart` |
+| `Edit` | the walk or the watcher writes the file's new size and modified time; the trigger `local_asset_smart_file` sets its state to pending and `metadataPass` calls `wakeModels` |
 | `Unplug`, `Replug` | the drive is away: decoding fails and the file cannot be opened or read to its end (`readable`); the next walk of that folder that succeeds calls `retryUnread`, for its own files only |
 | `NewTags` | an app update with another `tags.txt`: `adoptSmartVersion` sets the finished files to pending |
 | `Claim` | `pendingEmbeddings`: the newest pending and visible rows of `local_asset_smart`, by its partial index; a row whose embedding is of this version comes with it, so only its Things are computed again |
 | `Embed` | `smart_embed`: decode at 1080 px, preprocess, the visual tower, Things from `tags.txt` (or the stored embedding reused); a file that cannot be read now is answered with `retry` |
-| `Apply` | `smartPass` drops the answer when `smartRun()` changed since the claim (`RunGuard`); `applyEmbeddings` writes only `WHERE size_bytes IS` the claimed size `AND modified_at IS` the claimed time (`VersionGuard`), and the state `retry` for a file that could not be read (`RetryUnread`), unless a walk ended since the claim (`walksDone`, `WalkGuard`): then it stays pending. Nothing is written for a file that left the library (no row in `local_asset_smart`) |
-| `TurnOff`, `Clear`, `TurnOn` | `turnSmartSearchOff` switches off first, then releases the model and (Delete files) removes the pack and calls `clearEmbeddings`; `turnSmartSearchOn` waits for all of that (`inTurn`) |
-| `Restart` | the app quits mid-pass; at start `startSmartSearch` publishes the ready pack and `onSmartChange` wakes the pass |
+| `Apply` | `askModel` drops the answer when the feature's `run()` changed since the claim (`RunGuard`); `applyEmbeddings` writes only `WHERE size_bytes IS` the claimed size `AND modified_at IS` the claimed time (`VersionGuard`), and the state `retry` for a file that could not be read (`RetryUnread`), unless a walk ended since the claim (`walksDone`, `WalkGuard`): then it stays pending. Nothing is written for a file that left the library (no row in `local_asset_smart`) |
+| `TurnOff`, `Clear`, `TurnOn` | `turnOff` of the switch (`smart/packs.ts`) switches off first, then releases the model and (Delete files) removes the pack and calls `clearEmbeddings`; `turnOn` waits for all of that (`inTurn`) |
+| `Restart` | the app quits mid-pass; at start the switch's `start` publishes the ready pack and `onChange` wakes the pass |
 
 | Config | Changed | Bounds | Kind | Expected |
 |---|---|---|---|---|
@@ -608,6 +608,24 @@ Smart search on this computer (`library/indexer.ts` `smartPass` in a `worker()`,
 | EmbeddingPassMissedReplug | WalkGuard FALSE: a walk that ends during the batch does not count | same | mutation | AllEmbedded (liveness) |
 
 Left out: the batch size, a file that cannot be decoded (it gets the state `failed`, so it is not tried again until it changes), the rest between batches on battery, a failing runtime (the pass stops and Settings offers Retry), and the search side (it reads the rows; a stale row of an older version is not shown as Things, `localAssetThings` checks the version).
+
+## DocumentFlag
+
+Which photos of the desktop library are documents (local-db `queries/documents.ts`, table `local_document`; `library/indexer.ts` `documentPass`). The verdict follows from a photo's text and its Things, which two passes write independently. Promise: when no photo waits to be looked at, every photo is under **Documents** exactly when its stored text and Things say so (`RightWhenNothingIsDue`), and that state is reached (`EndsRight`).
+
+| Action | Code |
+|---|---|
+| `Write` | `applyTexts`, `applyEmbeddings`: the fact and `document_due + 1` in one transaction |
+| `Forget`, `Recheck` | `clearTexts`, `clearEmbeddings` empty their table; then `recheckDocuments` raises `document_due` of the photos in `local_document` and of those still due (`DueToo`) |
+| `Read`, `Store` | `classifyDocuments`: one read, then one transaction that writes only `WHERE document_due =` what was read (`DueGuard`) and sets it to 0; `worker()` runs one at a time and the hub wakes it for every write to `local_asset_smart` |
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| DocumentFlagCode | nothing | 1 photo, 3 writes, 2 deletions | current code | ok |
+| DocumentFlagNoGuard | DueGuard FALSE | same | mutation | RightWhenNothingIsDue |
+| DocumentFlagFlaggedOnly | DueToo FALSE: only photos that are documents are looked at again after a deletion | same | mutation | RightWhenNothingIsDue |
+
+Left out: the rules themselves (`isDocument`, tested against the server's cases), and a photo that leaves the library (its rows go in one trigger).
 
 ## Needs no model
 

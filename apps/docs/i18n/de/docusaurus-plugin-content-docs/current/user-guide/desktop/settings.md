@@ -49,6 +49,12 @@ Die Einzelheiten stehen unter [Wo Änderungen gespeichert werden](./editing.md#w
 
 Beim Ausschalten fragt die App, ob sie **Delete files** (die heruntergeladenen Dateien und das in deinen Bildern Gefundene löschen) oder **Keep files** (behalten, um sie ohne neuen Download wieder einzuschalten) soll. Unter Windows musst du die App eventuell neu starten, wenn du sie direkt nach **Delete files** wieder einschaltest; der Download beginnt danach von selbst. Die intelligente Suche braucht einen Windows-PC mit x64-Prozessor (mit dem Microsoft Visual C++ Redistributable, das die meisten PCs haben) oder einen Mac mit Apple-Chip; sonst ist der Schalter ausgegraut.
 
+## Text in Bildern {#text-in-pictures}
+
+<Since version="1.9.0" /> Mit **Text in pictures** (Text in Bildern) kannst du [Bilder nach den Wörtern darin finden](./library.md#text-in-pictures), [Text aus einem Bild kopieren](./viewer.md#select-text-in-a-photo) und deine Quittungen und Briefe unter [**Documents**](./library.md#views) sehen. Der Text wird auf diesem Computer gelesen und bleibt hier. Die Funktion ist zuerst aus. Beim Einschalten lädt die App einmal etwa 31 MB herunter und unter Windows ONNX Runtime (etwa 7 MB mehr), falls die intelligente Suche es nicht schon mitgebracht hat. Der Download, seine Prüfung, **Cancel**, **Resume** und das Ausschalten funktionieren wie bei der [intelligenten Suche](#smart-search), und sie läuft auf denselben Computern.
+
+Die beiden Schalter sind unabhängig: Wenn du einen ausschaltest oder seine Dateien löschst, funktioniert der andere weiter. **Delete files** (Dateien löschen) löscht auch den in deinen Bildern gefundenen Text.
+
 ## Änderungen für den Server {#changes-for-the-server}
 
 Wie viele deiner Änderungen darauf warten, an deinen LibrePhotos-Server gesendet zu werden, für Bilder, die dort liegen (siehe [Bilder auf deinem LibrePhotos-Server](./editing.md#pictures-on-your-librephotos-server)). **Everything is sent** (alles gesendet) steht dort, wenn keine warten. Änderungen, die der Server abgelehnt hat, bleiben hier. **Try again** (erneut versuchen) sendet sie noch einmal.

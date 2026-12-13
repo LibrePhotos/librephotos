@@ -32,6 +32,8 @@ END;
 UPDATE `local_asset_smart` SET text_state = 'skipped'
 WHERE EXISTS (SELECT 1 FROM local_asset la WHERE la.id = local_asset_smart.asset_id AND la.type = 'video');
 --> statement-breakpoint
+UPDATE `local_asset_smart` SET document_due = 1 WHERE asset_id IN (SELECT h.asset_id FROM local_asset_thing h);
+--> statement-breakpoint
 DROP TRIGGER `local_asset_smart_join`;
 --> statement-breakpoint
 CREATE TRIGGER `local_asset_smart_join` AFTER INSERT ON `local_album_asset`

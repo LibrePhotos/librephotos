@@ -45,12 +45,21 @@ Der Betrachter öffnet, was die App zeigen kann: JPEG, PNG, GIF, WebP, BMP, TIFF
 | `Ctrl+C` | Das Bild in die Zwischenablage kopieren |
 | `D` oder `Del` | <Since version="1.9.0" /> Ein Bild der Bibliothek kommt in den [Papierkorb der App](./library.md#trash), mit **Undo**; im Papierkorb holt `D` es zurück. Jede andere Datei kommt in den Papierkorb des Systems (fragt vorher nach; `Shift+D` und `Shift+Del` fragen nicht, außer wenn die App nicht bestätigen kann, dass der Papierkorb die Datei aufnimmt, sodass sie vielleicht endgültig gelöscht wird: siehe [Papierkorb](./library.md#trash)). Auf einem Mac macht `⌘⌫` dasselbe |
 | `I` | Den Infobereich ein- oder ausblenden |
+| `T` | <Since version="1.9.0" /> Text im Foto auswählen oder die Auswahl beenden (siehe [unten](#select-text-in-a-photo)) |
 
 Auf einem Mac drückst du `⌘`, wo diese Seite `Ctrl` sagt.
 
 <Since version="1.8.0" /> Ein gedrehtes PNG behält sein Farbprofil und seine EXIF- und XMP-Metadaten. Ein animiertes PNG wird nur auf dem Bildschirm gedreht, weil beim Speichern eines gedrehten nur sein erstes Einzelbild erhalten bliebe. Das Gleiche gilt für ein PNG mit mehr als 8 MB komprimierter XMP-Metadaten. Speicherst du auf einem Mac Details oder eine Drehung in eine Datei, behält sie ihre Finder-Tags und Berechtigungen. Eine Drehung ist immer sofort zu sehen, auch bei Bildern auf einer Speicherkarte oder einem Laufwerk, das mit FAT32 oder HFS+ formatiert ist und dessen Dateizeiten grob sind: Die App stellt die Änderungszeit der Datei um bis zu 2 Sekunden vor, wenn das Dateisystem sonst die alte behalten würde.
 
 Das Menü **⋮** (**More actions**, weitere Aktionen) enthält den Rest: **Show in folder** (im Ordner zeigen), **Add this folder to library** (diesen Ordner zur Bibliothek hinzufügen), **Add to album** (zum Album hinzufügen; ein Bild in der Bibliothek, siehe [Alben](./albums.md#albums-on-this-computer)), <Since version="1.9.0" /> **Hide photo** und **Archive photo** (ein Bild in der Bibliothek, siehe [Ausgeblendete, archivierte und gelöschte Fotos](./library.md#hidden-archived-trash)), **Upload to LibrePhotos** (zu LibrePhotos hochladen; solange ein Server verbunden ist), **Set as default photo viewer** (als Standard-Fotoanzeige festlegen; nur Windows), **Clear thumbnail cache** (Vorschaubild-Zwischenspeicher leeren) und **Keyboard shortcuts** (Tastenkürzel). Die Schaltflächen und ihre Tooltips heißen wie in der Web-App, etwa **Rotate 90° clockwise** (um 90° im Uhrzeigersinn drehen), **Copy to clipboard** (in die Zwischenablage kopieren), **Delete photo** (Foto löschen) und **Show info panel** (Infobereich zeigen).
+
+## Text in einem Foto auswählen {#select-text-in-a-photo}
+
+<Since version="1.9.0" />
+
+Wurde im gezeigten Bild Text gefunden, enthält die obere Leiste **Select text in photo** (Text im Foto auswählen, `T`), wie in der Web-App. Damit liegt der Text über dem Bild, sodass du ihn mit der Maus markieren und mit `Ctrl+C` kopieren kannst; ohne Markierung kopiert `Ctrl+C` weiterhin das Bild. `T` beendet die Auswahl wieder, ein Wechsel zu einem anderen Bild auch.
+
+Der Text kommt aus [Text in Bildern](./library.md#text-in-pictures) oder bei einem Foto, das nur auf deinem LibrePhotos-Server liegt, aus der [Texterkennung](../text-recognition.md) des Servers.
 
 ## Diashow {#slideshow}
 

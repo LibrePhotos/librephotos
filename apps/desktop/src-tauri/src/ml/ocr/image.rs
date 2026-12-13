@@ -2,9 +2,6 @@ use crate::pixels::{PixFmt, Pixels};
 
 const COEF_BITS: i32 = 11;
 const COEF_ONE: f32 = (1 << COEF_BITS) as f32;
-const SUBPIXELS: i32 = 32;
-const CUBIC_BITS: i32 = 15;
-const CUBIC_ONE: i32 = 1 << CUBIC_BITS;
 const CUBIC_A: f32 = -0.75;
 const ROTATE_ASPECT: f64 = 1.5;
 
@@ -103,7 +100,10 @@ pub fn resize(src: &Bgr, width: usize, height: usize) -> Bgr {
     let mut data = vec![0u8; width * height * 3];
     let mut held = [usize::MAX; 2];
     let mut lines = [vec![0i32; width * 3], vec![0i32; width * 3]];
-    for (out, r) in data.chunks_exact_mut(width * 3).zip(steps(src.height, height)) {
+    for (out, r) in data
+        .chunks_exact_mut(width * 3)
+        .zip(steps(src.height, height))
+    {
         if held[1] == r.near {
             held.swap(0, 1);
             lines.swap(0, 1);
@@ -134,35 +134,6 @@ fn cubic(x: f32) -> [f32; 4] {
     let y = 1.0 - x;
     let third = ((a + 2.0) * y - (a + 3.0)) * y * y + 1.0;
     [first, second, third, 1.0 - first - second - third]
-}
-
-fn cubic_weights() -> &'static [[i32; 16]] {
-    static TABLE: std::sync::OnceLock<Vec<[i32; 16]>> = std::sync::OnceLock::new();
-    TABLE.get_or_init(|| {
-        let line: Vec<[f32; 4]> = (0..SUBPIXELS)
-            .map(|i| cubic(i as f32 / SUBPIXELS as f32))
-            .collect();
-        let mut table = Vec::with_capacity(line.len() * line.len());
-        for down in &line {
-            for across in &line {
-                let mut cell: [i32; 16] = std::array::from_fn(|i| {
-                    (down[i / 4] * across[i % 4] * CUBIC_ONE as f32).round_ties_even() as i32
-                });
-                let over = cell.iter().sum::<i32>() - CUBIC_ONE;
-                let middle = [10usize, 11, 14, 15];
-                let fix = if over < 0 {
-                    middle.into_iter().max_by_key(|&i| (cell[i], 16 - i))
-                } else {
-                    middle.into_iter().min_by_key(|&i| (cell[i], i))
-                };
-                if let Some(i) = fix {
-                    cell[i] -= over;
-                }
-                table.push(cell);
-            }
-        }
-        table
-    })
 }
 
 fn solve(mut rows: [[f64; 9]; 8]) -> Option<[f64; 9]> {
@@ -242,45 +213,35 @@ fn quarter_turn(src: Bgr) -> Bgr {
     }
 }
 
-fn sample(src: &Bgr, x: i32, y: i32, weights: &[i32; 16]) -> [u8; 3] {
+fn sample(src: &Bgr, at: [f64; 2]) -> [u8; 3] {
+    let [x, y] = at.map(|v| v.floor() as i32);
+    let [across, down] = at.map(|v| cubic((v - v.floor()) as f32));
     let (last_x, last_y) = (src.width as i32 - 1, src.height as i32 - 1);
-    let mut sum = [0i32; 3];
-    for down in 0..4 {
-        let row = src.row((y + down - 1).clamp(0, last_y) as usize);
-        for across in 0..4 {
-            let at = (x + across - 1).clamp(0, last_x) as usize * 3;
-            let w = weights[(down * 4 + across) as usize];
-            for (total, value) in sum.iter_mut().zip(&row[at..at + 3]) {
-                *total += i32::from(*value) * w;
+    let mut sum = [0f32; 3];
+    for (dy, high) in (-1..).zip(down) {
+        let row = src.row(y.saturating_add(dy).clamp(0, last_y) as usize);
+        for (dx, wide) in (-1..).zip(across) {
+            let from = x.saturating_add(dx).clamp(0, last_x) as usize * 3;
+            for (total, value) in sum.iter_mut().zip(&row[from..from + 3]) {
+                *total += f32::from(*value) * wide * high;
             }
         }
     }
-    sum.map(|v| ((v + (1 << (CUBIC_BITS - 1))) >> CUBIC_BITS).clamp(0, 255) as u8)
+    sum.map(|v| v.round_ties_even() as u8)
 }
 
 pub fn cut_line(src: &Bgr, quad: &Quad) -> Bgr {
     let (width, height) = line_size(quad);
     let mut data = vec![0u8; width * height * 3];
     if let Some(m) = back_to_picture(quad, width, height) {
-        let weights = cubic_weights();
         for (y, row) in data.chunks_exact_mut(width * 3).enumerate() {
             for (x, px) in row.as_chunks_mut::<3>().0.iter_mut().enumerate() {
                 let (u, v) = (x as f64, y as f64);
                 let depth = m[6] * u + m[7] * v + m[8];
-                let by = if depth == 0.0 {
-                    0.0
-                } else {
-                    f64::from(SUBPIXELS) / depth
-                };
-                let at_x = ((m[0] * u + m[1] * v + m[2]) * by).round_ties_even() as i32;
-                let at_y = ((m[3] * u + m[4] * v + m[5]) * by).round_ties_even() as i32;
-                let cell = at_y.rem_euclid(SUBPIXELS) * SUBPIXELS + at_x.rem_euclid(SUBPIXELS);
-                *px = sample(
-                    src,
-                    at_x.div_euclid(SUBPIXELS),
-                    at_y.div_euclid(SUBPIXELS),
-                    &weights[cell as usize],
-                );
+                let by = if depth == 0.0 { 0.0 } else { 1.0 / depth };
+                let across = (m[0] * u + m[1] * v + m[2]) * by;
+                let down = (m[3] * u + m[4] * v + m[5]) * by;
+                *px = sample(src, [across, down]);
             }
         }
     }

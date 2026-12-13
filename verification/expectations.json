@@ -4966,6 +4966,29 @@
       "mutation": "a file that could not be read is set to retry although the walk that retries such files ended while the batch was running, so it waits for another walk"
     },
     {
+      "spec": "desktop-data/DocumentFlag.tla",
+      "config": "desktop-data/DocumentFlagCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/DocumentFlag.tla",
+      "config": "desktop-data/DocumentFlagNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightWhenNothingIsDue"
+      },
+      "mutation": "classifyDocuments writes its verdict and clears document_due without checking that document_due is still what it read, so text or things stored in between never count"
+    },
+    {
+      "spec": "desktop-data/DocumentFlag.tla",
+      "config": "desktop-data/DocumentFlagFlaggedOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightWhenNothingIsDue"
+      },
+      "mutation": "recheckDocuments raises document_due only of the photos under Documents, so a verdict read before the text was deleted is still written and the photo stays under Documents"
+    },
+    {
       "spec": "desktop-io/BackupPause.tla",
       "config": "desktop-io/BackupPause.cfg",
       "expect": "ok"
@@ -5741,6 +5764,37 @@
         "name": "NothingWorksAfterRemoval"
       },
       "mutation": "Delete files does not wait for the batch under way, so it opens the model again, goes on after the user turned it off and keeps its files on disk"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackNoClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneWriter"
+      },
+      "mutation": "two packs installed at once both append to the part file of the runtime they share, so its bytes are mixed"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackClaimKept.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "a cancelled download keeps its claim on the shared runtime, so the other pack waits forever"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackRuntimeGone.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "OtherStaysReady"
+      },
+      "mutation": "deleting one pack deletes the runtime although the other pack needs it"
     },
     {
       "spec": "mobile-device/AuthFlip.tla",

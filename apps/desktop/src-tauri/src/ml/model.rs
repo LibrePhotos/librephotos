@@ -72,6 +72,10 @@ fn threads() -> usize {
     std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 8))
 }
 
+fn few_threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| (n.get() / 4).clamp(1, 4))
+}
+
 pub enum Shapes {
     Fixed,
     Varying,
@@ -89,7 +93,9 @@ pub fn open_session(env: &Environment, path: &Path, shapes: Shapes) -> Result<Se
         .map_err(|e| fail(e.into()))?
         .with_optimization_level(GraphOptimizationLevel::Level3)
         .map_err(|e| fail(e.into()))?
-        .with_intra_threads(threads())
+        .with_intra_threads(if varying { few_threads() } else { threads() })
+        .map_err(|e| fail(e.into()))?
+        .with_intra_op_spinning(!varying)
         .map_err(|e| fail(e.into()))?
         .with_inter_threads(1)
         .map_err(|e| fail(e.into()))?
@@ -203,7 +209,8 @@ impl Clip {
     fn with_text<T>(&self, f: impl FnOnce(&mut Text) -> Result<T, String>) -> Result<T, String> {
         let mut slot = self.text.lock().unwrap_or_else(|e| e.into_inner());
         if slot.is_none() {
-            let session = open_session(&self.env()?, &self.dir.join("textual.onnx"), Shapes::Fixed)?;
+            let session =
+                open_session(&self.env()?, &self.dir.join("textual.onnx"), Shapes::Fixed)?;
             let json =
                 fs::read_to_string(self.dir.join("tokenizer.json")).map_err(|e| e.to_string())?;
             let tokenizer = ClipTokenizer::parse(&json)?;

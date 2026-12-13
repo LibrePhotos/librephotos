@@ -26,6 +26,9 @@
 (*  TurnOn    waits for a running deletion, then wakes the pass               *)
 (*  Restart   the app quits mid-pass: the claim is lost and the pass wakes    *)
 (*            at start (counted with the edits)                               *)
+(* Text in pictures is the same pass over text_state and local_asset_text     *)
+(* (textPass, queries/texts.ts, text_read): both ask through askModel, and    *)
+(* its version is the model alone (adoptTextVersion).                         *)
 EXTENDS Naturals, FiniteSets
 CONSTANTS Assets, MaxEdits, MaxTags, MaxAway, MaxOffs,
           VersionGuard, TagsInPending, WakeOnEdit, RunGuard, RetryUnread, WalkGuard

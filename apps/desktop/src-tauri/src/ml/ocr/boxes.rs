@@ -23,6 +23,21 @@ pub struct ProbMap<'a> {
     pub values: &'a [f32],
 }
 
+pub fn detector_size(width: usize, height: usize, max_side: usize) -> (usize, usize) {
+    const MULTIPLE: usize = 32;
+    let longest = width.max(height);
+    let ratio = if longest > max_side {
+        max_side as f64 / longest as f64
+    } else {
+        1.0
+    };
+    let fit = |side: usize| {
+        let side = (side as f64 * ratio).round_ties_even().max(1.0) as usize;
+        side.div_ceil(MULTIPLE) * MULTIPLE
+    };
+    (fit(width), fit(height))
+}
+
 const AROUND: [(i32, i32); 8] = [
     (0, 1),
     (-1, 1),
@@ -139,9 +154,7 @@ fn hull(mut points: Vec<Point>) -> Vec<Point> {
     let mut chain = |points: &mut dyn Iterator<Item = &Point>| {
         let floor = out.len();
         for p in points {
-            while out.len() >= floor + 2
-                && cross(out[out.len() - 2], out[out.len() - 1], *p) <= 0
-            {
+            while out.len() >= floor + 2 && cross(out[out.len() - 2], out[out.len() - 1], *p) <= 0 {
                 out.pop();
             }
             out.push(*p);
@@ -374,6 +387,9 @@ pub fn text_area_fraction(boxes: &[Quad], width: usize, height: usize) -> f64 {
     if picture <= 0.0 {
         return 0.0;
     }
-    let total: f64 = boxes.iter().map(|b| area(&b.map(|p| p.map(f64::from)))).sum();
+    let total: f64 = boxes
+        .iter()
+        .map(|b| area(&b.map(|p| p.map(f64::from))))
+        .sum();
     (total / picture).min(1.0)
 }

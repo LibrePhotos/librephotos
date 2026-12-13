@@ -30,6 +30,8 @@ const COMMON_HEADER = [
   "",
   "Smart search, once turned on, downloads the OpenCLIP ViT-B/32 model (MIT License,",
   "https://github.com/mlfoundations/open_clip) and keeps its license file next to it.",
+  "Text in pictures, once turned on, downloads the PP-OCRv6 small models from PaddlePaddle (Apache",
+  "License 2.0, https://github.com/PaddlePaddle/PaddleOCR).",
 ];
 
 const PLATFORM_CODECS = [
@@ -38,8 +40,8 @@ const PLATFORM_CODECS = [
     lines: [
       "On Windows, pictures in the formats HEIC, HEIF and AVIF, and videos, are decoded by components of",
       "Windows (Windows Imaging Component, Media Foundation, Microsoft Edge WebView2), not by this app.",
-      "Smart search downloads ONNX Runtime from Microsoft's releases (MIT License) with its license and",
-      "third-party notices.",
+      "Smart search and text in pictures download ONNX Runtime from Microsoft's releases (MIT License)",
+      "with its license and third-party notices.",
     ],
   },
   {

@@ -40,6 +40,6 @@ export async function classifyDocuments(db: AppDatabase, limit = 200): Promise<n
 export async function recheckDocuments(db: AppDatabase): Promise<void> {
   await runBatch(db, [
     sql`UPDATE local_asset_smart SET document_due = document_due + 1
-        WHERE asset_id IN (SELECT d.asset_id FROM local_document d)`,
+        WHERE asset_id IN (SELECT d.asset_id FROM local_document d UNION ALL SELECT s.asset_id ${DOCUMENTS_DUE})`,
   ]);
 }

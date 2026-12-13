@@ -6,7 +6,7 @@ use std::time::Duration;
 use ort::session::Session;
 use ort::value::TensorRef;
 
-use super::boxes::{ProbMap, text_area_fraction, text_boxes};
+use super::boxes::{ProbMap, detector_size, text_area_fraction, text_boxes};
 use super::image::{Bgr, Quad, cut_line, resize};
 use super::lines::{self, Charset};
 use super::{Looked, Page, Rules, Trouble};
@@ -29,21 +29,6 @@ pub struct Reader {
     rules: Rules,
     sessions: Mutex<Option<Loaded<Sessions>>>,
     errors_in_a_row: AtomicUsize,
-}
-
-pub fn detector_size(width: usize, height: usize, max_side: usize) -> (usize, usize) {
-    const MULTIPLE: usize = 32;
-    let longest = width.max(height);
-    let ratio = if longest > max_side {
-        max_side as f64 / longest as f64
-    } else {
-        1.0
-    };
-    let fit = |side: usize| {
-        let side = (side as f64 * ratio).round_ties_even().max(1.0) as usize;
-        side.div_ceil(MULTIPLE) * MULTIPLE
-    };
-    (fit(width), fit(height))
 }
 
 impl Sessions {
@@ -104,8 +89,7 @@ impl Sessions {
             lines::lay_in(line, width, room);
         }
         let shape = [lines.len(), lines::CHANNELS, lines::LINE_HEIGHT, width];
-        let tensor =
-            TensorRef::from_array_view((shape, &input[..])).map_err(|e| e.to_string())?;
+        let tensor = TensorRef::from_array_view((shape, &input[..])).map_err(|e| e.to_string())?;
         let result = self
             .rec
             .run(ort::inputs![tensor])

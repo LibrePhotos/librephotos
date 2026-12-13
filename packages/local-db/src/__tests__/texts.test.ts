@@ -228,6 +228,19 @@ describe("text found in local pictures", () => {
     expect(await documents()).toEqual(["a.jpg"]);
   });
 
+  it("does not store a verdict it read before the text was deleted", async () => {
+    await applyTexts(t.db, read(await pendingTexts(t.db, 10)));
+    const batch = t.db.batch.bind(t.db);
+    t.db.batch = async (statements) => {
+      t.db.batch = batch;
+      await clearTexts(t.db);
+      return await batch(statements);
+    };
+    await classifyDocuments(t.db);
+    while ((await classifyDocuments(t.db)) > 0);
+    expect(await documents()).toEqual([]);
+  });
+
   it("forgets the text when a file leaves or the feature is deleted", async () => {
     await run();
     const schema = () => t.sqlite.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY type, name").all();

@@ -51,9 +51,12 @@ impl Charset {
             let (class, sure) = step
                 .iter()
                 .enumerate()
-                .fold((BLANK, f32::MIN), |best, (i, v)| {
-                    if *v > best.1 { (i, *v) } else { best }
-                });
+                .fold(
+                    (BLANK, f32::MIN),
+                    |best, (i, v)| {
+                        if *v > best.1 { (i, *v) } else { best }
+                    },
+                );
             if class != BLANK && class != previous {
                 text.push_str(self.0[class - 1]);
                 sum += f64::from(sure);

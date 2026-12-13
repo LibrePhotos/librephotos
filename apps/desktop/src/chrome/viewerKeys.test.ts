@@ -44,6 +44,7 @@ describe("viewerCommand", () => {
     expect(viewerCommand(press("Delete", { shiftKey: true }), photo)).toEqual({ type: "delete", skipConfirm: true });
     expect(viewerCommand(press("i"), photo)).toEqual({ type: "info" });
     expect(viewerCommand(press("z"), photo)).toEqual({ type: "toggleZoom" });
+    expect(viewerCommand(press("t"), photo)).toEqual({ type: "liveText" });
   });
 
   it("keeps 0 and 1 for fit and 100 % and rates with Ctrl or Cmd", () => {

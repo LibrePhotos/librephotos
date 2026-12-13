@@ -1,4 +1,6 @@
 pub mod boxes;
+#[cfg(test)]
+mod goldens;
 pub mod image;
 pub mod lines;
 #[cfg(ml_runtime)]
@@ -30,9 +32,8 @@ pub struct Rules {
 
 impl Rules {
     pub fn of(pack: Option<&Pack>) -> Rules {
-        let setting = |key: &str, fallback: f64| {
-            pack.and_then(|p| p.setting_f64(key)).unwrap_or(fallback)
-        };
+        let setting =
+            |key: &str, fallback: f64| pack.and_then(|p| p.setting_f64(key)).unwrap_or(fallback);
         Rules {
             boxes: BoxRules {
                 thresh: setting("thresh", 0.2) as f32,
@@ -194,10 +195,7 @@ pub fn text_model(ml: State<'_, Arc<Ml>>) -> String {
 }
 
 #[tauri::command]
-pub async fn text_read(
-    ml: State<'_, Arc<Ml>>,
-    items: Vec<ReadItem>,
-) -> Result<ReadReply, String> {
+pub async fn text_read(ml: State<'_, Arc<Ml>>, items: Vec<ReadItem>) -> Result<ReadReply, String> {
     let ml = ml.inner().clone();
     crate::blocking(move || {
         ml.text_gate.work(|| {

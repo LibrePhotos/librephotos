@@ -10,7 +10,7 @@ This policy covers the LibrePhotos Viewer, the [desktop app](./index.md), in eve
 
 - The app has no telemetry, no analytics, no advertising and no account with us.
 - Your pictures, your library and your edits stay on your computer.
-- The app only connects to the internet for things you turn on yourself: a LibrePhotos server you sign in to, the OpenStreetMap map, and the one-time download of smart search.
+- The app only connects to the internet for things you turn on yourself: a LibrePhotos server you sign in to, the OpenStreetMap map, and the one-time downloads of smart search and text in pictures.
 - The LibrePhotos project receives no data from the app.
 
 ## What stays on your computer {#what-stays-on-your-computer}
@@ -21,6 +21,7 @@ This policy covers the LibrePhotos Viewer, the [desktop app](./index.md), in eve
 - **Settings** are saved in the app's data folder.
 - **Place names** are looked up on your computer, in a list of towns that comes with the app ([GeoNames](https://www.geonames.org) as of 12 December 2026, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Naming the place of a picture sends nothing anywhere.
 - <Since version="1.9.0" /> **Smart search**, when you turn it on, looks at your pictures on your computer. What it finds (a list of numbers per picture, and its [things](./library.md#smart-search)) is kept in the app's database, never in your files. No picture, search word or result leaves your computer.
+- <Since version="1.9.0" /> **Text in pictures**, when you turn it on, reads the text in your pictures on your computer. The text, and which pictures are [documents](./library.md#views), is kept in the app's database, never in your files. It is never sent anywhere, also not to your LibrePhotos server.
 
 Uninstalling the Microsoft Store package deletes its data folder. Uninstalling the installer version keeps it. Sidecar files and changed pictures stay next to your pictures in both cases.
 
@@ -48,6 +49,10 @@ With the map off, **Open in map** opens the place in your web browser only when 
 <Since version="1.9.0" /> [Smart search](./settings.md#smart-search) is off until you turn it on in Settings. Turning it on downloads its files once: the search model from `huggingface.co` and, on Windows, ONNX Runtime from Microsoft's releases on `github.com`. Those sites see your IP address and which files are downloaded; Hugging Face's [privacy policy](https://huggingface.co/privacy) and GitHub's [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) apply. Every file is checked against a checksum that comes with the app before it is used.
 
 After the download, smart search works without the internet. It never sends a picture, your search words or what it found. Turning it off with **Delete files** deletes the downloaded files and what it found in your pictures.
+
+## When you turn on text in pictures {#when-you-turn-on-text-in-pictures}
+
+<Since version="1.9.0" /> [Text in pictures](./settings.md#text-in-pictures) is off until you turn it on in Settings. It downloads its files once from the same places as smart search (the reading models from `huggingface.co`, ONNX Runtime from `github.com`), with the same checks, and then works without the internet. Turning it off with **Delete files** deletes the downloaded files and the text it found.
 
 ## Microsoft and Windows {#microsoft-and-windows}
 

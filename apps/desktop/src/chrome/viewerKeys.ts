@@ -22,6 +22,7 @@ export type ViewerCommand =
         | "open"
         | "favorite"
         | "info"
+        | "liveText"
         | "library"
         | "shortcuts";
     }
@@ -122,6 +123,8 @@ function letterCommand(press: KeyPress): ViewerCommand | null {
       return { type: "slideshow" };
     case "d":
       return { type: "delete", skipConfirm: press.shiftKey };
+    case "t":
+      return { type: "liveText" };
     case "z":
       return { type: "toggleZoom" };
   }
@@ -180,6 +183,7 @@ export function shortcutSections(mod: string): ShortcutSection[] {
         { label: t("lightbox.toolbar.rotateCW"), keys: [["R"]] },
         { label: t("lightbox.toolbar.rotateCCW"), keys: [[t("keys.shift"), "R"]] },
         { label: t("lightbox.controls.copy"), keys: [[mod, "C"]] },
+        { label: t("lightbox.controls.livetext"), keys: [["T"]] },
         { label: t("keys.deletePhoto"), keys: [["D"], [t("keys.del")]] },
         { label: t("keys.showInfo"), keys: [["I"]] },
         { label: t("keys.open"), keys: [[mod, "O"]] },

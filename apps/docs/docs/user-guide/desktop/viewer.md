@@ -45,12 +45,21 @@ The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC an
 | `Ctrl+C` | Copy the picture to the clipboard |
 | `D` or `Del` | <Since version="1.9.0" /> A picture in the library moves to the app's [Trash](./library.md#trash), with **Undo**; in the Trash, `D` restores it. Any other file moves to the Recycle Bin (asks first; `Shift+D` and `Shift+Del` do not ask, except when the app cannot confirm the Recycle Bin takes the file, so it may be deleted for good: see [Trash](./library.md#trash)). On a Mac `⌘⌫` does the same |
 | `I` | Show or hide the info panel |
+| `T` | <Since version="1.9.0" /> Select text in the photo, or stop selecting it (see [below](#select-text-in-a-photo)) |
 
 On a Mac, press `⌘` wherever this page says `Ctrl`.
 
 <Since version="1.8.0" /> A rotated PNG keeps its colour profile and its EXIF and XMP metadata. An animated PNG turns on screen only, since saving it turned would keep only its first frame, and so does a PNG with more than 8 MB of compressed XMP metadata. On a Mac, saving details or a rotation into a file keeps its Finder tags and permissions. A rotation always shows at once, also for pictures on a memory card or a drive formatted as FAT32 or HFS+, whose file times are coarse: the app moves the file's modified time forward by up to 2 seconds when the file system would keep the old one.
 
 The **⋮** menu (**More actions**) holds the rest: **Show in folder**, **Add this folder to library**, **Add to album** (a picture in the library, see [Albums](./albums.md#albums-on-this-computer)), <Since version="1.9.0" /> **Hide photo** and **Archive photo** (a picture in the library, see [Hidden, archived and deleted photos](./library.md#hidden-archived-trash)), **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows only), **Clear thumbnail cache** and **Keyboard shortcuts**. The buttons and their tooltips have the web app's names, such as **Rotate 90° clockwise**, **Copy to clipboard**, **Delete photo** and **Show info panel**.
+
+## Select text in a photo {#select-text-in-a-photo}
+
+<Since version="1.9.0" />
+
+When text was found in the shown picture, the top bar has **Select text in photo** (`T`), as in the web app. It lays the text over the picture, so you can select it with the mouse and copy it with `Ctrl+C`; without a selection, `Ctrl+C` still copies the picture. `T` again ends it, and so does going to another picture.
+
+The text comes from [text in pictures](./library.md#text-in-pictures), or, for a photo that is only on your LibrePhotos server, from the server's [text recognition](../text-recognition.md).
 
 ## Slideshow {#slideshow}
 

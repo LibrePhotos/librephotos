@@ -294,6 +294,7 @@
       "CREATE TRIGGER `local_asset_text_insert` AFTER INSERT ON `local_asset_text` BEGIN\n  INSERT INTO local_text_fts(rowid, text) VALUES (NEW.seq, NEW.text);\nEND;",
       "CREATE TRIGGER `local_asset_text_delete` AFTER DELETE ON `local_asset_text` BEGIN\n  DELETE FROM local_text_fts WHERE rowid = OLD.seq;\nEND;",
       "UPDATE `local_asset_smart` SET text_state = 'skipped'\nWHERE EXISTS (SELECT 1 FROM local_asset la WHERE la.id = local_asset_smart.asset_id AND la.type = 'video');",
+      "UPDATE `local_asset_smart` SET document_due = 1 WHERE asset_id IN (SELECT h.asset_id FROM local_asset_thing h);",
       "DROP TRIGGER `local_asset_smart_join`;",
       "CREATE TRIGGER `local_asset_smart_join` AFTER INSERT ON `local_album_asset`\nWHEN EXISTS (SELECT 1 FROM local_album l WHERE l.id = NEW.album_id AND l.source = 'folder') BEGIN\n  INSERT OR IGNORE INTO local_asset_smart (asset_id, state, created_at, shown, text_state)\n  SELECT la.id, 'pending', la.created_at, la.hidden = 0 AND la.trashed_at IS NULL,\n         CASE WHEN la.type IS 'video' THEN 'skipped' ELSE 'pending' END\n  FROM local_asset la WHERE la.id = NEW.asset_id;\nEND;",
       "DROP TRIGGER `local_asset_smart_leave`;",

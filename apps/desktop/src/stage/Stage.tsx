@@ -11,6 +11,8 @@ import { serverOriginalLongEdge } from "../viewer/originalZoom";
 import { useServerPhoto } from "../viewer/serverPhoto";
 import { isServerEntry } from "../viewer/source";
 import { FaceFrame } from "./FaceFrame";
+import { LiveText } from "./LiveText";
+import type { LiveTextBlock } from "./placeText";
 import { TileLayer } from "./tileLayer";
 import { tokenOf, useProgressiveImage, type Box, type Shown } from "./useProgressiveImage";
 import "./Stage.css";
@@ -33,6 +35,7 @@ type Props = {
   onPrev(): void;
   onNext(): void;
   idle: boolean;
+  liveText: readonly LiveTextBlock[] | null;
 };
 
 type Size = { w: number; h: number };
@@ -71,7 +74,7 @@ export function useStageSize(ref: React.RefObject<HTMLElement | null>): { size: 
   return { size, box };
 }
 
-export function Stage({ file, neighbours, handleRef, hasPrev, hasNext, onPrev, onNext, idle }: Props) {
+export function Stage({ file, neighbours, handleRef, hasPrev, hasNext, onPrev, onNext, idle, liveText }: Props) {
   useT();
   const rootRef = useRef<HTMLDivElement>(null);
   const { size, box } = useStageSize(rootRef);
@@ -82,7 +85,7 @@ export function Stage({ file, neighbours, handleRef, hasPrev, hasNext, onPrev, o
       {isVideo ? (
         <VideoView key={tokenOf(file)} file={file} handleRef={handleRef} />
       ) : (
-        <PhotoView file={file} neighbours={neighbours} size={size} box={box} handleRef={handleRef} />
+        <PhotoView file={file} neighbours={neighbours} size={size} box={box} handleRef={handleRef} liveText={liveText} />
       )}
       {hasPrev && (
         <button type="button" className="stage-nav prev" aria-label={t("viewer.previousArrow")} onClick={onPrev}>
@@ -194,12 +197,14 @@ function PhotoView({
   size,
   box,
   handleRef,
+  liveText,
 }: {
   file: FileEntry;
   neighbours: FileEntry[];
   size: Size;
   box: Box | null;
   handleRef: Ref<StageHandle | null>;
+  liveText: readonly LiveTextBlock[] | null;
 }) {
   const token = tokenOf(file);
   useT();
@@ -393,8 +398,9 @@ function PhotoView({
         {shown?.full && <img className="stage-img" src={shown.full.url} alt="" decoding="sync" draggable={false} />}
       </div>
       {tileInfoNow && <canvas ref={canvasRef} className="stage-tiles" hidden={failed || empty} aria-hidden="true" />}
-      <div ref={faceRef} className="stage-layer stage-face-layer" hidden={failed || empty} aria-hidden="true">
+      <div ref={faceRef} className="stage-layer stage-face-layer" hidden={failed || empty}>
         <FaceFrame path={file.path} />
+        {liveText && dims && !stale && <LiveText blocks={liveText} aspectRatio={dims.h / dims.w} />}
       </div>
       {failed && <Unsupported name={file.name} video={false} server={server} />}
       {showSpinner && <div className="stage-spinner" aria-label={t("loading")} role="progressbar" />}

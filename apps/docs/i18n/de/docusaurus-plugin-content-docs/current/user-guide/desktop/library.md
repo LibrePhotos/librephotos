@@ -60,6 +60,7 @@ Die Länge eines Videos wird aus MP4- und MOV-Dateien gelesen. Videos, die schon
 - **Favourites** (Favoriten): die Bilder, deren Bewertung mindestens die Favoriten-Bewertung hat.
 - **Videos**: nur Videos.
 - <Since version="1.9.0" /> **Screenshots**: Bilder, die nach den Regeln des Servers Screenshots sind. Eine Datei zählt, wenn ihr Name wie der eines Screenshots auf Englisch, Deutsch, Spanisch, Französisch, Russisch oder Japanisch beginnt (`Screenshot_2024-…`, `Screen Shot …`, `Bildschirmfoto …`, `Captura de pantalla …`, `Снимок экрана …`, `スクリーンショット …`), wenn sie in einem Ordner namens `Screenshots` liegt oder wenn sie ein PNG ohne Kamera, Belichtung und Ort in den Metadaten ist. Eine Datei erscheint hier, sobald ihre Details gelesen sind.
+- <Since version="1.9.0" /> **Documents** (Dokumente): Quittungen, Briefe, Formulare und andere Bilder von Papier, nach den Regeln des Servers. Ein Bild zählt, wenn sein Text einen großen Teil davon bedeckt, wenn der Text einen Preis und ein Wort wie *Summe* enthält oder wenn die [intelligente Suche](#smart-search) darin eine Quittung, ein Dokument oder eine Visitenkarte sieht; ein einzelnes schwaches Zeichen reicht nicht. Die Ansicht braucht [Text in Bildern](#text-in-pictures), die intelligente Suche oder besser beides; ohne sie bleibt sie leer und sagt das auch. Erinnerungen lassen Dokumente weg.
 
 Filter, Sortierung (nicht bei Recently added) und Fotogröße gelten in jeder Ansicht. Ein Klick auf **Photos** in der Seitenleiste führt zurück zu allen Fotos.
 
@@ -68,7 +69,7 @@ Filter, Sortierung (nicht bei Recently added) und Fotogröße gelten in jeder An
 <Since version="1.9.0" /> Wie in der LibrePhotos-Web-App kannst du Fotos ohne Server beiseitelegen. Die App speichert diese Markierungen in ihrer eigenen Datenbank, nie in deinen Dateien, und behält sie, wenn eine Datei innerhalb der Bibliothek umbenannt oder verschoben wird (eine Kopie übernimmt sie nicht).
 
 - **Hide** (ausblenden) nimmt ein Foto aus dem Blick: Es verschwindet aus der Zeitleiste, allen Ansichten, der Suche, den Erinnerungen, den Orten und deinen Alben und erscheint nur in der Ansicht **Hidden** (Titel Photos > **Hidden**). **Unhide** (einblenden) holt es zurück.
-- **Archive** (archivieren) ist für Fotos, die du sortiert hast: Sie verschwinden aus der Zeitleiste und den Erinnerungen und bleiben in ihrem Ordner, in den anderen Ansichten (**Favourites**, **Videos**, **Recently added**, **Screenshots**), in der Suche, bei den Orten und in Alben. Die Ansicht **Archive** zeigt archivierte Fotos; **Unarchive** (Archivierung aufheben) bringt eines zurück in die Zeitleiste.
+- **Archive** (archivieren) ist für Fotos, die du sortiert hast: Sie verschwinden aus der Zeitleiste und den Erinnerungen und bleiben in ihrem Ordner, in den anderen Ansichten (**Favourites**, **Videos**, **Recently added**, **Screenshots**, **Documents**), in der Suche, bei den Orten und in Alben. Die Ansicht **Archive** zeigt archivierte Fotos; **Unarchive** (Archivierung aufheben) bringt eines zurück in die Zeitleiste.
 - Beides steht in den **Photo actions** (⋮) der Auswahlleiste und im Menü **⋮** des Viewers (**Hide photo**, **Archive photo**). Sie blenden das Foto auch auf deinem LibrePhotos-Server aus oder archivieren es dort, sodass es auch in der Web-App und auf dem Handy ausgeblendet ist; was du abgemeldet änderst, wird gesendet, sobald du dich wieder anmeldest; ein Foto, das erst später gesichert wird, wird dort direkt nach dem Hochladen ausgeblendet oder archiviert. Fotos im Papierkorb werden nicht gesichert.
 
 ### Papierkorb {#trash}
@@ -108,7 +109,8 @@ Tippe oben in das Suchfeld. Jedes Wort muss mit dem Anfang eines Worts übereins
 - die Ordnerwörter unterhalb des Ordners, den du hinzugefügt hast (`holiday 2019`),
 - das Aufnahmedatum (`2023`, `march`, `mar`, `2023-03`, `2023-03-15`) oder `undated`,
 - das Format, die Kamera und das Objektiv (`heic`, `canon`, `r5`, `24-105`),
-- die Bildbeschreibung und die Schlagwörter, die du oder eine andere App ihm gegeben hat (siehe [Details eines Bilds bearbeiten](./editing.md)).
+- die Bildbeschreibung und die Schlagwörter, die du oder eine andere App ihm gegeben hat (siehe [Details eines Bilds bearbeiten](./editing.md)),
+- <Since version="1.9.0" /> den Text im Bild selbst, wenn [Text in Bildern](#text-in-pictures) eingeschaltet ist.
 
 So findet `march 2023 canon` die Bilder, die im März 2023 mit einer Canon-Kamera aufgenommen wurden, und `birthday` findet die, deren Bildbeschreibung oder Schlagwörter das sagen.
 
@@ -138,6 +140,15 @@ Ist ein Server verbunden, läuft zusätzlich die Suche des Servers. Sie findet P
 - Nach dem Download schaut sich die App jedes Bild der Bibliothek einmal an, die neuesten zuerst, aus seiner Datei auf deinem Computer, unter Windows auch ein Einzelbild jedes Videos. Die Fußzeile der Bibliothek zeigt dabei **Looking at … photos…** (sieht sich … Fotos an); ein geändertes Bild wird erneut angesehen. Ausgeblendete und gelöschte Bilder werden übersprungen, und Bilder auf einem nicht verbundenen Laufwerk warten, bis es wieder da ist. Auf einem Windows-Laptop im Akkubetrieb arbeitet sie langsamer.
 - Eine Suche zeigt die Bilder, deren Wörter passen, und die Bilder, die wie deine Wörter aussehen, in einer Liste, die besten Treffer zuerst (**Best match**), wie auf dem Server: Beide Listen werden nach ihren Rängen zusammengeführt, und ein Bild, das den Wörtern zu wenig ähnelt, fällt weg. **Newest first** und **Oldest first** sortieren dieselben Bilder nach Datum.
 - **Things** (Dinge): Die App benennt die Gegenstände und Szenen, die sie in jedem Bild sieht (*beach*, *dog*, *receipt*), mit der Liste der Dinge des Servers und seinen Regeln. Sie erscheinen im [Infobereich](./viewer.md#the-info-panel), unter **Explore** und **Albums**, in den Vorschlägen beim Tippen und als Suchwort. Ein Klick auf ein Ding zeigt seine Bilder. Die Namen der Dinge sind auf Englisch.
+
+### Text in Bildern {#text-in-pictures}
+
+<Since version="1.9.0" /> Schalte **Text in pictures** (Text in Bildern) in den [Einstellungen](./settings.md#text-in-pictures) ein, um Bilder nach den Wörtern darin zu finden (Schilder, Quittungen, Screenshots, Briefe) und [Text aus einem Bild zu kopieren](./viewer.md#select-text-in-a-photo), ohne Server. Gelesen wird mit denselben Modellen wie auf einem LibrePhotos-Server ([Texterkennung](../text-recognition.md)).
+
+- Nach dem Download liest die App jedes Bild der Bibliothek einmal, die neuesten zuerst, aus seiner Datei auf deinem Computer, etwa ein bis zwei Sekunden pro Bild. Die Fußzeile der Bibliothek zeigt dabei **Reading text in … photos…** (liest Text in … Fotos); ein geändertes Bild wird erneut gelesen. Videos, ausgeblendete und gelöschte Bilder werden übersprungen, und Bilder auf einem nicht verbundenen Laufwerk warten, bis es wieder da ist. Auf einem Windows-Laptop im Akkubetrieb arbeitet sie langsamer. Du kannst die App dabei benutzen und auch schließen: Beim nächsten Start geht es weiter.
+- Eine Suche findet ganze Wörter, wie auf dem Server: `invoice` und `invoices` finden einander, `inv` findet keines von beiden. Mehrere Wörter dürfen von verschiedenen Stellen kommen, zum Beispiel eines aus dem Ordnernamen und eines aus dem Bild. Filter gelten wie bei jeder Suche.
+- Die App liest lateinische Buchstaben (mit Akzenten), Chinesisch und Japanisch, Gedrucktes besser als Handschrift. Kyrillisch, Griechisch, Arabisch und Koreanisch liest sie nicht.
+- Gelesen wird dein Originalbild. Sehr kleiner Text in einem großen Foto kann fehlen.
 - **Similar photos** (ähnliche Fotos): Der Infobereich eines Bilds der Bibliothek zeigt die Bilder, die ihm am meisten ähneln, mit der Schwelle des Servers.
 
 Ist ein Server verbunden, zeigen **Explore** und **Albums** seine Personen, Orte und Dinge, und ein Bild auf dem Server zeigt die ähnlichen Fotos des Servers.
