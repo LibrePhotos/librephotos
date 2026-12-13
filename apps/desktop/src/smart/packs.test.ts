@@ -7,6 +7,7 @@ const fake = vi.hoisted(() => ({
   settings: { smartSearch: false, smartPaused: false, smartDeleting: false },
   calls: [] as string[],
   removeFails: false,
+  releasing: null as Promise<void> | null,
 }));
 
 const pack = (state: PackStatus["state"], error: string | null = null): PackStatus => ({
@@ -15,6 +16,7 @@ const pack = (state: PackStatus["state"], error: string | null = null): PackStat
   done: 0,
   total: 10,
   error,
+  needsRestart: false,
 });
 
 vi.mock("../ipc", () => ({
@@ -36,6 +38,7 @@ vi.mock("../ipc", () => ({
   },
   smartRelease: async () => {
     fake.calls.push("release");
+    await fake.releasing;
   },
   onPackStatus: async (h: (s: PackStatus) => void) => {
     fake.listener = h;
@@ -56,7 +59,7 @@ vi.mock("@librephotos/local-db", () => ({
 }));
 
 const { cancelSmartDownload, retrySmartSearch, startSmartSearch, turnSmartSearchOff, turnSmartSearchOn } = await import("./packs");
-const { setSmartEnabled, smartState } = await import("./state");
+const { setPackStatus, setSmartEnabled, smartState } = await import("./state");
 
 describe("smart search pack", () => {
   beforeEach(() => {
@@ -64,6 +67,7 @@ describe("smart search pack", () => {
     fake.settings = { smartSearch: false, smartPaused: false, smartDeleting: false };
     fake.calls = [];
     fake.removeFails = false;
+    fake.releasing = null;
     setSmartEnabled(false);
   });
 
@@ -81,6 +85,32 @@ describe("smart search pack", () => {
     expect(fake.calls).toEqual(["release", "release", "remove", "clear"]);
     expect(smartState()).toMatchObject({ enabled: false, pack: { state: "absent" } });
     expect(fake.settings.smartDeleting).toBe(false);
+  });
+
+  it("turns on only after a deletion that still waits for the batch is done", async () => {
+    let release = () => {};
+    fake.releasing = new Promise(resolve => {
+      release = resolve;
+    });
+    const off = turnSmartSearchOff(true);
+    await vi.waitFor(() => expect(fake.calls).toEqual(["release"]));
+    const on = turnSmartSearchOn();
+    await new Promise(r => setTimeout(r, 20));
+    expect(fake.calls).toEqual(["release"]);
+    expect(fake.settings).toMatchObject({ smartSearch: false, smartDeleting: true });
+    release();
+    await Promise.all([off, on]);
+    expect(fake.calls).toEqual(["release", "remove", "clear", "install"]);
+    expect(fake.settings).toMatchObject({ smartSearch: true, smartDeleting: false });
+    expect(smartState().enabled).toBe(true);
+  });
+
+  it("ends off when it is turned off while it is still turning on", async () => {
+    const on = turnSmartSearchOn();
+    const off = turnSmartSearchOff(false);
+    await Promise.all([on, off]);
+    expect(smartState().enabled).toBe(false);
+    expect(fake.settings.smartSearch).toBe(false);
   });
 
   it("stays cancelled over a restart until it is resumed", async () => {
@@ -102,6 +132,9 @@ describe("smart search pack", () => {
     await expect(turnSmartSearchOff(true)).rejects.toThrow("did not stop in time");
     expect(fake.settings).toMatchObject({ smartSearch: false, smartDeleting: true });
     expect(fake.calls).toEqual(["release"]);
+    setPackStatus(null);
+    await expect(startSmartSearch()).rejects.toThrow("did not stop in time");
+    expect(smartState()).toMatchObject({ enabled: false, pack: { state: "absent" } });
     fake.removeFails = false;
     await startSmartSearch();
     expect(fake.calls).toEqual(["release", "remove", "clear"]);

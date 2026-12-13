@@ -589,12 +589,12 @@ Smart search on this computer (`library/indexer.ts` `smartPass` in a `worker()`,
 | Action | Code |
 |---|---|
 | `Edit` | the walk or the watcher writes the file's new size and modified time; the trigger `local_asset_smart_file` sets its state to pending and `metadataPass` calls `wakeSmart` |
-| `Unplug`, `Replug` | the drive is away: decoding fails and the file cannot be opened or read to its end (`readable`); the next walk of the folder that succeeds calls `retryUnread` |
+| `Unplug`, `Replug` | the drive is away: decoding fails and the file cannot be opened or read to its end (`readable`); the next walk of that folder that succeeds calls `retryUnread`, for its own files only |
 | `NewTags` | an app update with another `tags.txt`: `adoptSmartVersion` sets the finished files to pending |
 | `Claim` | `pendingEmbeddings`: the newest pending and visible rows of `local_asset_smart`, by its partial index; a row whose embedding is of this version comes with it, so only its Things are computed again |
 | `Embed` | `smart_embed`: decode at 1080 px, preprocess, the visual tower, Things from `tags.txt` (or the stored embedding reused); a file that cannot be read now is answered with `retry` |
-| `Apply` | `smartPass` drops the answer when `smartRun()` changed since the claim (`RunGuard`); `applyEmbeddings` writes only `WHERE size_bytes IS` the claimed size `AND modified_at IS` the claimed time (`VersionGuard`), and the state `retry` for a file that could not be read (`RetryUnread`), unless a walk ended since the claim (`walksDone`, `WalkGuard`): then it stays pending |
-| `TurnOff`, `Clear`, `TurnOn` | `turnSmartSearchOff` switches off first, then (Delete files) removes the pack and calls `clearEmbeddings`; `turnSmartSearchOn` waits for that |
+| `Apply` | `smartPass` drops the answer when `smartRun()` changed since the claim (`RunGuard`); `applyEmbeddings` writes only `WHERE size_bytes IS` the claimed size `AND modified_at IS` the claimed time (`VersionGuard`), and the state `retry` for a file that could not be read (`RetryUnread`), unless a walk ended since the claim (`walksDone`, `WalkGuard`): then it stays pending. Nothing is written for a file that left the library (no row in `local_asset_smart`) |
+| `TurnOff`, `Clear`, `TurnOn` | `turnSmartSearchOff` switches off first, then releases the model and (Delete files) removes the pack and calls `clearEmbeddings`; `turnSmartSearchOn` waits for all of that (`inTurn`) |
 | `Restart` | the app quits mid-pass; at start `startSmartSearch` publishes the ready pack and `onSmartChange` wakes the pass |
 
 | Config | Changed | Bounds | Kind | Expected |

@@ -367,7 +367,7 @@ The model packs of smart search (`src-tauri/src/ml/download.rs` `Manager`, `fetc
 
 | Action | Code |
 |---|---|
-| `Install` | `turnSmartSearchOn` (after a running deletion) or `retrySmartSearch` -> `Manager::install`: one thread per pack; under the `changing` lock it waits for a removal and for a cancelled run to end (`Serial`); `run` refuses while the folder has `.remove` |
+| `Install` | `turnSmartSearchOn` (`inTurn`: after the whole turn-off, the wait for the batch included) or `retrySmartSearch` -> `Manager::install`: one thread per pack; under the `changing` lock it waits for a removal and for a cancelled run to end (`Serial`); `run` refuses while the folder has `.remove` |
 | `Chunk` | `fetch_file`: one read of the HTTP body (`Range` from the part's length, so a resumed part is kept) appended to `<name>.part`; the hash covers the old part plus the new bytes |
 | `Complete` | `finish`: sha256 (of the inflated bytes for a zip member) against the pin; a mismatch deletes the part and fails the run; else the rename |
 | `Stop`, `Cancel` | `cancelSmartDownload` saves `smartPaused` (`PauseSaved`), then `ml_pack_cancel` sets the job's flag; the loop checks it between reads, a waiting request or read polls it (`unless_cancelled`), and the part stays |

@@ -582,7 +582,7 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
       await settle();
       expect(embedded()).toHaveLength(0);
       smart.setSmartEnabled(true);
-      smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null });
+      smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
       await until(() => smart.smartState().failed !== null);
       expect(smart.smartState().failed).toContain("no runtime");
       expect(embedded()).toHaveLength(0);
@@ -621,12 +621,46 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
         throw new Error("Smart search was turned off");
       };
       smart.setSmartEnabled(true);
-      smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null });
+      smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
       await asked.wait;
       smart.setSmartEnabled(false);
       stopped.open();
       await settle();
       expect(smart.smartState().failed).toBeNull();
+    } finally {
+      fake.state.embed = null;
+      smart.setSmartEnabled(false);
+      smart.setPackStatus(null);
+    }
+  });
+
+  it("looks again at the unread files of the walked folder only", async () => {
+    const c = "/sp/c.jpg";
+    const d = "/sq/d.jpg";
+    fake.disk.set(c, entry(c));
+    fake.disk.set(d, entry(d));
+    const unread = () => rows("SELECT la.uri AS uri FROM local_asset_smart s JOIN local_asset la ON la.id = s.asset_id WHERE s.state = 'retry' AND (la.uri LIKE '/sp/%' OR la.uri LIKE '/sq/%') ORDER BY la.uri");
+    const asked: string[] = [];
+    const until = async (done: () => boolean) => {
+      for (let i = 0; i < 100 && !done(); i++) await new Promise(r => setTimeout(r, 30));
+    };
+    try {
+      const root = await addRoot("/sp");
+      await addRoot("/sq");
+      await settle();
+      fake.state.embed = async items => {
+        asked.push(...items.map(i => i.path));
+        return { onBattery: false, results: items.map(i => ({ id: i.id, outcome: "retry", embedding: null, things: [] })) };
+      };
+      smart.setSmartEnabled(true);
+      smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
+      await until(() => unread().length === 2);
+      expect(unread()).toEqual([{ uri: c }, { uri: d }]);
+      asked.length = 0;
+      await safetyWalk(root);
+      await until(() => asked.length > 0 && unread().length === 2);
+      expect(asked).toEqual([c]);
+      expect(unread()).toEqual([{ uri: c }, { uri: d }]);
     } finally {
       fake.state.embed = null;
       smart.setSmartEnabled(false);
@@ -641,7 +675,7 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
     const until = async (done: () => boolean) => {
       for (let i = 0; i < 100 && !done(); i++) await new Promise(r => setTimeout(r, 30));
     };
-    const ready = () => smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null });
+    const ready = () => smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
     try {
       const root = await addRoot("/sn");
       await settle();

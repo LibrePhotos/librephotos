@@ -480,9 +480,9 @@ function wakeSmart(): void {
 
 const nudgeSmart = afterQuiet(wakeSmart, SMART_QUIET_MS, SMART_MAX_WAIT_MS);
 
-async function retryUnread(): Promise<void> {
+async function retryUnread(root: FolderRoot): Promise<void> {
   walksDone += 1;
-  if ((await retryEmbeddings(db)) > 0) wakeSmart();
+  if ((await retryEmbeddings(db, root.id)) > 0) wakeSmart();
 }
 
 export async function setLibraryAccount(account: { url: string; userId: number } | null): Promise<void> {
@@ -595,7 +595,7 @@ export async function safetyWalk(root: FolderRoot): Promise<"skipped" | "full" |
       await syncPaths(root, [...files.filter(f => isFresh(known, f)).map(f => f.path), ...gone, ...under]);
     });
     if (now.size > 0) dirStamps.set(root.id, now);
-    await retryUnread();
+    await retryUnread(root);
   } catch (e) {
     console.warn(`[library] can't read ${root.path}:`, e);
   } finally {
@@ -635,7 +635,7 @@ async function scan(root: FolderRoot): Promise<void> {
       return missing;
     });
     dirStamps.set(root.id, stamps);
-    await retryUnread();
+    await retryUnread(root);
     if (localStorage.getItem("lpLibraryTrace")) {
       console.info(`[library] walked ${root.path}: ${total} files, ${written} new/changed, ${gone.length} gone in ${Math.round(performance.now() - t0)} ms`);
     }

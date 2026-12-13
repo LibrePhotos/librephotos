@@ -266,6 +266,7 @@ pub struct PackStatus {
     pub done: u64,
     pub total: u64,
     pub error: Option<String>,
+    pub needs_restart: bool,
 }
 
 struct Job {
@@ -335,12 +336,15 @@ impl Manager {
         self.manifest.pack(id)?;
         let packs = self.manifest.closure(id, &self.platform);
         let total = self.manifest.download_size(id, &self.platform);
+        let marked = |p: &&Pack| self.dir(&p.id).join(REMOVE_MARKER).exists();
+        let needs_restart = packs.iter().any(marked);
         let base = |state, done, error| PackStatus {
             id: id.to_string(),
             state,
             done,
             total,
             error,
+            needs_restart,
         };
         if packs.is_empty() || !super::runtime_available() {
             return Some(base(PackState::Unavailable, 0, None));
@@ -354,7 +358,7 @@ impl Manager {
         }
         let on_disk: u64 = packs
             .iter()
-            .filter(|p| !self.dir(&p.id).join(REMOVE_MARKER).exists())
+            .filter(|p| !marked(p))
             .flat_map(|p| {
                 p.files
                     .iter()

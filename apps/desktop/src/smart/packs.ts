@@ -5,7 +5,7 @@ import { inTauri, mlPackCancel, mlPackInstall, mlPackRemove, mlPackStatus, onPac
 import { setPackStatus, setSmartEnabled, setSmartFailed, smartState, SMART_PACK } from "./state";
 
 let listening: Promise<unknown> | null = null;
-let deleting: Promise<void> = Promise.resolve();
+let switching: Promise<void> = Promise.resolve();
 
 async function refresh(): Promise<void> {
   setPackStatus(await mlPackStatus(SMART_PACK));
@@ -18,28 +18,23 @@ async function install(): Promise<void> {
   await refresh();
 }
 
-function deleteEverything(): Promise<void> {
-  const run = deleting.then(async () => {
-    await mlPackRemove(SMART_PACK);
-    if (inTauri) await clearEmbeddings(db);
-    await saveSettings({ smartDeleting: false });
-  });
-  deleting = run.catch(() => undefined);
+function inTurn(work: () => Promise<void>): Promise<void> {
+  const run = switching.then(work);
+  switching = run.catch(() => undefined);
   return run;
 }
 
-export async function startSmartSearch(): Promise<void> {
-  if (!inTauri) {
-    await refresh();
-    return;
-  }
-  listening ??= onPackStatus(setPackStatus);
-  await listening;
+async function deleteEverything(): Promise<void> {
+  await mlPackRemove(SMART_PACK);
+  if (inTauri) await clearEmbeddings(db);
+  await saveSettings({ smartDeleting: false });
+}
+
+async function continueSmartSearch(): Promise<void> {
   const { smartSearch, smartPaused, smartDeleting } = await loadSettings();
   if (smartDeleting) {
     await saveSettings({ smartSearch: false });
     await deleteEverything();
-    await refresh();
     return;
   }
   setSmartEnabled(smartSearch);
@@ -47,12 +42,26 @@ export async function startSmartSearch(): Promise<void> {
   if (smartSearch && !smartPaused) await install();
 }
 
-export async function turnSmartSearchOn(): Promise<void> {
-  await deleting;
-  await saveSettings({ smartDeleting: false, smartPaused: false, smartSearch: true });
-  setSmartEnabled(true);
-  await refresh();
-  await install();
+export function startSmartSearch(): Promise<void> {
+  return inTurn(async () => {
+    try {
+      if (!inTauri) return;
+      listening ??= onPackStatus(setPackStatus);
+      await listening;
+      await continueSmartSearch();
+    } finally {
+      await refresh();
+    }
+  });
+}
+
+export function turnSmartSearchOn(): Promise<void> {
+  return inTurn(async () => {
+    await saveSettings({ smartDeleting: false, smartPaused: false, smartSearch: true });
+    setSmartEnabled(true);
+    await refresh();
+    await install();
+  });
 }
 
 export async function retrySmartSearch(): Promise<void> {
@@ -66,14 +75,17 @@ export async function cancelSmartDownload(): Promise<void> {
   await mlPackCancel(SMART_PACK);
 }
 
-export async function turnSmartSearchOff(removeFiles: boolean): Promise<void> {
+export function turnSmartSearchOff(removeFiles: boolean): Promise<void> {
   setSmartEnabled(false);
-  await saveSettings({ smartDeleting: removeFiles, smartSearch: false });
-  try {
-    await mlPackCancel(SMART_PACK);
-    await smartRelease();
-    if (removeFiles) await deleteEverything();
-  } finally {
-    await refresh();
-  }
+  return inTurn(async () => {
+    setSmartEnabled(false);
+    await saveSettings({ smartDeleting: removeFiles, smartSearch: false });
+    try {
+      await mlPackCancel(SMART_PACK);
+      await smartRelease();
+      if (removeFiles) await deleteEverything();
+    } finally {
+      await refresh();
+    }
+  });
 }

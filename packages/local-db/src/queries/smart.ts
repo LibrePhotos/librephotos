@@ -68,7 +68,8 @@ export function countPendingEmbeddings(db: AppDatabase): Promise<number> {
 }
 
 function applySql(model: string, r: EmbeddingResult): SQL[] {
-  const same = sql`la.id = ${r.id} AND la.size_bytes IS ${r.sizeBytes} AND la.modified_at IS ${r.modifiedAt}`;
+  const same = sql`la.id = ${r.id} AND la.size_bytes IS ${r.sizeBytes} AND la.modified_at IS ${r.modifiedAt}
+    AND EXISTS (SELECT 1 FROM local_asset_smart s WHERE s.asset_id = la.id)`;
   const guard = sql`EXISTS (SELECT 1 FROM local_asset la WHERE ${same})`;
   const settle = sql`UPDATE local_asset_smart SET state = ${r.outcome} WHERE asset_id = ${r.id} AND ${guard}`;
   if (r.outcome === "retry") return [settle];
@@ -93,9 +94,12 @@ export async function applyEmbeddings(db: AppDatabase, model: string, results: r
   await runBatch(db, results.flatMap((r) => applySql(model, r)));
 }
 
-export async function retryEmbeddings(db: AppDatabase): Promise<number> {
+export async function retryEmbeddings(db: AppDatabase, rootId: string): Promise<number> {
   const rows = await db.all<{ asset_id: string }>(
-    sql`UPDATE local_asset_smart SET state = 'pending' WHERE state = 'retry' RETURNING asset_id`
+    sql`UPDATE local_asset_smart SET state = 'pending'
+        WHERE state = 'retry'
+          AND EXISTS (SELECT 1 FROM local_album_asset laa WHERE laa.album_id = ${rootId} AND laa.asset_id = local_asset_smart.asset_id)
+        RETURNING asset_id`
   );
   return rows.length;
 }

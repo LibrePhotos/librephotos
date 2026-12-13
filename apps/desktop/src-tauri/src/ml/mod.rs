@@ -775,11 +775,13 @@ mod tests {
         let (m, _) = manager("loaded");
         m.install("smart").unwrap();
         wait_for(&m, "smart", PackState::Ready);
+        assert!(!m.status("smart").unwrap().needs_restart);
         m.remove("smart", &|p| p == "rt").unwrap();
         assert!(m.dir("rt").join(super::download::REMOVE_MARKER).exists());
         assert!(!m.is_ready("smart"));
         m.install("smart").unwrap();
         wait_for(&m, "smart", PackState::Failed);
+        assert!(m.status("smart").unwrap().needs_restart);
     }
 
     struct Panics;

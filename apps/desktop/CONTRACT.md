@@ -393,7 +393,7 @@ Opt-in, offline search by what a picture shows, with the server's model (OpenCLI
 
 ```ts
 type PackState = "unavailable" | "absent" | "downloading" | "ready" | "failed";
-type PackStatus = { id: string; state: PackState; done: number; total: number; error: string | null }; // bytes
+type PackStatus = { id: string; state: PackState; done: number; total: number; error: string | null; needsRestart: boolean }; // bytes; needsRestart: a deleted folder still in use
 ```
 
 - Model packs (`src-tauri/data/model-packs.json`, `src/ml/manifest.rs`, `download.rs`): each pack lists its
@@ -410,7 +410,7 @@ type PackStatus = { id: string; state: PackState; done: number; total: number; e
   `ml_pack_status` answers `unavailable`. CPU only, half the cores (1 to 8). Telemetry off
   (`ORT_DISABLE_TELEMETRY` set at start on every platform, `with_telemetry(false)`). A model unloads after 5 minutes unused.
 - Text (`tokenize.rs`): the CLIP BPE from the pack's `tokenizer.json`, after two HTML unescapes, giving the same ids
-  as the server's `ClipTokenizer`. `tests/clip-tokens/fixture.json` holds the expected ids and the part of the
+  as the server's `ClipTokenizer` (only the first 1,000 characters are read). `tests/clip-tokens/fixture.json` holds the expected ids and the part of the
   vocabulary they need; `scripts/clip-tokens/generate.py` writes it.
 - Things (`tags.rs`): `apps/backend/service/tags/tags.txt` is compiled in; the server's prompts, sections
   (`max`, `min`), softmax at the model's logit scale, at most 5 per picture, none under 0.5 %. The
@@ -430,7 +430,7 @@ type PackStatus = { id: string; state: PackState; done: number; total: number; e
   `pendingEmbeddings` (newest first, 16; with the stored embedding when only the things are stale), `smart_embed`,
   then `applyEmbeddings` only while the file still has the claimed size and modified time, and only if smart search
   was not turned off meanwhile (`smartRun`). Woken after each metadata batch, when pictures are shown again, at
-  start and when the pack becomes ready. `retry` files are looked at again after the next walk of the folders. A
+  start and when the pack becomes ready. `retry` files are looked at again after the next walk of their own folder. A
   failing `smart_embed` stops the pass; Settings shows the error and Retry. On battery (Windows) it rests twice as
   long as each batch took. The footer counts down from one count per wake (`LibraryProgress.smart`). Models:
   `verification/desktop-data` `EmbeddingPass`; the download: `verification/desktop-io` `ModelDownload`.

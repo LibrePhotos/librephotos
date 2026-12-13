@@ -163,14 +163,14 @@ export function placesVersion(): Promise<string> {
 }
 
 export type PackState = "unavailable" | "absent" | "downloading" | "ready" | "failed";
-export type PackStatus = { id: string; state: PackState; done: number; total: number; error: string | null };
+export type PackStatus = { id: string; state: PackState; done: number; total: number; error: string | null; needsRestart: boolean };
 export type SmartInfo = { model: string; thingsVersion: string };
 export type EmbedItem = { id: string; path: string; embedding: string | null };
 export type EmbedOutcome = "done" | "failed" | "retry";
 export type EmbedReply = { onBattery: boolean; results: { id: string; outcome: EmbedOutcome; embedding: string | null; things: string[] }[] };
 export type Scored = { id: string; score: number };
 
-const MOCK_PACK: PackStatus = { id: "smart-search", state: "absent", done: 0, total: 608_351_196, error: null };
+const MOCK_PACK: PackStatus = { id: "smart-search", state: "absent", done: 0, total: 608_351_196, error: null, needsRestart: false };
 
 export function mlPackStatus(id: string): Promise<PackStatus | null> {
   if (inTauri) return invoke<PackStatus | null>("ml_pack_status", { id });

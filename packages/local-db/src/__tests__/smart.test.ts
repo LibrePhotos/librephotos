@@ -156,7 +156,10 @@ describe("smart search data of local files", () => {
     const dogId = rows.find((r) => r.uri === dog.path)?.id;
     await applyEmbeddings(t.db, MODEL, embed(rows).map((r) => ({ ...r, outcome: r.id === dogId ? "retry" : "failed", embedding: null, things: [] })));
     expect(await countPendingEmbeddings(t.db)).toBe(0);
-    expect(await retryEmbeddings(t.db)).toBe(1);
+    const other = await addFolderRoot(t.db, { id: "other", path: "/Other", title: "Other" });
+    expect(await retryEmbeddings(t.db, other)).toBe(0);
+    expect(await countPendingEmbeddings(t.db)).toBe(0);
+    expect(await retryEmbeddings(t.db, root.id)).toBe(1);
     expect((await pendingEmbeddings(t.db, MODEL, 10)).map((r) => r.uri)).toEqual([dog.path]);
     await upsertWalkedFiles(t.db, root, [{ ...desk, size: 3000 }]);
     expect(await countPendingEmbeddings(t.db)).toBe(2);
@@ -173,6 +176,17 @@ describe("smart search data of local files", () => {
     expect(count("local_asset_embedding")).toEqual({ n: 2 });
     expect(count("local_asset_thing")).toEqual({ n: 3 });
     expect((await localThings(t.db)).map((x) => [x.thing, x.count])).toContainEqual(["beach", 1]);
+  });
+
+  it("stores nothing for a file whose folder left the library during its batch", async () => {
+    const claimed = await pendingEmbeddings(t.db, MODEL, 10);
+    expect(claimed).toHaveLength(3);
+    t.sqlite.prepare("DELETE FROM local_album_asset WHERE asset_id = ?").run(await id(dog));
+    await applyEmbeddings(t.db, MODEL, embed(claimed));
+    const count = (table: string) => t.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE asset_id = ?`);
+    expect(count("local_asset_embedding").get(await id(dog))).toEqual({ n: 0 });
+    expect(count("local_asset_thing").get(await id(dog))).toEqual({ n: 0 });
+    expect(count("local_asset_embedding").get(await id(beach))).toEqual({ n: 1 });
   });
 
   it("lists things by count with the newest photo as cover", async () => {

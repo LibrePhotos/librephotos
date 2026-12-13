@@ -7,6 +7,7 @@ use unicode_normalization::UnicodeNormalization;
 const START_TOKEN: &str = "<|startoftext|>";
 const END_TOKEN: &str = "<|endoftext|>";
 const PAD_TOKEN_ID: u32 = 0;
+const MAX_CHARS: usize = 1000;
 const WORD_END: &str = "</w>";
 const PIECES: &str = r"'s|'t|'re|'ve|'m|'ll|'d|[\p{L}]+|[\p{N}]|[^\s\p{L}\p{N}]+";
 
@@ -199,7 +200,11 @@ impl ClipTokenizer {
     }
 
     pub fn lay_out(&self, text: &str, context: usize) -> Vec<i64> {
-        let mut ids = self.encode(text);
+        let end = text
+            .char_indices()
+            .nth(MAX_CHARS)
+            .map_or(text.len(), |(at, _)| at);
+        let mut ids = self.encode(&text[..end]);
         if ids.len() > context {
             ids.truncate(context);
             if let Some(last) = ids.last_mut() {
@@ -279,6 +284,16 @@ mod tests {
         assert_eq!(t.lay_out("dog", 5), [9, 4, 10, 0, 0]);
         assert_eq!(t.lay_out("dog dog dog", 5), [9, 4, 4, 4, 10]);
         assert_eq!(t.lay_out("dog dog dog dog", 5), [9, 4, 4, 4, 10]);
+    }
+
+    #[test]
+    fn a_very_long_word_is_cut_before_it_is_merged() {
+        let t = ClipTokenizer::parse(TINY).unwrap();
+        let long = "ö".repeat(1_000_000);
+        let cut: String = long.chars().take(MAX_CHARS).collect();
+        let started = std::time::Instant::now();
+        assert_eq!(t.lay_out(&long, 77), t.lay_out(&cut, 77));
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
     }
 
     #[test]

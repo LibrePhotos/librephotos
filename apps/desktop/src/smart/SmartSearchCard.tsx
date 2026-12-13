@@ -59,9 +59,11 @@ export function SmartSearchCard({ notify }: { notify(text: string, tone?: "error
       {(broken || (ready && failed !== null)) && (
         <div className="smart-row" role="alert" data-testid="smart-failed">
           <span className="section-text">{pack?.error ?? failed}</span>
-          <Button variant="light" size="compact" leftIcon={IconRefresh} onClick={() => void retrySmartSearch().catch(fail)}>
-            {t("lightbox.original.retry")}
-          </Button>
+          {!pack?.needsRestart && (
+            <Button variant="light" size="compact" leftIcon={IconRefresh} onClick={() => void retrySmartSearch().catch(fail)}>
+              {t("lightbox.original.retry")}
+            </Button>
+          )}
         </div>
       )}
       {ready && failed === null && (
