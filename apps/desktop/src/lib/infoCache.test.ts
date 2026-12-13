@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { FileEntry } from "../ipc";
 
-const fake = vi.hoisted(() => ({ unread: true, asked: 0 }));
+const fake = vi.hoisted(() => ({ unread: "file" as "file" | null, asked: 0 }));
 vi.mock("../ipc", () => ({
   imageInfo: (path: string) => {
     fake.asked++;
@@ -17,9 +17,9 @@ describe("the info cache", () => {
   it("asks again for a file that could not be read, and once for one that could", async () => {
     await getInfo(clip);
     expect(peekInfo(clip)).toBeNull();
-    fake.unread = false;
+    fake.unread = null;
     await getInfo(clip);
-    expect(peekInfo(clip)).toMatchObject({ path: clip.path, unread: false });
+    expect(peekInfo(clip)).toMatchObject({ path: clip.path, unread: null });
     await getInfo(clip);
     expect(fake.asked).toBe(2);
   });

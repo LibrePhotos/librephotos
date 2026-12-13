@@ -6,7 +6,7 @@ sidebar_position: 2
 
 Der Betrachter kann sechs Details eines Bilds ändern: ob es ein Favorit ist, seine Sternebewertung, seine Bildbeschreibung, seine Schlagwörter, sein Aufnahmedatum und seinen Standort. Es sind dieselben Details, die der Foto-Betrachter der Web-App bearbeitet. Sie werden dort gespeichert, wo jede Foto-App sie lesen kann, deshalb funktionieren sie auch für Bilder, die nur auf deinem Computer liegen.
 
-<Since version="1.9.0" /> Videos haben dieselben sechs Details. Die App schreibt nie in eine Videodatei: Die Änderungen kommen in eine [XMP-Sidecar-Datei](#the-xmp-sidecar) daneben, auch mit **Into the photo file**, oder bleiben mit **Only in this app** in der App. Eine Sidecar-Datei einer anderen App wird gelesen und aktualisiert, sowohl `clip.mp4.xmp` als auch `clip.xmp`.
+<Since version="1.9.0" /> Videos haben dieselben sechs Details. Die App schreibt nie in eine Videodatei: Die Änderungen kommen in eine [XMP-Sidecar-Datei](#the-xmp-sidecar) daneben, auch mit **Into the photo file**, oder bleiben mit **Only in this app** in der App. Eine Sidecar-Datei einer anderen App wird gelesen und aktualisiert, sowohl `clip.mp4.xmp` als auch `clip.xmp`. Liegt ein Bild mit demselben Namen im Ordner, wie bei einem Live Photo (`IMG_1.HEIC` und `IMG_1.MOV`), gehört `IMG_1.xmp` zum Bild, und das Video benutzt nur `IMG_1.MOV.xmp`. Ein LibrePhotos-Server, der so einen Ordner scannt, liest `IMG_1.xmp` weiterhin für beide.
 
 ![Der Desktop-Betrachter nach dem Bearbeiten eines Bilds: Eine Meldung sagt, dass das Datum gespeichert wurde. Der Infobereich zeigt die neue Bildbeschreibung, fünf Sterne, das Aufnahmedatum und Schlagwörter, die neben dem Foto in einer XMP-Sidecar-Datei gespeichert sind](/img/shots/desktop/editing-details.webp)
 

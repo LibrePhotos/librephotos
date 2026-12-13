@@ -249,8 +249,15 @@ fn named(name: &str, text: String, meta: &mut VideoMeta, tz: &TimeZone) {
     }
 }
 
-fn places<R: Read + Seek>(s: &mut Source<R>, head: &Element, base: u64) -> io::Result<Vec<u64>> {
-    let mut out = Vec::new();
+const INDEXED: [u32; 3] = [INFO, TRACKS, TAGS];
+const MAX_SEEK_HEADS: usize = 4;
+
+fn note_places<R: Read + Seek>(
+    s: &mut Source<R>,
+    head: &Element,
+    base: u64,
+    places: &mut [Option<u64>; 3],
+) -> io::Result<()> {
     for seek in elements(s, head)? {
         if seek.id != SEEK {
             continue;
@@ -264,12 +271,12 @@ fn places<R: Read + Seek>(s: &mut Source<R>, head: &Element, base: u64) -> io::R
             }
         }
         if let (Some(id), Some(position)) = (id, position)
-            && [INFO, TRACKS, TAGS].map(u64::from).contains(&id)
+            && let Some(i) = INDEXED.iter().position(|&known| u64::from(known) == id)
         {
-            out.extend(base.checked_add(position));
+            places[i] = places[i].or(base.checked_add(position));
         }
     }
-    Ok(out)
+    Ok(())
 }
 
 pub fn read<R: Read + Seek>(s: &mut Source<R>, tz: &TimeZone) -> io::Result<VideoMeta> {
@@ -282,14 +289,17 @@ pub fn read<R: Read + Seek>(s: &mut Source<R>, tz: &TimeZone) -> io::Result<Vide
         return Ok(meta);
     };
     let mut found = elements(s, &segment)?;
-    for head in found.clone() {
-        if head.id != SEEK_HEAD {
-            continue;
-        }
-        for at in places(s, &head, segment.body)? {
-            if !found.iter().any(|e| e.body > at && at + 12 >= e.body) {
-                found.extend(element_at(s, at, segment.end)?);
-            }
+    let mut places = [None; 3];
+    for head in found
+        .iter()
+        .filter(|e| e.id == SEEK_HEAD)
+        .take(MAX_SEEK_HEADS)
+    {
+        note_places(s, head, segment.body, &mut places)?;
+    }
+    for at in places.into_iter().flatten() {
+        if !found.iter().any(|e| e.body > at && at + 12 >= e.body) {
+            found.extend(element_at(s, at, segment.end)?);
         }
     }
     for e in found.iter().filter(|e| e.id == INFO).take(1) {

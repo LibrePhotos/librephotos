@@ -551,7 +551,7 @@ fn prefix_plan(
     needed: &[&'static str],
 ) -> (Vec<(&'static str, String)>, String) {
     let el = doc.el(host);
-    let mut taken: HashSet<String> = el.scope.keys().cloned().collect();
+    let mut taken: HashSet<String> = el.prefixes().map(str::to_string).collect();
     let mut plan = Vec::new();
     let mut decls = String::new();
     for &ns in needed {

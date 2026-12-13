@@ -524,6 +524,9 @@ fn reads_short_decimal_degrees_as_exiftool_does() {
     assert_eq!(parse_iso6709(b"+48.8584+2.2945/"), Some((48.8584, 2.2945)));
     assert_eq!(parse_iso6709(b"-3.5+12.25/"), Some((-3.5, 12.25)));
     assert_eq!(parse_iso6709(b"+5-70/"), Some((5.0, -70.0)));
+    assert_eq!(parse_iso6709(b"-90+180/"), Some((-90.0, 180.0)));
+    assert_eq!(parse_iso6709(b"+91+10/"), None);
+    assert_eq!(parse_iso6709(b"+10-180.5/"), None);
 }
 
 fn keys_place(iso6709: &str) -> Vec<u8> {
@@ -637,6 +640,32 @@ fn reads_matroska_and_the_tags_at_its_end() {
     assert_eq!(got.camera.make.as_deref(), Some("Apple"));
     assert_eq!(got.camera.model.as_deref(), Some("iPhone 12"));
     assert_eq!(got.camera.gps, Some((48.8584, 2.2945)));
+}
+
+#[test]
+fn follows_one_place_per_part_of_a_matroska_file() {
+    let seek = |at: u32| {
+        let pair = [
+            ebml(&[0x53, 0xab], &[0x12, 0x54, 0xc3, 0x67]),
+            ebml(&[0x53, 0xac], &at.to_be_bytes()),
+        ];
+        ebml(&[0x4d, 0xbb], &pair.concat())
+    };
+    let heads: Vec<u8> = (0..40u32)
+        .flat_map(|h| {
+            let seeks: Vec<u8> = (0..1000).flat_map(|i| seek(h * 1000 + i)).collect();
+            ebml(&[0x11, 0x4d, 0x9b, 0x74], &seeks)
+        })
+        .collect();
+    let file = [
+        ebml(&[0x1a, 0x45, 0xdf, 0xa3], &[0u8; 20]),
+        ebml(&[0x18, 0x53, 0x80, 0x67], &heads),
+    ]
+    .concat();
+    let mut s = Source::new(Cursor::new(&file)).unwrap();
+    let got = matroska::read(&mut s, &TimeZone::UTC).unwrap();
+    assert_eq!(got.camera.make, None);
+    assert!(s.bytes_read() < file.len() as u64, "{}", s.bytes_read());
 }
 
 fn chunk(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {

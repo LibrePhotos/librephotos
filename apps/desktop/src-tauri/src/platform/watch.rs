@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use super::FsEntry;
 use super::files::{DirCache, is_within, normalize_dir, skip_dir, stat_one, walk_each};
-use crate::xmp::files::is_sidecar;
+use crate::xmp::files::{is_sidecar, videos_may_gain_or_lose_a_sidecar};
 
 pub const QUIET: Duration = Duration::from_millis(350);
 pub const MAX_WAIT: Duration = Duration::from_secs(2);
@@ -145,6 +145,15 @@ impl Pending {
         let mut modified: BTreeMap<String, FsEntry> = BTreeMap::new();
         let mut removed: HashSet<String> = HashSet::new();
         let inside = |p: &Path| watched(root, p);
+        let pictures: Vec<PathBuf> = self
+            .touched
+            .iter()
+            .filter(|(p, appeared)| **appeared || !p.exists())
+            .map(|(p, _)| p)
+            .chain(self.renames.iter().flat_map(|(from, to)| [from, to]))
+            .filter(|p| inside(p) && videos_may_gain_or_lose_a_sidecar(p))
+            .cloned()
+            .collect();
         for (from, to) in std::mem::take(&mut self.renames) {
             self.touched.remove(&from);
             self.touched.remove(&to);
@@ -205,13 +214,16 @@ impl Pending {
                 Err(_) => {}
             }
         }
+        let mut affected: Vec<PathBuf> = Vec::new();
         for sidecar in sidecars.iter().filter(|s| inside(s)) {
-            for media in dirs.media_of_sidecar(sidecar) {
-                if inside(&media)
-                    && let Some(s) = stat_one(&media)
-                {
-                    modified.insert(s.path.clone(), s.into());
-                }
+            affected.extend(dirs.media_of_sidecar(sidecar));
+        }
+        for picture in &pictures {
+            affected.extend(dirs.videos_beside(picture));
+        }
+        for media in affected.iter().filter(|m| inside(m)) {
+            if let Some(s) = stat_one(media) {
+                modified.insert(s.path.clone(), s.into());
             }
         }
         modified.retain(|k, _| !created.contains_key(k));
@@ -557,6 +569,44 @@ mod tests {
         assert!(json["created"][0]["mtimeMs"].is_i64());
         std::fs::remove_dir_all(&dir).unwrap();
         std::fs::remove_dir_all(outside.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_photo_that_comes_or_goes_reports_the_video_beside_it() {
+        let dir = temp_dir("sidecar-video-events");
+        let root = dir.to_string_lossy().into_owned();
+        for name in ["a.jpg", "a.mp4", "b.mp4", "c.mp4", "c.jpg", "d.mp4"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        for name in ["a.xmp", "b.xmp", "c.xmp"] {
+            std::fs::write(dir.join(name), b"<x/>").unwrap();
+        }
+        let mut p = Pending::default();
+        p.ingest(ev(
+            EventKind::Create(CreateKind::File),
+            &[&dir.join("a.jpg")],
+        ));
+        p.ingest(ev(
+            EventKind::Remove(RemoveKind::File),
+            &[&dir.join("b.jpg")],
+        ));
+        p.ingest(ev(
+            EventKind::Modify(ModifyKind::Data(DataChange::Any)),
+            &[&dir.join("c.jpg")],
+        ));
+        p.ingest(ev(
+            EventKind::Remove(RemoveKind::File),
+            &[&dir.join("d.jpg")],
+        ));
+        let out = p.resolve(&root);
+        assert_eq!(names(&out.modified), ["a.mp4", "b.mp4", "c.jpg"]);
+        let sidecars: Vec<_> = out
+            .modified
+            .iter()
+            .map(|f| f.sidecar_ms.is_some())
+            .collect();
+        assert_eq!(sidecars, [false, true, true]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -6,7 +6,7 @@ sidebar_position: 2
 
 The viewer can change six details of a picture: whether it is a favourite, its star rating, its caption, its keywords, its date taken and its location. They are the same details the web app's photo viewer edits, and they are saved where every photo app can read them, so they also work for pictures that are only on your computer.
 
-<Since version="1.9.0" /> Videos have the same six details. The app never writes into a video file: its edits go into an [XMP sidecar](#the-xmp-sidecar) next to it, also with **Into the photo file**, or stay in the app with **Only in this app**. A sidecar another app wrote is read and updated, both `clip.mp4.xmp` and `clip.xmp`.
+<Since version="1.9.0" /> Videos have the same six details. The app never writes into a video file: its edits go into an [XMP sidecar](#the-xmp-sidecar) next to it, also with **Into the photo file**, or stay in the app with **Only in this app**. A sidecar another app wrote is read and updated, both `clip.mp4.xmp` and `clip.xmp`. When a picture with the same name is in the folder, as with a Live Photo (`IMG_1.HEIC` and `IMG_1.MOV`), `IMG_1.xmp` belongs to the picture and the video only uses `IMG_1.MOV.xmp`. A LibrePhotos server that scans such a folder still reads `IMG_1.xmp` for both.
 
 ![The desktop viewer after editing a picture: a toast says the date was saved, and the Info panel shows the new caption, five stars, the date taken, and keywords saved next to the photo in an XMP sidecar](/img/shots/desktop/editing-details.webp)
 

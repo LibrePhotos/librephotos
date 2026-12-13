@@ -6,7 +6,7 @@ use jiff::tz::TimeZone;
 
 use crate::formats::{FileKind, kind_of};
 use crate::listing::modified_ms;
-use crate::xmp::files::{SidecarTimes, is_sidecar, names_match, sidecar_ms, sidecar_names};
+use crate::xmp::files::{SidecarTimes, is_sidecar, same_stem, sidecar_ms};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileStat {
@@ -89,9 +89,23 @@ impl Listing {
                     out.sidecars.note(&name, &meta);
                 }
             } else {
+                if kind_of(Path::new(&name)).is_some() {
+                    out.sidecars.note_media(&name);
+                }
                 out.files.insert(name);
             }
         }
+        out
+    }
+
+    fn media(&self, dir: &Path, wanted: impl Fn(&str) -> bool) -> Vec<PathBuf> {
+        let mut out: Vec<PathBuf> = self
+            .files
+            .iter()
+            .filter(|f| kind_of(Path::new(f)).is_some() && wanted(f))
+            .map(|f| dir.join(f))
+            .collect();
+        out.sort();
         out
     }
 }
@@ -290,17 +304,18 @@ impl DirCache {
         };
         let name = name.to_string_lossy();
         let listing = self.listing(dir);
-        let mut out: Vec<PathBuf> = listing
-            .files
-            .iter()
-            .filter(|f| {
-                kind_of(Path::new(f)).is_some()
-                    && sidecar_names(f).iter().any(|n| names_match(n, &name))
-            })
-            .map(|f| dir.join(f))
-            .collect();
-        out.sort();
-        out
+        listing.media(dir, |f| listing.sidecars.belongs(&name, f))
+    }
+
+    pub fn videos_beside(&mut self, picture: &Path) -> Vec<PathBuf> {
+        let (Some(dir), Some(name)) = (picture.parent(), picture.file_name()) else {
+            return Vec::new();
+        };
+        let listing = self.listing(dir);
+        listing.media(dir, |f| {
+            kind_of(Path::new(f)) == Some(FileKind::Video)
+                && same_stem(Path::new(f), Path::new(name))
+        })
     }
 }
 
@@ -414,6 +429,7 @@ pub fn walk_since(
                     sidecars.note(&entry.file_name().to_string_lossy(), &meta);
                 }
             } else if ft.is_file() && kind_of(&path).is_some() {
+                sidecars.note_media(&entry.file_name().to_string_lossy());
                 media.push(entry);
             }
         }

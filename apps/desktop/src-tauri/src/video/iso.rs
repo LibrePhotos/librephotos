@@ -573,7 +573,7 @@ pub fn read<R: Read + Seek>(s: &mut Source<R>, tz: &TimeZone) -> io::Result<Vide
     Ok(movie.finish())
 }
 
-fn iso6709_part(token: &str, degree_digits: usize) -> Option<f64> {
+fn iso6709_part(token: &str, degree_digits: usize, most: f64) -> Option<f64> {
     let (sign, rest) = match token.as_bytes().first()? {
         b'+' => (1.0, &token[1..]),
         b'-' => (-1.0, &token[1..]),
@@ -599,7 +599,7 @@ fn iso6709_part(token: &str, degree_digits: usize) -> Option<f64> {
     } else {
         return None;
     };
-    Some(sign * value)
+    (value <= most).then_some(sign * value)
 }
 
 pub fn parse_iso6709(text: &[u8]) -> Option<(f64, f64)> {
@@ -615,7 +615,7 @@ pub fn parse_iso6709(text: &[u8]) -> Option<(f64, f64)> {
         .find(|c: char| !(c.is_ascii_digit() || c == '.'))
         .map_or(text.len(), |i| lon_at + 1 + i);
     Some((
-        iso6709_part(&text[..lon_at], 2)?,
-        iso6709_part(&text[lon_at..lon_end], 3)?,
+        iso6709_part(&text[..lon_at], 2, 90.0)?,
+        iso6709_part(&text[lon_at..lon_end], 3, 180.0)?,
     ))
 }

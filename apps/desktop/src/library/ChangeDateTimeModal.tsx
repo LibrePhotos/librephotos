@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { setDatePlan, shiftPlan } from "../edits/bulkEdits";
 import type { EditPlan } from "../edits/photoEdits";
-import { TARGET_LABEL, useAppSettings } from "../edits/settings";
+import { videosBeside } from "../edits/metadataTarget";
+import { TARGET_LABEL, useAppSettings, VIDEO_SIDECAR_LABEL } from "../edits/settings";
 import { useT } from "../i18n";
 import { Button } from "../ui/Button";
 import { TextInput } from "../ui/Inputs";
@@ -66,7 +67,8 @@ export function ChangeDateTimeModal({
   const count = mode === "shift" ? dated.length : files.length;
   const ready = count > 0 && (mode === "shift" ? seconds !== 0 : setIso !== null);
   const reason = mode === "shift" ? t("changedatetime.entershift") : t("changedatetime.pickdatetime");
-  const beside = settings.metadataTarget === "file" ? files.filter(f => f.kind === "video").length : 0;
+  const beside = videosBeside(files, settings.metadataTarget);
+  const onlyVideos = beside === files.length;
 
   const apply = () => {
     if (!ready) return;
@@ -202,8 +204,8 @@ export function ChangeDateTimeModal({
             {files.length > 1 && <p className="date-warning">{t("changedatetime.setorderlost")}</p>}
           </>
         )}
-        {beside > 0 && <p className="date-note">{t("dateChange.videosBeside", { count: beside })}</p>}
-        <p className="date-note">{t("dateChange.savedTo", { target: lowerFirst(t(TARGET_LABEL[settings.metadataTarget])) })}</p>
+        {beside > 0 && !onlyVideos && <p className="date-note">{t("dateChange.videosBeside", { count: beside })}</p>}
+        <p className="date-note">{t("dateChange.savedTo", { target: lowerFirst(t(onlyVideos ? VIDEO_SIDECAR_LABEL : TARGET_LABEL[settings.metadataTarget])) })}</p>
         <button type="submit" hidden />
       </form>
     </Modal>

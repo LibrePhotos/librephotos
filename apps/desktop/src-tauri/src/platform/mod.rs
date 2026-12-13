@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use serde::Serialize;
 
 use crate::formats::FileKind;
+use crate::info::Unread;
 use files::{FileStat, Visit, stat_one, taken_ms, walk_since};
 use std::collections::{HashMap, HashSet};
 
@@ -137,7 +138,7 @@ pub struct FileMeta {
     pub lat: Option<f64>,
     pub lon: Option<f64>,
     pub duration_ms: Option<u64>,
-    pub unread: bool,
+    pub unread: Option<Unread>,
     pub rating: Option<u8>,
     pub caption: Option<String>,
     pub keywords: Vec<String>,
@@ -162,7 +163,7 @@ fn camera_label(make: Option<&str>, model: Option<&str>) -> Option<String> {
 fn unread(path: &str) -> FileMeta {
     FileMeta {
         path: path.to_string(),
-        unread: true,
+        unread: Some(Unread::File),
         ..FileMeta::default()
     }
 }
@@ -220,7 +221,7 @@ impl GoneVolumes {
             return Some(unread(path));
         }
         let meta = catch_unwind(AssertUnwindSafe(|| file_meta(path))).ok()?;
-        if meta.unread
+        if meta.unread.is_some()
             && !volume.as_os_str().is_empty()
             && !volume.is_dir()
             && let Ok(mut gone) = self.0.lock()
@@ -376,6 +377,45 @@ mod tests {
             stat(dir.join("c.jpg").to_str().unwrap()).map(|e| e.sidecar_ms),
             Some(None)
         );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn walk_and_stat_agree_on_the_sidecar_of_a_video_beside_a_photo() {
+        let dir = temp_dir("sidecar-video");
+        for name in ["a.jpg", "a.mp4", "b.MOV", "b.HEIC", "c.mp4"] {
+            touch_at(&dir.join(name), 1_000_000);
+        }
+        for (name, ms) in [("a.xmp", 2), ("b.xmp", 3), ("b.MOV.xmp", 4), ("c.xmp", 5)] {
+            touch_at(&dir.join(name), ms * 1_000_000);
+        }
+        let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
+        let expected = [
+            ("a.jpg", Some(2_000_000)),
+            ("a.mp4", None),
+            ("b.HEIC", Some(3_000_000)),
+            ("b.MOV", Some(4_000_000)),
+            ("c.mp4", Some(5_000_000)),
+        ];
+        let mut walked = Vec::new();
+        walk(&dir, 10, None, |b| {
+            walked.extend(b.files.into_iter().map(|f| (f.name, f.sidecar_ms)));
+            true
+        })
+        .unwrap();
+        walked.sort();
+        assert_eq!(
+            walked,
+            expected.map(|(name, ms)| (name.to_string(), ms)).to_vec()
+        );
+        let listed = crate::listing::list_folder(dir.to_str().unwrap()).unwrap();
+        for (name, ms) in expected {
+            assert_eq!(stat(&path(name)).unwrap().sidecar_ms, ms, "{name}");
+            let entry = listed.files.iter().find(|f| f.name == name).unwrap();
+            assert_eq!(entry.sidecar_ms, ms, "{name}");
+        }
+        let many: Vec<String> = (0..files::LISTING_MIN).map(|_| path("a.mp4")).collect();
+        assert_eq!(stat_many(&many)[0].as_ref().unwrap().sidecar_ms, None);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fake = vi.hoisted(() => ({
   ratings: new Map<string, number>(),
@@ -20,6 +20,10 @@ const fake = vi.hoisted(() => ({
   extAfterWrite: false,
   target: "sidecar",
   targets: [] as string[],
+  unread: new Set<string>(),
+  hashing: null as Promise<void> | null,
+  hashed: [] as string[],
+  writtenSidecar: null as string | null,
 }));
 
 const storeOf = (path: string) => fake.sidecars.get(path) ?? path;
@@ -30,7 +34,7 @@ vi.mock("../ipc", () => ({
   inTauri: true,
   imageInfo: async (path: string) => ({
     path,
-    modifiedMs: 40,
+    modifiedMs: fake.mtime,
     sidecarMs: fake.sidecarMs,
     rating: fake.ratings.get(storeOf(path)) ?? 0,
     takenAt: fake.dates.has(storeOf(path)) ? fake.dates.get(storeOf(path)) : "2020-01-01T10:00:00",
@@ -38,10 +42,10 @@ vi.mock("../ipc", () => ({
     keywords: [],
     gps: fake.gps.get(storeOf(path)) ?? null,
     sidecar: fake.sidecars.get(path) ?? null,
-    writableInFile: true,
+    writableInFile: /\.jpe?g$/i.test(path),
     durationMs: null,
     videoCodec: null,
-    unread: false,
+    unread: fake.unread.has(path) ? "sidecar" : null,
   }),
   placesLookup: async () => [],
   writeMetadata: async (
@@ -61,7 +65,7 @@ vi.mock("../ipc", () => ({
     if (edits.location !== undefined) fake.gps.set(storeOf(path), edits.location);
     const sidecarMs = fake.sidecarMs;
     if (fake.extAfterWrite) fake.sidecarMs++;
-    return { modifiedMs: fake.mtime, sidecar: `${path}.xmp`, sidecarMs, wroteFile: fake.wroteFile };
+    return { modifiedMs: fake.mtime, sidecar: fake.writtenSidecar ?? `${path}.xmp`, sidecarMs, wroteFile: fake.wroteFile };
   },
   trashFile: async (path: string) => {
     if (path.includes("locked")) throw new Error("the file is open in another app");
@@ -83,7 +87,11 @@ vi.mock("@librephotos/local-db", async importOriginal => {
   };
 });
 vi.mock("../db/seams", () => ({
-  md5File: async (path: string) => fake.md5 ?? (path.endsWith("b.jpg") ? "b" : path.endsWith(".CR2") ? "d" : path.endsWith(".mp4") ? "c" : "a").repeat(32),
+  md5File: async (path: string) => {
+    fake.hashed.push(path);
+    if (fake.hashing) await fake.hashing;
+    return fake.md5 ?? (path.endsWith("b.jpg") ? "b" : path.endsWith(".CR2") ? "d" : path.endsWith(".mp4") ? "c" : "a").repeat(32);
+  },
   statPaths: async (paths: string[]) =>
     paths.map(path => ({
       path,
@@ -117,6 +125,7 @@ const { bulkEdit, bulkTrash, favoritePlan, locationChoice, locationPlan, ratingP
 const { BULK_WORKERS, PartialFailure, runBounded } = await import("../lib/runBounded");
 const { savePhotoEdit, editableOf, inPhotoLane, earlierMd5s, onLateSyncProblem, trackedWrites, RESYNC_DELAYS_MS } =
   await import("./photoEdits");
+const { setFileHashes, upsertLooseFile } = await import("@librephotos/local-db");
 const { sharedNodeDb } = await import("../test/nodeDb");
 const testDb = sharedNodeDb();
 fake.countOutbox = () => Number(testDb.rows("SELECT count(*) AS n FROM outbox")[0]?.n ?? 0);
@@ -129,6 +138,19 @@ function deferred(): { promise: Promise<void>; resolve(): void } {
     resolve = r;
   });
   return { promise, resolve };
+}
+
+async function lateSyncs(path: string): Promise<void> {
+  for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r));
+  await inPhotoLane(path, async () => undefined);
+}
+
+const allSent = () => vi.waitFor(() => expect(trackedWrites()).toBe(0), { timeout: 20_000 });
+
+async function knownHash(path: string, md5: string): Promise<void> {
+  const entry = { path, folder: "/p", name: path.slice(3), size: 10, mtimeMs: fake.mtime, sidecarMs: fake.sidecarMs, kind: "image" as const };
+  await upsertLooseFile(testDb.db, entry);
+  await setFileHashes(testDb.db, [{ path, md5 }], 2);
 }
 
 const outboxValues = () =>
@@ -161,8 +183,14 @@ beforeEach(() => {
     refuse: new Set(),
     sidecarMs: 41,
     extAfterWrite: false,
+    unread: new Set(),
+    hashing: null,
+    hashed: [],
+    writtenSidecar: null,
   });
 });
+
+afterEach(allSent);
 
 describe("runBounded", () => {
   it("never runs more than its workers at once, and reports every item", async () => {
@@ -242,7 +270,7 @@ function info(gps: { lat: number; lon: number } | null) {
     writableInFile: true,
     durationMs: null,
     videoCodec: null,
-    unread: false,
+    unread: null,
   };
 }
 
@@ -275,7 +303,7 @@ describe("edit plans", () => {
         writableInFile: true,
         durationMs: null,
         videoCodec: null,
-        unread: false,
+        unread: null,
       },
       null,
       4,
@@ -327,6 +355,7 @@ describe("location edits", { timeout: 60_000 }, () => {
     expect(result.done).toHaveLength(2);
     expect(fake.writes.map(w => w.location)).toEqual([ZERMATT, ZERMATT]);
     expect(dbLocation("/p/a.jpg")).toMatchObject({ latitude: ZERMATT.lat, longitude: ZERMATT.lon });
+    await allSent();
     expect(outboxValues()).toEqual([ZERMATT, ZERMATT]);
   });
 
@@ -336,6 +365,7 @@ describe("location edits", { timeout: 60_000 }, () => {
     expect(fake.writes.map(w => w.location)).toEqual([null]);
     expect(dbLocation("/p/a.jpg")).toMatchObject({ latitude: null, longitude: null });
     expect(String(dbLocation("/p/a.jpg")?.app_only_fields)).toContain("location");
+    await allSent();
     expect(outboxValues()).toEqual([null]);
   });
 
@@ -369,6 +399,7 @@ describe("bulk edits", { timeout: 60_000 }, () => {
     expect(fake.ratings.get("/p/a.jpg")).toBe(3);
     expect(dbRating("/p/b.jpg")).toBe(3);
     expect(dbRating("/p/v.mp4")).toBe(3);
+    await allSent();
     expect(outboxValues()).toEqual([3, 3, 3]);
   });
 
@@ -376,6 +407,7 @@ describe("bulk edits", { timeout: 60_000 }, () => {
     const gate = deferred();
     fake.gate = gate.promise;
     const a = file("a.jpg");
+    await knownHash(a.path, "a".repeat(32));
     const single = savePhotoEdit(a, { rating: 5 });
     const bulk = bulkEdit([a], ratingPlan(2));
     await vi.waitFor(() => expect(fake.writes).toHaveLength(1), { timeout: 20_000 });
@@ -418,7 +450,7 @@ describe("bulk edits", { timeout: 60_000 }, () => {
   it("tells the file write what it read, so a picture changed meanwhile is refused; a single edit sends nothing", async () => {
     await bulkEdit([file("a.jpg")], ratingPlan(3));
     await savePhotoEdit(file("b.jpg"), { rating: 1 });
-    expect(fake.seen).toEqual([{ modifiedMs: 40, sidecarMs: 41 }, null]);
+    expect(fake.seen).toEqual([{ modifiedMs: 2, sidecarMs: 41 }, null]);
   });
 
   it("reports a picture written to its file but not to the library apart, and finishes the sync later", async () => {
@@ -433,7 +465,7 @@ describe("bulk edits", { timeout: 60_000 }, () => {
       expect(outboxValues()).toEqual([]);
       fake.failDb = false;
       await vi.advanceTimersByTimeAsync(RESYNC_DELAYS_MS[0]);
-      await inPhotoLane(a.path, async () => undefined);
+      await lateSyncs(a.path);
       expect(dbRating(a.path)).toBe(3);
       expect(outboxValues()).toEqual([3]);
     } finally {
@@ -450,7 +482,7 @@ describe("bulk edits", { timeout: 60_000 }, () => {
       fake.failDb = false;
       await savePhotoEdit(a, { rating: 5 });
       await vi.advanceTimersByTimeAsync(RESYNC_DELAYS_MS[0]);
-      await inPhotoLane(a.path, async () => undefined);
+      await lateSyncs(a.path);
       expect(fake.ratings.get(a.path)).toBe(5);
       expect(dbRating(a.path)).toBe(5);
       expect(outboxValues()).toEqual([5]);
@@ -463,6 +495,7 @@ describe("bulk edits", { timeout: 60_000 }, () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
       const a = file("a.jpg");
+      fake.target = "file";
       fake.wroteFile = true;
       fake.failMeta = true;
       await bulkEdit([a], ratingPlan(3));
@@ -470,7 +503,7 @@ describe("bulk edits", { timeout: 60_000 }, () => {
       fake.md5 = "c".repeat(32);
       await savePhotoEdit(a, { rating: 5 });
       await vi.advanceTimersByTimeAsync(RESYNC_DELAYS_MS[0]);
-      await inPhotoLane(a.path, async () => undefined);
+      await lateSyncs(a.path);
       const id = String(testDb.rows("SELECT id FROM local_asset WHERE uri = ?", a.path)[0]?.id);
       expect((await earlierMd5s(id)).sort()).toEqual(["a".repeat(32), "c".repeat(32)]);
       expect(trackedWrites()).toBe(0);
@@ -489,7 +522,86 @@ describe("bulk edits", { timeout: 60_000 }, () => {
     expect(result.done.map(f => f.name).sort()).toEqual(["IMG_1.CR2", "IMG_1.JPG"]);
     expect(fake.writes).toHaveLength(1);
     expect([dbDate(raw.path), dbDate(jpg.path)]).toEqual(["2020-01-01T11:00:00", "2020-01-01T11:00:00"]);
+    await allSent();
     expect(outboxValues()).toEqual(["2020-01-01T11:00:00", "2020-01-01T11:00:00"]);
+  });
+
+  it.each([
+    ["IMG_4.JPG", "IMG_4.MP4"],
+    ["IMG_4.MP4", "IMG_4.JPG"],
+    ["IMG_4.JPG", "IMG_4.jpeg"],
+    ["IMG_4.jpeg", "IMG_4.JPG"],
+  ])("writes into each photo file of a shared sidecar, shifted once: %s, %s", async (...names) => {
+    fake.target = "file";
+    const files = names.map(name => ({ ...file(name), kind: name.endsWith("MP4") ? ("video" as const) : ("image" as const) }));
+    for (const f of files) fake.sidecars.set(f.path, "/p/IMG_4.xmp");
+    const result = await bulkEdit(files, shiftPlan(3600), { workers: 1 });
+    expect(result.done.map(f => f.name)).toEqual(names);
+    const written = fake.writes.map((w, i) => [w.path, fake.targets[i], w.takenAt]);
+    for (const f of files.filter(f => f.kind === "image")) expect(written).toContainEqual([f.path, "file", "2020-01-01T11:00:00"]);
+    expect(fake.dates.get("/p/IMG_4.xmp")).toBe("2020-01-01T11:00:00");
+    expect(files.map(f => dbDate(f.path))).toEqual(["2020-01-01T11:00:00", "2020-01-01T11:00:00"]);
+  });
+
+  it("says so when only the shared sidecar took the change, and leaves nothing to try again that would shift twice", async () => {
+    fake.target = "file";
+    const open = file("IMG_5.JPG");
+    const free = file("IMG_5.jpeg");
+    for (const f of [open, free]) fake.sidecars.set(f.path, "/p/IMG_5.xmp");
+    fake.refuse.add(open.path);
+    const result = await bulkEdit([open, free], shiftPlan(3600), { workers: 1 });
+    expect(result.done.map(f => f.name)).toEqual(["IMG_5.jpeg"]);
+    expect(result.failed).toEqual([]);
+    expect(result.partial).toEqual([
+      { item: open, error: "saved in the XMP sidecar, but not in the file itself (the file is open in another app)" },
+    ]);
+    expect(dbDate(open.path)).toBe("2020-01-01T11:00:00");
+  });
+
+  it("refuses to plan from details it could not read", async () => {
+    fake.unread.add("/p/a.jpg");
+    const result = await bulkEdit([file("a.jpg"), file("b.jpg")], shiftPlan(3600));
+    expect(result.done.map(f => f.name)).toEqual(["b.jpg"]);
+    expect(result.failed.map(f => f.error)).toEqual(["its details could not be read, so nothing was changed"]);
+    expect(fake.writes.map(w => w.path)).toEqual(["/p/b.jpg"]);
+  });
+
+  it("writes before it hashes, sends the edit once the hash is known, and stores it", async () => {
+    const gate = deferred();
+    fake.hashing = gate.promise;
+    const video = { ...file("v.mp4"), kind: "video" as const };
+    const saved = await savePhotoEdit(video, { rating: 4 });
+    expect(saved.serverQueued).toBe(false);
+    expect(dbRating(video.path)).toBe(4);
+    await savePhotoEdit(video, { keywords: ["sea"] }, []);
+    await savePhotoEdit(video, { keywords: ["sea", "sun"] }, ["sea"]);
+    expect(fake.writes).toHaveLength(3);
+    expect(outboxValues()).toEqual([]);
+    gate.resolve();
+    await allSent();
+    expect(fake.hashed).toEqual([video.path]);
+    expect(outboxValues()).toEqual([4, { add: ["sea", "sun"], remove: [] }]);
+    expect(testDb.rows("SELECT hash FROM local_asset WHERE uri = ?", video.path)).toEqual([{ hash: `${"c".repeat(32)}2` }]);
+    await savePhotoEdit(video, { rating: 5 });
+    expect(fake.hashed).toHaveLength(1);
+  });
+
+  it("sends both photos of a shared sidecar that were edited while they were hashed", async () => {
+    const gate = deferred();
+    fake.hashing = gate.promise;
+    const raw = file("IMG_6.CR2");
+    const jpg = file("IMG_6.JPG");
+    fake.writtenSidecar = "/p/IMG_6.xmp";
+    const told: string[] = [];
+    const stop = onLateSyncProblem(text => told.push(text));
+    await savePhotoEdit(raw, { rating: 2 });
+    fake.sidecarMs++;
+    await savePhotoEdit(jpg, { caption: "both" });
+    gate.resolve();
+    await allSent();
+    stop();
+    expect(told).toEqual([]);
+    expect(outboxValues()).toEqual([2, "both"]);
   });
 
   it("does not give a photo the date written to its shared sidecar when another app wrote the sidecar since", async () => {
@@ -529,7 +641,7 @@ describe("bulk edits", { timeout: 60_000 }, () => {
       fake.failDb = false;
       fake.mtime = 99;
       await vi.advanceTimersByTimeAsync(RESYNC_DELAYS_MS[0]);
-      await inPhotoLane(a.path, async () => undefined);
+      await lateSyncs(a.path);
       expect(dbRating(a.path)).not.toBe(3);
       expect(outboxValues()).toEqual([]);
       expect(told).toEqual(["a.jpg changed in another app before its edit was sent, so the other app's version is kept"]);
@@ -550,10 +662,10 @@ describe("bulk edits", { timeout: 60_000 }, () => {
       await bulkEdit([a], ratingPlan(3));
       for (const delay of RESYNC_DELAYS_MS) {
         await vi.advanceTimersByTimeAsync(delay);
-        await inPhotoLane(a.path, async () => undefined);
+        await lateSyncs(a.path);
       }
       expect(told).toEqual([
-        "Couldn't send the edit of a.jpg to the library. It is saved in the photo; edit it again to send it",
+        "Couldn't send the edit of a.jpg to the library. It is saved; edit it again to send it",
       ]);
       expect(trackedWrites()).toBe(0);
     } finally {

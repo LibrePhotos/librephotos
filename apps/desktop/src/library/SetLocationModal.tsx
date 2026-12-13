@@ -3,6 +3,7 @@ import { LOCAL_PLACES } from "../chrome/edit/LocalLocationPicker";
 import { PickerDialog } from "../chrome/server/LocationPicker";
 import { locationChoice, locationPlan } from "../edits/bulkEdits";
 import type { EditPlan } from "../edits/photoEdits";
+import { videosBeside } from "../edits/metadataTarget";
 import { useAppSettings } from "../edits/settings";
 import { useT } from "../i18n";
 import type { LatLon } from "../ipc";
@@ -33,6 +34,7 @@ export function SetLocationModal({
     };
   }, [files]);
   const { ready, located: known, missing, mixed, keepExisting, count } = locationChoice(located, total, onlyMissing);
+  const beside = videosBeside(files, settings.metadataTarget);
 
   const note = (
     <div className="picker-bulk" data-testid="bulk-location-choice">
@@ -49,6 +51,7 @@ export function SetLocationModal({
         </>
       )}
       {known > 0 && missing === 0 && <p className="section-text">{t("locationpicker.bulk_all_located", { count: total })}</p>}
+      {beside > 0 && <p className="section-text">{t("locationpicker.videos_beside", { count: beside })}</p>}
     </div>
   );
 

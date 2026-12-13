@@ -63,7 +63,7 @@ type ImageInfo = {
   writableInFile: boolean;        // write_metadata can target "file" (JPEG)
   durationMs: number | null;      // a video's length
   videoCodec: string | null;      // a video's codec by ffprobe's name ("h264", "hevc"), as the server's video_codec
-  unread: boolean;                // the video or a sidecar could not be read just now (drive gone); never cached or stored
+  unread: "file" | "sidecar" | null; // what could not be read just now (locked, denied, drive gone); never cached, and bulk edits refuse it
 };
 type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: { lat: number; lon: number } | null };  // "" clears a text, location null removes the position
 type Place = { town: string; subregion: string; region: string; country: string; countryCode: string; lat: number; lon: number; distanceKm: number };
@@ -217,6 +217,13 @@ UI: `src/edits/`.
 - `target: "sidecar"`: the first existing of `IMG.xmp`, `IMG.XMP`, `IMG.jpg.xmp`, `IMG.jpg.XMP`
   (the server's order), else a new `IMG.jpg.xmp`. A sidecar that does not parse, or has no
   `rdf:RDF`, is refused, never overwritten. Written to a temp file and renamed.
+- A video beside a picture of the same name (a Live Photo, or `IMG_1.mp4` next to `IMG_1.jpg`) has only `IMG_1.mp4.xmp`:
+  `IMG_1.xmp` belongs to the picture, so the video neither reads nor writes it (`find_sidecar`, `SidecarTimes`). A
+  folder listing knows the pictures; a single file looks for one only when `IMG_1.xmp` is there. The watcher reports the
+  video when such a picture comes or goes. Without a picture the order above holds. The server still reads `IMG_1.xmp`
+  first for both files.
+- Only a missing sidecar beside a file that is still there counts as no sidecar (`find_sidecar`). Any other error makes
+  the details `unread` and refuses a write.
 - Every write into a file (`write_metadata`, `rotate_file`) holds a lock on each file it writes
   (the picture, its sidecar, or both; `filelock::lock_all`, keyed on the file name in its canonical
   folder after following symlinks, so a key never depends on the file being there at that moment, and
@@ -309,11 +316,15 @@ UI: `src/edits/`.
   nothing when it already has it) and saves it the same way, two files at a time (`runBounded`). `write_metadata` gets the mtimes the plan was made from (`seen`) and refuses, under the file's lock, when they
   changed. A bulk run writes each storage file (the sidecar when there is one, else the picture) once: a second
   selected picture with the same sidecar gets the written value in its row and outbox only while the sidecar still has
-  the mtime of that write, and counts as done, also when its own try failed. A save whose file was written but whose
+  the mtime of that write, and counts as done, also when its own try failed. With `target: "file"` each JPEG is still
+  written, with the value of the first write; one that refuses is reported as saved in the sidecar only. Details that
+  are `unread` are never planned from. A save whose file was written but whose
   `local_asset` row or outbox entry failed is reported apart (`PartialFailure`), never offered again, and finished later
   in its lane (`resyncLater`, in memory, four tries over about 13 minutes) with only the fields no newer save wrote; it
   is dropped when the file's mtimes are no longer those `write_metadata` returned (another app wrote since), and either
-  case or the last failed try shows a message (`onLateSyncProblem`). After a run only the pictures that failed or never
+  case or the last failed try shows a message (`onLateSyncProblem`). Signed in, a file without a known MD5 is written
+  first and hashed after it, one file at a time outside the lane (`hashFor`); the hash is stored and the edit queued the
+  same way. Only a JPEG that is written itself is hashed before, as the server knows it by that MD5. After a run only the pictures that failed or never
   started stay selected. Add to album takes
   each picture's server id from `upload_queue.server_photo_id`, else asks `uploadExists` for its MD5 and the MD5s it
   had before an edit, and sends the ids 500 at a time (`createUserAlbum`, then `addPhotosToUserAlbum`), all through a
@@ -516,8 +527,11 @@ type LibraryFile = FileEntry & {
   batch never overwrites a newer one.
 - Metadata pass: `pendingMetadata` (256, newest mtime first) -> `fs_read_metadata` (4 Rust
   threads) -> `applyFileMetadata` (files it cannot read are
-  `retry`: they keep their values and are asked again after 1 minute, doubling to 15, and at the next start,
-  `retryMetadata`; a reader that panicked leaves `failed` until the file changes). Both
+  `retry`: they keep their values and are asked again after 1 minute, doubling to 6 hours, when a folder that could
+  not be walked can be walked again, and at the next start, `retryMetadata`; a reader that panicked leaves `failed`
+  until the file changes). Before a batch is read its files are noted in `app_meta` `desktop_meta_reading`
+  (`readGuard.ts`); when the app ends while it reads, the next start reads them one by one, and a file that ends that
+  start too is `failed`. Both
   `applyFileMetadata` writes only while the row still has the size, mtime and sidecar time the pass
   claimed, `setFileHashes` the size and mtime; a file that changed meanwhile stays pending.
 - Fingerprint pass (with or without a server): `pendingFingerprints` (48: rows without an MD5 first,
@@ -644,7 +658,7 @@ type FileMeta = {
   camera: string | null;         // "Canon EOS R5": make + model without the make twice
   lens: string | null; lat: number | null; lon: number | null;
   durationMs: number | null;     // a video's length from its header; null otherwise
-  unread: boolean;               // not readable just now: the row becomes 'retry' and keeps its values
+  unread: "file" | "sidecar" | null; // not readable just now: the row becomes 'retry'; "file" keeps its values, "sidecar" stores the file's own details
   rating: number | null; caption: string | null; keywords: string[];  // as in ImageInfo (sidecar merged)
   subsec: string | null; serial: string | null; imageNumber: number | null;  // SubSecTimeOriginal, BodySerialNumber, ImageNumber
   burstMode: number | null; continuousDrive: number | null; sequenceNumber: number | null;  // maker notes: Panasonic, Canon, Sony, Fujifilm

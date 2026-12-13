@@ -454,6 +454,28 @@ describe("folder library", () => {
     expect(await retryMetadata(t.db)).toBe(0);
   });
 
+  it("stores what the file holds and keeps what came from a sidecar it could not read", async () => {
+    const photo = file("a.jpg");
+    await upsertWalkedFiles(t.db, root, [photo, file("new.jpg")]);
+    const known = { takenAt: "2020-01-01T10:00:00", takenMs: 1577872800000, lat: 46, lon: 7, rating: 4, caption: "Matterhorn", keywords: ["snow"] };
+    await applyFileMetadata(t.db, [meta(photo.path, known)]);
+    const inFile = { camera: "Canon EOS R6", takenAt: "2019-05-05T10:00:00", takenMs: 1557050400000, lat: null, lon: null, rating: null, caption: null, keywords: [] };
+    await applyFileMetadata(t.db, [
+      meta(photo.path, { ...inFile, sidecarUnread: true }),
+      meta(file("new.jpg").path, { ...inFile, sidecarUnread: true }),
+    ]);
+    const rows = await t.db.all(
+      sql`SELECT camera, taken_at, bucket_day, latitude, rating, is_favorite, caption, keywords, meta_state FROM local_asset ORDER BY name`
+    );
+    expect(rows).toEqual([
+      { camera: "Canon EOS R6", taken_at: known.takenAt, bucket_day: "2020-01-01", latitude: 46, rating: 4, is_favorite: 1, caption: "Matterhorn", keywords: '["snow"]', meta_state: "retry" },
+      { camera: "Canon EOS R6", taken_at: inFile.takenAt, bucket_day: "2019-05-05", latitude: null, rating: null, is_favorite: null, caption: null, keywords: null, meta_state: "retry" },
+    ]);
+    await applyFileMetadata(t.db, [meta(photo.path, { ...inFile })]);
+    const [after] = await t.db.all<{ caption: string | null; meta_state: string }>(sql`SELECT caption, meta_state FROM local_asset WHERE uri = ${photo.path}`);
+    expect(after).toEqual({ caption: null, meta_state: "done" });
+  });
+
   it("removes a root but keeps files with a live upload", async () => {
     await upsertWalkedFiles(t.db, root, [file("a.jpg"), file("b.jpg")]);
     await requestUpload(t.db, file("b.jpg").path);
