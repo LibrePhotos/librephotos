@@ -31,11 +31,8 @@ import {
   pendingFingerprints,
   retryEmbeddings,
   retryFingerprints,
-<<<<<<< HEAD
-  retryTexts,
-=======
   retryMetadata,
->>>>>>> origin/dev
+  retryTexts,
   pendingMetadata,
   removeFolderRoot,
   giveUpMetadata,
@@ -78,12 +75,8 @@ import { t } from "../i18n";
 import { inTauri, placesLookup, placesVersion, smartEmbed, smartInfo, textModel, textRead, type EmbedReply, type Place, type SmartInfo, type TextReply } from "../ipc";
 import { errorText } from "../lib/infoCache";
 import { planStackLayout } from "../organize/stackLayout";
-<<<<<<< HEAD
-import { smartFeature, textFeature, type PackFeature } from "../smart/state";
-=======
 import { createReadGuard } from "./readGuard";
-import { onSmartChange, setSmartFailed, smartReady, smartRun, smartState } from "../smart/state";
->>>>>>> origin/dev
+import { smartFeature, textFeature, type PackFeature } from "../smart/state";
 
 const META_BATCH = 256;
 const PLACE_BATCH = 1024;
