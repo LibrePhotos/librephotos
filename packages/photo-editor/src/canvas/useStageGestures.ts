@@ -1,7 +1,8 @@
-import { useViewerGestures, type GesturePoint } from "@librephotos/photo-editor-host";
 import { useEffect, useRef, type RefObject } from "react";
 import type { ViewTransform } from "../engine/geometry";
 import type { DrawnFrame } from "./usePreview";
+import { useViewerGestures } from "./useViewerGestures";
+import type { GesturePoint } from "./viewerGestures";
 import { isFitted, panBy, toggleZoom, zoomAround, type ZoomState } from "./viewMath";
 
 /** How fast the wheel zooms: a notch (deltaY 100) is about 16 %. */

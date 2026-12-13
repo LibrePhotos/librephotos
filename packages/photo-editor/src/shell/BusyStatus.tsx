@@ -1,5 +1,4 @@
 import { Group, Loader, Text } from "@librephotos/photo-editor-host";
-import React from "react";
 import classes from "./EditorWorkspace.module.css";
 
 /**

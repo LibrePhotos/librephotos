@@ -1,5 +1,5 @@
 import { Group, Slider, Text, TextInput, UnstyledButton } from "@librephotos/photo-editor-host";
-import React, { useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatValue, parseValue, type SliderSpec } from "./sliderSpec";
 import classes from "./ValueSlider.module.css";

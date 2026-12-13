@@ -1,5 +1,4 @@
 import { Image, Stack, Text, UnstyledButton } from "@librephotos/photo-editor-host";
-import React from "react";
 import { useTranslation } from "react-i18next";
 import { useSectionOpen } from "../controls/sectionOpen";
 import { ValueSlider } from "../controls/ValueSlider";

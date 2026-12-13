@@ -6,7 +6,7 @@ import {
   useEditorLeaveGuard,
   useEditorPersistence,
 } from "@librephotos/photo-editor-host";
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdvancedMode } from "../advanced/AdvancedMode";
 import { EditorStage } from "../canvas/EditorStage";

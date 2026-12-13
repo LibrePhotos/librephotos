@@ -1,6 +1,5 @@
 import { ActionIcon, ICON_SIZE } from "@librephotos/photo-editor-host";
 import { IconLayoutBottombarCollapse, IconLayoutBottombarExpand } from "@tabler/icons-react";
-import React from "react";
 import { useTranslation } from "react-i18next";
 
 type Props = Readonly<{ collapsed: boolean; onToggle: () => void }>;

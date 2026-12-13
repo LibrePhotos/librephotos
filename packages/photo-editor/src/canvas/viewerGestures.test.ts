@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defined } from "../util/defined.test-utils";
+import { defined } from "../defined.test-utils";
 import {
   trackViewerGestures,
   type DragGesture,

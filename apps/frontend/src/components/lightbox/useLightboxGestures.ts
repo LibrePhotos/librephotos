@@ -1,6 +1,6 @@
+import { useViewerGestures } from "@librephotos/photo-editor/canvas/useViewerGestures";
+import type { DragGesture, GesturePoint } from "@librephotos/photo-editor/canvas/viewerGestures";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { useViewerGestures } from "../../hooks/useViewerGestures";
-import type { DragGesture, GesturePoint } from "../../hooks/viewerGestures";
 import {
   EDGE_RESISTANCE,
   isMagnifiedView,

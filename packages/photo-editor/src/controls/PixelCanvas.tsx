@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 type Props = Readonly<{
   /** RGBA bytes of a `width` x `height` picture (keep the array stable: it is painted when it changes). */

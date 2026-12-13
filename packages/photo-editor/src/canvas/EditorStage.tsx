@@ -1,5 +1,5 @@
 import { PageLoader, Text } from "@librephotos/photo-editor-host";
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CropOverlay } from "../crop/CropOverlay";
 import type { Recipe } from "../engine/recipe";

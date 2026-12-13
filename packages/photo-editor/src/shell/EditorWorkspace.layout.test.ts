@@ -4,9 +4,10 @@
  * so nothing scrolled can show above or behind it, and it is opaque. Checked in Chromium at 390 px.
  */
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(new URL("./EditorWorkspace.module.css", import.meta.url), "utf8");
+const css = readFileSync(resolve(import.meta.dirname, "EditorWorkspace.module.css"), "utf8");
 
 /** The declarations of the first rule with exactly this selector. */
 function rule(selector: string): string {

@@ -1,5 +1,4 @@
 import { Button, DIALOG_SIZE, Group, Modal, modalTitleStyles, Stack, Text } from "@librephotos/photo-editor-host";
-import React from "react";
 import { useTranslation } from "react-i18next";
 
 type Props = Readonly<{

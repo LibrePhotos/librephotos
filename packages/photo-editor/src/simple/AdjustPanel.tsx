@@ -1,6 +1,5 @@
 import { Button, Group, Stack } from "@librephotos/photo-editor-host";
 import type { ParseKeys } from "i18next";
-import React from "react";
 import { useTranslation } from "react-i18next";
 import { AutoRow } from "../auto/AutoButton";
 import { EditSlider } from "../controls/EditSlider";

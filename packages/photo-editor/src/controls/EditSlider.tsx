@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useEditor } from "../EditorContext";
 import { numberControl, readNumber, type NumberControlPath } from "../engine/controls";
 import { onlySets } from "../state/session";

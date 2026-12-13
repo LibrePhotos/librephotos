@@ -1,5 +1,4 @@
 import { Button, Group, Text } from "@librephotos/photo-editor-host";
-import React from "react";
 import { useTranslation } from "react-i18next";
 import classes from "./EditorStage.module.css";
 import type { DrawnFrame } from "./usePreview";

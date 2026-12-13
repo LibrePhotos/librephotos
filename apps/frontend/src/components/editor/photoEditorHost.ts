@@ -21,8 +21,6 @@ export {
 export { useDisclosure, useHotkeys, type HotkeyItem } from "@mantine/hooks";
 export { fetchEditSource } from "../../api_client/editing/photoEdits";
 export { driveProblem, type DriveProblem } from "../../api_client/media/mediaUrl";
-export { useViewerGestures } from "../../hooks/useViewerGestures";
-export type { GesturePoint } from "../../hooks/viewerGestures";
 export { notification } from "../../service/notifications";
 export { ICON_SIZE } from "../../uiConstants";
 export { readStored, STORAGE_KEYS, useStoredState, writeStored } from "../../util/storage";
