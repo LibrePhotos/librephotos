@@ -41,6 +41,10 @@ reqwest = { version = "0.13", default-features = false, features = ["native-tls"
 keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native"] }
 jiff = { version = "1", default-features = false, features = ["std"] }
 tokio = { version = "1", features = ["time", "sync", "rt", "macros"] }
+sha2 = "0.10"
+regex = "1"
+half = "2"
+htmlize = { version = "1.1", features = ["unescape"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
@@ -51,6 +55,7 @@ windows = { version = "0.62", features = [
   "Win32_Storage_Packaging_Appx",
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",
+  "Win32_System_Power",
   "Win32_System_Registry",
   "Win32_System_Threading",
   "Win32_System_Ole",
@@ -59,6 +64,12 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell_Common",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-24"] }
+
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-native", "api-24"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

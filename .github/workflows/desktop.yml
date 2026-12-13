@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - 'apps/desktop/**'
+      - 'apps/backend/service/tags/tags.txt'
       - 'packages/api-client/**'
       - 'packages/local-db/**'
       - '.github/workflows/desktop.yml'
@@ -13,6 +14,7 @@ on:
     branches: [dev]
     paths:
       - 'apps/desktop/**'
+      - 'apps/backend/service/tags/tags.txt'
       - 'packages/api-client/**'
       - 'packages/local-db/**'
       - '.github/workflows/desktop.yml'

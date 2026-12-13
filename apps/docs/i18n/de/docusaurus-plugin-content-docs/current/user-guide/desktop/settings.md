@@ -43,6 +43,12 @@ Die Einzelheiten stehen unter [Wo Änderungen gespeichert werden](./editing.md#w
 
 **Show a map from OpenStreetMap** (eine Karte von OpenStreetMap anzeigen) fügt dem Ort eines Bilds im Infobereich eine kleine Karte hinzu. <Since version="1.9.0" /> Sie zeigt auch die [Karte deiner Fotos](./library.md#map) unter **Places** (Orte). Sie ist zuerst aus: Die Karte wird von `tile.openstreetmap.org` geladen, und dieser Server erfährt dann ungefähr, wo deine Bilder aufgenommen wurden. Ist sie aus, zeigt der Bereich die Koordinaten und **Open in map** (in Karte öffnen). Das öffnet den Ort in deinem Browser.
 
+## Intelligente Suche {#smart-search}
+
+<Since version="1.9.0" /> **Smart search** (intelligente Suche) lässt dich [nach dem Inhalt von Bildern suchen](./library.md#smart-search), auf deinem Computer und ohne Server. Sie ist zuerst aus. Beim Einschalten lädt die App einmal etwa 600 MB herunter (der Schalter zeigt die Größe; unter Windows ist ONNX Runtime dabei), mit einem Balken, **Cancel** (Abbrechen) und nach einem Abbruch oder einer verlorenen Verbindung **Resume** (Fortsetzen), das dort weitermacht, wo es aufgehört hat. Ein abgebrochener Download bleibt angehalten, bis du **Resume** drückst, auch nach einem Neustart. Jede Datei wird vor der Nutzung mit ihrer Prüfsumme verglichen; danach arbeitet die intelligente Suche offline. Siehe [Datenschutz](./privacy.md#when-you-turn-on-smart-search).
+
+Beim Ausschalten fragt die App, ob sie **Delete files** (die heruntergeladenen Dateien und das in deinen Bildern Gefundene löschen) oder **Keep files** (behalten, um sie ohne neuen Download wieder einzuschalten) soll. Unter Windows musst du die App eventuell neu starten, wenn du sie direkt nach **Delete files** wieder einschaltest; der Download beginnt danach von selbst. Die intelligente Suche braucht einen Windows-PC mit x64-Prozessor (mit dem Microsoft Visual C++ Redistributable, das die meisten PCs haben) oder einen Mac mit Apple-Chip; sonst ist der Schalter ausgegraut.
+
 ## Änderungen für den Server {#changes-for-the-server}
 
 Wie viele deiner Änderungen darauf warten, an deinen LibrePhotos-Server gesendet zu werden, für Bilder, die dort liegen (siehe [Bilder auf deinem LibrePhotos-Server](./editing.md#pictures-on-your-librephotos-server)). **Everything is sent** (alles gesendet) steht dort, wenn keine warten. Änderungen, die der Server abgelehnt hat, bleiben hier. **Try again** (erneut versuchen) sendet sie noch einmal.

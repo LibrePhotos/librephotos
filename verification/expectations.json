@@ -4907,6 +4907,65 @@
       "mutation": "a late sync does not compare the file's mtimes with the app's write, so after another app saved the file and the library read it, the retry puts the app's older value back into the library"
     },
     {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RecordedIsOfItsVersion"
+      },
+      "mutation": "applyEmbeddings writes without checking that the file still has the size and modified time it was embedded at, so a photo edited during the pass keeps the embedding and things of its old picture as current"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassNoTagsInPending.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllEmbedded"
+      },
+      "mutation": "adoptSmartVersion does not set finished files to pending for a new things_version, so after a new tags.txt no photo gets the new things"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassNoWake.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllEmbedded"
+      },
+      "mutation": "a changed file does not wake the sleeping smart search pass, so it keeps no current embedding"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassLateWrite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ClearedStaysEmpty"
+      },
+      "mutation": "the pass writes what smart_embed answers although smart search was turned off meanwhile, so embeddings and things come back after Delete files"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassUnreadIsDone.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllEmbedded"
+      },
+      "mutation": "a file that cannot be read for now is stored as looked at, so the photos of a drive that was unplugged during the pass are never found"
+    },
+    {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassMissedReplug.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllEmbedded"
+      },
+      "mutation": "a file that could not be read is set to retry although the walk that retries such files ended while the batch was running, so it waits for another walk"
+    },
+    {
       "spec": "desktop-io/BackupPause.tla",
       "config": "desktop-io/BackupPause.cfg",
       "expect": "ok"
@@ -5616,6 +5675,72 @@
         "name": "OldPartsSwept"
       },
       "mutation": "no sweep, so an old part file an earlier run left next to the target survives every later download"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadNoVerify.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadyIsVerified"
+      },
+      "mutation": "a finished part is renamed into place without checking its sha256, so bytes the network got wrong become a ready model"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadNoStop.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RunsOnlyWhenAsked"
+      },
+      "mutation": "turning smart search off deletes the folder without cancelling the download and waiting for it, so the download goes on and writes the files again"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadMarkerIgnored.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RemovedStaysRemoved"
+      },
+      "mutation": "a pack counts as ready although its folder carries the .remove marker, so a runtime that could not be deleted while loaded keeps smart search on after the user deleted it"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadInstallRevives.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "turning smart search on clears the cancel flag of the download that Delete files waits for, so the deletion waits for a download that goes on"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadCancelForgotten.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RunsOnlyWhenAsked"
+      },
+      "mutation": "a cancel is not saved, so the next start of the app goes on with the download the user cancelled"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadDeleteForgotten.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "Delete files is not saved before it starts, so a quit in the middle leaves the files and what was found for good"
+    },
+    {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadBatchGoesOn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingWorksAfterRemoval"
+      },
+      "mutation": "Delete files does not wait for the batch under way, so it opens the model again, goes on after the user turned it off and keeps its files on disk"
     },
     {
       "spec": "mobile-device/AuthFlip.tla",

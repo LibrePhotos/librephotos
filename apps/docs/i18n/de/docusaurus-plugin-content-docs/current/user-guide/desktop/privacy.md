@@ -4,13 +4,13 @@ description: "Was die Desktop-App LibrePhotos Viewer speichert, was sie sendet u
 sidebar_position: 6
 ---
 
-Diese Erklärung gilt für den LibrePhotos Viewer, die [Desktop-App](./index.md), in jeder Form, in der sie verteilt wird: den Windows-Installer und das Mac-Disk-Image von GitHub, das Paket aus dem Microsoft Store und die App aus dem Mac App Store. Zuletzt aktualisiert am 26. November 2026.
+Diese Erklärung gilt für den LibrePhotos Viewer, die [Desktop-App](./index.md), in jeder Form, in der sie verteilt wird: den Windows-Installer und das Mac-Disk-Image von GitHub, das Paket aus dem Microsoft Store und die App aus dem Mac App Store. Zuletzt aktualisiert am 12. Dezember 2026.
 
 ## Kurz gesagt {#in-short}
 
 - Die App hat keine Telemetrie, keine Analysen, keine Werbung und kein Konto bei uns.
 - Deine Bilder, deine Bibliothek und deine Änderungen bleiben auf deinem Computer.
-- Die App verbindet sich nur für zwei Dinge mit dem Internet, die du selbst einschaltest: einen LibrePhotos-Server, an dem du dich anmeldest, und die OpenStreetMap-Karte.
+- Die App verbindet sich nur für Dinge mit dem Internet, die du selbst einschaltest: einen LibrePhotos-Server, an dem du dich anmeldest, die OpenStreetMap-Karte und den einmaligen Download der intelligenten Suche.
 - Das LibrePhotos-Projekt erhält keine Daten von der App.
 
 ## Was auf deinem Computer bleibt {#what-stays-on-your-computer}
@@ -20,6 +20,7 @@ Diese Erklärung gilt für den LibrePhotos Viewer, die [Desktop-App](./index.md)
 - **Deine Änderungen** (Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter, Datumsangaben, Standorte) werden dort gespeichert, wo du es in den [Einstellungen](./settings.md#where-edits-are-saved) wählst: in XMP-Sidecar-Dateien neben den Bildern, in JPEG-Dateien oder nur in der Datenbank der App.
 - **Einstellungen** werden im Datenordner der App gespeichert.
 - **Ortsnamen** werden auf deinem Computer nachgeschlagen, in einer Liste von Orten, die mit der App kommt ([GeoNames](https://www.geonames.org) mit Stand vom 12. Dezember 2026, lizenziert unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Das Benennen des Orts eines Bilds sendet nichts irgendwohin.
+- <Since version="1.9.0" /> **Die intelligente Suche** schaut sich deine Bilder auf deinem Computer an, wenn du sie einschaltest. Was sie findet (eine Liste von Zahlen pro Bild und seine [Dinge](./library.md#smart-search)), steht in der Datenbank der App, nie in deinen Dateien. Kein Bild, kein Suchwort und kein Ergebnis verlässt deinen Computer.
 
 Wenn du das Microsoft-Store-Paket deinstallierst, wird sein Datenordner gelöscht. Wenn du die Installer-Version deinstallierst, bleibt er erhalten. Sidecar-Dateien und geänderte Bilder bleiben in beiden Fällen neben deinen Bildern.
 
@@ -41,6 +42,12 @@ Die Karte im Infobereich ist aus, bis du in den [Einstellungen](./settings.md#ma
 <Since version="1.9.0" /> Derselbe Schalter zeigt die [Karte deiner Fotos](./library.md#map) unter **Places** (Orte); ihre Kacheln zeigen der OpenStreetMap Foundation ungefähr, wo deine Fotos aufgenommen wurden. Die App fragt die Kacheln selbst an, wie es die [Nutzungsrichtlinie für Kacheln](https://operations.osmfoundation.org/policies/tiles/) verlangt: Sie nennt sich (LibrePhotos-Viewer), lädt höchstens zwei Kacheln gleichzeitig und behält jede Kachel mindestens eine Woche auf deinem Computer (bis zu 256 MB, geleert mit **Clear thumbnail cache** im **⋮**-Menü des Betrachters), damit ein Ort, den du wieder ansiehst, nicht erneut angefragt wird. Kacheln eines Ausschnitts, den du schon verlassen hast, lädt sie nicht, eine Kachel, die älter als eine Woche ist, lädt sie nur neu, wenn sie sich geändert hat, und wenn openstreetmap.org die App bittet zu warten, wartet sie und zeigt die Kacheln, die sie schon hat.
 
 Bei ausgeschalteter Karte öffnet **Open in map** (in Karte öffnen) den Ort nur dann in deinem Webbrowser, wenn du darauf klickst.
+
+## Wenn du die intelligente Suche einschaltest {#when-you-turn-on-smart-search}
+
+<Since version="1.9.0" /> Die [intelligente Suche](./settings.md#smart-search) ist aus, bis du sie in den Einstellungen einschaltest. Beim Einschalten lädt die App ihre Dateien einmal herunter: das Suchmodell von `huggingface.co` und unter Windows ONNX Runtime aus den Veröffentlichungen von Microsoft auf `github.com`. Diese Seiten sehen deine IP-Adresse und welche Dateien geladen werden; es gelten die [Datenschutzerklärung](https://huggingface.co/privacy) von Hugging Face und die [Datenschutzerklärung](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) von GitHub. Jede Datei wird vor der Nutzung mit einer Prüfsumme verglichen, die mit der App kommt.
+
+Nach dem Download arbeitet die intelligente Suche ohne Internet. Sie sendet nie ein Bild, deine Suchwörter oder das, was sie gefunden hat. Ausschalten mit **Delete files** (Dateien löschen) löscht die heruntergeladenen Dateien und das in deinen Bildern Gefundene.
 
 ## Microsoft und Windows {#microsoft-and-windows}
 

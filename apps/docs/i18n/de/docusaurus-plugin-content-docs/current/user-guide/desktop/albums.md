@@ -45,6 +45,10 @@ Die App hält die Ereignisse selbst aktuell: wenn sie neue Fotos liest, wenn du 
 
 Ist die App bei deinem Server angemeldet, heißen diese Ereignisse **Events on this computer** (Ereignisse auf diesem Computer), neben den **Events** des Servers weiter unten.
 
+## Dinge auf diesem Computer {#things-on-this-computer}
+
+<Since version="1.9.0" /> Mit eingeschalteter [intelligenter Suche](./library.md#smart-search) und ohne verbundenen Server zeigt **Albums** auch die **Things** (Dinge), die in deinen Bildern gefunden wurden; ein Klick zeigt ihre Bilder.
+
 ## Alben von deinem Server {#albums-from-your-server}
 
 Solange die App [bei deinem LibrePhotos-Server angemeldet](./server.md#signing-in) ist, zeigt die Seite **Albums** außerdem, wonach der Server deine Fotos sortiert hat, wie die Seite **Albums** der Web-App. Deine Alben auf diesem Computer kommen dann zuerst, als **My albums on this computer** (Meine Alben auf diesem Computer), dann deine Ereignisse als **Events on this computer**, danach die Reihen des Servers. **Add to album** fragt, wo das Album ist: **This computer** (Dieser Computer) oder **LibrePhotos**. Beim Hinzufügen zu einem Album auf dem Server kommen die Fotos hinein, die der Server hat, und die App sagt, wie viele sie ausgelassen hat.

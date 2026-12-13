@@ -1428,5 +1428,25 @@
     "openPhotos_one": "Open {{count}} photo",
     "openPhotos_other": "Open {{count}} photos",
     "openPhoto": "Open this photo"
+  },
+  "smartSearch": {
+    "title": "Smart search",
+    "description": "Find photos by what they show, like “dog on a beach”. Everything runs on this computer: no picture leaves it.",
+    "switch": "Smart search",
+    "size": "Downloads {{size}} once, then works offline",
+    "unavailable": "Not available on this computer yet",
+    "downloading": "Downloading smart search",
+    "downloadedOf": "{{done}} of {{total}}",
+    "paused": "Paused at {{done}} of {{total}}",
+    "resume": "Resume",
+    "cancel": "Cancel",
+    "ready": "Ready",
+    "analyzing_one": "Looking at {{count, number}} photo…",
+    "analyzing_other": "Looking at {{count, number}} photos…",
+    "offTitle": "Turn off smart search?",
+    "offBody": "Delete the downloaded files ({{size}}) and what was found in your photos? Keep them to turn it on again without downloading.",
+    "keep": "Keep files",
+    "delete": "Delete files",
+    "thingsFound": "Things found on this computer"
   }
 }

@@ -2,6 +2,10 @@ import {
   addFolderRoot,
   applyFileMetadata,
   applyPlaces,
+  adoptSmartVersion,
+  applyEmbeddings,
+  countPendingEmbeddings,
+  pendingEmbeddings,
   carryFlagsOfGone,
   countLocalEventWork,
   countPendingPlaces,
@@ -20,6 +24,7 @@ import {
   markFingerprintUnreadable,
   mergeFolderRoot,
   pendingFingerprints,
+  retryEmbeddings,
   retryFingerprints,
   pendingMetadata,
   removeFolderRoot,
@@ -40,6 +45,7 @@ import {
   type FingerprintResult,
   upsertLooseFile,
   type FolderRoot,
+  type PendingEmbedding,
   type WalkedFile,
 } from "@librephotos/local-db";
 import { db, hub } from "../db/database";
@@ -57,11 +63,16 @@ import {
 } from "../db/seams";
 import { syncLocalFlags } from "../edits/serverSync";
 import { t } from "../i18n";
-import { inTauri, placesLookup, placesVersion, type Place } from "../ipc";
+import { inTauri, placesLookup, placesVersion, smartEmbed, smartInfo, type EmbedReply, type Place, type SmartInfo } from "../ipc";
+import { errorText } from "../lib/infoCache";
 import { planStackLayout } from "../organize/stackLayout";
+import { onSmartChange, setSmartFailed, smartReady, smartRun, smartState } from "../smart/state";
 
 const META_BATCH = 256;
 const PLACE_BATCH = 1024;
+const SMART_BATCH = 16;
+const BATTERY_REST = 2;
+const BATTERY_REST_MAX_MS = 60_000;
 const HASH_BATCH = 48;
 const HASH_CONCURRENCY = 4;
 const ACCOUNT_KEY = "folder_account";
@@ -72,9 +83,21 @@ const PLACES_VERSION_KEY = "places_data_version";
 const STAT_CHUNK = 4096;
 const EVENTS_QUIET_MS = 3000;
 const EVENTS_MAX_WAIT_MS = 60_000;
+const SMART_QUIET_MS = 2000;
+const SMART_MAX_WAIT_MS = 30_000;
+const SMART_TABLES = ["local_asset_smart"] as const;
 const EVENT_TABLES = ["local_asset", "local_album_asset", "local_album", "local_variant", "local_stack_member"] as const;
 
-export type LibraryProgress = { walking: boolean; files: number; pending: number; places: number; placesFailed: boolean; fingerprinting: number; events: number };
+export type LibraryProgress = {
+  walking: boolean;
+  files: number;
+  pending: number;
+  places: number;
+  placesFailed: boolean;
+  fingerprinting: number;
+  events: number;
+  smart: number;
+};
 
 const isWindows = navigator.userAgent.includes("Windows");
 const SEP = isWindows ? "\\" : "/";
@@ -150,11 +173,21 @@ const versionsOf = (rows: readonly ({ uri: string } & FileVersion)[]): Map<strin
 const walking = new Set<string>();
 const progressListeners = new Set<(p: LibraryProgress) => void>();
 let progressTimer = 0;
+let lastProgress: LibraryProgress | null = null;
 
 export function onLibraryProgress(listener: (p: LibraryProgress) => void): () => void {
   progressListeners.add(listener);
   reportProgress();
   return () => progressListeners.delete(listener);
+}
+
+function publishProgress(next: LibraryProgress): void {
+  lastProgress = next;
+  for (const l of progressListeners) l(next);
+}
+
+function reportSmart(): void {
+  if (lastProgress !== null) publishProgress({ ...lastProgress, smart: smartRuns() ? smartLeft : 0 });
 }
 
 function reportProgress(): void {
@@ -163,15 +196,23 @@ function reportProgress(): void {
     progressTimer = 0;
     void Promise.all([libraryProgress(db), countPendingPlaces(db), countLocalEventWork(db)]).then(
       ([p, places, events]) => {
-        const out = { walking: walking.size > 0, files: p.files, pending: p.pendingMetadata, places: placesFailed ? 0 : places, placesFailed, fingerprinting: p.pendingHashes, events };
-        for (const l of progressListeners) l(out);
+        publishProgress({
+          walking: walking.size > 0,
+          files: p.files,
+          pending: p.pendingMetadata,
+          places: placesFailed ? 0 : places,
+          placesFailed,
+          fingerprinting: p.pendingHashes,
+          events,
+          smart: smartRuns() ? smartLeft : 0,
+        });
       },
       () => undefined,
     );
   }, 250);
 }
 
-function worker(pass: () => Promise<boolean>): () => void {
+function worker(pass: () => Promise<boolean>, report: () => void = reportProgress): () => void {
   let running = false;
   let again = false;
   const wake = () => {
@@ -184,13 +225,13 @@ function worker(pass: () => Promise<boolean>): () => void {
       do {
         again = false;
         try {
-          while (await pass()) reportProgress();
+          while (await pass()) report();
         } catch (e) {
           console.warn("[library]", e);
         }
       } while (again);
       running = false;
-      reportProgress();
+      report();
     })();
   };
   return wake;
@@ -219,6 +260,7 @@ async function metadataPass(): Promise<boolean> {
   metadataWritten = true;
   wakePlaces();
   wakeScreenshots();
+  wakeSmart();
   return true;
 }
 
@@ -243,6 +285,69 @@ async function placePass(): Promise<boolean> {
   const results = batch.map(r => ({ ...r, place: hasPosition(r) ? (found[next++] ?? null) : null }));
   await applyPlaces(db, results);
   return true;
+}
+
+let smartVersion: SmartInfo | null = null;
+let smartLeft = 0;
+let smartRecount = true;
+let walksDone = 0;
+
+const smartRuns = (): boolean => smartReady() && smartState().failed === null;
+
+const rest = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
+
+const fromBase64 = (text: string): Uint8Array => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+
+const toBase64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
+
+async function embedBatch(batch: readonly PendingEmbedding[], run: number): Promise<EmbedReply | null> {
+  try {
+    return await smartEmbed(batch.map(r => ({ id: r.id, path: r.uri, embedding: r.embedding ? toBase64(r.embedding) : null })));
+  } catch (e) {
+    if (run !== smartRun()) return null;
+    console.warn("[library] smart search:", e);
+    setSmartFailed(errorText(e));
+    return null;
+  }
+}
+
+async function smartPass(): Promise<boolean> {
+  if (!smartRuns()) return false;
+  smartVersion ??= await smartInfo();
+  const { model } = smartVersion;
+  if (smartRecount) {
+    smartRecount = false;
+    await adoptSmartVersion(db, smartVersion);
+    smartLeft = await countPendingEmbeddings(db);
+    reportSmart();
+  }
+  const batch = await pendingEmbeddings(db, model, SMART_BATCH);
+  if (batch.length === 0) {
+    smartLeft = 0;
+    return false;
+  }
+  const run = smartRun();
+  const walksBefore = walksDone;
+  const started = performance.now();
+  const reply = await embedBatch(batch, run);
+  if (reply === null || run !== smartRun()) return false;
+  const found = new Map(reply.results.map(r => [r.id, r]));
+  const results = batch.map(r => {
+    const got = found.get(r.id);
+    return {
+      id: r.id,
+      sizeBytes: r.size_bytes,
+      modifiedAt: r.modified_at,
+      outcome: got?.outcome ?? "retry",
+      embedding: got?.embedding ? fromBase64(got.embedding) : null,
+      things: got?.things ?? [],
+    };
+  });
+  const settled = walksBefore === walksDone ? results : results.filter(r => r.outcome !== "retry");
+  await applyEmbeddings(db, model, settled);
+  smartLeft = Math.max(0, smartLeft - settled.length);
+  if (reply.onBattery) await rest(Math.min((performance.now() - started) * BATTERY_REST, BATTERY_REST_MAX_MS));
+  return smartRuns();
 }
 
 const SCREENSHOT_BATCH = 500;
@@ -365,6 +470,20 @@ const nudgeEvents = afterQuiet(wakeEvents, EVENTS_QUIET_MS, EVENTS_MAX_WAIT_MS);
 const wakeMetadata = worker(metadataPass);
 const wakeScreenshots = worker(screenshotPass);
 const wakeHashes = worker(fingerprintPass);
+const runSmart = worker(smartPass, reportSmart);
+
+function wakeSmart(): void {
+  if (!smartRuns()) return;
+  smartRecount = true;
+  runSmart();
+}
+
+const nudgeSmart = afterQuiet(wakeSmart, SMART_QUIET_MS, SMART_MAX_WAIT_MS);
+
+async function retryUnread(root: FolderRoot): Promise<void> {
+  walksDone += 1;
+  if ((await retryEmbeddings(db, root.id)) > 0) wakeSmart();
+}
 
 export async function setLibraryAccount(account: { url: string; userId: number } | null): Promise<void> {
   await inAccountLane(async () => {
@@ -476,6 +595,7 @@ export async function safetyWalk(root: FolderRoot): Promise<"skipped" | "full" |
       await syncPaths(root, [...files.filter(f => isFresh(known, f)).map(f => f.path), ...gone, ...under]);
     });
     if (now.size > 0) dirStamps.set(root.id, now);
+    await retryUnread(root);
   } catch (e) {
     console.warn(`[library] can't read ${root.path}:`, e);
   } finally {
@@ -515,6 +635,7 @@ async function scan(root: FolderRoot): Promise<void> {
       return missing;
     });
     dirStamps.set(root.id, stamps);
+    await retryUnread(root);
     if (localStorage.getItem("lpLibraryTrace")) {
       console.info(`[library] walked ${root.path}: ${total} files, ${written} new/changed, ${gone.length} gone in ${Math.round(performance.now() - t0)} ms`);
     }
@@ -595,6 +716,11 @@ export function startLibrary(): void {
     applyChanges(c).catch((e: unknown) => console.warn("[library] change batch:", e));
   });
   hub.watch(EVENT_TABLES, nudgeEvents);
+  hub.watch(SMART_TABLES, nudgeSmart);
+  onSmartChange(() => {
+    wakeSmart();
+    reportProgress();
+  });
   void (async () => {
     if ((await getMeta(db, META_READER_KEY)) !== META_READER_VERSION) {
       await requestMetadataReread(db);

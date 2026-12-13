@@ -9,11 +9,28 @@ export type MetadataTarget = "sidecar" | "file" | "app";
 export type AppSettings = {
   metadataTarget: MetadataTarget;
   onlineMaps: boolean;
+  smartSearch: boolean;
+  smartPaused: boolean;
+  smartDeleting: boolean;
 };
 
-export const DEFAULT_SETTINGS: AppSettings = { metadataTarget: "sidecar", onlineMaps: false };
+export const DEFAULT_SETTINGS: AppSettings = {
+  metadataTarget: "sidecar",
+  onlineMaps: false,
+  smartSearch: false,
+  smartPaused: false,
+  smartDeleting: false,
+};
 
-const KEYS = { metadataTarget: "desktop_metadata_target", onlineMaps: "desktop_online_maps" } as const;
+const TARGET_KEY = "desktop_metadata_target";
+const SWITCHES = {
+  smartDeleting: "desktop_smart_deleting",
+  smartPaused: "desktop_smart_paused",
+  smartSearch: "desktop_smart_search",
+  onlineMaps: "desktop_online_maps",
+} as const;
+type SwitchName = keyof typeof SWITCHES;
+const SWITCH_NAMES: readonly SwitchName[] = ["smartDeleting", "smartPaused", "smartSearch", "onlineMaps"];
 const TARGETS: readonly MetadataTarget[] = ["sidecar", "file", "app"];
 
 const isTarget = (v: string | null): v is MetadataTarget => v !== null && (TARGETS as readonly string[]).includes(v);
@@ -22,10 +39,20 @@ let browserSettings: AppSettings = DEFAULT_SETTINGS;
 
 export async function loadSettings(): Promise<AppSettings> {
   if (!inTauri) return browserSettings;
-  const [target, maps] = await Promise.all([getMeta(db, KEYS.metadataTarget), getMeta(db, KEYS.onlineMaps)]);
+  const isOn = async (name: SwitchName) => (await getMeta(db, SWITCHES[name])) === "1";
+  const [target, smartDeleting, smartPaused, smartSearch, onlineMaps] = await Promise.all([
+    getMeta(db, TARGET_KEY),
+    isOn("smartDeleting"),
+    isOn("smartPaused"),
+    isOn("smartSearch"),
+    isOn("onlineMaps"),
+  ]);
   return {
     metadataTarget: isTarget(target) ? target : DEFAULT_SETTINGS.metadataTarget,
-    onlineMaps: maps === "1",
+    onlineMaps,
+    smartSearch,
+    smartPaused,
+    smartDeleting,
   };
 }
 
@@ -35,8 +62,11 @@ export async function saveSettings(patch: Partial<AppSettings>): Promise<void> {
     store.clear();
     return;
   }
-  if (patch.metadataTarget !== undefined) await setMeta(db, KEYS.metadataTarget, patch.metadataTarget);
-  if (patch.onlineMaps !== undefined) await setMeta(db, KEYS.onlineMaps, patch.onlineMaps ? "1" : "0");
+  if (patch.metadataTarget !== undefined) await setMeta(db, TARGET_KEY, patch.metadataTarget);
+  for (const name of SWITCH_NAMES) {
+    const on = patch[name];
+    if (on !== undefined) await setMeta(db, SWITCHES[name], on ? "1" : "0");
+  }
 }
 
 const store = createLiveStore<AppSettings>(DEFAULT_SETTINGS);

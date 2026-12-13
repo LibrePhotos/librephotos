@@ -2,7 +2,7 @@ pub mod changes;
 pub mod migrate;
 pub mod value;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -48,6 +48,7 @@ pub struct DbInfo {
 pub struct LocalDb {
     conn: Mutex<Connection>,
     touched: Arc<Mutex<BTreeSet<String>>>,
+    generations: Mutex<BTreeMap<String, u64>>,
     hub: ChangeHub,
     path: Option<PathBuf>,
     applied: Vec<String>,
@@ -285,6 +286,7 @@ impl LocalDb {
         Ok(LocalDb {
             conn: Mutex::new(conn),
             touched,
+            generations: Mutex::default(),
             hub,
             path,
             applied: applied.into_iter().map(|(tag, _)| tag).collect(),
@@ -309,8 +311,26 @@ impl LocalDb {
     fn settle(&self, committed: bool) {
         let tables = std::mem::take(&mut *self.touched.lock().unwrap_or_else(|e| e.into_inner()));
         if committed && !tables.is_empty() {
+            let mut generations = self.generations.lock().unwrap_or_else(|e| e.into_inner());
+            for table in &tables {
+                *generations.entry(table.clone()).or_default() += 1;
+            }
+            drop(generations);
             self.hub.notify(tables);
         }
+    }
+
+    pub fn generation(&self, table: &str) -> u64 {
+        self.generations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(table)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    pub fn read<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
+        f(&self.lock()).map_err(|e| e.to_string())
     }
 
     pub fn exec(&self, st: &Statement) -> Result<Answer, String> {

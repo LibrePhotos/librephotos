@@ -582,6 +582,33 @@ Init is a library before the update: migration 0018 writes the time of every eve
 
 Left out: the cover (the first photo, the continued event's cover), the top-two cut of the town counts (the model keeps the set of towns), and the interleaving inside a rebuild (one batch, one transaction on the connection).
 
+## EmbeddingPass
+
+Smart search on this computer (`library/indexer.ts` `smartPass` in a `worker()`, local-db `queries/smart.ts`, `smart_embed` in `src-tauri/src/ml`). Promise: a row of `local_asset_embedding` that counts as current for a file (same `size_bytes` and `modified_at`) was computed from that version of the file (`RecordedIsOfItsVersion`, `CurrentIsTrue`); after **Delete files** nothing is stored until smart search is turned on again (`ClearedStaysEmpty`); and once files stop changing and smart search is on, every file that can be read has a current embedding with the Things of the current tag list (`AllEmbedded`).
+
+| Action | Code |
+|---|---|
+| `Edit` | the walk or the watcher writes the file's new size and modified time; the trigger `local_asset_smart_file` sets its state to pending and `metadataPass` calls `wakeSmart` |
+| `Unplug`, `Replug` | the drive is away: decoding fails and the file cannot be opened or read to its end (`readable`); the next walk of that folder that succeeds calls `retryUnread`, for its own files only |
+| `NewTags` | an app update with another `tags.txt`: `adoptSmartVersion` sets the finished files to pending |
+| `Claim` | `pendingEmbeddings`: the newest pending and visible rows of `local_asset_smart`, by its partial index; a row whose embedding is of this version comes with it, so only its Things are computed again |
+| `Embed` | `smart_embed`: decode at 1080 px, preprocess, the visual tower, Things from `tags.txt` (or the stored embedding reused); a file that cannot be read now is answered with `retry` |
+| `Apply` | `smartPass` drops the answer when `smartRun()` changed since the claim (`RunGuard`); `applyEmbeddings` writes only `WHERE size_bytes IS` the claimed size `AND modified_at IS` the claimed time (`VersionGuard`), and the state `retry` for a file that could not be read (`RetryUnread`), unless a walk ended since the claim (`walksDone`, `WalkGuard`): then it stays pending. Nothing is written for a file that left the library (no row in `local_asset_smart`) |
+| `TurnOff`, `Clear`, `TurnOn` | `turnSmartSearchOff` switches off first, then releases the model and (Delete files) removes the pack and calls `clearEmbeddings`; `turnSmartSearchOn` waits for all of that (`inTurn`) |
+| `Restart` | the app quits mid-pass; at start `startSmartSearch` publishes the ready pack and `onSmartChange` wakes the pass |
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| EmbeddingPassCode | nothing | 2 files, 2 edits or restarts, 2 tag lists, 1 unplugged drive, 1 turn-off | current code | ok |
+| EmbeddingPassNoGuard | VersionGuard FALSE: the row gets the file's version at write time | same | mutation | RecordedIsOfItsVersion |
+| EmbeddingPassNoTagsInPending | TagsInPending FALSE: a new `things_version` sets nothing to pending | same | mutation | AllEmbedded (liveness) |
+| EmbeddingPassNoWake | WakeOnEdit FALSE | same | mutation | AllEmbedded (liveness) |
+| EmbeddingPassLateWrite | RunGuard FALSE: an answer is written although smart search was turned off meanwhile | same | mutation | ClearedStaysEmpty |
+| EmbeddingPassUnreadIsDone | RetryUnread FALSE: a file that cannot be read now counts as looked at | same | mutation | AllEmbedded (liveness) |
+| EmbeddingPassMissedReplug | WalkGuard FALSE: a walk that ends during the batch does not count | same | mutation | AllEmbedded (liveness) |
+
+Left out: the batch size, a file that cannot be decoded (it gets the state `failed`, so it is not tried again until it changes), the rest between batches on battery, a failing runtime (the pass stops and Settings offers Retry), and the search side (it reads the rows; a stale row of an older version is not shown as Things, `localAssetThings` checks the version).
+
 ## Needs no model
 
 - **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).

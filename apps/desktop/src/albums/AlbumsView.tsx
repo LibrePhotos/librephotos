@@ -27,7 +27,7 @@ import { serverSource, type ViewerSource } from "../viewer/source";
 import { BackTitle, CardGrid } from "./CardGrid";
 import { ALBUM_KINDS, fetchAlbumCards, fetchAlbumPhotos, webPathOf, type AlbumCard, type AlbumKind, type AlbumPhotos } from "./data";
 import { albumErrorOf } from "./errors";
-import { LocalAlbumPage, LocalHubSection, LocalListPage, NewAlbumButton, NewAlbumModal, type LocalRoute } from "./LocalAlbumViews";
+import { LocalAlbumPage, LocalHubSection, LocalListPage, LocalThingsHubSection, NewAlbumButton, NewAlbumModal, type LocalRoute } from "./LocalAlbumViews";
 import { useLocalAlbums } from "./localAlbums";
 import { LocalEventPage, LocalEventsHubSection, LocalEventsListPage, type EventRoute } from "./LocalEventViews";
 import type { PageState } from "./pageLoader";
@@ -231,10 +231,12 @@ function HubSection({ kind, onRoute }: { kind: AlbumKind; onRoute(route: AlbumsR
 function Hub({
   connected,
   onRoute,
+  onThing,
   notify,
 }: {
   connected: boolean;
   onRoute(route: AlbumsRoute): void;
+  onThing(thing: string): void;
   notify(text: string, kind?: "error"): void;
 }) {
   useT();
@@ -261,6 +263,7 @@ function Hub({
           <LocalHubSection connected={connected} onRoute={onRoute} onNew={() => setCreating(true)} />
           <LocalEventsHubSection connected={connected} onRoute={onRoute} />
           {connected && ALBUM_KINDS.map(kind => <HubSection key={kind} kind={kind} onRoute={onRoute} />)}
+          {!connected && <LocalThingsHubSection onThing={onThing} />}
         </div>
       </div>
       {creating && (
@@ -416,17 +419,19 @@ export function AlbumsView({
   connected,
   onRoute,
   onOpen,
+  onThing,
   notify,
 }: {
   route: AlbumsRoute;
   connected: boolean;
   onRoute(route: AlbumsRoute): void;
   onOpen(source: ViewerSource): void;
+  onThing(thing: string): void;
   notify: Notify;
 }) {
   switch (route.view) {
     case "hub":
-      return <Hub connected={connected} onRoute={onRoute} notify={notify} />;
+      return <Hub connected={connected} onRoute={onRoute} onThing={onThing} notify={notify} />;
     case "localList":
       return <LocalListPage connected={connected} onRoute={onRoute} onHub={() => onRoute({ view: "hub" })} />;
     case "local":
@@ -436,12 +441,12 @@ export function AlbumsView({
     case "localEvent":
       return <LocalEventPage key={route.id} id={route.id} title={route.title} connected={connected} onRoute={onRoute} onOpen={onOpen} notify={notify} />;
     case "list":
-      return connected ? <ListPage key={route.kind} kind={route.kind} onRoute={onRoute} notify={notify} /> : <Hub connected={false} onRoute={onRoute} notify={notify} />;
+      return connected ? <ListPage key={route.kind} kind={route.kind} onRoute={onRoute} notify={notify} /> : <Hub connected={false} onRoute={onRoute} onThing={onThing} notify={notify} />;
     case "detail":
       return connected ? (
         <DetailPage key={`${route.kind}:${route.id}`} route={route} onRoute={onRoute} onOpen={onOpen} notify={notify} />
       ) : (
-        <Hub connected={false} onRoute={onRoute} notify={notify} />
+        <Hub connected={false} onRoute={onRoute} onThing={onThing} notify={notify} />
       );
   }
 }

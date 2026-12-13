@@ -93,6 +93,7 @@ Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Datumsangaben sind
 - **Metadata** (Metadaten): weitere Werte aus der Datei, zum Beispiel der Weißabgleich und die Software, die sie geschrieben hat.
 - **Keywords** (Schlagwörter), mit dem Stift zum Ändern.
 - **Albums** (Alben): <Since version="1.9.0" /> die [Alben auf diesem Computer](./albums.md#albums-on-this-computer), in denen das Bild ist, jedes mit **×** zum Herausnehmen, und die Server-Alben, in denen es ist, wenn es auf deinem Server liegt und du verbunden bist. **Add to album** (zum Album hinzufügen) fügt es einem hinzu, auf diesem Computer oder auf dem Server, für ein Bild in der Bibliothek oder auf deinem Server.
+- <Since version="1.9.0" /> **Things** (Dinge) und **Similar photos** (ähnliche Fotos), die die [intelligente Suche](./library.md#smart-search) gefunden hat, für ein Bild der Bibliothek, wenn sie eingeschaltet ist. Für ein Bild auf deinem Server kommen die ähnlichen Fotos vom Server.
 - **LibrePhotos**: ob der Server das Bild hat, und was er darin gefunden hat. Bei einem Bild, das noch nicht auf dem Server liegt, gibt es den Knopf **Upload to LibrePhotos**.
 
 Ohne Server werden die Teile „People“ und „LibrePhotos“ und die Alben des Servers nicht angezeigt. Alles andere funktioniert genauso.

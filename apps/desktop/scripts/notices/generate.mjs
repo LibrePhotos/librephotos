@@ -27,6 +27,9 @@ const COMMON_HEADER = [
   "",
   "Components under the Mozilla Public License 2.0 are used unmodified. Their source code is",
   "available at the repository or crates.io address given with each of them.",
+  "",
+  "Smart search, once turned on, downloads the OpenCLIP ViT-B/32 model (MIT License,",
+  "https://github.com/mlfoundations/open_clip) and keeps its license file next to it.",
 ];
 
 const PLATFORM_CODECS = [
@@ -35,6 +38,8 @@ const PLATFORM_CODECS = [
     lines: [
       "On Windows, pictures in the formats HEIC, HEIF and AVIF, and videos, are decoded by components of",
       "Windows (Windows Imaging Component, Media Foundation, Microsoft Edge WebView2), not by this app.",
+      "Smart search downloads ONNX Runtime from Microsoft's releases (MIT License) with its license and",
+      "third-party notices.",
     ],
   },
   {
@@ -42,6 +47,14 @@ const PLATFORM_CODECS = [
     lines: [
       "On macOS, pictures in the formats HEIC, HEIF and AVIF are decoded by ImageIO, and videos are played",
       "by WebKit, both components of macOS, not by this app.",
+    ],
+  },
+  {
+    matches: (target) => target === "aarch64-apple-darwin",
+    lines: [
+      "On a Mac with Apple silicon the app contains ONNX Runtime (https://github.com/microsoft/onnxruntime),",
+      "Copyright (c) Microsoft Corporation, under the MIT License. Its third-party notices are at",
+      "https://github.com/microsoft/onnxruntime/blob/v1.31.0/ThirdPartyNotices.txt.",
     ],
   },
 ];
