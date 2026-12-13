@@ -206,16 +206,25 @@ export type EmbedOutcome = "done" | "failed" | "retry";
 export type EmbedReply = { onBattery: boolean; results: { id: string; outcome: EmbedOutcome; embedding: string | null; things: string[] }[] };
 export type Scored = { id: string; score: number };
 
-const MOCK_PACK: PackStatus = { id: "smart-search", state: "absent", done: 0, total: 608_351_196, error: null, needsRestart: false };
+const MOCK_PACK_SIZES: Readonly<Record<string, number>> = { "smart-search": 608_351_196, "text-in-pictures": 38_090_000 };
+
+const mockPack = (id: string, state: PackState): PackStatus => ({
+  id,
+  state,
+  done: 0,
+  total: MOCK_PACK_SIZES[id] ?? 0,
+  error: null,
+  needsRestart: false,
+});
 
 export function mlPackStatus(id: string): Promise<PackStatus | null> {
   if (inTauri) return invoke<PackStatus | null>("ml_pack_status", { id });
-  return Promise.resolve(id === MOCK_PACK.id ? MOCK_PACK : null);
+  return Promise.resolve(id in MOCK_PACK_SIZES ? mockPack(id, "absent") : null);
 }
 
 export function mlPackInstall(id: string): Promise<PackStatus> {
   if (inTauri) return invoke<PackStatus>("ml_pack_install", { id });
-  return Promise.resolve({ ...MOCK_PACK, id, state: "downloading" });
+  return Promise.resolve(mockPack(id, "downloading"));
 }
 
 export function mlPackCancel(id: string): Promise<boolean> {
@@ -243,6 +252,23 @@ export function smartEmbed(items: readonly EmbedItem[]): Promise<EmbedReply> {
 
 export async function smartRelease(): Promise<void> {
   if (inTauri) await invoke("smart_release");
+}
+
+export type TextItem = { id: string; path: string };
+export type TextFound = { text: string; blocks: { text: string; box: [number, number][] }[]; textArea: number };
+export type TextReply = { onBattery: boolean; results: { id: string; outcome: EmbedOutcome; found: TextFound | null }[] };
+
+export function textModel(): Promise<string> {
+  return inTauri ? invoke<string>("text_model") : Promise.resolve("mock");
+}
+
+export function textRead(items: readonly TextItem[]): Promise<TextReply> {
+  if (inTauri) return invoke<TextReply>("text_read", { items });
+  return Promise.reject(new Error(t("errors.desktopOnly")));
+}
+
+export async function textRelease(): Promise<void> {
+  if (inTauri) await invoke("text_release");
 }
 
 export function smartSearch(query: string): Promise<Scored[]> {

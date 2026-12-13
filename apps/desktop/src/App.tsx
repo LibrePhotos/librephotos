@@ -37,6 +37,7 @@ import { LibraryView } from "./library/LibraryView";
 import { contractErrorText, onContractError } from "./server/errors";
 import { TRASH_KEY, focusWindow, onFileDrop, onFullscreenChange, pickFile, pickFolderAccess, setFullscreen, setWindowTitle } from "./platform";
 import { Slideshow } from "./stage/Slideshow";
+import { selectedLiveText, useLiveText } from "./stage/liveTextBlocks";
 import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
 import { toggleStageVideo } from "./stage/videoPlayback";
 import { inPhotoLane, onLateSyncProblem, type PhotoEdit, type SaveResult } from "./edits/photoEdits";
@@ -171,6 +172,7 @@ export function App() {
   const current = files[index] ?? null;
   const neighbours = useNeighbours(files, index);
   const onServer = isServerEntry(current);
+  const { blocks: textBlocks, on: liveText, toggle: toggleLiveText } = useLiveText(mode === "viewer" ? current : null);
   const immersive = fullscreen || slideshow;
   const chromeHidden = immersive && idle && confirmFile === null;
 
@@ -602,6 +604,7 @@ export function App() {
     exportCopy: current?.edit ? exportCopy : undefined,
     reveal,
     toggleInfo: () => setInfoOpen(o => !o),
+    toggleLiveText,
     slideshow: () => (slideshow ? stopSlideshow() : startSlideshow()),
     toggleFullscreen: () => toggleFullscreen(),
     open: openDialog,
@@ -685,6 +688,8 @@ export function App() {
         return;
       case "info":
         return setInfoOpen(o => !o);
+      case "liveText":
+        return toggleLiveText();
       case "library":
         return setMode("library");
       case "shortcuts":
@@ -711,6 +716,7 @@ export function App() {
       { slideshow, video: current?.kind === "video", fullscreen, dialogOpen: document.querySelector("dialog[open]") !== null },
     );
     if (!command || (mode === "library" && command.type !== "shortcuts")) return;
+    if (command.type === "copy" && selectedLiveText()) return;
     e.preventDefault();
     runCommand(command);
   };
@@ -775,6 +781,7 @@ export function App() {
         favorite={current && edits.value ? edits.value.favorite : null}
         slideshow={slideshow ? { paused: slideshowPaused, seconds: slideshowSeconds } : null}
         linked={linked}
+        liveText={liveText}
         actions={actions}
         onPointerEnter={chromeEnter}
         onPointerLeave={chromeLeave}
@@ -801,6 +808,7 @@ export function App() {
                 onPrev={prev}
                 onNext={next}
                 idle={idle}
+                liveText={liveText ? textBlocks : null}
               />
             )
           ) : starting ? (

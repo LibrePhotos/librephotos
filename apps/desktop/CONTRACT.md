@@ -35,6 +35,8 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 | `smart_release` | none | `null`; frees the models and the vectors in memory (smart search was turned off) |
 | `smart_info` | none | `{ model, thingsVersion }`: what an embedding row is computed with (`openclip_vitb32`, a hash of `tags.txt` and the rules) |
 | `smart_embed` | `{ items: { id, path, embedding: base64 \| null }[] }` (16 at a time) | `{ onBattery, results: { id, outcome: "done" \| "failed" \| "retry", embedding: base64 \| null, things: string[] }[] }`: the 512 raw values (float16, little-endian) of the visual tower for each picture, decoded to fit 1080 px like the server's big thumbnail, and its Things; an item with `embedding` is only tagged again and answered without one. `failed`: the file can be read but not decoded (a decoder that panics counts too); `retry`: it cannot be read now. On battery (Windows) one picture is decoded at a time |
+| `text_read` | `{ items: { id, path }[] }` (4 at a time) | `{ onBattery, results: { id, outcome: "done" \| "failed" \| "retry", found: { text, blocks: { text, box }[], textArea } \| null }[] }`: the lines in reading order (at most 500 blocks, 20,000 characters), each `box` four corners as shares of the upright picture, and the share of the picture the boxes cover. Outcomes as for `smart_embed` |
+| `text_release` | none | `null`; frees the text models in memory (text in pictures was turned off) |
 | `smart_search` | `{ query }` | `{ id, score }[]`: library rows by cosine to the query (`[query, "a photo of {query}."]`, each normalised, summed, normalised), at least 0.15, best first, at most 1,000 |
 | `smart_similar` | `{ id }` | `{ id, score }[]`: rows whose raw inner product with the row's embedding is at least 138.9, best first, at most 100, without the row itself |
 | `tile_release` | `{ path }` | `null`; the UI no longer shows tiles of `path` (it moved on to another picture): stop the background fill. |
@@ -488,6 +490,52 @@ type PackStatus = { id: string; state: PackState; done: number; total: number; e
   next start if the app quits. A cancelled download is saved too (`desktop_smart_paused`) and only goes on when
   the user presses Resume.
 
+## Text in pictures
+
+Opt-in, offline text recognition with the server's default models (PP-OCRv6 small, Apache-2.0, from PaddlePaddle's own
+repositories), for search, for **Select text in photo** and for the Documents view. The pack `text-in-pictures`
+(31 MB) requires `onnxruntime` like `smart-search`; `Manager::claim` lets one download at a time work on a shared
+pack, and removing a pack keeps what another running or complete one needs (`verification/desktop-io` `SharedPack`).
+
+- Pipeline (`src-tauri/src/ml/ocr`): a port of `apps/backend/service/ocr` without OpenCV. `image.rs`: the resizes (OpenCV's
+  fixed-point arithmetic) and the rotated crop; `boxes.rs`: the detector's map to boxes (contours, smallest
+  rectangle, unclip, the size and score rules); `lines.rs`: crops by width, batches, long lines, CTC decoding, reading
+  order and the confidence rule; `model.rs`: the two sessions. The thresholds are settings of the pack. `src/ml/ocr/goldens.rs`
+  checks every step against `tests/ocr/fixture.json`, written by the server's code through `scripts/ocr/generate.py`;
+  generate it again when `apps/backend/service/ocr` changes. `cargo run --example ocr` prints what it reads in files.
+- It reads the upright picture (the server's copy ignores EXIF orientation), at most 40 MP, a RAW file through its
+  preview. A quarter of the cores (1 to 4), no spinning: the pass is slower than with all of them and leaves the
+  computer usable. The models unload after 5 minutes unused.
+- Failures (`src/ml/failures.rs`, the same for smart search, which embeds the pictures of a failed batch one by one): a
+  picture that cannot be decoded is `failed`, one that cannot be opened is `retry`. One whose inference fails is `retry`
+  too, and `failed` the third time if another picture worked since its first failure. A model that does not open, or
+  failed inferences of three different pictures without one that works between them, stop the pass and show in Settings.
+- Storage (migration 0022, `queries/texts.ts`): `text_state` in `local_asset_smart` is the pass's state as `state`
+  is smart search's (`skipped` for a video); `local_asset_text` holds the text, its blocks and the version of the file they
+  were read from; `local_text_fts` is its own FTS5 table, joined by `seq`.
+- The pass (`textPass` in `indexer.ts`): the same worker as `smartPass`, after it, so the two never compete for the
+  processor; both ask through `askModel` and follow `EmbeddingPass`. Switch, deletion and paused download are
+  `desktop_text_in_pictures*` in `app_meta` (`smart/packs.ts` makes both switches).
+- Search: a word also matches when it, or one of the server's other endings of it (`word_endings`), is a whole word of
+  the picture's text; only with `texts: true`, which the app passes while the switch is on.
+- Documents (`queries/documents.ts`, `src/documents.ts`): the port of
+  `apps/backend/api/classification/documents.py`. Text counts only while it is of the file's current version. A photo whose text or things changed has `document_due > 0`;
+  `documentPass` looks at it and stores the verdict in `local_document` (`verification/desktop-data` `DocumentFlag`).
+  The view lists that table, also while both features are off and their results were kept.
+- Viewer (`stage/LiveText.tsx`, `liveTextBlocks.ts`): the blocks over the picture, from `local_asset_text` (switch on,
+  read from the version of the file that the viewer shows) or, for a photo that is only on the server, from its
+  `ocr.blocks`. Nothing read here is uploaded.
+- A picture edited in the app (`local_photo_edit`): text, like Things, is of the original file, so saving or reverting an
+  edit queues nothing, and search and Documents show the edited picture. The viewer offers no text to select on it.
+- Differences from the server:
+  - The server reads the stored file without its EXIF orientation, so for a photo that a tag turns, its `ocr.blocks` lie
+    in the wrong place, here as in the web app, and its text can be poor. Here the upright picture is read. The photo
+    details carry no EXIF orientation, so the app cannot tell such a photo.
+  - The server classifies a photo only once it has an OCR row. Here the Things alone can make a document, so smart
+    search without text in pictures fills the Documents view too.
+- As on the server, a search finds whole words only: Chinese and Japanese text has no spaces, so a word inside a line is
+  not found.
+
 ## Library
 
 Folders the user added ("roots"), kept in the shared local database (below) and up to date through
@@ -507,6 +555,8 @@ no library SQL.
 | `local_album_asset` | which root a file is in (a "loose" file, opened from elsewhere, has none) |
 | `upload_queue` | backup state, the resumable upload's id and offset |
 | `local_asset_fts` | the search index (FTS5, kept by triggers) |
+| `local_asset_text`, `local_text_fts` | the text read in a picture, and its search index (see "Text in pictures") |
+| `local_document` | the photos the Documents view shows |
 
 ```ts
 type Root = { id: string; path: string; fileCount: number };

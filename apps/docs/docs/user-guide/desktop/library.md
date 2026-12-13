@@ -60,6 +60,7 @@ How the app reads and watches folders is described for developers in [Developmen
 - **Favourites**: the pictures rated at or above the favourite rating.
 - **Videos**: only videos.
 - <Since version="1.9.0" /> **Screenshots**: pictures the server's rules take for screenshots. A file counts when its name starts like a screenshot's in English, German, Spanish, French, Russian or Japanese (`Screenshot_2024-…`, `Screen Shot …`, `Bildschirmfoto …`, `Captura de pantalla …`, `Снимок экрана …`, `スクリーンショット …`), when it is in a folder called `Screenshots`, or when it is a PNG with no camera, exposure or location in its metadata. A file shows here once its details have been read.
+- <Since version="1.9.0" /> **Documents**: receipts, letters, forms and other pictures of paper, by the server's rules. A receipt, document, invoice, business card, identity document or book page that [smart search](#smart-search) sees is enough. Otherwise two of these hints must come together: the text covers a good part of the picture; the text has a price and a word such as *Total*; smart search sees a ticket, a menu, a whiteboard or a handwritten note. So [text in pictures](#text-in-pictures) alone finds receipts with a lot of text, but no letters or forms: for those, turn on smart search too. Without either of them the view stays empty and says so. Memories leave documents out.
 
 The filter, sort (not for Recently added) and photo size work in every view. Clicking **Photos** in the sidebar goes back to all photos.
 
@@ -68,7 +69,7 @@ The filter, sort (not for Recently added) and photo size work in every view. Cli
 <Since version="1.9.0" /> As in the LibrePhotos web app, you can put photos aside without a server. The app keeps these marks in its own database, never in your files, and keeps them when a file is renamed or moved inside the library (a copy does not take them).
 
 - **Hide** a photo to keep it out of sight: it leaves the timeline, every view, search, Memories, places and your albums, and shows only in the **Hidden** view (Photos title > **Hidden**). **Unhide** brings it back.
-- **Archive** a photo you have sorted: it leaves the timeline and Memories, and stays in its folder, in the other views (**Favourites**, **Videos**, **Recently added**, **Screenshots**), in search, places and albums. The **Archive** view lists archived photos; **Unarchive** puts one back on the timeline.
+- **Archive** a photo you have sorted: it leaves the timeline and Memories, and stays in its folder, in the other views (**Favourites**, **Videos**, **Recently added**, **Screenshots**, **Documents**), in search, places and albums. The **Archive** view lists archived photos; **Unarchive** puts one back on the timeline.
 - Both are in the selection bar's **Photo actions** (⋮) and in the viewer's **⋮** menu (**Hide photo**, **Archive photo**). They also hide or archive the photo on your LibrePhotos server, so it is hidden in the web app and on your phone too; what you change while signed out is sent when you sign in again; a photo that is backed up later is hidden or archived there right after its upload. Photos in the Trash are not backed up.
 
 ### Trash {#trash}
@@ -108,7 +109,8 @@ Type in the search field at the top. Every word must match the start of a word t
 - the folder words below the folder you added (`holiday 2019`),
 - the date taken (`2023`, `march`, `mar`, `2023-03`, `2023-03-15`), or `undated`,
 - the format, camera and lens (`heic`, `canon`, `r5`, `24-105`),
-- the caption and keywords you or another app gave it (see [Editing a picture's details](./editing.md)).
+- the caption and keywords you or another app gave it (see [Editing a picture's details](./editing.md)),
+- <Since version="1.9.0" /> the text in the picture itself, when [text in pictures](#text-in-pictures) is on.
 
 So `march 2023 canon` finds the pictures taken in March 2023 with a Canon camera, and `birthday` finds the ones whose caption or keywords say so.
 
@@ -138,6 +140,15 @@ When a server is connected, the server's search runs as well, which finds people
 - After the download, the app looks at every picture in the library once, newest first, from its file on your computer; on Windows also at a frame of every video. The library footer shows **Looking at … photos…** while it works; a picture you change is looked at again. Hidden and deleted pictures are skipped, and pictures on a drive that is not connected wait until it is back. On a Windows laptop running on battery it works more slowly.
 - A search shows the pictures whose words match and the pictures that look like your words in one list, the best matches first (**Best match**), as on the server: both lists are merged by their ranks, and a picture that looks too little like the words is left out. **Newest first** and **Oldest first** sort the same pictures by date.
 - **Things**: the app names the objects and scenes it sees in each picture (*beach*, *dog*, *receipt*) with the server's list of things and its rules. They show in the [info panel](./viewer.md#the-info-panel), on **Explore** and **Albums**, in the suggestions as you type, and as a search word. Click a thing to see its pictures. Thing names are in English.
+
+### Text in pictures {#text-in-pictures}
+
+<Since version="1.9.0" /> Turn on **Text in pictures** in [Settings](./settings.md#text-in-pictures) to find pictures by the words in them (signs, receipts, screenshots, letters) and to [copy text from a picture](./viewer.md#select-text-in-a-photo), without a server. It reads with the same models as a LibrePhotos server ([text recognition](../text-recognition.md)).
+
+- After the download, the app reads every picture in the library once, newest first, from its file on your computer, about one to two seconds per picture. The library footer shows **Reading text in … photos…** while it works; a picture you change is read again. Videos, hidden and deleted pictures are skipped, and pictures on a drive that is not connected wait until it is back. On a Windows laptop running on battery it works more slowly. You can use the app meanwhile, and close it: it goes on at the next start.
+- A search finds whole words, as on the server: `invoice` also finds *invoices*, `inv` finds neither. Several words may come from different places, for example one from the folder name and one from the picture. Filters apply as to any search.
+- It reads Latin letters (with accents), Chinese and Japanese, printed better than handwritten. Chinese and Japanese have no spaces between words, so a search finds a line only by everything up to the next space or punctuation mark, not by a word inside it. It does not read Cyrillic, Greek, Arabic or Korean.
+- Text is read from your original picture. Very small text in a large photo can be missed.
 - **Similar photos**: the info panel of a picture in the library shows the pictures that look most like it, with the server's threshold.
 
 While a server is connected, its people, places and things are shown on **Explore** and **Albums**, and a picture that is on the server shows the server's similar photos.

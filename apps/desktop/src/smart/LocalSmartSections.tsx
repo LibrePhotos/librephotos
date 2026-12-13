@@ -6,7 +6,7 @@ import { libraryThings, libraryThingsOf, librarySimilar, type LibraryFile, type 
 import { Badge } from "../ui/Display";
 import { Section } from "../ui/Panel";
 import type { ViewerSource } from "../viewer/source";
-import { useSmartState } from "./state";
+import { smartFeature, useFeature } from "./state";
 import "../chrome/server/Sections.css";
 import "../library/Library.css";
 
@@ -23,13 +23,13 @@ export function useLocalThingsOf(path: string, on: boolean): string[] {
 }
 
 export function useLocalThings(): ThingTile[] | null {
-  const { enabled } = useSmartState();
+  const { enabled } = useFeature(smartFeature);
   return thingsStore.use(enabled ? "things" : "things:off", enabled ? THING_TABLES : [], () => (enabled ? libraryThings() : Promise.resolve(null)))[0];
 }
 
 export function LocalThingsSection({ path }: { path: string }) {
   const t = useT();
-  const { enabled } = useSmartState();
+  const { enabled } = useFeature(smartFeature);
   const things = useLocalThingsOf(path, enabled);
   if (things.length === 0) return null;
   return (
@@ -47,7 +47,7 @@ export function LocalThingsSection({ path }: { path: string }) {
 
 export function LocalSimilarSection({ file, onOpen }: { file: LibraryFile; onOpen(source: ViewerSource): void }) {
   const t = useT();
-  const { enabled, pack } = useSmartState();
+  const { enabled, pack } = useFeature(smartFeature);
   const ready = enabled && pack?.state === "ready";
   const [similar, setSimilar] = useState<{ id: string; files: LibraryFile[] } | null>(null);
   useEffect(() => {

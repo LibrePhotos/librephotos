@@ -123,6 +123,8 @@
       "slideshow": "Slideshow",
       "stopslideshow": "Stop slideshow",
       "copy": "Copy to clipboard",
+      "livetext": "Select text in photo",
+      "livetextoff": "Stop selecting text",
       "exitfullscreen": "Exit fullscreen",
       "zoomout": "Zoom out",
       "zoomin": "Zoom in"
@@ -333,7 +335,8 @@
     "cameras": "Cameras",
     "hidden": "Hidden",
     "archive": "Archive",
-    "screenshots": "Screenshots"
+    "screenshots": "Screenshots",
+    "documents": "Documents"
   },
   "moreactions": "More actions",
   "exifLabels": {
@@ -791,6 +794,7 @@
       "recent": "Pictures the library finds in your folders appear here, the newest first.",
       "memories": "Memories show photos taken around this date in earlier years. Your library has none from this month in past years, so check back next month or add a folder with older photos.",
       "screenshots": "Screenshots in the folders of your library appear here.",
+      "documents": "Photos of receipts and other paper show up here by themselves, usually once two hints agree, such as a lot of text and a price with a total. Turn on text in pictures in Settings, and smart search too for letters and forms.",
       "trash_one": "Photos you delete appear here. After {{count, number}} day they move to the {{trash}}.",
       "trash_other": "Photos you delete appear here. After {{count, number}} days they move to the {{trash}}."
     }
@@ -801,6 +805,7 @@
     "hidden": "Hidden photos",
     "archived": "Archive",
     "screenshots": "Screenshots",
+    "documents": "Documents",
     "deleted": "Trash"
   },
   "emptystate": {
@@ -853,6 +858,9 @@
     },
     "screenshots": {
       "title": "No screenshots yet"
+    },
+    "documents": {
+      "title": "No documents yet"
     },
     "deleted": {
       "title": "Trash is empty"
@@ -1444,7 +1452,6 @@
   "smartSearch": {
     "title": "Smart search",
     "description": "Find photos by what they show, like “dog on a beach”. Everything runs on this computer: no picture leaves it.",
-    "switch": "Smart search",
     "size": "Downloads {{size}} once, then works offline",
     "unavailable": "Not available on this computer yet",
     "downloading": "Downloading smart search",
@@ -1460,6 +1467,15 @@
     "keep": "Keep files",
     "delete": "Delete files",
     "thingsFound": "Things found on this computer"
+  },
+  "pictureText": {
+    "downloading": "Downloading text in pictures",
+    "title": "Text in pictures",
+    "description": "Find photos by the words in them, and copy text from a photo. The text is read and kept on this computer.",
+    "analyzing_one": "Reading text in {{count, number}} photo…",
+    "analyzing_other": "Reading text in {{count, number}} photos…",
+    "offTitle": "Turn off text in pictures?",
+    "offBody": "Delete the downloaded files ({{size}}) and the text found in your photos? Keep them to turn it on again without downloading."
   },
   "editor": {
     "open": "Edit",

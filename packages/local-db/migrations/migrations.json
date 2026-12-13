@@ -287,5 +287,31 @@
       "CREATE INDEX `idx_local_photo_edit_uri` ON `local_photo_edit` (`uri`);",
       "CREATE INDEX `idx_local_photo_edit_file` ON `local_photo_edit` (`size_bytes`,`modified_at`);"
     ]
+  },
+  {
+    "tag": "0022_local_asset_text",
+    "statements": [
+      "CREATE TABLE `local_asset_text` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`asset_id` text NOT NULL,\n\t`size_bytes` integer,\n\t`modified_at` integer,\n\t`text` text NOT NULL,\n\t`blocks` text NOT NULL,\n\t`text_area` real NOT NULL\n);",
+      "CREATE UNIQUE INDEX `local_asset_text_asset_id_unique` ON `local_asset_text` (`asset_id`);",
+      "CREATE TABLE `local_document` (\n\t`asset_id` text PRIMARY KEY NOT NULL\n);",
+      "ALTER TABLE `local_asset_smart` ADD `text_state` text DEFAULT 'pending' NOT NULL;",
+      "ALTER TABLE `local_asset_smart` ADD `document_due` integer DEFAULT 0 NOT NULL;",
+      "CREATE INDEX `idx_local_asset_smart_text_pending` ON `local_asset_smart` (`created_at`) WHERE text_state = 'pending' AND shown = 1;",
+      "CREATE INDEX `idx_local_asset_smart_text_retry` ON `local_asset_smart` (`asset_id`) WHERE text_state = 'retry';",
+      "CREATE INDEX `idx_local_asset_smart_document_due` ON `local_asset_smart` (`asset_id`) WHERE document_due > 0;",
+      "CREATE VIRTUAL TABLE `local_text_fts` USING fts5(text, tokenize = 'unicode61 remove_diacritics 2');",
+      "CREATE TRIGGER `local_asset_text_insert` AFTER INSERT ON `local_asset_text` BEGIN\n  INSERT INTO local_text_fts(rowid, text) VALUES (NEW.seq, NEW.text);\nEND;",
+      "CREATE TRIGGER `local_asset_text_delete` AFTER DELETE ON `local_asset_text` BEGIN\n  DELETE FROM local_text_fts WHERE rowid = OLD.seq;\nEND;",
+      "UPDATE `local_asset_smart` SET text_state = 'skipped'\nWHERE EXISTS (SELECT 1 FROM local_asset la WHERE la.id = local_asset_smart.asset_id AND la.type = 'video');",
+      "UPDATE `local_asset_smart` SET document_due = 1 WHERE asset_id IN (SELECT h.asset_id FROM local_asset_thing h);",
+      "DROP TRIGGER `local_asset_smart_join`;",
+      "CREATE TRIGGER `local_asset_smart_join` AFTER INSERT ON `local_album_asset`\nWHEN EXISTS (SELECT 1 FROM local_album l WHERE l.id = NEW.album_id AND l.source = 'folder') BEGIN\n  INSERT OR IGNORE INTO local_asset_smart (asset_id, state, created_at, shown, text_state)\n  SELECT la.id, 'pending', la.created_at, la.hidden = 0 AND la.trashed_at IS NULL,\n         CASE WHEN la.type IS 'video' THEN 'skipped' ELSE 'pending' END\n  FROM local_asset la WHERE la.id = NEW.asset_id;\nEND;",
+      "DROP TRIGGER `local_asset_smart_leave`;",
+      "CREATE TRIGGER `local_asset_smart_leave` AFTER DELETE ON `local_album_asset`\nWHEN EXISTS (SELECT 1 FROM local_asset_smart s WHERE s.asset_id = OLD.asset_id)\n AND NOT EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id\n                 WHERE laa.asset_id = OLD.asset_id AND l.source = 'folder') BEGIN\n  DELETE FROM local_asset_smart WHERE asset_id = OLD.asset_id;\n  DELETE FROM local_asset_embedding WHERE asset_id = OLD.asset_id;\n  DELETE FROM local_asset_thing WHERE asset_id = OLD.asset_id;\n  DELETE FROM local_asset_text WHERE asset_id = OLD.asset_id;\n  DELETE FROM local_document WHERE asset_id = OLD.asset_id;\nEND;",
+      "DROP TRIGGER `local_asset_smart_delete`;",
+      "CREATE TRIGGER `local_asset_smart_delete` AFTER DELETE ON `local_asset` BEGIN\n  DELETE FROM local_asset_smart WHERE asset_id = OLD.id;\n  DELETE FROM local_asset_embedding WHERE asset_id = OLD.id;\n  DELETE FROM local_asset_thing WHERE asset_id = OLD.id;\n  DELETE FROM local_asset_text WHERE asset_id = OLD.id;\n  DELETE FROM local_document WHERE asset_id = OLD.id;\nEND;",
+      "CREATE TRIGGER `local_asset_text_file` AFTER UPDATE OF `size_bytes`, `modified_at` ON `local_asset`\nWHEN NEW.size_bytes IS NOT OLD.size_bytes OR NEW.modified_at IS NOT OLD.modified_at BEGIN\n  UPDATE local_asset_smart SET text_state = 'pending' WHERE asset_id = NEW.id AND text_state IN ('done', 'failed', 'retry');\nEND;",
+      "CREATE TRIGGER `local_asset_text_type` AFTER UPDATE OF `type` ON `local_asset`\nWHEN (NEW.type IS 'video') <> (OLD.type IS 'video') BEGIN\n  UPDATE local_asset_smart SET text_state = CASE WHEN NEW.type IS 'video' THEN 'skipped' ELSE 'pending' END,\n                               document_due = document_due + 1 WHERE asset_id = NEW.id;\n  DELETE FROM local_asset_text WHERE asset_id = NEW.id;\nEND;"
+    ]
   }
 ]

@@ -542,7 +542,10 @@ pub fn run() {
             ml::smart_embed,
             ml::smart_release,
             ml::smart_search,
-            ml::smart_similar
+            ml::smart_similar,
+            ml::ocr::text_model,
+            ml::ocr::text_read,
+            ml::ocr::text_release
         ])
         .build(context())
         .expect("error while building the viewer")

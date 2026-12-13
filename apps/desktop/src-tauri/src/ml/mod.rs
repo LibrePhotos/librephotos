@@ -1,9 +1,11 @@
 pub mod clip;
 pub mod download;
+pub mod failures;
 pub mod index;
 pub mod manifest;
 #[cfg(ml_runtime)]
 pub mod model;
+pub mod ocr;
 pub mod tags;
 pub mod tokenize;
 
@@ -19,9 +21,13 @@ use tauri::{Manager as _, State};
 use crate::localdb::LocalDb;
 use crate::texts::tr;
 use download::{Manager, Opened, PackStatus, Source, Wanted};
+use failures::Failures;
+#[cfg(any(ml_runtime, test))]
+use failures::Trouble;
 use manifest::Manifest;
 
 pub const SMART_SEARCH: &str = "smart-search";
+pub const TEXT_IN_PICTURES: &str = "text-in-pictures";
 pub const RUNTIME_PACK: &str = "onnxruntime";
 const RUNTIME_FILE: &str = "onnxruntime.dll";
 const DECODE_THREADS: usize = 4;
@@ -163,17 +169,31 @@ pub struct Ml {
     packs: Arc<Manager>,
     #[cfg(ml_runtime)]
     clip: Arc<model::Clip>,
+    #[cfg(ml_runtime)]
+    reader: ocr::model::Reader,
+    #[cfg(ml_runtime)]
+    smart_failures: Failures,
+    text_failures: Failures,
     index: index::Cache,
     gate: Gate,
+    text_gate: Gate,
 }
 
-#[derive(Default)]
 struct Gate {
     working: std::sync::Mutex<()>,
     stopping: AtomicUsize,
+    turned_off: fn() -> &'static str,
 }
 
 impl Gate {
+    fn new(turned_off: fn() -> &'static str) -> Gate {
+        Gate {
+            working: std::sync::Mutex::default(),
+            stopping: AtomicUsize::new(0),
+            turned_off,
+        }
+    }
+
     fn stopped(&self) -> bool {
         self.stopping.load(Ordering::SeqCst) > 0
     }
@@ -181,11 +201,7 @@ impl Gate {
     fn work<T>(&self, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         let _working = self.working.lock().unwrap_or_else(|e| e.into_inner());
         if self.stopped() {
-            return Err(tr(
-                "Smart search was turned off",
-                "Die intelligente Suche wurde ausgeschaltet",
-            )
-            .into());
+            return Err((self.turned_off)().into());
         }
         f()
     }
@@ -198,6 +214,13 @@ impl Gate {
         drop(working);
         out
     }
+}
+
+fn smart_search_off() -> &'static str {
+    tr(
+        "Smart search was turned off",
+        "Die intelligente Suche wurde ausgeschaltet",
+    )
 }
 
 fn emit_status(status: PackStatus) {
@@ -226,15 +249,27 @@ pub fn open() -> Arc<Ml> {
         Arc::new(emit_status),
     );
     #[cfg(ml_runtime)]
-    let clip = Arc::new(model::Clip::new(packs.dir(SMART_SEARCH), runtime));
+    let clip = Arc::new(model::Clip::new(packs.dir(SMART_SEARCH), runtime.clone()));
+    #[cfg(ml_runtime)]
+    let reader = ocr::model::Reader::new(
+        packs.dir(TEXT_IN_PICTURES),
+        runtime,
+        ocr::Rules::of(packs.manifest().pack(TEXT_IN_PICTURES)),
+    );
     #[cfg(not(ml_runtime))]
     let _ = runtime;
     let ml = Arc::new(Ml {
         packs,
         #[cfg(ml_runtime)]
         clip,
+        #[cfg(ml_runtime)]
+        reader,
+        #[cfg(ml_runtime)]
+        smart_failures: Failures::default(),
+        text_failures: Failures::default(),
         index: index::Cache::default(),
-        gate: Gate::default(),
+        gate: Gate::new(smart_search_off),
+        text_gate: Gate::new(ocr::turned_off),
     });
     let idle = ml.clone();
     let _ = std::thread::Builder::new()
@@ -244,7 +279,10 @@ pub fn open() -> Arc<Ml> {
                 std::thread::sleep(Duration::from_secs(60));
                 idle.index.unload_idle(IDLE_UNLOAD);
                 #[cfg(ml_runtime)]
-                idle.clip.unload_idle(IDLE_UNLOAD);
+                {
+                    idle.clip.unload_idle(IDLE_UNLOAD);
+                    idle.reader.unload_idle(IDLE_UNLOAD);
+                }
             }
         });
     ml
@@ -297,6 +335,26 @@ impl Ml {
         self.index.clear();
         #[cfg(ml_runtime)]
         self.clip.unload();
+    }
+
+    fn release_reader(&self) {
+        #[cfg(ml_runtime)]
+        self.reader.unload();
+    }
+
+    fn remove(&self, id: &str) -> Result<(), String> {
+        let delete = || self.packs.remove(id, &|pack| self.still_loaded(pack));
+        match id {
+            SMART_SEARCH => self.gate.stop(|| {
+                self.release();
+                delete()
+            }),
+            TEXT_IN_PICTURES => self.text_gate.stop(|| {
+                self.release_reader();
+                delete()
+            }),
+            _ => Err(format!("{id} is not a pack that can be removed")),
+        }
     }
 }
 
@@ -411,13 +469,7 @@ pub fn ml_pack_cancel(ml: State<'_, Arc<Ml>>, id: String) -> bool {
 #[tauri::command]
 pub async fn ml_pack_remove(ml: State<'_, Arc<Ml>>, id: String) -> Result<(), String> {
     let ml = ml.inner().clone();
-    crate::blocking(move || {
-        ml.gate.stop(|| {
-            ml.release();
-            ml.packs.remove(&id, &|pack| ml.still_loaded(pack))
-        })
-    })
-    .await
+    crate::blocking(move || ml.remove(&id)).await
 }
 
 #[tauri::command]
@@ -514,6 +566,41 @@ fn stored(item: &EmbedItem) -> Option<Vec<f32>> {
     index::decode_wide(&bytes)
 }
 
+#[cfg(any(ml_runtime, test))]
+pub type Embedded = Result<Vec<Vec<f32>>, Trouble>;
+
+#[cfg(any(ml_runtime, test))]
+fn embed_pictures(
+    inputs: &[Vec<f32>],
+    paths: &[&str],
+    failures: &Failures,
+    embed: &dyn Fn(&[Vec<f32>]) -> Embedded,
+) -> Result<Vec<Result<Vec<f32>, Outcome>>, String> {
+    let failed = |trouble| match trouble {
+        Trouble::Stopped => Err(smart_search_off().to_string()),
+        Trouble::Model(e) => Err(e),
+        Trouble::Picture(e) => Ok(e),
+    };
+    match embed(inputs) {
+        Ok(rows) => {
+            paths.iter().for_each(|path| failures.worked(path));
+            return Ok(rows.into_iter().map(Ok).collect());
+        }
+        Err(trouble) => failed(trouble)?,
+    };
+    inputs
+        .iter()
+        .zip(paths)
+        .map(|(input, path)| match embed(std::slice::from_ref(input)) {
+            Ok(rows) => {
+                failures.worked(path);
+                Ok(rows.into_iter().next().ok_or(Outcome::Failed))
+            }
+            Err(trouble) => Ok(Err(failures.outcome(path, failed(trouble)?)?)),
+        })
+        .collect()
+}
+
 #[cfg(ml_runtime)]
 fn embed(ml: &Ml, items: Vec<EmbedItem>) -> Result<EmbedReply, String> {
     use base64::Engine;
@@ -541,8 +628,15 @@ fn embed(ml: &Ml, items: Vec<EmbedItem>) -> Result<EmbedReply, String> {
         }
     }
     if !inputs.is_empty() {
-        for (slot, row) in slots.into_iter().zip(ml.clip.embed_images(&inputs)?) {
-            rows[slot] = Some(row);
+        let paths: Vec<&str> = slots.iter().map(|&i| items[i].path.as_str()).collect();
+        let embedded = embed_pictures(&inputs, &paths, &ml.smart_failures, &|inputs| {
+            ml.clip.embed_images(inputs)
+        })?;
+        for (slot, row) in slots.into_iter().zip(embedded) {
+            match row {
+                Ok(row) => rows[slot] = Some(row),
+                Err(outcome) => outcomes[slot] = outcome,
+            }
         }
     }
     let results = items
@@ -658,7 +752,9 @@ mod tests {
     use super::Gate;
     use super::download::tests::{Memory, sha, spec, temp_dir};
     use super::download::{Manager, PackState};
+    use super::failures::{Failures, Trouble};
     use super::manifest::{Manifest, Pack};
+    use super::{Outcome, embed_pictures};
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
@@ -726,7 +822,7 @@ mod tests {
 
     #[test]
     fn turning_off_stops_the_batch_and_waits_for_it() {
-        let gate = Gate::default();
+        let gate = Gate::new(|| "off");
         let (working, started) = std::sync::mpsc::channel();
         let ended = AtomicBool::new(false);
         std::thread::scope(|s| {
@@ -745,6 +841,37 @@ mod tests {
             assert!(batch.join().unwrap().is_err());
         });
         assert_eq!(gate.work(|| Ok(1)), Ok(1));
+    }
+
+    #[test]
+    fn a_picture_the_model_cannot_take_fails_alone() {
+        let failures = Failures::default();
+        let embed = |inputs: &[Vec<f32>]| {
+            if inputs.iter().any(|i| i[0] < 0.0) {
+                return Err(Trouble::Picture("no".into()));
+            }
+            Ok(inputs.to_vec())
+        };
+        let inputs = [vec![1.0], vec![-1.0], vec![2.0]];
+        let run = || embed_pictures(&inputs, &["a", "bad", "b"], &failures, &embed);
+        for _ in 0..2 {
+            let rows = [Ok(vec![1.0]), Err(Outcome::Retry), Ok(vec![2.0])];
+            assert_eq!(run().unwrap(), rows);
+        }
+        assert_eq!(run().unwrap()[1], Err(Outcome::Failed));
+    }
+
+    #[test]
+    fn a_model_that_fails_for_every_picture_stops_the_pass() {
+        let failures = Failures::default();
+        let broken = |_: &[Vec<f32>]| Err(Trouble::Picture("broken".into()));
+        let inputs = [vec![1.0], vec![2.0], vec![3.0]];
+        let paths = ["a", "b", "c"];
+        let all = embed_pictures(&inputs, &paths, &failures, &broken);
+        assert_eq!(all, Err("broken".to_string()));
+        let missing = |_: &[Vec<f32>]| Err(Trouble::Model("no file".into()));
+        let one = embed_pictures(&inputs[..1], &paths[..1], &failures, &missing);
+        assert_eq!(one, Err("no file".to_string()));
     }
 
     #[test]
@@ -782,6 +909,82 @@ mod tests {
         m.install("smart").unwrap();
         wait_for(&m, "smart", PackState::Failed);
         assert!(m.status("smart").unwrap().needs_restart);
+    }
+
+    struct SlowLibrary {
+        opens: Mutex<Vec<String>>,
+    }
+
+    impl super::download::Source for SlowLibrary {
+        fn open(
+            &self,
+            want: &super::Wanted,
+            _cancel: &Arc<AtomicBool>,
+        ) -> Result<super::Opened, String> {
+            self.opens.lock().unwrap().push(want.url.to_string());
+            std::thread::sleep(Duration::from_millis(150));
+            let body = Box::new(std::io::Cursor::new(vec![7u8; want.len as usize]));
+            Ok(super::Opened {
+                from: want.from,
+                body,
+            })
+        }
+    }
+
+    fn two_packs(tag: &str) -> (Arc<Manager>, Arc<SlowLibrary>) {
+        let file = |name: &str| vec![spec(name, &format!("https://x/{name}"), &[7u8; 10])];
+        let packs = vec![
+            pack("rt", &[], file("lib")),
+            pack("smart", &["rt"], file("clip")),
+            pack("text", &["rt"], file("rec")),
+        ];
+        let source = Arc::new(SlowLibrary {
+            opens: Mutex::default(),
+        });
+        let m = Manager::new(
+            temp_dir(tag),
+            "any".into(),
+            Manifest { packs },
+            source.clone(),
+            Arc::new(|_| ()),
+        );
+        (m, source)
+    }
+
+    #[test]
+    fn two_packs_installed_at_once_fetch_the_runtime_they_share_only_once() {
+        let (m, source) = two_packs("together");
+        m.install("smart").unwrap();
+        m.install("text").unwrap();
+        wait_for(&m, "smart", PackState::Ready);
+        wait_for(&m, "text", PackState::Ready);
+        let mut opens = source.opens.lock().unwrap().clone();
+        opens.sort();
+        assert_eq!(opens, ["https://x/clip", "https://x/lib", "https://x/rec"]);
+    }
+
+    #[test]
+    fn cancelling_one_pack_leaves_the_runtime_to_the_other() {
+        let (m, _) = two_packs("cancel-one");
+        m.install("smart").unwrap();
+        m.install("text").unwrap();
+        m.cancel("smart");
+        wait_for(&m, "text", PackState::Ready);
+        wait_for(&m, "smart", PackState::Absent);
+    }
+
+    #[test]
+    fn removing_one_pack_keeps_the_runtime_the_other_still_needs() {
+        let (m, _) = two_packs("remove-one");
+        for id in ["smart", "text"] {
+            m.install(id).unwrap();
+            wait_for(&m, id, PackState::Ready);
+        }
+        m.remove("smart", &|_| true).unwrap();
+        assert!(m.is_ready("text"));
+        assert_eq!(m.status("smart").unwrap().state, PackState::Absent);
+        m.remove("text", &|_| false).unwrap();
+        assert!(!m.dir("rt").exists());
     }
 
     struct Panics;

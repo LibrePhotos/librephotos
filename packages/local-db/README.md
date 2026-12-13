@@ -162,6 +162,10 @@ migrations gets it. The FTS rowid is `local_asset.rowid`: after a `VACUUM` run
 (every word must prefix-match; `ftsQuery` builds the MATCH expression).
 better-sqlite3 and expo-sqlite (unless `enableFTS: false`) both ship FTS5.
 
+`local_text_fts` indexes the text found in pictures (`local_asset_text`, rowid =
+its `seq`). It matches whole words, or the server's other endings of a word
+(`wordEndingsMatch`), and only when a search asks for it (`texts: true`).
+
 ## The desktop folder library
 
 The desktop's "folders the user added" map onto the same tables as the phone's
@@ -289,6 +293,24 @@ back to null; `classifyScreenshots(db, limit)` classifies rows whose metadata
 was read (through the partial index `idx_local_asset_unclassified`), writing a
 result only while its inputs are unchanged. Library memories leave screenshots
 out, like the server's.
+
+### Text in pictures and documents
+
+`local_asset_text` holds what the app read in a picture: the text, its blocks
+(JSON, corners as shares of the picture), the share of the picture they cover,
+and the size and `modified_at` of the file it was read from. `text_state` in
+`local_asset_smart` says what is left (`pending`, `done`, `failed`, `retry`, or
+`skipped` for a video); triggers keep both in step with `local_asset`. Queries
+(`src/queries/texts.ts`): `adoptTextVersion`, `pendingTexts`, `applyTexts`,
+`retryTexts`, `clearTexts`, `localAssetTextBlocks`.
+
+`local_document` lists the photos that are documents by the server's rule
+(`api/classification/documents.py`, ported in `src/documents.ts` as
+`isDocument`), from the text and the things of a photo. Whatever changes one of
+them raises `document_due`; `classifyDocuments(db, limit)` looks at those and
+writes only while `document_due` is what it read
+(`verification/desktop-data/DocumentFlag.tla`). The `documents` view lists them
+and library memories leave them out. All of this is computed again after a wipe.
 
 ### Duplicates and stacks
 

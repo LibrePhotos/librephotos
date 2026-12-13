@@ -111,6 +111,7 @@
     "apps/desktop/src-tauri/src/xmp/xml.rs",
     "apps/desktop/src-tauri/src/tiles/geom.rs",
     "apps/desktop/src-tauri/src/server/http.rs",
-    "apps/desktop/src-tauri/src/ml/{clip,tags,manifest}.rs"
+    "apps/desktop/src-tauri/src/ml/{clip,tags,manifest}.rs",
+    "apps/desktop/src-tauri/src/ml/ocr/{boxes,image,lines,goldens}.rs"
   ]
 }

@@ -47,9 +47,13 @@ pub fn fit(w: u32, h: u32, bw: u32, bh: u32) -> (u32, u32) {
 pub const FULL_MAX_PIXELS: u64 = 120_000_000;
 
 pub fn full_box(w: u32, h: u32) -> (u32, u32) {
+    box_within(w, h, FULL_MAX_PIXELS)
+}
+
+pub fn box_within(w: u32, h: u32, most: u64) -> (u32, u32) {
     let px = w as u64 * h as u64;
-    let s = if px > FULL_MAX_PIXELS {
-        (FULL_MAX_PIXELS as f64 / px as f64).sqrt()
+    let s = if px > most {
+        (most as f64 / px as f64).sqrt()
     } else {
         1.0
     };

@@ -363,18 +363,18 @@ Left out: the cache's weight limit (which entry it drops changes no account), a 
 
 ## ModelDownload
 
-The model packs of smart search (`src-tauri/src/ml/download.rs` `Manager`, `fetch_file`; `smart/packs.ts`). Promise: a pack that counts as ready has only files whose sha256 matched the pin in `model-packs.json` (`ReadyIsVerified`); after the user deleted it, it is not ready until turned on again, also while Windows keeps the loaded `onnxruntime.dll` (`RemovedStaysRemoved`); a download runs only when the user asked for it and did not cancel it since, also after a new start of the app (`RunsOnlyWhenAsked`); nothing works with the model files once they are deleted (`NothingWorksAfterRemoval`); a cancel ends the download, and a delete finishes even when the app quits in the middle (`CancelStops`, `RemoveFinishes`).
+One model pack of smart search or text in pictures (`src-tauri/src/ml/download.rs` `Manager`, `fetch_file`; `smart/packs.ts`). Promise: a pack that counts as ready has only files whose sha256 matched the pin in `model-packs.json` (`ReadyIsVerified`); after the user deleted it, it is not ready until turned on again, also while Windows keeps the loaded `onnxruntime.dll` (`RemovedStaysRemoved`); a download runs only when the user asked for it and did not cancel it since, also after a new start of the app (`RunsOnlyWhenAsked`); nothing works with the model files once they are deleted (`NothingWorksAfterRemoval`); a cancel ends the download, and a delete finishes even when the app quits in the middle (`CancelStops`, `RemoveFinishes`).
 
 | Action | Code |
 |---|---|
-| `Install` | `turnSmartSearchOn` (`inTurn`: after the whole turn-off, the wait for the batch included) or `retrySmartSearch` -> `Manager::install`: one thread per pack; under the `changing` lock it waits for a removal and for a cancelled run to end (`Serial`); `run` refuses while the folder has `.remove` |
+| `Install` | the switch's `turnOn` (`inTurn`: after the whole turn-off, the wait for the batch included) or `retry` -> `Manager::install`: one thread per pack; under the `changing` lock it waits for a removal and for a cancelled run to end (`Serial`); `run` refuses while the folder has `.remove` |
 | `Chunk` | `fetch_file`: one read of the HTTP body (`Range` from the part's length, so a resumed part is kept) appended to `<name>.part`; the hash covers the old part plus the new bytes |
 | `Complete` | `finish`: sha256 (of the inflated bytes for a zip member) against the pin; a mismatch deletes the part and fails the run; else the rename |
-| `Stop`, `Cancel` | `cancelSmartDownload` saves `smartPaused` (`PauseSaved`), then `ml_pack_cancel` sets the job's flag; the loop checks it between reads, a waiting request or read polls it (`unless_cancelled`), and the part stays |
-| `Quit`, `Start` | the app quits; at start `purge_marked` deletes every folder with `.remove`, and `startSmartSearch` finishes a saved deletion or goes on with the download unless it was cancelled |
-| `RemoveStart`, `RemoveDone` | `turnSmartSearchOff(true)` saves `smartDeleting` (`IntentSaved`) until everything is deleted; `ml_pack_remove`: cancel, wait for the thread, then `remove_dir_all`, or the marker when the runtime is loaded or the delete fails |
+| `Stop`, `Cancel` | `cancel` saves `smartPaused` or `textInPicturesPaused` (`PauseSaved`), then `ml_pack_cancel` sets the job's flag; the loop checks it between reads, a waiting request or read polls it (`unless_cancelled`), and the part stays |
+| `Quit`, `Start` | the app quits; at start `purge_marked` deletes every folder with `.remove`, and `start` finishes a saved deletion or goes on with the download unless it was cancelled |
+| `RemoveStart`, `RemoveDone` | `turnOff(true)` saves `smartDeleting` or `textInPicturesDeleting` (`IntentSaved`) until everything is deleted; `ml_pack_remove`: cancel, wait for the thread, then `remove_dir_all`, or the marker when the runtime is loaded or the delete fails |
 | `Load` | `model::environment` loads `onnxruntime.dll` from a ready pack |
-| `Batch`, `BatchEnd` | `smart_embed` runs in `Gate::work`; `smart_release` and `ml_pack_remove` run in `Gate::stop`: no new batch starts, the one under way ends, then the model is dropped and the folder deleted (`BatchWaited`) |
+| `Batch`, `BatchEnd` | `smart_embed` and `text_read` run in `Gate::work` of their own gate; `smart_release`, `text_release` and `ml_pack_remove` run in `Gate::stop`: no new batch starts, the one under way ends, then the model is dropped and the folder deleted (`BatchWaited`) |
 
 | Config | Changed | Kind | Expected |
 |---|---|---|---|
@@ -387,7 +387,34 @@ The model packs of smart search (`src-tauri/src/ml/download.rs` `Manager`, `fetc
 | ModelDownloadDeleteForgotten | IntentSaved FALSE: a quit during the deletion leaves the rest | mutation | RemoveFinishes (liveness) |
 | ModelDownloadBatchGoesOn | BatchWaited FALSE: the deletion does not wait for the batch under way | mutation | NothingWorksAfterRemoval |
 
-Left out: required packs (the runtime pack is fetched first in the same run and removed only when no other ready pack needs it), progress events, and the byte range of a zip member (a fixed offset into the pinned release zip).
+Left out: the runtime pack that two packs share (`SharedPack`), progress events, and the byte range of a zip member (a fixed offset into the pinned release zip).
+
+## SharedPack
+
+Smart search and text in pictures both need the pack `onnxruntime` (`src-tauri/src/ml/download.rs` `Manager`). Promise: two downloads never write the runtime's part file at the same time (`OneWriter`); deleting or cancelling one pack never takes a ready one away (`OtherStaysReady`); a pack the user asked for gets ready unless it is cancelled (`AskedGetsReady`), and a deletion finishes (`RemoveFinishes`). The files of a runtime that the app has loaded stay whole (`LoadedStaysWhole`): its folder is marked, nothing is downloaded into it (`NothingIntoMarked`), and it goes at the next start.
+
+| Action | Code |
+|---|---|
+| `Install` | `Manager::install` under the `changing` lock: one thread per pack |
+| `Claim` | `Manager::claim`: the run takes one pack of its closure at a time (`Claims`) and polls while another run has it; afterwards `fetch_file` sees the finished file |
+| `Append`, `RuntimeDone`, `Own` | `fetch_file` of the runtime's files, then of the pack's own |
+| `Cancel`, `Stop` | `Manager::cancel`; the run sees the flag while it downloads and while it waits; `Drop for Claim` gives the claim back (`ReleaseOnStop`) |
+| `RemoveStart`, `RemoveDone` | `Manager::remove` under the `changing` lock: waits for its own run, then keeps what the closure of another running or complete pack needs (`KeepShared`); a runtime that is loaded (`still_loaded`) only gets the marker `.remove` (`MarkLoaded`) |
+| `Load` | `model::environment` at the first use of a ready pack; the runtime is never unloaded while the app runs |
+| `Blocked` | `Manager::run` finds the marker and ends with "Restart the app to go on" (`MarkerBlocks`) |
+| `Restart` | the user restarts the app: `purge_marked` deletes the folder, and the switch's `start` installs what is turned on (`ResumeAtStart`) |
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| SharedPackCode | nothing: 2 packs, a runtime of 2 chunks, 2 cancels, 2 removals | current code | ok |
+| SharedPackNoClaim | Claims FALSE | mutation | OneWriter |
+| SharedPackClaimKept | ReleaseOnStop FALSE | mutation | AskedGetsReady (liveness) |
+| SharedPackRuntimeGone | KeepShared FALSE | mutation | OtherStaysReady |
+| SharedPackLoadedDeleted | MarkLoaded FALSE | mutation | LoadedStaysWhole |
+| SharedPackMarkerMissed | MarkerBlocks FALSE | mutation | NothingIntoMarked |
+| SharedPackNoResume | ResumeAtStart FALSE | mutation | AskedGetsReady (liveness) |
+
+Left out: a failed download (the claim is given back like after a cancel), checksums and quits at any other moment (`ModelDownload`).
 
 ## SaveOriginal
 

@@ -8,7 +8,7 @@ import { onBackupWork, setLibraryAccount, setRootsBackup, startLibrary } from ".
 import { startBackup, wakeBackup } from "./server/backup";
 import { startEditSync } from "./edits/serverSync";
 import { startTrashCleaner } from "./edits/localFlags";
-import { startSmartSearch } from "./smart/packs";
+import { pictureTextSwitch, smartSearchSwitch } from "./smart/packs";
 import { loadSession, onSessionChange, serverUrl, signedInUser } from "./server/session";
 import { inTauri, setNativeLanguage } from "./ipc";
 import { getMeta, setMeta } from "@librephotos/local-db";
@@ -24,7 +24,8 @@ watchStartup();
 startBackup();
 startLibrary();
 startEditSync();
-void startSmartSearch().catch((e: unknown) => console.warn("[smart search]", e));
+void smartSearchSwitch.start().catch((e: unknown) => console.warn("[smart search]", e));
+void pictureTextSwitch.start().catch((e: unknown) => console.warn("[text in pictures]", e));
 
 function syncAccount(): void {
   const url = serverUrl();

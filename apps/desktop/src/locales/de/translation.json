@@ -123,6 +123,8 @@
       "slideshow": "Diashow",
       "stopslideshow": "Diashow beenden",
       "copy": "In die Zwischenablage kopieren",
+      "livetext": "Text im Foto auswählen",
+      "livetextoff": "Textauswahl beenden",
       "exitfullscreen": "Vollbild beenden",
       "zoomout": "Verkleinern",
       "zoomin": "Vergrößern"
@@ -333,7 +335,8 @@
     "cameras": "Kameras",
     "hidden": "Ausgeblendet",
     "archive": "Archiv",
-    "screenshots": "Screenshots"
+    "screenshots": "Screenshots",
+    "documents": "Dokumente"
   },
   "moreactions": "Weitere Aktionen",
   "exifLabels": {
@@ -791,6 +794,7 @@
       "recent": "Bilder, die die Bibliothek in deinen Ordnern findet, erscheinen hier, die neuesten zuerst.",
       "memories": "Erinnerungen zeigen Fotos, die in früheren Jahren um dieses Datum aufgenommen wurden. Deine Bibliothek hat keine aus diesem Monat in vergangenen Jahren. Schau nächsten Monat wieder vorbei oder füge einen Ordner mit älteren Fotos hinzu.",
       "screenshots": "Screenshots aus den Ordnern deiner Bibliothek erscheinen hier.",
+      "documents": "Fotos von Quittungen und anderem Papier erscheinen hier von selbst, meist wenn zwei Hinweise zusammenkommen, etwa viel Text und ein Preis mit Summe. Schalte in den Einstellungen Text in Bildern ein, für Briefe und Formulare auch die intelligente Suche.",
       "trash_one": "Fotos, die du löschst, erscheinen hier. Nach {{count, number}} Tag kommen sie in den {{trash}} des Systems.",
       "trash_other": "Fotos, die du löschst, erscheinen hier. Nach {{count, number}} Tagen kommen sie in den {{trash}} des Systems."
     }
@@ -801,6 +805,7 @@
     "hidden": "Ausgeblendete Fotos",
     "archived": "Archiv",
     "screenshots": "Screenshots",
+    "documents": "Dokumente",
     "deleted": "Papierkorb"
   },
   "emptystate": {
@@ -853,6 +858,9 @@
     },
     "screenshots": {
       "title": "Noch keine Screenshots"
+    },
+    "documents": {
+      "title": "Noch keine Dokumente"
     },
     "deleted": {
       "title": "Der Papierkorb ist leer"
@@ -1444,7 +1452,6 @@
   "smartSearch": {
     "title": "Intelligente Suche",
     "description": "Finde Fotos nach ihrem Inhalt, etwa „Hund am Strand“. Alles läuft auf diesem Computer: kein Bild verlässt ihn.",
-    "switch": "Intelligente Suche",
     "size": "Lädt einmal {{size}} herunter, danach offline",
     "unavailable": "Auf diesem Computer noch nicht verfügbar",
     "downloading": "Intelligente Suche wird heruntergeladen",
@@ -1460,6 +1467,15 @@
     "keep": "Dateien behalten",
     "delete": "Dateien löschen",
     "thingsFound": "Auf diesem Computer gefundene Dinge"
+  },
+  "pictureText": {
+    "downloading": "Text in Bildern wird heruntergeladen",
+    "title": "Text in Bildern",
+    "description": "Finde Fotos nach den Wörtern darin und kopiere Text aus einem Foto. Der Text wird auf diesem Computer gelesen und bleibt hier.",
+    "analyzing_one": "Liest Text in {{count, number}} Foto…",
+    "analyzing_other": "Liest Text in {{count, number}} Fotos…",
+    "offTitle": "Text in Bildern ausschalten?",
+    "offBody": "Die heruntergeladenen Dateien ({{size}}) und den in deinen Fotos gefundenen Text löschen? Behalte sie, um ihn ohne neuen Download wieder einzuschalten."
   },
   "editor": {
     "open": "Bearbeiten",

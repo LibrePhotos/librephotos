@@ -5103,6 +5103,38 @@
       "mutation": "a file that could not be read is set to retry although the walk that retries such files ended while the batch was running, so it waits for another walk"
     },
     {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassLateRun.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoErrorWhileOff"
+      },
+      "mutation": "the pass notes the run only when it asks the model, after its reads, so a switch turned off in between is not noticed and the feature shows an error although it is off"
+    },
+    {
+      "spec": "desktop-data/DocumentFlag.tla",
+      "config": "desktop-data/DocumentFlagCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/DocumentFlag.tla",
+      "config": "desktop-data/DocumentFlagNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightWhenNothingIsDue"
+      },
+      "mutation": "classifyDocuments writes its verdict and clears document_due without checking that document_due is still what it read, so text or things stored in between never count"
+    },
+    {
+      "spec": "desktop-data/DocumentFlag.tla",
+      "config": "desktop-data/DocumentFlagFlaggedOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightWhenNothingIsDue"
+      },
+      "mutation": "recheckDocuments raises document_due only of the photos under Documents, so a verdict read before the text was deleted is still written and the photo stays under Documents"
+    },
+    {
       "spec": "desktop-data/LocalPhotoEdit.tla",
       "config": "desktop-data/LocalPhotoEditCode.cfg",
       "expect": "ok"
@@ -6015,6 +6047,63 @@
         "name": "NothingWorksAfterRemoval"
       },
       "mutation": "Delete files does not wait for the batch under way, so it opens the model again, goes on after the user turned it off and keeps its files on disk"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackNoClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneWriter"
+      },
+      "mutation": "two packs installed at once both append to the part file of the runtime they share, so its bytes are mixed"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackClaimKept.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "a cancelled download keeps its claim on the shared runtime, so the other pack waits forever"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackRuntimeGone.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "OtherStaysReady"
+      },
+      "mutation": "deleting one pack deletes the runtime although the other pack needs it"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackLoadedDeleted.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoadedStaysWhole"
+      },
+      "mutation": "Delete files deletes the folder of the runtime although the app has loaded it"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackMarkerMissed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingIntoMarked"
+      },
+      "mutation": "a download goes on in a runtime folder that is marked for deletion, so the next start deletes what it fetched"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackNoResume.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the pack that asked for a restart is not downloaded at the next start"
     },
     {
       "spec": "desktop-io/EditSource.tla",

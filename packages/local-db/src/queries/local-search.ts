@@ -5,6 +5,7 @@ import { libraryScope, LIBRARY_ASSET_COLUMNS, LIBRARY_DAY_SQL, VISIBLE_SQL, type
 import { isFavoriteSql } from "./local-edits";
 import { mapAreaSql, type LocalMapBounds } from "./map";
 import { FRESH_PLACE, placeFilterSql, type LocalPlaceFilter } from "./places";
+import { rowsWithWordInPictureSql } from "./texts";
 import { rowsWithThingSql, showsThingSql, thingCounts, thingNames } from "./things";
 
 export const foldWord = (text: string): string => text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
@@ -58,7 +59,7 @@ const RANGE_COLUMNS: Record<LocalSearchRangeKey, string> = {
 
 const SHUTTER_SLACK = 1e-6;
 
-export type LocalSearchOptions = LibraryScope & { limit?: number; filter?: LocalSearchFilter; order?: LocalSearchOrder; things?: boolean };
+export type LocalSearchOptions = LibraryScope & { limit?: number; filter?: LocalSearchFilter; order?: LocalSearchOrder; things?: boolean; texts?: boolean };
 
 const DAY_MS = 86_400_000;
 const EXTENSION = /^[a-z0-9]{1,9}$/;
@@ -200,12 +201,16 @@ export function searchLocalAssetsSql(query: string, opts: LocalSearchOptions = {
       LIMIT ${limit}`;
 }
 
-export function thingSearchSql(query: string, names: readonly string[], opts: LocalSearchOptions = {}): SQL | null {
-  const words = queryWords(query).map((word) => ({ match: ftsQuery(word), things: names.filter((n) => matchesWords(n, [word])) }));
-  if (!words.some((w) => w.things.length > 0)) return null;
-  const each = words.map(({ match, things }) => {
-    const written = sql`SELECT rowid FROM local_asset_fts WHERE local_asset_fts MATCH ${match}`;
-    return things.length === 0 ? sql`la.rowid IN (${written})` : sql`la.rowid IN (${written} UNION ALL ${rowsWithThingSql(things)})`;
+export function seenSearchSql(query: string, names: readonly string[], opts: LocalSearchOptions = {}): SQL | null {
+  const words = queryWords(query).map((word) => ({ word, things: names.filter((n) => matchesWords(n, [word])) }));
+  if (words.length === 0 || (!opts.texts && words.every((w) => w.things.length === 0))) return null;
+  const each = words.map(({ word, things }) => {
+    const sources = [
+      sql`SELECT rowid FROM local_asset_fts WHERE local_asset_fts MATCH ${ftsQuery(word)}`,
+      ...(things.length > 0 ? [rowsWithThingSql(things)] : []),
+      ...(opts.texts ? [rowsWithWordInPictureSql(word)] : []),
+    ];
+    return sql`la.rowid IN (${sql.join(sources, sql` UNION ALL `)})`;
   });
   const dir = opts.order === "oldest" ? sql`ASC` : sql`DESC`;
   return sql`SELECT ${LIBRARY_ASSET_COLUMNS} FROM local_asset la
@@ -221,12 +226,18 @@ export async function searchLocalAssets(
 ): Promise<LibraryAssetRow[]> {
   const statement = searchLocalAssetsSql(query, opts);
   if (statement == null) return [];
-  const viaThings = opts.things ? thingSearchSql(query, await thingNames(db), opts) : null;
-  if (viaThings === null) return await db.all<LibraryAssetRow>(statement);
-  if (opts.order !== "relevance") return await db.all<LibraryAssetRow>(viaThings);
-  const ranked = await db.all<LibraryAssetRow>(statement);
-  const seen = new Set(ranked.map((r) => r.id));
-  return [...ranked, ...(await db.all<LibraryAssetRow>(viaThings)).filter((r) => !seen.has(r.id))].slice(0, opts.limit ?? 200);
+  const names = opts.things ? await thingNames(db) : [];
+  const ranked = opts.order === "relevance";
+  const statements = [
+    ranked ? statement : null,
+    ranked && opts.texts ? seenSearchSql(query, names, { ...opts, texts: false }) : null,
+    seenSearchSql(query, names, opts),
+  ].filter((s) => s !== null);
+  const rows = new Map<string, LibraryAssetRow>();
+  for (const found of statements.length > 0 ? statements : [statement]) {
+    for (const row of await db.all<LibraryAssetRow>(found)) if (!rows.has(row.id)) rows.set(row.id, row);
+  }
+  return [...rows.values()].slice(0, opts.limit ?? 200);
 }
 
 export type LocalSuggestionCount = { value: string; count: number };

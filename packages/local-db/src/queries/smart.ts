@@ -5,6 +5,7 @@ import { chunk, inList, BATCH_SIZE } from "../writers";
 import { getMeta } from "./app-meta";
 import { libraryScope, LIBRARY_ASSET_COLUMNS, VISIBLE_SQL, type LibraryAssetRow, type LibraryScope } from "./library";
 import { localSearchFilterSql, type LocalSearchFilter } from "./local-search";
+import { recheckDocuments } from "./documents";
 import { THINGS_WITH_COUNTS } from "./things";
 
 export type SmartVersion = { model: string; thingsVersion: string };
@@ -19,10 +20,9 @@ export type PendingEmbedding = {
 
 export type SmartOutcome = "done" | "failed" | "retry";
 
-export type EmbeddingResult = {
-  id: string;
-  sizeBytes: number | null;
-  modifiedAt: number | null;
+export type FileVersionOf = { id: string; sizeBytes: number | null; modifiedAt: number | null };
+
+export type EmbeddingResult = FileVersionOf & {
   outcome: SmartOutcome;
   embedding: Uint8Array | null;
   things: readonly string[];
@@ -67,12 +67,16 @@ export function countPendingEmbeddings(db: AppDatabase): Promise<number> {
   return db.get<{ count: number } | undefined>(COUNT_PENDING_EMBEDDINGS).then((row) => row?.count ?? 0);
 }
 
-function applySql(model: string, r: EmbeddingResult): SQL[] {
-  const same = sql`la.id = ${r.id} AND la.size_bytes IS ${r.sizeBytes} AND la.modified_at IS ${r.modifiedAt}
+export function sameVersionSql(r: FileVersionOf): SQL {
+  return sql`la.id = ${r.id} AND la.size_bytes IS ${r.sizeBytes} AND la.modified_at IS ${r.modifiedAt}
     AND EXISTS (SELECT 1 FROM local_asset_smart s WHERE s.asset_id = la.id)`;
+}
+
+function applySql(model: string, r: EmbeddingResult): SQL[] {
+  const same = sameVersionSql(r);
   const guard = sql`EXISTS (SELECT 1 FROM local_asset la WHERE ${same})`;
-  const settle = sql`UPDATE local_asset_smart SET state = ${r.outcome} WHERE asset_id = ${r.id} AND ${guard}`;
-  if (r.outcome === "retry") return [settle];
+  if (r.outcome === "retry") return [sql`UPDATE local_asset_smart SET state = 'retry' WHERE asset_id = ${r.id} AND ${guard}`];
+  const settle = sql`UPDATE local_asset_smart SET state = ${r.outcome}, document_due = document_due + 1 WHERE asset_id = ${r.id} AND ${guard}`;
   const forget = sql`DELETE FROM local_asset_embedding WHERE asset_id = ${r.id} AND ${guard}`;
   const store =
     r.embedding === null
@@ -104,7 +108,7 @@ export async function retryEmbeddings(db: AppDatabase, rootId: string): Promise<
   return rows.length;
 }
 
-async function emptyTable(db: AppDatabase, name: string): Promise<void> {
+export async function emptyTable(db: AppDatabase, name: string): Promise<void> {
   const table = sql.identifier(name);
   const schema = await db.all<{ sql: string }>(
     sql`SELECT sql FROM sqlite_master WHERE tbl_name = ${name} AND sql IS NOT NULL ORDER BY type = 'table' DESC`
@@ -123,6 +127,7 @@ export async function clearEmbeddings(db: AppDatabase): Promise<void> {
   }
   await emptyTable(db, "local_asset_thing");
   await emptyTable(db, "local_asset_embedding");
+  await recheckDocuments(db);
 }
 
 export async function smartCandidates(

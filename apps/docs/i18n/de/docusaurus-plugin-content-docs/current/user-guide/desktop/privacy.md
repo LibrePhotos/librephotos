@@ -10,7 +10,7 @@ Diese Erklärung gilt für den LibrePhotos Viewer, die [Desktop-App](./index.md)
 
 - Die App hat keine Telemetrie, keine Analysen, keine Werbung und kein Konto bei uns.
 - Deine Bilder, deine Bibliothek und deine Änderungen bleiben auf deinem Computer.
-- Die App verbindet sich nur für Dinge mit dem Internet, die du selbst einschaltest: einen LibrePhotos-Server, an dem du dich anmeldest, die OpenStreetMap-Karte und den einmaligen Download der intelligenten Suche.
+- Die App verbindet sich nur für Dinge mit dem Internet, die du selbst einschaltest: einen LibrePhotos-Server, an dem du dich anmeldest, die OpenStreetMap-Karte und die einmaligen Downloads der intelligenten Suche und von Text in Bildern.
 - Das LibrePhotos-Projekt erhält keine Daten von der App.
 
 ## Was auf deinem Computer bleibt {#what-stays-on-your-computer}
@@ -22,6 +22,7 @@ Diese Erklärung gilt für den LibrePhotos Viewer, die [Desktop-App](./index.md)
 - **Einstellungen** werden im Datenordner der App gespeichert.
 - **Ortsnamen** werden auf deinem Computer nachgeschlagen, in einer Liste von Orten, die mit der App kommt ([GeoNames](https://www.geonames.org) mit Stand vom 12. Dezember 2026, lizenziert unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Das Benennen des Orts eines Bilds sendet nichts irgendwohin.
 - <Since version="1.9.0" /> **Die intelligente Suche** schaut sich deine Bilder auf deinem Computer an, wenn du sie einschaltest. Was sie findet (eine Liste von Zahlen pro Bild und seine [Dinge](./library.md#smart-search)), steht in der Datenbank der App, nie in deinen Dateien. Kein Bild, kein Suchwort und kein Ergebnis verlässt deinen Computer.
+- <Since version="1.9.0" /> **Text in Bildern** liest den Text in deinen Bildern auf deinem Computer, wenn du es einschaltest. Der Text und welche Bilder [Dokumente](./library.md#views) sind, steht in der Datenbank der App, nie in deinen Dateien. Er wird nirgendwohin gesendet, auch nicht an deinen LibrePhotos-Server.
 
 Wenn du das Microsoft-Store-Paket deinstallierst, wird sein Datenordner gelöscht. Wenn du die Installer-Version deinstallierst, bleibt er erhalten. Sidecar-Dateien und geänderte Bilder bleiben in beiden Fällen neben deinen Bildern.
 
@@ -49,6 +50,10 @@ Bei ausgeschalteter Karte öffnet **Open in map** (in Karte öffnen) den Ort nur
 <Since version="1.9.0" /> Die [intelligente Suche](./settings.md#smart-search) ist aus, bis du sie in den Einstellungen einschaltest. Beim Einschalten lädt die App ihre Dateien einmal herunter: das Suchmodell von `huggingface.co` und unter Windows ONNX Runtime aus den Veröffentlichungen von Microsoft auf `github.com`. Diese Seiten sehen deine IP-Adresse und welche Dateien geladen werden; es gelten die [Datenschutzerklärung](https://huggingface.co/privacy) von Hugging Face und die [Datenschutzerklärung](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) von GitHub. Jede Datei wird vor der Nutzung mit einer Prüfsumme verglichen, die mit der App kommt.
 
 Nach dem Download arbeitet die intelligente Suche ohne Internet. Sie sendet nie ein Bild, deine Suchwörter oder das, was sie gefunden hat. Ausschalten mit **Delete files** (Dateien löschen) löscht die heruntergeladenen Dateien und das in deinen Bildern Gefundene.
+
+## Wenn du Text in Bildern einschaltest {#when-you-turn-on-text-in-pictures}
+
+<Since version="1.9.0" /> [Text in Bildern](./settings.md#text-in-pictures) ist aus, bis du es in den Einstellungen einschaltest. Die App lädt seine Dateien einmal von denselben Stellen wie die der intelligenten Suche herunter (die Lesemodelle von `huggingface.co`, ONNX Runtime von `github.com`), mit denselben Prüfungen, und arbeitet danach ohne Internet. Ausschalten mit **Delete files** (Dateien löschen) löscht die heruntergeladenen Dateien und den gefundenen Text.
 
 ## Microsoft und Windows {#microsoft-and-windows}
 

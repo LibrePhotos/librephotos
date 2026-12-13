@@ -3,9 +3,14 @@ import {
   applyFileMetadata,
   applyPlaces,
   adoptSmartVersion,
+  adoptTextVersion,
   applyEmbeddings,
+  applyTexts,
+  classifyDocuments,
   countPendingEmbeddings,
+  countPendingTexts,
   pendingEmbeddings,
+  pendingTexts,
   carryFlagsOfGone,
   countLocalEventWork,
   countPendingPlaces,
@@ -28,6 +33,7 @@ import {
   retryEmbeddings,
   retryFingerprints,
   retryMetadata,
+  retryTexts,
   pendingMetadata,
   removeFolderRoot,
   giveUpMetadata,
@@ -49,6 +55,7 @@ import {
   upsertLooseFile,
   type FolderRoot,
   type PendingEmbedding,
+  type PendingText,
   type WalkedFile,
 } from "@librephotos/local-db";
 import { db, hub } from "../db/database";
@@ -68,15 +75,16 @@ import {
 import { editsReplacedBy, moveEditsWithTheirFiles } from "../edits/movedEdits";
 import { syncLocalFlags } from "../edits/serverSync";
 import { t } from "../i18n";
-import { inTauri, placesLookup, placesVersion, smartEmbed, smartInfo, type EmbedReply, type Place, type SmartInfo } from "../ipc";
+import { inTauri, placesLookup, placesVersion, smartEmbed, smartInfo, textModel, textRead, type EmbedReply, type Place, type SmartInfo, type TextReply } from "../ipc";
 import { errorText } from "../lib/infoCache";
 import { planStackLayout } from "../organize/stackLayout";
 import { createReadGuard } from "./readGuard";
-import { onSmartChange, setSmartFailed, smartReady, smartRun, smartState } from "../smart/state";
+import { smartFeature, textFeature, type PackFeature } from "../smart/state";
 
 const META_BATCH = 256;
 const PLACE_BATCH = 1024;
 const SMART_BATCH = 16;
+const TEXT_BATCH = 4;
 const BATTERY_REST = 2;
 const BATTERY_REST_MAX_MS = 60_000;
 const HASH_BATCH = 48;
@@ -106,6 +114,7 @@ export type LibraryProgress = {
   fingerprinting: number;
   events: number;
   smart: number;
+  text: number;
 };
 
 const isWindows = navigator.userAgent.includes("Windows");
@@ -220,8 +229,8 @@ function publishProgress(next: LibraryProgress): void {
   for (const l of progressListeners) l(next);
 }
 
-function reportSmart(): void {
-  if (lastProgress !== null) publishProgress({ ...lastProgress, smart: smartRuns() ? smartLeft : 0 });
+function reportModels(): void {
+  if (lastProgress !== null) publishProgress({ ...lastProgress, ...packWorkLeft() });
 }
 
 function reportProgress(): void {
@@ -238,7 +247,7 @@ function reportProgress(): void {
           placesFailed,
           fingerprinting: p.pendingHashes,
           events,
-          smart: smartRuns() ? smartLeft : 0,
+          ...packWorkLeft(),
         });
       },
       () => undefined,
@@ -330,7 +339,7 @@ async function metadataPass(): Promise<boolean> {
   metadataWritten = true;
   wakePlaces();
   wakeScreenshots();
-  wakeSmart();
+  wakeModels();
   return true;
 }
 
@@ -360,9 +369,12 @@ async function placePass(): Promise<boolean> {
 let smartVersion: SmartInfo | null = null;
 let smartLeft = 0;
 let smartRecount = true;
+let textVersion: string | null = null;
+let textLeft = 0;
+let textRecount = true;
 let walksDone = 0;
 
-const smartRuns = (): boolean => smartReady() && smartState().failed === null;
+const packWorkLeft = () => ({ smart: smartFeature.runs() ? smartLeft : 0, text: textFeature.runs() ? textLeft : 0 });
 
 const rest = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -370,38 +382,50 @@ const fromBase64 = (text: string): Uint8Array => Uint8Array.from(atob(text), c =
 
 const toBase64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
 
-async function embedBatch(batch: readonly PendingEmbedding[], run: number): Promise<EmbedReply | null> {
+type Answer<T> = { reply: T; walked: boolean; rested(): Promise<void> };
+
+async function askModel<T extends { onBattery: boolean }>(feature: PackFeature, run: number, ask: () => Promise<T>): Promise<Answer<T> | null> {
+  if (run !== feature.run()) return null;
+  const walksBefore = walksDone;
+  const started = performance.now();
   try {
-    return await smartEmbed(batch.map(r => ({ id: r.id, path: r.uri, embedding: r.embedding ? toBase64(r.embedding) : null })));
+    const reply = await ask();
+    if (run !== feature.run()) return null;
+    const rested = () =>
+      reply.onBattery ? rest(Math.min((performance.now() - started) * BATTERY_REST, BATTERY_REST_MAX_MS)) : Promise.resolve();
+    return { reply, walked: walksBefore !== walksDone, rested };
   } catch (e) {
-    if (run !== smartRun()) return null;
-    console.warn("[library] smart search:", e);
-    setSmartFailed(errorText(e));
+    if (run !== feature.run()) return null;
+    console.warn(`[library] ${feature.id}:`, e);
+    feature.setFailed(errorText(e));
     return null;
   }
 }
 
+const embedBatch = (batch: readonly PendingEmbedding[]): Promise<EmbedReply> =>
+  smartEmbed(batch.map(r => ({ id: r.id, path: r.uri, embedding: r.embedding ? toBase64(r.embedding) : null })));
+
+const readBatch = (batch: readonly PendingText[]): Promise<TextReply> => textRead(batch.map(r => ({ id: r.id, path: r.uri })));
+
 async function smartPass(): Promise<boolean> {
-  if (!smartRuns()) return false;
+  if (!smartFeature.runs()) return false;
+  const run = smartFeature.run();
   smartVersion ??= await smartInfo();
   const { model } = smartVersion;
   if (smartRecount) {
     smartRecount = false;
     await adoptSmartVersion(db, smartVersion);
     smartLeft = await countPendingEmbeddings(db);
-    reportSmart();
+    reportModels();
   }
   const batch = await pendingEmbeddings(db, model, SMART_BATCH);
   if (batch.length === 0) {
     smartLeft = 0;
     return false;
   }
-  const run = smartRun();
-  const walksBefore = walksDone;
-  const started = performance.now();
-  const reply = await embedBatch(batch, run);
-  if (reply === null || run !== smartRun()) return false;
-  const found = new Map(reply.results.map(r => [r.id, r]));
+  const answer = await askModel(smartFeature, run, () => embedBatch(batch));
+  if (answer === null) return false;
+  const found = new Map(answer.reply.results.map(r => [r.id, r]));
   const results = batch.map(r => {
     const got = found.get(r.id);
     return {
@@ -413,11 +437,50 @@ async function smartPass(): Promise<boolean> {
       things: got?.things ?? [],
     };
   });
-  const settled = walksBefore === walksDone ? results : results.filter(r => r.outcome !== "retry");
+  const settled = answer.walked ? results.filter(r => r.outcome !== "retry") : results;
   await applyEmbeddings(db, model, settled);
   smartLeft = Math.max(0, smartLeft - settled.length);
-  if (reply.onBattery) await rest(Math.min((performance.now() - started) * BATTERY_REST, BATTERY_REST_MAX_MS));
-  return smartRuns();
+  wakeDocuments();
+  await answer.rested();
+  return smartFeature.runs();
+}
+
+async function textPass(): Promise<boolean> {
+  if (!textFeature.runs()) return false;
+  const run = textFeature.run();
+  textVersion ??= await textModel();
+  if (textRecount) {
+    textRecount = false;
+    await adoptTextVersion(db, textVersion);
+    textLeft = await countPendingTexts(db);
+    reportModels();
+  }
+  const batch = await pendingTexts(db, TEXT_BATCH);
+  if (batch.length === 0) {
+    textLeft = 0;
+    return false;
+  }
+  const answer = await askModel(textFeature, run, () => readBatch(batch));
+  if (answer === null) return false;
+  const found = new Map(answer.reply.results.map(r => [r.id, r]));
+  const results = batch.map(r => {
+    const got = found.get(r.id);
+    return { id: r.id, sizeBytes: r.size_bytes, modifiedAt: r.modified_at, outcome: got?.outcome ?? "retry", found: got?.found ?? null };
+  });
+  const settled = answer.walked ? results.filter(r => r.outcome !== "retry") : results;
+  await applyTexts(db, settled);
+  textLeft = Math.max(0, textLeft - settled.length);
+  wakeDocuments();
+  await answer.rested();
+  return textFeature.runs();
+}
+
+const modelPass = async (): Promise<boolean> => (await smartPass()) || textPass();
+
+const DOCUMENT_BATCH = 200;
+
+async function documentPass(): Promise<boolean> {
+  return (await classifyDocuments(db, DOCUMENT_BATCH)) > 0;
 }
 
 const SCREENSHOT_BATCH = 500;
@@ -540,19 +603,23 @@ const nudgeEvents = afterQuiet(wakeEvents, EVENTS_QUIET_MS, EVENTS_MAX_WAIT_MS);
 const wakeMetadata = worker(metadataPass);
 const wakeScreenshots = worker(screenshotPass);
 const wakeHashes = worker(fingerprintPass);
-const runSmart = worker(smartPass, reportSmart);
+const runModels = worker(modelPass, reportModels);
+const wakeDocuments = worker(documentPass, () => undefined);
 
-function wakeSmart(): void {
-  if (!smartRuns()) return;
+function wakeModels(): void {
+  wakeDocuments();
+  if (!smartFeature.runs() && !textFeature.runs()) return;
   smartRecount = true;
-  runSmart();
+  textRecount = true;
+  runModels();
 }
 
-const nudgeSmart = afterQuiet(wakeSmart, SMART_QUIET_MS, SMART_MAX_WAIT_MS);
+const nudgeModels = afterQuiet(wakeModels, SMART_QUIET_MS, SMART_MAX_WAIT_MS);
 
 async function retryUnread(root: FolderRoot): Promise<void> {
   walksDone += 1;
-  if ((await retryEmbeddings(db, root.id)) > 0) wakeSmart();
+  const again = (await retryEmbeddings(db, root.id)) + (await retryTexts(db, root.id));
+  if (again > 0) wakeModels();
 }
 
 export async function setLibraryAccount(account: { url: string; userId: number } | null): Promise<void> {
@@ -790,11 +857,13 @@ export function startLibrary(): void {
     applyChanges(c).catch((e: unknown) => console.warn("[library] change batch:", e));
   });
   hub.watch(EVENT_TABLES, nudgeEvents);
-  hub.watch(SMART_TABLES, nudgeSmart);
-  onSmartChange(() => {
-    wakeSmart();
-    reportProgress();
-  });
+  hub.watch(SMART_TABLES, nudgeModels);
+  for (const feature of [smartFeature, textFeature]) {
+    feature.onChange(() => {
+      wakeModels();
+      reportProgress();
+    });
+  }
   void (async () => {
     await giveUpMetadata(db, await readGuard.start());
     if ((await getMeta(db, META_READER_KEY)) !== META_READER_VERSION) {
