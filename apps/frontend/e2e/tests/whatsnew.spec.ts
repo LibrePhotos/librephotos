@@ -7,9 +7,9 @@ import { Header, TimelinePage } from "./pages";
  * #2305: after an update the What's new card shows once. Closing it is remembered on the server, so
  * it stays closed after a reload, and the account menu still opens the highlights.
  *
- * The stack must run a release the app knows: e2e.yml starts it with IMAGE_TAG set to a release in
- * apps/frontend/src/components/whatsnew/releases.json. A development build never shows the card, so
- * the test skips itself against one (a stack started without IMAGE_TAG).
+ * The stack must run a release the app knows: e2e.yml starts it with IMAGE_TAG set to the newest
+ * release in apps/frontend/src/components/whatsnew/releases.json. A development build never shows the
+ * card, so the test skips itself against one (a stack started without IMAGE_TAG).
  */
 test("the What's new card shows once after an update, and the account menu reopens it", async ({ page, request }) => {
   const token = await obtainToken(request, ADMIN_USERNAME, ADMIN_PASSWORD);
