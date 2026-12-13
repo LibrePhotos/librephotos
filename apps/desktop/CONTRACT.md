@@ -19,7 +19,7 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 | `without_recycle_bin` | `{ paths }` | `string[]`: the paths for which the app cannot confirm that `trash_file` puts the file in the Recycle Bin. On Windows a path counts unless it exists, resolves (links, junctions, `subst`) to the same volume, that volume is a fixed disk, no policy turns the bin off (`NoRecycleFiles`), its bin is not set to delete at once (`NukeOnDelete`) and the file fits its size (`MaxCapacity` or the `RecycleBinSize` policy, else a tenth of the first 40 GB and a twentieth of the rest); a network path always counts. Elsewhere only a missing path counts, as the Trash there refuses what it cannot take. |
 | `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode; an animated PNG, or one whose compressed XMP inflates to more than 8 MB in all, rejects, and the UI says it rotated in view only). The UI busts its cache with the new mtime. |
 | `reveal_in_folder` | `{ path }` | `null`; opens Explorer/Finder/file manager with the file selected |
-| `copy_image` | `{ path }` | `null`; puts the decoded image (orientation applied) on the clipboard |
+| `copy_image` | `{ path, edit: string \| null }` | `null`; puts the decoded image (orientation applied), or the edited picture when `edit` is given, on the clipboard |
 | `prewarm_thumbs` | `{ paths }` | `number` queued. Replaces the pre-warm list: Rust makes the `thumb` of each file (in the given order, nearest first) into the disk cache when no other request is waiting, skipping files already cached. `[]` cancels. |
 | `remember_folder` | `{ path }` | `boolean`: in the macOS App Store build (sandboxed) keeps a security-scoped bookmark of a folder the user picked, so the app can read it again after a restart; `false` and nothing stored elsewhere |
 | `clear_cache` | none | `number`: bytes deleted from the disk cache (also cancels pre-warming) |
@@ -125,6 +125,28 @@ Errors: 404 file missing, 415 unsupported format, 500 decode failure with a plai
 
 Rust keeps an LRU cache of encoded `screen`/`thumb` responses keyed by (path, mtime, kind, w, h) and
 decodes off the main thread. The UI prefetches the neighbours (+/-2) through the same URLs.
+
+### Edited pictures
+
+`&edit=<recipe>` (the sparse recipe JSON of
+[photo-editing.md](../docs/docs/development/photo-editing.md), at most 16 KB) on a `thumb`, `screen` or
+`full` URL asks for the picture with that edit. Rust parses and range-checks the recipe itself and
+answers 400 for one it does not accept. The picture is rendered from the original in a queue of its
+own (`src-tauri/src/editing/queue.rs`): one picture and two thumbnails at a time, full sizes first.
+`edited_give_up(kind, query)` tells Rust that a view no longer waits; a render nobody waits for is cancelled. The cache key is the path, the file's size and
+modified time, a hash of the normalised recipe and `PIPELINE_VERSION`. `full` is only kept in memory.
+
+`/edit-source?path=&n=` answers the editor's source picture in the server's "LPES" format. The editor
+draws its preview from it in the page, so moving a slider asks Rust for nothing. One photo loads at a
+time and one can wait (`src-tauri/src/editing/sources.rs`); `n` counts the requests, and an editor that
+closes gives up its own. A photo that cannot be decoded answers 500.
+
+| Command | Args | Returns |
+|---|---|---|
+| `edited_give_up` | `{ kind, query }` | none |
+| `edit_source_give_up` | `{ upTo }` | none; refuses a waiting `/edit-source` request with that number or an earlier one |
+| `export_edited` | `{ path, edit, details: MetadataEdits, modifiedMs, size }` | the new file's path: `<name>-edited.jpg`, then `-edited-2`, never an existing name; refused when the file no longer has that size and modified time, or while its details or sidecar cannot be read. A taken date that is no real date is left out. The copy gets exactly `details` (what the info panel shows) and only the camera, lens and exposure from the original's EXIF, never its GPS |
+| `fs_gone` | `{ path, folder }` | whether there is no file at `path` while `folder` can be read and is not empty, so an unplugged drive is not taken for a deleted photo |
 
 ## Disk cache
 
@@ -503,6 +525,8 @@ pack, and removing a pack keeps what another running or complete one needs (`ver
 - Viewer (`stage/LiveText.tsx`, `liveTextBlocks.ts`): the blocks over the picture, from `local_asset_text` (switch on,
   read from the version of the file that the viewer shows) or, for a photo that is only on the server, from its
   `ocr.blocks`. Nothing read here is uploaded.
+- A picture edited in the app (`local_photo_edit`): text, like Things, is of the original file, so saving or reverting an
+  edit queues nothing, and search and Documents show the edited picture. The viewer offers no text to select on it.
 - Differences from the server:
   - The server reads the stored file without its EXIF orientation, so for a photo that a tag turns, its `ocr.blocks` lie
     in the wrong place, here as in the web app, and its text can be poor. Here the upright picture is read. The photo
@@ -565,7 +589,8 @@ type LibraryFile = FileEntry & {
   per folder over the network each cycle. At the end of a walk the rows are read again in the chain
   and the rows the walk did not see, and walked files whose rows changed meanwhile, are stat'ed
   again.
-- `fs://changed`: `renamed` -> `renameLocalPaths` (the row, its MD5 and upload state survive; a
+- `fs://changed`: `renamed` (also a name that only changed between upper and lower case) ->
+  `renameLocalPaths` (the row, its MD5 and upload state survive; a
   folder moves its files; a rename from a path without a row, such as a temp file renamed over a
   photo by an atomic save or a finished download, keeps the target's row), then every path of the
   batch is stat'ed again (`fs_stat`) and written from that stat: present -> `upsertWalkedFiles` (a

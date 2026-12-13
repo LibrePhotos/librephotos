@@ -73,7 +73,6 @@ export function useEditable(file: FileEntry | null, handlers: EditHandlers): Edi
   const [saving, setSaving] = useState(false);
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
-  const chain = useRef<Promise<unknown>>(Promise.resolve());
 
   const base =
     file && info.status === "ready" && local
@@ -97,8 +96,8 @@ export function useEditable(file: FileEntry | null, handlers: EditHandlers): Edi
   }, [fresh, caughtUp, pending, saving]);
 
   const save = useCallback(
-    (edit: PhotoEdit): Promise<SaveResult | null> => {
-      if (!file) return Promise.resolve(null);
+    async (edit: PhotoEdit): Promise<SaveResult | null> => {
+      if (!file) return null;
       const target = file;
       const keywordsBefore = valueRef.current?.keywords ?? null;
       setPending(p => ({
@@ -107,22 +106,18 @@ export function useEditable(file: FileEntry | null, handlers: EditHandlers): Edi
         settled: false,
       }));
       setSaving(true);
-      const run = chain.current.then(async () => {
-        try {
-          const result = await savePhotoEdit(target, edit, keywordsBefore);
-          setPending(p => (p && p.path === target.path ? { ...p, settled: true } : p));
-          handlersRef.current.onSaved(target, result, edit);
-          return result;
-        } catch (err) {
-          setPending(p => (p && p.path === target.path ? null : p));
-          handlersRef.current.onError(target, errorText(err));
-          return null;
-        } finally {
-          setSaving(false);
-        }
-      });
-      chain.current = run.catch(() => undefined);
-      return run;
+      try {
+        const result = await savePhotoEdit(target, edit, keywordsBefore);
+        setPending(p => (p && p.path === target.path ? { ...p, settled: true } : p));
+        handlersRef.current.onSaved(target, result, edit);
+        return result;
+      } catch (err) {
+        setPending(p => (p && p.path === target.path ? null : p));
+        handlersRef.current.onError(target, errorText(err));
+        return null;
+      } finally {
+        setSaving(false);
+      }
     },
     [file],
   );

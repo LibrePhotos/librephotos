@@ -166,7 +166,7 @@ function tileInfoOf(file: FileEntry): Promise<TileInfo | null> {
   const token = tokenOf(file);
   let p = tileInfos.get(token);
   if (!p) {
-    p = file.kind === "video" || isServerEntry(file) ? Promise.resolve(null) : tileInfo(file.path).catch(() => null);
+    p = file.kind === "video" || isServerEntry(file) || file.edit ? Promise.resolve(null) : tileInfo(file.path).catch(() => null);
     tileInfos.set(token, p);
     if (tileInfos.size > 64) {
       const oldest = tileInfos.keys().next().value;
@@ -223,7 +223,9 @@ function PhotoView({
 
   const info = infoState.status === "ready" && shown && infoState.info.path === shown.path ? infoState.info : null;
   const serverLong = serverState.status === "ready" ? serverOriginalLongEdge(serverState.data.photo) : null;
-  const infoLong = server ? serverLong : info?.width && info.height ? Math.max(info.width, info.height) : null;
+  const editedLong = file.edit?.width && file.edit.height ? Math.max(file.edit.width, file.edit.height) : null;
+  const originalLong = server ? serverLong : info?.width && info.height ? Math.max(info.width, info.height) : null;
+  const infoLong = file.edit ? editedLong : originalLong;
   const tileInfoNow = tiled?.token === token ? tiled.info : null;
   const dims = tileInfoNow ? { w: tileInfoNow.width, h: tileInfoNow.height } : originalDims(shown, infoLong, box);
 
@@ -399,8 +401,8 @@ function PhotoView({
       </div>
       {tileInfoNow && <canvas ref={canvasRef} className="stage-tiles" hidden={failed || empty} aria-hidden="true" />}
       <div ref={faceRef} className="stage-layer stage-face-layer" hidden={failed || empty}>
-        <FaceFrame path={file.path} />
-        {liveText && dims && !stale && <LiveText blocks={liveText} aspectRatio={dims.h / dims.w} />}
+        {!file.edit && <FaceFrame path={file.path} />}
+        {liveText && !file.edit && dims && !stale && <LiveText blocks={liveText} aspectRatio={dims.h / dims.w} />}
       </div>
       {failed && <Unsupported name={file.name} video={false} server={server} />}
       {showSpinner && <div className="stage-spinner" aria-label={t("loading")} role="progressbar" />}

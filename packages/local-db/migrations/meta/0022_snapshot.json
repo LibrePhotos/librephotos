@@ -2,7 +2,7 @@
   "version": "6",
   "dialect": "sqlite",
   "id": "ebfc1e9b-1bd0-42ab-a817-dd68818f5529",
-  "prevId": "9f1eccd8-aba3-4276-8985-ba489ea89848",
+  "prevId": "3824310b-dbb3-4c23-88e4-492c99d27bb1",
   "tables": {
     "app_meta": {
       "name": "app_meta",
@@ -1925,6 +1925,132 @@
           "name": "local_my_album_asset_album_id_asset_id_pk"
         }
       },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "local_photo_edit": {
+      "name": "local_photo_edit",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "uri": {
+          "name": "uri",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "detached": {
+          "name": "detached",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "recipe": {
+          "name": "recipe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "history": {
+          "name": "history",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "history_cursor": {
+          "name": "history_cursor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "width": {
+          "name": "width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "height": {
+          "name": "height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "modified_at": {
+          "name": "modified_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "md5": {
+          "name": "md5",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_local_photo_edit_shown": {
+          "name": "idx_local_photo_edit_shown",
+          "columns": [
+            "uri"
+          ],
+          "isUnique": true,
+          "where": "detached = 0"
+        },
+        "idx_local_photo_edit_uri": {
+          "name": "idx_local_photo_edit_uri",
+          "columns": [
+            "uri"
+          ],
+          "isUnique": false
+        },
+        "idx_local_photo_edit_file": {
+          "name": "idx_local_photo_edit_file",
+          "columns": [
+            "size_bytes",
+            "modified_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

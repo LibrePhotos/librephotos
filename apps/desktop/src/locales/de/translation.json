@@ -45,7 +45,10 @@
       "video": "Dieses Video kann noch nicht abgespielt werden",
       "format": "Dieses Format kann noch nicht angezeigt werden",
       "converting": "LibrePhotos wandelt dieses Video gerade um. Versuch es gleich noch einmal."
-    }
+    },
+    "exportCopy": "Kopie exportieren",
+    "exported": "{{name}} neben dem Original gespeichert",
+    "exportFailed": "{{name}} konnte nicht exportiert werden: {{error}}"
   },
   "topmenu": {
     "library": "Bibliothek",
@@ -394,7 +397,9 @@
     "close": "Infos schließen (I)",
     "detailsFailed": "Die Details des Fotos konnten nicht geladen werden",
     "thingsFound": "Dinge, die LibrePhotos gefunden hat",
-    "unknownPerson": "Unbekannt"
+    "unknownPerson": "Unbekannt",
+    "editedHere": "Auf diesem Computer bearbeitet",
+    "editedHint": "Die Originaldatei ist unverändert"
   },
   "albumsort": {
     "datetaken": "Aufnahmedatum",
@@ -1241,7 +1246,9 @@
     "detailsUnread": "die Details konnten nicht gelesen werden, daher wurde nichts geändert",
     "onlyBeside": "im XMP-Sidecar gespeichert, aber nicht in der Datei selbst ({{reason}})",
     "dateOutOfRange": "das neue Datum läge außerhalb der Jahre 1 bis 9999",
-    "flagNotApplied": "LibrePhotos fand kein Foto, bei dem es {{field}} setzen konnte"
+    "flagNotApplied": "LibrePhotos fand kein Foto, bei dem es {{field}} setzen konnte",
+    "noEdit": "das Foto hat keine Bearbeitung",
+    "newerEdit": "das Foto wurde gleichzeitig bearbeitet. Versuche es noch einmal"
   },
   "albumsPage": {
     "emptyUser": "Wähle in der Web-App Fotos aus, öffne das +-Menü und wähle Album, um eines zu erstellen.",
@@ -1469,5 +1476,260 @@
     "analyzing_other": "Liest Text in {{count, number}} Fotos…",
     "offTitle": "Text in Bildern ausschalten?",
     "offBody": "Die heruntergeladenen Dateien ({{size}}) und den in deinen Fotos gefundenen Text löschen? Behalte sie, um ihn ohne neuen Download wieder einzuschalten."
+  },
+  "editor": {
+    "open": "Bearbeiten",
+    "unsupported": {
+      "long": "Dieser Computer kann den Fotoeditor nicht ausführen: Dem Grafiktreiber fehlt WebGL 2 mit Gleitkomma-Zielen. Aktualisiere den Grafiktreiber und versuch es noch einmal."
+    },
+    "renderFailed": "Die Vorschau konnte nicht gezeichnet werden. Schließ den Editor und öffne ihn erneut.",
+    "contextLost": "Die Grafikkarte wurde zurückgesetzt. Die Vorschau kommt gleich wieder.",
+    "canvas": "Bearbeitetes Foto",
+    "panel": "Bearbeitungsregler",
+    "loading": "Der Editor wird geöffnet",
+    "backToPhoto": "Zurück zum Foto",
+    "close": "Schließen (Escape)",
+    "undo": "Rückgängig ({{shortcut}})",
+    "redo": "Wiederholen ({{shortcut}})",
+    "nothingToUndo": "Nichts zum Rückgängigmachen",
+    "nothingToRedo": "Nichts zum Wiederholen",
+    "compare": "Halten, um das Foto ohne seine Anpassungen zu sehen, mit Zuschnitt und Drehung (\\)",
+    "reset": "Alle Bearbeitungen zurücksetzen",
+    "nothingToReset": "Nichts zum Zurücksetzen",
+    "more": "Weitere Aktionen",
+    "revert": "Zum Original zurück...",
+    "save": "Speichern",
+    "nothingToSave": "Keine Änderungen zum Speichern",
+    "saved": "Bearbeitung gespeichert",
+    "saving": "Die Bearbeitung wird gespeichert…",
+    "reverting": "Zurück zum Original…",
+    "reverted": "Das Foto zeigt wieder sein Original",
+    "mode": {
+      "label": "Bearbeitungsmodus",
+      "simple": "Einfach",
+      "advanced": "Erweitert"
+    },
+    "zoom": {
+      "percent": "{{percent}}%",
+      "fit": "Einpassen",
+      "actual": "100%"
+    },
+    "slider": {
+      "reset": "{{control}} zurücksetzen"
+    },
+    "section": {
+      "reset": "{{section}} zurücksetzen"
+    },
+    "unsaved": {
+      "title": "Änderungen speichern?",
+      "message": "Deine Bearbeitungen an diesem Foto sind noch nicht gespeichert.",
+      "discard": "Verwerfen",
+      "keep": "Weiter bearbeiten"
+    },
+    "revertDialog": {
+      "title": "Zum Original zurückkehren?",
+      "message": "Das entfernt die Bearbeitung und ihren Verlauf, und das Foto zeigt wieder das Original. Die Originaldatei selbst wurde nie verändert.",
+      "confirm": "Zurücksetzen"
+    },
+    "editedElsewhere": {
+      "title": "Anderswo gespeicherte Bearbeitung ersetzen?",
+      "message": "Die Bearbeitung dieses Fotos hat sich geändert, nachdem du den Editor geöffnet hast. Wenn du deine speicherst, ersetzt sie diese Bearbeitung und ihren Verlauf.",
+      "confirm": "Durch meine ersetzen",
+      "keep": "Weiter bearbeiten"
+    },
+    "simple": {
+      "adjust": "Anpassen",
+      "filters": "Filter",
+      "crop": "Zuschneiden und drehen",
+      "brightness": "Helligkeit",
+      "contrast": "Kontrast",
+      "highlights": "Lichter",
+      "shadows": "Tiefen",
+      "saturation": "Sättigung",
+      "warmth": "Wärme",
+      "tint": "Tönung",
+      "sharpness": "Schärfe",
+      "vignette": "Vignette",
+      "resetAdjustments": "Anpassungen zurücksetzen"
+    },
+    "filters": {
+      "original": "Original",
+      "vivid": "Lebhaft",
+      "warm": "Warm",
+      "cool": "Kühl",
+      "fade": "Verblassen",
+      "matte": "Matt",
+      "punch": "Kräftig",
+      "golden": "Golden",
+      "cinematic": "Kino",
+      "mono": "Mono",
+      "monoContrast": "Mono Kontrast",
+      "sepia": "Sepia",
+      "film": "Film",
+      "strength": "Stärke"
+    },
+    "crop": {
+      "frame": "Zuschnittrahmen. Die Pfeiltasten bewegen ihn, mit Umschalt in größeren Schritten.",
+      "frameRole": "Zuschnittrahmen",
+      "aspect": "Seitenverhältnis",
+      "free": "Frei",
+      "original": "Original",
+      "swap": "Ausrichtung wechseln",
+      "swapUnavailable": "Dieses Seitenverhältnis hat nur eine Ausrichtung",
+      "straighten": "Begradigen",
+      "rotateFlip": "Drehen und spiegeln",
+      "rotateLeft": "Nach links drehen",
+      "rotateRight": "Nach rechts drehen",
+      "flipHorizontal": "Horizontal spiegeln",
+      "flipVertical": "Vertikal spiegeln",
+      "reset": "Zuschnitt und Drehung zurücksetzen"
+    },
+    "advanced": {
+      "light": "Licht",
+      "color": "Farbe",
+      "effects": "Effekte",
+      "detail": "Details",
+      "crop": "Zuschneiden und drehen",
+      "presets": "Vorlagen",
+      "toneCurve": "Gradationskurve",
+      "colorMixer": "Farbmischer",
+      "bwMix": "Schwarzweiß-Mischung",
+      "colorGrading": "Farbkorrektur",
+      "history": "Verlauf"
+    },
+    "control": {
+      "exposure": "Belichtung",
+      "contrast": "Kontrast",
+      "highlights": "Lichter",
+      "shadows": "Tiefen",
+      "whites": "Weiß",
+      "blacks": "Schwarz",
+      "temperature": "Temperatur",
+      "tint": "Tönung",
+      "vibrance": "Dynamik",
+      "saturation": "Sättigung",
+      "texture": "Struktur",
+      "clarity": "Klarheit",
+      "dehaze": "Dunst entfernen",
+      "vignette": "Vignette",
+      "midpoint": "Mittelpunkt",
+      "feather": "Weiche Kante",
+      "roundness": "Rundheit",
+      "grain": "Körnung",
+      "grainSize": "Korngröße",
+      "roughness": "Rauheit",
+      "sharpening": "Schärfen",
+      "radius": "Radius",
+      "noiseReduction": "Rauschminderung",
+      "colorNoise": "Farbrauschen"
+    },
+    "histogram": {
+      "label": "Histogramm",
+      "shadowsClipped": "Tiefen abgeschnitten",
+      "highlightsClipped": "Lichter abgeschnitten"
+    },
+    "curve": {
+      "channel": "Kurvenkanal",
+      "master": "Alle",
+      "red": "Rot",
+      "green": "Grün",
+      "blue": "Blau",
+      "box": "Gradationskurve ({{channel}}). Klicke auf die Kurve, um einen Punkt hinzuzufügen.",
+      "point": "Punkt {{index}} von {{count}} ({{channel}}). Die Pfeiltasten bewegen ihn, Entf entfernt ihn.",
+      "pointValue": "Eingabe {{input}} · Ausgabe {{output}}",
+      "hint": "Klicke auf die Kurve, um einen Punkt hinzuzufügen. Doppelklicke einen Punkt oder zieh ihn heraus, um ihn zu entfernen.",
+      "reset": "Kurve zurücksetzen ({{channel}})"
+    },
+    "color": {
+      "treatment": "Behandlung",
+      "color": "Farbe",
+      "bw": "Schwarzweiß"
+    },
+    "band": {
+      "red": "Rot",
+      "orange": "Orange",
+      "yellow": "Gelb",
+      "green": "Grün",
+      "aqua": "Aqua",
+      "blue": "Blau",
+      "purple": "Lila",
+      "magenta": "Magenta"
+    },
+    "mixer": {
+      "bands": "Farbbereiche",
+      "bandChanged": "{{band}} (geändert)",
+      "hue": "Farbton",
+      "saturation": "Sättigung",
+      "luminance": "Luminanz"
+    },
+    "grading": {
+      "shadows": "Tiefen",
+      "midtones": "Mitteltöne",
+      "highlights": "Lichter",
+      "global": "Gesamt",
+      "readout": "{{hue}}° · {{sat}}",
+      "wheel": "Farbrad {{wheel}}. Die Pfeiltasten links und rechts drehen den Farbton, oben und unten ändern die Menge.",
+      "valueText": "Farbton {{hue}}°, Menge {{sat}}",
+      "luminance": "Luminanz",
+      "wheelLuminance": "Luminanz {{wheel}}",
+      "blending": "Überblendung",
+      "balance": "Balance"
+    },
+    "presets": {
+      "list": "Vorlagen"
+    },
+    "copyPaste": {
+      "copy": "Einstellungen kopieren",
+      "paste": "Einstellungen einfügen",
+      "copied": "Einstellungen kopiert. Öffne ein anderes Foto und wähle Einstellungen einfügen.",
+      "nothing": "Noch nichts zum Einfügen: Wähle zuerst bei einem bearbeiteten Foto Einstellungen kopieren."
+    },
+    "history": {
+      "list": "Bearbeitungsverlauf",
+      "original": "Original",
+      "crop": "Zuschnitt",
+      "preset": "Filter: {{name}}",
+      "auto": "Automatisch",
+      "paste": "Einstellungen einfügen",
+      "reset": "Zurücksetzen",
+      "import": "Import",
+      "unknown": "Bearbeitung",
+      "rotate": "{{degrees}}° drehen",
+      "aspect": "Seitenverhältnis {{ratio}}",
+      "curveMaster": "Gradationskurve",
+      "curveRed": "Gradationskurve: Rot",
+      "curveGreen": "Gradationskurve: Grün",
+      "curveBlue": "Gradationskurve: Blau",
+      "mixerHue": "{{band}} Farbton",
+      "mixerSaturation": "{{band}} Sättigung",
+      "mixerLuminance": "{{band}} Luminanz",
+      "bwMix": "S/W {{band}}",
+      "wheel": "{{wheel}} Farbe",
+      "treatmentColor": "Zurück zu Farbe"
+    },
+    "auto": {
+      "label": "Automatisch",
+      "hint": "Das Licht anhand des Histogramms dieses Fotos einstellen",
+      "notReady": "Das Foto wird noch geladen",
+      "inCrop": "Beim Zuschneiden nicht verfügbar: Schließ zuerst das Zuschnittwerkzeug"
+    },
+    "split": {
+      "toggle": "Vorher und nachher nebeneinander (Y)",
+      "before": "Vorher",
+      "after": "Nachher",
+      "divider": "Trennlinie zwischen Vorher und Nachher. Die Pfeiltasten bewegen sie.",
+      "inCrop": "Beim Zuschneiden nicht verfügbar"
+    },
+    "panelToggle": {
+      "collapse": "Bedienelemente ausblenden",
+      "expand": "Bedienelemente einblenden"
+    },
+    "fileChanged": "Die Datei hat sich geändert, während das Foto hier offen war. Kopiere deine Einstellungen, öffne den Editor neu und füge sie ein. Zuschnitt und Drehung werden nicht kopiert.",
+    "saveFailed": "Bearbeitung konnte nicht gespeichert werden: {{error}}",
+    "revertFailed": "Bearbeitung konnte nicht zurückgesetzt werden: {{error}}",
+    "openFailed": "Foto konnte nicht zum Bearbeiten geöffnet werden: {{error}}",
+    "staysHere": "Diese Bearbeitung bleibt auf diesem Computer. LibrePhotos zeigt weiter seine eigene Fassung.",
+    "earlier": "Zu diesem Foto gibt es eine frühere Bearbeitung.",
+    "useEarlier": "Frühere Bearbeitung verwenden"
   }
 }

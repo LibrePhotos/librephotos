@@ -1,0 +1,418 @@
+{
+ "format": 1,
+ "scenes": {
+  "photo": {
+   "kind": "srgb8",
+   "width": 160,
+   "height": 120,
+   "max": 1.0
+  },
+  "wide": {
+   "kind": "srgb8",
+   "width": 2048,
+   "height": 24,
+   "max": 1.0
+  },
+  "wider": {
+   "kind": "srgb8",
+   "width": 4000,
+   "height": 24,
+   "max": 1.0
+  },
+  "raw": {
+   "kind": "linear16",
+   "width": 160,
+   "height": 120,
+   "max": 1.4
+  },
+  "raw_wide": {
+   "kind": "linear16",
+   "width": 2048,
+   "height": 24,
+   "max": 1.4
+  }
+ },
+ "cases": [
+  {
+   "name": "default",
+   "scene": "photo",
+   "recipe": {
+    "version": 1
+   },
+   "long_edge": null,
+   "width": 160,
+   "height": 120,
+   "across": 7,
+   "down": 5,
+   "pixels": "DiQuGyAsKh+dKhwrORmcRxmiSBwqVh6lZR0lZRqkdBmcgR4rgxmjkhgjnxouoSOeryMtvRqeviQmzCMs2iOd3CEn6RumDiwmGygoIyKgKyMmNCemSSylSiEsVSehXyomaCycbyWceCEriCqjjyMrmiginyCcrSErsyCgwSgnxiQp1COa3ict6SOhDiimIjSfKiwlKiijOCknPy8nSjOgVzEuWy2caCkpeDMtgDKmhzQllzGhnSuboTEmsC+ivSkmxCylxSqc0Cwt4y6l5DIkDjUuHDMuKTWhMjUmNDOkQTOeTDgoVTObWzokZTumeTSmdzsqhjihjTEpnDwiqjigqzkivTmcwzwryTcszjKm2zMl4TSeDkIjGUUsK0ClL0UiOT2jRj2dSD0iUTqbY0IlZzqecT2beD0uh0SkjT4tlDknn0WbqDwttkKcxD4kyUUk1Tmk5Don5zyhDkijGkOcJUYuMkOfNksnPkQmTkSbWUEtZ0GeZ0std0kke0qbi0Ujl0ejnEmdnkUqtEqhu0glvUObxkem00go4kum5EMmDlIrF1QiLFGeMVAuN1GjQU+aS00qVk6kW1AnbE6adUyee1Qji1Kcl04mnVImolKaqFEouk2evk0px1Ys102h4Uws4lahDl6eHlKmK1kiL1mjNlclRlwjSlSdVlckXVeiblcnbl4nd1SkglooklKemlqaqV0urlKislonwlqi0FOi0Foq2V2k7FcmDlugH12gJlstLF+fO2QkP1suUmSlVWUuZVyjal8lcl4qeGabg2MrlmWelV6cnmApq2Wgsl8twlqcxluk1GEr3GCf5GMqDm0pH2ooLGOfLWsmOmahRW+kS2oqWGqiY2UsZG2icWaid24ng2yajmgllWkuoWebrm0isWuawWQlyW8p12eg2mcl7WyiD3ebGnOeJ24nLXGmPXQsR3EjSnKfWXMjYHKhZ3YjbnUpfHOhg3colWycl2ubpHUktG2auHUswXaiyXab1HEl3m2e6W8oD3ifF3meJ3wiLHOiQHQiQXoiTnueV3cuY36aaHUpc30renebin4lk3yil3ulpHgur3Oat3kmvXyey3Sc038p5Hah6H0jD4QlIocuIX2iLn4iPoibRYKcSH0iVn+gYoAjZIOhdICld4EsioCglIQmnn0rqIKfqYMut4icvoUrzYMi0ICe2IAn6YOiD4ilH4uiIoctNISlPogtSYwqUYylXYkmYYahZpAqb4gofI6bipAjjY+gnoqcqJAtsIejtIskxYulxYic0okr2o+i5IolD5MtHZEtIo2bLZEqPI6bSo+iUZMkUZWfYJQsbIygcZWifY0kiJOelJYinpgtno6erY0stIylwpAtxI0kz5Cl25gm4YyfD5UkIJ8nI5uiNpcpNZmbQJ2lTJksWZ2gZp4ibJqacJede58riJWik5knm58toZylsZgjt5qbu5osyZYi2qCd25si7ZuaD52cI52aJJ0pNaKiP6QkSJ0jS52lUZ4uXaChb6YscKYleqCii6cpk6GhnJ+kqaklsKOesqcox6ml0J+i16Yq3aal46cuD6YkI6oqIrCiMbEnP6qhP6ajS68kWK2bZacjZ6imdK+mfqUmhaybk6cklq4no6WfrqwovayivLElx6ol166a2aku4aycD68pGq8iJLicMrkiPrWaSrGdTbUmV7ekW7koaq6eb6+mfroqirGbkLMslbkkobCdrLgmt6+gu7oqzrki1big5LQr4bWkELmmHL6cI78rLbelOr0qPsEoT7qjWb8iX7+ha7kseb4reL2gjLopl7eln8ClocErsbmhvbooxLagxL2g0Lcp37ai7LYqEMMuG8YmKL+dNsAjQL6hScqaTr8uXcmjYL8ob8GedMKmgsEih7+clsUkmL4lqcqmsscks8ifwsgrysUuzsei5Mki7L+dEM+hHsihIc0nLdCfNM8uQcojSsumU9EiZtGhZ8kqds0oe9ObgtAijsydnsqbqs4krtKmt8knxMymxtGk2tAl4Muj6c8iENelG9WhItMuNs+eQNkoRNEmTNCaW9EjZtqdbdYrddUjgNebgtcmlNublNCioNUrq8+kus8qxNWexNmc2Nkq2dqm6NYqEN8rHdstKtygNOIkOtuaPuObTt4uVdqaXeAuaNqkddueftctg+Oik98smNwpn9mhqN4osdycvOMnz90o2OKe4N4k596c"
+  },
+  {
+   "name": "smaller",
+   "scene": "photo",
+   "recipe": {
+    "version": 1
+   },
+   "long_edge": 57,
+   "width": 57,
+   "height": 43,
+   "across": 3,
+   "down": 2,
+   "pixels": "ESIoHx+FKx9bNh1WQx6LTx4pWiChZiAocR6ffCApix+ekyIooR+grB8otyCfxB4lzx6V2iBM4yBkFSdjHillLClmNylkRClmTylmWSlkZChldSdkfChhhylklyhhnydjqihitidmwipizill2idk5ChjFDKhHzJBLDFtOjJyQDI9UDGgWzInZjGgcTMnfTOfiDMpljOhnTMnrDOjtjInwjCfzjIx2zN75zFjEzspITqHKjlYOTpURDyMTzomWzmgZTsoczigfjwniTuglDwonzqhqj0ntz2fwTomzT2V2TtL5jxiFkWfIEc/LUNuOEZxREQ6T0OfWkUoZ0Wfb0MpfUWfiEcnkkWgoUMoq0KfuEUpwEOizEUz2UJ+5kZjE04tIE6GLFBYOE9YQ02HTk0qWU6caEsrckyafU8qhk+ak08soU2brFAqtk2bw00sz02R2k5P6FBjFlheIFhoLFhiOFZhRFdmTVZgW1hoZVVec1ZqflZgh1dpk1heoVdqq1det1hpwldf0VVp21hj5VllFWCfI2BBK11uOF9xRV8+T2OgW2AmZGChcWApfGGgiGIqk2KfoGEoqmGft2Aqw2CgzWE02WF+5mBkFGwoIGqILGpaN2pWQ2mMT2onWmmgZGopcmuefWkpiGmelWonn2ihrWgntWqfw2opzWmV2mtM5WdiFHSfInNBLXVuOHRxQ3I7TnOfW3QnZHSfcXIofXOhiHMnknCeoXQorHOguXEpw3af0HQ123R65XNlE3wvIXuDLXtbOHxXQ3uHTn4yW3uZZX4vc36YfnwzinyZkn0xoHqZq3wvt3uZwnwvz3yQ2ntP5nxkF4VaIIRpK4VgOIVjRIdqUIddWodtZ4VdcIhsfIdch4NulIVZoIZsqoZauYRtwYVZzIZs2oRi5oVkFY+fH45BLY1uOY5yQY48UY+fW48nZI+fcY4ofoyfiI4qlZCgnZAprY+fuI4pwo6ezo002o975pBkF5coIZeGLJhYNpdVRJiLTpcnWpafZJgocZuefZoniZahk5oon5ijrJkptZiiwZgl0JmV2ZZN5JhkFqKhH6JAK59tOKB1RKA8UJ+fWqMoZqGec6Apf6CgiKIolJ+hn6EnrKCguKAnxaSgzaIz2aR+5aFmFaozH6iALKtcOK1aQquCTqkzWqyUaKs0cKuUfqs0iKuUlas0oKmVqq00uayTwawz0KqL2qxQ5KljFbNZH7VqLLVjN7NfRLNsTrZWWLVyZrRTcLRwfbZWiLJwlLBXoLRvqrRVtrNywrZXz7Nu2rBf5bVkFLuhIL5BKbtvOL5yRL0+T72iWr4oZrygcr4ofbyfib0plL+hn7wnqr6gt70pxL6iz74y3L5+5b5lFMgqIseHLcdbOMdXRciKUMcnWsehZsYpcsWhfMcmh8ahk8Upn8agqscotsafwsYpzsSW2slM5sVjFs+eH9FBK9FuN890QtE8UNGgWNAqZtCfctIofs2gidArk9Gin9Inq8+ft88pwtCfzNA02M985dBkFtk3IdqALdleN9tXQ9l/Tdk3WdmQaNs3ctqPftk4iNuSldk6odmPrto3t9iPw9s5ztqJ2tpR5dpiFuRSIeNuKuJgN+FhROZvUOFTWeF2Z+JTceN0fOJWiOVzkuJToOR5q+NSt+Nyw+NRzOFx2eBe5eNj"
+  },
+  {
+   "name": "turned and flipped",
+   "scene": "photo",
+   "recipe": {
+    "version": 1,
+    "geometry": {
+     "orientation": 90,
+     "flip_h": true
+    }
+   },
+   "long_edge": null,
+   "width": 120,
+   "height": 160,
+   "across": 5,
+   "down": 7,
+   "pixels": "DiQuDiwmDiimDjUuDkIjDkijDlIrDl6eDlugDm0pD3ebD3ifD4QlD4ilD5MtD5UkD52cD6YkD68pELmmEMMuEM+hENelEN8rGyAsGygoIjSfHDMuGUUsGkOcF1QiHlKmH12gH2ooGnOeF3meIocuH4uiHZEtIJ8nI52aI6oqGq8iHL6cG8YmHsihG9WhHdstKh+dIyKgKiwlKTWhK0ClJUYuLFGeK1kiJlstLGOfJ24nJ3wiIX2iIoctIo2bI5uiJJ0pIrCiJLicI78rKL+dIc0nItMuKtygKhwrKyMmKiijMjUmL0UiMkOfMVAuL1mjLF+fLWsmLXGmLHOiLn4iNISlLZEqNpcpNaKiMbEnMrkiLbelNsAjLdCfNs+eNOIkORmcNCemOCknNDOkOT2jNksnN1GjNlclO2QkOmahPXQsQHQiPoibPogtPI6bNZmbP6QkP6qhPrWaOr0qQL6hNM8uQNkoOtuaRxmiSSylPy8nQTOeRj2dPkQmQU+aRlwjP1suRW+kR3EjQXoiRYKcSYwqSo+iQJ2lSJ0jP6ajSrGdPsEoScqaQcojRNEmPuObSBwqSiEsSjOgTDgoSD0iTkSbS00qSlSdUmSlS2oqSnKfTnueSH0iUYylUZMkTJksS52lS68kTbUmT7qjTr8uSsumTNCaTt4uVh6lVSehVzEuVTObUTqbWUEtVk6kVlckVWUuWGqiWXMjV3cuVn+gXYkmUZWfWZ2gUZ4uWK2bV7ekWb8iXcmjU9EiW9EjVdqaZR0lXyomWy2cWzokY0IlZ0GeW1AnXVeiZVyjY2UsYHKhY36aYoAjYYahYJQsZp4iXaChZacjW7koX7+hYL8oZtGhZtqdXeAuZRqkaCycaCkpZTumZzqeZ0stbE6ablcnal8lZG2iZ3YjaHUpZIOhZpAqbIygbJqab6YsZ6imaq6ea7ksb8GeZ8kqbdYraNqkdBmcbyWceDMteTSmcT2bd0kkdUyebl4ncl4qcWaibnUpc30rdIClb4gocZWicJedcKYldK+mb6+meb4rdMKmds0oddUjdduegR4reCErgDKmdzsqeD0ue0qbe1Qjd1SkeGabd24nfHOhenebd4EsfI6bfY0ke58reqCifqUmfroqeL2ggsEie9ObgNebftctgxmjiCqjhzQlhjihh0Ski0Uji1Kcgloog2Mrg2yag3coin4lioCgipAjiJOeiJWii6cphaybirGbjLoph7+cgtAigtcmg+OikhgjjyMrlzGhjTEpjT4tl0ejl04mklKelmWejmgllWyck3yilIQmjY+glJYik5knk6Ghk6ckkLMsl7ellsUkjsydlNubk98snxoumiginSubnDwilDknnEmdnVImmlqalV6clWkul2ubl3ulnn0rnoqcnpgtm58tnJ+klq4nlbkkn8ClmL4lnsqblNCimNwpoSOenyCcoTEmqjign0WbnkUqolKaqV0unmApoWebpHUkpHguqIKfqJAtno6eoZylqaklo6WfobCdocErqcqmqs4koNUrn9mhryMtrSErsC+iqzkiqDwttEqhqFEorlKiq2Wgrm0itG2ar3OaqYMusIejrY0ssZgjsKOerqworLgmsbmhssckrtKmq8+kqN4ovRqesyCgvSkmvTmctkKcu0gluk2eslonsl8tsWuauHUst3kmt4ictIsktIylt5qbsqcovayit6+gvboos8ift8knus8qsdycviQmwSgnxCylwzwrxD4kvUObvk0pwlqiwlqcwWQlwXaivXyevoUrxYulwpAtu5osx6mlvLElu7oqxLagwsgrxMymxNWevOMnzCMsxiQpxSqcyTcsyUUkxkemx1Ys0FOixlukyW8pyXaby3SczYMixYicxI0kyZYi0J+ix6olzrkixL2gysUuxtGkxNmcz90o2iOd1COa0CwtzjKm1Tmk00go102h0Foq1GEr12eg1HEl038p0ICe0okrz5Cl2qCd16Yq166a1big0Lcpzsei2tAl2Nkq2OKe3CEn3ict4y6l2zMl5Don4kum4Uws2V2k3GCf2mcl3m2e5Hah2IAn2o+i25gm25si3aal2aku5LQr37ai5Mki4Muj2dqm4N4k6Rum6SOh5DIk4TSe5zyh5EMm4lah7Fcm5GMq7Wyi6W8o6H0j6YOi5Iol4Yyf7Zua46cu4ayc4bWk7LYq7L+d6c8i6NYq596c"
+  },
+  {
+   "name": "straightened",
+   "scene": "photo",
+   "recipe": {
+    "version": 1,
+    "geometry": {
+     "straighten": 7.5,
+     "flip_v": true
+    }
+   },
+   "long_edge": 100,
+   "width": 100,
+   "height": 75,
+   "across": 4,
+   "down": 4,
+   "pixels": "F8QpIMakK8ueMskpPc2fQc9WScueUM+eVdErYtCgatGgbNEqdtgoftOdf9cwjdh8k9gtm9YqntuiptolsN8pvNukvd9/yuMozN6IHbqeKL0rJ7o0NcJMPb6fP8KkRsAsVMhOV8ecYsUpYsYqcMaeeMpgfNOLgssnjc4nktCimdRHo88rq9CertilvNYov9h9xtspztycGq8vJLU9K7iJMrefP7goQ7opSLyeVLcjWrgmX7ufacOAcr2ffMIrgcMohMGgj8aik8Qpm8mgqcWgqs8rr85fvMkqwdGhyc6f0NQqHacnJ7GbMbEkNbAnPa+eRbOhSbEoUbShV7VxYrSjbrKUb7koerycfrWei7kpkLtRlb6gob8losBtqsAss8VjuMWkwsIozMko0cqdIaB1JJ4oLqCiOqqhP6kmRapuSq5mVqqgV66iYawna6yLb7GjdrApe7Eji7Kgk7IllbR3oLQlpbgmqractbkou7omwrujzL2h1bslJZSdJ5udMpspNZ4pPJ9UQaChTJ6iWKMoW6MlZ6aeaqUldqopeqeef6uViKiKkKspmrEknamiqayTsq4msq2hv7Ciw7QnzLRc1rgrHYwnKY0xLJJIOZU6QJSjTJAtTZMmVZijXpl6Z5oobZ2edJqIeZ+ZgKBdjZ8kk6Celp+ko6QnqaOKrKehs6orw61Uxq0i0aeg1K6hHok1KIQnMoahO40/RI0pRYyiUY6jW5IpZI6kYo94bY6hdpWeeJIkhJShj5OhlJopmp0mpZ+ip5wstZxkup0owZ8kyKSdzKIn06InJnugK4CeM3wlOoegQIWiTIQmTYgqWIZoYYecZYudbIkscYo3gIyegI8njY0qlZCdm5J6pZB2rJUrtZkpuZiivZNcxJ0j05qg1pucHngsLXhXMXiePHMmPXQqSntfU3x0XXemYn0oZIIjan2dc387fIIqhoSjj4qhk4d+n4gko4wsqo+ftI6ivIwkwYykxY2ezowq2JQ9JGufMXAsNW0lPXJKRXEnSnCdUXcjW3QnY3efbHWibXUqenagg3eQhXmTj3qhkYEroX2mqIOdq34mtYAyu4Ohv4cmzodR0Iso14ZQJGI0MGRDM2YsPmScR2aQTWYmUm2jWmqgY24sa2xVbXCBc3ShgW2fhXUnj3Zxk2+lmnkop3QpsXmjtHlCu3lewH4myX8j1H6c3n0lJ1olLl2gOl6gPFwkR1uRUWKcVV4mX2QnYGJwZWWdb2age2UpgGorh2ubjm0pl20poGiipmyhrW1wtXAqvWwixHGcznad2HIt3nWjKlOhKlEpOVIpQVafRVUrSVMlVFhgXl0oZF+ka1cocVspe1ulf2CLimAqk2Sdl2Sknmd7qGJ2rGoksmeeu2ifxGcnymdv1Guh3GgmJ0coL0OiOUptO0krSUlRTU0jV02jXU5Sa1Aoa1GeclOjeVIphlaOiVqXllqGmFyenlwmqludrVqhsmEmvGInyF+jzWMs1V5J2mIuLD6hMEMoNkJCPUIlRkifUESeWkUrXUScZUigbUcsc0wmf0yGhE2akE2hklApnFInoFGiqVMoslErtVehvlSOxllX1VUn2lcr3ligLTWNMTYmNjWiPzSiRjgnUTk9VzugXEEoZDwmbDx9dUBYfEGgiD8pjkUokEqcnkhVokooqUeluEybuklhw0s+yUopzkqi1k2k3k8pLC15MyufPC8pPS4oSzGiVi4xWTQpXDBsZDYsbTygdjYngjgnizikjT6dlT4rnTqboEOdqkF0skCftUQpv0CgzEad0Eco1kgr4EygMCEoMiImPyafRyuiSyUkVChaWCorYy2hazCfcCwpdzGdgS+ghTEojzQ5lzGeoDd/pjadrTkrtjZWuzegwjgnzj0p00Cg2j9X4j9B"
+  },
+  {
+   "name": "cropped",
+   "scene": "photo",
+   "recipe": {
+    "version": 1,
+    "geometry": {
+     "orientation": 270,
+     "straighten": -12,
+     "crop": {
+      "cx": 0.45,
+      "cy": 0.55,
+      "w": 0.5,
+      "h": 0.4
+     }
+    }
+   },
+   "long_edge": null,
+   "width": 60,
+   "height": 64,
+   "across": 3,
+   "down": 3,
+   "pixels": "qFIprFlKrF09oWAsp2aepmiho2s+pncko3oqnnuknoGfoYYmoIsmnJNRm5ihmpejnKFqmqGem64ll7QmpU+fp1ieplgmomEnpGOkoGWen2+LoXUronUloYOcoYKjnYVXnI2blZSkmJMqlZommaCjl6Gfl6hvlq8nnU2jmlafoFwpnFwlomJ8nmqjl22OmXKDmXSemXsoln4kmIVAm4eilZSelJMsj5sjkJyXl5+jjqWdk64om0+cl1ehm1ltmV+imWOclWcmlW4tk3SelnehlnhHkIEplIInkIigkpChlJMnjZgqkZ1djKMpkKgmkLGkmEsml1UrlldrlVqhkmSjlWYplG4mlXCjjnOek3uUlIQokYM2kYdEkYwmkJOEjpagjpqfjZ8kh6clh6mflUollFMllFkplWCelWGejWYojm4rkW5gjHYmkXknjXyfjYOlhogph48phpY3hpSiiJegg6EpiaYogqeQkUxslVAskVJbi1ojjWEnjWSjjW2kiG2einQrjHcriX6fioGfiIdOh44riZAnhJWfg5WKgZ+Ig6aihKyJh0gnjFOdiFShilooi2Eqh2Zog2mbiHCgiW8lhHgngXqghX6egYZXgoyggJGdgJMkfpwke6B6fKChfqemiE0siVOdiVifi1skhGAphmAsgGafg25vgm2ggXOkf3pggHkpfIUreoyifoqhe5ElgJUodaE3daGjeqGjhE4ngk2ihFSHhVxbg12igWWhfGQle2cpfGugf3Okd3iff38td4Ise4OedIufd5BYcpksdpxtdaApc6opgUakgEwze0smgFgtgFmhf2Cjf2UpdmcqeXBed3aefHeedIAodYFWcoQkdY4lb5Epc5ahc5ykdp4ncaEngEuhfEqBelMlfFQld1mhfGOgfGM0dmpAeWyHcnMmc3kscn2icn2ebolibYsqbZArapGiapqecp4qaqUle0SheEifd00pdFd0c1gpc18oc2NMbmmgcW2fc3Eqb3Ija3yha32eaoefao0scI4rapaia5l1aaBiaKadd0QrdUYnb0iddVSgdlQ/bmAqc2AmamGdbnCebG8maXEjbHpVa3+HZYU+aouhZIyaZpApZJQpY5omZ5+jcEApckkscE6gcVGccFWIbVkpaGMoZWmiamlaa26UY3abaHmeaoElYoApZYigYYyeYpNtY5grZZ0kW6OiakAqaEclZ099blBtZlInZFudZmGfZWUkZmopYmxHY3OkYnmfXnkjYn8jYIOTXouhY4+iXZg5X5yLXKApaUSfaEeeZUuTalEoY1YuZF+kZV2bX2RHYmYoZmwsYnSfXnikYHsqYYR2XYiAXIgrWpMmWZKjXZadV5soZEFxYkifYEqhX08mYlUoYFmeYmCiYF2OXGteW2ilWXIpV3ssXH6MWH+dWYWjWIkoWpAqW5WiWJmiVJ12YD8nX0abXEWdXE5IYFaTXltSVl0pWmEjWmWkXG+jVXIpVnMnV3Y+Un6fV4SlU4kmUpIqVY+OUJhVU50qWz2fWEEkWkcnV02hWU2bWlqdVVwmV2IqWmKgVm2eU3BPU3cmVHUqTYFuUIMoUIWiSo6fS5WCTpMpSp4jWD+kWT4qV0UoUklmUlKgU1adT1spVmQpTmSEUmc4TnEvSm6jUXyeSYEpSIEmS4Z9SIuhSY+iRpcmTJ0qWDqhUUQjUkclU0csUU1SS1IrTFuiUWCbT2ZdT2YkS28pSXKdTXafSn0sRn4lRYM2Q4ijQo2hR5JbSJmh"
+  },
+  {
+   "name": "mirrored, straightened and cropped beside the centre",
+   "scene": "photo",
+   "recipe": {
+    "version": 1,
+    "geometry": {
+     "flip_h": true,
+     "straighten": 6,
+     "crop": {
+      "cx": 0.35,
+      "cy": 0.6,
+      "w": 0.4,
+      "h": 0.5
+     }
+    }
+   },
+   "long_edge": null,
+   "width": 64,
+   "height": 60,
+   "across": 3,
+   "down": 3,
+   "pixels": "0G2b0WqWx2gpxWYqvWIru2uht2WdsmietWEmrmAsqWMpol+gnmd8oWNWl2WclGedjWSijGQlhWIrhmIpfV2cfl6h0m9ozXFtyG0oxW8mw29PvW2gtmqds2x/sWknrmgmp2tDomecn2WfnGmLl2oolGQmkGQ5j2ijhmajgGeVemAqf2Q+1HQrzXV4zHGhw3KcwHNRvG4ouHEotm1vrW6VqnFvqW1momuhoGyhmG1mk20qk24mkW1fiGmei2ifhmhwemkmd2gp1noj0XOhzHijxXufu3MnuXgpuXUrsXSRrW+gq3SgqHE8o3YnonMrmXCGkXWdlXKhkW9EiXEoiGxBhG5gfWw1enAs0H2izH4iy3wpwXwmv36juHuMuHtlt3eNtHqcrHmep3cmnnoknngomnSdlnmfjnOfi3YnhnIkg3cpfXGgf3aednKfzoOezoEkxoMrw34kvn6iu3+ht3+gs3srrnwprH8oo3mkoHyhn3udnHgllXYnknlPj31Ri3gsgnYogHegfnSefHifz4gqzImcxYd/wIdXwYCRvIihuIKetYglsIEmrYAmqYWhoX6fnn6hmX8mlXwlj4Isi36fjnmehoGgf3olf3wsdnwq0JApyIqlxYmgwoyhvYklu4gtt4YmsYuisIydp4qipIwnn4cynoNalotHkYAok4IqkYSlin+choKjgH4ngH4keoAn0ZFOx5Skx5Chwo6dv5MquYwpuI4msImdr4yjqY6foosqoo0pm4kmmoufkYakjoqhi40oiIUjhIwphYWdfIegdIV/ypeezpskwpQpwJYquI+dvZKit5OhrZAprZJFqZRno488n5AnoJAnl46ilpGej5ChjYsqjI4rg4wogoqje5Gbd4yfzpiJyJwnx54pvZk7vJels5WjtJeSqpckrJcrq5Qwo5WdpZmdmJCbnZMtl5AokJEoipChiJOZf5J1gpB5fJKYdI2hzZ5ny6OfxqCfv5plwJ8luZxKsZ1msZgwrporqpxXoJulm52fm5t6lJsnkZsljJdLjZSgg5OjhpSEg5coe5wkcphC0KeSzaadwqikv6FAvKEqtKQntqCArKagq5yip59JpaAooZ8pmZ96mJ+gkp6Uj51ijJuBhpighZtafJ4nd5crdJtlz6Yjxq8twq1XvKtMvaMts6sttKqiq6ihq6ueqKoqqKcqoKkmm6Cdlp+dl5+jjKMwjp8jiZwtgaCOg5ycdaCjeJ5Cy64lx7Iow7Aluqyhv6uhuKugsqsnsakqqa4qpqukoqqin6eHnKZolaaKjqSdjakmjaknh6oqg6mgfqOle6WldKQlzrY/ybcrwbQnxLGjuK6ctq+isa8ps68rpbEnqLCgorSimq6jlrInlLAmla4qi7Gfia2gha+ggawpfq0kd60vdql2zLqix7ygwbmjvbwqv7cssbsttbSfrbKiqLd2obJzprmenLahlrYtmK4jj68lj7GdhbOgg7GefrAmfK8qeK4tcrCjzr2hxryexL2hvbkour0ot7worryhr7yhqbqjp7kpnbskoLcrlruhk7WjjLSijLIphLUqh7M6frdpf7VEd7csca+jzMEpxMMpw8Mnv8SkvcSStr1utcF9sMGdqL2focErnrsoncErl7yelr6jk7ejjLsrh7Yrgbsmf7eherefeLyec7goxcorwsYqwsktv8mltMqatMegrcYqr8Imp8App8aen8GlncigmcApk8QljcBDjL5ehbw4hrotgrqed8CheMCbdb4o"
+  },
+  {
+   "name": "light and colour",
+   "scene": "photo",
+   "recipe": {
+    "version": 1,
+    "wb": {
+     "temp": 25,
+     "tint": -10
+    },
+    "light": {
+     "exposure": 0.4,
+     "contrast": 30,
+     "highlights": -60,
+     "shadows": 45,
+     "blacks": -10
+    },
+    "curve": {
+     "master": [
+      [
+       0,
+       0.05
+      ],
+      [
+       0.4,
+       0.35
+      ],
+      [
+       1,
+       1
+      ]
+     ]
+    },
+    "color": {
+     "vibrance": 40,
+     "saturation": -10
+    },
+    "mixer": {
+     "blue": {
+      "hue": 30,
+      "sat": 20,
+      "lum": -25
+     }
+    },
+    "grading": {
+     "shadows": {
+      "hue": 220,
+      "sat": 40,
+      "lum": 10
+     }
+    }
+   },
+   "long_edge": null,
+   "width": 160,
+   "height": 120,
+   "across": 7,
+   "down": 5,
+   "pixels": "DS05HCk2Nw2xLyU0QRasTiCyUSIuWyuxdCMnbiuwgSqklycskiupqCcouCowtzKgyjEx2TGf2TMu5zUy8Tee8DUx9DWpDTQtGjAvMw23LystPx26UC22UiYuWy+uai0ncjOnei+kiSYrmjSqpCsssTAotTCexy8vzTKh3DUv4TQw7Teb8Tg09DijLQ2/MyazLTIqNxe1Oy4rQjMrUDKsYDMtYTOmdCsoiTQsjziumzYorTmmszWduTYryTmk2DUu4Dqo4Tic6jkz9D2o8z4wDToxGjgxNiixNTknPSmyRy6pUDoqWjalYDsnbD6yhjmvhDsqljynoDMqsz0owz6jxDwq2UCd30Ex5T8y6T6p8D4w8z+fDUUkGEgrNzK0MUcgQDOvSzeoTD0hVTijaUIobjymez6ihTwsl0Srnz0tpzoptkWdwD4v0UWd4EMu5Ukv7kKn80Ix9EWiKjawLTKoJUcrOjWpN0sjQEQiUT6jXEAtbUGmbUktgUgoh0ehnEQnq0enskigs0Qsz0uk1kkt2Uec40up7Uwx9E+p80gxD1MoGlUhND+oMVApPEGtQ0KiTUskWEasX00hdEuif0mlhVInnU6hqkwrsVAruk+cv1At106g2k4w5Fcz8FCj80809VeiGFCqLT+xK1ggNEatNVYhRVseSkejV1QcX06qdVQkdVsggFCsjVcqpU6isVadwVwyyVGlzFkv4Vml7FWk61sy8l2m9VgyHUqpJU2pJlooLE6nOmQhPVknT1SsVGQmaFWrb1wdelokgmKikGAprWGkq1mgsl8vyGKly14y4Fmd5Fqm7mI09F+f9GM0Gm4oI2omKVOmLmskNVWoPGGsSWokU1uoZWMiY2Opd2KrgG0ekmmgn2Ynp2gvvGOfx24u0Gic3GQw5HEz8mWg8Gcy+muiDXOiDWumKW4mImWvPHYpRXIhP2amWHQfW2aoaXgdc3chh3OqkXkgrGmhrmefu3cq1Gqb0ncz4nSk6nSa7HIy9mqc9XA0DXOmDXWlLX8mG2mqP3UiQH0kQXemVXooXH2iancheYEkg3iimoIfqH2prnusu3kuzXCa0Hsv3Xqe6nGa64I1+nOf9X8zJYorLY4wDXqqMoInLo+gNYSjR4EkSX2pY4UiXIOqd32tfoYlmoKmpokhs38oxIKgwIYs1omZ14gw5YYx7nyZ7YE0/IGeDYusDZGpLY0vG4StP48uSZQtQZGtXZAoVoipZ5krco4lgJadl5gimpaitI2bvpYpy4eiy44n5Iui4oWV6Is09Y2a84w0KpwyLpkyDZWeNpkwLpeeOpanUZwsRqGiYJ0uZZGlbZ+lg5MikZqdop4ir6AosZCbwY8ozoui2JIv2I0s6o2d7psx+IeVK50vNKoyEaikPKAwKaWbNKqoTaIxTqqgZ6gsZqWXa6Cbf6ktjpuhnqAlqKcqsaGgxJwkzJ2Szpwq3JYq8aGR7Zwu/ZyPDaiaE6iYNKUyKa6hRa4xSqUuPqelUaYyUaufcLAxca8udqmekrAsmqiaqKSdt7AovqeVwawo2a2c5p2V6Kgu8aWY8qkyMK4yN7M1G76eP7w2M7adMrGgTrkzTLmTZK4uW7Kha7qgf6srg7WPmawonbQsraiSurApy6+XybQp1aoo5bCN56gv7qyOMrc1NLYzJMSUQMI1NsGRPryUUL01SsKcW8E2XreTY7edf8E0h7iMk7gwmb4vprSLtLwsw7COxbwt2rsq4rmQ8bYw7LWWEMKeI8iSOsc5Jb+cRMQ4R8g4QsOYWcY1UsiUaL41eMQ1bcSRjb4xlruUoMWTpcQyuLqLxbsrzrSLzryI2bUr6LWS9rkxNsg6Ocs3KMaPQcQ1NsSTQ9KMT8I4UNCVXcI1YseNZsiWgMMyfsOIlscyl74uqc2QtsgvtsmFx8cw0MMw1sSH7cov9cGOJ9SSJs2SO9A4MtWQQtI7SMs2P9CWVdM4WdaQY8o3cs43cNeHf9A2hc6GmcuCq80yrdONucYvycqKys+H4M4w6smK8dExKtqVLNiQPNM7NdGMSdo6StA4RNGGWdA3W9yKadU6cNQ4dNmFftU4jNyDic+JntI2ps2Iu8syxtKAxdZ+3NY03teI79c0Ot87PNk7NNyNROI6PNuHQeOJUdw8TNmFXN49WtqPZ9qHeNM6d+OMkNw7lNg4lteGpto4rdl/veA40dk13N9/5Ns08N5/"
+  },
+  {
+   "name": "black and white",
+   "scene": "photo",
+   "recipe": {
+    "version": 1,
+    "color": {
+     "treatment": "bw"
+    },
+    "bw_mix": {
+     "red": 40,
+     "blue": -50
+    },
+    "vignette": {
+     "amount": -60,
+     "roundness": -40
+    }
+   },
+   "long_edge": null,
+   "width": 160,
+   "height": 120,
+   "across": 7,
+   "down": 5,
+   "pixels": "FBQUFRUVISEhGRkZKCgoMDAwKCgoOTk5Ojo6Pj4+QUFBSUlJR0dHUVFRWFhYUlJSY2NjXl5eaWlpbW1tZ2dnbGxsYWFhGRkZGxsbIyMjHx8fLS0tOTk5Ly8vQEBAQUFBSEhISUlJTU1NVFRUW1tbZGRkWVlZa2trY2Njd3d3dXV1bW1teHh4ampqHh4eJiYmJCQkKysrKysrMDAwPz8/QkJCSkpKTExMXFxcWlpaY2NjYWFhYWFhc3NzbGxsgICAdXV1cnJygYGBeHh4fX19IiIiJiYmLS0tLy8vNTU1PDw8PDw8SUlJQ0NDV1dXW1tbXFxcYWFhbGxsc3NzcHBwfHx8e3t7jY2Njo6Oenp6iYmJdXV1KioqMjIyMjIyOzs7Ozs7QkJCPj4+SUlJSkpKV1dXWlpaX19fZmZmb29vcXFxbm5ugICAe3t7jo6Oj4+PhYWFlJSUfn5+KCgoKioqOTk5ODg4REREQEBASEhIR0dHWlpaUVFRVVVVY2NjZWVlbW1tb29vd3d3fX19iYmJgICAhoaGlZWVjo6Oi4uLNjY2Pj4+NTU1RkZGPj4+QUFBSkpKUFBQUFBQYGBgY2NjXV1dbW1tbW1tcXFxdXV1e3t7goKCjIyMkpKSkZGRmZmZiYmJNDQ0MzMzSUlJPDw8TExMU1NTR0dHU1NTVlZWW1tbX19faGhoY2Njb29vdXV1enp6fHx8f39/jIyMkpKSlZWVk5OTk5OTMzMzOTk5SkpKQUFBV1dXUlJSTk5OXV1dXV1dXl5eYGBgcXFxaWlpenp6dnZ2cXFxg4ODgICAjY2Nj4+Pl5eXl5eXjo6OSUlJT09PQkJCW1tbRkZGT09PX19fVFRUYWFhX19fampqbGxsd3d3cHBwc3Nzf39/fn5+jIyMh4eHi4uLoKCgkZGRm5ubSUlJTExMWVlZUFBQZGRkY2NjVVVVaGhoXFxcbW1tb29vd3d3dnZ2fX19fX19f39/j4+PhoaGm5ubo6OjkZGRoKCgj4+PSUlJUlJSZGRkVFRUZGRkaWlpYmJia2trbW1tbW1tdnZ2d3d3fHx8hoaGh4eHgYGBj4+PiIiInZ2do6OjlZWVqampioqKWFhYZWVlXFxcampqcnJya2trbW1taGhodHR0b29vcXFxeXl5hoaGg4ODgoKCkZGRiYmJoKCgkpKSlpaWra2tkJCQp6enVlZWZWVlbGxsZ2dndHR0eXl5dXV1eXl5cnJygYGBfHx8h4eHiYmJjY2NkZGRkZGRmZmZkpKSqqqqq6urmpqatLS0jY2NYmJibGxscnJyeXl5eXl5eXl5f39/g4ODg4ODfX19iIiIg4ODjo6Oj4+PlJSUlJSUkZGRnp6empqamJiYs7Oznp6eqqqqY2NjdnZ2gICAf39/h4eHiIiIg4ODjo6Oi4uLkJCQjIyMkJCQj4+PkZGRmJiYnp6emZmZqampnZ2dn5+fycnJn5+fvr6+bm5ue3t7fX19j4+PioqKhoaGioqKiIiIkpKSk5OTk5OTl5eXmZmZnp6enp6eoqKip6eno6Oju7u7v7+/rKyswsLCm5ubbm5ufX19kpKSk5OTlpaWlJSUlZWVm5ubkpKSmpqaoqKilZWVoqKim5uboaGhpKSkpqamsLCwra2tq6urvLy8pqamsrKyc3Nzf39/l5eXmZmZnp6enJycmpqao6Ojn5+fnp6eoaGhpaWlpqamo6Ojqampq6urra2tsLCws7Ozt7e3urq6rq6urq6ufX19jY2NlJSUnJycnp6eoqKipKSko6OjqqqqoaGhp6enrKysqKiorq6utra2sbGxtbW1s7OzuLi4u7u7sbGxtra2oaGhe3t7ioqKlpaWmpqao6Ojr6+voqKisbGxpKSkra2tr6+vq6ursLCwsrKyra2tv7+/ubm5v7+/vb29urq6u7u7s7OzpaWlg4ODjIyMlZWVpaWlpaWlpaWlrq6ur6+vtra2q6ursLCwurq6tLS0ubm5urq6urq6w8PDuLi4wMDAwMDAuLi4sLCwo6OjgoKCjY2NkZGRnJycpKSkoqKiqampp6entLS0rq6urq6utra2srKyvLy8tLS0tbW1t7e3tLS0vLy8urq6s7Ozrq6unp6ee3t7g4ODkZGRmJiYnZ2dpqamoqKipaWlpqamqKioqqqqpKSksbGxrKysq6urrq6urq6usbGxsbGxra2trq6uoqKim5ub"
+  },
+  {
+   "name": "effects",
+   "scene": "photo",
+   "recipe": {
+    "version": 1,
+    "effects": {
+     "texture": 50,
+     "clarity": 40,
+     "dehaze": 35
+    }
+   },
+   "long_edge": null,
+   "width": 160,
+   "height": 120,
+   "across": 7,
+   "down": 5,
+   "pixels": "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"
+  },
+  {
+   "name": "haze and grain",
+   "scene": "photo",
+   "recipe": {
+    "version": 1,
+    "effects": {
+     "dehaze": -40,
+     "clarity": -60
+    },
+    "grain": {
+     "amount": 70,
+     "size": 40,
+     "seed": 99
+    },
+    "vignette": {
+     "amount": 50,
+     "roundness": 60
+    }
+   },
+   "long_edge": null,
+   "width": 160,
+   "height": 120,
+   "across": 7,
+   "down": 5,
+   "pixels": "oqWnqquuravWoZ+hioSzkYa6q56iopDNm3+BoobIn3i4n3F0rX3CsXZ4uXd8t3q1yIaIyoO55KCh5p+h6qHM9qus7p3Oo6inlJaWnZ3JoZ+gko/DiH+1kIOFe2qneWFghGilh2Slmm5xr33CrXF0tXVzrWurx36B4ZrV2pCQ0YmK3JK+/bGy/7bioKTSqazTmZmXlpXImJOTko2KeXCqjHt6h3KyiWhokGlnl2uzo3FspWitrGmrs29rq2Gh1IKB0YO+0oi67qOj4pXD9ammoaemoqalmp3JmZqWj4/Hf3qzmI+JiHi2e2lhdV6kg1ylmXRtlGSprXJvs3Npu3KzwHZuwnKq14iC3o6L35TI6ZyZ/rPcrrixn6mim6HOjZSJd3iweHSsd3FoXlOSeGRZkHa5d1iWjmljo3i5lF9YsnRtwIO9sGZgz4O7446F55mO65rN7ZmU86fPkJzCkZvCgo2Fg4m6cHlrhYh8a2afhHZtgGqphnVnf2JSmXqxl2haqHKxo2qjunpvrWKez31v0H+20YK60H903I66/7Orjp6Tnq+gjJnCgo+BdH+0bnWnWltKYFuXeXJfhXKmk3qyh21Xl3GkrXpou4VxsXiqq2pXxHWt2Yl5zYFv5ZHB45CF/bfam6/LkqLMkaOOcIKwfI12aHVaYGaaeXpiamachHVem5F2h3CpmX1llGiepnmmrXVdtHGqwX9m3pLEy3Wo4JN/8qrQ+Kmamq7Oh5u+g5mFcomzcohpdIRtcn2shpBziYO2hH1gkYRqhXmfnIVonXqjs4y5rH5iqnahu3ti0YOyy36w45V955y/8aqWjqqSka2Tfpa7eZh3e5O9gJnAeo1rhpK7k5R2gYeuh4Csn5l0qJi5qY1rm3tbpnuhu4ljrnmc4pl63pp376LH2pB15566l7jKj7DIdJV0a42zaotjdZBmZn6geoxhfIirgYtfgodejoiqioJXnoCjpYWopYFWvIanvIhguX+gzY+p4pt34Je076iNkbLGfaO4cZpwdZq8aoteZ4tbboumfZNphZesjphuiI9hgoCbjYRUm4qmn4qqspBnuoyp0J9zxJKryoel2Jtw2JCr9bWTkbqViLSLhrHKdaJyapimfqW5bZBdgp23aoBMkaa9kZq2nKRysKnBwLSAqI9hooabvZ9usIyb2at4wohV1pyw67CH7bHClb/OibfEc6V3dKK7cJ9ob5xhb5ereppgg52yfZtfmqx0k6CqkZZYpqe0tKSyq5hewqO4zq5z3rDE0qOy5a9+4K668buSksKXksWWc6excqxxdKmzeqi4f61rcJ+niK5ulq29lK+5mKRnmqKqra9trahpu6+7vqRrt5iruZFW1qty0aSy7sGM6bfBl8eai8OMfLi9fLZ4fr2/ebe+Zp1YgrO1dp9VcZKSiKWpk65nmKKsqq9rn6JetbG4zbl207y9zbJx2bFy6sG/5LqD98jHksXEk8jHgL2Caampb7JlY59TebK5bqZdeaqrjbdpiLBhj6utorhqpbCws7W5tbVlwri0ta1fzraz2rS34L1768nI6MaSlcuYjsqQjNHIg82Aer64esC+abFZgL6veqxZhLWzoMzFjq1dn72vrLxsr8JvtbaxyMd118nByL9ty7Vs27+y7c+W6MvDndehl9WYnOPSiNSEesWxb7ambrpdgsm6itBxhbirjL22jr1gmLalnrpjo79jpbGitL1j083B1NN+2cl56NXG7tGU8tvSot/VltjGg8yFgsu/f895Zbxdecazgc5odb2lkMxujcNim9G5mr9hnreprsmzsctpusCuxMFo18292dTB6dmU8tvQ+9+olteanOGej9TBh8+Cf8m1csWjdMNmfMutc7xXlNO3hMGpmMtkmsaqqc9nqsloxN7Cucllu8utzdF639yN1dG76dqV7tfHmN7Hn+LOouujkuHEgtaAh9p9eM2xhN1wjNy2leB2kdZoh8yfndtqqdq0rtGsuNRsy+XF1OGG2uDH3OPI7eid59zI+OuqqvTbpOzTpe6nnubLjNyFkuOIf9GrkOB5h9mrkt9xhM1cjM6flddlqeCvq9i1u+J8vde51uWM3+nI1OG/7u6k5+fO+vGvo/GnqPOrsfvdneuZl+XBhdyxluqLityxgtluleO7qPHEltdsnuOzq+N1sOB4yPDKwuaE2fPM0eiQ5+6g8fbV8/Kq6+fI"
+  },
+  {
+   "name": "sharpened",
+   "scene": "wide",
+   "recipe": {
+    "version": 1,
+    "detail": {
+     "sharpen_amount": 90
+    }
+   },
+   "long_edge": null,
+   "width": 2048,
+   "height": 24,
+   "across": 82,
+   "down": 1,
+   "pixels": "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"
+  },
+  {
+   "name": "sharpened and smaller",
+   "scene": "wide",
+   "recipe": {
+    "version": 1,
+    "detail": {
+     "sharpen_amount": 120,
+     "sharpen_radius": 2.5
+    }
+   },
+   "long_edge": 1300,
+   "width": 1300,
+   "height": 15,
+   "across": 33,
+   "down": 1,
+   "pixels": "CyElGiOhGx6eHx+bKiCfLB5VLhkhOCInOxchPhc8SCCTUBycUx+bXCWYWxxQYxwkayIlbR0hcx1LeRuTfiKghh+dixydixg1lx8imhgjoR0kpRtHryOhrhiauiKfvySgwiA8xhshzB4l1B0k2BpD3x2a5R2a7iKiES4mGCqeHyygJC2fKS2hLS1ZNCwnOSwoPiYmRCo+TC2UTyqeViecXS2WXSdOZCwlbSolbyoldytQfCuWfSeahiyhjSyekSg5kiUinSskpi4npShJtDKgti2huSygwS6iwSk7zC0m1C4q0SUj3CxI4yyd5S2e5yebFjkqGz6lIz2iJDyjKjmdLjlcNDglOTknQUArQzlBSz2YUj+jWD6gXT+cYjtUajwpazcnczonejlPgDmWhT+hiTegj0GkkDg8mDsmoz8qpTgmrD5Nrz6juD6hujedx0GkxzpByDQj0z4r2j4r2jpF4zyi7T+l8EKnEEomHE6kIUqkKEqiKkyjLkZbMUUlOEIfOT0fQ0lBTUuXVUmhWU2lYVChYEhSZUkla0IkcUUleUxQgkybh06hikukkk6lk0c/mEconUMkpEcop0lJt1OluEmgu0mhxUujx0hDx0Yiz0Qn1Ukl20dI6E6m6EWd81CmEVByE1RRGlBSIVJPLFhYLldlNVR2O1dwP1N2Q1RrS1NYT1NRU1BPYFlXYVhpaVp2a1FudFN2e1Zmf1FYhlhTjFpZilFQmFdvllNxoFl0plJ0qFdssllXslJTtlNTvExOx1lwylVzz1J021h22lZt4VdX5VJS8VZXGGahFV8iHGEmIF8lI1oiLGBoOWunOGOfRGijSmmKSWExUWAmT1olWmEqYWN0a2ejcmmmcWKhemd5e2IvfVwiimQoimMmmmuPnmujnGKfqWaiq2B5rVwlt2QpvGMnvWUlz2qK0mik1WSg2Geg4maC4WAj52Mm6mIlD2yfEGkfH3QpIW0oJW8nMHFtOXWiO2+hQHOkSXOHSXAxTmomVW4mXHMvY3F3aXOkcHOfcnGefXN6fHIug3IqiXAri20nk26Mm2+ioHKgpnGfrHR/r3EqtnMpuXIqwXEnyXOGzXKk03Kg3HSi33OC3Wom6XEo8XMlFYCjFnwjG3onIXwoK4ErMHxrNHydPICiPoClSICHTX0yUoEpVHYmWXYoYXtyZ36ebHyedH2henx5fXowhIAqhXsniHcll4WQn4SknYKipX6hqHx8rn0jsXokt3wnwH8pyYCG0IGk0oGl3X6k4YKD3nok6oIp8H4nFYqGGoZFHopGIoxCJohCLotlOY+EO4yCQIuDSI91SYlLUItCVo1JWolJZpBraYqFb4iBc42Feoxxe4dIgYZEiIxHh4ZBlI55npGGo42FqI6Bqopwr4ZEsolDuYpHvIZByZB3z4qC14+D24yB24ly44lG5IpE6odCD5MmHpuiI5ihKp2hL5+hMJ1fMZIhOpolPI8hRJZBTJyXU5ujWZmfYp+eXpNPYJIhbZIkbpMkd5ZPgZ2ZiaCmjZqlkZykkJU5l5MjnpgmpJYlrZtPs5yjupuiuZiiyp+nvo87yZMkz5Ek0o8i3ptJ5pmh7Jui8pqlDqInHKqjH6akJaegLaWeMqdfNKYmO6QoQKInQahFUquZT6OeVqWgX6edYqVVZaMkbakqcKMleadQf6eZgqagiqefk6qkkqQ9l6gooKknpKQnqqJJr6Wkt6akvamhxKakxKM/yKUo0KUm2aco2KFC5aql6aSe8qikErEpGa+hIbOgJLKfMbuhLrFaOLInOrEmQLQpQrJCS7SXUrSgWb2kXbObX61OabQpbK8ocLElebJLf7SYhrKfiLWgkbOilLE8laslna4koa0lprFJr7Oht7aiv7ilyLmjxK4+ybEl0rYq068o17BF5Lmk6LOh66ygELkiHcakIsalJsCkMMWfL7tcMLgkOL8mN7YfRbxCTMKYWMmmWsimXsScYr9SZLwka78nbbokdrtKgMCaicqkjsOjlMSokMA7lr0nmrwkorwmpr5LuMiou8KkwMSlxsOjxL9Ax70ky7sk0bgj2r9I58am6MCk78GkGNSTFsw0HM02I803LdA2MdJsOtOWPtGTQdOUTNSBSMw9VM85VdA1Vss6ZtR1cNWWb86Qd8+XfNF1gc8+g8ozitI6jM02m9GFodOTpNSWqNWVrNN7r9E2r8kzt8kzvscyzdWC0dSW2taU29SV4s+A3cw058w38dM6G+CmGdklJN4sK+EvKNYmNOFzPuCmPt6mRt+kSt2KTd81VdwtVt0uWdsxaOF6bd6nceKleOKnfd59gd0yiNsoj90sjtcmoeORnuKjpuCmquCkst1/rNcpuOArwNwsxdsr0eOO0d+m3uSo2Nyi5d2F5+At6twr79os"
+  },
+  {
+   "name": "sharpened under a vignette and grain",
+   "scene": "wide",
+   "recipe": {
+    "version": 1,
+    "detail": {
+     "sharpen_amount": 140,
+     "sharpen_radius": 2
+    },
+    "vignette": {
+     "amount": -90,
+     "midpoint": 20
+    },
+    "grain": {
+     "amount": 60,
+     "seed": 7
+    }
+   },
+   "long_edge": null,
+   "width": 2048,
+   "height": 24,
+   "across": 82,
+   "down": 1,
+   "pixels": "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"
+  },
+  {
+   "name": "less noise and sharpened above the preview's size",
+   "scene": "wider",
+   "recipe": {
+    "version": 1,
+    "detail": {
+     "nr_luminance": 70,
+     "nr_color": 50,
+     "sharpen_amount": 100
+    }
+   },
+   "long_edge": null,
+   "width": 4000,
+   "height": 24,
+   "across": 160,
+   "down": 1,
+   "pixels": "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"
+  },
+  {
+   "name": "less noise",
+   "scene": "wide",
+   "recipe": {
+    "version": 1,
+    "detail": {
+     "nr_luminance": 60
+    }
+   },
+   "long_edge": null,
+   "width": 2048,
+   "height": 24,
+   "across": 82,
+   "down": 1,
+   "pixels": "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"
+  },
+  {
+   "name": "less colour noise",
+   "scene": "wide",
+   "recipe": {
+    "version": 1,
+    "detail": {
+     "nr_color": 80
+    }
+   },
+   "long_edge": null,
+   "width": 2048,
+   "height": 24,
+   "across": 82,
+   "down": 1,
+   "pixels": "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"
+  },
+  {
+   "name": "raw",
+   "scene": "raw",
+   "recipe": {
+    "version": 1,
+    "light": {
+     "exposure": -0.5,
+     "highlights": -70
+    }
+   },
+   "long_edge": null,
+   "width": 160,
+   "height": 120,
+   "across": 7,
+   "down": 5,
+   "pixels": "CiYyGyEwLiClLhwvPxmkThmqTxwuXh+sbh4obhqrfRmkih8vjBmqmhclpxoyqSWmtiUxwxqmxCYp0CUw3SWl3yMq6hutCjApGysrJSSoLyUpOSqtUDCsUiMwXSqpaC4pcTCkeCikgSMvkS6qlyUvoiskpyGktCMvuSGoxisqyyYs2CWi4Sox6iWpCiutJDmnLjAoLiuqPiwqRjMqUjioXzYyYzGkcSwsgTgxiTetkDkonzappS+jqTYptzOqwywpyTCsyi6k1DAx5TKs5jcmCjoyHDgyLDqpNzopOTirSDimVD4rXTijY0AmbkGtgjmtgEEujz6plTYspEIksT6osj8kwz+kyEIvzj0w0jet3jgo4zmmCkklGUwwL0esM0wkP0OqTUOlT0MkWUCjbEkocECmekOjgUMykEurlUQxnD8qp0yjr0IxvEmkyUQmzkwm2T+r5kAq6UKpCk+qGkqkKE0yN0qnO1MqREspVkujYUgxcEimcFMxgFAmhFKjlEwln06qpFClpkwuulKpwU8ow0qjy06t108r5FOt5kopClovFlwkMFmmNlgyPVmqSFeiU1UuXlarY1gqdVaiflSmhFwllFqkn1YppVopqlqir1krwFWmxFUszF4w2lWp41Qw416oCmemH1qtL2EkM2GqO18oTWUlUlylXl8mZl+qd18qd2cqgFyri2IrmlqmomKisGYytVqquWIqx2Kq1Fup1GIt22Wr7F8pCmOoIGaoKWMxMGinQW0mRmMyWm2sXW4ybmWqc2goe2cugW+jjGwvnm6mnWekpmkssm6ouWgxx2KkymOr12kv3Wim5GstCnYsIHMrMGynMXQpQG+pTHirU3MuYHOqbG4wbXaqem+qgHcqjHWilnEonXIyqXCjtXYkt3SixmwnzXcs2W+m228n63SoC4CjGnymKncqMXqtQ30wTnolUnunYXwlaXupcH8ld34shXypjIArnXWkn3Sjq34munahvX0wxX6ozH6h1Xgn3XSj53YqC4GnFoKmKoUkMHyqR30kSIMkVoSmX4AybIeicX4sfIYvg4Cjk4com4Wpn4Ssq4AytXuhvIEowIOkzHuh04Ur4nyl5YMkC40oJJAyI4aqMockRJGjTIukT4YkXoioa4klbYyofYmsgIowkoinm4wppYUurYmlrooyuo6hwIsuzYkjz4Wh1YUp5IilC5GsIJSqJJAxOY2sRJExUJQuWZSsZZEpaY6obpgtd5ArhJWikZcllJampJGirZYws42ntpAlxZCoxIyfz40t1ZKj3o0mC5sxHpkxJJWiMZktQpaiUZepWZomWJymaJswdJOmeZuohJQmjpmjmpsjop0wopOir5EutZCnwZMvwZAlypKl1Jkn2Y2fC5wmIaYqJaKoO54sOp+hRqOrU58vYKOlbaMjc5+fd5yigaMujZmml50pnqIvo56nsZoktpucuJstxJYi0p+c0poh45uaC6KhJKKgJqIsOaenRKkmTqIkUaGpV6IxY6Skdakvdqkmf6Kkj6krlqKinaClqakmrqKer6YpwaajyJ2fzaMq0aKh16MuC6olJK0sI7KlNLMpQ6ykQ6imULElXa6eaqgkbKmneK+ngaUnh6uclKYklqwnoaOeqqkot6iftaskvqUky6iWzKMu0qWXCrArGbAiJbeeNbgiQrScTrCeUbQnW7WkX7cpbayecq2lgLYriq2aj68tk7Mjnauap7Elr6ibsrEpwrAgx66a1Kwq0KudC7alG7ucI7wsLrSkPLkrQb0pUrahXLohYbmfbbQtergreLadi7MplLCgmrefnLcqqK+bsrAnt6uZtrCYwKsnzaua260pC70vGb8mKLmbN7oiQreeS8KYULguXsCfYbcob7iac7mggLcghLWXkboikrMjoLyeqLkip7mWs7gpubUsvLaX0Lof2bOWC8ScHL6cH8ImLcWaNMQuQr8iS7+gU8QgZcSbZr0pdMAneMSVfsEgiL2VlbqTn70iosCcqbgks7qatL2Yxb0iyrmX074fC8meGMeaIMUtNsGXQMonRMMkS8GTWsIhZMmWa8UpccQhe8WTfcUkjMiSi72XlcEpnbuYqrsnsb+SscKQwcInwcKX0MEnCs4qGsosKMqYM9EiOcmSPdGUTcwtU8eSW80tZceacMeUeMMrfc6YisoqjsYmk8KVm8clocSQq8skucQlwMiRxsQgzcaQ"
+  },
+  {
+   "name": "raw detail",
+   "scene": "raw_wide",
+   "recipe": {
+    "version": 1,
+    "light": {
+     "exposure": 0.7
+    },
+    "effects": {
+     "texture": 40
+    },
+    "detail": {
+     "nr_luminance": 30,
+     "nr_color": 40,
+     "sharpen_amount": 40
+    }
+   },
+   "long_edge": null,
+   "width": 2048,
+   "height": 24,
+   "across": 82,
+   "down": 1,
+   "pixels": "EzlFLDDUMi1JSy3sTzc9aDrpajVDgTXWgSlUlzddoTferzNIuzLrxy450izm4DZA6zfc8SxM8ydU+y3d/ThI/zvs/zU6/jLt/S9MEz07MT7bPTdFRz/rTz83ZDvkdEJNezjcgTpSlUBZqEPjpTNIvjrrxjZA1EHv4DVE6z7h9EFa8zNT/D3a/UFC/kPr/jY6/z/s/jxFHFA8J0bcNj5JQ0TpWUw9bFHycEhCg0/jiFBZnE9VrlTls1JIxlTxzExE2lHu2UBJ50LV70pQ9k5c/Evi/EhE/kjs/kY5/03x/kNJHFRFO2nmPllMSmH0WVM+cF3vc05NeVTXjF5WkU9ZpV3cp1JMwFbvxF9B1lLr3FpJ8lrg60tQ+l1i/Fbc/19T/E/s/15G/lbn/1dLJWxMNG3dOl1LTmzmXmc+bWLra1hGgGnZh2BWmWFWoWDWum5VuFzowmNE0F3g2VtH613d8WFd92Bd/mzb/V5L/23o/mBI/2vs/2tRGHtSMHHXPW9USXXiV3RSZnflcHVch3vfj3Rmk2NXq37asXNQwnDhzG9U1nHk3WlL8nvh9G1d+3dm/XbY/m9T/3jj/3RS/m7a/GdLFHpSMongOnBTVH3aUHhHbH7daHdNgoDZiXFanXlcrn/RsHJMw4LVwn9P1oba3HdT7YTY9Htg+H9e/oXa/H1U/nva/n9W/4nX/4FYIY7oM49mRJHjUYddaZzyYYNmgJzwh5NmjY3coY/TpoRlxJzpwIxa0ZDn24pk8pvl7Ypd/p3o/ZrZ+opj/5zm/IZc/5vx/odg/5DaIp7uK5ZXRKXqR5RcWqXtbp9VgqntgppalJXWqazfp49au57ovoxP1Znl1o5c6pzg8p5Z+Z7W+pjb/Jlc/6Xo/5xV/pjp/pFb/6LhJ7X1IplTQqboUKFOZrb4cbBVf6/viqpfmqveo7LfrKpdurDrwa5T0aDq2Z1P7q/r8qhV+6zk/rLl/aVe/qTm/6ZO/6jt/pxG/Z/gFa70Ob1eO7DsVrhJXr3xYapKerzzeaRVla7dqcHqpbJdwbnvvq1G1rv006lB6q/n7q9U+K7g/rvd+61S/q/q/alJ/ars/7BM/73uH83yKsZfOLvmTbdNWsXwZsFMeMfviL9bk77Zps7kqb1RtLnpwbdI1MHq1bo/7sDq6rJL/MXg/8rm/b9b/bXe/8dH/8Du/79P/8juIMvvMtJfS9rlVMdUZdnobsZWgtHhi9VknNrfn9jlo8VYuNHku79F0sXg3spU6cjd8c9b+cnd/cre+8Bb/cbh/8pP/9Tj/8lS/83kIdnlKdNaQd3fRdRSX9vgcOBmdtrfg91ckOLgnNneqMpavODbzeBezt/d3dlY6d/Z68xV9tPS/NHc/NRf/9/f/dBV/9Pb/M1R/9fZJd5gPvLrQudgUunwWeZfa97ift5mg+LeleNin9tisPHiu+VlxeLjzN5f5+/y6OBm9O/m89tq+dpq/+3j/uFe/+bs/txi/+Pm/uJgFuxhN/PmR/RWTfbrY/Jccevkc+dVh/LjmvRhnvJkq/DdtOxWzPHx1/RW2+nk6ehf8ezd9u1l/PJr//Te/eNU//Ds/+pW//Tv/+9gG/dQL/brQ/ZNUvPyW/hMb/nxevRYjvjskvhjnPBdrffovvNRzfn1zO9T2/bx7/lQ8/bh+fJk+e9j/vXp//hW/vLv//dK//ft//JMHPdMNPnsQ/pUUfrwV/pMbfj0ePhLgvrmkfZWovtir/zluflKy/jx0vlD4Pnx7vtM8Pvi9fVV+/dg/vrm/fZM//vx//hH//rx//lPJP1LLfzjOPxMS/ztXf1Jbv7ze/1Qh/3plvtim/xasPzns/tMyv3s0vpD5P3t5vlG9f3m8/hW/P1j/f3k//1S//zv//1H//zp//tUJf1QK/7iPf1bSf7nWv5Sc//pfP1Qgv3djvtenPxjrP/fuP5VyP3my/1U4v3n7f5Z8v7c+f1j/P1o/v3b/v1Q//3k/vxH//3g//5cEv1NMf/fP/5ZSf/eWv1Mav/gev1Qi//fmf5oo/5jqf/ZvP1ax//Y0v1a3v/a5v1O8v/W9/5t+/5q/v/X/f1T///i/v1K///d/v1aIP/rNP5qPf/pTP5iXP/xaP5jgP/mif5qk//Wnv/csv5ouP/myP5f2v/z3P5d6v/k9P5i/P/h/f/X/P5n///l/v5i///p/v5f///nIP/tNP9jPf/sSP5WW//tbv9Vd//oiP9emP/bqv/mqf5fwP/qxP9W1//v4f9U8P/u8f9j/P/l/P/j/f9d///n//9g///s//9e///oI//wNP9bPf/vS/9OX//2cf9Xe//zjv9jm//jqP/rq/9hvP/xy/9Izf/u5P9S7v/s9v9h/P/j+//f/f9d///s//9O///w//9N///r"
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+.dialog {
+  border: 1px solid var(--lp-scrim-white-8);
+}
+
+.menu {
+  padding: 4px;
+  background: var(--mantine-color-dark-6);
+}
+
+.menuItem {
+  align-items: flex-start;
+  padding: 7px 12px;
+}
+
+.menuItemLabel {
+  min-width: 0;
+}
+
+.menuItemSection {
+  align-self: flex-start;
+  height: calc(1em * var(--mantine-line-height));
+  color: var(--menu-item-color, var(--mantine-color-dimmed));
+}
+
+.menuItemSection[data-position="left"] {
+  margin-inline-end: 10px;
+}
+
+.menuItemSection :global(.tabler-icon) {
+  stroke-width: 1.75;
+}
+
+.menuLabel {
+  padding: 8px 12px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--mantine-color-dimmed);
+}
+
+.menuDivider {
+  margin-block: 4px;
+}
+
+.tooltip[data-expanded],
+:global(body:has([aria-haspopup="menu"][aria-expanded="true"][aria-describedby])) .tooltip {
+  visibility: hidden;
+}
+
+[data-mantine-color-scheme] .inputWrapper:not([data-error], [data-variant="unstyled"])[data-variant] {
+  --input-bd: var(--mantine-color-dark-4);
+  --input-bg: var(--mantine-color-dark-6);
+}
+
+[data-mantine-color-scheme] .button:where(:disabled:not([data-loading]), [data-disabled]:not([data-loading])) {
+  border-color: var(--mantine-color-default-border);
+  background: transparent;
+  color: var(--mantine-color-text);
+  opacity: 0.45;
+}
+
+[data-mantine-color-scheme]
+  .button:where([data-variant="filled"], :not([data-variant])):where(:disabled:not([data-loading]), [data-disabled]:not([data-loading])) {
+  border-color: transparent;
+  background: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-contrast);
+}

@@ -34,6 +34,7 @@ type Props = Readonly<{
   edit: PhotoEdit;
   source: EditSource;
   onClose: () => void;
+  notice?: React.ReactNode;
 }>;
 
 /** What the canvas shows: the original while compare is held, else the split view or the edit. */
@@ -46,7 +47,7 @@ function viewMode(comparing: boolean, split: boolean): ViewMode {
  * The editor once its edit and source are in: the session, the bar, the canvas and the panel of the
  * mode, the keys, and the questions before leaving or reverting.
  */
-export function EditorWorkspace({ photoId, fileName, edit, source, onClose }: Props) {
+export function EditorWorkspace({ photoId, fileName, edit, source, onClose, notice }: Props) {
   const { t } = useTranslation();
   const compact = useCompactViewer();
   const [session, commands] = useEditSession(edit);
@@ -162,6 +163,7 @@ export function EditorWorkspace({ photoId, fileName, edit, source, onClose }: Pr
             onClose={guard.requestClose}
             compact={compact}
           />
+          {notice}
           <div className={classes.main}>
             <EditorStage
               preview={preview}

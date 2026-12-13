@@ -10,6 +10,7 @@ import {
   IconDotsVertical,
   IconEraser,
   IconExternalLink,
+  IconFileExport,
   IconEye,
   IconEyeOff,
   IconFolderOpen,
@@ -18,6 +19,7 @@ import {
   IconInfoCircle,
   IconInfoCircleFilled,
   IconKeyboard,
+  IconPhotoEdit,
   IconPhotoPlus,
   IconPlayerPause,
   IconPlayerPlay,
@@ -61,6 +63,8 @@ export type TopBarActions = {
   rotate(clockwise: boolean): void;
   remove(): void;
   copy(): void;
+  edit?: () => void;
+  exportCopy?: () => void;
   reveal(): void;
   toggleInfo(): void;
   toggleLiveText(): void;
@@ -267,6 +271,15 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
           />
         )}
         <IconButton
+          icon={IconPhotoEdit}
+          label={t("editor.open")}
+          shortcut="E"
+          onClick={() => actions.edit?.()}
+          disabled={none || !actions.edit}
+          pressed={file?.edit ? true : undefined}
+          className="needs-file"
+        />
+        <IconButton
           icon={IconRotateClockwise2}
           label={t("lightbox.toolbar.rotateCW")}
           shortcut="R"
@@ -335,6 +348,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
             ],
             [
               { icon: IconCopy, label: t("lightbox.controls.copy"), shortcut: shortcut("C"), onSelect: actions.copy, disabled: noLocalPicture },
+              ...(actions.exportCopy ? [{ icon: IconFileExport, label: t("viewer.exportCopy"), onSelect: actions.exportCopy, testId: "viewer-export-copy" }] : []),
               { icon: IconFolderOpen, label: t("topbar.showInFolder"), onSelect: actions.reveal, disabled: none || server },
             ],
             ...(flagItems.length > 0 ? [flagItems] : []),

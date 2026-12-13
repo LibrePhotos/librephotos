@@ -305,6 +305,41 @@ pub fn pixels_up_to(path: &Path, most: u64) -> Result<Pixels, String> {
     picture.fit_into(bw, bh)
 }
 
+pub struct Decoded {
+    pub pixels: Pixels,
+    pub profile: Option<Vec<u8>>,
+}
+
+pub fn image_pixels(path: &Path, edge: u32) -> Result<Decoded, String> {
+    if !path.is_file() {
+        return Err(format!("{} not found", path.display()));
+    }
+    #[cfg(windows)]
+    if let Ok(src) = wic::open_file(path) {
+        let (w, h) = src.oriented_dims();
+        let (bw, bh) = full_box(w, h);
+        if let Ok(pixels) = wic::render(&src, bw.min(edge), bh.min(edge)) {
+            let profile = wic::profile(&src);
+            return Ok(Decoded { pixels, profile });
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let kind = if edge == u32::MAX {
+            Kind::Full
+        } else {
+            Kind::Screen
+        };
+        if let Ok(pixels) = imageio::render(path, kind, edge, edge) {
+            return Ok(Decoded {
+                pixels,
+                profile: None,
+            });
+        }
+    }
+    generic::with_profile(path, edge)
+}
+
 pub fn finish(path: &Path, r: Rendered) -> Result<Encoded, String> {
     match r {
         Rendered::Pixels(p) => p.encode(),

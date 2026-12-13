@@ -2,6 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 
+export type PictureEdit = { recipe: string; width: number | null; height: number | null };
 export type FileKind = "image" | "raw" | "video";
 export type ServerMedia = { imageHash: string; server: string; userId: number; thumb: string; screen: string; full: string };
 export type FileEntry = {
@@ -12,6 +13,7 @@ export type FileEntry = {
   sidecarMs?: number | null;
   kind: FileKind;
   server?: ServerMedia;
+  edit?: PictureEdit | null;
 };
 export type FolderListing = { folder: string; files: FileEntry[]; index: number; limited: boolean };
 export type ImageInfo = {
@@ -93,7 +95,37 @@ export function imageUrl(file: FileEntry, kind: ImageKind, w = 0, h = 0, priorit
     q.set("h", String(Math.round(h)));
   }
   if (priority !== "high") q.set("p", priority);
+  if (file.edit) q.set("edit", file.edit.recipe);
   return `${base}/${kind}?${q.toString()}`;
+}
+
+let editSourcesAsked = 0;
+
+export async function editSource(path: string): Promise<ArrayBuffer> {
+  const query = new URLSearchParams({ path, n: String(++editSourcesAsked) });
+  const response = await fetch(`${schemeBase()}/edit-source?${query.toString()}`);
+  if (!response.ok) throw new Error(await response.text());
+  return response.arrayBuffer();
+}
+
+export function giveUpEditSources(): void {
+  if (inTauri) void invoke("edit_source_give_up", { upTo: editSourcesAsked }).catch(() => undefined);
+}
+
+export function giveUpEditedPicture(url: string): void {
+  if (!inTauri) return;
+  const { pathname, search } = new URL(url);
+  void invoke("edited_give_up", { kind: pathname.slice(1), query: search.slice(1) }).catch(() => undefined);
+}
+
+export function exportEdited(
+  path: string,
+  stamp: { modifiedMs: number; size: number },
+  recipe: string,
+  details: MetadataEdits,
+): Promise<string> {
+  if (!inTauri) return Promise.reject(new Error(t("errors.desktopOnly")));
+  return invoke<string>("export_edited", { path, edit: recipe, details, modifiedMs: stamp.modifiedMs, size: stamp.size });
 }
 
 export function tileUrl(file: FileEntry, level: number, x: number, y: number): string {
@@ -276,8 +308,8 @@ export async function revealInFolder(path: string): Promise<void> {
   if (inTauri) await invoke("reveal_in_folder", { path });
 }
 
-export async function copyImage(path: string): Promise<void> {
-  if (inTauri) await invoke("copy_image", { path });
+export async function copyImage(path: string, edit: string | null): Promise<void> {
+  if (inTauri) await invoke("copy_image", { path, edit });
 }
 
 export function setNativeLanguage(language: string): Promise<void> {

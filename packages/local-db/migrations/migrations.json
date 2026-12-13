@@ -280,6 +280,15 @@
     ]
   },
   {
+    "tag": "0021_local_photo_edit",
+    "statements": [
+      "CREATE TABLE `local_photo_edit` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`uri` text NOT NULL,\n\t`detached` integer DEFAULT 0 NOT NULL,\n\t`recipe` text NOT NULL,\n\t`history` text NOT NULL,\n\t`history_cursor` integer NOT NULL,\n\t`version` integer NOT NULL,\n\t`width` integer,\n\t`height` integer,\n\t`size_bytes` integer NOT NULL,\n\t`modified_at` integer NOT NULL,\n\t`md5` text,\n\t`updated_at` integer NOT NULL\n);",
+      "CREATE UNIQUE INDEX `idx_local_photo_edit_shown` ON `local_photo_edit` (`uri`) WHERE detached = 0;",
+      "CREATE INDEX `idx_local_photo_edit_uri` ON `local_photo_edit` (`uri`);",
+      "CREATE INDEX `idx_local_photo_edit_file` ON `local_photo_edit` (`size_bytes`,`modified_at`);"
+    ]
+  },
+  {
     "tag": "0022_local_asset_text",
     "statements": [
       "CREATE TABLE `local_asset_text` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`asset_id` text NOT NULL,\n\t`size_bytes` integer,\n\t`modified_at` integer,\n\t`text` text NOT NULL,\n\t`blocks` text NOT NULL,\n\t`text_area` real NOT NULL\n);",

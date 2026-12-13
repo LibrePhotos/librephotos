@@ -354,6 +354,30 @@ export const localMyAlbumAsset = sqliteTable(
   ]
 );
 
+export const localPhotoEdit = sqliteTable(
+  "local_photo_edit",
+  {
+    id: text("id").primaryKey(),
+    uri: text("uri").notNull(),
+    detached: integer("detached").notNull().default(0),
+    recipe: text("recipe").notNull(),
+    history: text("history").notNull(),
+    historyCursor: integer("history_cursor").notNull(),
+    version: integer("version").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    sizeBytes: integer("size_bytes").notNull(),
+    modifiedAt: integer("modified_at").notNull(),
+    md5: text("md5"),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("idx_local_photo_edit_shown").on(t.uri).where(sql`detached = 0`),
+    index("idx_local_photo_edit_uri").on(t.uri),
+    index("idx_local_photo_edit_file").on(t.sizeBytes, t.modifiedAt),
+  ]
+);
+
 export const LOCAL_STACK_KINDS = ["burst"] as const;
 export type LocalStackKind = (typeof LOCAL_STACK_KINDS)[number];
 

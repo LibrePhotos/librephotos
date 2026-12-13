@@ -1,6 +1,7 @@
 import { classifyDocuments } from "../queries/documents";
-import { addFolderRoot, localAssetByUri, localTimelinePage, upsertWalkedFiles, type WalkedFile } from "../queries/library";
+import { addFolderRoot, localAssetByUri, localTimelinePage, renameLocalPaths, upsertWalkedFiles, type WalkedFile } from "../queries/library";
 import { setLocalHidden } from "../queries/local-flags";
+import { revertLocalPhotoEdits, saveLocalPhotoEdit } from "../queries/local-photo-edits";
 import { searchLocalAssets, type LocalSearchOptions } from "../queries/local-search";
 import { applyEmbeddings, clearEmbeddings, countPendingEmbeddings, pendingEmbeddings } from "../queries/smart";
 import {
@@ -156,6 +157,48 @@ describe("text found in local pictures", () => {
     const rows = await pendingTexts(t.db, 10);
     await applyTexts(t.db, read(rows, { found: { text: "", blocks: [], textArea: 0 } }));
     expect(count("local_text_fts")).toEqual({ n: 1 });
+  });
+
+  it("keeps the text of the original file while the photo is edited, and shows the edited picture", async () => {
+    await run();
+    const recipe = '{"version":1,"light":{"exposure":1}}';
+    const edit = JSON.stringify([recipe, 800, 600]);
+    const shown = async () => ({
+      pending: await countPendingTexts(t.db),
+      due: t.sqlite.prepare("SELECT COUNT(*) AS n FROM local_asset_smart WHERE document_due > 0").get(),
+      found: (await searchLocalAssets(t.db, "cake", { texts: true })).map((r) => r.edit),
+      documents: (await localTimelinePage(t.db, { view: "documents", limit: 10 })).rows.map((r) => r.edit),
+    });
+    for (const baseVersion of [0, 1]) {
+      await saveLocalPhotoEdit(t.db, {
+        uri: till.path,
+        file: { sizeBytes: till.size, modifiedAt: till.mtimeMs },
+        md5: null,
+        baseVersion,
+        recipe,
+        history: "[]",
+        historyCursor: -1,
+        width: 800,
+        height: 600,
+      });
+      expect(await shown()).toEqual({ pending: 0, due: { n: 0 }, found: [edit], documents: [edit] });
+    }
+    await revertLocalPhotoEdits(t.db, till.path);
+    expect(await shown()).toEqual({ pending: 0, due: { n: 0 }, found: [null], documents: [null] });
+  });
+
+  it("carries the text along when a file is renamed in case only, also over a row with that name", async () => {
+    await run();
+    const upper = { ...till, path: `${ROOT}\\A.JPG`, name: "A.JPG" };
+    await renameLocalPaths(t.db, root, [{ from: till.path, to: upper.path, dir: false }]);
+    expect(await found("cake")).toEqual(["A.JPG"]);
+    expect(await documents()).toEqual(["A.JPG"]);
+    await upsertWalkedFiles(t.db, root, [till]);
+    await renameLocalPaths(t.db, root, [{ from: upper.path, to: till.path, dir: false }]);
+    expect(await localAssetTextBlocks(t.db, till.path, till.mtimeMs)).toHaveLength(5);
+    expect(await localAssetTextBlocks(t.db, upper.path, till.mtimeMs)).toEqual([]);
+    expect(await countPendingTexts(t.db)).toBe(0);
+    expect(count("local_asset_text")).toEqual({ n: 2 });
   });
 
   it("looks again at a file it could not read, in its own folder, and never again at a broken one", async () => {

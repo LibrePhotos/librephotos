@@ -3,18 +3,15 @@ import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
 import { chunk, inList } from "../writers";
 import { LIBRARY_ASSET_COLUMNS, libraryScope, VISIBLE_SQL, type LibraryAssetRow } from "./library";
+import { COVER_COLUMNS, type CoverColumns } from "./local-photo-edits";
 
-export type LocalMyAlbumRow = {
+export type LocalMyAlbumRow = CoverColumns & {
   id: number;
   title: string;
   created_at: number;
   modified_at: number;
   photo_count: number;
   cover_asset_id: string | null;
-  cover_id: string | null;
-  cover_uri: string | null;
-  cover_type: string | null;
-  cover_modified_at: number | null;
 };
 
 export type LocalMyAlbumRef = { id: number; title: string };
@@ -44,7 +41,7 @@ const ALBUM_COLUMNS = sql`a.id AS id, a.title AS title, a.created_at AS created_
   (SELECT COUNT(*) FROM local_my_album_asset m JOIN local_asset la ON la.id = m.asset_id
    WHERE m.album_id = a.id AND ${SHOWN}) AS photo_count,
   a.cover_asset_id AS cover_asset_id,
-  c.id AS cover_id, c.uri AS cover_uri, c.type AS cover_type, c.modified_at AS cover_modified_at`;
+  ${COVER_COLUMNS}`;
 
 function albumsSql(where: SQL): SQL {
   return sql`SELECT ${ALBUM_COLUMNS} FROM local_my_album a

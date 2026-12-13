@@ -358,7 +358,11 @@ fn write_sidecar(media: &Path, found: Option<Sidecar>, edits: &Edits) -> Result<
 
 fn write_jpeg(path: &Path, edits: &Edits) -> Result<(), String> {
     let read = crate::filelock::stamp(path)?;
-    let mut data = std::fs::read(path).map_err(|e| e.to_string())?;
+    let data = std::fs::read(path).map_err(|e| e.to_string())?;
+    crate::filelock::replace_file(path, &jpeg_with(data, edits)?, Some(read))
+}
+
+pub fn jpeg_with(mut data: Vec<u8>, edits: &Edits) -> Result<Vec<u8>, String> {
     let segs = jpegmeta::segments(&data).ok_or("not a JPEG file")?;
     if !segs.iter().any(|s| s.marker == 0xDA) {
         return Err("the JPEG header is truncated".into());
@@ -374,7 +378,7 @@ fn write_jpeg(path: &Path, edits: &Edits) -> Result<(), String> {
     };
     let existing = jpeg_xmp_segment(&data);
     if existing.is_none() && xmp_edits.without_location().is_empty() {
-        return crate::filelock::replace_file(path, &data, Some(read));
+        return Ok(data);
     }
     let segs = jpegmeta::segments(&data).ok_or("not a JPEG file")?;
     let packet = match &existing {
@@ -411,7 +415,7 @@ fn write_jpeg(path: &Path, edits: &Edits) -> Result<(), String> {
     out.extend_from_slice(&data[..cut.start]);
     out.extend_from_slice(&seg);
     out.extend_from_slice(&data[cut.end..]);
-    crate::filelock::replace_file(path, &out, Some(read))
+    Ok(out)
 }
 
 pub fn write(path: &str, edits: &Edits, target: Target) -> Result<WriteOutcome, String> {

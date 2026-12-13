@@ -3,6 +3,7 @@ pub mod cache;
 pub mod commands;
 pub mod decode;
 pub mod diskcache;
+pub mod editing;
 pub mod filelock;
 pub mod folder_access;
 pub mod formats;
@@ -11,6 +12,8 @@ pub mod info;
 pub mod jpegmeta;
 pub mod listing;
 pub mod localdb;
+#[cfg(target_os = "macos")]
+pub mod macmenu;
 pub mod makernote;
 pub mod ml;
 pub mod opened;
@@ -40,6 +43,8 @@ use std::thread::JoinHandle;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 
+use crate::editing::queue::EditedPictures;
+use crate::editing::sources::EditSources;
 use crate::pipeline::{Pipeline, Priority};
 use crate::request::{Kind, THUMB_EDGE};
 use crate::tiles::{TileInfo, TileService};
@@ -134,8 +139,12 @@ async fn reveal_in_folder(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn copy_image(path: String) -> Result<(), String> {
-    blocking(move || ops::copy_image(&path)).await
+async fn copy_image(path: String, edit: Option<String>) -> Result<(), String> {
+    blocking(move || {
+        let edit = edit.as_deref().map(editing::Edit::parse).transpose()?;
+        ops::copy_image(&path, edit.as_ref())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -153,6 +162,45 @@ fn tile_release(tiles: State<'_, TileService>, path: String) {
 }
 
 #[tauri::command]
+async fn edited_give_up(
+    edited: State<'_, EditedPictures>,
+    kind: String,
+    query: String,
+) -> Result<(), String> {
+    let edited = edited.inner().clone();
+    blocking(move || {
+        let request = request::parse(&kind, Some(&query))?;
+        if let Some(edit) = &request.edit {
+            edited.give_up(&request, edit);
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+fn edit_source_give_up(sources: State<'_, EditSources>, up_to: u64) {
+    sources.give_up(up_to);
+}
+
+#[tauri::command]
+async fn export_edited(
+    path: String,
+    edit: String,
+    details: xmp::Edits,
+    modified_ms: i64,
+    size: u64,
+) -> Result<String, String> {
+    blocking(move || {
+        let edit = editing::Edit::parse(&edit)?;
+        let known = Some((modified_ms, size));
+        let copy = editing::export::export(std::path::Path::new(&path), &edit, &details, known)?;
+        Ok(copy.to_string_lossy().into_owned())
+    })
+    .await
+}
+
+#[tauri::command]
 async fn prewarm_thumbs(
     pipeline: State<'_, Arc<Pipeline>>,
     paths: Vec<String>,
@@ -164,8 +212,10 @@ async fn prewarm_thumbs(
 #[tauri::command]
 async fn clear_cache(
     pipeline: State<'_, Arc<Pipeline>>,
+    edited: State<'_, EditedPictures>,
     map_tiles: State<'_, Arc<osm::OsmTiles>>,
 ) -> Result<u64, String> {
+    edited.forget_pictures();
     let pipeline = pipeline.inner().clone();
     let map_tiles = map_tiles.inner().clone();
     blocking(move || {
@@ -304,7 +354,7 @@ fn on_run_event(app: &AppHandle, event: RunEvent) {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn with_single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+fn with_platform_parts(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     if std::env::var_os("LPVIEW_MULTI_INSTANCE").is_some() {
         return builder;
     }
@@ -317,8 +367,10 @@ fn with_single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<t
 }
 
 #[cfg(target_os = "macos")]
-fn with_single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+fn with_platform_parts(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder
+        .menu(macmenu::build)
+        .on_menu_event(macmenu::on_event)
 }
 
 fn restore_folder_access() -> folder_access::FolderAccess {
@@ -354,6 +406,10 @@ pub fn run() {
     }
     preload_initial(&pipeline, None);
     let for_protocol = pipeline.clone();
+    let edited = EditedPictures::new(pipeline.disk().cloned());
+    let edited_for_protocol = edited.clone();
+    let sources = EditSources::default();
+    let sources_for_protocol = sources.clone();
     let tiles = TileService::new(tiles::disk::default_root(), tiles::disk::DEFAULT_CAP_BYTES);
     let tile_handler = tiles.clone();
     let map_tiles = osm::open();
@@ -364,9 +420,11 @@ pub fn run() {
         .manage(map_tiles)
         .manage(watchers)
         .manage(opened::Launch::default());
-    with_single_instance(builder)
+    with_platform_parts(builder)
         .plugin(tauri_plugin_dialog::init())
         .manage(pipeline)
+        .manage(edited)
+        .manage(sources)
         .setup(|app| {
             let _ = commands::APP.set(app.handle().clone());
             if let Some(outcome) = appdirs::import_installer_data() {
@@ -411,8 +469,14 @@ pub fn run() {
             } else if tiles::is_tile_url(request.uri().path()) {
                 let query = request.uri().query();
                 tiles::handle(&tile_handler, query, move |r| responder.respond(r));
+            } else if request.uri().path() == "/edit-source" {
+                protocol::source_file(&sources_for_protocol, request.uri().query(), move |r| {
+                    responder.respond(r)
+                });
             } else {
-                protocol::handle(&for_protocol, &request, move |r| responder.respond(r));
+                protocol::handle(&for_protocol, &edited_for_protocol, &request, move |r| {
+                    responder.respond(r)
+                });
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -433,6 +497,9 @@ pub fn run() {
             remember_folder,
             tile_info,
             tile_release,
+            edited_give_up,
+            edit_source_give_up,
+            export_edited,
             commands::server_status,
             commands::server_session,
             commands::server_prepare_sign_in,
@@ -459,6 +526,7 @@ pub fn run() {
             commands::fs_unwatch,
             commands::fs_read_metadata,
             commands::fs_stat,
+            commands::fs_gone,
             commands::fs_md5,
             commands::fs_fingerprint,
             commands::phash_groups,

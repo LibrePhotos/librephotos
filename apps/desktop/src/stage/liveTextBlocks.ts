@@ -24,7 +24,7 @@ async function textOf(file: FileEntry): Promise<TextOf> {
 function useLiveTextBlocks(file: FileEntry | null): readonly LiveTextBlock[] {
   const { enabled } = useFeature(textFeature);
   const server = isServerEntry(file);
-  const local = enabled && !server && file !== null && file.kind !== "video" ? file : null;
+  const local = enabled && !server && file !== null && file.kind !== "video" && !file.edit ? file : null;
   const [own] = store.use(local ? `text:${tokenOf(local)}` : "text:off", local ? TEXT_TABLES : [], () => (local ? textOf(local) : Promise.resolve(NO_TEXT)));
   const remote = useServerPhoto(server ? file : null);
   if (server) return remote.status === "ready" ? (remote.data.photo.ocr?.blocks ?? NO_BLOCKS) : NO_BLOCKS;

@@ -41,6 +41,7 @@ The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC an
 | --- | --- |
 | `F` | Add to or remove from favorites (the star in the top bar) |
 | `Ctrl+1` to `Ctrl+5` | Rate the picture 1 to 5 stars; the same key again, or `Ctrl+0`, clears the rating |
+| `E` | <Since version="1.9.0" /> Open the [photo editor](./photo-editor.md) |
 | `R`, `Shift+R` | Rotate 90° clockwise or counter-clockwise. JPEG and TIFF files are turned by changing their orientation tag (no re-compression), PNG and BMP files are saved again without loss; other formats turn on screen only |
 | `Ctrl+C` | Copy the picture to the clipboard |
 | `D` or `Del` | <Since version="1.9.0" /> A picture in the library moves to the app's [Trash](./library.md#trash), with **Undo**; in the Trash, `D` restores it. Any other file moves to the Recycle Bin (asks first; `Shift+D` and `Shift+Del` do not ask, except when the app cannot confirm the Recycle Bin takes the file, so it may be deleted for good: see [Trash](./library.md#trash)). On a Mac `⌘⌫` does the same |
@@ -57,7 +58,7 @@ The **⋮** menu (**More actions**) holds the rest: **Show in folder**, **Add th
 
 <Since version="1.9.0" />
 
-When text was found in the shown picture, the top bar has **Select text in photo** (`T`), as in the web app. It lays the text over the picture, so you can select it with the mouse and copy it with `Ctrl+C`; without a selection, `Ctrl+C` still copies the picture. `T` again ends it, and so does going to another picture.
+When text was found in the shown picture, the top bar has **Select text in photo** (`T`), as in the web app. It lays the text over the picture, so you can select it with the mouse and copy it with `Ctrl+C`; without a selection, `Ctrl+C` still copies the picture. `T` again ends it, and so does going to another picture. A picture you [edited in the app](./photo-editor.md) has no text to select: the text was found in the original file, where a crop or a rotation would put it in the wrong place. Search still finds it.
 
 The text comes from [text in pictures](./library.md#text-in-pictures), or, for a photo that is only on your LibrePhotos server, from the server's [text recognition](../text-recognition.md).
 

@@ -86,6 +86,14 @@ it("shows only the text of the version of the file that is shown", async () => {
   expect(host.textContent).toBe(":null");
 });
 
+it("shows no text on a picture that is edited here", async () => {
+  fake.text.set("/p/d.jpg|1", "original");
+  await show({ ...photo("d.jpg", 1), edit: { recipe: "{}", width: null, height: null } });
+  expect(host.textContent).toBe(":null");
+  await show(photo("d.jpg", 1));
+  expect(host.textContent).toBe("original:false");
+});
+
 it("stops selecting when another picture is shown, also after going back", async () => {
   fake.text.set("/p/b.jpg|1", "first");
   await show(photo("b.jpg", 1));

@@ -22,6 +22,7 @@ Everything you do to your own pictures stays on your computer and in the picture
 | Page | What it covers |
 | --- | --- |
 | [Viewing pictures](./viewer.md) | Opening pictures, moving through a folder, zoom, rotate, delete, slideshow, the info panel, keyboard shortcuts |
+| [Editing photos](./photo-editor.md) | Cropping and adjusting photos without changing the file, exporting an edited copy |
 | [Editing a picture's details](./editing.md) | Favourites, star ratings, captions, keywords and the date taken, and where those changes are saved |
 | [Library and search](./library.md) | Adding folders, the timeline, searching your pictures |
 | [Connecting a server and backup](./server.md) | Signing in, backing up folders, uploading one picture, what the server adds to the viewer |

@@ -17,7 +17,7 @@ export type Shown = {
 
 type Patch = Partial<Pick<Shown, "thumb" | "screen" | "full" | "failed">>;
 
-export const tokenOf = (file: FileEntry) => `${file.path}|${file.modifiedMs}`;
+export const tokenOf = (file: FileEntry) => `${file.path}|${file.modifiedMs}|${file.edit?.recipe ?? ""}`;
 
 const HOLD_OTHER_FILE_MS = 160;
 const HOLD_SAME_FILE_MS = 4000;

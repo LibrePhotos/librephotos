@@ -49,6 +49,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
+import { shownEditOfRow } from "../edits/shownEdit";
 import { t } from "../i18n";
 import { inTauri, remoteMediaUrl, smartSearch, smartSimilar, type FileEntry, type FileKind } from "../ipc";
 import { wakeBackup } from "../server/backup";
@@ -163,6 +164,7 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
   const path = row.uri ?? row.id;
   const created = row.created_at ?? row.modified_at ?? 0;
   const dated = row.dated === 1;
+  const edit = shownEditOfRow(row.edit);
   return {
     id: row.id,
     path,
@@ -171,8 +173,8 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
     modifiedMs: row.modified_at ?? 0,
     sidecarMs: row.sidecar_modified_at,
     kind: kindOf(row.type),
-    width: row.width,
-    height: row.height,
+    width: edit?.width ?? row.width,
+    height: edit?.height ?? row.height,
     takenMs: dated ? created : wallClock(created),
     dated,
     inLibrary: row.in_library === 1,
@@ -187,6 +189,7 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
     trashedMs: row.trashed_at,
     stack: row.stack_id !== null && row.stack_count !== null ? { id: row.stack_id, count: row.stack_count } : null,
     rawVariants: row.raw_variant_count,
+    edit,
   };
 }
 

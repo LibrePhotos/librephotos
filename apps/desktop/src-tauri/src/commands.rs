@@ -283,6 +283,17 @@ pub async fn fs_stat(paths: Vec<String>) -> Result<Vec<Option<platform::FsEntry>
 }
 
 #[tauri::command]
+pub async fn fs_gone(path: String, folder: String) -> Result<bool, String> {
+    blocking(move || {
+        Ok(platform::gone_from(
+            std::path::Path::new(&path),
+            std::path::Path::new(&folder),
+        ))
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn fs_md5(path: String) -> Result<String, String> {
     blocking(move || {
         server::backup::md5_file(std::path::Path::new(&path)).map_err(|e| format!("{path}: {e}"))
