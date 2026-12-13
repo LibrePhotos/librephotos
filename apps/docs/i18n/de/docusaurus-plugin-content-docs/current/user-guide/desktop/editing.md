@@ -6,7 +6,7 @@ sidebar_position: 2
 
 Der Betrachter kann sechs Details eines Bilds ändern: ob es ein Favorit ist, seine Sternebewertung, seine Bildbeschreibung, seine Schlagwörter, sein Aufnahmedatum und seinen Standort. Es sind dieselben Details, die der Foto-Betrachter der Web-App bearbeitet. Sie werden dort gespeichert, wo jede Foto-App sie lesen kann, deshalb funktionieren sie auch für Bilder, die nur auf deinem Computer liegen.
 
-Videos lassen sich noch nicht bearbeiten.
+<Since version="1.9.0" /> Videos haben dieselben sechs Details. Die App schreibt nie in eine Videodatei: Die Änderungen kommen in eine [XMP-Sidecar-Datei](#the-xmp-sidecar) daneben, auch mit **Into the photo file**, oder bleiben mit **Only in this app** in der App. Eine Sidecar-Datei einer anderen App wird gelesen und aktualisiert: zuerst `clip.mp4.xmp`, dann `clip.xmp`. Liegt ein Bild mit demselben Namen im Ordner, wie bei einem Live Photo (`IMG_1.HEIC` und `IMG_1.MOV`), gehört `IMG_1.xmp` zum Bild, und das Video benutzt nur `IMG_1.MOV.xmp`. Ein LibrePhotos-Server, der so einen Ordner scannt, liest `IMG_1.xmp` weiterhin für beide. Solange du angemeldet bist, kommt die Änderung eines großen Videos auf dem Server an, sobald die App die Prüfsumme des Videos berechnet hat; schließt du die App vorher, bleibt die Änderung in der Sidecar-Datei oder der App, und der Server bekommt sie, wenn du das Video noch einmal bearbeitest.
 
 ![Der Desktop-Betrachter nach dem Bearbeiten eines Bilds: Eine Meldung sagt, dass das Datum gespeichert wurde. Der Infobereich zeigt die neue Bildbeschreibung, fünf Sterne, das Aufnahmedatum und Schlagwörter, die neben dem Foto in einer XMP-Sidecar-Datei gespeichert sind](/img/shots/desktop/editing-details.webp)
 
@@ -46,7 +46,7 @@ Wohin deine Änderungen gehen, stellst du in den [Einstellungen](./settings.md#w
 | Einstellung | Was passiert |
 | --- | --- |
 | **Next to the photo (XMP sidecar)** (neben dem Foto, in einer XMP-Sidecar-Datei; die Voreinstellung) | Eine kleine Textdatei neben dem Bild enthält die Änderungen. Die Bilddatei selbst wird nie geändert. |
-| **Into the photo file** (in die Foto-Datei) | Die Änderungen werden in den eigenen XMP-Block des Bilds geschrieben, ohne es erneut zu komprimieren. Nur JPEG-Dateien lassen sich so ändern: Bei anderen Formaten wird das Speichern mit einer Meldung abgelehnt, und du kannst zur Sidecar-Datei wechseln. Eine Sidecar-Datei, die das Bild schon hat, wird auch aktualisiert, weil Apps zuerst die Sidecar-Datei lesen. Die Datei ändert sich, deshalb sieht eine Sicherung eine neue Datei. |
+| **Into the photo file** (in die Foto-Datei) | Die Änderungen werden in den eigenen XMP-Block des Bilds geschrieben, ohne es erneut zu komprimieren. Nur JPEG-Dateien lassen sich so ändern: Bei anderen Formaten wird das Speichern mit einer Meldung abgelehnt, und du kannst zur Sidecar-Datei wechseln. Eine Sidecar-Datei, die das Bild schon hat, wird auch aktualisiert, weil Apps zuerst die Sidecar-Datei lesen. Die Datei ändert sich, deshalb sieht eine Sicherung eine neue Datei. Videos werden nie geändert: Ihre Änderungen kommen in eine Sidecar-Datei. |
 | **Only in this app** (nur in dieser App) | Die Änderungen bleiben nur in der Datenbank der App. Das Bild und seine Sidecar-Datei werden nicht berührt, und andere Apps sehen die Änderungen nicht. |
 
 Jeder Infobereich zeigt unter **Edits are saved** (Änderungen werden gespeichert) in **Details**, wohin die Änderungen seines Bilds gehen.
@@ -59,7 +59,7 @@ Jeder Infobereich zeigt unter **Edits are saved** (Änderungen werden gespeicher
 
 Die Sidecar-Datei ist die Datei, die LibrePhotos selbst schreibt, wenn **Änderungen in Dateien schreiben** auf die Sidecar-Datei gestellt ist. Auch digiKam und darktable nutzen sie. (Lightroom liest nur `IMG_1234.xmp`, sieht die Änderungen der App also nur, wenn es eine solche Sidecar-Datei schon gab.)
 
-- Eine vorhandene Sidecar-Datei wird aktualisiert: zuerst `IMG_1234.xmp`, dann `IMG_1234.jpg.xmp`, in der Reihenfolge, in der LibrePhotos sie liest. Alles andere darin (Einstellungen anderer Apps, Verlauf, Labels, andere Sprachen der Bildbeschreibung) bleibt erhalten.
+- Eine vorhandene Sidecar-Datei wird aktualisiert: zuerst `IMG_1234.xmp`, dann `IMG_1234.jpg.xmp`, in der Reihenfolge, in der LibrePhotos sie liest (bei einem Video zuerst seine eigene `IMG_1234.mp4.xmp`). Alles andere darin (Einstellungen anderer Apps, Verlauf, Labels, andere Sprachen der Bildbeschreibung) bleibt erhalten.
 - Gibt es keine, legt die App `IMG_1234.jpg.xmp` an, benannt nach dem ganzen Dateinamen. So teilen sich eine RAW-Datei und das JPEG daneben (`IMG_1234.CR2` und `IMG_1234.JPG`) nicht aus Versehen eine.
 - Eine Sidecar-Datei, die die App nicht lesen kann (kein gültiges XMP), wird nie überschrieben: Das Speichern schlägt dann mit einer Meldung fehl.
 

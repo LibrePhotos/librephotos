@@ -28,7 +28,7 @@ The page that opens in your browser after [signing in with single sign-on](./ser
 Where favourites, ratings, captions, keywords and dates you change in the viewer are saved:
 
 - **Next to the photo (XMP sidecar)**, the default: in a small `.xmp` file next to the picture. The picture is never changed. LibrePhotos, digiKam and darktable read the same file, and a Lightroom sidecar (`IMG_1234.xmp`) that is already there is updated.
-- **Into the photo file**: inside the picture itself, without re-compressing it. Only JPEG files can be changed this way; for other formats saving is refused. A sidecar the picture already has is updated as well, since apps read the sidecar first. A changed file is a new file to a backup: a backed-up library uploads it again.
+- **Into the photo file**: inside the picture itself, without re-compressing it. Only JPEG files can be changed this way; for other formats saving is refused. A sidecar the picture already has is updated as well, since apps read the sidecar first. A changed file is a new file to a backup: a backed-up library uploads it again. Videos are never changed: their edits go into a sidecar.
 - **Only in this app**: in the app's database only. Files and other apps never see these changes.
 
 The details are in [Where edits are saved](./editing.md#where-edits-are-saved).

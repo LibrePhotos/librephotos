@@ -38,7 +38,11 @@ export type ImageInfo = {
   sidecar: string | null;
   sidecarMs: number | null;
   writableInFile: boolean;
+  durationMs: number | null;
+  videoCodec: string | null;
+  unread: Unread | null;
 };
+export type Unread = "file" | "sidecar";
 export type Seen = { modifiedMs: number; sidecarMs: number | null };
 export type LatLon = { lat: number; lon: number };
 export type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: LatLon | null };
@@ -354,5 +358,8 @@ function mockInfo(path: string): ImageInfo {
     sidecar: mockEdits.has(path) ? `${path}.xmp` : null,
     sidecarMs: null,
     writableInFile: f.name.endsWith(".jpg"),
+    durationMs: f.kind === "video" ? 12_000 : null,
+    videoCodec: f.kind === "video" ? "h264" : null,
+    unread: null,
   };
 }

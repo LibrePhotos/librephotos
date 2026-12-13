@@ -25,6 +25,7 @@ type Meta = {
   rating: number | null;
   caption: string | null;
   keywords: string[];
+  unread?: "file" | "sidecar" | null;
 };
 
 const fake = vi.hoisted(() => {
@@ -296,6 +297,84 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
     await settle();
     fake.state.readMetadata = null;
     expect(inDb(a)[0]).toMatchObject({ modified_at: 2000, meta_state: "done", rating: 3 });
+  });
+
+  it("reads a video again later when its drive was gone, without asking over and over", async () => {
+    const a = "/s60/a.mp4";
+    fake.disk.set(a, { ...entry(a), kind: "video" });
+    let plugged = false;
+    let asked = 0;
+    fake.state.readMetadata = async paths =>
+      paths.map(p => {
+        if (p === a) asked++;
+        return { ...meta(p, 4), unread: plugged ? null : "file" };
+      });
+    const soon = (check: () => void) => vi.waitFor(check, { timeout: 20_000 });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await addRoot("/s60");
+      await soon(() => expect(inDb(a)[0]).toMatchObject({ meta_state: "retry", rating: null }));
+      expect(asked).toBe(1);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await soon(() => expect(asked).toBe(2));
+      await soon(() => expect(inDb(a)[0]).toMatchObject({ meta_state: "retry" }));
+      plugged = true;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(asked).toBe(2);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await soon(() => expect(inDb(a)[0]).toMatchObject({ meta_state: "done", rating: 4 }));
+      expect(asked).toBe(3);
+    } finally {
+      vi.useRealTimers();
+      fake.state.readMetadata = null;
+    }
+  });
+
+  it("reads the waiting files as soon as a folder that was gone can be walked again", async () => {
+    const a = "/s61/a.mp4";
+    fake.disk.set(a, { ...entry(a), kind: "video" });
+    let plugged = false;
+    let asked = 0;
+    fake.state.readMetadata = async paths =>
+      paths.map(p => {
+        if (p === a) asked++;
+        return { ...meta(p, 4), unread: plugged ? null : "file" };
+      });
+    const soon = (check: () => void) => vi.waitFor(check, { timeout: 20_000 });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const root = await addRoot("/s61");
+      await soon(() => expect(inDb(a)[0]).toMatchObject({ meta_state: "retry" }));
+      await safetyWalk(root);
+      expect(asked).toBe(1);
+      fake.state.walk = async () => Promise.reject(new Error("the drive is gone"));
+      await safetyWalk(root);
+      fake.state.walk = null;
+      plugged = true;
+      await safetyWalk(root);
+      await soon(() => expect(inDb(a)[0]).toMatchObject({ meta_state: "done", rating: 4 }));
+      expect(asked).toBe(2);
+    } finally {
+      vi.useRealTimers();
+      fake.state.readMetadata = null;
+      fake.state.walk = null;
+    }
+  });
+
+  it("names the files it reads in the database while it reads them, and nothing once it is idle", async () => {
+    const a = "/s62/a.jpg";
+    fake.disk.set(a, entry(a));
+    const marker = () => rows("SELECT value FROM app_meta WHERE key = 'desktop_meta_reading'")[0]?.value;
+    let during: unknown = null;
+    fake.state.readMetadata = async paths => {
+      if (paths.includes(a)) during = marker();
+      return paths.map(p => meta(p, 1));
+    };
+    await addRoot("/s62");
+    await settle();
+    fake.state.readMetadata = null;
+    expect(JSON.parse(String(during))).toEqual({ paths: [a], alone: false, suspects: [], ends: {} });
+    expect(marker()).toBe("");
   });
 
   it("hashes the file again when it changed while it was being hashed", async () => {

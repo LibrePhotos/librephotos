@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { isEditable, setDatePlan, shiftPlan } from "../edits/bulkEdits";
+import { setDatePlan, shiftPlan } from "../edits/bulkEdits";
 import type { EditPlan } from "../edits/photoEdits";
-import { TARGET_LABEL, useAppSettings } from "../edits/settings";
+import { videosBeside } from "../edits/metadataTarget";
+import { TARGET_LABEL, useAppSettings, VIDEO_SIDECAR_LABEL } from "../edits/settings";
 import { useT } from "../i18n";
 import { Button } from "../ui/Button";
 import { TextInput } from "../ui/Inputs";
@@ -53,8 +54,7 @@ export function ChangeDateTimeModal({
 }) {
   const t = useT();
   const [settings] = useAppSettings();
-  const editable = useMemo(() => files.filter(isEditable), [files]);
-  const dated = useMemo(() => editable.filter(f => f.dated).sort((a, b) => a.takenMs - b.takenMs), [editable]);
+  const dated = useMemo(() => files.filter(f => f.dated).sort((a, b) => a.takenMs - b.takenMs), [files]);
   const oldest = dated[0] ?? null;
   const newest = dated.at(-1) ?? null;
   const start = oldest ? wallClockIso(oldest.takenMs) : wallClockIso(Date.now() - new Date().getTimezoneOffset() * 60_000);
@@ -64,10 +64,11 @@ export function ChangeDateTimeModal({
   const [time, setTime] = useState(start.slice(11, 19));
   const seconds = shiftSeconds(amount);
   const setIso = setTakenAt(day, time);
-  const count = mode === "shift" ? dated.length : editable.length;
+  const count = mode === "shift" ? dated.length : files.length;
   const ready = count > 0 && (mode === "shift" ? seconds !== 0 : setIso !== null);
   const reason = mode === "shift" ? t("changedatetime.entershift") : t("changedatetime.pickdatetime");
-  const left = files.length - editable.length;
+  const beside = videosBeside(files, settings.metadataTarget);
+  const onlyVideos = beside === files.length;
 
   const apply = () => {
     if (!ready) return;
@@ -84,7 +85,7 @@ export function ChangeDateTimeModal({
 
   return (
     <Modal
-      title={t("changedatetime.title", { count: editable.length })}
+      title={t("changedatetime.title", { count: files.length })}
       onClose={onClose}
       width={520}
       actions={
@@ -181,8 +182,8 @@ export function ChangeDateTimeModal({
                 </tbody>
               </table>
             )}
-            {editable.length > dated.length && dated.length > 0 && (
-              <p className="date-warning">{t("dateChange.skipped", { count: editable.length - dated.length })}</p>
+            {files.length > dated.length && dated.length > 0 && (
+              <p className="date-warning">{t("dateChange.skipped", { count: files.length - dated.length })}</p>
             )}
           </>
         ) : (
@@ -200,11 +201,11 @@ export function ChangeDateTimeModal({
                 required
               />
             </div>
-            {editable.length > 1 && <p className="date-warning">{t("changedatetime.setorderlost")}</p>}
+            {files.length > 1 && <p className="date-warning">{t("changedatetime.setorderlost")}</p>}
           </>
         )}
-        {left > 0 && <p className="date-note">{t("dateChange.videosLeft", { count: left })}</p>}
-        <p className="date-note">{t("dateChange.savedTo", { target: lowerFirst(t(TARGET_LABEL[settings.metadataTarget])) })}</p>
+        {beside > 0 && !onlyVideos && <p className="date-note">{t("dateChange.videosBeside", { count: beside })}</p>}
+        <p className="date-note">{t("dateChange.savedTo", { target: lowerFirst(t(onlyVideos ? VIDEO_SIDECAR_LABEL : TARGET_LABEL[settings.metadataTarget])) })}</p>
         <button type="submit" hidden />
       </form>
     </Modal>

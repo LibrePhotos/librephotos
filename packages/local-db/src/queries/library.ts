@@ -383,6 +383,7 @@ export type FileMetadata = {
   burstMode?: number | null;
   continuousDrive?: number | null;
   sequenceNumber?: number | null;
+  sidecarUnread?: boolean;
 };
 
 const wholeOrNull = (value: number | null | undefined): number | null =>
@@ -413,23 +414,27 @@ function exposureColumns(m: FileMetadata): SQL {
              focal_length_35mm = ${wholeExposureValue(m.focalLength35mm)}, shutter_seconds = ${exposureValue(m.shutterSeconds)}`;
 }
 
-function fileValue(field: "rating" | "caption" | "keywords", column: string, value: SQL): SQL {
-  return sql`CASE WHEN ${appOnlyHas(field)} THEN ${sql.raw(column)} ELSE ${value} END`;
+function keptWhenUnread(m: FileMetadata, column: string): SQL {
+  return m.sidecarUnread ? sql`${sql.raw(column)} IS NOT NULL` : sql`0`;
+}
+
+function fileValue(m: FileMetadata, field: "rating" | "caption" | "keywords", value: SQL): SQL {
+  return sql`CASE WHEN ${appOnlyHas(field)} OR ${keptWhenUnread(m, field)} THEN ${sql.raw(field)} ELSE ${value} END`;
 }
 
 function editedMetadata(m: FileMetadata): SQL[] {
   const out: SQL[] = [];
   if (m.durationMs !== undefined) out.push(sql`duration_ms = ${m.durationMs}`);
   if (m.rating !== undefined) {
-    const rating = fileValue("rating", "rating", sql`${m.rating === null ? null : clampRating(m.rating)}`);
+    const rating = fileValue(m, "rating", sql`${m.rating === null ? null : clampRating(m.rating)}`);
     out.push(sql`rating = ${rating}`, sql`is_favorite = ${isFavoriteSql(rating)}`);
   }
   if (m.caption !== undefined) {
     const caption = m.caption?.trim() ? m.caption.trim() : null;
-    out.push(sql`caption = ${fileValue("caption", "caption", sql`${caption}`)}`);
+    out.push(sql`caption = ${fileValue(m, "caption", sql`${caption}`)}`);
   }
   if (m.keywords !== undefined) {
-    out.push(sql`keywords = ${fileValue("keywords", "keywords", sql`${keywordsJson(m.keywords)}`)}`);
+    out.push(sql`keywords = ${fileValue(m, "keywords", sql`${keywordsJson(m.keywords)}`)}`);
   }
   return out;
 }
@@ -438,22 +443,24 @@ export async function applyFileMetadata(
   db: AppDatabase,
   metas: readonly FileMetadata[],
   failed: readonly string[] = [],
-  claimed?: ReadonlyMap<string, FileVersion>
+  claimed?: ReadonlyMap<string, FileVersion>,
+  unread: readonly string[] = []
 ): Promise<void> {
   for (const batch of chunk(metas, BATCH_SIZE)) {
     await runBatch(
       db,
       batch.map((m) => {
         const dated = m.takenAt != null && m.takenMs != null;
-        const kept = appOnlyHas("takenAt");
+        const kept = sql`(${appOnlyHas("takenAt")} OR ${keptWhenUnread(m, "taken_at")})`;
+        const placed = sql`(${appOnlyHas("location")} OR ${keptWhenUnread(m, "latitude")})`;
         const created = dated ? sql`${m.takenMs}` : sql`created_at`;
         const day = dated && m.takenMs != null ? sql`${wallClockDay(m.takenMs)}` : sql`bucket_day`;
         const edited = [...editedMetadata(m), ...sequenceColumns(m)];
         const extra = edited.length > 0 ? sql`, ${sql.join(edited, sql`, `)}` : sql``;
-        return sql`UPDATE local_asset SET meta_state = 'done', screenshot = NULL, width = ${m.width}, height = ${m.height},
+        return sql`UPDATE local_asset SET meta_state = ${m.sidecarUnread ? "retry" : "done"}, screenshot = NULL, width = ${m.width}, height = ${m.height},
                      taken_at = CASE WHEN ${kept} THEN taken_at ELSE ${m.takenAt} END, camera = ${m.camera}, camera_make = ${m.cameraMake ?? null}, camera_model = ${m.cameraModel ?? null}, lens = ${m.lens}, ${exposureColumns(m)},
-                     latitude = CASE WHEN ${appOnlyHas("location")} THEN latitude ELSE ${m.lat} END,
-                     longitude = CASE WHEN ${appOnlyHas("location")} THEN longitude ELSE ${m.lon} END, format = ${m.format},
+                     latitude = CASE WHEN ${placed} THEN latitude ELSE ${m.lat} END,
+                     longitude = CASE WHEN ${placed} THEN longitude ELSE ${m.lon} END, format = ${m.format},
                      created_at = CASE WHEN ${kept} THEN created_at ELSE ${created} END,
                      bucket_day = CASE WHEN ${kept} THEN bucket_day ELSE ${day} END${extra}
                    WHERE uri = ${m.path}${sameVersion(m.path, claimed)}`;
@@ -466,13 +473,32 @@ export async function applyFileMetadata(
       batch.map((path) => sql`UPDATE local_asset SET meta_state = 'failed', screenshot = NULL WHERE uri = ${path}${sameVersion(path, claimed)}`)
     );
   }
+  for (const batch of chunk(unread, BATCH_SIZE)) {
+    await runBatch(
+      db,
+      batch.map((path) => sql`UPDATE local_asset SET meta_state = 'retry' WHERE uri = ${path}${sameVersion(path, claimed)}`)
+    );
+  }
+}
+
+export async function retryMetadata(db: AppDatabase): Promise<number> {
+  const rows = await db.all<{ id: string }>(
+    sql`UPDATE local_asset SET meta_state = 'pending' WHERE meta_state = 'retry' AND uri IS NOT NULL RETURNING id`
+  );
+  return rows.length;
 }
 
 export async function requestMetadataReread(db: AppDatabase): Promise<number> {
   const rows = await db.all<{ id: string }>(
-    sql`UPDATE local_asset SET meta_state = 'pending' WHERE meta_state = 'done' AND uri IS NOT NULL RETURNING id`
+    sql`UPDATE local_asset SET meta_state = 'pending' WHERE meta_state IN ('done', 'failed') AND uri IS NOT NULL RETURNING id`
   );
   return rows.length;
+}
+
+export async function giveUpMetadata(db: AppDatabase, paths: readonly string[]): Promise<void> {
+  for (const batch of chunk(paths, BATCH_SIZE)) {
+    await db.run(sql`UPDATE local_asset SET meta_state = 'failed' WHERE meta_state = 'pending' AND uri IN (${inList(batch)})`);
+  }
 }
 
 export async function setFileHashes(
@@ -690,10 +716,10 @@ export async function localTimelinePage(
   return { rows, nextCursor };
 }
 
-export async function requestVideoDurations(db: AppDatabase): Promise<number> {
+export async function requestVideoDetails(db: AppDatabase): Promise<number> {
   const rows = await db.all<{ id: string }>(
     sql`UPDATE local_asset SET meta_state = 'pending'
-        WHERE meta_state = 'done' AND type = 'video' AND duration_ms IS NULL AND uri IS NOT NULL RETURNING id`
+        WHERE meta_state IN ('done', 'failed') AND type = 'video' AND uri IS NOT NULL RETURNING id`
   );
   return rows.length;
 }

@@ -16,7 +16,8 @@ import {
   removeFolderRoot,
   removeLocalPaths,
   renameLocalPaths,
-  requestVideoDurations,
+  requestVideoDetails,
+  retryMetadata,
   setFolderBackup,
   setFileHashes,
   upsertLooseFile,
@@ -429,13 +430,50 @@ describe("folder library", () => {
     }
   });
 
-  it("asks once for the length of videos read before lengths were kept", async () => {
-    await upsertWalkedFiles(t.db, root, [file("c.mp4", { kind: "video" }), file("a.jpg")]);
-    await applyFileMetadata(t.db, [meta(file("c.mp4").path), meta(file("a.jpg").path)]);
-    expect(await requestVideoDurations(t.db)).toBe(1);
-    expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([file("c.mp4").path]);
-    await applyFileMetadata(t.db, [meta(file("c.mp4").path, { durationMs: 1200 })]);
-    expect(await requestVideoDurations(t.db)).toBe(0);
+  it("asks again for the details of every video, and of no picture", async () => {
+    await upsertWalkedFiles(t.db, root, [file("c.mp4", { kind: "video" }), file("d.mov", { kind: "video" }), file("a.jpg")]);
+    await applyFileMetadata(t.db, [meta(file("c.mp4").path), meta(file("a.jpg").path)], [file("d.mov").path]);
+    expect(await requestVideoDetails(t.db)).toBe(2);
+    const pending = (await pendingMetadata(t.db, 10)).map((r) => r.uri);
+    expect(pending.sort()).toEqual([file("c.mp4").path, file("d.mov").path]);
+    await applyFileMetadata(t.db, [meta(file("c.mp4").path, { camera: "Apple iPhone 15", lens: "back camera" })]);
+    expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([file("d.mov").path]);
+  });
+
+  it("keeps what it knows of a file it could not read just now, and reads it again later", async () => {
+    const clip = file("c.mp4", { kind: "video" });
+    await upsertWalkedFiles(t.db, root, [clip, file("a.jpg")]);
+    await applyFileMetadata(t.db, [meta(clip.path, { camera: "Apple iPhone 15" }), meta(file("a.jpg").path)]);
+    await requestVideoDetails(t.db);
+    await applyFileMetadata(t.db, [], [], undefined, [clip.path]);
+    expect(await pendingMetadata(t.db, 10)).toEqual([]);
+    const row = async () => t.db.all<{ camera: string; meta_state: string }>(sql`SELECT camera, meta_state FROM local_asset WHERE uri = ${clip.path}`);
+    expect(await row()).toEqual([{ camera: "Apple iPhone 15", meta_state: "retry" }]);
+    expect(await retryMetadata(t.db)).toBe(1);
+    expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([clip.path]);
+    expect(await retryMetadata(t.db)).toBe(0);
+  });
+
+  it("stores what the file holds and keeps what came from a sidecar it could not read", async () => {
+    const photo = file("a.jpg");
+    await upsertWalkedFiles(t.db, root, [photo, file("new.jpg")]);
+    const known = { takenAt: "2020-01-01T10:00:00", takenMs: 1577872800000, lat: 46, lon: 7, rating: 4, caption: "Matterhorn", keywords: ["snow"] };
+    await applyFileMetadata(t.db, [meta(photo.path, known)]);
+    const inFile = { camera: "Canon EOS R6", takenAt: "2019-05-05T10:00:00", takenMs: 1557050400000, lat: null, lon: null, rating: null, caption: null, keywords: [] };
+    await applyFileMetadata(t.db, [
+      meta(photo.path, { ...inFile, sidecarUnread: true }),
+      meta(file("new.jpg").path, { ...inFile, sidecarUnread: true }),
+    ]);
+    const rows = await t.db.all(
+      sql`SELECT camera, taken_at, bucket_day, latitude, rating, is_favorite, caption, keywords, meta_state FROM local_asset ORDER BY name`
+    );
+    expect(rows).toEqual([
+      { camera: "Canon EOS R6", taken_at: known.takenAt, bucket_day: "2020-01-01", latitude: 46, rating: 4, is_favorite: 1, caption: "Matterhorn", keywords: '["snow"]', meta_state: "retry" },
+      { camera: "Canon EOS R6", taken_at: inFile.takenAt, bucket_day: "2019-05-05", latitude: null, rating: null, is_favorite: null, caption: null, keywords: null, meta_state: "retry" },
+    ]);
+    await applyFileMetadata(t.db, [meta(photo.path, { ...inFile })]);
+    const [after] = await t.db.all<{ caption: string | null; meta_state: string }>(sql`SELECT caption, meta_state FROM local_asset WHERE uri = ${photo.path}`);
+    expect(after).toEqual({ caption: null, meta_state: "done" });
   });
 
   it("removes a root but keeps files with a live upload", async () => {

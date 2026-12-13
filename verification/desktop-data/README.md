@@ -511,11 +511,15 @@ Promises: when no save runs or waits to resync, the app saved the file last and 
 | BulkEditNoOnce | TRUE | FALSE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | NoDoubleShift | mutation | NoDoubleShift |
 | BulkEditNoReclassify | TRUE | FALSE | TRUE | TRUE | FALSE | TRUE | FALSE | TRUE | NoDoubleShift | mutation | NoDoubleShift |
 | BulkEditNoFreshCheck | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | FALSE | LibraryFollowsFile | mutation | LibraryFollowsFile |
+| BulkEditInFile | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | Agree, LibraryFollowsFile, NoStaleShift, NoDoubleShift, OwnFileWritten | current code, edits saved into the file (`InFile`) | ok |
+| BulkEditSkipOwn | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | the same | mutation: `InFile` with `SkipOwn`, the shared sidecar counts as enough | OwnFileWritten |
 
-Every config has `MaxSingle = 2` and `NPhotos = 2`. `BulkEditExternalShift` shows why the mtime check is needed: the date a shift starts from is read before `write_metadata` takes the file's lock, so without it another app that changes the date in between has it replaced by the shifted old date. The check compares mtimes, so a change within the file system's mtime resolution goes unseen. `BulkEditNoLane` shows why the lane is needed: the file lock alone orders the file writes, but not the library row and the outbox entry that follow them. `BulkEditNoGenCheck` shows why a late sync must drop fields a newer write replaced. `BulkEditRetryWritten` shows why a photo that was written must leave the selection. `BulkEditNoOnce` and `BulkEditNoReclassify` show why a storage file two selected photos share is shifted once per run and why the second photo counts as done. `BulkEditNoFreshCheck` shows why a late sync compares the file's mtimes with the app's last write.
+Every config has `MaxSingle = 2` and `NPhotos = 2`. With `InFile` every selected photo also keeps its details in its own file, as two JPEGs beside one sidecar do when edits are saved into the file: each file gets the value the run already wrote, so a photo reported as done has it (`OwnFileWritten`) and it is still shifted once. A file that refuses the write while its sidecar has the value is reported as partly saved and is not tried again (`FailFile`). The other configs have `InFile` FALSE. `BulkEditExternalShift` shows why the mtime check is needed: the date a shift starts from is read before `write_metadata` takes the file's lock, so without it another app that changes the date in between has it replaced by the shifted old date. The check compares mtimes, so a change within the file system's mtime resolution goes unseen. `BulkEditNoLane` shows why the lane is needed: the file lock alone orders the file writes, but not the library row and the outbox entry that follow them. `BulkEditNoGenCheck` shows why a late sync must drop fields a newer write replaced. `BulkEditRetryWritten` shows why a photo that was written must leave the selection. `BulkEditNoOnce` and `BulkEditNoReclassify` show why a storage file two selected photos share is shifted once per run and why the second photo counts as done. `BulkEditNoFreshCheck` shows why a late sync compares the file's mtimes with the app's last write.
 
 Not modelled:
 
+- The MD5 of a video that was never hashed is computed after the write, outside the lane and one file at a time (`hashFor`), and stored. The edit waits for it like a failed sync (`FailSync` at the outbox, then `Resync`), so it is dropped when a newer edit of the field or another app's save came first. The keywords before the oldest unsent keyword edit are kept (`unsentKeywords`), so a dropped one is part of the next; that is tested, not modelled.
+- Which file is the storage file (a video beside a picture of the same name has its own sidecar, `find_sidecar`) is decided in Rust and tested there.
 - Resyncs live in memory and give up after four tries (`RESYNC_DELAYS_MS`), telling the user. After a restart the library reads a file or sidecar write again from the file, but a missing outbox entry stays missing until the field is edited again.
 - A writer does not start again while its own sync waits; another writer's write covers the same interleaving.
 - The bounded queue (`runBounded`, two pictures at a time) only orders work; the test `bulkEdits.test.ts` checks the bound.
@@ -608,6 +612,62 @@ Smart search on this computer (`library/indexer.ts` `smartPass` in a `worker()`,
 | EmbeddingPassMissedReplug | WalkGuard FALSE: a walk that ends during the batch does not count | same | mutation | AllEmbedded (liveness) |
 
 Left out: the batch size, a file that cannot be decoded (it gets the state `failed`, so it is not tried again until it changes), the rest between batches on battery, a failing runtime (the pass stops and Settings offers Retry), and the search side (it reads the rows; a stale row of an older version is not shown as Things, `localAssetThings` checks the version).
+
+## FileDetails
+
+Promise: a file counts as read (`done`) only after its current version was really read (`DoneWasRead`): a drive or network share that goes away while details are read is never stored as a file without details, and what the library knew of the file before stays (`NothingForgotten`). Such a file is tried once per round, not in a loop (`OneTry`), and once the drive stays every file is read (`AllRead`), however drives, changes and quits interleave. The same holds for the one reread of all videos that an app before 1.9.0 indexed without their camera, size and date.
+
+| Action | Code |
+|---|---|
+| `Request` | `requestVideoDetails` at start: every `done` or `failed` video is `pending`, unless `app_meta` `desktop_video_details` is set. `pending` is in the database, so a reread cut off by a quit goes on at the next start |
+| `Mark` | `setMeta(desktop_video_details)`, after the request (before it with `MarkFirst`) |
+| `Begin` | `retryMetadata` (`RetryAtStart`) and `wakeMetadata` in `startLibrary` |
+| `Claim` | `pendingMetadata` in `metadataPass` |
+| `ReadFile` | `image_info` reads the photo or video: its details, or `unread: "file"` when it could not be opened or read (a broken file is no error and has no details) |
+| `ReadSide` | `find_sidecar` and `read_fields_of`: the sidecar's details, or `unread: "sidecar"`. Only a missing sidecar beside a file that is still there counts as none |
+| `Apply` | `applyFileMetadata` `WHERE` the row has the claimed size and times: details and `done`; only `meta_state = 'retry'` for an unread file; for an unread sidecar the file's own details, while a date, position, rating, caption and keywords that the row has stay, and `retry`. `retryUnreadLater` starts the timer (`Timer`) |
+| `Fire` | `retryMetadata` after 1 minute, doubling up to 6 hours while the same files stay unread, or as soon as a folder that could not be walked can be walked again (`reachable`), then `wakeMetadata` |
+| `Change`, `Notice` | another app writes the file; `upsertWalkedFiles` makes the row `pending` with the new version |
+| `Quit` | the app ends anywhere; only the database stays |
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| FileDetailsCode | nothing | 2 files, 1 change each, the drive goes 2 times, 1 quit | current code | ok |
+| FileDetailsStoreUnread | StoreUnread TRUE: an unread file is stored as one without details | 1 unplug | mutation | DoneWasRead |
+| FileDetailsRetryAtOnce | RetryAtOnce TRUE: an unread file stays `pending` | 1 unplug | mutation | OneTry |
+| FileDetailsNoTimer | Timer FALSE | 1 unplug | mutation | AllRead (liveness) |
+| FileDetailsNoRetryAtStart | RetryAtStart FALSE: the timer is lost with the app | 1 unplug | mutation | AllRead (liveness) |
+| FileDetailsMarkFirst | MarkFirst TRUE: the mark is set before the rows are `pending` | 1 unplug | mutation | DoneWasRead |
+| FileDetailsSideGone | SideGone TRUE: a sidecar that could not be read counts as none | 1 unplug | mutation | DoneWasRead |
+
+Left out: the batch size (a claim takes every pending row), a parser that panics (`failed`, read again when the file changes), and the skip of the other files of a volume that is gone (they come back as `unread` too). Confirmed against the code of feat/desktop-offline-video-meta (on dev 1166f9be6e).
+
+## ReadGuard
+
+Promise: a file whose details cannot be read without ending the app (memory that runs out cannot be caught) ends it at most once in a batch and twice alone (`FewDeaths`), then it is given up (`failed`, read again when it changes or a later reader version asks for every file) and every other file is read (`AllRead`). Closing the app never counts against a file: a good file is given up only after the app was ended from outside (a forced shutdown, a crash elsewhere) twice while that file was read alone (`OnlyBadGivenUp`), and a file whose details are stored is never given up (`ReadStaysRead`).
+
+| Action | Code |
+|---|---|
+| `Start` | `readGuard.start` in `startLibrary`: paths in `app_meta` `desktop_meta_reading` mean the app ended while it read them. They become suspects; one that was read alone gets one more end. The marker is saved without the paths, so an end counts once. `giveUpMetadata` sets a file with two ends (`MOST_ENDS`) to `failed` only while its row is `pending` |
+| `Claim` | `metadataPass`: `readGuard.next` takes one suspect alone (the one with the fewest ends), else the whole batch; `readGuard.reading` writes the marker before `read_metadata` |
+| `Finish` | `applyFileMetadata`, then `readGuard.read` |
+| `Die` | the read ends the app |
+| `Quit` | the user closes the app: `LocalDb::end_reading` at `RunEvent::Exit` takes the paths out of the marker; suspects and ends stay |
+| `Kill` | the app ends from outside: a forced shutdown, or a crash in another part of it |
+| `Idle` | nothing is pending: `readGuard.idle` empties the marker |
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| ReadGuardCode | nothing | 3 files, 1 of them bad, 2 quits, 2 kills | current code | ok |
+| ReadGuardTwoBad | nothing | 3 files, 2 of them bad, 1 quit, 1 kill | current code | ok |
+| ReadGuardNoMarker | Marker FALSE: nothing is noted before a read | as ReadGuardCode | mutation | FewDeaths |
+| ReadGuardGiveUpBatch | GiveUpBatch TRUE: every file of the batch is given up | the same | mutation | OnlyBadGivenUp |
+| ReadGuardNoSuspects | Suspects FALSE: the batch is read together again | the same | mutation | FewDeaths |
+| ReadGuardQuitCounts | QuitClears FALSE: closing the app leaves the paths in the marker | the same | mutation | OnlyBadGivenUp |
+| ReadGuardOneStrike | Strikes 1: one end alone is enough | the same | mutation | OnlyBadGivenUp |
+| ReadGuardGiveUpRead | OnlyPending FALSE: a file is given up although its details are stored | the same | mutation | ReadStaysRead |
+
+Confirmed against the code of feat/desktop-offline-video-meta.
 
 ## Needs no model
 

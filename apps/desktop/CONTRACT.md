@@ -61,6 +61,9 @@ type ImageInfo = {
   keywords: string[];             // dc:subject + leaves of lr:hierarchicalSubject, each from the sidecar when it has them
   sidecar: string | null;         // the XMP sidecar read (and written to), if any
   writableInFile: boolean;        // write_metadata can target "file" (JPEG)
+  durationMs: number | null;      // a video's length
+  videoCodec: string | null;      // a video's codec by ffprobe's name ("h264", "hevc"), as the server's video_codec
+  unread: "file" | "sidecar" | null; // what could not be read just now (locked, denied, drive gone); never cached, and bulk edits refuse it
 };
 type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: { lat: number; lon: number } | null };  // "" clears a text, location null removes the position
 type Place = { town: string; subregion: string; region: string; country: string; countryCode: string; lat: number; lon: number; distanceKm: number };
@@ -214,6 +217,15 @@ UI: `src/edits/`.
 - `target: "sidecar"`: the first existing of `IMG.xmp`, `IMG.XMP`, `IMG.jpg.xmp`, `IMG.jpg.XMP`
   (the server's order), else a new `IMG.jpg.xmp`. A sidecar that does not parse, or has no
   `rdf:RDF`, is refused, never overwritten. Written to a temp file and renamed.
+- A video's own `IMG_1.mp4.xmp` always wins. Without one, `IMG_1.xmp` is the video's only when no picture of the same name
+  is beside it (a Live Photo, or `IMG_1.jpg` next to `IMG_1.mp4`): then it belongs to the picture, and the video neither
+  reads nor writes it (`find_sidecar`, `SidecarTimes`). So a video that has its own sidecar keeps it when the picture is
+  deleted and `IMG_1.xmp` stays. A folder listing knows the pictures; a single file looks for one only when `IMG_1.xmp`
+  decides. The watcher reports the video when such a picture comes or goes. The server still reads `IMG_1.xmp` first for
+  both files.
+- Only a missing sidecar beside a file that is still there counts as no sidecar (`find_sidecar`). Any other error makes
+  the details `unread` and refuses a write, except a denied sidecar in a folder that cannot be listed either: the macOS
+  sandbox answers that for a picture opened from Finder, so it counts as no sidecar (`out_of_reach`).
 - Every write into a file (`write_metadata`, `rotate_file`) holds a lock on each file it writes
   (the picture, its sidecar, or both; `filelock::lock_all`, keyed on the file name in its canonical
   folder after following symlinks, so a key never depends on the file being there at that moment, and
@@ -262,6 +274,7 @@ UI: `src/edits/`.
 - `target: "file"`: JPEG only (others reject with a message naming the format): the APP1 XMP
   segment is updated or inserted after APP0/EXIF, the rest of the file copied unchanged (at most
   64 KB of XMP). An existing sidecar is updated as well, since readers prefer it.
+- A video is never written: `target: "file"` writes its sidecar (`target_for`; the UI's `targetFor` says so before).
 - The UI's setting (`app_meta` `desktop_metadata_target`: `sidecar` default, `file`, `app`) picks
   the target; `app` writes the local database only (`local_asset.app_only_fields`). Every edit also
   goes to `local_asset` (`setLocalAssetEdits`; a loose file gets a row first) so search and the
@@ -302,15 +315,19 @@ UI: `src/edits/`.
   its `local_asset` row and its outbox entry, so the file, the library and the server end with the same value. A bulk
   edit of the library's selection (`src/edits/bulkEdits.ts`) reads each picture's current value and its and its
   sidecar's mtimes in its lane (`currentEditable`), plans the change from it (favourite, rating, date shifted or set;
-  nothing when it already has it) and saves it the same way, two pictures at a time (`runBounded`); videos are left
-  alone. `write_metadata` gets the mtimes the plan was made from (`seen`) and refuses, under the file's lock, when they
+  nothing when it already has it) and saves it the same way, two files at a time (`runBounded`). `write_metadata` gets the mtimes the plan was made from (`seen`) and refuses, under the file's lock, when they
   changed. A bulk run writes each storage file (the sidecar when there is one, else the picture) once: a second
   selected picture with the same sidecar gets the written value in its row and outbox only while the sidecar still has
-  the mtime of that write, and counts as done, also when its own try failed. A save whose file was written but whose
+  the mtime of that write, and counts as done, also when its own try failed. With `target: "file"` each JPEG is still
+  written, with the value of the first write; one that refuses is reported as saved in the sidecar only. Details that
+  are `unread` are never planned from. A save whose file was written but whose
   `local_asset` row or outbox entry failed is reported apart (`PartialFailure`), never offered again, and finished later
   in its lane (`resyncLater`, in memory, four tries over about 13 minutes) with only the fields no newer save wrote; it
   is dropped when the file's mtimes are no longer those `write_metadata` returned (another app wrote since), and either
-  case or the last failed try shows a message (`onLateSyncProblem`). After a run only the pictures that failed or never
+  case or the last failed try shows a message (`onLateSyncProblem`). Signed in, a picture without a known MD5 is
+  hashed before the write, so its edit is queued with the save. A video is written first and hashed after it, one file at
+  a time outside the lane (`hashFor`); the hash is stored and the edit queued the same way, and lost for the server when
+  the app quits before. After a run only the pictures that failed or never
   started stay selected. Add to album takes
   each picture's server id from `upload_queue.server_photo_id`, else asks `uploadExists` for its MD5 and the MD5s it
   had before an edit, and sends the ids 500 at a time (`createUserAlbum`, then `addPhotosToUserAlbum`), all through a
@@ -512,7 +529,14 @@ type LibraryFile = FileEntry & {
   the watcher's batches all go through one chain (`inLane` in `indexer.ts`), in order, so a stale
   batch never overwrites a newer one.
 - Metadata pass: `pendingMetadata` (256, newest mtime first) -> `fs_read_metadata` (4 Rust
-  threads) -> `applyFileMetadata` (unreadable files are `failed` until they change). Both
+  threads) -> `applyFileMetadata` (files it cannot read are
+  `retry`: they keep their values and are asked again after 1 minute, doubling to 6 hours, when a folder that could
+  not be walked can be walked again, and at the next start, `retryMetadata`; a reader that panicked leaves `failed`
+  until the file changes). Before a batch is read its files are noted in `app_meta` `desktop_meta_reading`
+  (`readGuard.ts`); when the app ends while it reads, the next start reads them one by one, and a file that ended two
+  reads alone is `failed` while its row is still `pending` (`giveUpMetadata`). `RunEvent::Exit` takes the paths out of
+  the note (`LocalDb::end_reading`), so closing the app never counts. `requestMetadataReread` (a new
+  `META_READER_VERSION`) asks for `failed` files again too. Both
   `applyFileMetadata` writes only while the row still has the size, mtime and sidecar time the pass
   claimed, `setFileHashes` the size and mtime; a file that changed meanwhile stays pending.
 - Fingerprint pass (with or without a server): `pendingFingerprints` (48: rows without an MD5 first,
@@ -552,8 +576,8 @@ type LibraryFile = FileEntry & {
   oldest first, `(size_bytes, id)` for largest or smallest first, both indexed; the filter narrows to photos,
   videos, favourites (rating at or above `favorite_min_rating`) or RAW files). A row whose key changes between
   two pages can come back on a later page: `libraryFiles` keeps the first copy of each id, and the change
-  re-reads the view. A video indexed before 1.9.0 is read again once for its length
-  (`requestVideoDurations`). `localTimelineDays` counts the days; search is `searchLocalAssets` (every word prefix-matches the file's name and
+  re-reads the view. A video indexed before 1.9.0 is read again once for its details
+  (`requestVideoDetails`, `app_meta` `desktop_video_details`). `localTimelineDays` counts the days; search is `searchLocalAssets` (every word prefix-matches the file's name and
   extension, kind, folder words, date words, format, camera and lens; see the package's
   "Local search"); the viewer's badge is `localAssetByUri`. They are live queries
   (`src/db/live.ts`): cached per key (the answer of the read started last), re-read when the change
@@ -623,7 +647,7 @@ modules hand over the camera roll). None of these write a database. UI: `src/db/
 | `fs_walk` | `{ root, since?: Record<folder, mtimeMs>, onBatch: Channel<WalkBatch> }` | `number` of files. Streams `{ files: FsEntry[], dirs: { path, mtimeMs, skipped }[], done }` batches of up to 500 files as they are found (hidden folders, `$RECYCLE.BIN`, `@eaDir` skipped); every folder read is in `dirs` with its mtime, read before the folder is listed, and with `since` the files of a folder whose mtime equals the one given are not sent (`skipped`). On FAT, FAT32 and exFAT volumes `since` is ignored and every file is sent (`folder_mtimes_reliable`). The last batch has `done: true`. Rejects when `root` cannot be read. |
 | `fs_watch` | `{ root }` | `string`: the normalised root that `fs://changed` names. Starts a recursive watcher (replacing one for the same root). |
 | `fs_unwatch` | `{ root }` | `boolean`: whether a watcher was stopped |
-| `fs_read_metadata` | `{ paths }` (at most 4096) | `(FileMeta \| null)[]` in the order given: headers only, 4 threads; null when unreadable |
+| `fs_read_metadata` | `{ paths }` (at most 4096) | `(FileMeta \| null)[]` in the order given: headers only, 4 threads; `unread: true` when the file or its sidecar could not be read (the rest of a batch on a volume that is gone is not tried), null when reading it panicked |
 | `fs_stat` | `{ paths }` (at most 4096) | `(FsEntry \| null)[]`: null for missing files, folders and unsupported kinds; `path` and `name` as on disk, folders included (`GetFinalPathNameByHandleW` / `fcntl(F_GETPATH)`; a path asked in another case on a case-insensitive volume answers the file's real path; components down to the deepest symlink or junction keep the asked spelling, and a respelled path that does not exist is not used). A folder with 16 or more of the asked files is listed once |
 | `fs_md5` | `{ path }` | `string`: MD5, lower-case hex (streamed) |
 | `fs_fingerprint` | `{ path, md5, phash }` | `{ md5: string \| null; md5Error: string \| null; md5Retry: boolean; phash: string \| null; phashError: string \| null; phashRetry: boolean }`: the MD5 when asked (`md5Error` when the file cannot be read; the pHash is still made), `md5Retry` and `phashRetry` when the file could not be opened, and the 64-bit perceptual hash of the decoded thumbnail (320 px, oriented) when asked: Pillow's `L` conversion, a Lanczos resize to 32x32, a 2-D DCT-II and the top-left 8x8 against its median, bit for bit the server's `perceptual_hash.py` |
@@ -638,7 +662,8 @@ type FileMeta = {
   cameraMake: string | null; cameraModel: string | null;
   camera: string | null;         // "Canon EOS R5": make + model without the make twice
   lens: string | null; lat: number | null; lon: number | null;
-  durationMs: number | null;     // a video's length from its movie header (MP4, M4V, MOV); null otherwise
+  durationMs: number | null;     // a video's length from its header; null otherwise
+  unread: "file" | "sidecar" | null; // not readable just now: the row becomes 'retry'; "file" keeps its values, "sidecar" stores the file's own details
   rating: number | null; caption: string | null; keywords: string[];  // as in ImageInfo (sidecar merged)
   subsec: string | null; serial: string | null; imageNumber: number | null;  // SubSecTimeOriginal, BodySerialNumber, ImageNumber
   burstMode: number | null; continuousDrive: number | null; sequenceNumber: number | null;  // maker notes: Panasonic, Canon, Sony, Fujifilm
