@@ -323,17 +323,17 @@ pub fn widen(corners: &[Corner; 4], ratio: f64) -> Vec<Point> {
             (at[1] + to[1] * by).round() as i32,
         ]);
     };
-    for i in 0..n {
+    for (i, corner) in quad.iter().enumerate() {
         let (before, after) = (normal(i + n - 1), normal(i));
         let turn = before[0] * after[1] - before[1] * after[0];
         let along = before[0] * after[0] + before[1] * after[1];
         let arcs = (per_radian * turn.clamp(-1.0, 1.0).atan2(along).abs()).round();
         let mut to = before;
         for _ in 0..(arcs as usize).max(1) {
-            add(quad[i], to);
+            add(*corner, to);
             to = [to[0] * cos - sin * to[1], to[0] * sin + to[1] * cos];
         }
-        add(quad[i], after);
+        add(*corner, after);
     }
     out
 }
