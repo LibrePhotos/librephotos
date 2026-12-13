@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.cc741e96.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.095b7bf3.js" defer="defer"></script>
 <script src="/assets/js/main.ca41eca8.js" defer="defer"></script>
 </head>
 <body>
@@ -169,11 +169,12 @@ failed or LibrePhotos was closed.</p>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> LibrePhotos only opens on this PC until you let others in. For a phone, a
 tablet or another computer in your home network:</p>
 <ol>
-<li class="">Open <strong>Account menu &gt; Admin area</strong> on this PC. Under <strong>Phone and other devices</strong>, click <strong>Show
-how</strong>.</li>
+<li class=""><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Click the phone icon (<strong>Back up your phone</strong>) at the top right on this PC. Up to 1.8.0, open <strong>Account menu &gt; Admin
+area</strong> and click <strong>Show how</strong> under <strong>Phone and other devices</strong>.</li>
 <li class="">Choose a password if you have none, and click <strong>Open it for other devices</strong>. When Windows asks about
 the network, click <strong>Allow</strong>; it may want an administrator password.</li>
-<li class="">Point the camera of your phone at the code on the page, and sign in with your name and password.</li>
+<li class="">Point the camera of your phone at the code on the page, and sign in with your name and password. The page
+also says how to <a class="" href="/docs/user-guide/other-devices#back-up-your-phone">back up the phone</a>.</li>
 </ol>
 <p>It stays that way, also when LibrePhotos starts with Windows. If the phone cannot connect, the network
 is often set to <strong>Public network</strong> in Windows; <a class="" href="/docs/user-guide/other-devices">Phone and other devices</a>
