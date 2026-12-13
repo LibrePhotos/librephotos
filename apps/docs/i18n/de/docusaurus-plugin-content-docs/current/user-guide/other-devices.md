@@ -47,7 +47,7 @@ Sobald du ein Passwort für LibrePhotos hast, zum Beispiel für dein Handy, meld
 
 Auf dem Computer, auf dem LibrePhotos läuft:
 
-1. Öffne **Kontomenü > Administration**. Klicke unter **Handy und andere Geräte** auf **Zeig mir, wie**.
+1. <Since version="1.9.0" /> Klicke oben rechts auf das Handy-Symbol (**Back up your phone**, Handy sichern). Bis 1.8.0 öffnest du **Kontomenü > Administration** und klickst unter **Handy und andere Geräte** auf **Zeig mir, wie**. Das geht weiterhin.
 2. Wähle ein Passwort, falls du noch keines hast. Du tippst es auch auf deinem Handy ein.
 3. Klicke auf **Für andere Geräte öffnen**. Windows oder dein Mac fragt vielleicht nach dem Netzwerk. Klicke auf **Erlauben**.
 
@@ -66,6 +66,15 @@ Der Computer muss eingeschaltet sein, und LibrePhotos muss auf ihm laufen. Die A
 So bleibt es. LibrePhotos ist für andere Geräte wieder offen, sobald es läuft, auch wenn es mit Windows oder deinem Mac startet.
 
 Gib jedem Familienmitglied [ein Konto](./managing-users.md) und [teile deine Fotos mit ihm](./sharing.md#sharing-photos-in-a-family).
+
+## Wie sichere ich mein Handy? {#back-up-your-phone}
+
+<Since version="1.9.0" /> Klicke oben rechts auf das Handy-Symbol (**Back up your phone**, Handy sichern). Sobald dein Handy LibrePhotos öffnen kann, zeigt die Seite beide Wege:
+
+- **Android, automatisch**: Installiere [UhuruPhotos](./mobile/index.md#uhuruphotos), melde dich mit der Adresse auf der Seite an und schalte **Cloud backup & sync** (Sicherung und Abgleich) ein.
+- **iPhone, von Hand**: Scanne den Code, melde dich an und tippe oben auf das Symbol zum Hochladen. Eine App, die ein iPhone automatisch sichert, gibt es noch nicht. Dieser Weg geht auch mit Android.
+
+Die Fotos kommen in deinen [Upload-Ordner](./upload.md#where-are-the-files-saved). Alle mit einem Konto sehen das Symbol, nicht nur Administratoren. Nur ein Administrator kann LibrePhotos vorher für andere Geräte öffnen.
 
 ## Warum kann mein Handy LibrePhotos nicht öffnen? {#trouble}
 

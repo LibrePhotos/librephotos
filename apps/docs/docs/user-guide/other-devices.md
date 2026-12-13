@@ -47,7 +47,7 @@ As soon as you have a password for LibrePhotos, for example for your phone, you 
 
 On the computer where LibrePhotos runs:
 
-1. Open **Account menu > Admin area**. Under **Phone and other devices**, click **Show how**.
+1. <Since version="1.9.0" /> Click the phone icon (**Back up your phone**) at the top right. Up to 1.8.0, open **Account menu > Admin area** and click **Show how** under **Phone and other devices**. That still works.
 2. Choose a password if you have none. You also type it on your phone.
 3. Click **Open it for other devices**. Windows or your Mac may ask about the network. Click **Allow**.
 
@@ -66,6 +66,15 @@ The computer must be on, and LibrePhotos must run on it. The address can change,
 It stays like this. LibrePhotos is open for other devices again whenever it runs, also when it starts with Windows or your Mac.
 
 Give every family member [an account](./managing-users.md) and [share your photos with them](./sharing.md#sharing-photos-in-a-family).
+
+## How do I back up my phone? {#back-up-your-phone}
+
+<Since version="1.9.0" /> Click the phone icon (**Back up your phone**) at the top right. Once your phone can open LibrePhotos, the page shows both ways:
+
+- **Android, automatic**: install [UhuruPhotos](./mobile/index.md#uhuruphotos), sign in with the address on the page and turn on **Cloud backup & sync**.
+- **iPhone, by hand**: scan the code, sign in and tap the upload icon at the top. There is no app for automatic backup from an iPhone yet. This works on Android too.
+
+The photos go to your [upload folder](./upload.md#where-are-the-files-saved). Everyone with an account sees the icon, not only admins. Only an admin can open LibrePhotos for other devices first.
 
 ## Why can't my phone open it? {#trouble}
 

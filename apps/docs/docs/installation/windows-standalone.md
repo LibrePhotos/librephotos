@@ -224,11 +224,12 @@ failed or LibrePhotos was closed.
 <Since version="1.8.0" /> LibrePhotos only opens on this PC until you let others in. For a phone, a
 tablet or another computer in your home network:
 
-1. Open **Account menu > Admin area** on this PC. Under **Phone and other devices**, click **Show
-   how**.
+1. <Since version="1.9.0" /> Click the phone icon (**Back up your phone**) at the top right on this PC. Up to 1.8.0, open **Account menu > Admin
+   area** and click **Show how** under **Phone and other devices**.
 2. Choose a password if you have none, and click **Open it for other devices**. When Windows asks about
    the network, click **Allow**; it may want an administrator password.
-3. Point the camera of your phone at the code on the page, and sign in with your name and password.
+3. Point the camera of your phone at the code on the page, and sign in with your name and password. The page
+   also says how to [back up the phone](../user-guide/other-devices.md#back-up-your-phone).
 
 It stays that way, also when LibrePhotos starts with Windows. If the phone cannot connect, the network
 is often set to **Public network** in Windows; [Phone and other devices](../user-guide/other-devices.md)

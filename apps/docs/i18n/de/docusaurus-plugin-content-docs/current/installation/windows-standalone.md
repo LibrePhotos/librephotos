@@ -235,11 +235,12 @@ Start fehlschlug oder LibrePhotos geschlossen wurde.
 <Since version="1.8.0" /> LibrePhotos öffnet sich nur auf diesem PC, bis du andere hereinlässt. Für ein Handy, ein
 Tablet oder einen anderen Computer in deinem Heimnetz:
 
-1. Öffne auf diesem PC **Kontomenü > Administration**. Klicke unter **Handy und andere Geräte** auf **Zeig mir,
-   wie**.
+1. <Since version="1.9.0" /> Klicke auf diesem PC oben rechts auf das Handy-Symbol (**Back up your phone**, Handy sichern). Bis 1.8.0 öffnest du
+   **Kontomenü > Administration** und klickst unter **Handy und andere Geräte** auf **Zeig mir, wie**.
 2. Wähle ein Passwort, wenn du keins hast, und klicke auf **Für andere Geräte öffnen**. Wenn Windows wegen des
    Netzwerks fragt, klicke auf **Zugriff zulassen**. Es verlangt vielleicht ein Administratorpasswort.
-3. Richte die Kamera deines Handys auf den Code auf der Seite und melde dich mit deinem Namen und Passwort an.
+3. Richte die Kamera deines Handys auf den Code auf der Seite und melde dich mit deinem Namen und Passwort an. Die
+   Seite sagt auch, wie du das [Handy sicherst](../user-guide/other-devices.md#back-up-your-phone).
 
 Es bleibt so, auch wenn LibrePhotos mit Windows startet. Wenn das Handy sich nicht verbinden kann, ist das Netzwerk
 in Windows oft auf **Öffentliches Netzwerk** gestellt. [Handy und andere Geräte](../user-guide/other-devices.md) sagt,

@@ -22,7 +22,7 @@ function AddressCode({ address }: Readonly<{ address: string }>) {
   );
 }
 
-function Trouble() {
+export function Trouble() {
   const { t } = useTranslation();
   const { kind } = useInstallation();
   return (
@@ -57,37 +57,36 @@ export function ConnectCard({ address, user, needsPassword, isOwnComputer = fals
     );
   }
   return (
-    <Stack>
-      <SettingsCard>
-        <Group align="flex-start" gap="xl">
-          <Stack gap="sm" flex="1 1 280px">
-            <Title order={2} size="h4">
-              {isOwnComputer ? t("devices.connect_title") : t("devices.server_title")}
-            </Title>
-            <List type="ordered" spacing="xs">
-              {isOwnComputer ? <List.Item>{t("devices.connect_wifi")}</List.Item> : null}
-              <List.Item>
-                {t("devices.connect_scan")} <Text fw={600}>{address}</Text>
-              </List.Item>
-              <List.Item>
-                {needsPassword
-                  ? t("devices.connect_sign_in_without")
-                  : t("devices.connect_sign_in", { names: signInNames(t, user) })}
-              </List.Item>
-            </List>
-            {isOwnComputer ? (
-              <Text size="sm" c="dimmed">
-                {t("devices.connect_running")}
-              </Text>
-            ) : null}
+    <SettingsCard>
+      <Group align="flex-start" gap="xl">
+        <Stack gap="sm" flex="1 1 280px">
+          <Title order={2} size="h4">
+            {isOwnComputer ? t("devices.connect_title") : t("devices.server_title")}
+          </Title>
+          <List type="ordered" spacing="xs">
+            {isOwnComputer ? <List.Item>{t("devices.connect_wifi")}</List.Item> : null}
+            <List.Item>
+              {t("devices.connect_scan")} <Text fw={600}>{address}</Text>
+            </List.Item>
+            <List.Item>
+              {needsPassword
+                ? t("devices.connect_sign_in_without")
+                : t("devices.connect_sign_in", { names: signInNames(t, user) })}
+            </List.Item>
+          </List>
+          {isOwnComputer ? (
+            <Text size="sm" c="dimmed">
+              {t("devices.connect_running")}
+            </Text>
+          ) : null}
+          {user.is_superuser ? (
             <Anchor component={Link} to="/admin" hash={ADMIN_SECTIONS.users} size="sm">
               {t("devices.family")}
             </Anchor>
-          </Stack>
-          <AddressCode address={address} />
-        </Group>
-      </SettingsCard>
-      {isOwnComputer ? <Trouble /> : null}
-    </Stack>
+          ) : null}
+        </Stack>
+        <AddressCode address={address} />
+      </Group>
+    </SettingsCard>
   );
 }
