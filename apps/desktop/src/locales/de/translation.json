@@ -1191,8 +1191,8 @@
     "nothingToShift": "Keines der ausgewählten Fotos hat ein Datum, daher gibt es nichts zu verschieben. Mit „Festlegen“ bekommen sie eines.",
     "skipped_one": "{{count, number}} der ausgewählten Fotos hat kein Datum. Beim Verschieben wird es übersprungen; mit „Festlegen“ gibst du ihm eines.",
     "skipped_other": "{{count, number}} der ausgewählten Fotos haben kein Datum. Beim Verschieben werden sie übersprungen; mit „Festlegen“ gibst du ihnen eines.",
-    "videosBeside_one": "{{count, number}} Video wird nicht verändert: Sein Datum kommt in ein XMP-Sidecar daneben.",
-    "videosBeside_other": "{{count, number}} Videos werden nicht verändert: Ihr Datum kommt in XMP-Sidecars daneben.",
+    "videosBeside_one": "Das Datum von {{count, number}} Video kommt in ein XMP-Sidecar daneben.",
+    "videosBeside_other": "Das Datum von {{count, number}} Videos kommt in XMP-Sidecars daneben.",
     "savedTo": "Gespeichert: {{target}}, wie bei einem einzelnen Bild, und an LibrePhotos gesendet, solange du angemeldet bist."
   },
   "errorstate": {

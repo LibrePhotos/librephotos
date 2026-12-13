@@ -1191,8 +1191,8 @@
     "nothingToShift": "None of the selected photos has a date, so there is nothing to shift. Set gives them one.",
     "skipped_one": "{{count, number}} of the selected photos has no date and is left alone; use Set to give it one.",
     "skipped_other": "{{count, number}} of the selected photos have no date and are left alone; use Set to give them one.",
-    "videosBeside_one": "{{count, number}} video is not changed: its date goes into an XMP sidecar next to it.",
-    "videosBeside_other": "{{count, number}} videos are not changed: their dates go into XMP sidecars next to them.",
+    "videosBeside_one": "The date of {{count, number}} video goes into an XMP sidecar next to it.",
+    "videosBeside_other": "The dates of {{count, number}} videos go into XMP sidecars next to them.",
     "savedTo": "Saved {{target}}, as for one picture, and sent to LibrePhotos while you are signed in."
   },
   "errorstate": {

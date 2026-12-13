@@ -330,7 +330,7 @@ export function InfoPanel({
           )}
           {editableValue && (
             <CaptionSection
-              key={file.path}
+              key={`caption ${file.path}`}
               caption={editableValue.caption}
               onSave={caption => void editable.save({ caption })}
             />
@@ -365,7 +365,7 @@ export function InfoPanel({
           )}
           {editableValue && (
             <KeywordsSection
-              key={file.path}
+              key={`keywords ${file.path}`}
               keywords={editableValue.keywords}
               onSave={keywords => void editable.save({ keywords })}
             />
