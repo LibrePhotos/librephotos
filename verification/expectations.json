@@ -5734,6 +5734,15 @@
       "mutation": "Delete files is not saved before it starts, so a quit in the middle leaves the files and what was found for good"
     },
     {
+      "spec": "desktop-io/ModelDownload.tla",
+      "config": "desktop-io/ModelDownloadBatchGoesOn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingWorksAfterRemoval"
+      },
+      "mutation": "Delete files does not wait for the batch under way, so it opens the model again, goes on after the user turned it off and keeps its files on disk"
+    },
+    {
       "spec": "mobile-device/AuthFlip.tla",
       "config": "mobile-device/AuthFlip.cfg",
       "expect": "ok"

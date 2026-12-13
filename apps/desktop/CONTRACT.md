@@ -413,8 +413,12 @@ type PackStatus = { id: string; state: PackState; done: number; total: number; e
   as the server's `ClipTokenizer`. `tests/clip-tokens/fixture.json` holds the expected ids and the part of the
   vocabulary they need; `scripts/clip-tokens/generate.py` writes it.
 - Things (`tags.rs`): `apps/backend/service/tags/tags.txt` is compiled in; the server's prompts, sections
-  (`max`, `min`), softmax at the model's logit scale, at most 5 per picture, none under 0.5 %. The thing
-  embeddings are cached next to the model with the prompt hash.
+  (`max`, `min`), softmax at the model's logit scale, at most 5 per picture, none under 0.5 %. The
+  things' vectors ship with the app (`src-tauri/data/thing-vectors.bin`, 512 float16 each), written by
+  `scripts/thing-vectors/generate.py` with the server's code; a test fails when `tags.txt` or the model changed.
+- Turning off: `smart_embed` works inside `Gate::work`; `smart_release` and `ml_pack_remove` run in `Gate::stop`,
+  which starts no new batch, waits for the one under way, and only then drops the model and deletes the
+  files.
 - Storage (migration 0020, `queries/smart.ts`): `local_asset_smart` has one small row per file of a library folder
   (triggers on `local_album_asset` and `local_asset` add, reset and delete it) with `state` `pending`, `done`,
   `failed` or `retry`, so the next batch, the count of what is left and "nothing left" are answered by partial

@@ -300,10 +300,11 @@ const fromBase64 = (text: string): Uint8Array => Uint8Array.from(atob(text), c =
 
 const toBase64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
 
-async function embedBatch(batch: readonly PendingEmbedding[]): Promise<EmbedReply | null> {
+async function embedBatch(batch: readonly PendingEmbedding[], run: number): Promise<EmbedReply | null> {
   try {
     return await smartEmbed(batch.map(r => ({ id: r.id, path: r.uri, embedding: r.embedding ? toBase64(r.embedding) : null })));
   } catch (e) {
+    if (run !== smartRun()) return null;
     console.warn("[library] smart search:", e);
     setSmartFailed(errorText(e));
     return null;
@@ -328,7 +329,7 @@ async function smartPass(): Promise<boolean> {
   const run = smartRun();
   const walksBefore = walksDone;
   const started = performance.now();
-  const reply = await embedBatch(batch);
+  const reply = await embedBatch(batch, run);
   if (reply === null || run !== smartRun()) return false;
   const found = new Map(reply.results.map(r => [r.id, r]));
   const results = batch.map(r => {

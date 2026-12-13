@@ -14,9 +14,6 @@ use super::tokenize::ClipTokenizer;
 use crate::texts::tr;
 
 const IMAGE_BATCH: usize = 16;
-const TEXT_BATCH: usize = 64;
-const TAG_CACHE: &str = "thing_embeddings.f32";
-const TAG_CACHE_HASH: &str = "thing_embeddings.sha256";
 
 static ENVIRONMENT: Mutex<Option<Environment>> = Mutex::new(None);
 
@@ -99,19 +96,12 @@ struct Text {
     tokenizer: ClipTokenizer,
 }
 
-pub struct Things {
-    pub list: TagList,
-    pub embeddings: Vec<Vec<f32>>,
-    pub version: String,
-}
-
 pub struct Clip {
     dir: PathBuf,
     runtime: Option<super::RuntimeFile>,
     preprocess: Mutex<Option<Preprocess>>,
     visual: Mutex<Option<Loaded<Session>>>,
     text: Mutex<Option<Loaded<Text>>>,
-    things: Mutex<Option<std::sync::Arc<Things>>>,
 }
 
 fn rows(raw: &[f32], count: usize) -> Result<Vec<Vec<f32>>, String> {
@@ -137,7 +127,6 @@ impl Clip {
             preprocess: Mutex::new(None),
             visual: Mutex::new(None),
             text: Mutex::new(None),
-            things: Mutex::new(None),
         }
     }
 
@@ -235,76 +224,9 @@ impl Clip {
         Ok(tags::unit(&sum))
     }
 
-    pub fn things(&self) -> Result<std::sync::Arc<Things>, String> {
-        if let Some(t) = self
-            .things
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
-        {
-            return Ok(t.clone());
-        }
-        let list = TagList::bundled();
-        let hash = list.prompt_hash();
-        let embeddings = match self.cached_things(&list, &hash) {
-            Some(e) => e,
-            None => self.build_things(&list, &hash)?,
-        };
-        let things = std::sync::Arc::new(Things {
-            version: list.things_version(),
-            list,
-            embeddings,
-        });
-        *self.things.lock().unwrap_or_else(|e| e.into_inner()) = Some(things.clone());
-        Ok(things)
-    }
-
-    fn cached_things(&self, list: &TagList, hash: &str) -> Option<Vec<Vec<f32>>> {
-        let saved = fs::read_to_string(self.dir.join(TAG_CACHE_HASH)).ok()?;
-        if saved.trim() != hash {
-            return None;
-        }
-        let bytes = fs::read(self.dir.join(TAG_CACHE)).ok()?;
-        let floats: Vec<f32> = bytes
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|b| f32::from_le_bytes(*b))
-            .collect();
-        (floats.len() == list.entries.len() * EMBEDDING_DIM).then(|| {
-            floats
-                .as_chunks::<EMBEDDING_DIM>()
-                .0
-                .iter()
-                .map(|row| row.to_vec())
-                .collect()
-        })
-    }
-
-    fn build_things(&self, list: &TagList, hash: &str) -> Result<Vec<Vec<f32>>, String> {
-        let prompts = list.prompts();
-        let mut prompt_rows = Vec::with_capacity(prompts.len());
-        for batch in prompts.chunks(TEXT_BATCH) {
-            prompt_rows.extend(self.embed_texts(batch)?.iter().map(|r| tags::unit(r)));
-        }
-        let things = list.thing_embeddings(&prompt_rows);
-        let bytes: Vec<u8> = things
-            .iter()
-            .flatten()
-            .flat_map(|v| v.to_le_bytes())
-            .collect();
-        let _ = fs::remove_file(self.dir.join(TAG_CACHE_HASH));
-        let staged = self.dir.join(format!("{TAG_CACHE}.tmp"));
-        fs::write(&staged, bytes).map_err(|e| e.to_string())?;
-        fs::rename(&staged, self.dir.join(TAG_CACHE)).map_err(|e| e.to_string())?;
-        fs::write(self.dir.join(TAG_CACHE_HASH), hash).map_err(|e| e.to_string())?;
-        Ok(things)
-    }
-
     pub fn unload(&self) {
         *self.visual.lock().unwrap_or_else(|e| e.into_inner()) = None;
         *self.text.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        *self.things.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     pub fn unload_idle(&self, after: Duration) {

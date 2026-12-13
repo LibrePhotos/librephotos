@@ -164,6 +164,40 @@ pub struct Ml {
     #[cfg(ml_runtime)]
     clip: Arc<model::Clip>,
     index: index::Cache,
+    gate: Gate,
+}
+
+#[derive(Default)]
+struct Gate {
+    working: std::sync::Mutex<()>,
+    stopping: AtomicUsize,
+}
+
+impl Gate {
+    fn stopped(&self) -> bool {
+        self.stopping.load(Ordering::SeqCst) > 0
+    }
+
+    fn work<T>(&self, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+        let _working = self.working.lock().unwrap_or_else(|e| e.into_inner());
+        if self.stopped() {
+            return Err(tr(
+                "Smart search was turned off",
+                "Die intelligente Suche wurde ausgeschaltet",
+            )
+            .into());
+        }
+        f()
+    }
+
+    fn stop<T>(&self, f: impl FnOnce() -> T) -> T {
+        self.stopping.fetch_add(1, Ordering::SeqCst);
+        let working = self.working.lock().unwrap_or_else(|e| e.into_inner());
+        self.stopping.fetch_sub(1, Ordering::SeqCst);
+        let out = f();
+        drop(working);
+        out
+    }
 }
 
 fn emit_status(status: PackStatus) {
@@ -200,6 +234,7 @@ pub fn open() -> Arc<Ml> {
         #[cfg(ml_runtime)]
         clip,
         index: index::Cache::default(),
+        gate: Gate::default(),
     });
     let idle = ml.clone();
     let _ = std::thread::Builder::new()
@@ -289,9 +324,22 @@ impl index::Rows for StoredRows<'_> {
     }
 }
 
-fn things_version() -> &'static str {
-    static VERSION: OnceLock<String> = OnceLock::new();
-    VERSION.get_or_init(|| tags::TagList::bundled().things_version())
+struct Things {
+    list: tags::TagList,
+    vectors: Vec<Vec<f32>>,
+    version: String,
+}
+
+fn things() -> &'static Things {
+    static THINGS: OnceLock<Things> = OnceLock::new();
+    THINGS.get_or_init(|| {
+        let list = tags::TagList::bundled();
+        Things {
+            version: list.things_version(),
+            vectors: tags::thing_vectors(),
+            list,
+        }
+    })
 }
 
 #[derive(Serialize)]
@@ -364,8 +412,10 @@ pub fn ml_pack_cancel(ml: State<'_, Arc<Ml>>, id: String) -> bool {
 pub async fn ml_pack_remove(ml: State<'_, Arc<Ml>>, id: String) -> Result<(), String> {
     let ml = ml.inner().clone();
     crate::blocking(move || {
-        ml.release();
-        ml.packs.remove(&id, &|pack| ml.still_loaded(pack))
+        ml.gate.stop(|| {
+            ml.release();
+            ml.packs.remove(&id, &|pack| ml.still_loaded(pack))
+        })
     })
     .await
 }
@@ -374,7 +424,7 @@ pub async fn ml_pack_remove(ml: State<'_, Arc<Ml>>, id: String) -> Result<(), St
 pub async fn smart_release(ml: State<'_, Arc<Ml>>) -> Result<(), String> {
     let ml = ml.inner().clone();
     crate::blocking(move || {
-        ml.release();
+        ml.gate.stop(|| ml.release());
         Ok(())
     })
     .await
@@ -384,7 +434,7 @@ pub async fn smart_release(ml: State<'_, Arc<Ml>>) -> Result<(), String> {
 pub fn smart_info(ml: State<'_, Arc<Ml>>) -> SmartInfo {
     SmartInfo {
         model: ml.model_name(),
-        things_version: things_version().to_string(),
+        things_version: things().version.clone(),
     }
 }
 
@@ -469,7 +519,7 @@ fn embed(ml: &Ml, items: Vec<EmbedItem>) -> Result<EmbedReply, String> {
     use base64::Engine;
     ml.ready()?;
     let preprocess = ml.clip.preprocess()?;
-    let things = ml.clip.things()?;
+    let things = things();
     let mut rows: Vec<Option<Vec<f32>>> = items.iter().map(stored).collect();
     let fresh: Vec<usize> = (0..items.len()).filter(|&i| rows[i].is_none()).collect();
     let paths: Vec<String> = fresh.iter().map(|&i| items[i].path.clone()).collect();
@@ -505,7 +555,7 @@ fn embed(ml: &Ml, items: Vec<EmbedItem>) -> Result<EmbedReply, String> {
             things: row.as_ref().map_or_else(Vec::new, |row| {
                 things
                     .list
-                    .things_for(row, &things.embeddings, preprocess.logit_scale)
+                    .things_for(row, &things.vectors, preprocess.logit_scale)
             }),
             embedding: row
                 .filter(|_| fresh.contains(&i))
@@ -535,7 +585,7 @@ pub async fn smart_embed(
     items: Vec<EmbedItem>,
 ) -> Result<EmbedReply, String> {
     let ml = ml.inner().clone();
-    crate::blocking(move || embed(&ml, items)).await
+    crate::blocking(move || ml.gate.work(|| embed(&ml, items))).await
 }
 
 #[cfg(ml_runtime)]
@@ -671,6 +721,29 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(10));
         }
+    }
+
+    #[test]
+    fn turning_off_stops_the_batch_and_waits_for_it() {
+        let gate = Gate::default();
+        let (working, started) = std::sync::mpsc::channel();
+        let ended = AtomicBool::new(false);
+        std::thread::scope(|s| {
+            let batch = s.spawn(|| {
+                gate.work(|| {
+                    working.send(()).unwrap();
+                    while !gate.stopped() {
+                        std::thread::sleep(Duration::from_millis(1));
+                    }
+                    ended.store(true, Ordering::SeqCst);
+                    Err::<(), _>("stopped".to_string())
+                })
+            });
+            started.recv().unwrap();
+            assert!(gate.stop(|| ended.load(Ordering::SeqCst)));
+            assert!(batch.join().unwrap().is_err());
+        });
+        assert_eq!(gate.work(|| Ok(1)), Ok(1));
     }
 
     #[test]

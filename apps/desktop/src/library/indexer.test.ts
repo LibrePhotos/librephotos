@@ -607,6 +607,33 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
     }
   });
 
+  it("does not take a batch that turning off stopped for a failure", async () => {
+    const a = "/so/a.jpg";
+    fake.disk.set(a, entry(a));
+    const asked = gate();
+    const stopped = gate();
+    try {
+      await addRoot("/so");
+      await settle();
+      fake.state.embed = async () => {
+        asked.open();
+        await stopped.wait;
+        throw new Error("Smart search was turned off");
+      };
+      smart.setSmartEnabled(true);
+      smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null });
+      await asked.wait;
+      smart.setSmartEnabled(false);
+      stopped.open();
+      await settle();
+      expect(smart.smartState().failed).toBeNull();
+    } finally {
+      fake.state.embed = null;
+      smart.setSmartEnabled(false);
+      smart.setPackStatus(null);
+    }
+  });
+
   it("drops what an embed answers after smart search was turned off, and looks again at an unreadable file after the next walk", async () => {
     const a = "/sn/a.jpg";
     fake.disk.set(a, entry(a));

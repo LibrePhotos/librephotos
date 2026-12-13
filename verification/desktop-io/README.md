@@ -363,7 +363,7 @@ Left out: the cache's weight limit (which entry it drops changes no account), a 
 
 ## ModelDownload
 
-The model packs of smart search (`src-tauri/src/ml/download.rs` `Manager`, `fetch_file`; `smart/packs.ts`). Promise: a pack that counts as ready has only files whose sha256 matched the pin in `model-packs.json` (`ReadyIsVerified`); after the user deleted it, it is not ready until turned on again, also while Windows keeps the loaded `onnxruntime.dll` (`RemovedStaysRemoved`); a download runs only when the user asked for it and did not cancel it since, also after a new start of the app (`RunsOnlyWhenAsked`); a cancel ends the download, and a delete finishes even when the app quits in the middle (`CancelStops`, `RemoveFinishes`).
+The model packs of smart search (`src-tauri/src/ml/download.rs` `Manager`, `fetch_file`; `smart/packs.ts`). Promise: a pack that counts as ready has only files whose sha256 matched the pin in `model-packs.json` (`ReadyIsVerified`); after the user deleted it, it is not ready until turned on again, also while Windows keeps the loaded `onnxruntime.dll` (`RemovedStaysRemoved`); a download runs only when the user asked for it and did not cancel it since, also after a new start of the app (`RunsOnlyWhenAsked`); nothing works with the model files once they are deleted (`NothingWorksAfterRemoval`); a cancel ends the download, and a delete finishes even when the app quits in the middle (`CancelStops`, `RemoveFinishes`).
 
 | Action | Code |
 |---|---|
@@ -374,6 +374,7 @@ The model packs of smart search (`src-tauri/src/ml/download.rs` `Manager`, `fetc
 | `Quit`, `Start` | the app quits; at start `purge_marked` deletes every folder with `.remove`, and `startSmartSearch` finishes a saved deletion or goes on with the download unless it was cancelled |
 | `RemoveStart`, `RemoveDone` | `turnSmartSearchOff(true)` saves `smartDeleting` (`IntentSaved`) until everything is deleted; `ml_pack_remove`: cancel, wait for the thread, then `remove_dir_all`, or the marker when the runtime is loaded or the delete fails |
 | `Load` | `model::environment` loads `onnxruntime.dll` from a ready pack |
+| `Batch`, `BatchEnd` | `smart_embed` runs in `Gate::work`; `smart_release` and `ml_pack_remove` run in `Gate::stop`: no new batch starts, the one under way ends, then the model is dropped and the folder deleted (`BatchWaited`) |
 
 | Config | Changed | Kind | Expected |
 |---|---|---|---|
@@ -384,6 +385,7 @@ The model packs of smart search (`src-tauri/src/ml/download.rs` `Manager`, `fetc
 | ModelDownloadInstallRevives | Serial FALSE: an install clears the cancel flag of the run a deletion waits for | mutation | RemoveFinishes (liveness) |
 | ModelDownloadCancelForgotten | PauseSaved FALSE: the next start goes on with a cancelled download | mutation | RunsOnlyWhenAsked |
 | ModelDownloadDeleteForgotten | IntentSaved FALSE: a quit during the deletion leaves the rest | mutation | RemoveFinishes (liveness) |
+| ModelDownloadBatchGoesOn | BatchWaited FALSE: the deletion does not wait for the batch under way | mutation | NothingWorksAfterRemoval |
 
 Left out: required packs (the runtime pack is fetched first in the same run and removed only when no other ready pack needs it), progress events, and the byte range of a zip member (a fixed offset into the pinned release zip).
 

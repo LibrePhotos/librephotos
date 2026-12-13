@@ -1,8 +1,20 @@
 use sha2::{Digest, Sha256};
 
 use super::download::hex;
+use super::index::{EMBEDDING_DIM, decode_wide};
 
 pub const TAGS_TXT: &str = include_str!("../../../../backend/service/tags/tags.txt");
+
+const THING_VECTORS: &[u8] = include_bytes!("../../data/thing-vectors.bin");
+const KEY_LEN: usize = 32;
+
+pub fn thing_vectors() -> Vec<Vec<f32>> {
+    let (rows, _) = THING_VECTORS[KEY_LEN..].as_chunks::<{ EMBEDDING_DIM * 2 }>();
+    rows.iter()
+        .filter_map(|row| decode_wide(row))
+        .map(|row| unit(&row))
+        .collect()
+}
 
 pub const PROMPT_TEMPLATES: [&str; 8] = [
     "a photo of {tag}.",
@@ -145,13 +157,6 @@ impl TagList {
             .unwrap_or_else(|| other(name))
     }
 
-    pub fn prompts(&self) -> Vec<&str> {
-        self.entries
-            .iter()
-            .flat_map(|e| e.prompts.iter().map(String::as_str))
-            .collect()
-    }
-
     pub fn prompt_hash(&self) -> String {
         let mut digest = Sha256::new();
         for entry in &self.entries {
@@ -181,23 +186,6 @@ impl TagList {
         }
         digest.update(format!("{DEFAULT_MIN_PROBABILITY}:{DEFAULT_MAX_TAGS}").as_bytes());
         hex(&digest.finalize())[..16].to_string()
-    }
-
-    pub fn thing_embeddings(&self, prompt_embeddings: &[Vec<f32>]) -> Vec<Vec<f32>> {
-        let mut at = 0;
-        self.entries
-            .iter()
-            .map(|entry| {
-                let mut sum = vec![0f32; prompt_embeddings.first().map_or(0, Vec::len)];
-                for row in &prompt_embeddings[at..at + entry.prompts.len()] {
-                    for (s, v) in sum.iter_mut().zip(row) {
-                        *s += v;
-                    }
-                }
-                at += entry.prompts.len();
-                unit(&sum)
-            })
-            .collect()
     }
 
     pub fn things_for(&self, image: &[f32], things: &[Vec<f32>], logit_scale: f32) -> Vec<String> {
@@ -372,16 +360,34 @@ mod tests {
     }
 
     #[test]
-    fn a_thing_is_the_mean_direction_of_its_prompts() {
-        let list = parse("a = x | y\nb = z\n").unwrap();
-        let rows = vec![
-            direction(&[1.0]),
-            direction(&[0.0, 1.0]),
-            direction(&[0.0, 0.0, 2.0]),
-        ];
-        let things = list.thing_embeddings(&rows);
-        let s = std::f32::consts::FRAC_1_SQRT_2;
-        assert!((things[0][0] - s).abs() < 1e-6 && (things[0][1] - s).abs() < 1e-6);
-        assert_eq!(things[1], direction(&[0.0, 0.0, 1.0]));
+    fn the_shipped_vectors_belong_to_the_tag_list_and_the_model() {
+        use sha2::{Digest, Sha256};
+        let manifest = crate::ml::manifest::Manifest::bundled();
+        let pack = manifest.pack(crate::ml::SMART_SEARCH).unwrap();
+        let list = TagList::bundled();
+        let mut made_from: Vec<String> = ["textual.onnx", "tokenizer.json", "preprocess.json"]
+            .iter()
+            .map(|name| pack.file(name).unwrap().sha256.clone())
+            .collect();
+        made_from.push(list.prompt_hash());
+        let key = Sha256::digest(made_from.join("\n").as_bytes());
+        assert_eq!(
+            &THING_VECTORS[..KEY_LEN],
+            key.as_slice(),
+            "tags.txt or the model changed: run apps/desktop/scripts/thing-vectors/generate.py"
+        );
+        let vectors = thing_vectors();
+        assert_eq!(vectors.len(), list.entries.len());
+        assert!(vectors.iter().all(|v| (norm(v) - 1.0).abs() < 1e-5));
+    }
+
+    #[test]
+    fn the_shipped_vectors_name_their_own_thing() {
+        let list = TagList::bundled();
+        let vectors = thing_vectors();
+        for name in ["dog", "beach", "sunset"] {
+            let i = list.entries.iter().position(|e| e.name == name).unwrap();
+            assert_eq!(list.things_for(&vectors[i], &vectors, 100.0)[0], name);
+        }
     }
 }
