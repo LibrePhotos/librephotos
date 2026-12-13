@@ -4,6 +4,7 @@ pub mod index;
 pub mod manifest;
 #[cfg(ml_runtime)]
 pub mod model;
+pub mod ocr;
 pub mod tags;
 pub mod tokenize;
 
@@ -22,6 +23,7 @@ use download::{Manager, Opened, PackStatus, Source, Wanted};
 use manifest::Manifest;
 
 pub const SMART_SEARCH: &str = "smart-search";
+pub const TEXT_IN_PICTURES: &str = "text-in-pictures";
 pub const RUNTIME_PACK: &str = "onnxruntime";
 const RUNTIME_FILE: &str = "onnxruntime.dll";
 const DECODE_THREADS: usize = 4;
@@ -163,17 +165,28 @@ pub struct Ml {
     packs: Arc<Manager>,
     #[cfg(ml_runtime)]
     clip: Arc<model::Clip>,
+    #[cfg(ml_runtime)]
+    reader: ocr::model::Reader,
     index: index::Cache,
     gate: Gate,
+    text_gate: Gate,
 }
 
-#[derive(Default)]
 struct Gate {
     working: std::sync::Mutex<()>,
     stopping: AtomicUsize,
+    turned_off: fn() -> &'static str,
 }
 
 impl Gate {
+    fn new(turned_off: fn() -> &'static str) -> Gate {
+        Gate {
+            working: std::sync::Mutex::default(),
+            stopping: AtomicUsize::new(0),
+            turned_off,
+        }
+    }
+
     fn stopped(&self) -> bool {
         self.stopping.load(Ordering::SeqCst) > 0
     }
@@ -181,11 +194,7 @@ impl Gate {
     fn work<T>(&self, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         let _working = self.working.lock().unwrap_or_else(|e| e.into_inner());
         if self.stopped() {
-            return Err(tr(
-                "Smart search was turned off",
-                "Die intelligente Suche wurde ausgeschaltet",
-            )
-            .into());
+            return Err((self.turned_off)().into());
         }
         f()
     }
@@ -198,6 +207,13 @@ impl Gate {
         drop(working);
         out
     }
+}
+
+fn smart_search_off() -> &'static str {
+    tr(
+        "Smart search was turned off",
+        "Die intelligente Suche wurde ausgeschaltet",
+    )
 }
 
 fn emit_status(status: PackStatus) {
@@ -226,15 +242,24 @@ pub fn open() -> Arc<Ml> {
         Arc::new(emit_status),
     );
     #[cfg(ml_runtime)]
-    let clip = Arc::new(model::Clip::new(packs.dir(SMART_SEARCH), runtime));
+    let clip = Arc::new(model::Clip::new(packs.dir(SMART_SEARCH), runtime.clone()));
+    #[cfg(ml_runtime)]
+    let reader = ocr::model::Reader::new(
+        packs.dir(TEXT_IN_PICTURES),
+        runtime,
+        ocr::Rules::of(packs.manifest().pack(TEXT_IN_PICTURES)),
+    );
     #[cfg(not(ml_runtime))]
     let _ = runtime;
     let ml = Arc::new(Ml {
         packs,
         #[cfg(ml_runtime)]
         clip,
+        #[cfg(ml_runtime)]
+        reader,
         index: index::Cache::default(),
-        gate: Gate::default(),
+        gate: Gate::new(smart_search_off),
+        text_gate: Gate::new(ocr::turned_off),
     });
     let idle = ml.clone();
     let _ = std::thread::Builder::new()
@@ -244,7 +269,10 @@ pub fn open() -> Arc<Ml> {
                 std::thread::sleep(Duration::from_secs(60));
                 idle.index.unload_idle(IDLE_UNLOAD);
                 #[cfg(ml_runtime)]
-                idle.clip.unload_idle(IDLE_UNLOAD);
+                {
+                    idle.clip.unload_idle(IDLE_UNLOAD);
+                    idle.reader.unload_idle(IDLE_UNLOAD);
+                }
             }
         });
     ml
@@ -297,6 +325,26 @@ impl Ml {
         self.index.clear();
         #[cfg(ml_runtime)]
         self.clip.unload();
+    }
+
+    fn release_reader(&self) {
+        #[cfg(ml_runtime)]
+        self.reader.unload();
+    }
+
+    fn remove(&self, id: &str) -> Result<(), String> {
+        let delete = || self.packs.remove(id, &|pack| self.still_loaded(pack));
+        match id {
+            SMART_SEARCH => self.gate.stop(|| {
+                self.release();
+                delete()
+            }),
+            TEXT_IN_PICTURES => self.text_gate.stop(|| {
+                self.release_reader();
+                delete()
+            }),
+            _ => Err(format!("{id} is not a pack that can be removed")),
+        }
     }
 }
 
@@ -411,13 +459,7 @@ pub fn ml_pack_cancel(ml: State<'_, Arc<Ml>>, id: String) -> bool {
 #[tauri::command]
 pub async fn ml_pack_remove(ml: State<'_, Arc<Ml>>, id: String) -> Result<(), String> {
     let ml = ml.inner().clone();
-    crate::blocking(move || {
-        ml.gate.stop(|| {
-            ml.release();
-            ml.packs.remove(&id, &|pack| ml.still_loaded(pack))
-        })
-    })
-    .await
+    crate::blocking(move || ml.remove(&id)).await
 }
 
 #[tauri::command]
@@ -726,7 +768,7 @@ mod tests {
 
     #[test]
     fn turning_off_stops_the_batch_and_waits_for_it() {
-        let gate = Gate::default();
+        let gate = Gate::new(|| "off");
         let (working, started) = std::sync::mpsc::channel();
         let ended = AtomicBool::new(false);
         std::thread::scope(|s| {

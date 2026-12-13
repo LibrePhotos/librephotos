@@ -81,6 +81,36 @@
           "sha256": "a1e0d3617ef5ee0da38a319f086f8c8a3a9e919a0d0e4a061226b4858bb10029"
         }
       ]
+    },
+    {
+      "id": "text-in-pictures",
+      "title": "PP-OCRv6 small (PaddleOCR)",
+      "licence": "Apache-2.0",
+      "source": "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/tree/b8f84f0b80c529de40b4fbb3544b84fa7233a513",
+      "requires": ["onnxruntime"],
+      "settings": {
+        "model": "ppocrv6_small",
+        "maxSide": 1600,
+        "thresh": 0.2,
+        "boxThresh": 0.45,
+        "unclipRatio": 1.4,
+        "maxCandidates": 3000,
+        "minConfidence": 0.6
+      },
+      "files": [
+        {
+          "name": "det.onnx",
+          "url": "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx",
+          "size": 9880512,
+          "sha256": "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e"
+        },
+        {
+          "name": "rec.onnx",
+          "url": "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513/inference.onnx",
+          "size": 21159378,
+          "sha256": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634"
+        }
+      ]
     }
   ]
 }

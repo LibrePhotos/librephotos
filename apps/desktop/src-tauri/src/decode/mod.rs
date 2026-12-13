@@ -10,7 +10,7 @@ use std::path::Path;
 use crate::formats::{FileKind, ext_of, is_jpeg, is_passthrough, kind_of_ext};
 use crate::jpegmeta;
 use crate::orient;
-use crate::pixels::{Encoded, Pixels};
+use crate::pixels::{Encoded, Pixels, box_within};
 use crate::request::Kind;
 #[cfg(windows)]
 use crate::{pixels::full_box, request::THUMB_EDGE};
@@ -39,6 +39,7 @@ impl std::fmt::Display for RenderError {
 }
 
 const MIN_EMBEDDED_THUMB: u32 = 120;
+const RAW_PREVIEW_EDGE: u32 = 2048;
 
 pub(crate) fn screen_passthrough_ratio() -> f64 {
     static R: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
@@ -266,6 +267,42 @@ pub fn pixels(path: &Path, edge: u32) -> Result<Pixels, String> {
             _ => Err("nothing decoded".into()),
         },
     }
+}
+
+fn oriented_dims(path: &Path) -> Option<(u32, u32)> {
+    #[cfg(windows)]
+    if let Ok(src) = wic::open_file(path) {
+        return Some(src.oriented_dims());
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(dims) = imageio::oriented_dims(path) {
+        return Some(dims);
+    }
+    let (w, h) = image::ImageReader::open(path)
+        .ok()?
+        .with_guessed_format()
+        .ok()?
+        .into_dimensions()
+        .ok()?;
+    Some((w.max(h), w.max(h)))
+}
+
+pub fn pixels_up_to(path: &Path, most: u64) -> Result<Pixels, String> {
+    let side = most.isqrt() as u32;
+    let picture = match kind_of_ext(&ext_of(path)) {
+        Some(FileKind::Raw) => raw::pixels(path, RAW_PREVIEW_EDGE, RAW_PREVIEW_EDGE)?,
+        Some(FileKind::Image) => {
+            let (w, h) = oriented_dims(path).unwrap_or((side, side));
+            let (bw, bh) = box_within(w, h, most);
+            match platform_render(path, Kind::Screen, bw, bh)? {
+                Rendered::Pixels(p) => p,
+                _ => return Err("nothing decoded".into()),
+            }
+        }
+        _ => return Err("not a picture".into()),
+    };
+    let (bw, bh) = box_within(picture.width, picture.height, most);
+    picture.fit_into(bw, bh)
 }
 
 pub fn finish(path: &Path, r: Rendered) -> Result<Encoded, String> {

@@ -141,6 +141,13 @@
       "when": 1797165374888,
       "tag": "0020_local_asset_smart",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797179484871,
+      "tag": "0022_local_asset_text",
+      "breakpoints": true
     }
   ]
 }

@@ -574,7 +574,7 @@ export type LibraryFilter = { media: LibraryMedia; favorites: boolean; raw: bool
 
 export const NO_LIBRARY_FILTER: LibraryFilter = { media: "all", favorites: false, raw: false };
 
-export const PHOTOS_VIEWS = ["all", "favorites", "videos", "recent", "undated", "nolocation", "hidden", "archived", "screenshots", "trash"] as const;
+export const PHOTOS_VIEWS = ["all", "favorites", "videos", "recent", "undated", "nolocation", "hidden", "archived", "screenshots", "documents", "trash"] as const;
 export type PhotosView = (typeof PHOTOS_VIEWS)[number];
 
 export type LibraryQuery = LibraryScope & { order?: LibraryOrder; filter?: LibraryFilter; view?: PhotosView };
@@ -602,6 +602,8 @@ function photosViewSql(view: PhotosView | undefined, inFolder: boolean, row: SQL
       return sql`${visible} AND ${row}.archived = 1`;
     case "screenshots":
       return sql`${visible} AND ${row}.screenshot = 1`;
+    case "documents":
+      return sql`${visible} AND ${row}.id IN (SELECT asset_id FROM local_document)`;
     case "trash":
       return sql`${row}.trashed_at IS NOT NULL`;
     default:

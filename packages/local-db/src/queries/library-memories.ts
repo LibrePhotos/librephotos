@@ -72,7 +72,7 @@ export function representativeDay(days: readonly string[], anchor: string): stri
 }
 
 function candidates(scope: LibraryScope): SQL {
-  return sql`la.taken_at IS NOT NULL AND la.bucket_day IS NOT NULL AND la.created_at IS NOT NULL AND ${VISIBLE_SQL} AND la.archived = 0 AND la.screenshot IS NOT 1 AND ${libraryScope(scope)}`;
+  return sql`la.taken_at IS NOT NULL AND la.bucket_day IS NOT NULL AND la.created_at IS NOT NULL AND ${VISIBLE_SQL} AND la.archived = 0 AND la.screenshot IS NOT 1 AND la.id NOT IN (SELECT asset_id FROM local_document) AND ${libraryScope(scope)}`;
 }
 
 async function firstYear(db: AppDatabase, scope: LibraryScope): Promise<number | null> {

@@ -497,8 +497,19 @@ export const localAssetSmart = sqliteTable(
     state: text("state").notNull().default("pending"),
     createdAt: integer("created_at"),
     shown: integer("shown").notNull().default(1),
+    textState: text("text_state").notNull().default("pending"),
+    documentDue: integer("document_due").notNull().default(0),
   },
   (t) => [
+    index("idx_local_asset_smart_text_pending")
+      .on(t.createdAt)
+      .where(sql`text_state = 'pending' AND shown = 1`),
+    index("idx_local_asset_smart_text_retry")
+      .on(t.assetId)
+      .where(sql`text_state = 'retry'`),
+    index("idx_local_asset_smart_document_due")
+      .on(t.assetId)
+      .where(sql`document_due > 0`),
     index("idx_local_asset_smart_pending")
       .on(t.createdAt)
       .where(sql`state = 'pending' AND shown = 1`),
@@ -519,6 +530,18 @@ export const localAssetEmbedding = sqliteTable("local_asset_embedding", {
   modifiedAt: integer("modified_at"),
   embedding: blob("embedding").notNull(),
 });
+
+export const localAssetText = sqliteTable("local_asset_text", {
+  seq: integer("seq").primaryKey({ autoIncrement: true }),
+  assetId: text("asset_id").notNull().unique(),
+  sizeBytes: integer("size_bytes"),
+  modifiedAt: integer("modified_at"),
+  text: text("text").notNull(),
+  blocks: text("blocks").notNull(),
+  textArea: real("text_area").notNull(),
+});
+
+export const localDocument = sqliteTable("local_document", { assetId: text("asset_id").primaryKey() });
 
 export const localAssetThing = sqliteTable(
   "local_asset_thing",

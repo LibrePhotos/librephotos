@@ -72,10 +72,21 @@ fn threads() -> usize {
     std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 8))
 }
 
-fn open_session(env: &Environment, path: &Path) -> Result<Session, String> {
+pub enum Shapes {
+    Fixed,
+    Varying,
+}
+
+pub fn open_session(env: &Environment, path: &Path, shapes: Shapes) -> Result<Session, String> {
     let fail = |e: ort::Error| format!("{}: {e}", path.display());
+    let varying = matches!(shapes, Shapes::Varying);
+    let cpu = ort::ep::CPU::default().with_arena_allocator(!varying);
     Session::builder(env)
         .map_err(fail)?
+        .with_execution_providers([cpu.build()])
+        .map_err(|e| fail(e.into()))?
+        .with_memory_pattern(!varying)
+        .map_err(|e| fail(e.into()))?
         .with_optimization_level(GraphOptimizationLevel::Level3)
         .map_err(|e| fail(e.into()))?
         .with_intra_threads(threads())
@@ -86,9 +97,27 @@ fn open_session(env: &Environment, path: &Path) -> Result<Session, String> {
         .map_err(fail)
 }
 
-struct Loaded<T> {
+pub struct Loaded<T> {
     value: T,
     used: Instant,
+}
+
+impl<T> Loaded<T> {
+    pub fn new(value: T) -> Loaded<T> {
+        Loaded {
+            value,
+            used: Instant::now(),
+        }
+    }
+
+    pub fn take_up(&mut self) -> &mut T {
+        self.used = Instant::now();
+        &mut self.value
+    }
+
+    pub fn idle(&self, after: Duration) -> bool {
+        self.used.elapsed() > after
+    }
 }
 
 struct Text {
@@ -150,22 +179,17 @@ impl Clip {
         let size = self.preprocess()?.size as usize;
         let mut slot = self.visual.lock().unwrap_or_else(|e| e.into_inner());
         if slot.is_none() {
-            let session = open_session(&self.env()?, &self.dir.join("visual.onnx"))?;
-            *slot = Some(Loaded {
-                value: session,
-                used: Instant::now(),
-            });
+            let session = open_session(&self.env()?, &self.dir.join("visual.onnx"), Shapes::Fixed)?;
+            *slot = Some(Loaded::new(session));
         }
-        let loaded = slot.as_mut().ok_or("no image model")?;
-        loaded.used = Instant::now();
+        let session = slot.as_mut().ok_or("no image model")?.take_up();
         let mut out = Vec::with_capacity(inputs.len());
         for batch in inputs.chunks(IMAGE_BATCH) {
             let flat: Vec<f32> = batch.concat();
             let shape = [batch.len(), 3, size, size];
             let input =
                 TensorRef::from_array_view((shape, &flat[..])).map_err(|e| e.to_string())?;
-            let result = loaded
-                .value
+            let result = session
                 .run(ort::inputs![input])
                 .map_err(|e| e.to_string())?;
             let (_, raw) = result[0]
@@ -179,18 +203,13 @@ impl Clip {
     fn with_text<T>(&self, f: impl FnOnce(&mut Text) -> Result<T, String>) -> Result<T, String> {
         let mut slot = self.text.lock().unwrap_or_else(|e| e.into_inner());
         if slot.is_none() {
-            let session = open_session(&self.env()?, &self.dir.join("textual.onnx"))?;
+            let session = open_session(&self.env()?, &self.dir.join("textual.onnx"), Shapes::Fixed)?;
             let json =
                 fs::read_to_string(self.dir.join("tokenizer.json")).map_err(|e| e.to_string())?;
             let tokenizer = ClipTokenizer::parse(&json)?;
-            *slot = Some(Loaded {
-                value: Text { session, tokenizer },
-                used: Instant::now(),
-            });
+            *slot = Some(Loaded::new(Text { session, tokenizer }));
         }
-        let loaded = slot.as_mut().ok_or("no text model")?;
-        loaded.used = Instant::now();
-        f(&mut loaded.value)
+        f(slot.as_mut().ok_or("no text model")?.take_up())
     }
 
     pub fn embed_texts(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, String> {
@@ -230,14 +249,13 @@ impl Clip {
     }
 
     pub fn unload_idle(&self, after: Duration) {
-        let idle = |used: Instant| used.elapsed() > after;
         if let Ok(mut slot) = self.visual.try_lock()
-            && slot.as_ref().is_some_and(|l| idle(l.used))
+            && slot.as_ref().is_some_and(|l| l.idle(after))
         {
             *slot = None;
         }
         if let Ok(mut slot) = self.text.try_lock()
-            && slot.as_ref().is_some_and(|l| idle(l.used))
+            && slot.as_ref().is_some_and(|l| l.idle(after))
         {
             *slot = None;
         }
