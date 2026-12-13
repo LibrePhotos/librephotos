@@ -518,7 +518,7 @@ Every config has `MaxSingle = 2` and `NPhotos = 2`. With `InFile` every selected
 
 Not modelled:
 
-- The MD5 of a file that was never hashed is computed after the write, outside the lane and one file at a time (`hashFor`), and stored. The edit waits for it like a failed sync (`FailSync` at the outbox, then `Resync`), so it is dropped when a newer edit of the field or another app's save came first. The keywords before the oldest unsent keyword edit are kept (`unsentKeywords`), so a dropped one is part of the next; that is tested, not modelled.
+- The MD5 of a video that was never hashed is computed after the write, outside the lane and one file at a time (`hashFor`), and stored. The edit waits for it like a failed sync (`FailSync` at the outbox, then `Resync`), so it is dropped when a newer edit of the field or another app's save came first. The keywords before the oldest unsent keyword edit are kept (`unsentKeywords`), so a dropped one is part of the next; that is tested, not modelled.
 - Which file is the storage file (a video beside a picture of the same name has its own sidecar, `find_sidecar`) is decided in Rust and tested there.
 - Resyncs live in memory and give up after four tries (`RESYNC_DELAYS_MS`), telling the user. After a restart the library reads a file or sidecar write again from the file, but a missing outbox entry stays missing until the field is edited again.
 - A writer does not start again while its own sync waits; another writer's write covers the same interleaving.
@@ -644,22 +644,28 @@ Left out: the batch size (a claim takes every pending row), a parser that panics
 
 ## ReadGuard
 
-Promise: a file whose details cannot be read without ending the app (memory that runs out cannot be caught) ends it at most twice, and several such files at most once more each (`FewDeaths`), then it is given up (`failed`, read again when it changes) and every other file is read (`AllRead`). A good file is given up only when the user closes the app in the moment it is read alone, after a start that ended while reading (`OnlyBadGivenUp`).
+Promise: a file whose details cannot be read without ending the app (memory that runs out cannot be caught) ends it at most once in a batch and twice alone (`FewDeaths`), then it is given up (`failed`, read again when it changes or a later reader version asks for every file) and every other file is read (`AllRead`). Closing the app never counts against a file: a good file is given up only after the app was ended from outside (a forced shutdown, a crash elsewhere) twice while that file was read alone (`OnlyBadGivenUp`), and a file whose details are stored is never given up (`ReadStaysRead`).
 
 | Action | Code |
 |---|---|
-| `Start` | `readGuard.start` in `startLibrary`: a marker left in `app_meta` `desktop_meta_reading` means the app ended while it read. A suspect that was read alone is given up, the other files become suspects |
-| `Claim` | `metadataPass`: `readGuard.next` takes one suspect alone, else the whole batch; `readGuard.reading` writes the marker before `read_metadata` |
+| `Start` | `readGuard.start` in `startLibrary`: paths in `app_meta` `desktop_meta_reading` mean the app ended while it read them. They become suspects; one that was read alone gets one more end. The marker is saved without the paths, so an end counts once. `giveUpMetadata` sets a file with two ends (`MOST_ENDS`) to `failed` only while its row is `pending` |
+| `Claim` | `metadataPass`: `readGuard.next` takes one suspect alone (the one with the fewest ends), else the whole batch; `readGuard.reading` writes the marker before `read_metadata` |
 | `Finish` | `applyFileMetadata`, then `readGuard.read` |
-| `Die`, `Quit` | the read ends the app; the user closes it |
+| `Die` | the read ends the app |
+| `Quit` | the user closes the app: `LocalDb::end_reading` at `RunEvent::Exit` takes the paths out of the marker; suspects and ends stay |
+| `Kill` | the app ends from outside: a forced shutdown, or a crash in another part of it |
 | `Idle` | nothing is pending: `readGuard.idle` empties the marker |
 
 | Config | Changed | Bounds | Kind | Expected |
 |---|---|---|---|---|
-| ReadGuardCode | nothing | 4 files, 2 of them bad, 1 quit | current code | ok |
-| ReadGuardNoMarker | Marker FALSE: nothing is noted before a read | the same | mutation | FewDeaths |
+| ReadGuardCode | nothing | 3 files, 1 of them bad, 2 quits, 2 kills | current code | ok |
+| ReadGuardTwoBad | nothing | 3 files, 2 of them bad, 1 quit, 1 kill | current code | ok |
+| ReadGuardNoMarker | Marker FALSE: nothing is noted before a read | as ReadGuardCode | mutation | FewDeaths |
 | ReadGuardGiveUpBatch | GiveUpBatch TRUE: every file of the batch is given up | the same | mutation | OnlyBadGivenUp |
 | ReadGuardNoSuspects | Suspects FALSE: the batch is read together again | the same | mutation | FewDeaths |
+| ReadGuardQuitCounts | QuitClears FALSE: closing the app leaves the paths in the marker | the same | mutation | OnlyBadGivenUp |
+| ReadGuardOneStrike | Strikes 1: one end alone is enough | the same | mutation | OnlyBadGivenUp |
+| ReadGuardGiveUpRead | OnlyPending FALSE: a file is given up although its details are stored | the same | mutation | ReadStaysRead |
 
 Confirmed against the code of feat/desktop-offline-video-meta.
 

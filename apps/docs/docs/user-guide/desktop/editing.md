@@ -6,7 +6,7 @@ sidebar_position: 2
 
 The viewer can change six details of a picture: whether it is a favourite, its star rating, its caption, its keywords, its date taken and its location. They are the same details the web app's photo viewer edits, and they are saved where every photo app can read them, so they also work for pictures that are only on your computer.
 
-<Since version="1.9.0" /> Videos have the same six details. The app never writes into a video file: its edits go into an [XMP sidecar](#the-xmp-sidecar) next to it, also with **Into the photo file**, or stay in the app with **Only in this app**. A sidecar another app wrote is read and updated, both `clip.mp4.xmp` and `clip.xmp`. When a picture with the same name is in the folder, as with a Live Photo (`IMG_1.HEIC` and `IMG_1.MOV`), `IMG_1.xmp` belongs to the picture and the video only uses `IMG_1.MOV.xmp`. A LibrePhotos server that scans such a folder still reads `IMG_1.xmp` for both.
+<Since version="1.9.0" /> Videos have the same six details. The app never writes into a video file: its edits go into an [XMP sidecar](#the-xmp-sidecar) next to it, also with **Into the photo file**, or stay in the app with **Only in this app**. A sidecar another app wrote is read and updated: `clip.mp4.xmp` first, then `clip.xmp`. When a picture with the same name is in the folder, as with a Live Photo (`IMG_1.HEIC` and `IMG_1.MOV`), `IMG_1.xmp` belongs to the picture and the video only uses `IMG_1.MOV.xmp`. A LibrePhotos server that scans such a folder still reads `IMG_1.xmp` for both. While you are signed in, an edit of a large video reaches the server once the app has computed the video's checksum; if you close the app before that, the edit stays in the sidecar or the app, and the server gets it when you edit the video again.
 
 ![The desktop viewer after editing a picture: a toast says the date was saved, and the Info panel shows the new caption, five stars, the date taken, and keywords saved next to the photo in an XMP sidecar](/img/shots/desktop/editing-details.webp)
 
@@ -59,7 +59,7 @@ Each panel shows where its picture's edits go, under **Edits are saved** in **De
 
 The sidecar is the file LibrePhotos itself writes when **Write edits to files** is set to the sidecar, and the one digiKam and darktable use (Lightroom only reads `IMG_1234.xmp`, so it sees the app's edits when such a sidecar was there already):
 
-- An existing sidecar is updated: `IMG_1234.xmp` first, then `IMG_1234.jpg.xmp`, as LibrePhotos reads them. Everything else in it (other apps' settings, history, labels, other languages of the caption) is kept.
+- An existing sidecar is updated: `IMG_1234.xmp` first, then `IMG_1234.jpg.xmp`, as LibrePhotos reads them (for a video its own `IMG_1234.mp4.xmp` first). Everything else in it (other apps' settings, history, labels, other languages of the caption) is kept.
 - Without one, the app makes `IMG_1234.jpg.xmp`, named after the whole file name, so a RAW file and the JPEG next to it (`IMG_1234.CR2` and `IMG_1234.JPG`) do not share one by accident.
 - A sidecar the app cannot read (not valid XMP) is never overwritten: saving fails with a message instead.
 

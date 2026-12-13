@@ -284,18 +284,23 @@ fn deliver_open(app: &AppHandle, path: String) {
     }
 }
 
-#[cfg(target_os = "macos")]
 fn on_run_event(app: &AppHandle, event: RunEvent) {
-    if let RunEvent::Opened { urls } = event
-        && let Some(path) = urls.iter().find_map(|u| u.to_file_path().ok())
-    {
-        deliver_open(app, path.to_string_lossy().into_owned());
+    match event {
+        RunEvent::Exit => {
+            if let Some(db) = app.try_state::<Arc<localdb::LocalDb>>()
+                && let Err(e) = db.end_reading()
+            {
+                eprintln!("local database: {e}");
+            }
+        }
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => {
+            if let Some(path) = urls.iter().find_map(|u| u.to_file_path().ok()) {
+                deliver_open(app, path.to_string_lossy().into_owned());
+            }
+        }
+        _ => {}
     }
-}
-
-#[cfg(not(target_os = "macos"))]
-fn on_run_event(app: &AppHandle, event: RunEvent) {
-    let _ = (app, event);
 }
 
 #[cfg(not(target_os = "macos"))]

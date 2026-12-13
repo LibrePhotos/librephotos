@@ -217,13 +217,15 @@ UI: `src/edits/`.
 - `target: "sidecar"`: the first existing of `IMG.xmp`, `IMG.XMP`, `IMG.jpg.xmp`, `IMG.jpg.XMP`
   (the server's order), else a new `IMG.jpg.xmp`. A sidecar that does not parse, or has no
   `rdf:RDF`, is refused, never overwritten. Written to a temp file and renamed.
-- A video beside a picture of the same name (a Live Photo, or `IMG_1.mp4` next to `IMG_1.jpg`) has only `IMG_1.mp4.xmp`:
-  `IMG_1.xmp` belongs to the picture, so the video neither reads nor writes it (`find_sidecar`, `SidecarTimes`). A
-  folder listing knows the pictures; a single file looks for one only when `IMG_1.xmp` is there. The watcher reports the
-  video when such a picture comes or goes. Without a picture the order above holds. The server still reads `IMG_1.xmp`
-  first for both files.
+- A video's own `IMG_1.mp4.xmp` always wins. Without one, `IMG_1.xmp` is the video's only when no picture of the same name
+  is beside it (a Live Photo, or `IMG_1.jpg` next to `IMG_1.mp4`): then it belongs to the picture, and the video neither
+  reads nor writes it (`find_sidecar`, `SidecarTimes`). So a video that has its own sidecar keeps it when the picture is
+  deleted and `IMG_1.xmp` stays. A folder listing knows the pictures; a single file looks for one only when `IMG_1.xmp`
+  decides. The watcher reports the video when such a picture comes or goes. The server still reads `IMG_1.xmp` first for
+  both files.
 - Only a missing sidecar beside a file that is still there counts as no sidecar (`find_sidecar`). Any other error makes
-  the details `unread` and refuses a write.
+  the details `unread` and refuses a write, except a denied sidecar in a folder that cannot be listed either: the macOS
+  sandbox answers that for a picture opened from Finder, so it counts as no sidecar (`out_of_reach`).
 - Every write into a file (`write_metadata`, `rotate_file`) holds a lock on each file it writes
   (the picture, its sidecar, or both; `filelock::lock_all`, keyed on the file name in its canonical
   folder after following symlinks, so a key never depends on the file being there at that moment, and
@@ -322,9 +324,10 @@ UI: `src/edits/`.
   `local_asset` row or outbox entry failed is reported apart (`PartialFailure`), never offered again, and finished later
   in its lane (`resyncLater`, in memory, four tries over about 13 minutes) with only the fields no newer save wrote; it
   is dropped when the file's mtimes are no longer those `write_metadata` returned (another app wrote since), and either
-  case or the last failed try shows a message (`onLateSyncProblem`). Signed in, a file without a known MD5 is written
-  first and hashed after it, one file at a time outside the lane (`hashFor`); the hash is stored and the edit queued the
-  same way. Only a JPEG that is written itself is hashed before, as the server knows it by that MD5. After a run only the pictures that failed or never
+  case or the last failed try shows a message (`onLateSyncProblem`). Signed in, a picture without a known MD5 is
+  hashed before the write, so its edit is queued with the save. A video is written first and hashed after it, one file at
+  a time outside the lane (`hashFor`); the hash is stored and the edit queued the same way, and lost for the server when
+  the app quits before. After a run only the pictures that failed or never
   started stay selected. Add to album takes
   each picture's server id from `upload_queue.server_photo_id`, else asks `uploadExists` for its MD5 and the MD5s it
   had before an edit, and sends the ids 500 at a time (`createUserAlbum`, then `addPhotosToUserAlbum`), all through a
@@ -530,8 +533,10 @@ type LibraryFile = FileEntry & {
   `retry`: they keep their values and are asked again after 1 minute, doubling to 6 hours, when a folder that could
   not be walked can be walked again, and at the next start, `retryMetadata`; a reader that panicked leaves `failed`
   until the file changes). Before a batch is read its files are noted in `app_meta` `desktop_meta_reading`
-  (`readGuard.ts`); when the app ends while it reads, the next start reads them one by one, and a file that ends that
-  start too is `failed`. Both
+  (`readGuard.ts`); when the app ends while it reads, the next start reads them one by one, and a file that ended two
+  reads alone is `failed` while its row is still `pending` (`giveUpMetadata`). `RunEvent::Exit` takes the paths out of
+  the note (`LocalDb::end_reading`), so closing the app never counts. `requestMetadataReread` (a new
+  `META_READER_VERSION`) asks for `failed` files again too. Both
   `applyFileMetadata` writes only while the row still has the size, mtime and sidecar time the pass
   claimed, `setFileHashes` the size and mtime; a file that changed meanwhile stays pending.
 - Fingerprint pass (with or without a server): `pendingFingerprints` (48: rows without an MD5 first,

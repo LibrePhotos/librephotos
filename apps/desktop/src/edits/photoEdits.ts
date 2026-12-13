@@ -368,7 +368,8 @@ async function writePhotoEdit(
   const userId = inTauri ? signedInUser() : null;
   const server = inTauri ? serverUrl() : null;
   const account = userId !== null && server !== null;
-  const md5 = row === null ? null : metadataTarget === "file" ? await fileMd5(file.path, row.hash) : storedMd5(row.hash);
+  const hashFirst = metadataTarget === "file" || (account && file.kind !== "video");
+  const md5 = row === null ? null : hashFirst ? await fileMd5(file.path, row.hash) : storedMd5(row.hash);
   const earlier = row !== null ? await earlierMd5s(row.id) : [];
   let modifiedMs = file.modifiedMs;
   let sidecar: string | null = null;

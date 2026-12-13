@@ -586,17 +586,30 @@ describe("bulk edits", { timeout: 60_000 }, () => {
     expect(fake.hashed).toHaveLength(1);
   });
 
-  it("sends both photos of a shared sidecar that were edited while they were hashed", async () => {
+  it("hashes a photo before it writes, so closing the app does not lose its server edit", async () => {
+    const photo = file("a.jpg");
     const gate = deferred();
     fake.hashing = gate.promise;
-    const raw = file("IMG_6.CR2");
-    const jpg = file("IMG_6.JPG");
+    const saving = savePhotoEdit(photo, { rating: 4 });
+    await vi.waitFor(() => expect(fake.hashed).toEqual([photo.path]));
+    expect(fake.writes).toEqual([]);
+    gate.resolve();
+    expect((await saving).serverQueued).toBe(true);
+    expect(fake.writes).toHaveLength(1);
+    expect(outboxValues()).toEqual([4]);
+  });
+
+  it("sends both videos of a shared sidecar that were edited while they were hashed", async () => {
+    const gate = deferred();
+    fake.hashing = gate.promise;
+    const mov = { ...file("IMG_6.MOV"), kind: "video" as const };
+    const mp4 = { ...file("IMG_6.mp4"), kind: "video" as const };
     fake.writtenSidecar = "/p/IMG_6.xmp";
     const told: string[] = [];
     const stop = onLateSyncProblem(text => told.push(text));
-    await savePhotoEdit(raw, { rating: 2 });
+    await savePhotoEdit(mov, { rating: 2 });
     fake.sidecarMs++;
-    await savePhotoEdit(jpg, { caption: "both" });
+    await savePhotoEdit(mp4, { caption: "both" });
     gate.resolve();
     await allSent();
     stop();

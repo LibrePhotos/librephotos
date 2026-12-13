@@ -72,10 +72,20 @@ fn says_missing(e: &io::Error) -> bool {
         || (cfg!(windows) && e.raw_os_error() == Some(INVALID_NAME))
 }
 
+fn only_the_opened_file_is_allowed<T>(error: &io::Error, listing: &io::Result<T>) -> bool {
+    let denied = |e: &io::Error| e.kind() == ErrorKind::PermissionDenied;
+    denied(error) && listing.as_ref().is_err_and(denied)
+}
+
+fn out_of_reach(path: &Path, error: &io::Error) -> bool {
+    path.parent()
+        .is_some_and(|dir| only_the_opened_file_is_allowed(error, &std::fs::read_dir(dir)))
+}
+
 fn file_at(path: &Path) -> io::Result<Option<std::fs::Metadata>> {
     match std::fs::metadata(path) {
         Ok(meta) => Ok(Some(meta).filter(std::fs::Metadata::is_file)),
-        Err(e) if says_missing(&e) => Ok(None),
+        Err(e) if says_missing(&e) || out_of_reach(path, &e) => Ok(None),
         Err(e) => Err(e),
     }
 }
@@ -112,9 +122,16 @@ fn has_picture_beside(video: &Path) -> io::Result<bool> {
 }
 
 pub fn find_sidecar(media: &Path) -> io::Result<Option<Sidecar>> {
-    let found = match first_sidecar(&short_names(media))? {
-        Some(short) if !(is_video(media) && has_picture_beside(media)?) => Some(short),
-        _ => first_sidecar(&with_xmp(media))?,
+    let found = if is_video(media) {
+        match first_sidecar(&with_xmp(media))? {
+            Some(own) => Some(own),
+            None => match first_sidecar(&short_names(media))? {
+                Some(short) if !has_picture_beside(media)? => Some(short),
+                _ => None,
+            },
+        }
+    } else {
+        first_sidecar(&sidecar_candidates(media))?
     };
     if found.is_none() {
         std::fs::metadata(media)?;
@@ -158,10 +175,12 @@ impl SidecarTimes {
 
     fn names_for(&self, media_name: &str) -> Vec<PathBuf> {
         let media = Path::new(media_name);
-        if is_video(media) && self.pictures.contains(&stem_key(media)) {
+        if !is_video(media) {
+            sidecar_candidates(media)
+        } else if self.pictures.contains(&stem_key(media)) {
             with_xmp(media).to_vec()
         } else {
-            sidecar_candidates(media)
+            [with_xmp(media), short_names(media)].concat()
         }
     }
 
@@ -209,7 +228,12 @@ pub fn read_fields_of(sidecar: Sidecar) -> io::Result<Option<(PathBuf, XmpFields
     if sidecar.len > MAX_SIDECAR_BYTES {
         return Ok(None);
     }
-    let fields = String::from_utf8(std::fs::read(&sidecar.path)?)
+    let bytes = match std::fs::read(&sidecar.path) {
+        Ok(bytes) => bytes,
+        Err(e) if out_of_reach(&sidecar.path, &e) => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let fields = String::from_utf8(bytes)
         .ok()
         .and_then(|text| read_fields(&text).ok());
     Ok(fields.map(|f| (sidecar.path, f)))
@@ -724,6 +748,10 @@ mod tests {
             assert_eq!(read_merged(&clip).rating, None);
 
             std::fs::remove_file(&photo).unwrap();
+            assert_eq!(caption_of(&clip).as_deref(), Some("of the video"));
+            write(clip.to_str().unwrap(), &rating(4), Target::Sidecar).unwrap();
+            assert_eq!(read_sidecar(&clip).unwrap().0, own);
+            std::fs::remove_file(&own).unwrap();
             assert_eq!(caption_of(&clip).as_deref(), Some("of the photo"));
         }
         std::fs::remove_dir_all(&dir).unwrap();
@@ -762,6 +790,42 @@ mod tests {
         assert!(says_missing(&ErrorKind::NotFound.into()));
         assert!(!says_missing(&ErrorKind::PermissionDenied.into()));
         assert!(!says_missing(&ErrorKind::TimedOut.into()));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_sidecar_the_sandbox_hides_counts_as_none() {
+        let of = |kind: ErrorKind| io::Error::from(kind);
+        let denied: io::Result<()> = Err(of(ErrorKind::PermissionDenied));
+        let gone: io::Result<()> = Err(of(ErrorKind::NotFound));
+        let error = of(ErrorKind::PermissionDenied);
+        assert!(only_the_opened_file_is_allowed(&error, &denied));
+        assert!(!only_the_opened_file_is_allowed(&error, &gone));
+        assert!(!only_the_opened_file_is_allowed(&error, &Ok(())));
+        let late = of(ErrorKind::TimedOut);
+        assert!(!only_the_opened_file_is_allowed(&late, &denied));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_denied_sidecar_is_unread_only_in_a_folder_that_can_be_listed() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("denied");
+        let sidecar = dir.join("a.jpg.xmp");
+        std::fs::write(&sidecar, b"<x/>").unwrap();
+        let mode = |m: u32| {
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(m)).unwrap();
+        };
+        mode(0o000);
+        let hidden = std::fs::read_dir(&dir).is_err();
+        let in_hidden = file_at(&sidecar);
+        mode(0o400);
+        let in_listed = file_at(&sidecar);
+        mode(0o700);
+        if hidden {
+            assert!(in_hidden.unwrap().is_none());
+            assert!(in_listed.is_err());
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

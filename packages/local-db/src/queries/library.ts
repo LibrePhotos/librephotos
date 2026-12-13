@@ -490,9 +490,15 @@ export async function retryMetadata(db: AppDatabase): Promise<number> {
 
 export async function requestMetadataReread(db: AppDatabase): Promise<number> {
   const rows = await db.all<{ id: string }>(
-    sql`UPDATE local_asset SET meta_state = 'pending' WHERE meta_state = 'done' AND uri IS NOT NULL RETURNING id`
+    sql`UPDATE local_asset SET meta_state = 'pending' WHERE meta_state IN ('done', 'failed') AND uri IS NOT NULL RETURNING id`
   );
   return rows.length;
+}
+
+export async function giveUpMetadata(db: AppDatabase, paths: readonly string[]): Promise<void> {
+  for (const batch of chunk(paths, BATCH_SIZE)) {
+    await db.run(sql`UPDATE local_asset SET meta_state = 'failed' WHERE meta_state = 'pending' AND uri IN (${inList(batch)})`);
+  }
 }
 
 export async function setFileHashes(

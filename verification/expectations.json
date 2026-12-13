@@ -4328,6 +4328,38 @@
       "mutation": "the files of the batch that ended the app are read together again"
     },
     {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardTwoBad.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardQuitCounts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyBadGivenUp"
+      },
+      "mutation": "closing the app leaves the files under way in the marker, so closing it while it reads counts against them"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardOneStrike.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyBadGivenUp"
+      },
+      "mutation": "one end of the app while a file is read alone is enough to give it up, so a forced shutdown can do it"
+    },
+    {
+      "spec": "desktop-data/ReadGuard.tla",
+      "config": "desktop-data/ReadGuardGiveUpRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadStaysRead"
+      },
+      "mutation": "a file whose details were stored before the app ended is given up all the same"
+    },
+    {
       "spec": "desktop-data/PlaceLookup.tla",
       "config": "desktop-data/PlaceLookupCode.cfg",
       "expect": "ok"

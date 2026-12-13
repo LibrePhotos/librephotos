@@ -380,9 +380,16 @@ fn read_exif_file(path: &Path) -> io::Result<Option<Exif>> {
     let f = std::fs::File::open(path)?;
     match exif::Reader::new().read_from_container(&mut io::BufReader::new(f)) {
         Ok(exif) => Ok(Some(exif)),
-        Err(exif::Error::Io(e)) if e.kind() != ErrorKind::UnexpectedEof => Err(e),
+        Err(exif::Error::Io(e)) if !comes_from_a_broken_file(&e) => Err(e),
         Err(_) => Ok(None),
     }
+}
+
+fn comes_from_a_broken_file(e: &io::Error) -> bool {
+    matches!(
+        e.kind(),
+        ErrorKind::UnexpectedEof | ErrorKind::InvalidInput | ErrorKind::InvalidData
+    )
 }
 
 fn image_dims(path: &Path, ext: &str) -> Option<(u32, u32)> {
@@ -764,10 +771,32 @@ mod tests {
         };
         let of = |n: u8, word: &str| (Some(n), format!("caption {n}"), vec![word.to_string()]);
         assert_eq!(read(), of(2, "inside"));
-        std::fs::write(dir.join("c.mov.xmp"), packet(4, &["beside"])).unwrap();
-        assert_eq!(read(), of(4, "beside"));
         std::fs::write(dir.join("c.xmp"), packet(5, &["short"])).unwrap();
         assert_eq!(read(), of(5, "short"));
+        std::fs::write(dir.join("c.mov.xmp"), packet(4, &["beside"])).unwrap();
+        assert_eq!(read(), of(4, "beside"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_heic_whose_exif_is_at_an_absurd_offset_has_no_details() {
+        let full = |kind: &[u8; 4], body: &[u8]| boxed(kind, &[&[0u8; 4], body].concat());
+        let infe = boxed(b"infe", b"\x02\0\0\0\0\x01\0\0Exif\0");
+        let iinf = full(b"iinf", &[&[0u8, 1], infe.as_slice()].concat());
+        let dir = std::env::temp_dir().join(format!("lpview-info-heic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for offset in [u64::MAX, 1 << 63, (1 << 63) - 1, 1 << 40] {
+            let place = [&offset.to_be_bytes()[..], &16u32.to_be_bytes()].concat();
+            let head = b"\x84\0\0\x01\0\x01\0\0\0\x01";
+            let iloc = full(b"iloc", &[&head[..], &place].concat());
+            let mut file = boxed(b"ftyp", b"heic\0\0\0\0mif1heic");
+            file.extend(full(b"meta", &[iinf.clone(), iloc].concat()));
+            let photo = dir.join("a.heic");
+            std::fs::write(&photo, file).unwrap();
+            assert!(read_exif_file(&photo).unwrap().is_none(), "{offset}");
+            let info = image_info(photo.to_str().unwrap()).unwrap();
+            assert_eq!(info.unread, None, "{offset}");
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

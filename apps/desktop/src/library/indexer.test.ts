@@ -373,7 +373,7 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
     await addRoot("/s62");
     await settle();
     fake.state.readMetadata = null;
-    expect(JSON.parse(String(during))).toEqual({ paths: [a], alone: false, suspects: [] });
+    expect(JSON.parse(String(during))).toEqual({ paths: [a], alone: false, suspects: [], ends: {} });
     expect(marker()).toBe("");
   });
 

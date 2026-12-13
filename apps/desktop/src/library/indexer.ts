@@ -29,6 +29,7 @@ import {
   retryMetadata,
   pendingMetadata,
   removeFolderRoot,
+  giveUpMetadata,
   requestMetadataReread,
   requestVideoDetails,
   removeLocalPaths,
@@ -767,6 +768,7 @@ export function startLibrary(): void {
     reportProgress();
   });
   void (async () => {
+    await giveUpMetadata(db, await readGuard.start());
     if ((await getMeta(db, META_READER_KEY)) !== META_READER_VERSION) {
       await requestMetadataReread(db);
       await setMeta(db, META_READER_KEY, META_READER_VERSION);
@@ -775,8 +777,6 @@ export function startLibrary(): void {
       await requestVideoDetails(db);
       await setMeta(db, VIDEO_DETAILS_KEY, "1");
     }
-    const culprit = await readGuard.start();
-    if (culprit !== null) await applyFileMetadata(db, [], [culprit]);
     await retryMetadata(db);
     await renameForNewPlaceData().catch((e: unknown) => console.warn("[library] place names version:", e));
     wakePlaces();
