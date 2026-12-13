@@ -1,5 +1,17 @@
-import { ActionIcon, Button, Menu, Text, Tooltip } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import {
+  ActionIcon,
+  Button,
+  DisabledReason,
+  ICON_SIZE,
+  Menu,
+  menuShortcut,
+  Segmented,
+  Text,
+  TOOLBAR_BUTTON,
+  TOOLBAR_ICON_SIZE,
+  Tooltip,
+  useDisclosure,
+} from "@librephotos/photo-editor-host";
 import {
   IconArrowBackUp,
   IconArrowForwardUp,
@@ -14,11 +26,6 @@ import {
 } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { ICON_SIZE } from "../../../uiConstants";
-import { DisabledReason } from "../../common/DisabledReason";
-import { menuShortcut } from "../../common/menuShortcut";
-import { Segmented } from "../../common/Segmented";
-import { TOOLBAR_BUTTON, TOOLBAR_ICON_SIZE } from "../../lightbox/LightboxToolbarButton";
 import { modShortcut } from "./editorHotkeys";
 import type { EditorMode } from "./editorMode";
 import classes from "./EditorTopBar.module.css";

@@ -1,4 +1,4 @@
-import { Group, Text } from "@mantine/core";
+import { Group, Text } from "@librephotos/photo-editor-host";
 import React, { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { EditSlider } from "../controls/EditSlider";

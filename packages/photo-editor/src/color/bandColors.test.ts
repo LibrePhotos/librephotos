@@ -1,4 +1,4 @@
-import { EDIT_BANDS } from "@librephotos/api-client";
+import { EDIT_BANDS } from "@librephotos/api-client/core";
 import { describe, expect, it } from "vitest";
 import { bandColor, bandHue, swatchPixels } from "./bandColors";
 

@@ -2,7 +2,7 @@
  * The colour of each mixer band as its chip shows it: the band's hue from the pipeline (stage 4.7)
  * at a mid lightness and a moderate chroma in OkLab, through the engine's own colour maths.
  */
-import { EDIT_BANDS, type EditBand } from "@librephotos/api-client";
+import { EDIT_BANDS, type EditBand } from "@librephotos/api-client/core";
 import { oklchToSrgb8, type Rgb } from "../engine/oklab";
 import { BAND_HUES } from "../engine/tables";
 

@@ -1,4 +1,4 @@
-import { Badge } from "@mantine/core";
+import { Badge } from "@librephotos/photo-editor-host";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import classes from "./SplitDivider.module.css";

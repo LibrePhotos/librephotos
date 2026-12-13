@@ -1,4 +1,4 @@
-import { Text, UnstyledButton } from "@mantine/core";
+import { Text, UnstyledButton } from "@librephotos/photo-editor-host";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useEditor } from "../EditorContext";

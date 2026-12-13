@@ -1,4 +1,6 @@
 import type { Photo } from "@librephotos/api-client";
+import { EditorWorkspace } from "@librephotos/photo-editor/shell/EditorWorkspace";
+import { useEditSource } from "@librephotos/photo-editor/useEditSource";
 import { ActionIcon, Button, Center, Modal, Stack, Tooltip } from "@mantine/core";
 import { useHotkeys } from "@mantine/hooks";
 import { IconArrowLeft } from "@tabler/icons-react";
@@ -13,8 +15,6 @@ import { TOOLBAR_BUTTON, TOOLBAR_ICON_SIZE } from "../lightbox/LightboxToolbarBu
 import { mediaVersion } from "../lightbox/useZoomOriginal";
 import { ViewerDarkScope } from "../lightbox/ViewerDarkScope";
 import classes from "./PhotoEditor.module.css";
-import { EditorWorkspace } from "./shell/EditorWorkspace";
-import { useEditSource } from "./useEditSource";
 
 export type PhotoEditorProps = Readonly<{
   /** The photo to edit: the viewer's own still photo, with its details. */
@@ -52,6 +52,10 @@ export function PhotoEditor({ photo, onClose }: PhotoEditorProps) {
   );
 }
 
+function fileNameOf(photo: Photo): string {
+  return photo.image_path[0]?.split(/[\\/]/).pop() ?? "";
+}
+
 /** The edit and the source load together; the workspace opens when both are in. */
 function EditorLoader({ photo, onClose }: PhotoEditorProps) {
   const { t } = useTranslation();
@@ -60,7 +64,11 @@ function EditorLoader({ photo, onClose }: PhotoEditorProps) {
   // Only an answer fetched for this opening: a cached edit may be older than a rotation (which the
   // server composes into the edit) or a save from another tab.
   const edit = editQuery.isFetchedAfterMount ? editQuery.data : undefined;
-  if (edit && source) return <EditorWorkspace photo={photo} edit={edit} source={source} onClose={onClose} />;
+  if (edit && source) {
+    return (
+      <EditorWorkspace photoId={photo.id} fileName={fileNameOf(photo)} edit={edit} source={source} onClose={onClose} />
+    );
+  }
   const failure = (editQuery.isError && !edit) || failed;
   return (
     <EditorFrame onClose={onClose}>

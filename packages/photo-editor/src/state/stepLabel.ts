@@ -2,7 +2,7 @@
  * What a history step's label says, without words: the UI maps it to translated text (labels are
  * built when shown, never stored).
  */
-import type { EditHistoryStep } from "@librephotos/api-client";
+import type { EditHistoryStep } from "@librephotos/api-client/core";
 import { isControlPath, type ControlPath } from "../engine/controls";
 
 export type StepLabel =

@@ -4,7 +4,7 @@
  * differs from what was last saved. History semantics: apps/docs/docs/development/photo-editing.md,
  * "History".
  */
-import type { EditHistoryAction, EditHistoryStep, PhotoEditUpdate } from "@librephotos/api-client";
+import type { EditHistoryAction, EditHistoryStep, PhotoEditUpdate } from "@librephotos/api-client/core";
 import { readControl, withControl, type ControlPath, type ControlValue } from "../engine/controls";
 import { DEFAULT_RECIPE, sameValue, toDense, toSparse, type Recipe } from "../engine/recipe";
 

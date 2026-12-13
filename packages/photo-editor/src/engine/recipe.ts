@@ -3,7 +3,7 @@
  * and to the sparse recipe the server stores (only non-default values plus `version`). See
  * apps/docs/docs/development/photo-editing.md, "Edit recipe".
  */
-import { EDIT_BANDS, EditRecipe, type EditBand } from "@librephotos/api-client";
+import { EDIT_BANDS, EditRecipe, type EditBand } from "@librephotos/api-client/core";
 
 /** `T` with every optional key present (arrays and `null` stay as they are). */
 type Dense<T> = T extends readonly unknown[]

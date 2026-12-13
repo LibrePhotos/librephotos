@@ -25,7 +25,7 @@ const stubs = vi.hoisted(() => {
   return { album, move, rename, saved };
 });
 
-vi.mock("../editor/engine/canEdit", () => ({ canEdit: () => true }));
+vi.mock("@librephotos/photo-editor/engine/canEdit", () => ({ canEdit: () => true }));
 vi.mock("../editor/LazyPhotoEditor", () => ({
   photoEditor: { prefetch: () => {} },
   LazyPhotoEditor: ({ photo, onClose }: { photo: Photo; onClose: () => void }) => (

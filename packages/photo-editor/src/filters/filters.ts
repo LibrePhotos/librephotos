@@ -4,7 +4,7 @@
  * keeps the crop. Applying one is a single `preset` history step whose value is the look's id; its
  * strength blends every control it sets from the photo's value before the look to the look's own.
  */
-import type { EditHistoryStep } from "@librephotos/api-client";
+import type { EditHistoryStep } from "@librephotos/api-client/core";
 import { NUMBER_CONTROLS, readNumber, withControl, type NumberControlPath } from "../engine/controls";
 import { DEFAULT_RECIPE, toDense, type Recipe } from "../engine/recipe";
 

@@ -1,6 +1,6 @@
-import { ApiError } from "@librephotos/api-client";
+import { ApiError } from "@librephotos/api-client/core";
+import { driveProblem, type DriveProblem } from "@librephotos/photo-editor-host";
 import { useCallback, useEffect, useState } from "react";
-import { driveProblem, type DriveProblem } from "../../api_client/media/mediaUrl";
 import { releaseSource, useEditorServices } from "./editorServices";
 import type { EditSource } from "./engine/editSource";
 

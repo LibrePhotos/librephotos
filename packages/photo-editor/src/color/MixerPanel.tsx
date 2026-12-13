@@ -1,5 +1,5 @@
-import { EDIT_BANDS, type EditBand } from "@librephotos/api-client";
-import { Group, Stack, Text, UnstyledButton } from "@mantine/core";
+import { EDIT_BANDS, type EditBand } from "@librephotos/api-client/core";
+import { Group, Stack, Text, UnstyledButton } from "@librephotos/photo-editor-host";
 import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EditSlider } from "../controls/EditSlider";

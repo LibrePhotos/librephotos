@@ -1,4 +1,4 @@
-import { Box } from "@mantine/core";
+import { Box } from "@librephotos/photo-editor-host";
 import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { DrawnFrame } from "../canvas/usePreview";

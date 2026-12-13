@@ -1,5 +1,5 @@
 /** The names of the colour bands, the mixer's three sliders and the grading wheels, as translation keys. */
-import type { EditBand } from "@librephotos/api-client";
+import type { EditBand } from "@librephotos/api-client/core";
 import type { ParseKeys } from "i18next";
 import type { GradingWheel } from "../engine/recipe";
 

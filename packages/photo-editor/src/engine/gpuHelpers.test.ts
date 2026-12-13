@@ -1,6 +1,6 @@
 /** The pure parts around the GPU: shader assembly, the histogram, source scaling and the probe. */
 import { describe, expect, it, vi } from "vitest";
-import { defined } from "../../../util/defined.test-utils";
+import { defined } from "../defined.test-utils";
 import { probeEditing } from "./canEdit";
 import { rgbToRgba } from "./glResources";
 import { histogramOf } from "./histogram";

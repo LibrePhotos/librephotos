@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defined } from "../../../util/defined.test-utils";
+import { defined } from "../defined.test-utils";
 import { withControl } from "./controls";
 import {
   developUniforms,

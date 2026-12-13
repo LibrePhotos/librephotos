@@ -2,7 +2,7 @@
  * The recipe's controls by their dotted path (`"light.exposure"`): the UI builds sliders from
  * their ranges and defaults, and history steps name the control they changed by its path.
  */
-import { EDIT_BANDS, EditRecipe, type EditAspect, type EditBand } from "@librephotos/api-client";
+import { EDIT_BANDS, EditRecipe, type EditAspect, type EditBand } from "@librephotos/api-client/core";
 import {
   isRecord,
   toDense,

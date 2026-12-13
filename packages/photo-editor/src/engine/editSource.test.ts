@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defined } from "../../../util/defined.test-utils";
+import { defined } from "../defined.test-utils";
 import { EditSourceError, inflate, linear16Pixels, loadEditSource, parseEditSourceFile } from "./editSource";
 
 /** An edit source file of hand-made parts. */

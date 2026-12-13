@@ -1,4 +1,4 @@
-import { useHotkeys, type HotkeyItem } from "@mantine/hooks";
+import { useHotkeys, type HotkeyItem } from "@librephotos/photo-editor-host";
 import { useEffect, useRef } from "react";
 
 /** The before/after comparison key, held down. */

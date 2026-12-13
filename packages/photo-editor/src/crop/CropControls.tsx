@@ -1,5 +1,15 @@
-import type { EditAspect } from "@librephotos/api-client";
-import { ActionIcon, Button, Group, SimpleGrid, Stack, Text, Tooltip } from "@mantine/core";
+import type { EditAspect } from "@librephotos/api-client/core";
+import {
+  ActionIcon,
+  Button,
+  DisabledReason,
+  Group,
+  ICON_SIZE,
+  SimpleGrid,
+  Stack,
+  Text,
+  Tooltip,
+} from "@librephotos/photo-editor-host";
 import {
   IconArrowsExchange,
   IconFlipHorizontal,
@@ -9,8 +19,6 @@ import {
 } from "@tabler/icons-react";
 import React, { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ICON_SIZE } from "../../../uiConstants";
-import { DisabledReason } from "../../common/DisabledReason";
 import { sliderSpec } from "../controls/sliderSpec";
 import { ValueSlider } from "../controls/ValueSlider";
 import { useEditor } from "../EditorContext";

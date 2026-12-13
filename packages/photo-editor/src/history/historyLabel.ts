@@ -3,7 +3,7 @@
  * and its formatted value ("Exposure +0.35"), or what the step did ("Crop", "Filter: Vivid",
  * "Auto", "Paste settings", "Reset").
  */
-import { EDIT_BANDS, type EditBand, type EditHistoryStep } from "@librephotos/api-client";
+import { EDIT_BANDS, type EditBand, type EditHistoryStep } from "@librephotos/api-client/core";
 import type { ParseKeys, TFunction } from "i18next";
 import {
   BAND_LABELS,

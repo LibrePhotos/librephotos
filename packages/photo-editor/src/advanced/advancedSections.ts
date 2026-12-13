@@ -5,7 +5,7 @@
  * presets, history) are added by appending to ADVANCED_SECTIONS; SECTION_ORDER says where each one
  * goes, so the list's order of appending does not matter.
  */
-import { EDIT_BANDS } from "@librephotos/api-client";
+import { EDIT_BANDS } from "@librephotos/api-client/core";
 import type { ParseKeys } from "i18next";
 import type React from "react";
 import { AutoRow } from "../auto/AutoButton";

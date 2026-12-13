@@ -1,6 +1,6 @@
-import type { PhotoEditUpdate } from "@librephotos/api-client";
+import type { PhotoEditUpdate } from "@librephotos/api-client/core";
 import { describe, expect, it } from "vitest";
-import { defined } from "../../../util/defined.test-utils";
+import { defined } from "../defined.test-utils";
 import { withControl } from "../engine/controls";
 import { DEFAULT_RECIPE } from "../engine/recipe";
 import {

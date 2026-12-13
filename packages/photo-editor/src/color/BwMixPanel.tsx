@@ -1,5 +1,5 @@
-import { EDIT_BANDS } from "@librephotos/api-client";
-import { Stack } from "@mantine/core";
+import { EDIT_BANDS } from "@librephotos/api-client/core";
+import { Stack } from "@librephotos/photo-editor-host";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { EditSlider } from "../controls/EditSlider";

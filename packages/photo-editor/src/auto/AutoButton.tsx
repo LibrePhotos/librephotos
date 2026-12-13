@@ -1,9 +1,7 @@
-import { Button, Group } from "@mantine/core";
+import { Button, DisabledReason, Group, ICON_SIZE } from "@librephotos/photo-editor-host";
 import { IconWand } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { ICON_SIZE } from "../../../uiConstants";
-import { DisabledReason } from "../../common/DisabledReason";
 import { useEditor } from "../EditorContext";
 import { autoTone, withAutoTone } from "./autoTone";
 

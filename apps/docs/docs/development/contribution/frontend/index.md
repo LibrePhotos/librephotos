@@ -280,7 +280,7 @@ Everything below is relative to
   `lightboxView.ts`) lays the previous, current and next photo side by side and moves them with
   `--lb-swipe-x`. It zooms and pans the current one with `--lb-x`, `--lb-y` and `--lb-scale`, written
   to the element while a gesture runs and kept in React state (`useLightboxZoom`) only when it ends, so
-  a gesture never re-renders per frame. The photo editor's canvas (`editor/canvas/useStageGestures.ts`)
+  a gesture never re-renders per frame. The photo editor's canvas (`packages/photo-editor/src/canvas/useStageGestures.ts`)
   uses the same hook.
 
 ### Token refresh and the end of a session {#session-end}

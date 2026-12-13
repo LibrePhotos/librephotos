@@ -1,4 +1,4 @@
-import { SimpleGrid, Stack } from "@mantine/core";
+import { SimpleGrid, Stack } from "@librephotos/photo-editor-host";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { GRADING_WHEELS, WHEEL_LABELS } from "../color/colorLabels";

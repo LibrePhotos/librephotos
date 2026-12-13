@@ -9,7 +9,7 @@
  * straighten angle, being relative to the frame, stays. A mirror toggles its flip, mirrors the
  * crop's centre and negates the straighten angle.
  */
-import type { EditAspect } from "@librephotos/api-client";
+import type { EditAspect } from "@librephotos/api-client/core";
 import type { GeometrySettings, Orientation } from "../engine/recipe";
 
 const ORIENTATIONS: readonly Orientation[] = [0, 90, 180, 270];

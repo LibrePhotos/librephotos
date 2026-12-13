@@ -1,0 +1,7 @@
+{
+  "extends": "../../apps/frontend/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": ["../../apps/frontend/node_modules/@types", "../../apps/frontend/node_modules"]
+  },
+  "include": ["./src", "../../apps/frontend/src/@types", "../../apps/frontend/src/components/editor/photoEditorHost.ts"]
+}

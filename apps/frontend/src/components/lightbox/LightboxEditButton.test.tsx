@@ -15,7 +15,7 @@ import { EditorClosedContext, PhotoEditorLauncherContext } from "./photoEditorLa
 import { makePhoto } from "./photoFixture.test-utils";
 
 const stubs = vi.hoisted(() => ({ supported: true }));
-vi.mock("../editor/engine/canEdit", () => ({ canEdit: () => stubs.supported }));
+vi.mock("@librephotos/photo-editor/engine/canEdit", () => ({ canEdit: () => stubs.supported }));
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;

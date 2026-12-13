@@ -5,7 +5,7 @@
  * renderers compute them with plain functions, and they must agree to 1e-4.
  */
 import { readFileSync } from "node:fs";
-import { EditRecipe } from "@librephotos/api-client";
+import { EditRecipe } from "@librephotos/api-client/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { toDense } from "./recipe";
@@ -37,7 +37,9 @@ const Goldens = z.object({
 });
 
 const goldens = Goldens.parse(
-  JSON.parse(readFileSync(new URL("../../../../../backend/api/editing/testdata/goldens.json", import.meta.url), "utf8"))
+  JSON.parse(
+    readFileSync(new URL("../../../../apps/backend/api/editing/testdata/goldens.json", import.meta.url), "utf8")
+  )
 );
 
 /** The largest difference between two lists of numbers (Infinity when their lengths differ). */

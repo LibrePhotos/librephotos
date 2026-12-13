@@ -1,7 +1,6 @@
-import { Text } from "@mantine/core";
+import { PageLoader, Text } from "@librephotos/photo-editor-host";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { PageLoader } from "../../common/PageLoader";
 import { CropOverlay } from "../crop/CropOverlay";
 import type { Recipe } from "../engine/recipe";
 import type { ViewMode } from "../engine/renderer";

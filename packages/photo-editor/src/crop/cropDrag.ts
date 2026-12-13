@@ -4,7 +4,7 @@
  * nudging it with the arrow keys. What comes out is turned into a recipe crop and kept inside the
  * picture by the caller (cropFromFullFrame, clampCrop).
  */
-import type { EditAspect } from "@librephotos/api-client";
+import type { EditAspect } from "@librephotos/api-client/core";
 import {
   clampCrop,
   cropFromFullFrame,

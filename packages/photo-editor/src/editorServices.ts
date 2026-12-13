@@ -3,8 +3,8 @@
  * source. They come through a context with the real ones as its default, so a test (jsdom has no
  * WebGL) or a harness hands in its own.
  */
+import { fetchEditSource } from "@librephotos/photo-editor-host";
 import { createContext, useContext } from "react";
-import { fetchEditSource } from "../../api_client/editing/photoEdits";
 import { loadEditSource, type EditSource } from "./engine/editSource";
 import { EditRenderer, type RendererOptions } from "./engine/renderer";
 

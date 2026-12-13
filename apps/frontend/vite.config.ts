@@ -10,6 +10,8 @@ import { localePreloadPlugin } from "./localePreload.ts";
 // dependency (tsconfig.json mirrors it under "paths"). This app stays a
 // standalone Yarn project; it is not part of the root npm workspace.
 const apiClientSrc = fileURLToPath(new URL("../../packages/api-client/src", import.meta.url));
+const photoEditorSrc = fileURLToPath(new URL("../../packages/photo-editor/src", import.meta.url));
+const photoEditorHost = fileURLToPath(new URL("./src/components/editor/photoEditorHost.ts", import.meta.url));
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
@@ -52,13 +54,25 @@ export default defineConfig(({ mode }) => {
       alias: [
         { find: /^@librephotos\/api-client$/, replacement: `${apiClientSrc}/index.ts` },
         { find: /^@librephotos\/api-client\/(schemas|transport|hooks)$/, replacement: `${apiClientSrc}/$1/index.ts` },
+        { find: /^@librephotos\/api-client\/core$/, replacement: `${apiClientSrc}/core.ts` },
+        { find: /^@librephotos\/photo-editor-host$/, replacement: photoEditorHost },
+        { find: /^@librephotos\/photo-editor\/(.+)$/, replacement: `${photoEditorSrc}/$1` },
       ],
       // Bare imports inside packages/api-client would otherwise resolve
       // upwards from packages/, which finds the root npm workspace's copies
       // (React 19, a second @tanstack/react-query whose QueryClient context the
       // app's provider never fills) or nothing at all. Always use this app's.
       // typescript: the api-client test that reads the endpoint return types with the checker.
-      dedupe: ["react", "react-dom", "@tanstack/react-query", "zod", "typescript"],
+      dedupe: [
+        "react",
+        "react-dom",
+        "@tanstack/react-query",
+        "zod",
+        "typescript",
+        "i18next",
+        "react-i18next",
+        "@tabler/icons-react",
+      ],
     },
     appType: "spa",
     server: {
@@ -66,7 +80,7 @@ export default defineConfig(({ mode }) => {
       port: 3000,
       proxy,
       // The dev server only serves files under the workspace root by default.
-      fs: { allow: [searchForWorkspaceRoot(process.cwd()), apiClientSrc] },
+      fs: { allow: [searchForWorkspaceRoot(process.cwd()), apiClientSrc, photoEditorSrc] },
     },
     build: {
       assetsDir: "assets",
@@ -99,6 +113,17 @@ export default defineConfig(({ mode }) => {
             environment: "node",
             dir: apiClientSrc,
             include: ["**/*.test.ts"],
+          },
+        },
+        {
+          extends: true,
+          test: {
+            name: "photo-editor",
+            environment: "jsdom",
+            setupFiles: "./src/setupTests.ts",
+            dir: photoEditorSrc,
+            include: ["**/*.test.{ts,tsx}"],
+            css: true,
           },
         },
       ],

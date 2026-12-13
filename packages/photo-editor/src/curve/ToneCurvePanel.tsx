@@ -1,8 +1,7 @@
-import { Button, Group, Stack } from "@mantine/core";
+import { Button, Group, Segmented, Stack } from "@librephotos/photo-editor-host";
 import type { ParseKeys } from "i18next";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Segmented } from "../../common/Segmented";
 import { useSectionOpen } from "../controls/sectionOpen";
 import { useEditor } from "../EditorContext";
 import type { CurveChannel } from "../engine/recipe";

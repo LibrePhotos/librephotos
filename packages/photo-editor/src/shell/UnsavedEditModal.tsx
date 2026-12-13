@@ -1,8 +1,6 @@
-import { Button, Group, Modal, Stack, Text } from "@mantine/core";
+import { Button, DIALOG_SIZE, Group, Modal, modalTitleStyles, Stack, Text } from "@librephotos/photo-editor-host";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { DIALOG_SIZE } from "../../modals/dialogSize";
-import { modalTitleStyles } from "../../modals/modalTitleStyles";
 
 type Props = Readonly<{
   opened: boolean;

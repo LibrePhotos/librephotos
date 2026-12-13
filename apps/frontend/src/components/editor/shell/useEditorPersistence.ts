@@ -1,10 +1,10 @@
 import type { PhotoEdit, PhotoEditUpdate } from "@librephotos/api-client";
+import { toServerEdit, type EditSession } from "@librephotos/photo-editor/state/session";
 import { useDisclosure } from "@mantine/hooks";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeletePhotoEditMutation, useSavePhotoEditMutation } from "../../../api_client/editing/photoEdits";
 import { notification } from "../../../service/notifications";
-import { toServerEdit, type EditSession } from "../state/session";
 
 type Args = Readonly<{
   photoId: string;

@@ -1,4 +1,4 @@
-import { EditRecipe } from "@librephotos/api-client";
+import { EditRecipe } from "@librephotos/api-client/core";
 import { describe, expect, it } from "vitest";
 import {
   clampControl,

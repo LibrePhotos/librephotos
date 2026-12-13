@@ -1,9 +1,13 @@
-import type { Photo, PhotoEdit } from "@librephotos/api-client";
+import type { PhotoEdit } from "@librephotos/api-client/core";
+import {
+  ConfirmModal,
+  escapeTargetsDialog,
+  useCompactViewer,
+  useEditorLeaveGuard,
+  useEditorPersistence,
+} from "@librephotos/photo-editor-host";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { escapeTargetsDialog } from "../../lightbox/escapeTarget";
-import { useCompactViewer } from "../../lightbox/useCompactViewer";
-import { ConfirmModal } from "../../modals/ConfirmModal";
 import { AdvancedMode } from "../advanced/AdvancedMode";
 import { EditorStage } from "../canvas/EditorStage";
 import { usePreview } from "../canvas/usePreview";
@@ -22,11 +26,10 @@ import classes from "./EditorWorkspace.module.css";
 import { PanelToggle } from "./PanelToggle";
 import { UnsavedEditModal } from "./UnsavedEditModal";
 import { useCopyPaste } from "./useCopyPaste";
-import { useEditorLeaveGuard } from "./useEditorLeaveGuard";
-import { useEditorPersistence } from "./useEditorPersistence";
 
 type Props = Readonly<{
-  photo: Photo;
+  photoId: string;
+  fileName: string;
   /** The photo's edit as the server sent it when the editor opened. */
   edit: PhotoEdit;
   source: EditSource;
@@ -39,16 +42,11 @@ function viewMode(comparing: boolean, split: boolean): ViewMode {
   return split ? "split" : "after";
 }
 
-/** The file name shown in the bar: the last part of the photo's first path. */
-function fileNameOf(photo: Photo): string {
-  return photo.image_path[0]?.split(/[\\/]/).pop() ?? "";
-}
-
 /**
  * The editor once its edit and source are in: the session, the bar, the canvas and the panel of the
  * mode, the keys, and the questions before leaving or reverting.
  */
-export function EditorWorkspace({ photo, edit, source, onClose }: Props) {
+export function EditorWorkspace({ photoId, fileName, edit, source, onClose }: Props) {
   const { t } = useTranslation();
   const compact = useCompactViewer();
   const [session, commands] = useEditSession(edit);
@@ -84,7 +82,7 @@ export function EditorWorkspace({ photo, edit, source, onClose }: Props) {
 
   const guard = useEditorLeaveGuard(dirty, onClose);
   const persistence = useEditorPersistence({
-    photoId: photo.id,
+    photoId,
     session,
     baseVersion: edit.version,
     onSaved: commands.saved,
@@ -138,7 +136,7 @@ export function EditorWorkspace({ photo, edit, source, onClose }: Props) {
           data-panel-collapsed={(compact && panelCollapsed) || undefined}
         >
           <EditorTopBar
-            fileName={fileNameOf(photo)}
+            fileName={fileName}
             mode={mode}
             onModeChange={changeMode}
             canUndo={canUndo(session)}

@@ -1,6 +1,5 @@
+import { useViewerGestures, type GesturePoint } from "@librephotos/photo-editor-host";
 import { useEffect, useRef, type RefObject } from "react";
-import { useViewerGestures } from "../../../hooks/useViewerGestures";
-import type { GesturePoint } from "../../../hooks/viewerGestures";
 import type { ViewTransform } from "../engine/geometry";
 import type { DrawnFrame } from "./usePreview";
 import { isFitted, panBy, toggleZoom, zoomAround, type ZoomState } from "./viewMath";

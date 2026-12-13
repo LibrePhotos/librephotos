@@ -2,7 +2,7 @@
 
 A self-hosted photo manager. Monorepo: `apps/backend` (Django + DRF, Python 3.14), `apps/frontend` (React, Vite,
 Mantine), `apps/mobile` (Expo), `packages/api-client` (the zod schemas and endpoints every client uses),
-`packages/local-db` (on-device SQLite), `apps/docs` (Docusaurus), `deploy/`.
+`packages/local-db` (on-device SQLite), `packages/photo-editor` (the photo editor), `apps/docs` (Docusaurus), `deploy/`.
 
 - Before pushing, run `node scripts/check-changed.mjs`: CI is path-filtered, and it runs the checks of every area
   you changed. A failing check's message names the fix; fix the code, never add a suppression or a baseline entry.

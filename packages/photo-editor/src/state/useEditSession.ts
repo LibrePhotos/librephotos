@@ -1,4 +1,4 @@
-import type { PhotoEditUpdate } from "@librephotos/api-client";
+import type { PhotoEditUpdate } from "@librephotos/api-client/core";
 import { useCallback, useMemo, useReducer } from "react";
 import { withControl, type ControlPath, type ControlValue } from "../engine/controls";
 import type { Recipe } from "../engine/recipe";

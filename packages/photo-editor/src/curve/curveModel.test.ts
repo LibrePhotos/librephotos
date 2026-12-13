@@ -1,4 +1,4 @@
-import { EditCurvePoints } from "@librephotos/api-client";
+import { EditCurvePoints } from "@librephotos/api-client/core";
 import { describe, expect, it } from "vitest";
 import type { CurvePoints } from "../engine/recipe";
 import { evaluateCurve } from "../engine/tables";

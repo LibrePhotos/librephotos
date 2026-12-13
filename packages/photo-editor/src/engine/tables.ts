@@ -3,7 +3,7 @@
  * (apps/docs/docs/development/photo-editing.md, stage 4). The server computes the same ones
  * (api/editing/tables.py), and the goldens hold both to 1e-4.
  */
-import { EDIT_BANDS } from "@librephotos/api-client";
+import { EDIT_BANDS } from "@librephotos/api-client/core";
 import type { CurvePoints, Recipe } from "./recipe";
 
 /** Luminance weights of linear sRGB. */

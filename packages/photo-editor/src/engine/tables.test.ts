@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defined } from "../../../util/defined.test-utils";
+import { defined } from "../defined.test-utils";
 import { DEFAULT_RECIPE, type CurvePoints } from "./recipe";
 import { bandWeights, curveTable, evaluateCurve, hueTable, lightTable, TABLE_SIZE, whiteBalance } from "./tables";
 

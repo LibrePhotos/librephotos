@@ -1,8 +1,7 @@
-import { ActionIcon } from "@mantine/core";
+import { ActionIcon, ICON_SIZE } from "@librephotos/photo-editor-host";
 import { IconLayoutBottombarCollapse, IconLayoutBottombarExpand } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { ICON_SIZE } from "../../../uiConstants";
 
 type Props = Readonly<{ collapsed: boolean; onToggle: () => void }>;
 

@@ -1,9 +1,16 @@
-import { ActionIcon, Collapse, Group, Text, Tooltip, UnstyledButton } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import {
+  ActionIcon,
+  Collapse,
+  Group,
+  ICON_SIZE,
+  Text,
+  Tooltip,
+  UnstyledButton,
+  useDisclosure,
+} from "@librephotos/photo-editor-host";
 import { IconChevronDown, IconRestore } from "@tabler/icons-react";
 import React, { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { ICON_SIZE } from "../../../uiConstants";
 import classes from "./PanelSection.module.css";
 import { SectionOpenContext } from "./sectionOpen";
 

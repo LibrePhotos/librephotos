@@ -1,4 +1,4 @@
-import type { EditHistoryStep } from "@librephotos/api-client";
+import type { EditHistoryStep } from "@librephotos/api-client/core";
 import { describe, expect, it } from "vitest";
 import { readNumber, withControl } from "../engine/controls";
 import { changesGeometry, DEFAULT_RECIPE, toSparse } from "../engine/recipe";

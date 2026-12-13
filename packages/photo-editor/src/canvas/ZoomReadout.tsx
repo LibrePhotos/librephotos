@@ -1,4 +1,4 @@
-import { Button, Group, Text } from "@mantine/core";
+import { Button, Group, Text } from "@librephotos/photo-editor-host";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import classes from "./EditorStage.module.css";

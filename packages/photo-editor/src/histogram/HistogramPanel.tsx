@@ -1,4 +1,4 @@
-import { Text } from "@mantine/core";
+import { Text } from "@librephotos/photo-editor-host";
 import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSectionOpen } from "../controls/sectionOpen";

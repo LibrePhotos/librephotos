@@ -1,8 +1,7 @@
-import { Button, Group, Tabs } from "@mantine/core";
+import { Button, Group, ICON_SIZE, Tabs } from "@librephotos/photo-editor-host";
 import { IconAdjustments, IconCrop, IconFilters } from "@tabler/icons-react";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ICON_SIZE } from "../../../uiConstants";
 import { withDefaultGeometry } from "../controls/resetControls";
 import { CropControls } from "../crop/CropControls";
 import { useEditor } from "../EditorContext";

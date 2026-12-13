@@ -13,6 +13,13 @@ describe("check-changed plan", () => {
     assert.deepEqual(areas(["packages/api-client/src/endpoints/index.ts"]), ["web", "api-client", "mobile", "conventions"]);
   });
 
+  it("runs the web checks for a photo editor change, with the tests of the changed file", () => {
+    const path = "packages/photo-editor/src/state/session.ts";
+    assert.deepEqual(areas([path]), ["web", "conventions"]);
+    const commands = plan([path], { base: "origin/dev" }).map((step) => step.command.join(" "));
+    assert.ok(commands.includes(`yarn vitest related --run --passWithNoTests ../../${path}`));
+  });
+
   it("runs the backend's static checks, its infra tests and the changed test modules", () => {
     const steps = plan(["apps/backend/api/views/lenses.py", "apps/backend/api/tests/stats/test_lenses.py"], { base: "origin/dev" });
     const tests = steps.find((step) => step.django);

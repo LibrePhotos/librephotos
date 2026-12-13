@@ -3,7 +3,7 @@
  * flips, straighten, crop and aspect lock belong to the photo they were made for), so pasting it
  * onto another photo keeps that photo's own framing.
  */
-import { EditRecipe } from "@librephotos/api-client";
+import { EditRecipe } from "@librephotos/api-client/core";
 import { DEFAULT_RECIPE, toDense, toSparse, type Recipe } from "../engine/recipe";
 
 /** What is stored between photos: a look, or nothing copied yet. */
