@@ -324,13 +324,13 @@ impl index::Rows for StoredRows<'_> {
     }
 }
 
-struct Things {
-    list: tags::TagList,
-    vectors: Vec<Vec<f32>>,
-    version: String,
+pub struct Things {
+    pub list: tags::TagList,
+    pub vectors: Vec<Vec<f32>>,
+    pub version: String,
 }
 
-fn things() -> &'static Things {
+pub fn things() -> &'static Things {
     static THINGS: OnceLock<Things> = OnceLock::new();
     THINGS.get_or_init(|| {
         let list = tags::TagList::bundled();
@@ -655,11 +655,12 @@ pub async fn smart_similar(
 
 #[cfg(test)]
 mod tests {
+    use super::Gate;
     use super::download::tests::{Memory, sha, spec, temp_dir};
     use super::download::{Manager, PackState};
     use super::manifest::{Manifest, Pack};
     use std::collections::HashMap;
-    use std::sync::atomic::AtomicUsize;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 

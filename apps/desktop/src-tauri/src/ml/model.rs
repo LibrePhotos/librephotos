@@ -9,7 +9,7 @@ use ort::session::builder::GraphOptimizationLevel;
 use ort::value::TensorRef;
 
 use super::clip::{EMBEDDING_DIM, Preprocess};
-use super::tags::{self, TagList};
+use super::tags;
 use super::tokenize::ClipTokenizer;
 use crate::texts::tr;
 

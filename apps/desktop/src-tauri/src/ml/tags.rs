@@ -1,7 +1,8 @@
 use sha2::{Digest, Sha256};
 
+use super::clip::EMBEDDING_DIM;
 use super::download::hex;
-use super::index::{EMBEDDING_DIM, decode_wide};
+use super::index::decode_wide;
 
 pub const TAGS_TXT: &str = include_str!("../../../../backend/service/tags/tags.txt");
 
