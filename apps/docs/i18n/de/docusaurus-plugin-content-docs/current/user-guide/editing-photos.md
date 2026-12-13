@@ -139,6 +139,7 @@ Wenn ein Scan feststellt, dass die Datei eines bearbeiteten Fotos auf dem Datent
 - Keine lokalen Anpassungen: keine Pinsel, keine Masken, kein Retuschieren und keine Rote-Augen-Entfernung. Jeder Regler wirkt auf das ganze Foto.
 - Videos können nicht bearbeitet werden.
 - Die [Mobile-App](./mobile/index.md) zeigt bearbeitete Fotos, hat aber noch keinen Editor.
+- <Since version="1.9.0" /> Die [Desktop-App](./desktop/photo-editor.md) hat denselben Editor für die Dateien auf deinem Computer. Ihre Bearbeitungen bleiben dort.
 - Während du bearbeitest, ist die Vorschau eine kleinere Version des Fotos (bis zu 2560 Pixel an der langen Seite). Das gespeicherte Foto wird in voller Größe erstellt. Deshalb können sehr feine Details, etwa die Wirkung von Schärfen oder Rauschminderung, etwas anders aussehen.
 - Der Editor braucht WebGL 2 im Browser (siehe [Welche Fotos du bearbeiten kannst](#which-photos-you-can-edit)).
 

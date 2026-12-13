@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { AppDatabase } from "../types";
 import { LIBRARY_ASSET_COLUMNS, VISIBLE_SQL, type LibraryAssetRow } from "./library";
+import { COVER_COLUMNS, type CoverColumns } from "./local-photo-edits";
 import { FRESH_PLACE } from "./places";
 
 export const EVENT_GAP_MS = 36 * 3_600_000;
@@ -287,20 +288,16 @@ export async function rebuildLocalEvents(db: AppDatabase, now = Date.now(), limi
   return isLeft(results[results.length - 1]);
 }
 
-export type LocalEventRow = {
+export type LocalEventRow = CoverColumns & {
   id: number;
   start_at: number;
   end_at: number;
   photo_count: number;
   places: string;
-  cover_id: string | null;
-  cover_uri: string | null;
-  cover_type: string | null;
-  cover_modified_at: number | null;
 };
 
 const EVENT_COLUMNS = sql`e.id AS id, e.start_at AS start_at, e.end_at AS end_at, e.shown_count AS photo_count, e.places AS places,
-  c.id AS cover_id, c.uri AS cover_uri, c.type AS cover_type, c.modified_at AS cover_modified_at`;
+  ${COVER_COLUMNS}`;
 
 export function localEvents(db: AppDatabase): Promise<LocalEventRow[]> {
   return db.all<LocalEventRow>(

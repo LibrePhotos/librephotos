@@ -41,6 +41,7 @@ Der Betrachter öffnet, was die App zeigen kann: JPEG, PNG, GIF, WebP, BMP, TIFF
 | --- | --- |
 | `F` | Zu den Favoriten hinzufügen oder daraus entfernen (der Stern in der oberen Leiste) |
 | `Ctrl+1` bis `Ctrl+5` | Das Bild mit 1 bis 5 Sternen bewerten; dieselbe Taste noch einmal oder `Ctrl+0` löscht die Bewertung |
+| `E` | <Since version="1.9.0" /> Den [Foto-Editor](./photo-editor.md) öffnen |
 | `R`, `Shift+R` | Um 90° im oder gegen den Uhrzeigersinn drehen. JPEG- und TIFF-Dateien werden gedreht, indem ihr Ausrichtungs-Tag geändert wird (ohne erneute Kompression). PNG- und BMP-Dateien werden verlustfrei neu gespeichert. Andere Formate werden nur auf dem Bildschirm gedreht |
 | `Ctrl+C` | Das Bild in die Zwischenablage kopieren |
 | `D` oder `Del` | <Since version="1.9.0" /> Ein Bild der Bibliothek kommt in den [Papierkorb der App](./library.md#trash), mit **Undo**; im Papierkorb holt `D` es zurück. Jede andere Datei kommt in den Papierkorb des Systems (fragt vorher nach; `Shift+D` und `Shift+Del` fragen nicht, außer wenn die App nicht bestätigen kann, dass der Papierkorb die Datei aufnimmt, sodass sie vielleicht endgültig gelöscht wird: siehe [Papierkorb](./library.md#trash)). Auf einem Mac macht `⌘⌫` dasselbe |

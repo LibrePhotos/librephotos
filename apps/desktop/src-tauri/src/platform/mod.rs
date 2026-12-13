@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use crate::formats::FileKind;
 use crate::info::Unread;
+pub use files::gone_from;
 use files::{FileStat, Visit, stat_one, taken_ms, walk_since};
 use std::collections::{HashMap, HashSet};
 

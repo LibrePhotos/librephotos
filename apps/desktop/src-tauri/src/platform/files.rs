@@ -274,6 +274,14 @@ pub fn stat_one(path: &Path) -> Option<FileStat> {
     file_stat_with(&real, &meta, sidecar_ms(&real))
 }
 
+pub fn gone_from(path: &Path, folder: &Path) -> bool {
+    let missing =
+        std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    missing
+        && std::fs::read_dir(folder)
+            .is_ok_and(|mut entries| entries.next().is_some_and(|e| e.is_ok()))
+}
+
 pub const LISTING_MIN: usize = 16;
 
 #[derive(Default, Debug)]
@@ -450,6 +458,25 @@ pub fn walk_since(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_is_gone_only_from_a_folder_that_can_be_read_and_still_holds_something() {
+        let base = std::env::temp_dir().join(format!("lpview-gone-{}", std::process::id()));
+        let root = base.join("root");
+        std::fs::create_dir_all(&root).unwrap();
+        let (a, b) = (root.join("a.jpg"), root.join("b.jpg"));
+        std::fs::write(&a, b"x").unwrap();
+        assert!(!gone_from(&a, &root), "it is there");
+        assert!(gone_from(&b, &root));
+        assert!(gone_from(&root.join("sub").join("b.jpg"), &root));
+        std::fs::remove_file(&a).unwrap();
+        assert!(
+            !gone_from(&b, &root),
+            "an empty folder may be an unmounted drive"
+        );
+        std::fs::remove_dir_all(&base).unwrap();
+        assert!(!gone_from(&b, &root), "the folder itself is away");
+    }
 
     #[test]
     fn a_real_path_corrects_only_the_components_that_differ_in_case() {

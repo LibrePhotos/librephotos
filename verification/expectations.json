@@ -5103,6 +5103,143 @@
       "mutation": "a file that could not be read is set to retry although the walk that retries such files ended while the batch was running, so it waits for another walk"
     },
     {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditTwoEdits.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditLate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditCase.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditLateReplaces.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysShown"
+      },
+      "mutation": "a rename told late puts the older edit over the newer one"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditCaseUnseen.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysShown"
+      },
+      "mutation": "the watcher reports a change of a name's case as a new file"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoRespell.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FollowsMove"
+      },
+      "mutation": "a walk takes the old spelling for a file that is still there"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoStamp.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightPicture"
+      },
+      "mutation": "an edit is shown on a file without comparing the file on disk with the one it was made for"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoSaveCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightPicture"
+      },
+      "mutation": "a save does not check that the file is still the one the editor opened"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoFollow.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysShown"
+      },
+      "mutation": "saving a rating or turning the file does not move the edit to the new size and time"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoHandOver.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FollowsMove"
+      },
+      "mutation": "the library does not hand the edit of a moved photo over"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoMd5.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightPicture"
+      },
+      "mutation": "the same size and time is taken for the same photo"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoRoot.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysShown"
+      },
+      "mutation": "a photo on an unplugged drive counts as gone"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoArrival.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CopiesLeftAlone"
+      },
+      "mutation": "an edit can go to a copy the library knew already"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditNoDetach.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightPicture"
+      },
+      "mutation": "a file renamed over an edited one is shown with its edit"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditWipeDrops.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverLost"
+      },
+      "mutation": "the desktop's rebuild of the database drops the edits (the Rust list of kept tables lacked them)"
+    },
+    {
+      "spec": "desktop-data/LocalPhotoEdit.tla",
+      "config": "desktop-data/LocalPhotoEditDropStrays.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverLost"
+      },
+      "mutation": "a save deletes edits of the same file whose path has no file now, as the first version did"
+    },
+    {
       "spec": "desktop-io/BackupPause.tla",
       "config": "desktop-io/BackupPause.cfg",
       "expect": "ok"
@@ -5878,6 +6015,83 @@
         "name": "NothingWorksAfterRemoval"
       },
       "mutation": "Delete files does not wait for the batch under way, so it opens the model again, goes on after the user turned it off and keeps its files on disk"
+    },
+    {
+      "spec": "desktop-io/EditSource.tla",
+      "config": "desktop-io/EditSourceCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/EditSource.tla",
+      "config": "desktop-io/EditSourceAnyNumber.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OpenIsNotRefused"
+      },
+      "mutation": "closing one editor refuses whatever waits, also the next editor's photo"
+    },
+    {
+      "spec": "desktop-io/EditSource.tla",
+      "config": "desktop-io/EditSourceNoCatch.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "a decoder that panics ends the thread, and the editor loads forever"
+    },
+    {
+      "spec": "desktop-io/ExportCopy.tla",
+      "config": "desktop-io/ExportCopyCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ExportCopy.tla",
+      "config": "desktop-io/ExportCopyNoFirstCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OfTheEditedPhoto"
+      },
+      "mutation": "an export does not compare the file with the one the edit was made for"
+    },
+    {
+      "spec": "desktop-io/ExportCopy.tla",
+      "config": "desktop-io/ExportCopyNoSecondCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OfTheEditedPhoto"
+      },
+      "mutation": "an export does not look at the file again after it read the picture"
+    },
+    {
+      "spec": "desktop-io/ExportCopy.tla",
+      "config": "desktop-io/ExportCopyMoveReplaces.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingOverwritten"
+      },
+      "mutation": "the copy is moved over a name that was taken since it was found free"
+    },
+    {
+      "spec": "desktop-io/EditedPictures.tla",
+      "config": "desktop-io/EditedPicturesCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/EditedPictures.tla",
+      "config": "desktop-io/EditedPicturesNoTicket.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverRefused"
+      },
+      "mutation": "a cancelled render answers the request that asked for the same picture again"
+    },
+    {
+      "spec": "desktop-io/EditedPictures.tla",
+      "config": "desktop-io/EditedPicturesGiveUpAny.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverRefused"
+      },
+      "mutation": "one view that moves on cancels the picture for the others"
     },
     {
       "spec": "mobile-device/AuthFlip.tla",

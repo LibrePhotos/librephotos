@@ -106,6 +106,14 @@ describe("folder library", () => {
     expect(await t.db.get(sql`SELECT COUNT(*) AS n FROM local_asset`)).toEqual({ n: 2 });
   });
 
+  it("reads the metadata of a loose file once its folder is added", async () => {
+    await upsertLooseFile(t.db, file("a.jpg"));
+    const meta = () => t.db.get(sql`SELECT meta_state FROM local_asset WHERE uri = ${file("a.jpg").path}`);
+    expect(await meta()).toEqual({ meta_state: "done" });
+    await upsertWalkedFiles(t.db, root, [file("a.jpg")]);
+    expect(await meta()).toEqual({ meta_state: "pending" });
+  });
+
   it("names folders from the added folder down, whatever the separator", () => {
     expect(folderWords(ROOT, HOLIDAY)).toBe("Pictures/Holiday 2019");
     expect(folderWords("/home/me/Pictures/", "/home/me/Pictures/a/b")).toBe("Pictures/a/b");

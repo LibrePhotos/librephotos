@@ -227,6 +227,7 @@ When a scan finds that the file of an edited photo was replaced on disk:
   whole photo.
 - Videos cannot be edited.
 - The [mobile app](./mobile/index.md) shows edited photos, but has no editor yet.
+- <Since version="1.9.0" /> The [desktop app](./desktop/photo-editor.md) has the same editor for the files on your computer. Its edits stay there.
 - While you edit, the preview is a smaller version of the photo (up to 2560 pixels on the long side).
   The saved photo is made at full size, so very fine detail, such as the effect of sharpening or
   noise reduction, can look slightly different.

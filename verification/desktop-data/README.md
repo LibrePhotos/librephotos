@@ -669,8 +669,52 @@ Promise: a file whose details cannot be read without ending the app (memory that
 
 Confirmed against the code of feat/desktop-offline-video-meta.
 
+## LocalPhotoEdit
+
+The photo editor's edits on this computer (`apps/desktop/src/edits/pictureEdits.ts` and `movedEdits.ts`, `packages/local-db/src/queries/local-photo-edits.ts`, `apps/desktop/src-tauri/src/localdb/migrate.rs`). An edit belongs to a path and to the size and time the file had there. Different pictures share a size and time in the model, any path can hold a copy of any file, and one path is on a drive that can be unplugged.
+
+Promises: an edit goes only with Revert or a newer save of the same photo (`NeverLost`); it is only shown on the picture it was made for (`RightPicture`); a photo that only the app and watched renames touched keeps showing its edit, whatever happens to copies of it (`StaysShown`); a photo that moved while nothing watched gets its edit when the library reads it (`FollowsMove`); an edit never goes to a file the library knew already, such as the copy that is kept when the edited one is deleted (`CopiesLeftAlone`); a photo has one edit (`OneEditPerPhoto`).
+
+| Action | Code |
+|---|---|
+| `Open`, `Close`, `Save`, `Revert` | `openPictureEdit`, `savePictureEdit`, `revertPictureEdit` in the photo's lane. A save compares the file with the one the editor opened (`SaveCheck`) and detaches the edit of another file at that path |
+| `AppWrite` | `keepingPictureEdit` around `writeMetadata` and `rotateFile`, in the index's lane, then `followLocalPhotoEdit` (`FollowWrites`) |
+| `MoveSeen` | a rename the watcher paired, also one that only changes upper and lower case (`watch.rs::has_left`, `CaseSeen`): `renameLocalPaths` with `renamePhotoEditsSql`. The edit at the target stays when it was made for the file that is there now and is not older than the arriving one, which is then kept to be offered (`editsReplacedBy`, `KeepNewer`); otherwise it is detached (`RenameDetaches`) |
+| `MoveLate`, `Told` | the same rename, told after the person opened, edited or rated the file at its new name |
+| `Index` | `syncPaths`: `moveEditsWithTheirFiles` hands an edit to a file that is new to the library (`ArrivalCheck`) and has its md5 (`Md5Check`), when the edit's own file is gone while its folder can be read (`RootCheck`), or only its name's case changed (`RespellCheck`), and no second edit fits |
+| `IndexGone`, `Wipe` | `removeLocalPaths`; `wipe_and_rebuild`, which keeps `local_photo_edit` (`WipeKeeps`) |
+| `Put`, `Erase`, `MoveUnseen`, `Unplug` | another program, or the person |
+
+Assumed (`Clash`): another program never puts a different picture with exactly the edit's size and time at the edit's own path, unless the watcher reports the rename. Only reading the whole file could tell the two apart. While a rename is on its way (`late`), no other program touches its two names.
+
+Left out: a move to a disk that keeps times less exactly (the md5 decides there too, and the edit takes the new time); a rename told after a scan or after the app wrote to the moved file, whose edit is then only offered; rows of photos deleted for good.
+
+LocalPhotoEditCode has 3 paths and one edit, LocalPhotoEditTwoEdits 2 paths, two edits and files of both revisions; together they stay under half a million states. LocalPhotoEditLate adds renames told late, LocalPhotoEditCase makes the two paths one name in two spellings on a disk that ignores case (`Spellings`).
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| LocalPhotoEditCode | | current code | ok |
+| LocalPhotoEditTwoEdits | | current code, two edits | ok |
+| LocalPhotoEditLate | `Lateness` | current code, renames told late | ok |
+| LocalPhotoEditCase | `Spellings` | current code, names that differ only in case | ok |
+| LocalPhotoEditLateReplaces | `KeepNewer` FALSE | mutation, the first version: a rename told late puts the older edit over the newer one | StaysShown |
+| LocalPhotoEditCaseUnseen | `CaseSeen` FALSE | mutation, the first version: the watcher reports a change of case as a new file | StaysShown |
+| LocalPhotoEditNoRespell | `RespellCheck` FALSE | mutation, the first version: a walk takes the old spelling for a file that is still there | FollowsMove |
+| LocalPhotoEditNoStamp | `StampShown` FALSE | mutation: an edit is shown on a file without comparing the file on disk with the one it was made for | RightPicture |
+| LocalPhotoEditNoSaveCheck | `SaveCheck` FALSE | mutation: a save does not check that the file is still the one the editor opened | RightPicture |
+| LocalPhotoEditNoFollow | `FollowWrites` FALSE | mutation: saving a rating or turning the file does not move the edit to the new size and time | StaysShown |
+| LocalPhotoEditNoHandOver | `HandOver` FALSE | mutation: the library does not hand the edit of a moved photo over | FollowsMove |
+| LocalPhotoEditNoMd5 | `Md5Check` FALSE | mutation: the same size and time is taken for the same photo | RightPicture |
+| LocalPhotoEditNoRoot | `RootCheck` FALSE | mutation: a photo on an unplugged drive counts as gone | StaysShown |
+| LocalPhotoEditNoArrival | `ArrivalCheck` FALSE | mutation: an edit can go to a copy the library knew already | CopiesLeftAlone |
+| LocalPhotoEditNoDetach | `RenameDetaches` FALSE | mutation: a file renamed over an edited one is shown with its edit | RightPicture |
+| LocalPhotoEditWipeDrops | `WipeKeeps` FALSE | mutation: the desktop's rebuild of the database drops the edits (the Rust list of kept tables lacked them) | NeverLost |
+| LocalPhotoEditDropStrays | `DropStrays` TRUE | mutation: a save deletes edits of the same file whose path has no file now, as the first version did | NeverLost |
+
+Last confirmed against the code at feat/desktop-offline-editor.
+
 ## Needs no model
 
-- **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).
+- **Editable fields** (`useEditable`) and rotations enter the photo's lane when the key is pressed and run one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).
 - **Server details, folder listings and JPEG headers** are read for the photo on screen; an answer for a photo that was left is dropped.
 - **The info cache** is keyed by the file's version, and the thumbnail queue only orders reads.

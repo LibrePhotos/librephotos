@@ -332,16 +332,24 @@ fn there(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
-pub(crate) fn rename_retrying(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn retrying(
+    run: impl Fn() -> std::io::Result<()>,
+    may_pass: impl Fn(&std::io::Error) -> bool,
+) -> std::io::Result<()> {
     let mut wait = Duration::from_millis(50);
     for _ in 1..RENAME_TRIES {
-        if std::fs::rename(from, to).is_ok() {
-            return Ok(());
+        match run() {
+            Err(e) if may_pass(&e) => {}
+            done => return done,
         }
         std::thread::sleep(wait);
         wait *= 2;
     }
-    std::fs::rename(from, to)
+    run()
+}
+
+pub(crate) fn rename_retrying(from: &Path, to: &Path) -> std::io::Result<()> {
+    retrying(|| std::fs::rename(from, to), |_| true)
 }
 
 struct Side {

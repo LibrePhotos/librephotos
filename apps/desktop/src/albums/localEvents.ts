@@ -1,9 +1,10 @@
 import { localEventById, localEventPhotos, localEvents, localEventTitleParts, parseEventPlaces, type LocalEventRow, type LocalEventTitleParts } from "@librephotos/local-db";
 import { db } from "../db/database";
 import { createLiveStore } from "../db/live";
-import { inTauri, type FileEntry, type FileKind } from "../ipc";
+import { inTauri, type FileEntry } from "../ipc";
 import { fileOf, type LibraryFile } from "../library/api";
 import { oneAtATime } from "./localAlbumModel";
+import { coverOf } from "./localCover";
 
 export type LocalEvent = {
   id: number;
@@ -19,14 +20,7 @@ export type LocalEventPage = { event: LocalEvent | null; files: LibraryFile[] };
 
 export const LOCAL_EVENT_TABLES = ["local_event", "local_asset", "local_variant", "local_stack", "local_stack_member"] as const;
 
-const KINDS: readonly FileKind[] = ["image", "raw", "video"];
 const RELOAD_GAP_MS = 1500;
-
-function coverOf(row: LocalEventRow): FileEntry | null {
-  if (row.cover_uri === null) return null;
-  const path = row.cover_uri;
-  return { path, name: path.split(/[\\/]/).pop() ?? path, size: 0, modifiedMs: row.cover_modified_at ?? 0, kind: KINDS.find(k => k === row.cover_type) ?? "image" };
-}
 
 export function localEventOf(row: LocalEventRow): LocalEvent {
   const places = parseEventPlaces(row.places);

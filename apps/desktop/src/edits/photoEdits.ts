@@ -19,6 +19,8 @@ import { forgetInfo } from "../lib/infoCache";
 import { PartialFailure, reasonOf } from "../lib/runBounded";
 import { placesChanged, writeLooseFile } from "../library/indexer";
 import { serverUrl, signedInUser } from "../server/session";
+import { inPhotoLane, laneKey } from "./photoLane";
+import { keepingPictureEdit } from "./pictureEdits";
 import { EARLIER_MD5S, queueServerEdit } from "./serverSync";
 import { targetFor, type MetadataTarget } from "./metadataTarget";
 import { loadSettings } from "./settings";
@@ -149,25 +151,7 @@ async function rememberMd5(assetId: string, md5: string): Promise<void> {
   await setMeta(db, EARLIER_MD5S + assetId, JSON.stringify([...earlier, md5].slice(-MAX_EARLIER_MD5S)));
 }
 
-export function laneKey(path: string): string {
-  return path.replace(/\.[^./\\]*$/, "").toLowerCase();
-}
-
-const lanes = new Map<string, Promise<unknown>>();
-
-export function inPhotoLane<T>(path: string, work: () => Promise<T>): Promise<T> {
-  const key = laneKey(path);
-  const run = (lanes.get(key) ?? Promise.resolve()).then(work);
-  const tail = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  lanes.set(key, tail);
-  void tail.then(() => {
-    if (lanes.get(key) === tail) lanes.delete(key);
-  });
-  return run;
-}
+export { inPhotoLane, laneKey };
 
 export function savePhotoEdit(file: FileEntry, edit: PhotoEdit, keywordsBefore: readonly string[] | null = null): Promise<SaveResult> {
   return inPhotoLane(file.path, () => writePhotoEdit(file, edit, keywordsBefore, null));
@@ -376,7 +360,7 @@ async function writePhotoEdit(
   let remember: PendingSync["remember"] = null;
   let wroteFile = false;
   if (metadataTarget !== "app") {
-    const outcome = fileWrite.written ?? (await writeMetadata(file.path, edit, metadataTarget, seen));
+    const outcome = fileWrite.written ?? (await keepingPictureEdit(file.path, () => writeMetadata(file.path, edit, metadataTarget, seen)));
     fileWrite.onWritten?.(outcome);
     modifiedMs = outcome.modifiedMs;
     sidecar = outcome.sidecar;

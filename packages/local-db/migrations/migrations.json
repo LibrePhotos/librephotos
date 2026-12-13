@@ -278,5 +278,14 @@
       "CREATE TRIGGER `local_asset_smart_time` AFTER UPDATE OF `created_at` ON `local_asset`\nWHEN NEW.created_at IS NOT OLD.created_at BEGIN\n  UPDATE local_asset_smart SET created_at = NEW.created_at WHERE asset_id = NEW.id;\n  UPDATE local_asset_thing SET created_at = NEW.created_at WHERE asset_id = NEW.id;\nEND;",
       "CREATE TRIGGER `local_asset_smart_shown` AFTER UPDATE OF `hidden`, `trashed_at` ON `local_asset`\nWHEN (NEW.hidden = 0 AND NEW.trashed_at IS NULL) <> (OLD.hidden = 0 AND OLD.trashed_at IS NULL) BEGIN\n  UPDATE local_asset_smart SET shown = NEW.hidden = 0 AND NEW.trashed_at IS NULL WHERE asset_id = NEW.id;\nEND;"
     ]
+  },
+  {
+    "tag": "0021_local_photo_edit",
+    "statements": [
+      "CREATE TABLE `local_photo_edit` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`uri` text NOT NULL,\n\t`detached` integer DEFAULT 0 NOT NULL,\n\t`recipe` text NOT NULL,\n\t`history` text NOT NULL,\n\t`history_cursor` integer NOT NULL,\n\t`version` integer NOT NULL,\n\t`width` integer,\n\t`height` integer,\n\t`size_bytes` integer NOT NULL,\n\t`modified_at` integer NOT NULL,\n\t`md5` text,\n\t`updated_at` integer NOT NULL\n);",
+      "CREATE UNIQUE INDEX `idx_local_photo_edit_shown` ON `local_photo_edit` (`uri`) WHERE detached = 0;",
+      "CREATE INDEX `idx_local_photo_edit_uri` ON `local_photo_edit` (`uri`);",
+      "CREATE INDEX `idx_local_photo_edit_file` ON `local_photo_edit` (`size_bytes`,`modified_at`);"
+    ]
   }
 ]
