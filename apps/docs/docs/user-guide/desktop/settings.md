@@ -45,7 +45,7 @@ The details are in [Where edits are saved](./editing.md#where-edits-are-saved).
 
 <Since version="1.9.0" /> **Smart search** lets you [search by what pictures show](./library.md#smart-search), on your computer and without a server. It is off at first. Turning it on downloads about 600 MB once (the switch shows the size; on Windows it includes ONNX Runtime), with a bar, **Cancel** and, after a cancel or a lost connection, **Resume**, which goes on where it stopped. A download you cancel stays stopped until you press **Resume**, also after a restart. Each file is checked against its checksum before it is used; then smart search works offline. See [Privacy](./privacy.md#when-you-turn-on-smart-search).
 
-Turning it off asks whether to **Delete files** (the download and what was found in your pictures) or **Keep files**, to turn it on again without downloading. Smart search needs a Windows PC with an x64 processor (with the Microsoft Visual C++ Redistributable, which most PCs have) or a Mac with Apple silicon; elsewhere the switch is greyed out.
+Turning it off asks whether to **Delete files** (the download and what was found in your pictures) or **Keep files**, to turn it on again without downloading. On Windows, turning it on again right after **Delete files** can need a restart of the app; the download then starts by itself. Smart search needs a Windows PC with an x64 processor (with the Microsoft Visual C++ Redistributable, which most PCs have) or a Mac with Apple silicon; elsewhere the switch is greyed out.
 
 ## Changes for the server {#changes-for-the-server}
 

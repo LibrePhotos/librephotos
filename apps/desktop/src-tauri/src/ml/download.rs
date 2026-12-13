@@ -443,8 +443,8 @@ impl Manager {
             let marker = self.dir(&pack.id).join(REMOVE_MARKER);
             if marker.exists() {
                 return Err(tr(
-                    "the files are still in use: restart the app, then turn smart search on again",
-                    "die Dateien sind noch in Gebrauch: starte die App neu und schalte die intelligente Suche dann wieder ein",
+                    "Restart the app to go on: the deleted files are still in use. The download then starts by itself.",
+                    "Starte die App neu, um fortzufahren: Die gelöschten Dateien sind noch in Gebrauch. Danach beginnt der Download von selbst.",
                 )
                 .into());
             }
