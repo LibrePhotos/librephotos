@@ -871,6 +871,37 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
   });
 });
 
+describe("a pass that has not asked the model yet", { timeout: 30_000 }, () => {
+  it.each([
+    { pack: "smart-search", feature: smart.smartFeature, ask: "embed" },
+    { pack: "text-in-pictures", feature: smart.textFeature, ask: "read" },
+  ] as const)("does not ask it, nor report an error, once $pack is turned off", async ({ pack, feature, ask }) => {
+    const root = `/race-${ask}`;
+    const picture = `${root}/a.jpg`;
+    fake.disk.set(picture, entry(picture));
+    await addRoot(root);
+    await settle();
+    const refuse = vi.fn(() => Promise.reject(new Error("not ready yet")));
+    fake.state[ask] = refuse;
+    try {
+      feature.setPack({ id: pack, state: "ready", done: 1, total: 1, error: null, needsRestart: false });
+      feature.setEnabled(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      feature.setEnabled(false);
+      await settle();
+      expect(refuse).not.toHaveBeenCalled();
+      expect(feature.state().failed).toBeNull();
+      feature.setEnabled(true);
+      await vi.waitFor(() => expect(feature.state().failed).toContain("not ready yet"));
+    } finally {
+      fake.state[ask] = null;
+      feature.setEnabled(false);
+      feature.setPack(null);
+    }
+  });
+});
+
 describe("afterQuiet", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());

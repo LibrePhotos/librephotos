@@ -354,8 +354,10 @@ const fromBase64 = (text: string): Uint8Array => Uint8Array.from(atob(text), c =
 
 const toBase64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
 
-async function askModel<T extends { onBattery: boolean }>(feature: PackFeature, ask: () => Promise<T>): Promise<{ reply: T; walked: boolean; rested(): Promise<void> } | null> {
-  const run = feature.run();
+type Answer<T> = { reply: T; walked: boolean; rested(): Promise<void> };
+
+async function askModel<T extends { onBattery: boolean }>(feature: PackFeature, run: number, ask: () => Promise<T>): Promise<Answer<T> | null> {
+  if (run !== feature.run()) return null;
   const walksBefore = walksDone;
   const started = performance.now();
   try {
@@ -379,6 +381,7 @@ const readBatch = (batch: readonly PendingText[]): Promise<TextReply> => textRea
 
 async function smartPass(): Promise<boolean> {
   if (!smartFeature.runs()) return false;
+  const run = smartFeature.run();
   smartVersion ??= await smartInfo();
   const { model } = smartVersion;
   if (smartRecount) {
@@ -392,7 +395,7 @@ async function smartPass(): Promise<boolean> {
     smartLeft = 0;
     return false;
   }
-  const answer = await askModel(smartFeature, () => embedBatch(batch));
+  const answer = await askModel(smartFeature, run, () => embedBatch(batch));
   if (answer === null) return false;
   const found = new Map(answer.reply.results.map(r => [r.id, r]));
   const results = batch.map(r => {
@@ -416,6 +419,7 @@ async function smartPass(): Promise<boolean> {
 
 async function textPass(): Promise<boolean> {
   if (!textFeature.runs()) return false;
+  const run = textFeature.run();
   textVersion ??= await textModel();
   if (textRecount) {
     textRecount = false;
@@ -428,7 +432,7 @@ async function textPass(): Promise<boolean> {
     textLeft = 0;
     return false;
   }
-  const answer = await askModel(textFeature, () => readBatch(batch));
+  const answer = await askModel(textFeature, run, () => readBatch(batch));
   if (answer === null) return false;
   const found = new Map(answer.reply.results.map(r => [r.id, r]));
   const results = batch.map(r => {

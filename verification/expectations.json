@@ -5103,6 +5103,15 @@
       "mutation": "a file that could not be read is set to retry although the walk that retries such files ended while the batch was running, so it waits for another walk"
     },
     {
+      "spec": "desktop-data/EmbeddingPass.tla",
+      "config": "desktop-data/EmbeddingPassLateRun.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoErrorWhileOff"
+      },
+      "mutation": "the pass notes the run only when it asks the model, after its reads, so a switch turned off in between is not noticed and the feature shows an error although it is off"
+    },
+    {
       "spec": "desktop-data/DocumentFlag.tla",
       "config": "desktop-data/DocumentFlagCode.cfg",
       "expect": "ok"
@@ -5932,6 +5941,32 @@
         "name": "OtherStaysReady"
       },
       "mutation": "deleting one pack deletes the runtime although the other pack needs it"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackLoadedDeleted.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoadedStaysWhole"
+      },
+      "mutation": "Delete files deletes the folder of the runtime although the app has loaded it"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackMarkerMissed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingIntoMarked"
+      },
+      "mutation": "a download goes on in a runtime folder that is marked for deletion, so the next start deletes what it fetched"
+    },
+    {
+      "spec": "desktop-io/SharedPack.tla",
+      "config": "desktop-io/SharedPackNoResume.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the pack that asked for a restart is not downloaded at the next start"
     },
     {
       "spec": "mobile-device/AuthFlip.tla",

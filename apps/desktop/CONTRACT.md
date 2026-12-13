@@ -484,8 +484,10 @@ pack, and removing a pack keeps what another running or complete one needs (`ver
 - It reads the upright picture (the server's copy ignores EXIF orientation), at most 40 MP, a RAW file through its
   preview. A quarter of the cores (1 to 4), no spinning: the pass is slower than with all of them and leaves the
   computer usable. The models unload after 5 minutes unused.
-- Failures: a picture that cannot be decoded is `failed`, one that cannot be opened or whose inference fails once is
-  `retry`; a model that does not open, or three failed inferences in a row, stop the pass and show in Settings.
+- Failures (`src/ml/failures.rs`, the same for smart search, which embeds the pictures of a failed batch one by one): a
+  picture that cannot be decoded is `failed`, one that cannot be opened is `retry`. One whose inference fails is `retry`
+  too, and `failed` the third time if another picture worked since its first failure. A model that does not open, or
+  failed inferences of three different pictures without one that works between them, stop the pass and show in Settings.
 - Storage (migration 0022, `queries/texts.ts`): `text_state` in `local_asset_smart` is the pass's state as `state`
   is smart search's (`skipped` for a video); `local_asset_text` holds the text, its blocks and the version of the file they
   were read from; `local_text_fts` is its own FTS5 table, joined by `seq`.
@@ -495,11 +497,20 @@ pack, and removing a pack keeps what another running or complete one needs (`ver
 - Search: a word also matches when it, or one of the server's other endings of it (`word_endings`), is a whole word of
   the picture's text; only with `texts: true`, which the app passes while the switch is on.
 - Documents (`queries/documents.ts`, `src/documents.ts`): the port of
-  `apps/backend/api/classification/documents.py`. A photo whose text or things changed has `document_due > 0`;
+  `apps/backend/api/classification/documents.py`. Text counts only while it is of the file's current version. A photo whose text or things changed has `document_due > 0`;
   `documentPass` looks at it and stores the verdict in `local_document` (`verification/desktop-data` `DocumentFlag`).
   The view lists that table, also while both features are off and their results were kept.
-- Viewer (`stage/LiveText.tsx`): the blocks over the picture, from `local_asset_text` (current version of the file,
-  switch on) or, for a photo that is only on the server, from its `ocr.blocks`. Nothing read here is uploaded.
+- Viewer (`stage/LiveText.tsx`, `liveTextBlocks.ts`): the blocks over the picture, from `local_asset_text` (switch on,
+  read from the version of the file that the viewer shows) or, for a photo that is only on the server, from its
+  `ocr.blocks`. Nothing read here is uploaded.
+- Differences from the server:
+  - The server reads the stored file without its EXIF orientation, so for a photo that a tag turns, its `ocr.blocks` lie
+    in the wrong place, here as in the web app, and its text can be poor. Here the upright picture is read. The photo
+    details carry no EXIF orientation, so the app cannot tell such a photo.
+  - The server classifies a photo only once it has an OCR row. Here the Things alone can make a document, so smart
+    search without text in pictures fills the Documents view too.
+- As on the server, a search finds whole words only: Chinese and Japanese text has no spaces, so a word inside a line is
+  not found.
 
 ## Library
 

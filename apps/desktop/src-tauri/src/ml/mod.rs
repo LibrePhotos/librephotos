@@ -1,5 +1,6 @@
 pub mod clip;
 pub mod download;
+pub mod failures;
 pub mod index;
 pub mod manifest;
 #[cfg(ml_runtime)]
@@ -20,6 +21,9 @@ use tauri::{Manager as _, State};
 use crate::localdb::LocalDb;
 use crate::texts::tr;
 use download::{Manager, Opened, PackStatus, Source, Wanted};
+use failures::Failures;
+#[cfg(any(ml_runtime, test))]
+use failures::Trouble;
 use manifest::Manifest;
 
 pub const SMART_SEARCH: &str = "smart-search";
@@ -167,6 +171,9 @@ pub struct Ml {
     clip: Arc<model::Clip>,
     #[cfg(ml_runtime)]
     reader: ocr::model::Reader,
+    #[cfg(ml_runtime)]
+    smart_failures: Failures,
+    text_failures: Failures,
     index: index::Cache,
     gate: Gate,
     text_gate: Gate,
@@ -257,6 +264,9 @@ pub fn open() -> Arc<Ml> {
         clip,
         #[cfg(ml_runtime)]
         reader,
+        #[cfg(ml_runtime)]
+        smart_failures: Failures::default(),
+        text_failures: Failures::default(),
         index: index::Cache::default(),
         gate: Gate::new(smart_search_off),
         text_gate: Gate::new(ocr::turned_off),
@@ -556,6 +566,41 @@ fn stored(item: &EmbedItem) -> Option<Vec<f32>> {
     index::decode_wide(&bytes)
 }
 
+#[cfg(any(ml_runtime, test))]
+pub type Embedded = Result<Vec<Vec<f32>>, Trouble>;
+
+#[cfg(any(ml_runtime, test))]
+fn embed_pictures(
+    inputs: &[Vec<f32>],
+    paths: &[&str],
+    failures: &Failures,
+    embed: &dyn Fn(&[Vec<f32>]) -> Embedded,
+) -> Result<Vec<Result<Vec<f32>, Outcome>>, String> {
+    let failed = |trouble| match trouble {
+        Trouble::Stopped => Err(smart_search_off().to_string()),
+        Trouble::Model(e) => Err(e),
+        Trouble::Picture(e) => Ok(e),
+    };
+    match embed(inputs) {
+        Ok(rows) => {
+            paths.iter().for_each(|path| failures.worked(path));
+            return Ok(rows.into_iter().map(Ok).collect());
+        }
+        Err(trouble) => failed(trouble)?,
+    };
+    inputs
+        .iter()
+        .zip(paths)
+        .map(|(input, path)| match embed(std::slice::from_ref(input)) {
+            Ok(rows) => {
+                failures.worked(path);
+                Ok(rows.into_iter().next().ok_or(Outcome::Failed))
+            }
+            Err(trouble) => Ok(Err(failures.outcome(path, failed(trouble)?)?)),
+        })
+        .collect()
+}
+
 #[cfg(ml_runtime)]
 fn embed(ml: &Ml, items: Vec<EmbedItem>) -> Result<EmbedReply, String> {
     use base64::Engine;
@@ -583,8 +628,15 @@ fn embed(ml: &Ml, items: Vec<EmbedItem>) -> Result<EmbedReply, String> {
         }
     }
     if !inputs.is_empty() {
-        for (slot, row) in slots.into_iter().zip(ml.clip.embed_images(&inputs)?) {
-            rows[slot] = Some(row);
+        let paths: Vec<&str> = slots.iter().map(|&i| items[i].path.as_str()).collect();
+        let embedded = embed_pictures(&inputs, &paths, &ml.smart_failures, &|inputs| {
+            ml.clip.embed_images(inputs)
+        })?;
+        for (slot, row) in slots.into_iter().zip(embedded) {
+            match row {
+                Ok(row) => rows[slot] = Some(row),
+                Err(outcome) => outcomes[slot] = outcome,
+            }
         }
     }
     let results = items
@@ -700,7 +752,9 @@ mod tests {
     use super::Gate;
     use super::download::tests::{Memory, sha, spec, temp_dir};
     use super::download::{Manager, PackState};
+    use super::failures::{Failures, Trouble};
     use super::manifest::{Manifest, Pack};
+    use super::{Outcome, embed_pictures};
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
@@ -787,6 +841,37 @@ mod tests {
             assert!(batch.join().unwrap().is_err());
         });
         assert_eq!(gate.work(|| Ok(1)), Ok(1));
+    }
+
+    #[test]
+    fn a_picture_the_model_cannot_take_fails_alone() {
+        let failures = Failures::default();
+        let embed = |inputs: &[Vec<f32>]| {
+            if inputs.iter().any(|i| i[0] < 0.0) {
+                return Err(Trouble::Picture("no".into()));
+            }
+            Ok(inputs.to_vec())
+        };
+        let inputs = [vec![1.0], vec![-1.0], vec![2.0]];
+        let run = || embed_pictures(&inputs, &["a", "bad", "b"], &failures, &embed);
+        for _ in 0..2 {
+            let rows = [Ok(vec![1.0]), Err(Outcome::Retry), Ok(vec![2.0])];
+            assert_eq!(run().unwrap(), rows);
+        }
+        assert_eq!(run().unwrap()[1], Err(Outcome::Failed));
+    }
+
+    #[test]
+    fn a_model_that_fails_for_every_picture_stops_the_pass() {
+        let failures = Failures::default();
+        let broken = |_: &[Vec<f32>]| Err(Trouble::Picture("broken".into()));
+        let inputs = [vec![1.0], vec![2.0], vec![3.0]];
+        let paths = ["a", "b", "c"];
+        let all = embed_pictures(&inputs, &paths, &failures, &broken);
+        assert_eq!(all, Err("broken".to_string()));
+        let missing = |_: &[Vec<f32>]| Err(Trouble::Model("no file".into()));
+        let one = embed_pictures(&inputs[..1], &paths[..1], &failures, &missing);
+        assert_eq!(one, Err("no file".to_string()));
     }
 
     #[test]

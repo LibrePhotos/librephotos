@@ -391,7 +391,7 @@ Left out: the runtime pack that two packs share (`SharedPack`), progress events,
 
 ## SharedPack
 
-Smart search and text in pictures both need the pack `onnxruntime` (`src-tauri/src/ml/download.rs` `Manager`). Promise: two downloads never write the runtime's part file at the same time (`OneWriter`); deleting or cancelling one pack never takes a ready one away (`OtherStaysReady`); a pack the user asked for gets ready unless it is cancelled (`AskedGetsReady`), and a deletion finishes (`RemoveFinishes`).
+Smart search and text in pictures both need the pack `onnxruntime` (`src-tauri/src/ml/download.rs` `Manager`). Promise: two downloads never write the runtime's part file at the same time (`OneWriter`); deleting or cancelling one pack never takes a ready one away (`OtherStaysReady`); a pack the user asked for gets ready unless it is cancelled (`AskedGetsReady`), and a deletion finishes (`RemoveFinishes`). The files of a runtime that the app has loaded stay whole (`LoadedStaysWhole`): its folder is marked, nothing is downloaded into it (`NothingIntoMarked`), and it goes at the next start.
 
 | Action | Code |
 |---|---|
@@ -399,7 +399,10 @@ Smart search and text in pictures both need the pack `onnxruntime` (`src-tauri/s
 | `Claim` | `Manager::claim`: the run takes one pack of its closure at a time (`Claims`) and polls while another run has it; afterwards `fetch_file` sees the finished file |
 | `Append`, `RuntimeDone`, `Own` | `fetch_file` of the runtime's files, then of the pack's own |
 | `Cancel`, `Stop` | `Manager::cancel`; the run sees the flag while it downloads and while it waits; `Drop for Claim` gives the claim back (`ReleaseOnStop`) |
-| `RemoveStart`, `RemoveDone` | `Manager::remove` under the `changing` lock: waits for its own run, then keeps what the closure of another running or complete pack needs (`KeepShared`) |
+| `RemoveStart`, `RemoveDone` | `Manager::remove` under the `changing` lock: waits for its own run, then keeps what the closure of another running or complete pack needs (`KeepShared`); a runtime that is loaded (`still_loaded`) only gets the marker `.remove` (`MarkLoaded`) |
+| `Load` | `model::environment` at the first use of a ready pack; the runtime is never unloaded while the app runs |
+| `Blocked` | `Manager::run` finds the marker and ends with "Restart the app to go on" (`MarkerBlocks`) |
+| `Restart` | the user restarts the app: `purge_marked` deletes the folder, and the switch's `start` installs what is turned on (`ResumeAtStart`) |
 
 | Config | Changed | Kind | Expected |
 |---|---|---|---|
@@ -407,8 +410,11 @@ Smart search and text in pictures both need the pack `onnxruntime` (`src-tauri/s
 | SharedPackNoClaim | Claims FALSE | mutation | OneWriter |
 | SharedPackClaimKept | ReleaseOnStop FALSE | mutation | AskedGetsReady (liveness) |
 | SharedPackRuntimeGone | KeepShared FALSE | mutation | OtherStaysReady |
+| SharedPackLoadedDeleted | MarkLoaded FALSE | mutation | LoadedStaysWhole |
+| SharedPackMarkerMissed | MarkerBlocks FALSE | mutation | NothingIntoMarked |
+| SharedPackNoResume | ResumeAtStart FALSE | mutation | AskedGetsReady (liveness) |
 
-Left out: a failed download (the claim is given back like after a cancel), checksums, quits and the `.remove` marker (`ModelDownload`).
+Left out: a failed download (the claim is given back like after a cancel), checksums and quits at any other moment (`ModelDownload`).
 
 ## SaveOriginal
 

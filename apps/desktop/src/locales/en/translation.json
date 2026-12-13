@@ -789,7 +789,7 @@
       "recent": "Pictures the library finds in your folders appear here, the newest first.",
       "memories": "Memories show photos taken around this date in earlier years. Your library has none from this month in past years, so check back next month or add a folder with older photos.",
       "screenshots": "Screenshots in the folders of your library appear here.",
-      "documents": "Photos of receipts, letters and other paper show up here by themselves. Turn on text in pictures or smart search in Settings to find them.",
+      "documents": "Photos of receipts and other paper show up here by themselves, usually once two hints agree, such as a lot of text and a price with a total. Turn on text in pictures in Settings, and smart search too for letters and forms.",
       "trash_one": "Photos you delete appear here. After {{count, number}} day they move to the {{trash}}.",
       "trash_other": "Photos you delete appear here. After {{count, number}} days they move to the {{trash}}."
     }
@@ -1462,6 +1462,7 @@
     "thingsFound": "Things found on this computer"
   },
   "pictureText": {
+    "downloading": "Downloading text in pictures",
     "title": "Text in pictures",
     "description": "Find photos by the words in them, and copy text from a photo. The text is read and kept on this computer.",
     "analyzing_one": "Reading text in {{count, number}} photo…",

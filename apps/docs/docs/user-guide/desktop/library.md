@@ -60,7 +60,7 @@ How the app reads and watches folders is described for developers in [Developmen
 - **Favourites**: the pictures rated at or above the favourite rating.
 - **Videos**: only videos.
 - <Since version="1.9.0" /> **Screenshots**: pictures the server's rules take for screenshots. A file counts when its name starts like a screenshot's in English, German, Spanish, French, Russian or Japanese (`Screenshot_2024-…`, `Screen Shot …`, `Bildschirmfoto …`, `Captura de pantalla …`, `Снимок экрана …`, `スクリーンショット …`), when it is in a folder called `Screenshots`, or when it is a PNG with no camera, exposure or location in its metadata. A file shows here once its details have been read.
-- <Since version="1.9.0" /> **Documents**: receipts, letters, forms and other pictures of paper, by the server's rules. A picture counts when its text covers much of it, when the text has a price and a word such as *Total*, or when [smart search](#smart-search) sees a receipt, a document or a business card in it; a single weak sign is not enough. The view needs [text in pictures](#text-in-pictures), smart search, or better both; without them it stays empty and says so. Memories leave documents out.
+- <Since version="1.9.0" /> **Documents**: receipts, letters, forms and other pictures of paper, by the server's rules. A receipt, document, invoice, business card, identity document or book page that [smart search](#smart-search) sees is enough. Otherwise two of these hints must come together: the text covers a good part of the picture; the text has a price and a word such as *Total*; smart search sees a ticket, a menu, a whiteboard or a handwritten note. So [text in pictures](#text-in-pictures) alone finds receipts with a lot of text, but no letters or forms: for those, turn on smart search too. Without either of them the view stays empty and says so. Memories leave documents out.
 
 The filter, sort (not for Recently added) and photo size work in every view. Clicking **Photos** in the sidebar goes back to all photos.
 
@@ -147,7 +147,7 @@ When a server is connected, the server's search runs as well, which finds people
 
 - After the download, the app reads every picture in the library once, newest first, from its file on your computer, about one to two seconds per picture. The library footer shows **Reading text in … photos…** while it works; a picture you change is read again. Videos, hidden and deleted pictures are skipped, and pictures on a drive that is not connected wait until it is back. On a Windows laptop running on battery it works more slowly. You can use the app meanwhile, and close it: it goes on at the next start.
 - A search finds whole words, as on the server: `invoice` also finds *invoices*, `inv` finds neither. Several words may come from different places, for example one from the folder name and one from the picture. Filters apply as to any search.
-- It reads Latin letters (with accents), Chinese and Japanese, printed better than handwritten. It does not read Cyrillic, Greek, Arabic or Korean.
+- It reads Latin letters (with accents), Chinese and Japanese, printed better than handwritten. Chinese and Japanese have no spaces between words, so a search finds a line only by everything up to the next space or punctuation mark, not by a word inside it. It does not read Cyrillic, Greek, Arabic or Korean.
 - Text is read from your original picture. Very small text in a large photo can be missed.
 - **Similar photos**: the info panel of a picture in the library shows the pictures that look most like it, with the server's threshold.
 

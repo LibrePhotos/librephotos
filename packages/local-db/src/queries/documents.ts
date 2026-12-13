@@ -10,10 +10,11 @@ export const DOCUMENTS_DUE = sql`FROM local_asset_smart s INDEXED BY idx_local_a
 export async function classifyDocuments(db: AppDatabase, limit = 200): Promise<number> {
   const rows = await db.all<DueRow>(
     sql`SELECT s.asset_id AS id, s.document_due AS due,
-               (SELECT t.text FROM local_asset_text t WHERE t.asset_id = s.asset_id) AS text,
-               (SELECT t.text_area FROM local_asset_text t WHERE t.asset_id = s.asset_id) AS text_area,
+               t.text AS text, t.text_area AS text_area,
                (SELECT json_group_array(h.thing) FROM local_asset_thing h WHERE h.asset_id = s.asset_id) AS things
-        ${DOCUMENTS_DUE} LIMIT ${limit}`
+        FROM (SELECT s.asset_id, s.document_due ${DOCUMENTS_DUE} LIMIT ${limit}) s
+        LEFT JOIN local_asset la ON la.id = s.asset_id
+        LEFT JOIN local_asset_text t ON t.asset_id = la.id AND t.size_bytes IS la.size_bytes AND t.modified_at IS la.modified_at`
   );
   if (rows.length === 0) return 0;
   await runBatch(

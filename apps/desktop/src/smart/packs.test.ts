@@ -116,6 +116,12 @@ describe.each([
     expect(feature.state().enabled).toBe(true);
   });
 
+  it("forgets an old error of the model when it is turned on", async () => {
+    feature.setFailed("not ready yet");
+    await turnOn();
+    expect(feature.state().failed).toBeNull();
+  });
+
   it("ends off when it is turned off while it is still turning on", async () => {
     const turningOn = turnOn();
     const off = turnOff(false);

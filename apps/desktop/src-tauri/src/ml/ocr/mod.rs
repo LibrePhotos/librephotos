@@ -12,6 +12,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use super::failures::{Failures, Trouble};
 use super::manifest::Pack;
 use super::{Ml, Outcome, TEXT_IN_PICTURES, look_at, on_battery};
 use crate::texts::tr;
@@ -129,17 +130,11 @@ pub struct ReadReply {
     pub results: Vec<ReadResult>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub enum Trouble {
-    Stopped,
-    Model(String),
-    Picture,
-}
-
 type Looked = Result<Page, Trouble>;
 
 fn read_all(
     items: Vec<ReadItem>,
+    failures: &Failures,
     read: &(dyn Fn(&Bgr) -> Looked + Sync),
 ) -> Result<Vec<ReadResult>, String> {
     let look = |path: &Path| picture(path).map(|p| read(&p));
@@ -147,8 +142,11 @@ fn read_all(
         .into_iter()
         .map(|item| {
             let (outcome, found) = match look_at(Path::new(&item.path), &look) {
-                Ok(Ok(page)) => (Outcome::Done, Some(page.found())),
-                Ok(Err(Trouble::Picture)) => (Outcome::Retry, None),
+                Ok(Ok(page)) => {
+                    failures.worked(&item.path);
+                    (Outcome::Done, Some(page.found()))
+                }
+                Ok(Err(Trouble::Picture(e))) => (failures.outcome(&item.path, e)?, None),
                 Ok(Err(Trouble::Stopped)) => return Err(turned_off().into()),
                 Ok(Err(Trouble::Model(e))) => return Err(e),
                 Err(outcome) => (outcome, None),
@@ -200,7 +198,9 @@ pub async fn text_read(ml: State<'_, Arc<Ml>>, items: Vec<ReadItem>) -> Result<R
     crate::blocking(move || {
         ml.text_gate.work(|| {
             ready(&ml)?;
-            let results = read_all(items, &|picture| read_picture(&ml, picture))?;
+            let results = read_all(items, &ml.text_failures, &|picture| {
+                read_picture(&ml, picture)
+            })?;
             Ok(ReadReply {
                 on_battery: on_battery(),
                 results,

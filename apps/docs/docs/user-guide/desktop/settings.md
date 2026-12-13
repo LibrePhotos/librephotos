@@ -49,7 +49,7 @@ Turning it off asks whether to **Delete files** (the download and what was found
 
 ## Text in pictures {#text-in-pictures}
 
-<Since version="1.9.0" /> **Text in pictures** lets you [find pictures by the words in them](./library.md#text-in-pictures), [copy text from a picture](./viewer.md#select-text-in-a-photo) and see your receipts and letters under [**Documents**](./library.md#views). The text is read and kept on this computer. It is off at first. Turning it on downloads about 31 MB once, and on Windows ONNX Runtime (about 7 MB more) unless smart search has brought it already. The download, its checks, **Cancel**, **Resume** and turning it off work as for [smart search](#smart-search), and it runs on the same computers.
+<Since version="1.9.0" /> **Text in pictures** lets you [find pictures by the words in them](./library.md#text-in-pictures), [copy text from a picture](./viewer.md#select-text-in-a-photo) and see your receipts under [**Documents**](./library.md#views) (letters and forms usually need [smart search](#smart-search) too). The text is read and kept on this computer. It is off at first. Turning it on downloads about 31 MB once, and on Windows ONNX Runtime (about 7 MB more) unless smart search has brought it already. The download, its checks, **Cancel**, **Resume** and turning it off work as for [smart search](#smart-search), and it runs on the same computers.
 
 The two switches are independent: turning one off, or deleting its files, leaves the other working. **Delete files** also deletes the text found in your pictures.
 

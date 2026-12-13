@@ -90,8 +90,8 @@ describe("text found in local pictures", () => {
     await run();
     expect(await countPendingTexts(t.db)).toBe(0);
     expect(count("local_asset_text")).toEqual({ n: 2 });
-    expect((await localAssetTextBlocks(t.db, sign.path)).map((b) => b.text)).toEqual(["Exit to Müllerstraße"]);
-    expect(await localAssetTextBlocks(t.db, beach.path)).toEqual([]);
+    expect((await localAssetTextBlocks(t.db, sign.path, sign.mtimeMs)).map((b) => b.text)).toEqual(["Exit to Müllerstraße"]);
+    expect(await localAssetTextBlocks(t.db, beach.path, beach.mtimeMs)).toEqual([]);
   });
 
   it("finds a picture by a whole word in it, with the server's word endings", async () => {
@@ -146,9 +146,12 @@ describe("text found in local pictures", () => {
 
   it("does not show the text of an older version of a file", async () => {
     await run();
-    await upsertWalkedFiles(t.db, root, [{ ...till, mtimeMs: Date.UTC(2024, 0, 1) }]);
+    const turned = Date.UTC(2024, 0, 1);
+    expect(await localAssetTextBlocks(t.db, till.path, turned)).toEqual([]);
+    await upsertWalkedFiles(t.db, root, [{ ...till, mtimeMs: turned }]);
     expect(await countPendingTexts(t.db)).toBe(1);
-    expect(await localAssetTextBlocks(t.db, till.path)).toEqual([]);
+    expect(await localAssetTextBlocks(t.db, till.path, till.mtimeMs)).toEqual([]);
+    expect(await localAssetTextBlocks(t.db, till.path, turned)).toEqual([]);
     expect(await found("cake")).toEqual([]);
     const rows = await pendingTexts(t.db, 10);
     await applyTexts(t.db, read(rows, { found: { text: "", blocks: [], textArea: 0 } }));
@@ -208,6 +211,15 @@ describe("text found in local pictures", () => {
     expect(await documents()).toEqual(["c.jpg"]);
     await clearEmbeddings(t.db);
     await classifyDocuments(t.db);
+    expect(await documents()).toEqual([]);
+  });
+
+  it("does not take the text of an older version of a file for a document", async () => {
+    await run();
+    expect(await documents()).toEqual(["a.jpg"]);
+    await upsertWalkedFiles(t.db, root, [{ ...till, size: 2000 }]);
+    t.sqlite.prepare("UPDATE local_asset_smart SET document_due = 1 WHERE asset_id = ?").run(await id(till));
+    expect(await classifyDocuments(t.db)).toBe(1);
     expect(await documents()).toEqual([]);
   });
 

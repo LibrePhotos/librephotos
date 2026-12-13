@@ -37,9 +37,8 @@ import { LibraryView } from "./library/LibraryView";
 import { contractErrorText, onContractError } from "./server/errors";
 import { TRASH_KEY, focusWindow, onFileDrop, onFullscreenChange, pickFile, pickFolderAccess, setFullscreen, setWindowTitle } from "./platform";
 import { Slideshow } from "./stage/Slideshow";
-import { selectedLiveText, useLiveTextBlocks } from "./stage/liveTextBlocks";
+import { selectedLiveText, useLiveText } from "./stage/liveTextBlocks";
 import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
-import { tokenOf } from "./stage/useProgressiveImage";
 import { toggleStageVideo } from "./stage/videoPlayback";
 import { inPhotoLane, onLateSyncProblem, type PhotoEdit, type SaveResult } from "./edits/photoEdits";
 import { useServerEditable } from "./edits/serverEdits";
@@ -166,10 +165,7 @@ export function App() {
   const current = files[index] ?? null;
   const neighbours = useNeighbours(files, index);
   const onServer = isServerEntry(current);
-  const [liveTextOn, setLiveTextOn] = useState<string | null>(null);
-  const textBlocks = useLiveTextBlocks(mode === "viewer" ? current : null);
-  const liveText = textBlocks.length > 0 && current !== null ? liveTextOn === tokenOf(current) : null;
-  const toggleLiveText = () => setLiveTextOn(liveText === false && current ? tokenOf(current) : null);
+  const { blocks: textBlocks, on: liveText, toggle: toggleLiveText } = useLiveText(mode === "viewer" ? current : null);
   const immersive = fullscreen || slideshow;
   const chromeHidden = immersive && idle && confirmFile === null;
 

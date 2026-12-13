@@ -101,11 +101,11 @@ const isTextBlock = (value: unknown): value is TextBlock =>
   isArray(value.box) &&
   value.box.every(isCorner);
 
-export async function localAssetTextBlocks(db: AppDatabase, uri: string): Promise<TextBlock[]> {
+export async function localAssetTextBlocks(db: AppDatabase, uri: string, modifiedAt: number): Promise<TextBlock[]> {
   const row = await db.get<{ blocks: string } | undefined>(
     sql`SELECT t.blocks AS blocks FROM local_asset la
         JOIN local_asset_text t ON t.asset_id = la.id AND t.size_bytes IS la.size_bytes AND t.modified_at IS la.modified_at
-        WHERE la.uri = ${uri}`
+        WHERE la.uri = ${uri} AND t.modified_at = ${modifiedAt}`
   );
   if (!row) return [];
   const blocks = parseJson(row.blocks);

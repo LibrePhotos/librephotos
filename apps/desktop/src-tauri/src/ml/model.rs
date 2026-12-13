@@ -9,6 +9,7 @@ use ort::session::builder::GraphOptimizationLevel;
 use ort::value::TensorRef;
 
 use super::clip::{EMBEDDING_DIM, Preprocess};
+use super::failures::Trouble;
 use super::tags;
 use super::tokenize::ClipTokenizer;
 use crate::texts::tr;
@@ -154,6 +155,27 @@ fn rows(raw: &[f32], count: usize) -> Result<Vec<Vec<f32>>, String> {
         .collect())
 }
 
+fn run_images(
+    session: &mut Session,
+    inputs: &[Vec<f32>],
+    size: usize,
+) -> Result<Vec<Vec<f32>>, String> {
+    let mut out = Vec::with_capacity(inputs.len());
+    for batch in inputs.chunks(IMAGE_BATCH) {
+        let flat: Vec<f32> = batch.concat();
+        let shape = [batch.len(), 3, size, size];
+        let input = TensorRef::from_array_view((shape, &flat[..])).map_err(|e| e.to_string())?;
+        let result = session
+            .run(ort::inputs![input])
+            .map_err(|e| e.to_string())?;
+        let (_, raw) = result[0]
+            .try_extract_tensor::<f32>()
+            .map_err(|e| e.to_string())?;
+        out.extend(rows(raw, batch.len())?);
+    }
+    Ok(out)
+}
+
 impl Clip {
     pub fn new(dir: PathBuf, runtime: Option<super::RuntimeFile>) -> Clip {
         Clip {
@@ -181,29 +203,18 @@ impl Clip {
         environment(self.runtime.as_ref())
     }
 
-    pub fn embed_images(&self, inputs: &[Vec<f32>]) -> Result<Vec<Vec<f32>>, String> {
-        let size = self.preprocess()?.size as usize;
+    pub fn embed_images(&self, inputs: &[Vec<f32>]) -> super::Embedded {
+        let size = self.preprocess().map_err(Trouble::Model)?.size as usize;
         let mut slot = self.visual.lock().unwrap_or_else(|e| e.into_inner());
         if slot.is_none() {
-            let session = open_session(&self.env()?, &self.dir.join("visual.onnx"), Shapes::Fixed)?;
+            let open = |env| open_session(&env, &self.dir.join("visual.onnx"), Shapes::Fixed);
+            let session = self.env().and_then(open).map_err(Trouble::Model)?;
             *slot = Some(Loaded::new(session));
         }
-        let session = slot.as_mut().ok_or("no image model")?.take_up();
-        let mut out = Vec::with_capacity(inputs.len());
-        for batch in inputs.chunks(IMAGE_BATCH) {
-            let flat: Vec<f32> = batch.concat();
-            let shape = [batch.len(), 3, size, size];
-            let input =
-                TensorRef::from_array_view((shape, &flat[..])).map_err(|e| e.to_string())?;
-            let result = session
-                .run(ort::inputs![input])
-                .map_err(|e| e.to_string())?;
-            let (_, raw) = result[0]
-                .try_extract_tensor::<f32>()
-                .map_err(|e| e.to_string())?;
-            out.extend(rows(raw, batch.len())?);
-        }
-        Ok(out)
+        let Some(loaded) = slot.as_mut() else {
+            return Err(Trouble::Stopped);
+        };
+        run_images(loaded.take_up(), inputs, size).map_err(Trouble::Picture)
     }
 
     fn with_text<T>(&self, f: impl FnOnce(&mut Text) -> Result<T, String>) -> Result<T, String> {

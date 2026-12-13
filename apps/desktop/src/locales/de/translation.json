@@ -789,7 +789,7 @@
       "recent": "Bilder, die die Bibliothek in deinen Ordnern findet, erscheinen hier, die neuesten zuerst.",
       "memories": "Erinnerungen zeigen Fotos, die in früheren Jahren um dieses Datum aufgenommen wurden. Deine Bibliothek hat keine aus diesem Monat in vergangenen Jahren. Schau nächsten Monat wieder vorbei oder füge einen Ordner mit älteren Fotos hinzu.",
       "screenshots": "Screenshots aus den Ordnern deiner Bibliothek erscheinen hier.",
-      "documents": "Fotos von Quittungen, Briefen und anderem Papier erscheinen hier von selbst. Schalte in den Einstellungen Text in Bildern oder die intelligente Suche ein, um sie zu finden.",
+      "documents": "Fotos von Quittungen und anderem Papier erscheinen hier von selbst, meist wenn zwei Hinweise zusammenkommen, etwa viel Text und ein Preis mit Summe. Schalte in den Einstellungen Text in Bildern ein, für Briefe und Formulare auch die intelligente Suche.",
       "trash_one": "Fotos, die du löschst, erscheinen hier. Nach {{count, number}} Tag kommen sie in den {{trash}} des Systems.",
       "trash_other": "Fotos, die du löschst, erscheinen hier. Nach {{count, number}} Tagen kommen sie in den {{trash}} des Systems."
     }
@@ -1462,6 +1462,7 @@
     "thingsFound": "Auf diesem Computer gefundene Dinge"
   },
   "pictureText": {
+    "downloading": "Text in Bildern wird heruntergeladen",
     "title": "Text in Bildern",
     "description": "Finde Fotos nach den Wörtern darin und kopiere Text aus einem Foto. Der Text wird auf diesem Computer gelesen und bleibt hier.",
     "analyzing_one": "Liest Text in {{count, number}} Foto…",

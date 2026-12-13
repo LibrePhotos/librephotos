@@ -588,16 +588,18 @@ Left out: the cover (the first photo, the continued event's cover), the top-two 
 
 ## EmbeddingPass
 
-Smart search and text in pictures on this computer. The two are one shape: the table names `smartPass`, and `textPass` does the same with `text_state`, `local_asset_text`, `adoptTextVersion`, `pendingTexts`, `text_read`, `applyTexts` and `clearTexts`; both ask the model through `askModel`, which holds `RunGuard` and `WalkGuard`, and one `worker()` runs them one after the other. Smart search (`library/indexer.ts` `smartPass` in a `worker()`, local-db `queries/smart.ts`, `smart_embed` in `src-tauri/src/ml`). Promise: a row of `local_asset_embedding` that counts as current for a file (same `size_bytes` and `modified_at`) was computed from that version of the file (`RecordedIsOfItsVersion`, `CurrentIsTrue`); after **Delete files** nothing is stored until smart search is turned on again (`ClearedStaysEmpty`); and once files stop changing and smart search is on, every file that can be read has a current embedding with the Things of the current tag list (`AllEmbedded`).
+Smart search and text in pictures on this computer. The two are one shape: the table names `smartPass`, and `textPass` does the same with `text_state`, `local_asset_text`, `adoptTextVersion`, `pendingTexts`, `text_read`, `applyTexts` and `clearTexts`; both ask the model through `askModel`, which holds `RunGuard` and `WalkGuard`, and one `worker()` runs them one after the other. Smart search (`library/indexer.ts` `smartPass` in a `worker()`, local-db `queries/smart.ts`, `smart_embed` in `src-tauri/src/ml`). Promise: a row of `local_asset_embedding` that counts as current for a file (same `size_bytes` and `modified_at`) was computed from that version of the file (`RecordedIsOfItsVersion`, `CurrentIsTrue`); after **Delete files** nothing is stored until smart search is turned on again (`ClearedStaysEmpty`); and once files stop changing and smart search is on, every file that can be read has a current embedding with the Things of the current tag list (`AllEmbedded`). A feature that is off never shows an error of its model (`NoErrorWhileOff`).
 
 | Action | Code |
 |---|---|
 | `Edit` | the walk or the watcher writes the file's new size and modified time; the trigger `local_asset_smart_file` sets its state to pending and `metadataPass` calls `wakeModels` |
 | `Unplug`, `Replug` | the drive is away: decoding fails and the file cannot be opened or read to its end (`readable`); the next walk of that folder that succeeds calls `retryUnread`, for its own files only |
 | `NewTags` | an app update with another `tags.txt`: `adoptSmartVersion` sets the finished files to pending |
-| `Claim` | `pendingEmbeddings`: the newest pending and visible rows of `local_asset_smart`, by its partial index; a row whose embedding is of this version comes with it, so only its Things are computed again |
+| `Begin` | the top of `smartPass`: `runs()` and `const run = smartFeature.run()` (`RunAtTop`) in one step; then come the awaits of `adoptSmartVersion`, the count and the claim |
+| `Claim` | `pendingEmbeddings`, when the switch may have gone off since: the newest pending and visible rows of `local_asset_smart`, by its partial index; a row whose embedding is of this version comes with it, so only its Things are computed again |
 | `Embed` | `smart_embed`: decode at 1080 px, preprocess, the visual tower, Things from `tags.txt` (or the stored embedding reused); a file that cannot be read now is answered with `retry` |
-| `Apply` | `askModel` drops the answer when the feature's `run()` changed since the claim (`RunGuard`); `applyEmbeddings` writes only `WHERE size_bytes IS` the claimed size `AND modified_at IS` the claimed time (`VersionGuard`), and the state `retry` for a file that could not be read (`RetryUnread`), unless a walk ended since the claim (`walksDone`, `WalkGuard`): then it stays pending. Nothing is written for a file that left the library (no row in `local_asset_smart`) |
+| `Refuse` | `smart_embed` answers with an error because `smart_release` or the deletion came first; `askModel` calls `setFailed` only if the run is still the same. `setEnabled` clears the error |
+| `Apply` | `askModel` drops the answer when the feature's `run()` changed since the pass began (`RunGuard`); `applyEmbeddings` writes only `WHERE size_bytes IS` the claimed size `AND modified_at IS` the claimed time (`VersionGuard`), and the state `retry` for a file that could not be read (`RetryUnread`), unless a walk ended since the claim (`walksDone`, `WalkGuard`): then it stays pending. Nothing is written for a file that left the library (no row in `local_asset_smart`) |
 | `TurnOff`, `Clear`, `TurnOn` | `turnOff` of the switch (`smart/packs.ts`) switches off first, then releases the model and (Delete files) removes the pack and calls `clearEmbeddings`; `turnOn` waits for all of that (`inTurn`) |
 | `Restart` | the app quits mid-pass; at start the switch's `start` publishes the ready pack and `onChange` wakes the pass |
 
@@ -610,8 +612,9 @@ Smart search and text in pictures on this computer. The two are one shape: the t
 | EmbeddingPassLateWrite | RunGuard FALSE: an answer is written although smart search was turned off meanwhile | same | mutation | ClearedStaysEmpty |
 | EmbeddingPassUnreadIsDone | RetryUnread FALSE: a file that cannot be read now counts as looked at | same | mutation | AllEmbedded (liveness) |
 | EmbeddingPassMissedReplug | WalkGuard FALSE: a walk that ends during the batch does not count | same | mutation | AllEmbedded (liveness) |
+| EmbeddingPassLateRun | RunAtTop FALSE: the run is noted after the claim, so a turn-off between the two is missed | same | mutation | NoErrorWhileOff |
 
-Left out: the batch size, a file that cannot be decoded (it gets the state `failed`, so it is not tried again until it changes), the rest between batches on battery, a failing runtime (the pass stops and Settings offers Retry), and the search side (it reads the rows; a stale row of an older version is not shown as Things, `localAssetThings` checks the version).
+Left out: the batch size, a file that cannot be decoded (it gets the state `failed`, so it is not tried again until it changes), the rest between batches on battery, a failing runtime (the pass stops and Settings offers Retry), pictures whose inference fails (`src/ml/failures.rs` counts them), and the search side (it reads the rows; a stale row of an older version is not shown as Things, `localAssetThings` checks the version).
 
 ## DocumentFlag
 

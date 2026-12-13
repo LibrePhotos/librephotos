@@ -15,6 +15,7 @@ const CARDS = {
   smart: {
     title: "smartSearch.title",
     description: "smartSearch.description",
+    downloading: "smartSearch.downloading",
     analyzing: "smartSearch.analyzing",
     offTitle: "smartSearch.offTitle",
     offBody: "smartSearch.offBody",
@@ -22,6 +23,7 @@ const CARDS = {
   text: {
     title: "pictureText.title",
     description: "pictureText.description",
+    downloading: "pictureText.downloading",
     analyzing: "pictureText.analyzing",
     offTitle: "pictureText.offTitle",
     offBody: "pictureText.offBody",
@@ -62,7 +64,7 @@ export function PackCard({ name, notify }: { name: CardName; notify(text: string
       />
       {downloading && pack && (
         <div className="smart-download" data-testid={`${name}-download`}>
-          <Progress value={total > 0 ? (pack.done / total) * 100 : 0} size={6} label={t("smartSearch.downloading")} />
+          <Progress value={total > 0 ? (pack.done / total) * 100 : 0} size={6} label={t(texts.downloading)} />
           <div className="smart-row">
             <span className="section-text">{t("smartSearch.downloadedOf", { done: formatBytes(pack.done), total: formatBytes(total) })}</span>
             <Button variant="light" size="compact" leftIcon={IconPlayerStop} onClick={() => void cancel().catch(fail)}>

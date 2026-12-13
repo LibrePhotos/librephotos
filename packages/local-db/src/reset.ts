@@ -142,7 +142,7 @@ export async function wipeLocalData(
 ): Promise<void> {
   const tables = await db.all<{ name: string }>(
     sql`SELECT name FROM sqlite_master
-        WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%\_fts%' ESCAPE '\\'
+        WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%\\_fts%' ESCAPE '\\'
           AND name <> ${MIGRATIONS_TABLE}`
   );
   await runBatch(db, [

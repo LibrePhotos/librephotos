@@ -32,7 +32,7 @@ export function createFeature(id: string): PackFeature {
     run: () => run,
     setEnabled: enabled => {
       if (!enabled) run += 1;
-      if (state.enabled !== enabled) publish({ ...state, enabled, failed: enabled ? state.failed : null });
+      if (state.enabled !== enabled || state.failed !== null) publish({ ...state, enabled, failed: null });
     },
     setPack: pack => {
       if (pack === null || pack.id === id) publish({ ...state, pack });

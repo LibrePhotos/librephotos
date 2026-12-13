@@ -329,7 +329,8 @@ export async function libraryThings(): Promise<ThingTile[]> {
 
 export const libraryThingsOf = (path: string): Promise<string[]> => (inTauri ? localAssetThings(db, path) : Promise.resolve([]));
 
-export const libraryTextOf = (path: string): Promise<TextBlock[]> => (inTauri ? localAssetTextBlocks(db, path) : Promise.resolve([]));
+export const libraryTextOf = (path: string, modifiedMs: number): Promise<TextBlock[]> =>
+  inTauri ? localAssetTextBlocks(db, path, modifiedMs) : Promise.resolve([]);
 
 export const librarySuggestions = async (query: string): Promise<LocalSearchSuggestions> =>
   inTauri ? localSearchSuggestions(db, query, { things: smartFeature.state().enabled }) : NO_LOCAL_SUGGESTIONS;

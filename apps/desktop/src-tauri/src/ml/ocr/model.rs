@@ -1,6 +1,5 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use ort::session::Session;
@@ -9,13 +8,13 @@ use ort::value::TensorRef;
 use super::boxes::{ProbMap, detector_size, text_area_fraction, text_boxes};
 use super::image::{Bgr, Quad, cut_line, resize};
 use super::lines::{self, Charset};
-use super::{Looked, Page, Rules, Trouble};
+use super::{Looked, Page, Rules};
 use crate::ml::RuntimeFile;
+use crate::ml::failures::Trouble;
 use crate::ml::model::{Loaded, Shapes, environment, open_session};
 
 const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 const STD: [f32; 3] = [0.229, 0.224, 0.225];
-const TOO_MANY_ERRORS: usize = 3;
 
 struct Sessions {
     det: Session,
@@ -28,7 +27,6 @@ pub struct Reader {
     runtime: Option<RuntimeFile>,
     rules: Rules,
     sessions: Mutex<Option<Loaded<Sessions>>>,
-    errors_in_a_row: AtomicUsize,
 }
 
 impl Sessions {
@@ -144,7 +142,6 @@ impl Reader {
             runtime,
             rules,
             sessions: Mutex::new(None),
-            errors_in_a_row: AtomicUsize::new(0),
         }
     }
 
@@ -159,18 +156,11 @@ impl Reader {
             return Err(Trouble::Stopped);
         };
         match read_page(loaded.take_up(), picture, &self.rules, stopped) {
-            Ok(Some(page)) => {
-                self.errors_in_a_row.store(0, Ordering::Relaxed);
-                Ok(page)
-            }
+            Ok(Some(page)) => Ok(page),
             Ok(None) => Err(Trouble::Stopped),
             Err(e) => {
                 *slot = None;
-                if self.errors_in_a_row.fetch_add(1, Ordering::Relaxed) + 1 < TOO_MANY_ERRORS {
-                    return Err(Trouble::Picture);
-                }
-                self.errors_in_a_row.store(0, Ordering::Relaxed);
-                Err(Trouble::Model(e))
+                Err(Trouble::Picture(e))
             }
         }
     }
