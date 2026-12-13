@@ -270,8 +270,9 @@ Everything below is relative to
   `components/map/ThemedMap.tsx` (every map renders through it). Vite loads a lazy chunk's CSS before
   the chunk runs, and after `@mantine/core/styles.css`, so the order Mantine asks for holds and nothing
   renders unstyled. `index.tsx` keeps only the core styles and the app's colour variables.
-- <Since version="1.7.0" /> Touch, pen and mouse gestures go through `hooks/useViewerGestures.ts`
-  (`trackViewerGestures` in `hooks/viewerGestures.ts`). It reads pointer events on one element and
+- <Since version="1.7.0" /> Touch, pen and mouse gestures go through `useViewerGestures` in
+  `packages/photo-editor/src/canvas/`
+  (`trackViewerGestures` in `viewerGestures.ts`). It reads pointer events on one element and
   reports a drag (locked to the axis it started on, with the velocity of its last 100 ms), a pinch
   (scale and the fingers' midpoint), the wheel (in pixels; return true to keep the page from scrolling)
   and a double tap. A pointer that starts inside `[data-own-gesture]` is left to that element (the
@@ -280,7 +281,7 @@ Everything below is relative to
   `lightboxView.ts`) lays the previous, current and next photo side by side and moves them with
   `--lb-swipe-x`. It zooms and pans the current one with `--lb-x`, `--lb-y` and `--lb-scale`, written
   to the element while a gesture runs and kept in React state (`useLightboxZoom`) only when it ends, so
-  a gesture never re-renders per frame. The photo editor's canvas (`editor/canvas/useStageGestures.ts`)
+  a gesture never re-renders per frame. The photo editor's canvas (`packages/photo-editor/src/canvas/useStageGestures.ts`)
   uses the same hook.
 
 ### Token refresh and the end of a session {#session-end}

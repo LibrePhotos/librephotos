@@ -38,10 +38,12 @@ const WEB_STATIC = [
 ];
 
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
+const WEB_PATHS = ["apps/frontend/", "packages/api-client/", "packages/photo-editor/"];
+const inWeb = (path) => WEB_PATHS.some((prefix) => path.startsWith(prefix));
 
 function webTests(paths, full) {
   if (full) return [["yarn", "test"]];
-  const sources = paths.filter((path) => SOURCE.test(path) && (path.startsWith("apps/frontend/") || path.startsWith("packages/api-client/")));
+  const sources = paths.filter((path) => SOURCE.test(path) && inWeb(path));
   if (!sources.length) return [];
   return [["yarn", "vitest", "related", "--run", "--passWithNoTests", ...sources.map((path) => `../../${path}`)]];
 }
@@ -55,7 +57,7 @@ export const AREAS = [
   { name: "backend", match: (path) => path.startsWith("apps/backend/"), cwd: "apps/backend", commands: BACKEND_STATIC, tests: true },
   {
     name: "web",
-    match: (path) => path.startsWith("apps/frontend/") || path.startsWith("packages/api-client/"),
+    match: inWeb,
     cwd: "apps/frontend",
     commands: (paths, full) => [...WEB_STATIC, ...webTests(paths, full)],
   },

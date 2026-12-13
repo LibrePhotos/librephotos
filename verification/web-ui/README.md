@@ -388,8 +388,9 @@ few milliseconds between it and the viewer's unmount are not modelled.
 ## EditorSession
 
 Promises: leaving the editor keeps the work unless the user chose Discard (`NoSilentLoss`), and "saved" on screen is
-what the server stores (`NotDirtyMeansStored`). Actions: `session.ts`, `useEditorPersistence.ts`,
-`useEditorLeaveGuard.ts` and `EditorWorkspace.tsx`, named in the spec.
+what the server stores (`NotDirtyMeansStored`). Actions: `session.ts` and `EditorWorkspace.tsx` in
+`packages/photo-editor/src`, `useEditorPersistence.ts` and `useEditorLeaveGuard.ts` in
+`apps/frontend/src/components/editor/shell`, named in the spec.
 
 | Config | Inert | SavedSent | AskWhenDirty | Kind | Expected |
 |---|---|---|---|---|---|

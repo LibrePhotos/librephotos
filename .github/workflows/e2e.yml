@@ -14,6 +14,7 @@ on:
     paths:
       - "apps/frontend/**"
       - "packages/api-client/**"
+      - "packages/photo-editor/**"
       - "deploy/compose/docker-compose.e2e.yml"
       - "deploy/e2e/**"
       - "deploy/docker/proxy/**"

@@ -1,11 +1,15 @@
 import type { Photo } from "@librephotos/api-client";
+import { ApiError } from "@librephotos/api-client/core";
+import { EditorWorkspace } from "@librephotos/photo-editor/shell/EditorWorkspace";
+import { useEditSource } from "@librephotos/photo-editor/useEditSource";
 import { ActionIcon, Button, Center, Modal, Stack, Tooltip } from "@mantine/core";
 import { useHotkeys } from "@mantine/hooks";
 import { IconArrowLeft } from "@tabler/icons-react";
+import type { ParseKeys } from "i18next";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { usePhotoEditQuery } from "../../api_client/editing/photoEdits";
-import { mediaUrl } from "../../api_client/media/mediaUrl";
+import { driveProblem, mediaUrl, type DriveProblem } from "../../api_client/media/mediaUrl";
 import { ErrorState } from "../common/ErrorState";
 import { FeatureBoundary, FeatureFallback } from "../common/FeatureBoundary";
 import { PageLoader } from "../common/PageLoader";
@@ -13,8 +17,11 @@ import { TOOLBAR_BUTTON, TOOLBAR_ICON_SIZE } from "../lightbox/LightboxToolbarBu
 import { mediaVersion } from "../lightbox/useZoomOriginal";
 import { ViewerDarkScope } from "../lightbox/ViewerDarkScope";
 import classes from "./PhotoEditor.module.css";
-import { EditorWorkspace } from "./shell/EditorWorkspace";
-import { useEditSource } from "./useEditSource";
+
+const DRIVE_LABEL: Record<DriveProblem, ParseKeys> = {
+  driveaway: "editor.driveaway",
+  anotherdrive: "editor.anotherdrive",
+};
 
 export type PhotoEditorProps = Readonly<{
   /** The photo to edit: the viewer's own still photo, with its details. */
@@ -52,15 +59,24 @@ export function PhotoEditor({ photo, onClose }: PhotoEditorProps) {
   );
 }
 
+function fileNameOf(photo: Photo): string {
+  return photo.image_path[0]?.split(/[\\/]/).pop() ?? "";
+}
+
 /** The edit and the source load together; the workspace opens when both are in. */
 function EditorLoader({ photo, onClose }: PhotoEditorProps) {
   const { t } = useTranslation();
   const editQuery = usePhotoEditQuery(photo.id);
-  const { source, failed, drive, retry } = useEditSource(photo.id);
+  const { source, error, failed, retry } = useEditSource(photo.id);
+  const drive = error instanceof ApiError ? driveProblem(error.serverCode) : null;
   // Only an answer fetched for this opening: a cached edit may be older than a rotation (which the
   // server composes into the edit) or a save from another tab.
   const edit = editQuery.isFetchedAfterMount ? editQuery.data : undefined;
-  if (edit && source) return <EditorWorkspace photo={photo} edit={edit} source={source} onClose={onClose} />;
+  if (edit && source) {
+    return (
+      <EditorWorkspace photoId={photo.id} fileName={fileNameOf(photo)} edit={edit} source={source} onClose={onClose} />
+    );
+  }
   const failure = (editQuery.isError && !edit) || failed;
   return (
     <EditorFrame onClose={onClose}>
@@ -73,7 +89,7 @@ function EditorLoader({ photo, onClose }: PhotoEditorProps) {
                 if (failed) retry();
               },
               retrying: editQuery.isFetching,
-              description: drive ? t(`editor.${drive}`) : undefined,
+              description: drive ? t(DRIVE_LABEL[drive]) : undefined,
             }}
           />
           <Button variant="subtle" color="gray" onClick={onClose}>

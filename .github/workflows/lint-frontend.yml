@@ -7,6 +7,7 @@ on:
       - 'apps/frontend/**'
       # The frontend compiles the shared API client from source.
       - 'packages/api-client/**'
+      - 'packages/photo-editor/**'
       - 'scripts/check-shared-deps*.mjs'
       # src/i18n.tags.test.ts keeps src/locales/en/tags.json in step with it.
       - 'apps/backend/service/tags/tags.txt'
@@ -20,6 +21,7 @@ on:
       - 'apps/frontend/**'
       # The frontend compiles the shared API client from source.
       - 'packages/api-client/**'
+      - 'packages/photo-editor/**'
       - 'scripts/check-shared-deps*.mjs'
       # src/i18n.tags.test.ts keeps src/locales/en/tags.json in step with it.
       - 'apps/backend/service/tags/tags.txt'

@@ -1,4 +1,5 @@
 import { Media, type Photo } from "@librephotos/api-client";
+import { canEdit } from "@librephotos/photo-editor/engine/canEdit";
 import { Menu, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
@@ -28,7 +29,6 @@ import { mediaUrl } from "../../api_client/media/mediaUrl";
 import { FAVORITE_COLOR, ICON_SIZE } from "../../uiConstants";
 import { parentFolder } from "../../util/folderPaths";
 import { DisabledReason } from "../common/DisabledReason";
-import { canEdit } from "../editor/engine/canEdit";
 import { LazyPhotoEditor, photoEditor } from "../editor/LazyPhotoEditor";
 import { downloadPhotoFile } from "../lightbox/downloadPhotoFile";
 import { EditedDownloadItems } from "../lightbox/EditedDownloadItems";
