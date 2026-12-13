@@ -59,7 +59,6 @@ pub struct PlacedBlock {
     pub text: String,
     #[serde(rename = "box")]
     pub quad: [[f64; 2]; 4],
-    pub confidence: f64,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Default)]
@@ -68,6 +67,10 @@ pub struct Found {
     pub text: String,
     pub blocks: Vec<PlacedBlock>,
     pub text_area: f64,
+}
+
+fn share(at: i32, whole: f64) -> f64 {
+    (f64::from(at) / whole * 1e5).round() / 1e5
 }
 
 impl Page {
@@ -86,8 +89,7 @@ impl Page {
                 .take(MAX_BLOCKS)
                 .map(|b| PlacedBlock {
                     text: b.text.clone(),
-                    quad: b.quad.map(|[x, y]| [f64::from(x) / w, f64::from(y) / h]),
-                    confidence: b.confidence,
+                    quad: b.quad.map(|[x, y]| [share(x, w), share(y, h)]),
                 })
                 .collect(),
             text_area: self.text_area,

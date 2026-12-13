@@ -375,7 +375,7 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
   const root = rootId === null ? null : (roots.find(r => r.id === rootId) ?? null);
   const fromServerCount = searchActive ? search.fromServer.filter(f => !(search.local ?? []).some(l => l.path === f.path)).length : 0;
   const indexing =
-    progress !== null && (progress.walking || progress.pending > 0 || progress.places > 0 || progress.events > 0 || progress.smart > 0);
+    progress !== null && (progress.walking || progress.pending > 0 || progress.places > 0 || progress.events > 0 || progress.smart > 0 || progress.text > 0);
   const host = hostOf(status.url);
   const total = roots.reduce((n, r) => n + r.timelineCount, 0);
   const days = useMemo(
@@ -829,7 +829,9 @@ export function LibraryView({ onOpen, onOpenPicture, onBack, notify }: LibraryVi
                     ? t("library.namingPlaces", { count: progress.places })
                     : progress.events > 0
                       ? t("library.groupingEvents")
-                      : t("smartSearch.analyzing", { count: progress.smart })}
+                      : progress.smart > 0
+                        ? t("smartSearch.analyzing", { count: progress.smart })
+                        : t("pictureText.analyzing", { count: progress.text })}
             </div>
           )}
           {!indexing && progress?.placesFailed && (

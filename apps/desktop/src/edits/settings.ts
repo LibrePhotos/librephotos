@@ -12,6 +12,9 @@ export type AppSettings = {
   smartSearch: boolean;
   smartPaused: boolean;
   smartDeleting: boolean;
+  textInPictures: boolean;
+  textInPicturesPaused: boolean;
+  textInPicturesDeleting: boolean;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -20,6 +23,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   smartSearch: false,
   smartPaused: false,
   smartDeleting: false,
+  textInPictures: false,
+  textInPicturesPaused: false,
+  textInPicturesDeleting: false,
 };
 
 const TARGET_KEY = "desktop_metadata_target";
@@ -27,10 +33,21 @@ const SWITCHES = {
   smartDeleting: "desktop_smart_deleting",
   smartPaused: "desktop_smart_paused",
   smartSearch: "desktop_smart_search",
+  textInPictures: "desktop_text_in_pictures",
+  textInPicturesPaused: "desktop_text_in_pictures_paused",
+  textInPicturesDeleting: "desktop_text_in_pictures_deleting",
   onlineMaps: "desktop_online_maps",
 } as const;
-type SwitchName = keyof typeof SWITCHES;
-const SWITCH_NAMES: readonly SwitchName[] = ["smartDeleting", "smartPaused", "smartSearch", "onlineMaps"];
+export type SwitchName = keyof typeof SWITCHES;
+const SWITCH_NAMES: readonly SwitchName[] = [
+  "smartDeleting",
+  "smartPaused",
+  "smartSearch",
+  "textInPicturesDeleting",
+  "textInPicturesPaused",
+  "textInPictures",
+  "onlineMaps",
+];
 const TARGETS: readonly MetadataTarget[] = ["sidecar", "file", "app"];
 
 const isTarget = (v: string | null): v is MetadataTarget => v !== null && (TARGETS as readonly string[]).includes(v);
@@ -40,11 +57,14 @@ let browserSettings: AppSettings = DEFAULT_SETTINGS;
 export async function loadSettings(): Promise<AppSettings> {
   if (!inTauri) return browserSettings;
   const isOn = async (name: SwitchName) => (await getMeta(db, SWITCHES[name])) === "1";
-  const [target, smartDeleting, smartPaused, smartSearch, onlineMaps] = await Promise.all([
+  const [target, smartDeleting, smartPaused, smartSearch, textInPicturesDeleting, textInPicturesPaused, textInPictures, onlineMaps] = await Promise.all([
     getMeta(db, TARGET_KEY),
     isOn("smartDeleting"),
     isOn("smartPaused"),
     isOn("smartSearch"),
+    isOn("textInPicturesDeleting"),
+    isOn("textInPicturesPaused"),
+    isOn("textInPictures"),
     isOn("onlineMaps"),
   ]);
   return {
@@ -53,6 +73,9 @@ export async function loadSettings(): Promise<AppSettings> {
     smartSearch,
     smartPaused,
     smartDeleting,
+    textInPictures,
+    textInPicturesPaused,
+    textInPicturesDeleting,
   };
 }
 

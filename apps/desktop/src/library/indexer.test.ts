@@ -41,6 +41,7 @@ const fake = vi.hoisted(() => {
     placesVersion: string;
     asked: { path: string; md5: boolean; phash: boolean }[];
     embed: ((items: { id: string; path: string; embedding: string | null }[]) => Promise<unknown>) | null;
+    read: ((items: { id: string; path: string }[]) => Promise<unknown>) | null;
   } = {
     handler: null,
     walk: null,
@@ -53,6 +54,7 @@ const fake = vi.hoisted(() => {
     placesVersion: "GeoNames 1",
     asked: [],
     embed: null,
+    read: null,
   };
   return { disk, state };
 });
@@ -66,6 +68,8 @@ vi.mock("../ipc", () => ({
   smartInfo: () => Promise.resolve({ model: "openclip_vitb32", thingsVersion: "t1" }),
   smartEmbed: (items: { id: string; path: string; embedding: string | null }[]) =>
     fake.state.embed ? fake.state.embed(items) : Promise.reject(new Error("no runtime")),
+  textModel: () => Promise.resolve("ppocrv6_small"),
+  textRead: (items: { id: string; path: string }[]) => (fake.state.read ? fake.state.read(items) : Promise.reject(new Error("no runtime"))),
 }));
 vi.mock("../db/seams", () => {
   const under = (root: string) => [...fake.disk.values()].filter(e => e.path.startsWith(`${root}/`));
@@ -581,10 +585,10 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
       await addRoot("/sm");
       await settle();
       expect(embedded()).toHaveLength(0);
-      smart.setSmartEnabled(true);
-      smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
-      await until(() => smart.smartState().failed !== null);
-      expect(smart.smartState().failed).toContain("no runtime");
+      smart.smartFeature.setEnabled(true);
+      smart.smartFeature.setPack({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
+      await until(() => smart.smartFeature.state().failed !== null);
+      expect(smart.smartFeature.state().failed).toContain("no runtime");
       expect(embedded()).toHaveLength(0);
       let first = true;
       fake.state.embed = async items => {
@@ -596,14 +600,14 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
         }
         return { onBattery: false, results: items.map(i => ({ id: i.id, outcome: "done", embedding: vector, things: ["beach"] })) };
       };
-      smart.setSmartFailed(null);
+      smart.smartFeature.setFailed(null);
       await until(() => embedded().length === 2);
       expect(embedded()).toEqual([{ thing: "beach" }, { thing: "beach" }]);
       expect(rows("SELECT COUNT(*) AS n FROM local_asset_embedding e JOIN local_asset la ON la.id = e.asset_id WHERE la.uri = ? AND e.size_bytes = 200", b)).toEqual([{ n: 1 }]);
     } finally {
       fake.state.embed = null;
-      smart.setSmartEnabled(false);
-      smart.setPackStatus(null);
+      smart.smartFeature.setEnabled(false);
+      smart.smartFeature.setPack(null);
     }
   });
 
@@ -620,17 +624,17 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
         await stopped.wait;
         throw new Error("Smart search was turned off");
       };
-      smart.setSmartEnabled(true);
-      smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
+      smart.smartFeature.setEnabled(true);
+      smart.smartFeature.setPack({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
       await asked.wait;
-      smart.setSmartEnabled(false);
+      smart.smartFeature.setEnabled(false);
       stopped.open();
       await settle();
-      expect(smart.smartState().failed).toBeNull();
+      expect(smart.smartFeature.state().failed).toBeNull();
     } finally {
       fake.state.embed = null;
-      smart.setSmartEnabled(false);
-      smart.setPackStatus(null);
+      smart.smartFeature.setEnabled(false);
+      smart.smartFeature.setPack(null);
     }
   });
 
@@ -652,8 +656,8 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
         asked.push(...items.map(i => i.path));
         return { onBattery: false, results: items.map(i => ({ id: i.id, outcome: "retry", embedding: null, things: [] })) };
       };
-      smart.setSmartEnabled(true);
-      smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
+      smart.smartFeature.setEnabled(true);
+      smart.smartFeature.setPack({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
       await until(() => unread().length === 2);
       expect(unread()).toEqual([{ uri: c }, { uri: d }]);
       asked.length = 0;
@@ -663,8 +667,8 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
       expect(unread()).toEqual([{ uri: c }, { uri: d }]);
     } finally {
       fake.state.embed = null;
-      smart.setSmartEnabled(false);
-      smart.setPackStatus(null);
+      smart.smartFeature.setEnabled(false);
+      smart.smartFeature.setPack(null);
     }
   });
 
@@ -675,7 +679,7 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
     const until = async (done: () => boolean) => {
       for (let i = 0; i < 100 && !done(); i++) await new Promise(r => setTimeout(r, 30));
     };
-    const ready = () => smart.setPackStatus({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
+    const ready = () => smart.smartFeature.setPack({ id: "smart-search", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
     try {
       const root = await addRoot("/sn");
       await settle();
@@ -686,14 +690,14 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
         await answer.wait;
         return { onBattery: false, results: items.map(i => ({ id: i.id, outcome: "retry", embedding: null, things: [] })) };
       };
-      smart.setSmartEnabled(true);
+      smart.smartFeature.setEnabled(true);
       ready();
       await asked.wait;
-      smart.setSmartEnabled(false);
+      smart.smartFeature.setEnabled(false);
       answer.open();
       await settle();
       expect(states()).toEqual([{ state: "pending" }]);
-      smart.setSmartEnabled(true);
+      smart.smartFeature.setEnabled(true);
       await until(() => states()[0]?.state === "retry");
       expect(states()).toEqual([{ state: "retry" }]);
       fake.state.embed = async items => ({ onBattery: false, results: items.map(i => ({ id: i.id, outcome: "failed", embedding: null, things: [] })) });
@@ -702,8 +706,88 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
       expect(states()).toEqual([{ state: "failed" }]);
     } finally {
       fake.state.embed = null;
-      smart.setSmartEnabled(false);
-      smart.setPackStatus(null);
+      smart.smartFeature.setEnabled(false);
+      smart.smartFeature.setPack(null);
+    }
+  });
+
+  const textReady = () => smart.textFeature.setPack({ id: "text-in-pictures", state: "ready", done: 1, total: 1, error: null, needsRestart: false });
+  const textOff = () => {
+    fake.state.read = null;
+    smart.textFeature.setEnabled(false);
+    smart.textFeature.setPack(null);
+  };
+  const receipt = {
+    text: "BAECKEREI SONNENTOR TOTAL 12,50 €",
+    blocks: [{ text: "BAECKEREI SONNENTOR TOTAL 12,50 €", box: [[0, 0], [1, 0], [1, 1], [0, 1]] }],
+    textArea: 0.1,
+  };
+  const until = (done: () => boolean) => vi.waitFor(() => expect(done()).toBe(true), { timeout: 3000, interval: 30 });
+
+  it("reads the text in pictures once it is turned on, leaves videos out and finds the documents", async () => {
+    const picture = "/tx/a.jpg";
+    fake.disk.set(picture, entry(picture));
+    fake.disk.set("/tx/v.mp4", { ...entry("/tx/v.mp4"), kind: "video" });
+    const asked: string[] = [];
+    const documents = () => rows("SELECT la.uri AS uri FROM local_document d JOIN local_asset la ON la.id = d.asset_id WHERE la.uri LIKE '/tx/%'");
+    try {
+      await addRoot("/tx");
+      await settle();
+      fake.state.read = async items => {
+        asked.push(...items.map(i => i.path).filter(p => p.startsWith("/tx/")));
+        return { onBattery: false, results: items.map(i => ({ id: i.id, outcome: "done", found: receipt })) };
+      };
+      smart.textFeature.setEnabled(true);
+      textReady();
+      await until(() => documents().length === 1);
+      expect(asked).toEqual([picture]);
+      expect(documents()).toEqual([{ uri: picture }]);
+      fake.disk.set(picture, entry(picture, 200, 2000));
+      fake.state.read = async items => ({ onBattery: false, results: items.map(i => ({ id: i.id, outcome: "done", found: { text: "", blocks: [], textArea: 0 } })) });
+      emit({ root: "/tx", modified: [entry(picture, 200, 2000)] });
+      await settle();
+      smart.textFeature.setPack(null);
+      textReady();
+      await until(() => documents().length === 0);
+    } finally {
+      textOff();
+    }
+  });
+
+  it("drops what was read after text in pictures was turned off, and reads an unreadable file again after the next walk of its folder", async () => {
+    const a = "/ty/a.jpg";
+    fake.disk.set(a, entry(a));
+    fake.disk.set("/tz/b.jpg", entry("/tz/b.jpg"));
+    const states = () => rows("SELECT s.text_state AS state FROM local_asset_smart s JOIN local_asset la ON la.id = s.asset_id WHERE la.uri LIKE '/ty/%' OR la.uri LIKE '/tz/%' ORDER BY la.uri").map(r => r.state);
+    const answer = (outcome: string) => async (items: { id: string }[]) => ({ onBattery: false, results: items.map(i => ({ id: i.id, outcome, found: null })) });
+    try {
+      const root = await addRoot("/ty");
+      await addRoot("/tz");
+      await settle();
+      const asked = gate();
+      const stopped = gate();
+      fake.state.read = async () => {
+        asked.open();
+        await stopped.wait;
+        throw new Error("Text in pictures was turned off");
+      };
+      smart.textFeature.setEnabled(true);
+      textReady();
+      await asked.wait;
+      smart.textFeature.setEnabled(false);
+      stopped.open();
+      await settle();
+      expect(smart.textFeature.state().failed).toBeNull();
+      expect(states()).toEqual(["pending", "pending"]);
+      fake.state.read = answer("retry");
+      smart.textFeature.setEnabled(true);
+      await until(() => states().every(s => s === "retry"));
+      fake.state.read = answer("failed");
+      await safetyWalk(root);
+      await until(() => states()[0] === "failed");
+      expect(states()).toEqual(["failed", "retry"]);
+    } finally {
+      textOff();
     }
   });
 });

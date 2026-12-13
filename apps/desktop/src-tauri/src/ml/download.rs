@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -16,6 +16,7 @@ pub const PART_EXT: &str = "part";
 pub const REMOVE_MARKER: &str = ".remove";
 const CHUNK: usize = 256 * 1024;
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
+const CLAIM_POLL: Duration = Duration::from_millis(50);
 const STOP_LIMIT: Duration = Duration::from_secs(30);
 
 pub struct Wanted<'a> {
@@ -275,6 +276,18 @@ struct Job {
     done: AtomicU64,
 }
 
+struct Claim<'a> {
+    claimed: &'a Mutex<HashSet<String>>,
+    id: String,
+}
+
+impl Drop for Claim<'_> {
+    fn drop(&mut self) {
+        let mut claimed = self.claimed.lock().unwrap_or_else(|e| e.into_inner());
+        claimed.remove(&self.id);
+    }
+}
+
 pub struct Manager {
     root: PathBuf,
     platform: String,
@@ -283,6 +296,7 @@ pub struct Manager {
     jobs: Mutex<HashMap<String, Arc<Job>>>,
     errors: Mutex<HashMap<String, String>>,
     changing: Mutex<()>,
+    claimed: Mutex<HashSet<String>>,
     notify: Arc<dyn Fn(PackStatus) + Send + Sync>,
 }
 
@@ -303,6 +317,7 @@ impl Manager {
             jobs: Mutex::default(),
             errors: Mutex::default(),
             changing: Mutex::default(),
+            claimed: Mutex::default(),
             notify,
         })
     }
@@ -385,8 +400,8 @@ impl Manager {
     pub fn install(self: &Arc<Manager>, id: &str) -> Result<PackStatus, String> {
         if self.manifest.closure(id, &self.platform).is_empty() || !super::runtime_available() {
             return Err(tr(
-                "Smart search is not available on this computer",
-                "Die intelligente Suche ist auf diesem Computer nicht verfügbar",
+                "This is not available on this computer",
+                "Das ist auf diesem Computer nicht verfügbar",
             )
             .into());
         }
@@ -441,6 +456,21 @@ impl Manager {
         self.status(id).ok_or_else(|| "unknown pack".into())
     }
 
+    fn claim(&self, id: &str, cancel: &AtomicBool) -> Option<Claim<'_>> {
+        while !cancel.load(Ordering::Relaxed) {
+            let mut claimed = self.claimed.lock().unwrap_or_else(|e| e.into_inner());
+            if claimed.insert(id.to_string()) {
+                return Some(Claim {
+                    claimed: &self.claimed,
+                    id: id.to_string(),
+                });
+            }
+            drop(claimed);
+            std::thread::sleep(CLAIM_POLL);
+        }
+        None
+    }
+
     fn run(&self, id: &str, job: &Job) -> Result<(), String> {
         let packs = self.manifest.closure(id, &self.platform);
         for pack in &packs {
@@ -456,6 +486,9 @@ impl Manager {
         let mut before = 0u64;
         let mut last = Instant::now() - PROGRESS_EVERY;
         for pack in packs {
+            let Some(_claim) = self.claim(&pack.id, &job.cancel) else {
+                return Ok(());
+            };
             let dir = self.dir(&pack.id);
             for spec in &pack.files {
                 let base = before;

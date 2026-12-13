@@ -826,6 +826,82 @@ mod tests {
         assert!(m.status("smart").unwrap().needs_restart);
     }
 
+    struct SlowLibrary {
+        opens: Mutex<Vec<String>>,
+    }
+
+    impl super::download::Source for SlowLibrary {
+        fn open(
+            &self,
+            want: &super::Wanted,
+            _cancel: &Arc<AtomicBool>,
+        ) -> Result<super::Opened, String> {
+            self.opens.lock().unwrap().push(want.url.to_string());
+            std::thread::sleep(Duration::from_millis(150));
+            let body = Box::new(std::io::Cursor::new(vec![7u8; want.len as usize]));
+            Ok(super::Opened {
+                from: want.from,
+                body,
+            })
+        }
+    }
+
+    fn two_packs(tag: &str) -> (Arc<Manager>, Arc<SlowLibrary>) {
+        let file = |name: &str| vec![spec(name, &format!("https://x/{name}"), &[7u8; 10])];
+        let packs = vec![
+            pack("rt", &[], file("lib")),
+            pack("smart", &["rt"], file("clip")),
+            pack("text", &["rt"], file("rec")),
+        ];
+        let source = Arc::new(SlowLibrary {
+            opens: Mutex::default(),
+        });
+        let m = Manager::new(
+            temp_dir(tag),
+            "any".into(),
+            Manifest { packs },
+            source.clone(),
+            Arc::new(|_| ()),
+        );
+        (m, source)
+    }
+
+    #[test]
+    fn two_packs_installed_at_once_fetch_the_runtime_they_share_only_once() {
+        let (m, source) = two_packs("together");
+        m.install("smart").unwrap();
+        m.install("text").unwrap();
+        wait_for(&m, "smart", PackState::Ready);
+        wait_for(&m, "text", PackState::Ready);
+        let mut opens = source.opens.lock().unwrap().clone();
+        opens.sort();
+        assert_eq!(opens, ["https://x/clip", "https://x/lib", "https://x/rec"]);
+    }
+
+    #[test]
+    fn cancelling_one_pack_leaves_the_runtime_to_the_other() {
+        let (m, _) = two_packs("cancel-one");
+        m.install("smart").unwrap();
+        m.install("text").unwrap();
+        m.cancel("smart");
+        wait_for(&m, "text", PackState::Ready);
+        wait_for(&m, "smart", PackState::Absent);
+    }
+
+    #[test]
+    fn removing_one_pack_keeps_the_runtime_the_other_still_needs() {
+        let (m, _) = two_packs("remove-one");
+        for id in ["smart", "text"] {
+            m.install(id).unwrap();
+            wait_for(&m, id, PackState::Ready);
+        }
+        m.remove("smart", &|_| true).unwrap();
+        assert!(m.is_ready("text"));
+        assert_eq!(m.status("smart").unwrap().state, PackState::Absent);
+        m.remove("text", &|_| false).unwrap();
+        assert!(!m.dir("rt").exists());
+    }
+
     struct Panics;
 
     impl super::download::Source for Panics {
