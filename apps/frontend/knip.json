@@ -1,6 +1,17 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/routes/**/*.{ts,tsx}", "src/components/editor/photoEditorHost.ts"],
-  "project": ["src/**/*.{ts,tsx}", "*.{ts,mjs,cjs}"],
-  "ignore": ["e2e/**"]
+  "workspaces": {
+    "apps/frontend": {
+      "entry": ["src/routes/**/*.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}", "*.{ts,mjs,cjs}"],
+      "ignore": ["e2e/**"],
+      "ignoreDependencies": ["lint-staged"]
+    },
+    "packages/photo-editor": {
+      "entry": [],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@librephotos/api-client", "@tabler/icons-react", "@types/react", "i18next", "react-i18next", "vitest", "zod"]
+    }
+  },
+  "ignoreWorkspaces": [".", "apps/mobile", "packages/api-client", "packages/local-db"]
 }

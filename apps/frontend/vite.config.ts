@@ -11,7 +11,8 @@ import { localePreloadPlugin } from "./localePreload.ts";
 // standalone Yarn project; it is not part of the root npm workspace.
 const apiClientSrc = fileURLToPath(new URL("../../packages/api-client/src", import.meta.url));
 const photoEditorSrc = fileURLToPath(new URL("../../packages/photo-editor/src", import.meta.url));
-const photoEditorHost = fileURLToPath(new URL("./src/components/editor/photoEditorHost.ts", import.meta.url));
+const appSrc = fileURLToPath(new URL("./src", import.meta.url));
+const photoEditorHost = `${appSrc}/components/editor/photoEditorHost.ts`;
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
@@ -130,7 +131,8 @@ export default defineConfig(({ mode }) => {
       reporters: ["verbose"],
       coverage: {
         reporter: ["text", "json", "html"],
-        include: ["src/**/*"],
+        include: ["src/**/*", "../../packages/photo-editor/src/**/*"],
+        allowExternal: true,
         exclude: [],
       },
     },

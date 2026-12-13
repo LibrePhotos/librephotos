@@ -512,4 +512,6 @@ In a finish case each run is `{width, height, e}`: the output size (`Wout`, `Hou
 
 What differs per app comes from one module that the app supplies under the name `@librephotos/photo-editor-host`: the controls (buttons, sliders, dialogs, menus), the messages, the storage for the mode and the copied look, the request for the edit source, and the two hooks `useEditorPersistence` (save, revert) and `useEditorLeaveGuard` (leaving with unsaved changes). The web app's is `apps/frontend/src/components/editor/photoEditorHost.ts`. TypeScript checks it against what the package uses, so a missing or different export fails the app's type check. The package never imports `@mantine/*` or another app's files.
 
+The app must also define the CSS variables that the package's styles use, because a missing one fails without a message: `--app-scrim-black-30`, `--app-scrim-black-50`, `--app-scrim-black-60`, `--app-scrim-black-75`, `--app-scrim-white-35`, `--app-scrim-white-90` and `--app-channel-blue`.
+
 The package has no dependencies of its own: its bare imports (`react`, `zod`, `react-i18next`, `i18next`, `@tabler/icons-react`) resolve to the embedding app's copies. The web app's suite runs its tests (`yarn test --project photo-editor`), its ESLint config and its type check. The text keys (`editor.*`) live in the embedding app's locale files.

@@ -4,9 +4,6 @@
   "description": "The LibrePhotos photo editor: the edit recipe, its history, the WebGL preview and the panels. The app that embeds it supplies its controls, storage, saving and messages as the module @librephotos/photo-editor-host.",
   "private": true,
   "type": "module",
-  "exports": {
-    "./*": "./src/*"
-  },
   "peerDependencies": {
     "@librephotos/api-client": "*",
     "@tabler/icons-react": "^3.41.1",

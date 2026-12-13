@@ -1,20 +1,19 @@
-import type { PhotoEdit, PhotoEditUpdate } from "@librephotos/api-client";
-import { toServerEdit, type EditSession } from "@librephotos/photo-editor/state/session";
+import type { PhotoEdit } from "@librephotos/api-client";
+import type { EditorPersistence, EditorPersistenceArgs } from "@librephotos/photo-editor/shell/editorHost";
+import { toServerEdit } from "@librephotos/photo-editor/state/session";
 import { useDisclosure } from "@mantine/hooks";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeletePhotoEditMutation, useSavePhotoEditMutation } from "../../../api_client/editing/photoEdits";
 import { notification } from "../../../service/notifications";
 
-type Args = Readonly<{
-  photoId: string;
-  session: EditSession;
-  baseVersion: number;
-  onSaved: (edit: PhotoEditUpdate) => void;
-  onDone: () => void;
-}>;
-
-export function useEditorPersistence({ photoId, session, baseVersion, onSaved, onDone }: Args) {
+export function useEditorPersistence({
+  photoId,
+  session,
+  baseVersion,
+  onSaved,
+  onDone,
+}: EditorPersistenceArgs): EditorPersistence {
   const { t } = useTranslation();
   const [conflictAsked, conflictDialog] = useDisclosure(false);
   const base = useRef(baseVersion);
