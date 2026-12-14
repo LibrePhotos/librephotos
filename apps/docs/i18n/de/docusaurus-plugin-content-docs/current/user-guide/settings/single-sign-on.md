@@ -200,7 +200,7 @@ Anmeldung schickt der Server der App einen einmaligen Code, den die App gegen ih
 1.7.0 meldete sich die App nur mit Benutzername und Passwort an.
 
 Der Code geht nur an eine App-Adresse, die in `MOBILE_SSO_REDIRECTS` steht (siehe
-[Umgebungsvariablen](../../installation/environment-variables.md#mobile-sso-redirects)). Der Standard,
+[Umgebungsvariablen](../../installation/sign-in-and-security.md#mobile-sso-redirects)). Der Standard,
 `librephotos://`, deckt einen Build der App ab. In Expo Go nennt die Adresse der App den Computer, der sie
 ausliefert, zum Beispiel `exp://192.168.1.20:8081/--/login`. Die App zeigt sie, wenn eine Anmeldung nicht
 fertig wurde. Trage sie ohne den Pfad ein:

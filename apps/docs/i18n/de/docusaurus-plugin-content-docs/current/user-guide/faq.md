@@ -49,7 +49,7 @@ Steckst du das Laufwerk wieder ein, bemerkt LibrePhotos es und fügt deine neuen
 
 Ohne das Laufwerk kannst du kein Video abspielen, kein Foto bearbeiten und nicht ins Original hineinzoomen. LibrePhotos sagt dann, dass das Laufwerk nicht angeschlossen ist. Stecke es ein und versuche es noch einmal.
 
-Mehr: [Fotos auf einem externen Laufwerk](library.md#external-drive) und [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](viewing-photos.md#drive-not-connected).
+Mehr: [Fotos auf einem externen Laufwerk](library.md#external-drive) und [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](photo-viewer.md#drive-not-connected).
 
 ## Warum findet die Suche nichts? {#search-finds-nothing}
 
@@ -229,7 +229,7 @@ Zur Prüfung: `docker exec db df -h /dev/shm` sollte 256M anzeigen.
 ### Videos werden nicht abgespielt, und es erscheint ein 404-Fehler {#videos-are-not-playing-and-showing-a-404-error}
 
 #### Grund 1: {#reason-1}
-Das Video liegt vielleicht in einem Format, das dein Browser nicht dekodieren kann, am häufigsten H.265 (HEVC) in Firefox oder in Chrome auf einem Gerät ohne Hardware-Dekodierung dafür. LibrePhotos wandelt ein solches Video während des Abspielens für deinen Browser um, ohne jede Einstellung (siehe [Videos, die dein Browser nicht abspielen kann](viewing-photos.md#videos-your-browser-cannot-play)). Bei Version 1.2.1 und älter aktiviere unter „Experimental Settings“ die Option „Always transcode videos“. Sie wandelt jedes Video um und braucht daher viel Prozessorleistung.
+Das Video liegt vielleicht in einem Format, das dein Browser nicht dekodieren kann, am häufigsten H.265 (HEVC) in Firefox oder in Chrome auf einem Gerät ohne Hardware-Dekodierung dafür. LibrePhotos wandelt ein solches Video während des Abspielens für deinen Browser um, ohne jede Einstellung (siehe [Videos, die dein Browser nicht abspielen kann](photo-viewer.md#videos-your-browser-cannot-play)). Bei Version 1.2.1 und älter aktiviere unter „Experimental Settings“ die Option „Always transcode videos“. Sie wandelt jedes Video um und braucht daher viel Prozessorleistung.
 
 #### Grund 2: {#reason-2}
 Der Fehler kann durch falsche Dateiberechtigungen entstehen. Du kannst ihn mit den folgenden Befehlen beheben, die die Berechtigungen anpassen:

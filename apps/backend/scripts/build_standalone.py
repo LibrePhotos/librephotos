@@ -366,9 +366,10 @@ def build_info(version):
     }
 
 
-# The Windows page of the docs. START_HERE.txt links its sections, and
-# api/tests/infra/test_standalone.py checks that each anchor exists there.
 WINDOWS_DOCS_URL = "https://docs.librephotos.com/docs/installation/windows-standalone"
+WINDOWS_ADMIN_DOCS_URL = (
+    "https://docs.librephotos.com/docs/installation/windows-administrators"
+)
 
 # For people who open the zip and look for what to do (#2320). It follows
 # apps/docs/docs/installation/windows-standalone.md.
@@ -383,7 +384,7 @@ Starting
   On the first start, create the admin account on the setup screen, then
   set the scan directory of your user to the folder with your photos and
   start a scan. The machine learning models are downloaded on the first
-  scan. Step by step: {WINDOWS_DOCS_URL}#running-it
+  scan. Step by step: {WINDOWS_ADMIN_DOCS_URL}#running-it
 
 Where your library is
   Your photos stay where they are. The database, thumbnails, models and
@@ -402,7 +403,8 @@ Updating, backing up, uninstalling
 Commands
   librephotos.exe --help lists the options. librephotos.exe manage <cmd>
   runs any manage.py command, e.g. manage createadmin; options such as
-  --data-dir come before manage. See {WINDOWS_DOCS_URL}#running-a-command
+  --data-dir come before manage. See
+  {WINDOWS_ADMIN_DOCS_URL}#running-a-command
 """
 
 

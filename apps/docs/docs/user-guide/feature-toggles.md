@@ -148,7 +148,7 @@ A switch saves as soon as you flip it, like the other site settings. A change ap
 
 ### Animals and plants (nature pack) {#nature-pack}
 
-<Since version="1.9.0" /> [Smart tags](./albums.md#smart-tags) learn from the same image model as search, which knows "a bird" well but mixes up a hawk and a buzzard. The nature pack adds a second model, BioCLIP-2, that was trained on the tree of life and tells species apart. It is off until an admin adds it, because it downloads about 300 MB and takes some time on every scan.
+<Since version="1.9.0" /> [Smart tags](./tags.md#smart-tags) learn from the same image model as search, which knows "a bird" well but mixes up a hawk and a buzzard. The nature pack adds a second model, BioCLIP-2, that was trained on the tree of life and tells species apart. It is off until an admin adds it, because it downloads about 300 MB and takes some time on every scan.
 
 In the **Features** card, the **Animals and plants** row shows a download button with the size. Clicking it downloads the model; the row then follows the download and says **Installed**. After that, LibrePhotos looks at the photos it already tagged as an animal or a plant (a **Things** label such as bird, dog, flower or tree), about 1 in 20 photos in a family library, and does the same for new photos after each scan. The job is called **Look at animal and plant photos** and runs on about 0.8 seconds of processor time per photo, so 10,000 photos with 500 animals and plants take about 7 minutes. While it runs, the model takes about 750 MB of memory; it unloads after two idle minutes.
 
@@ -203,7 +203,7 @@ Besides the Features card [above](#site-settings-switches), some features are sw
 
 - **Captioning model**: **None** turns automatic captioning off. <Since version="1.4.0" /> It also keeps the captioning service stopped and the captioning model from being downloaded; picking the model again downloads it when you save. See [Image Captioning](./image-captioning.md). The `FEATURE_IMAGE_CAPTIONING` variable above switches it off for the whole deployment instead.
 - **Text recognition (OCR) model**: **None**, the default, keeps text recognition off and its service stopped. Text that was already read stays searchable. See [Text Recognition (OCR)](./text-recognition.md#turning-it-off).
-- **Map tiles**: **None (hide map)** hides the maps, so map backgrounds are never loaded from an outside server. See [Site settings](./settings/index.md#site-settings).
+- **Map tiles**: **None (hide map)** hides the maps, so map backgrounds are never loaded from an outside server. See [Site settings](./settings/admin-area.md#site-settings).
 
 Single sign-on is not a feature toggle: it is switched on in the **Single sign-on** group of the same Site settings card, once an identity provider is set up. See [Single Sign-On](./settings/single-sign-on.md).
 

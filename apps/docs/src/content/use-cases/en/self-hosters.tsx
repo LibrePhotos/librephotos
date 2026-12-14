@@ -96,7 +96,7 @@ const USE_CASE: UseCase = {
         { label: "Minimal machine learning", to: "/docs/user-guide/feature-toggles#minimal-machine-learning" },
         {
           label: "Limiting CPU and memory",
-          to: "/docs/installation/environment-variables#limiting-cpu-and-memory-usage",
+          to: "/docs/installation/cpu-and-memory",
         },
       ],
     },
@@ -110,7 +110,7 @@ const USE_CASE: UseCase = {
         </p>
       ),
       links: [
-        { label: "GPU acceleration", to: "/docs/installation/environment-variables#utilizing-gpu-acceleration" },
+        { label: "GPU acceleration", to: "/docs/installation/gpu" },
       ],
     },
     {

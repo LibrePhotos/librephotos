@@ -70,7 +70,7 @@ Without the drive you cannot play a video, edit a photo or zoom into the origina
 drive is not connected. Plug it in and try again.
 
 More: [Photos on an external drive](library.md#external-drive) and [The drive with your photos is not
-connected](viewing-photos.md#drive-not-connected).
+connected](photo-viewer.md#drive-not-connected).
 
 ## Why does search find nothing? {#search-finds-nothing}
 
@@ -275,7 +275,7 @@ To check it took effect, `docker exec db df -h /dev/shm` should show 256M.
 ### Videos are not playing and showing a 404 error {#videos-are-not-playing-and-showing-a-404-error}
 
 #### Reason 1: {#reason-1}
-The video may be in a format your browser cannot decode, most often H.265 (HEVC) in Firefox, or in Chrome on a machine without a hardware decoder for it. LibrePhotos converts such a video for your browser as it plays, without any setting (see [Videos your browser cannot play](viewing-photos.md#videos-your-browser-cannot-play)). On 1.2.1 and older, enable "Always transcode videos" under Experimental Settings instead; it converts every video, so it is quite CPU heavy.
+The video may be in a format your browser cannot decode, most often H.265 (HEVC) in Firefox, or in Chrome on a machine without a hardware decoder for it. LibrePhotos converts such a video for your browser as it plays, without any setting (see [Videos your browser cannot play](photo-viewer.md#videos-your-browser-cannot-play)). On 1.2.1 and older, enable "Always transcode videos" under Experimental Settings instead; it converts every video, so it is quite CPU heavy.
 
 #### Reason 2: {#reason-2}
 The issue could be caused by incorrect file permissions. You can resolve this by adjusting the permissions using the following commands:

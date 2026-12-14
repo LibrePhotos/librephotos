@@ -1,10 +1,10 @@
 ---
 title: "Teilen"
-description: "Fotos und Alben mit anderen Benutzern oder öffentlich über Links teilen"
+description: "Fotos, Alben, Personen oder deine ganze Bibliothek mit anderen Benutzern deiner LibrePhotos-Installation teilen."
 sidebar_position: 6
 ---
 
-LibrePhotos bietet mehrere Wege, deine Fotos und Alben zu teilen: mit anderen Benutzern deiner Installation oder öffentlich mit jedem über einen Link.
+LibrePhotos bietet mehrere Wege, deine Fotos und Alben zu teilen: mit anderen Benutzern deiner Installation oder öffentlich mit jedem über einen Link. Diese Seite handelt von Menschen, die ein Konto auf deiner LibrePhotos-Installation haben. Für alle anderen siehe [Öffentliche Links](public-links.md).
 
 ## Die Seite Teilen {#the-sharing-page}
 
@@ -15,7 +15,7 @@ Die Seite **Teilen** (**Teilen** in der Seitenleiste oder der Reiter **Teilen** 
 - **Öffentliche Fotos**: andere Benutzer deiner Installation, die ihr Profil öffentlich gemacht haben
 - **Mit dir geteilt**: Fotos und Alben, die andere mit dir geteilt haben
 - **Von dir geteilt**: Fotos und Alben, die du mit anderen geteilt hast
-- **Öffentliche Links**: Alben und Fotos, die du über einen Link öffentlich geteilt hast. Eine Albumkarte zeigt den Titel des Albums und die Anzahl der Fotos. Eine Fotokarte zeigt **Freigabelink** und wann du den Link gemacht hast, oder **Öffentliches Foto** und den Tag, an dem das Foto aufgenommen wurde. <Since version="1.4.0" /> Bis 1.3.0 hatten Fotokarten keine Bildbeschreibung.
+- **Öffentliche Links**: Alben und Fotos, die du über einen Link öffentlich geteilt hast. Eine Albumkarte zeigt den Titel des Albums und die Anzahl der Fotos. Eine Fotokarte zeigt **Freigabelink** und wann du den Link gemacht hast, oder **Öffentliches Foto** und den Tag, an dem das Foto aufgenommen wurde.
 
 ## Alben mit Benutzern teilen {#sharing-albums-with-users}
 
@@ -29,9 +29,7 @@ Denselben Dialog öffnest du auch über die Teilen-Aktion auf der Karte des Albu
 
 Geteilte Alben erscheinen beim Empfänger im Bereich Teilen. Er öffnet **Teilen**, klickt auf die Kachel **Mit dir geteilt** und dann auf den Reiter **Alben**. Die Seite heißt dort *Von anderen geteilte Alben*.
 
-<Since version="1.8.0" /> Zwei Änderungen am selben Album gleichzeitig bleiben beide erhalten. Schaltest du **Ort** unter **Was Mitglieder sehen** aus, während ein anderer Tab das Album umbenennt, teilt oder viele Fotos hinzufügt, bleibt der Standort aus. Ein Album, das du inzwischen löschst, bleibt gelöscht. Bis 1.7.0 konnte die Änderung, die zuletzt fertig wurde, den Standort wieder einschalten oder das Album leer zurückbringen.
-
-<Since version="1.5.0" /> Bis 1.4.0 hatte jeder Benutzer einen Ein-/Ausschalter statt einer Rolle. Jeder, mit dem du ein Album teiltest, konnte es nur ansehen.
+<Since version="1.8.0" /> Zwei Änderungen am selben Album gleichzeitig bleiben beide erhalten. Schaltest du **Ort** unter **Was Mitglieder sehen** aus, während ein anderer Tab das Album umbenennt, teilt oder viele Fotos hinzufügt, bleibt der Standort aus. Ein Album, das du inzwischen löschst, bleibt gelöscht.
 
 ## Alben, zu denen andere etwas hinzufügen können {#albums-others-can-add-to}
 
@@ -81,7 +79,7 @@ Alle in einem geteilten Album, der Besitzer eingeschlossen, können die Fotos ko
 - Kommentare gehören zum Album, nicht zum Foto. Dasselbe Foto in einem anderen Album hat eigene Kommentare, die nur die Personen dieses Albums sehen.
 - Ein Kommentar ist reiner Text, höchstens 1000 Zeichen lang. Links und Formatierungen werden so angezeigt, wie du sie eingegeben hast.
 - Deine eigenen Kommentare bearbeitest und löschst du über ihr **⋮**. Der Besitzer des Albums kann jeden Kommentar löschen. Er kann Kommentare und Likes auch über **Mitglieder können kommentieren und liken** im Teilen-Dialog des Albums ausschalten. Dann bleiben vorhandene Kommentare sichtbar, aber niemand kann einen neuen schreiben.
-- Verlässt ein Foto das Album oder verlässt ein Mitwirkender das Album und nimmt seine Fotos mit, werden die Kommentare und Likes dieser Fotos gelöscht. <Since version="1.8.0" /> Ein Kommentar oder Like, der gesendet wird, während das Foto das Album verlässt, wird abgelehnt („No such photo in this album“, Kein solches Foto in diesem Album). Zweimal gleichzeitig zu liken, etwa durch ein doppeltes Tippen, ergibt einen einzigen Like. Bis 1.7.0 blieb so ein Kommentar erhalten und erschien wieder, wenn das Foto zurückkam. Ein doppeltes Tippen konnte außerdem mit einem Serverfehler antworten.
+- Verlässt ein Foto das Album oder verlässt ein Mitwirkender das Album und nimmt seine Fotos mit, werden die Kommentare und Likes dieser Fotos gelöscht. <Since version="1.8.0" /> Ein Kommentar oder Like, der gesendet wird, während das Foto das Album verlässt, wird abgelehnt („No such photo in this album“, Kein solches Foto in diesem Album). Zweimal gleichzeitig zu liken, etwa durch ein doppeltes Tippen, ergibt einen einzigen Like.
 - Damit eine Person ein Album nicht überflutet, kann jeder Benutzer höchstens 30 Kommentare oder Likes pro Minute abgeben.
 
 ### Wo die Fotos eines Mitwirkenden erscheinen {#where-a-contributors-photos-show}
@@ -105,7 +103,7 @@ Nimmst du die Zuordnung weg, blendest das Foto aus oder verschiebst es in den Pa
 
 Sie sehen jedes Foto und sein Datum. Zwei Schalter in **Teilen…** fügen mehr hinzu. Beide sind standardmäßig aus: **Wo die Fotos aufgenommen wurden** und **Namen der anderen Personen auf diesen Fotos**. Kamerainformationen, Bildbeschreibungen und Originaldateien werden auf diesem Weg nie geteilt. Ein Download ist eine Kopie ohne die Metadaten der Datei.
 
-<Since version="1.8.0" /> Speicherst du **Teilen…** für dieselbe Person in zwei Tabs im selben Moment, zählt die Liste, die zuletzt gespeichert wurde. Bis 1.7.0 konnten beide Listen zusammengefügt werden. Dann blieb eine Person, die du gerade ausgeschaltet hattest, trotzdem in der Liste.
+<Since version="1.8.0" /> Speicherst du **Teilen…** für dieselbe Person in zwei Tabs im selben Moment, zählt die Liste, die zuletzt gespeichert wurde.
 
 Die Personen, mit denen du teilst, finden die Person unter **Mit dir geteilt** im Reiter **Personen**. Dort steht auch, wessen Person es ist (*Mila, geteilt von Anna*).
 
@@ -119,7 +117,7 @@ Du kannst einzelne Fotos oder eine Auswahl von Fotos mit anderen Benutzern teile
 
 Geteilte Fotos erscheinen beim Empfänger im Bereich Teilen, gruppiert nach der Person, die sie geteilt hat. Er öffnet **Teilen**, klickt auf die Kachel **Mit dir geteilt** und dann auf den Reiter **Fotos**. Die Seite heißt dort *Von anderen geteilte Fotos*.
 
-<Since version="1.8.0" /> Teilst du dieselben Fotos mit jemandem und nimmst das Teilen fast gleichzeitig zurück, etwa mit zwei schnellen Klicks oder aus zwei Tabs, gewinnt die letzte Änderung. Das gilt auch auf seinem Handy. Bis 1.7.0 konnte ein Foto, dessen Teilen du so zurückgenommen hast, auf seinem Handy bleiben. Das Teilen mit einem Benutzer, den es nicht mehr gibt, wird abgelehnt („No such user“, Kein solcher Benutzer).
+<Since version="1.8.0" /> Teilst du dieselben Fotos mit jemandem und nimmst das Teilen fast gleichzeitig zurück, etwa mit zwei schnellen Klicks oder aus zwei Tabs, gewinnt die letzte Änderung. Das gilt auch auf seinem Handy. Das Teilen mit einem Benutzer, den es nicht mehr gibt, wird abgelehnt („No such user“, Kein solcher Benutzer).
 
 ## Deine ganze Bibliothek teilen {#sharing-your-whole-library}
 
@@ -154,7 +152,7 @@ Eine Originaldatei enthält ihre GPS-Position, die Seriennummer der Kamera und d
 
 **Die Suche folgt denselben Regeln.** Ist **Ort** aus, findet seine Suche deine Fotos nicht über einen Ortsnamen. Ist **Personennamen** aus, findet sie deine Fotos nicht über den Namen einer Person. Dasselbe gilt für Bildbeschreibungen und Kameras. Die Suche nach dem, was auf einem Foto zu sehen ist, etwa *beach* oder *dog*, funktioniert, weil sie das Foto sehen.
 
-<Since version="1.7.0" /> Ist die [semantische Suche](./search.md#semantic-search) eingeschaltet, findet seine Suche deine Fotos auch nach Bedeutung, egal welche Schalter an sind. *sunset at the beach* (Sonnenuntergang am Strand) findet ein Foto, das so aussieht, genauso wie seine eigenen Fotos. Der Treffer kommt aus dem Bild selbst und nicht aus Ort, Personen, Bildbeschreibungen oder Kamera. Deine Fotos und seine werden zusammen sortiert, der beste Treffer zuerst. Nur die Fotos, die die Freigabe zeigt, können treffen. Ausgeblendete oder gelöschte nie. Eine Suche mit einem [Suchfilter](./search.md#search-filters) lässt deine Fotos aus, wie bei Wörtern auch. Bis 1.6.0 fand seine Suche deine Fotos nur über Wörter und erst nach seinen eigenen.
+<Since version="1.7.0" /> Ist die [semantische Suche](./search.md#semantic-search) eingeschaltet, findet seine Suche deine Fotos auch nach Bedeutung, egal welche Schalter an sind. *sunset at the beach* (Sonnenuntergang am Strand) findet ein Foto, das so aussieht, genauso wie seine eigenen Fotos. Der Treffer kommt aus dem Bild selbst und nicht aus Ort, Personen, Bildbeschreibungen oder Kamera. Deine Fotos und seine werden zusammen sortiert, der beste Treffer zuerst. Nur die Fotos, die die Freigabe zeigt, können treffen. Ausgeblendete oder gelöschte nie. Eine Suche mit einem [Suchfilter](./search.md#search-filters) lässt deine Fotos aus, wie bei Wörtern auch.
 
 Er kann deine Fotos öffnen, durchsuchen und herunterladen. Er kann sie nicht bearbeiten, löschen, favorisieren, bewerten oder ausblenden. Er kann sie auch nicht zu seinen Alben hinzufügen oder die Personen ändern.
 
@@ -168,11 +166,11 @@ Jede Person, mit der du deine Bibliothek teilst, steht unter **Deine Bibliothek*
 - **Foto aus Sicht von Ben ansehen**: dein neuestes Foto, mit dem, was du siehst, neben dem, was er sieht.
 - **Teilen beenden**. Er verliert den Zugriff sofort, auch auf Fotolinks, die er schon geöffnet hat. Fotos und Alben, die du einzeln mit ihm geteilt hast, bleiben geteilt.
 
-<Since version="1.8.0" /> Beendest du das Teilen deiner Bibliothek mit der letzten Person, löscht ein Hintergrundauftrag die Kopien ohne Metadaten, die LibrePhotos für sie angelegt hat. Das gilt auch, wenn zwei Freigaben gleichzeitig enden, der Server direkt danach neu startet oder jemand noch gerade eine Kopie herunterlädt. Bis 1.7.0 konnten solche Kopien auf der Festplatte des Servers bleiben.
+<Since version="1.8.0" /> Beendest du das Teilen deiner Bibliothek mit der letzten Person, löscht ein Hintergrundauftrag die Kopien ohne Metadaten, die LibrePhotos für sie angelegt hat. Das gilt auch, wenn zwei Freigaben gleichzeitig enden, der Server direkt danach neu startet oder jemand noch gerade eine Kopie herunterlädt.
 
-<Since version="1.8.0" /> Die Kopie folgt dem Foto. Wurde seine Datei ersetzt und gescannt, oder hast du eine andere seiner Dateien als Hauptdatei gewählt, bekommen die Personen eine Kopie dieses Bildes. Bis 1.7.0 bekamen sie weiter die erste Kopie. Kopien, die vor dem Update angelegt wurden, werden einmal neu erstellt, wenn jemand sie anfordert. Das kann einen Moment dauern. Das geht nur, solange die Originaldatei gelesen werden kann.
+<Since version="1.8.0" /> Die Kopie folgt dem Foto. Wurde seine Datei ersetzt und gescannt, oder hast du eine andere seiner Dateien als Hauptdatei gewählt, bekommen die Personen eine Kopie dieses Bildes.
 
-<Since version="1.8.0" /> Ersetzt du die Datei eines Fotos oder Videos auf dem Server, ist der nächste Download nach dem Scan, der sie liest, eine Kopie der neuen Datei. Bis 1.7.0 bekamen sie weiter eine Kopie der alten Datei, bis du das Teilen mit allen beendet hast.
+<Since version="1.8.0" /> Ersetzt du die Datei eines Fotos oder Videos auf dem Server, ist der nächste Download nach dem Scan, der sie liest, eine Kopie der neuen Datei.
 
 <Since version="1.8.0" /> Nachdem du ein Foto gedreht hast und die Drehung in seine Datei geschrieben ist, bekommen die Leute eine gedrehte Kopie, auch wenn der Server die Kopie davor nicht löschen konnte (unter Windows, während jemand sie herunterlud). Kopien, die der Server nicht löschen konnte, entfernt die tägliche Bereinigung. Darf der Server nicht in seinen Medienordner schreiben, antwortet ein Download ohne Originaldateien mit "nicht gefunden" statt mit einem Serverfehler.
 
@@ -186,7 +184,7 @@ Der Infobereich seines Fotos sagt, wessen Foto es ist. Bei jedem Feld, das er ni
 
 Um eine Bibliothek zu verlassen, öffne sie, klicke rechts neben ihrem Titel auf das **⋮** und wähle **Bibliothek von Anna verlassen** (mit dem Namen des Besitzers). LibrePhotos fragt vorher. Der Besitzer kann sie dir wieder teilen.
 
-<Since version="1.8.0" /> Eine Seite, eine Suche oder die Details eines Fotos aus einer geteilten Bibliothek zeigen die Fotos so, wie die Freigabe war, als sie zu laden begann. Verlässt du die Bibliothek oder beendet der Besitzer das Teilen oder schaltet einen Schalter an, während etwas lädt, zeigt es weiter die Fotos, wie die Freigabe damals war. Es zeigt nie mehr, als sie erlaubte. Das Video eines Bewegungsfotos braucht weiterhin **Originaldateien herunterladen**. Bis 1.7.0 konnte etwas, das beim Verlassen noch lud, die Orte, Kartenpositionen und Bewertungen der Fotos zeigen.
+<Since version="1.8.0" /> Eine Seite, eine Suche oder die Details eines Fotos aus einer geteilten Bibliothek zeigen die Fotos so, wie die Freigabe war, als sie zu laden begann. Verlässt du die Bibliothek oder beendet der Besitzer das Teilen oder schaltet einen Schalter an, während etwas lädt, zeigt es weiter die Fotos, wie die Freigabe damals war. Es zeigt nie mehr, als sie erlaubte. Das Video eines Bewegungsfotos braucht weiterhin **Originaldateien herunterladen**.
 
 ## Was die Personen sehen, mit denen du teilst {#what-the-users-you-share-with-see}
 
@@ -204,167 +202,13 @@ Die Teilen-Dialoge sagen dasselbe in einem Satz unter der Liste der Benutzer.
 
 Teilst du außerdem [deine ganze Bibliothek](#sharing-your-whole-library) mit jemandem, entscheidet für diese Person der Schalter **Personennamen** dieser Freigabe und nicht diese Einstellung.
 
-Öffentliche Links nutzen diese Einstellung nicht. Was ein Besucher eines öffentlichen Albums oder Fotolinks sieht, legen die [Fotodetails](#photo-details) des Links fest. **Erkannte Gesichter teilen** zeigt dort auch nur die Personen, die du benannt hast.
+Öffentliche Links nutzen diese Einstellung nicht. Was ein Besucher eines öffentlichen Albums oder Fotolinks sieht, legen die [Fotodetails](public-links.md#photo-details) des Links fest. **Erkannte Gesichter teilen** zeigt dort auch nur die Personen, die du benannt hast.
 
 ## Bearbeitete Fotos {#edited-photos}
 
 <Since version="1.7.0" />
 
 Wenn du ein Foto teilst, das du [bearbeitet](./editing-photos.md) hast, sehen und laden alle, mit denen du es teilst, das bearbeitete Bild herunter. Nie deine Originaldatei. Das betrifft Benutzer, mit denen du das Foto oder ein Album teilst, Mitglieder des Albums, Personen, mit denen du deine Bibliothek teilst, und Besucher eines öffentlichen Links. Das gilt auch dann, wenn **Originaldateien** oder **Originaldateien herunterladen** an ist, und solange das bearbeitete Bild in voller Größe noch erstellt wird. Siehe [Downloads und Teilen](./editing-photos.md#downloads-and-sharing).
-
-## Öffentliches Teilen von Alben über einen Link {#public-album-sharing-via-link}
-
-Du kannst für jedes eigene Album einen öffentlichen Link erstellen. Dann kann es jeder öffnen, auch Personen ohne Konto in deiner LibrePhotos-Installation.
-
-### Einen öffentlichen Link erstellen {#creating-a-public-link}
-
-1. Öffne das Album, das du öffentlich teilen willst.
-2. Öffne den Teilen-Dialog (Dreipunkt-Menü → **Teilen**).
-3. Schalte **Öffentliches Teilen** ein.
-4. Ein eindeutiger Link-Teil (Slug) wird automatisch erzeugt.
-
-Das öffentliche Album ist unter `https://your-instance/public/s/{slug}` erreichbar.
-
-Auf deinem öffentlichen Profil zeigt `https://your-instance/public/<username>?album={slug}` dasselbe Album. Ein Link braucht immer den Slug. Die Nummer des Albums allein öffnet für einen Besucher nichts.
-
-Der Dialog zeigt ihn als **Album-Link**. Daneben gibt es Knöpfe, um ihn zu kopieren und in einem neuen Tab zu öffnen.
-
-### Wer deine Links öffnen kann {#who-can-open-your-links}
-
-<Since version="1.8.0" /> Ein Link beginnt mit der Adresse, unter der du LibrePhotos geöffnet hast. Nicht jede Adresse funktioniert für andere Menschen. Der Dialog sagt das:
-
-| Du hast LibrePhotos unter dieser Adresse geöffnet | Wer den Link öffnen kann | Was der Dialog sagt |
-|---|---|---|
-| `localhost`, `127.0.0.1` oder `::1`, zum Beispiel in der Windows-App | Nur dieser Computer | *Only this computer can open this link.* (Nur dieser Computer kann diesen Link öffnen.) |
-| Eine Adresse in deinem Heimnetzwerk: `192.168.…`, `10.…`, `172.16.…` bis `172.31.…` oder ein Name wie `photos.local` | Alle im selben Heimnetzwerk | *This link only works in your home network.* (Dieser Link funktioniert nur in deinem Heimnetzwerk.) |
-| Jede andere Adresse, zum Beispiel `https://photos.example.com` | Wer diese Adresse erreichen kann | Nichts |
-
-Du kannst einen solchen Link trotzdem erstellen und kopieren. Um jemandem ein Foto zu geben, der den Link nicht öffnen kann, [lade das Foto herunter](./viewing-photos.md#downloading-photos) und schicke es, zum Beispiel per E-Mail. Der Dialog **Freigabelink** eines geöffneten Fotos hat dafür den Knopf **Foto herunterladen**. Bei einem [bearbeiteten](./editing-photos.md#downloads-and-sharing) Foto speichert er das bearbeitete Bild, nie das Original. Solange das bearbeitete Bild nicht fertig ist, ist der Knopf grau und sagt, warum.
-
-Der Hinweis steht im Teilen-Dialog des Albums, im Dialog **Freigabelink** eines Fotos, über deinen Fotolinks unter [Öffentliche Links](#public-links) und im Bereich des QR-Codes. **Öffentlich machen** sagt ihn ebenfalls, wenn es die Links kopiert.
-
-Läuft LibrePhotos auf deinem eigenen Server mit einer Internetadresse, öffne es unter dieser Adresse, bevor du einen Link erstellst (siehe [Hinter einem Reverse Proxy](../installation/unified-deployment.md#behind-a-reverse-proxy)).
-
-### Diashow-Link {#slideshow-link}
-
-Unter dem Album-Link zeigt der Dialog auch einen **Diashow-Link**. Das ist dieselbe Adresse mit `?slideshow=1` (`https://your-instance/public/s/{slug}?slideshow=1`), mit eigenen Knöpfen zum Kopieren und Öffnen. Wer ihn öffnet, sieht das Album als Diashow ab dem ersten Foto in der [Fotoansicht](./viewing-photos.md), statt im Fotoraster. Das ist praktisch für einen Bilderrahmen, einen Fernseher oder einen Bildschirm auf einer Feier.
-
-- Der Diashow-Link ist der Album-Link mit einem anderen Start. Er zeigt dieselben Fotos und dieselben Fotodetails. Er läuft mit dem Album-Link ab und hört auf zu funktionieren, wenn du das öffentliche Teilen ausschaltest. Einen eigenen Link zum Widerrufen gibt es nicht.
-- Besucher haben keine LibrePhotos-Einstellungen. Ein Foto bleibt deshalb 5 Sekunden auf dem Bildschirm. In der Fotoansicht können sie den Abstand ändern, mit dem Abspielknopf oder `s` pausieren und mit den Pfeiltasten weiterblättern.
-- Die Diashow endet beim letzten Foto. Schließt man die Fotoansicht, erscheint das Fotoraster des Albums, und die Adresse wird wieder der einfache Album-Link.
-- <Since version="1.8.0" /> **Bilderrahmen-Anzeige** im ⋮-Menü hat **QR-Code anzeigen**, standardmäßig aus. Es zeigt in der Ecke einen wechselnden QR-Code. Wer ihn scannt, öffnet das aktuelle Foto des Albums auf dem Handy.
-- Verlangt das Gerät des Besuchers reduzierte Bewegung, werden die Fotos überblendet statt herangezoomt.
-
-Nur ganze Alben lassen sich als Diashow teilen. Für eine handverlesene Auswahl von Fotos gibt es keinen Diashow-Link. Lege die Fotos in ein Album und teile dieses.
-
-<Since version="1.4.0" /> Bis 1.3.0 öffnete ein öffentlicher Album-Link immer das Fotoraster.
-
-### QR-Codes {#qr-codes}
-
-<Since version="1.7.0" /> Jeder öffentliche Link hat neben seinem Kopierknopf einen Knopf **QR-Code anzeigen**. Das gilt für den **Album-Link** und den **Diashow-Link** im Teilen-Dialog des Albums, für den Dialog **Freigabelink** eines Fotos aus der Fotoansicht und für jeden Fotolink im Reiter **Fotos** deiner Seite **Öffentliche Links**. Er zeigt den ganzen Link als QR-Code. Halte die Kamera eines Handys darauf, um den Link auf dem Handy zu öffnen. Oder klicke auf **SVG herunterladen**, um den Code als Bild zu speichern. Das kannst du drucken oder auf eine Folie setzen. Der Code bleibt im dunklen Design schwarz auf weiß, weil Handykameras genau das lesen. Solange ein neuer Album-Link noch erstellt wird, ist der Knopf grau und sagt das. Bis 1.6.0 hatten Links keinen QR-Code.
-
-### Einen öffentlichen Link widerrufen {#revoking-a-public-link}
-
-Schalte **Öffentliches Teilen** wieder aus, und der Link funktioniert sofort nicht mehr. Der Slug wird im selben Moment verbrannt. Wenn du das öffentliche Teilen wieder einschaltest, entsteht deshalb eine ganz neue Adresse, und die alte wird nicht wiederbelebt. Wer den widerrufenen Link noch hat, auch jemand, mit dem du ihn aus Versehen geteilt hast, bekommt weiter eine Seite „nicht gefunden“.
-
-Das heißt auch: Ein eigener Slug bleibt nach einem Widerruf nicht erhalten. Wenn du ihn zurückhaben willst, stelle ihn nach dem erneuten Einschalten des Links wieder ein.
-
-<Since version="1.8.0" /> Ein widerrufener Link bleibt widerrufen, auch wenn im selben Moment eine andere Änderung desselben Links gespeichert wird, etwa neue Einstellungen für die Fotodetails oder ein neues Ablaufdatum. Bis 1.7.0 konnte so eine Änderung den widerrufenen Link wieder zurückbringen.
-
-### Einstellungen für öffentliche Links anpassen {#configuring-public-link-settings}
-
-Ist das öffentliche Teilen eingeschaltet, klicke im Teilen-Dialog auf **Einstellungen anzeigen**, um den Bereich mit den Einstellungen zu öffnen. Dort kannst du einstellen:
-
-#### Eigener Slug {#custom-slug}
-Ändere den Link-Teil in etwas, das man sich merken kann: 3 bis 64 Zeichen, nur Kleinbuchstaben, Ziffern und Bindestriche. Große Buchstaben, die du tippst, werden automatisch in Kleinbuchstaben umgewandelt. Leerzeichen, Unterstriche und andere Satzzeichen werden abgelehnt. Slugs müssen auf der ganzen Installation eindeutig sein. Das Feld prüft beim Tippen, ob der Slug frei ist. Zum Beispiel: `summer-vacation-2025` wird zu `/public/s/summer-vacation-2025`.
-
-#### Ablaufdatum {#expiration}
-Das Ablaufdatum ist optional. Wähle in dem Feld ein beliebiges Datum und eine Uhrzeit (auf die Minute genau). Es nutzt die Datums- und Zeitauswahl deines Browsers. Ein Ablaufdatum, das eine ältere Version mit Sekunden gespeichert hat, wird ohne Sekunden angezeigt. Oder klicke darunter auf **7 Tage**, **30 Tage** oder **90 Tage** für eine schnelle Auswahl. <Since version="1.7.0" /> Bis 1.6.0 standen diese Voreinstellungen im Auswahlmenü des Feldes. Klicke auf **Nie** (oder leere das Feld), um das Ablaufdatum zu entfernen, damit der Link nie abläuft. Nach dem Ablauf funktioniert der Link nicht mehr. Ein Besucher sieht dieselbe Seite „Album nicht gefunden oder der Link ist abgelaufen“ wie bei einem widerrufenen Link, mit einem Knopf **Zur Startseite**.
-
-#### Fotodetails {#photo-details}
-
-Der Bereich **Fotodetails** legt genauer fest, welche Informationen Besucher sehen, wenn sie ein Foto in einem öffentlichen Album öffnen:
-
-| Einstellung | Was sie steuert |
-|---------|-----------------|
-| **Aufnahmezeitpunkte teilen** | Ob Datum und Uhrzeit der Fotos sichtbar sind. Ohne diese Einstellung werden Fotos nicht nach Tagen gruppiert. Sie stehen in einer Reihenfolge, die nichts darüber sagt, wann sie aufgenommen wurden. |
-| **Ortsinformationen teilen** | Ob GPS-Koordinaten und Ortsnamen angezeigt werden |
-| **Kamerainformationen teilen** | Ob Kameramodell, Objektiv, Brennweite, Blende, ISO und Belichtungszeit angezeigt werden |
-| **Bildbeschreibungen teilen** | Ob Bildbeschreibungen sichtbar sind: deine und die Tags. Eine Bildbeschreibung, die das Modell erzeugt hat, kann die Person und den Ort nennen (siehe [Bildbeschreibungen](./settings/index.md#caption-context)). Deshalb wird sie nur gezeigt, wenn auch Ortsinformationen und erkannte Gesichter geteilt werden. |
-| **Erkannte Gesichter teilen** | Ob die Namen der Personen angezeigt werden, die du benannt hast. Nicht benannte Gesichter und Gruppen werden nie gezeigt. |
-
-<Since version="1.5.0" /> Die [Urheberrechte, der Urheber und die Lizenz](./rights.md#on-public-pages) eines Fotos folgen keiner dieser Einstellungen. Ein Foto mit Lizenz zeigt sie auf jeder öffentlichen Seite, damit Besucher wissen, was sie damit tun dürfen. Ein Foto ohne Lizenz zeigt Besuchern keine davon, auch nicht ein Urheberrecht oder einen Urheber, den seine Datei enthält.
-
-Jede dieser Einstellungen lässt sich für jedes Album unabhängig schalten. Ist eine nicht gesetzt, gelten die **Standardwerte des Benutzers** aus deinen Einstellungen. Du legst sie unter **Einstellungen → Teilen → Erweitert → Was deine öffentlichen Links zeigen** fest.
-
-**Alle fünf sind standardmäßig aus.** Das ist sowohl der eingebaute Rückfall als auch der Anfangswert deiner Standardwerte. Es folgt einem Ansatz, der den Datenschutz zuerst stellt und nur auf deine Wahl hin öffnet. Bei einem neuen öffentlichen Link sehen Besucher deshalb keine dieser Details zu einzelnen Fotos, bis du die passenden Optionen einschaltest.
-
-Diese Einstellungen betreffen, was die Seite zeigt, und die Dateien dahinter. Vorschaubilder werden ohne das EXIF und XMP des Fotos gespeichert (GPS-Position, Seriennummer der Kamera, Schlagwörter). Nur das Farbprofil bleibt. Vorschaubilder, die Version 1.2.1 und älter erstellt hat, können diese Daten noch enthalten. Eine Administration bereinigt sie einmal nach dem Update mit **Fotodetails aus alten Vorschaubildern entfernen** unter **Administration > Verwaltungswerkzeuge** oder mit dem Befehl `strip_thumbnail_metadata`. Siehe [Nach dem Update von 1.2.1 oder älter](../installation/upgrading.md#strip-thumbnail-metadata).
-
-Eine Originaldatei enthält alle ihre Metadaten auf einmal (Ort, Kamera, Datum, Schlagwörter, Personen). Ein Besucher bekommt die Originaldatei eines Fotos oder Videos deshalb nur, wenn **alle fünf** Einstellungen an sind. Sonst ist ein Download eine Kopie in voller Größe ohne Metadaten. Ein Foto wird als JPEG mit nur seinem Farbprofil geliefert. Ein Video behält seine Streams, aber ohne den aufgezeichneten Ort und andere Container-Metadaten. Das Video eines Bewegungsfotos ist nicht verfügbar. Der Text, in dem LibrePhotos sucht, Dateinamen und Ordner, Bewertungen, Favoriten und Stapel werden Besuchern unabhängig von den Einstellungen nie gezeigt.
-
-Dieselben Regeln gelten überall, wo ein Besucher das Foto erreichen kann: auf der Seite des öffentlichen Albums, bei einem [öffentlich gemachten Foto](#making-individual-photos-public), auf deinem öffentlichen Profil und bei einem [Fotolink](#revocable-photo-links). Nutzer deiner Installation, die ein öffentliches Foto öffnen, das nicht mit ihnen geteilt ist, sehen es so, wie ein Besucher es sieht.
-
-:::caution
-Änderungen am Slug, am Ablaufdatum und an den Fotodetails werden **erst übernommen, wenn du unten im Einstellungsbereich auf „Link-Einstellungen speichern“** klickst. Dieser Knopf bleibt deaktiviert, bis du etwas änderst. Der Schalter **Öffentliches Teilen** speichert nur den Zustand an oder aus.
-:::
-
-### Die Ansicht des öffentlichen Albums {#the-public-album-experience}
-
-Besucher eines öffentlichen Album-Links sehen:
-
-- ein Fotoraster mit den Fotos des Albums
-- einen Knopf **Diashow abspielen** über dem Raster (auf dem Handy ein Abspielsymbol). Er startet dieselbe Diashow wie der [Diashow-Link](#slideshow-link)
-- eine Fotoansicht zum Durchblättern einzelner Fotos. Das geöffnete Foto steht in der Adresse, deshalb kann ein Besucher [auf ein einzelnes Foto des Albums verlinken](./viewing-photos.md#photo-link)
-- die Fotodetails (abhängig von den Fotodetails-Einstellungen des Albums)
-- keine Anmeldung nötig
-
-## Einzelne Fotos öffentlich machen {#making-individual-photos-public}
-
-Außer ganze Alben zu teilen, kannst du einzelne Fotos öffentlich machen, ohne sie in ein Album zu legen:
-
-1. Wähle ein oder mehrere Fotos aus einer beliebigen Ansicht aus.
-2. Klicke auf das Dreipunkt-Menü (⋮, **Fotoaktionen**) und wähle **Öffentlich machen**.
-
-Wenn du Fotos einzeln auswählst, werden direkte Bildlinks (`https://your-instance/media/photos/<hash>.jpg`) in deine Zwischenablage kopiert. Dann kannst du sie sofort einfügen. Im Modus *Alle auswählen* werden die Fotos trotzdem öffentlich gemacht, aber es wird kein Link kopiert.
-
-Das sind direkte URLs zur Bilddatei. Sie verhalten sich anders als öffentliche Album-Links. Es gibt keine Albumseite, keinen eigenen Slug und kein Ablaufdatum. Wer den Link hat, kann die Bilddatei direkt öffnen. Was sie zeigt, folgt deinen **Einstellungen → Teilen → Erweitert → Was deine öffentlichen Links zeigen**. Die Originaldatei nur, wenn alle fünf Details geteilt werden. Sonst eine Kopie ohne Metadaten (siehe [Fotodetails](#photo-details)). Brauchst du Steuerung pro Link, teile lieber ein öffentliches Album.
-
-Öffentliche Fotos erscheinen im Reiter **Fotos** deiner Seite **Öffentliche Links**, auf deinem öffentlichen Profil unter `https://your-instance/public/<username>` und in deiner eigenen Ansicht [Meine öffentlichen Fotos](./viewing-photos.md#my-public-photos). Dein öffentliches Profil zeigt die Details, die deine Einstellungen für öffentliche Links erlauben. Ohne **Aufnahmezeitpunkte teilen** bilden seine Fotos eine Gruppe ohne Datum und keine Tage.
-
-Um das rückgängig zu machen, wähle die Fotos erneut und wähle im selben Menü **Privat machen**.
-
-### Widerrufbare Fotolinks {#revocable-photo-links}
-
-Der Knopf **Freigabelink** in der Fotoansicht (das Teilen-Symbol, Tastenkürzel **P**; auf dem Handy in der Leiste unten) macht etwas anderes als die Sammelaktion *Öffentlich machen* oben. Er erstellt einen *Freigabelink* nur für dieses eine Foto und öffnet einen Dialog, der ihn zeigt. Ein Knopf kopiert ihn. Der Link sieht so aus: `https://your-instance/public/p/{slug}`. Der Slug besteht aus 12 zufälligen Zeichen und gehört zur Freigabe, nicht zum Foto. Einen Link zu erstellen macht das Foto **nicht** öffentlich. Es erscheint nicht auf deinem öffentlichen Profil oder unter *Öffentlich machen*. Die eigenen `/media/...`-Adressen des Fotos brauchen weiter eine Anmeldung.
-
-Weil der Slug zufällig ist, lässt sich der Link zurückziehen:
-
-- **Link ersetzen** erzeugt einen neuen Slug. Die alte Adresse und die Bild- und Video-Adressen dahinter funktionieren sofort nicht mehr.
-- **Widerrufen** schaltet die Freigabe aus und verbrennt den Slug. Wer den Link noch hat, bekommt eine Seite „nicht gefunden“. Teilst du das Foto erneut, entsteht ein ganz neuer Link. Die alte Adresse wird nicht wiederbelebt.
-
-<Since version="1.8.0" /> Ein Widerruf bleibt Widerruf, wenn im selben Moment ein neues Ablaufdatum oder eine andere Freigabe desselben Fotos gespeichert wird. Das gilt auch bei langsamer Verbindung, wenn du das Ablaufdatum kurz vorher geändert hast. Änderst du das Ablaufdatum eines Links, den du in einem anderen Tab widerrufen hast, wird das gemeldet, und der Link wird nicht wieder geöffnet, auch wenn du ihn im selben Moment widerrufst. **Ablaufdatum ändern** auf deiner Seite **Öffentliche Links** zeigt den Link so, wie er dort steht, und ändert nichts, bis du ein neues Ablaufdatum wählst. Dasselbe gilt für Album-Links. Bis 1.7.0 konnte so ein Speichern den widerrufenen Link wieder zurückbringen.
-
-Deine aktiven Fotolinks stehen im Reiter **Fotos** deiner Seite **Öffentliche Links**. Jeder hat seinen eigenen Kopierknopf, QR-Code, Knöpfe zum Ändern des Ablaufdatums, zum Ersetzen und zum Widerrufen. Auf dem Handy liegen die Knöpfe unter dem Link. Wenn ein Ablaufdatum gesetzt ist, steht dort, wann der Link abläuft („Ablauf in 3 Tagen“), oder dass er schon abgelaufen ist („Abgelaufen vor 2 Tagen“) in Orange.
-
-<Since version="1.7.0" /> Ein Fotolink kann wie ein Album-Link ablaufen. Der Dialog **Freigabelink** hat ein Feld **Ablaufdatum (optional)** mit derselben Datums- und Zeitauswahl und den Voreinstellungen **7 Tage**, **30 Tage**, **90 Tage** und **Nie**. Die Änderung wird gespeichert, sobald du sie machst. Unter den Voreinstellungen sagt der Dialog, wann der Link abläuft („Ablauf in 30 Tagen“), oder dass er **Läuft nie ab**. Die Voreinstellungen zählen ab jetzt, auf die Minute genau. Auf der Seite **Öffentliche Links** öffnet der Uhr-Knopf eines Links denselben Dialog.
-
-- Bis zum Ablauf funktioniert der Link wie gewohnt. Ab diesem Moment funktionieren seine Seite, sein Bild und sein Video nicht mehr. Ein Besucher sieht „This link has expired“ (Dieser Link ist abgelaufen) statt des Fotos.
-- Ein abgelaufener Link behält seine Adresse und bleibt in deiner Liste. Der Dialog sagt, dass er abgelaufen ist. Wählst du ein neues Datum (oder **Nie**), wird derselbe Link wieder geöffnet. Sein QR-Code öffnet weiter diese Adresse. Er zeigt also auch den Hinweis zum Ablauf, und der QR-Bereich sagt das.
-- **Link ersetzen** behält das Ablaufdatum. **Widerrufen** entfernt es zusammen mit dem Slug. Teilst du das Foto erneut, beginnt ein neuer Link ohne Ablaufdatum.
-
-Was ein Besucher mit dem Link sehen kann:
-
-- Das Foto als große Vorschau (nicht die Originaldatei). Bei einem Video das Video selbst, damit es abgespielt werden kann. Die Originaldatei nur, wenn alle fünf Schalter für öffentliche Links an sind. Sonst eine Kopie ohne Metadaten.
-- Die Fotodetails, die du unter **Einstellungen → Teilen → Erweitert → Was deine öffentlichen Links zeigen** erlaubst (Datum, Ort, Kamera, Bildbeschreibungen, Namen von Personen). Fotolinks haben keine eigenen Einstellungen pro Link.
-
-Was sie nicht sehen können: die Originaldatei eines Fotos, Gesichtsvorschaubilder, andere Fotos oder alles, was den Hash des Dateiinhalts verrät. Solange das Foto ausgeblendet oder im Papierkorb ist, zeigt sein Link ebenfalls „nicht gefunden“.
-
-Passwortgeschützte Links gibt es für Fotofreigaben nicht.
-
-:::caution
-Ein Foto nicht mehr öffentlich zu machen, stoppt, dass es über die öffentlichen Ansichten ausgeliefert wird. Es kann aber einen direkten Link nicht rückwirkend ungültig machen, den jemand schon geöffnet oder von dem er eine Kopie des Bildes gespeichert hat.
-:::
 
 ## Deine geteilten Inhalte verwalten {#managing-your-shared-content}
 
@@ -389,52 +233,13 @@ Klicke auf einen Ort, ein Ding oder eine Person, um die Fotos zu sehen, die dir 
 
 Im Infobereich eines Fotos, das dir jemand direkt geteilt hat, siehst du seine Personen (wenn der Besitzer seine Namen teilt), seine Dinge und wer es geteilt hat. Du kannst sie nicht ändern. Das ist Sache des Besitzers.
 
-<Since version="1.5.0" /> Bis 1.4.0 gab es die Reiter Orte, Dinge und Personen nicht. Der Infobereich eines mit dir geteilten Fotos zeigte nur Datum und Ort.
-
 ### Ein mit dir geteiltes Album verlassen {#leaving-an-album-shared-with-you}
 
-Ein Album, das dir jemand geteilt hat, bleibt in deiner Liste, bis du es verlässt. Öffne das **⋮** auf dem Cover des Albums unter **Von anderen geteilte Alben** oder das **⋮** (**Albumaktionen**) rechts in der Kopfzeile der Albumseite und wähle **Album verlassen**. LibrePhotos fragt vorher. Nach deiner Bestätigung werden dir das Album und seine Fotos unter Teilen nicht mehr gezeigt. In der Handy-App verschwindet es bei der nächsten Synchronisierung.
+<Since version="1.4.0" /> Ein Album, das dir jemand geteilt hat, bleibt in deiner Liste, bis du es verlässt. Öffne das **⋮** auf dem Cover des Albums unter **Von anderen geteilte Alben** oder das **⋮** (**Albumaktionen**) rechts in der Kopfzeile der Albumseite und wähle **Album verlassen**. LibrePhotos fragt vorher. Nach deiner Bestätigung werden dir das Album und seine Fotos unter Teilen nicht mehr gezeigt. In der Handy-App verschwindet es bei der nächsten Synchronisierung.
 
 Nur du verlässt es. Der Besitzer behält das Album, es bleibt mit allen anderen geteilt, und der Besitzer sieht dich unter **Von dir geteilte Alben** für dieses Album nicht mehr. Er kann es dir jederzeit wieder teilen. Ein Album, das du selbst besitzt, kannst du nicht verlassen. Lösche es oder beende das Teilen.
 
 <Since version="1.5.0" /> Konntest du Fotos hinzufügen, verlassen die Fotos, die du hinzugefügt hast, das Album mit dir. Sie bleiben in deiner Bibliothek.
-
-<Since version="1.4.0" /> Bis 1.3.0 konnte nur der Besitzer ein Album von deiner Liste nehmen, indem er das Teilen beendete.
-
-### Öffentliche Links {#public-links}
-
-Öffne **Teilen** und klicke auf die Kachel **Öffentliche Links**. Dort siehst du alles, was du öffentlich zugänglich gemacht hast. Die Seite hat zwei Reiter: **Alben** (Alben mit einem öffentlichen Link) und **Fotos** (einzelne Fotos, die du öffentlich gemacht hast).
-
-Die Zeile **Öffentliche Links** auf der Seite Teilen zeigt deine neuesten öffentlichen Fotos und zählt alle.
-
-<Since version="1.4.0" /> Bis 1.3.0 wurden öffentliche Fotos auf der Seite Teilen oder im Reiter Fotos kaum gezeigt oder gezählt. Der Reiter Fotos listete außerdem öffentliche Fotos anderer Benutzer auf.
-
-## Öffentliche Profile {#public-user-profiles}
-
-Benutzer können ihr Profil öffentlich machen. Dafür schalten sie in den Profileinstellungen **Öffentliches Teilen** unter **Kontomenü > Profil** ein. Andere Benutzer der Installation finden sie dann im Abschnitt **Öffentliche Fotos** auf der Seite **Teilen**. Dort steht jeder Benutzer mit aktiviertem öffentlichem Teilen und der Anzahl seiner öffentlichen Fotos. Die öffentlichen Fotos eines Benutzers durchsuchst du unter `https://your-instance/public/<username>`.
-
-<Since version="1.5.0" /> Diese Seite und die API dahinter funktionieren nur, solange das öffentliche Profil des Benutzers eingeschaltet ist. Der Benutzer sieht seine eigenen öffentlichen Fotos weiter unter **Öffentliche Links**. Bis 1.4.0 antwortete die API auch ohne Benutzernamen und zeigte die öffentlichen Fotos aller Benutzer zusammen, unabhängig von der Profileinstellung. Die öffentlichen Fotos aller zusammen sind jetzt die [öffentliche Galerie](#public-gallery). Sie ist aus, bis eine Administration sie einschaltet, und zeigt nur Benutzer, die mitmachen.
-
-## Öffentliche Galerie {#public-gallery}
-
-<Since version="1.5.0" />
-
-Die öffentliche Galerie stellt die öffentlichen Fotos aller mitmachenden Benutzer auf einer Seite unter der Adresse deines Servers zusammen. Sie ist aus, bis eine Administration sie unter **Administration > Öffentliche Galerie** einschaltet ([Einstellungen](./settings/index.md#public-gallery)). **Nur Mitglieder** zeigt sie jedem angemeldeten Benutzer unter **Teilen**. **Alle** öffnet sie unter der Adresse des Servers für Besucher ohne Konto. Solange sie aus ist, öffnet die Adresse des Servers wie bisher die Anmeldeseite.
-
-Standardmäßig macht niemand mit. Um deine öffentlichen Fotos dort zu zeigen, schalte unter **Einstellungen > Öffentliche Galerie > Meine öffentlichen Fotos in der öffentlichen Galerie zeigen** ein. Nur du kannst das für dich ein- oder ausschalten, eine Administration nicht. Die Karte zeigt, was Besucher von deinen Fotos sehen. Schaltest du es aus, verschwinden sie wieder aus der Galerie. Sie bleiben trotzdem auf ihren eigenen Links und auf deinem [öffentlichen Profil](#public-user-profiles). Nur Fotos, die du öffentlich gemacht hast ([Öffentlich machen](#making-individual-photos-public)), werden gezeigt. Nie Fotos, die nur in einem öffentlichen Album liegen oder hinter einem Fotolink.
-
-Die Galerie hat vier Reiter:
-
-- **Zeitleiste**: die Tage der Fotos aller, neueste zuerst. Jedes Foto zeigt, wessen es ist. Fotos von Personen, die kein Datum teilen (oder die kein Datum haben), stehen am Ende, in einer Gruppe ohne Datum und in keiner bestimmten Reihenfolge. So verrät die Reihenfolge nicht, wann sie aufgenommen wurden. Ein Tag nennt seine Stadt nur, wenn alle Fotos des Tages von Personen stammen, die ihre Orte teilen.
-- **Orte**: die Städte, in denen die Fotos entstanden sind, mit den Fotografen, die sie gemacht haben. Nur Städte, nie eine Straße oder ein Punkt auf der Karte, und nur bei Personen, die teilen, wo ihre Fotos entstanden sind. Eine Stadt öffnet ihre Fotos in der Zeitleiste.
-- **Personen**: die Personen, die jeder Fotograf benannt hat, für Fotografen, die die Namen der Personen auf ihren Fotos teilen. Zwei *Mia* von zwei Fotografen bleiben zwei Kacheln, und jede zeigt, wessen Fotos es sind. Eine Person öffnet ihre Fotos in der Zeitleiste. Nicht benannte Gesichter werden nie gezeigt.
-- **Fotografen**: alle, die mitmachen. Jeder öffnet seine Fotos in der Zeitleiste.
-
-Die Chips über den Reitern grenzen Zeitleiste, Orte und Personen auf einen Fotografen ein. Die Adresse behält den Reiter und die Filter. So zeigt ein Link allen dieselbe Ansicht.
-
-Was ein Besucher von jedem Foto sieht, folgt den [Einstellungen für öffentliche Links](./settings/index.md#public-sharing-defaults) seines Besitzers, Besitzer für Besitzer, wie bei einem Fotolink. Das Foto selbst, der Name seines Besitzers, und Datum, Städte, benannte Personen, Kamerainformationen und Bildbeschreibungen nur dort, wo der Besitzer sie teilt. Die Listen der Galerie enthalten nie die Koordinaten oder Adresse eines Fotos, auch nicht bei Besitzern, die ihren Standort teilen. Dateinamen und Ordner, ausgeblendete, archivierte und private Fotos, Alben, Tags, Favoriten und Bewertungen werden nie gezeigt. Ein angemeldeter Benutzer sieht die Galerie genauso wie ein Besucher, auch seine eigenen Fotos.
-
-Suchmaschinen sollen die Galerie nicht indexieren, außer die Administration erlaubt es.
 
 ## Fotos in einer Familie teilen {#sharing-photos-in-a-family}
 
@@ -478,3 +283,32 @@ Jeder behält seine eigene Bibliothek und teilt die Personen, die den anderen wi
 
 - Fotos gemeinsam besitzen oder eine Bibliothek, die mehrere Benutzer scannen und ändern: [#395](https://github.com/LibrePhotos/librephotos/issues/395). [Deine ganze Bibliothek teilen](#sharing-your-whole-library) teilt sie nur zum Ansehen.
 - Die Personen, die jemand mit dir geteilt hat, auf deine eigene Seite Personen übernehmen: [#632](https://github.com/LibrePhotos/librephotos/issues/632).
+
+## Frühere Versionen {#earlier-versions}
+
+Was in älteren Versionen anders war, die neueste zuerst.
+
+**Bis 1.7.0**
+
+- [Alben mit Benutzern teilen](#sharing-albums-with-users): Wenn dasselbe Album zweimal gleichzeitig geändert wurde, konnte die Änderung, die zuletzt fertig wurde, den **Ort** wieder einschalten oder ein gelöschtes Album leer zurückbringen.
+- [Kommentare und Likes](#comments-and-likes): Ein Kommentar, der geschrieben wurde, während sein Foto aus dem Album genommen war, blieb erhalten und erschien wieder, wenn das Foto zurückkam. Ein Doppeltipp konnte mit einem Serverfehler antworten.
+- [Eine Person teilen](#sharing-a-person): Wenn du **Teilen…** für dieselbe Person in zwei Tabs im selben Moment gespeichert hast, konnten beide Listen zusammengefügt werden, und jemand, den du gerade ausgeschaltet hattest, blieb darin.
+- [Fotos mit Benutzern teilen](#sharing-photos-with-users): Wenn du dieselben Fotos fast gleichzeitig mit jemandem geteilt und das Teilen wieder zurückgenommen hast, konnte ein Foto, dessen Teilen du zurückgenommen hast, auf seinem Handy bleiben.
+- [Eine Freigabe ändern oder beenden](#changing-or-stopping-a-share): Die Kopien ohne Metadaten, die LibrePhotos für die Personen macht, mit denen du teilst, konnten auf der Festplatte des Servers bleiben, nachdem du das Teilen beendet hast.
+- [Eine Freigabe ändern oder beenden](#changing-or-stopping-a-share): Wenn ein Foto eine andere Hauptdatei bekam, bekamen die Personen weiter eine Kopie der ersten. Kopien, die vor dem Update angelegt wurden, werden einmal neu erstellt, wenn jemand sie anfordert. Das kann einen Moment dauern und klappt nur, solange die Originaldatei gelesen werden kann.
+- [Eine Freigabe ändern oder beenden](#changing-or-stopping-a-share): Wenn du die Datei eines Fotos oder Videos auf dem Server ersetzt hast, bekamen die Personen weiter eine Kopie der alten Datei, bis du das Teilen mit allen beendet hast.
+- [Eine mit dir geteilte Bibliothek](#a-library-shared-with-you): Wenn du eine geteilte Bibliothek verlassen hast, während noch etwas lud, konnte die Bibliothek weiterhin die Orte, Kartenpositionen und Bewertungen der Fotos zeigen.
+
+**Bis 1.6.0**
+
+- [Was sie sehen](#what-they-see): Die Suche der Personen, mit denen du teilst, fand deine Fotos nur über Wörter und erst nach ihren eigenen.
+
+**Bis 1.4.0**
+
+- [Alben mit Benutzern teilen](#sharing-albums-with-users): Jeder Benutzer hatte einen Ein-/Ausschalter statt einer Rolle, und alle, mit denen du ein Album geteilt hast, konnten es nur ansehen.
+- [Mit mir geteilt](#shared-with-me): Es gab die Reiter Orte, Dinge und Personen nicht, und das Detailfenster eines mit dir geteilten Fotos zeigte nur Datum und Ort.
+
+**Bis 1.3.0**
+
+- [Die Seite Teilen](#the-sharing-page): Fotokarten unter **Öffentliche Links** hatten keine Beschriftung.
+- [Ein mit dir geteiltes Album verlassen](#leaving-an-album-shared-with-you): Nur der Besitzer konnte ein Album von deiner Liste nehmen, indem er das Teilen beendete.

@@ -148,7 +148,7 @@ Ein Schalter speichert, sobald du ihn umlegst, wie die anderen Seiteneinstellung
 
 ### Tiere und Pflanzen (Natur-Paket) {#nature-pack}
 
-<Since version="1.9.0" /> [Smart Tags](./albums.md#smart-tags) lernen aus demselben Bildmodell wie die Suche. Es kennt „einen Vogel“ gut, verwechselt aber Habicht und Bussard. Das Natur-Paket fügt ein zweites Modell hinzu, BioCLIP-2, das auf dem Stammbaum des Lebens trainiert wurde und Arten unterscheidet. Es ist aus, bis ein Admin es hinzufügt, weil es etwa 300 MB herunterlädt und bei jedem Scan etwas Zeit braucht.
+<Since version="1.9.0" /> [Smart Tags](./tags.md#smart-tags) lernen aus demselben Bildmodell wie die Suche. Es kennt „einen Vogel“ gut, verwechselt aber Habicht und Bussard. Das Natur-Paket fügt ein zweites Modell hinzu, BioCLIP-2, das auf dem Stammbaum des Lebens trainiert wurde und Arten unterscheidet. Es ist aus, bis ein Admin es hinzufügt, weil es etwa 300 MB herunterlädt und bei jedem Scan etwas Zeit braucht.
 
 In der Karte **Funktionen** zeigt die Zeile **Tiere und Pflanzen** eine Download-Schaltfläche mit der Größe. Ein Klick lädt das Modell herunter; die Zeile zeigt dann den Fortschritt und schließlich **Installiert**. Danach schaut LibrePhotos sich die Fotos an, die es schon als Tier oder Pflanze erkannt hat (ein **Ding** wie Vogel, Hund, Blume oder Baum), in einer Familienbibliothek etwa jedes zwanzigste Foto, und nach jedem Scan auch die neuen. Der Job heißt **Tier- und Pflanzenfotos ansehen** und braucht etwa 0,8 Sekunden Rechenzeit pro Foto: 10.000 Fotos mit 500 Tieren und Pflanzen dauern etwa 7 Minuten. Solange er läuft, belegt das Modell etwa 750 MB Arbeitsspeicher; nach zwei Minuten ohne Arbeit wird es entladen.
 
@@ -203,7 +203,7 @@ Neben der Karte Funktionen [oben](#site-settings-switches) werden einige Funktio
 
 - **Modell für Bildbeschreibungen**: **Keine** schaltet die automatischen Bildbeschreibungen aus. <Since version="1.4.0" /> Außerdem bleibt der Dienst für Bildbeschreibungen gestoppt, und das Modell für Bildbeschreibungen wird nicht heruntergeladen. Wählst du das Modell wieder, wird es beim Speichern heruntergeladen. Siehe [Bildbeschreibungen](./image-captioning.md). Die Variable `FEATURE_IMAGE_CAPTIONING` oben schaltet sie stattdessen für die ganze Installation aus.
 - **Modell für Texterkennung (OCR)**: **Keine**, der Standard, hält die Texterkennung aus und ihren Dienst gestoppt. Text, der schon gelesen wurde, bleibt durchsuchbar. Siehe [Texterkennung (OCR)](./text-recognition.md#turning-it-off).
-- **Kartenkacheln**: **Keine (Karte ausblenden)** blendet die Karten aus, sodass Kartenhintergründe nie von einem fremden Server geladen werden. Siehe [Seiteneinstellungen](./settings/index.md#site-settings).
+- **Kartenkacheln**: **Keine (Karte ausblenden)** blendet die Karten aus, sodass Kartenhintergründe nie von einem fremden Server geladen werden. Siehe [Seiteneinstellungen](./settings/admin-area.md#site-settings).
 
 Single Sign-on ist kein Funktionsschalter: Es wird in der Gruppe **Single Sign-on** derselben Karte Seiteneinstellungen eingeschaltet, sobald ein Identitätsanbieter eingerichtet ist. Siehe [Single Sign-on](./settings/single-sign-on.md).
 

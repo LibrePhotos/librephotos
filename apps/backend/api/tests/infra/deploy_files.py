@@ -16,8 +16,16 @@ REPO_ROOT = BACKEND_ROOT.parent.parent
 DEPLOY_DIR = REPO_ROOT / "deploy"
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 COMPOSE_DIR = DEPLOY_DIR / "compose"
-ENV_PAGE = (
-    REPO_ROOT / "apps" / "docs" / "docs" / "installation" / "environment-variables.md"
+INSTALLATION_DOCS = REPO_ROOT / "apps" / "docs" / "docs" / "installation"
+ENV_PAGES = tuple(
+    INSTALLATION_DOCS / f"{name}.md"
+    for name in (
+        "environment-variables",
+        "gpu",
+        "cpu-and-memory",
+        "features-videos-thumbnails",
+        "sign-in-and-security",
+    )
 )
 
 _COMPOSE_INTERPOLATION = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)")
@@ -30,7 +38,7 @@ _SHELL_READ = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)")
 
 def repository_present() -> bool:
     """True when the checkout (deploy/ and the docs page) is next to apps/backend."""
-    return DEPLOY_DIR.is_dir() and ENV_PAGE.is_file()
+    return DEPLOY_DIR.is_dir() and INSTALLATION_DOCS.is_dir()
 
 
 def compose_interpolated_keys(text: str) -> set[str]:
