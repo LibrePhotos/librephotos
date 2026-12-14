@@ -26,13 +26,20 @@ import type { SpotlightAction } from "./useSpotlightActions";
 
 type StubState = {
   isAdmin: boolean;
+  showsSharing?: boolean;
   userDetailsPending: boolean;
   scanDirectory: string | undefined;
   searchOptions: SearchOption[];
 };
 
 const stubs = vi.hoisted(() => {
-  const state: StubState = { isAdmin: false, userDetailsPending: false, scanDirectory: "/photos", searchOptions: [] };
+  const state: StubState = {
+    isAdmin: false,
+    showsSharing: undefined,
+    userDetailsPending: false,
+    scanDirectory: "/photos",
+    searchOptions: [],
+  };
   return {
     navigate: vi.fn<(options: { to: string; hash?: string }) => void>(),
     scan: vi.fn<() => void>(),
@@ -61,7 +68,7 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () =>
     stubs.userDetailsPending
       ? { data: undefined, isPending: true }
-      : { data: { scan_directory: stubs.scanDirectory }, isPending: false },
+      : { data: { scan_directory: stubs.scanDirectory, shows_sharing: stubs.showsSharing }, isPending: false },
 }));
 vi.mock("../../hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock("../../service/notifications", () => ({
@@ -136,6 +143,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   stubs.isAdmin = false;
+  stubs.showsSharing = undefined;
   stubs.userDetailsPending = false;
   stubs.scanDirectory = "/photos";
   stubs.searchOptions = [];
@@ -231,6 +239,16 @@ describe("navigation", () => {
     stubs.isAdmin = true;
     await render();
     expect(action("nav-admin")).toBeDefined();
+  });
+
+  it("keeps the Sharing page and leaves its settings out where sharing leads nowhere", async () => {
+    await render();
+    expect(action("nav-settings-sharing")).toBeDefined();
+
+    stubs.showsSharing = false;
+    await render();
+    expect(action("nav-settings-sharing")).toBeUndefined();
+    expect(action("nav-sharing")).toBeDefined();
   });
 
   it("goes to the Documents page, right after Screenshots", async () => {

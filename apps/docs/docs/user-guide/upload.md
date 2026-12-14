@@ -12,7 +12,7 @@ On a computer, drag photos and videos onto any page of the app. <Since version="
 
 ### Backing up your phone {#backing-up-your-phone}
 
-<Since version="1.9.0" /> On a computer, click the phone icon (**Back up your phone**) at the top right. The page shows a code to scan with your phone, the app that backs up an Android phone by itself, and what to do on an iPhone. See [Phone and other devices](./other-devices.md#back-up-your-phone). Up to 1.8.0 the upload icon was there on a computer too.
+<Since version="1.9.0" /> On a computer, click the phone icon (**Phone and family**) at the top right. The page shows a code to scan with your phone, the app that backs up an Android phone by itself, and what to do on an iPhone. See [Phone and other devices](./other-devices.md#back-up-your-phone). Up to 1.8.0 the upload icon was there on a computer too.
 
 ### Uploading into an album {#uploading-into-an-album}
 

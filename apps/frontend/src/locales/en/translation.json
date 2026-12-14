@@ -719,6 +719,7 @@
   },
   "sharing": {
     "subtitle": "Photos and albums shared with others",
+    "openFirst": "To share photos, open it for other devices or add another person.",
     "userCount_one": "{{count}} user",
     "userCount_other": "{{count}} users",
     "itemCount": "{{photos}} photos, {{albums}} albums",
@@ -5298,6 +5299,7 @@
     "connect_running": "This computer must be on, and LibrePhotos must run on it. The address can change. You always find it here.",
     "no_address": "LibrePhotos does not know its address. Connect this computer to your home network and reload this page.",
     "qr_label": "QR code with the address of LibrePhotos",
+    "entry": "Phone and family",
     "backup_title": "Back up your phone",
     "backup_first": "To back up your phone, first let it reach this computer.",
     "backup_android": "Android: automatic",

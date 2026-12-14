@@ -9,6 +9,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { UserAvatar } from "../common/UserAvatar";
 import { QuitDesktopAppModal } from "../desktopapp/QuitDesktopAppModal";
 import { useQuitDesktopApp } from "../desktopapp/useQuitDesktopApp";
+import { useShowsSharing } from "../sharing/useShowsSharing";
 import { LogoutWhileUploadingModal, useLogoutGuard, useOptionalUploadProcessing } from "../upload";
 import { AccountSheet } from "./AccountSheet";
 import classes from "./FooterMenu.module.css";
@@ -16,6 +17,7 @@ import { getNavigationItems, isNavItemActive, TRASH_LINK } from "./navigation";
 
 export function FooterMenu(): React.JSX.Element {
   const { isAuthenticated } = useAuth();
+  const showsSharing = useShowsSharing();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { t } = useTranslation();
@@ -29,7 +31,9 @@ export function FooterMenu(): React.JSX.Element {
 
   // Trash is a rare destination: on a phone it sits in the account menu, so the bar keeps the
   // three sections people switch between (as Google Photos' and Immich's phone tabs do).
-  const navigationItems = getNavigationItems(t, isAuthenticated).filter(item => item.link !== TRASH_LINK);
+  const navigationItems = getNavigationItems(t, { isAuthenticated, showsSharing }).filter(
+    item => item.link !== TRASH_LINK
+  );
 
   const links = navigationItems.map(item => {
     const key = item.label;

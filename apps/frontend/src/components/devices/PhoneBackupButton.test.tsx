@@ -64,7 +64,7 @@ async function links(): Promise<(string | null)[]> {
 
 it("leads everyone to the phone page", async () => {
   expect(await links()).toEqual(["/devices"]);
-  expect(container.querySelector('a[aria-label="Back up your phone"]')).not.toBeNull();
+  expect(container.querySelector('a[aria-label="Phone and family"]')).not.toBeNull();
 });
 
 it("stays away while uploads are off, except for an admin, who can turn them on", async () => {

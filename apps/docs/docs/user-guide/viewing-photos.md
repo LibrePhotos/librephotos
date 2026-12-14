@@ -219,7 +219,7 @@ The toolbar at the top starts with the back arrow (**Close**), which returns to 
 
 - **360° view** - <Since version="1.5.0" /> Look around in a [360° photo sphere](#photo-spheres) instead of seeing it flat. Shown only for photo spheres.
 - **Select text in photo** - Lay the recognised text over the photo so you can select and copy it. Shown only on your own photos where [text recognition](./text-recognition.md) found text.
-- **Share link** (share icon) - Create a revocable link to this one photo and show it with a copy button, plus **Replace link** and **Revoke**. The icon is green while the photo has a live link. This does not make the photo public; see [Revocable Photo Links](./sharing.md#revocable-photo-links).
+- **Share link** (share icon) - Create a revocable link to this one photo and show it with a copy button, plus **Replace link** and **Revoke**. The icon is green while the photo has a live link. This does not make the photo public; see [Revocable Photo Links](./sharing.md#revocable-photo-links). <Since version="1.9.0" /> While LibrePhotos [opens only on your computer](./sharing.md#when-sharing-shows), **Download photo** is here instead.
 - **Edit** - <Since version="1.7.0" /> Open the [photo editor](./editing-photos.md) to crop, straighten and adjust the photo. Your own still photos only. The button is highlighted on a photo you edited.
 - **Favorite** (star icon) - Mark the photo as a favorite, or remove the mark. In stars mode this is a row of five stars instead (see [Rating photos with stars](#rating-photos-with-stars)).
 - **Show info panel** / **Hide info panel** - Show or hide the photo details sidebar.

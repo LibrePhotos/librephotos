@@ -153,6 +153,8 @@ See [Image Captioning](../image-captioning.md) for the captioning model itself.
 
 ### Sharing {#sharing}
 
+<Since version="1.9.0" /> This part shows [once sharing leads somewhere](../sharing.md#when-sharing-shows).
+
 **Show the names of people on photos you share**: the people you share photos with always see the date, the place and the things in a photo. With this on, they also see the names you gave to people. Default **Off**. The rest of this part is under **Advanced**.
 
 #### What your public links show {#public-sharing-defaults}

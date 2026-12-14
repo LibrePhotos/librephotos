@@ -16,15 +16,8 @@ export function PhoneBackupButton() {
   if (demo || (uploadsOff && !user?.is_superuser)) return null;
 
   return (
-    <Tooltip label={t("devices.backup_title")}>
-      <ActionIcon
-        component={Link}
-        to="/devices"
-        variant="light"
-        size={36}
-        radius="xl"
-        aria-label={t("devices.backup_title")}
-      >
+    <Tooltip label={t("devices.entry")}>
+      <ActionIcon component={Link} to="/devices" variant="light" size={36} radius="xl" aria-label={t("devices.entry")}>
         <IconDeviceMobileUp size={20} stroke={1.75} />
       </ActionIcon>
     </Tooltip>
