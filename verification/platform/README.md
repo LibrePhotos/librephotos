@@ -319,6 +319,44 @@ The save writes and then looks for a job, the job ends and then reads the settin
 
 A model that cannot be fetched counts as tried: the job fails, and the next save or scan tries again. The model's own check inside `download_model` is part of the pass that picked it.
 
+## CaptionModelOnDemand
+
+Promise (`apps/backend/api/runtime/ml_models.py` `ask_for_captioning_model`): the captioning model is fetched only once somebody asked for a caption (`NotUnasked`), and then it arrives without asking again (`CaptionArrives`), also when Download Models is running for another model at that moment.
+
+| Action | Code |
+|---|---|
+| `Want`, `Start` | `GeneratePhotoCaption.post`, `GenerateCaptionsView` and `_start_captions` (`api/jobs/processing_status.py`): `ask_for_captioning_model` commits `CAPTIONS_ASKED_FOR`, then the download is queued unless one is |
+| `OtherNeed` | a scan or a save of the site settings finds another model missing |
+| `Begin`, `Pass`, `Finish`, `Recheck` | `download_models`, see [ModelPick](#modelpick); `_is_model_selected` reads the wish |
+
+A server that has the model when it is updated (`hadIt`) keeps it complete without a wish.
+
+| Config | Kind | Expected |
+|---|---|---|
+| CaptionModelOnDemand | code | ok |
+| CaptionModelOnDemandStartFirst | mutation: the download is queued before the wish is stored | liveness CaptionArrives |
+| CaptionModelOnDemandAlways | the code before 1.9.0: every server fetches it | NotUnasked |
+
+## TextModelRetry
+
+Promise (`apps/backend/api/directory_watcher/processing_jobs.py` `ocr_has_work`): on a server that cannot download the text recognition model, tags, search and faces never wait for it (`OthersGoOn`) and a failed download is not repeated by every scan (`QuietAfterAFailure`). Once the server reaches the internet or somebody puts the model in place, the text is read (`TextArrives`).
+
+| Action | Code |
+|---|---|
+| `Scan` | `_queue_followup_jobs` in `apps/backend/api/directory_watcher/scan_jobs.py`; an upload asks `ocr_has_work` as well |
+| `Tag` | the other jobs of the scan, behind `missing_models_prerequisites`, which leaves this model out |
+| `Download` | `download_models`, then `generate_ocr` |
+| `ByHand`, `Connect` | an admin copies the model, the internet comes back |
+
+`Pause` counts scans, `MODEL_DOWNLOAD_PAUSE` in `apps/backend/api/runtime/ml_models.py` is a time. Left out: **Extract** started by hand, which always tries the download.
+
+| Config | Kind | Expected |
+|---|---|---|
+| TextModelRetry | code | ok |
+| TextModelRetryEveryScan | mutation: the last failure is not looked at | QuietAfterAFailure |
+| TextModelRetryNever | mutation: the pause has no end | liveness TextArrives |
+| TextModelRetryOneChain | mutation: one chain for every model | OthersGoOn |
+
 ## SetupResume
 
 Promise (`apps/backend/api/accounts/first_setup.py`, `apps/frontend/src/components/setup/`): the questions of the first-time setup survive a reload, a closed tab, a restart of LibrePhotos and an update in the middle of the old wizard (`NotLost`). A folder that was saved is read before the setup ends (`ReadFirst`). Once answered, the questions never come back (`OnlyForward`, `Ends`).

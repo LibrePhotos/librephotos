@@ -92,7 +92,7 @@ Nein. LibrePhotos liest deine Fotos dort, wo sie liegen. Es lädt sie nicht hoch
 
 LibrePhotos nutzt das Internet für ein paar Dinge, und keins davon sendet deine Fotos:
 
-- Es lädt herunter, was es braucht, um zu erkennen, was auf deinen Fotos ist, einmalig, etwa 1 GB.
+- Es lädt herunter, was es braucht, um zu erkennen, was auf deinen Fotos ist, einmalig, etwa 650 MB.
 - Es fragt GitHub einmal am Tag, ob es eine neue Version gibt. Dabei wird nichts über dich gesendet.
 - Karten laden ihren Hintergrund aus dem Internet, wenn du eine Karte ansiehst.
 - Fehlerberichte bleiben auf deinem Computer, außer du entscheidest dich, sie zu teilen. Siehe [Fehlerberichte](error-reporting.md).

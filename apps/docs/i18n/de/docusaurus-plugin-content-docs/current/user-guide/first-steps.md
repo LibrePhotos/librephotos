@@ -59,7 +59,7 @@ Wie du ein Foto findest, wie du LibrePhotos beim nächsten Mal öffnest und wie 
 
 ![Die Fotoseite, während LibrePhotos die Fotos liest: Deine Fotos werden eingelesen. 21 von 38 Fotos sind gelesen. Die anderen erscheinen hier von selbst.](/img/guide/reading-your-photos.webp)
 
-- **Deine Fotos werden vorbereitet**: LibrePhotos hat noch kein Foto gelesen. Beim ersten Mal lädt es außerdem herunter, was es braucht, um zu erkennen, was auf deinen Fotos zu sehen ist (etwa 1 GB, nur einmal). Die Seite zeigt, wie weit das ist.
+- **Deine Fotos werden vorbereitet**: LibrePhotos hat noch kein Foto gelesen. Beim ersten Mal lädt es außerdem herunter, was es braucht, um zu erkennen, was auf deinen Fotos zu sehen ist (etwa 650 MB, nur einmal). Die Seite zeigt, wie weit das ist.
 - **Deine Fotos werden eingelesen**: Hier steht, wie viele Fotos von wie vielen gelesen sind. Die ersten erscheinen schon, während es weitergeht.
 - **Das Laufwerk mit deinen Fotos ist nicht angeschlossen**: Stecke es ein und klicke auf **Erneut versuchen**. Ein Netzlaufwerk, das nicht antwortet, meldet dasselbe nach etwa 15 Sekunden.
 - **Dein Fotoordner lässt sich nicht öffnen**: LibrePhotos darf ihn nicht lesen. Der Text darunter sagt dir, was du erlauben musst. Auf dem Mac findest du das zum Beispiel unter **Systemeinstellungen > Datenschutz & Sicherheit > Dateien und Ordner**.
@@ -68,7 +68,7 @@ Wie du ein Foto findest, wie du LibrePhotos beim nächsten Mal öffnest und wie 
 
 ![Die Fotoseite, wenn das Laufwerk nicht angeschlossen ist: Das Laufwerk mit deinen Fotos ist nicht angeschlossen. Stecke es ein oder wähle einen anderen Ordner. Eine Schaltfläche Erneut versuchen.](/img/guide/drive-not-connected.webp)
 
-**Wann kann ich suchen?** Deine Fotos erscheinen zuerst. Die Suche nach dem, was auf ihnen zu sehen ist, etwa „Hund am Strand“, und nach Personen funktioniert, sobald LibrePhotos den Download hat, den es braucht. Die Suche nach Text in Fotos funktioniert erst, wenn ein Administrator die [Texterkennung](./text-recognition.md#enabling) einschaltet. Am Anfang ist sie aus. Bis dahin sagt die Suchseite, dass deine Fotos noch vorbereitet werden, und wie weit das ist. Ohne Internetverbindung sagt die Suchseite das und bietet **Erneut versuchen** an. Deine Fotos siehst du auf jeden Fall auf der Fotoseite.
+**Wann kann ich suchen?** Deine Fotos erscheinen zuerst. Die Suche nach dem, was auf ihnen zu sehen ist, etwa „Hund am Strand“, und nach Personen funktioniert, sobald LibrePhotos den Download hat, den es braucht. Der Text in Fotos wird zuletzt gelesen, nach und nach (siehe [Texterkennung](./text-recognition.md)). Bis dahin sagt die Suchseite, dass deine Fotos noch vorbereitet werden, und wie weit das ist. Ohne Internetverbindung sagt die Suchseite das und bietet **Erneut versuchen** an. Deine Fotos siehst du auf jeden Fall auf der Fotoseite.
 
 Die anderen Seiten, etwa Videos, Alben und die Seite für Personen, sagen dasselbe, solange die ersten Fotos gelesen werden. Schau später wieder vorbei, wenn es fertig ist.
 

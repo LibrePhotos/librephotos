@@ -183,7 +183,7 @@ Every model runs on [ONNX Runtime](https://onnxruntime.ai/); there is no PyTorch
 
 #### Image Captioning
 
-Captions are generated on demand by the image captioning service (`service/image_captioning/`, port 8007), which runs Liquid AI's LFM2.5-VL-450M as three ONNX graphs (SigLIP 2 NaFlex vision encoder, token embedding, merged LFM2 decoder with its key/value and convolution caches), driven by `service/image_captioning/lfm2_vl.py` with greedy decoding. The `Captioning Model` site setting is `lfm2_vl_450m` or `none`; the model files are always downloaded so turning captioning on never waits.
+Captions are generated on demand by the image captioning service (`service/image_captioning/`, port 8007), which runs Liquid AI's LFM2.5-VL-450M as three ONNX graphs (SigLIP 2 NaFlex vision encoder, token embedding, merged LFM2 decoder with its key/value and convolution caches), driven by `service/image_captioning/lfm2_vl.py` with greedy decoding. The `Captioning Model` site setting is `lfm2_vl_450m` or `none`; <Since version="1.9.0" /> the model files are downloaded the first time somebody asks for a caption (`ask_for_captioning_model` in `api/runtime/ml_models.py` sets `CAPTIONS_ASKED_FOR` before the download starts; the model is `verification/platform/CaptionModelOnDemand.tla`).
 
 The request carries a prompt. `PhotoCaption.generate_captions_im2txt` builds it from the user's caption-context switches (`User.llm_settings`, a historical name): the recognised person's name and the geocoded place go into the prompt, and the model writes them into the caption itself. There is no separate LLM pass any more. Photos are always fed as one tile of at most 256 image tokens; see the module docstring for why.
 

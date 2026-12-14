@@ -90,7 +90,7 @@ themselves while LibrePhotos reads them. You can close the window: LibrePhotos g
 ![The Photos page while LibrePhotos reads the photos: Reading your photos. 21 of 38 photos are read. The others appear here by themselves.](/img/guide/reading-your-photos.webp)
 
 - **Getting your photos ready**: LibrePhotos has not read a photo yet. The first time, it also downloads what it
-  needs to recognise what is in your photos (about 1 GB, once), and the page shows how much of it is done.
+  needs to recognise what is in your photos (about 650 MB, once), and the page shows how much of it is done.
 - **Reading your photos**: how many photos of how many are read. The first ones appear while it goes on.
 - **The drive with your photos is not connected**: plug it in and click **Try again**. A network drive that does not
   answer says the same after about 15 seconds.
@@ -102,8 +102,8 @@ themselves while LibrePhotos reads them. You can close the window: LibrePhotos g
 ![The Photos page when the drive is not connected: The drive with your photos is not connected. Plug it in, or choose another folder. A Try again button.](/img/guide/drive-not-connected.webp)
 
 **When can I search?** Your photos show up first. Searching for what is in them, such as "dog on the beach", and
-for people follows once LibrePhotos has the download it needs. Searching for the text in photos only works once an
-admin turns on [text recognition](./text-recognition.md#enabling); it is off at first. Until then the search page says that your
+for people follows once LibrePhotos has the download it needs. The text in photos is read last, a little at a time
+(see [text recognition](./text-recognition.md)). Until then the search page says that your
 photos are still being prepared, and how far it is. Without an internet connection the search page says so and offers
 **Try again**; your photos are on the photos page either way.
 

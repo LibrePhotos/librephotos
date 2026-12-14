@@ -102,7 +102,7 @@ Prüft die Videos, die deiner Bibliothek hinzugefügt wurden, bevor LibrePhotos 
 
 ### Text erkennen (OCR) {#extract-text-ocr}
 
-Liest den Text auf deinen Fotos, damit die Suche ihn finden kann, und benutzt ihn, um Dokumente zu erkennen. Er läuft nur, solange ein Administrator ein Modell für Texterkennung gewählt hat: wenn du auf der Seite Bibliothek auf **Erkennen** klickst (oder auf **Text für alle Fotos neu erkennen**) und <Since version="1.5.0" /> von selbst nach einem Scan oder einem Upload, für die Fotos, die noch keinen Text haben. Siehe [Texterkennung](./text-recognition.md).
+Liest den Text auf deinen Fotos, damit die Suche ihn finden kann, und benutzt ihn, um Dokumente zu erkennen. Er läuft nicht, solange die Administration das Modell für die Texterkennung auf **Keine** gestellt hat: wenn du auf der Seite Bibliothek auf **Erkennen** klickst (oder auf **Text für alle Fotos neu erkennen**) und <Since version="1.5.0" /> von selbst nach einem Scan oder einem Upload, für die Fotos, die noch keinen Text haben. Siehe [Texterkennung](./text-recognition.md).
 
 ### Bildbeschreibungen erstellen {#generate-captions}
 

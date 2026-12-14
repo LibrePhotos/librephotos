@@ -121,7 +121,7 @@ class ScanPhotosCharacterizationBase(TestCase):
                 patch("api.jobs.store.add", recorder),
                 pieces_added_by(recorder),
                 patch(
-                    "api.runtime.ml_models.do_all_models_exist",
+                    "api.runtime.ml_models._model_target_exists",
                     return_value=models_exist,
                 ),
                 self.captureOnCommitCallbacks(execute=True),
@@ -513,7 +513,7 @@ class FollowUpTasksTest(ScanPhotosCharacterizationBase):
 
     def test_recognition_still_runs_after_a_failed_download(self):
         with (
-            patch("api.runtime.ml_models.do_all_models_exist", return_value=False),
+            patch("api.runtime.ml_models._model_target_exists", return_value=False),
             override_settings(FEATURE_FACE_DETECTION=True),
         ):
             scan_jobs._queue_followup_jobs(self.user, False, False)

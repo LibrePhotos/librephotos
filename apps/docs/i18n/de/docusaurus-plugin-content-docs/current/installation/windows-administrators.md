@@ -375,7 +375,7 @@ Task-Managers, in `tasklist` und im Ressourcenmonitor, damit du sehen kannst, we
 | `librephotos-similarity.exe` | Der Index für ähnliche Fotos. |
 | `librephotos-tags.exe` | Automatische Tags und die Bild- und Text-Embeddings für die semantische Suche. |
 | `librephotos-captions.exe` | Bildbeschreibungen. |
-| `librephotos-ocr.exe` | Texterkennung, sobald ein OCR-Modell gewählt ist. |
+| `librephotos-ocr.exe` | Texterkennung, solange ihr Modell nicht auf **Keine** steht. |
 | `librephotos-nature.exe` | <Since version="1.9.0" /> Tiere und Pflanzen, sobald das Naturpaket an und sein Modell heruntergeladen ist. |
 
 Die zusätzlichen Namen sind Hardlinks auf `librephotos.exe`, die beim ersten Start daneben angelegt werden. Sie

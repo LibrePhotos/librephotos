@@ -67,6 +67,7 @@ beforeAll(() => {
 
     disconnect() {}
   };
+  Element.prototype.scrollIntoView = () => {};
   window.matchMedia = (query: string): MediaQueryList => ({
     matches: false,
     media: query,
@@ -118,6 +119,14 @@ async function renderWithMapProvider(provider: string) {
 
 function inputShowing(value: string): HTMLInputElement | undefined {
   return [...container.querySelectorAll<HTMLInputElement>("input")].find(input => input.value === value);
+}
+
+async function pickLargestOcrModel(shown: string) {
+  const select = defined(inputShowing(shown));
+  await act(async () => select.click());
+  const list = document.getElementById(select.getAttribute("aria-controls") ?? "");
+  const options = defined(list ?? undefined).querySelectorAll<HTMLElement>('[role="option"]');
+  await act(async () => defined(options[options.length - 1]).click());
 }
 
 function switchLabelled(label: string): HTMLInputElement {
@@ -196,6 +205,23 @@ describe("SiteSettings", () => {
     expect(placeLanguage()).toBe("Mapbox false");
     await renderWithMapProvider("exiftool");
     expect(placeLanguage()).toBe("ExifTool false");
+  });
+
+  it("warns before text recognition is turned on", async () => {
+    await pickLargestOcrModel("sitesettings.model_none");
+
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("sitesettings.ocr_warning_header");
+  });
+
+  it("changes the model of text recognition that is on without a warning", async () => {
+    mocks.settingsQuery.data.ocr_model = "ppocrv6_tiny";
+    await renderWithMapProvider("photon");
+
+    await pickLargestOcrModel("sitesettings.option_fastest");
+
+    expect(mocks.save).toHaveBeenCalledWith({ ocr_model: "ppocrv6_medium" });
+    mocks.settingsQuery.data.ocr_model = "None";
   });
 
   it("renders the model settings without saving anything", () => {

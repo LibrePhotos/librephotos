@@ -197,9 +197,11 @@ This works when the release you upgrade from has it. A worker of 1.4.0 or older 
 
 ## After upgrading from 1.8.0 or older {#friendlier-defaults}
 
-<Since version="1.9.0" /> New installations start with other defaults. An existing server keeps what it has, with one exception:
+<Since version="1.9.0" /> New installations start with other defaults. An existing server keeps what it has, with three exceptions:
 
 - **Uploads**: the Compose files now start with uploads on. A server that never had **Allow uploads** saved in **Site settings** and has no `allowUpload` in its `.env` gets them on with the new Compose file. Add `allowUpload=false` to `.env`, or turn the switch off, to keep them off. With uploads on, every user of the server can add files to it.
+- **Text recognition**: [text recognition](../user-guide/text-recognition.md) is on, unless the server used it before and an admin turned it off again. LibrePhotos downloads a model of about 26 MB and reads the text of every photo after the next scan or upload. The text is stored in the database. Set **Text recognition (OCR) model** to **None** in **Site settings** to keep it off, for example on a server with little memory. An [offline server](../user-guide/offline-setup.md) needs the model put in place by hand, or **None**.
+- **Captions**: the captioning model (about 370 MB) is downloaded only once somebody asks for a caption. A server that has it keeps it.
 
 Scans no longer look into a folder such as `@eaDir` or `#recycle` (see [Folders that are always left out](../user-guide/library.md#system-folders)). Photos LibrePhotos found there earlier stay in the library until you delete them.
 
