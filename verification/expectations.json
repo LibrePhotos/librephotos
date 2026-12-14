@@ -5468,6 +5468,59 @@
       "mutation": "the refusal is only written to the log, so the person is asked to sign in again at the next start without having been told"
     },
     {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneTurnShown"
+      },
+      "mutation": "a piece of the request before a seek is appended when its read ends late, so the video shows two places at once"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUnwatched.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the closed connection is noticed only by a write, which an ffmpeg that waits for the page never makes: it outlives its video"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoNoWait.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Bounded"
+      },
+      "mutation": "ffmpeg writes as fast as it can; WebKit reads the response into memory without end and its page process crashes"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUntold.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "a lost report of how far the page is goes unnoticed, and the video stops while both sides wait"
+    },
+    {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayerUnnumbered.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastLook"
+      },
+      "mutation": "an older look for ffmpeg that ends last replaces the answer of the younger one"
+    },
+    {
       "spec": "desktop-io/DesktopSessionRenewal.tla",
       "config": "desktop-io/DesktopSessionRenewal.cfg",
       "expect": "ok"

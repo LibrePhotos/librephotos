@@ -1,13 +1,16 @@
+use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use tauri::http::{Response, StatusCode};
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{AppHandle, Manager, Wry};
 
+use crate::ffmpeg::{self, Player, Source, Turns};
 use crate::formats::{FileKind, ext_of, kind_of_ext};
 use crate::request::{self, Kind};
 use crate::{commands, protocol, server};
@@ -18,8 +21,78 @@ const HEAD_TIMEOUT: Duration = Duration::from_secs(10);
 
 static OPEN: AtomicUsize = AtomicUsize::new(0);
 
+struct Door {
+    host: String,
+    secret: String,
+    tickets: Mutex<HashMap<String, String>>,
+    turns: Turns,
+}
+
+struct Ticket<'a> {
+    door: &'a Door,
+    name: String,
+}
+
+impl Door {
+    fn tickets(&self) -> std::sync::MutexGuard<'_, HashMap<String, String>> {
+        self.tickets.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn ticket(&self, src: &str) -> io::Result<Ticket<'_>> {
+        let name = secret()?;
+        self.tickets().insert(name.clone(), src.to_owned());
+        Ok(Ticket { door: self, name })
+    }
+
+    fn allows(&self, mut asked: Asked) -> Option<Asked> {
+        if asked.key == self.secret {
+            return Some(asked);
+        }
+        let src = self.tickets().get(&asked.key).cloned()?;
+        asked.path = "/remote".into();
+        asked.query = format!(
+            "src={}",
+            percent_encoding::utf8_percent_encode(&src, percent_encoding::NON_ALPHANUMERIC)
+        );
+        Some(asked)
+    }
+
+    fn with_source<T>(
+        &self,
+        path: Option<String>,
+        src: Option<String>,
+        then: impl FnOnce(&Source) -> T,
+    ) -> io::Result<T> {
+        if let Some(src) = src {
+            let ticket = self.ticket(&src)?;
+            let address = format!("http://{}/{}/video?", self.host, ticket.name);
+            return Ok(then(&Source::Server(address)));
+        }
+        let path = path.map(PathBuf::from).filter(|p| is_video(p));
+        let path = path.ok_or(io::ErrorKind::NotFound)?;
+        Ok(then(&Source::File(path)))
+    }
+}
+
+impl Drop for Ticket<'_> {
+    fn drop(&mut self) {
+        self.door.tickets().remove(&self.name);
+    }
+}
+
+fn is_video(path: &std::path::Path) -> bool {
+    path.is_absolute() && kind_of_ext(&ext_of(path)) == Some(FileKind::Video)
+}
+
+pub fn player(app: &AppHandle, path: Option<String>, src: Option<String>) -> Player {
+    app.try_state::<Arc<Door>>()
+        .and_then(|door| door.with_source(path, src, ffmpeg::player).ok())
+        .unwrap_or(Player::Broken)
+}
+
 #[derive(Debug, PartialEq)]
 struct Asked {
+    key: String,
     path: String,
     query: String,
     range: Option<String>,
@@ -32,7 +105,7 @@ fn secret() -> io::Result<String> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn asked(head: impl BufRead, host: &str, secret: &str) -> Option<Asked> {
+fn asked(head: impl BufRead, host: &str) -> Option<Asked> {
     let mut lines = head.lines().map_while(Result::ok);
     let first = lines.next()?;
     let mut words = first.split(' ');
@@ -53,10 +126,11 @@ fn asked(head: impl BufRead, host: &str, secret: &str) -> Option<Asked> {
             _ => {}
         }
     }
-    let target = target.strip_prefix('/')?.strip_prefix(secret)?;
+    let (key, target) = target.strip_prefix('/')?.split_once('/')?;
     let (path, query) = target.split_once('?')?;
     for_us.then(|| Asked {
-        path: path.to_owned(),
+        key: key.to_owned(),
+        path: format!("/{path}"),
         query: query.to_owned(),
         range,
         only_head,
@@ -175,10 +249,27 @@ fn stream(
     }
 }
 
-fn answer(app: &AppHandle, mut connection: TcpStream, host: &str, secret: &str) -> io::Result<()> {
+fn converted(door: &Door, query: &str, connection: &mut TcpStream) -> io::Result<()> {
+    let value = |key: &str| request::query_param(query, key);
+    let from = value("from").and_then(|v| v.parse().ok());
+    let from = from.filter(|f: &f64| f.is_finite()).unwrap_or(0.0);
+    let turn = value("turn").unwrap_or_default();
+    door.with_source(value("path"), value("src"), |source| {
+        ffmpeg::convert(source, from, connection, &door.turns, &turn)
+    })?
+}
+
+fn told(door: &Door, query: &str) {
+    let played = request::query_param(query, "played").and_then(|v| v.parse().ok());
+    if let (Some(turn), Some(played)) = (request::query_param(query, "turn"), played) {
+        door.turns.more(&turn, played);
+    }
+}
+
+fn answer(app: &AppHandle, mut connection: TcpStream, door: &Door) -> io::Result<()> {
     connection.set_read_timeout(Some(HEAD_TIMEOUT))?;
     let head = BufReader::new(connection.try_clone()?.take(MAX_HEAD));
-    let Some(asked) = asked(head, host, secret) else {
+    let Some(asked) = asked(head, &door.host).and_then(|a| door.allows(a)) else {
         return write_head(
             &mut connection,
             StatusCode::NOT_FOUND,
@@ -187,6 +278,14 @@ fn answer(app: &AppHandle, mut connection: TcpStream, host: &str, secret: &str) 
             None,
         );
     };
+    match asked.path.as_str() {
+        "/convert" => return converted(door, &asked.query, &mut connection),
+        "/played" => {
+            told(door, &asked.query);
+            return write_head(&mut connection, StatusCode::OK, "text/plain", 0, None);
+        }
+        _ => {}
+    }
     stream(
         &mut connection,
         asked.range.as_deref(),
@@ -195,36 +294,44 @@ fn answer(app: &AppHandle, mut connection: TcpStream, host: &str, secret: &str) 
     )
 }
 
-fn serve(app: AppHandle, listener: TcpListener, host: String, secret: String) {
+fn serve(app: AppHandle, listener: TcpListener, door: Arc<Door>) {
     for connection in listener.incoming().flatten() {
         if OPEN.fetch_add(1, Ordering::SeqCst) >= MAX_OPEN {
             OPEN.fetch_sub(1, Ordering::SeqCst);
             continue;
         }
-        let (app, host, secret) = (app.clone(), host.clone(), secret.clone());
+        let (app, door) = (app.clone(), door.clone());
         std::thread::spawn(move || {
-            let _ = answer(&app, connection, &host, &secret);
+            let _ = answer(&app, connection, &door);
             OPEN.fetch_sub(1, Ordering::SeqCst);
         });
     }
 }
 
-fn listen() -> io::Result<(TcpListener, String, String)> {
+fn listen() -> io::Result<(TcpListener, Arc<Door>)> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
     let host = listener.local_addr()?.to_string();
-    Ok((listener, host, secret()?))
+    let door = Door {
+        host,
+        secret: secret()?,
+        tickets: Mutex::default(),
+        turns: Turns::default(),
+    };
+    Ok((listener, Arc::new(door)))
 }
 
 pub fn plugin() -> TauriPlugin<Wry> {
     let builder = Builder::new("video-stream");
     match listen() {
-        Ok((listener, host, secret)) => builder
+        Ok((listener, door)) => builder
             .js_init_script(format!(
-                "globalThis.lpVideoBase = \"http://{host}/{secret}\";"
+                "globalThis.lpVideoBase = \"http://{}/{}\";",
+                door.host, door.secret
             ))
             .setup(move |app, _api| {
                 let app = app.clone();
-                std::thread::spawn(move || serve(app, listener, host, secret));
+                app.manage(door.clone());
+                std::thread::spawn(move || serve(app, listener, door));
                 Ok(())
             })
             .build(),
@@ -317,11 +424,18 @@ mod tests {
 
     #[test]
     fn only_the_app_is_answered() {
-        let ask = |text: &str| asked(text.as_bytes(), "127.0.0.1:99", "s3cret");
+        let door = Door {
+            host: "127.0.0.1:99".into(),
+            secret: "s3cret".into(),
+            tickets: Mutex::default(),
+            turns: Turns::default(),
+        };
+        let ask = |text: &str| asked(text.as_bytes(), &door.host).and_then(|a| door.allows(a));
         let good = "GET /s3cret/full?path=%2Fa.mp4 HTTP/1.1\r\nHost: 127.0.0.1:99\r\nRange: bytes=5-\r\n\r\n";
         assert_eq!(
             ask(good),
             Some(Asked {
+                key: "s3cret".into(),
                 path: "/full".into(),
                 query: "path=%2Fa.mp4".into(),
                 range: Some("bytes=5-".into()),
@@ -336,6 +450,26 @@ mod tests {
         );
         assert_eq!(ask(&good.replace("GET", "POST")), None);
         assert_eq!(ask(""), None);
+
+        let ticket = door.ticket("https://h/media/a b.mp4?x=1&y").unwrap();
+        let with_ticket = good.replace("s3cret", &ticket.name);
+        let asked = ask(&with_ticket).unwrap();
+        assert_eq!(asked.path, "/remote");
+        assert_eq!(
+            request::query_param(&asked.query, "src").as_deref(),
+            Some("https://h/media/a b.mp4?x=1&y")
+        );
+        drop(ticket);
+        assert_eq!(ask(&with_ticket), None);
+    }
+
+    #[test]
+    fn only_videos_with_a_whole_path_are_converted() {
+        let video = |p: &str| is_video(std::path::Path::new(p));
+        assert!(video("/a/-i.mp4"));
+        assert!(!video("a.mp4"));
+        assert!(!video("http://h/a.mp4"));
+        assert!(!video("/etc/passwd"));
     }
 
     #[test]

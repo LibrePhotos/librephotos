@@ -110,7 +110,7 @@ Dieselben Dateien gibt es dort auch als `librephotos-desktop-<version>-linux-x64
 
 **HEIC und AVIF.** Die App öffnet sie mit der Bibliothek libheif. Ubuntu, Debian und Mint installieren sie zusammen mit der App, und das AppImage bringt sie mit. Fedora und openSUSE öffnen wegen Patenten zwar AVIF, aber kein HEIC, das Format von iPhone-Fotos. [Installiere dort die Codecs](#codecs) oder nimm das AppImage. Die App sagt dir, wenn ein Decoder fehlt.
 
-**Videos** laufen mit den GStreamer-Plugins deines Systems. Ubuntu, Debian und Mint installieren sie zusammen mit der App. Fedora und openSUSE lassen H.264 und HEVC weg, die Formate der meisten Handyvideos: Ein solches Video bleibt schwarz, bis du [die Codecs installierst](#codecs). Das AppImage kann keine Videos abspielen; nimm dafür das `.deb` oder `.rpm`.
+**Videos** laufen mit den GStreamer-Plugins deines Systems. Ubuntu, Debian und Mint installieren sie zusammen mit der App. Fedora und openSUSE lassen Formate von Handyvideos wie HEVC weg, und das AppImage selbst spielt nur WebM ab. Für jedes andere Video nutzt die App das Programm [ffmpeg](https://ffmpeg.org) auf deinem Computer. Wenn es fehlt oder das Video nicht lesen kann, zeigt die App den Befehl, der das richtige für dein System installiert: Kopiere ihn, führe ihn in einem Terminal aus und geh zurück zur App. Dann läuft das Video; du musst nichts neu starten. Videos, die mit ffmpeg laufen, zeigt die App höchstens 1280 Pixel breit und mit höchstens 30 Bildern pro Sekunde, damit sie auch auf langsameren Computern flüssig laufen.
 
 **Aktualisieren.** Installiere die neuere `.deb`- oder `.rpm`-Datei genauso. Deine Bibliothek, deine Einstellungen und deine Änderungen bleiben erhalten. Das AppImage weiß, wo es seine Updates findet: Gear Lever und [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) laden nur herunter, was sich geändert hat.
 
@@ -120,7 +120,21 @@ Dieselben Dateien gibt es dort auch als `librephotos-desktop-<version>-linux-x64
 
 #### Codecs für Fedora und openSUSE {#codecs}
 
-Schalte bei Fedora [RPM Fusion](https://rpmfusion.org/Configuration) ein und führe `sudo dnf install libheif-freeworld libavcodec-freeworld` aus. Bei openSUSE führst du `sudo zypper install opi` und `opi codecs` aus. Das holt sie aus dem Packman-Repository.
+Das sind die Befehle, die die App bei Videos zeigt. Damit öffnet die App auch HEIC-Fotos, sobald du sie neu startest.
+
+Bei Fedora schaltet der erste Befehl [RPM Fusion](https://rpmfusion.org/Configuration) ein. Das ffmpeg von Fedora selbst (`ffmpeg-free`) kann kein HEVC lesen, darum ersetzt der zweite es:
+
+```bash
+sudo dnf install https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm
+sudo dnf install --allowerasing ffmpeg libheif-freeworld
+```
+
+Bei openSUSE holt `opi` sie aus dem Packman-Repository:
+
+```bash
+sudo zypper install opi
+opi codecs
+```
 
 ## Wo die App ihre Daten ablegt {#where-the-app-keeps-its-data}
 

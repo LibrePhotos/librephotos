@@ -54,6 +54,7 @@ keyring = { version = "3", features = ["windows-native", "apple-native"] }
 arboard = { version = "3", default-features = false, features = ["image-data", "wayland-data-control"] }
 dbus = "0.9"
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+libc = "0.2"
 libloading = "0.9"
 x11rb = "0.13"
 

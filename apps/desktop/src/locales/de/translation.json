@@ -48,6 +48,14 @@
       "format": "Dieses Format kann noch nicht angezeigt werden",
       "converting": "LibrePhotos wandelt dieses Video gerade um. Versuch es gleich noch einmal."
     },
+    "ffmpeg": {
+      "missing": "Dieses Video braucht ffmpeg.",
+      "missingGeneric": "Dieses Video braucht ffmpeg. Installiere es mit deiner Paketverwaltung.",
+      "incomplete": "Das installierte ffmpeg kann dieses Video nicht abspielen. Installiere das vollständige:",
+      "incompleteGeneric": "Das installierte ffmpeg kann dieses Video nicht abspielen. Installiere eines mit HEVC und H.264.",
+      "copy": "Befehl kopieren",
+      "copied": "Kopiert"
+    },
     "exportCopy": "Kopie exportieren",
     "exported": "{{name}} neben dem Original gespeichert",
     "exportFailed": "{{name}} konnte nicht exportiert werden: {{error}}"

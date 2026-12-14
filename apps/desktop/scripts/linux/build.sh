@@ -43,8 +43,23 @@ seed_tools() {
   chmod 755 "$tools/appimagetool-$APPIMAGETOOL_VERSION.AppImage"
 }
 
+add_media_plugins() {
+  local app_dir=$1 plugins="$1/usr/lib/gstreamer-1.0" name
+  mkdir -p "$plugins"
+  for name in $GSTREAMER_PLUGINS; do
+    install -m 644 "/usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgst$name.so" "$plugins/"
+    patchelf --set-rpath '$ORIGIN/..' "$plugins/libgst$name.so"
+  done
+  for name in plugins-bad plugins-base plugins-good pulseaudio; do
+    install -D -m 644 "/usr/share/doc/gstreamer1.0-$name/copyright" "$app_dir/usr/share/doc/gstreamer1.0-$name/copyright"
+  done
+  NO_STRIP=true "$tauri_tools/linuxdeploy-$LINUXDEPLOY_COMMIT-x86_64.AppImage" --appimage-extract-and-run \
+    --appdir "$app_dir" --deploy-deps-only "$plugins"
+}
+
 finish_appimage() {
   local app_dir=$1 work name
+  add_media_plugins "$app_dir"
   work=$(mktemp -d)
   bash "$here/heif-libs.sh" "$work" "$tools"
   install -m 644 "$work"/*.so.* "$app_dir/usr/lib/"
@@ -61,7 +76,7 @@ finish_appimage() {
   rm -rf "$work"
   mkdir -p "$app_dir/usr/lib/without-system"
   mv "$app_dir"/usr/lib/libwayland-server.so.* "$app_dir/usr/lib/without-system/"
-  cat "$here/wayland-fallback.sh" >> "$app_dir/apprun-hooks/linuxdeploy-plugin-gtk.sh"
+  cat "$here/wayland-fallback.sh" "$here/media-plugins.sh" >> "$app_dir/apprun-hooks/linuxdeploy-plugin-gtk.sh"
   ARCH=x86_64 "$tools/appimagetool-$APPIMAGETOOL_VERSION.AppImage" --appimage-extract-and-run --no-appstream \
     --runtime-file "$tools/runtime-$APPIMAGE_RUNTIME_VERSION" \
     --updateinformation "gh-releases-zsync|LibrePhotos|librephotos|latest|$stable.AppImage.zsync" \

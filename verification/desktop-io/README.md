@@ -170,6 +170,51 @@ Promise: an app that names an account right after its sign-in holds the token of
 | SignInKeptBefore | Keeps FALSE | mutation (the code before) | NamedIsSignedIn |
 | SignInKeptSilent | Tells FALSE | mutation | Told |
 
+## ConvertedVideo
+
+A video the system cannot play, converted on the fly by the ffmpeg on the computer (`apps/desktop/src/stage/convertedVideo.ts`, `src-tauri/src/ffmpeg/convert.rs`, `src-tauri/src/video_stream.rs`). Every request of the page is a turn with its own ffmpeg: the first from the start, and one more for every seek outside of what is ready.
+
+Promise: the video never mixes pieces of two turns (`OneTurnShown`); ffmpeg is never further ahead of the page than `Ahead` (`Bounded`); no ffmpeg outlives its request (`NoLeftover`); a turn the page stays with is read to its end (`PlaysOn`).
+
+| Action | Code |
+|---|---|
+| `Seek` | `convertFrom`: `turn` grows, the request before is aborted, the buffer is emptied, a new request starts |
+| `Close` | `close`: another video, the window closes, or the page process ends |
+| `Start` | `send`: the server starts ffmpeg, also for a request the page has left already |
+| `Write`, `Finish` | `write_chunks` with `Turn::wait_to_send`; the end of ffmpeg |
+| `Watch` | the watcher thread in `send`: the end of the connection kills ffmpeg |
+| `Read`, `Append` | `reader.read`, then `appendBuffer` behind `current()` |
+| `Tell` | `/played` -> `Turns::more`; the page waits for the answer before it reads on |
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| ConvertedVideo | none | current code | ok |
+| ConvertedVideoUnguarded | Guarded FALSE | mutation | OneTurnShown |
+| ConvertedVideoUnwatched | Watched FALSE | mutation | liveness |
+| ConvertedVideoNoWait | Waits FALSE | mutation | Bounded |
+| ConvertedVideoUntold | Tells FALSE | mutation | liveness |
+
+Left out: the end of the whole app, where the kernel ends every ffmpeg with its parent thread (`PR_SET_PDEATHSIG` in `ffmpeg/running.rs`, tested by `ffmpeg_ends_with_the_thread_that_started_it`), and the pause of the page while twenty seconds are ready, which only delays `Read`.
+
+## VideoPlayer
+
+Which player a video gets (`apps/desktop/src/stage/useVideoPlayback.ts`): the system's, the one through ffmpeg, or the message that asks for ffmpeg, which looks again on **Retry** and when the window is used again.
+
+Promise: an older look never replaces the answer of the youngest one (`LastLook`), and the spinner ends (`Ends`).
+
+| Action | Code |
+|---|---|
+| `NativeFails` | `onError`, or `onLoadedMetadata` without a picture -> `look` |
+| `TryAgain`, `Return` | `retry`; the window's focus event |
+| `Answer`, `Arrive` | `video_player` in Rust; its answer behind the `looks` counter |
+| `ConversionFails` | `onConversionFailed` |
+| `Change` | the person installs or removes ffmpeg |
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| VideoPlayer | none | current code | ok |
+| VideoPlayerUnnumbered | Numbered FALSE | mutation | LastLook |
+
 ## DesktopSso
 
 Single sign-on with the system browser, a loopback redirect and PKCE (`apps/desktop/src/server/session.ts` `signInWithSso`, `src-tauri/src/server/sso.rs`, the backend's mobile hand-off in `apps/backend/api/accounts/mobile_sso.py`). Confirmed against 896a8238b with feat/desktop-account applied.

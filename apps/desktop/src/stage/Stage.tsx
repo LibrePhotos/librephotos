@@ -1,7 +1,7 @@
 import { IconChevronLeft, IconChevronRight, IconPhotoOff } from "@tabler/icons-react";
-import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { t, useT } from "../i18n";
-import { imageUrl, missingDecoder, serverVideoConverting, tileInfo, type FileEntry, type TileInfo } from "../ipc";
+import { imageUrl, missingDecoder, tileInfo, type FileEntry, type TileInfo } from "../ipc";
 import { load } from "../lib/imageCache";
 import { useImageInfo } from "../lib/infoCache";
 import { Viewport, type ViewState } from "../lib/viewport";
@@ -10,11 +10,13 @@ import { Button } from "../ui/Button";
 import { serverOriginalLongEdge } from "../viewer/originalZoom";
 import { useServerPhoto } from "../viewer/serverPhoto";
 import { isServerEntry } from "../viewer/source";
+import { playConverted } from "./convertedVideo";
 import { FaceFrame } from "./FaceFrame";
 import { LiveText } from "./LiveText";
 import type { LiveTextBlock } from "./placeText";
 import { TileLayer } from "./tileLayer";
 import { tokenOf, useProgressiveImage, type Box, type Shown } from "./useProgressiveImage";
+import { useVideoPlayback, type MissingPlayer } from "./useVideoPlayback";
 import "./Stage.css";
 
 export type StageHandle = {
@@ -126,60 +128,98 @@ function useMissingDecoder(path: string | null): string | null {
   return missing;
 }
 
-type UnsupportedProps = { name: string; video: boolean; server: boolean; path?: string; onRetry?: () => void };
-
-function Unsupported({ name, video, server, path, onRetry }: UnsupportedProps) {
-  useT();
-  const missing = useMissingDecoder(path ?? null);
+function StageMessage({ name, text, children }: { name: string; text: string; children?: ReactNode }) {
   return (
     <div className="stage-message" role="status">
       <IconPhotoOff size={40} stroke={1.25} aria-hidden="true" />
       <div className="stage-message-name">{name}</div>
-      <div className="stage-message-text">
-        {onRetry ? t("viewer.unsupported.converting") : (missing ?? unsupportedText(video, server))}
-      </div>
-      {onRetry && (
-        <Button size="compact" variant="light" onClick={onRetry}>
-          {t("lightbox.videoerror.retry")}
-        </Button>
-      )}
+      <div className="stage-message-text">{text}</div>
+      {children}
     </div>
   );
 }
 
-type VideoState = "playing" | "converting" | "failed";
+function Unsupported({ name, server, path }: { name: string; server: boolean; path?: string }) {
+  useT();
+  const missing = useMissingDecoder(path ?? null);
+  return <StageMessage name={name} text={missing ?? unsupportedText(false, server)} />;
+}
+
+const NEEDS_FFMPEG = {
+  missing: { command: "viewer.ffmpeg.missing", generic: "viewer.ffmpeg.missingGeneric" },
+  incomplete: { command: "viewer.ffmpeg.incomplete", generic: "viewer.ffmpeg.incompleteGeneric" },
+} as const;
+
+function NeedsFfmpeg({ name, player, onRetry }: { name: string; player: MissingPlayer; onRetry(): void }) {
+  useT();
+  const [copied, setCopied] = useState(false);
+  const { state, install } = player;
+  const copy = (command: string) => {
+    navigator.clipboard.writeText(command).then(
+      () => setCopied(true),
+      () => undefined,
+    );
+  };
+  return (
+    <StageMessage name={name} text={t(NEEDS_FFMPEG[state][install === null ? "generic" : "command"])}>
+      {install !== null && <code className="stage-command">{install}</code>}
+      <div className="stage-message-actions">
+        {install !== null && (
+          <Button size="compact" variant="filled" onClick={() => copy(install)}>
+            {t(copied ? "viewer.ffmpeg.copied" : "viewer.ffmpeg.copy")}
+          </Button>
+        )}
+        <Button size="compact" variant="light" onClick={onRetry}>
+          {t("lightbox.videoerror.retry")}
+        </Button>
+      </div>
+    </StageMessage>
+  );
+}
 
 function VideoView({ file, handleRef }: { file: FileEntry; handleRef: Ref<StageHandle | null> }) {
-  const [state, setState] = useState<VideoState>("playing");
-  const [attempt, setAttempt] = useState(0);
+  useT();
+  const ref = useRef<HTMLVideoElement>(null);
+  const { playback, attempt, onError, onLoadedMetadata, onConversionFailed, retry } = useVideoPlayback(file);
   useImperativeHandle<StageHandle | null, null>(handleRef, () => null, []);
   useEffect(() => setZoomPercent(null), []);
-  const server = isServerEntry(file) ? file.server.full : null;
-  const onError = () => {
-    if (server === null) {
-      setState("failed");
-      return;
-    }
-    void serverVideoConverting(server).then(converting => setState(converting ? "converting" : "failed"));
-  };
-  const retry = () => {
-    setAttempt(n => n + 1);
-    setState("playing");
-  };
-  if (state !== "playing") {
-    return <Unsupported name={file.name} video server={server !== null} onRetry={state === "converting" ? retry : undefined} />;
+  const conversion = playback.state === "converted" ? playback.conversion : null;
+  useEffect(() => {
+    const video = ref.current;
+    return conversion && video ? playConverted(video, conversion, onConversionFailed) : undefined;
+  }, [conversion, onConversionFailed]);
+  switch (playback.state) {
+    case "looking":
+      return <div className="stage-spinner" />;
+    case "needs":
+      return <NeedsFfmpeg name={file.name} player={playback.player} onRetry={retry} />;
+    case "failed":
+      return <StageMessage name={file.name} text={unsupportedText(true, isServerEntry(file))} />;
+    case "serverConverting":
+      return (
+        <StageMessage name={file.name} text={t("viewer.unsupported.converting")}>
+          <Button size="compact" variant="light" onClick={retry}>
+            {t("lightbox.videoerror.retry")}
+          </Button>
+        </StageMessage>
+      );
+    case "converted":
+      return <video key="converted" ref={ref} className="stage-video" controls autoPlay playsInline onError={onConversionFailed} />;
+    case "native":
+      return (
+        <video
+          key={attempt}
+          ref={ref}
+          className="stage-video"
+          src={imageUrl(file, "full")}
+          controls
+          autoPlay
+          playsInline
+          onError={onError}
+          onLoadedMetadata={e => onLoadedMetadata(e.currentTarget)}
+        />
+      );
   }
-  return (
-    <video
-      key={attempt}
-      className="stage-video"
-      src={imageUrl(file, "full")}
-      controls
-      autoPlay
-      playsInline
-      onError={onError}
-    />
-  );
 }
 
 type Dims = { w: number; h: number };
@@ -427,7 +467,7 @@ function PhotoView({
         {!file.edit && <FaceFrame path={file.path} />}
         {liveText && !file.edit && dims && !stale && <LiveText blocks={liveText} aspectRatio={dims.h / dims.w} />}
       </div>
-      {failed && <Unsupported name={file.name} video={false} server={server} path={server ? undefined : file.path} />}
+      {failed && <Unsupported name={file.name} server={server} path={server ? undefined : file.path} />}
       {showSpinner && <div className="stage-spinner" aria-label={t("loading")} role="progressbar" />}
       <span className="sr-only" aria-live="polite">
         {file.name}

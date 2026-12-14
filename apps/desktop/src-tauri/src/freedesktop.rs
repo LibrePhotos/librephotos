@@ -14,7 +14,15 @@ const TAURI_LINUX: &str = include_str!("../tauri.linux.conf.json");
 const SYSTEM_DATA_DIRS: &str = "/usr/local/share:/usr/share";
 const SHARED_MEMORY_RENDERER: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
 const OPENING: Duration = Duration::from_secs(3);
-const APPIMAGE_ONLY: &[&str] = &["GDK_BACKEND", "GTK_THEME", "GTK_IM_MODULE_FILE"];
+const APPIMAGE_ONLY: &[&str] = &[
+    "GDK_BACKEND",
+    "GTK_THEME",
+    "GTK_IM_MODULE_FILE",
+    "GST_PLUGIN_PATH_1_0",
+    "GST_PLUGIN_SYSTEM_PATH_1_0",
+    "GST_REGISTRY_1_0",
+    "GST_REGISTRY_FORK",
+];
 
 pub fn without_app_dir(
     vars: impl Iterator<Item = (OsString, OsString)>,
@@ -108,7 +116,14 @@ pub fn back_to(folder: Option<PathBuf>) -> tauri::plugin::TauriPlugin<tauri::Wry
         .build()
 }
 
-pub fn command(program: &str) -> Command {
+pub fn outside_path() -> Option<OsString> {
+    match app_dir() {
+        Some(dir) => without_app_dir(std::env::vars_os(), &dir).remove(OsStr::new("PATH")),
+        None => std::env::var_os("PATH"),
+    }
+}
+
+pub fn command(program: impl AsRef<OsStr>) -> Command {
     let mut command = Command::new(program);
     if let Some(dir) = app_dir() {
         command

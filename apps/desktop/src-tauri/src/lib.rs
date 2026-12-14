@@ -5,6 +5,8 @@ pub mod commands;
 pub mod decode;
 pub mod diskcache;
 pub mod editing;
+#[cfg(all(unix, not(target_os = "macos")))]
+pub mod ffmpeg;
 pub mod filelock;
 pub mod folder_access;
 pub mod formats;
@@ -280,6 +282,22 @@ async fn choose_default_viewer() -> Result<bool, String> {
 async fn missing_decoder(path: String) -> Result<Option<String>, String> {
     blocking(move || Ok(decode::missing_decoder(std::path::Path::new(&path)).map(str::to_owned)))
         .await
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+#[tauri::command]
+async fn video_player(
+    app: AppHandle,
+    path: Option<String>,
+    src: Option<String>,
+) -> Result<ffmpeg::Player, String> {
+    blocking(move || Ok(video_stream::player(&app, path, src))).await
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+#[tauri::command]
+fn video_player() -> serde_json::Value {
+    serde_json::json!({ "state": "broken" })
 }
 
 fn initial_picture() -> Option<PathBuf> {
@@ -588,6 +606,7 @@ pub fn run() {
             commands::server_sso_wait,
             commands::server_sso_cancel,
             commands::server_video_converting,
+            video_player,
             commands::server_open_web,
             commands::server_save_original,
             commands::server_set_backup,

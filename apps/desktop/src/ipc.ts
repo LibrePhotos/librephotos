@@ -84,6 +84,28 @@ export function serverVideoConverting(src: string): Promise<boolean> {
   return invoke<boolean>("server_video_converting", { src }).catch(() => false);
 }
 
+export type VideoPlayer =
+  | { state: "ready"; seconds: number | null }
+  | { state: "missing" | "incomplete"; install: string | null }
+  | { state: "broken" };
+
+export function videoPlayer(file: FileEntry): Promise<VideoPlayer> {
+  if (!inTauri) return Promise.resolve({ state: "broken" });
+  return invoke<VideoPlayer>("video_player", file.server ? { src: file.server.full } : { path: file.path });
+}
+
+export function convertedVideoUrl(file: FileEntry, from: number, turn: string): string {
+  const q = new URLSearchParams(file.server ? { src: file.server.full } : { path: file.path });
+  q.set("from", from.toFixed(3));
+  q.set("turn", turn);
+  return `${videoBase()}/convert?${q.toString()}`;
+}
+
+export async function tellVideoPlayed(turn: string, bytes: number): Promise<void> {
+  const q = new URLSearchParams({ turn, played: String(bytes) });
+  await fetch(`${videoBase()}/played?${q.toString()}`, { mode: "no-cors" });
+}
+
 export type SaveOriginal = { server: string; userId: number; imageHash: string; name: string };
 
 export function saveServerOriginal(request: SaveOriginal): Promise<number | null> {

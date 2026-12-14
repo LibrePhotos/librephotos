@@ -2820,6 +2820,7 @@ dependencies = [
  "jxl-oxide",
  "kamadak-exif",
  "keyring",
+ "libc",
  "libloading 0.9.1",
  "md-5",
  "moxcms",

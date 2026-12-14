@@ -44,6 +44,7 @@ work=$(mktemp -d /tmp/lpv-smoke.XXXXXX)
 pictures="$work/my pictures"
 log="$work/app.log"
 data="${XDG_DATA_HOME:-$HOME/.local/share}/com.librephotos.viewer"
+export PATH="$work/bin:$PATH"
 thumbs="${XDG_CACHE_HOME:-$HOME/.cache}/com.librephotos.viewer/thumbs"
 convert=$(command -v magick || command -v convert)
 
@@ -92,41 +93,7 @@ colour_at() {
 red_then_blue() {
   local r g b
   screenshot "$1"
-  read -r r g b <<< "$(colour_at "$1" "$2")"
-  [ "$r" -gt 180 ] && [ "$g" -lt 80 ] && [ "$b" -lt 80 ] || return 1
-  read -r r g b <<< "$(colour_at "$1" "$3")"
-  [ "$b" -gt 180 ] && [ "$r" -lt 80 ]
-}
-
-red_and_blue() { red_then_blue "$1" -60+0 +60+0; }
-red_over_blue() { red_then_blue "$1" +0-60 +0+60; }
-
-another_picture() {
-  open_picture e2e_01.jpg
-  wait_title e2e_01.jpg
-  wait_for "another picture on the screen" 30 orange
-}
-
-orange() {
-  local r g b
-  screenshot between
-  read -r r g b <<< "$(colour_at between +0+120)"
-  [ "$r" -gt 180 ] && [ "$g" -gt 100 ] && [ "$b" -lt 80 ]
-}
-
-blue() {
-  local r g b
-  screenshot "$1"
-  read -r r g b <<< "$(colour_at "$1" -60)"
-  [ "$r" -gt 180 ] && [ "$g" -lt 80 ] && [ "$b" -lt 80 ] || return 1
-  read -r r g b <<< "$(colour_at "$1" +60)"
-  [ "$b" -gt 180 ] && [ "$r" -lt 80 ]
-}
-
-blue() {
-  local r g b
-  screenshot video
-  read -r r g b <<< "$(colour_at video +0+0)"
+  read -r r g b <<< "$(colour_at "$1" +0+0)"
   [ "$b" -gt 180 ] && [ "$r" -lt 80 ] && [ "$g" -lt 80 ]
 }
 
@@ -149,12 +116,59 @@ check_menu() {
 
 check_video() {
   apt-get install -y -qq --no-install-recommends gstreamer1.0-tools > /dev/null
-  mkdir -p "$work/videos"
   gst-launch-1.0 -q videotestsrc pattern=blue num-buffers=60 ! video/x-raw,width=640,height=480,framerate=30/1 ! vp8enc ! webmmux ! filesink "location=$work/videos/blue.webm"
   open_picture "$work/videos/blue.webm"
   wait_title blue.webm
-  wait_for "the video on the screen" 30 blue
+  wait_for "the video on the screen" 30 blue video
   step "a video plays"
+}
+
+watch_ffmpeg() {
+  local real
+  real=$(command -v ffmpeg)
+  mkdir -p "$work/bin"
+  printf '#!/bin/sh\necho "$@" >> "%s"\nexec "%s" "$@"\n' "$work/ffmpeg.log" "$real" > "$work/watched-ffmpeg"
+  chmod +x "$work/watched-ffmpeg"
+  mv "$work/watched-ffmpeg" "$work/bin/ffmpeg"
+}
+
+look_again() {
+  local window
+  window=$(xdotool search --name " - $title\$" | tail -n 1)
+  xdotool windowminimize "$window" sleep 1 windowactivate "$window"
+}
+
+converted() { grep -q -- '-f webm' "$work/ffmpeg.log"; }
+no_ffmpeg() { ! pgrep -x ffmpeg; }
+
+check_ffmpeg() {
+  local video=$1 install=$2
+  command -v ffmpeg > /dev/null && fail "there is an ffmpeg already"
+  open_picture "$work/videos/$video"
+  wait_title "$video"
+  sleep 6
+  ! blue needs-ffmpeg || fail "$video plays without ffmpeg"
+  step "without ffmpeg, $video shows a message"
+  "$install" > "$work/ffmpeg-install.log" 2>&1 || { tail -n 30 "$work/ffmpeg-install.log"; fail "ffmpeg could not be installed"; }
+  watch_ffmpeg
+  look_again
+  wait_for "$video on the screen" 60 blue ffmpeg
+  converted || fail "$video did not come from ffmpeg"
+  step "with ffmpeg installed, $video plays in the same run of the app"
+  open_picture "$work/videos/h264-blue.mp4"
+  wait_title h264-blue.mp4
+  wait_for "the H.264 video on the screen" 60 blue h264
+  step "an H.264 video plays"
+  another_picture
+  wait_for "ffmpeg to end" 10 no_ffmpeg
+  step "no ffmpeg is left when the video is gone"
+}
+
+install_ffmpeg_ubuntu() { apt-get install -y -qq ffmpeg; }
+
+install_ffmpeg_fedora() {
+  dnf install -y -q "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm" \
+    && dnf install -y -q --allowerasing ffmpeg libheif-freeworld
 }
 
 types=(image/jpeg image/png image/heif image/avif image/x-canon-cr3)
@@ -229,7 +243,8 @@ Xvfb "$DISPLAY" -screen 0 1280x800x24 > "$work/xvfb.log" 2>&1 &
 wait_for "the X server" 20 xdotool getdisplaygeometry
 openbox > /dev/null 2>&1 &
 
-mkdir -p "$pictures"
+mkdir -p "$pictures" "$work/videos"
+cp "$heif"/../video/* "$work/videos/"
 cp "$photos"/e2e_01.jpg "$photos"/e2e_02.jpg "$photos"/e2e_03.jpg "$heif"/plain.heic "$heif"/plain.avif "$heif"/turned.heic "$pictures/"
 before=$(cd "$pictures" && sha256sum -- *)
 choose_another_viewer
@@ -294,9 +309,11 @@ else
   step "without a HEIC decoder the app stays up and says so"
 fi
 
-if [ "$kind" = deb ]; then
-  check_video
-fi
+case "$kind-$ID" in
+  deb-*) check_video ;;
+  AppImage-ubuntu) check_ffmpeg h264-blue.mp4 install_ffmpeg_ubuntu ;;
+  *-fedora) check_ffmpeg hevc-blue.mov install_ffmpeg_fedora ;;
+esac
 
 wait_for "$data/local.db" 30 test -f "$data/local.db"
 wait_for "thumbnails in $thumbs" 30 compgen -G "$thumbs/*"

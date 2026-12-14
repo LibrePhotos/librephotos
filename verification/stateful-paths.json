@@ -65,9 +65,9 @@
     "apps/desktop/src/albums/{pageLoader,useServerPage}.ts",
     "apps/desktop/src/library/map/clusterFeed.ts",
     "apps/desktop/src/lib/{imageCache,infoCache,thumbQueue,zoomStore}.ts",
-    "apps/desktop/src/stage/{tileLayer,useProgressiveImage}.ts",
-    "apps/desktop/src-tauri/src/{localdb,server,editing,xmp,tiles,platform,ml}/**/*.rs",
-    "apps/desktop/src-tauri/src/{ops,diskcache,cache,pipeline,request,protocol,opened,folder_access,commands,lib,osm}.rs",
+    "apps/desktop/src/stage/{convertedVideo,tileLayer,useProgressiveImage,useVideoPlayback}.ts",
+    "apps/desktop/src-tauri/src/{localdb,server,editing,xmp,tiles,platform,ml,ffmpeg}/**/*.rs",
+    "apps/desktop/src-tauri/src/{ops,diskcache,cache,pipeline,request,protocol,opened,folder_access,commands,lib,osm,video_stream}.rs",
     "apps/desktop/src-tauri/src/packaged/import.rs"
   ],
   "gated": [
