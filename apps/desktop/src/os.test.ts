@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickerExtensions } from "./platform";
+import { pickerExtensions } from "./os";
 
 describe("the endings the file picker shows", () => {
   it("have both cases where the picker tells them apart", () => {

@@ -3,7 +3,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t } from "./i18n";
 import { inTauri } from "./ipc";
-import { isLinux, isMac, isWindows } from "./os";
+import { isLinux, isMac, isWindows, pickerExtensions } from "./os";
 
 export { isLinux, isMac };
 
@@ -13,10 +13,6 @@ export const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm", "mkv", "avi"];
 
 export const TRASH_KEY = isWindows ? "platform.recycleBin" : "platform.trash";
 export const SHOW_IN_FOLDER_KEY = isMac ? "showinfolder.macos" : isWindows ? "showinfolder.windows" : "showinfolder.linux";
-
-export function pickerExtensions(extensions: string[], caseMatters: boolean): string[] {
-  return caseMatters ? [...extensions, ...extensions.map(e => e.toUpperCase())] : extensions;
-}
 
 export function modKey(): string {
   return isMac ? "⌘" : t("platform.ctrl");
