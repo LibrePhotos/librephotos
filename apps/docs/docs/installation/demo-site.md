@@ -76,7 +76,7 @@ docker run -d --name demo --restart unless-stopped --stop-timeout 35 \
 | `DEMO_USERNAME`, `DEMO_PASSWORD` | The account the login page offers. Its password is public. |
 | `DEMO_SERVICES` | Leave it unset: it defaults to `image_similarity`, without which every opened photo waits about a second for Similar photos. `image_similarity,tags` also brings back search by meaning, for about 1 GB more memory; the demo account then needs semantic search results turned on in its settings. |
 | `WEB_CONCURRENCY=2` | One web server process per core. `1` saves about 170 MiB and answers fewer people at once (see below). |
-| `NUM_PROXIES=1` | Behind a reverse proxy (Traefik, Caddy, nginx). Otherwise every visitor seems to come from the proxy's address and all of them share one sign-in budget ([Sign-in rate limits](environment-variables.md#sign-in-rate-limits)). Leave it at `0` when visitors reach the container directly. |
+| `NUM_PROXIES=1` | Behind a reverse proxy (Traefik, Caddy, nginx). Otherwise every visitor seems to come from the proxy's address and all of them share one sign-in budget ([Sign-in rate limits](sign-in-and-security.md#sign-in-rate-limits)). Leave it at `0` when visitors reach the container directly. |
 | `AUTH_THROTTLE_RATE=120/minute` | Visitors behind one address (a classroom, a conference) all sign in to the same account, and the default of 10 a minute would turn some of them away. |
 | `UPDATE_CHECK=false` | Nobody installs updates on a demo through the app. |
 

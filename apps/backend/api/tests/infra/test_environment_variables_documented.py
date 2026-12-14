@@ -35,7 +35,7 @@ from django.test import SimpleTestCase
 from api.tests.infra.deploy_files import (
     BACKEND_ROOT,
     DEPLOY_DIR,
-    ENV_PAGE,
+    ENV_PAGES,
     REPO_ROOT,
     compose_interpolated_keys,
     env_file_keys,
@@ -365,12 +365,12 @@ class EnvReadDetectionTest(SimpleTestCase):
 
 
 @unittest.skipUnless(
-    repository_present(), "needs the repository checkout (deploy/ and the docs page)"
+    repository_present(), "needs the repository checkout (deploy/ and the docs pages)"
 )
 class EnvironmentVariablesDocumentedTest(SimpleTestCase):
     def setUp(self):
         super().setUp()
-        self.page = ENV_PAGE.read_text(encoding="utf-8")
+        self.page = "\n".join(page.read_text(encoding="utf-8") for page in ENV_PAGES)
         self.reads = all_read_names()
 
     def test_python_reads_are_all_literal(self):
@@ -401,7 +401,7 @@ class EnvironmentVariablesDocumentedTest(SimpleTestCase):
         self.assertEqual(
             [],
             missing,
-            "Not on the environment-variables page and not in INTERNAL_ENV_VARS: "
+            "Not on the environment variable pages and not in INTERNAL_ENV_VARS: "
             + "; ".join(
                 f"{name} (read in {sorted(self.reads[name])[0]})" for name in missing
             ),

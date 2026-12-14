@@ -22,7 +22,7 @@ Der Editor läuft in deinem Browser und braucht WebGL 2. Das haben alle aktuelle
 
 ## Den Editor öffnen {#opening-the-editor}
 
-Öffne ein Foto in der [Fotoansicht](./viewing-photos.md#photo-viewer-lightbox) und klicke in der Werkzeugleiste auf die Bearbeiten-Schaltfläche neben **Freigabelink** (Tooltip *Bearbeiten (E)*). Oder drücke `e`. Auf dem Handy ist die Schaltfläche in der Leiste am unteren Bildschirmrand. Auf der eigenen [Seite](./viewing-photos.md#photo-page) eines Fotos öffnet auch die Schaltfläche **Bearbeiten** unter dem Titel den Editor. Wenn du den Editor schließt, liegt der Fokus wieder auf der Bearbeiten-Schaltfläche.
+Öffne ein Foto in der [Fotoansicht](./photo-viewer.md) und klicke in der Werkzeugleiste auf die Bearbeiten-Schaltfläche neben **Freigabelink** (Tooltip *Bearbeiten (E)*). Oder drücke `e`. Auf dem Handy ist die Schaltfläche in der Leiste am unteren Bildschirmrand. Auf der eigenen [Seite](./photo-details.md#photo-page) eines Fotos öffnet auch die Schaltfläche **Bearbeiten** unter dem Titel den Editor. Wenn du den Editor schließt, liegt der Fokus wieder auf der Bearbeiten-Schaltfläche.
 
 Bei einem Foto, das du schon bearbeitet hast, ist die Schaltfläche hervorgehoben. Ihr Tooltip sagt *Bearbeiten (E). Dieses Foto ist bearbeitet*. In den Rastern gibt es keine Markierung für bearbeitete Fotos: Sie zeigen das bearbeitete Bild.
 
@@ -103,12 +103,12 @@ Wenn du ein bearbeitetes Foto mit den Dreh-Befehlen in der Fotoansicht drehst, d
 
 ## Downloads und Teilen {#downloads-and-sharing}
 
-Bei einem Foto, das du bearbeitet hast, haben das **⋮** (*Weitere Aktionen*) der Fotoansicht und die Schaltfläche **Herunterladen** auf der [Seite](./viewing-photos.md#photo-page) des Fotos zwei Downloads:
+Bei einem Foto, das du bearbeitet hast, haben das **⋮** (*Weitere Aktionen*) der Fotoansicht und die Schaltfläche **Herunterladen** auf der [Seite](./photo-details.md#photo-page) des Fotos zwei Downloads:
 
 - **Bearbeitete Fassung herunterladen**: das bearbeitete Bild in voller Größe, als JPEG, benannt nach dem Original mit angehängtem `-edited`. Es ist verfügbar, sobald der Server es erstellt hat.
 - **Original herunterladen**: deine unveränderte Originaldatei.
 
-**Herunterladen** bei einer Auswahl in einem Raster gibt dir die Originaldateien, wie unter [Fotos herunterladen](./viewing-photos.md#downloading-photos) beschrieben.
+**Herunterladen** bei einer Auswahl in einem Raster gibt dir die Originaldateien, wie unter [Fotos herunterladen](./photo-viewer.md#downloading-photos) beschrieben.
 
 Alle anderen bekommen immer nur das bearbeitete Bild: Benutzer, mit denen du das Foto oder ein Album teilst, Mitglieder eines Albums, Personen, mit denen du [deine ganze Bibliothek teilst](./sharing.md#sharing-your-whole-library), und Besucher eines öffentlichen Links. Das gilt auch dann, wenn du ihnen erlaubst, Originaldateien herunterzuladen. Es gilt auch, solange das Bild in voller Größe noch erstellt wird. Dann bekommen sie die kleinere Version. Das bearbeitete Bild enthält keine Metadaten aus der Originaldatei, zum Beispiel nicht die GPS-Position.
 

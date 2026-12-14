@@ -81,7 +81,7 @@ A folder that cannot be read right now, such as one on a disk that is unplugged,
 
 ### Photos on an external drive {#external-drive}
 
-<Since version="1.8.0" /> This is for the [Windows](../installation/windows-standalone.md) and [Mac](../installation/macos.md) program. You can leave the drive with your photos unplugged. You can still look through your photos and search them, see [The drive with your photos is not connected](./viewing-photos.md#drive-not-connected).
+<Since version="1.8.0" /> This is for the [Windows](../installation/windows-standalone.md) and [Mac](../installation/macos.md) program. You can leave the drive with your photos unplugged. You can still look through your photos and search them, see [The drive with your photos is not connected](./photo-viewer.md#drive-not-connected).
 
 **When you plug the drive in**, LibrePhotos notices it after a few seconds and scans it once for new photos. You do not have to click anything. The progress is the one of every scan. It also scans the drive when the program starts and the drive is connected. After a scan it waits five minutes before the next one, so a loose cable does not start one scan after another.
 
@@ -264,7 +264,7 @@ then set the path inside the container in `librephotos.env` and restart with `do
 nextcloudCaBundle=/certs/nextcloud-ca.pem
 ```
 
-**Windows standalone:** save the file anywhere on the PC, for example `C:\LibrePhotos\nextcloud-ca.pem`, and start LibrePhotos from a small `.cmd` file next to `librephotos.exe` that sets the variable (the same way [Using another port](../installation/windows-standalone.md#using-another-port) moves a service):
+**Windows standalone:** save the file anywhere on the PC, for example `C:\LibrePhotos\nextcloud-ca.pem`, and start LibrePhotos from a small `.cmd` file next to `librephotos.exe` that sets the variable (the same way [Using another port](../installation/windows-administrators.md#using-another-port) moves a service):
 
 ```bat
 @echo off

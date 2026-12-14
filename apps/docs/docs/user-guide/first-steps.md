@@ -190,7 +190,7 @@ Admins can change their own folder under **Settings > Account and photo folder**
 |---|---|---|
 | Uploads in the browser | as set by [`allowUpload`](../installation/environment-variables.md) | **Site settings > Allow uploads** |
 | People can sign up by themselves | off | **Site settings** |
-| How hard LibrePhotos may work | **Balanced**: half the cores, at most four workers | **Site settings > Parallel workers**, see [Limiting CPU and memory usage](../installation/environment-variables.md#limiting-cpu-and-memory-usage) |
+| How hard LibrePhotos may work | **Balanced**: half the cores, at most four workers | **Site settings > Parallel workers**, see [Limiting CPU and memory usage](../installation/cpu-and-memory.md) |
 | Error reports | kept on your computer or server, nothing is sent | **Error reporting**, see [Error reporting](./error-reporting.md) |
 
 With **Parallel workers** set to **Gentle** there is only one worker, so the photos can wait until the first download
@@ -199,7 +199,7 @@ is through; the page shows the download then.
 ### How long a sign-in lasts {#sign-in-lifetimes}
 
 An admin can change both lifetimes of [Remember me](#staying-signed-in), or remove the checkbox, with
-`REFRESH_TOKEN_DAYS` and `REMEMBER_ME_DAYS` (see [Sign-in sessions](../installation/environment-variables.md#sign-in-sessions)).
+`REFRESH_TOKEN_DAYS` and `REMEMBER_ME_DAYS` (see [Sign-in sessions](../installation/sign-in-and-security.md#sign-in-sessions)).
 
 ### Photos from a Nextcloud server {#how-to-import-photos-from-an-external-nextcloud-instance}
 

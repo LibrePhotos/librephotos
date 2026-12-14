@@ -47,7 +47,7 @@
           "title": "Download one photo, merge albums",
           "body": "More actions in the photo viewer starts with Download, and one photo comes as itself, not as a ZIP file. Tick albums on My albums to merge them or delete them at once.",
           "open_in_app": "/album/user",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/viewing-photos#downloading-photos"
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/photo-viewer#downloading-photos"
         }
       ],
       "after_update": [
@@ -123,7 +123,7 @@
           "title": "Expiring links, QR codes and camera statistics",
           "body": "A photo's Share link can expire, and every public link shows a QR code. Statistics has Cameras and a Photos per day heatmap, and the Places map can show a heatmap.",
           "open_in_app": "/statistics",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/sharing#qr-codes"
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/public-links#qr-codes"
         },
         {
           "id": "lighter-server",
@@ -131,7 +131,7 @@
           "title": "A server that needs far less memory",
           "body": "The backend needs a quarter to more than half less memory than 1.6.0, and Scan Faces runs on several workers at once. Parallel workers in the Site settings sets how hard it works.",
           "open_in_app": "/admin",
-          "learn_more": "https://docs.librephotos.com/docs/installation/environment-variables#limiting-cpu-and-memory-usage"
+          "learn_more": "https://docs.librephotos.com/docs/installation/cpu-and-memory"
         }
       ],
       "after_update": [
@@ -156,7 +156,7 @@
           "title": "Check Parallel workers",
           "body": "LibrePhotos now picks the number of workers from the machine, often fewer than before. They start for work and stop 30 s after it. Admin area > Site settings > Parallel workers.",
           "open_in_app": "/admin",
-          "learn_more": "https://docs.librephotos.com/docs/installation/environment-variables#limiting-cpu-and-memory-usage"
+          "learn_more": "https://docs.librephotos.com/docs/installation/cpu-and-memory"
         },
         {
           "id": "move-to-installed-version",
@@ -164,7 +164,7 @@
           "title": "Windows app: move to the installed version",
           "body": "Optional: Move to the installed version in the Admin area gives LibrePhotos a Start menu entry and an Uninstall entry. Your library stays where it is.",
           "open_in_app": "/admin",
-          "learn_more": "https://docs.librephotos.com/docs/installation/windows-standalone#moving-to-the-installed-version"
+          "learn_more": "https://docs.librephotos.com/docs/installation/windows-administrators#moving-to-the-installed-version"
         }
       ]
     },
@@ -207,7 +207,7 @@
           "audience": "all",
           "title": "Your year in photos",
           "body": "From 20 December to 6 January, Rewind shows your year once: your busiest day, and the people and places you photographed most. Your server works it out.",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/settings#site-settings"
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/settings/admin-area#site-settings"
         },
         {
           "id": "error-reports",
@@ -303,7 +303,7 @@
           "audience": "all",
           "title": "360° photos, originals and oldest first",
           "body": "Photo spheres open in a 360° view, zooming in loads the original, and your lists can run oldest first.",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/viewing-photos#photo-spheres"
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/photo-viewer#photo-spheres"
         },
         {
           "id": "updates-from-the-app",
@@ -317,7 +317,7 @@
           "audience": "admin",
           "title": "Any GPU, one image",
           "body": "The regular Docker image runs faces, search and tags on Intel, AMD and NVIDIA GPUs. The separate GPU image is gone.",
-          "learn_more": "https://docs.librephotos.com/docs/installation/environment-variables#utilizing-gpu-acceleration"
+          "learn_more": "https://docs.librephotos.com/docs/installation/gpu"
         }
       ],
       "after_update": [
@@ -343,7 +343,7 @@
           "title": "Public links show only what you allow",
           "body": "Public pages now follow your Public Sharing Defaults everywhere. Check them under Settings if visitors should see dates or places.",
           "open_in_app": "/settings",
-          "learn_more": "https://docs.librephotos.com/docs/user-guide/sharing#photo-details"
+          "learn_more": "https://docs.librephotos.com/docs/user-guide/public-links#photo-details"
         }
       ]
     }

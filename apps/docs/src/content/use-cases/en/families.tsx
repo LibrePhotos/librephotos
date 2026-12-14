@@ -79,8 +79,8 @@ const USE_CASE: UseCase = {
         </p>
       ),
       links: [
-        { label: "Public links", to: "/docs/user-guide/sharing#public-album-sharing-via-link" },
-        { label: "Slideshow link", to: "/docs/user-guide/sharing#slideshow-link" },
+        { label: "Public links", to: "/docs/user-guide/public-links#public-album-sharing-via-link" },
+        { label: "Slideshow link", to: "/docs/user-guide/public-links#slideshow-link" },
       ],
     },
     {
