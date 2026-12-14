@@ -5,8 +5,10 @@
 (*                                                                         *)
 (* The flag is a favorite, the richest one: the server stores a rating, a  *)
 (* photo is a favorite from Min stars on, and only a photo that changes    *)
-(* gets a new rating (SetPhotosFavorite, views/photos.py). The star row    *)
-(* sets 0..Top; a file can also hold Low, e.g. -1 for a rejected photo.    *)
+(* gets a new rating (SetPhotosFavorite, views/photos.py): Min, 0 or one   *)
+(* from its edit history, whichever the server finds there (Turned;        *)
+(* metadata/FavoriteToggle.tla models the history). The star row sets      *)
+(* 0..Top; a file can also hold Low, e.g. -1 for a rejected photo.         *)
 (*                                                                         *)
 (* Set(v)    the user favorites or unfavorites the photo.                  *)
 (* Rate(r)   the user gives it r stars (useSetPhotosRatingMutation.ts).    *)
@@ -28,6 +30,7 @@
 (* Restore: what an Undo does.                                             *)
 (*   "guarded" RestorePhotoRatings: the rating the photo had, if it still  *)
 (*             has the one the change gave it                              *)
+(*   "number"  guarded, by Min or 0 in place of the rating the answer gave *)
 (*   "always"  the rating it had, whatever it has now                      *)
 (*   "stars"   guarded, through the star row's endpoint, which takes 0..Top*)
 (*   "flag"    the opposite flag                                           *)
@@ -43,8 +46,8 @@ vars == <<server, reqs, refused, overwrote>>
 Low == -1
 Stored == Low..Top
 
-Flagged(rating, v) ==
-  IF v /\ rating < Min THEN Min ELSE IF ~v /\ rating >= Min THEN 0 ELSE rating
+Turned(rating, v) ==
+  IF (rating >= Min) = v THEN {rating} ELSE {r \in Stored : (r >= Min) = v}
 
 Request(kind, val, of) ==
   [kind |-> kind, val |-> val, of |-> of, st |-> "queued", age |-> 0,
@@ -79,21 +82,22 @@ Send(i) ==
 
 Restored(r) ==
   LET was == reqs[r.of]
-  IN IF Restore = "flag" THEN Flagged(server, r.val = 1)
-     ELSE IF Restore # "always" /\ server # was.gave THEN server
-     ELSE IF Restore = "stars" /\ was.before \notin 0..Top THEN server
-     ELSE was.before
+      gave == IF Restore = "number" THEN IF was.val = 1 THEN Min ELSE 0 ELSE was.gave
+  IN IF Restore = "flag" THEN Turned(server, r.val = 1)
+     ELSE IF Restore # "always" /\ server # gave THEN {server}
+     ELSE IF Restore = "stars" /\ was.before \notin 0..Top THEN {server}
+     ELSE {was.before}
 
 After(r) ==
-  IF r.kind = "flag" THEN Flagged(server, r.val = 1)
-  ELSE IF r.kind = "rate" THEN r.val
+  IF r.kind = "flag" THEN Turned(server, r.val = 1)
+  ELSE IF r.kind = "rate" THEN {r.val}
   ELSE Restored(r)
 
 Apply(i) ==
   /\ i \in 1..Len(reqs) /\ reqs[i].st = "sent"
   /\ LET r == reqs[i]
-         new == After(r)
-     IN /\ server' = new
+     IN \E new \in After(r) :
+        /\ server' = new
         /\ reqs' = [reqs EXCEPT ![i].st = "took", ![i].changed = (new # server),
                                 ![i].before = IF r.kind = "flag" THEN server ELSE 0,
                                 ![i].gave = IF r.kind = "flag" THEN new ELSE 0]

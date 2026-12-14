@@ -81,12 +81,6 @@ function RatingSubmenu({ disabledReason, selectAllMode, selection, onDone }: Pro
   );
 }
 
-/**
- * The selection menu's rating actions (#2202): Favorite or Unfavorite (both
- * while the selection's favorites are not known) in favorite mode, a "Set
- * rating" submenu in stars mode, which never calls
- * /photosedit/favorite/ (its Unfavorite sets the rating to 0).
- */
 export function SelectionRatingItems(props: Props) {
   const { data: user } = useCurrentUserSelfDetailsQuery();
   if (ratesWithStars(user)) return <RatingSubmenu {...props} />;

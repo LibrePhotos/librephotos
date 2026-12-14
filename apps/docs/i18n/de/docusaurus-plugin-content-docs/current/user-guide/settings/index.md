@@ -67,7 +67,7 @@ Nur ein Admin kann Ordner wählen. Andere Benutzer lesen hier, ob ein Ordner fü
 
 <Since version="1.4.0" /> **Wie du deine besten Fotos markierst** legt fest, wie du Fotos im Web bewertest. Standard: **Favoriten**.
 
-- **Favoriten**: ein Schalter mit einem Stern. Wenn du ein Foto zum Favoriten machst, bekommt es so viele Sterne, wie unter **Sterne für einen Favoriten** eingestellt sind. Nimmst du es wieder heraus, setzt das die Bewertung auf 0. Das löscht auch eine Sternebewertung, die das Foto hatte, zum Beispiel eine 5-Sterne-Bewertung aus Lightroom oder digiKam. Ist **Änderungen in Dateien schreiben** an, wird die 0 auch in die Datei geschrieben.
+- **Favoriten**: ein Schalter mit einem Stern. Wenn du ein Foto zum Favoriten machst, bekommt es so viele Sterne, wie unter **Sterne für einen Favoriten** eingestellt sind. <Since version="1.9.0" /> Nimmst du es wieder heraus, bekommt das Foto die Bewertung zurück, die es vorher hatte, oder 0, wenn es keine hatte. Siehe [Favoriten](../viewing-photos.md#favorites). Ist **Änderungen in Dateien schreiben** an, wird die neue Bewertung auch in die Datei geschrieben.
 - **Sterne**: Bewerte Fotos mit 1 bis 5 Sternen in der Fotoansicht (Tasten `0` bis `5`) und auf der Fotoseite, sieh ihre Sterne im Raster und lege sie für eine Auswahl mit **Bewertung festlegen** fest. Den Favoriten-Schalter gibt es in diesem Modus nicht, deshalb ändert sich eine Bewertung nur, wenn du sie festlegst. Siehe [Fotos mit Sternen bewerten](../viewing-photos.md#rating-photos-with-stars).
 
 Der Rest dieses Teils liegt unter **Erweitert**.

@@ -67,7 +67,7 @@ Only an admin can choose folders. Other users read here whether a folder was cho
 
 <Since version="1.4.0" /> **How you mark your best photos** picks how you rate photos on the web. Default **Favorites**.
 
-- **Favorites**: one star toggle. Adding a favorite gives the photo the number of stars set under **Stars that make a favorite**; removing it sets the rating to 0. That also clears a star rating the photo had, for example a 5-star rating from Lightroom or digiKam, and with **Write edits to files** on, the 0 is written to the file too.
+- **Favorites**: one star toggle. Adding a favorite gives the photo the number of stars set under **Stars that make a favorite**. <Since version="1.9.0" /> Removing it gives the photo back the rating it had before, or 0 if it had none. See [Favorites](../viewing-photos.md#favorites). With **Write edits to files** on, the new rating is written to the file too.
 - **Stars**: rate photos with 1 to 5 stars in the photo viewer (keys `0` to `5`) and on the photo page, see their stars on the grid, and set them for a selection with **Set rating**. The favorite toggle is gone in this mode, so a rating only changes when you set it. See [Rating photos with stars](../viewing-photos.md#rating-photos-with-stars).
 
 The rest of this part is under **Advanced**.

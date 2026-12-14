@@ -23,6 +23,7 @@ import {
   flagsQueued,
   flagsToSync,
   HIDDEN_BIT,
+  isOutboxEntrySuperseded,
   META_FAVORITE_MIN_RATING,
   outboxCounts,
   outboxEntries,
@@ -56,12 +57,14 @@ const FOLDER_ACCOUNT_KEY = "folder_account";
 const Md5 = z.string().regex(/^[0-9a-f]{32}$/);
 const KeywordChange = z.object({ add: z.array(z.string()), remove: z.array(z.string()) });
 const Position = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
+const Guess = z.object({ path: z.string(), rating: z.number() });
 const EditPayload = z.object({
   server: z.string().min(1),
   md5s: z.array(Md5).min(1),
   userId: z.number().int(),
-  field: z.enum(["rating", "caption", "keywords", "takenAt", "location", "hidden", "archived"]),
+  field: z.enum(["rating", "favorite", "caption", "keywords", "takenAt", "location", "hidden", "archived"]),
   value: z.union([z.number(), z.string(), z.boolean(), KeywordChange, Position, z.null()]),
+  guess: Guess.optional(),
 });
 const LegacyEditPayload = z.object({
   md5: Md5,
@@ -70,8 +73,10 @@ const LegacyEditPayload = z.object({
   value: z.union([z.number(), z.string(), z.array(z.string())]),
 });
 export type EditPayload = z.infer<typeof EditPayload>;
+export type FavoriteGuess = z.infer<typeof Guess>;
 export type ServerEdit = {
   rating?: number;
+  favorite?: boolean;
   caption?: string;
   keywords?: string[];
   takenAt?: string;
@@ -79,7 +84,7 @@ export type ServerEdit = {
   hidden?: boolean;
   archived?: boolean;
 };
-export type EditTarget = { server: string; userId: number; md5s: string[] };
+export type EditTarget = { server: string; userId: number; md5s: string[]; path?: string };
 
 const norm = (k: string) => k.trim().toLowerCase();
 
@@ -100,18 +105,24 @@ function fieldValue(edit: ServerEdit, field: EditField, keywordsBefore: readonly
   }
   if (field === "location") return edit.location === undefined ? undefined : edit.location && { lat: edit.location.lat, lon: edit.location.lon };
   if (field === "takenAt") return edit.takenAt === "" ? undefined : edit.takenAt;
+  if (field === "rating") return edit.favorite === undefined ? edit.rating : undefined;
   return edit[field];
 }
 
-export async function queueServerEdit(target: EditTarget, edit: ServerEdit, keywordsBefore: readonly string[] | null = null): Promise<number> {
+export async function queueServerEdit(
+  { path, ...target }: EditTarget,
+  edit: ServerEdit,
+  keywordsBefore: readonly string[] | null = null,
+): Promise<number> {
   const first = target.md5s[0];
   if (first === undefined) return 0;
   let queued = 0;
-  for (const field of ["rating", "caption", "keywords", "takenAt", "location", "hidden", "archived"] as const) {
+  for (const field of ["rating", "favorite", "caption", "keywords", "takenAt", "location", "hidden", "archived"] as const) {
     const value = fieldValue(edit, field, keywordsBefore);
     if (value === undefined) continue;
-    const payload = EditPayload.parse({ ...target, field, value });
-    const key = `${target.server}|${first}${target.userId}:${field}`;
+    const guess = field === "favorite" && path !== undefined && edit.rating !== undefined ? { path, rating: edit.rating } : undefined;
+    const payload = EditPayload.parse({ ...target, field, value, guess });
+    const key = `${target.server}|${first}${target.userId}:${field === "favorite" ? "rating" : field}`;
     await enqueueOutboxEntry(db, EDIT_KIND, payload, { key: field === "keywords" ? `${key}:${crypto.randomUUID()}` : key });
     queued++;
   }
@@ -262,32 +273,47 @@ function reached(answer: BulkPhotoMutationResponse, key: string): boolean {
   return [...(answer.updated_hashes ?? []), ...(answer.not_updated_hashes ?? [])].includes(key);
 }
 
-async function sendFlag(api: ApiClient, photo: ServerPhoto, field: FlagField, value: boolean): Promise<void> {
-  const set = field === "hidden" ? endpoints.setPhotosHidden : endpoints.setPhotosArchived;
+const SET_FLAG = {
+  favorite: endpoints.setPhotosFavorite,
+  hidden: endpoints.setPhotosHidden,
+  archived: endpoints.setPhotosArchived,
+};
+
+async function sendFlag(api: ApiClient, photo: ServerPhoto, field: FlagField, value: boolean): Promise<number | undefined> {
   for (const key of photo.id === null ? [photo.hash] : [photo.hash, photo.id]) {
-    const answer = await serverCall(() => set(api, [key], value));
-    if (reached(answer, key)) return;
+    const answer = await serverCall(() => SET_FLAG[field](api, [key], value));
+    if (reached(answer, key)) return answer.new_ratings?.[key];
   }
   throw new Error(t("editErrors.flagNotApplied", { field }));
 }
 
-export type FlagField = "hidden" | "archived";
+export type FlagField = "favorite" | "hidden" | "archived";
+
+const isFlag = (field: EditField): field is FlagField => field === "favorite" || field === "hidden" || field === "archived";
 
 export type EditField = EditPayload["field"];
 export type FieldValue = EditPayload["value"];
 
-export async function sendEdit(payload: EditPayload, api: ApiClient = clientFor(payload)): Promise<"sent" | "not-on-server"> {
+export async function sendEdit(
+  payload: EditPayload,
+  api: ApiClient = clientFor(payload),
+  answered: (rating: number) => Promise<void> = async () => undefined,
+): Promise<"sent" | "not-on-server"> {
   const { md5s, userId, field, value } = payload;
   const photo = await serverPhoto(api, md5s, userId);
   if (photo === null) return "not-on-server";
-  if ((field === "hidden" || field === "archived") && typeof value === "boolean") await sendFlag(api, photo, field, value);
-  else await sendField(api, photo.hash, field, value);
+  if (isFlag(field) && typeof value === "boolean") {
+    const rating = await sendFlag(api, photo, field, value);
+    if (rating !== undefined) await answered(rating);
+  } else await sendField(api, photo.hash, field, value);
   return "sent";
 }
 
 export async function sendField(api: ApiClient, hash: string, field: EditField, value: FieldValue): Promise<void> {
   if (field === "rating" && typeof value === "number") {
     await serverCall(() => endpoints.setPhotoRating(api, hash, value));
+  } else if (field === "favorite" && typeof value === "boolean") {
+    await serverCall(() => endpoints.setPhotosFavorite(api, [hash], value));
   } else if (field === "caption" && typeof value === "string") {
     await serverCall(() => endpoints.savePhotoCaption(api, hash, value));
   } else if (field === "takenAt" && typeof value === "string") {
@@ -322,6 +348,22 @@ export function onEditSync(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+type FavoriteAnswer = (guess: FavoriteGuess, rating: number, editedSince: () => Promise<boolean>) => Promise<void>;
+let favoriteAnswer: FavoriteAnswer = async () => undefined;
+
+export function onFavoriteAnswer(take: FavoriteAnswer): void {
+  favoriteAnswer = take;
+}
+
+async function settleFavorite(entryId: number, guess: FavoriteGuess | undefined, rating: number): Promise<void> {
+  if (guess === undefined) return;
+  try {
+    await favoriteAnswer(guess, rating, () => isOutboxEntrySuperseded(db, entryId));
+  } catch (error) {
+    console.warn("[edits] rating from the server:", error);
+  }
+}
+
 async function drain(): Promise<void> {
   if (!inTauri) return;
   if (running) {
@@ -344,7 +386,8 @@ async function drain(): Promise<void> {
           continue;
         }
         try {
-          const outcome = await sendEdit(parsed.data);
+          const { guess } = parsed.data;
+          const outcome = await sendEdit(parsed.data, undefined, rating => settleFavorite(entry.id, guess, rating));
           await completeOutboxEntry(db, entry.id);
           if (outcome === "sent") report.sent++;
           else report.skipped++;
