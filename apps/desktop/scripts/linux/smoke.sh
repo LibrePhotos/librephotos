@@ -184,7 +184,7 @@ install_package() {
       if command -v dnf > /dev/null; then
         dnf install -y -q "$package" > "$work/install.log" 2>&1
       else
-        zypper --non-interactive install --allow-unsigned-rpm "$package" > "$work/install.log" 2>&1
+        zypper --non-interactive install --recommends --allow-unsigned-rpm "$package" > "$work/install.log" 2>&1
       fi
       ;;
   esac || { cat "$work/install.log"; fail "the package does not install"; }

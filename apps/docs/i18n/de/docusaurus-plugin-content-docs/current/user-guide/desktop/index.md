@@ -108,15 +108,19 @@ Dieselben Dateien gibt es dort auch als `librephotos-desktop-<version>-linux-x64
 
 **Zum Standard machen.** Die Installation ändert nie, welche App deine Bilder öffnet. Wähle im Menü **⋮** des Betrachters **Set as default photo viewer** (als Standard-Fotoanzeige festlegen), damit die App jedes Bild- und RAW-Format öffnet, das sie lesen kann. Für ein einzelnes Format wählst du sie im Dateimanager unter **Öffnen mit**. Das AppImage kann das nicht selbst. Nutze dafür deinen Dateimanager.
 
-**HEIC und AVIF.** Die App öffnet sie mit der Bibliothek libheif. Ubuntu, Debian, Mint und openSUSE installieren sie zusammen mit der App, und das AppImage bringt sie mit. Das libheif von Fedora öffnet wegen Patenten zwar AVIF, aber kein HEIC, das Format von iPhone-Fotos. Schalte dort [RPM Fusion](https://rpmfusion.org/Configuration) ein und führe `sudo dnf install libheif-freeworld` aus, oder nimm das AppImage. Die App sagt dir, wenn ein Decoder fehlt.
+**HEIC und AVIF.** Die App öffnet sie mit der Bibliothek libheif. Ubuntu, Debian und Mint installieren sie zusammen mit der App, und das AppImage bringt sie mit. Fedora und openSUSE öffnen wegen Patenten zwar AVIF, aber kein HEIC, das Format von iPhone-Fotos. [Installiere dort die Codecs](#codecs) oder nimm das AppImage. Die App sagt dir, wenn ein Decoder fehlt.
 
-**Videos** laufen mit den GStreamer-Plugins deines Systems. Ubuntu, Debian und Mint installieren sie zusammen mit der App. Fedora und openSUSE lassen H.264 und HEVC weg, die Formate der meisten Handyvideos, und ein solches Video bleibt schwarz: Schalte bei Fedora RPM Fusion ein und führe `sudo dnf install libavcodec-freeworld` aus. Bei openSUSE installierst du die Codecs aus dem Packman-Repository. Das AppImage kann keine Videos abspielen; nimm dafür das `.deb` oder `.rpm`.
+**Videos** laufen mit den GStreamer-Plugins deines Systems. Ubuntu, Debian und Mint installieren sie zusammen mit der App. Fedora und openSUSE lassen H.264 und HEVC weg, die Formate der meisten Handyvideos: Ein solches Video bleibt schwarz, bis du [die Codecs installierst](#codecs). Das AppImage kann keine Videos abspielen; nimm dafür das `.deb` oder `.rpm`.
 
 **Aktualisieren.** Installiere die neuere `.deb`- oder `.rpm`-Datei genauso. Deine Bibliothek, deine Einstellungen und deine Änderungen bleiben erhalten. Das AppImage weiß, wo es seine Updates findet: Gear Lever und [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) laden nur herunter, was sich geändert hat.
 
 **Entfernen.** `sudo apt remove librephotos-viewer`, `sudo dnf remove librephotos-viewer` oder `sudo zypper remove librephotos-viewer`; das AppImage löschst du einfach. Die Daten der App bleiben. Um sie auch zu entfernen, lösche die Ordner `~/.local/share/com.librephotos.viewer` und `~/.cache/com.librephotos.viewer`. Deine Bilder und ihre Sidecar-Dateien liegen nie darin.
 
 **Bleibt das Fenster leer** oder flackert es, meist mit einer Grafikkarte von NVIDIA, starte die App mit `WEBKIT_DISABLE_DMABUF_RENDERER=1 librephotos-viewer`.
+
+#### Codecs für Fedora und openSUSE {#codecs}
+
+Schalte bei Fedora [RPM Fusion](https://rpmfusion.org/Configuration) ein und führe `sudo dnf install libheif-freeworld libavcodec-freeworld` aus. Bei openSUSE führst du `sudo zypper install opi` und `opi codecs` aus. Das holt sie aus dem Packman-Repository.
 
 ## Wo die App ihre Daten ablegt {#where-the-app-keeps-its-data}
 

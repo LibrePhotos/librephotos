@@ -773,7 +773,7 @@ jobs:
           - { image: 'ubuntu:26.04', package: deb, libheif: all }
           - { image: 'debian:13', package: deb, libheif: all }
           - { image: 'fedora:45', package: rpm, libheif: avif }
-          - { image: 'opensuse/tumbleweed', package: rpm, libheif: all }
+          - { image: 'opensuse/tumbleweed', package: rpm, libheif: avif }
           - { image: 'ubuntu:26.04', package: AppImage, libheif: all }
           - { image: 'fedora:45', package: AppImage, libheif: all }
     runs-on: ubuntu-26.04
