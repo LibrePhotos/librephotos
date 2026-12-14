@@ -56,4 +56,4 @@ if [ ! -f "$stamp/libheif.so.1" ]; then
 fi
 
 mkdir -p "$out"
-cp -r "$stamp/." "$out/"
+cp -R "$stamp/." "$out/"
