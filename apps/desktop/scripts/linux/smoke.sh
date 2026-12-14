@@ -98,6 +98,40 @@ red_and_blue() {
   [ "$b" -gt 180 ] && [ "$r" -lt 80 ]
 }
 
+blue() {
+  local r g b
+  screenshot video
+  read -r r g b <<< "$(colour_at video +0)"
+  [ "$b" -gt 180 ] && [ "$r" -lt 80 ] && [ "$g" -lt 80 ]
+}
+
+beside_the_picture() {
+  screenshot menu
+  "$convert" "$out/$tag-menu.png" -crop 180x160+1060+90 +repage -scale 1x1 -depth 8 -format '%[fx:int(255*(r+g+b)/3)]' info:
+}
+
+menu_open() { [ "$(beside_the_picture)" -gt 15 ]; }
+menu_closed() { [ "$(beside_the_picture)" -le 15 ]; }
+
+check_menu() {
+  wait_for "an empty place for the menu" 20 menu_closed
+  xdotool mousemove 1254 44 sleep 1 mousedown 1 sleep 0.2 mouseup 1
+  wait_for "the menu on the screen" 20 menu_open
+  xdotool key Escape mousemove 640 400
+  wait_for "the menu to go away" 20 menu_closed
+  step "the menu opens and closes on the screen"
+}
+
+check_video() {
+  apt-get install -y -qq --no-install-recommends gstreamer1.0-tools > /dev/null
+  mkdir -p "$work/videos"
+  gst-launch-1.0 -q videotestsrc pattern=blue num-buffers=60 ! video/x-raw,width=640,height=480,framerate=30/1 ! vp8enc ! webmmux ! filesink "location=$work/videos/blue.webm"
+  open_picture "$work/videos/blue.webm"
+  wait_title blue.webm
+  wait_for "the video on the screen" 30 blue
+  step "a video plays"
+}
+
 types=(image/jpeg image/png image/heif image/avif image/x-canon-cr3)
 
 choose_another_viewer() {
@@ -209,6 +243,7 @@ open_picture "file://${pictures// /%20}/e2e_03.jpg"
 wait_title e2e_03.jpg
 [ "$(viewers)" = 1 ] || fail "$(viewers) viewers are running"
 step "a second start hands its picture to the running app"
+check_menu
 
 if [ "$libheif" != none ]; then
   open_picture plain.avif
@@ -227,6 +262,10 @@ else
     fail "the HEIC opened although no decoder was expected; set LIBHEIF=all"
   fi
   step "without a HEIC decoder the app stays up and says so"
+fi
+
+if [ "$kind" = deb ]; then
+  check_video
 fi
 
 wait_for "$data/local.db" 30 test -f "$data/local.db"
