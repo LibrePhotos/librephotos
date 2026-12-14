@@ -28,8 +28,16 @@ use manifest::Manifest;
 
 pub const SMART_SEARCH: &str = "smart-search";
 pub const TEXT_IN_PICTURES: &str = "text-in-pictures";
-pub const RUNTIME_PACK: &str = "onnxruntime";
-const RUNTIME_FILE: &str = "onnxruntime.dll";
+pub const RUNTIME_PACK: &str = if cfg!(windows) {
+    "onnxruntime"
+} else {
+    "onnxruntime-linux"
+};
+pub const RUNTIME_FILE: &str = if cfg!(windows) {
+    "onnxruntime.dll"
+} else {
+    "libonnxruntime.so"
+};
 const DECODE_THREADS: usize = 4;
 const IDLE_UNLOAD: Duration = Duration::from_secs(300);
 const PROBE_BYTES: usize = 64 * 1024;

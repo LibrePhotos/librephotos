@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { t } from "./i18n";
+import { isWindows } from "./os";
 
 export type PictureEdit = { recipe: string; width: number | null; height: number | null };
 export type FileKind = "image" | "raw" | "video";
@@ -65,7 +66,6 @@ export type ImagePriority = "high" | "low";
 export type TileInfo = { width: number; height: number; tileSize: number; levels: number };
 
 export const inTauri = isTauri();
-const isWindows = navigator.userAgent.includes("Windows");
 
 const schemeBase = () => (isWindows ? "http://lpview.localhost" : "lpview://localhost");
 
@@ -129,7 +129,7 @@ export function exportEdited(
 }
 
 export function tileUrl(file: FileEntry, level: number, x: number, y: number): string {
-  const base = isWindows ? "http://lpview.localhost" : "lpview://localhost";
+  const base = schemeBase();
   const q = new URLSearchParams({
     path: file.path,
     v: String(file.modifiedMs),
@@ -320,9 +320,13 @@ export async function prewarmThumbs(paths: string[]): Promise<number> {
   return inTauri ? invoke<number>("prewarm_thumbs", { paths }) : 0;
 }
 
-export async function openDefaultAppsSettings(): Promise<void> {
-  if (inTauri) await invoke("open_default_apps_settings");
-  else throw new Error(t("errors.desktopOnly"));
+export async function chooseDefaultViewer(): Promise<boolean> {
+  if (!inTauri) throw new Error(t("errors.desktopOnly"));
+  return invoke<boolean>("choose_default_viewer");
+}
+
+export async function missingDecoder(path: string): Promise<string | null> {
+  return inTauri ? invoke<string | null>("missing_decoder", { path }) : null;
 }
 
 export async function rememberFolder(path: string): Promise<boolean> {

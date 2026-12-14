@@ -9,7 +9,7 @@ Der Betrachter zeigt immer nur ein Bild. Die anderen Bilder seines Ordners stehe
 ## Bilder öffnen {#opening-pictures}
 
 - Klicke im Explorer doppelt auf ein Bild, sobald die App dein Standard-Betrachter ist, oder öffne es mit **Öffnen mit > LibrePhotos Viewer**. Ein zweiter Doppelklick, während die App läuft, geht an dasselbe Fenster.
-  Auf einem Mac nutzt du im Finder **Öffnen mit** → **LibrePhotos Viewer** oder ziehst das Bild auf das Dock-Symbol der App.
+  Auf einem Mac nutzt du im Finder **Öffnen mit** → **LibrePhotos Viewer** oder ziehst das Bild auf das Dock-Symbol der App. <Since version="1.9.0" /> Unter Linux nutzt du **Öffnen mit** in deinem Dateimanager oder `librephotos-viewer picture.jpg` in einem Terminal.
 - **Open** (`Ctrl+O`) in der oberen Leiste wählt eine Datei aus.
 - Ziehe eine Datei auf das Fenster.
 - Klicke in der [Bibliothek](./library.md) auf ein Bild.

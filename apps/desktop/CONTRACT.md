@@ -23,7 +23,8 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 | `prewarm_thumbs` | `{ paths }` | `number` queued. Replaces the pre-warm list: Rust makes the `thumb` of each file (in the given order, nearest first) into the disk cache when no other request is waiting, skipping files already cached. `[]` cancels. |
 | `remember_folder` | `{ path }` | `boolean`: in the macOS App Store build (sandboxed) keeps a security-scoped bookmark of a folder the user picked, so the app can read it again after a restart; `false` and nothing stored elsewhere |
 | `clear_cache` | none | `number`: bytes deleted from the disk cache (also cancels pre-warming) |
-| `open_default_apps_settings` | none | `null`; opens Settings > Apps > Default apps at this app's page (`ms-settings:defaultapps?registeredAppUser=LibrePhotos%20Viewer`, or `registeredAppMachine=`, or plain `ms-settings:defaultapps` when the app is not registered). Windows only; rejects with "not supported yet" elsewhere. |
+| `missing_decoder` | `{ path }` | `string \| null`; on Linux the sentence to show when the system's libheif, or its decoder for this HEIC or AVIF picture, is not installed; `null` everywhere else |
+| `choose_default_viewer` | none | `boolean`; Windows: `false`, after opening Settings > Apps > Default apps at this app's page (`ms-settings:defaultapps?registeredAppUser=LibrePhotos%20Viewer`, or `registeredAppMachine=`, or plain `ms-settings:defaultapps` when the app is not registered). Linux: `true` once `xdg-mime` made the installed desktop entry the default of every type in `tauri.linux.conf.json`; rejects for an AppImage or a build without the entry. macOS rejects with "not supported yet". |
 | `tile_info` | `{ path }` | `TileInfo \| null`: the deep-zoom pyramid of a big picture, or null when it is not tiled (see "Tiles"). Cheap (header only) except for RAW, where it develops the file once. Makes the picture the one whose pyramid is filled in the background. |
 | `places_lookup` | `{ points: { lat, lon }[] }` (at most 4,096) | `(Place \| null)[]`, one per point in order: the nearest bundled town within 50 km, or null (also for an invalid point). See "Places" |
 | `places_search` | `{ query, limit }` | `Place[]` (at most 20, `distanceKm` 0): the towns whose words start with the query's words, the first query word on the town's name; exact names first, then by population. Query, town, region and country words are compared folded (NFD without marks, lower case), so *zurich* finds Zürich |
@@ -152,7 +153,7 @@ closes gives up its own. A photo that cannot be decoded answers 500.
 
 Encoded `thumb` and `screen` responses that took at least 12 ms to make (so not pass-through files
 or embedded EXIF thumbnails) are also written to `%LOCALAPPDATA%\com.librephotos.viewer\cache\v1\`
-(macOS `~/Library/Caches/com.librephotos.viewer`, elsewhere `$XDG_CACHE_HOME/com.librephotos.viewer`), one
+(macOS `~/Library/Caches/com.librephotos.viewer`, elsewhere `$XDG_CACHE_HOME/com.librephotos.viewer/thumbs`), one
 file per response, keyed by kind, box, path, mtime and size. The size cap is 1 GB, least recently
 used first. Writes happen on a background thread (temp file + rename), lookups on two I/O threads,
 so a hit never waits behind a decode; two app instances can share the directory.
@@ -440,12 +441,13 @@ type PackStatus = { id: string; state: PackState; done: number; total: number; e
 - Model packs (`src-tauri/data/model-packs.json`, `src/ml/manifest.rs`, `download.rs`): each pack lists its
   files with an https URL pinned to a revision, the size, the sha256, a licence and per-model settings, and
   the packs it requires. `smart-search` needs `onnxruntime` on Windows x64: Microsoft's `onnxruntime.dll`
-  v1.32.0, fetched as a byte range (one deflated member) of the release zip and inflated. Files go to
+  v1.32.0, fetched as a byte range (one deflated member) of the release zip and inflated, and `onnxruntime-linux` on Linux x64: `libonnxruntime.so` of the same version, the same
+  way out of Microsoft's NuGet package (GitHub has it only as a `.tgz`, which has no byte ranges). Files go to
   `<data dir>/models/<pack>/`, written to `<name>.part` with HTTP `Range` from the part's length (resume) and
   renamed only after the sha256 matches. A pack is ready when every file has its size and there is no
   `.remove`. The download size the switch shows is the sum over the pack and what it requires. A server that
   answers a resume with the whole file (200) starts the part over; only https is followed, also in redirects.
-- Runtime (`ort` 2.0.0-rc.15, `model.rs`, build cfg `ml_runtime`): Windows x64 loads the downloaded DLL
+- Runtime (`ort` 2.0.0-rc.15, `model.rs`, build cfg `ml_runtime`): Windows x64 and Linux x64 load the downloaded library
   (`load-dynamic`) after checking its sha256 again; macOS arm64 links ONNX Runtime statically, with
   clang's `clang_rt.osx` for its OS version checks (`build.rs`); it needs no symbol newer than macOS 12. Elsewhere
   `ml_pack_status` answers `unavailable`. CPU only, half the cores (1 to 8). Telemetry off
@@ -795,7 +797,7 @@ empty answer.
 | `server_session` | none | `{ url, username, userId, refresh }`: the saved sign-in the UI's token supplier starts from (`refresh` from the keychain, null when signed out) |
 | `server_prepare_sign_in` | `{ url }` | `string`: the normalised address (`https://` assumed, `http://` for localhost and private addresses, a trailing `/api` dropped; rejects for a bad one). `http_fetch` may reach it from now on. |
 | `server_probe` | `{ url }` | `string`: the normalised address, like `server_prepare_sign_in`, but `http_fetch` may reach only `<url>/api/auth/sso/config/` there (the SSO buttons of a typed address) |
-| `server_signed_in` | `{ signIn: { url, username, userId, refresh, access } }` | `ServerState`; after `endpoints.login` succeeded: the refresh token goes to the keychain (service `LibrePhotos Viewer`, `LPVIEW_KEYRING_SERVICE` for tests; account `<url>\|<username>`), url/username/userId to `<data dir>/settings.json`. (The library follows the account itself: see "Library", hash pass.) Rejects for a URL that was not prepared. |
+| `server_signed_in` | `{ signIn: { url, username, userId, refresh, access } }` | `ServerState` (when the keychain refuses, the sign-in holds for this run and `error` says so, as for `server_rotated`); after `endpoints.login` succeeded: the refresh token goes to the keychain (service `LibrePhotos Viewer`, `LPVIEW_KEYRING_SERVICE` for tests; account `<url>\|<username>`), url/username/userId to `<data dir>/settings.json`. (The library follows the account itself: see "Library", hash pass.) Rejects for a URL that was not prepared. |
 | `server_set_access` | `{ token }` | `null`; the access token the client holds now (for the media proxy only) |
 | `server_rotated` | `{ rotated: { sent, refresh, access } }` | `boolean`; a rotation's answer: under the keychain lock, only while the stored refresh token is still `sent`, the keychain and Rust's copy take `refresh` and `access`. When the keychain refuses, Rust keeps the new pair for this run anyway (the old token is blacklisted on the server), sets `error` to say the sign-in may be asked for again at the next start, and emits `server://status`; the next rotation the keychain takes clears it. `false` when they no longer hold `sent` (a sign-out or another sign-in came first); the UI then logs `refresh` out |
 | `server_sso_begin` | `{ url }` | `{ flow, redirectUri }`: listens on a new `127.0.0.1` port, `redirectUri` is `http://127.0.0.1:<port>/sso`; ends the wait of an earlier flow. Rejects for a URL that was not prepared |

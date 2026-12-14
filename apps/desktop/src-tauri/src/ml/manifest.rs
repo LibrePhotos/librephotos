@@ -199,6 +199,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(ids("windows-x86_64"), ["onnxruntime", "smart-search"]);
+        assert_eq!(ids("linux-x86_64"), ["onnxruntime-linux", "smart-search"]);
         assert_eq!(ids("macos-aarch64"), ["smart-search"]);
         assert_eq!(
             m.download_size("smart-search", "macos-aarch64"),
@@ -207,6 +208,10 @@ mod tests {
         assert_eq!(
             m.download_size("smart-search", "windows-x86_64"),
             608_351_196 + 7_019_906 + 637 + 31_390
+        );
+        assert_eq!(
+            m.download_size("smart-search", "linux-x86_64"),
+            608_351_196 + 13_161_265 + 637 + 32_228
         );
     }
 

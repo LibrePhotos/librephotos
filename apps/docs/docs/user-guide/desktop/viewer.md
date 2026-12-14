@@ -9,7 +9,7 @@ The viewer shows one picture at a time, with the other pictures of its folder in
 ## Opening pictures {#opening-pictures}
 
 - Double-click a picture in Explorer once the app is your default viewer, or open it with **Open with > LibrePhotos Viewer**. A second double-click while the app runs goes to the same window.
-  On a Mac, use **Open With** → **LibrePhotos Viewer** in Finder, or drop the picture on the app's Dock icon.
+  On a Mac, use **Open With** → **LibrePhotos Viewer** in Finder, or drop the picture on the app's Dock icon. <Since version="1.9.0" /> On Linux, use **Open with** in your file manager, or `librephotos-viewer picture.jpg` in a terminal.
 - **Open** (`Ctrl+O`) in the top bar picks a file.
 - Drop a file onto the window.
 - Click a picture in the [library](./library.md).

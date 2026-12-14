@@ -34,11 +34,44 @@
       ]
     },
     {
+      "id": "onnxruntime-linux",
+      "title": "ONNX Runtime 1.32.0",
+      "licence": "MIT",
+      "source": "https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0",
+      "platforms": ["linux-x86_64"],
+      "files": [
+        {
+          "name": "libonnxruntime.so",
+          "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.32.0/microsoft.ml.onnxruntime.1.32.0.nupkg",
+          "range": { "offset": 132385594, "length": 13161265 },
+          "compression": "deflate",
+          "size": 34824680,
+          "sha256": "4213d6d8c42ac4754865849cb139d31fc39127db6a326babf90bbc81a6eb52fc"
+        },
+        {
+          "name": "LICENSE",
+          "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.32.0/microsoft.ml.onnxruntime.1.32.0.nupkg",
+          "range": { "offset": 184068525, "length": 637 },
+          "compression": "deflate",
+          "size": 1094,
+          "sha256": "c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674"
+        },
+        {
+          "name": "ThirdPartyNotices.txt",
+          "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.32.0/microsoft.ml.onnxruntime.1.32.0.nupkg",
+          "range": { "offset": 184069213, "length": 32228 },
+          "compression": "deflate",
+          "size": 341120,
+          "sha256": "bf8073fd6a112ac2a656bb60799652127e881689e51d37ad20df446cd5188b2d"
+        }
+      ]
+    },
+    {
       "id": "smart-search",
       "title": "OpenCLIP ViT-B/32 (LAION DataComp-XL)",
       "licence": "MIT",
       "source": "https://huggingface.co/derneuere/librephotos_models/tree/01d35e28939d1d2b1de9d431754d13660b976bbc/openclip_vitb32",
-      "requires": ["onnxruntime"],
+      "requires": ["onnxruntime", "onnxruntime-linux"],
       "settings": {
         "model": "openclip_vitb32",
         "imageEdge": 1080,
@@ -87,7 +120,7 @@
       "title": "PP-OCRv6 small (PaddleOCR)",
       "licence": "Apache-2.0",
       "source": "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/tree/b8f84f0b80c529de40b4fbb3544b84fa7233a513",
-      "requires": ["onnxruntime"],
+      "requires": ["onnxruntime", "onnxruntime-linux"],
       "settings": {
         "model": "ppocrv6_small",
         "maxSide": 1600,

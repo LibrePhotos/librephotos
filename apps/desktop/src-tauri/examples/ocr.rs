@@ -9,7 +9,7 @@ fn main() {
 
     let mut args = std::env::args().skip(1);
     let (Some(models), Some(runtime)) = (args.next(), args.next()) else {
-        eprintln!("usage: ocr <folder with det.onnx and rec.onnx> <onnxruntime.dll> <picture>...");
+        eprintln!("usage: ocr <folder with det.onnx and rec.onnx> <ONNX Runtime library> <picture>...");
         std::process::exit(2);
     };
     let path = PathBuf::from(runtime);

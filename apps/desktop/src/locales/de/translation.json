@@ -29,6 +29,8 @@
     "fileDialogFailed": "Der Dateidialog konnte nicht geöffnet werden: {{error}}",
     "folderDialogFailed": "Der Ordnerdialog konnte nicht geöffnet werden: {{error}}",
     "defaultAppsFailed": "Die Einstellungen für Standard-Apps konnten nicht geöffnet werden: {{error}}",
+    "defaultViewerSet": "Bilder öffnen sich jetzt mit LibrePhotos Viewer",
+    "defaultViewerFailed": "LibrePhotos Viewer ließ sich nicht als Standard festlegen: {{error}}",
     "cacheCleared": "Vorschaubild-Cache geleert ({{size}})",
     "cacheClearFailed": "Der Vorschaubild-Cache konnte nicht geleert werden: {{error}}",
     "emptySub": "Schnell, privat, lokal. Deine Bilder bleiben auf diesem Computer.",
@@ -93,7 +95,8 @@
   },
   "showinfolder": {
     "windows": "Im Explorer anzeigen",
-    "macos": "Im Finder anzeigen"
+    "macos": "Im Finder anzeigen",
+    "linux": "Im Ordner anzeigen"
   },
   "keys": {
     "viewer": "Fotoansicht",
