@@ -67,6 +67,6 @@ The last card, **About LibrePhotos Viewer**, shows the app's version and links t
 
 ![The About LibrePhotos Viewer card at the bottom of Settings: the version, the MIT license, the Adobe DNG and Independent JPEG Group notices, and the Open-source licences, Source code and Privacy policy buttons](/img/shots/desktop/about-card.webp)
 
-**Open-source licences** lists every open-source component the app is built with, each with its license text. The same list is the file `THIRD-PARTY-NOTICES.txt` in the app's install folder (on a Mac, inside the app: right-click it in Applications, **Show Package Contents**, `Contents/Resources`; on Linux, `/usr/share/doc/librephotos-viewer/copyright` or, on Fedora and openSUSE, in `/usr/share/licenses/librephotos-viewer`).
+**Open-source licences** lists every open-source component the app is built with, each with its license text. The same list is the file `THIRD-PARTY-NOTICES.txt` in the app's install folder (on a Mac, inside the app: right-click it in Applications, **Show Package Contents**, `Contents/Resources`; on Linux, `/usr/share/doc/librephotos-viewer/copyright` or, on Fedora and openSUSE, in `/usr/lib/librephotos-viewer`).
 
 ![The Open-source licences dialog listing the components, their licenses and where their source is](/img/shots/desktop/open-source-licences.webp)

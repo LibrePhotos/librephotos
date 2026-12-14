@@ -111,7 +111,7 @@ webview sends all `<img>` requests at once and in DOM order.
 | `thumb` | Fast small image, long edge <= 320 px. Prefer the embedded EXIF/RAW thumbnail; may be lower quality. Must answer in a few ms when an embedded thumbnail exists. |
 | `screen` | Fits inside `w` x `h` device pixels (never upscaled), orientation applied. |
 | `tile` | One tile of the deep-zoom pyramid (see "Tiles"); takes `level`, `x`, `y` instead of `w`/`h`. |
-| `full` | Original resolution, orientation applied. For RAW: a full develop with [FlashRaw](https://github.com/ybouane/flashraw) (`thumb`/`screen` use its embedded preview when it is big enough, else a half-size develop). For video: the file itself (supports `Range`). |
+| `full` | Original resolution, orientation applied. For RAW: a full develop with [FlashRaw](https://github.com/ybouane/flashraw) (`thumb`/`screen` use its embedded preview when it is big enough, else a half-size develop). For video: the file itself (supports `Range`); on Linux the same path and query are asked at `lpVideoBase`, a stream on `127.0.0.1` (`video_stream.rs`), since WebKitGTK plays nothing from `lpview://`. |
 
 Response: image bytes with the right `Content-Type`. Pass-through (the file's own bytes) is allowed
 when the webview can decode the format itself and no resize is needed (JPEG, PNG, GIF, WebP, BMP):

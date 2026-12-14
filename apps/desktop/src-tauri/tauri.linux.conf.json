@@ -42,8 +42,7 @@
       "rpm": {
         "desktopTemplate": "linux/librephotos-viewer.desktop",
         "depends": ["libc.so.6(GLIBC_2.35)(64bit)", "libdbus-1.so.3()(64bit)", "libssl.so.3()(64bit)", "xdg-utils"],
-        "recommends": ["libheif.so.1()(64bit)"],
-        "files": { "/usr/share/licenses/librephotos-viewer/THIRD-PARTY-NOTICES.txt": "../public/THIRD-PARTY-NOTICES.txt" }
+        "recommends": ["libheif.so.1()(64bit)", "gstreamer1-plugins-good", "gstreamer1-plugin-libav", "gstreamer-plugins-good", "gstreamer-plugins-libav"]
       },
       "appimage": {
         "bundleMediaFramework": false
