@@ -1,11 +1,3 @@
-"""A video joins the photo of its name only when it is that photo's moving half.
-
-Until 1.8.0 the name alone decided: a minute of video beside a photo of the same
-name could be reached from the photo's file list only, and went to the trash
-with it.
-"""
-
-import datetime
 import os
 import shutil
 import tempfile
@@ -22,8 +14,8 @@ from api.directory_watcher.live_photos import moves_with, split_group
 from api.directory_watcher.repair_jobs import repair_live_photos
 from api.jobs.upload_followups import FollowupRun, join_live_photos
 from api.metadata.reader import MetadataReadError
-from api.models import AlbumUser, File, LongRunningJob, Photo
-from api.tests.utils import create_test_user
+from api.models import File, LongRunningJob, Photo
+from api.tests.utils import create_test_album_user, create_test_user
 
 HANDLERS = "api.directory_watcher.file_handlers"
 CLIP = 2.8
@@ -31,8 +23,6 @@ FILM = 60.0
 
 
 class FakeFiles:
-    """What ExifTool reads of each file: its length and Apple's identifier."""
-
     def __init__(self) -> None:
         self.seconds: dict[str, object] = {}
         self.ids: dict[str, str] = {}
@@ -162,7 +152,6 @@ class LibraryCase(TestCase):
         repair_live_photos(self.user, uuid.uuid4(), lambda: None)
 
     def library(self) -> list[list[str]]:
-        """The files of each photo, its main file first."""
         return sorted(
             [
                 os.path.basename(photo.main_file.path),
@@ -176,7 +165,6 @@ class LibraryCase(TestCase):
         )
 
     def as_before(self, still: str, video: str) -> Photo:
-        """One photo of both files, as every scan up to 1.8.0 left them."""
         with patch(f"{HANDLERS}.split_group", lambda paths: ([list(paths)], [])):
             with patch.object(live_photos, "moves_with", return_value=True):
                 photo = create_new_image(self.user, still)
@@ -259,6 +247,7 @@ class RepairTest(LibraryCase):
         photo.files.add(File.create(inside, "inside", File.VIDEO))
         self.repair()
         self.assertEqual([["IMG_1.jpg", "x_motion.mp4"]], self.library())
+        self.assertTrue(File.objects.get(type=File.VIDEO).motion_checked)
 
 
 class UploadTest(LibraryCase):
@@ -291,11 +280,7 @@ class UploadTest(LibraryCase):
     def test_a_clip_the_user_put_in_an_album_stays(self) -> None:
         clip = create_new_image(self.user, self.video(CLIP))
         create_new_image(self.user, self.image())
-        album = AlbumUser.objects.create(
-            title="Holiday",
-            owner=self.user,
-            created_on=datetime.datetime.now(datetime.UTC),
-        )
+        album = create_test_album_user(self.user)
         album.photos.add(clip)
         self.followups()
         self.assertEqual([["IMG_1.MOV"], ["IMG_1.jpg"]], self.library())

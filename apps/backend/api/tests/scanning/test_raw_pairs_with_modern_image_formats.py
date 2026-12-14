@@ -121,16 +121,16 @@ class RawPairsWithModernFormatsTest(_LibraryTestCase):
 
     def test_a_live_photo_video_pairs_in_either_case(self) -> None:
         photo = self.photo_of([get_or_create_file(self.write("IMG_1.HEIC"), self.user)])
-        for name in ("IMG_1.mov", "IMG_1.MOV"):
+        for name in ("IMG_1.mov", "IMG_1.MOV", "IMG_1.MP4"):
             with self.subTest(name):
                 video_path = os.path.join(self.directory, name)
                 self.assertEqual(
                     find_matching_image_for_video(video_path, self.user), photo
                 )
 
-    def test_only_a_mov_is_a_live_photo_video(self) -> None:
+    def test_an_avi_is_no_live_photo_video(self) -> None:
         self.photo_of([get_or_create_file(self.write("IMG_1.HEIC"), self.user)])
-        video_path = os.path.join(self.directory, "IMG_1.mp4")
+        video_path = os.path.join(self.directory, "IMG_1.avi")
         self.assertIsNone(find_matching_image_for_video(video_path, self.user))
 
 

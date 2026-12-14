@@ -91,7 +91,6 @@ def _find_image_sibling_photo(path: str, user: User) -> Photo | None:
 
 
 def stills_beside(paths: Iterable[str], user: User) -> dict[str, Photo]:
-    """The image sibling of each path that has one, by the path without extension."""
     siblings = [
         os.path.splitext(path)[0] + spelling
         for path in paths
@@ -132,10 +131,6 @@ def find_matching_jpeg_photo(raw_path: str, user: User) -> Photo | None:
 def find_matching_image_for_video(video_path: str, user: User) -> Photo | None:
     """
     Find an existing Photo with a matching image file for a Live Photo video.
-
-    Apple Live Photos store the video as a separate file with the same base
-    name as the image. The name alone does not make the pair: the caller asks
-    ``live_photos.moves_with``.
 
     Args:
         video_path: Path to the video file

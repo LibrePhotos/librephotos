@@ -1184,8 +1184,6 @@ def _handle_media_group(
 
 
 class GroupWork(NamedTuple):
-    """``apart``: no file belongs to a photo of another file of its name."""
-
     rebuild_thumbnails: bool = False
     walked: WalkedLibrary | None = None
     apart: bool = False
@@ -1197,7 +1195,6 @@ def handle_photo_files(
     job_id: UUID | str,
     work: GroupWork,
 ) -> str | None:
-    """Make or update the one photo of ``paths``; why it could not, or None."""
     start = datetime.datetime.now()
     observed = _observe_media(paths)
     files = _collect_file_records(user, paths)

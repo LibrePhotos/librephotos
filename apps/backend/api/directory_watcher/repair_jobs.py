@@ -172,7 +172,6 @@ SIBLING_LOOKUP = 100
 def repair_live_photos(
     user: User, job_id: UUID | str, beat: Callable[[], object]
 ) -> None:
-    """Give hidden videos a photo of their own, and Live Photos one photo."""
     _show_hidden_videos(user, job_id, beat)
     _join_live_photos(user, job_id, beat)
 
@@ -181,16 +180,20 @@ def _show_hidden_videos(
     user: User, job_id: UUID | str, beat: Callable[[], object]
 ) -> None:
     held = Photo.files.through.objects.filter(
-        photo__owner=user,
+        Photo.objects.owner_q(user, through="photo__"),
         photo__main_file__type__in=(File.IMAGE, File.RAW_FILE),
         file__type=File.VIDEO,
         file__missing=False,
         file__motion_checked=False,
     ).values_list("file__path", "photo__main_file__path")
-    for video, still in list(held):
-        beat()
+    pairs = list(held)
+    clips_inside = [video for video, still in pairs if not are_siblings(video, still)]
+    for some in batched(clips_inside, SIBLING_LOOKUP):
+        mark_checked(user, some)
+    for video, still in pairs:
         if not are_siblings(video, still) or on_wrong_drive(user.pk, video):
             continue
+        beat()
         moves = moves_with(video, still)
         if moves is None:
             continue
@@ -252,7 +255,6 @@ def repair_ungrouped_file_variants(user: User, job_id: UUID) -> None:
     1. Race conditions from previous scans where RAW+JPEG weren't grouped
     2. Rescans where files were added incrementally
     3. Any orphaned RAW/metadata files that should be attached to existing Photos
-    4. Live Photos in two pieces, and videos hidden in a photo of their name
 
     Strategy: Find Photos with RAW-only main_file, look for matching JPEG Photos,
     merge the RAW file into the JPEG Photo and delete the RAW-only Photo.

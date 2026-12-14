@@ -1,11 +1,3 @@
-"""Which videos are the moving half of the photo beside them.
-
-A Live Photo is a still and a clip of the same name in one folder. Cameras
-and people also give a photo and an ordinary video the same name, so the name
-alone does not make a pair: the clip is short, and where both files carry
-Apple's content identifier, it is the same one.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -33,7 +25,6 @@ LIVE_PHOTO_SECONDS = 5.0
 
 
 def moves_with(video_path: str, still_path: str) -> bool | None:
-    """Whether the video is the still's moving half; None while a file cannot be read."""
     if extension(video_path) not in LIVE_PHOTO_VIDEO_EXTENSIONS:
         return False
     try:
@@ -69,21 +60,12 @@ def are_siblings(path: str, other: str) -> bool:
     return get_file_grouping_key(path) == get_file_grouping_key(other)
 
 
-def _rank(path: str) -> tuple[bool, str]:
-    return extension(path) not in IMAGE_EXTENSIONS, path
-
-
 class SplitGroup(NamedTuple):
     groups: list[list[str]]
     judged: list[str]
 
 
 def split_group(paths: Sequence[str]) -> SplitGroup:
-    """Files of one name, as the one or two photos they make.
-
-    A still comes with its moving half; videos that only share its name make a
-    photo of their own. ``judged`` are the videos whose files could be read.
-    """
     stills = [p for p in paths if extension(p) in IMAGE_EXTENSIONS | RAW_EXTENSIONS]
     videos = [p for p in paths if extension(p) in VIDEO_EXTENSIONS]
     if not stills or not videos:
@@ -114,10 +96,6 @@ OTHER_KIND = {
 
 
 def release_from_sibling(user: User, file: File) -> bool:
-    """Take ``file`` out of photos of the other kind that only share its name.
-
-    Whether one of them is hidden: what it held must not show up either.
-    """
     holders = Photo.objects.owned_by(user).filter(
         files=file, main_file__type__in=OTHER_KIND.get(file.type, ())
     )
@@ -131,15 +109,10 @@ def release_from_sibling(user: User, file: File) -> bool:
 
 
 def mark_checked(user: User, videos: Collection[str]) -> None:
-    """Spare the repair job a second look at these videos.
-
-    Not one in two photos: the photo it moves with, and one of its own that
-    the repair still has to join to it.
-    """
     if not videos:
         return
     held = Photo.files.through.objects.filter(
-        photo__owner=user, file__path__in=videos
+        Photo.objects.owner_q(user, through="photo__"), file__path__in=videos
     ).values_list("file_id", flat=True)
     once = [file_id for file_id, count in Counter(held).items() if count == 1]
     File.objects.filter(pk__in=once).update(motion_checked=True)

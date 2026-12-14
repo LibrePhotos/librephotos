@@ -263,7 +263,6 @@ def embed_missing_photos(run: FollowupRun) -> None:
 
 
 def join_live_photos(run: FollowupRun) -> None:
-    """Make one photo of a Live Photo whose video came before its still."""
     if run.photos_added:
         repair_live_photos(run.user, "upload follow-ups", run.heartbeat)
 
