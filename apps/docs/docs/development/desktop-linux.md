@@ -54,7 +54,7 @@ The AppImage carries `gh-releases-zsync|LibrePhotos|librephotos|latest|librephot
 ## Files, folders and other programs
 
 - **Opening a file**: `%F` in the desktop entry passes paths. The [single start](./desktop.md#start-up) goes over the session bus; without a session bus every start is its own app.
-- **The AppImage's folder**: its starter changes into the unpacked AppImage, where WebKitGTK looks for its helper programs by a relative path. A file given relative to the folder the person is in is found through `OWD`, and a second start is in that folder only until it has handed its arguments over (`enter_start_dir`, `back_to`).
+- **The AppImage's folder**: its starter changes into the unpacked AppImage, where WebKitGTK looks for its helper programs by a relative path. A file given relative to the folder the person is in is found through `OWD`, or `PWD` when the AppImage unpacks itself because there is no FUSE, and a second start is in that folder only until it has handed its arguments over (`enter_start_dir`, `back_to`).
 - **Show in folder** asks the file manager over D-Bus to select the file (`org.freedesktop.FileManager1.ShowItems`) and opens the folder with `xdg-open` when nobody answers.
 - **Programs started from the AppImage** (`xdg-open`, `xdg-mime`) get the environment without the AppImage's own libraries, or a file manager would load them (`without_app_dir`).
 - **Clipboard**: on X11 and Wayland a copied picture is gone when its owner closes the clipboard, so the app keeps its clipboard open until it exits.

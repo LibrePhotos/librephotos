@@ -38,9 +38,11 @@ fn app_dir() -> Option<PathBuf> {
 
 pub fn appimage_start_dir() -> Option<PathBuf> {
     app_dir()?;
-    std::env::var_os("OWD")
-        .filter(|d| !d.is_empty())
+    ["OWD", "PWD"]
+        .into_iter()
+        .filter_map(std::env::var_os)
         .map(PathBuf::from)
+        .find(|d| d.is_absolute())
 }
 
 pub fn enter_start_dir() -> Option<PathBuf> {

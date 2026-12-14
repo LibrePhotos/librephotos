@@ -104,7 +104,7 @@ choose_another_viewer() {
   local applications="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
   mkdir -p "$applications" "${XDG_CONFIG_HOME:-$HOME/.config}"
   {
-    printf '[Desktop Entry]\nType=Application\nName=Another Viewer\nExec=true %%f\nMimeType='
+    printf '[Desktop Entry]\nType=Application\nName=Another Viewer\nExec=sleep 1 %%f\nMimeType='
     printf '%s;' "${types[@]}"
     echo
   } > "$applications/another-viewer.desktop"

@@ -4,12 +4,14 @@ fn main() {
     use std::time::Instant;
 
     use librephotos_viewer_lib::ml::manifest::Manifest;
-    use librephotos_viewer_lib::ml::ocr::{Rules, model::Reader, picture};
-    use librephotos_viewer_lib::ml::{RuntimeFile, TEXT_IN_PICTURES, download::sha256_file};
+    use librephotos_viewer_lib::ml::ocr::{model::Reader, picture, Rules};
+    use librephotos_viewer_lib::ml::{download::sha256_file, RuntimeFile, TEXT_IN_PICTURES};
 
     let mut args = std::env::args().skip(1);
     let (Some(models), Some(runtime)) = (args.next(), args.next()) else {
-        eprintln!("usage: ocr <folder with det.onnx and rec.onnx> <ONNX Runtime library> <picture>...");
+        eprintln!(
+            "usage: ocr <folder with det.onnx and rec.onnx> <ONNX Runtime library> <picture>..."
+        );
         std::process::exit(2);
     };
     let path = PathBuf::from(runtime);
