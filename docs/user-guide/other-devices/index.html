@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.c407da96.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.f7335428.js" defer="defer"></script>
 <script src="/assets/js/main.025ad4ca.js" defer="defer"></script>
 </head>
 <body>
@@ -43,7 +43,7 @@
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="open-for-others">How do I open LibrePhotos on my phone?<a href="#open-for-others" class="hash-link" aria-label="Direct link to How do I open LibrePhotos on my phone?" title="Direct link to How do I open LibrePhotos on my phone?" translate="no">​</a></h2>
 <p>On the computer where LibrePhotos runs:</p>
 <ol>
-<li class=""><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Click the phone icon (<strong>Back up your phone</strong>) at the top right. Up to 1.8.0, open <strong>Account menu &gt; Admin area</strong> and click <strong>Show how</strong> under <strong>Phone and other devices</strong>. That still works.</li>
+<li class=""><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Click the phone icon (<strong>Phone and family</strong>) at the top right. Up to 1.8.0, open <strong>Account menu &gt; Admin area</strong> and click <strong>Show how</strong> under <strong>Phone and other devices</strong>. That still works.</li>
 <li class="">Choose a password if you have none. You also type it on your phone.</li>
 <li class="">Click <strong>Open it for other devices</strong>. Windows or your Mac may ask about the network. Click <strong>Allow</strong>.</li>
 </ol>
@@ -59,7 +59,7 @@
 <p>It stays like this. LibrePhotos is open for other devices again whenever it runs, also when it starts with Windows or your Mac.</p>
 <p>Give every family member <a class="" href="/docs/user-guide/managing-users">an account</a> and <a class="" href="/docs/user-guide/sharing#sharing-photos-in-a-family">share your photos with them</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="back-up-your-phone">How do I back up my phone?<a href="#back-up-your-phone" class="hash-link" aria-label="Direct link to How do I back up my phone?" title="Direct link to How do I back up my phone?" translate="no">​</a></h2>
-<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Click the phone icon (<strong>Back up your phone</strong>) at the top right. Once your phone can open LibrePhotos, the page shows both ways:</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Click the phone icon (<strong>Phone and family</strong>) at the top right. Once your phone can open LibrePhotos, the page shows both ways:</p>
 <ul>
 <li class=""><strong>Android, automatic</strong>: install <a class="" href="/docs/user-guide/mobile/#uhuruphotos">UhuruPhotos</a>, sign in with the address on the page and turn on <strong>Cloud backup &amp; sync</strong>.</li>
 <li class=""><strong>iPhone, by hand</strong>: scan the code, sign in and tap the upload icon at the top. There is no app for automatic backup from an iPhone yet. This works on Android too.</li>
