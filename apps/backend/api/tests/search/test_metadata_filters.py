@@ -378,7 +378,9 @@ class CollectionFilterTest(MetadataFilterTestCase):
         spaced = self.photo(
             main_file=create_test_file("/photos/trip /a.jpg", self.user)
         )
-        self.photo(main_file=create_test_file("/photos/trip/b.jpg", self.user))
+        spaced.files.add(spaced.main_file)
+        plain = self.photo(main_file=create_test_file("/photos/trip/b.jpg", self.user))
+        plain.files.add(plain.main_file)
         self.assert_matches({"folder": "/photos/trip "}, [spaced])
 
     def test_no_album_takes_the_photos_outside_my_albums(self):
@@ -497,7 +499,7 @@ class SelectAllMatchesSearchTest(MetadataFilterTestCase):
             self.user,
             {"camera": "X-T5", "iso_min": 100, "person": [self.alice.id, self.bob.id]},
         )
-        self.assertEqual(len(metadata_filter_q(filters)), 4)
+        self.assertEqual(len(metadata_filter_q(self.user, filters)), 4)
 
 
 class MetadataValuesTest(MetadataFilterTestCase):

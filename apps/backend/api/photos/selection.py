@@ -87,7 +87,7 @@ def build_photo_queryset(
     # structured search filters, read exactly as search reads them so a
     # select-all after a filtered search acts on what it listed. ``person``
     # (one id or a list, every one of them in the photo) is among them.
-    filters += metadata_filter_q(parse_metadata_filter(user, params, "query"))
+    filters += metadata_filter_q(user, parse_metadata_filter(user, params, "query"))
 
     # Photos without GPS ("Photos without Location"), matching NoLocationPhotoViewSet.
     if parse_tristate(params.get("no_location")):

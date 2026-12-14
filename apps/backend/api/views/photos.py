@@ -283,8 +283,9 @@ class NoAlbumPhotoViewSet(ListViewSet):
     pagination_class = DefaultPagination
 
     def get_queryset(self) -> QuerySet[Photo]:
+        user = scope_user(self.request)
         return with_photo_summary_relations(
-            _media_filtered_photos(self.request).filter(not_in_own_album_q())
+            _media_filtered_photos(self.request).filter(not_in_own_album_q(user))
         ).order_by(F("exif_timestamp").desc(nulls_last=True), "-added_on", "pk")
 
     @extend_schema(parameters=[PhotoMediaQuery])

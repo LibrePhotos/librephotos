@@ -89,10 +89,13 @@ OWN_COLLECTIONS: Mapping[str, OwnCollection] = {
 }
 
 
-def not_in_own_album_q() -> Q:
-    in_own_album = AlbumUser.objects.filter(
-        owner=OuterRef("owner"), photos=OuterRef("pk")
-    )
+def not_in_own_album_q(user: User | AnonymousUser | None) -> Q:
+    """Photos in none of ``user``'s own albums (#530).
+
+    An album another user shares with ``user`` does not count: the photo is
+    still unsorted in the requester's own library.
+    """
+    in_own_album = AlbumUser.objects.owned_by(user).filter(photos=OuterRef("pk"))
     return ~Q(Exists(in_own_album))
 
 
@@ -381,7 +384,9 @@ def people_q(person_ids: list[int]) -> list[Q]:
     ]
 
 
-def _collection_q(filters: Mapping[str, Any]) -> list[Q]:
+def _collection_q(
+    user: User | AnonymousUser | None, filters: Mapping[str, Any]
+) -> list[Q]:
     found = [
         Q(
             Exists(
@@ -399,13 +404,15 @@ def _collection_q(filters: Mapping[str, Any]) -> list[Q]:
         )
         found.append(Q(Exists(in_folder)))
     if filters.get("no_album"):
-        found.append(not_in_own_album_q())
+        found.append(not_in_own_album_q(user))
     if filters.get("no_timestamp"):
         found.append(Q(exif_timestamp__isnull=True))
     return found
 
 
-def metadata_filter_q(filters: Mapping[str, Any]) -> list[Q]:
+def metadata_filter_q(
+    user: User | AnonymousUser | None, filters: Mapping[str, Any]
+) -> list[Q]:
     """The ``Q`` objects for validated ``filters`` (``parse_metadata_filter``).
 
     Pass them all to one ``filter()`` call on a photo queryset.
@@ -423,7 +430,7 @@ def metadata_filter_q(filters: Mapping[str, Any]) -> list[Q]:
         found.append(has_location_q() if filters["has_location"] else no_location_q())
     found += _file_q(filters)
     found += people_q(filters.get("person", []))
-    found += _collection_q(filters)
+    found += _collection_q(user, filters)
     return found
 
 
