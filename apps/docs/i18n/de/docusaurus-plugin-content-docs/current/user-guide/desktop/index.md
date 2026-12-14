@@ -120,9 +120,9 @@ Dieselben Dateien gibt es dort auch als `librephotos-desktop-<version>-linux-x64
 
 #### Codecs für Fedora und openSUSE {#codecs}
 
-Das sind die Befehle, die die App bei Videos zeigt. Damit öffnet die App auch HEIC-Fotos, sobald du sie neu startest.
+Das sind die Befehle, die die App bei Videos zeigt, und was HEIC-Fotos brauchen. Für HEIC startest du die App danach neu.
 
-Bei Fedora schaltet der erste Befehl [RPM Fusion](https://rpmfusion.org/Configuration) ein. Das ffmpeg von Fedora selbst (`ffmpeg-free`) kann kein HEVC lesen, darum ersetzt der zweite es:
+Bei Fedora schaltet der erste Befehl [RPM Fusion](https://rpmfusion.org/Configuration) ein. Das ffmpeg von Fedora selbst (`ffmpeg-free`) kann kein HEVC lesen, darum ersetzt der zweite es. Er bringt auch HEIC mit:
 
 ```bash
 sudo dnf install https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm
@@ -134,6 +134,12 @@ Bei openSUSE holt `opi` sie aus dem Packman-Repository:
 ```bash
 sudo zypper install opi
 opi codecs
+```
+
+Für HEIC-Fotos installierst du danach noch ein Paket:
+
+```bash
+sudo zypper install libheif-ffmpeg
 ```
 
 ## Wo die App ihre Daten ablegt {#where-the-app-keeps-its-data}

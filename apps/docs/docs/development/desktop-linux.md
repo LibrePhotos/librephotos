@@ -104,7 +104,7 @@ ffmpeg is started without a shell. A path is passed as `file:<whole path>`, so i
 
 The picture is limited to 1280 pixels on the longer edge and 30 frames per second, and VP8 is encoded on one thread: that is about twice as fast as the video plays on a busy laptop. More threads make it slower, since the encoder of libvpx 1.16 waits for its threads in a busy loop. HDR videos look paler than on a phone: their colours are not converted.
 
-HEIC photos do not go through ffmpeg. The command for Fedora also installs the decoder for libheif, and on openSUSE libheif uses the FFmpeg that `opi codecs` installs.
+HEIC photos do not go through ffmpeg. The command for Fedora also installs the decoder for libheif, and on openSUSE the package `libheif-ffmpeg` lets libheif use the FFmpeg that `opi codecs` installs.
 
 ## WebKitGTK
 
