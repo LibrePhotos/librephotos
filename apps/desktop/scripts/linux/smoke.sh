@@ -86,10 +86,35 @@ screenshot() { "$convert" "x:root" "$out/$tag-$1.png" 2> /dev/null || import -wi
 viewers() { pgrep -x "${name:0:15}" | wc -l; }
 
 colour_at() {
-  "$convert" "$out/$tag-$1.png" -gravity Center -crop 1x1"$2"+0 +repage -depth 8 -format '%[fx:int(255*r)] %[fx:int(255*g)] %[fx:int(255*b)]' info:
+  "$convert" "$out/$tag-$1.png" -gravity Center -crop "1x1$2" +repage -depth 8 -format '%[fx:int(255*r)] %[fx:int(255*g)] %[fx:int(255*b)]' info:
 }
 
-red_and_blue() {
+red_then_blue() {
+  local r g b
+  screenshot "$1"
+  read -r r g b <<< "$(colour_at "$1" "$2")"
+  [ "$r" -gt 180 ] && [ "$g" -lt 80 ] && [ "$b" -lt 80 ] || return 1
+  read -r r g b <<< "$(colour_at "$1" "$3")"
+  [ "$b" -gt 180 ] && [ "$r" -lt 80 ]
+}
+
+red_and_blue() { red_then_blue "$1" -60+0 +60+0; }
+red_over_blue() { red_then_blue "$1" +0-60 +0+60; }
+
+another_picture() {
+  open_picture e2e_01.jpg
+  wait_title e2e_01.jpg
+  wait_for "another picture on the screen" 30 orange
+}
+
+orange() {
+  local r g b
+  screenshot between
+  read -r r g b <<< "$(colour_at between +0+120)"
+  [ "$r" -gt 180 ] && [ "$g" -gt 100 ] && [ "$b" -lt 80 ]
+}
+
+blue() {
   local r g b
   screenshot "$1"
   read -r r g b <<< "$(colour_at "$1" -60)"
@@ -101,7 +126,7 @@ red_and_blue() {
 blue() {
   local r g b
   screenshot video
-  read -r r g b <<< "$(colour_at video +0)"
+  read -r r g b <<< "$(colour_at video +0+0)"
   [ "$b" -gt 180 ] && [ "$r" -lt 80 ] && [ "$g" -lt 80 ]
 }
 
@@ -251,11 +276,16 @@ if [ "$libheif" != none ]; then
   wait_for "the AVIF on the screen" 30 red_and_blue avif
   step "AVIF opens"
 fi
+another_picture
 open_picture plain.heic
 wait_title plain.heic
 if [ "$libheif" = all ]; then
   wait_for "the HEIC on the screen" 30 red_and_blue heic
   step "HEIC opens"
+  open_picture turned.heic
+  wait_title turned.heic
+  wait_for "the turned HEIC upright on the screen" 30 red_over_blue turned
+  step "a turned HEIC is upright"
 else
   sleep 5
   if red_and_blue heic-refused; then
