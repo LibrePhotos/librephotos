@@ -1250,6 +1250,53 @@
       "mutation": "The code before the fix: a kill between the Photo insert and the main_file save leaves a Photo the retry adopts without a main file"
     },
     {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPair.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFilm.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFilmOld.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairMarked.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "OnePhoto"
+      },
+      "mutation": "The scan marks a video as looked at that its own photo still holds too: the repair never joins the two"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairName.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "Every video with the name of a photo belongs to it (the code before 1.9.0)"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairNoRepair.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "OnePhoto"
+      },
+      "mutation": "Nothing joins a video that came before its photo (the code before 1.9.0)"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairOld.cfg",
+      "expect": "ok"
+    },
+    {
       "spec": "scanning/PhotoLinks.tla",
       "config": "scanning/PhotoLinks.cfg",
       "expect": "ok"

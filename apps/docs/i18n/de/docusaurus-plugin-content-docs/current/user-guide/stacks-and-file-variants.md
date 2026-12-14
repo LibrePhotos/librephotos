@@ -22,19 +22,23 @@ Das passiert, sobald beide Dateien im selben Ordner liegen und den gleichen Name
 
 Live Photos (häufig auf dem iPhone) bestehen aus einem Standbild und einem kurzen Videoclip. LibrePhotos erkennt sie und fasst Bild und Video als Dateivarianten eines einzigen Fotos zusammen.
 
+<Since version="1.9.0" /> Ein Video gehört zu dem Foto mit demselben Namen im selben Ordner, wenn es eine `.mov`- oder `.mp4`-Datei von höchstens 5 Sekunden ist. Tragen beide Dateien Apples Kennung für Live Photos, muss es außerdem dieselbe sein. Jedes andere Video ist ein eigener Eintrag: `IMG_1.MP4` mit einer Minute Länge erscheint neben `IMG_1.JPG`. Bis 1.8.0 war jedes Video mit dem Namen eines Fotos in diesem Foto versteckt und kam mit ihm in den Papierkorb. Der erste Scan oder Upload nach dem Update zeigt diese Videos wieder.
+
+Du kannst die beiden Hälften eines Live Photos in beliebiger Reihenfolge hochladen. Kommt das Video zuerst, ist es bis einige Minuten nach dem Upload ein eigener Eintrag.
+
 ### Wie der Scan Varianten zusammenfasst {#how-scanning-groups-variants}
 
 LibrePhotos nutzt einen Scan in zwei Phasen, um Dateivarianten zusammenzufassen:
 
-1. **Phase 1, Gruppieren**: Vor der Verarbeitung werden alle Bild- und Videodateien nach Ordner und Dateinamen ohne Endung gruppiert. Zum Beispiel werden `IMG_001.jpg` und `IMG_001.CR2` im selben Ordner eine Gruppe. XMP-Sidecar-Dateien werden in dieser Phase beiseitegelegt.
+1. **Phase 1, Gruppieren**: Vor der Verarbeitung werden alle Bild- und Videodateien nach Ordner und Dateinamen ohne Endung gruppiert. Zum Beispiel werden `IMG_001.jpg` und `IMG_001.CR2` im selben Ordner eine Gruppe. <Since version="1.9.0" /> Ein Video, das mit einem Foto nur den Namen teilt, bekommt eine eigene Gruppe. XMP-Sidecar-Dateien werden in dieser Phase beiseitegelegt.
 
 2. **Phase 2, Verarbeitung**: Jede Gruppe wird zusammen verarbeitet. Daraus entsteht ein Foto mit allen Dateien als Varianten. Die Hauptdatei für die Anzeige wird automatisch nach dieser Rangfolge gewählt: JPEG, dann Video, dann RAW. Sind alle Bildgruppen fertig, werden die XMP-Sidecar-Dateien verarbeitet und dem Foto zugeordnet, zu dem sie gehören.
 
 Die Metadaten werden aus der Hauptdatei und aus den XMP-Sidecar-Dateien jeder Variante gelesen. Auch eine Sidecar-Datei, die nach der RAW-Datei benannt ist (`IMG_001.CR2.xmp`, so schreiben darktable und andere RAW-Editoren sie), zählt. So kommen Bewertung, Schlagwörter, Beschreibung oder Gesichtsbereiche, die im RAW-Editor gesetzt wurden, am Foto an. Gibt es beide, gewinnt die Sidecar-Datei mit dem Namen der Hauptdatei (`IMG_001.xmp` oder `IMG_001.jpg.xmp`) gegenüber der des RAW. <Since version="1.4.0" /> Bis 1.3.0 wurden nur Sidecar-Dateien gelesen, deren Name zur Hauptdatei passte. Ein **Erneut scannen** auf der Seite Bibliothek holt die anderen nach.
 
-Nach jedem Scan läuft automatisch ein Auftrag **Dateivarianten reparieren**. Er sucht RAW-Dateien, die als eigenes Foto gelandet sind, und führt sie mit dem passenden Bildfoto zusammen. Gleicher Ordner und gleicher Dateiname ohne Endung gelten als passend, also JPEG, HEIC, PNG oder TIFF. Außerdem korrigiert er die Hauptdatei für die Anzeige, wenn eine RAW-Datei noch als Hauptdatei markiert ist. Live-Photo-Videos, die schon als eigene Fotos gescannt wurden, führt dieser Auftrag nicht zusammen.
+Nach jedem Scan läuft automatisch ein Auftrag **Dateivarianten reparieren**. Er sucht RAW-Dateien, die als eigenes Foto gelandet sind, und führt sie mit dem passenden Bildfoto zusammen. Gleicher Ordner und gleicher Dateiname ohne Endung gelten als passend, also JPEG, HEIC, PNG oder TIFF. Außerdem korrigiert er die Hauptdatei für die Anzeige, wenn eine RAW-Datei noch als Hauptdatei markiert ist. <Since version="1.9.0" /> Er macht auch aus einem Live Photo, dessen Video ein eigenes Foto ist, ein einziges Foto, und er zeigt Videos wieder, die in einem Foto mit demselben Namen versteckt waren. Dasselbe passiert nach einem Upload.
 
-<Since version="1.8.0" /> Ein RAW-Foto, das etwas Eigenes hat, das dem Bildfoto fehlt (ein Album, einen Tag, eine Bewertung, eine Bildbeschreibung, die du geschrieben hast, eine Bearbeitung, ein benanntes Gesicht, einen manuellen Stapel oder eine Kategorie, die du korrigiert hast), bleibt unverändert. Das gilt auch für ein RAW-Foto, das Titelbild eines Albums, eines Ereignisses oder einer Person ist. Entfernst du das oder gibst es auch dem Bildfoto, führt der nächste Scan beide zusammen.
+<Since version="1.8.0" /> Ein RAW-Foto (<Since version="1.9.0" /> oder das Video eines Live Photos), das etwas Eigenes hat, das dem Bildfoto fehlt (ein Album, einen Tag, eine Bewertung, eine Bildbeschreibung, die du geschrieben hast, eine Bearbeitung, ein benanntes Gesicht, einen manuellen Stapel oder eine Kategorie, die du korrigiert hast), bleibt unverändert. Das gilt auch für ein RAW-Foto, das Titelbild eines Albums, eines Ereignisses oder einer Person ist. Entfernst du das oder gibst es auch dem Bildfoto, führt der nächste Scan beide zusammen.
 
 ### Dateivarianten anzeigen {#viewing-file-variants}
 

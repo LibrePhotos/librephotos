@@ -30,6 +30,12 @@ from api.directory_watcher.file_grouping import (
     select_main_file,
 )
 from api.directory_watcher.generated_content import discard_generated_content
+from api.directory_watcher.live_photos import (
+    mark_checked,
+    moves_with,
+    release_from_sibling,
+    split_group,
+)
 from api.directory_watcher.other_drives import swapped_meanwhile
 from api.directory_watcher.utils import (
     count_left_library,
@@ -835,7 +841,7 @@ def _adopt_as_variant(user: User, path: str) -> Photo | None:
 
     if is_video(path):
         photo = find_matching_image_for_video(path, user)
-        if photo:
+        if photo and photo.main_file and moves_with(path, photo.main_file.path):
             return _attach_file_variant(
                 user, path, photo, "Live Photo video", keep_image=True
             )
@@ -1159,54 +1165,72 @@ def _handle_media_group(
         left = walked is not None and bool(left_library(user, walked))
         if left:
             return
-        start = datetime.datetime.now()
-        observed = _observe_media(file_paths)
-
-        files = _collect_file_records(user, file_paths)
-        if not files:
-            error = _no_files_error(job_id, file_paths)
-            return
-
-        try:
-            photo = group_files_into_photo(user, files, job_id, walked)
-        except LeftLibraryError:
-            left = True
-            return
-
-        if not photo:
-            error = f"Could not create photo for files: {file_paths}"
-            logger.warning("job %s: %s", job_id, error)
-            return
-
-        elapsed = (datetime.datetime.now() - start).total_seconds()
-        logger.info(
-            "job %s: created photo with %s files, elapsed: %s",
-            job_id,
-            len(files),
-            elapsed,
-        )
-
-        if _only_copies(file_paths, files) and photo.metadata_read_at is not None:
-            # Exact copies of a photo already read: nothing about it changed (#2417).
-            logger.info(
-                "job %s: only copies of photo %s, not re-processing",
-                job_id,
-                photo.image_hash,
-            )
-            return
-
-        # Process the photo (thumbnails, EXIF, etc.) using main_file
-        if photo.main_file:
-            _process_photo(
-                photo, photo.main_file.path, job_id, start, rebuild_thumbnails
-            )
-            _record_read(observed)
+        split = split_group(file_paths)
+        work = GroupWork(rebuild_thumbnails, walked, apart=len(split.groups) > 1)
+        for paths in split.groups:
+            try:
+                failed = handle_photo_files(user, paths, job_id, work)
+            except LeftLibraryError:
+                left = True
+                return
+            error = error or failed
+        mark_checked(user, split.judged)
 
     except Exception as e:
         _log_file_group_failure(job_id, file_paths, e)
         error = _describe_failure(", ".join(file_paths), e)
     finally:
         _count_group(job_id, file_paths, error, left)
+
+
+class GroupWork(NamedTuple):
+    """``apart``: no file belongs to a photo of another file of its name."""
+
+    rebuild_thumbnails: bool = False
+    walked: WalkedLibrary | None = None
+    apart: bool = False
+
+
+def handle_photo_files(
+    user: User,
+    paths: list[str],
+    job_id: UUID | str,
+    work: GroupWork,
+) -> str | None:
+    """Make or update the one photo of ``paths``; why it could not, or None."""
+    start = datetime.datetime.now()
+    observed = _observe_media(paths)
+    files = _collect_file_records(user, paths)
+    if not files:
+        return _no_files_error(job_id, paths)
+    was_hidden = work.apart and any(
+        [release_from_sibling(user, file) for file in files]
+    )
+    photo = group_files_into_photo(user, files, job_id, work.walked)
+    if not photo:
+        error = f"Could not create photo for files: {paths}"
+        logger.warning("job %s: %s", job_id, error)
+        return error
+    if was_hidden:
+        Photo.objects.filter(pk=photo.pk).update(hidden=True)
+
+    elapsed = (datetime.datetime.now() - start).total_seconds()
+    logger.info(
+        "job %s: created photo with %s files, elapsed: %s", job_id, len(files), elapsed
+    )
+    if _only_copies(paths, files) and photo.metadata_read_at is not None:
+        logger.info(
+            "job %s: only copies of photo %s, not re-processing",
+            job_id,
+            photo.image_hash,
+        )
+        return None
+    if photo.main_file:
+        _process_photo(
+            photo, photo.main_file.path, job_id, start, work.rebuild_thumbnails
+        )
+        _record_read(observed)
+    return None
 
 
 def _no_files_error(job_id: UUID | str, file_paths: list[str]) -> str | None:

@@ -396,6 +396,30 @@ Promise: the repair of file variants never takes away what the user gave a photo
 - Fixed in 1.8.0: the repair runs after every scan, and merged every pair. A RAW photo the user had put into an album, tagged, rated or edited lost all of it, and one in the trash came back as part of the JPEG's photo.
 - An insert that points at the RAW photo (an album, a tag) takes a `KEY SHARE` lock on its row, which waits for the repair's `FOR UPDATE` and then fails on the deleted row, so `Give` and `Merge` are one step each.
 
+## LivePhotoPair
+
+Promise: the two halves of a Live Photo end as one photo (`OnePhoto`), and a video that only shares its name with a photo ends as an item of its own (`TwoItems`), whatever the order of uploads, scans and repairs, and after a worker that dies or a file that cannot be read once.
+
+| Action | Backend |
+|---|---|
+| `UploadStill`, `Look`, `Place` | `apps/backend/api/directory_watcher/file_handlers.py` `create_new_image`; `Look` is `_adopt_as_variant` with `live_photos.moves_with`, `Place` the attached file or `_photo_for_file` |
+| `Scan` | `handle_file_group`: `live_photos.split_group`, `release_from_sibling`, `group_files_into_photo` for each part, then `mark_checked`, which leaves out a video that two photos hold |
+| `Start`, `Repair`, `Show` | `apps/backend/api/directory_watcher/repair_jobs.py` `repair_live_photos`, from the job after every scan and from the upload follow-ups: `_show_hidden_videos` and `_join_live_photos`, which merges with the locks of RawMerge |
+| `Unreadable` | `moves_with` answers None: nothing is moved and `File.motion_checked` stays false |
+| `Crash` | a worker that dies between the two steps of `_show_video`; the next scan finds a file no photo holds |
+
+| Config | Live | Old | Kind | Expected |
+|---|---|---|---|---|
+| LivePhotoPair | TRUE | FALSE | current code | ok |
+| LivePhotoPairOld | TRUE | TRUE | current code on an older library | ok |
+| LivePhotoPairFilm | FALSE | FALSE | current code | ok |
+| LivePhotoPairFilmOld | FALSE | TRUE | current code on an older library | ok |
+| LivePhotoPairNoRepair | TRUE | FALSE | mutation (the code before 1.9.0: a video uploaded first stays apart) | OnePhoto |
+| LivePhotoPairMarked | TRUE | FALSE | mutation (the scan marks a video that two photos hold) | OnePhoto |
+| LivePhotoPairName | FALSE | FALSE | mutation (the code before 1.9.0: the name decides) | TwoItems |
+
+- What the merge keeps of the user's is RawMerge: a video in an album its photo is not in stays a photo of its own.
+
 ## ContentCheck
 
 Promise: a file that another program gave new contents under its old modification time is read again in the end, also when the worker that found it dies (`ReadAgain`).
