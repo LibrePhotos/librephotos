@@ -1006,14 +1006,17 @@
   "viewer.hero.eyebrow": {
     "message": "Windows und macOS · Kostenlos · Open Source"
   },
+  "viewer.hero.eyebrow.linux": {
+    "message": "Windows, macOS und Linux · Kostenlos · Open Source"
+  },
   "viewer.hero.title": {
     "message": "LibrePhotos Viewer, der Fotobetrachter für deine eigenen Ordner."
   },
   "viewer.hero.lead": {
     "message": "Öffne RAW-Fotos von Kameras, HEIC, AVIF und JPEG XL. Bewerte und beschrifte sie in XMP-Sidecar-Dateien, die andere Foto-Apps lesen. Durchstöbere deine Ordner als Zeitleiste, die du durchsuchen kannst. Kein Konto, kein Import, keine Cloud."
   },
-  "viewer.hero.download": {
-    "message": "Installationsprogramm und Mac-Download"
+  "viewer.hero.downloads": {
+    "message": "Alle Downloads"
   },
   "viewer.hero.note": {
     "message": "Eine Vorschau auf die LibrePhotos-Desktop-App. {since} Die App funktioniert für sich allein und mit deinem {server}, wenn du einen betreibst."
@@ -1216,13 +1219,22 @@
   "viewer.download.englishOnly": {
     "message": "Die App gibt es nur auf Englisch. Ohne LibrePhotos-Server sucht sie nicht danach, was auf einem Foto zu sehen ist, zum Beispiel ein Hund, ein Strand oder eine Person."
   },
-  "viewer.download.linux": {
-    "message": "Für Linux gibt es noch keine Version. Wenn du die App selbst bauen willst, siehe {development} und den {source}."
+  "viewer.download.packages": {
+    "message": "Linux-Pakete"
   },
-  "viewer.download.linux.development": {
+  "viewer.download.packages.body": {
+    "message": "Ein .deb für Ubuntu, Debian und Linux Mint, ein .rpm für Fedora und openSUSE und ein AppImage für andere Systeme, von GitHub. Für Prozessoren von Intel und AMD."
+  },
+  "viewer.download.packages.cta": {
+    "message": "Paket auswählen"
+  },
+  "viewer.download.source": {
+    "message": "Wenn du die App selbst bauen willst, siehe {development} und den {source}."
+  },
+  "viewer.download.source.development": {
     "message": "Entwicklung: Desktop-App"
   },
-  "viewer.download.linux.source": {
+  "viewer.download.source.code": {
     "message": "Quellcode"
   },
   "viewer.faq.server": {
