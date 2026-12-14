@@ -1,5 +1,4 @@
 import { Photoset } from "@librephotos/api-client";
-import { Text } from "@mantine/core";
 import { IconFilterOff as FilterOff, IconPhoto as Photo } from "@tabler/icons-react";
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useMemo } from "react";
@@ -11,15 +10,12 @@ import { TimelineLibrariesNote } from "../../components/libraryShare/TimelineLib
 import { MemoriesStrip } from "../../components/memories/MemoriesStrip";
 import { PhotoListView } from "../../components/photolist/PhotoListView";
 import type { EmptyStateConfig } from "../../components/photolist/PhotoListView";
-import { withPhotoSearch } from "../../components/photolist/photoSearch";
+import { validatePhotoSearch } from "../../components/photolist/photoSearch";
 import {
-  countActiveFilters,
-  describeTimelineFilter,
+  hidesFromTimeline,
   SHOW_EVERYTHING,
   timelineFilterToBulkQuery,
-  validateTimelineSearch,
 } from "../../components/photolist/timelineFilter";
-import { TimelineFilterPopover } from "../../components/photolist/TimelineFilterPopover";
 import { useGroupedPhotos } from "../../components/photolist/useGroupedPhotos";
 import { useHasNoScanDirectory } from "../../components/photolist/useScanEmptyStateAction";
 import { useTimelineFilter } from "../../components/photolist/useTimelineFilter";
@@ -28,14 +24,10 @@ import { PreparationNotice } from "../../components/preparation/PreparationNotic
 import { useTimelinePreparation } from "../../components/preparation/useTimelinePreparation";
 import { useOptionalUploadProcessing } from "../../components/upload";
 import { importCounts } from "../../components/upload/uploadProcessing";
-import { i18nResolvedLanguage } from "../../i18n";
 
 export const Route = createFileRoute("/_protected/")({
   component: TimestampPhotos,
-  // ?media=, ?hide_screenshots=, ?hide_documents=, ?favorites= override the
-  // user's saved default timeline filter key by key; none of them is the
-  // default. ?photo= is the photo open in the lightbox.
-  validateSearch: withPhotoSearch(validateTimelineSearch),
+  validateSearch: validatePhotoSearch,
 });
 
 function TimestampPhotos() {
@@ -47,18 +39,7 @@ function TimestampPhotos() {
   // dead end; point at what others shared instead.
   const hasNoScanDirectory = useHasNoScanDirectory();
   const watched = useWatchedEmptyText("photos");
-  const {
-    current: filter,
-    saved: savedFilter,
-    ready: filterReady,
-    setFilter,
-    reset: resetFilter,
-    saveAsDefault,
-    saving: savingDefault,
-    libraryEmpty,
-    failure: filterFailure,
-  } = useTimelineFilter();
-  const filterActive = countActiveFilters(filter) > 0;
+  const { filter, ready: filterReady, change, libraryEmpty, failure: filterFailure } = useTimelineFilter();
 
   // Waits for the saved default: fetching before it loaded would show (and
   // cache) the unfiltered library for a moment.
@@ -80,7 +61,7 @@ function TimestampPhotos() {
     { skip: !filterReady }
   );
 
-  const hidesPhotos = filterActive && !libraryEmpty;
+  const hidesPhotos = hidesFromTimeline(filter) && !libraryEmpty;
   const { preparing, firstScan, isChecking } = useTimelinePreparation({
     isShown: groups.length === 0 && !hidesPhotos,
     isRefreshing: isRefetching,
@@ -107,7 +88,7 @@ function TimestampPhotos() {
         title: t("timelinefilter.empty.title"),
         description: t("timelinefilter.empty.description"),
         actionLabel: t("timelinefilter.empty.action"),
-        onAction: () => setFilter(SHOW_EVERYTHING),
+        onAction: () => change(() => SHOW_EVERYTHING),
       };
     }
 
@@ -128,49 +109,25 @@ function TimestampPhotos() {
       actionLabel: t("emptystate.goToLibrary"),
       actionLink: "/library",
     };
-  }, [t, preparing, openImports, refetch, hidesPhotos, setFilter, hasNoScanDirectory, watched]);
+  }, [t, preparing, openImports, refetch, hidesPhotos, change, hasNoScanDirectory, watched]);
 
   // Select-all carries the filter on screen, so "select all, then delete"
   // never reaches the screenshots or documents the timeline hides.
   const photosetQuery = useMemo(() => timelineFilterToBulkQuery(filter), [filter]);
 
-  const filterSummary = useMemo(
-    () =>
-      filterActive ? (
-        <Text ta="left" size="sm" c="brand">
-          {t("timelinefilter.filtered", { summary: describeTimelineFilter(filter, t, i18nResolvedLanguage()) })}
-        </Text>
-      ) : null,
-    [filterActive, filter, t]
-  );
   const subHeader = useMemo(
     () =>
-      firstScan === null ? (
-        filterSummary
-      ) : (
-        <>
-          {filterSummary}
-          <PreparationNotice title={t("preparation.reading.title")} description={firstScan} />
-        </>
+      firstScan === null ? undefined : (
+        <PreparationNotice title={t("preparation.reading.title")} description={firstScan} />
       ),
-    [filterSummary, firstScan, t]
+    [firstScan, t]
   );
   // Whose libraries the timeline shows besides mine (#2731), beside the title.
   const librariesNote = useMemo(() => <TimelineLibrariesNote />, []);
 
-  const filterButton = useMemo(
-    () => (
-      <TimelineFilterPopover
-        current={filter}
-        saved={savedFilter}
-        onChange={setFilter}
-        onReset={resetFilter}
-        onSaveDefault={saveAsDefault}
-        saving={savingDefault}
-        ready={filterReady}
-      />
-    ),
-    [filter, savedFilter, setFilter, resetFilter, saveAsDefault, savingDefault, filterReady]
+  const timelineShows = useMemo(
+    () => (filterReady ? { filter, onChange: change } : undefined),
+    [filterReady, filter, change]
   );
 
   const showMemories = user !== undefined && user.show_memories_in_timeline !== false;
@@ -189,7 +146,7 @@ function TimestampPhotos() {
       photosetQuery={photosetQuery}
       additionalSubHeader={subHeader}
       titleBadge={librariesNote}
-      headerActions={filterButton}
+      timelineShows={timelineShows}
       banner={memoriesStrip}
     />
   );

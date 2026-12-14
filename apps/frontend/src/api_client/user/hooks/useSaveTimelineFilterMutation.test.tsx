@@ -17,7 +17,7 @@ const stubs = await vi.hoisted(async () => {
   const { QueryClient } = await import("@tanstack/react-query");
   return {
     patch: vi.fn<(endpoint: string, data?: unknown) => Promise<unknown>>(),
-    requestFailed: vi.fn<(title: string, message: string) => void>(),
+    saveFailed: vi.fn<(reason: string | null) => void>(),
     queryClient: new QueryClient(),
   };
 });
@@ -25,11 +25,10 @@ const stubs = await vi.hoisted(async () => {
 vi.mock("../../api", () => ({ apiClient: { patch: stubs.patch }, queryClient: stubs.queryClient }));
 
 vi.mock("../../../service/notifications", () => ({
-  notification: { requestFailed: stubs.requestFailed },
+  notification: { saveFailed: stubs.saveFailed },
 }));
 
-const { compactTimelineFilter, useSaveDefaultTimelineFilterMutation } =
-  await import("./useSaveDefaultTimelineFilterMutation");
+const { compactTimelineFilter, useSaveTimelineFilterMutation } = await import("./useSaveTimelineFilterMutation");
 
 const savedUser = {
   id: 7,
@@ -78,11 +77,11 @@ describe("compactTimelineFilter", () => {
   });
 });
 
-describe("useSaveDefaultTimelineFilterMutation", () => {
+describe("useSaveTimelineFilterMutation", () => {
   async function renderProbe() {
-    let mutate: ReturnType<typeof useSaveDefaultTimelineFilterMutation>["mutateAsync"] | undefined;
+    let mutate: ReturnType<typeof useSaveTimelineFilterMutation>["mutateAsync"] | undefined;
     function Probe() {
-      mutate = useSaveDefaultTimelineFilterMutation().mutateAsync;
+      mutate = useSaveTimelineFilterMutation().mutateAsync;
       return null;
     }
     const root = createRoot(document.createElement("div"));
@@ -102,7 +101,7 @@ describe("useSaveDefaultTimelineFilterMutation", () => {
     await act(async () => {
       await mutate({ userId: 7, filter: SHOW_EVERYTHING }).catch(() => {});
     });
-    expect(stubs.requestFailed).toHaveBeenCalledTimes(1);
+    expect(stubs.saveFailed).toHaveBeenCalledTimes(1);
   });
 
   it("patches only default_timeline_filter and keeps the timeline", async () => {
@@ -116,9 +115,9 @@ describe("useSaveDefaultTimelineFilterMutation", () => {
     );
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 
-    let mutate: ReturnType<typeof useSaveDefaultTimelineFilterMutation>["mutateAsync"] | undefined;
+    let mutate: ReturnType<typeof useSaveTimelineFilterMutation>["mutateAsync"] | undefined;
     function Probe() {
-      mutate = useSaveDefaultTimelineFilterMutation().mutateAsync;
+      mutate = useSaveTimelineFilterMutation().mutateAsync;
       return null;
     }
     const root = createRoot(document.createElement("div"));

@@ -10,7 +10,7 @@ import {
   useFetchThingsAlbumsQuery,
 } from "../../api_client/albums/hooks";
 import { displayLabel, matchesTerm } from "./exploreLists";
-import { faceSource } from "./PeopleFilter";
+import { faceSource } from "./faceSource";
 import classes from "./SearchMatchChips.module.css";
 
 /** At most this many of each kind: a row of chips, not a second result list. */

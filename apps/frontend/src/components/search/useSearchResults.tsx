@@ -10,18 +10,17 @@ import { usePhotoOrder } from "../../api_client/user/hooks/usePhotoOrder";
 import { PAGE_GUTTER_PX } from "../../uiConstants";
 import { STORAGE_KEYS } from "../../util/storage";
 import { useListFailure } from "../common/useListFailure";
+import { DEFAULT_MEDIA_TYPE } from "../photolist/mediaTypeFilter";
 import type { EmptyStateConfig, PhotoListView } from "../photolist/PhotoListView";
 import { isSizeSort, PHOTO_SORTS, RANKED_PHOTO_SORTS } from "../photolist/photoSort";
 import { PhotoSortMenu } from "../photolist/PhotoSortMenu";
-import { useMediaTypeFilter } from "../photolist/useMediaTypeFilter";
 import { usePhotoSort } from "../photolist/usePhotoSort";
 import { PreparationNotice } from "../preparation/PreparationNotice";
 import { useSearchPreparation, type PendingSearch } from "../preparation/useSearchPreparation";
-import { hasSearchFilters, searchSelectAllQuery } from "./searchFilter";
-import { SearchFilterButton, type FilterPanelState } from "./SearchFilterButton";
-import { SearchFilterChips } from "./SearchFilterChips";
+import { narrowsSearch, searchSelectAllQuery } from "./searchFilter";
+import { SearchFilterBar } from "./SearchFilterBar";
 import { SearchMatchChips } from "./SearchMatchChips";
-import { useFavoriteRating, useSearchFilters } from "./useSearchFilters";
+import { useFavoriteRating, useSearchNarrowing } from "./useSearchNarrowing";
 
 const DEFAULTS: SearchPhotosResult = {
   photosFlat: [],
@@ -94,18 +93,19 @@ type PhotoListViewProps = React.ComponentProps<typeof PhotoListView>;
 
 /**
  * The photo list of the search results, by words (/search/<words>) or by filters alone (/search/),
- * with the media button, the Filters button, the active filter chips (#2259, #329) and, for words,
- * the people, places and things whose names match them. Each search route spreads the result into
- * its PhotoListView: the list is the page, with its h1. `filterPanel` keeps the Filters panel open
- * across /search's swap from Explore to the results.
+ * with the filter bar (#2259, #329) and, for words, the people, places and things whose names match
+ * them. Each search route spreads the result into its PhotoListView: the list is the page, with its h1.
  */
-export function useSearchResults(term: string, filterPanel?: FilterPanelState): PhotoListViewProps {
+export function useSearchResults(term: string): PhotoListViewProps {
   const { t } = useTranslation();
   const { data: currentUser } = useCurrentUserSelfDetailsQuery();
-  const mediaType = useMediaTypeFilter();
-  const { filters, setFilters, clearFilters } = useSearchFilters();
+  const { filters: pageFilters, change, clear } = useSearchNarrowing();
+  const { mediaType, filters } = useMemo(() => {
+    const { media = DEFAULT_MEDIA_TYPE, ...others } = pageFilters;
+    return { mediaType: media, filters: others };
+  }, [pageFilters]);
   const favoriteRating = useFavoriteRating();
-  const filtered = hasSearchFilters(filters);
+  const filtered = narrowsSearch(pageFilters);
 
   // isPending, not isFetching: a background refetch (after favouriting or
   // hiding a result) must not blank the grid and lose the scroll position.
@@ -126,8 +126,8 @@ export function useSearchResults(term: string, filterPanel?: FilterPanelState): 
   const { refetch } = searchResult;
   const pending = useSearchPreparation(refetch);
   const emptyStateConfig = useMemo(
-    () => searchEmptyState({ term, filtered, rejection, clearFilters, pending }, t),
-    [term, filtered, rejection, clearFilters, pending, t]
+    () => searchEmptyState({ term, filtered, rejection, clearFilters: clear, pending }, t),
+    [term, filtered, rejection, clear, pending, t]
   );
   const photosetQuery = useMemo(() => searchSelectAllQuery(term, filters, mediaType), [term, filters, mediaType]);
 
@@ -137,7 +137,7 @@ export function useSearchResults(term: string, filterPanel?: FilterPanelState): 
     loading: isPending && (term.length > 0 || filtered),
     photoset: flat ? photosFlat : photosGroupedByDate,
     idx2hash: photosFlat,
-    mediaType,
+    countsVideos: mediaType === "videos",
     selectable: true,
     sort,
     sortTotal: count,
@@ -146,31 +146,22 @@ export function useSearchResults(term: string, filterPanel?: FilterPanelState): 
     error: rejection === undefined ? listFailure : undefined,
     photosetQuery,
     headerActions: (
-      <>
-        <PhotoSortMenu
-          sort={sort}
-          onChange={photoSort.setSort}
-          onReset={photoSort.explicit ? photoSort.reset : undefined}
-          options={ranked ? RANKED_PHOTO_SORTS : PHOTO_SORTS}
-        />
-        <SearchFilterButton
-          filters={filters}
-          onChange={setFilters}
-          onClear={clearFilters}
-          favoriteRating={favoriteRating}
-          resultCount={count ?? photosFlat.length}
-          {...filterPanel}
-        />
-      </>
+      <PhotoSortMenu
+        sort={sort}
+        onChange={photoSort.setSort}
+        onReset={photoSort.explicit ? photoSort.reset : undefined}
+        options={ranked ? RANKED_PHOTO_SORTS : PHOTO_SORTS}
+      />
     ),
     // On the page's content edge: PhotoListView puts the bar under the header as it is.
     filterBar: (
       <Box px={PAGE_GUTTER_PX}>
-        <SearchFilterChips
-          filters={filters}
-          onChange={setFilters}
-          onClear={clearFilters}
+        <SearchFilterBar
+          filters={pageFilters}
+          onChange={change}
+          onClear={clear}
           favoriteRating={favoriteRating}
+          resultCount={isPending ? undefined : (count ?? photosFlat.length)}
         />
         {term && <SearchMatchChips term={term} />}
         {pending !== undefined && (filtered || photosFlat.length > 0) ? <PreparationNotice {...pending} /> : null}

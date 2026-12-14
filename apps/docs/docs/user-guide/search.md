@@ -6,6 +6,21 @@ sidebar_position: 3
 
 LibrePhotos offers several ways to search through your photo library, from quick keyboard-driven navigation to AI-powered semantic search.
 
+## The search field {#the-search-field}
+
+<Since version="1.9.0" /> Click the search field at the top of any page (**Search photos, people and places**; on a phone it just says **Search**) and start typing. A list opens under the field; on a phone it is as wide as the screen. Up to 1.8.0, a click opened the [spotlight](#spotlight-search-cmdk) instead.
+
+- **Empty**, the list shows your last searches and things to explore in your library.
+- **While you type**, it shows the people, places, things and albums that match, and **Search for "…"** on top.
+
+Press **Enter** to search for the words, or pick a suggestion to open its page. The arrow keys move through the list, and **Esc** closes it.
+
+Clicking next to the list never throws away what you typed: the words stay in the field until you clear them with the cross or pick a suggestion. After a search, the field shows its words, also when you go back to it with the browser's Back button.
+
+Your last five searches are kept in this browser, separately for each user. **Clear** next to the heading removes them.
+
+The filter icon at the right of the field finds photos without any words, see [Search Filters](#search-filters).
+
 ## Spotlight Search (Cmd+K) {#spotlight-search-cmdk}
 
 The spotlight is a powerful command palette that gives you instant access to search, navigation, and actions — all from the keyboard.
@@ -26,7 +41,7 @@ Press any of these keyboard shortcuts to open the spotlight:
 `Ctrl + P` / `Cmd + P` opens the spotlight rather than the browser's print dialog. Use the browser menu if you need to print the page.
 :::
 
-You can also click the search field at the top of the page (**Search photos, people and places**; on a phone it just says **Search**).
+<Since version="1.9.0" /> Closing the spotlight keeps what you typed, so it is still there the next time. Choosing something clears it.
 
 ### What You Can Do {#what-you-can-do}
 
@@ -90,7 +105,7 @@ Accents and letter case do not matter, in either direction: `Zurich` finds photo
 
 <Since version="1.8.0" /> Found the photo and need its file? Open it and choose **Show in File Explorer** (**Show in Finder** on a Mac) in the ⋮, or **Download** where that item is not there. See [Showing a photo's file in its folder](./viewing-photos.md#show-in-folder).
 
-The search results header also has a media button in the top right for narrowing the results to photos, videos, screenshots or documents, and a **Filters** button for everything else (see [Search Filters](#search-filters)).
+<Since version="1.9.0" /> The bar above the results narrows them by person, camera, date and more (see [Search Filters](#search-filters)). Up to 1.8.0, the header had a media button and a **Filters** button for that.
 
 With [semantic search](#semantic-search) on (the default), the results are one list with the best matches first; with it off, they are grouped by date, similar to the main timeline view.
 
@@ -106,19 +121,33 @@ In the API the order is the `sort` parameter of `GET /api/photos/searchlist/`. T
 <Since version="1.4.0" /> The filters come to the web app and to the API in the same release.
 :::
 
-Besides the words you type, a search can be narrowed by the people in the photo, the camera, the exposure, the rating, the day, the location and the file. On the search results page, click **Filters** next to the media button (on a phone, the filter icon) to open the panel:
+A search can be narrowed by who is in the photo, the camera, the day, the place and more, with words or without any.
 
-- **People**: pick one or more people. With several, you get the photos with all of them together. While you type a name, the matching people are listed with the most faces first. <Since version="1.5.0" /> Up to 1.4.0, matches stayed in name order.
-- **Camera**: the maker, the camera and the lens. The lists show the cameras of your own photos, most used first, with how many photos of your library each one took.
+### Filter without words {#filter-without-words}
+
+<Since version="1.9.0" /> Click the filter icon at the right of the [search field](#the-search-field). Pick a group on the left, for example **Lens**, and a value on the right: the search page opens with the photos taken with that lens. On a phone, the groups open as a sheet from the bottom of the screen. Up to 1.8.0, the filters were only on the search page.
+
+Opened on an album, a person, a place, a thing, a tag, a folder or a list such as **Favorites**, the search covers only the photos of that page. The filter bar then names the page, and its cross extends the search to your whole library. An album someone shared with you cannot be searched on its own: there, the search covers your library.
+
+**Filter photos** in the spotlight and the address `/search/` open the search page without any filter.
+
+### The filter bar {#the-filter-bar}
+
+<Since version="1.9.0" /> The bar above the results has one button per group. A group in use is blue and names its value; click it to change the value, or its cross to remove it.
+
+- **People**: one or more people, up to 20. With several, you get the photos with all of them together.
+- **Camera** and **Lens**: those of your own photos, most used first, with how many photos of your library each one took.
+- **Date**: on or after and on or before a day, **This year**, **Last year**, **Last 12 months**, or **No date**.
+- **Location**: one of the places in your photos, **Has location** or **No location**.
+- **Type**: **Photos**, **Videos**, **Screenshots**, **Documents**, **Favorites** (unless you rate with stars) or **Not in an album**.
+
+**More** opens the rest at the side, or as a sheet on a phone. The number on it says how many of these are in use:
+
 - **Exposure**: ISO, aperture, focal length, 35 mm equivalent focal length and <Since version="1.7.0" /> shutter speed, each as a lowest and a highest value (either can stay empty). A value applies when you leave the field or press Enter. Type a shutter speed as the camera shows it, `1/250` or `2 s` (or `0.5` seconds); the lowest is the fastest. Shortcuts set common ISO, focal length and shutter speed bands in one click; the shutter speed ones are *1/500 s or faster*, *1/500–1/60 s*, *1/60–1 s* and *1 s or longer*. <Since version="1.9.0" /> Applying a value keeps the cursor where it is, so **Tab** goes on to the next field.
-- **Rating**: with star ratings, the fewest stars a photo needs. With the favorite toggle (see the rating style in Settings), one **Favorites only** switch.
-- **Taken**: on or after and on or before a day, or **This year**, **Last year** and **Last 12 months**.
-- **Location**: only photos with GPS coordinates, or only those without.
-- **File**: **Has a RAW file** (also finds RAW files paired with a JPEG) and the main file's extension, for example `cr3`. Photos or videos only stays on the media button.
+- **Rating**: with star ratings, the fewest stars a photo needs.
+- **File**: the camera's maker, **Has a RAW file** (also finds RAW files paired with a JPEG) and the main file's extension, for example `cr3`.
 
-Every change applies at once. The active filters show as chips under the title: the cross on a chip removes that filter, and **Clear all** removes every filter but keeps your words and the media type. The filters are part of the page address, so you can bookmark or share a filtered search, and Back undoes the last change.
-
-To filter without any words, open the spotlight and choose **Filter photos**, or go to `/search/`. If a filter cannot be applied, for example a person deleted in the meantime, the page says so and offers to clear the filters.
+Every change applies at once. **Clear all** removes every filter but keeps your words. The filters are part of the page address, so you can bookmark or share a filtered search, and Back undoes the last change. If a filter cannot be applied, for example a person deleted in the meantime, the page says so and offers to clear the filters.
 
 Selecting all results and then acting on them (favorite, hide, tag, share, add to an album, download, move to the trash) acts on exactly the photos the search listed.
 
@@ -142,6 +171,12 @@ The filters are query parameters of `GET /api/photos/searchlist/`. They combine 
 | `file_type` | whose main file is an `image` or a `video`, or that have a RAW file (`raw`, the photos with the RAW badge) |
 | `extension` | whose main file has this extension, for example `cr3` or `.heic` |
 | `person` | showing this person. Repeat it for several people (`person=3&person=7`) to find the photos with all of them together |
+| <Since version="1.9.0" /> `album`, `event` | in this album of yours, or in this event |
+| <Since version="1.9.0" /> `place`, `user_place` | in this place album, or in this [place of your own](./places.md) |
+| <Since version="1.9.0" /> `thing`, `tag` | showing this thing, or with this tag |
+| <Since version="1.9.0" /> `folder` | in this folder or one below it, as a full path on the server |
+| <Since version="1.9.0" /> `no_album` | in none of your albums (`true`, the same photos as the **Not in an album** page) |
+| <Since version="1.9.0" /> `no_timestamp` | without a date (`true`, the same photos as the **Without timestamp** page) |
 
 Ranges include both ends, and either end can be left out. A photo without the value, for example one whose camera did not record the lens, never matches a filter on it. A value the server cannot read, a range whose lowest value is above its highest, an unknown file extension or someone else's person answers with an error that names the parameter, rather than with an empty result.
 
@@ -204,7 +239,7 @@ Releases up to 1.2.x searched with CLIP ViT-B/32 and detected things with anothe
 
 <Since version="1.7.0" /> To search by a photo instead of words, open it in the viewer and choose **Find similar photos** in the ⋮ (**More actions**). The search page lists your photos that look most like it, best match first, the photo itself left out. Photos from libraries [shared with you](./sharing.md#a-library-shared-with-you) and shown in your timeline are included, as in any search. This works whether [semantic search](#semantic-search) is on or off; with it off, up to 100 photos are listed.
 
-The photo shows as a chip under the title, **Like this photo**, with a small picture of it. Its cross removes it, and **Clear all** removes it with the filters. The media button, the **Sort** button and the [filters](#search-filters) work together with it. Words do too, through the page address: `/search/beach?similar_to=<id>` ranks the photos both by how much they look like the photo and by how well they match *beach* (as words and by meaning), so the beach photos most like yours come first, and a date, person or place in the words narrows the list as usual. A new search from the search field starts without the photo. A photo that has no search embedding yet (a new upload before its embedding job ran) finds nothing on its own.
+The photo shows in the [filter bar](#search-filters), **Like this photo**, with a small picture of it. Its cross removes it, and **Clear all** removes it with the filters. The **Sort** button and the filters work together with it. Words do too, through the page address: `/search/beach?similar_to=<id>` ranks the photos both by how much they look like the photo and by how well they match *beach* (as words and by meaning), so the beach photos most like yours come first, and a date, person or place in the words narrows the list as usual. A new search from the search field starts without the photo. A photo that has no search embedding yet (a new upload before its embedding job ran) finds nothing on its own.
 
 In the API it is the `similar_to` parameter of `GET /api/photos/searchlist/`, a photo's `id`; it must be a photo you can see (yours, one shared with you or a photo of a library shared with you), otherwise the answer is a 400 naming `similar_to`. The answer is always the flat list of photo summaries. The photo's embedding and the embedding of the words, each scaled to length one, are added, and the photos are ranked by cosine similarity to the sum.
 

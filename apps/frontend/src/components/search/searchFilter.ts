@@ -2,13 +2,14 @@ import { FileTypeFilter, type BulkPhotoQuery, type MediaType, type SearchFilters
 import { z } from "zod";
 import { isCalendarDay } from "../../util/dateUtils";
 import { mediaTypeToBulkQuery, validateMediaSearch } from "../photolist/mediaTypeFilter";
+import type { PhotoSearch } from "../photolist/photoSearch";
 
 // The search page's structured filters (#2259, #329). The URL holds them under the API's own
 // parameter names (`?camera=X-T5&iso_min=3200&person=[3,7]`), so a filtered search can be linked,
 // and the same object goes to /api/photos/searchlist/ and, for select-all, into the bulk `query`.
 
 /** The most people one search may ask for (the server's MAX_PEOPLE). */
-const MAX_PEOPLE = 20;
+export const MAX_PEOPLE = 20;
 
 // TanStack Router JSON-parses search values: a camera called "100" arrives as a number.
 const text = z
@@ -18,13 +19,16 @@ const text = z
 const whole = z.number().int().min(0);
 const decimal = z.number().min(0);
 const day = z.string().refine(isCalendarDay);
-const personId = z.number().int().positive();
+const rowId = z.number().int().positive();
 // One id (?person=3) or several (?person=3&person=7, or the JSON list the router writes).
 const people = z
-  .union([personId.transform(id => [id]), z.array(personId).min(1).max(MAX_PEOPLE)])
+  .union([rowId.transform(id => [id]), z.array(rowId).min(1).max(MAX_PEOPLE)])
   .transform(ids => [...new Set(ids)]);
 
 export type SearchFilterKey = keyof SearchFilters;
+
+export type SearchPageFilters = { media?: MediaType } & SearchFilters;
+export type SearchPageParams = SearchPageFilters & PhotoSearch;
 
 /** A patch that removes every filter (and nothing else: the words and the media type stay). */
 export const CLEARED_SEARCH_FILTERS: Record<SearchFilterKey, undefined> = {
@@ -49,9 +53,20 @@ export const CLEARED_SEARCH_FILTERS: Record<SearchFilterKey, undefined> = {
   extension: undefined,
   person: undefined,
   similar_to: undefined,
+  album: undefined,
+  event: undefined,
+  place: undefined,
+  thing: undefined,
+  tag: undefined,
+  user_place: undefined,
+  folder: undefined,
+  no_album: undefined,
+  no_timestamp: undefined,
 };
 
-/** Every filter key, for the badge count. */
+export const CLEARED_SEARCH_PAGE = { ...CLEARED_SEARCH_FILTERS, media: undefined };
+
+/** Every filter key. */
 export const SEARCH_FILTER_KEYS = Object.keys(CLEARED_SEARCH_FILTERS).filter(
   (key): key is SearchFilterKey => key in CLEARED_SEARCH_FILTERS
 );
@@ -83,6 +98,15 @@ const SearchFilterParams = z.object({
     .catch(undefined),
   person: people.optional().catch(undefined),
   similar_to: z.uuid().optional().catch(undefined),
+  album: rowId.optional().catch(undefined),
+  event: rowId.optional().catch(undefined),
+  place: rowId.optional().catch(undefined),
+  thing: rowId.optional().catch(undefined),
+  tag: rowId.optional().catch(undefined),
+  user_place: rowId.optional().catch(undefined),
+  folder: z.string().min(1).optional().catch(undefined),
+  no_album: z.literal(true).optional().catch(undefined),
+  no_timestamp: z.literal(true).optional().catch(undefined),
 } satisfies Record<SearchFilterKey, z.ZodType>);
 
 /**
@@ -94,36 +118,15 @@ export function validateSearchFilters(search: Record<string, unknown>): SearchFi
 }
 
 /** The search routes' `validateSearch`: the media button's `?media` plus the filters. */
-export function validateSearchPage(search: Record<string, unknown>): { media?: MediaType } & SearchFilters {
+export function validateSearchPage(search: Record<string, unknown>): SearchPageParams {
   return { ...validateMediaSearch(search), ...validateSearchFilters(search) };
 }
 
-/** The filters that read as one: a range or a day span is one filter, as its chip is. */
-const SEARCH_FILTER_GROUPS: readonly (readonly SearchFilterKey[])[] = [
-  ["make"],
-  ["camera"],
-  ["lens"],
-  ["iso_min", "iso_max"],
-  ["aperture_min", "aperture_max"],
-  ["focal_min", "focal_max"],
-  ["focal35_min", "focal35_max"],
-  ["shutter_min", "shutter_max"],
-  ["rating_min"],
-  ["taken_after", "taken_before"],
-  ["has_location"],
-  ["file_type"],
-  ["extension"],
-];
+export const hasSearchFilters = (filters: SearchFilters): boolean =>
+  SEARCH_FILTER_KEYS.some(key => filters[key] !== undefined);
 
-/** How many filters are set, for the Filters button's badge: one per chip (each person is one). */
-export function countSearchFilters(filters: SearchFilters): number {
-  const groups = SEARCH_FILTER_GROUPS.filter(keys => keys.some(key => filters[key] !== undefined)).length;
-  return groups + (filters.person?.length ?? 0);
-}
-
-export function hasSearchFilters(filters: SearchFilters): boolean {
-  return countSearchFilters(filters) > 0 || filters.similar_to !== undefined;
-}
+export const narrowsSearch = ({ media, ...filters }: SearchPageFilters): boolean =>
+  media !== undefined || hasSearchFilters(filters);
 
 /**
  * The select-all `query` of a filter-only search: the same filters and media type, and every photo

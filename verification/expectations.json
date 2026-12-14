@@ -10407,6 +10407,11 @@
     },
     {
       "spec": "web-ui/DraftSeq.tla",
+      "config": "web-ui/DraftSeqWholeValue.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/DraftSeq.tla",
       "config": "web-ui/DraftSeqNoTimeoutRefetch.cfg",
       "expect": {
         "status": "invariant",
@@ -10971,6 +10976,38 @@
         "name": "OnlyTheUsersChanges"
       },
       "mutation": "The draft is compared with the tags at the opening also after a save of which a part failed"
+    },
+    {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraft.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraftNoOwnRule.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TypedTextStays"
+      },
+      "mutation": "Every page that arrives writes its term into the field: what was typed between Enter and the new page is lost"
+    },
+    {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraftMarked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FieldShowsThePage"
+      },
+      "mutation": "A page the field opened once counts as its own whenever it shows again: Back leaves the newer text in the field"
+    },
+    {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraftNewer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FieldShowsThePage"
+      },
+      "mutation": "Any page newer than the last one seen counts as the field's own (the first version of this hook): Back to a page that never arrived leaves the other text in the field"
     },
     {
       "spec": "web-ui/MemoriesStripSwitch.tla",

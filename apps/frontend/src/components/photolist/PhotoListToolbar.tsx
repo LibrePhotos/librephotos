@@ -5,11 +5,12 @@ import { HeaderActionsMenu } from "./HeaderActionsMenu";
 import { MediaTypeSelector } from "./MediaTypeSelector";
 import { PhotoListDisplayOptions } from "./PhotoListDisplayOptions";
 import { SelectModeButton } from "./SelectModeButton";
+import type { TimelineShowsSection } from "./TimelineShowsSection";
 import type { usePhotoListPreferences } from "./usePhotoListPreferences";
 import { ViewOptionsContext } from "./viewOptionsContext";
 
 type Props = Readonly<{
-  /** The page's own controls (PhotoListView's `headerActions`): a Filter, after the media type. */
+  /** The page's own controls (PhotoListView's `headerActions`): after the media type. */
   headerActions?: React.ReactNode;
   /** The page's ⋯ (PhotoListView's `headerMenu`, a HeaderActionsMenu), always last. */
   headerMenu?: React.ReactNode;
@@ -24,11 +25,16 @@ type Props = Readonly<{
   preferences: ReturnType<typeof usePhotoListPreferences>;
   /** On a list of days: they follow the user's photo order, or always read oldest first (events). */
   photoOrder?: "setting" | "events";
+  timelineShows?: React.ComponentProps<typeof TimelineShowsSection>;
   /** The Select button (#2240), on a list whose photos can be selected. */
   selectMode?: React.ComponentProps<typeof SelectModeButton>;
 }>;
 
-function DisplayOptions({ preferences, photoOrder }: Readonly<Pick<Props, "preferences" | "photoOrder">>) {
+function DisplayOptions({
+  preferences,
+  photoOrder,
+  timelineShows,
+}: Readonly<Pick<Props, "preferences" | "photoOrder" | "timelineShows">>) {
   return (
     <PhotoListDisplayOptions
       localImageScale={preferences.localImageScale}
@@ -39,6 +45,7 @@ function DisplayOptions({ preferences, photoOrder }: Readonly<Pick<Props, "prefe
       onTextAlignmentChange={preferences.handleTextAlignmentChange}
       onHeaderSizeChange={preferences.handleHeaderSizeChange}
       onScrubberStyleChange={preferences.handleScrubberStyleChange}
+      timelineShows={timelineShows}
       photoOrder={
         photoOrder && {
           order: preferences.photoOrder,
@@ -52,12 +59,11 @@ function DisplayOptions({ preferences, photoOrder }: Readonly<Pick<Props, "prefe
 
 /**
  * The right-hand side of a photo list's header, in the order every page header keeps: the
- * media-type dropdown, the page's Filter, Select, then the ⋯ holding the
- * page's actions and "View options…" (the display options, so there is no second "adjust" icon
- * beside a Filter).
+ * media-type dropdown, the page's own controls, Select, then the ⋯ holding the
+ * page's actions and "View options…" (the display options, so there is no second "adjust" icon).
  *
- * headerActions stay mounted while the view reloads: changing the timeline filter refetches, and
- * an open filter popover must not close under the pointer. The other controls wait for the
+ * The timeline's view options stay while the list reloads: what it shows is picked there, and the
+ * open menu must not close under the pointer. The other controls wait for the
  * photos, and are not offered on a read-only view, where headerActions are all there is (leaving
  * an album shared with you).
  */
@@ -69,12 +75,15 @@ export function PhotoListToolbar({
   mediaFilter,
   preferences,
   photoOrder,
+  timelineShows,
   selectMode,
 }: Props) {
   const { t } = useTranslation();
   const withPhotos = listControls && hasPhotos;
 
-  if (!headerActions && !headerMenu && !withPhotos && !(listControls && mediaFilter)) return null;
+  const viewOptions = withPhotos || timelineShows !== undefined;
+
+  if (!headerActions && !headerMenu && !viewOptions && !(listControls && mediaFilter)) return null;
 
   return (
     <Group gap={4} wrap="nowrap">
@@ -84,7 +93,11 @@ export function PhotoListToolbar({
       {headerActions}
       {withPhotos && selectMode && <SelectModeButton {...selectMode} />}
       <ViewOptionsContext
-        value={withPhotos ? <DisplayOptions preferences={preferences} photoOrder={photoOrder} /> : null}
+        value={
+          viewOptions ? (
+            <DisplayOptions preferences={preferences} photoOrder={photoOrder} timelineShows={timelineShows} />
+          ) : null
+        }
       >
         {headerMenu ?? <HeaderActionsMenu label={t("photodisplay.more")} />}
       </ViewOptionsContext>

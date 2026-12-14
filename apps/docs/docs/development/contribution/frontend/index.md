@@ -137,10 +137,12 @@ yarn screens:unit                      # the helpers, without a running LibrePho
   kept or wrote it, and how much changed.
 - Shots are WebP at quality 80, or at 70 or 60 when that is what it takes to fit the budget: a
   desktop shot over 200 KB or a phone shot over 120 KB even at 60 fails its test.
+- <Since version="1.9.0" /> A shot of a screen the app no longer has gets `retired: true`: its files stay for the
+  release post that shows them, and no run takes it again.
 - The browser clock and the Memories strip are fixed to `SHOTS_DAY` (default `2026-05-12`), so the
   memories are the same in every run.
 - The e2e stack has the eight sample photos and no machine learning, so it has no faces, places or
-  events: take `timeline`, `lightbox`, `timeline-filter` and `category-badge` there. The committed
+  events: take `timeline`, `lightbox` and `category-badge` there. The committed
   landing page shots come from a bigger sample library.
 - <Since version="1.8.0" /> Every shot gets the same Storage card: `openShot` in `screens.spec.ts` answers
   `/api/storagestats/` with `STORAGE` (120 GB of 500 GB used), so no shot shows the disk of the machine

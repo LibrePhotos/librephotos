@@ -4,22 +4,20 @@ import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchPlaceAlbumQuery } from "../../../api_client/albums/hooks";
 import { albumNotFoundState } from "../../../components/album/albumNotFound";
-import { validateMediaSearch } from "../../../components/photolist/mediaTypeFilter";
 import { PhotoListView } from "../../../components/photolist/PhotoListView";
-import { useMediaTypeFilter } from "../../../components/photolist/useMediaTypeFilter";
+import { validatePhotoSearch } from "../../../components/photolist/photoSearch";
 import { formatPhotoDaySpan } from "../../../util/dateUtils";
 
 export const Route = createFileRoute("/_protected/album/places/$id")({
   component: AlbumPlaceGallery,
-  validateSearch: validateMediaSearch,
+  validateSearch: validatePhotoSearch,
 });
 
 function AlbumPlaceGallery() {
   const { t } = useTranslation();
   const { id: albumID } = Route.useParams();
-  const mediaType = useMediaTypeFilter();
   // isLoading, not isFetching: a background refetch must not unmount the grid
-  const { data: album, isLoading, isError } = useFetchPlaceAlbumQuery(albumID ?? "", mediaType);
+  const { data: album, isLoading, isError } = useFetchPlaceAlbumQuery(albumID ?? "");
   // A failed background refetch also sets isError, with the album still on screen
   const notFound = isError && !album;
   const groups = album?.grouped_photos;
@@ -37,8 +35,6 @@ function AlbumPlaceGallery() {
       emptyStateConfig={notFound ? albumNotFoundState(t, <Map size={40} />, "/album/places") : undefined}
       photoset={album?.grouped_photos ?? []}
       idx2hash={album?.grouped_photos.flatMap(el => el.items) ?? []}
-      // No photo filter for an album that is not there
-      mediaType={notFound ? undefined : mediaType}
       selectable
     />
   );

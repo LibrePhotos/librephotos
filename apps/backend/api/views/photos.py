@@ -69,7 +69,6 @@ from api.models.photo_caption import PhotoCaption
 from api.models.tag import refresh_tag_photo_counts, tag_ids_for_photos
 from api.photos.files import free_for_main, remove_photos
 from api.photos.photo_keys import PhotoKeys
-from api.photos.selection import not_in_own_album_q
 from api.photos.trash_snapshot import digest_of, one_read, snapshot_of, trashed_by
 from api.photos.turn_state import TurnMovedOnError, current_turn
 from api.runtime.features import feature_enabled
@@ -78,7 +77,7 @@ from api.runtime.ml_models import (
     captioning_model_selected,
     start_model_download,
 )
-from api.search.metadata_filter import no_location_q
+from api.search.metadata_filter import no_location_q, not_in_own_album_q
 from api.serializers.album_user import (
     AlbumUserListSerializer,
     with_album_user_list_relations,
@@ -284,9 +283,8 @@ class NoAlbumPhotoViewSet(ListViewSet):
     pagination_class = DefaultPagination
 
     def get_queryset(self) -> QuerySet[Photo]:
-        user = scope_user(self.request)
         return with_photo_summary_relations(
-            _media_filtered_photos(self.request).filter(not_in_own_album_q(user))
+            _media_filtered_photos(self.request).filter(not_in_own_album_q())
         ).order_by(F("exif_timestamp").desc(nulls_last=True), "-added_on", "pk")
 
     @extend_schema(parameters=[PhotoMediaQuery])

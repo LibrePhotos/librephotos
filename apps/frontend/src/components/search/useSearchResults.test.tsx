@@ -42,7 +42,20 @@ vi.mock("@tanstack/react-router", () => ({
   // As the router does: the hooks read their params through `select`.
   useSearch: ({ select }: { select: (search: Record<string, unknown>) => unknown }) => select(stubs.search),
   useNavigate: () => stubs.navigate,
+  useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
+    select({ location: { pathname: "/search" }, matches: [] }),
 }));
+vi.mock("../../api_client/albums/hooks", () => {
+  const empty = () => ({ data: [], isLoading: false, isError: false });
+  return {
+    useFetchUserAlbumsQuery: empty,
+    useFetchPeopleAlbumsQuery: empty,
+    useFetchPlacesAlbumsQuery: empty,
+    useFetchThingsAlbumsQuery: empty,
+    useFetchAutoAlbumsQuery: empty,
+    useUserPlacesQuery: empty,
+  };
+});
 vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({
     data: { semantic_search_topk: 0, rating_mode: "favorite", favorite_min_rating: 4 },
@@ -171,7 +184,7 @@ describe("SearchResultsView", () => {
     await unmount();
   });
 
-  it("explains a refused filter and clears the filters, keeping the media type", async () => {
+  it("explains a refused filter and clears every filter with the media type", async () => {
     stubs.search = { media: "videos", person: [99] };
     stubs.error = new ApiError(400, "/photos/searchlist/", "Bad Request", undefined, "Unknown person: 99.");
     const { props, unmount } = await renderView("");
@@ -184,7 +197,7 @@ describe("SearchResultsView", () => {
     const options = defined(stubs.navigate.mock.calls.at(-1))[0];
     expect(options.to).toBe(".");
     const next = options.search({ media: "videos", person: [99] });
-    expect(defined(next).media).toBe("videos");
+    expect(defined(next).media).toBeUndefined();
     expect(defined(next).person).toBeUndefined();
     await unmount();
   });

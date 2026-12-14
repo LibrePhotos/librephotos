@@ -124,6 +124,25 @@ describe("search", () => {
     );
   });
 
+  it("sends the collection to look in", async () => {
+    const { client, requests } = fakeServer({ results: [] });
+    await endpoints.searchPhotos(client, "", false, {
+      album: 4,
+      event: 9,
+      place: 5,
+      thing: 6,
+      tag: 7,
+      user_place: 8,
+      folder: "/photos/trip",
+      no_album: true,
+      no_timestamp: true,
+    });
+    expect(defined(requests[0]).url).toBe(
+      `${API}/photos/searchlist/?album=4&event=9&place=5&thing=6&tag=7&user_place=8` +
+        "&folder=%2Fphotos%2Ftrip&no_album=true&no_timestamp=true"
+    );
+  });
+
   it("leaves unset filters and an empty person list out", async () => {
     const { client, requests } = fakeServer({ results: [] });
     await endpoints.searchPhotos(client, "beach", false, { lens: undefined, person: [] });

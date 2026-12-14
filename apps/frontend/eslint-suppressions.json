@@ -320,14 +320,6 @@
       "count": 1
     }
   },
-  "src/api_client/user/hooks/useSaveDefaultTimelineFilterMutation.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "ban/query-client-singleton": {
-      "count": 1
-    }
-  },
   "src/api_client/user/hooks/useUpdateAvatarMutation.ts": {
     "ban/query-client-singleton": {
       "count": 1
@@ -407,11 +399,6 @@
       "count": 1
     }
   },
-  "src/components/photolist/useTimelineFilter.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
   "src/components/settings/Profile.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -442,9 +429,6 @@
   },
   "src/components/spotlight/useSpotlightActions.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-misused-promises": {
       "count": 1
     }
   },

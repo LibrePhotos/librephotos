@@ -75,19 +75,23 @@ export async function encodeWithinBudget(
 }
 
 /**
- * The shots to take: every one, or the ids in `filter` (comma-separated, the SHOTS variable).
+ * The shots to take: every one that is not retired, or the ids in `filter` (comma-separated, the SHOTS variable).
  * An id that is not in the manifest throws, so a typo does not silently take nothing.
  */
-export function selectShots<T extends { id: string }>(shots: readonly T[], filter: string | undefined): T[] {
+export function selectShots<T extends { id: string; retired?: boolean }>(
+  shots: readonly T[],
+  filter: string | undefined
+): T[] {
+  const current = shots.filter(shot => !shot.retired);
   const ids = (filter ?? "")
     .split(",")
     .map(id => id.trim())
     .filter(Boolean);
-  const unknown = ids.filter(id => !shots.some(shot => shot.id === id));
+  const unknown = ids.filter(id => !current.some(shot => shot.id === id));
   if (unknown.length > 0) {
     throw new Error(`SHOTS names unknown shot ids: ${unknown.join(", ")}`);
   }
-  return ids.length === 0 ? [...shots] : shots.filter(shot => ids.includes(shot.id));
+  return ids.length === 0 ? current : current.filter(shot => ids.includes(shot.id));
 }
 
 /** Whether a new screenshot looks the same as the file it would replace (screens/compare.ts measures). */

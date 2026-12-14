@@ -6,6 +6,21 @@ sidebar_position: 3
 
 LibrePhotos bietet mehrere Wege, um deine Fotobibliothek zu durchsuchen. Sie reichen von der schnellen Navigation per Tastatur bis zur KI-gestützten semantischen Suche.
 
+## Das Suchfeld {#the-search-field}
+
+<Since version="1.9.0" /> Klicke oben auf einer beliebigen Seite in das Suchfeld (**Fotos, Personen und Orte suchen**. Auf dem Handy steht dort nur **Suche**) und tippe los. Unter dem Feld öffnet sich eine Liste. Auf dem Handy ist sie so breit wie der Bildschirm. Bis 1.8.0 öffnete ein Klick stattdessen die [Schnellsuche](#spotlight-search-cmdk).
+
+- **Ist das Feld leer**, zeigt die Liste deine letzten Suchen und Vorschläge aus deiner Bibliothek.
+- **Während du tippst**, zeigt sie die passenden Personen, Orte, Dinge und Alben. Ganz oben steht die Suche nach deinen Wörtern.
+
+Drücke **Enter**, um nach den Wörtern zu suchen, oder wähle einen Vorschlag, um seine Seite zu öffnen. Mit den Pfeiltasten bewegst du dich durch die Liste, mit **Esc** schließt du sie.
+
+Ein Klick neben die Liste wirft nie weg, was du getippt hast. Die Wörter bleiben im Feld, bis du sie mit dem Kreuz löschst oder einen Vorschlag wählst. Nach einer Suche zeigt das Feld ihre Wörter, auch wenn du mit der Zurück-Schaltfläche des Browsers zu ihr zurückkehrst.
+
+Deine letzten fünf Suchen merkt sich dieser Browser, für jeden Benutzer getrennt. **Leeren** neben der Überschrift entfernt sie.
+
+Mit dem Filter-Symbol rechts im Feld findest du Fotos ganz ohne Wörter, siehe [Suchfilter](#search-filters).
+
 ## Schnellsuche (Cmd+K) {#spotlight-search-cmdk}
 
 Die Schnellsuche ist eine leistungsstarke Befehlspalette. Sie gibt dir sofort Zugriff auf Suche, Navigation und Aktionen. Alles geht über die Tastatur.
@@ -26,7 +41,7 @@ Drücke eine dieser Tastenkombinationen, um die Schnellsuche zu öffnen:
 `Ctrl + P` / `Cmd + P` öffnet die Schnellsuche und nicht den Druckdialog des Browsers. Willst du die Seite drucken, nutze das Menü des Browsers.
 :::
 
-Du kannst auch das Suchfeld oben auf der Seite anklicken (**Fotos, Personen und Orte suchen**. Auf dem Handy steht dort nur **Suche**).
+<Since version="1.9.0" /> Schließt du die Schnellsuche, bleibt dein Text erhalten und steht beim nächsten Mal noch da. Wählst du etwas aus, wird er gelöscht.
 
 ### Was du tun kannst {#what-you-can-do}
 
@@ -90,7 +105,7 @@ Akzente und Groß- und Kleinschreibung spielen keine Rolle, in beide Richtungen.
 
 <Since version="1.8.0" /> Du hast das Foto gefunden und brauchst die Datei? Öffne es und wähle im ⋮ **Im Explorer anzeigen** (unter einem Mac **Im Finder anzeigen**). Ist dieser Eintrag nicht da, nimm **Herunterladen**. Siehe [Die Datei eines Fotos in seinem Ordner zeigen](./viewing-photos.md#show-in-folder).
 
-Der Kopfbereich der Suchergebnisse hat oben rechts außerdem eine Medien-Schaltfläche. Damit grenzt du die Ergebnisse auf Fotos, Videos, Screenshots oder Dokumente ein. Eine Schaltfläche **Filter** ist für alles andere da (siehe [Suchfilter](#search-filters)).
+<Since version="1.9.0" /> Mit der Leiste über den Ergebnissen grenzt du sie nach Person, Kamera, Datum und mehr ein (siehe [Suchfilter](#search-filters)). Bis 1.8.0 gab es dafür im Kopfbereich eine Medien-Schaltfläche und eine Schaltfläche **Filter**.
 
 Mit eingeschalteter [semantischer Suche](#semantic-search) (das ist der Standard) ist das Ergebnis eine einzige Liste mit den besten Treffern zuerst. Ist sie ausgeschaltet, sind die Ergebnisse nach Datum gruppiert, ähnlich wie in der Hauptzeitleiste.
 
@@ -106,19 +121,33 @@ In der Schnittstelle bestimmt der Parameter `sort` von `GET /api/photos/searchli
 <Since version="1.4.0" /> Die Filter kommen in derselben Version in die Web-App und in die Schnittstelle.
 :::
 
-Neben den Wörtern, die du eintippst, kannst du eine Suche auch eingrenzen. Möglich ist das nach den Personen auf dem Foto, der Kamera, der Belichtung, der Bewertung, dem Tag, dem Ort und der Datei. Klicke auf der Ergebnisseite neben der Medien-Schaltfläche auf **Filter** (auf dem Handy das Filter-Symbol), um das Feld zu öffnen:
+Eine Suche kannst du danach eingrenzen, wer auf dem Foto ist, nach der Kamera, dem Tag, dem Ort und mehr. Das geht mit Wörtern und ganz ohne.
 
-- **Personen**: Wähle eine oder mehrere Personen. Bei mehreren bekommst du die Fotos, auf denen alle zusammen sind. Während du einen Namen eintippst, werden die passenden Personen aufgelistet, mit den meisten Gesichtern zuerst. <Since version="1.5.0" /> Bis 1.4.0 blieben die Treffer in Namensreihenfolge.
-- **Kamera**: Hersteller, Kamera und Objektiv. Die Listen zeigen die Kameras deiner eigenen Fotos, die meistgenutzte zuerst. Dazu steht, wie viele Fotos deiner Bibliothek jede Kamera gemacht hat.
+### Ohne Wörter filtern {#filter-without-words}
+
+<Since version="1.9.0" /> Klicke auf das Filter-Symbol rechts im [Suchfeld](#the-search-field). Wähle links eine Gruppe, zum Beispiel **Objektiv**, und rechts einen Wert. Die Suchseite öffnet sich mit den Fotos, die mit diesem Objektiv aufgenommen wurden. Auf dem Handy öffnen sich die Gruppen als Blatt vom unteren Bildschirmrand. Bis 1.8.0 gab es die Filter nur auf der Suchseite.
+
+Öffnest du den Filter auf einem Album, einer Person, einem Ort, einem Ding, einem Tag, einem Ordner oder einer Liste wie **Favoriten**, umfasst die Suche nur die Fotos dieser Seite. Die Filterleiste nennt dann die Seite. Mit dem Kreuz daran weitest du die Suche auf deine ganze Bibliothek aus. Ein Album, das jemand mit dir geteilt hat, lässt sich nicht einzeln durchsuchen. Dort umfasst die Suche deine Bibliothek.
+
+**Fotos filtern** in der Schnellsuche und die Adresse `/search/` öffnen die Suchseite ohne Filter.
+
+### Die Filterleiste {#the-filter-bar}
+
+<Since version="1.9.0" /> Die Leiste über den Ergebnissen hat eine Schaltfläche pro Gruppe. Eine benutzte Gruppe ist blau und nennt ihren Wert. Klicke darauf, um den Wert zu ändern, oder auf ihr Kreuz, um sie zu entfernen.
+
+- **Personen**: eine oder mehrere Personen, höchstens 20. Bei mehreren bekommst du die Fotos, auf denen alle zusammen sind.
+- **Kamera** und **Objektiv**: die deiner eigenen Fotos, die meistgenutzten zuerst. Dazu steht, wie viele Fotos deiner Bibliothek damit aufgenommen wurden.
+- **Date** (Datum): am oder nach und am oder vor einem Tag, **Dieses Jahr**, **Letztes Jahr**, **Letzte 12 Monate** oder **No date** (ohne Datum).
+- **Standort**: einer der Orte deiner Fotos, **Mit Standort** oder **Ohne Standort**.
+- **Type** (Art): **Fotos**, **Videos**, **Screenshots**, **Dokumente**, **Favoriten** (außer du bewertest mit Sternen) oder **In keinem Album**.
+
+**More** (Mehr) öffnet den Rest an der Seite, auf dem Handy als Blatt. Die Zahl daran sagt, wie viele davon du benutzt:
+
 - **Belichtung**: ISO, Blende, Brennweite, Brennweite im Kleinbildformat (35 mm) und <Since version="1.7.0" /> Belichtungszeit. Jeweils mit einem niedrigsten und einem höchsten Wert. Beide Felder dürfen leer bleiben. Ein Wert gilt, sobald du das Feld verlässt oder Enter drückst. Tippe eine Belichtungszeit so ein, wie die Kamera sie anzeigt, zum Beispiel `1/250` oder `2 s` (oder `0.5` Sekunden). Der niedrigste Wert ist der schnellste. Mit Schnellwahlen stellst du gängige Bereiche für ISO, Brennweite und Belichtungszeit mit einem Klick ein. Die Belichtungszeiten sind *1/500 s oder schneller*, *1/500–1/60 s*, *1/60–1 s* und *1 s oder länger*. <Since version="1.9.0" /> Beim Übernehmen eines Werts bleibt der Cursor, wo er ist, sodass **Tab** zum nächsten Feld springt.
-- **Bewertung**: Bei Sternbewertungen die kleinste Anzahl Sterne, die ein Foto haben muss. Mit dem Favoriten-Modus (siehe den Bewertungsstil in den Einstellungen) gibt es einen Schalter **Nur Favoriten**.
-- **Aufnahmedatum**: am oder nach und am oder vor einem Tag, oder **Dieses Jahr**, **Letztes Jahr** und **Letzte 12 Monate**.
-- **Ort**: nur Fotos mit GPS-Koordinaten oder nur solche ohne.
-- **Datei**: **Hat eine RAW-Datei** (findet auch RAW-Dateien, die mit einer JPEG gepaart sind) und die Endung der Hauptdatei, zum Beispiel `cr3`. Nur Fotos oder nur Videos bleibt auf der Medien-Schaltfläche.
+- **Bewertung**: Bei Sternbewertungen die kleinste Anzahl Sterne, die ein Foto haben muss.
+- **Datei**: der Hersteller der Kamera, **Hat eine RAW-Datei** (findet auch RAW-Dateien, die mit einer JPEG gepaart sind) und die Endung der Hauptdatei, zum Beispiel `cr3`.
 
-Jede Änderung wirkt sofort. Die aktiven Filter erscheinen als Chips unter dem Titel. Das Kreuz auf einem Chip entfernt diesen Filter. **Alle löschen** entfernt alle Filter, behält aber deine Wörter und die Medienart. Die Filter stehen in der Adresse der Seite. Du kannst also eine gefilterte Suche als Lesezeichen speichern oder teilen. Mit Zurück machst du die letzte Änderung rückgängig.
-
-Um ohne Wörter zu filtern, öffne die Schnellsuche und wähle **Fotos filtern**. Du kannst auch `/search/` öffnen. Lässt sich ein Filter nicht anwenden, etwa weil eine Person inzwischen gelöscht wurde, sagt die Seite das und bietet an, die Filter zu löschen.
+Jede Änderung wirkt sofort. **Alle löschen** entfernt alle Filter, behält aber deine Wörter. Die Filter stehen in der Adresse der Seite. Du kannst also eine gefilterte Suche als Lesezeichen speichern oder teilen. Mit Zurück machst du die letzte Änderung rückgängig. Lässt sich ein Filter nicht anwenden, etwa weil eine Person inzwischen gelöscht wurde, sagt die Seite das und bietet an, die Filter zu löschen.
 
 Wenn du alle Ergebnisse auswählst und dann eine Aktion ausführst (favorisieren, ausblenden, taggen, teilen, zu einem Album hinzufügen, herunterladen, in den Papierkorb verschieben), betrifft das genau die Fotos, die die Suche aufgelistet hat.
 
@@ -142,6 +171,12 @@ Die Filter sind Abfrageparameter von `GET /api/photos/searchlist/`. Sie lassen s
 | `file_type` | deren Hauptdatei ein `image` oder ein `video` ist, oder die eine RAW-Datei haben (`raw`, die Fotos mit der RAW-Markierung) |
 | `extension` | deren Hauptdatei diese Endung hat, zum Beispiel `cr3` oder `.heic` |
 | `person` | auf denen diese Person zu sehen ist. Wiederhole den Parameter für mehrere Personen (`person=3&person=7`), um die Fotos zu finden, auf denen alle zusammen sind |
+| <Since version="1.9.0" /> `album`, `event` | in diesem Album von dir oder in diesem Ereignis |
+| <Since version="1.9.0" /> `place`, `user_place` | in diesem Ortsalbum oder an diesem [eigenen Ort](./places.md) |
+| <Since version="1.9.0" /> `thing`, `tag` | die dieses Ding zeigen oder diesen Tag haben |
+| <Since version="1.9.0" /> `folder` | in diesem Ordner oder einem darunter, als ganzer Pfad auf dem Server |
+| <Since version="1.9.0" /> `no_album` | in keinem deiner Alben (`true`, dieselben Fotos wie auf der Seite **In keinem Album**) |
+| <Since version="1.9.0" /> `no_timestamp` | ohne Datum (`true`, dieselben Fotos wie auf der Seite **Ohne Zeitstempel**) |
 
 Bereiche schließen beide Enden mit ein. Ein Ende darf fehlen. Ein Foto ohne den Wert, zum Beispiel eines, dessen Kamera das Objektiv nicht gespeichert hat, trifft einen Filter darauf nie. Ein Wert, den der Server nicht lesen kann, ein Bereich, dessen niedrigster Wert über dem höchsten liegt, eine unbekannte Dateiendung oder eine fremde Person führen zu einer Fehlermeldung. Die Meldung nennt den Parameter. Ein leeres Ergebnis gibt es dafür nicht.
 
@@ -204,7 +239,7 @@ Versionen bis 1.2.x suchten mit CLIP ViT-B/32 und erkannten die Dinge mit einem 
 
 <Since version="1.7.0" /> Um mit einem Foto statt mit Wörtern zu suchen, öffne es in der Fotoansicht und wähle im ⋮ (**Weitere Aktionen**) **Ähnliche Fotos finden**. Die Suchseite listet deine Fotos auf, die ihm am ähnlichsten sehen. Das beste steht zuerst. Das Foto selbst fehlt in der Liste. Fotos aus Bibliotheken, die dir [geteilt wurden](./sharing.md#a-library-shared-with-you) und die du in deiner Zeitleiste siehst, sind wie bei jeder Suche enthalten. Das funktioniert, egal ob die [semantische Suche](#semantic-search) eingeschaltet ist. Ist sie ausgeschaltet, werden bis zu 100 Fotos aufgelistet.
 
-Das Foto erscheint als Chip unter dem Titel, **Wie dieses Foto**, mit einem kleinen Bild davon. Das Kreuz entfernt es. **Alle löschen** entfernt es zusammen mit den Filtern. Die Medien-Schaltfläche, die Schaltfläche **Sortieren** und die [Filter](#search-filters) arbeiten damit zusammen. Auch Wörter funktionieren, über die Adresse der Seite. `/search/beach?similar_to=<id>` sortiert die Fotos nach beidem: wie sehr sie dem Foto ähneln und wie gut sie zu *beach* passen (als Wörter und nach Bedeutung). So kommen die Strandfotos, die deinem am ähnlichsten sind, zuerst. Ein Datum, eine Person oder ein Ort in den Wörtern grenzen die Liste wie üblich ein. Eine neue Suche aus dem Suchfeld beginnt ohne das Foto. Ein Foto, das noch keine Sucheinbettung hat (ein neuer Upload, bevor sein Einbettungsjob lief), findet allein nichts.
+Das Foto erscheint in der [Filterleiste](#search-filters), **Wie dieses Foto**, mit einem kleinen Bild davon. Das Kreuz entfernt es. **Alle löschen** entfernt es zusammen mit den Filtern. Die Schaltfläche **Sortieren** und die Filter arbeiten damit zusammen. Auch Wörter funktionieren, über die Adresse der Seite. `/search/beach?similar_to=<id>` sortiert die Fotos nach beidem: wie sehr sie dem Foto ähneln und wie gut sie zu *beach* passen (als Wörter und nach Bedeutung). So kommen die Strandfotos, die deinem am ähnlichsten sind, zuerst. Ein Datum, eine Person oder ein Ort in den Wörtern grenzen die Liste wie üblich ein. Eine neue Suche aus dem Suchfeld beginnt ohne das Foto. Ein Foto, das noch keine Sucheinbettung hat (ein neuer Upload, bevor sein Einbettungsjob lief), findet allein nichts.
 
 In der Schnittstelle ist das der Parameter `similar_to` von `GET /api/photos/searchlist/` mit der `id` eines Fotos. Das Foto muss für dich sichtbar sein: dein eigenes, eines, das dir geteilt wurde, oder ein Foto aus einer Bibliothek, die dir geteilt wurde. Sonst antwortet die Schnittstelle mit einem Fehler 400, der `similar_to` nennt. Die Antwort ist immer die flache Liste der Foto-Zusammenfassungen. Die Einbettung des Fotos und die Einbettung der Wörter, jede auf Länge eins skaliert, werden addiert. Die Fotos werden nach Kosinus-Ähnlichkeit zu dieser Summe sortiert.
 

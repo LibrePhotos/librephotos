@@ -1,81 +1,28 @@
 /**
- * The main timeline's filter (issue #2130): the URL overrides the saved
- * default key by key, the date-album requests and the select-all query carry
- * the resolved filter, and the query key changes with it.
+ * What the timeline shows (#2130): the saved choice with its missing keys filled in, the requests and the
+ * select-all query that carry it, and the query key that changes with it.
  */
 import { describe, expect, test } from "vitest";
-import i18n from "../../i18n";
 import {
-  countActiveFilters,
-  describeTimelineFilter,
-  resolveTimelineFilter,
+  hidesFromTimeline,
   sameTimelineFilter,
+  savedTimelineFilter,
   SHOW_EVERYTHING,
   timelineFilterKey,
   timelineFilterShows,
   timelineFilterToBulkQuery,
   timelineFilterToParams,
-  timelineSearchFor,
-  validateTimelineSearch,
 } from "./timelineFilter";
 
-describe("resolveTimelineFilter", () => {
-  test("no saved default and no URL params shows everything", () => {
-    expect(resolveTimelineFilter({}, {})).toEqual(SHOW_EVERYTHING);
-    expect(resolveTimelineFilter(undefined, {})).toEqual(SHOW_EVERYTHING);
-  });
-
-  test("a bare URL is the saved default", () => {
-    expect(resolveTimelineFilter({ hide_screenshots: true, media: "photos" }, {})).toEqual({
+describe("savedTimelineFilter", () => {
+  test("shows everything without a saved filter, and fills in what it leaves out", () => {
+    expect(savedTimelineFilter(undefined)).toEqual(SHOW_EVERYTHING);
+    expect(savedTimelineFilter({})).toEqual(SHOW_EVERYTHING);
+    expect(savedTimelineFilter({ hide_screenshots: true, media: "photos" })).toEqual({
       ...SHOW_EVERYTHING,
       media: "photos",
       hide_screenshots: true,
     });
-  });
-
-  test("URL params override the default key by key", () => {
-    const saved = { hide_screenshots: true, hide_documents: true, media: "videos" as const };
-    expect(resolveTimelineFilter(saved, { hide_screenshots: false, media: "all" })).toEqual({
-      media: "all",
-      hide_screenshots: false,
-      hide_documents: true,
-      favorites: false,
-    });
-  });
-});
-
-describe("validateTimelineSearch", () => {
-  test("keeps known keys, parses booleans and drops the rest", () => {
-    expect(
-      validateTimelineSearch({
-        media: "videos",
-        hide_screenshots: true,
-        hide_documents: "false",
-        favorites: "yes",
-        page: 3,
-      })
-    ).toEqual({ media: "videos", hide_screenshots: true, hide_documents: false });
-  });
-
-  test("rejects a media value the timeline does not offer", () => {
-    expect(validateTimelineSearch({ media: "screenshots" })).toEqual({});
-  });
-});
-
-describe("timelineSearchFor", () => {
-  test("puts only the keys that differ from the default in the URL", () => {
-    const saved = { hide_screenshots: true };
-    expect(timelineSearchFor({ ...SHOW_EVERYTHING, hide_screenshots: true }, saved)).toEqual({});
-    expect(timelineSearchFor({ ...SHOW_EVERYTHING, hide_screenshots: true, media: "photos" }, saved)).toEqual({
-      media: "photos",
-    });
-    expect(timelineSearchFor(SHOW_EVERYTHING, saved)).toEqual({ hide_screenshots: false });
-  });
-
-  test("round-trips through resolveTimelineFilter", () => {
-    const saved = { media: "photos" as const, favorites: true };
-    const wanted = { media: "all" as const, hide_screenshots: true, hide_documents: false, favorites: false };
-    expect(resolveTimelineFilter(saved, timelineSearchFor(wanted, saved))).toEqual(wanted);
   });
 });
 
@@ -117,23 +64,11 @@ describe("request params, select-all query and query key", () => {
 });
 
 describe("helpers", () => {
-  test("countActiveFilters and sameTimelineFilter", () => {
-    expect(countActiveFilters(SHOW_EVERYTHING)).toBe(0);
-    expect(countActiveFilters({ ...SHOW_EVERYTHING, media: "videos", hide_documents: true })).toBe(2);
+  test("hidesFromTimeline and sameTimelineFilter", () => {
+    expect(hidesFromTimeline(SHOW_EVERYTHING)).toBe(false);
+    expect(hidesFromTimeline({ ...SHOW_EVERYTHING, hide_documents: true })).toBe(true);
     expect(sameTimelineFilter(SHOW_EVERYTHING, { ...SHOW_EVERYTHING })).toBe(true);
     expect(sameTimelineFilter(SHOW_EVERYTHING, { ...SHOW_EVERYTHING, favorites: true })).toBe(false);
-  });
-
-  test("describeTimelineFilter", async () => {
-    await i18n.changeLanguage("en");
-    expect(describeTimelineFilter(SHOW_EVERYTHING, i18n.t)).toBe("everything");
-    const filter = { ...SHOW_EVERYTHING, media: "photos" as const, hide_screenshots: true, hide_documents: true };
-    // Joined the way the language lists things, casing left alone.
-    expect(describeTimelineFilter(filter, i18n.t, "en")).toBe("photos, no screenshots, no documents");
-    expect(describeTimelineFilter(filter, i18n.t, "de")).toBe(
-      new Intl.ListFormat("de", { style: "short", type: "unit" }).format(["photos", "no screenshots", "no documents"])
-    );
-    expect(describeTimelineFilter(filter, i18n.t, "not a language")).toBe("photos, no screenshots, no documents");
   });
 
   test("timelineFilterShows mirrors the backend filter", () => {

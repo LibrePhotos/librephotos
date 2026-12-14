@@ -1,11 +1,11 @@
 /**
  * The "Photos not in an album" page (#530): a flat paged list like No timestamp, whose select
- * all asks the server for every photo of the list (`no_album`, every stack member, the media
- * filter), and whose empty state points to My Albums.
+ * all asks the server for every photo of the list (`no_album`, every stack
+ * member), and whose empty state points to My Albums.
  *
  * The leading "-" keeps the TanStack router plugin from treating this file as a route.
  */
-import type { MediaType, PigPhoto } from "@librephotos/api-client";
+import type { PigPhoto } from "@librephotos/api-client";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -18,9 +18,8 @@ type PhotoListViewProps = React.ComponentProps<typeof PhotoListView>;
 
 const stubs = vi.hoisted(() => ({
   component: undefined as React.ComponentType | undefined,
-  requested: [] as Array<[number, MediaType]>,
+  requested: [] as number[],
   page: { count: 0, results: [] as PigPhoto[] },
-  media: "all" as MediaType,
   props: undefined as PhotoListViewProps | undefined,
 }));
 
@@ -31,8 +30,8 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 vi.mock("../../api_client/photos/hooks/useFetchPhotosNotInAlbumPages", () => ({
-  useFetchPhotosNotInAlbumPages: (pages: readonly number[], mediaType: MediaType) => {
-    stubs.requested.push([pages.at(-1) ?? 0, mediaType]);
+  useFetchPhotosNotInAlbumPages: (pages: readonly number[]) => {
+    stubs.requested.push(pages.at(-1) ?? 0);
     return {
       answers: pages.map(page => (page === 1 ? { data: stubs.page, at: 1 } : undefined)),
       failed: pages.map(() => false),
@@ -41,7 +40,6 @@ vi.mock("../../api_client/photos/hooks/useFetchPhotosNotInAlbumPages", () => ({
     };
   },
 }));
-vi.mock("../../components/photolist/useMediaTypeFilter", () => ({ useMediaTypeFilter: () => stubs.media }));
 vi.mock("../../components/photolist/PhotoListView", () => ({
   PhotoListView: (props: PhotoListViewProps) => {
     stubs.props = props;
@@ -79,7 +77,7 @@ describe("the not-in-an-album page", () => {
     const root = await renderPage();
     const props = defined(stubs.props);
 
-    expect(stubs.requested.at(-1)).toEqual([1, "all"]);
+    expect(stubs.requested.at(-1)).toBe(1);
     expect(props.title).toBe("Photos not in an album");
     expect(props.photoset).toHaveLength(140);
     expect(props.photosetQuery).toEqual({ no_album: true, show_all_stack_photos: true });
@@ -89,23 +87,8 @@ describe("the not-in-an-album page", () => {
     await act(async () => {
       defined(props.updateItems)([tempPigPhoto("temp-120")]);
     });
-    expect(stubs.requested.at(-1)).toEqual([2, "all"]);
+    expect(stubs.requested.at(-1)).toBe(2);
 
     await act(async () => root.unmount());
-  });
-
-  it("sends the media filter to the list and to select all, without the empty state", async () => {
-    setCount(0);
-    stubs.media = "videos";
-    const root = await renderPage();
-    const props = defined(stubs.props);
-
-    expect(stubs.requested.at(-1)).toEqual([1, "videos"]);
-    expect(props.mediaType).toBe("videos");
-    expect(props.photosetQuery).toEqual({ no_album: true, show_all_stack_photos: true, video: true });
-    expect(props.emptyStateConfig).toBeUndefined();
-
-    await act(async () => root.unmount());
-    stubs.media = "all";
   });
 });
