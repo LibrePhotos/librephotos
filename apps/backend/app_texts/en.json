@@ -77,6 +77,25 @@
       "text": "The folder you unzipped it into, {old}, is no longer used. Delete it once everything works."
     }
   },
+  "install": {
+    "ask": {
+      "title": "Install LibrePhotos?",
+      "text": "Install LibrePhotos on this Mac? You will then find it in the Applications folder.",
+      "yes": "Install",
+      "once": "Open just this once"
+    },
+    "replace": {
+      "title": "Replace LibrePhotos?",
+      "text": "Replace LibrePhotos {old} with {new}? Your photos, albums and settings stay.",
+      "yes": "Replace"
+    },
+    "working": {
+      "title": "LibrePhotos is being installed",
+      "text": "It opens by itself in a moment."
+    },
+    "close_first": "An older LibrePhotos is still open. Click its icon in the menu bar at the top right, choose Quit LibrePhotos, and then open this one again.",
+    "failed": "LibrePhotos could not be installed. Your photos are safe.\n\nDrag LibrePhotos Server onto the Applications folder yourself and open it there.\n\nWhat went wrong: {error}"
+  },
   "message": {
     "details": "{message}\n\nDetails: {log}\nThe start before this one: {previous}",
     "because": "{message}\n\n{reason}",

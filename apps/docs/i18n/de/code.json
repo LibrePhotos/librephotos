@@ -414,7 +414,7 @@
     "message": "Du brauchst"
   },
   "download.result.find.body": {
-    "message": "Es findet deine Fotos nach dem, was darauf ist, zum Beispiel ein Hund oder der Strand. Du benutzt es in deinem Browser. Deine Fotos bleiben auf deinem Computer."
+    "message": "Es findet deine Fotos nach dem, was darauf ist, zum Beispiel ein Hund oder der Strand. Deine Fotos bleiben auf deinem Computer."
   },
   "download.result.share.body": {
     "message": "Es läuft auf deinem Computer. Dein Handy und deine Familie öffnen die Fotos in ihrem Browser, zu Hause im selben WLAN."
@@ -432,7 +432,7 @@
     "message": "Kostenlos. Für Windows 10 und 11, 64 Bit."
   },
   "download.result.serverWindows.next": {
-    "message": "Öffne die heruntergeladene Datei und folge den Schritten. Danach öffnet sich LibrePhotos in deinem Browser."
+    "message": "Öffne die heruntergeladene Datei und folge den Schritten. Danach öffnet sich LibrePhotos in einem eigenen Fenster."
   },
   "download.result.serverWindows.warning": {
     "message": "Windows sagt vielleicht, dass es deinen PC geschützt hat. Klicke auf Weitere Informationen und dann auf Trotzdem ausführen."
@@ -447,7 +447,7 @@
     "message": "Kostenlos. Für Macs mit Apple-Chip und macOS 14 oder neuer."
   },
   "download.result.serverMac.next": {
-    "message": "Öffne die heruntergeladene Datei, zieh LibrePhotos Server in den Ordner Programme und starte es dort. Danach öffnet sich LibrePhotos in deinem Browser."
+    "message": "Öffne die heruntergeladene Datei, zieh LibrePhotos Server in den Ordner Programme und starte es dort. Danach öffnet sich LibrePhotos in einem eigenen Fenster."
   },
   "download.result.share.next": {
     "message": "Installiere es und lass dann deine anderen Geräte hinein. Dieser Schritt ist noch etwas technisch, die Anleitung zeigt ihn."

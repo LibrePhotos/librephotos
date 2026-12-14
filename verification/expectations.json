@@ -11177,6 +11177,43 @@
       "expect": "ok"
     },
     {
+      "spec": "platform/SelfInstall.tla",
+      "config": "platform/SelfInstallFirst.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SelfInstall.tla",
+      "config": "platform/SelfInstallReplace.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SelfInstall.tla",
+      "config": "platform/SelfInstallBrokenNoLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OldIsClosed"
+      },
+      "mutation": "the library lock is not held while the app is replaced"
+    },
+    {
+      "spec": "platform/SelfInstall.tla",
+      "config": "platform/SelfInstallBrokenInPlace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverHalf"
+      },
+      "mutation": "the copy is made in place instead of next to the app"
+    },
+    {
+      "spec": "platform/SelfInstall.tla",
+      "config": "platform/SelfInstallBrokenNoMark.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OpensOnce"
+      },
+      "mutation": "the copy is opened without LIBREPHOTOS_JUST_INSTALLED"
+    },
+    {
       "spec": "platform/InstanceLock.tla",
       "config": "platform/InstanceLockPosix.cfg",
       "expect": "ok"
