@@ -69,7 +69,7 @@ The AppImage carries `gh-releases-zsync|LibrePhotos|librephotos|latest|librephot
 - The rotation and mirroring in the file are applied by libheif, 10 and 12 bit become 8 bit, and an ICC profile is converted to sRGB (`colour.rs`).
 - Thumbnails use the small picture inside the file when it has the same shape and at least 160 px.
 - Pictures above 268 megapixels or 65,000 px on a side are refused before decoding.
-- When libheif or its decoder for the file is missing, `missing_decoder` gives the viewer a sentence to show. Fedora leaves HEVC out of its libheif; openSUSE has the decoders as plugin packages of their own, which the rpm recommends.
+- When libheif or its decoder for the file is missing, `missing_decoder` gives the viewer a sentence to show. Fedora leaves HEVC out of its libheif, openSUSE out of its FFmpeg, which libheif uses there; the codecs of RPM Fusion and Packman bring it back. openSUSE has the decoders as plugin packages of their own, which the rpm recommends.
 
 The tests read `src-tauri/tests/heif`, small made-up pictures written by `heif-enc`, and need a libheif with both decoders.
 
@@ -102,7 +102,7 @@ Variables that help when the window misbehaves:
 
 1. **`linux-check`**, in an `ubuntu:22.04` container: clippy and the Rust tests.
 2. **`linux`**, in the same container: `build.sh`. The packages are the artifact `librephotos-desktop-linux-x64`.
-3. **`linux-smoke`** runs `scripts/linux/smoke.sh` in clean containers: the deb on Ubuntu 22.04, Ubuntu 26.04 and Debian 13, the rpm on Fedora and openSUSE Tumbleweed, the AppImage on Ubuntu 26.04 and Fedora. On a virtual screen it installs the package, checks the desktop entry, **Open with**, that no default changed and that no library is missing, opens pictures by a relative path and by a `file://` address, checks that a second start goes to the running app, that the menu, a HEIC, an AVIF and (with the deb) a video show on the screen, and that the pictures are unchanged, and removes the package again. On Fedora the HEIC must be refused without a crash. Its screenshots are artifacts.
+3. **`linux-smoke`** runs `scripts/linux/smoke.sh` in clean containers: the deb on Ubuntu 22.04, Ubuntu 26.04 and Debian 13, the rpm on Fedora and openSUSE Tumbleweed, the AppImage on Ubuntu 26.04 and Fedora. On a virtual screen it installs the package, checks the desktop entry, **Open with**, that no default changed and that no library is missing, opens pictures by a relative path and by a `file://` address, checks that a second start goes to the running app, that the menu, a HEIC, a turned HEIC, an AVIF and (with the deb) a video show on the screen, and that the pictures are unchanged, and removes the package again. On Fedora and openSUSE the HEIC must be refused without a crash. Its screenshots are artifacts.
 4. **`linux-release`**, for a release or a dispatch with `tag`: attaches the files, or opens an issue when a check, the build or a smoke test failed.
 
 Run the smoke test yourself with the packages in `dist-linux`:

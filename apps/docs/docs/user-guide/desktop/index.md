@@ -108,15 +108,19 @@ The same files are there as `librephotos-desktop-<version>-linux-x64.deb`, `.rpm
 
 **Making it your photo viewer.** Installing never changes which app opens your pictures. Choose **Set as default photo viewer** in the **⋮** menu of the viewer to make it the default for every picture and RAW format it reads, or pick it for one format in your file manager's **Open with** settings. The AppImage can't do that itself; use your file manager.
 
-**HEIC and AVIF.** The app opens them with the library libheif. Ubuntu, Debian, Mint and openSUSE install it along with the app, and the AppImage brings its own copy. Fedora's libheif opens AVIF but not HEIC, the format of iPhone photos, because of patents: turn on [RPM Fusion](https://rpmfusion.org/Configuration) and run `sudo dnf install libheif-freeworld`, or use the AppImage. The app tells you when a decoder is missing.
+**HEIC and AVIF.** The app opens them with the library libheif. Ubuntu, Debian and Mint install it along with the app, and the AppImage brings its own copy. Fedora and openSUSE open AVIF but not HEIC, the format of iPhone photos, because of patents; [add the codecs](#codecs) there or use the AppImage. The app tells you when a decoder is missing.
 
-**Videos** play with the GStreamer plugins of your system, which Ubuntu, Debian and Mint install along with the app. Fedora and openSUSE leave out H.264 and HEVC, the formats of most phone videos, and such a video stays black: on Fedora, turn on RPM Fusion and run `sudo dnf install libavcodec-freeworld`; on openSUSE, install the codecs from the Packman repository. The AppImage has no video player; use the `.deb` or `.rpm` for videos.
+**Videos** play with the GStreamer plugins of your system, which Ubuntu, Debian and Mint install along with the app. Fedora and openSUSE leave out H.264 and HEVC, the formats of most phone videos: such a video stays black until you [add the codecs](#codecs). The AppImage has no video player; use the `.deb` or `.rpm` for videos.
 
 **Updating.** Install the newer `.deb` or `.rpm` the same way; your library, settings and edits stay. The AppImage knows where its updates are: Gear Lever and [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) download only what changed.
 
 **Removing it.** `sudo apt remove librephotos-viewer`, `sudo dnf remove librephotos-viewer` or `sudo zypper remove librephotos-viewer`; delete the AppImage file. The app's data stays; to remove it too, delete the folders `~/.local/share/com.librephotos.viewer` and `~/.cache/com.librephotos.viewer`. Your pictures and their sidecars are never in them.
 
 **If the window stays empty** or flickers, usually with an NVIDIA graphics card, start the app with `WEBKIT_DISABLE_DMABUF_RENDERER=1 librephotos-viewer`.
+
+#### Codecs for Fedora and openSUSE {#codecs}
+
+On Fedora, turn on [RPM Fusion](https://rpmfusion.org/Configuration) and run `sudo dnf install libheif-freeworld libavcodec-freeworld`. On openSUSE, run `sudo zypper install opi` and `opi codecs`, which takes them from the Packman repository.
 
 ## Where the app keeps its data {#where-the-app-keeps-its-data}
 
