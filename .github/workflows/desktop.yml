@@ -771,6 +771,7 @@ jobs:
         include:
           - { image: 'ubuntu:22.04', package: deb, libheif: all }
           - { image: 'ubuntu:26.04', package: deb, libheif: all }
+          - { image: 'debian:12', package: deb, libheif: all }
           - { image: 'debian:13', package: deb, libheif: all }
           - { image: 'fedora:45', package: rpm, libheif: avif }
           - { image: 'opensuse/tumbleweed', package: rpm, libheif: avif }
