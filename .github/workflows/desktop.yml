@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - 'apps/desktop/**'
+      - 'apps/backend/scripts/macos_dmg.py'
+      - 'apps/backend/macos/disk-image/**'
       - 'apps/backend/service/tags/tags.txt'
       - 'packages/api-client/**'
       - 'packages/local-db/**'
@@ -16,6 +18,8 @@ on:
     branches: [dev]
     paths:
       - 'apps/desktop/**'
+      - 'apps/backend/scripts/macos_dmg.py'
+      - 'apps/backend/macos/disk-image/**'
       - 'apps/backend/service/tags/tags.txt'
       - 'packages/api-client/**'
       - 'packages/local-db/**'
@@ -453,18 +457,16 @@ jobs:
           node scripts/macos/config.mjs overlay --flavor developer-id --version "$VERSION" --build "$BUILD_NUMBER" --identity - --out "$RUNNER_TEMP/adhoc"
           node scripts/macos/config.mjs overlay --flavor app-store --version "$VERSION" --build "$BUILD_NUMBER" --identity - --team-id "" --out "$RUNNER_TEMP/adhoc"
           npx tauri build --target "$TARGET" --no-bundle --config "$RUNNER_TEMP/adhoc/tauri.developer-id.json"
+      - name: Install what makes the disk image
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmg"
+          "$RUNNER_TEMP/dmg/bin/pip" install --quiet "$(grep '^dmgbuild==' apps/backend/requirements.standalone.txt)"
       - name: Bundle the direct download, signed ad hoc
         working-directory: apps/desktop
         run: |
-          npx tauri bundle --target "$TARGET" --bundles app,dmg --config "$RUNNER_TEMP/adhoc/tauri.developer-id.json"
+          npx tauri bundle --target "$TARGET" --bundles app --config "$RUNNER_TEMP/adhoc/tauri.developer-id.json"
           mkdir -p "$GITHUB_WORKSPACE/dist-macos"
-          built=("$GITHUB_WORKSPACE/$BUNDLE"/dmg/*.dmg)
-          if [ "${#built[@]}" -ne 1 ] || [ ! -f "${built[0]}" ]; then
-            echo "::error::Expected one disk image, found: ${built[*]}"
-            exit 1
-          fi
-          cp "${built[0]}" "$GITHUB_WORKSPACE/dist-macos/$DMG"
-          rm "${built[0]}"
+          "$RUNNER_TEMP/dmg/bin/python" "$GITHUB_WORKSPACE/apps/backend/scripts/macos_dmg.py" "$GITHUB_WORKSPACE/$BUNDLE/macos/LibrePhotos Viewer.app" "$GITHUB_WORKSPACE/dist-macos/$DMG"
       - name: Bundle the App Store app, signed ad hoc, and package it
         working-directory: apps/desktop
         run: |
@@ -506,9 +508,9 @@ jobs:
         run: |
           export APPLE_API_KEY_PATH="$RUNNER_TEMP/private_keys/AuthKey_$APPLE_API_KEY.p8"
           node scripts/macos/config.mjs overlay --flavor developer-id --version "$VERSION" --build "$BUILD_NUMBER" --identity "$DEVELOPER_ID_IDENTITY" --out "$RUNNER_TEMP/signed"
-          APPLE_SIGNING_IDENTITY="$DEVELOPER_ID_IDENTITY" npx tauri bundle --target "$TARGET" --bundles app,dmg --config "$RUNNER_TEMP/signed/tauri.developer-id.json"
+          APPLE_SIGNING_IDENTITY="$DEVELOPER_ID_IDENTITY" npx tauri bundle --target "$TARGET" --bundles app --config "$RUNNER_TEMP/signed/tauri.developer-id.json"
           mkdir -p "$GITHUB_WORKSPACE/dist-macos-signed"
-          mv "$GITHUB_WORKSPACE/$BUNDLE"/dmg/*.dmg "$GITHUB_WORKSPACE/dist-macos-signed/$DMG"
+          "$RUNNER_TEMP/dmg/bin/python" "$GITHUB_WORKSPACE/apps/backend/scripts/macos_dmg.py" "$GITHUB_WORKSPACE/$BUNDLE/macos/LibrePhotos Viewer.app" "$GITHUB_WORKSPACE/dist-macos-signed/$DMG"
           cd "$GITHUB_WORKSPACE/dist-macos-signed"
           codesign --force --timestamp --sign "$DEVELOPER_ID_IDENTITY" "$DMG"
           xcrun notarytool submit "$DMG" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait
