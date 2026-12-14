@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it.
 
 ## BackupPrune
 
@@ -620,6 +620,26 @@ Constants: `MaxOpens` clicks; `Reuse` (`present` shows the window it has), `EndG
 | AppWindowMac | code | ok |
 | AppWindowMacBrokenNoReuse | mutation `Reuse = FALSE`: each Open makes a window | OneWindow |
 | AppWindowMacBrokenNoEndGuard | mutation `EndGuard = FALSE`: an Open clicked just before Quit opens the window again | QuitLeavesNoWindow |
+
+## AppWindowMacPasswords
+
+Promises (`apps/backend/librephotos/macos_window.py` `CocoaScreen.passwords_wanted`, `open_passwords`): the key in a password field asks macOS for its Passwords list only while the window is in front with a LibrePhotos page (`NeverStray`); a double click asks once (`OneAtATime`); every press is answered, so the key works again (`KeyWorksAgain`).
+
+| Action | Code |
+|---|---|
+| `Press` | the page's message: `passwords_wanted` sets `passwords_due` and starts `AppHelper.callLater` |
+| `Fire` | `open_passwords` after `PASSWORDS_DELAY`: clears `passwords_due`, looks at the window again, sends the command |
+| `ListCloses` | a login was picked or the list was closed; macOS owns the list |
+| `Leave`, `Return` | another app, another window, Cmd+W or Quit takes the front, and gives it back |
+| `Navigate` | the window goes to another origin, or back |
+
+Constants: `MaxPresses` presses; `Guard` (`passwords_due`), `Recheck` (the conditions in `open_passwords`). Left out: what macOS fills in, which LibrePhotos never sees before the field has it.
+
+| Config | Kind | Expected |
+|---|---|---|
+| AppWindowMacPasswords | code | ok |
+| AppWindowMacPasswordsBrokenNoGuard | mutation `Guard = FALSE`: a double click asks twice | OneAtATime |
+| AppWindowMacPasswordsBrokenNoRecheck | mutation `Recheck = FALSE`: the list opens over another app or page | NeverStray |
 
 ## AppWindowWindows
 

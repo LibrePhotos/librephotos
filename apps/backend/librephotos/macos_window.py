@@ -29,6 +29,9 @@ POLICY_CANCEL = 0
 POLICY_ALLOW = 1
 POLICY_DOWNLOAD = 2
 FIRST_BUTTON = 1000
+PASSWORDS_MESSAGE = "librephotosPasswords"
+PASSWORDS_COMMAND = "_handleInsertFromPasswordsCommand:"
+PASSWORDS_DELAY = 0.15
 BLOCK_TYPE = b"@?"
 BUTTON_OK = Text("window.ok")
 BUTTON_CANCEL = Text("button.cancel")
@@ -287,6 +290,7 @@ class CocoaScreen:
         self.webkit = WebKit
         self.controller = controller
         self.downloads: dict[ObjC, Path] = {}
+        self.passwords_due = False
         register_block_arguments(objc)
         self.install_main_menu()
         self.delegate: ObjC = self.make_delegate().alloc().init()
@@ -326,6 +330,11 @@ class CocoaScreen:
         preferences = configuration.preferences()
         if preferences.respondsToSelector_("setElementFullscreenEnabled:"):
             preferences.setElementFullscreenEnabled_(True)
+        application = self.appkit.NSApplication.sharedApplication()
+        if application.respondsToSelector_(PASSWORDS_COMMAND):
+            configuration.userContentController().addScriptMessageHandler_name_(
+                self.delegate, PASSWORDS_MESSAGE
+            )
         web_view = webkit.WKWebView.alloc().initWithFrame_configuration_(
             self.foundation.NSMakeRect(0.0, 0.0, *WINDOW_SIZE), configuration
         )
@@ -427,6 +436,27 @@ class CocoaScreen:
             self.download(request)
         elif target == "here":
             self.web_view.loadRequest_(request)
+
+    def passwords_wanted(self, message: ObjC) -> None:
+        if self.passwords_due or not message.frameInfo().isMainFrame():
+            return
+        from PyObjCTools import AppHelper
+
+        self.passwords_due = True
+        AppHelper.callLater(PASSWORDS_DELAY, self.quietly, self.open_passwords)
+
+    def open_passwords(self) -> None:
+        self.passwords_due = False
+        application = self.appkit.NSApplication.sharedApplication()
+        shown = self.shown_url()
+        if (
+            shown
+            and stays_inside(shown, self.controller.home)
+            and application.isActive()
+            and self.window.isKeyWindow()
+            and self.window.firstResponder() == self.web_view
+        ):
+            application.sendAction_to_from_(PASSWORDS_COMMAND, application, None)
 
     def decide_action(self, action: ObjC, handler: Callable[[int], None]) -> None:
         request = action.request()
@@ -541,6 +571,12 @@ class CocoaScreen:
             if self.controller.home and not self.controller.broken:
                 self.controller.refused(self.controller.home)
 
+    def quietly(self, task: Callable[..., object], *arguments: object) -> None:
+        try:
+            task(*arguments)
+        except Exception:
+            logger.exception("The Passwords list could not open")
+
     def load_failed(self, error: ObjC) -> None:
         if error.code() == TRANSPORT_SECURITY_REFUSED and self.controller.home:
             self.controller.refused(self.controller.home)
@@ -654,8 +690,14 @@ class CocoaScreen:
         ) -> None:
             screen.safely(screen.download_failed, download)
 
+        def message_received(
+            delegate: object, controller: object, message: ObjC
+        ) -> None:
+            screen.quietly(screen.passwords_wanted, message)
+
         methods = {
             "windowWillClose_": window_will_close,
+            "userContentController_didReceiveScriptMessage_": message_received,
             "observeValueForKeyPath_ofObject_change_context_": observe,
             "webView_decidePolicyForNavigationAction_decisionHandler_": decide_action,
             "webView_decidePolicyForNavigationResponse_decisionHandler_": decide_response,
