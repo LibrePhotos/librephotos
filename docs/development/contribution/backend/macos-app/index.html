@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.07e3b335.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.31c9cdb1.js" defer="defer"></script>
 <script src="/assets/js/main.c42c69f4.js" defer="defer"></script>
 </head>
 <body>
@@ -119,6 +119,16 @@ delegates handle <code>target=_blank</code> and other websites (<code>NSWorkspac
 <code>WKDownload</code>s into <code>~/Downloads</code>, revealed in Finder), <code>&lt;input type=&quot;file&quot;&gt;</code> (<code>NSOpenPanel</code>) and <code>alert</code>, <code>confirm</code>
 and <code>prompt</code> (<code>NSAlert</code>). <code>Info.plist</code> sets <code>NSAllowsLocalNetworking</code>; a load refused by App Transport Security
 (-1022) and any exception while building the window fall back to the Chromium window below.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> macOS fills saved passwords into web pages only in Safari and in browsers Apple approved, not in
+the <code>WKWebView</code> of another app, whatever the fields&#x27; <code>autocomplete</code> says. An associated domain would not help either:
+the page is <code>http://127.0.0.1</code>. AppKit&#x27;s own list does open for a web field, though: it is what <strong>Edit &gt; AutoFill &gt;
+Passwords…</strong> sends, <code>_handleInsertFromPasswordsCommand:</code>, answered by <code>NSApplication</code> (the menu item itself is greyed
+out over a web view on macOS 26). The web view therefore has a message handler, <code>librephotosPasswords</code>; the web app
+shows a key in its sign-in fields when it exists (<code>useSavedPasswordKey</code>), puts the cursor in the field and posts to it,
+and <code>open_passwords</code> sends the command a moment later, when AppKit knows the field. macOS asks for Touch ID or the
+password of the Mac and types the login into the field; LibrePhotos does not read the list. The command is private, so
+the handler is added only where <code>NSApplication</code> answers it. Measured on macOS 15.8 and 26.7. Offering to save a new
+password is not possible for an app that is not a browser. Model: <code>verification/platform/AppWindowMacPasswords.tla</code>.</p>
 <p>PyObjC can call a WebKit completion handler only when it knows the block&#x27;s signature, and the WebKit bindings do not
 name them for delegate methods written in Python: <code>register_block_arguments</code> registers them (<code>BLOCK_ARGUMENTS</code>) before
 the delegate class is made, and the class is a plain <code>NSObject</code> subclass: declared with the WebKit protocols, PyObjC
