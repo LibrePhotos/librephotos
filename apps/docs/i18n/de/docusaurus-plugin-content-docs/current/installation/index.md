@@ -30,8 +30,7 @@ Intel-Chip.
 
 ### Was passiert nach der Installation? {#after-installing}
 
-1. LibrePhotos öffnet sich in deinem Webbrowser. Der Browser ist nur sein Fenster: Deine Fotos bleiben auf deinem
-   Computer. Der erste Start dauert ein bis zwei Minuten.
+1. LibrePhotos öffnet sich in einem eigenen Fenster. Deine Fotos bleiben auf deinem Computer. Der erste Start dauert ein bis zwei Minuten.
 
    ![Die Seite, die LibrePhotos beim ersten Start zeigt: LibrePhotos wird vorbereitet. Das ist der erste Start. Er dauert ein bis zwei Minuten. Danach öffnet sich LibrePhotos hier von selbst.](/img/guide/first-start-getting-ready.webp)
 

@@ -29,7 +29,7 @@ chip.
 
 ### What happens after I install it? {#after-installing}
 
-1. LibrePhotos opens in your web browser. The browser is only its window: your photos stay on your computer.
+1. LibrePhotos opens in a window of its own. Your photos stay on your computer.
    The first start takes a minute or two.
 
    ![The page LibrePhotos shows at its first start: LibrePhotos is getting ready. This is the first start. It takes a minute or two. LibrePhotos then opens here by itself.](/img/guide/first-start-getting-ready.webp)

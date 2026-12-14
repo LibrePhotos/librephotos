@@ -71,18 +71,18 @@ Hat jemand anderes LibrePhotos für dich eingerichtet, bitte diese Person um ein
 
 ## Wo ist LibrePhotos? Ich sehe kein Fenster. {#where-is-it}
 
-LibrePhotos zeigt deine Fotos in deinem Webbrowser. Der Browser ist nur sein Fenster. Schließt du den Browser, läuft LibrePhotos im Hintergrund weiter.
+LibrePhotos zeigt deine Fotos in einem eigenen Fenster. Schließt du das Fenster, läuft LibrePhotos im Hintergrund weiter.
 
 - **Windows**: LibrePhotos hat ein Symbol im Infobereich unten rechts neben der Uhr. Es kann hinter dem kleinen Pfeil dort versteckt sein. Klicke auf das Symbol, um deine Fotos zu öffnen.
 - **Mac**: LibrePhotos hat ein Symbol in der Menüleiste oben rechts. Klicke darauf und wähle **Meine Fotos öffnen**.
 
-Du kannst LibrePhotos auch wie jedes andere Programm über das Startmenü oder über Programme wieder öffnen. Dann öffnet es deine Fotos im Browser.
+Du kannst LibrePhotos auch wie jedes andere Programm über das Startmenü oder über Programme wieder öffnen. Dann erscheint sein Fenster wieder.
 
 ## Wie beende ich LibrePhotos? {#quit}
 
 <Since version="1.8.0" /> Klicke oben rechts in LibrePhotos auf die runde Schaltfläche mit deinen Initialen und wähle **LibrePhotos beenden**. Die Seite sagt dann **LibrePhotos ist geschlossen**. Das sieht nur ein Administrator, und nur in einem Browser auf dem Computer, auf dem LibrePhotos läuft.
 
-Du kannst auch auf das LibrePhotos-Symbol im Infobereich (Windows) oder in der Menüleiste (Mac) klicken und **LibrePhotos beenden** wählen. Den Browser zu schließen beendet LibrePhotos nicht. Siehe [Windows](../installation/windows-standalone.md#quitting) und [Mac](../installation/macos.md#running-it).
+Du kannst auch auf das LibrePhotos-Symbol im Infobereich (Windows) oder in der Menüleiste (Mac) klicken und **LibrePhotos beenden** wählen. Das Fenster zu schließen beendet LibrePhotos nicht. Siehe [Windows](../installation/windows-standalone.md#quitting) und [Mac](../installation/macos.md#quitting).
 
 ## Sind meine Fotos im Internet? {#internet}
 

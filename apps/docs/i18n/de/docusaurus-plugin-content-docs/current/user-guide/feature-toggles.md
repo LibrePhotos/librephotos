@@ -119,7 +119,7 @@ Funktionsschalter sind als Umgebungsvariablen umgesetzt, die du einstellen musst
   </tr>
 </table>
 
-Alle diese Funktionen sind standardmäßig an. Unter [Erweiterte Nutzung von docker-compose](../installation/environment-variables.md) steht, was das Ausschalten jeder einzelnen tatsächlich stoppt, und welche `.env`-Schlüssel dazu im mitgelieferten Compose-Setup gehören.
+Alle diese Funktionen sind standardmäßig an. Unter [Umgebungsvariablen](../installation/environment-variables.md) steht, was das Ausschalten jeder einzelnen tatsächlich stoppt, und welche `.env`-Schlüssel dazu im mitgelieferten Compose-Setup gehören.
 
 Wenn du Gesichtserkennung, Bildbeschreibungen oder Dinge ausschaltest, startet auch der passende Dienst für maschinelles Lernen nicht, sein Modell wird also nie geladen und nie vom Watchdog neu gestartet. Daher kommt der Speicher, den diese Schalter tatsächlich sparen. (Seit 1.2.0. Bei 1.1.0 stoppen die Schalter die Verarbeitung, aber die Dienste starten trotzdem.)
 

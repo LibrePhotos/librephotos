@@ -60,7 +60,7 @@ Hier speichern wir die Vorschaubilder aller Gesichter, damit ihre Anzeige schnel
 
 ### /data_models {#data_models}
 
-Hier liegen alle Modelle für maschinelles Lernen: das Modell LFM2.5-VL für Bildbeschreibungen, OpenCLIP ViT-B/32 für Tags und die semantische Suche und die InsightFace-Modelle zur Gesichtserkennung. Sie sind nicht im Image eingebaut, sondern werden vom Job „Modelle herunterladen“ heruntergeladen, oder wenn du in der **Administration** ein neues Modell wählst (zum Beispiel bei der Einstellung **Modell für Bildbeschreibungen**). Deshalb wächst dieser Ordner nur, wenn du Funktionen einschaltest. Er ist aber meistens mit Abstand der größte Ordner in `/protected_media`: insgesamt mehrere GB.
+Hier liegen alle Modelle für maschinelles Lernen: das Modell LFM2.5-VL für Bildbeschreibungen, OpenCLIP ViT-B/32 für Tags und die semantische Suche und die InsightFace-Modelle zur Gesichtserkennung. Sie sind nicht im Image eingebaut, sondern werden vom Job „Modelle herunterladen“ heruntergeladen, oder wenn du in der **Administration** ein neues Modell wählst (zum Beispiel bei der Einstellung **Modell für Bildbeschreibungen**). Deshalb wächst dieser Ordner nur, wenn du Funktionen einschaltest. Er ist aber meistens mit Abstand der größte Ordner in `/protected_media`: mit den Standardmodellen etwa 1 GB.
 
 Du kannst ihn gefahrlos löschen: Die Modelle werden beim nächsten Bedarf einfach wieder heruntergeladen. Wenn dein Server keinen Internetzugang hat, siehe [Offline-Nutzung](./offline-setup.md), wie du die Dateien von Hand ablegst.
 

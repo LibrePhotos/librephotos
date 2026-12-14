@@ -102,16 +102,16 @@ Users**. For Docker, see [How to change the admin password](managing-users.md#ch
 
 ## Where is LibrePhotos? I see no window. {#where-is-it}
 
-LibrePhotos shows your photos in your web browser. The browser is only its window. When you close the browser,
-LibrePhotos keeps running in the background.
+LibrePhotos shows your photos in a window of its own. When you close the window, LibrePhotos keeps running in the
+background.
 
 - **Windows**: LibrePhotos has an icon in the tray, at the bottom right of the screen next to the clock. It may
   be hidden behind the small arrow there. Click the icon to open your photos.
 - **Mac**: LibrePhotos has an icon in the menu bar at the top right of the screen. Click it and choose **Open my
   photos**.
 
-You can also open LibrePhotos again like any other program, from the Start menu or from Applications. It then
-opens your photos in the browser.
+You can also open LibrePhotos again like any other program, from the Start menu or from Applications. Its
+window then comes back.
 
 ## How do I quit LibrePhotos? {#quit}
 
@@ -120,8 +120,8 @@ opens your photos in the browser.
 on the computer where LibrePhotos runs.
 
 You can also click the LibrePhotos icon in the tray (Windows) or in the menu bar (Mac) and choose **Quit
-LibrePhotos**. Closing the browser does not quit LibrePhotos. See [Windows](../installation/windows-standalone.md#quitting)
-and [Mac](../installation/macos.md#running-it).
+LibrePhotos**. Closing the window does not quit LibrePhotos. See [Windows](../installation/windows-standalone.md#quitting)
+and [Mac](../installation/macos.md#quitting).
 
 ## Are my photos on the internet? {#internet}
 

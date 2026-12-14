@@ -1,6 +1,6 @@
 ---
-title: "Erweiterte Nutzung von docker-compose"
-description: "Hier sind ein paar fortgeschrittene Tipps"
+title: "Umgebungsvariablen"
+description: "Alle Umgebungsvariablen, die LibrePhotos liest, mit ihrem `.env`-Schlüssel für Docker Compose: GPU, Grenzen für CPU und Speicher, Funktionsschalter, Anmeldung, Protokolle und mehr."
 sidebar_position: 14
 ---
 
