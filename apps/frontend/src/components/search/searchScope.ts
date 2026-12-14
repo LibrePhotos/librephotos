@@ -24,7 +24,7 @@ const LIST_ROUTES: Readonly<Record<string, SearchPageFilters>> = {
   "/_protected/documents": { media: "documents" },
 };
 
-export function decodeFolderId(id: string): string {
+function decodeFolderId(id: string): string {
   try {
     return decodeURIComponent(id);
   } catch {

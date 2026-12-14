@@ -44,7 +44,7 @@ type SuggestionSources = Readonly<{
   failed: boolean;
 }>;
 
-export function suggestionGroups({ text, options, explore, recent, failed }: SuggestionSources): SuggestionGroup[] {
+function suggestionGroups({ text, options, explore, recent, failed }: SuggestionSources): SuggestionGroup[] {
   const groups: SuggestionGroup[] =
     text.trim() === ""
       ? [

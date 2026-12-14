@@ -66,7 +66,7 @@ export const CLEARED_SEARCH_FILTERS: Record<SearchFilterKey, undefined> = {
 
 export const CLEARED_SEARCH_PAGE = { ...CLEARED_SEARCH_FILTERS, media: undefined };
 
-export const SEARCH_FILTER_KEYS = Object.keys(CLEARED_SEARCH_FILTERS).filter(
+const SEARCH_FILTER_KEYS = Object.keys(CLEARED_SEARCH_FILTERS).filter(
   (key): key is SearchFilterKey => key in CLEARED_SEARCH_FILTERS
 );
 
@@ -121,7 +121,7 @@ export function validateSearchPage(search: Record<string, unknown>): SearchPageP
   return { ...validateMediaSearch(search), ...validateSearchFilters(search) };
 }
 
-export const hasSearchFilters = (filters: SearchFilters): boolean =>
+const hasSearchFilters = (filters: SearchFilters): boolean =>
   SEARCH_FILTER_KEYS.some(key => filters[key] !== undefined);
 
 export const narrowsSearch = ({ media, ...filters }: SearchPageFilters): boolean =>
