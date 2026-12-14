@@ -248,18 +248,20 @@ Last confirmed against the code of the PR that added it (`apps/backend/api/metad
 | `FileTimeMoves` | ExifTool writes a rating or a name into the file, a copy or a sync program gives it another modified time |
 | `TagAppears` | another program writes a date into the file |
 | `Scan` | `extract_date_time`: the date set by hand or by the device, else the rules; the last rule reads the modified time, and `_earliest_file_time` keeps the earlier of the two times it read |
+| `Reapply` | `reapply_date_rules`, for a photo without a date set by hand; it keeps the earlier time as well |
 | `DeviceTime` | `apply_device_timestamp_fallback` in `apps/backend/api/directory_watcher/file_handlers.py`, once after the import of an upload |
 | `UserSets` | `set_capture_time` in `apps/backend/api/metadata/edits.py` |
 
-Constants: `KeepsEarliest` (`_earliest_file_time`), `DeviceBeatsFile` (the fallback asks `dated_by_file_time`). Every config uses `Times = {1, 2, 3}` and `MaxSteps = 4`, and checks every property.
+Constants: `KeepsEarliest` (`_earliest_file_time` in a scan), `ReapplyKeeps` (the same when the rules are applied again), `DeviceBeatsFile` (the fallback asks `dated_by_file_time`). Every config uses `Times = {1, 2, 3}` and `MaxSteps = 4`, and checks every property.
 
 | Config | Changed | Kind | Expected |
 |---|---|---|---|
 | FileDate | | current code | ok |
 | FileDateFollowsFile | `KeepsEarliest = FALSE` | mutation | NeverLater |
+| FileDateReapplyFollowsFile | `ReapplyKeeps = FALSE` | mutation | NeverLater |
 | FileDateDeviceFillsGapsOnly | `DeviceBeatsFile = FALSE` | mutation | DeviceTimeWins |
 
-Not modelled: a list of rules the user changed, time zones, and `reapply_date_rules`, which the user starts and which takes the modified time as it is. `DeviceTime` is one step here; the code reads the row and then saves it.
+Not modelled: a list of rules the user changed, and time zones: the code compares instants and reads the kept one in the zone the account has now. `DeviceTime` is one step here; the code reads the row and then saves it.
 
 ## WaitingWrite
 

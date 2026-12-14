@@ -96,6 +96,41 @@ class FileTimeRuleTest(TestCase):
         self.assertTrue(reapply_date_rules(self.photo))
         self.assertEqual(COPIED + timedelta(hours=9), self.photo.exif_timestamp)
 
+    def test_applying_the_rules_again_keeps_the_time_before_a_later_write(
+        self,
+    ) -> None:
+        self._modified(COPIED)
+        self._scan()
+        self._modified(COPIED + timedelta(days=200))
+
+        self.assertFalse(reapply_date_rules(self.photo))
+        self.assertEqual(IN_BERLIN, self.photo.exif_timestamp)
+
+    def test_the_kept_time_follows_a_new_time_zone(self) -> None:
+        self._modified(COPIED)
+        self._scan()
+        self._modified(COPIED + timedelta(days=200))
+        self.user.default_timezone = "America/New_York"
+        self.user.save(update_fields=["default_timezone"])
+        self.photo = Photo.objects.get(pk=self.photo.pk)
+
+        self.assertTrue(reapply_date_rules(self.photo))
+
+        photo = Photo.objects.get(pk=self.photo.pk)
+        self.assertEqual(COPIED - timedelta(hours=4), photo.exif_timestamp)
+        self.assertEqual(-240, photo.exif_timestamp_offset)
+        self.assertEqual(FILE_TIME_RULE, photo.exif_timestamp_source)
+
+    def test_a_new_time_zone_does_not_make_a_later_write_look_earlier(self) -> None:
+        self._modified(COPIED)
+        self._scan()
+        self._modified(COPIED + timedelta(hours=1))
+        self.user.default_timezone = "America/New_York"
+        self.user.save(update_fields=["default_timezone"])
+        self.photo = Photo.objects.get(pk=self.photo.pk)
+
+        self.assertEqual(COPIED - timedelta(hours=4), self._scan().exif_timestamp)
+
     def test_the_time_the_uploading_device_states_beats_the_file_time(self) -> None:
         self._modified(COPIED)
         self._scan()

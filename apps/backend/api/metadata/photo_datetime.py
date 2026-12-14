@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, TypedDict
 
@@ -88,22 +89,27 @@ def extract_date_time(photo: Photo, commit: bool = True) -> None:
 
 
 def dated_by_file_time(photo: Photo) -> bool:
-    return datetime_rules.reads_file_time(
+    return _file_time_rule(photo) is not None
+
+
+def _file_time_rule(photo: Photo) -> datetime_rules.TimeExtractionRule | None:
+    return datetime_rules.file_time_rule(
         _owner_rules(photo), photo.exif_timestamp_source
     )
 
 
 def _earliest_file_time(photo: Photo, found: CaptureTime | None) -> CaptureTime | None:
-    earlier = photo.exif_timestamp
     if (
         found is None
-        or earlier is None
-        or earlier >= found.local_time
+        or photo.exif_timestamp is None
         or found.rule_id != photo.exif_timestamp_source
-        or not dated_by_file_time(photo)
     ):
         return found
-    return CaptureTime(earlier, photo.exif_timestamp_offset, found.rule_id)
+    rule = _file_time_rule(photo)
+    known = CaptureTime(photo.exif_timestamp, photo.exif_timestamp_offset).instant()
+    if rule is None or known >= found.instant():
+        return found
+    return rule.file_time(known, _rule_context(photo)) or found
 
 
 def _save_capture_time(
@@ -142,7 +148,7 @@ def reapply_date_rules(photo: Photo) -> bool:
     """
     if photo.timestamp is not None:
         return False
-    found = _capture_time_from_file(photo)
+    found = _earliest_file_time(photo, _capture_time_from_file(photo))
     new_time = found.local_time if found else None
     old_offset = photo.exif_timestamp_offset
     old_source = photo.exif_timestamp_source
@@ -204,6 +210,14 @@ def _owner_rules(photo: Photo) -> list[datetime_rules.TimeExtractionRule]:
     return datetime_rules.as_rules(datetime_config)
 
 
+def _rule_context(photo: Photo) -> datetime_rules.RuleContext:
+    return datetime_rules.RuleContext(
+        gps_lat=photo.exif_gps_lat,
+        gps_lon=photo.exif_gps_lon,
+        user_default_tz=photo.owner.default_timezone,
+    )
+
+
 RuleInputs = tuple[
     str,
     list[datetime_rules.TimeExtractionRule],
@@ -230,10 +244,5 @@ def _rule_inputs(photo: Photo) -> RuleInputs:
         main_file_path,
         _owner_rules(photo),
         exif_getter,
-        datetime_rules.RuleContext(
-            gps_lat=photo.exif_gps_lat,
-            gps_lon=photo.exif_gps_lon,
-            user_default_tz=photo.owner.default_timezone,
-            takeout_taken_at=takeout_taken_at,
-        ),
+        replace(_rule_context(photo), takeout_taken_at=takeout_taken_at),
     )

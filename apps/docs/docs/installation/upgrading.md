@@ -197,10 +197,11 @@ This works when the release you upgrade from has it. A worker of 1.4.0 or older 
 
 ## After upgrading from 1.8.0 or older {#friendlier-defaults}
 
-<Since version="1.9.0" /> New installations start with other defaults. An existing server keeps what it has, with two exceptions:
+<Since version="1.9.0" /> New installations start with other defaults. An existing server keeps what it has, with one exception:
 
-- **Uploads**: the Compose files now start with uploads on. A server that never had **Allow uploads** saved in **Site settings** and has no `allowUpload` in its `.env` gets them on with the new Compose file. Add `allowUpload=false` to `.env`, or turn the switch off, to keep them off.
-- **NAS folders**: photos LibrePhotos found earlier in a folder such as `@eaDir` or `#recycle` (see [Folders that are always left out](../user-guide/library.md#system-folders)) are marked [missing](../user-guide/missing-photos.md) by the next scan. Your files are not touched.
+- **Uploads**: the Compose files now start with uploads on. A server that never had **Allow uploads** saved in **Site settings** and has no `allowUpload` in its `.env` gets them on with the new Compose file. Add `allowUpload=false` to `.env`, or turn the switch off, to keep them off. With uploads on, every user of the server can add files to it.
+
+Scans no longer look into a folder such as `@eaDir` or `#recycle` (see [Folders that are always left out](../user-guide/library.md#system-folders)). Photos LibrePhotos found there earlier stay in the library until you delete them.
 
 Accounts that already exist keep their time zone, their date rules and what their public links show. Only new accounts get the new ones.
 

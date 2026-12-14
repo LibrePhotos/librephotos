@@ -1,4 +1,5 @@
 from constance.test import override_config
+from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -41,6 +42,15 @@ class NewAccountTimeZoneTest(TestCase):
         create_test_user(is_admin=True, default_timezone="Asia/Tokyo")
 
         self.assertEqual("Asia/Tokyo", self._sign_up("Ben").default_timezone)
+
+    def test_an_account_made_on_the_command_line_gets_the_administrators(self) -> None:
+        create_test_user(is_admin=True, default_timezone="Asia/Tokyo")
+
+        call_command("createuser", "ben", "ben@example.org", password="long-enough-9")
+
+        self.assertEqual(
+            "Asia/Tokyo", User.objects.get(username="ben").default_timezone
+        )
 
     def test_a_user_an_administrator_adds_gets_the_administrators(self) -> None:
         admin = create_test_user(is_admin=True, default_timezone="Asia/Tokyo")

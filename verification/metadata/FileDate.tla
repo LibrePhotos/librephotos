@@ -7,7 +7,8 @@ EXTENDS Naturals
 CONSTANTS
   Times,           \* dates, 1 the earliest
   MaxSteps,        \* changes of the file
-  KeepsEarliest,   \* photo_datetime._earliest_file_time
+  KeepsEarliest,   \* photo_datetime._earliest_file_time, in a scan
+  ReapplyKeeps,    \* the same in reapply_date_rules
   DeviceBeatsFile  \* apply_device_timestamp_fallback asks dated_by_file_time
 
 None == 0
@@ -71,6 +72,17 @@ Scan ==
           /\ source' = "file"
   /\ UNCHANGED <<mtime, tag, set, byHand, device, steps>>
 
+(* photo_datetime.reapply_date_rules, which the user starts.                 *)
+Reapply ==
+  /\ source # "none"
+  /\ set = None
+  /\ IF tag # None
+       THEN shown' = tag /\ source' = "tag"
+     ELSE /\ shown' = IF ReapplyKeeps /\ source = "file" /\ shown < mtime
+                        THEN shown ELSE mtime
+          /\ source' = "file"
+  /\ UNCHANGED <<mtime, tag, set, byHand, device, steps>>
+
 (* file_handlers.apply_device_timestamp_fallback, once, after the import.   *)
 DeviceTime ==
   /\ device = "due"
@@ -91,7 +103,8 @@ UserSets ==
   /\ steps' = steps + 1
   /\ UNCHANGED <<mtime, tag, device>>
 
-Next == FileTimeMoves \/ TagAppears \/ Scan \/ DeviceTime \/ UserSets
+Next ==
+  FileTimeMoves \/ TagAppears \/ Scan \/ Reapply \/ DeviceTime \/ UserSets
 
 Spec == Init /\ [][Next]_vars
 

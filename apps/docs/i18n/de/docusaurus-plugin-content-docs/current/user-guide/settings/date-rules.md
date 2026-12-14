@@ -27,8 +27,8 @@ Ein Datum, das du von Hand im Infobereich eines Fotos festlegst oder für viele 
 
 <Since version="1.9.0" /> Bei einem Scan oder einem Screenshot steht oft nirgends, wann er entstanden ist. Die letzte Standardregel, "File modified time in user default timezone" (Änderungszeit der Datei in der Standardzeitzone des Benutzers, ID 7), datiert ihn dann nach dem Zeitpunkt, an dem seine Datei zuletzt geändert wurde, in deiner Zeitzone. So erscheint er an einem wahrscheinlichen Tag in der Zeitleiste statt unter **Ohne Zeitstempel**. Jedes bessere Datum gewinnt gegen sie: ein Datum in der Datei oder in ihrem Namen und ein Datum, das du festlegst.
 
-- Der Tag bleibt, wenn LibrePhotos oder ein anderes Programm später in die Datei schreibt: Ein erneuter Scan behält die frühere der beiden Zeiten.
-- Ein Foto, das du im Browser hochlädst, wird nach der Zeit datiert, die dein Computer für die Datei hat, nicht nach der Zeit des Uploads.
+- Der Tag bleibt, wenn LibrePhotos oder ein anderes Programm später in die Datei schreibt: Ein erneuter Scan und das erneute Anwenden der Regeln behalten die frühere der beiden Zeiten.
+- Ein Foto, das du im Browser hochlädst, wird nach der Zeit datiert, die dein Computer für die Datei hat, nicht nach der Zeit des Uploads, solange eine Regel in deiner Liste die Zeit der Datei liest.
 - Konten, die 1.8.0 oder älter angelegt hat, behalten ihre Liste. Um die Regel dort zu bekommen, klicke auf **Regel hinzufügen** und wähle sie, oder auf **Auf Standard zurücksetzen**, und [wende die Regeln an](#applying-the-rules).
 - Willst du solche Fotos ohne Datum behalten, lösche die Regel aus deiner Liste.
 

@@ -8577,6 +8577,15 @@
     },
     {
       "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDateReapplyFollowsFile.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NeverLater"
+      },
+      "mutation": "Applying the date rules again takes the file's modified time as it is: the photo moves to the day a rating was written into its file"
+    },
+    {
+      "spec": "metadata/FileDate.tla",
       "config": "metadata/FileDateDeviceFillsGapsOnly.cfg",
       "expect": {
         "status": "action-property",

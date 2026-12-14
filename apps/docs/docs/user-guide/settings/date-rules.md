@@ -39,9 +39,10 @@ in user default timezone" (ID 7), then dates it by the time its file was last ch
 the timeline on a likely day instead of under **Without timestamp**. Every better date wins over it: a date in the file or
 its name, and a date you set.
 
-- The day stays when LibrePhotos or another program writes into the file later: a rescan keeps the earlier of the two
-  times.
-- A photo you upload in the browser is dated by the time your computer has for the file, not by the time of the upload.
+- The day stays when LibrePhotos or another program writes into the file later: a rescan, or applying the rules
+  again, keeps the earlier of the two times.
+- A photo you upload in the browser is dated by the time your computer has for the file, not by the time of the upload,
+  as long as a rule in your list reads the file's time.
 - Accounts made by 1.8.0 or older keep their list. To get the rule there, click **Add rule** and choose it, or
   **Reset to defaults**, and [apply the rules](#applying-the-rules).
 - To keep such photos without a date, delete the rule from your list.
