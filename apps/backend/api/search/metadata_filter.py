@@ -1,5 +1,5 @@
 """Structured photo filters: camera, lens, exposure, rating, date, location,
-file type, people and the collection to look in (#2259, #329).
+file type and people (#2259, #329).
 
 Search (``api.search.filters.SemanticSearchFilter``) and server-side "Select
 All" (``api.photos.selection.build_photo_queryset``) read the same parameters

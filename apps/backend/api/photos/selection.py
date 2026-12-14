@@ -49,8 +49,7 @@ def build_photo_queryset(
             - camera, make, lens, iso_min, iso_max, aperture_min,
               aperture_max, focal_min, focal_max, focal35_min, focal35_max,
               rating_min, taken_after, taken_before, has_location,
-              file_type, extension, album, event, place, thing, tag,
-              user_place, folder, no_album, no_timestamp - the structured search filters of
+              file_type, extension - the structured search filters of
               ``api.search.metadata_filter.MetadataFilterQuery``; a bad
               value is a 400 on ``query``. The free-text ``search`` term is
               not part of a select-all. Search lists every photo of a stack,

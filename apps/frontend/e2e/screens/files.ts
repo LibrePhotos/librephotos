@@ -75,7 +75,6 @@ export async function encodeWithinBudget(
 }
 
 /**
- * The shots to take: every one that is not retired, or the ids in `filter` (comma-separated, the SHOTS variable).
  * An id that is not in the manifest throws, so a typo does not silently take nothing.
  */
 export function selectShots<T extends { id: string; retired?: boolean }>(

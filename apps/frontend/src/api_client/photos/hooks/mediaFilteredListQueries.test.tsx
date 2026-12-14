@@ -1,7 +1,3 @@
-/**
- * Recently added takes the page's media filter (#2216): each filter is its own cache entry, and the
- * request carries the filter's flag. No timestamp, No location and Not in an album list everything.
- */
 import { photoGridKeys } from "@librephotos/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";

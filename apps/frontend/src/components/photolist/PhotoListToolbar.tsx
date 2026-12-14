@@ -10,7 +10,6 @@ import type { usePhotoListPreferences } from "./usePhotoListPreferences";
 import { ViewOptionsContext } from "./viewOptionsContext";
 
 type Props = Readonly<{
-  /** The page's own controls (PhotoListView's `headerActions`): after the media type. */
   headerActions?: React.ReactNode;
   /** The page's ⋯ (PhotoListView's `headerMenu`, a HeaderActionsMenu), always last. */
   headerMenu?: React.ReactNode;
@@ -57,16 +56,6 @@ function DisplayOptions({
   );
 }
 
-/**
- * The right-hand side of a photo list's header, in the order every page header keeps: the
- * media-type dropdown, the page's own controls, Select, then the ⋯ holding the
- * page's actions and "View options…" (the display options, so there is no second "adjust" icon).
- *
- * The timeline's view options stay while the list reloads: what it shows is picked there, and the
- * open menu must not close under the pointer. The other controls wait for the
- * photos, and are not offered on a read-only view, where headerActions are all there is (leaving
- * an album shared with you).
- */
 export function PhotoListToolbar({
   headerActions,
   headerMenu,

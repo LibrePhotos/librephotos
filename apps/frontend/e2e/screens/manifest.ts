@@ -25,7 +25,6 @@ export type ShotSpec = {
   phone?: boolean;
   /** The release whose highlight this shot shows. */
   release?: string;
-  /** Of a screen the app no longer has: its files stay for the release post that shows them. */
   retired?: boolean;
 };
 
