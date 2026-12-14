@@ -1,7 +1,7 @@
 import { IconChevronLeft, IconChevronRight, IconPhotoOff } from "@tabler/icons-react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { t, useT } from "../i18n";
-import { imageUrl, serverVideoConverting, tileInfo, type FileEntry, type TileInfo } from "../ipc";
+import { imageUrl, missingDecoder, serverVideoConverting, tileInfo, type FileEntry, type TileInfo } from "../ipc";
 import { load } from "../lib/imageCache";
 import { useImageInfo } from "../lib/infoCache";
 import { Viewport, type ViewState } from "../lib/viewport";
@@ -106,14 +106,37 @@ function unsupportedText(video: boolean, server: boolean): string {
   return video ? t("viewer.unsupported.video") : t("viewer.unsupported.format");
 }
 
-function Unsupported({ name, video, server, onRetry }: { name: string; video: boolean; server: boolean; onRetry?: () => void }) {
+function useMissingDecoder(path: string | null): string | null {
+  const [missing, setMissing] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    setMissing(null);
+    if (path !== null) {
+      missingDecoder(path).then(
+        text => {
+          if (current) setMissing(text);
+        },
+        () => undefined,
+      );
+    }
+    return () => {
+      current = false;
+    };
+  }, [path]);
+  return missing;
+}
+
+type UnsupportedProps = { name: string; video: boolean; server: boolean; path?: string; onRetry?: () => void };
+
+function Unsupported({ name, video, server, path, onRetry }: UnsupportedProps) {
   useT();
+  const missing = useMissingDecoder(path ?? null);
   return (
     <div className="stage-message" role="status">
       <IconPhotoOff size={40} stroke={1.25} aria-hidden="true" />
       <div className="stage-message-name">{name}</div>
       <div className="stage-message-text">
-        {onRetry ? t("viewer.unsupported.converting") : unsupportedText(video, server)}
+        {onRetry ? t("viewer.unsupported.converting") : (missing ?? unsupportedText(video, server))}
       </div>
       {onRetry && (
         <Button size="compact" variant="light" onClick={onRetry}>
@@ -404,7 +427,7 @@ function PhotoView({
         {!file.edit && <FaceFrame path={file.path} />}
         {liveText && !file.edit && dims && !stale && <LiveText blocks={liveText} aspectRatio={dims.h / dims.w} />}
       </div>
-      {failed && <Unsupported name={file.name} video={false} server={server} />}
+      {failed && <Unsupported name={file.name} video={false} server={server} path={server ? undefined : file.path} />}
       {showSpinner && <div className="stage-spinner" aria-label={t("loading")} role="progressbar" />}
       <span className="sr-only" aria-live="polite">
         {file.name}

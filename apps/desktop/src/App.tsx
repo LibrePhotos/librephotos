@@ -10,13 +10,13 @@ import { viewerCommand, type ViewerCommand } from "./chrome/viewerKeys";
 import { TopBar, type TopBarActions } from "./chrome/TopBar";
 import { canEdit } from "@librephotos/photo-editor/engine/canEdit";
 import {
+  chooseDefaultViewer,
   clearThumbnailCache,
   copyImage,
   inTauri,
   initialPath,
   listFolder,
   onOpenRequest,
-  openDefaultAppsSettings,
   openServerPage,
   prewarmThumbs,
   rememberFolder,
@@ -35,7 +35,7 @@ import { moveToTrash, restoreFromTrash, setArchived, setHidden } from "./edits/l
 import { useLibraryStatus, useServerStatus } from "./library/hooks";
 import { LibraryView } from "./library/LibraryView";
 import { contractErrorText, onContractError } from "./server/errors";
-import { TRASH_KEY, focusWindow, onFileDrop, onFullscreenChange, pickFile, pickFolderAccess, setFullscreen, setWindowTitle } from "./platform";
+import { TRASH_KEY, focusWindow, isLinux, onFileDrop, onFullscreenChange, pickFile, pickFolderAccess, setFullscreen, setWindowTitle } from "./platform";
 import { Slideshow } from "./stage/Slideshow";
 import { selectedLiveText, useLiveText } from "./stage/liveTextBlocks";
 import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
@@ -582,7 +582,12 @@ export function App() {
   }, [view, current, openPath, push]);
 
   const setDefaultViewer = useCallback(() => {
-    openDefaultAppsSettings().catch((err: unknown) => push(t("viewer.defaultAppsFailed", { error: errorText(err) }), "error"));
+    chooseDefaultViewer().then(
+      done => {
+        if (done) push(t("viewer.defaultViewerSet"));
+      },
+      (err: unknown) => push(t(isLinux ? "viewer.defaultViewerFailed" : "viewer.defaultAppsFailed", { error: errorText(err) }), "error"),
+    );
   }, [push]);
 
   const clearCache = useCallback(() => {

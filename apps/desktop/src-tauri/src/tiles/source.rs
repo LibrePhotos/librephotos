@@ -53,6 +53,10 @@ pub fn probe_dims(path: &Path) -> Option<(u32, u32)> {
             if let Some(dims) = crate::decode::imageio::oriented_dims(path) {
                 return Some(dims);
             }
+            #[cfg(not(any(windows, target_os = "macos")))]
+            if crate::decode::libheif::reads(path) {
+                return crate::decode::libheif::oriented_dims(path);
+            }
             image::image_dimensions(path).ok()
         }
     }
@@ -81,6 +85,11 @@ pub fn open(path: &Path) -> Result<Opened, String> {
             #[cfg(target_os = "macos")]
             if let Ok(p) = crate::decode::imageio::render(path, Kind::Full, u32::MAX, u32::MAX) {
                 return Ok(memory(p));
+            }
+            #[cfg(not(any(windows, target_os = "macos")))]
+            if crate::decode::libheif::reads(path) {
+                return crate::decode::libheif::render(path, Kind::Full, u32::MAX, u32::MAX)
+                    .map(memory);
             }
             let p = crate::decode::generic::render(path, Kind::Full, u32::MAX, u32::MAX)?;
             Ok(memory(p))

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { HEADER, MACOS_TARGETS, WINDOWS_TARGET, header, licenseFiles, render, shippedCrates, shippedNpmPackages } from "./generate.mjs";
+import { HEADER, LINUX_TARGET, MACOS_TARGETS, WINDOWS_TARGET, header, licenseFiles, render, shippedCrates, shippedNpmPackages } from "./generate.mjs";
 
 function scratch(t) {
   const dir = mkdtempSync(join(tmpdir(), "lpview-notices-"));
@@ -134,4 +134,13 @@ test("crates shipped for several targets are listed once", (t) => {
   const text = render([objc2, { ...objc2 }], MACOS_TARGETS);
   assert.equal(text.split("objc2 0.6.5 (Rust crate)").length - 1, 1);
   assert.match(text, /Components \(1\)/);
+});
+
+test("the Linux notices name the libraries the AppImage brings and no other system's codecs", () => {
+  const linux = header([LINUX_TARGET]).join("\n");
+  assert.match(linux, /libheif .*\n.*Lesser General Public License|libheif\n.*Lesser General Public License/);
+  assert.match(linux, /libde265/);
+  assert.match(linux, /download ONNX Runtime/);
+  assert.doesNotMatch(linux, /ImageIO|WebView2/);
+  assert.doesNotMatch(header([WINDOWS_TARGET]).join("\n"), /libheif/);
 });

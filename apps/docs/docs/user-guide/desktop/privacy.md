@@ -4,7 +4,7 @@ description: "What the LibrePhotos Viewer desktop app stores, what it sends and 
 sidebar_position: 6
 ---
 
-This policy covers the LibrePhotos Viewer, the [desktop app](./index.md), in every form it is distributed: the Windows installer and the Mac disk image from GitHub, the Microsoft Store package and the Mac App Store app. Last updated on 12 December 2026.
+This policy covers the LibrePhotos Viewer, the [desktop app](./index.md), in every form it is distributed: the Windows installer, the Mac disk image and the Linux packages from GitHub, the Microsoft Store package and the Mac App Store app. Last updated on 14 December 2026.
 
 ## In short {#in-short}
 
@@ -15,7 +15,7 @@ This policy covers the LibrePhotos Viewer, the [desktop app](./index.md), in eve
 
 ## What stays on your computer {#what-stays-on-your-computer}
 
-- **Your pictures** are read where they are. The app never moves them to another place unless you ask it to, for example by deleting a picture, which moves it to the Recycle Bin (on a Mac, the Trash).
+- **Your pictures** are read where they are. The app never moves them to another place unless you ask it to, for example by deleting a picture, which moves it to the Recycle Bin (on a Mac and on Linux, the Trash).
 - **The library**, the list of your library folders with what the app learned about each picture (dates, sizes, metadata, thumbnails), is a database in the app's data folder.
 - **Your edits** (favourites, ratings, captions, keywords, dates, locations) are saved where you choose in [Settings](./settings.md#where-edits-are-saved): in XMP sidecar files next to the pictures, inside JPEG files, or only in the app's database.
 - <Since version="1.9.0" /> **Photo edits** made in the [photo editor](./photo-editor.md) are saved in the app's database on this computer and sent nowhere. The app keeps edited pictures it has shown in its picture cache.
@@ -30,7 +30,7 @@ Uninstalling the Microsoft Store package deletes its data folder. Uninstalling t
 
 Signing in to a [LibrePhotos server](./server.md) is optional. A LibrePhotos server is software you or someone you trust runs; the LibrePhotos project does not run servers for you.
 
-- **Sign-in:** your username and password are sent only to the server address you enter. The app keeps the sign-in token in the Windows Credential Manager (on a Mac, in the login Keychain). **Sign out** deletes it.
+- **Sign-in:** your username and password are sent only to the server address you enter. The app keeps the sign-in token in the Windows Credential Manager (on a Mac, in the login Keychain; on Linux, in the keyring of your desktop). **Sign out** deletes it.
 - **Backup and uploads:** pictures and videos you choose to back up or upload are sent to that server. To skip files the server already has, the app sends it a checksum of each file.
 - **Edits:** changes to pictures that are also on the server are sent to it.
 - **Server information:** the app loads people, albums, places and search results for your pictures from that server.
@@ -47,13 +47,13 @@ With the map off, **Open in map** opens the place in your web browser only when 
 
 ## When you turn on smart search {#when-you-turn-on-smart-search}
 
-<Since version="1.9.0" /> [Smart search](./settings.md#smart-search) is off until you turn it on in Settings. Turning it on downloads its files once: the search model from `huggingface.co` and, on Windows, ONNX Runtime from Microsoft's releases on `github.com`. Those sites see your IP address and which files are downloaded; Hugging Face's [privacy policy](https://huggingface.co/privacy) and GitHub's [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) apply. Every file is checked against a checksum that comes with the app before it is used.
+<Since version="1.9.0" /> [Smart search](./settings.md#smart-search) is off until you turn it on in Settings. Turning it on downloads its files once: the search model from `huggingface.co` and, on Windows, ONNX Runtime from Microsoft's releases on `github.com` (on Linux, from Microsoft's package on `nuget.org`). Those sites see your IP address and which files are downloaded; Hugging Face's [privacy policy](https://huggingface.co/privacy) and GitHub's [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) apply. Every file is checked against a checksum that comes with the app before it is used.
 
 After the download, smart search works without the internet. It never sends a picture, your search words or what it found. Turning it off with **Delete files** deletes the downloaded files and what it found in your pictures.
 
 ## When you turn on text in pictures {#when-you-turn-on-text-in-pictures}
 
-<Since version="1.9.0" /> [Text in pictures](./settings.md#text-in-pictures) is off until you turn it on in Settings. It downloads its files once from the same places as smart search (the reading models from `huggingface.co`, ONNX Runtime from `github.com`), with the same checks, and then works without the internet. Turning it off with **Delete files** deletes the downloaded files and the text it found.
+<Since version="1.9.0" /> [Text in pictures](./settings.md#text-in-pictures) is off until you turn it on in Settings. It downloads its files once from the same places as smart search (the reading models from `huggingface.co`, ONNX Runtime from `github.com`, on Linux from `nuget.org`), with the same checks, and then works without the internet. Turning it off with **Delete files** deletes the downloaded files and the text it found.
 
 ## Microsoft and Windows {#microsoft-and-windows}
 
