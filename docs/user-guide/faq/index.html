@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.31c9cdb1.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.9cf3464d.js" defer="defer"></script>
 <script src="/assets/js/main.c42c69f4.js" defer="defer"></script>
 </head>
 <body>
@@ -87,23 +87,23 @@ password</a>.</p>
 <p>If someone else set up LibrePhotos for you, ask that person for a new password. They can set one in <strong>Admin area &gt;
 Users</strong>. For Docker, see <a class="" href="/docs/user-guide/managing-users#change-admin-password">How to change the admin password</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="where-is-it">Where is LibrePhotos? I see no window.<a href="#where-is-it" class="hash-link" aria-label="Direct link to Where is LibrePhotos? I see no window." title="Direct link to Where is LibrePhotos? I see no window." translate="no">​</a></h2>
-<p>LibrePhotos shows your photos in your web browser. The browser is only its window. When you close the browser,
-LibrePhotos keeps running in the background.</p>
+<p>LibrePhotos shows your photos in a window of its own. When you close the window, LibrePhotos keeps running in the
+background.</p>
 <ul>
 <li class=""><strong>Windows</strong>: LibrePhotos has an icon in the tray, at the bottom right of the screen next to the clock. It may
 be hidden behind the small arrow there. Click the icon to open your photos.</li>
 <li class=""><strong>Mac</strong>: LibrePhotos has an icon in the menu bar at the top right of the screen. Click it and choose <strong>Open my
 photos</strong>.</li>
 </ul>
-<p>You can also open LibrePhotos again like any other program, from the Start menu or from Applications. It then
-opens your photos in the browser.</p>
+<p>You can also open LibrePhotos again like any other program, from the Start menu or from Applications. Its
+window then comes back.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="quit">How do I quit LibrePhotos?<a href="#quit" class="hash-link" aria-label="Direct link to How do I quit LibrePhotos?" title="Direct link to How do I quit LibrePhotos?" translate="no">​</a></h2>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Click the round button with your initials at the top right of LibrePhotos and choose
 <strong>Quit LibrePhotos</strong>. The page then says <strong>LibrePhotos is closed</strong>. Only an admin sees this, and only in a browser
 on the computer where LibrePhotos runs.</p>
 <p>You can also click the LibrePhotos icon in the tray (Windows) or in the menu bar (Mac) and choose <strong>Quit
-LibrePhotos</strong>. Closing the browser does not quit LibrePhotos. See <a class="" href="/docs/installation/windows-standalone#quitting">Windows</a>
-and <a class="" href="/docs/installation/macos#running-it">Mac</a>.</p>
+LibrePhotos</strong>. Closing the window does not quit LibrePhotos. See <a class="" href="/docs/installation/windows-standalone#quitting">Windows</a>
+and <a class="" href="/docs/installation/macos#quitting">Mac</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="internet">Are my photos on the internet?<a href="#internet" class="hash-link" aria-label="Direct link to Are my photos on the internet?" title="Direct link to Are my photos on the internet?" translate="no">​</a></h2>
 <p>No. LibrePhotos reads your photos where they are. It does not upload, copy or move them, and it needs no account
 with any company.</p>
