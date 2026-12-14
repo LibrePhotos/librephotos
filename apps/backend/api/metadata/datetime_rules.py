@@ -260,6 +260,12 @@ class RuleTypes:
     TAKEOUT_JSON = "takeout_json"
 
 
+FILE_TIMES: dict[str, Callable[[str], float]] = {
+    "mtime": os.path.getmtime,
+    "ctime": os.path.getctime,
+}
+
+
 class TimeExtractionRule:
     """The goal is to help extract local time, but for historical reason it is expected the returned
     datetime will have timezone to be set to UTC (so local time + timezone equal to UTC)..
@@ -613,13 +619,13 @@ class TimeExtractionRule:
         gps_lon: float | None,
         user_default_tz: str,
     ) -> CaptureTime | None:
-        file_property = self.params.get("file_property")
-        if file_property == "mtime":
-            dt = datetime.fromtimestamp(os.path.getmtime(path), UTC)
-        elif file_property == "ctime":
-            dt = datetime.fromtimestamp(os.path.getctime(path), UTC)
-        else:
+        file_property = str(self.params.get("file_property"))
+        if file_property not in FILE_TIMES:
             raise ValueError(f"Unknown file_property {file_property}")
+        try:
+            dt = datetime.fromtimestamp(FILE_TIMES[file_property](path), UTC)
+        except OSError:
+            return None
         return self._transform_tz(dt, gps_lat, gps_lon, user_default_tz)
 
     def _apply_takeout_json(self, context: RuleContext) -> CaptureTime | None:
@@ -789,15 +795,6 @@ DEFAULT_RULES_PARAMS: list[dict[str, Any]] = [
         "rule_type": RuleTypes.PATH,
         "predefined_regexp": "whatsapp",
     },
-]
-
-OTHER_RULES_PARAMS: list[dict[str, Any]] = [
-    {
-        "id": 6,
-        "name": "Video creation datetime in UTC timezone (can't find out actual timezone)",
-        "rule_type": RuleTypes.EXIF,
-        "exif_tag": Tags.QUICKTIME_CREATE_DATE,
-    },
     {
         "id": 7,
         "name": "File modified time in user default timezone",
@@ -806,6 +803,15 @@ OTHER_RULES_PARAMS: list[dict[str, Any]] = [
         "transform_tz": 1,
         "source_tz": "utc",
         "report_tz": "user_default",
+    },
+]
+
+OTHER_RULES_PARAMS: list[dict[str, Any]] = [
+    {
+        "id": 6,
+        "name": "Video creation datetime in UTC timezone (can't find out actual timezone)",
+        "rule_type": RuleTypes.EXIF,
+        "exif_tag": Tags.QUICKTIME_CREATE_DATE,
     },
     {
         "id": 8,
@@ -877,6 +883,13 @@ ALL_TIME_ZONES_JSON = rules_json(list(ALL_TIME_ZONES))
 
 def as_rules(configs: list[dict[str, Any]]) -> list[TimeExtractionRule]:
     return list(map(TimeExtractionRule, configs))
+
+
+def reads_file_time(rules: list[TimeExtractionRule], rule_id: int | None) -> bool:
+    return rule_id is not None and any(
+        rule.rule_type == RuleTypes.FILESYSTEM and rule.params.get("id") == rule_id
+        for rule in rules
+    )
 
 
 ExifGetter = Callable[[list[str]], Sequence[object]]

@@ -79,12 +79,31 @@ def extract_date_time(photo: Photo, commit: bool = True) -> None:
     if user_date is not None:
         found = CaptureTime(user_date, user_offset)
     else:
-        found = _capture_time_from_file(photo)
+        found = _earliest_file_time(photo, _capture_time_from_file(photo))
     _set_offset_and_source(photo, found)
 
     photo.exif_timestamp = found.local_time if found else None
     if commit:
         _save_capture_time(photo, user_date, user_offset)
+
+
+def dated_by_file_time(photo: Photo) -> bool:
+    return datetime_rules.reads_file_time(
+        _owner_rules(photo), photo.exif_timestamp_source
+    )
+
+
+def _earliest_file_time(photo: Photo, found: CaptureTime | None) -> CaptureTime | None:
+    earlier = photo.exif_timestamp
+    if (
+        found is None
+        or earlier is None
+        or earlier >= found.local_time
+        or found.rule_id != photo.exif_timestamp_source
+        or not dated_by_file_time(photo)
+    ):
+        return found
+    return CaptureTime(earlier, photo.exif_timestamp_offset, found.rule_id)
 
 
 def _save_capture_time(
@@ -178,6 +197,13 @@ def date_rule_outcomes(photo: Photo) -> list[RuleOutcome]:
     return datetime_rules.evaluate_rules(*_rule_inputs(photo))
 
 
+def _owner_rules(photo: Photo) -> list[datetime_rules.TimeExtractionRule]:
+    datetime_config = photo.owner.datetime_rules
+    if isinstance(datetime_config, str):
+        datetime_config = json.loads(datetime_config)
+    return datetime_rules.as_rules(datetime_config)
+
+
 RuleInputs = tuple[
     str,
     list[datetime_rules.TimeExtractionRule],
@@ -200,14 +226,9 @@ def _rule_inputs(photo: Photo) -> RuleInputs:
         takeout = takeout_metadata_for(main_file_path)
         return takeout.taken_at if takeout else None
 
-    # Stored as the JSON string the settings page sends (and the default is),
-    # but PATCH /api/user/ also accepts the list itself.
-    datetime_config = photo.owner.datetime_rules
-    if isinstance(datetime_config, str):
-        datetime_config = json.loads(datetime_config)
     return (
         main_file_path,
-        datetime_rules.as_rules(datetime_config),
+        _owner_rules(photo),
         exif_getter,
         datetime_rules.RuleContext(
             gps_lat=photo.exif_gps_lat,

@@ -79,7 +79,7 @@ services:
       - BASE_LOGS=${baseLogs:-/logs}
       - LOG_LEVEL=${logLevel:-INFO}
       - SKIP_PATTERNS=${skipPatterns:-}
-      - ALLOW_UPLOAD=${allowUpload:-false}
+      - ALLOW_UPLOAD=${allowUpload:-true}
       - NEXTCLOUD_ENABLED=${nextcloudEnabled:-false}
       - NEXTCLOUD_ALLOW_PRIVATE_ADDRESSES=${nextcloudAllowPrivateAddresses:-true}
       - NEXTCLOUD_CA_BUNDLE=${nextcloudCaBundle:-}

@@ -252,9 +252,10 @@ Sie sind getrennt von den **Service**-Namen, den Schlüsseln `proxy:`, `db:`, `f
 Diese sind jetzt Seiteneinstellungen: Sie hier zu setzen liefert nur den Standard für die erste Einrichtung, danach lebt der Wert in den Seiteneinstellungen, und jede Änderung, die du dort machst, hat Vorrang.
 
 ```bash
-# Comma delimited list of patterns to ignore (e.g. "@eaDir,#recycle" for synology devices)
+# Comma delimited list of patterns to ignore (e.g. "drafts,private"). The folders a NAS
+# or Windows makes for itself (@eaDir, #recycle, ...) are always left out.
 skipPatterns=
-# Allow uploading files
+# Set to false to start with uploads off
 allowUpload=true
 # Where place names come from: exiftool (offline, the default), nominatim,
 # mapbox, maptiler, tomtom or opencage.
@@ -270,7 +271,7 @@ Dieselben Einstellungen haben Umgebungsvariablen, die den Standard für den erst
 | Variable | `.env`-Schlüssel | Standard | Was sie bei der ersten Einrichtung macht |
 | --- | --- | --- | --- |
 | `SKIP_PATTERNS` | `skipPatterns` | _(leer)_ | Die Muster für Dateien und Ordner, die ignoriert werden, wie im Beispiel oben. |
-| `ALLOW_UPLOAD` | `allowUpload` | `true` | Ob Uploads erlaubt sind. Ein leerer Wert lässt sie erlaubt. |
+| `ALLOW_UPLOAD` | `allowUpload` | `true` | Ob Uploads erlaubt sind. Ein leerer Wert lässt sie erlaubt. <Since version="1.9.0" /> Auch die Compose-Dateien starten mit eingeschalteten Uploads. Bis 1.8.0 gaben sie `false` weiter, wenn `allowUpload` nicht in `.env` stand. |
 | `MAPBOX_API_KEY` | `mapApiKey` | _(leer)_ | Der Schlüssel für den Anbieter der Geokodierung, wie im Beispiel oben. |
 | `MAP_API_PROVIDER` | `mapApiProvider` | `exiftool` | Der Anbieter der Geokodierung: `exiftool` (offline, kein Schlüssel nötig), `nominatim` (kein Schlüssel nötig), `mapbox`, `maptiler`, `tomtom` oder `opencage`. Er gilt nur, bis die Einstellung zum ersten Mal gespeichert wird, was bei der ersten Ortsabfrage oder beim Speichern in den Seiteneinstellungen passiert. Ihn bei einer Installation zu ändern, die schon Fotos geokodiert hat, bewirkt also nichts: Ändere stattdessen **Kartenanbieter** in den Seiteneinstellungen. <Since version="1.4.0" /> Der Standard war bis 1.3.0 `nominatim`, und die Compose-Dateien haben ihn nicht weitergereicht. |
 | `MAP_TILE_PROVIDER` | _(keiner)_ | `photoprism` | Der Kartenhintergrund hinter den Fotomarkierungen. Du kannst ihn danach in den Seiteneinstellungen ändern, ohne Neustart. |

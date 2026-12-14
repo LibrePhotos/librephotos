@@ -8562,6 +8562,29 @@
       "mutation": "A retry re-queued for the claim's end under the key <kind>:<photo id>:<claim end> (7ea89ad67): a retry that runs at that end by its worker's clock while the database still holds the claim queues itself again under its own key, which the queue drops, and a write without a pending marker (caption, location, rights, date, rotation, faces) is lost"
     },
     {
+      "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDateFollowsFile.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NeverLater"
+      },
+      "mutation": "A scan takes the file's modified time as it is: writing a rating into the file moves the photo to today"
+    },
+    {
+      "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDateDeviceFillsGapsOnly.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "DeviceTimeWins"
+      },
+      "mutation": "The uploading device's time is only taken for a photo without any date, so the time the server stored the file wins over it"
+    },
+    {
       "spec": "metadata/WaitingWrite.tla",
       "config": "metadata/WaitingWrite.cfg",
       "expect": "ok"

@@ -28,6 +28,7 @@ from rest_framework.exceptions import PermissionDenied, Throttled, ValidationErr
 from rest_framework.request import Request
 from rest_framework_simplejwt.tokens import Token
 
+from api.accounts.admins_zone import admins_time_zone
 from api.accounts.directories import (
     DIRECTORY_LABELS,
     ResolvedPaths,
@@ -69,7 +70,7 @@ from api.jobs.queue import enqueue_job
 from api.metadata.date_rule_checks import changed_rule_problem
 from api.models import LongRunningJob, Photo, User
 from api.models.photo import visible_photo_q
-from api.models.time_zones import ALL_TIME_ZONES
+from api.models.time_zones import ALL_TIME_ZONES, ALL_TIME_ZONES_SET
 from api.models.user import (
     get_default_public_sharing_settings,
     public_sharing_settings,
@@ -643,6 +644,7 @@ class UserSerializer(serializers.ModelSerializer):
                 else:
                     validated_data["scan_directory"] = abs_scan_directory
         validated_data["email_trusted"] = bool(validated_data.get("email"))
+        validated_data.setdefault("default_timezone", admins_time_zone())
         is_superuser = validated_data.pop("is_superuser", False)
         as_superuser = (
             is_superuser
@@ -862,6 +864,13 @@ class SignupUserSerializer(serializers.ModelSerializer):
         " each time LibrePhotos is opened. 409 not_confirmed, cannot_ask or"
         " already_asking make no account",
     )
+    default_timezone = serializers.CharField(
+        write_only=True,
+        required=False,
+        max_length=64,
+        help_text="The browser's time zone, such as Europe/Berlin. Left out or"
+        " unknown to the server: the administrator's",
+    )
 
     class Meta:
         model = User
@@ -893,6 +902,7 @@ class SignupUserSerializer(serializers.ModelSerializer):
             "is_superuser",
             "open_key",
             "ask_each_time",
+            "default_timezone",
         )
 
     def validate_username(self, value: str) -> str:
@@ -902,6 +912,8 @@ class SignupUserSerializer(serializers.ModelSerializer):
         return username
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs.get("default_timezone") not in ALL_TIME_ZONES_SET:
+            attrs["default_timezone"] = admins_time_zone()
         if "username" not in attrs and not attrs["first_name"]:
             raise ValidationError({"first_name": "Enter a name."}, code="blank")
         key = attrs.pop("open_key", "")

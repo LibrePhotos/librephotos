@@ -33468,6 +33468,13 @@
             "type": "boolean",
             "writeOnly": true,
             "description": "Without a password: Windows or the Mac asks who it is now, and each time LibrePhotos is opened. 409 not_confirmed, cannot_ask or already_asking make no account"
+          },
+          "default_timezone": {
+            "type": "string",
+            "writeOnly": true,
+            "minLength": 1,
+            "description": "The browser's time zone, such as Europe/Berlin. Left out or unknown to the server: the administrator's",
+            "maxLength": 64
           }
         },
         "required": [

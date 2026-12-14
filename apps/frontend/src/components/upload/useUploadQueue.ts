@@ -13,6 +13,7 @@ import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useC
 import i18n from "../../i18n";
 import { fileExistingIntoAlbums, type ExistingInAlbum } from "./albumFiling";
 import { calculateChunks, calculateMD5, UploadCancelledError } from "./chunkedUpload";
+import { modifiedFields } from "./modifiedFields";
 import {
   nextPending,
   type AlbumOutcome,
@@ -136,7 +137,11 @@ export function useUploadQueue(store: QueueStore = uploadQueueStore): UploadQueu
     });
 
     throwIfCancelled();
-    return completeUpload(item, { upload_id: uploadId, md5, user: user.id.toString(), filename: file.name }, fence);
+    return completeUpload(
+      item,
+      { upload_id: uploadId, md5, user: user.id.toString(), filename: file.name, ...modifiedFields(file) },
+      fence
+    );
   };
 
   const complete = (fence: Fence, fields: Record<string, string>, albumId?: number) => {
