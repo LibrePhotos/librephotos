@@ -109,6 +109,15 @@ start the app with `run --browser-tab` or with the environment variable `LIBREPH
 [Running a command](#running-a-command). If the window cannot open, LibrePhotos uses an app window of Microsoft Edge,
 Google Chrome or Brave, and without any of them a tab of your web browser.
 
+## How do I use a password saved in Apple Passwords? {#saved-passwords}
+
+<Since version="1.9.0" /> Click the key in the name or password field and choose your LibrePhotos login. macOS asks for
+Touch ID or the password of your Mac first. The list shows all your logins; search for `127.0.0.1` or for the name you saved it
+under.
+
+The window cannot save a new password for you. Add it in the **Passwords** app, or choose **Open in browser** in the menu
+bar menu and sign in with Safari once, which offers to save it.
+
 ## How do I quit LibrePhotos? {#quitting}
 
 Click the LibrePhotos icon in the menu bar and choose **Quit LibrePhotos**.

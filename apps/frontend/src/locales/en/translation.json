@@ -1725,7 +1725,8 @@
     "errortitle": "Login failed",
     "registrationdisabled": "Sign-ups are turned off on this server. Ask an administrator to create an account for you.",
     "errorusernamecharacters": "Please use only letters, numbers and the characters @ . + - _, and no spaces.",
-    "nameorusername": "Name or username"
+    "nameorusername": "Name or username",
+    "savedpasswords": "Fill in from Passwords"
   },
   "passwordreset": {
     "forgotpassword": "Forgot password?",

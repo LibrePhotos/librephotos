@@ -9,6 +9,7 @@ import { ApiError } from "../../api_client/apiError";
 import { useAccessToken, useSsoConfigQuery } from "../../api_client/auth/hooks";
 import { useFetchUserSelfDetailsQuery, useUpdateUserMutation, type UserUpdate } from "../../api_client/user/hooks";
 import { reportUserSaveError } from "../../util/apiErrors";
+import { useSavedPasswordKey } from "../auth/useSavedPasswordKey";
 import { PageHeader } from "../PageHeader";
 import { SettingsPageFrame } from "../SettingsPageFrame";
 import { AskEachTimeCard } from "./AskEachTimeCard";
@@ -46,6 +47,7 @@ export function Profile() {
   });
   const updateUser = useUpdateUserMutation({ reportsErrors: true });
   const { data: ssoConfig } = useSsoConfigQuery();
+  const passwordKey = useSavedPasswordKey();
   const [mustSignInAgain, setMustSignInAgain] = useState(false);
   const queryClient = useQueryClient();
 
@@ -155,6 +157,7 @@ export function Profile() {
               autoComplete="current-password"
               required
               {...form.getInputProps("currentPassword")}
+              {...passwordKey}
             />
           ) : null}
           {mustSignInAgain ? (
