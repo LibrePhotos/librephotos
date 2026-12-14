@@ -403,10 +403,10 @@ Promise: the two halves of a Live Photo end as one photo (`OnePhoto`), and a vid
 | Action | Backend |
 |---|---|
 | `UploadStill`, `Look`, `Place` | `apps/backend/api/directory_watcher/file_handlers.py` `create_new_image`; `Look` is `_adopt_as_variant` with `live_photos.moves_with`, `Place` the attached file or `_photo_for_file` |
-| `Scan`, `ScanBlind` | `handle_file_group`: `live_photos.split_group`, `_group_apart` or `group_files_into_photo` for each part, then `settle`. A video whose file cannot be read stays where it is (`is_joined`) and is looked at again |
+| `Scan`, `ScanBlind` | `handle_file_group`: `live_photos.split_group`, `group_files_into_photo` for each part (`_released_from_siblings`), then `settle`. A video whose file cannot be read stays where it is (`is_joined`) and is looked at again |
 | `Start`, `Repair` | `apps/backend/api/directory_watcher/repair_jobs.py` `repair_live_photos`, from the job after every scan and from the upload follow-ups: `_show_hidden_videos` and `_join_live_photos`, which merges with the locks of RawMerge |
 | `Settled` | `live_photos.settle`: `File.motion_checked` is one mark for all users, so it needs the photos of all of them to be right. It locks the file's row |
-| `Fail` | a file that cannot be read, an error or a worker that dies. `_group_apart` is one transaction, so the video stays in its photo |
+| `Fail` | a file that cannot be read, an error or a worker that dies. `_released_from_siblings` is one transaction, so the video stays in its photo |
 
 | Config | Differs in | Kind | Expected |
 |---|---|---|---|

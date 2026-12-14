@@ -270,7 +270,7 @@ class RepairTest(LibraryCase):
         for broken in (
             patch(f"{HANDLERS}.calculate_hash", side_effect=OSError),
             patch("api.photos.media_files.feature_enabled", return_value=False),
-            patch(f"{HANDLERS}.group_files_into_photo", side_effect=OSError),
+            patch(f"{HANDLERS}._photo_for_group", side_effect=OSError),
             patch(f"{HANDLERS}.group_files_into_photo", return_value=None),
         ):
             with broken:

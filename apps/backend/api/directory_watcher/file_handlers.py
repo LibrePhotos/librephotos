@@ -10,7 +10,7 @@ import datetime
 import logging
 import os
 import tempfile
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from functools import partial
 from typing import NamedTuple
 from uuid import UUID
@@ -664,6 +664,7 @@ def group_files_into_photo(
     files: list[File],
     job_id: UUID | str,
     walked: WalkedLibrary | None = None,
+    apart: bool = False,
 ) -> Photo | None:
     """
     Phase 2: Group a list of related files into a single Photo.
@@ -699,6 +700,8 @@ def group_files_into_photo(
         return None
 
     group = partial(_photo_for_group, user, files, main_file, job_id, walked)
+    if apart:
+        group = partial(_released_from_siblings, user, files, group)
     try:
         grouped = group()
     except IntegrityError:
@@ -716,6 +719,22 @@ def group_files_into_photo(
         "job %s: Created Photo %s with %s file(s)", job_id, photo.image_hash, len(files)
     )
     return photo
+
+
+@transaction.atomic
+def _released_from_siblings(
+    user: User, files: list[File], group: Callable[[], _Grouped]
+) -> _Grouped:
+    holders = Photo.objects.owned_by(user).filter(
+        Q(main_file__in=files) | Q(files__in=files)
+    )
+    rows = Photo.objects.filter(pk__in=holders.values("pk")).order_by("pk")
+    list(rows.select_for_update().values_list("pk"))
+    was_hidden = any([release_from_sibling(user, file) for file in files])
+    grouped = group()
+    if was_hidden:
+        Photo.objects.filter(pk=grouped.photo.pk).update(hidden=True)
+    return grouped
 
 
 def _group_photo(
@@ -1201,11 +1220,7 @@ def handle_photo_files(
     files = _collect_file_records(user, paths)
     if not files:
         return _no_files_error(job_id, paths)
-    photo = (
-        _group_apart(user, files, job_id, work)
-        if work.apart
-        else group_files_into_photo(user, files, job_id, work.walked)
-    )
+    photo = group_files_into_photo(user, files, job_id, work.walked, work.apart)
     if not photo:
         error = f"Could not create photo for files: {paths}"
         logger.warning("job %s: %s", job_id, error)
@@ -1228,19 +1243,6 @@ def handle_photo_files(
         )
         _record_read(observed)
     return None
-
-
-@transaction.atomic
-def _group_apart(
-    user: User, files: list[File], job_id: UUID | str, work: GroupWork
-) -> Photo | None:
-    was_hidden = any([release_from_sibling(user, file) for file in files])
-    photo = group_files_into_photo(user, files, job_id, work.walked)
-    if photo is None:
-        transaction.set_rollback(True)
-    elif was_hidden:
-        Photo.objects.filter(pk=photo.pk).update(hidden=True)
-    return photo
 
 
 def _no_files_error(job_id: UUID | str, file_paths: list[str]) -> str | None:
