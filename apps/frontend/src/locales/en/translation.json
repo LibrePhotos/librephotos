@@ -5335,12 +5335,12 @@
       "about": "Dates, duplicates, videos, rights, and whether your changes are also written into your files. Most people never need these.",
       "rating": "How you mark your best photos",
       "ratinghint": {
-        "favorite": "One click makes a photo a favorite. Taking the mark away also clears the stars another program gave the photo.",
+        "favorite": "One click makes a photo a favorite. Taking the mark away gives the photo back the stars it had before.",
         "stars": "Give a photo 1 to 5 stars. Photos with {{stars}} or more stars are your favorites."
       },
       "files": "Files, favorites and time zone",
       "favoritestars": "Stars that make a favorite",
-      "favoritestarshint": "Photos with at least this many stars are on the Favorites page. A new favorite gets this many stars.",
+      "favoritestarshint": "Photos with at least this many stars are on the Favorites page. A new favorite gets at least this many stars.",
       "timezone": "Time zone",
       "timezonehint": "Used for videos and photos that do not say in which time zone they were taken, and to know which day is today for Memories. Photos you already have keep their date until you choose Apply under Dates on the Library page.",
       "dates": "How LibrePhotos finds the date of a photo",

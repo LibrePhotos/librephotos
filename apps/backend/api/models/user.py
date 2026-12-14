@@ -110,8 +110,6 @@ class User(AbstractUser):
     )
 
     class RatingMode(models.TextChoices):
-        # A favorite toggle: favoriting sets the rating to favorite_min_rating,
-        # removing a favorite sets it to 0 (#2202, option A).
         FAVORITE = "favorite"
         # 1-5 stars set through /photosedit/rating/; the web never calls
         # /photosedit/favorite/ in this mode.

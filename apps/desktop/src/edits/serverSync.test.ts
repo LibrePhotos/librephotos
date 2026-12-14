@@ -12,6 +12,10 @@ const fake = vi.hoisted(() => ({
   locations: [] as { hash: string; patch: unknown }[],
   flags: [] as { field: string; hashes: string[]; value: boolean }[],
   flagKeys: null as Set<string> | null,
+  newRatings: null as Record<string, number> | null,
+  onFavorite: null as (() => Promise<void>) | null,
+  fileRating: 0,
+  ratingWrites: [] as number[],
   fileMd5: "a".repeat(32),
   real: new Map<string, string>(),
   failWith: null as number | null,
@@ -27,7 +31,24 @@ vi.mock("../db/database", async () => ({ db: (await import("../test/nodeDb")).sh
 vi.mock("../db/live", () => ({ createLiveStore: () => ({ use: () => [null, () => undefined], clear: () => undefined }) }));
 vi.mock("../ipc", () => ({
   inTauri: true,
-  writeMetadata: async () => {
+  imageInfo: async (path: string) => ({
+    path,
+    modifiedMs: 1,
+    sidecarMs: null,
+    rating: fake.fileRating,
+    takenAt: null,
+    caption: null,
+    keywords: [],
+    gps: null,
+    sidecar: null,
+    writableInFile: true,
+    unread: null,
+  }),
+  writeMetadata: async (_path: string, edits: { rating?: number }) => {
+    if (edits.rating !== undefined) {
+      fake.fileRating = edits.rating;
+      fake.ratingWrites.push(edits.rating);
+    }
     fake.fileMd5 = fake.fileMd5 === "a".repeat(32) ? "b".repeat(32) : "c".repeat(32);
     return { modifiedMs: 2, sidecar: null, wroteFile: true };
   },
@@ -82,6 +103,12 @@ vi.mock("@librephotos/api-client/core", async importOriginal => {
         await net(api);
         fake.locations.push({ hash, patch });
         return {};
+      },
+      setPhotosFavorite: async (api: unknown, hashes: string[], value: boolean) => {
+        await net(api);
+        fake.flags.push({ field: "favorite", hashes, value });
+        await fake.onFavorite?.();
+        return { updated_hashes: hashes, not_updated_hashes: [], ...(fake.newRatings && { new_ratings: fake.newRatings }) };
       },
       setPhotosHidden: async (api: unknown, hashes: string[], value: boolean) => {
         await net(api);
@@ -152,6 +179,10 @@ beforeEach(() => {
     locations: [],
     flags: [],
     flagKeys: null,
+    newRatings: null,
+    onFavorite: null,
+    fileRating: 0,
+    ratingWrites: [],
     fileMd5: md5A,
     failWith: null,
     answer: null,
@@ -431,6 +462,67 @@ describe("server edit sync", { timeout: 60_000 }, () => {
     await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { keywords: ["a"] }, []);
     await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { keywords: ["a", "b"] }, ["a"]);
     expect(testDb.rows("SELECT id FROM outbox")).toHaveLength(2);
+  });
+
+  const picture = { path: "/p/a.jpg", name: "a.jpg", size: 10, modifiedMs: 1, kind: "image" as const };
+  const hashA = `${md5A}2`;
+
+  it("asks the server to take a favorite away and then gives the file the rating the server went back to", async () => {
+    fake.known.add(`${X}|${hashA}`);
+    fake.newRatings = { [hashA]: 3 };
+    await savePhotoEdit(picture, { favorite: false, rating: 0 });
+    await drainRounds();
+    expect(fake.flags).toEqual([{ field: "favorite", hashes: [hashA], value: false }]);
+    expect(fake.sent).toEqual([]);
+    expect(fake.ratingWrites).toEqual([0, 3]);
+    expect(testDb.rows("SELECT rating FROM local_asset WHERE uri = '/p/a.jpg'")).toEqual([{ rating: 3 }]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("keeps its own rating when an older server does not say which one it gave", async () => {
+    fake.known.add(`${X}|${hashA}`);
+    await savePhotoEdit(picture, { favorite: false, rating: 0 });
+    await drainRounds();
+    expect(fake.flags).toHaveLength(1);
+    expect(fake.ratingWrites).toEqual([0]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("leaves stars given while the favorite was on its way, and sends them after it", async () => {
+    fake.known.add(`${X}|${hashA}`);
+    fake.newRatings = { [hashA]: 3 };
+    fake.onFavorite = async () => {
+      fake.onFavorite = null;
+      await savePhotoEdit(picture, { rating: 0 });
+    };
+    await savePhotoEdit(picture, { favorite: false, rating: 0 });
+    await drainRounds();
+    expect(fake.ratingWrites).toEqual([0, 0]);
+    expect(fake.sent).toEqual([{ server: X, hash: hashA, value: 0 }]);
+  });
+
+  it("leaves a rating another program wrote into the file meanwhile", async () => {
+    fake.known.add(`${X}|${hashA}`);
+    fake.newRatings = { [hashA]: 3 };
+    fake.onFavorite = async () => {
+      fake.fileRating = 1;
+    };
+    await savePhotoEdit(picture, { favorite: false, rating: 0 });
+    await drainRounds();
+    expect(fake.ratingWrites).toEqual([0]);
+    expect(fake.fileRating).toBe(1);
+  });
+
+  it("sends only the newest of a favorite and a rating that wait for the same photo", async () => {
+    fake.known.add(`${X}|${hashA}`);
+    const target = { server: X, userId: 2, md5s: [md5A] };
+    fake.user = null;
+    await queueServerEdit(target, { rating: 2 });
+    await queueServerEdit(target, { favorite: true, rating: 4 });
+    expect(outbox()).toHaveLength(1);
+    fake.user = 2;
+    await drainRounds();
+    expect([fake.sent, fake.flags.length]).toEqual([[], 1]);
   });
 
   it("keeps sending edits saved into the photo file to the photo the server knows", async () => {

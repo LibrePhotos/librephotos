@@ -3118,9 +3118,9 @@ export async function setPhotosRating(
 export async function restorePhotoRatings(
   client: ApiClient,
   ratings: Readonly<Record<string, number>>,
-  ratedAs: number
+  newRatings: Readonly<Record<string, number>>
 ): Promise<S.BulkPhotoMutationResponse> {
-  const res = await client.post<unknown>("/photosedit/restore-ratings/", { ratings, rated_as: ratedAs });
+  const res = await client.post<unknown>("/photosedit/restore-ratings/", { ratings, new_ratings: newRatings });
   return parseResponse(S.BulkPhotoMutationResponse, res, "restore ratings");
 }
 

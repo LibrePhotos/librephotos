@@ -64,7 +64,7 @@ Up to 1.8.0, the timeline had a **Filter** button with **Save as default** inste
 
 Photos you've marked as favorites. To favorite a photo, click the star icon in the lightbox toolbar (or press `f`), or use the selection actions menu. The star turns yellow once the photo's rating reaches the **Stars that make a favorite** value in your user settings.
 
-Removing a favorite sets the photo's rating to 0, which also clears a star rating it had (for example a 5-star rating imported from Lightroom or digiKam). If you rate with stars, switch to stars mode instead.
+<Since version="1.9.0" /> Removing a favorite gives the photo back the rating it had before it became one: a 2-star photo has 2 stars again. Without an earlier rating, or if the photo came into LibrePhotos as a favorite, the rating becomes 0. Adding it again gives back the rating it had as a favorite, so a 5-star photo from Lightroom or digiKam has 5 stars again. If you set the stars yourself in between, or another program did, LibrePhotos goes by that newer rating.
 
 The message after a change (favorites, hiding, archiving, making photos public) has an **Undo** button for 8 seconds. <Since version="1.8.0" /> Undoing a change to the favorites puts back the star ratings the photos had, also a rating that only another program gives, such as "rejected" (-1) from Adobe Bridge or darktable. A photo you rated again since keeps its new rating, and a message says so. When the server does not answer an undo within 30 seconds, a message says that it is not confirmed yet. Star ratings and favorites are saved one after the other, so while the server does not answer one, the next waits for up to 30 seconds.
 
@@ -175,6 +175,10 @@ Browse your photos by filesystem directory structure. The root view shows the su
 ## Earlier versions {#earlier-versions}
 
 How older releases differed, newest first.
+
+**Up to 1.8.0**
+
+- [Favorites](#favorites): Removing a favorite always set the rating to 0.
 
 **Up to 1.7.0**
 

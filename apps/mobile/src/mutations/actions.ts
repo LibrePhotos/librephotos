@@ -45,14 +45,14 @@ export async function favoritePhotos(
   args: { imageHashes: string[]; favorite: boolean },
   now = Date.now()
 ): Promise<MutationResult> {
-  const threshold = await favoriteMinRating(db);
-  const rating = args.favorite ? threshold : 0;
+  const favorite = args.favorite ? 1 : 0;
+  const guess = args.favorite ? await favoriteMinRating(db) : 0;
   const outboxId = await mutate(
     db,
     [
       capturePhotoEditBaseSql(args.imageHashes),
-      sql`UPDATE remote_photo SET is_favorite = ${args.favorite ? 1 : 0}, rating = ${rating}
-          WHERE image_hash IN (${jsonSet(args.imageHashes)})`,
+      sql`UPDATE remote_photo SET is_favorite = ${favorite}, rating = ${guess}
+          WHERE image_hash IN (${jsonSet(args.imageHashes)}) AND is_favorite <> ${favorite}`,
     ],
     chunked(args.imageHashes).map((imageHashes) => enqueueOutboxSql("favorite", { imageHashes, favorite: args.favorite }, now))
   );

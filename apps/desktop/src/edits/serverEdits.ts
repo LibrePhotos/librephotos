@@ -53,7 +53,8 @@ export function peekOverlay(file: ServerEntry): PhotoEdit {
 async function send(file: ServerEntry, edit: PhotoEdit, keywordsBefore: readonly string[]): Promise<void> {
   const { server, userId, imageHash } = file.server;
   const api = clientFor({ server, userId });
-  if (edit.rating !== undefined) await sendField(api, imageHash, "rating", edit.rating);
+  if (edit.favorite !== undefined) await sendField(api, imageHash, "favorite", edit.favorite);
+  else if (edit.rating !== undefined) await sendField(api, imageHash, "rating", edit.rating);
   if (edit.caption !== undefined) await sendField(api, imageHash, "caption", edit.caption);
   if (edit.takenAt !== undefined && edit.takenAt !== "") await sendField(api, imageHash, "takenAt", edit.takenAt);
   if (edit.keywords !== undefined) {
