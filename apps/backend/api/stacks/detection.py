@@ -21,6 +21,7 @@ Burst detection uses a rules-based system with two categories:
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections import defaultdict
@@ -30,8 +31,14 @@ from typing import TypedDict
 from django.db import transaction
 from django.db.models import Q
 
+from api.metadata.reader import (
+    MetadataReadError,
+    get_metadata,
+    sidecar_files_for_photo,
+)
 from api.models import Photo
 from api.models.long_running_job import JobCancelledError, LongRunningJob
+from api.models.photo import BurstState
 from api.models.photo_stack import PhotoStack
 from api.models.stack_locks import lock_stacks
 from api.models.user import User
@@ -85,6 +92,11 @@ def clear_stacks_of_type(user: User, stack_type: str) -> int:
     return count
 
 
+def rules_of(user: User) -> list[BurstDetectionRule]:
+    config = user.burst_detection_rules
+    return as_rules(json.loads(config) if isinstance(config, str) else config)
+
+
 def detect_burst_sequences(
     user: User,
     interval_ms: int = 2000,
@@ -111,15 +123,11 @@ def detect_burst_sequences(
     """
     # Clear existing burst stacks before re-detection
     clear_stacks_of_type(user, PhotoStack.StackType.BURST_SEQUENCE)
+    Photo.objects.owned_by(user).filter(burst_state=BurstState.KEPT_APART).update(
+        burst_state=None
+    )
 
-    # Get user's burst detection rules
-    rules_config = user.burst_detection_rules
-    if isinstance(rules_config, str):
-        import json
-
-        rules_config = json.loads(rules_config)
-
-    rules = as_rules(rules_config)
+    rules = rules_of(user)
     enabled_rules = get_enabled_rules(rules)
 
     if not enabled_rules:
@@ -160,12 +168,6 @@ def _detect_bursts_hard_criteria(
     These are deterministic rules that identify burst photos based on
     camera metadata or filename conventions.
     """
-    from api.metadata.reader import (
-        MetadataReadError,
-        get_metadata,
-        sidecar_files_for_photo,
-    )
-
     # Get all photos that could be in bursts
     photos = (
         Photo.objects.owned_by(user)
@@ -177,70 +179,78 @@ def _detect_bursts_hard_criteria(
     if total == 0:
         return 0
 
-    # Collect required EXIF tags from all rules
-    required_tag_names: set[str] = set()
-    for rule in hard_rules:
-        required_tag_names.update(rule.get_required_exif_tags())
-    required_tags = list(required_tag_names)
+    tags = required_tags(hard_rules)
 
-    # Group photos by burst group_key, with the rule that matched them
-    burst_groups: defaultdict[str, list[Photo]] = defaultdict(list)
-    group_rules: dict[str, BurstDetectionRule] = {}
-    # The frame numbers (sequence number, file counter) of the matched photos
-    positions: dict[object, int | None] = {}
-
-    for i, photo in enumerate(photos):
-        if not photo.main_file:
-            continue
-
-        # Get EXIF tags for this photo
+    def tags_of(photo: Photo) -> dict[str, object]:
         try:
-            if on_wrong_drive(photo.owner_id, photo.main_file.path):
-                raise MetadataReadError("the drive with this photo is not connected")
-            exif_values = get_metadata(
-                photo.main_file.path,
-                required_tags,
-                sidecar_files=sidecar_files_for_photo(photo),
-            )
-            exif_tags = dict(zip(required_tags, exif_values))
+            return read_burst_tags(photo, tags)
         except MetadataReadError as e:
-            logger.debug("Could not read EXIF for %s: %s", photo.main_file.path, e)
-            exif_tags = {}
+            logger.debug("Could not read EXIF for photo %s: %s", photo.pk, e)
+            return {}
 
-        match = _first_matching_rule(photo, hard_rules, exif_tags)
-        if match is not None:
-            rule, group_key = match
-            burst_groups[group_key].append(photo)
-            group_rules[group_key] = rule
-            positions[photo.pk] = rule.frame_number(photo, exif_tags)
-
+    frames = BurstFrames(hard_rules)
+    for i, photo in enumerate(photos):
+        if photo.main_file:
+            frames.add(photo, tags_of(photo))
         if progress_callback and i % 100 == 0:
-            progress_callback(i, total, len(burst_groups))
+            progress_callback(i, total, len(frames.groups))
 
-    # Create stacks from the bursts of 2+ photos in each group
     stacks_created = 0
-    for group_key, photos_in_group in burst_groups.items():
-        bursts = group_rules[group_key].split_bursts(
-            photos_in_group, lambda photo: positions.get(photo.pk)
-        )
-        for burst in bursts:
-            if len(burst) < 2:
-                continue
-            stack = _create_burst_stack(user, burst)
-            if stack:
-                stacks_created += 1
-                logger.debug(
-                    "Created hard-criteria burst stack: %s with %s photos",
-                    group_key,
-                    len(burst),
-                )
+    for burst in frames.bursts():
+        if _create_burst_stack(user, burst):
+            stacks_created += 1
 
     logger.info(
         "Hard criteria burst detection: found %s stacks from %s groups",
         stacks_created,
-        len(burst_groups),
+        len(frames.groups),
     )
     return stacks_created
+
+
+def required_tags(rules: list[BurstDetectionRule]) -> list[str]:
+    return sorted({tag for rule in rules for tag in rule.get_required_exif_tags()})
+
+
+def read_burst_tags(photo: Photo, tags: list[str]) -> dict[str, object]:
+    """The tags of the photo's main file; raises ``MetadataReadError``."""
+    if photo.main_file is None or not tags:
+        return {}
+    if on_wrong_drive(photo.owner_id, photo.main_file.path):
+        raise MetadataReadError("the drive with this photo is not connected")
+    values = get_metadata(
+        photo.main_file.path, tags, sidecar_files=sidecar_files_for_photo(photo)
+    )
+    return dict(zip(tags, values))
+
+
+class BurstFrames:
+    """Photos sorted into bursts by the hard rules."""
+
+    def __init__(self, rules: list[BurstDetectionRule]) -> None:
+        self.rules = rules
+        self.groups: defaultdict[str, list[Photo]] = defaultdict(list)
+        self._rule_of: dict[str, BurstDetectionRule] = {}
+        self._positions: dict[object, int | None] = {}
+
+    def add(self, photo: Photo, exif_tags: dict[str, object]) -> None:
+        match = _first_matching_rule(photo, self.rules, exif_tags)
+        if match is None:
+            return
+        rule, group_key = match
+        self.groups[group_key].append(photo)
+        self._rule_of[group_key] = rule
+        self._positions[photo.pk] = rule.frame_number(photo, exif_tags)
+
+    def bursts(self) -> list[list[Photo]]:
+        return [
+            burst
+            for group_key, photos in self.groups.items()
+            for burst in self._rule_of[group_key].split_bursts(
+                photos, lambda photo: self._positions.get(photo.pk)
+            )
+            if len(burst) >= 2
+        ]
 
 
 def _first_matching_rule(

@@ -59,6 +59,7 @@ from api.search.embedding_jobs import (
     photos_missing_clip_embeddings,
 )
 from api.search.similarity import build_image_similarity_index
+from api.stacks.new_bursts import stack_new_bursts
 
 logger = logging.getLogger(__name__)
 
@@ -267,6 +268,10 @@ def join_live_photos(run: FollowupRun) -> None:
         repair_live_photos(run.user, "upload follow-ups", run.heartbeat)
 
 
+def stack_bursts(run: FollowupRun) -> None:
+    stack_new_bursts(run.user, run.heartbeat)
+
+
 def rebuild_similarity_index(run: FollowupRun) -> None:
     """Take new photos into the index when no step rebuilt it.
 
@@ -332,6 +337,7 @@ FollowupStep = Callable[[FollowupRun], None]
 # the faces are encoded before they are counted for clustering.
 FOLLOWUP_STEPS: tuple[FollowupStep, ...] = (
     join_live_photos,
+    stack_bursts,
     embed_missing_photos,
     rebuild_similarity_index,
     encode_faces,

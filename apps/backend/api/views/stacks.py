@@ -52,6 +52,7 @@ from api.serializers.stack import (
     SetStackPrimaryResponseSerializer,
     StackPhotosRequest,
 )
+from api.stacks.new_bursts import keep_apart
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +76,7 @@ def _lock_stack(
 def _delete_stack(user: User, stack_id: str) -> Response:
     stack = _lock_stack(user, stack_id)
     photo_count = stack.photos.count()
+    keep_apart(stack)
     stack.delete()
     logger.info("Deleted stack %s: unlinked %s photos", stack_id, photo_count)
     return Response({"status": "deleted", "unlinked_count": photo_count})
@@ -512,12 +514,14 @@ class RemoveFromStackView(APIView):
         removed_count = 0
         for photo in photos:
             if photo.stacks.filter(pk=stack.pk).exists():
+                keep_apart(stack, photo)
                 photo.stacks.remove(stack)
                 removed_count += 1
 
         # Delete stack if it now has fewer than 2 photos
         remaining_count = stack.photos.count()
         if remaining_count < 2:
+            keep_apart(stack)
             stack.delete()
             logger.info(
                 "Deleted stack %s after removing photos (only %s left)",

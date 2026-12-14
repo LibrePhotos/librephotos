@@ -162,6 +162,7 @@ SAME_FOR_BOTH_OR_MADE_BY_A_JOB = {
     "clip_embeddings",
     "clip_embeddings_magnitude",
     "clip_embeddings_model",
+    "burst_state",
     "exif_json",
     "exif_timestamp_subsec",
     "faces_scanned_at",
