@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.5d606097.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.c0a90c62.js" defer="defer"></script>
 <script src="/assets/js/main.dab507fd.js" defer="defer"></script>
 </head>
 <body>
@@ -53,7 +53,7 @@
 <p>Up to 1.8.0, the timeline had a <strong>Filter</strong> button with <strong>Save as default</strong> instead. A default you saved there carries over; if it shows favorites only, the view options have a <strong>Favorites only</strong> switch to turn that off.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="favorites">Favorites<a href="#favorites" class="hash-link" aria-label="Direct link to Favorites" title="Direct link to Favorites" translate="no">​</a></h3>
 <p>Photos you&#x27;ve marked as favorites. To favorite a photo, click the star icon in the lightbox toolbar (or press <code>f</code>), or use the selection actions menu. The star turns yellow once the photo&#x27;s rating reaches the <strong>Stars that make a favorite</strong> value in your user settings.</p>
-<p>Removing a favorite sets the photo&#x27;s rating to 0, which also clears a star rating it had (for example a 5-star rating imported from Lightroom or digiKam). If you rate with stars, switch to stars mode instead.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> Removing a favorite gives the photo back the rating it had before it became one: a 2-star photo has 2 stars again. Without an earlier rating, or if the photo came into LibrePhotos as a favorite, the rating becomes 0. Adding it again gives back the rating it had as a favorite, so a 5-star photo from Lightroom or digiKam has 5 stars again. If you set the stars yourself in between, or another program did, LibrePhotos goes by that newer rating.</p>
 <p>The message after a change (favorites, hiding, archiving, making photos public) has an <strong>Undo</strong> button for 8 seconds. <a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Undoing a change to the favorites puts back the star ratings the photos had, also a rating that only another program gives, such as &quot;rejected&quot; (-1) from Adobe Bridge or darktable. A photo you rated again since keeps its new rating, and a message says so. When the server does not answer an undo within 30 seconds, a message says that it is not confirmed yet. Star ratings and favorites are saved one after the other, so while the server does not answer one, the next waits for up to 30 seconds.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="rating-photos-with-stars">Rating photos with stars<a href="#rating-photos-with-stars" class="hash-link" aria-label="Direct link to Rating photos with stars" title="Direct link to Rating photos with stars" translate="no">​</a></h4>
 <p><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/blog/1-4-0">New in 1.4.0</a> Set <strong>How you mark your best photos</strong> to <strong>Stars</strong> in <a class="" href="/docs/user-guide/settings/#metadata-options">Settings</a> to rate photos from 1 to 5 stars instead of marking favorites:</p>
@@ -110,6 +110,10 @@
 <hr>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="earlier-versions">Earlier versions<a href="#earlier-versions" class="hash-link" aria-label="Direct link to Earlier versions" title="Direct link to Earlier versions" translate="no">​</a></h2>
 <p>How older releases differed, newest first.</p>
+<p><strong>Up to 1.8.0</strong></p>
+<ul>
+<li class=""><a href="#favorites" class="">Favorites</a>: Removing a favorite always set the rating to 0.</li>
+</ul>
 <p><strong>Up to 1.7.0</strong></p>
 <ul>
 <li class=""><a href="#favorites" class="">Favorites</a>: A 5-star photo you removed from the favorites and added again came back with just enough stars to be a favorite.</li>

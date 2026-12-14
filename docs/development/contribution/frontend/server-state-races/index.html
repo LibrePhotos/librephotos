@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.5d606097.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.c0a90c62.js" defer="defer"></script>
 <script src="/assets/js/main.dab507fd.js" defer="defer"></script>
 </head>
 <body>
@@ -70,10 +70,12 @@ rest. Nor does one that has not answered after 30 seconds: a warning says that i
 Undos through <code>inTurn(line, send)</code> (<code>src/api_client/inTurn.ts</code>): a request of a line goes out once the one before it has
 answered, or 30 seconds after that one was sent. The server therefore ends on the last click, also when an Undo is
 followed at once by the same change again. Favorites and star ratings share one line, since a favorite is a rating.</p>
-<p>The Undo of a favorite change sends the answer&#x27;s <code>previous_ratings</code> and <code>new_rating</code> to
-<code>/api/photosedit/restore-ratings/</code>. It restores exactly what was stored, also a rating that only a file can give (Adobe
+<p>The Undo of a favorite change sends the answer&#x27;s <code>previous_ratings</code> and <code>new_ratings</code> to
+<code>/api/photosedit/restore-ratings/</code>. <span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <code>new_ratings</code> has the rating of every photo, since a
+favorite change gives each photo its own earlier rating back; up to 1.8.0 the answer had one <code>new_rating</code> for all,
+which older clients still send back as <code>rated_as</code>. It restores exactly what was stored, also a rating that only a file can give (Adobe
 Bridge and darktable write -1 for a rejected photo) and that <code>/api/photosedit/rating/</code> refuses. A photo whose rating is
-no longer <code>new_rating</code> was rated again since: the server leaves it alone, and the toast says how many there are.</p>
+no longer the one in <code>new_ratings</code> was rated again since: the server leaves it alone, and the toast says how many there are.</p>
 <p>Stars and favorites go out one request at a time, so a star given while a rating request hangs waits for it, up to 30
 seconds from when that request was sent.</p>
 <p>The Undo of a face labelling sends <code>labelled_as</code>, the person the labelling gave, to <code>/api/restore-face-labels/</code>. The
