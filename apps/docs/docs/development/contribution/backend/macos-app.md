@@ -119,7 +119,7 @@ the Mac's appearance, so the blue is one on which both can be read. Keep that wh
 LibrePhotos that was gone after the next restart. `librephotos/self_install.py` asks instead. `standalone.main` calls
 `handed_over` before it touches the environment, and only for `run` without `--no-browser`, started by Launch Services,
 from a place that is not installed (`is_installed`): a read-only volume, which a disk image is and an app that macOS
-[translocated](https://developer.apple.com/forums/thread/724969) too, or `~/Downloads`. An app on a writable external
+moves to a read-only place of its own (App Translocation) too, or `~/Downloads`. An app on a writable external
 drive was put there on purpose and is not asked. `next_step` decides:
 
 | In Applications | LibrePhotos is open | What happens |
@@ -132,8 +132,9 @@ drive was put there on purpose and is not asked. `next_step` decides:
 
 - It holds the data folder's lock (`instance_lock`) from the decision until the app is in place, and lets go of it
   before it opens the copy. The older app cannot start in between.
-- `ditto --noqtn` copies into `LibrePhotos Server.app-installing`, `codesign --verify --deep --strict` checks the copy, and
-  only then is it renamed. Without the quarantine mark macOS neither asks a second time nor translocates the copy.
+- `ditto` copies into `LibrePhotos Server.app-installing`, `xattr -dr com.apple.quarantine` takes the mark of a download off
+  the copy (`ditto --noqtn` keeps it, measured on macOS 26), `codesign --verify --deep --strict` checks it, and
+  only then is it renamed. Without the mark macOS neither asks a second time nor translocates the copy.
   Gatekeeper has checked the app by then: it is running.
 - An older app goes to `LibrePhotos Server.app-old` with the updater's `plan_swap` and `apply_swap`.
 - The copy is opened with `open -n -a ... --env LIBREPHOTOS_JUST_INSTALLED=1`. `main` takes the variable out of the
@@ -265,7 +266,7 @@ framework, works with an ad hoc signature, and `launchctl` can prove it in CI.
 `scripts/smoke_macos.py` runs on the runner, scripted and asserting, in this order:
 
 - **self-install** <Since version="1.9.0" />: attaches the disk image like Finder and takes a picture of its window
-  (`disk-image`), opens the app on it, takes a picture of the question (`install-question`) and presses Return, or runs `install` where the
+  (`disk-image`), checks that a copy of an app marked as downloaded loses the mark, opens the app, takes a picture of the question (`install-question`) and presses Return, or runs `install` where the
   runner may not press keys. Then the copy in `/Applications` must run, with a valid signature, and the disk image must be gone.
   Opening the app on the disk image again must show the installed one without a question. It ends with `uninstall.sh --delete-data`, so
   the next scenario starts on a fresh Mac;

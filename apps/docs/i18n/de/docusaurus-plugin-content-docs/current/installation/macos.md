@@ -28,7 +28,11 @@ Viewer](../user-guide/desktop/index.md). [Welches Programm brauche ich?](/downlo
 ## Wie installiere ich es? {#installing}
 
 1. Lade `LibrePhotos-Server-macos-arm64.dmg` herunter (siehe oben) und öffne die Datei.
-2. Ziehe **LibrePhotos Server** in dem Fenster, das sich öffnet, auf den Ordner **Programme**.
+2. Ziehe **LibrePhotos Server** in dem Fenster, das sich öffnet, auf den Ordner **Programme**. <Since version="1.9.0" />
+   Ein Pfeil zeigt, wohin.
+
+   ![Das Fenster des Disk-Image: links LibrePhotos Server, in der Mitte ein Pfeil, rechts der Ordner Programme. Darüber steht: LibrePhotos auf den Ordner ziehen](/img/guide/mac-disk-image.webp)
+
 3. Wirf das Disk-Image aus: Klicke in der Seitenleiste des Finders neben **LibrePhotos Server** auf die Auswerfen-Taste.
 4. Öffne **LibrePhotos Server** aus dem Ordner Programme oder aus Launchpad. Beim ersten Mal siehe [Beim ersten Mal öffnen](#first-start).
 

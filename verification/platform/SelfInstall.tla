@@ -3,7 +3,7 @@
 (* itself into Applications and opens the copy.                              *)
 (*   Decide   _choose: next_step, under instance_lock.acquire                *)
 (*   Agree    Place.ask: the person clicks Install or Replace                *)
-(*   Copy     copy_checked: ditto into <app>-installing, then codesign       *)
+(*   Copy     copy_checked: ditto into <app>-installing, xattr, codesign    *)
 (*   MoveOld  updater.apply_swap: <app> -> <app>-old                         *)
 (*   MoveNew  updater.apply_swap, or swap_in: <app>-installing -> <app>      *)
 (*   OpenNew  open_installed: the lock is free, open -n -a <app>             *)

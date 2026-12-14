@@ -134,7 +134,7 @@ Promises (`apps/backend/librephotos/self_install.py`; docs `installation/macos.m
 |---|---|
 | `Decide` | `_choose`: `next_step` with `instance_lock.acquire` |
 | `Agree` | `Place.ask`: a click on Install or Replace |
-| `CopyStarts`, `CopyEnds` | `copy_checked`: `ditto` into `<app>-installing`, then `codesign --verify` |
+| `CopyStarts`, `CopyEnds` | `copy_checked`: `ditto` into `<app>-installing`, `xattr -dr`, then `codesign --verify` |
 | `MoveOld`, `MoveNew` | `swap_in`: `updater.apply_swap`, or one rename |
 | `OpenNew` | `open_installed`: the lock is released, `open -n -a` with `LIBREPHOTOS_JUST_INSTALLED` |
 | `Eject` | `macos_app.eject_after_exit` |

@@ -70,6 +70,7 @@ from smoke_standalone import (
 
 from api.runtime.sidecars import SERVICES
 from librephotos import login_item, release_layout
+from librephotos import self_install as self_installation
 from librephotos.standalone import CONSOLE_LOG_NAME, PREVIOUS_CONSOLE_LOG_NAME
 from librephotos.web_port import OTHER_PORTS
 
@@ -77,7 +78,6 @@ LAYOUT = release_layout.MACOS_ARM64
 APPLICATIONS = Path("/Applications")
 APP = APPLICATIONS / release_layout.APP_BUNDLE
 VOLUME = Path("/Volumes") / release_layout.APP_NAME
-QUARANTINE = "com.apple.quarantine"
 ROLLBACK = APP.with_name(APP.name + "-old")
 PORT = 8000
 URL = f"http://127.0.0.1:{PORT}/"
@@ -508,14 +508,21 @@ def show_disk_image(context: Context) -> None:
         picture_of_window(context, window, "disk-image")
 
 
-def check_the_copy_drops_the_quarantine(context: Context) -> None:
-    marked = context.work / "marked.txt"
-    marked.write_text("from the internet", encoding="utf-8")
-    run_tool(["xattr", "-w", QUARANTINE, "0081;00000000;Safari;", marked])
-    copied = context.work / "copied.txt"
-    run_tool(["ditto", "--noqtn", marked, copied])
-    check(QUARANTINE in run_tool(["xattr", marked]), "the mark was not set")
-    check(QUARANTINE not in run_tool(["xattr", copied]), "ditto kept the quarantine")
+def is_quarantined(app: Path) -> bool:
+    return self_installation.QUARANTINE in run_tool(["xattr", "-r", app], timeout=300)
+
+
+def check_the_copy_drops_the_quarantine(context: Context, app: Path) -> None:
+    marked = context.work / "marked" / app.name
+    copied = context.work / "copied" / app.name
+    run_tool(["ditto", app, marked])
+    mark = "0081;00000000;Safari;"
+    run_tool(["xattr", "-rw", self_installation.QUARANTINE, mark, marked], timeout=300)
+    check(is_quarantined(marked), "the mark of a download was not set")
+    self_installation.copy_checked(marked, copied)
+    check(not is_quarantined(copied), "the copy kept the mark of a download")
+    for folder in (marked.parent, copied.parent):
+        shutil.rmtree(folder)
 
 
 def questions() -> list[psutil.Process]:
@@ -556,8 +563,8 @@ def self_install(context: Context) -> None:
     check(context.versioned_dmg is not None, "no disk image to open")
     dmg = context.versioned_dmg or context.dmg
     check(not APP.exists(), f"{APP} exists already: this is not a fresh Mac")
-    check_the_copy_drops_the_quarantine(context)
     app = attach_like_finder(dmg)
+    check_the_copy_drops_the_quarantine(context, app)
     show_disk_image(context)
     step("opening the app on the disk image instead of dragging it")
     answer_the_question(context, app)

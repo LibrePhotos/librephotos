@@ -182,8 +182,11 @@ class OfferTest(SimpleTestCase):
                 ]
             ],
         )
-        ditto = self.mac.ran[0]
-        self.assertIn("--noqtn", ditto)
+        staged = str(self.applications / f"{APP}-installing")
+        self.assertEqual(
+            self.mac.ran[1],
+            ["/usr/bin/xattr", "-dr", "com.apple.quarantine", staged],
+        )
         self.assertEqual(self.popen.call_args.args[0][-1], str(self.image))
         self.assertEqual(self.popen.call_args.kwargs["cwd"], "/")
 
@@ -249,7 +252,7 @@ class OfferTest(SimpleTestCase):
         self.assertEqual(self.asked, [])
 
     def test_a_failed_copy_leaves_everything_as_it_was(self):
-        for tool in ("ditto", "codesign"):
+        for tool in ("ditto", "xattr", "codesign"):
             with self.subTest(tool=tool):
                 shutil.rmtree(self.applications / APP, ignore_errors=True)
                 mac_app(self.applications, "1.7.0")

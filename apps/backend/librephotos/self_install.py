@@ -27,6 +27,8 @@ STAGING_SUFFIX = "-installing"
 DITTO = "/usr/bin/ditto"
 CODESIGN = "/usr/bin/codesign"
 OPEN = "/usr/bin/open"
+XATTR = "/usr/bin/xattr"
+QUARANTINE = "com.apple.quarantine"
 COPY_TIMEOUT_SECONDS = 900.0
 CHECK_TIMEOUT_SECONDS = 300.0
 OPEN_TIMEOUT_SECONDS = 60.0
@@ -151,9 +153,8 @@ def next_step(own_version: str, installed_version: str | None, in_use: bool) -> 
 def copy_checked(program: Path, staged: Path) -> None:
     shutil.rmtree(staged, ignore_errors=True)
     staged.parent.mkdir(parents=True, exist_ok=True)
-    run_tool(
-        DITTO, ["--noqtn", str(program), str(staged)], timeout=COPY_TIMEOUT_SECONDS
-    )
+    run_tool(DITTO, [str(program), str(staged)], timeout=COPY_TIMEOUT_SECONDS)
+    run_tool(XATTR, ["-dr", QUARANTINE, str(staged)], timeout=CHECK_TIMEOUT_SECONDS)
     run_tool(
         CODESIGN,
         ["--verify", "--deep", "--strict", str(staged)],
