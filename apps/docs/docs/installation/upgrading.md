@@ -208,6 +208,8 @@ Scans no longer look into a folder such as `@eaDir` or `#recycle` (see [Folders 
 
 Videos that were hidden in a photo of the same name show up as items of their own after the next scan or upload. The clips of [Live Photos](../user-guide/stacks-and-file-variants.md#live-photos) stay with their photo.
 
+Bursts are [stacked by themselves](../user-guide/stacks-and-file-variants.md#automatic-stack-detection) from now on, but only among photos added after the update. Click **Detect photo stacks** under **Organizing → Photo stacks** to stack the ones you already have.
+
 Accounts that already exist keep their time zone, their date rules and what their public links show. Only new accounts get the new ones.
 
 ## Single sign-on after upgrading to 1.8.0 {#sso-email-trust}

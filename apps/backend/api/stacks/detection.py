@@ -213,7 +213,6 @@ def required_tags(rules: list[BurstDetectionRule]) -> list[str]:
 
 
 def read_burst_tags(photo: Photo, tags: list[str]) -> dict[str, object]:
-    """The tags of the photo's main file; raises ``MetadataReadError``."""
     if photo.main_file is None or not tags:
         return {}
     if on_wrong_drive(photo.owner_id, photo.main_file.path):
@@ -225,8 +224,6 @@ def read_burst_tags(photo: Photo, tags: list[str]) -> dict[str, object]:
 
 
 class BurstFrames:
-    """Photos sorted into bursts by the hard rules."""
-
     def __init__(self, rules: list[BurstDetectionRule]) -> None:
         self.rules = rules
         self.groups: defaultdict[str, list[Photo]] = defaultdict(list)

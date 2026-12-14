@@ -325,8 +325,6 @@ class VisiblePhotoManager(_PhotoManagerBase["Photo"]):
 
 
 class BurstState(models.IntegerChoices):
-    """Where a photo stands with automatic burst stacking; null: looked at."""
-
     NEW = 1, "Not looked at yet"
     KEPT_APART = 2, "Unstacked by the user"
 

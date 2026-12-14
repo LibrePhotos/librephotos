@@ -342,7 +342,31 @@ Every request is one transaction, and with `Lock = "members"` it first takes the
 
 - Fixed in 1.8.0: a photo added to a stack while another tab took the second to last photo out, merged the stack into another or deleted it, was answered with "updated" and was in no stack afterwards (`api/tests/stacks/test_stack_races_postgres.py`).
 - Adding a photo to a stack leaves it in the other stacks it is in. That is the request's meaning, not a race.
-- A burst or bracket stack is made by detection only, and a new detection makes it again.
+- A burst stack is made by detection only. **Detect photo stacks** makes it again, the automatic run does not: BurstAuto.
+
+## BurstAuto
+
+Promises: a burst among new photos ends in one stack, whatever order its photos arrive in and after a worker that dies (`BurstIsStacked`); a photo the user took out of a burst stack is not stacked again by the automatic run, even when that happens while the run reads (`ApartStaysApart`); a library from before the update is left alone (`OldAlone`).
+
+| Action | Backend |
+|---|---|
+| `Arrive` | a scan or an upload: `Photo.burst_state` is `NEW`; the migration leaves existing rows null, "looked" |
+| `Read` | `stack_new_bursts` in `apps/backend/api/stacks/new_bursts.py`: the new photos and `_with_neighbours` |
+| `Join` | `_join`: one transaction that locks the photos and their stacks (`lock_stacks`) and leaves out photos that are kept apart by now (`Recheck`) |
+| `Mark` | the update of `burst_state` at the end of a batch, only for photos that are still `NEW` |
+| `Unstack` | `_delete_stack` and `RemoveFromStackView` in `apps/backend/api/views/stacks.py` -> `keep_apart`, under the same locks |
+| `Crash` | a worker that dies between the steps; the next scan or upload starts over |
+
+| Config | Older | Recheck | MarkFirst | Kind | Expected |
+|---|---|---|---|---|---|
+| BurstAuto | none | TRUE | FALSE | current code | ok |
+| BurstAutoJoins | one photo | TRUE | FALSE | current code, a new frame beside an old one | ok |
+| BurstAutoOlder | all | TRUE | FALSE | current code on an older library | ok |
+| BurstAutoNoRecheck | none | FALSE | FALSE | mutation | ApartStaysApart |
+| BurstAutoMarkFirst | none | TRUE | TRUE | mutation | BurstIsStacked |
+
+- All photos of the model are frames of one burst. Which photos are one is `BurstFrames`, shared with **Detect photo stacks**.
+- Not modelled: two automatic runs of one user at a time (a scan's and an upload's). Each `_join` locks the photos and merges into the stack it finds.
 
 ## StackLocks
 

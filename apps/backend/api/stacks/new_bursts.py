@@ -1,11 +1,3 @@
-"""Stacks the bursts among photos that were just added.
-
-**Detect photo stacks** rebuilds every burst stack. This one runs after each
-scan and upload, looks at the new photos and the ones taken around them, and
-leaves everything else as the user has it: a cover they picked, and a burst
-they took apart.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -53,6 +45,14 @@ def _shown(user: User) -> PhotoQuerySet:
     )
 
 
+def _free(user: User) -> PhotoQuerySet:
+    return (
+        _shown(user)
+        .exclude(burst_state=BurstState.KEPT_APART)
+        .exclude(stacks__stack_type=PhotoStack.StackType.MANUAL)
+    )
+
+
 def _new(user: User) -> PhotoQuerySet:
     return _shown(user).filter(
         burst_state=BurstState.NEW, metadata_read_at__isnull=False
@@ -60,7 +60,6 @@ def _new(user: User) -> PhotoQuerySet:
 
 
 def _rules(user: User) -> list[BurstDetectionRule]:
-    """The user's rules that a photo's surroundings are enough for."""
     return [
         rule
         for rule in get_enabled_rules(rules_of(user))
@@ -73,7 +72,6 @@ def has_new_photos(user: User) -> bool:
 
 
 def stack_new_bursts(user: User, beat: Callable[[], object]) -> int:
-    """Stack the bursts the user's new photos are in; how many it touched."""
     rules = _rules(user)
     if not rules:
         return 0
@@ -100,12 +98,7 @@ def _pause(rule: BurstDetectionRule) -> timedelta:
 
 
 def _with_neighbours(user: User, ids: Sequence[UUID], pause: timedelta) -> list[Photo]:
-    rows = (
-        _shown(user)
-        .exclude(burst_state=BurstState.KEPT_APART)
-        .select_related("main_file", "metadata")
-        .defer("clip_embeddings")
-    )
+    rows = _free(user).select_related("main_file", "metadata").defer("clip_embeddings")
     photos = {photo.pk: photo for photo in rows.filter(pk__in=ids)}
     times = sorted(
         {photo.exif_timestamp for photo in photos.values() if photo.exif_timestamp}
@@ -154,7 +147,6 @@ def _bursts(
 
 
 def _close_together(photos: list[Photo], pause: timedelta) -> set[UUID]:
-    """The photos with another one right before or after them."""
     close: set[UUID] = set()
     timed = [(capture_time(photo), photo.pk) for photo in photos]
     for (before, first), (after, second) in pairwise(timed):
@@ -165,12 +157,7 @@ def _close_together(photos: list[Photo], pause: timedelta) -> set[UUID]:
 
 @transaction.atomic
 def _join(user: User, burst: list[Photo]) -> bool:
-    """Put the burst into one stack that keeps its cover; whether that was news."""
-    rows = (
-        _shown(user)
-        .filter(pk__in=[photo.pk for photo in burst])
-        .exclude(burst_state=BurstState.KEPT_APART)
-    )
+    rows = _free(user).filter(pk__in=[photo.pk for photo in burst])
     of_burst = PhotoStack.objects.owned_by(user).filter(
         stack_type=PhotoStack.StackType.BURST_SEQUENCE
     )
@@ -196,7 +183,6 @@ def _join(user: User, burst: list[Photo]) -> bool:
 
 
 def keep_apart(stack: PhotoStack, photo: Photo | None = None) -> None:
-    """The user takes this burst, or one photo of it, apart: it stays that way."""
     if stack.stack_type != PhotoStack.StackType.BURST_SEQUENCE:
         return
     photos = Photo.objects.filter(stacks=stack)

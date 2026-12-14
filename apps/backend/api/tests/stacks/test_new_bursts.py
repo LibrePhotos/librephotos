@@ -1,8 +1,3 @@
-"""Bursts among new photos are stacked after a scan or an upload, unasked.
-
-Until 1.8.0 nothing was stacked before somebody clicked **Detect photo stacks**.
-"""
-
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -26,6 +21,7 @@ from api.tests.utils import (
     create_test_file,
     create_test_job,
     create_test_photo,
+    create_test_stack,
     create_test_user,
 )
 
@@ -200,6 +196,13 @@ class WhatTheUserDidTest(NewBurstsCase):
         self.frame("d", 3)
         self.run_it()
         self.assertEqual([["b", "c", "d"]], self.stacks())
+
+    def test_photos_in_a_stack_of_their_own_making_stay_there(self) -> None:
+        mine = [self.frame("x", 2), self.frame("y", 3)]
+        manual = create_test_stack(self.user, stack_type=PhotoStack.StackType.MANUAL)
+        manual.photos.add(*mine)
+        self.run_it()
+        self.assertEqual([["a", "b"], ["x", "y"]], self.stacks())
 
     def test_one_taken_apart_while_the_job_reads_stays_apart(self) -> None:
         self.frame("c", 2)

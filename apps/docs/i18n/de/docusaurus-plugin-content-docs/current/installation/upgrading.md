@@ -208,6 +208,8 @@ Scans sehen nicht mehr in Ordner wie `@eaDir` oder `#recycle` (siehe [Ordner, di
 
 Videos, die in einem Foto mit demselben Namen versteckt waren, erscheinen nach dem nächsten Scan oder Upload als eigene Einträge. Die Clips von [Live Photos](../user-guide/stacks-and-file-variants.md#live-photos) bleiben bei ihrem Foto.
 
+Serienaufnahmen werden ab jetzt [von selbst gestapelt](../user-guide/stacks-and-file-variants.md#automatic-stack-detection), aber nur unter Fotos, die nach dem Update dazukommen. Klicke unter **Organisieren → Fotostapel** auf **Fotostapel erkennen**, um die vorhandenen zu stapeln.
+
 Konten, die es schon gibt, behalten ihre Zeitzone, ihre Datumsregeln und das, was ihre öffentlichen Links zeigen. Nur neue Konten bekommen die neuen.
 
 ## Single Sign-on nach dem Update auf 1.8.0 {#sso-email-trust}

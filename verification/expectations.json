@@ -8583,6 +8583,39 @@
       "mutation": "Only the job's second save narrowed; _generate_title's own save stays a full save"
     },
     {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAuto.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoJoins.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoMarkFirst.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "BurstIsStacked"
+      },
+      "mutation": "The run marks the new photos as looked at before it stacks them: a worker that dies in between leaves the burst loose"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ApartStaysApart"
+      },
+      "mutation": "The run does not look again at who was taken apart while it read"
+    },
+    {
+      "spec": "organize/BurstAuto.tla",
+      "config": "organize/BurstAutoOlder.cfg",
+      "expect": "ok"
+    },
+    {
       "spec": "organize/CommentThread.tla",
       "config": "organize/CommentThread.cfg",
       "expect": "ok"
