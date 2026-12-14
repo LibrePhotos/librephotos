@@ -13,6 +13,7 @@ pub const DESKTOP_FILE: &str = "librephotos-viewer.desktop";
 const TAURI_LINUX: &str = include_str!("../tauri.linux.conf.json");
 const SYSTEM_DATA_DIRS: &str = "/usr/local/share:/usr/share";
 const SHARED_MEMORY_RENDERER: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+const OPENING: Duration = Duration::from_secs(3);
 const APPIMAGE_ONLY: &[&str] = &["GDK_BACKEND", "GTK_THEME", "GTK_IM_MODULE_FILE"];
 
 pub fn without_app_dir(
@@ -118,14 +119,23 @@ pub fn command(program: &str) -> Command {
 }
 
 pub fn open(target: impl AsRef<OsStr>) -> Result<(), String> {
-    let mut child = command("xdg-open")
-        .arg(target)
-        .spawn()
-        .map_err(|e| format!("xdg-open: {e}"))?;
+    started(command("xdg-open").arg(target))
+}
+
+fn started(command: &mut Command) -> Result<(), String> {
+    let mut child = command.spawn().map_err(|e| format!("xdg-open: {e}"))?;
+    let (ended, result) = std::sync::mpsc::channel();
     let _ = std::thread::Builder::new()
         .name("lpview-xdg-open".into())
-        .spawn(move || child.wait());
-    Ok(())
+        .spawn(move || ended.send(child.wait()));
+    match result.recv_timeout(OPENING) {
+        Ok(Ok(status)) if !status.success() => Err(tr(
+            "no installed program can open it",
+            "kein installiertes Programm kann das öffnen",
+        )
+        .into()),
+        _ => Ok(()),
+    }
 }
 
 static CLIPBOARD: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
@@ -230,6 +240,14 @@ mod tests {
         std::fs::write(devices.join("renderD128"), b"").unwrap();
         assert!(usable_gpu(&devices));
         std::fs::remove_dir_all(&devices).unwrap();
+    }
+
+    #[test]
+    fn a_failed_start_is_reported_and_a_running_program_is_left_alone() {
+        assert!(started(&mut Command::new("true")).is_ok());
+        assert!(started(&mut Command::new("false")).is_err());
+        assert!(started(&mut Command::new("lpview-no-such-program")).is_err());
+        assert!(started(Command::new("sleep").arg("5")).is_ok());
     }
 
     #[test]
