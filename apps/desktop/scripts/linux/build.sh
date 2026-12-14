@@ -53,7 +53,7 @@ add_media_plugins() {
   for name in plugins-bad plugins-base plugins-good pulseaudio; do
     install -D -m 644 "/usr/share/doc/gstreamer1.0-$name/copyright" "$app_dir/usr/share/doc/gstreamer1.0-$name/copyright"
   done
-  NO_STRIP=true "$tauri_tools/linuxdeploy-$LINUXDEPLOY_COMMIT-x86_64.AppImage" --appimage-extract-and-run \
+  NO_STRIP=true APPIMAGE_EXTRACT_AND_RUN=1 "$tauri_tools/linuxdeploy-$LINUXDEPLOY_COMMIT-x86_64.AppImage" \
     --appdir "$app_dir" --deploy-deps-only "$plugins"
 }
 
