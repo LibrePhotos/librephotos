@@ -10195,6 +10195,38 @@
       "mutation": "The code before this fix: two lists saved at once end as their union, and someone the last list left out keeps the person"
     },
     {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShown.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShownBrokenAddressOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightOnceAnswered"
+      },
+      "mutation": "Sharing shows only while other devices can connect: two people who use the same computer cannot share with each other"
+    },
+    {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShownBrokenLostLink.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightOnceAnswered"
+      },
+      "mutation": "What is public does not count: after closing LibrePhotos to other devices nobody finds the link to revoke it"
+    },
+    {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShownBrokenNoQuestion.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightOnceAnswered"
+      },
+      "mutation": "A new or deleted account does not ask for the profile again (the hooks before this model)"
+    },
+    {
       "spec": "caches/TranscodeCache.tla",
       "config": "caches/TranscodeCache.cfg",
       "expect": "ok"
@@ -10403,6 +10435,11 @@
     {
       "spec": "web-ui/DraftSeq.tla",
       "config": "web-ui/DraftSeqLastWins.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/DraftSeq.tla",
+      "config": "web-ui/DraftSeqWholeValue.cfg",
       "expect": "ok"
     },
     {
@@ -10971,6 +11008,38 @@
         "name": "OnlyTheUsersChanges"
       },
       "mutation": "The draft is compared with the tags at the opening also after a save of which a part failed"
+    },
+    {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraft.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraftNoOwnRule.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TypedTextStays"
+      },
+      "mutation": "Every page that arrives writes its term into the field: what was typed between Enter and the new page is lost"
+    },
+    {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraftMarked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FieldShowsThePage"
+      },
+      "mutation": "A page the field opened once counts as its own whenever it shows again: Back leaves the newer text in the field"
+    },
+    {
+      "spec": "web-ui/SearchDraft.tla",
+      "config": "web-ui/SearchDraftNewer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FieldShowsThePage"
+      },
+      "mutation": "Any page newer than the last one seen counts as the field's own (the first version of this hook): Back to a page that never arrived leaves the other text in the field"
     },
     {
       "spec": "web-ui/MemoriesStripSwitch.tla",

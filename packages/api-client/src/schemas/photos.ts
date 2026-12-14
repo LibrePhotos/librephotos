@@ -300,5 +300,11 @@ export const BulkPhotoQuery = z.object({
   has_location: z.boolean().optional(),
   file_type: FileTypeFilter.optional(),
   extension: z.string().optional(),
+  album: z.number().optional(),
+  event: z.number().optional(),
+  place: z.number().optional(),
+  thing: z.number().optional(),
+  tag: z.number().optional(),
+  user_place: z.number().optional(),
 });
 export type BulkPhotoQuery = z.infer<typeof BulkPhotoQuery>;

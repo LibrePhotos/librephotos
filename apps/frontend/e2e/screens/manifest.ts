@@ -25,6 +25,7 @@ export type ShotSpec = {
   phone?: boolean;
   /** The release whose highlight this shot shows. */
   release?: string;
+  retired?: boolean;
 };
 
 const main = (page: Page) => page.getByRole("main");
@@ -105,13 +106,9 @@ export const SHOTS: readonly ShotSpec[] = [
     id: "timeline-filter",
     alt: "Timeline with the Filter popover open: media type, the screenshots and documents to hide, show only favorites, and a note that this is the default view",
     route: "/",
-    prepare: async page => {
-      await main(page)
-        .getByRole("button", { name: /^Filter/ })
-        .click();
-    },
-    waitFor: page => page.getByRole("dialog", { name: "Filter" }),
+    waitFor: main,
     release: "1.3.0",
+    retired: true,
   },
   {
     id: "category-badge",

@@ -30,7 +30,7 @@ on:
       shots:
         description: Shot ids from apps/frontend/e2e/screens/manifest.ts, comma-separated (empty takes every shot)
         required: false
-        default: timeline-filter,category-badge
+        default: timeline,category-badge
       version:
         description: Version the app shows in the sidebar (empty takes the latest release)
         required: false

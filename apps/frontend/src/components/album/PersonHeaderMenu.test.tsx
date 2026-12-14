@@ -44,9 +44,11 @@ const stubs = vi.hoisted(() => ({
   setCover: vi.fn<SetCover>(),
   birthDate: vi.fn<(from: HTMLElement | null) => void>(),
   cover: undefined as CoverProps | undefined,
+  showsSharing: true,
 }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => stubs.navigate }));
+vi.mock("../sharing/useShowsSharing", () => ({ useShowsSharing: () => stubs.showsSharing }));
 vi.mock("../../api_client/urls", () => ({ serverAddress: "" }));
 vi.mock("../../api_client/albums/hooks", () => ({
   useFetchPeopleAlbumsQuery: () => ({
@@ -138,10 +140,15 @@ beforeEach(async () => {
   stubs.setCover.mockReset();
   stubs.birthDate.mockReset();
   stubs.cover = undefined;
+  stubs.showsSharing = true;
   const container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  await act(async () =>
+  await render();
+});
+
+const render = async () =>
+  act(async () =>
     defined(root).render(
       <MantineProvider env="test">
         {/* A loaded photo and the placeholder of a day that has not loaded */}
@@ -149,7 +156,6 @@ beforeEach(async () => {
       </MantineProvider>
     )
   );
-});
 
 afterEach(async () => {
   await act(async () => root?.unmount());
@@ -169,6 +175,15 @@ async function pick(key: ParseKeys) {
 }
 
 describe("PersonHeaderMenu", () => {
+  it("leaves Share out where it leads nowhere", async () => {
+    stubs.showsSharing = false;
+    await render();
+    await act(async () => button("Person actions").click());
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
+    expect(items).not.toContain(i18n.t("personshare.menu"));
+    expect(items).toContain("Rename");
+  });
+
   it("offers rename, set as cover, share, groups, merge, review faces and delete", async () => {
     await act(async () => button("Person actions").click());
 

@@ -79,6 +79,7 @@ from api.runtime.own_computer import Reason
 from api.search.embedding_jobs import batch_calculate_clip_embedding
 from api.serializers.fields import declare_fields, loaded, loaded_count, loaded_list
 from api.serializers.simple import PhotoSuperSimpleSerializer
+from api.sharing.audience import shows_sharing
 from api.sharing.grants import SAMPLE_FIELDS, public_grant, redact
 from nextcloud.server_address import UnsafeServerAddress, validate_server_address
 from service.exif.tag_validation import is_safe_tag_name
@@ -413,6 +414,11 @@ class UserSerializer(serializers.ModelSerializer):
     # API lists them.
     default_timezone = serializers.ChoiceField(choices=ALL_TIME_ZONES, required=False)
     has_password = serializers.SerializerMethodField()
+    shows_sharing = serializers.SerializerMethodField(
+        help_text="False while sharing your photos leads nowhere: LibrePhotos only"
+        " opens on this computer, yours is the only account, and nothing of yours"
+        " is public."
+    )
     current_password = serializers.CharField(
         write_only=True,
         required=False,
@@ -494,6 +500,7 @@ class UserSerializer(serializers.ModelSerializer):
             "password",
             "current_password",
             "has_password",
+            "shows_sharing",
             "avatar",
             "is_superuser",
             "photo_count",
@@ -721,6 +728,9 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_has_password(self, obj: User) -> bool:
         return bool(loaded(obj, "password_usable"))
+
+    def get_shows_sharing(self, obj: User) -> bool:
+        return shows_sharing(self.context.get("request"), obj)
 
     def get_public_photo_count(self, obj: User) -> int:
         return loaded_count(obj, "public_photo_count")

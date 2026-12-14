@@ -35,9 +35,9 @@ often helps.
 
 ## Opening the editor {#opening-the-editor}
 
-Open a photo in the [photo viewer](./viewing-photos.md#photo-viewer-lightbox) and click the edit
+Open a photo in the [photo viewer](./photo-viewer.md) and click the edit
 button in the toolbar, next to **Share link** (tooltip *Edit (E)*), or press `e`. On a phone the
-button is in the bar at the bottom of the screen. On a photo's own [page](./viewing-photos.md#photo-page),
+button is in the bar at the bottom of the screen. On a photo's own [page](./photo-details.md#photo-page),
 the **Edit** button under the title opens the editor too. When you close the editor, the focus goes
 back to the edit button.
 
@@ -171,14 +171,14 @@ and adds the turn to its history.
 ## Downloads and sharing {#downloads-and-sharing}
 
 On a photo you edited, the photo viewer's **⋮** (*More actions*) and the **Download** button of the
-photo's [page](./viewing-photos.md#photo-page) have two downloads:
+photo's [page](./photo-details.md#photo-page) have two downloads:
 
 - **Download edited**: the edited picture at full size, as a JPEG named after the original with
   `-edited` added. It is available once the server has made it.
 - **Download original**: your untouched original file.
 
 **Download** from a selection in a grid gives you the original files, as described in
-[Downloading photos](./viewing-photos.md#downloading-photos).
+[Downloading photos](./photo-viewer.md#downloading-photos).
 
 Everyone else only ever gets the edited picture: users you share the photo or an album with, members
 of an album, people you [share your library](./sharing.md#sharing-your-whole-library) with, and

@@ -246,7 +246,7 @@ Fotos und Ordner enthalten.
 <Since version="1.8.0" /> LibrePhotos öffnet sich nur auf diesem Mac, bis du andere hineinlässt. Für ein Handy, ein
 Tablet oder einen anderen Computer in deinem Heimnetzwerk:
 
-1. <Since version="1.9.0" /> Klicke auf diesem Mac oben rechts auf das Handy-Symbol (**Back up your phone**, Handy sichern). Bis 1.8.0 öffnest du
+1. <Since version="1.9.0" /> Klicke auf diesem Mac oben rechts auf das Handy-Symbol (**Phone and family**, Handy und Familie). Bis 1.8.0 öffnest du
    **Kontomenü > Administration** und klickst unter **Handy und andere Geräte** auf **Zeig mir, wie**.
 2. Wähle ein Passwort, falls du keins hast, und klicke auf **Für andere Geräte öffnen**. Fragt macOS, ob
    **LibrePhotos Server** eingehende Netzwerkverbindungen annehmen darf, klicke auf **Erlauben**.
@@ -420,7 +420,7 @@ Ordner im Benutzerordner gewählt werden.
 LibrePhotos zeigt seine Seiten auf Port 8000. <Since version="1.8.0" /> Nutzt ein anderes Programm diesen
 Port, nimmt LibrePhotos von selbst einen freien, öffnet die richtige Adresse und behält diesen Port für das
 nächste Mal. Ist Port 8000 wieder frei, antwortet LibrePhotos auf beiden, sodass jedes Lesezeichen, das du gespeichert hast,
-funktioniert. [Wie der Port gewählt wird](windows-standalone.md#using-another-port), ist dasselbe wie unter Windows. Bis 1.7.0
+funktioniert. [Wie der Port gewählt wird](windows-administrators.md#using-another-port), ist dasselbe wie unter Windows. Bis 1.7.0
 startete LibrePhotos nicht, solange ein anderes Programm Port 8000 nutzte.
 
 Um den Port selbst zu wählen, zum Beispiel für ein Lesezeichen, das sich nie ändern darf:

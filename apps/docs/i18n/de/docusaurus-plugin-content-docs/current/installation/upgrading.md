@@ -219,7 +219,7 @@ docker compose exec backend python manage.py strip_thumbnail_metadata
 docker exec librephotos python manage.py strip_thumbnail_metadata
 ```
 
-Bei der [LibrePhotos für Windows](windows-standalone.md) öffnest du `cmd`, gehst in den Programmordner und führst den Befehl mit `start /wait` aus, wie [Einen Befehl ausführen](windows-standalone.md#running-a-command) Schritt für Schritt zeigt:
+Bei der [LibrePhotos für Windows](windows-standalone.md) öffnest du `cmd`, gehst in den Programmordner und führst den Befehl mit `start /wait` aus, wie [Einen Befehl ausführen](windows-administrators.md#running-a-command) Schritt für Schritt zeigt:
 
 ```bat
 cd /d "C:\Users\<you>\LibrePhotos-app\librephotos"
@@ -259,7 +259,7 @@ docker compose exec backend python manage.py refresh_exposure_time
 docker exec librephotos python manage.py refresh_exposure_time
 ```
 
-Bei der [LibrePhotos für Windows](windows-standalone.md) führst du `start /wait librephotos.exe manage refresh_exposure_time` in `cmd` aus, im Programmordner (siehe [Einen Befehl ausführen](windows-standalone.md#running-a-command); bei einem anderen Datenordner steht `--data-dir` vor `manage`).
+Bei der [LibrePhotos für Windows](windows-standalone.md) führst du `start /wait librephotos.exe manage refresh_exposure_time` in `cmd` aus, im Programmordner (siehe [Einen Befehl ausführen](windows-administrators.md#running-a-command); bei einem anderen Datenordner steht `--data-dir` vor `manage`).
 
 Er liest nur die Belichtungszeit und schreibt nur die Belichtungszeit. Ihn noch einmal auszuführen ist also sicher. Füge `--dry-run` hinzu, um die Fotos nur zu zählen. Auch ein erneuter Scan über die Seite Bibliothek behebt sie.
 

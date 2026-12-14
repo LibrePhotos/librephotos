@@ -42,7 +42,7 @@ Wenn du ein Foto mit Dateivarianten ansiehst:
 
 - Eine **RAW-Markierung** erscheint auf der Vorschau im Fotoraster.
 - In der Seitenleiste der Fotoansicht erscheint neben dem Dateinamen (neben Maßen und Dateigröße) bei einem Foto mit weiteren Formaten der Link **+N Formate**. Beim Aufklappen erscheinen die Nicht-Hauptvarianten, jede mit einer Formatmarkierung (**JPG**, **RAW**, **VIDEO**, **META** oder **FILE**).
-- Wenn du Fotos aus dem Raster herunterlädst, werden automatisch alle Dateivarianten jedes Fotos in einer ZIP-Datei mitgeliefert. <Since version="1.8.0" /> Ein einzelnes Foto, das nur eine Datei hat, kommt als diese Datei. Siehe [Fotos herunterladen](./viewing-photos.md#downloading-photos). <Since version="1.4.0" /> Dazu gehören auch deren XMP-Sidecar-Dateien. Siehe [Sidecar-Dateien im Download](./exif-data.md#sidecars-in-a-download).
+- Wenn du Fotos aus dem Raster herunterlädst, werden automatisch alle Dateivarianten jedes Fotos in einer ZIP-Datei mitgeliefert. <Since version="1.8.0" /> Ein einzelnes Foto, das nur eine Datei hat, kommt als diese Datei. Siehe [Fotos herunterladen](./photo-viewer.md#downloading-photos). <Since version="1.4.0" /> Dazu gehören auch deren XMP-Sidecar-Dateien. Siehe [Sidecar-Dateien im Download](./exif-data.md#sidecars-in-a-download).
 
 <Since version="1.8.0" /> Jede Datei wird nur einmal aufgeführt. Bis 1.7.0 konnte auf einer PostgreSQL-Datenbank ein und dieselbe Sidecar-Datei oder ein Bewegungsclip zweimal angehängt werden, wenn zwei Scans oder Uploads zusammentrafen. Dann zeigte die Liste sie zweimal. Das Update entfernt, was doppelt vorhanden ist. Dabei geht kein Foto, keine Freigabe und keine Datei auf dem Datenträger verloren.
 

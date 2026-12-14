@@ -26,6 +26,7 @@ import { PersonRemovePhotosModal } from "../album/PersonRemovePhotosModal";
 import { DisabledReason } from "../common/DisabledReason";
 import { ModalDownloadOptions } from "../modals/ModalDownloadOptions";
 import { shareReach } from "../sharing/shareReach";
+import { useShowsSharing } from "../sharing/useShowsSharing";
 import { AddToMenu } from "./AddToMenu";
 import { albumPageKind, AlbumSelectionActions, type AlbumPageKind } from "./AlbumSelectionActions";
 import { SelectionFileItems } from "./FileActionItems";
@@ -62,6 +63,7 @@ export function SelectionActions(props: Readonly<Props>) {
   const { t } = useTranslation();
   const location = useLocation();
   const { userId } = useAuth();
+  const showsSharing = useShowsSharing();
   const removePhotosFromAlbum = useRemovePhotoFromUserAlbumMutation();
   const setPhotosPublic = useSetPhotosPublicMutation();
   const setPhotosDeleted = useMarkPhotosDeletedMutation();
@@ -160,7 +162,7 @@ export function SelectionActions(props: Readonly<Props>) {
       <SelectionQuickActions
         disabledReason={noSelection}
         selection={photoSelection}
-        onShare={onSharePhotos}
+        onShare={showsSharing ? onSharePhotos : undefined}
         onDownload={openDownloadModal}
         onDone={resetSelection}
       />
@@ -218,12 +220,16 @@ export function SelectionActions(props: Readonly<Props>) {
               {t("selectionactions.download")}
             </Menu.Item>
           </DisabledReason>
-          <DisabledReason reason={noSelection} position="left">
-            <Menu.Item leftSection={<Share size={ICON_SIZE.menu} />} onClick={onSharePhotos}>
-              {t("selectionactions.sharing")}
-            </Menu.Item>
-          </DisabledReason>
-          <SelectionPublicItems disabledReason={noSelection} onSetPublic={setPublic} />
+          {showsSharing && (
+            <>
+              <DisabledReason reason={noSelection} position="left">
+                <Menu.Item leftSection={<Share size={ICON_SIZE.menu} />} onClick={onSharePhotos}>
+                  {t("selectionactions.sharing")}
+                </Menu.Item>
+              </DisabledReason>
+              <SelectionPublicItems disabledReason={noSelection} onSetPublic={setPublic} />
+            </>
+          )}
 
           <StackSelectionActions
             selectedItems={selectedItems}
@@ -242,7 +248,7 @@ export function SelectionActions(props: Readonly<Props>) {
                 setAlbumCover(albumPage);
                 resetSelection();
               }}
-              onShareAlbum={onShareAlbum}
+              onShareAlbum={showsSharing ? onShareAlbum : undefined}
               onRemoveFromAlbum={() => {
                 removePhotosFromAlbum.mutate({ id: `${albumID ?? ""}`, title, photos: getImageHashes() });
                 resetSelection();

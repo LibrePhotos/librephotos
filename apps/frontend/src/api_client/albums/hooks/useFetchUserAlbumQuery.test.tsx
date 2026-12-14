@@ -48,7 +48,7 @@ async function render(order: PhotoOrder) {
   stubs.fetchUserAlbum.mockResolvedValue(album);
   const result: { current?: ReturnType<typeof useFetchUserAlbumQuery> } = {};
   function Probe() {
-    result.current = useFetchUserAlbumQuery("2", { mediaType: "videos" });
+    result.current = useFetchUserAlbumQuery("2");
     return null;
   }
   const root = createRoot(document.createElement("div"));
@@ -72,7 +72,7 @@ const days = (data: Awaited<ReturnType<typeof render>>) =>
 describe("useFetchUserAlbumQuery", () => {
   it("shows the album's days oldest first for an oldest-first user", async () => {
     expect(days(await render("oldest"))).toEqual([["a1"], ["b1", "b2"]]);
-    expect(stubs.fetchUserAlbum).toHaveBeenCalledWith({}, "2", expect.objectContaining({ video: true }));
+    expect(stubs.fetchUserAlbum).toHaveBeenCalledWith({}, "2", expect.anything());
   });
 
   it("keeps them as they came for newest first", async () => {

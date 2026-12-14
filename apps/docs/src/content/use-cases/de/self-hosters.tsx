@@ -108,7 +108,7 @@ const USE_CASE: UseCase = {
         { label: "Minimales maschinelles Lernen", to: "/docs/user-guide/feature-toggles#minimal-machine-learning" },
         {
           label: "CPU und Arbeitsspeicher begrenzen",
-          to: "/docs/installation/environment-variables#limiting-cpu-and-memory-usage",
+          to: "/docs/installation/cpu-and-memory",
         },
       ],
     },
@@ -122,7 +122,7 @@ const USE_CASE: UseCase = {
         </p>
       ),
       links: [
-        { label: "GPU-Beschleunigung", to: "/docs/installation/environment-variables#utilizing-gpu-acceleration" },
+        { label: "GPU-Beschleunigung", to: "/docs/installation/gpu" },
       ],
     },
     {

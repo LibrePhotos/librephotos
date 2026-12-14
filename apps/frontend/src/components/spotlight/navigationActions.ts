@@ -309,11 +309,17 @@ function adminActions(t: Translate, navigate: Navigate, isAdmin: boolean): Spotl
 }
 
 /** The palette's Navigation group. */
-export function buildNavigationActions(t: Translate, navigate: Navigate, isAdmin: boolean): SpotlightAction[] {
+type Shown = Readonly<{ isAdmin: boolean; showsSharing: boolean }>;
+
+export function buildNavigationActions(
+  t: Translate,
+  navigate: Navigate,
+  { isAdmin, showsSharing }: Shown
+): SpotlightAction[] {
   return [
     ...pageActions(t, navigate),
     ...statisticsActions(t, navigate),
     ...adminActions(t, navigate, isAdmin),
-    ...settingsActions(t, navigate),
+    ...settingsActions(t, navigate, showsSharing),
   ];
 }

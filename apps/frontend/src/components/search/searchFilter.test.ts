@@ -9,9 +9,7 @@ import { defaultParseSearch, defaultStringifySearch } from "@tanstack/react-rout
 import { describe, expect, it } from "vitest";
 import {
   CLEARED_SEARCH_FILTERS,
-  countSearchFilters,
-  hasSearchFilters,
-  SEARCH_FILTER_KEYS,
+  narrowsSearch,
   searchSelectAllQuery,
   validateSearchFilters,
   validateSearchPage,
@@ -39,6 +37,15 @@ const EVERY_FILTER: SearchFilters = {
   extension: "cr3",
   person: [3, 7],
   similar_to: "11111111-1111-4111-8111-111111111111",
+  album: 5,
+  event: 6,
+  place: 7,
+  thing: 8,
+  tag: 9,
+  user_place: 10,
+  folder: "/photos/2024/Lisbon",
+  no_album: true,
+  no_timestamp: true,
 };
 
 describe("validateSearchFilters", () => {
@@ -79,6 +86,17 @@ describe("validateSearchFilters", () => {
     expect(validateSearchFilters(defaultParseSearch("?person=3&person=7&person=3")).person).toEqual([3, 7]);
   });
 
+  it("drops a collection that is no id and a switch that is off", () => {
+    expect(
+      validateSearchFilters({ album: 0, event: "x", place: -1, folder: "", no_album: false, no_timestamp: "no" })
+    ).toEqual({});
+    expect(validateSearchFilters(defaultParseSearch("?album=5&no_album=true&folder=/a/b"))).toEqual({
+      album: 5,
+      no_album: true,
+      folder: "/a/b",
+    });
+  });
+
   it("caps the people at the server's limit", () => {
     const tooMany = Array.from({ length: 21 }, (_, index) => index + 1);
     expect(validateSearchFilters({ person: tooMany }).person).toBeUndefined();
@@ -102,23 +120,18 @@ describe("the URL round trip", () => {
   });
 });
 
-describe("countSearchFilters", () => {
-  it("counts a range or a day span once and each person once", () => {
-    expect(countSearchFilters({})).toBe(0);
-    expect(countSearchFilters({ iso_min: 400, iso_max: 800, taken_after: "2024-01-01" })).toBe(2);
-    expect(countSearchFilters(EVERY_FILTER)).toBe(15);
-    expect(hasSearchFilters({ person: [1] })).toBe(true);
-    expect(hasSearchFilters({ camera: undefined })).toBe(false);
-  });
-
-  it("lists the photos like one photo without counting it on the Filters button", () => {
-    const filters = { similar_to: "11111111-1111-4111-8111-111111111111" };
-    expect(countSearchFilters(filters)).toBe(0);
-    expect(hasSearchFilters(filters)).toBe(true);
+describe("narrowsSearch", () => {
+  it("is true for any filter, the photo it is like and the media type", () => {
+    expect(narrowsSearch({})).toBe(false);
+    expect(narrowsSearch({ camera: undefined, media: undefined })).toBe(false);
+    expect(narrowsSearch({ person: [1] })).toBe(true);
+    expect(narrowsSearch({ has_location: false })).toBe(true);
+    expect(narrowsSearch({ media: "videos" })).toBe(true);
+    expect(narrowsSearch({ similar_to: "11111111-1111-4111-8111-111111111111" })).toBe(true);
   });
 
   it("knows every filter key", () => {
-    expect(SEARCH_FILTER_KEYS).toHaveLength(Object.keys(EVERY_FILTER).length);
+    expect(Object.keys(CLEARED_SEARCH_FILTERS).sort()).toEqual(Object.keys(EVERY_FILTER).sort());
   });
 });
 

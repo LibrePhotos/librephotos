@@ -12,7 +12,7 @@ Zieh auf einem Computer Fotos und Videos auf eine beliebige Seite der App. <Sinc
 
 ### Dein Handy sichern {#backing-up-your-phone}
 
-<Since version="1.9.0" /> Klicke auf einem Computer oben rechts auf das Handy-Symbol (**Back up your phone**, Handy sichern). Die Seite zeigt einen Code für die Kamera deines Handys, die App, die ein Android-Handy von selbst sichert, und was du auf einem iPhone tust. Siehe [Handy und andere Geräte](./other-devices.md#back-up-your-phone). Bis 1.8.0 war auch auf einem Computer das Symbol zum Hochladen an dieser Stelle.
+<Since version="1.9.0" /> Klicke auf einem Computer oben rechts auf das Handy-Symbol (**Phone and family**, Handy und Familie). Die Seite zeigt einen Code für die Kamera deines Handys, die App, die ein Android-Handy von selbst sichert, und was du auf einem iPhone tust. Siehe [Handy und andere Geräte](./other-devices.md#back-up-your-phone). Bis 1.8.0 war auch auf einem Computer das Symbol zum Hochladen an dieser Stelle.
 
 ### In ein Album hochladen {#uploading-into-an-album}
 

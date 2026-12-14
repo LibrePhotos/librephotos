@@ -29,7 +29,7 @@ Die meisten Antworten hier gelten für [LibrePhotos für Windows](../installatio
 
 **Noch keine Fotos**, und ein Administrator hat LibrePhotos für dich eingerichtet. Bitte diese Person, einen Fotoordner für dich zu wählen. Fotos, die andere mit dir teilen, findest du unter **Teilen**.
 
-**Du siehst einige Fotos, aber nicht alle.** Vielleicht liegen die anderen in einem anderen Ordner. LibrePhotos zeigt nur die Fotos in deinem Fotoordner und den Ordnern darin. [Wähle den Ordner](#change-folder), der alle enthält. Oder der **Filter** oben auf der Seite blendet einige aus: Klicke auf **Filter** und schau nach, was er ausblendet.
+**Du siehst einige Fotos, aber nicht alle.** Vielleicht liegen die anderen in einem anderen Ordner. LibrePhotos zeigt nur die Fotos in deinem Fotoordner und den Ordnern darin. [Wähle den Ordner](#change-folder), der alle enthält. Oder die Zeitleiste zeigt nicht jede Art: Öffne oben rechts die **Ansichtsoptionen** und sieh unter **In my timeline** (In meiner Zeitleiste) nach.
 
 Bis 1.7.0 zeigte die Seite in all diesen Fällen **Noch keine Fotos**. [Fehlende Fotos](missing-photos.md) erklärt Fotos, deren Dateien weg sind.
 
@@ -49,7 +49,7 @@ Steckst du das Laufwerk wieder ein, bemerkt LibrePhotos es und fügt deine neuen
 
 Ohne das Laufwerk kannst du kein Video abspielen, kein Foto bearbeiten und nicht ins Original hineinzoomen. LibrePhotos sagt dann, dass das Laufwerk nicht angeschlossen ist. Stecke es ein und versuche es noch einmal.
 
-Mehr: [Fotos auf einem externen Laufwerk](library.md#external-drive) und [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](viewing-photos.md#drive-not-connected).
+Mehr: [Fotos auf einem externen Laufwerk](library.md#external-drive) und [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](photo-viewer.md#drive-not-connected).
 
 ## Warum findet die Suche nichts? {#search-finds-nothing}
 
@@ -71,18 +71,18 @@ Hat jemand anderes LibrePhotos für dich eingerichtet, bitte diese Person um ein
 
 ## Wo ist LibrePhotos? Ich sehe kein Fenster. {#where-is-it}
 
-LibrePhotos zeigt deine Fotos in deinem Webbrowser. Der Browser ist nur sein Fenster. Schließt du den Browser, läuft LibrePhotos im Hintergrund weiter.
+LibrePhotos zeigt deine Fotos in einem eigenen Fenster. Schließt du das Fenster, läuft LibrePhotos im Hintergrund weiter.
 
 - **Windows**: LibrePhotos hat ein Symbol im Infobereich unten rechts neben der Uhr. Es kann hinter dem kleinen Pfeil dort versteckt sein. Klicke auf das Symbol, um deine Fotos zu öffnen.
 - **Mac**: LibrePhotos hat ein Symbol in der Menüleiste oben rechts. Klicke darauf und wähle **Meine Fotos öffnen**.
 
-Du kannst LibrePhotos auch wie jedes andere Programm über das Startmenü oder über Programme wieder öffnen. Dann öffnet es deine Fotos im Browser.
+Du kannst LibrePhotos auch wie jedes andere Programm über das Startmenü oder über Programme wieder öffnen. Dann erscheint sein Fenster wieder.
 
 ## Wie beende ich LibrePhotos? {#quit}
 
 <Since version="1.8.0" /> Klicke oben rechts in LibrePhotos auf die runde Schaltfläche mit deinen Initialen und wähle **LibrePhotos beenden**. Die Seite sagt dann **LibrePhotos ist geschlossen**. Das sieht nur ein Administrator, und nur in einem Browser auf dem Computer, auf dem LibrePhotos läuft.
 
-Du kannst auch auf das LibrePhotos-Symbol im Infobereich (Windows) oder in der Menüleiste (Mac) klicken und **LibrePhotos beenden** wählen. Den Browser zu schließen beendet LibrePhotos nicht. Siehe [Windows](../installation/windows-standalone.md#quitting) und [Mac](../installation/macos.md#running-it).
+Du kannst auch auf das LibrePhotos-Symbol im Infobereich (Windows) oder in der Menüleiste (Mac) klicken und **LibrePhotos beenden** wählen. Das Fenster zu schließen beendet LibrePhotos nicht. Siehe [Windows](../installation/windows-standalone.md#quitting) und [Mac](../installation/macos.md#quitting).
 
 ## Sind meine Fotos im Internet? {#internet}
 
@@ -229,7 +229,7 @@ Zur Prüfung: `docker exec db df -h /dev/shm` sollte 256M anzeigen.
 ### Videos werden nicht abgespielt, und es erscheint ein 404-Fehler {#videos-are-not-playing-and-showing-a-404-error}
 
 #### Grund 1: {#reason-1}
-Das Video liegt vielleicht in einem Format, das dein Browser nicht dekodieren kann, am häufigsten H.265 (HEVC) in Firefox oder in Chrome auf einem Gerät ohne Hardware-Dekodierung dafür. LibrePhotos wandelt ein solches Video während des Abspielens für deinen Browser um, ohne jede Einstellung (siehe [Videos, die dein Browser nicht abspielen kann](viewing-photos.md#videos-your-browser-cannot-play)). Bei Version 1.2.1 und älter aktiviere unter „Experimental Settings“ die Option „Always transcode videos“. Sie wandelt jedes Video um und braucht daher viel Prozessorleistung.
+Das Video liegt vielleicht in einem Format, das dein Browser nicht dekodieren kann, am häufigsten H.265 (HEVC) in Firefox oder in Chrome auf einem Gerät ohne Hardware-Dekodierung dafür. LibrePhotos wandelt ein solches Video während des Abspielens für deinen Browser um, ohne jede Einstellung (siehe [Videos, die dein Browser nicht abspielen kann](photo-viewer.md#videos-your-browser-cannot-play)). Bei Version 1.2.1 und älter aktiviere unter „Experimental Settings“ die Option „Always transcode videos“. Sie wandelt jedes Video um und braucht daher viel Prozessorleistung.
 
 #### Grund 2: {#reason-2}
 Der Fehler kann durch falsche Dateiberechtigungen entstehen. Du kannst ihn mit den folgenden Befehlen beheben, die die Berechtigungen anpassen:

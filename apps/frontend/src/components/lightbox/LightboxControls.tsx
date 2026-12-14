@@ -9,6 +9,7 @@ import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useDemoSite } from "../demo/useDemoSite";
 import { PhotoShareLinkModal } from "../sharing/PhotoShareLinkModal";
+import { DownloadButton } from "./DownloadButton";
 import { copyKeyLabel } from "./lightbox.hotkeys";
 import type { LightboxControlsProps } from "./lightbox.types";
 import { useLightboxCommands } from "./lightboxCommands";
@@ -178,7 +179,8 @@ export function LightboxControls({
         }
       : undefined;
 
-  const share = ownPhoto && <ShareButton actions={actions} />;
+  const giveAway =
+    ownPhoto && (actions.showsSharing ? <ShareButton actions={actions} /> : <DownloadButton photo={ownPhoto} />);
   const edit = ownPhoto && <LightboxEditButton photo={ownPhoto} type={type} />;
   const info = (
     <LightboxToolbarButton label={infoLabel} onClick={() => setLightBoxSidebarShow(!lightboxSidebarShow)}>
@@ -215,7 +217,7 @@ export function LightboxControls({
             // Not a button: nothing to press while the details load. The 40px slot keeps the row still.
             <Loader size={TOOLBAR_ICON_SIZE} color="gray" mx={10} />
           )}
-          {!compact && share}
+          {!compact && giveAway}
           {!compact && edit}
           {ownPhoto && <LightboxRating actions={actions} />}
           {!compact && info}
@@ -243,7 +245,7 @@ export function LightboxControls({
       </div>
       {compact && (
         <div className={classes.bottomBar}>
-          {share}
+          {giveAway}
           {edit}
           {info}
           {trash}

@@ -1,34 +1,22 @@
 /**
- * The main timeline "/" and its filter (issue #2130).
- *
- * The URL's filter params override the user's saved default key by key, the
- * date-album queries get the resolved filter, and select-all carries the same
- * filter: "select all, then delete" must never reach the screenshots the
- * timeline hides. The timeline waits for the saved default before fetching.
- *
  * The leading "-" keeps the TanStack router plugin from treating this file as a route.
  */
-import type { UseNavigateResult } from "@tanstack/react-router";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { useDateAlbumDayPages, useFetchDateAlbumsQuery } from "../../api_client/albums/hooks";
-import type { useSaveDefaultTimelineFilterMutation } from "../../api_client/user/hooks";
 import type { PhotoListView } from "../../components/photolist/PhotoListView";
-import { TimelineFilterPopover } from "../../components/photolist/TimelineFilterPopover";
+import { SHOW_EVERYTHING, type TimelineFilter } from "../../components/photolist/timelineFilter";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
 
 type ListArgs = Parameters<typeof useFetchDateAlbumsQuery>;
 type DayArgs = Parameters<typeof useDateAlbumDayPages>;
 type PhotoListViewProps = React.ComponentProps<typeof PhotoListView>;
-type SaveDefaultRequest = Parameters<ReturnType<typeof useSaveDefaultTimelineFilterMutation>["mutate"]>[0];
-/** The callbacks the timeline hands the save mutation, as these tests invoke them. */
-type SaveDefaultCallbacks = { onSuccess: () => void };
+type SaveRequest = { userId: number; filter: TimelineFilter };
 
 const stubs = vi.hoisted(() => ({
   component: undefined as React.ComponentType | undefined,
-  search: {} as Record<string, unknown>,
   user: undefined as
     | {
         id: number;
@@ -40,8 +28,7 @@ const stubs = vi.hoisted(() => ({
   dayCalls: [] as { options: DayArgs[0]; queryOptions: DayArgs[1] }[],
   // What the day-pages hook hands the route to pass on to the photo list.
   loadDays: vi.fn<ReturnType<typeof useDateAlbumDayPages>>(),
-  navigate: vi.fn<UseNavigateResult<string>>(),
-  saveDefault: vi.fn<(request: SaveDefaultRequest, callbacks: SaveDefaultCallbacks) => void>(),
+  save: vi.fn<(request: SaveRequest) => Promise<unknown>>(),
   listCalls: [] as { options: ListArgs[0]; queryOptions: ListArgs[1] }[],
   // One object, like the query cache: a fresh one per render loops the
   // route's effect that flattens it.
@@ -64,16 +51,14 @@ vi.mock("@tanstack/react-router", () => ({
     stubs.component = options?.component;
     return {};
   },
-  useNavigate: () => stubs.navigate,
-  // As the router does: the filter hook reads its keys through `select`.
-  useSearch: ({ select }: { select: (search: Record<string, unknown>) => unknown }) => select(stubs.search),
 }));
 vi.mock("../../api_client/user/hooks", () => ({
   useCurrentUserSelfDetailsQuery: () =>
     stubs.userFailed
       ? { data: undefined, isError: true, isFetching: false, refetch: stubs.userRefetch }
       : { data: stubs.user, isError: false, isFetching: false, refetch: stubs.userRefetch },
-  useSaveDefaultTimelineFilterMutation: () => ({ mutate: stubs.saveDefault, isPending: false }),
+  useSaveTimelineFilterMutation: () => ({ mutateAsync: stubs.save }),
+  useRefreshUserSelfDetails: () => () => {},
 }));
 vi.mock("../../api_client/albums/hooks", () => ({
   useFetchDateAlbumsQuery: (...[options, queryOptions]: ListArgs) => {
@@ -110,10 +95,9 @@ beforeAll(async () => {
 }, 30_000);
 
 beforeEach(() => {
-  stubs.search = {};
   stubs.user = { id: 1, default_timeline_filter: { hide_screenshots: true } };
-  stubs.navigate.mockReset();
-  stubs.saveDefault.mockReset();
+  stubs.save.mockReset();
+  stubs.save.mockResolvedValue(undefined);
   stubs.listCalls = [];
   stubs.dayCalls = [];
   stubs.listProps = undefined;
@@ -126,15 +110,7 @@ function listProps() {
   return stubs.listProps;
 }
 
-// The props of the Filter button the route puts in the header toolbar.
-function popoverProps() {
-  const button = listProps().headerActions;
-  if (!React.isValidElement<React.ComponentProps<typeof TimelineFilterPopover>>(button)) {
-    throw new Error("no filter button");
-  }
-  expect(button.type).toBe(TimelineFilterPopover);
-  return button.props;
-}
+const shownFilter = () => defined(stubs.listCalls.at(-1)).options.timelineFilter;
 
 async function renderTimeline() {
   const Timeline = defined(stubs.component);
@@ -158,19 +134,6 @@ describe("the main timeline filter", () => {
     expect(listProps().photosetQuery).toEqual({ archived: false, hide_screenshots: true });
   });
 
-  it("lets URL params override the default key by key", async () => {
-    stubs.search = { hide_screenshots: false, hide_documents: true, media: "photos" };
-    const { options } = await renderTimeline();
-    expect(options.timelineFilter).toEqual({
-      media: "photos",
-      hide_screenshots: false,
-      hide_documents: true,
-      favorites: false,
-    });
-    // Select-all acts on exactly this view.
-    expect(listProps().photosetQuery).toEqual({ archived: false, media: "photos", hide_documents: true });
-  });
-
   it("waits for the saved default before fetching", async () => {
     stubs.user = undefined;
     const { queryOptions } = await renderTimeline();
@@ -178,53 +141,69 @@ describe("the main timeline filter", () => {
     expect(listProps().loading).toBe(true);
   });
 
-  it("writes a changed filter to the URL as overrides of the default", async () => {
+  it("shows a switched kind at once and saves it", async () => {
+    let answer = (_saved: unknown) => {};
+    stubs.save.mockReturnValue(new Promise(resolve => (answer = resolve)));
     await renderTimeline();
-    const popover = popoverProps();
     await act(async () => {
-      popover.onChange({ media: "videos", hide_screenshots: true, hide_documents: false, favorites: false });
+      defined(listProps().timelineShows).onChange(filter => ({ ...filter, hide_documents: true }));
     });
-    expect(stubs.navigate).toHaveBeenCalledWith({ to: "/", search: { media: "videos" }, replace: true });
 
-    await act(async () => {
-      popover.onReset();
-    });
-    expect(stubs.navigate).toHaveBeenLastCalledWith({ to: "/", search: {}, replace: true });
+    const chosen = { ...SHOW_EVERYTHING, hide_screenshots: true, hide_documents: true };
+    expect(shownFilter()).toEqual(chosen);
+    expect(listProps().photosetQuery).toEqual({ archived: false, hide_screenshots: true, hide_documents: true });
+    expect(stubs.save).toHaveBeenCalledExactlyOnceWith({ userId: 1, filter: chosen });
+
+    stubs.user = { id: 1, default_timeline_filter: { hide_screenshots: true, hide_documents: true } };
+    await act(async () => answer(undefined));
+    expect(shownFilter()).toEqual(chosen);
   });
 
-  it("saves the view as the default and then drops the URL overrides", async () => {
-    stubs.search = { hide_documents: true };
+  it("goes back to the saved choice when the server refuses the change", async () => {
+    stubs.save.mockRejectedValue(new Error("500"));
     await renderTimeline();
     await act(async () => {
-      popoverProps().onSaveDefault();
+      defined(listProps().timelineShows).onChange(filter => ({ ...filter, hide_screenshots: false }));
     });
-    const [request, callbacks] = defined(stubs.saveDefault.mock.calls[0], "the save call");
-    expect(request).toEqual({
-      userId: 1,
-      filter: { media: "all", hide_screenshots: true, hide_documents: true, favorites: false },
+
+    expect(shownFilter()).toEqual({ ...SHOW_EVERYTHING, hide_screenshots: true });
+  });
+
+  it("saves two quick changes one after the other, the second built on the first", async () => {
+    const answers: (() => void)[] = [];
+    stubs.save.mockImplementation(() => new Promise<void>(resolve => answers.push(resolve)));
+    await renderTimeline();
+    await act(async () => {
+      defined(listProps().timelineShows).onChange(filter => ({ ...filter, hide_documents: true }));
     });
     await act(async () => {
-      callbacks.onSuccess();
+      defined(listProps().timelineShows).onChange(filter => ({ ...filter, media: "photos" }));
     });
-    expect(stubs.navigate).toHaveBeenLastCalledWith({ to: "/", search: {}, replace: true });
+    expect(stubs.save).toHaveBeenCalledTimes(1);
+    await act(async () => defined(answers[0])());
+
+    expect(stubs.save.mock.calls.at(-1)?.[0].filter).toEqual({
+      media: "photos",
+      hide_screenshots: true,
+      hide_documents: true,
+      favorites: false,
+    });
+    expect(shownFilter()).toMatchObject({ media: "photos", hide_documents: true });
+    await act(async () => defined(answers[1])());
   });
 
-  it("says what the filter hides under the counter", async () => {
-    await renderTimeline();
-    const summary = listProps().additionalSubHeader;
-    expect(React.isValidElement<{ children?: React.ReactNode }>(summary) && summary.props.children).toBe(
-      "Filtered: no screenshots"
-    );
-
-    stubs.user = { id: 1, default_timeline_filter: {} };
-    await renderTimeline();
-    expect(listProps().additionalSubHeader).toBeNull();
-  });
-
-  it("hands the popover its readiness", async () => {
+  it("offers no switches before the saved choice is known", async () => {
     stubs.user = undefined;
     await renderTimeline();
-    expect(popoverProps().ready).toBe(false);
+    expect(listProps().timelineShows).toBeUndefined();
+  });
+
+  it("shows everything again from a timeline that hides every photo", async () => {
+    stubs.user = { id: 1, photo_count: 12, default_timeline_filter: { hide_screenshots: true } };
+    await renderTimeline();
+    await act(async () => defined(listProps().emptyStateConfig?.onAction)());
+
+    expect(stubs.save).toHaveBeenCalledExactlyOnceWith({ userId: 1, filter: SHOW_EVERYTHING });
   });
 
   it("tells an empty library from a filter that hides everything", async () => {
@@ -234,7 +213,7 @@ describe("the main timeline filter", () => {
 
     stubs.user = { id: 1, photo_count: 12, default_timeline_filter: { hide_screenshots: true } };
     await renderTimeline();
-    expect(listProps().emptyStateConfig?.title).toBe("Nothing matches this filter");
+    expect(listProps().emptyStateConfig?.title).toBe("Nothing to show");
   });
 
   it("points a user without a scan folder at what others shared, unless a filter hides their photos", async () => {
@@ -245,7 +224,7 @@ describe("the main timeline filter", () => {
 
     stubs.user = { id: 1, photo_count: 12, default_timeline_filter: { hide_screenshots: true } };
     await renderTimeline();
-    expect(listProps().emptyStateConfig?.title).toBe("Nothing matches this filter");
+    expect(listProps().emptyStateConfig?.title).toBe("Nothing to show");
   });
 
   it("loads the days on screen under the filter the list is read with", async () => {
@@ -258,7 +237,7 @@ describe("the main timeline filter", () => {
     expect(defined(stubs.dayCalls.at(-1)).options).toEqual(defined(stubs.listCalls.at(-1)).options);
     expect(defined(stubs.dayCalls.at(-1)).queryOptions?.skip).toBe(false);
 
-    stubs.search = { media: "videos" };
+    stubs.user = { id: 1, default_timeline_filter: { media: "videos" } };
     await act(async () => {
       root.render(<Timeline />);
     });

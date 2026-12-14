@@ -1,6 +1,5 @@
 import { Badge, Menu, UnstyledButton } from "@mantine/core";
 import {
-  IconAlbumOff as AlbumOff,
   IconArchive as Archive,
   IconCalendar as Calendar,
   IconCheck as Check,
@@ -8,15 +7,9 @@ import {
   IconClock as Clock,
   IconCopy as Copy,
   IconEyeOff as EyeOff,
-  IconFileText as FileText,
   IconGlobe as Globe,
-  IconMapPinOff as MapPinOff,
-  IconPhoto as Photo,
-  IconScreenshot as Screenshot,
   IconSparkles as Sparkles,
   IconLayersSubtract as Stacks,
-  IconStar as Star,
-  IconVideo as Video,
 } from "@tabler/icons-react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import React from "react";
@@ -95,30 +88,6 @@ export function PhotosViewSwitcher({ title, publicName }: Readonly<{ title: stri
           {t("sidemenu.photos")}
         </Menu.Item>
 
-        <Menu.Item
-          leftSection={<Calendar size={ICON_SIZE.menu} />}
-          rightSection={currentView("/notimestamp")}
-          onClick={() => void navigate({ to: "/notimestamp" })}
-        >
-          {t("sidemenu.withouttimestamp")}
-        </Menu.Item>
-
-        <Menu.Item
-          leftSection={<MapPinOff size={ICON_SIZE.menu} />}
-          rightSection={currentView("/nolocation")}
-          onClick={() => void navigate({ to: "/nolocation" })}
-        >
-          {t("sidemenu.withoutlocation")}
-        </Menu.Item>
-
-        <Menu.Item
-          leftSection={<AlbumOff size={ICON_SIZE.menu} />}
-          rightSection={currentView("/noalbum")}
-          onClick={() => void navigate({ to: "/noalbum" })}
-        >
-          {t("sidemenu.notinalbum")}
-        </Menu.Item>
-
         <Menu.Divider />
 
         <Menu.Item
@@ -149,46 +118,6 @@ export function PhotosViewSwitcher({ title, publicName }: Readonly<{ title: stri
           onClick={() => void navigate({ to: "/archived" })}
         >
           {t("sidemenu.archive")}
-        </Menu.Item>
-
-        <Menu.Item
-          leftSection={<Star size={ICON_SIZE.menu} />}
-          rightSection={currentView("/favorites")}
-          onClick={() => void navigate({ to: "/favorites" })}
-        >
-          {t("sidemenu.favorites")}
-        </Menu.Item>
-
-        <Menu.Item
-          leftSection={<Photo size={ICON_SIZE.menu} />}
-          rightSection={currentView("/photos")}
-          onClick={() => void navigate({ to: "/photos" })}
-        >
-          {t("mediafilter.photos")}
-        </Menu.Item>
-
-        <Menu.Item
-          leftSection={<Video size={ICON_SIZE.menu} />}
-          rightSection={currentView("/videos")}
-          onClick={() => void navigate({ to: "/videos" })}
-        >
-          {t("sidemenu.videos")}
-        </Menu.Item>
-
-        <Menu.Item
-          leftSection={<Screenshot size={ICON_SIZE.menu} />}
-          rightSection={currentView("/screenshots")}
-          onClick={() => void navigate({ to: "/screenshots" })}
-        >
-          {t("sidemenu.screenshots")}
-        </Menu.Item>
-
-        <Menu.Item
-          leftSection={<FileText size={ICON_SIZE.menu} />}
-          rightSection={currentView("/documents")}
-          onClick={() => void navigate({ to: "/documents" })}
-        >
-          {t("sidemenu.documents")}
         </Menu.Item>
 
         <Menu.Item

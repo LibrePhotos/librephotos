@@ -6,12 +6,9 @@
  * Those must not be spliced in at the new page's offset, or the list shows the previous page
  * twice until the real one lands.
  *
- * The media filter (?media=..., #2216) goes into the query, and a filter that matches nothing
- * does not claim the library has no undated photos.
- *
  * The leading "-" keeps the TanStack router plugin from treating this file as a route.
  */
-import type { MediaType, PigPhoto } from "@librephotos/api-client";
+import type { PigPhoto } from "@librephotos/api-client";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -27,8 +24,6 @@ const stubs = vi.hoisted(() => ({
   component: undefined as React.ComponentType | undefined,
   pages: {} as Record<number, PageResult>,
   requestedPages: [] as number[],
-  requestedMedia: [] as MediaType[],
-  media: "all" as MediaType,
   props: undefined as PhotoListViewProps | undefined,
   photoset: [] as PigPhoto[],
   updateItems: undefined as PhotoListViewProps["updateItems"],
@@ -49,9 +44,8 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 vi.mock("../../api_client/photos/hooks/useFetchPhotosWithoutTimestampPages", () => ({
-  useFetchPhotosWithoutTimestampPages: (pages: readonly number[], mediaType: MediaType) => {
+  useFetchPhotosWithoutTimestampPages: (pages: readonly number[]) => {
     stubs.requestedPages.push(pages.at(-1) ?? 0);
-    stubs.requestedMedia.push(mediaType);
     return {
       answers: pages.map(page => stubs.pages[page]),
       failed: pages.map(() => false),
@@ -60,7 +54,6 @@ vi.mock("../../api_client/photos/hooks/useFetchPhotosWithoutTimestampPages", () 
     };
   },
 }));
-vi.mock("../../components/photolist/useMediaTypeFilter", () => ({ useMediaTypeFilter: () => stubs.media }));
 vi.mock("../../components/photolist/PhotoListView", () => ({
   PhotoListView: (props: PhotoListViewProps) => {
     stubs.photoset = flatList(props.photoset);
@@ -118,34 +111,6 @@ describe("the no-timestamp page", () => {
     });
   });
 
-  it("asks for the media filter in the URL and drops the empty state while it filters", async () => {
-    stubs.pages = { 1: { data: { count: 0, results: [] }, at: 1 } };
-    const NoTimestamp = defined(stubs.component);
-    const root = createRoot(document.createElement("div"));
-
-    await act(async () => {
-      root.render(<NoTimestamp />);
-    });
-    expect(stubs.requestedMedia.at(-1)).toBe("all");
-    expect(stubs.props?.mediaType).toBe("all");
-    expect(stubs.props?.emptyStateConfig).toBeDefined();
-
-    stubs.media = "documents";
-    await act(async () => {
-      root.render(<NoTimestamp />);
-    });
-    expect(stubs.requestedMedia.at(-1)).toBe("documents");
-    expect(stubs.props?.mediaType).toBe("documents");
-    expect(stubs.props?.emptyStateConfig).toBeUndefined();
-
-    await act(async () => {
-      root.unmount();
-    });
-    stubs.media = "all";
-  });
-
-  // #2227: only 100 photos are loaded at a time, so select all has to name the whole set
-  // with a server-side query: undated photos, stacked ones too, narrowed by the media filter.
   it("selects all through a server-side query for every undated photo", async () => {
     stubs.pages = { 1: { data: { count: 350, results: photos(1) }, at: 1 } };
     const NoTimestamp = defined(stubs.component);
@@ -156,15 +121,8 @@ describe("the no-timestamp page", () => {
     });
     expect(stubs.props?.photosetQuery).toEqual({ no_timestamp: true, show_all_stack_photos: true });
 
-    stubs.media = "videos";
-    await act(async () => {
-      root.render(<NoTimestamp />);
-    });
-    expect(stubs.props?.photosetQuery).toEqual({ no_timestamp: true, show_all_stack_photos: true, video: true });
-
     await act(async () => {
       root.unmount();
     });
-    stubs.media = "all";
   });
 });
