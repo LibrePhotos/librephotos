@@ -7,6 +7,9 @@ import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
 import { UserAlbumCard } from "./UserAlbumCard";
 
+const stubs = vi.hoisted(() => ({ showsSharing: true }));
+
+vi.mock("../sharing/useShowsSharing", () => ({ useShowsSharing: () => stubs.showsSharing }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props}>{children}</a>,
 }));
@@ -50,7 +53,7 @@ async function renderCard(locked: boolean, onToggleLocked = vi.fn<(id: string, l
     root.render(
       // env="test": no transitions, so the menu's items are there as soon as it opens
       <MantineProvider env="test">
-        <UserAlbumCard album={album(locked)} showActions onToggleLocked={onToggleLocked} />
+        <UserAlbumCard album={album(locked)} showActions onToggleLocked={onToggleLocked} onShare={() => {}} />
       </MantineProvider>
     );
   });
@@ -70,6 +73,19 @@ async function openActions(container: HTMLElement) {
     await Promise.resolve();
   });
 }
+
+describe("UserAlbumCard sharing", () => {
+  it.each([true, false])("offers it where it leads somewhere: %s", async showsSharing => {
+    stubs.showsSharing = showsSharing;
+    const view = await renderCard(false);
+    await openActions(view.container);
+    const items = [...document.body.querySelectorAll('[role="menuitem"]')].map(item => item.textContent);
+    expect(items.includes("Sharing")).toBe(showsSharing);
+    expect(items).toContain("Lock album");
+    await view.cleanup();
+    stubs.showsSharing = true;
+  });
+});
 
 describe("UserAlbumCard album locking", () => {
   it("offers to lock an unlocked album and requests the locked state", async () => {

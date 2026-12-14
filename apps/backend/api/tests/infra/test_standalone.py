@@ -49,9 +49,7 @@ def load_build_script():
     return build
 
 
-WINDOWS_PAGE = (
-    REPO_ROOT / "apps" / "docs" / "docs" / "installation" / "windows-standalone.md"
-)
+INSTALLATION_DOCS = REPO_ROOT / "apps" / "docs" / "docs" / "installation"
 
 
 class StartHereTextTest(SimpleTestCase):
@@ -81,18 +79,22 @@ class StartHereTextTest(SimpleTestCase):
         )
         self.assertLessEqual({"updating", "backing-up", "uninstalling"}, anchors)
 
-    @skipUnless(WINDOWS_PAGE.is_file(), "needs the repository checkout (apps/docs)")
-    def test_every_linked_section_exists_on_the_windows_page(self):
+    @skipUnless(INSTALLATION_DOCS.is_dir(), "needs the repository checkout (apps/docs)")
+    def test_every_linked_section_exists_on_its_page(self):
         # Docusaurus checks links but not anchors, so a renamed heading would
         # leave the zip pointing at the top of the page.
-        page = WINDOWS_PAGE.read_text(encoding="utf-8")
-        anchors = re.findall(
-            re.escape(self.build.WINDOWS_DOCS_URL) + r"#([a-z0-9-]+)", self.text
+        links = re.findall(
+            r"https://docs\.librephotos\.com/docs/installation/([a-z-]+)#([a-z0-9-]+)",
+            self.text,
         )
-        self.assertTrue(anchors)
-        for anchor in anchors:
-            with self.subTest(anchor=anchor):
-                self.assertIn(f"{{#{anchor}}}", page)
+        self.assertEqual(
+            {"windows-standalone", "windows-administrators"},
+            {page for page, _ in links},
+        )
+        for page, anchor in links:
+            with self.subTest(page=page, anchor=anchor):
+                text = (INSTALLATION_DOCS / f"{page}.md").read_text(encoding="utf-8")
+                self.assertIn(f"{{#{anchor}}}", text)
 
 
 class StageRuntimeFilesTest(SimpleTestCase):

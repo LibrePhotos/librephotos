@@ -40,6 +40,7 @@ import {
   type SearchOption,
 } from "../../service/useSearch";
 import { MediaThumbnail } from "../common/MediaThumbnail";
+import { useShowsSharing } from "../sharing/useShowsSharing";
 import { buildNavigationActions } from "./navigationActions";
 import { iconProps, SPOTLIGHT_ICON_SIZE } from "./spotlightIcons";
 
@@ -112,6 +113,7 @@ export function useSpotlightActions(query: string = "") {
   const { data: auth } = useAccessToken();
   const isAdmin = auth?.access?.is_admin ?? false;
   const { data: userSelfDetails, isPending: isUserSelfDetailsPending } = useCurrentUserSelfDetailsQuery();
+  const showsSharing = useShowsSharing();
   const { toggleColorScheme } = useMantineColorScheme();
   // The raw scheme is "auto" on the default setting; the computed one says which
   // theme is showing, so the toggle offers the other one.
@@ -139,8 +141,8 @@ export function useSpotlightActions(query: string = "") {
 
   // Navigation actions
   const navigationActions: SpotlightAction[] = useMemo(
-    () => buildNavigationActions(t, navigate, isAdmin),
-    [t, navigate, isAdmin]
+    () => buildNavigationActions(t, navigate, { isAdmin, showsSharing }),
+    [t, navigate, isAdmin, showsSharing]
   );
 
   // Job actions

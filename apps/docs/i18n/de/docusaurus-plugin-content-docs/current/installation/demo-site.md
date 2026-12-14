@@ -76,7 +76,7 @@ docker run -d --name demo --restart unless-stopped --stop-timeout 35 \
 | `DEMO_USERNAME`, `DEMO_PASSWORD` | Das Konto, das die Anmeldeseite anbietet. Sein Passwort ist öffentlich. |
 | `DEMO_SERVICES` | Setze es nicht: Standard ist `image_similarity`. Ohne diesen Dienst wartet jedes geöffnete Foto etwa eine Sekunde auf Ähnliche Fotos. `image_similarity,tags` bringt außerdem die Suche nach Bedeutung zurück, für etwa 1 GB mehr Speicher. Dann müssen im Demo-Konto die semantischen Suchergebnisse in den Einstellungen eingeschaltet sein. |
 | `WEB_CONCURRENCY=2` | Ein Webserver-Prozess pro Kern. `1` spart etwa 170 MiB und beantwortet weniger Anfragen gleichzeitig (siehe unten). |
-| `NUM_PROXIES=1` | Hinter einem Reverse-Proxy (Traefik, Caddy, nginx). Sonst scheint jeder Besucher von der Adresse des Proxys zu kommen, und alle teilen sich ein Anmeldekontingent ([Anmelde-Ratenbegrenzung](environment-variables.md#sign-in-rate-limits)). Lass es auf `0`, wenn Besucher den Container direkt erreichen. |
+| `NUM_PROXIES=1` | Hinter einem Reverse-Proxy (Traefik, Caddy, nginx). Sonst scheint jeder Besucher von der Adresse des Proxys zu kommen, und alle teilen sich ein Anmeldekontingent ([Anmelde-Ratenbegrenzung](sign-in-and-security.md#sign-in-rate-limits)). Lass es auf `0`, wenn Besucher den Container direkt erreichen. |
 | `AUTH_THROTTLE_RATE=120/minute` | Besucher hinter einer Adresse (ein Klassenraum, eine Konferenz) melden sich alle beim selben Konto an. Der Standard von 10 pro Minute würde einige davon abweisen. |
 | `UPDATE_CHECK=false` | Auf einer Demo installiert niemand Updates über die App. |
 

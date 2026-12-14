@@ -18,6 +18,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { ICON_SIZE } from "../../uiConstants";
 import { CollectionCard } from "../common/CollectionCard";
+import { useShowsSharing } from "../sharing/useShowsSharing";
 import classes from "./UserAlbumCard.module.css";
 
 type UserAlbumCardProps = {
@@ -95,7 +96,9 @@ export function UserAlbumCard({
   onToggleSelected,
 }: UserAlbumCardProps) {
   const { t } = useTranslation();
-  const hasActions = showActions && (onRename || onShare || onCollections || onDelete || onToggleLocked);
+  const showsSharing = useShowsSharing();
+  const canShare = showsSharing && onShare !== undefined;
+  const hasActions = showActions && (onRename || canShare || onCollections || onDelete || onToggleLocked);
   const hasBadges = album.locked || album.public || album.shared_to.length > 0;
 
   const card = (
@@ -140,7 +143,7 @@ export function UserAlbumCard({
                 {t("rename")}
               </Menu.Item>
             )}
-            {onShare && (
+            {canShare && (
               <Menu.Item
                 leftSection={<Share size={ICON_SIZE.menu} />}
                 onClick={() => onShare(`${album.id}`, album.title)}
@@ -167,7 +170,7 @@ export function UserAlbumCard({
             {/* Destructive, so last, red and set apart, as on the album's own page. */}
             {onDelete && (
               <>
-                {(onRename || onShare || onCollections || onToggleLocked) && <Menu.Divider />}
+                {(onRename || canShare || onCollections || onToggleLocked) && <Menu.Divider />}
                 <Menu.Item
                   color="red"
                   leftSection={<Trash size={ICON_SIZE.menu} />}

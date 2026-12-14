@@ -35931,6 +35931,11 @@
             "type": "boolean",
             "readOnly": true
           },
+          "shows_sharing": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "False while sharing your photos leads nowhere: LibrePhotos only opens on this computer, yours is the only account, and nothing of yours is public."
+          },
           "avatar": {
             "type": "string",
             "format": "uri",
@@ -36144,6 +36149,7 @@
           "share_people_names",
           "show_memories_in_timeline",
           "show_whats_new",
+          "shows_sharing",
           "skip_raw_files",
           "slideshow_interval",
           "stack_raw_jpeg",

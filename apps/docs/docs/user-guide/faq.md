@@ -71,7 +71,7 @@ Without the drive you cannot play a video, edit a photo or zoom into the origina
 drive is not connected. Plug it in and try again.
 
 More: [Photos on an external drive](library.md#external-drive) and [The drive with your photos is not
-connected](viewing-photos.md#drive-not-connected).
+connected](photo-viewer.md#drive-not-connected).
 
 ## Why does search find nothing? {#search-finds-nothing}
 
@@ -103,16 +103,16 @@ Users**. For Docker, see [How to change the admin password](managing-users.md#ch
 
 ## Where is LibrePhotos? I see no window. {#where-is-it}
 
-LibrePhotos shows your photos in your web browser. The browser is only its window. When you close the browser,
-LibrePhotos keeps running in the background.
+LibrePhotos shows your photos in a window of its own. When you close the window, LibrePhotos keeps running in the
+background.
 
 - **Windows**: LibrePhotos has an icon in the tray, at the bottom right of the screen next to the clock. It may
   be hidden behind the small arrow there. Click the icon to open your photos.
 - **Mac**: LibrePhotos has an icon in the menu bar at the top right of the screen. Click it and choose **Open my
   photos**.
 
-You can also open LibrePhotos again like any other program, from the Start menu or from Applications. It then
-opens your photos in the browser.
+You can also open LibrePhotos again like any other program, from the Start menu or from Applications. Its
+window then comes back.
 
 ## How do I quit LibrePhotos? {#quit}
 
@@ -121,8 +121,8 @@ opens your photos in the browser.
 on the computer where LibrePhotos runs.
 
 You can also click the LibrePhotos icon in the tray (Windows) or in the menu bar (Mac) and choose **Quit
-LibrePhotos**. Closing the browser does not quit LibrePhotos. See [Windows](../installation/windows-standalone.md#quitting)
-and [Mac](../installation/macos.md#running-it).
+LibrePhotos**. Closing the window does not quit LibrePhotos. See [Windows](../installation/windows-standalone.md#quitting)
+and [Mac](../installation/macos.md#quitting).
 
 ## Are my photos on the internet? {#internet}
 
@@ -276,7 +276,7 @@ To check it took effect, `docker exec db df -h /dev/shm` should show 256M.
 ### Videos are not playing and showing a 404 error {#videos-are-not-playing-and-showing-a-404-error}
 
 #### Reason 1: {#reason-1}
-The video may be in a format your browser cannot decode, most often H.265 (HEVC) in Firefox, or in Chrome on a machine without a hardware decoder for it. LibrePhotos converts such a video for your browser as it plays, without any setting (see [Videos your browser cannot play](viewing-photos.md#videos-your-browser-cannot-play)). On 1.2.1 and older, enable "Always transcode videos" under Experimental Settings instead; it converts every video, so it is quite CPU heavy.
+The video may be in a format your browser cannot decode, most often H.265 (HEVC) in Firefox, or in Chrome on a machine without a hardware decoder for it. LibrePhotos converts such a video for your browser as it plays, without any setting (see [Videos your browser cannot play](photo-viewer.md#videos-your-browser-cannot-play)). On 1.2.1 and older, enable "Always transcode videos" under Experimental Settings instead; it converts every video, so it is quite CPU heavy.
 
 #### Reason 2: {#reason-2}
 The issue could be caused by incorrect file permissions. You can resolve this by adjusting the permissions using the following commands:

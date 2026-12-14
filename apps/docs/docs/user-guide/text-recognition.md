@@ -88,7 +88,7 @@ The button only appears on your own photos, and only when text was found on them
 
 LibrePhotos uses the recognised text, together with the things it sees in the photo (the same labels as the **Things** albums), to find documents: receipts, letters, forms and book pages. A photo is marked as a **Document** when it shows a thing such as a receipt, an invoice or a book page, or when two hints come together, for example a lot of text, an amount next to a word like "total", or a thing such as a menu or a whiteboard. The **Extract text (OCR)** job checks this for every photo it reads. You can then switch documents off in the timeline (see [What the timeline shows](./viewing-photos.md#filtering-the-timeline)), browse them on the **Documents** page, or pick **Documents** under **Type** in the [search filters](./search.md#search-filters).
 
-Without text recognition, LibrePhotos has nothing to go on and no photo is detected as a document. You can still mark photos as documents yourself, see [Category](./viewing-photos.md#category).
+Without text recognition, LibrePhotos has nothing to go on and no photo is detected as a document. You can still mark photos as documents yourself, see [Category](./photo-details.md#category).
 
 ## Turning it off again {#turning-it-off}
 

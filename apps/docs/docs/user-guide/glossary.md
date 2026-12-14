@@ -29,7 +29,7 @@ admin. In the Windows and Mac programs that is you.
 
 The page where an [admin](#admin) changes settings for the whole LibrePhotos, such as **Site settings**, **Users**
 and the **Services**. Open it with **Account menu > Admin area**. Only admins see it. A step that starts with
-"Admins:" is done here, and other users can skip it. See [Settings](./settings/index.md#admin-area).
+"Admins:" is done here, and other users can skip it. See [Settings](./settings/admin-area.md).
 
 ## Backup {#backup}
 
@@ -109,7 +109,7 @@ not move or copy them. See [Where are your photos?](./first-steps.md#photo-folde
 
 A web address that shows an album or a photo to anyone who has it, without an account. You make one in the album's
 **Sharing** dialog, or with the share link button in the photo viewer. You can turn a public link off again at any
-time. See [Sharing](./sharing.md#public-album-sharing-via-link).
+time. See [Sharing](./public-links.md#public-album-sharing-via-link).
 
 ## Rescan {#rescan}
 
