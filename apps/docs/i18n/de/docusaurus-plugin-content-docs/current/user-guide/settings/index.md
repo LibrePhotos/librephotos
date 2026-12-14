@@ -149,6 +149,8 @@ Siehe [Bildbeschreibungen](../image-captioning.md) für das Modell selbst.
 
 ### Teilen {#sharing}
 
+<Since version="1.9.0" /> Dieser Teil erscheint, [sobald Teilen möglich ist](../sharing.md#when-sharing-shows).
+
 **Namen von Personen auf geteilten Fotos anzeigen**: Die Leute, mit denen du Fotos teilst, sehen immer das Datum, den Ort und die Dinge auf einem Foto. Mit dieser Einstellung sehen sie auch die Namen, die du Personen gegeben hast. Standard: **Aus**. Der Rest dieses Teils liegt unter **Erweitert**.
 
 #### Was deine öffentlichen Links zeigen {#public-sharing-defaults}

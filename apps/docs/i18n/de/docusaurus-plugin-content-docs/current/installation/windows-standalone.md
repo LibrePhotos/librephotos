@@ -220,7 +220,7 @@ und Ordner enthalten.
 <Since version="1.8.0" /> LibrePhotos öffnet sich nur auf diesem PC, bis du andere hereinlässt. Für ein Handy, ein
 Tablet oder einen anderen Computer in deinem Heimnetz:
 
-1. <Since version="1.9.0" /> Klicke auf diesem PC oben rechts auf das Handy-Symbol (**Back up your phone**, Handy sichern). Bis 1.8.0 öffnest du
+1. <Since version="1.9.0" /> Klicke auf diesem PC oben rechts auf das Handy-Symbol (**Phone and family**, Handy und Familie). Bis 1.8.0 öffnest du
    **Kontomenü > Administration** und klickst unter **Handy und andere Geräte** auf **Zeig mir, wie**.
 2. Wähle ein Passwort, wenn du keins hast, und klicke auf **Für andere Geräte öffnen**. Wenn Windows wegen des
    Netzwerks fragt, klicke auf **Zugriff zulassen**. Es verlangt vielleicht ein Administratorpasswort.

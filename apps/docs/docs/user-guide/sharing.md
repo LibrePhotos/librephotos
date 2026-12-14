@@ -17,6 +17,16 @@ The **Sharing** page (**Sharing** in the sidebar, or the **Sharing** tab at the 
 - **You shared** — Photos and albums you have shared with others
 - **Public links** — Albums and photos you've shared publicly via link. An album card shows the album's title and number of photos; a photo card says **Share link** and when you made the link, or **Public photo** and the day the photo was taken.
 
+### Why do I not see Sharing? {#when-sharing-shows}
+
+<Since version="1.9.0" /> With the Windows or Mac app, LibrePhotos opens only on your computer at first, so nobody could see what you share. **Sharing** and the share buttons show once one of these is true:
+
+- LibrePhotos is [open for other devices](./other-devices.md).
+- There is [another account](./managing-users.md).
+- Something of yours is public, for example a link you made earlier.
+
+Until then an open photo has **Download photo** where **Share link** is later. On a server, for example with Docker, sharing always shows.
+
 ## Sharing Albums with Users {#sharing-albums-with-users}
 
 You can share any user album with other users on your LibrePhotos instance:

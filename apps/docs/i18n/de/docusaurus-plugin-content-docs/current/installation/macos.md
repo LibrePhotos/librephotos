@@ -220,7 +220,7 @@ Fotos und Ordner enthalten.
 <Since version="1.8.0" /> LibrePhotos öffnet sich nur auf diesem Mac, bis du andere hineinlässt. Für ein Handy, ein
 Tablet oder einen anderen Computer in deinem Heimnetzwerk:
 
-1. <Since version="1.9.0" /> Klicke auf diesem Mac oben rechts auf das Handy-Symbol (**Back up your phone**, Handy sichern). Bis 1.8.0 öffnest du
+1. <Since version="1.9.0" /> Klicke auf diesem Mac oben rechts auf das Handy-Symbol (**Phone and family**, Handy und Familie). Bis 1.8.0 öffnest du
    **Kontomenü > Administration** und klickst unter **Handy und andere Geräte** auf **Zeig mir, wie**.
 2. Wähle ein Passwort, falls du keins hast, und klicke auf **Für andere Geräte öffnen**. Fragt macOS, ob
    **LibrePhotos Server** eingehende Netzwerkverbindungen annehmen darf, klicke auf **Erlauben**.

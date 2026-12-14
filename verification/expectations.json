@@ -10195,6 +10195,38 @@
       "mutation": "The code before this fix: two lists saved at once end as their union, and someone the last list left out keeps the person"
     },
     {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShown.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShownBrokenAddressOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightOnceAnswered"
+      },
+      "mutation": "Sharing shows only while other devices can connect: two people who use the same computer cannot share with each other"
+    },
+    {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShownBrokenLostLink.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightOnceAnswered"
+      },
+      "mutation": "What is public does not count: after closing LibrePhotos to other devices nobody finds the link to revoke it"
+    },
+    {
+      "spec": "sharing/SharingShown.tla",
+      "config": "sharing/SharingShownBrokenNoQuestion.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RightOnceAnswered"
+      },
+      "mutation": "A new or deleted account does not ask for the profile again (the hooks before this model)"
+    },
+    {
       "spec": "caches/TranscodeCache.tla",
       "config": "caches/TranscodeCache.cfg",
       "expect": "ok"

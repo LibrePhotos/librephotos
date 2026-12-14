@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   user: {} as Record<string, unknown>,
   defaults: undefined as Record<string, unknown> | undefined,
   hash: "",
+  showsSharing: true,
   followers: new Set<Follow>(),
   save: vi.fn<(user: unknown) => Promise<unknown>>(),
 }));
@@ -36,6 +37,7 @@ vi.mock("../../api_client/settings", () => ({
 vi.mock("../../api_client/settings/hooks/useUserSettingDefaultsQuery", () => ({
   useUserSettingDefaultsQuery: () => ({ data: mocks.defaults }),
 }));
+vi.mock("../sharing/useShowsSharing", () => ({ useShowsSharing: () => mocks.showsSharing }));
 vi.mock("./PhotoFolderRow", () => ({ PhotoFolderRow: () => null }));
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserSelfDetailsQuery: () => ({ data: mocks.user }),
@@ -78,6 +80,7 @@ beforeEach(async () => {
   mocks.save.mockReset();
   mocks.defaults = undefined;
   mocks.hash = "";
+  mocks.showsSharing = true;
   mocks.user = {
     id: 1,
     username: "admin",
@@ -345,6 +348,14 @@ describe("Settings sharing (#2273)", () => {
     Array.from(document.getElementById("settings-sharing")?.querySelectorAll(".mantine-Switch-description") ?? []).map(
       element => element.textContent
     );
+
+  it("goes away where sharing leads nowhere", async () => {
+    expect(document.getElementById("settings-sharing")).not.toBeNull();
+    mocks.showsSharing = false;
+    await renderPage();
+    expect(document.getElementById("settings-sharing")).toBeNull();
+    expect(container.textContent).not.toContain("Sharing");
+  });
 
   it("starts with the switch for the people you share with (#2722)", () => {
     expect(descriptions()).toEqual([

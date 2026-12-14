@@ -9,6 +9,7 @@ import { useUserSettingDefaultsQuery } from "../../api_client/settings/hooks/use
 import { useFetchUserSelfDetailsQuery } from "../../api_client/user/hooks";
 import { PageHeader } from "../PageHeader";
 import { SettingsPageFrame } from "../SettingsPageFrame";
+import { useShowsSharing } from "../sharing/useShowsSharing";
 import { AccountCard } from "./AccountCard";
 import { changedSettings } from "./changedSettings";
 import { InterfaceCard } from "./InterfaceCard";
@@ -24,6 +25,7 @@ export function Settings() {
   const { data: auth } = useAccessToken();
   const { data: userSelfDetails } = useFetchUserSelfDetailsQuery(auth?.access?.user_id.toString() ?? "");
   const draft = useUserSettingsDraft(userSelfDetails);
+  const showsSharing = useShowsSharing();
   const editedUserDetails = draft.user;
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -53,7 +55,7 @@ export function Settings() {
     { id: SETTINGS_SECTIONS.account, label: t("usersettings.account.title") },
     { id: SETTINGS_SECTIONS.photos, label: t("usersettings.photos.title") },
     { id: SETTINGS_SECTIONS.recognition, label: t("usersettings.recognition.title") },
-    { id: SETTINGS_SECTIONS.sharing, label: t("sidemenu.sharing") },
+    ...(showsSharing ? [{ id: SETTINGS_SECTIONS.sharing, label: t("sidemenu.sharing") }] : []),
   ];
 
   return (
@@ -73,7 +75,7 @@ export function Settings() {
             }}
           />
           <RecognitionArea {...cardProps} changed={changedLabels("recognition")} />
-          <SharingArea {...cardProps} changed={changedLabels("sharing")} />
+          {showsSharing && <SharingArea {...cardProps} changed={changedLabels("sharing")} />}
         </Stack>
       </SectionNav>
       {/* A refused save keeps the edits and the prompt, so the edits can be fixed. */}

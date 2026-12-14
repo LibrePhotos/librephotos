@@ -220,7 +220,7 @@ your photos and folders.
 <Since version="1.8.0" /> LibrePhotos only opens on this Mac until you let others in. For a phone, a
 tablet or another computer in your home network:
 
-1. <Since version="1.9.0" /> Click the phone icon (**Back up your phone**) at the top right on this Mac. Up to 1.8.0, open **Account menu > Admin
+1. <Since version="1.9.0" /> Click the phone icon (**Phone and family**) at the top right on this Mac. Up to 1.8.0, open **Account menu > Admin
    area** and click **Show how** under **Phone and other devices**.
 2. Choose a password if you have none, and click **Open it for other devices**. If macOS asks whether
    **LibrePhotos Server** may accept incoming network connections, click **Allow**.

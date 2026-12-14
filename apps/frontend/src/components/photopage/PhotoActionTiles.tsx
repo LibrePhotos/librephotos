@@ -192,14 +192,16 @@ export function PhotoActionTiles({ photo, actions, onRotate, onCopy, onOpenViewe
   return (
     <div className={classes.tiles} role="group" aria-label={t("photopage.tiles.label")}>
       <RatingTile actions={actions} />
-      <UnstyledButton
-        className={classes.tile}
-        data-shared={actions.isShared || undefined}
-        title={t("photopage.actions.share")}
-        onClick={actions.openShareLink}
-      >
-        <TileFace icon={<IconGlobe size={TILE_ICON} />} label={t("photopage.tiles.share")} />
-      </UnstyledButton>
+      {actions.showsSharing && (
+        <UnstyledButton
+          className={classes.tile}
+          data-shared={actions.isShared || undefined}
+          title={t("photopage.actions.share")}
+          onClick={actions.openShareLink}
+        >
+          <TileFace icon={<IconGlobe size={TILE_ICON} />} label={t("photopage.tiles.share")} />
+        </UnstyledButton>
+      )}
       <UnstyledButton className={classes.tile} title={t("photopage.tiles.albumhint")} onClick={openAlbum}>
         <TileFace icon={<IconBookmarkPlus size={TILE_ICON} />} label={t("photopage.tiles.album")} />
       </UnstyledButton>

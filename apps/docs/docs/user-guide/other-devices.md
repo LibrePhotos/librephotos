@@ -47,7 +47,7 @@ As soon as you have a password for LibrePhotos, for example for your phone, you 
 
 On the computer where LibrePhotos runs:
 
-1. <Since version="1.9.0" /> Click the phone icon (**Back up your phone**) at the top right. Up to 1.8.0, open **Account menu > Admin area** and click **Show how** under **Phone and other devices**. That still works.
+1. <Since version="1.9.0" /> Click the phone icon (**Phone and family**) at the top right. Up to 1.8.0, open **Account menu > Admin area** and click **Show how** under **Phone and other devices**. That still works.
 2. Choose a password if you have none. You also type it on your phone.
 3. Click **Open it for other devices**. Windows or your Mac may ask about the network. Click **Allow**.
 
@@ -69,7 +69,7 @@ Give every family member [an account](./managing-users.md) and [share your photo
 
 ## How do I back up my phone? {#back-up-your-phone}
 
-<Since version="1.9.0" /> Click the phone icon (**Back up your phone**) at the top right. Once your phone can open LibrePhotos, the page shows both ways:
+<Since version="1.9.0" /> Click the phone icon (**Phone and family**) at the top right. Once your phone can open LibrePhotos, the page shows both ways:
 
 - **Android, automatic**: install [UhuruPhotos](./mobile/index.md#uhuruphotos), sign in with the address on the page and turn on **Cloud backup & sync**.
 - **iPhone, by hand**: scan the code, sign in and tap the upload icon at the top. There is no app for automatic backup from an iPhone yet. This works on Android too.

@@ -17,6 +17,16 @@ Die Seite **Teilen** (**Teilen** in der Seitenleiste oder der Reiter **Teilen** 
 - **Von dir geteilt**: Fotos und Alben, die du mit anderen geteilt hast
 - **Öffentliche Links**: Alben und Fotos, die du über einen Link öffentlich geteilt hast. Eine Albumkarte zeigt den Titel des Albums und die Anzahl der Fotos. Eine Fotokarte zeigt **Freigabelink** und wann du den Link gemacht hast, oder **Öffentliches Foto** und den Tag, an dem das Foto aufgenommen wurde.
 
+### Warum sehe ich Teilen nicht? {#when-sharing-shows}
+
+<Since version="1.9.0" /> Mit der App für Windows oder den Mac öffnet sich LibrePhotos am Anfang nur auf deinem Computer. Niemand könnte sehen, was du teilst. **Teilen** und die Knöpfe dafür erscheinen, sobald eines davon stimmt:
+
+- LibrePhotos ist [für andere Geräte offen](./other-devices.md).
+- Es gibt [ein weiteres Konto](./managing-users.md).
+- Etwas von dir ist öffentlich, zum Beispiel ein Link, den du früher gemacht hast.
+
+Bis dahin steht bei einem offenen Foto **Foto herunterladen** dort, wo später **Freigabelink** steht. Auf einem Server, zum Beispiel mit Docker, ist Teilen immer da.
+
 ## Alben mit Benutzern teilen {#sharing-albums-with-users}
 
 Du kannst jedes eigene Album mit anderen Benutzern deiner LibrePhotos-Installation teilen:
