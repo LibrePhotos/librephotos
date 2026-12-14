@@ -13,7 +13,11 @@ from api.metadata.tags import Tags
 from api.models import LongRunningJob, Photo, PhotoStack
 from api.models.photo import BurstState
 from api.stacks import new_bursts
-from api.stacks.burst_rules import BurstRuleTypes, get_all_predefined_burst_rules
+from api.stacks.burst_rules import (
+    BurstRuleTypes,
+    get_all_predefined_burst_rules,
+    get_default_burst_detection_rules,
+)
 from api.stacks.detection import detect_burst_sequences
 from api.stacks.new_bursts import has_new_photos, stack_new_bursts, stack_new_bursts_job
 from api.tests.utils import (
@@ -119,6 +123,47 @@ class StackNewBurstsTest(NewBurstsCase):
         self.assertEqual(0, self.run_it())
         self.assertEqual([], self.stacks())
 
+    def test_old_photos_are_stacked_only_with_a_new_one_of_their_burst(self) -> None:
+        self.frame("old1", 0, burst_state=None)
+        self.frame("old2", 1, burst_state=None)
+        self.frame("other", 1.5, drive=None)
+        self.run_it()
+        self.assertEqual([], self.stacks())
+        self.frame("new", 2)
+        self.run_it()
+        self.assertEqual([["new", "old1", "old2"]], self.stacks())
+
+    def test_an_archived_photo_is_left_out(self) -> None:
+        self.frame("a", 0)
+        self.frame("b", 1, archived=True)
+        self.run_it()
+        self.assertEqual([], self.stacks())
+
+    def test_the_time_rule_leaves_bursts_the_camera_marked_alone(self) -> None:
+        self.user.burst_detection_rules = [
+            {
+                **rule,
+                "enabled": rule["enabled"]
+                or rule["rule_type"] == BurstRuleTypes.TIMESTAMP_PROXIMITY,
+            }
+            for rule in get_default_burst_detection_rules()
+        ]
+        self.user.save()
+
+        def sequence_numbers(path, tags, **kwargs):
+            digit = os.path.basename(path)[1]
+            number = int(digit) if digit.isdigit() else None
+            return [number if "SequenceNumber" in tag else None for tag in tags]
+
+        with patch("api.stacks.detection.get_metadata", sequence_numbers):
+            for second, name in enumerate(("a1", "a2", "b1", "b2")):
+                self.frame(name, second)
+            self.run_it()
+            self.assertEqual([["a1", "a2"], ["b1", "b2"]], self.stacks())
+            self.frame("c", 1.5)
+            self.run_it()
+        self.assertEqual([["a1", "a2"], ["b1", "b2"]], self.stacks())
+
     def test_hidden_and_trashed_photos_wait(self) -> None:
         self.frame("a", 0)
         self.frame("hidden", 1, hidden=True)
@@ -204,6 +249,34 @@ class WhatTheUserDidTest(NewBurstsCase):
         self.run_it()
         self.assertEqual([["a", "b"], ["x", "y"]], self.stacks())
 
+    def test_a_cover_in_the_trash_does_not_hide_the_rest(self) -> None:
+        for field in ("in_trashcan", "hidden", "archived"):
+            with self.subTest(field):
+                Photo.objects.update(in_trashcan=False, hidden=False, archived=False)
+                self.stack.primary_photo = self.second
+                self.stack.save()
+                Photo.objects.filter(pk=self.second.pk).update(**{field: True})
+                self.frame(f"more-{field}", 1.5)
+                self.run_it()
+                self.stack.refresh_from_db()
+                self.assertNotEqual(self.second, self.stack.primary_photo)
+
+    def test_a_picked_cover_stays_when_a_frame_brings_two_bursts_together(self) -> None:
+        self.frame("e", 6)
+        last = self.frame("f", 7)
+        self.run_it()
+        theirs = last.stacks.get()
+        theirs.primary_photo = last
+        theirs.save()
+        self.stack.primary_photo = self.first
+        self.stack.save()
+        Photo.objects.filter(pk=self.first.pk).update(hidden=True)
+        self.frame("c", 3)
+        self.frame("d", 4.5)
+        self.run_it()
+        self.assertEqual(1, PhotoStack.objects.count())
+        self.assertEqual(last, PhotoStack.objects.get().primary_photo)
+
     def test_one_taken_apart_while_the_job_reads_stays_apart(self) -> None:
         self.frame("c", 2)
 
@@ -226,12 +299,8 @@ class WhatTheUserDidTest(NewBurstsCase):
 
 class WhenItRunsTest(NewBurstsCase):
     def queued(self) -> list[int]:
-        with (
-            patch.object(scan_jobs, "enqueue_followup") as followup,
-            patch.object(scan_jobs, "enqueue_chain"),
-            patch.object(scan_jobs, "missing_models_prerequisites", return_value=[]),
-        ):
-            scan_jobs._queue_followup_jobs(self.user, False, False)
+        with patch.object(scan_jobs, "enqueue_followup") as followup:
+            scan_jobs._queue_burst_followup(self.user)
         return [call.args[1] for call in followup.call_args_list]
 
     def test_after_a_scan_that_found_photos(self) -> None:

@@ -4,6 +4,7 @@ import logging
 from collections.abc import Callable, Iterable, Sequence
 from datetime import timedelta
 from itertools import batched, pairwise
+from typing import NamedTuple
 from uuid import UUID
 
 from django.db import transaction
@@ -41,7 +42,7 @@ WHOLE_SECOND = timedelta(seconds=1)
 
 def _shown(user: User) -> PhotoQuerySet:
     return Photo.objects.owned_by(user).filter(
-        hidden=False, in_trashcan=False, removed=False
+        hidden=False, in_trashcan=False, removed=False, archived=False
     )
 
 
@@ -82,8 +83,10 @@ def stack_new_bursts(user: User, beat: Callable[[], object]) -> int:
         beat()
         unread: set[UUID] = set()
         photos = _with_neighbours(user, some, pause)
+        new = set(some)
         for burst in _bursts(photos, rules, pause, unread, beat):
-            stacked += _join(user, burst)
+            if any(photo.pk in new for photo in burst.photos):
+                stacked += _join(user, burst)
         looked_at = [pk for pk in some if pk not in unread]
         Photo.objects.filter(pk__in=looked_at, burst_state=BurstState.NEW).update(
             burst_state=None
@@ -112,13 +115,19 @@ def _with_neighbours(user: User, ids: Sequence[UUID], pause: timedelta) -> list[
     return sorted(photos.values(), key=frame_order)
 
 
+class Burst(NamedTuple):
+    photos: list[Photo]
+    certain: bool
+
+
 def _bursts(
     photos: list[Photo],
     rules: list[BurstDetectionRule],
     pause: timedelta,
     unread: set[UUID],
     beat: Callable[[], object],
-) -> Iterable[list[Photo]]:
+) -> Iterable[Burst]:
+    taken: set[UUID] = set()
     hard = get_hard_rules(rules)
     if hard:
         tags = required_tags(hard)
@@ -136,14 +145,21 @@ def _bursts(
                 unread.add(photo.pk)
                 continue
             frames.add(photo, values)
-        yield from frames.bursts()
+        for burst in frames.bursts():
+            taken.update(photo.pk for photo in burst)
+            yield Burst(burst, certain=True)
     for rule in rules:
-        if rule.rule_type == BurstRuleTypes.TIMESTAMP_PROXIMITY:
-            yield from group_photos_by_timestamp(
-                photos,
-                rule.params.get("interval_ms", DEFAULT_BURST_INTERVAL_MS),
-                rule.params.get("require_same_camera", True),
-            )
+        if rule.rule_type != BurstRuleTypes.TIMESTAMP_PROXIMITY:
+            continue
+        for group in group_photos_by_timestamp(
+            photos,
+            rule.params.get("interval_ms", DEFAULT_BURST_INTERVAL_MS),
+            rule.params.get("require_same_camera", True),
+        ):
+            loose = [photo for photo in group if photo.pk not in taken]
+            if len(loose) >= 2:
+                taken.update(photo.pk for photo in loose)
+                yield Burst(loose, certain=False)
 
 
 def _close_together(photos: list[Photo], pause: timedelta) -> set[UUID]:
@@ -156,15 +172,18 @@ def _close_together(photos: list[Photo], pause: timedelta) -> set[UUID]:
 
 
 @transaction.atomic
-def _join(user: User, burst: list[Photo]) -> bool:
-    rows = _free(user).filter(pk__in=[photo.pk for photo in burst])
+def _join(user: User, burst: Burst) -> bool:
+    rows = _free(user).filter(pk__in=[photo.pk for photo in burst.photos])
     of_burst = PhotoStack.objects.owned_by(user).filter(
         stack_type=PhotoStack.StackType.BURST_SEQUENCE
     )
     stacks = lock_stacks(of_burst.filter(photos__in=rows.values("pk")).distinct(), rows)
     there = set(rows.values_list("pk", flat=True))
-    frames = [photo for photo in burst if photo.pk in there]
-    cover = stacks[0].primary_photo if stacks else None
+    frames = [photo for photo in burst.photos if photo.pk in there]
+    if len(stacks) > 1 and not burst.certain:
+        return False
+    covers = [stack.primary_photo_id for stack in stacks if stack.primary_photo_id]
+    cover = _shown(user).filter(pk__in=covers).first()
     if len(stacks) == 1:
         there -= set(stacks[0].photos.values_list("pk", flat=True))
     if len(frames) < 2 or not there:

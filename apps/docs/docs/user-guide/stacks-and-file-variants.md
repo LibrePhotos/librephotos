@@ -68,7 +68,7 @@ Once photos are stacked, only the stack's cover photo appears in your timeline â
 
 ### Automatic Stack Detection {#automatic-stack-detection}
 
-<Since version="1.9.0" /> Bursts among new photos are stacked by themselves after a scan or an upload. LibrePhotos looks at the new photos and at the ones taken right before and after them, so a burst that arrives in several uploads ends in one stack. A cover you picked stays the cover, and photos in a stack you made yourself stay there. Photos that were in the library before the update are stacked only when you click **Detect photo stacks**. To stop automatic stacking, turn every rule off in the settings. The **Visual Similarity** rule runs only with the button.
+<Since version="1.9.0" /> Bursts among new photos are stacked by themselves after a scan or an upload. LibrePhotos looks at the new photos and at the ones taken right before and after them, so a burst that arrives in several uploads ends in one stack. A cover you picked stays the cover, and photos in a stack you made yourself stay there. Archived photos are left out. Photos that were in the library before the update are stacked only when you click **Detect photo stacks**, or when a new photo belongs to the same burst. To stop automatic stacking, turn every rule off in the settings. The **Visual Similarity** rule runs only with the button.
 
 Burst detection runs a list of rules stored per user. Enabled by default (hard criteria):
 

@@ -772,6 +772,14 @@ def queue_scan_followups(job_id: UUID | str) -> None:
     logger.info("Added %s photos", added_photo_count)
 
     _queue_followup_jobs(user, options["full_scan"], options["scan_missing_photos"])
+    _queue_burst_followup(user)
+
+
+def _queue_burst_followup(user: User) -> None:
+    if has_new_photos(user):
+        enqueue_followup(
+            user, LongRunningJob.JOB_DETECT_STACKS, stack_new_bursts_job, user
+        )
 
 
 def _queue_followup_jobs(user: User, full_scan: bool, scan_missing: bool) -> None:
@@ -789,11 +797,6 @@ def _queue_followup_jobs(user: User, full_scan: bool, scan_missing: bool) -> Non
         repair_ungrouped_file_variants,
         user,
     )
-
-    if has_new_photos(user):
-        enqueue_followup(
-            user, LongRunningJob.JOB_DETECT_STACKS, stack_new_bursts_job, user
-        )
 
     # Only while there is something to do, so a library whose videos have all
     # been probed -- or that has none -- does not get an empty job every scan.

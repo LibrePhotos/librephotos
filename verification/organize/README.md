@@ -346,26 +346,29 @@ Every request is one transaction, and with `Lock = "members"` it first takes the
 
 ## BurstAuto
 
-Promises: a burst among new photos ends in one stack, whatever order its photos arrive in and after a worker that dies (`BurstIsStacked`); a photo the user took out of a burst stack is not stacked again by the automatic run, even when that happens while the run reads (`ApartStaysApart`); a library from before the update is left alone (`OldAlone`).
+Promises: a burst with a new photo ends in one stack, whatever order its photos arrive in and after a worker that dies (`BurstIsStacked`); a photo the user took out of a burst stack is not stacked again by the automatic run, even when that happens while the run reads (`ApartStaysApart`); photos from before the update are stacked only together with a new one of their burst (`OldAlone`); a stack the run touched has a cover that is shown (`CoverShown`).
 
 | Action | Backend |
 |---|---|
 | `Arrive` | a scan or an upload: `Photo.burst_state` is `NEW`; the migration leaves existing rows null, "looked" |
 | `Read` | `stack_new_bursts` in `apps/backend/api/stacks/new_bursts.py`: the new photos and `_with_neighbours` |
-| `Join` | `_join`: one transaction that locks the photos and their stacks (`lock_stacks`) and leaves out photos that are kept apart by now (`Recheck`) |
+| `Join` | `_join`: one transaction that locks the photos and their stacks (`lock_stacks`) and leaves out photos that are kept apart or no longer shown (`Recheck`) |
 | `Mark` | the update of `burst_state` at the end of a batch, only for photos that are still `NEW` |
 | `Unstack` | `_delete_stack` and `RemoveFromStackView` in `apps/backend/api/views/stacks.py` -> `keep_apart`, under the same locks |
+| `Hide` | a photo that is hidden, archived or put in the trash |
 | `Crash` | a worker that dies between the steps; the next scan or upload starts over |
 
-| Config | Older | Recheck | MarkFirst | Kind | Expected |
-|---|---|---|---|---|---|
-| BurstAuto | none | TRUE | FALSE | current code | ok |
-| BurstAutoJoins | one photo | TRUE | FALSE | current code, a new frame beside an old one | ok |
-| BurstAutoOlder | all | TRUE | FALSE | current code on an older library | ok |
-| BurstAutoNoRecheck | none | FALSE | FALSE | mutation | ApartStaysApart |
-| BurstAutoMarkFirst | none | TRUE | TRUE | mutation | BurstIsStacked |
+| Config | Differs in | Kind | Expected |
+|---|---|---|---|
+| BurstAuto | - | current code | ok |
+| BurstAutoCover | Older = {1}, KeepCover = always | mutation: A cover stays although the user put it in the trash: the burst is gone from the timeline | CoverShown |
+| BurstAutoJoins | Older = {1} | current code | ok |
+| BurstAutoMarkFirst | MarkFirst = TRUE | mutation: The run marks the new photos as looked at before it stacks them: a worker that dies in between leaves the burst loose | BurstIsStacked |
+| BurstAutoNoRecheck | Recheck = FALSE | mutation: The run does not look again at who was taken apart while it read | ApartStaysApart |
+| BurstAutoOlder | Older = {1, 2, 3, 4} | current code | ok |
+| BurstAutoOlderToo | Older = {1, 2, 3, 4}, NeedsNew = FALSE | mutation: A burst of older photos is stacked because a new photo was taken right after it | OldAlone |
 
-- All photos of the model are frames of one burst. Which photos are one is `BurstFrames`, shared with **Detect photo stacks**.
+- Which photos are a burst is `BurstFrames`, shared with **Detect photo stacks**. The time rule, which must not pull together what the camera's own marks keep apart, is not modelled: `api/tests/stacks/test_new_bursts.py`.
 - Not modelled: two automatic runs of one user at a time (a scan's and an upload's). Each `_join` locks the photos and merges into the stack it finds.
 
 ## StackLocks
