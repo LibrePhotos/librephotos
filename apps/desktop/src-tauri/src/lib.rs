@@ -469,6 +469,8 @@ pub fn run() {
     unsafe {
         std::env::set_var("ORT_DISABLE_TELEMETRY", "1");
     }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    freedesktop::choose_renderer();
     let pipeline = Arc::new(Pipeline::with_disk(
         pipeline::DEFAULT_WORKERS,
         pipeline::DEFAULT_CACHE_BYTES,

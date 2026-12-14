@@ -38,7 +38,7 @@ apps/desktop/scripts/linux/build.sh 0.0.0 dist-linux
 Finishing the AppImage (`finish_appimage`) changes three things in the folder Tauri packed:
 
 - It adds libheif, libde265 and dav1d, built by `heif-libs.sh`, with their licenses. Ubuntu 22.04's own are years behind in security fixes.
-- It removes `libwayland-server.so`. That one has to match the graphics driver of the system, and with an older one WebKitGTK shows an empty window.
+- It moves `libwayland-server.so` aside. That one has to match the graphics driver of the system, and with an older one WebKitGTK shows an empty window. The copy in `usr/lib/without-system` is used only on a system that has none (`wayland-fallback.sh`).
 - It packs the folder again with `appimagetool`, which writes the update information into the file and makes the `.zsync`.
 
 ### Update information
@@ -69,7 +69,7 @@ The AppImage carries `gh-releases-zsync|LibrePhotos|librephotos|latest|librephot
 - The rotation and mirroring in the file are applied by libheif, 10 and 12 bit become 8 bit, and an ICC profile is converted to sRGB (`colour.rs`).
 - Thumbnails use the small picture inside the file when it has the same shape and at least 160 px.
 - Pictures above 268 megapixels or 65,000 px on a side are refused before decoding.
-- When libheif or its decoder for the file is missing, `missing_decoder` gives the viewer a sentence to show. Fedora and openSUSE leave HEVC out of their libheif.
+- When libheif or its decoder for the file is missing, `missing_decoder` gives the viewer a sentence to show. Fedora leaves HEVC out of its libheif; openSUSE has the decoders as plugin packages of their own, which the rpm recommends.
 
 The tests read `src-tauri/tests/heif`, small made-up pictures written by `heif-enc`, and need a libheif with both decoders.
 
@@ -86,6 +86,8 @@ WebKitGTK plays videos with GStreamer, which reads no address of the app's own `
 The decoders are the system's GStreamer plugins: the packages recommend the "good" ones and the FFmpeg one. The AppImage has none, so it plays no videos: the usual ones are a build of FFmpeg with GPL parts and some 60 libraries.
 
 ## WebKitGTK
+
+Without a GPU, WebKitGTK 2.52 stops repainting after an animation: a menu is open and nobody sees it. So at start the app sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` when no render device in `/dev/dri` can be opened, or when the X server has no DRI3 (VNC, RDP, Xvfb). With a GPU it leaves WebKitGTK alone, and a value that is already set stays (`choose_renderer` in `freedesktop.rs`).
 
 Variables that help when the window misbehaves:
 

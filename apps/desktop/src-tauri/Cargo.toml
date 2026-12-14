@@ -55,6 +55,7 @@ arboard = { version = "3", default-features = false, features = ["image-data", "
 dbus = "0.9"
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 libloading = "0.9"
+x11rb = "0.13"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [

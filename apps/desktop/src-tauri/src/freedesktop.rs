@@ -5,11 +5,14 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use x11rb::connection::RequestConnection;
+
 use crate::texts::tr;
 
 pub const DESKTOP_FILE: &str = "librephotos-viewer.desktop";
 const TAURI_LINUX: &str = include_str!("../tauri.linux.conf.json");
 const SYSTEM_DATA_DIRS: &str = "/usr/local/share:/usr/share";
+const SHARED_MEMORY_RENDERER: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
 const APPIMAGE_ONLY: &[&str] = &["GDK_BACKEND", "GTK_THEME", "GTK_IM_MODULE_FILE"];
 
 pub fn without_app_dir(
@@ -34,6 +37,48 @@ fn app_dir() -> Option<PathBuf> {
     std::env::var_os("APPDIR")
         .filter(|d| !d.is_empty())
         .map(PathBuf::from)
+}
+
+fn usable_gpu(devices: &Path) -> bool {
+    std::fs::read_dir(devices)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|device| device.file_name().to_string_lossy().starts_with("renderD"))
+        .any(|device| {
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(device.path())
+                .is_ok()
+        })
+}
+
+fn on_wayland(display: Option<OsString>, backend: Option<OsString>) -> bool {
+    display.is_some_and(|d| !d.is_empty())
+        && !backend.is_some_and(|b| b.to_string_lossy().starts_with("x11"))
+}
+
+fn x_server_shares_buffers() -> bool {
+    x11rb::connect(None).is_ok_and(|(server, _)| {
+        server
+            .extension_information("DRI3")
+            .is_ok_and(|found| found.is_some())
+    })
+}
+
+pub fn choose_renderer() {
+    if std::env::var_os(SHARED_MEMORY_RENDERER).is_some() {
+        return;
+    }
+    let var = std::env::var_os;
+    let shared = usable_gpu(Path::new("/dev/dri"))
+        && (on_wayland(var("WAYLAND_DISPLAY"), var("GDK_BACKEND")) || x_server_shares_buffers());
+    if !shared {
+        unsafe {
+            std::env::set_var(SHARED_MEMORY_RENDERER, "1");
+        }
+    }
 }
 
 pub fn appimage_start_dir() -> Option<PathBuf> {
@@ -174,6 +219,28 @@ pub fn become_default_viewer() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_gpu_counts_when_its_render_device_opens() {
+        let devices = std::env::temp_dir().join(format!("lpview-dri-{}", std::process::id()));
+        assert!(!usable_gpu(&devices));
+        std::fs::create_dir_all(&devices).unwrap();
+        std::fs::write(devices.join("card0"), b"").unwrap();
+        assert!(!usable_gpu(&devices));
+        std::fs::write(devices.join("renderD128"), b"").unwrap();
+        assert!(usable_gpu(&devices));
+        std::fs::remove_dir_all(&devices).unwrap();
+    }
+
+    #[test]
+    fn wayland_is_used_unless_x11_is_asked_for() {
+        let some = |s: &str| Some(OsString::from(s));
+        assert!(on_wayland(some("wayland-0"), None));
+        assert!(on_wayland(some("wayland-0"), some("wayland,x11")));
+        assert!(!on_wayland(some("wayland-0"), some("x11")));
+        assert!(!on_wayland(some(""), None));
+        assert!(!on_wayland(None, None));
+    }
 
     #[test]
     fn a_program_started_from_the_appimage_sees_nothing_of_it() {

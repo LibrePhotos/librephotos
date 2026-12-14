@@ -59,7 +59,9 @@ finish_appimage() {
     echo "Every other library in usr/lib comes from the packages of Ubuntu 22.04: https://launchpad.net/ubuntu/jammy"
   } > "$app_dir/usr/share/doc/SOURCES.txt"
   rm -rf "$work"
-  rm -f "$app_dir"/usr/lib/libwayland-{client,server}.so.*
+  mkdir -p "$app_dir/usr/lib/without-system"
+  mv "$app_dir"/usr/lib/libwayland-server.so.* "$app_dir/usr/lib/without-system/"
+  cat "$here/wayland-fallback.sh" >> "$app_dir/apprun-hooks/linuxdeploy-plugin-gtk.sh"
   ARCH=x86_64 "$tools/appimagetool-$APPIMAGETOOL_VERSION.AppImage" --appimage-extract-and-run --no-appstream \
     --runtime-file "$tools/runtime-$APPIMAGE_RUNTIME_VERSION" \
     --updateinformation "gh-releases-zsync|LibrePhotos|librephotos|latest|$stable.AppImage.zsync" \
