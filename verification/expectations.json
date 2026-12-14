@@ -12025,6 +12025,29 @@
       "mutation": "present ignores that end ran: an Open clicked just before Quit opens the window again while LibrePhotos quits"
     },
     {
+      "spec": "platform/AppWindowMacPasswords.tla",
+      "config": "platform/AppWindowMacPasswords.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/AppWindowMacPasswords.tla",
+      "config": "platform/AppWindowMacPasswordsBrokenNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneAtATime"
+      },
+      "mutation": "A press while one waits starts another: a double click on the key asks macOS for the Passwords list twice"
+    },
+    {
+      "spec": "platform/AppWindowMacPasswords.tla",
+      "config": "platform/AppWindowMacPasswordsBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverStray"
+      },
+      "mutation": "open_passwords asks without looking again: the list opens after the person switched to another app or the page changed"
+    },
+    {
       "spec": "platform/AppWindowWindows.tla",
       "config": "platform/AppWindowWindows.cfg",
       "expect": "ok"

@@ -200,6 +200,17 @@ delegates handle `target=_blank` and other websites (`NSWorkspace` opens them in
 and `prompt` (`NSAlert`). `Info.plist` sets `NSAllowsLocalNetworking`; a load refused by App Transport Security
 (-1022) and any exception while building the window fall back to the Chromium window below.
 
+<Since version="1.9.0" /> macOS fills saved passwords into web pages only in Safari and in browsers Apple approved, not in
+the `WKWebView` of another app, whatever the fields' `autocomplete` says. An associated domain would not help either:
+the page is `http://127.0.0.1`. AppKit's own list does open for a web field, though: it is what **Edit > AutoFill >
+Passwords…** sends, `_handleInsertFromPasswordsCommand:`, answered by `NSApplication` (the menu item itself is greyed
+out over a web view on macOS 26). The web view therefore has a message handler, `librephotosPasswords`; the web app
+shows a key in its sign-in fields when it exists (`useSavedPasswordKey`), puts the cursor in the field and posts to it,
+and `open_passwords` sends the command a moment later, when AppKit knows the field. macOS asks for Touch ID or the
+password of the Mac and types the login into the field; LibrePhotos does not read the list. The command is private, so
+the handler is added only where `NSApplication` answers it. Measured on macOS 15.8 and 26.7. Offering to save a new
+password is not possible for an app that is not a browser. Model: `verification/platform/AppWindowMacPasswords.tla`.
+
 PyObjC can call a WebKit completion handler only when it knows the block's signature, and the WebKit bindings do not
 name them for delegate methods written in Python: `register_block_arguments` registers them (`BLOCK_ARGUMENTS`) before
 the delegate class is made, and the class is a plain `NSObject` subclass: declared with the WebKit protocols, PyObjC

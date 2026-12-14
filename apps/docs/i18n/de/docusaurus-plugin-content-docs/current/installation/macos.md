@@ -126,6 +126,15 @@ Damit sich LibrePhotos immer in einem Tab öffnet, starte die App mit `run --bro
 LibrePhotos ein App-Fenster von Microsoft Edge, Google Chrome oder Brave, und ohne alle drei einen Tab deines
 Webbrowsers.
 
+## Wie benutze ich ein Passwort aus Apple Passwörter? {#saved-passwords}
+
+<Since version="1.9.0" /> Klicke im Feld für den Namen oder das Passwort auf den Schlüssel und wähle deine Anmeldung für
+LibrePhotos. macOS fragt vorher nach Touch ID oder dem Passwort deines Macs. Die Liste zeigt alle deine Anmeldungen; suche nach `127.0.0.1` oder
+nach dem Namen, unter dem du sie gesichert hast.
+
+Ein neues Passwort kann das Fenster nicht für dich sichern. Trage es in der App **Passwörter** ein, oder wähle **Im
+Browser öffnen** im Menü in der Menüleiste und melde dich einmal mit Safari an: Safari bietet an, es zu sichern.
+
 ## Wie beende ich LibrePhotos? {#quitting}
 
 Klicke in der Menüleiste auf das LibrePhotos-Symbol und wähle **LibrePhotos beenden**.
