@@ -168,6 +168,7 @@
 }
 
 .switch {
+  position: relative;
   display: inline-flex;
   align-items: flex-start;
   gap: var(--lp-space-3);
