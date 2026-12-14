@@ -103,6 +103,48 @@ the API key it signs with the Developer ID and does not notarize. Pull requests 
 submitted and stapled too. Only the maintainer can create the Developer ID (an Apple Developer Program
 membership), the certificate and the API key.
 
+## The disk image
+
+<Since version="1.9.0" /> `scripts/macos_dmg.py` makes the disk image of the server and of the
+[Viewer](../../desktop-macos.md) with [dmgbuild](https://github.com/dmgbuild/dmgbuild): a window of 680 x 440 points with
+the app on the left, an arrow, and the Applications folder on the right. dmgbuild writes the window's `.DS_Store`
+itself; `hdiutil` alone leaves the window to Finder's defaults, and Tauri's own disk image skips the layout when
+`CI` is set, because it needs Finder and AppleScript. The picture is `macos/disk-image/background.svg`, rendered to
+`background.png` and `background@2x.png`, which dmgbuild joins for Retina screens. Finder writes the two names in black or in white, after
+the Mac's appearance, so the blue is one on which both can be read. Keep that when changing it.
+
+## Installing itself
+
+<Since version="1.9.0" /> Someone who double-clicks the app on the disk image instead of dragging it used to get a
+LibrePhotos that was gone after the next restart. `librephotos/self_install.py` asks instead. `standalone.main` calls
+`handed_over` before it touches the environment, and only for `run` without `--no-browser`, started by Launch Services,
+from a place that is not installed (`is_installed`): a read-only volume, which a disk image is and an app that macOS
+moves to a read-only place of its own (App Translocation) too, or `~/Downloads`. An app on a writable external
+drive was put there on purpose and is not asked. `next_step` decides:
+
+| In Applications | LibrePhotos is open | What happens |
+| --- | --- | --- |
+| nothing | no | asks **Install** or **Open just this once** |
+| nothing | yes | the usual second start: shows the open one |
+| an older version | no | asks **Replace** or **Cancel**; never runs once, because it would migrate the database past the older one |
+| an older version | yes | says to quit it first |
+| the same or a newer version | either | opens that one |
+
+- It holds the data folder's lock (`instance_lock`) from the decision until the app is in place, and lets go of it
+  before it opens the copy. The older app cannot start in between.
+- `ditto` copies into `LibrePhotos Server.app-installing`, `xattr -dr com.apple.quarantine` takes the mark of a download off
+  the copy (`ditto --noqtn` keeps it, measured on macOS 26), `codesign --verify --deep --strict` checks it, and
+  only then is it renamed. Without the mark macOS neither asks a second time nor translocates the copy.
+  Gatekeeper has checked the app by then: it is running.
+- An older app goes to `LibrePhotos Server.app-old` with the updater's `plan_swap` and `apply_swap`.
+- The copy is opened with `open -n -a ... --env LIBREPHOTOS_JUST_INSTALLED=1`. `main` takes the variable out of the
+  environment and then never asks, so a copy that macOS still runs from a read-only place cannot open itself over and over.
+- A login item that points to the old place follows the app (`login_item.follow`). Without an installed app there is no
+  login item: `autostart()` is `None`, which hides the menu item and the setting.
+- `macos_app.eject_after_exit` leaves a shell behind that waits for this process and then detaches the disk image.
+
+`install` on the command line does the same without the question. Model: `verification/platform/SelfInstall.tla`.
+
 ## The menu bar
 
 The tray is `pystray` on both systems; on macOS its backend is AppKit through PyObjC, which must run on the
@@ -223,6 +265,11 @@ framework, works with an ad hoc signature, and `launchctl` can prove it in CI.
 
 `scripts/smoke_macos.py` runs on the runner, scripted and asserting, in this order:
 
+- **self-install** <Since version="1.9.0" />: attaches the disk image like Finder and takes a picture of its window
+  (`disk-image`), checks that a copy of an app marked as downloaded loses the mark, opens the app, takes a picture of the question (`install-question`) and presses Return, or runs `install` where the
+  runner may not press keys. Then the copy in `/Applications` must run, with a valid signature, and the disk image must be gone.
+  Opening the app on the disk image again must show the installed one without a question. It ends with `uninstall.sh --delete-data`, so
+  the next scenario starts on a fresh Mac;
 - **fresh**: mounts the build's disk image and checks its Applications shortcut and the app's signature,
   makes releases 98.0.0 (a disk image) and 98.0.1 (zip and checksums in a local feed served on
   `127.0.0.1`), copies 98.0.0 from its disk image to `/Applications`, opens it with `open` like Finder,

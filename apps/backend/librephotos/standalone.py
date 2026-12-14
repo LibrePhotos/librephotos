@@ -50,6 +50,7 @@ from librephotos import (
     owner_check,
     release_layout,
     root_watch,
+    self_install,
     startup_page,
     web_port,
 )
@@ -92,6 +93,7 @@ SUBCOMMANDS = (
     "finish-move",
     "start-at-login",
     "app-menu",
+    self_install.COMMAND,
 )
 # Written next to the binary by scripts/build_standalone.py: the release and
 # commit it was built from, which the Docker images get from build arguments.
@@ -1793,6 +1795,9 @@ def build_parser() -> argparse.ArgumentParser:
         "app-menu", help="Linux: put LibrePhotos in the app menu, or take it out"
     )
     menu.add_argument("state", choices=("on", "off"))
+    sub.add_parser(
+        "install", help="macOS: copy the app into the Applications folder and open it"
+    )
     return parser
 
 
@@ -1831,11 +1836,13 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(move_to_installed.finish_move(move_request, _tell, tools))
     from librephotos.updater import Launch
 
+    just_installed = self_install.just_installed(os.environ)
     launch = Launch.capture(argv)
-    if args.command == "start-at-login":
-        raise SystemExit(start_at_login(args.state, launch))
-    if args.command == "app-menu":
-        raise SystemExit(app_menu(args.state))
+    desktop_setting = desktop_commands().get(args.command)
+    if desktop_setting is not None:
+        raise SystemExit(desktop_setting(args, launch))
+    if args.command == "run" and not just_installed and handed_over(args, launch):
+        return
     data_dir = prepare_environment(args.data_dir, args.photos)
 
     if args.command == "run" and forward_to_installed(data_dir, launch):
@@ -1858,6 +1865,14 @@ def main(argv: list[str] | None = None) -> None:
             run_app(args, startup)
         finally:
             start_again_if_asked(startup)
+
+
+def desktop_commands() -> dict[str, Callable[[argparse.Namespace, Launch], int]]:
+    return {
+        "start-at-login": lambda args, launch: start_at_login(args.state, launch),
+        "app-menu": lambda args, _launch: app_menu(args.state),
+        self_install.COMMAND: lambda _args, launch: install_mac_app(launch),
+    }
 
 
 def fit_the_linux_session(args: argparse.Namespace, startup: Startup) -> None:
@@ -1941,6 +1956,50 @@ def login_item_where(launch: Launch | None) -> list[str]:
     return found
 
 
+def place_of_mac_app(launch: Launch) -> self_install.Place:
+    return self_install.Place(
+        program=program_folder(),
+        home=login_item_home(),
+        data_dir=relaunched_data_dir(launch.argv, launch.cwd),
+        arguments=tuple(arg for arg in launch.argv if arg != self_install.COMMAND),
+    )
+
+
+def is_mac_app() -> bool:
+    return release_layout.current().is_bundle and standalone_executable() is not None
+
+
+def handed_over(args: argparse.Namespace, launch: Launch) -> bool:
+    from librephotos.macos_app import launched_by_launch_services
+
+    if not is_mac_app() or args.no_browser:
+        return False
+    place = place_of_mac_app(launch)
+    if self_install.is_installed(place.program, place.home):
+        return False
+    if not launched_by_launch_services(launch.environ):
+        return False
+    step = self_install.offer(place)
+    print(f"{place.program} is not installed: {step.value}", flush=True)
+    if step is self_install.Step.FAILED:
+        raise SystemExit(1)
+    return step is not self_install.Step.RUN_HERE
+
+
+def install_mac_app(launch: Launch) -> int:
+    if not is_mac_app():
+        print("install is for the Mac app", flush=True)
+        return 2
+    place = dataclasses.replace(place_of_mac_app(launch), ask=self_install.always_yes)
+    if self_install.is_installed(place.program, place.home):
+        print(f"LibrePhotos is already installed in {place.program}", flush=True)
+        return 0
+    step = self_install.offer(place)
+    if step is self_install.Step.RUN_HERE:
+        print("LibrePhotos is still open. Quit it first.", flush=True)
+    return 0 if step is self_install.Step.OPEN_INSTALLED else 1
+
+
 def autostart(launch: Launch | None) -> Autostart | None:
     from librephotos import linux_desktop
     from librephotos.autostart import LinuxAutostart, MacAutostart, WindowsAutostart
@@ -1951,6 +2010,8 @@ def autostart(launch: Launch | None) -> Autostart | None:
     where = tuple(login_item_where(launch))
     layout = release_layout.current()
     if layout.is_bundle:
+        if not self_install.is_installed(program_folder(), login_item_home()):
+            return None
         return MacAutostart(program_folder(), login_item_home(), where)
     if layout.is_linux:
         return LinuxAutostart(Path(executable), linux_desktop.autostart_entry(), where)
@@ -2017,9 +2078,12 @@ def start_at_login(state: str, launch: Launch) -> int:
     from librephotos import login_item
 
     home = login_item_home()
-    if not release_layout.current().is_bundle or standalone_executable() is None:
+    if not is_mac_app():
         print("Opening LibrePhotos at login is for the installed Mac app", flush=True)
         return 2
+    if state == "on" and not self_install.is_installed(program_folder(), home):
+        print("Move LibrePhotos Server into Applications first", flush=True)
+        return 1
     if state == "on":
         path = login_item.enable(program_folder(), home, login_item_where(launch))
         print(f"LibrePhotos opens when you log in ({path})", flush=True)

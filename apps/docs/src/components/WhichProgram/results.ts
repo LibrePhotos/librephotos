@@ -57,7 +57,7 @@ function findsBody(): string {
   return translate({
     id: "download.result.find.body",
     message:
-      "It finds your photos by what is in them, such as a dog or the beach. You use it in your browser. Your photos stay on your computer.",
+      "It finds your photos by what is in them, such as a dog or the beach. Your photos stay on your computer.",
   });
 }
 
@@ -99,7 +99,7 @@ function serverWindows(): Result {
     }),
     next: translate({
       id: "download.result.serverWindows.next",
-      message: "Open the downloaded file and follow the steps. LibrePhotos then opens in your browser.",
+      message: "Open the downloaded file and follow the steps. LibrePhotos then opens in a window of its own.",
     }),
     notes: [
       translate({
@@ -130,7 +130,7 @@ function serverMac(): Result {
     next: translate({
       id: "download.result.serverMac.next",
       message:
-        "Open the downloaded file, drag LibrePhotos Server onto Applications and start it there. LibrePhotos then opens in your browser.",
+        "Open the downloaded file, drag LibrePhotos Server onto Applications and start it there. LibrePhotos then opens in a window of its own.",
     }),
     notes: [],
     links: [

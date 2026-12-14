@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it; PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them.
 
 ## BackupPrune
 
@@ -125,6 +125,30 @@ Promise (`apps/backend/librephotos/updater.py` `apply_swap`): once nothing runs 
 |---|---|---|---|
 | FolderSwapCode | code | StartsARelease | 5 (open) |
 | FolderSwapFixed | model of the proposed fix | ok | |
+
+## SelfInstall
+
+Promises (`apps/backend/librephotos/self_install.py`; docs `installation/macos.md`): opened on its disk image, LibrePhotos puts itself into Applications without ever leaving a half-copied app there (`NeverHalf`), never moves the older LibrePhotos away while it runs (`OldIsClosed`) and keeps it as the way back (`OldIsKept`); wherever it is stopped, there is a LibrePhotos to open, in Applications or on the disk image (`SomethingToOpen`); the installed copy is opened once, also when macOS runs it from a read-only place (`OpensOnce`).
+
+| Action | Code |
+|---|---|
+| `Decide` | `_choose`: `next_step` with `instance_lock.acquire` |
+| `Agree` | `Place.ask`: a click on Install or Replace |
+| `CopyStarts`, `CopyEnds` | `copy_checked`: `ditto` into `<app>-installing`, `xattr -dr`, then `codesign --verify` |
+| `MoveOld`, `MoveNew` | `swap_in`: `updater.apply_swap`, or one rename |
+| `OpenNew` | `open_installed`: the lock is released, `open -n -a` with `LIBREPHOTOS_JUST_INSTALLED` |
+| `Eject` | `macos_app.eject_after_exit` |
+| `Kill`, `Again` | the program ends between two steps; the app on the disk image is opened again |
+| `StartOld`, `QuitOld` | the older LibrePhotos is opened (it needs the lock) and quit |
+
+Left out: an undone rename (`apply_swap` undoes its own), and an older LibrePhotos running with another data folder, which holds another lock and is found by `processes_in`. Bounds: 2 kills.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| SelfInstallFirst, SelfInstallReplace | code | ok | |
+| SelfInstallBrokenNoLock | mutation: the lock is not held | OldIsClosed | |
+| SelfInstallBrokenInPlace | mutation: copied straight into place | NeverHalf | |
+| SelfInstallBrokenNoMark | mutation: opened without the mark | OpensOnce | |
 
 ## SecretKey
 

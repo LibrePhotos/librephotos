@@ -66,7 +66,7 @@ Linux builds don't exist yet. To build the app yourself, see [Development: Deskt
 <Since version="1.7.0" />
 
 1. Download [**librephotos-desktop-macos-universal.dmg**](https://github.com/LibrePhotos/librephotos/releases/latest/download/librephotos-desktop-macos-universal.dmg) from the latest release (macOS 12 or later, Apple silicon and Intel). The same file is there as `librephotos-desktop-<version>-macos-universal.dmg`, next to `SHA256SUMS-desktop-macos`: in Terminal, `shasum -a 256 ~/Downloads/librephotos-desktop-macos-universal.dmg` must print the SHA-256 listed for it.
-2. Open it and drag **LibrePhotos Viewer** onto **Applications**, then eject the disk image.
+2. Open it and drag **LibrePhotos Viewer** onto **Applications**, then eject the disk image. <Since version="1.9.0" /> The window that opens shows the app, an arrow and the Applications folder.
 3. Start LibrePhotos Viewer from Applications or Launchpad. The app is signed with the project's Apple Developer ID and notarized by Apple, so macOS only asks, the first time, whether you want to open an app from the internet: click **Open**.
 
 Installing never changes which app opens your pictures. To open a picture with the viewer, right-click it in Finder and choose **Open With** → **LibrePhotos Viewer**; dropping a picture on the app's Dock icon works too. To make it the app for a format, select a picture, choose **File** → **Get Info**, pick **LibrePhotos Viewer** under **Open with** and click **Change All**; macOS asks once per format. A picture you open while the app runs goes to the same window.

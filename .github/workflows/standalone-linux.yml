@@ -127,7 +127,7 @@ jobs:
       - name: Set up the Python built for Ubuntu 22.04
         uses: actions/setup-python@v7
         env:
-          AGENT_TOOLSDIRECTORY: /opt/hostedtoolcache
+          AGENT_TOOLSDIRECTORY: /opt/python-for-ubuntu-22.04
         with:
           python-version: "3.14"
       - uses: actions/download-artifact@v8
