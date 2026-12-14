@@ -205,7 +205,7 @@ class OfferTest(SimpleTestCase):
 
         with patch.object(self_install, "run_tool", run_tool):
             self.offer()
-        self.assertEqual(free, [False, False, True])
+        self.assertEqual(free, [False, False, False, True])
 
     def test_just_this_once_runs_from_the_image(self):
         self.assertIs(self.offer(answer=False), Step.RUN_HERE)
