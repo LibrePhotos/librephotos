@@ -3,7 +3,7 @@ import { getHotkeyHandler, useMediaQuery } from "@mantine/hooks";
 import { spotlight } from "@mantine/spotlight";
 import { IconSearch } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAccessToken } from "../../api_client/auth";
 import { useRecentSearches } from "../../hooks/useRecentSearches";
@@ -19,12 +19,12 @@ const isMac = () => /(Mac|iPhone|iPod|iPad)/i.test(navigator.userAgent);
 
 const keepFocus = (event: React.MouseEvent) => event.preventDefault();
 
-type PreselectProps = Readonly<{ opened: boolean; rows: string; first: boolean; select: (first: boolean) => void }>;
+type PreselectProps = Readonly<{ opened: boolean; content: string; first: boolean; select: (first: boolean) => void }>;
 
-function Preselect({ opened, rows, first, select }: PreselectProps) {
+function Preselect({ opened, content, first, select }: PreselectProps) {
   useEffect(() => {
     if (opened) select(first);
-  }, [opened, rows, first, select]);
+  }, [opened, content, first, select]);
   return null;
 }
 
@@ -68,10 +68,20 @@ export function HeaderSearch({ rightActions }: Props) {
   const recent = useRecentSearches(auth?.access?.user_id.toString());
   const { groups, retry } = useSearchSuggestions(draft.text, recent.searches);
   const combobox = useCombobox();
+  const list = useRef<HTMLDivElement>(null);
+  const [highlighted, setHighlighted] = useState<string>();
+  const announce = useCallback(
+    () => setHighlighted(list.current?.querySelector("[data-combobox-selected]")?.id || undefined),
+    []
+  );
   const { selectFirstOption, resetSelectedOption } = combobox;
   const preselect = useCallback(
-    (first: boolean) => (first ? selectFirstOption() : resetSelectedOption()),
-    [selectFirstOption, resetSelectedOption]
+    (first: boolean) => {
+      if (first) selectFirstOption();
+      else resetSelectedOption();
+      announce();
+    },
+    [selectFirstOption, resetSelectedOption, announce]
   );
   const opened = combobox.dropdownOpened && groups.length > 0;
   const suggestions = groups.flatMap(group => group.items);
@@ -83,7 +93,7 @@ export function HeaderSearch({ rightActions }: Props) {
     draft.type(words);
     combobox.closeDropdown();
     if (phone) input.current?.blur();
-    void navigate({ to: searchTermPath(term), search: kept, state: draft.ownTurn() });
+    void navigate({ to: searchTermPath(term), search: kept, replace: term === draft.term, state: draft.ownTurn() });
   };
   const searchTyped = () => search(input.current?.value ?? draft.text);
   const openOption = (option: SearchOption) => {
@@ -153,9 +163,9 @@ export function HeaderSearch({ rightActions }: Props) {
       shadow="md"
     >
       <Combobox.DropdownTarget>
-        <div className={classes.field}>
+        <div className={classes.field} onKeyDown={announce}>
           <IconSearch size={18} stroke={1.75} className={classes.icon} />
-          <Combobox.EventsTarget withExpandedAttribute>
+          <Combobox.EventsTarget withExpandedAttribute aria-activedescendant={opened ? highlighted : undefined}>
             <input
               ref={input}
               className={classes.input}
@@ -188,12 +198,17 @@ export function HeaderSearch({ rightActions }: Props) {
         </div>
       </Combobox.DropdownTarget>
       <Combobox.Dropdown hidden={!opened} p={6}>
-        <Combobox.Options className={classes.options} aria-label={t("search.suggestions")}>
+        <Combobox.Options
+          ref={list}
+          className={classes.options}
+          aria-label={t("search.suggestions")}
+          onMouseOver={announce}
+        >
           {opened && <SuggestionList groups={groups} text={draft.text} onClearRecent={recent.clear} />}
         </Combobox.Options>
         <Preselect
           opened={opened}
-          rows={suggestions.map(item => item.id).join("\n")}
+          content={[draft.text, ...suggestions.map(item => item.id)].join("\n")}
           first={draft.text.trim() !== ""}
           select={preselect}
         />

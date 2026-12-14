@@ -54,6 +54,7 @@ function refreshUserPlaces(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: albumKeys.userPlaces() }),
     queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("userPlace") }),
+    queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("search") }),
   ]);
 }
 

@@ -43,7 +43,8 @@ vi.mock("@tanstack/react-router", () => ({
   useSearch: ({ select }: { select: (search: Record<string, unknown>) => unknown }) => select(stubs.search),
   useNavigate: () => stubs.navigate,
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ location: { pathname: "/search" }, matches: [] }),
+    select({ location: { pathname: "/search" }, matches: [{ pathname: "/search" }] }),
+  useRouter: () => ({ state: { location: { pathname: "/search" } } }),
 }));
 vi.mock("../../api_client/albums/hooks", () => {
   const empty = () => ({ data: [], isLoading: false, isError: false });

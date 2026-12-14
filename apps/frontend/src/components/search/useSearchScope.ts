@@ -20,7 +20,7 @@ export function useSearchScope(): SearchPageFilters {
     () =>
       searchScope(routeId, id, {
         favoriteRating,
-        ownAlbum: album => albums === undefined || albums.some(own => own.id === album),
+        ownAlbum: album => albums?.some(own => own.id === album) ?? false,
       }),
     [routeId, id, favoriteRating, albums]
   );

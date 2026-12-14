@@ -374,6 +374,13 @@ class CollectionFilterTest(MetadataFilterTestCase):
         self.photo(main_file=create_test_file("/photos/trip2/b.jpg", self.user))
         self.assert_matches({"folder": "/photos/trip"}, [paired])
 
+    def test_folder_keeps_the_spaces_in_its_name(self):
+        spaced = self.photo(
+            main_file=create_test_file("/photos/trip /a.jpg", self.user)
+        )
+        self.photo(main_file=create_test_file("/photos/trip/b.jpg", self.user))
+        self.assert_matches({"folder": "/photos/trip "}, [spaced])
+
     def test_no_album_takes_the_photos_outside_my_albums(self):
         self.collection("album", self.user)
         create_test_album_user(owner=create_test_user()).photos.add(self.outside)

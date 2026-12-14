@@ -68,7 +68,7 @@ function searchEmptyState(input: EmptyStateInput, t: TFunction): EmptyStateConfi
     return {
       icon: <IconFilter size={40} />,
       title: t("searchfilter.nofilters.title"),
-      description: t("searchfilter.nofilters.description"),
+      description: t("searchfilter.nofilters.hint"),
     };
   }
   return {

@@ -118,7 +118,7 @@ export function SearchFilterMenu() {
     button.current?.focus();
   };
   const openMore = () => {
-    menu.close();
+    closeToButton();
     more.open();
   };
   const content = { filters, favoriteRating, onChange: change, onPicked: closeToButton };

@@ -1,4 +1,4 @@
-import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
+import { useNavigate, useRouter, useRouterState, useSearch } from "@tanstack/react-router";
 import { useCallback } from "react";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks";
 import { ratesWithStars } from "../../util/rating";
@@ -14,17 +14,19 @@ function pageFilters(search: Record<string, unknown>): SearchPageFilters {
 
 export function useSearchNarrowing() {
   const navigate = useNavigate();
-  const onSearchPage = useRouterState({ select: state => isSearchPage(state.location.pathname) });
+  const router = useRouter();
+  const onSearchPage = useRouterState({ select: state => isSearchPage(state.matches.at(-1)?.pathname ?? "") });
   const current = useSearch({ strict: false, select: pageFilters, structuralSharing: true });
   const scope = useSearchScope();
   const filters = onSearchPage ? current : scope;
 
   const change = useCallback(
     (patch: SearchPageFilters) => {
-      if (onSearchPage) void navigate({ to: ".", search: prev => ({ ...prev, ...patch }) });
-      else void navigate({ to: "/search", search: { ...scope, ...patch } });
+      const headedForSearch = isSearchPage(router.state.location.pathname);
+      if (headedForSearch) void navigate({ to: ".", search: prev => ({ ...prev, ...patch }) });
+      else void navigate({ to: "/search", search: { ...filters, ...patch } });
     },
-    [navigate, onSearchPage, scope]
+    [navigate, router, filters]
   );
   const clear = useCallback(() => change(CLEARED_SEARCH_PAGE), [change]);
 

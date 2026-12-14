@@ -86,7 +86,7 @@ function TimestampPhotos() {
       return {
         icon: <FilterOff size={40} />,
         title: t("timelinefilter.empty.title"),
-        description: t("timelinefilter.empty.description"),
+        description: t("timelinefilter.empty.hint"),
         actionLabel: t("timelinefilter.empty.action"),
         onAction: () => change(() => SHOW_EVERYTHING),
       };

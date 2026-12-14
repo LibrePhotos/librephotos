@@ -29,7 +29,7 @@ Die meisten Antworten hier gelten für [LibrePhotos für Windows](../installatio
 
 **Noch keine Fotos**, und ein Administrator hat LibrePhotos für dich eingerichtet. Bitte diese Person, einen Fotoordner für dich zu wählen. Fotos, die andere mit dir teilen, findest du unter **Teilen**.
 
-**Du siehst einige Fotos, aber nicht alle.** Vielleicht liegen die anderen in einem anderen Ordner. LibrePhotos zeigt nur die Fotos in deinem Fotoordner und den Ordnern darin. [Wähle den Ordner](#change-folder), der alle enthält. Oder der **Filter** oben auf der Seite blendet einige aus: Klicke auf **Filter** und schau nach, was er ausblendet.
+**Du siehst einige Fotos, aber nicht alle.** Vielleicht liegen die anderen in einem anderen Ordner. LibrePhotos zeigt nur die Fotos in deinem Fotoordner und den Ordnern darin. [Wähle den Ordner](#change-folder), der alle enthält. Oder die Zeitleiste zeigt nicht jede Art: Öffne oben rechts die **Ansichtsoptionen** und sieh unter **In my timeline** (In meiner Zeitleiste) nach.
 
 Bis 1.7.0 zeigte die Seite in all diesen Fällen **Noch keine Fotos**. [Fehlende Fotos](missing-photos.md) erklärt Fotos, deren Dateien weg sind.
 

@@ -43,7 +43,8 @@ you. Photos that others share with you are under **Sharing**.
 
 **You see some photos, but not all.** Perhaps they are in another folder. LibrePhotos only shows the photos in
 your photo folder and the folders inside it. [Choose the folder](#change-folder) that holds all of them. Or the
-**Filter** at the top of the page hides some of them: click **Filter** and look at what it hides.
+timeline does not show every kind: open **View options** at the top right of the page and look at
+**In my timeline**.
 
 Up to 1.7.0 the page said **No photos yet** in all of these cases. [Missing photos](missing-photos.md) explains
 photos whose files are gone.

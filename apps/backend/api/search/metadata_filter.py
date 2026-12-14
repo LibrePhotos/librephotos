@@ -244,7 +244,9 @@ class MetadataFilterQuery(serializers.Serializer[None]):
     tag = CollectionIdField(help_text="Only photos with this tag")
     user_place = CollectionIdField(help_text="Only photos inside this place of mine")
     folder = serializers.CharField(
-        required=False, help_text="Only photos with a file in this folder or below it"
+        required=False,
+        trim_whitespace=False,
+        help_text="Only photos with a file in this folder or below it",
     )
     no_album = StrictFlagField(
         help_text="true: only photos in none of my own albums; false: no filter"

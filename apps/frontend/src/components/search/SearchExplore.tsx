@@ -149,7 +149,7 @@ export function SearchExplore() {
           <EmptyState
             icon={<IconSearch size={40} />}
             title={t("searchfilter.nofilters.title")}
-            description={t("searchfilter.nofilters.description")}
+            description={t("searchfilter.nofilters.hint")}
           />
         )}
       </PageBody>

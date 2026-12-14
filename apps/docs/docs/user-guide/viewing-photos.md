@@ -10,7 +10,7 @@ LibrePhotos provides several ways to browse your photo library. You can switch b
 
 ### Buttons in the page header {#header-buttons}
 
-The buttons at the right of a page's header, such as the media type, **Sort**, **Filter** and **Select**, show their names on a computer and only their icons on a phone. Hover over or focus an icon to see its name.
+The buttons at the right of a page's header, such as the media type, **Sort** and **Select**, show their names on a computer and only their icons on a phone. Hover over or focus an icon to see its name.
 
 <Since version="1.7.0" /> They also turn into icons on a wider screen when their names would leave the page's title too little room, for example on a tablet or in a narrow window with the sidebar open, so a long title such as a search for several words stays readable. Up to 1.6.0 the title was squeezed to a few letters per line there.
 
@@ -50,7 +50,7 @@ Click a year or month label to jump there.
 
 #### What the timeline shows {#filtering-the-timeline}
 
-<Since version="1.9.0" /> Under **In my timeline** in the view options (**View options…** in the **⋯** at the right of the page header), switch off what you do not want to see every day: **Photos**, **Videos**, **Screenshots** or **Documents** (see [Fixing a wrong category](#category)). Photos and videos cannot both be off.
+<Since version="1.9.0" /> Under **In my timeline** in the **View options** at the right of the page header, switch off what you do not want to see every day: **Photos**, **Videos**, **Screenshots** or **Documents** (see [Fixing a wrong category](#category)). Photos and videos cannot both be off.
 
 The choice is saved to your account as you change it, and your other browsers follow it. It applies to the main timeline only. Favorites, Hidden, Trash, albums, folders, people, places and public pages still show everything, and search still finds everything.
 

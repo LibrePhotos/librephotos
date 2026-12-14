@@ -9,7 +9,9 @@
 (* its turn, in the entry's state, and the field waits for it (awaited).   *)
 (*                                                                         *)
 (* Type(v)    a character: the text is v.                                  *)
-(* Submit     Enter: a page with the text as its term.                     *)
+(* Submit     Enter: a page with the text as its term. The term the page   *)
+(*            has already takes the entry's place, so Back needs no second *)
+(*            press.                                                       *)
 (* Clear      the cross: the field is empty, and a search page is left.    *)
 (* Pick       a suggestion with a page of its own: the field is empty.     *)
 (* Foreign(v) a link or the palette opens a page with the term v (0: a     *)
@@ -45,10 +47,15 @@ Open(entry) ==
   /\ pos < MaxEntries
   /\ hist' = Append(SubSeq(hist, 1, pos), entry) /\ pos' = pos + 1 /\ due' = TRUE
 
+Replace(entry) ==
+  /\ hist' = [hist EXCEPT ![pos] = entry] /\ due' = TRUE
+  /\ UNCHANGED pos
+
 OpenOwn(v) ==
   /\ issued < MaxTurns
   /\ issued' = issued + 1 /\ awaited' = issued + 1
-  /\ Open([term |-> v, turn |-> issued + 1])
+  /\ LET entry == [term |-> v, turn |-> issued + 1]
+     IN IF v # 0 /\ v = term THEN Replace(entry) ELSE Open(entry)
 
 Type(v) ==
   /\ v # text

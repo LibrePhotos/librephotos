@@ -10,7 +10,7 @@ LibrePhotos bietet mehrere Wege, um deine Fotobibliothek anzusehen. Du wechselst
 
 ### Schaltflächen im Seitenkopf {#header-buttons}
 
-Die Schaltflächen rechts im Seitenkopf, etwa die Medienart, **Sortieren**, **Filter** und **Auswählen**, zeigen auf dem Computer ihren Namen. Auf dem Handy zeigen sie nur ihr Symbol. Fahre mit der Maus über ein Symbol, um seinen Namen zu sehen.
+Die Schaltflächen rechts im Seitenkopf, etwa die Medienart, **Sortieren** und **Auswählen**, zeigen auf dem Computer ihren Namen. Auf dem Handy zeigen sie nur ihr Symbol. Fahre mit der Maus über ein Symbol, um seinen Namen zu sehen.
 
 <Since version="1.7.0" /> Auf einem breiteren Bildschirm werden sie auch zu Symbolen, wenn ihre Namen dem Seitentitel zu wenig Platz lassen. Das passiert zum Beispiel auf einem Tablet oder in einem schmalen Fenster mit geöffneter Seitenleiste. So bleibt ein langer Titel lesbar, etwa bei einer Suche nach mehreren Wörtern. Bis 1.6.0 wurde der Titel dort auf wenige Buchstaben pro Zeile zusammengedrückt.
 
@@ -50,7 +50,7 @@ Klicke auf eine Jahres- oder Monatsbezeichnung, um dorthin zu springen.
 
 #### Was die Zeitleiste zeigt {#filtering-the-timeline}
 
-<Since version="1.9.0" /> Unter **In my timeline** (In meiner Zeitleiste) in den Ansichtsoptionen (**Ansichtsoptionen…** im **⋯** rechts im Seitenkopf) schaltest du aus, was du nicht jeden Tag sehen willst: **Fotos**, **Videos**, **Screenshots** oder **Dokumente** (siehe [Eine falsche Kategorie korrigieren](#category)). Fotos und Videos können nicht beide aus sein.
+<Since version="1.9.0" /> Unter **In my timeline** (In meiner Zeitleiste) in den **Ansichtsoptionen** rechts im Seitenkopf schaltest du aus, was du nicht jeden Tag sehen willst: **Fotos**, **Videos**, **Screenshots** oder **Dokumente** (siehe [Eine falsche Kategorie korrigieren](#category)). Fotos und Videos können nicht beide aus sein.
 
 Die Wahl wird in deinem Konto gespeichert, sobald du sie änderst, und gilt auch in deinen anderen Browsern. Sie gilt nur für die Hauptzeitleiste. Favoriten, Ausgeblendet, Papierkorb, Alben, Ordner, Personen, Orte und öffentliche Seiten zeigen weiterhin alles, und die Suche findet weiterhin alles.
 

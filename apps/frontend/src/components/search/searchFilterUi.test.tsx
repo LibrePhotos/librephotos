@@ -90,7 +90,14 @@ function Page() {
 
 async function open(url: string) {
   router = createTestRouter(
-    ["/", "/search", "/search/$query"].map(path => ({ path, component: Page, validateSearch: validateSearchPage })),
+    [
+      ...["/", "/search", "/search/$query"].map(path => ({
+        path,
+        component: Page,
+        validateSearch: validateSearchPage,
+      })),
+      { path: "/slow", component: Page, loader: () => new Promise<void>(() => {}) },
+    ],
     url
   );
   container = document.createElement("div");
@@ -120,6 +127,16 @@ async function click(name: string) {
 }
 
 const address = () => `${router.state.location.pathname}${decodeURIComponent(router.state.location.searchStr)}`;
+
+it("keeps the filters of the search until the next page is there", async () => {
+  await open("/search/beach?camera=X-T5");
+  await act(async () => {
+    router.history.push("/slow");
+  });
+  expect(router.state.location.pathname).toBe("/slow");
+  expect(container.textContent).toContain("X-T5");
+  expect(button("Clear all")).toBeDefined();
+});
 
 describe("the filter icon", () => {
   it("lists the photos taken with a lens without any search words", async () => {

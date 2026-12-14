@@ -173,6 +173,37 @@ describe("the header's search field", () => {
     expect(router.state.location.search).toEqual({ camera: "X-T5", media: "videos" });
   });
 
+  it("leaves one page to go back over when the same words are searched again", async () => {
+    await open("/");
+    await type("berlin");
+    await press("Enter");
+    await press("Enter");
+    await press("Enter");
+    expect(address()).toBe("/search/berlin");
+
+    await act(async () => router.history.back());
+    await settle(router);
+    expect(address()).toBe("/");
+    expect(field().value).toBe("");
+  });
+
+  it("names the highlighted suggestion to screen readers, also after more typing", async () => {
+    stubs.places = [{ id: 7, title: "Lisbon", photo_count: 3, cover_photos: [], geolocation_level: 3 }];
+    const named = () => document.getElementById(field().getAttribute("aria-activedescendant") ?? "none")?.textContent;
+    await open("/");
+    await type("lis");
+    expect(named()).toBe(options()[0]?.textContent);
+
+    await press("ArrowDown");
+    expect(named()).toContain("Lisbon");
+
+    await type("lisb");
+    expect(named()).toBe(options()[0]?.textContent);
+
+    await press("Escape");
+    expect(field().hasAttribute("aria-activedescendant")).toBe(false);
+  });
+
   it("empties the field with the cross and leaves the search it belongs to", async () => {
     await open("/search/berlin");
     await act(async () => field().focus());

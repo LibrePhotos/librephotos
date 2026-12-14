@@ -1404,9 +1404,9 @@
       "setbyyou": "Set by you",
       "where": {
         "shown": "Shown in your timeline.",
-        "filtered": "Hidden from your timeline by your filter.",
+        "filtered": "Hidden from your timeline by your view options.",
         "screenshotshown": "Shown in your timeline and in Screenshots.",
-        "screenshothidden": "Shown in Screenshots. Hidden from your timeline by your filter.",
+        "screenshothidden": "Shown in Screenshots. Hidden from your timeline by your view options.",
         "hiddenphoto": "Hidden items are not shown in your timeline.",
         "trashed": "Items in the trash are not shown in your timeline."
       },
@@ -3598,7 +3598,7 @@
     "activecount_other": "{{count}} filters active",
     "empty": {
       "title": "Nothing to show",
-      "description": "Your timeline hides some kinds of photos. Change that in View options.",
+      "hint": "Your timeline hides some kinds of photos. Change that in View options.",
       "action": "Show everything"
     }
   },
@@ -3862,7 +3862,7 @@
     },
     "nofilters": {
       "title": "Choose filters",
-      "description": "Use the filter icon in the search field to list your photos by person, camera, date, place and more."
+      "hint": "Use the filter icon in the search field to list your photos by person, camera, date, place and more."
     },
     "rejected": {
       "title": "Search filter not applied",
