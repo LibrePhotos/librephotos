@@ -10,6 +10,7 @@ from collections.abc import Iterable
 
 from api.mime import LIVE_PHOTO_VIDEO_EXTENSIONS, RAW_PAIR_EXTENSIONS, extension
 from api.models import File, Photo, User
+from api.models.photo import HEAVY_PHOTO_COLUMNS
 
 # File type priority for main_file selection (lower number = higher priority)
 # JPEG/processed images should be main_file, RAW/video variants are secondary
@@ -101,6 +102,7 @@ def stills_beside(paths: Iterable[str], user: User) -> dict[str, Photo]:
         Photo.objects.owned_by(user)
         .filter(main_file__path__in=siblings)
         .select_related("main_file")
+        .defer(*HEAVY_PHOTO_COLUMNS)
         .order_by("-main_file__path")
     )
     return {

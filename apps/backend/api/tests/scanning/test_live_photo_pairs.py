@@ -14,8 +14,12 @@ from api.directory_watcher.live_photos import moves_with, split_group
 from api.directory_watcher.repair_jobs import repair_live_photos
 from api.jobs.upload_followups import FollowupRun, join_live_photos
 from api.metadata.reader import MetadataReadError
-from api.models import File, LongRunningJob, Photo
-from api.tests.utils import create_test_album_user, create_test_user
+from api.models import File, FileCopy, LongRunningJob, Photo
+from api.tests.utils import (
+    create_test_album_user,
+    create_test_photo,
+    create_test_user,
+)
 
 HANDLERS = "api.directory_watcher.file_handlers"
 CLIP = 2.8
@@ -89,7 +93,7 @@ class SplitGroupTest(SimpleTestCase):
     def test_a_live_photo_stays_whole(self) -> None:
         names = ["a.MOV", "a.HEIC", "a.xmp"]
         split = self.split(names, own=[])
-        self.assertEqual(([names], ["a.MOV"]), tuple(split))
+        self.assertEqual(([names], {"a.MOV": True}), tuple(split))
 
     def test_a_film_leaves_with_the_sidecar_named_after_it(self) -> None:
         names = ["a.JPG", "a.MP4", "a.xmp", "a.MP4.xmp"]
@@ -165,7 +169,7 @@ class LibraryCase(TestCase):
         )
 
     def as_before(self, still: str, video: str) -> Photo:
-        with patch(f"{HANDLERS}.split_group", lambda paths: ([list(paths)], [])):
+        with patch(f"{HANDLERS}.split_group", lambda *args: ([list(args[0])], {})):
             with patch.object(live_photos, "moves_with", return_value=True):
                 photo = create_new_image(self.user, still)
                 photo.files.add(
@@ -244,10 +248,67 @@ class RepairTest(LibraryCase):
     def test_the_clip_inside_a_motion_photo_is_no_sibling(self) -> None:
         photo = create_new_image(self.user, self.image())
         inside = os.path.join(self.directory, "embedded", "x_motion.mp4")
-        photo.files.add(File.create(inside, "inside", File.VIDEO))
+        clip = File.create(inside, "inside", File.VIDEO)
+        photo.main_file.embedded_media.add(clip)
+        photo.files.add(clip)
         self.repair()
         self.assertEqual([["IMG_1.jpg", "x_motion.mp4"]], self.library())
+
+    def test_a_film_both_users_of_a_folder_have_is_shown_to_both(self) -> None:
+        photo = self.as_before(self.image(), self.video(FILM))
+        other = create_test_user()
+        theirs = create_test_photo(owner=other, main_file=photo.main_file)
+        theirs.files.set(photo.files.all())
+        self.repair()
+        repair_live_photos(other, uuid.uuid4(), lambda: None)
+        for user in (self.user, other):
+            self.assertEqual(2, Photo.objects.owned_by(user).count())
         self.assertTrue(File.objects.get(type=File.VIDEO).motion_checked)
+
+    def test_a_film_that_could_not_be_shown_is_shown_next_time(self) -> None:
+        self.as_before(self.image(), self.video(FILM))
+        for broken in (
+            patch(f"{HANDLERS}.calculate_hash", side_effect=OSError),
+            patch("api.photos.media_files.feature_enabled", return_value=False),
+            patch(f"{HANDLERS}.group_files_into_photo", side_effect=OSError),
+            patch(f"{HANDLERS}.group_files_into_photo", return_value=None),
+        ):
+            with broken:
+                self.repair()
+            self.assertEqual([["IMG_1.jpg", "IMG_1.MOV"]], self.library())
+        self.repair()
+        self.assertEqual([["IMG_1.MOV"], ["IMG_1.jpg"]], self.library())
+
+    def test_one_failed_read_leaves_a_live_photo_whole(self) -> None:
+        still, clip = self.image(), self.video(CLIP)
+        self.scan(still, clip)
+        self.files.unreadable = {"IMG_1.MOV"}
+        self.scan(still, clip)
+        self.assertEqual([["IMG_1.jpg", "IMG_1.MOV"]], self.library())
+
+    def test_a_failed_read_for_the_second_user_is_made_up_for(self) -> None:
+        still, clip = self.image(), self.video(CLIP)
+        self.scan(still, clip)
+        other = create_test_user()
+        self.files.unreadable = {"IMG_1.MOV"}
+        handle_file_group(other, [still, clip], uuid.uuid4())
+        self.assertEqual(2, Photo.objects.owned_by(other).count())
+        self.files.unreadable = set()
+        repair_live_photos(other, uuid.uuid4(), lambda: None)
+        self.assertEqual(1, Photo.objects.owned_by(other).count())
+
+    def test_a_film_beside_a_copy_of_the_photo_is_shown(self) -> None:
+        still = self.image()
+        photo = create_new_image(self.user, still)
+        os.mkdir(os.path.join(self.directory, "copy"))
+        copy = os.path.join(self.directory, "copy", "IMG_1.jpg")
+        shutil.copy(still, copy)
+        FileCopy.objects.create(path=copy, file=photo.main_file)
+        film = self.video(FILM, os.path.join("copy", "IMG_1.MOV"))
+        self.files.seconds["IMG_1.MOV"] = FILM
+        photo.files.add(File.create(film, "film-hash", File.VIDEO))
+        self.repair()
+        self.assertEqual([["IMG_1.MOV"], ["IMG_1.jpg"]], self.library())
 
 
 class UploadTest(LibraryCase):

@@ -1256,6 +1256,15 @@
     },
     {
       "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFailed.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "A video that could not be shown is marked as looked at"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
       "config": "scanning/LivePhotoPairFilm.cfg",
       "expect": "ok"
     },
@@ -1263,6 +1272,15 @@
       "spec": "scanning/LivePhotoPair.tla",
       "config": "scanning/LivePhotoPairFilmOld.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairFirstUser.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "The first user whose video is shown marks the file for all: it stays hidden for the others"
     },
     {
       "spec": "scanning/LivePhotoPair.tla",
@@ -1295,6 +1313,24 @@
       "spec": "scanning/LivePhotoPair.tla",
       "config": "scanning/LivePhotoPairOld.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairOrphan.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TwoItems"
+      },
+      "mutation": "The video leaves the photo before it has one of its own: a failure in between leaves it in no photo"
+    },
+    {
+      "spec": "scanning/LivePhotoPair.tla",
+      "config": "scanning/LivePhotoPairSplit.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "OnePhoto"
+      },
+      "mutation": "A scan that cannot read the video leaves the mark another user's scan set: this user's two halves stay apart"
     },
     {
       "spec": "scanning/PhotoLinks.tla",

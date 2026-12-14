@@ -31,9 +31,10 @@ from api.directory_watcher.file_grouping import (
 )
 from api.directory_watcher.generated_content import discard_generated_content
 from api.directory_watcher.live_photos import (
-    mark_checked,
+    is_joined,
     moves_with,
     release_from_sibling,
+    settle,
     split_group,
 )
 from api.directory_watcher.other_drives import swapped_meanwhile
@@ -1165,7 +1166,7 @@ def _handle_media_group(
         left = walked is not None and bool(left_library(user, walked))
         if left:
             return
-        split = split_group(file_paths)
+        split = split_group(file_paths, partial(is_joined, user))
         work = GroupWork(rebuild_thumbnails, walked, apart=len(split.groups) > 1)
         for paths in split.groups:
             try:
@@ -1174,7 +1175,7 @@ def _handle_media_group(
                 left = True
                 return
             error = error or failed
-        mark_checked(user, split.judged)
+        settle(split.verdicts)
 
     except Exception as e:
         _log_file_group_failure(job_id, file_paths, e)
@@ -1200,16 +1201,15 @@ def handle_photo_files(
     files = _collect_file_records(user, paths)
     if not files:
         return _no_files_error(job_id, paths)
-    was_hidden = work.apart and any(
-        [release_from_sibling(user, file) for file in files]
+    photo = (
+        _group_apart(user, files, job_id, work)
+        if work.apart
+        else group_files_into_photo(user, files, job_id, work.walked)
     )
-    photo = group_files_into_photo(user, files, job_id, work.walked)
     if not photo:
         error = f"Could not create photo for files: {paths}"
         logger.warning("job %s: %s", job_id, error)
         return error
-    if was_hidden:
-        Photo.objects.filter(pk=photo.pk).update(hidden=True)
 
     elapsed = (datetime.datetime.now() - start).total_seconds()
     logger.info(
@@ -1228,6 +1228,19 @@ def handle_photo_files(
         )
         _record_read(observed)
     return None
+
+
+@transaction.atomic
+def _group_apart(
+    user: User, files: list[File], job_id: UUID | str, work: GroupWork
+) -> Photo | None:
+    was_hidden = any([release_from_sibling(user, file) for file in files])
+    photo = group_files_into_photo(user, files, job_id, work.walked)
+    if photo is None:
+        transaction.set_rollback(True)
+    elif was_hidden:
+        Photo.objects.filter(pk=photo.pk).update(hidden=True)
+    return photo
 
 
 def _no_files_error(job_id: UUID | str, file_paths: list[str]) -> str | None:

@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import logging
 import os
-from collections import Counter
-from collections.abc import Collection, Sequence
+from collections import defaultdict
+from collections.abc import Callable, Mapping, Sequence
+from itertools import batched
 from typing import NamedTuple
+
+from django.db import transaction
 
 from api.directory_watcher.file_grouping import get_file_grouping_key
 from api.metadata.reader import MetadataReadError, get_metadata
@@ -22,6 +25,7 @@ from api.models import File, Photo, User
 logger = logging.getLogger(__name__)
 
 LIVE_PHOTO_SECONDS = 5.0
+SETTLE_BATCH = 100
 
 
 def moves_with(video_path: str, still_path: str) -> bool | None:
@@ -62,24 +66,38 @@ def are_siblings(path: str, other: str) -> bool:
 
 class SplitGroup(NamedTuple):
     groups: list[list[str]]
-    judged: list[str]
+    verdicts: dict[str, bool | None]
 
 
-def split_group(paths: Sequence[str]) -> SplitGroup:
+def split_group(
+    paths: Sequence[str], joined: Callable[[str], bool] = lambda video: False
+) -> SplitGroup:
     stills = [p for p in paths if extension(p) in IMAGE_EXTENSIONS | RAW_EXTENSIONS]
     videos = [p for p in paths if extension(p) in VIDEO_EXTENSIONS]
     if not stills or not videos:
-        return SplitGroup([list(paths)], [])
+        return SplitGroup([list(paths)], {})
     still = min(stills, key=lambda p: (extension(p) not in IMAGE_EXTENSIONS, p))
-    verdicts = {video: moves_with(video, still) for video in videos}
-    own = [video for video, moves in verdicts.items() if not moves]
-    judged = [video for video, moves in verdicts.items() if moves is not None]
+    verdicts: dict[str, bool | None] = {}
+    own: set[str] = set()
+    for video in videos:
+        moves = verdicts[video] = moves_with(video, still)
+        if not (joined(video) if moves is None else moves):
+            own.add(video)
     if not own:
-        return SplitGroup([list(paths)], judged)
+        return SplitGroup([list(paths)], verdicts)
     named = {os.path.basename(video).lower() for video in own}
     apart = {p for p in paths if p in own or _file_described_by(p) in named}
     groups = [[p for p in paths if p not in apart], [p for p in paths if p in apart]]
-    return SplitGroup(groups, judged)
+    return SplitGroup(groups, verdicts)
+
+
+def is_joined(user: User, video: str) -> bool:
+    return (
+        Photo.objects.owned_by(user)
+        .filter(files__path=video)
+        .exclude(main_file__type=File.VIDEO)
+        .exists()
+    )
 
 
 def _file_described_by(path: str) -> str | None:
@@ -96,23 +114,38 @@ OTHER_KIND = {
 
 
 def release_from_sibling(user: User, file: File) -> bool:
-    holders = Photo.objects.owned_by(user).filter(
-        files=file, main_file__type__in=OTHER_KIND.get(file.type, ())
+    holders = (
+        Photo.objects.owned_by(user)
+        .filter(files=file, main_file__type__in=OTHER_KIND.get(file.type, ()))
+        .exclude(main_file__embedded_media=file)
     )
     hidden = False
-    for photo in holders.select_related("main_file"):
-        if photo.main_file and are_siblings(photo.main_file.path, file.path):
-            photo.files.remove(file)
-            photo.save(update_fields=["last_modified"])
-            hidden = hidden or photo.hidden
+    for photo in holders:
+        photo.files.remove(file)
+        photo.save(update_fields=["last_modified"])
+        hidden = hidden or photo.hidden
     return hidden
 
 
-def mark_checked(user: User, videos: Collection[str]) -> None:
-    if not videos:
-        return
-    held = Photo.files.through.objects.filter(
-        Photo.objects.owner_q(user, through="photo__"), file__path__in=videos
-    ).values_list("file_id", flat=True)
-    once = [file_id for file_id, count in Counter(held).items() if count == 1]
-    File.objects.filter(pk__in=once).update(motion_checked=True)
+def settle(verdicts: Mapping[str, bool | None]) -> None:
+    for some in batched(verdicts, SETTLE_BATCH):
+        with transaction.atomic():
+            files = File.objects.filter(path__in=some)
+            list(files.select_for_update().order_by("pk").values_list("pk"))
+            settled = _settled({path: verdicts[path] for path in some})
+            files.filter(path__in=settled).update(motion_checked=True)
+            files.exclude(path__in=settled).update(motion_checked=False)
+
+
+def _settled(verdicts: Mapping[str, bool | None]) -> list[str]:
+    joined: defaultdict[tuple[str, int], list[bool]] = defaultdict(list)
+    rows = Photo.files.through.objects.filter(file__path__in=verdicts).values_list(
+        "file__path", "photo__owner_id", "photo__main_file__type"
+    )
+    for path, owner, kind in rows:
+        joined[path, owner].append(kind != File.VIDEO)
+    held = {path for path, _ in joined}
+    open_still = {
+        path for (path, _), found in joined.items() if found != [verdicts[path]]
+    }
+    return sorted(held - open_still)

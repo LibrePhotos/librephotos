@@ -398,25 +398,29 @@ Promise: the repair of file variants never takes away what the user gave a photo
 
 ## LivePhotoPair
 
-Promise: the two halves of a Live Photo end as one photo (`OnePhoto`), and a video that only shares its name with a photo ends as an item of its own (`TwoItems`), whatever the order of uploads, scans and repairs, and after a worker that dies or a file that cannot be read once.
+Promise: the two halves of a Live Photo end as one photo (`OnePhoto`), and a video that only shares its name with a photo ends as an item of its own (`TwoItems`), for every user of the folder, whatever the order of uploads, scans and repairs, and after a failure. No promise needs a later scan, so they hold for a library that only gets uploads.
 
 | Action | Backend |
 |---|---|
 | `UploadStill`, `Look`, `Place` | `apps/backend/api/directory_watcher/file_handlers.py` `create_new_image`; `Look` is `_adopt_as_variant` with `live_photos.moves_with`, `Place` the attached file or `_photo_for_file` |
-| `Scan` | `handle_file_group`: `live_photos.split_group`, `release_from_sibling`, `group_files_into_photo` for each part, then `mark_checked`, which leaves out a video that two photos hold |
-| `Start`, `Repair`, `Show` | `apps/backend/api/directory_watcher/repair_jobs.py` `repair_live_photos`, from the job after every scan and from the upload follow-ups: `_show_hidden_videos` and `_join_live_photos`, which merges with the locks of RawMerge |
-| `Unreadable` | `moves_with` answers None: nothing is moved and `File.motion_checked` stays false |
-| `Crash` | a worker that dies between the two steps of `_show_video`; the next scan finds a file no photo holds |
+| `Scan`, `ScanBlind` | `handle_file_group`: `live_photos.split_group`, `_group_apart` or `group_files_into_photo` for each part, then `settle`. A video whose file cannot be read stays where it is (`is_joined`) and is looked at again |
+| `Start`, `Repair` | `apps/backend/api/directory_watcher/repair_jobs.py` `repair_live_photos`, from the job after every scan and from the upload follow-ups: `_show_hidden_videos` and `_join_live_photos`, which merges with the locks of RawMerge |
+| `Settled` | `live_photos.settle`: `File.motion_checked` is one mark for all users, so it needs the photos of all of them to be right. It locks the file's row |
+| `Fail` | a file that cannot be read, an error or a worker that dies. `_group_apart` is one transaction, so the video stays in its photo |
 
-| Config | Live | Old | Kind | Expected |
-|---|---|---|---|---|
-| LivePhotoPair | TRUE | FALSE | current code | ok |
-| LivePhotoPairOld | TRUE | TRUE | current code on an older library | ok |
-| LivePhotoPairFilm | FALSE | FALSE | current code | ok |
-| LivePhotoPairFilmOld | FALSE | TRUE | current code on an older library | ok |
-| LivePhotoPairNoRepair | TRUE | FALSE | mutation (the code before 1.9.0: a video uploaded first stays apart) | OnePhoto |
-| LivePhotoPairMarked | TRUE | FALSE | mutation (the scan marks a video that two photos hold) | OnePhoto |
-| LivePhotoPairName | FALSE | FALSE | mutation (the code before 1.9.0: the name decides) | TwoItems |
+| Config | Differs in | Kind | Expected |
+|---|---|---|---|
+| LivePhotoPair | - | current code | ok |
+| LivePhotoPairFailed | Live = FALSE, Old = TRUE, Settle = always | mutation: A video that could not be shown is marked as looked at | TwoItems |
+| LivePhotoPairFilm | Live = FALSE | current code | ok |
+| LivePhotoPairFilmOld | Live = FALSE, Old = TRUE | current code on an older library | ok |
+| LivePhotoPairFirstUser | Live = FALSE, Old = TRUE, Settle = one | mutation: The first user whose video is shown marks the file for all: it stays hidden for the others | TwoItems |
+| LivePhotoPairMarked | Settle = always | mutation: The scan marks a video as looked at that its own photo still holds too: the repair never joins the two | OnePhoto |
+| LivePhotoPairName | Live = FALSE, Rule = name | mutation: Every video with the name of a photo belongs to it (the code before 1.9.0) | TwoItems |
+| LivePhotoPairNoRepair | Repairs = FALSE | mutation: Nothing joins a video that came before its photo (the code before 1.9.0) | OnePhoto |
+| LivePhotoPairOld | Old = TRUE | current code on an older library | ok |
+| LivePhotoPairOrphan | Live = FALSE, Old = TRUE, Atomic = FALSE | mutation: The video leaves the photo before it has one of its own: a failure in between leaves it in no photo | TwoItems |
+| LivePhotoPairSplit | Unmarks = FALSE | mutation: A scan that cannot read the video leaves the mark another user's scan set: this user's two halves stay apart | OnePhoto |
 
 - What the merge keeps of the user's is RawMerge: a video in an album its photo is not in stays a photo of its own.
 
