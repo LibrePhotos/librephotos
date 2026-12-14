@@ -10,6 +10,7 @@ pystray==0.19.5
 # file alone never admits a release with a known vulnerability.
 Pillow==13.0.0
 jeepney==0.9.0 ; sys_platform == "linux"
+patchelf==0.19.3 ; sys_platform == "linux"
 pyobjc-core==13.1 ; sys_platform == "darwin"
 pyobjc-framework-Cocoa==13.1 ; sys_platform == "darwin"
 pyobjc-framework-Quartz==13.1 ; sys_platform == "darwin"

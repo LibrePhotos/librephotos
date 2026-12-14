@@ -315,6 +315,17 @@ class LinuxWorkflowTest(SimpleTestCase):
         self.assertIn('cp ../apps/backend/linux/install.sh "$INSTALL_SCRIPT"', upload)
         self.assertIn("SHA256SUMS-linux-*", upload)
 
+    def test_the_old_tools_of_the_build_system_are_not_used(self):
+        steps = self.run_of("build")
+        self.assertIn("llvm-strip", steps)
+        self.assertNotIn("patchelf", steps)
+        self.assertIn("-r requirements.standalone.txt", steps)
+        requirements = Path(standalone.__file__).parents[1]
+        self.assertIn(
+            "patchelf==",
+            (requirements / "requirements.standalone.txt").read_text(encoding="utf-8"),
+        )
+
     def test_it_never_moves_latest(self):
         self.assertNotIn("--latest", self.text)
 

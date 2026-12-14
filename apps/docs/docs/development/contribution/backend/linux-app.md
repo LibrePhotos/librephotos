@@ -22,7 +22,9 @@ pip install --no-deps -r requirements.nodeps.txt
 python scripts/build_standalone.py --zip
 ```
 
-`gcc`, `patchelf` and the frontend's Node are needed too. `build/standalone/` then has:
+`gcc`, `strip` and the frontend's Node are needed too. The `strip` and the `patchelf` of Ubuntu 22.04 are too old for
+the libvips in the `pyvips-binary` wheel: the first gives up on it, the second leaves a library that crashes. That is why
+`requirements.standalone.txt` brings a newer `patchelf` and the workflow puts `llvm-strip` in the place of `strip`. `build/standalone/` then has:
 
 | File | What |
 | --- | --- |

@@ -117,8 +117,9 @@ jobs:
       - name: Install the compiler
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl gcc g++ git patchelf perl \
+          apt-get install -y --no-install-recommends ca-certificates curl gcc g++ git llvm perl \
             libssl3 libffi8 libsqlite3-0 liblzma5 libbz2-1.0 libreadline8 zlib1g
+          ln -s "$(command -v llvm-strip)" /usr/local/bin/strip
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
