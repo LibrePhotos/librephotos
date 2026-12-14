@@ -378,7 +378,7 @@ Ordner im Benutzerordner gewählt werden.
 LibrePhotos zeigt seine Seiten auf Port 8000. <Since version="1.8.0" /> Nutzt ein anderes Programm diesen
 Port, nimmt LibrePhotos von selbst einen freien, öffnet die richtige Adresse und behält diesen Port für das
 nächste Mal. Ist Port 8000 wieder frei, antwortet LibrePhotos auf beiden, sodass jedes Lesezeichen, das du gespeichert hast,
-funktioniert. [Wie der Port gewählt wird](windows-standalone.md#using-another-port), ist dasselbe wie unter Windows. Bis 1.7.0
+funktioniert. [Wie der Port gewählt wird](windows-administrators.md#using-another-port), ist dasselbe wie unter Windows. Bis 1.7.0
 startete LibrePhotos nicht, solange ein anderes Programm Port 8000 nutzte.
 
 Um den Port selbst zu wählen, zum Beispiel für ein Lesezeichen, das sich nie ändern darf:

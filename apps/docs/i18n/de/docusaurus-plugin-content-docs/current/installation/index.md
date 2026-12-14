@@ -66,5 +66,5 @@ oder zu einem Mac mit Intel-Chip. Es gibt zwei Varianten und Anleitungen für zw
   Kustomize-Manifeste in `deploy/k8s`, mit eigenen Schritten für Installation und Update.
 
 :::note
-<Since version="1.5.0" /> Der einzelne Container führt die Modelle für maschinelles Lernen auf einer Grafikkarte von Intel, AMD oder NVIDIA aus, so wie die Standard-Einrichtung: Gib seinem Container dieselben Einstellungen wie dem Dienst `backend` in [Utilizing GPU Acceleration](environment-variables.md#utilizing-gpu-acceleration). Bis 1.4.0 lief er nur auf dem Prozessor, und für die Grafikkarte brauchte man die Standard-Einrichtung mit dem Image `reallibrephotos/librephotos-gpu`, das nur NVIDIA kann.
+<Since version="1.5.0" /> Der einzelne Container führt die Modelle für maschinelles Lernen auf einer Grafikkarte von Intel, AMD oder NVIDIA aus, so wie die Standard-Einrichtung: Gib seinem Container dieselben Einstellungen wie dem Dienst `backend` in [Utilizing GPU Acceleration](gpu.md). Bis 1.4.0 lief er nur auf dem Prozessor, und für die Grafikkarte brauchte man die Standard-Einrichtung mit dem Image `reallibrephotos/librephotos-gpu`, das nur NVIDIA kann.
 :::

@@ -91,6 +91,20 @@ $ node scripts/check-translation.mjs i18n/de/...md   # one file
 It fails when a translation changes a heading id, link, image, code, admonition type, component or prop
 or a front matter key other than `title`, `description` and `sidebar_label`, and on em dashes.
 
+### Sidebar and moved sections
+
+The sidebar is written by hand in `sidebars.js`: add a new page to the group where a reader would look for it.
+Translated sites use it without the development pages (`sidebars.translated.js`).
+`sidebar_position` in the front matter only orders `docs/development/` and `docs/user-guide/desktop/`.
+
+Installed copies of LibrePhotos and other websites link to sections (`/docs/user-guide/sharing#qr-codes`). When a
+section moves to another page or gets a new id, add its old address to `src/data/moved-anchors.json`; a click on
+the old link then opens the new one, in every language (`src/links/`). `scripts/moved-sections.test.mjs` checks
+that every new address exists.
+
+What older releases did differently goes to the **Earlier versions** section at the end of a page, under the
+release it was last true for. The text above describes the current release.
+
 ### Deployment
 
 Using SSH:

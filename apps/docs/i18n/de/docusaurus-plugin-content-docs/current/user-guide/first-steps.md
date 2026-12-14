@@ -128,14 +128,14 @@ Auf einem Server wird die erste Person, die die Seite öffnet, zum Administrator
 |---|---|---|
 | Uploads im Browser | wie mit [`allowUpload`](../installation/environment-variables.md) festgelegt | **Seiteneinstellungen > Uploads erlauben** |
 | Personen können sich selbst registrieren | aus | **Seiteneinstellungen** |
-| Wie stark LibrePhotos arbeiten darf | **Ausgewogen**: die Hälfte der Kerne, höchstens vier Worker | **Seiteneinstellungen > Parallele Worker**, siehe [Begrenzung von CPU- und Speichernutzung](../installation/environment-variables.md#limiting-cpu-and-memory-usage) |
+| Wie stark LibrePhotos arbeiten darf | **Ausgewogen**: die Hälfte der Kerne, höchstens vier Worker | **Seiteneinstellungen > Parallele Worker**, siehe [Begrenzung von CPU- und Speichernutzung](../installation/cpu-and-memory.md) |
 | Fehlerberichte | bleiben auf deinem Computer oder Server, nichts wird gesendet | **Fehlerberichte senden**, siehe [Fehlerberichte](./error-reporting.md) |
 
 Mit **Parallele Worker** auf **Sanft** gibt es nur einen Worker. Deshalb können die Fotos warten, bis der erste Download fertig ist. Die Seite zeigt dann den Download.
 
 ### Wie lange eine Anmeldung gilt {#sign-in-lifetimes}
 
-Ein Administrator kann beide Laufzeiten von [Angemeldet bleiben](#staying-signed-in) ändern oder das Kästchen entfernen. Dafür gibt es `REFRESH_TOKEN_DAYS` und `REMEMBER_ME_DAYS` (siehe [Anmeldesitzungen](../installation/environment-variables.md#sign-in-sessions)).
+Ein Administrator kann beide Laufzeiten von [Angemeldet bleiben](#staying-signed-in) ändern oder das Kästchen entfernen. Dafür gibt es `REFRESH_TOKEN_DAYS` und `REMEMBER_ME_DAYS` (siehe [Anmeldesitzungen](../installation/sign-in-and-security.md#sign-in-sessions)).
 
 ### Fotos von einem Nextcloud-Server {#how-to-import-photos-from-an-external-nextcloud-instance}
 

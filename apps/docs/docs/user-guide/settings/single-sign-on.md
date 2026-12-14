@@ -202,7 +202,7 @@ server sends the app a one-time code, and the app trades it for its session. Up 
 signed in with a username and password.
 
 The code goes only to an app address listed in `MOBILE_SSO_REDIRECTS` (see
-[Environment variables](../../installation/environment-variables.md#mobile-sso-redirects)). The default,
+[Environment variables](../../installation/sign-in-and-security.md#mobile-sso-redirects)). The default,
 `librephotos://`, covers a build of the app. In Expo Go the app's address names the computer that serves
 it, for example `exp://192.168.1.20:8081/--/login`; the app shows it when a sign-in did not finish. Add
 it without the path:

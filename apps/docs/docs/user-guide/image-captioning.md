@@ -23,7 +23,7 @@ To use the feature, open one of your own photos and click the information icon (
 
 Both start a **Generate captions** job, which you can follow under **Account menu > My jobs** and cancel there. It captions photos only, not videos, and skips photos in the trash and photos that have no thumbnail yet. Each user runs it for their own photos. A caption you wrote yourself is never changed: the job only writes the generated caption, which search finds next to yours.
 
-The job does not run by itself after a scan. When you have added new photos, click **Generate** again. It takes the time of one caption per photo (see below), so a library of 30,000 photos at about 2 seconds a photo keeps the job queue busy for around 17 hours; other jobs, such as a scan, wait until it has finished or you cancel it. A job that keeps making progress is not stopped by the [stuck-job check](./job-system.md#what-to-do-when-a-job-gets-stuck), however long it runs.
+The job does not run by itself after a scan. When you have added new photos, click **Generate** again. It takes the time of one caption per photo (see below), so a library of 30,000 photos at about 2 seconds a photo keeps the job queue busy for around 17 hours; other jobs, such as a scan, wait until it has finished or you cancel it. A job that keeps making progress is not stopped by the [stuck-job check](./stuck-jobs.md), however long it runs.
 
 The **Captions** section is only shown while captioning is on: the **Image captioning** switch in the [Features card](./feature-toggles.md#site-settings-switches) is on and **Captioning model** is not **None**. When the captioning model is not downloaded yet, the job downloads it first and then starts captioning.
 

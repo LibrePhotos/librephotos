@@ -380,7 +380,7 @@ folders in the home folder could be chosen without `--photos`.
 LibrePhotos shows its pages on port 8000. <Since version="1.8.0" /> When another program uses that
 port, LibrePhotos takes a free one by itself, opens the right address, and keeps that port for the
 next time. Once port 8000 is free again, LibrePhotos answers on both, so every bookmark you saved
-works. [How the port is chosen](windows-standalone.md#using-another-port) is the same as on Windows. Up to 1.7.0
+works. [How the port is chosen](windows-administrators.md#using-another-port) is the same as on Windows. Up to 1.7.0
 LibrePhotos did not start while another program used port 8000.
 
 To choose the port yourself, for example for a bookmark that must never change:

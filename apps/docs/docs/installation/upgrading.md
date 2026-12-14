@@ -219,7 +219,7 @@ docker compose exec backend python manage.py strip_thumbnail_metadata
 docker exec librephotos python manage.py strip_thumbnail_metadata
 ```
 
-On the [Windows standalone](windows-standalone.md) build, open `cmd`, go to the program folder and run the command with `start /wait`, as [Running a command](windows-standalone.md#running-a-command) shows step by step:
+On the [Windows standalone](windows-standalone.md) build, open `cmd`, go to the program folder and run the command with `start /wait`, as [Running a command](windows-administrators.md#running-a-command) shows step by step:
 
 ```bat
 cd /d "C:\Users\<you>\LibrePhotos-app\librephotos"
@@ -259,7 +259,7 @@ docker compose exec backend python manage.py refresh_exposure_time
 docker exec librephotos python manage.py refresh_exposure_time
 ```
 
-On the [Windows standalone](windows-standalone.md) build, run `start /wait librephotos.exe manage refresh_exposure_time` in `cmd`, from the program folder (see [Running a command](windows-standalone.md#running-a-command); with another data folder, `--data-dir` comes before `manage`).
+On the [Windows standalone](windows-standalone.md) build, run `start /wait librephotos.exe manage refresh_exposure_time` in `cmd`, from the program folder (see [Running a command](windows-administrators.md#running-a-command); with another data folder, `--data-dir` comes before `manage`).
 
 It reads only the exposure time and writes only the shutter speed, so running it again is safe. Add `--dry-run` to only count the photos. A Rescan from the Library page fixes them too.
 

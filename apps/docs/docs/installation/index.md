@@ -63,5 +63,5 @@ Mac with an Intel chip. There are two setups, and guides for two platforms:
   manifests in `deploy/k8s`, with their own install and upgrade steps.
 
 :::note
-<Since version="1.5.0" /> The single container runs the machine learning models on an Intel, AMD or NVIDIA GPU like the standard setup does: give its container the same settings as the `backend` service in [Utilizing GPU Acceleration](environment-variables.md#utilizing-gpu-acceleration). Up to 1.4.0 it was CPU-only, and GPU acceleration needed the standard setup with the NVIDIA-only `reallibrephotos/librephotos-gpu` image.
+<Since version="1.5.0" /> The single container runs the machine learning models on an Intel, AMD or NVIDIA GPU like the standard setup does: give its container the same settings as the `backend` service in [Utilizing GPU Acceleration](gpu.md). Up to 1.4.0 it was CPU-only, and GPU acceleration needed the standard setup with the NVIDIA-only `reallibrephotos/librephotos-gpu` image.
 :::
