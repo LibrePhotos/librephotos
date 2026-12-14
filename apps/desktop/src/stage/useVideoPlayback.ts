@@ -14,6 +14,8 @@ export type VideoPlayback =
 
 type Problem = "error" | "noPicture";
 
+const MAX_CONVERSION_FAILURES = 1;
+
 export function playbackWith(file: FileEntry, player: VideoPlayer, problem: Problem): VideoPlayback {
   switch (player.state) {
     case "ready":
@@ -37,6 +39,7 @@ export function useVideoPlayback(file: FileEntry) {
   const [attempt, setAttempt] = useState(0);
   const problem = useRef<Problem | null>(null);
   const looks = useRef(0);
+  const failures = useRef(0);
   useEffect(
     () => () => {
       looks.current++;
@@ -84,7 +87,14 @@ export function useVideoPlayback(file: FileEntry) {
     setPlayback({ state: "native" });
   }, [look, playback.state]);
 
-  const onConversionFailed = useCallback(() => setPlayback({ state: "failed" }), []);
+  const onConversionFailed = useCallback(() => {
+    if (++failures.current > MAX_CONVERSION_FAILURES) {
+      setPlayback({ state: "failed" });
+      return;
+    }
+    setPlayback({ state: "looking" });
+    void look(problem.current ?? "error");
+  }, [look]);
 
   const needs = playback.state === "needs";
   useEffect(() => {

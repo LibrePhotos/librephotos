@@ -716,7 +716,7 @@ export function App() {
         shiftKey: e.shiftKey,
         altKey: e.altKey,
         repeat: e.repeat,
-        onVideo: target instanceof HTMLVideoElement,
+        onVideo: !isLinux && target instanceof HTMLVideoElement,
       },
       { slideshow, video: current?.kind === "video", fullscreen, dialogOpen: document.querySelector("dialog[open]") !== null },
     );

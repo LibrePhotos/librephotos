@@ -93,6 +93,31 @@ colour_at() {
 red_then_blue() {
   local r g b
   screenshot "$1"
+  read -r r g b <<< "$(colour_at "$1" "$2")"
+  [ "$r" -gt 180 ] && [ "$g" -lt 80 ] && [ "$b" -lt 80 ] || return 1
+  read -r r g b <<< "$(colour_at "$1" "$3")"
+  [ "$b" -gt 180 ] && [ "$r" -lt 80 ]
+}
+
+red_and_blue() { red_then_blue "$1" -60+0 +60+0; }
+red_over_blue() { red_then_blue "$1" +0-60 +0+60; }
+
+another_picture() {
+  open_picture e2e_01.jpg
+  wait_title e2e_01.jpg
+  wait_for "another picture on the screen" 30 orange
+}
+
+orange() {
+  local r g b
+  screenshot between
+  read -r r g b <<< "$(colour_at between +0+120)"
+  [ "$r" -gt 180 ] && [ "$g" -gt 100 ] && [ "$b" -lt 80 ]
+}
+
+blue() {
+  local r g b
+  screenshot "$1"
   read -r r g b <<< "$(colour_at "$1" +0+0)"
   [ "$b" -gt 180 ] && [ "$r" -lt 80 ] && [ "$g" -lt 80 ]
 }
@@ -135,7 +160,9 @@ watch_ffmpeg() {
 look_again() {
   local window
   window=$(xdotool search --name " - $title\$" | tail -n 1)
-  xdotool windowminimize "$window" sleep 1 windowactivate "$window"
+  xdotool windowminimize "$window"
+  sleep 1
+  xdotool windowactivate "$window"
 }
 
 converted() { grep -q -- '-f webm' "$work/ffmpeg.log"; }

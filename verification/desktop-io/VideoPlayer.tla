@@ -7,55 +7,64 @@
    which Rust looks (Answer) and arrives later (Arrive). In the message, the
    button and a return to the window look again. The person can install or
    remove ffmpeg at any time. last is the answer of the youngest look.
+   A conversion that fails is looked at and started once more, because WebKitGTK
+   now and then fails at the start of a good one.
    Promise: the older of two looks never replaces the younger one (LastLook),
-   and the spinner always ends (Ends).
-   Numbered: the code. FALSE: every answer that arrives is shown.              *)
+   the spinner always ends (Ends), and nothing starts a conversion for ever
+   (GivesUp).
+   Numbered: the code. FALSE: every answer that arrives is shown.
+   OnceMore: the code. FALSE: every failed conversion is started again.        *)
 EXTENDS Naturals
 
-CONSTANTS MaxLook, Numbered
+CONSTANTS MaxLook, Numbered, OnceMore
 
 Looks == 1..MaxLook
 
-VARIABLES state, looks, answer, arrived, installed
+VARIABLES state, looks, answer, arrived, installed, failures
 
-vars == <<state, looks, answer, arrived, installed>>
+vars == <<state, looks, answer, arrived, installed, failures>>
 
 Init ==
   /\ state = "native" /\ looks = 0 /\ installed \in BOOLEAN
   /\ answer = [l \in Looks |-> "none"] /\ arrived = [l \in Looks |-> FALSE]
+  /\ failures = 0
 
-Change == installed' = ~installed /\ UNCHANGED <<state, looks, answer, arrived>>
+Change == installed' = ~installed /\ UNCHANGED <<state, looks, answer, arrived, failures>>
 
 NativeFails ==
   /\ state = "native" /\ looks < MaxLook
   /\ state' = "looking" /\ looks' = looks + 1
-  /\ UNCHANGED <<answer, arrived, installed>>
+  /\ UNCHANGED <<answer, arrived, installed, failures>>
 
 TryAgain ==
   /\ state = "needs" /\ looks < MaxLook
   /\ state' = "looking" /\ looks' = looks + 1
-  /\ UNCHANGED <<answer, arrived, installed>>
+  /\ UNCHANGED <<answer, arrived, installed, failures>>
 
 Return ==
   /\ state = "needs" /\ looks < MaxLook
   /\ looks' = looks + 1
-  /\ UNCHANGED <<state, answer, arrived, installed>>
+  /\ UNCHANGED <<state, answer, arrived, installed, failures>>
 
 Answer(l) ==
   /\ l <= looks /\ answer[l] = "none"
   /\ answer' = [answer EXCEPT ![l] = IF installed THEN "converted" ELSE "needs"]
-  /\ UNCHANGED <<state, looks, arrived, installed>>
+  /\ UNCHANGED <<state, looks, arrived, installed, failures>>
 
 Arrive(l) ==
   /\ answer[l] # "none" /\ ~arrived[l]
   /\ arrived' = [arrived EXCEPT ![l] = TRUE]
   /\ state' = IF Numbered /\ l # looks THEN state ELSE answer[l]
-  /\ UNCHANGED <<looks, answer, installed>>
+  /\ UNCHANGED <<looks, answer, installed, failures>>
 
 \* playConverted gives up, for example because ffmpeg was removed.
 ConversionFails ==
-  /\ state = "converted" /\ state' = "failed"
-  /\ UNCHANGED <<looks, answer, arrived, installed>>
+  /\ state = "converted" /\ (looks < MaxLook \/ (OnceMore /\ failures > 0))
+  /\ failures' = failures + 1
+  /\ IF failures = 0 \/ ~OnceMore
+     THEN state' = "looking" /\ looks' = looks + 1
+     ELSE state' = "failed" /\ UNCHANGED looks
+  /\ UNCHANGED <<answer, arrived, installed>>
 
 Next ==
   \/ Change \/ NativeFails \/ TryAgain \/ Return \/ ConversionFails
@@ -69,6 +78,9 @@ TypeOK ==
   /\ looks \in 0..MaxLook /\ installed \in BOOLEAN
   /\ answer \in [Looks -> {"none", "converted", "needs"}]
   /\ arrived \in [Looks -> BOOLEAN]
+  /\ failures \in Nat
+
+GivesUp == failures <= 2
 
 LastLook ==
   (looks > 0 /\ arrived[looks]) =>

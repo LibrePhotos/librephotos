@@ -5521,6 +5521,15 @@
       "mutation": "an older look for ffmpeg that ends last replaces the answer of the younger one"
     },
     {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayerEndless.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GivesUp"
+      },
+      "mutation": "a video whose conversion fails every time is converted again for ever"
+    },
+    {
       "spec": "desktop-io/DesktopSessionRenewal.tla",
       "config": "desktop-io/DesktopSessionRenewal.cfg",
       "expect": "ok"

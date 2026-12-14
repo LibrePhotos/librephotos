@@ -200,20 +200,21 @@ Left out: the end of the whole app, where the kernel ends every ffmpeg with its 
 
 Which player a video gets (`apps/desktop/src/stage/useVideoPlayback.ts`): the system's, the one through ffmpeg, or the message that asks for ffmpeg, which looks again on **Retry** and when the window is used again.
 
-Promise: an older look never replaces the answer of the youngest one (`LastLook`), and the spinner ends (`Ends`).
+Promise: an older look never replaces the answer of the youngest one (`LastLook`), the spinner ends (`Ends`), and a video whose conversion fails twice is given up (`GivesUp`).
 
 | Action | Code |
 |---|---|
 | `NativeFails` | `onError`, or `onLoadedMetadata` without a picture -> `look` |
 | `TryAgain`, `Return` | `retry`; the window's focus event |
 | `Answer`, `Arrive` | `video_player` in Rust; its answer behind the `looks` counter |
-| `ConversionFails` | `onConversionFailed` |
+| `ConversionFails` | `onConversionFailed`: looks again and starts over once, because WebKitGTK sometimes fails at the start of a good video |
 | `Change` | the person installs or removes ffmpeg |
 
 | Config | Changed constants | Kind | Expected |
 |---|---|---|---|
 | VideoPlayer | none | current code | ok |
 | VideoPlayerUnnumbered | Numbered FALSE | mutation | LastLook |
+| VideoPlayerEndless | OnceMore FALSE | mutation | GivesUp |
 
 ## DesktopSso
 
