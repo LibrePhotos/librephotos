@@ -94,7 +94,7 @@ the same port, and sets it on the socket once the port is its own
 
 | Job | What |
 | --- | --- |
-| `build` | the zip in the `ubuntu:22.04` container, for both processors |
+| `build` | the zip in the `ubuntu:22.04` container, for both processors. It downloads the Python for Ubuntu 22.04, because the one in the runner's tool cache needs the runner's newer glibc |
 | `smoke` | `scripts/smoke_linux.py` installs the zip with the install script into a home folder of its own and checks the first start, the tray icon over D-Bus, the update to a second release, the start with the computer, a taken port, a failed start, quitting and uninstalling |
 | `distributions` | `linux/check_distribution.sh` installs, starts and removes it on Ubuntu 22.04, Debian 12, Fedora, openSUSE Tumbleweed and Arch |
 | `release` | attaches the files to the release |

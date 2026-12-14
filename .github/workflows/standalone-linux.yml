@@ -124,7 +124,10 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ (inputs.tag && format('refs/tags/{0}', inputs.tag)) || '' }}
-      - uses: actions/setup-python@v7
+      - name: Set up the Python built for Ubuntu 22.04
+        uses: actions/setup-python@v7
+        env:
+          AGENT_TOOLSDIRECTORY: /opt/hostedtoolcache
         with:
           python-version: "3.14"
       - uses: actions/download-artifact@v8
