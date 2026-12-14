@@ -853,7 +853,7 @@ class SignupUserSerializer(serializers.ModelSerializer):
         write_only=True,
         required=False,
         max_length=200,
-        help_text="From the address of the window the Windows or Mac program opened",
+        help_text="From the address of the window the Windows, Mac or Linux program opened",
     )
     ask_each_time = JsonBooleanField(
         write_only=True,
@@ -877,7 +877,7 @@ class SignupUserSerializer(serializers.ModelSerializer):
                 "required": False,
                 "min_length": MIN_PASSWORD_LENGTH,
                 "help_text": "Left out: an account without a password, only for the"
-                " first account of the Windows or Mac program and with open_key",
+                " first account of the Windows, Mac or Linux program and with open_key",
             },
             "email": {"required": False},
             "first_name": {"required": True},

@@ -18,6 +18,7 @@ export type Result = {
 
 const WINDOWS_GUIDE = "/docs/installation/windows-standalone";
 const MAC_GUIDE = "/docs/installation/macos";
+export const LINUX_GUIDE = "/docs/installation/linux";
 export const DOCKER_GUIDE = "/docs/installation#docker";
 export const PHONE_GUIDE = "/docs/user-guide/mobile";
 export const VIEWER_PAGE = "/viewer";
@@ -138,6 +139,30 @@ function serverMac(): Result {
   };
 }
 
+function serverLinux(): Result {
+  return {
+    eyebrow: youNeed(),
+    title: translate({ id: "download.result.serverLinux.title", message: "LibrePhotos for Linux" }),
+    body: findsBody(),
+    action: {
+      label: translate({ id: "download.action.linux", message: "Install on Linux" }),
+      to: `${LINUX_GUIDE}#installing`,
+    },
+    isDownload: true,
+    requirement: translate({
+      id: "download.result.serverLinux.requirement",
+      message: "Free. For Ubuntu 22.04, Debian 12, Fedora 36 and other systems of that age or newer.",
+    }),
+    next: translate({
+      id: "download.result.serverLinux.next",
+      message:
+        "The guide has one command for the terminal. LibrePhotos then opens in your browser and is in your app menu.",
+    }),
+    notes: [],
+    links: [dockerLink()],
+  };
+}
+
 function shared(base: Result, otherDevices: string): Result {
   return {
     ...base,
@@ -203,6 +228,29 @@ function viewerMac(): Result {
     next: translate({
       id: "download.result.viewerMac.next",
       message: "Open the downloaded file, drag LibrePhotos Viewer onto Applications and start it there.",
+    }),
+    notes: [],
+    links: [viewerLink()],
+  };
+}
+
+function viewerLinux(): Result {
+  return {
+    eyebrow: youNeed(),
+    title: "LibrePhotos Viewer",
+    body: viewerLimits(),
+    action: {
+      label: translate({ id: "download.action.viewerLinux", message: "Choose a package" }),
+      to: `${VIEWER_PAGE}#download`,
+    },
+    isDownload: true,
+    requirement: translate({
+      id: "download.result.viewerLinux.requirement",
+      message: "Free. For Linux on 64-bit Intel and AMD computers.",
+    }),
+    next: translate({
+      id: "download.result.viewerLinux.next",
+      message: "Take the .deb for Ubuntu and Debian, the .rpm for Fedora, or the AppImage for every other system.",
     }),
     notes: [],
     links: [viewerLink()],
@@ -294,7 +342,7 @@ function dockerInsteadOfViewer(): Result {
     body: translate({
       id: "download.result.dockerLook.body",
       message:
-        "The Viewer runs on Windows and Mac only. With a NAS or a server, you look at your pictures in the browser, with LibrePhotos.",
+        "The Viewer is a program for your own computer. With a NAS or a server, you look at your pictures in the browser, with LibrePhotos.",
     }),
     links: [viewerLink()],
   };
@@ -305,8 +353,11 @@ const RESULTS: Record<Recommendation, () => Result> = {
   serverWindowsShared: () => shared(serverWindows(), `${WINDOWS_GUIDE}#other-devices`),
   serverMac,
   serverMacShared: () => shared(serverMac(), `${MAC_GUIDE}#other-devices`),
+  serverLinux,
+  serverLinuxShared: () => shared(serverLinux(), `${LINUX_GUIDE}#other-devices`),
   viewerWindows,
   viewerMac,
+  viewerLinux,
   viewerMacInsteadOfServer,
   otherComputer,
   docker,

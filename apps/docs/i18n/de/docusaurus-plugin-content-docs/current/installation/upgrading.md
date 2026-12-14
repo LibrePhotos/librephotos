@@ -6,8 +6,8 @@ sidebar_position: 13
 
 # LibrePhotos aktualisieren
 
-:::info Unter Windows oder auf einem Mac
-LibrePhotos sagt dir, wenn es eine neue Version gibt, und aktualisiert sich mit zwei Klicks selbst. Siehe [Unter Windows aktualisieren](windows-standalone.md#updating) oder [Auf einem Mac aktualisieren](macos.md#updating). Der größte Teil dieser Seite ist für Administratoren gedacht, die LibrePhotos mit Docker betreiben.
+:::info Unter Windows, auf einem Mac oder unter Linux
+LibrePhotos sagt dir, wenn es eine neue Version gibt, und aktualisiert sich mit zwei Klicks selbst. Siehe [Unter Windows aktualisieren](windows-standalone.md#updating), [auf einem Mac](macos.md#updating) oder [unter Linux](linux.md#updating). Der größte Teil dieser Seite ist für Administratoren gedacht, die LibrePhotos mit Docker betreiben.
 :::
 
 Jede Version von LibrePhotos bringt eigene Datenbank-Migrationen mit. Das Backend wendet sie bei jedem Start von selbst an. Ein Update besteht also normalerweise nur darin, die neuen Images zu holen und wieder zu starten. Die genauen Befehle hängen davon ab, wie du LibrePhotos installiert hast:
@@ -17,6 +17,7 @@ Jede Version von LibrePhotos bringt eigene Datenbank-Migrationen mit. Das Backen
 - [unRAID](unraid.md)
 - [LibrePhotos für Windows](windows-standalone.md#updating): <Since version="1.5.0" /> **Update herunterladen** auf der Karte „Update verfügbar“ (oder im Menü im Infobereich der Taskleiste), dann **Neu starten und aktualisieren**. Von Hand, und bis 1.4.0: Beende LibrePhotos über den Infobereich der Taskleiste, benenne den alten Programmordner um, entpacke die neue Version daneben und starte sie.
 - [Mac-App](macos.md#updating): <Since version="1.7.0" /> **Update herunterladen** auf der Karte „Update verfügbar“ (oder im Menü in der Menüleiste), dann **Neu starten und aktualisieren**. Die vorherige Version bleibt neben der App als `LibrePhotos Server.app-old` erhalten.
+- [LibrePhotos für Linux](linux.md#updating): <Since version="1.9.0" /> **Update herunterladen** auf der Karte „Update verfügbar“, dann **Neu starten und aktualisieren**, oder der Befehl zum Installieren noch einmal. Die vorherige Version bleibt neben dem Programmordner als `librephotos-old` erhalten.
 - [Kubernetes](https://github.com/LibrePhotos/librephotos/tree/dev/deploy/k8s#upgrading): Die Image-Tags in `kustomization.yaml` sind festgelegt. Wechsle also zum Tag der neuen Version, dessen Manifeste ihre Images nennen. Seit 1.3.0 betreiben die Manifeste PostgreSQL 16 statt 13. Eine ältere Installation überträgt ihre Datenbank deshalb zuerst mit einem Dump und einer Wiederherstellung. <Since version="1.8.0" /> `DB_NAME` steht jetzt nicht mehr in `config/backend.env`, sondern in `config/database.env`, das auch PostgreSQL liest: für den Namen der Datenbank, die es auf einem neuen Volume anlegt, und in seinen Probes. Hast du `DB_NAME` in `backend.env` geändert, setze es in der neuen Datei erneut.
 
 <Since version="1.5.0" /> LibrePhotos braucht PostgreSQL 15 oder neuer. Die mitgelieferten Compose-Dateien (18) und die Kubernetes-Manifeste (16) nutzen schon eine neuere Version. Richtest du LibrePhotos auf dein eigenes PostgreSQL 14 oder älter, aktualisiere diesen Server, bevor du LibrePhotos aktualisierst. Sonst bricht das Backend beim Start mit einem Fehler ab, der die Version nennt.

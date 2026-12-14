@@ -19,7 +19,9 @@ def show_files(paths: Sequence[str], main_thread: MainThread | None = None) -> N
     elif sys.platform == "win32":
         _select_in_explorer(paths)
     else:
-        raise OSError("There is no file manager to show a file in.")
+        from librephotos import linux_desktop
+
+        linux_desktop.show_files(paths)
 
 
 def _select_in_finder(paths: Sequence[str]) -> None:

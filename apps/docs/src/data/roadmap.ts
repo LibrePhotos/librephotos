@@ -84,6 +84,14 @@ export const ROADMAP: readonly RoadmapItem[] = [
     issue: 3020,
   },
   {
+    id: "server-linux-app",
+    track: "install",
+    version: "1.9.0",
+    title: "LibrePhotos for Linux without Docker",
+    body: "One command installs the whole server on a Linux desktop, with an app menu entry and the built-in updater.",
+    link: "/docs/installation/linux",
+  },
+  {
     id: "scheduled-backups",
     track: "feature",
     status: "planned",

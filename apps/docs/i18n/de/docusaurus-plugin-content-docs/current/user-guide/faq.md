@@ -4,7 +4,7 @@ description: "Antworten in einfachen Worten: warum du deine Fotos nicht siehst, 
 sidebar_position: 1.2
 ---
 
-Die meisten Antworten hier gelten für [LibrePhotos für Windows](../installation/windows-standalone.md) und [LibrePhotos für Mac](../installation/macos.md). Antworten für Docker und Server stehen unter [Für Administratoren](#administrators).
+Die meisten Antworten hier gelten für LibrePhotos für [Windows](../installation/windows-standalone.md), [Mac](../installation/macos.md) und [Linux](../installation/linux.md). Antworten für Docker und Server stehen unter [Für Administratoren](#administrators).
 
 ## Warum sehe ich meine Fotos nicht? {#no-photos}
 

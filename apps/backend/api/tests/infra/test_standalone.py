@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from contextlib import contextmanager
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -34,9 +35,21 @@ FAKE_COMPILED = SimpleNamespace(
 )
 
 
-def as_compiled():
+@contextmanager
+def as_compiled(binary=FAKE_COMPILED.original_argv0):
     """Make librephotos.standalone look compiled by Nuitka in standalone mode."""
-    return patch.object(standalone, "__compiled__", FAKE_COMPILED, create=True)
+    compiled = SimpleNamespace(standalone=True, original_argv0=binary)
+    with (
+        patch.object(standalone, "__compiled__", compiled, create=True),
+        patch.object(standalone, "OWN_PROGRAM", binary),
+    ):
+        yield
+
+
+START_HERE = {
+    "win32": lambda build: build.START_HERE_TEXT,
+    "linux": lambda build: build.LINUX_START_HERE_TEXT,
+}
 
 
 def load_build_script():
@@ -139,7 +152,7 @@ class StageRuntimeFilesTest(SimpleTestCase):
             dist = self.stage(Path(tmp))
 
             self.assertEqual(
-                self.build.START_HERE_TEXT,
+                START_HERE[sys.platform](self.build),
                 (dist / "START_HERE.txt").read_text(encoding="utf-8"),
             )
             info = json.loads((dist / "build_info.json").read_text(encoding="utf-8"))
@@ -297,6 +310,7 @@ class ArchiveTest(SimpleTestCase):
             (dist / "librephotos.exe").write_bytes(b"MZ")
             with (
                 patch.object(self.build, "platform_suffix", return_value="windows-x64"),
+                patch.object(self.build, "checksums_name", return_value="SHA256SUMS"),
                 patch("builtins.print"),
             ):
                 zips = self.build.archive(dist, output, "1.4.0")
@@ -585,10 +599,7 @@ class NamedExecutableTest(SimpleTestCase):
         self.exe = os.path.join(self.root.name, "librephotos.exe")
         with open(self.exe, "wb") as handle:
             handle.write(b"binary")
-        compiled = SimpleNamespace(standalone=True, original_argv0=self.exe)
-        patcher = patch.object(standalone, "__compiled__", compiled, create=True)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(as_compiled(self.exe))
 
     def test_none_from_source(self):
         with patch.object(standalone, "standalone_executable", return_value=None):

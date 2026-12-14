@@ -15,7 +15,7 @@ export default function Download(): ReactNode {
       description={translate({
         id: "download.description",
         message:
-          "LibrePhotos for Windows and Mac, LibrePhotos Viewer, the phone and Docker compared. Answer two or three short questions and get the right download for your computer.",
+          "LibrePhotos for Windows, Mac and Linux, LibrePhotos Viewer, the phone and Docker compared. Answer two or three short questions and get the right download for your computer.",
       })}
     >
       <main>

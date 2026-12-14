@@ -29,6 +29,7 @@ import json
 import logging
 import os
 import re
+import stat
 import subprocess
 import sys
 import threading
@@ -69,7 +70,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 APP_DIR_NAME = "LibrePhotos"
+OWN_PROGRAM = "/proc/self/exe"
 PASSWORD_FRAGMENT = "password"
+TRAY_WITHOUT_MAIN_THREAD = ("win32", "linux")
+PLATFORMS = {"win32": "windows", "darwin": "macos", "linux": "linux"}
 # The port the message about a taken one suggests instead (#2323).
 ALTERNATIVE_PORT = 8080
 # Set by the root process when it runs without a console: where its own output
@@ -86,6 +90,7 @@ SUBCOMMANDS = (
     "finish-update",
     "finish-move",
     "start-at-login",
+    "app-menu",
 )
 # Written next to the binary by scripts/build_standalone.py: the release and
 # commit it was built from, which the Docker images get from build arguments.
@@ -132,6 +137,8 @@ def standalone_executable() -> str | None:
     compiled = globals().get("__compiled__")
     if compiled is None or not getattr(compiled, "standalone", False):
         return None
+    if sys.platform == "linux":
+        return os.path.realpath(OWN_PROGRAM)
     return os.path.abspath(getattr(compiled, "original_argv0", None) or sys.argv[0])
 
 
@@ -182,9 +189,11 @@ def _output_is_discarded() -> bool:
     program, and Nuitka then binds stdout and stderr to NUL."""
     if getattr(sys.stdout, "name", None) in (None, "NUL:", "nul"):
         return True
-    if sys.platform != "darwin":
+    if sys.platform == "win32":
         return False
-    return _is_null_device(sys.stdout)
+    return _is_null_device(sys.stdout) or (
+        sys.platform == "linux" and _is_socket(sys.stdout)
+    )
 
 
 def _is_null_device(stream: object) -> bool:
@@ -193,6 +202,16 @@ def _is_null_device(stream: object) -> bool:
         return False
     try:
         return os.path.samestat(os.fstat(fileno()), os.stat(os.devnull))
+    except OSError, ValueError:
+        return False
+
+
+def _is_socket(stream: object) -> bool:
+    fileno = getattr(stream, "fileno", None)
+    if fileno is None:
+        return False
+    try:
+        return stat.S_ISSOCK(os.fstat(fileno()).st_mode)
     except OSError, ValueError:
         return False
 
@@ -278,10 +297,8 @@ def bootstrap_process() -> None:
     root_watch.watch_root()
     if standalone_executable() is None:
         return
-    if sys.platform == "darwin":
-        _bootstrap_macos()
-        return
     if sys.platform != "win32":
+        _bootstrap_unix()
         return
     _repair_standard_handles()
     if not _has_console_window():
@@ -291,7 +308,7 @@ def bootstrap_process() -> None:
         _redirect_output(console_log, "a")
 
 
-def _bootstrap_macos() -> None:
+def _bootstrap_unix() -> None:
     sys.dont_write_bytecode = True
     console_log = os.environ.get(CONSOLE_LOG_ENV)
     if console_log and _output_is_discarded():
@@ -743,7 +760,7 @@ class Startup:
         if self.tray is not None:
             self.tray.set_status(status)
             return
-        if sys.platform != "win32" and self.main_thread is None:
+        if sys.platform not in TRAY_WITHOUT_MAIN_THREAD and self.main_thread is None:
             return
         try:
             from librephotos.tray import Tray, TraySetup
@@ -1043,10 +1060,10 @@ class MigrationProgress:
 
 
 def _report_failure(message: Text) -> None:
-    if sys.platform == "darwin":
+    if sys.platform != "win32":
         _alert_without_terminal(message)
         return
-    if sys.platform == "win32" and not _has_console_window():
+    if not _has_console_window():
         import ctypes
 
         logs = os.environ.get("BASE_LOGS", "")
@@ -1083,16 +1100,22 @@ def end_failed_start(startup: Startup, error: BaseException, message: Text) -> N
 
 def _tell(message: Text) -> None:
     print(message, flush=True)
-    if sys.platform == "darwin":
+    if sys.platform != "win32":
         _alert_without_terminal(message)
         return
-    if sys.platform == "win32" and not _has_console_window():
+    if not _has_console_window():
         import ctypes
 
         ctypes.windll.user32.MessageBoxW(None, message.shown, "LibrePhotos", 0x10)
 
 
 def _alert_without_terminal(message: Text) -> None:
+    if sys.platform == "linux":
+        from librephotos import linux_desktop
+
+        if linux_desktop.has_screen():
+            linux_desktop.alert(message.shown)
+        return
     from librephotos import macos_app
 
     if macos_app.launched_by_launch_services():
@@ -1225,7 +1248,7 @@ def port_unavailable_message(port: int, error: OSError | None) -> Text:
 def run_command_hint() -> tuple[str, str]:
     layout = release_layout.current()
     if not layout.is_bundle:
-        return layout.binary_name, "Windows"
+        return layout.binary_name, "Linux" if sys.platform == "linux" else "Windows"
     program = layout.program_folder(Path(install_root()))
     return f"'{layout.launcher(program)}'", "macOS"
 
@@ -1344,11 +1367,18 @@ def listen_to_this_computer(
         open_key.forget_secret(data_dir)
         return
     startup.home_network = home_network.HomeNetwork(claim.port)
+    if other_people_see_commands():
+        open_key.forget_secret(data_dir)
+        return
     startup.keys = open_key.OpenKeys.begin(data_dir)
 
 
 def is_desktop_program() -> bool:
-    return sys.platform in ("win32", "darwin")
+    return sys.platform in PLATFORMS
+
+
+def other_people_see_commands() -> bool:
+    return sys.platform == "linux"
 
 
 def offer_own_computer(url: str, startup: Startup) -> None:
@@ -1583,7 +1613,7 @@ def enable_updater(startup: Startup, url: str) -> None:
     program = program_folder()
     data = Path(os.environ["BASE_DATA"])
     moves = None
-    if not release_layout.current().is_bundle:
+    if sys.platform == "win32":
         moves = install.Moves(
             layout=installation.layout(program, installation.UninstallEntry()),
             downloads=data / installation.DOWNLOADS_DIR_NAME,
@@ -1754,9 +1784,14 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_parser("finish-move", help="(internal) move to the installed version")
     )
     login = sub.add_parser(
-        "start-at-login", help="macOS: open LibrePhotos when you log in, or stop it"
+        "start-at-login",
+        help="macOS and Linux: open LibrePhotos when you log in, or stop it",
     )
     login.add_argument("state", choices=("on", "off", "status"))
+    menu = sub.add_parser(
+        "app-menu", help="Linux: put LibrePhotos in the app menu, or take it out"
+    )
+    menu.add_argument("state", choices=("on", "off"))
     return parser
 
 
@@ -1798,6 +1833,8 @@ def main(argv: list[str] | None = None) -> None:
     launch = Launch.capture(argv)
     if args.command == "start-at-login":
         raise SystemExit(start_at_login(args.state, launch))
+    if args.command == "app-menu":
+        raise SystemExit(app_menu(args.state))
     data_dir = prepare_environment(args.data_dir, args.photos)
 
     if args.command == "run" and forward_to_installed(data_dir, launch):
@@ -1814,10 +1851,22 @@ def main(argv: list[str] | None = None) -> None:
         )
         if sys.platform == "darwin" and not args.no_tray:
             raise SystemExit(run_with_menu_bar(args, startup))
+        if sys.platform == "linux":
+            fit_the_linux_session(args, startup)
         try:
             run_app(args, startup)
         finally:
             start_again_if_asked(startup)
+
+
+def fit_the_linux_session(args: argparse.Namespace, startup: Startup) -> None:
+    from librephotos.linux_desktop import has_screen
+    from librephotos.quit_signals import quit_on_signal
+
+    os.environ.setdefault("PYSTRAY_BACKEND", "dummy")
+    quit_on_signal(startup.quit)
+    if not has_screen():
+        args.no_browser = args.no_tray = True
 
 
 def run_app(args: argparse.Namespace, startup: Startup) -> None:
@@ -1840,7 +1889,8 @@ def run_app(args: argparse.Namespace, startup: Startup) -> None:
 
 
 def run_with_menu_bar(args: argparse.Namespace, startup: Startup) -> int:
-    from librephotos.macos_app import MainThread, end_process, quit_on_signal
+    from librephotos.macos_app import MainThread, end_process
+    from librephotos.quit_signals import quit_on_signal
 
     main_thread = MainThread()
     startup.main_thread = main_thread
@@ -1891,14 +1941,18 @@ def login_item_where(launch: Launch | None) -> list[str]:
 
 
 def autostart(launch: Launch | None) -> Autostart | None:
-    from librephotos.autostart import MacAutostart, WindowsAutostart
+    from librephotos import linux_desktop
+    from librephotos.autostart import LinuxAutostart, MacAutostart, WindowsAutostart
 
     executable = standalone_executable()
     if executable is None:
         return None
     where = tuple(login_item_where(launch))
-    if release_layout.current().is_bundle:
+    layout = release_layout.current()
+    if layout.is_bundle:
         return MacAutostart(program_folder(), login_item_home(), where)
+    if layout.is_linux:
+        return LinuxAutostart(Path(executable), linux_desktop.autostart_entry(), where)
     return WindowsAutostart(Path(executable), where)
 
 
@@ -1912,7 +1966,7 @@ def offer_desktop_app(startup: Startup) -> None:
     starts = autostart(startup.launch)
     desktop_app.register(
         desktop_app.DesktopApp(
-            platform="macos" if sys.platform == "darwin" else "windows",
+            platform=PLATFORMS[sys.platform],
             quit=startup.quit,
             is_closing=lambda: startup.closing,
             opens_with=lambda: ways_to_open.best(
@@ -1927,7 +1981,38 @@ def offer_desktop_app(startup: Startup) -> None:
     )
 
 
+def start_with_linux(state: str, launch: Launch) -> int:
+    starts = autostart(launch)
+    if starts is None:
+        print("Opening LibrePhotos at login is for the installed app", flush=True)
+        return 2
+    if state != "status":
+        starts.set(state == "on")
+    print("on" if starts.is_on() else "off", flush=True)
+    return 0
+
+
+def app_menu(state: str) -> int:
+    from librephotos import linux_desktop
+
+    executable = standalone_executable()
+    if sys.platform != "linux" or executable is None:
+        print("The app menu entry is for the Linux app", flush=True)
+        return 2
+    if state == "off":
+        linux_desktop.remove_from_menu(Path(executable))
+        return 0
+    icons = Path(install_root(), "frontend_build", "icons")
+    entry = linux_desktop.add_to_menu(
+        Path(executable), icons, str(Text("installer.about"))
+    )
+    print(f"LibrePhotos is in the app menu ({entry})", flush=True)
+    return 0
+
+
 def start_at_login(state: str, launch: Launch) -> int:
+    if release_layout.current().is_linux:
+        return start_with_linux(state, launch)
     from librephotos import login_item
 
     home = login_item_home()

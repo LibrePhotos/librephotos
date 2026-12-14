@@ -227,10 +227,12 @@ SERVER_TEXTS: dict[str, PageText] = {
 DOCS_PAGES = {
     "win32": "https://docs.librephotos.com/docs/installation/windows-standalone",
     "darwin": "https://docs.librephotos.com/docs/installation/macos",
+    "linux": "https://docs.librephotos.com/docs/installation/linux",
 }
 USUAL_LOGS = {
     "win32": "%LOCALAPPDATA%\\LibrePhotos\\logs",
     "darwin": "~/Library/Application Support/LibrePhotos/logs",
+    "linux": "~/.local/share/LibrePhotos/logs",
 }
 OPEN_AGAIN = Text("page.open_again")
 PATIENCE = 24

@@ -22,9 +22,23 @@ function AddressCode({ address }: Readonly<{ address: string }>) {
   );
 }
 
-export function Trouble() {
+function FirewallTrouble() {
   const { t } = useTranslation();
   const { kind } = useInstallation();
+  if (kind === "macos") return <List.Item>{t("devices.trouble_macos")}</List.Item>;
+  if (kind === "linux") {
+    return <List.Item>{t("devices.trouble_linux", { port: window.location.port })}</List.Item>;
+  }
+  return (
+    <>
+      <List.Item>{t("devices.trouble_windows_private")}</List.Item>
+      <List.Item>{t("devices.trouble_windows_firewall")}</List.Item>
+    </>
+  );
+}
+
+export function Trouble() {
+  const { t } = useTranslation();
   return (
     <SettingsCard>
       <Stack gap="sm">
@@ -33,14 +47,7 @@ export function Trouble() {
         </Title>
         <List type="ordered" spacing="xs">
           <List.Item>{t("devices.trouble_wifi")}</List.Item>
-          {kind === "macos" ? (
-            <List.Item>{t("devices.trouble_macos")}</List.Item>
-          ) : (
-            <>
-              <List.Item>{t("devices.trouble_windows_private")}</List.Item>
-              <List.Item>{t("devices.trouble_windows_firewall")}</List.Item>
-            </>
-          )}
+          <FirewallTrouble />
         </List>
       </Stack>
     </SettingsCard>

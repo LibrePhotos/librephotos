@@ -3,7 +3,7 @@
     "message": "Herunterladen: Welches Programm brauche ich?"
   },
   "download.description": {
-    "message": "LibrePhotos für Windows und Mac, LibrePhotos Viewer, das Handy und Docker im Vergleich. Beantworte zwei oder drei kurze Fragen und bekomme den passenden Download für deinen Computer."
+    "message": "LibrePhotos für Windows, Mac und Linux, LibrePhotos Viewer, das Handy und Docker im Vergleich. Beantworte zwei oder drei kurze Fragen und bekomme den passenden Download für deinen Computer."
   },
   "download.heading": {
     "message": "Welches Programm brauche ich?"
@@ -245,11 +245,14 @@
   "download.computer.mac": {
     "message": "Mac"
   },
+  "download.computer.linux": {
+    "message": "Linux"
+  },
   "download.computer.docker": {
     "message": "Ein NAS oder ein Server"
   },
   "download.computer.docker.sub": {
-    "message": "Ich kenne mich mit Docker aus. Auch für Linux."
+    "message": "Ich kenne mich mit Docker aus."
   },
   "download.chip.apple": {
     "message": "Apple"
@@ -271,6 +274,9 @@
   },
   "download.computer.recognised.mac": {
     "message": "Du bist gerade an einem Mac, deshalb ist er schon ausgewählt."
+  },
+  "download.computer.recognised.linux": {
+    "message": "Du bist gerade an einem Linux-Computer, deshalb ist er schon ausgewählt."
   },
   "download.result.next": {
     "message": "So geht es weiter:"
@@ -345,7 +351,7 @@
     "message": "Was auf einem Bild ist, Orte, Daten und Dateinamen. Auch Personen, sobald du ihnen einen Namen gegeben hast."
   },
   "download.overview.server.runsOn": {
-    "message": "Windows 10 und 11 (64 Bit) und Macs mit Apple-Chip und macOS 14 oder neuer. Dort heißt es LibrePhotos Server."
+    "message": "Windows 10 und 11 (64 Bit) und Macs mit Apple-Chip und macOS 14 oder neuer. Dort heißt es LibrePhotos Server. Linux ab Version 1.9.0."
   },
   "download.overview.server.language": {
     "message": "Deutsch, Englisch, Französisch und viele mehr"
@@ -355,6 +361,9 @@
   },
   "download.overview.server.mac": {
     "message": "Für Mac herunterladen (Apple-Chip)"
+  },
+  "download.overview.server.linux": {
+    "message": "Anleitung für Linux"
   },
   "download.overview.viewer.purpose": {
     "message": "Öffnet Bilder auf diesem Computer, ohne alles andere."
@@ -449,6 +458,18 @@
   "download.result.serverMac.next": {
     "message": "Öffne die heruntergeladene Datei, zieh LibrePhotos Server in den Ordner Programme und starte es dort. Danach öffnet sich LibrePhotos in deinem Browser."
   },
+  "download.result.serverLinux.title": {
+    "message": "LibrePhotos für Linux"
+  },
+  "download.action.linux": {
+    "message": "Unter Linux installieren"
+  },
+  "download.result.serverLinux.requirement": {
+    "message": "Kostenlos. Für Ubuntu 22.04, Debian 12, Fedora 36 und andere Systeme, die so alt oder neuer sind."
+  },
+  "download.result.serverLinux.next": {
+    "message": "In der Anleitung steht ein Befehl für das Terminal. Danach öffnet sich LibrePhotos in deinem Browser und steht in deinem Anwendungsmenü."
+  },
   "download.result.share.next": {
     "message": "Installiere es und lass dann deine anderen Geräte hinein. Dieser Schritt ist noch etwas technisch, die Anleitung zeigt ihn."
   },
@@ -469,6 +490,15 @@
   },
   "download.result.viewerMac.next": {
     "message": "Öffne die heruntergeladene Datei, zieh LibrePhotos Viewer in den Ordner Programme und starte ihn dort."
+  },
+  "download.action.viewerLinux": {
+    "message": "Ein Paket auswählen"
+  },
+  "download.result.viewerLinux.requirement": {
+    "message": "Kostenlos. Für Linux auf Computern mit Intel oder AMD, 64 Bit."
+  },
+  "download.result.viewerLinux.next": {
+    "message": "Nimm das .deb für Ubuntu und Debian, das .rpm für Fedora oder das AppImage für jedes andere System."
   },
   "download.result.intelFind.eyebrow": {
     "message": "Was auf deinem Mac geht"
@@ -510,7 +540,7 @@
     "message": "Kopiere den Befehl oder die Compose-Datei aus der Anleitung, trag deinen Fotoordner ein und starte es."
   },
   "download.result.dockerLook.body": {
-    "message": "Der Viewer läuft nur auf Windows und Mac. Mit einem NAS oder einem Server schaust du deine Bilder im Browser an, mit LibrePhotos."
+    "message": "Der Viewer ist ein Programm für deinen eigenen Computer. Mit einem NAS oder einem Server schaust du deine Bilder im Browser an, mit LibrePhotos."
   },
   "docs.englishOnly.development": {
     "message": "Dieser Teil ist für Entwickler und nur auf Englisch verfügbar."

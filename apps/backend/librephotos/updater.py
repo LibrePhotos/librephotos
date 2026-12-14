@@ -50,8 +50,8 @@ import requests
 from librephotos import instance_lock, release_layout
 from librephotos.app_texts import Text
 
-EXECUTABLE = "librephotos.exe"
 LAYOUT = release_layout.current()
+EXECUTABLE = LAYOUT.binary_name
 BUILD_INFO = release_layout.BUILD_INFO
 UPDATE_MARKER = release_layout.MARKER_NAME
 LAUNCHED_BY_LAUNCH_SERVICES = "__CFBundleIdentifier"
@@ -59,7 +59,7 @@ OPEN_COMMAND = "/usr/bin/open"
 OPEN_GRACE_SECONDS = 60.0
 # The process-name hard links LibrePhotos makes next to the binary
 # (librephotos.standalone.PROCESS_NAMES).
-_RUNTIME_LINK = re.compile(r"librephotos-[a-z]+\.exe")
+_RUNTIME_LINK = re.compile(r"librephotos-[a-z]+(\.exe)?")
 FINISH_COMMAND = "finish-update"
 ROLLBACK_SUFFIX = "-old"
 LOG_NAME = "update.log"

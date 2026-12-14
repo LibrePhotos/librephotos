@@ -4,7 +4,7 @@ description: "Die drei Fragen, die LibrePhotos beim ersten Öffnen stellt, was p
 sidebar_position: 1
 ---
 
-Diese Seite ist für die erste Stunde mit LibrePhotos. Die meisten Menschen nutzen das Programm unter [Windows](../installation/windows-standalone.md) oder [Mac](../installation/macos.md), das sie von der [Download-Seite](/download) bekommen. Nutzt du LibrePhotos auf einem Server mit Docker? Die Fragen sind dieselben. Was anders ist, steht unter [Für Administratoren](#administrators).
+Diese Seite ist für die erste Stunde mit LibrePhotos. Die meisten Menschen nutzen das Programm unter [Windows](../installation/windows-standalone.md), [Mac](../installation/macos.md) oder [Linux](../installation/linux.md), das sie von der [Download-Seite](/download) bekommen. Nutzt du LibrePhotos auf einem Server mit Docker? Die Fragen sind dieselben. Was anders ist, steht unter [Für Administratoren](#administrators).
 
 ## Was fragt LibrePhotos beim ersten Mal? {#first-time-setup-wizard}
 
@@ -41,7 +41,7 @@ Klicke auf den Ordner mit deinen Fotos. Die Ordner darin sind mit dabei. Deine F
 ![Frage 3 von 3, Wo sind deine Fotos? Die Liste zeigt Bilder, die Laufwerke Daten (D:) und Fotos (E:), Desktop, Dokumente, Downloads und weitere Ordner von Anna, mit dem Hinweis: Sind deine Fotos auf einer externen Festplatte? Stecke sie ein. Sie erscheint hier.](/img/guide/choose-photo-folder.webp)
 
 - Die Liste beginnt mit deinem Ordner **Bilder** und jedem angeschlossenen Laufwerk mit seinem Namen. Darunter stehen dein Desktop, deine Dokumente und deine Downloads sowie die anderen Ordner deines Benutzerordners. Klicke auf den Pfeil vor einem Ordner, um die Ordner darin zu sehen. Mit den Pfeiltasten bewegst du dich auch durch die Liste, und mit <kbd>Enter</kbd> wählst du den markierten Ordner aus.
-- **Sind deine Fotos auf einer externen Festplatte?** Stecke sie ein. Sie erscheint in der Liste. Du kannst sie später wieder abziehen: LibrePhotos wartet auf sie und behält deine Fotos. Siehe [Windows](../installation/windows-standalone.md#photo-folder) und [Mac](../installation/macos.md#photo-folder).
+- **Sind deine Fotos auf einer externen Festplatte?** Stecke sie ein. Sie erscheint in der Liste. Du kannst sie später wieder abziehen: LibrePhotos wartet auf sie und behält deine Fotos. Siehe [Windows](../installation/windows-standalone.md#photo-folder), [Mac](../installation/macos.md#photo-folder) und [Linux](../installation/linux.md#photo-folder).
 - Auf dem Mac fragt dein Mac vielleicht, ob LibrePhotos den Ordner öffnen darf. Klicke dann auf **Erlauben**.
 - Lässt sich ein Ordner nicht verwenden, sagt die Zeile unter dem Feld, warum: Er existiert nicht, sein Laufwerk ist nicht angeschlossen, LibrePhotos darf ihn nicht lesen, oder er gehört nicht zu den Ordnern, die LibrePhotos verwenden darf.
 
