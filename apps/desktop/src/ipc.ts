@@ -69,8 +69,14 @@ export const inTauri = isTauri();
 
 const schemeBase = () => (isWindows ? "http://lpview.localhost" : "lpview://localhost");
 
-export function remoteMediaUrl(src: string): string {
-  return `${schemeBase()}/remote?src=${encodeURIComponent(src)}`;
+declare global {
+  var lpVideoBase: string | undefined;
+}
+
+const videoBase = () => globalThis.lpVideoBase ?? schemeBase();
+
+export function remoteMediaUrl(src: string, base = schemeBase()): string {
+  return `${base}/remote?src=${encodeURIComponent(src)}`;
 }
 
 export function serverVideoConverting(src: string): Promise<boolean> {
@@ -86,9 +92,9 @@ export function saveServerOriginal(request: SaveOriginal): Promise<number | null
 }
 
 export function imageUrl(file: FileEntry, kind: ImageKind, w = 0, h = 0, priority: ImagePriority = "high"): string {
-  if (file.server) return remoteMediaUrl(file.server[kind]);
+  const base = file.kind === "video" && kind === "full" ? videoBase() : schemeBase();
+  if (file.server) return remoteMediaUrl(file.server[kind], base);
   if (!inTauri) return mockImageUrl(file, kind);
-  const base = schemeBase();
   const q = new URLSearchParams({ path: file.path, v: String(file.modifiedMs) });
   if (kind === "screen") {
     q.set("w", String(Math.round(w)));

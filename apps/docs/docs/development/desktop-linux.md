@@ -79,6 +79,12 @@ The licenses of the HEVC and AV1 decoders are why the packages use the system's.
 
 As on Windows, ONNX Runtime is not part of the app but a download (`onnxruntime-linux` in `data/model-packs.json`), cut out of Microsoft's NuGet package by byte range, checked by SHA-256 and loaded at run time. It needs an x86_64 processor. Videos are not looked at on Linux, since the app has no frame of them.
 
+## Videos
+
+WebKitGTK plays videos with GStreamer, which reads no address of the app's own `lpview://` scheme. So on Linux the app listens on a free port of `127.0.0.1` (`video_stream.rs`) and the webview asks there for a video's `full` and `remote` addresses (`lpVideoBase` in `ipc.ts`). Every start makes a new secret of 128 random bits, which has to be in the address; without it, or with another `Host`, the answer is 404. It hands out only files with a video extension and the connected server's media, in pieces of at most 8 MB, however long the answer is.
+
+The decoders are the system's GStreamer plugins: the packages recommend the "good" ones and the FFmpeg one. The AppImage has none, so it plays no videos: the usual ones are a build of FFmpeg with GPL parts and some 60 libraries.
+
 ## WebKitGTK
 
 Variables that help when the window misbehaves:

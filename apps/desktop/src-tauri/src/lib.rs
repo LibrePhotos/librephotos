@@ -37,6 +37,8 @@ pub mod server;
 pub mod texts;
 pub mod tiles;
 pub mod video;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod video_stream;
 pub mod xmp;
 
 use std::path::{Path, PathBuf};
@@ -419,6 +421,8 @@ fn on_run_event(app: &AppHandle, event: RunEvent) {
 
 #[cfg(not(target_os = "macos"))]
 fn with_platform_parts(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    #[cfg(unix)]
+    let builder = builder.plugin(video_stream::plugin());
     if std::env::var_os("LPVIEW_MULTI_INSTANCE").is_some() {
         return builder;
     }

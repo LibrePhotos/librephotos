@@ -110,7 +110,7 @@ Dieselben Dateien gibt es dort auch als `librephotos-desktop-<version>-linux-x64
 
 **HEIC und AVIF.** Die App öffnet sie mit der Bibliothek libheif. Ubuntu, Debian und Mint installieren sie zusammen mit der App, und das AppImage bringt sie mit. Bei Fedora und openSUSE öffnet das libheif des Systems wegen Patenten zwar AVIF, aber kein HEIC, das Format von iPhone-Fotos. Schalte bei Fedora [RPM Fusion](https://rpmfusion.org/Configuration) ein und führe `sudo dnf install libheif-freeworld` aus. Bei openSUSE nimmst du libheif aus dem Packman-Repository oder das AppImage. Die App sagt dir, wenn ein Decoder fehlt.
 
-**Videos** laufen mit den GStreamer-Plugins deines Systems. Bleibt ein Video schwarz, installiere sie: `gstreamer1.0-libav` bei Ubuntu, Debian und Mint, `gstreamer1-plugin-libav` bei Fedora, `gstreamer-plugins-libav` aus Packman bei openSUSE.
+**Videos** laufen mit den GStreamer-Plugins deines Systems. Meldet die App, dass ein Video nicht abgespielt werden kann, installiere sie: `gstreamer1.0-libav` bei Ubuntu, Debian und Mint, `gstreamer1-plugin-libav` bei Fedora, `gstreamer-plugins-libav` aus Packman bei openSUSE. Das AppImage kann keine Videos abspielen; nimm dafür das `.deb` oder `.rpm`.
 
 **Aktualisieren.** Installiere die neuere `.deb`- oder `.rpm`-Datei genauso. Deine Bibliothek, deine Einstellungen und deine Änderungen bleiben erhalten. Das AppImage weiß, wo es seine Updates findet: Gear Lever und [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) laden nur herunter, was sich geändert hat.
 
