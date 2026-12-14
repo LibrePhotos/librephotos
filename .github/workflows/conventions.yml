@@ -44,3 +44,6 @@ jobs:
       - name: no translated locale edited outside Weblate
         if: ${{ !cancelled() }}
         run: node scripts/check-conventions.mjs --only locales --base "$BASE_SHA"
+      - name: one definition of the interface font
+        if: ${{ !cancelled() }}
+        run: node scripts/check-conventions.mjs --only fonts --base "$BASE_SHA"

@@ -513,7 +513,7 @@ Promises (`apps/backend/librephotos/web_port.py`, `standalone.py` `run_server`):
 
 ## StartFailure
 
-Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`; `startup_page.py`): an open start-up page ends in the app or in a clear state, also when the process dies (`PageEnds`); a click on LibrePhotos shows it or starts it, whatever the last start did (`ClickEnds`), and never two at a time (`OneAtATime`); the page does not say that LibrePhotos is closed while it runs (`NoFalseAlarm`), and a page in front says why a start failed (`SaysWhy`).
+Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`; `startup_page.py`): an open start-up page ends in the app or in a clear state, also when the process dies (`PageEnds`); a click on LibrePhotos shows it or starts it, whatever the last start did (`ClickEnds`), and never two at a time (`OneAtATime`); the page does not say that LibrePhotos is closed while it runs (`NoFalseAlarm`), and a page in front says why a start failed (`SaysWhy`). How the page looks (its styles and fonts) is not modelled: no step reads it.
 
 | Action | Code |
 |---|---|
