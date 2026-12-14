@@ -1,6 +1,6 @@
 ---
-title: "Advanced docker-compose usage"
-description: "Here are a couple of advanced tips"
+title: "Environment variables"
+description: "Every environment variable LibrePhotos reads, with its `.env` key for Docker Compose: GPU, CPU and memory limits, feature switches, sign-in, logging and more."
 sidebar_position: 14
 ---
 

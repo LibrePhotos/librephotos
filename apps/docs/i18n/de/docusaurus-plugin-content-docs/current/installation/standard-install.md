@@ -39,7 +39,7 @@ Es ist wichtig, dass du sie in .env umbenennst. Sonst findet Docker Compose dein
 Vergiss nicht, die Ordner anzulegen, die du in der Datei `.env` angegeben hast, falls es sie noch nicht gibt.
 
 :::warning Änderung beim Einbinden des Volumes ab PostgreSQL 18
-Wenn du Postgres ab Version 18 nutzt, musst du das Datenbank-Volume in `/var/lib/postgresql` einbinden statt in `/var/lib/postgresql/data`. Mehr dazu steht in der [Anleitung für Fortgeschrittene](environment-variables.md#postgresql-v18-volume-mount-change).
+Wenn du Postgres ab Version 18 nutzt, musst du das Datenbank-Volume in `/var/lib/postgresql` einbinden statt in `/var/lib/postgresql/data`. Mehr dazu steht unter [Umgebungsvariablen](environment-variables.md#postgresql-v18-volume-mount-change).
 :::
 
 Starte LibrePhotos mit `docker compose up -d`
@@ -83,6 +83,6 @@ Starte nach dem Update einmal die Bereinigung der Vorschaubilder. Dann tragen ä
 
 Deine `.env` wird von git nicht verwaltet. `git pull` ändert deine Einstellungen also nicht. Vergleiche sie nach dem Update mit der mitgelieferten `librephotos.env`, um neu dokumentierte Variablen zu übernehmen.
 
-Hast du `docker-compose.yml` selbst bearbeitet, zum Beispiel um dem Backend eine GPU zu geben oder Grenzen für Ressourcen zu setzen, wie in der [Anleitung für Fortgeschrittene](environment-variables.md) beschrieben, kann `git pull` das Update verweigern oder einen Konflikt melden. Führe dann vor dem Pull `git stash` aus und danach `git stash pop`. Danach trägst du deine Änderungen in der aktualisierten Datei wieder ein.
+Hast du `docker-compose.yml` selbst bearbeitet, zum Beispiel um dem Backend eine GPU zu geben oder Grenzen für Ressourcen zu setzen, wie unter [Umgebungsvariablen](environment-variables.md) beschrieben, kann `git pull` das Update verweigern oder einen Konflikt melden. Führe dann vor dem Pull `git stash` aus und danach `git stash pop`. Danach trägst du deine Änderungen in der aktualisierten Datei wieder ein.
 
 :::
