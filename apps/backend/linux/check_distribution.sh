@@ -10,7 +10,7 @@ install_tools() {
     apt-get update -qq
     apt-get install -y -qq --no-install-recommends ca-certificates curl unzip >/dev/null
   elif command -v dnf >/dev/null; then
-    dnf install -y -q unzip perl-interpreter >/dev/null
+    dnf install -y -q unzip perl-interpreter util-linux >/dev/null
   elif command -v zypper >/dev/null; then
     zypper --quiet install -y unzip perl curl
   elif command -v pacman >/dev/null; then

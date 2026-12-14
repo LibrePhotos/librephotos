@@ -31,7 +31,7 @@ Willst du nur die Bilder in deinen Ordnern ansehen und nicht danach suchen, was 
 
 ## Wie installiere ich es? {#installing}
 
-Nimm den Befehl oben, als du selbst und ohne `sudo`. Er lädt LibrePhotos herunter (etwa 1 GB), prüft den Download, legt
+Nimm den Befehl oben, als du selbst und ohne `sudo`. Er lädt LibrePhotos herunter (etwa 200 MB), prüft den Download, legt
 es in `.local/opt/librephotos` in deinem persönlichen Ordner ab und fügt **LibrePhotos** zu deinem Anwendungsmenü hinzu.
 Danach öffnet er LibrePhotos.
 

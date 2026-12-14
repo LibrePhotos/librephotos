@@ -73,6 +73,7 @@ APP_DIR_NAME = "LibrePhotos"
 OWN_PROGRAM = "/proc/self/exe"
 PASSWORD_FRAGMENT = "password"
 TRAY_WITHOUT_MAIN_THREAD = ("win32", "linux")
+OWN_WINDOW = frozenset({"win32", "darwin"})
 PLATFORMS = {"win32": "windows", "darwin": "macos", "linux": "linux"}
 # The port the message about a taken one suggests instead (#2323).
 ALTERNATIVE_PORT = 8080
@@ -775,7 +776,7 @@ class Startup:
                     startup_page.App(sys.platform).docs_page,
                     autostart(self.launch),
                     self._menu_bar(),
-                    self.open_in_browser,
+                    self.open_in_browser if sys.platform in OWN_WINDOW else None,
                 )
             )
             if self.tray.menu_bar is not None:

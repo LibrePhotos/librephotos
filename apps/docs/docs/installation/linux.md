@@ -31,7 +31,7 @@ Viewer](../user-guide/desktop/index.md) is enough. [Which program do I need?](/d
 
 ## How do I install it? {#installing}
 
-Use the command above, as yourself and without `sudo`. It downloads LibrePhotos (about 1 GB), checks the download, puts it into
+Use the command above, as yourself and without `sudo`. It downloads LibrePhotos (about 200 MB), checks the download, puts it into
 `.local/opt/librephotos` in your home folder and adds **LibrePhotos** to your app menu. Then it opens LibrePhotos.
 
 Nothing outside your home folder changes. Other people with an account on this computer install it for themselves.

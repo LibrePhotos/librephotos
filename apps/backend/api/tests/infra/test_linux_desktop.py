@@ -266,6 +266,22 @@ class ConfirmTest(SimpleTestCase):
             self.assertTrue(linux_desktop.confirm("Restart", "A scan runs"))
 
 
+class TrayMenuTest(SimpleTestCase):
+    def test_open_in_browser_needs_a_window_to_differ_from_open(self):
+        for platform, offered in (("linux", False), ("win32", True)):
+            startup = standalone.Startup()
+            with (
+                self.subTest(platform=platform),
+                patch.object(standalone.sys, "platform", platform),
+                patch.object(standalone, "autostart"),
+                patch.dict(os.environ, {"BASE_DATA": "data", "BASE_LOGS": "logs"}),
+                patch("librephotos.tray.Tray") as tray,
+            ):
+                startup.show_tray()
+                [setup] = tray.call_args.args
+                self.assertIs(setup.on_open_in_browser is not None, offered)
+
+
 class LinuxSessionTest(SimpleTestCase):
     def fitted(self, **environment):
         args = standalone.parse_args(["run"])

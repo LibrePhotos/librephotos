@@ -193,7 +193,7 @@ class InstalledApp(App):
         return bool(self.roots())
 
     def open(self, *args: str, **extra: str) -> None:
-        subprocess.Popen(
+        started = subprocess.Popen(
             self.command(*args),
             env={**self.environment, **extra},
             stdin=subprocess.DEVNULL,
@@ -202,6 +202,7 @@ class InstalledApp(App):
             start_new_session=True,
             cwd=self.layout.home,
         )
+        threading.Thread(target=started.wait, daemon=True, name="reap").start()
 
 
 def _parent(process: psutil.Process) -> int:
@@ -338,7 +339,7 @@ def fresh_install(context: Context) -> None:
     check_installed(context, VERSION)
     step("a click in the app menu opens LibrePhotos in the browser")
     context.app.open()
-    context.pages.wait_for([URL.replace("127.0.0.1", "localhost")], "the first click")
+    context.pages.wait_for([URL], "the first click")
     context.wait_ready()
     check(
         (context.layout.logs / CONSOLE_LOG_NAME).is_file(),
@@ -365,9 +366,7 @@ def second_click(context: Context) -> None:
     context.pages.forget()
     before = {process.pid for process in context.app.roots()}
     context.app.open()
-    context.pages.wait_for(
-        [URL.replace("127.0.0.1", "localhost")], "a click on the running app"
-    )
+    context.pages.wait_for([URL], "a click on the running app")
     wait_until(
         lambda: {process.pid for process in context.app.roots()} == before,
         EXIT_TIMEOUT_SECONDS,
@@ -520,9 +519,7 @@ def tray(context: Context) -> None:
         check(icon.property("IconPixmap"), "the icon has no picture")
         context.pages.forget()
         icon.click(MENU_OPEN)
-        context.pages.wait_for(
-            [URL.replace("127.0.0.1", "localhost")], "Open my photos in the tray"
-        )
+        context.pages.wait_for([URL], "Open my photos in the tray")
         icon.click(MENU_QUIT)
         context.wait_gone("every process to exit after the tray's quit")
     context.app.open()

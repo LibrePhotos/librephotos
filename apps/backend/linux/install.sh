@@ -38,7 +38,8 @@ architecture() {
 check_computer() {
   [ "$(uname -s)" = Linux ] || fail "this script is for Linux"
   [ "$(id -u)" != 0 ] || [ -n "${LIBREPHOTOS_ALLOW_ROOT:-}" ] || fail "run this without sudo: LibrePhotos is installed for you alone"
-  libc=$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{ print $2 }')
+  libc=$(getconf GNU_LIBC_VERSION 2>/dev/null) || true
+  libc=${libc##* }
   [ -n "$libc" ] || fail "this system has no glibc. Use Docker instead"
   oldest=$(printf '%s\n2.35\n' "$libc" | sort -V | head -n 1)
   [ "$oldest" = 2.35 ] || fail "this system is too old: LibrePhotos needs glibc 2.35 (Ubuntu 22.04, Debian 12, Fedora 36 or newer), and this is $libc"

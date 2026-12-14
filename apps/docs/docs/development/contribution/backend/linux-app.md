@@ -37,8 +37,9 @@ The release also gets `install-linux.sh`, a copy of `apps/backend/linux/install.
 the same asset.
 
 There is no `.deb`, `.rpm` or AppImage of the server. Packages install as root into folders the program may not write,
-so it could not [update itself](../../../installation/linux.md#updating), and an AppImage would unpack about 2 GB at each
-start. LibrePhotos Viewer, which is small and has no update of its own, uses those formats.
+so it could not [update itself](../../../installation/linux.md#updating), and an AppImage is one
+read-only file, which the updater's change of folders does not fit. LibrePhotos Viewer, which has no update of its own,
+uses those formats.
 
 ## The install script
 
