@@ -225,6 +225,15 @@ class NuitkaCommandTest(SimpleTestCase):
         for package in ("django", "allauth", "rest_framework"):
             self.assertIn(f"--noinclude-custom-mode={package}:bytecode", command)
 
+    def test_only_linux_leaves_out_the_tray_code_it_never_loads(self):
+        build = load_build_script()
+        for platform, left_out in (("linux", True), ("darwin", False)):
+            with patch.object(build.sys, "platform", platform):
+                command = build.nuitka_command(Path("out"), None, "0.0.0")
+            with self.subTest(platform=platform):
+                self.assertIs("--nofollow-import-to=Xlib" in command, left_out)
+                self.assertNotIn("--nofollow-import-to=pystray._dummy", command)
+
     def test_our_own_code_stays_compiled(self):
         # api, librephotos and the sidecars keep Nuitka's compiled C; only
         # third-party packages are demoted.

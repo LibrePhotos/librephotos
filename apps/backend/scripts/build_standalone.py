@@ -120,6 +120,14 @@ NOFOLLOW = [
     "ipdb",
 ]
 
+LINUX_NOFOLLOW = [
+    "Xlib",
+    "pystray._appindicator",
+    "pystray._gtk",
+    "pystray._util",
+    "pystray._xorg",
+]
+
 # Packages shipped as bytecode instead of compiled C. The C compile is most of
 # the build (5,713 files took 1 h 51 min on a 4-core GitHub runner) and its
 # cache does not carry over between CI runs, so every module of C costs every
@@ -258,6 +266,8 @@ def nuitka_command(output_dir, jobs, version, cache=True):
         f"--include-distribution-metadata={name}" for name in DISTRIBUTION_METADATA
     ]
     command += [f"--nofollow-import-to={name}" for name in NOFOLLOW]
+    if sys.platform == "linux":
+        command += [f"--nofollow-import-to={name}" for name in LINUX_NOFOLLOW]
     bytecode = BYTECODE_MODULES + (
         MACOS_BYTECODE_MODULES if sys.platform == "darwin" else []
     )
