@@ -2845,6 +2845,7 @@ dependencies = [
  "trash",
  "unicode-normalization",
  "windows",
+ "x11rb",
 ]
 
 [[package]]

@@ -78,9 +78,7 @@ fn part(app: &AppHandle, asked: &Asked, range: String) -> Response<Vec<u8>> {
             .unwrap_or_else(|_| protocol::text(StatusCode::BAD_GATEWAY, "no answer"));
     }
     match request::parse(&asked.path, Some(&asked.query)) {
-        Ok(r)
-            if r.kind == Kind::Full && kind_of_ext(&ext_of(&r.path)) == Some(FileKind::Video) =>
-        {
+        Ok(r) if r.kind == Kind::Full && kind_of_ext(&ext_of(&r.path)) == Some(FileKind::Video) => {
             protocol::serve_range(&r.path, Some(&range))
         }
         _ => protocol::text(StatusCode::NOT_FOUND, "not a video"),
@@ -181,7 +179,13 @@ fn answer(app: &AppHandle, mut connection: TcpStream, host: &str, secret: &str) 
     connection.set_read_timeout(Some(HEAD_TIMEOUT))?;
     let head = BufReader::new(connection.try_clone()?.take(MAX_HEAD));
     let Some(asked) = asked(head, host, secret) else {
-        return write_head(&mut connection, StatusCode::NOT_FOUND, "text/plain", 0, None);
+        return write_head(
+            &mut connection,
+            StatusCode::NOT_FOUND,
+            "text/plain",
+            0,
+            None,
+        );
     };
     stream(
         &mut connection,
@@ -236,7 +240,8 @@ mod tests {
     use super::*;
 
     fn file(len: usize, name: &str) -> std::path::PathBuf {
-        let path = std::env::temp_dir().join(format!("lpview-stream-{}-{name}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("lpview-stream-{}-{name}", std::process::id()));
         let bytes: Vec<u8> = (0..len).map(|i| (i % 251) as u8).collect();
         std::fs::write(&path, bytes).unwrap();
         path
@@ -289,7 +294,10 @@ mod tests {
         assert!(head.starts_with("HTTP/1.1 404 "), "{head}");
         let path = file(0, "empty.mp4");
         let (head, body) = played(&path, None, false);
-        assert!(head.starts_with("HTTP/1.1 416 ") && body.is_empty(), "{head}");
+        assert!(
+            head.starts_with("HTTP/1.1 416 ") && body.is_empty(),
+            "{head}"
+        );
         std::fs::remove_file(path).unwrap();
     }
 
@@ -322,7 +330,10 @@ mod tests {
         );
         assert!(ask(&good.replace("GET", "HEAD")).unwrap().only_head);
         assert_eq!(ask(&good.replace("s3cret", "guess")), None);
-        assert_eq!(ask(&good.replace("Host: 127.0.0.1:99", "Host: evil.test")), None);
+        assert_eq!(
+            ask(&good.replace("Host: 127.0.0.1:99", "Host: evil.test")),
+            None
+        );
         assert_eq!(ask(&good.replace("GET", "POST")), None);
         assert_eq!(ask(""), None);
     }

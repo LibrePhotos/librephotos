@@ -108,7 +108,7 @@ The same files are there as `librephotos-desktop-<version>-linux-x64.deb`, `.rpm
 
 **Making it your photo viewer.** Installing never changes which app opens your pictures. Choose **Set as default photo viewer** in the **⋮** menu of the viewer to make it the default for every picture and RAW format it reads, or pick it for one format in your file manager's **Open with** settings. The AppImage can't do that itself; use your file manager.
 
-**HEIC and AVIF.** The app opens them with the library libheif. Ubuntu, Debian and Mint install it along with the app, and the AppImage brings its own copy. On Fedora and openSUSE, the libheif of the system opens AVIF but not HEIC, the format of iPhone photos, because of patents: on Fedora, turn on [RPM Fusion](https://rpmfusion.org/Configuration) and run `sudo dnf install libheif-freeworld`; on openSUSE, get libheif from the Packman repository, or use the AppImage. The app tells you when a decoder is missing.
+**HEIC and AVIF.** The app opens them with the library libheif. Ubuntu, Debian, Mint and openSUSE install it along with the app, and the AppImage brings its own copy. Fedora's libheif opens AVIF but not HEIC, the format of iPhone photos, because of patents: turn on [RPM Fusion](https://rpmfusion.org/Configuration) and run `sudo dnf install libheif-freeworld`, or use the AppImage. The app tells you when a decoder is missing.
 
 **Videos** play with the GStreamer plugins of your system. If the app says a video can't be played, install them: `gstreamer1.0-libav` on Ubuntu, Debian and Mint, `gstreamer1-plugin-libav` on Fedora, `gstreamer-plugins-libav` from Packman on openSUSE. The AppImage has no video player; use the `.deb` or `.rpm` for videos.
 

@@ -33,7 +33,7 @@ if [ -z "${LPV_SMOKE_SESSION:-}" ]; then
   elif command -v dnf > /dev/null; then
     dnf install -y -q dbus-daemon desktop-file-utils ImageMagick glib2 mesa-dri-drivers mesa-libEGL openbox procps-ng xdotool xorg-x11-server-Xvfb shared-mime-info xdg-utils > /dev/null
   else
-    zypper --non-interactive --quiet install dbus-1-daemon desktop-file-utils ImageMagick glib2-tools Mesa-dri Mesa-libEGL1 openbox procps xdotool xorg-x11-server-Xvfb xdg-utils > /dev/null
+    zypper --non-interactive --quiet install dbus-1-daemon dejavu-fonts desktop-file-utils ImageMagick glib2-tools Mesa-dri Mesa-libEGL1 openbox procps xdotool xorg-x11-server-Xvfb xdg-utils > /dev/null
   fi
   export LPV_SMOKE_SESSION=1 XDG_RUNTIME_DIR=/tmp/lpv-runtime DISPLAY=:97
   mkdir -p -m 700 "$XDG_RUNTIME_DIR"
