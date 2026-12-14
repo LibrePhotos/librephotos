@@ -25,6 +25,12 @@ The filters are query parameters of `GET /api/photos/searchlist/`. They combine 
 | `file_type` | whose main file is an `image` or a `video`, or that have a RAW file (`raw`, the photos with the RAW badge) |
 | `extension` | whose main file has this extension, for example `cr3` or `.heic` |
 | `person` | showing this person. Repeat it for several people (`person=3&person=7`) to find the photos with all of them together |
+| <Since version="1.9.0" /> `album`, `event` | in this album of yours, or in this event |
+| <Since version="1.9.0" /> `place`, `user_place` | in this place album, or in this [place of your own](./places.md) |
+| <Since version="1.9.0" /> `thing`, `tag` | showing this thing, or with this tag |
+| <Since version="1.9.0" /> `folder` | in this folder or one below it, as a full path on the server |
+| <Since version="1.9.0" /> `no_album` | in none of your albums (`true`, the same photos as the **Not in an album** page) |
+| <Since version="1.9.0" /> `no_timestamp` | without a date (`true`, the same photos as the **Without timestamp** page) |
 
 Ranges include both ends, and either end can be left out. A photo without the value, for example one whose camera did not record the lens, never matches a filter on it. A value the server cannot read, a range whose lowest value is above its highest, an unknown file extension or someone else's person answers with an error that names the parameter, rather than with an empty result.
 

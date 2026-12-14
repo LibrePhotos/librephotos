@@ -25,6 +25,12 @@ Die Filter sind Abfrageparameter von `GET /api/photos/searchlist/`. Sie lassen s
 | `file_type` | deren Hauptdatei ein `image` oder ein `video` ist, oder die eine RAW-Datei haben (`raw`, die Fotos mit der RAW-Markierung) |
 | `extension` | deren Hauptdatei diese Endung hat, zum Beispiel `cr3` oder `.heic` |
 | `person` | auf denen diese Person zu sehen ist. Wiederhole den Parameter für mehrere Personen (`person=3&person=7`), um die Fotos zu finden, auf denen alle zusammen sind |
+| <Since version="1.9.0" /> `album`, `event` | in diesem Album von dir oder in diesem Ereignis |
+| <Since version="1.9.0" /> `place`, `user_place` | in diesem Ortsalbum oder an diesem [eigenen Ort](./places.md) |
+| <Since version="1.9.0" /> `thing`, `tag` | die dieses Ding zeigen oder diesen Tag haben |
+| <Since version="1.9.0" /> `folder` | in diesem Ordner oder einem darunter, als ganzer Pfad auf dem Server |
+| <Since version="1.9.0" /> `no_album` | in keinem deiner Alben (`true`, dieselben Fotos wie auf der Seite **In keinem Album**) |
+| <Since version="1.9.0" /> `no_timestamp` | ohne Datum (`true`, dieselben Fotos wie auf der Seite **Ohne Zeitstempel**) |
 
 Bereiche schließen beide Enden mit ein. Ein Ende darf fehlen. Ein Foto ohne den Wert, zum Beispiel eines, dessen Kamera das Objektiv nicht gespeichert hat, trifft einen Filter darauf nie. Ein Wert, den der Server nicht lesen kann, ein Bereich, dessen niedrigster Wert über dem höchsten liegt, eine unbekannte Dateiendung oder eine fremde Person führen zu einer Fehlermeldung. Die Meldung nennt den Parameter. Ein leeres Ergebnis gibt es dafür nicht.
 

@@ -6,13 +6,13 @@ sidebar_position: 2
 
 ## Photo Views {#photo-views}
 
-LibrePhotos provides several ways to browse your photo library. You can switch between views using the sidebar (the tabs at the bottom of the screen on a phone) or the dropdown in the title of the **Photos** page, which also holds Favorites, Videos, Hidden, Archive and the other views below.
+LibrePhotos provides several ways to browse your photo library. You can switch between views using the sidebar (the tabs at the bottom of the screen on a phone) or the dropdown in the title of the **Photos** page, which also holds Recently added, Memories, Hidden and Archive. The command palette (`Ctrl+K`) opens every view below.
 
 One photo in full size is under [Photo viewer](photo-viewer.md), its date, place and tags under [Photo details](photo-details.md), and the keys under [Keyboard shortcuts](keyboard-shortcuts.md).
 
 ### Buttons in the page header {#header-buttons}
 
-The buttons at the right of a page's header, such as the media type, **Sort**, **Filter** and **Select**, show their names on a computer and only their icons on a phone. Hover over or focus an icon to see its name.
+The buttons at the right of a page's header, such as the media type, **Sort** and **Select**, show their names on a computer and only their icons on a phone. Hover over or focus an icon to see its name.
 
 <Since version="1.7.0" /> They also turn into icons on a wider screen when their names would leave the page's title too little room, for example on a tablet or in a narrow window with the sidebar open, so a long title such as a search for several words stays readable.
 
@@ -48,23 +48,17 @@ Click a year or month label to jump there.
 
 <Since version="1.8.0" /> The view options are saved as you change them. If such a save does not answer within 30 seconds, LibrePhotos says so and reads your saved choices again; a choice you make meanwhile stays.
 
-#### Filtering the timeline {#filtering-the-timeline}
+#### What the timeline shows {#filtering-the-timeline}
 
-<Since version="1.3.0" />
+<Since version="1.9.0" /> Under **In my timeline** in the **View options** at the right of the page header, switch off what you do not want to see every day: **Photos**, **Videos**, **Screenshots** or **Documents** (see [Fixing a wrong category](./photo-details.md#category)). Photos and videos cannot both be off.
 
-The **Filter** button in the page header narrows what the timeline shows. On a phone it is an icon, and the filter opens as a sheet from the bottom of the screen:
+The choice is saved to your account as you change it, and your other browsers follow it. It applies to the main timeline only. Favorites, Hidden, Trash, albums, folders, people, places and public pages still show everything, and search still finds everything.
 
-- **Media type**: all, photos only, or videos only.
-- **Hide from timeline**: leave out **Screenshots** and/or **Documents** (see [Fixing a wrong category](photo-details.md#category)).
-- **Show only**: **Favorites**.
+Selecting all photos on the timeline selects only what it shows, so **Select all** followed by **Move to trash** never reaches the screenshots or documents you switched off.
 
-<Screenshot id="timeline-filter" />
+To look for particular photos, for example only the favorites or those of one lens, use the [search filters](./search.md#filter-without-words).
 
-While a filter is active the button is highlighted with the number of active filters, and the header says what is filtered. The filter lives in the page address, so it survives a reload and can be bookmarked.
-
-**Save as default** makes the current filter what the timeline shows every time you open it, for example to keep screenshots out for good. **Reset to default** goes back to your saved default. A saved default applies to the main timeline only: Favorites, Screenshots, Videos, Hidden, Trash, albums, folders, search, people, places and public pages are never filtered by it.
-
-Selecting all photos on a filtered timeline selects only what it shows, so **Select all** followed by **Move to trash** never reaches the screenshots or documents the filter hides.
+Up to 1.8.0, the timeline had a **Filter** button with **Save as default** instead. A default you saved there carries over; if it shows favorites only, the view options have a **Favorites only** switch to turn that off.
 
 ### Favorites {#favorites}
 
@@ -107,7 +101,7 @@ Photos you've hidden. Hiding a photo takes it out of every view (the timeline, a
 | People, places, things, tags | Yes | No |
 | Search | Yes | No |
 | Folders | Yes | No |
-| Favorites, Videos, Screenshots and the other views in the Photos dropdown | Yes | No |
+| Favorites, Videos, Screenshots and the other views on this page | Yes | No |
 | Its own page | Archive | Hidden |
 
 A photo can be hidden and archived at the same time; then it is hidden, and shows only on the Hidden page until you unhide it. Neither one deletes the photo or changes its file.
@@ -130,7 +124,7 @@ Shows only video files, filtering out all still photos.
 
 ### Screenshots and Documents {#screenshots-and-documents}
 
-**Screenshots** lists the photos detected or marked as screenshots. **Documents** lists the photos of receipts, letters, forms and other paper (see [Documents](./text-recognition.md#documents)). Both are in the Photos view switcher in the page header and in the command palette (`Ctrl+K`). When a photo is in the wrong one, change its [Category](photo-details.md#category).
+**Screenshots** lists the photos detected or marked as screenshots. **Documents** lists the photos of receipts, letters, forms and other paper (see [Documents](./text-recognition.md#documents)). Open them from the command palette (`Ctrl+K`), or pick them under **Type** in the [search filters](./search.md#the-filter-bar). <Since version="1.9.0" /> Up to 1.8.0, Photos, Videos, Screenshots and Documents were also in the menu of the page title. When a photo is in the wrong one, change its [Category](./photo-details.md#category).
 
 :::note
 <Since version="1.4.0" /> This applies to the Documents page.
@@ -138,13 +132,11 @@ Shows only video files, filtering out all still photos.
 
 ### Filtering a list by media type {#media-filter}
 
-:::note
-<Since version="1.4.0" /> This applies to the labelled media button, its **Documents only** choice, and the filter on Trash, Recently Added, Without Timestamp, Without Location and folder pages.
-:::
+Recently Added, Hidden, Archive and Trash have a media button in the page header. It names what the page shows: **All media**, **Photos only**, **Videos only**, **Screenshots only** or **Documents only**. Click it to pick another. While a filter is on, the button is highlighted, the header says what the page shows, and **Show all** next to it goes back to all media. On a phone the button is an icon with a dot while a filter is on.
 
-Favorites, Hidden, Trash, Recently Added, Without Timestamp, Without Location, Not in an Album, search results, and the album, person, place, thing, tag and folder pages have a media button in the page header. It names what the page shows: **All media**, **Photos only**, **Videos only**, **Screenshots only** or **Documents only**. Click it to pick another. While a filter is on, the button is highlighted, the header says what the page shows, and **Show all** next to it goes back to all media. On a phone the button is an icon with a dot while a filter is on.
+<Since version="1.9.0" /> On favorites, albums, people, places, things, tags and folders, use the filter icon in the search field instead: it [searches only that page](./search.md#filter-without-words), by type, camera, date and more. Up to 1.8.0, these pages had the media button too.
 
-The choice is part of the page address (for example `?media=videos`), so it survives a reload and can be bookmarked. Every page starts with all media: the saved default of the [timeline filter](#filtering-the-timeline) never applies here.
+The choice is part of the page address (for example `?media=videos`), so it survives a reload and can be bookmarked. Every page starts with all media: [what the timeline shows](#filtering-the-timeline) never applies here.
 
 Selecting all photos on a filtered list selects only what it shows. In Trash, filter to **Videos only**, then **Select all** and **Delete permanently** removes the trashed videos and leaves every other photo in the trash.
 
@@ -160,7 +152,7 @@ Photos that don't have a date/time in their EXIF metadata. Useful for finding an
 
 Photos that have no GPS coordinates, oldest added first. Open a photo and set its location from the [Location](photo-details.md#location) section of the details sidebar; once it has coordinates it leaves this view. A photo whose coordinates could not be turned into a place name still has a location, so it is not listed here.
 
-To give many of them one place, select them and choose **Edit info → Set location…** from the selection actions menu (see [Setting the location of many photos](./places.md#setting-the-location-of-many-photos)). **Select all** reaches every photo on the page, not only the ones loaded so far, and the page has the [media filter](#media-filter).
+To give many of them one place, select them and choose **Edit info → Set location…** from the selection actions menu (see [Setting the location of many photos](./places.md#setting-the-location-of-many-photos)). **Select all** reaches every photo on the page, not only the ones loaded so far.
 
 ### Not in an Album {#not-in-an-album}
 
@@ -168,7 +160,7 @@ To give many of them one place, select them and choose **Edit info → Set locat
 
 Your photos that are in none of your own albums, newest first, so you can see what is left to sort. An album another user shares with you does not count: a photo of yours that is only in their album still shows up here. Hidden and trashed photos are left out.
 
-Open it from the Photos view switcher in the page header (under **Without Timestamp** and **Without Location**) or from the command palette (`Ctrl+K`, "not in an album"). Select photos and add them to an album from the selection actions; they leave the list once it refreshes. **Select all** reaches every photo on the page, not only the ones loaded so far, and the page has the [media filter](#media-filter).
+Open it from the command palette (`Ctrl+K`, "not in an album"), or pick **Not in an album** under **Type** in the [search filters](./search.md#the-filter-bar). <Since version="1.9.0" /> Up to 1.8.0, this view, **Without Timestamp** and **Without Location** were also in the menu of the page title. Select photos and add them to an album from the selection actions; they leave the list once it refreshes. **Select all** reaches every photo on the page, not only the ones loaded so far.
 
 ### My Public Photos {#my-public-photos}
 

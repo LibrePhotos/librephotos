@@ -11548,6 +11548,15 @@
         "parameters": [
           {
             "in": "query",
+            "name": "album",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos in this album of mine"
+          },
+          {
+            "in": "query",
             "name": "aperture_max",
             "schema": {
               "type": "number",
@@ -11575,6 +11584,15 @@
               "maxLength": 100
             },
             "description": "Camera model, exact match ignoring case (values: metadata-values?field=camera)"
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos of this event album"
           },
           {
             "in": "query",
@@ -11637,6 +11655,15 @@
               "minimum": 0
             },
             "description": "Shortest focal length in mm"
+          },
+          {
+            "in": "query",
+            "name": "folder",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only photos with a file in this folder or below it"
           },
           {
             "in": "query",
@@ -11710,6 +11737,22 @@
           },
           {
             "in": "query",
+            "name": "no_album",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true: only photos in none of my own albums; false: no filter"
+          },
+          {
+            "in": "query",
+            "name": "no_timestamp",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true: only photos without a capture time; false: no filter"
+          },
+          {
+            "in": "query",
             "name": "person",
             "schema": {
               "type": "array",
@@ -11727,6 +11770,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "in": "query",
+            "name": "place",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos in this place album"
           },
           {
             "in": "query",
@@ -11796,6 +11848,15 @@
           },
           {
             "in": "query",
+            "name": "tag",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos with this tag"
+          },
+          {
+            "in": "query",
             "name": "taken_after",
             "schema": {
               "type": "string",
@@ -11811,6 +11872,24 @@
               "format": "date"
             },
             "description": "Taken on or before this day (YYYY-MM-DD)"
+          },
+          {
+            "in": "query",
+            "name": "thing",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos in this thing album"
+          },
+          {
+            "in": "query",
+            "name": "user_place",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Only photos inside this place of mine"
           },
           {
             "in": "query",

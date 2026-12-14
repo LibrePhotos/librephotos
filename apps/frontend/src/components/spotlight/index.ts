@@ -1,1 +1,1 @@
-export { SpotlightProvider, SpotlightTrigger } from "./Spotlight";
+export { SpotlightProvider } from "./Spotlight";

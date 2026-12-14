@@ -11,6 +11,7 @@ declare module "@tanstack/react-router" {
   interface HistoryState {
     /** On the history entry the lightbox pushed: the scroll-restoration key of the grid entry below it. */
     lightboxFrom?: string;
+    searchTurn?: number;
   }
 }
 

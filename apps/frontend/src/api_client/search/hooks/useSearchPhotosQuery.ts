@@ -2,7 +2,7 @@ import { ApiError, endpoints, photoGridKeys } from "@librephotos/api-client";
 import type { MediaType, SearchFilters, SearchSort } from "@librephotos/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { mediaTypeToBulkQuery } from "../../../components/photolist/mediaTypeFilter";
+import { DEFAULT_MEDIA_TYPE, mediaTypeToBulkQuery } from "../../../components/photolist/mediaTypeFilter";
 import { isSizeSort } from "../../../components/photolist/photoSort";
 import { apiClient } from "../../api";
 import { useCurrentUserSelfDetailsQuery } from "../../user/hooks/useCurrentUserSelfDetailsQuery";
@@ -35,7 +35,8 @@ export const useSearchPhotosQuery = (
   const photoOrder = usePhotoOrder();
   const effectiveSort = sort ?? (semantic ? "relevance" : photoOrder.order);
   const keySort = endpoints.isDefaultSearchSort(effectiveSort, semantic) ? undefined : effectiveSort;
-  const asked = searchTerm.length > 0 || filtered || (sizeSortWithoutTerm && isSizeSort(effectiveSort));
+  const oneMediaType = (mediaType ?? DEFAULT_MEDIA_TYPE) !== DEFAULT_MEDIA_TYPE;
+  const asked = searchTerm.length > 0 || filtered || oneMediaType || (sizeSortWithoutTerm && isSizeSort(effectiveSort));
 
   return useQuery({
     // Unfiltered searches keep their old key; a filtered one sits under it, so both refresh together.

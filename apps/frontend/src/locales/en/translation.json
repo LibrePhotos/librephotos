@@ -629,7 +629,6 @@
     "name": "LibrePhotos",
     "withtimestamp": "With timestamp",
     "withouttimestamp": "Without timestamp",
-    "withoutlocation": "Without location",
     "notinalbum": "Not in an album",
     "recentlyadded": "Recently added",
     "hidden": "Hidden",
@@ -1406,9 +1405,9 @@
       "setbyyou": "Set by you",
       "where": {
         "shown": "Shown in your timeline.",
-        "filtered": "Hidden from your timeline by your filter.",
+        "filtered": "Hidden from your timeline by your view options.",
         "screenshotshown": "Shown in your timeline and in Screenshots.",
-        "screenshothidden": "Shown in Screenshots. Hidden from your timeline by your filter.",
+        "screenshothidden": "Shown in Screenshots. Hidden from your timeline by your view options.",
         "hiddenphoto": "Hidden items are not shown in your timeline.",
         "trashed": "Items in the trash are not shown in your timeline."
       },
@@ -1795,7 +1794,10 @@
     "similartitle": "Photos like this one",
     "explore": "Explore",
     "exploresubtitle": "People, places and things in your library",
-    "matches": "Matching people, places and things"
+    "matches": "Matching people, places and things",
+    "examples": "Example searches",
+    "recent": "Recent searches",
+    "suggestions": "Search suggestions"
   },
   "spotlight": {
     "placeholder": "Search photos, run commands...",
@@ -3487,7 +3489,6 @@
   "skip": "Skip",
   "continue": "Continue",
   "mediafilter": {
-    "all": "All",
     "allmedia": "All media",
     "photos": "Photos only",
     "videos": "Videos only",
@@ -3594,39 +3595,18 @@
     }
   },
   "timelinefilter": {
-    "button": "Filter",
-    "title": "Filter timeline",
     "activecount_one": "{{count}} filter active",
     "activecount_other": "{{count}} filters active",
-    "mediatype": "Media type",
-    "media": {
-      "photos": "Photos",
-      "videos": "Videos"
-    },
-    "hide": "Hide from timeline",
-    "screenshots": "Screenshots",
-    "documents": "Documents",
-    "showonly": "Show only",
-    "favorites": "Favorites",
-    "isdefault": "This is your default view",
-    "yourdefault": "Your default: {{summary}}",
-    "reset": "Reset to default",
-    "save": "Save as default",
-    "filtered": "Filtered: {{summary}}",
-    "summary": {
-      "photos": "photos",
-      "videos": "videos",
-      "favorites": "favorites only",
-      "noscreenshots": "no screenshots",
-      "nodocuments": "no documents",
-      "everything": "everything"
-    },
     "empty": {
-      "title": "Nothing matches this filter",
-      "description": "Change the filter to see more of your library.",
+      "title": "Nothing to show",
+      "hint": "Your timeline hides some kinds of photos. Change that in View options.",
       "action": "Show everything"
-    },
-    "savefailed": "Your default view could not be saved. Please try again."
+    }
+  },
+  "timelineshows": {
+    "title": "In my timeline",
+    "favorites": "Favorites only",
+    "last": "The timeline needs photos or videos."
   },
   "numberofphotos_one": "{{count}} photo",
   "numberofphotos_other": "{{count}} photos",
@@ -3795,12 +3775,10 @@
       "camera": "Camera",
       "exposure": "Exposure",
       "rating": "Rating",
-      "taken": "Taken",
       "location": "Location",
       "file": "File"
     },
     "people": {
-      "placeholder": "Add a person",
       "hint": "Photos with all of them together",
       "nothingfound": "No person with that name",
       "facecount_one": "{{count}} face",
@@ -3819,7 +3797,6 @@
       "placeholder": "Any lens"
     },
     "nosuggestions": "None of your photos has this",
-    "countshint": "The numbers are photos in your library, not in these results.",
     "range": {
       "iso": "ISO",
       "aperture": "Aperture",
@@ -3853,10 +3830,12 @@
       "before": "On or before",
       "thisyear": "This year",
       "lastyear": "Last year",
-      "last12months": "Last 12 months"
+      "last12months": "Last 12 months",
+      "without": "No date",
+      "from": "From {{day}}",
+      "until": "Until {{day}}"
     },
     "location": {
-      "any": "Any",
       "with": "Has location",
       "without": "No location"
     },
@@ -3871,33 +3850,11 @@
     "show_other": "Show {{count}} photos",
     "chip": {
       "remove": "Remove filter: {{label}}",
-      "person": "With {{name}}",
       "unknownperson": "With a person not in your list",
       "similar": "Like this photo",
-      "make": "Maker: {{value}}",
-      "camera": "Camera: {{value}}",
       "lens": "Lens: {{value}}",
-      "between": "{{name}} {{low}} to {{high}}",
-      "atleast": "{{name}} {{low}} or more",
-      "atmost": "{{name}} up to {{high}}",
-      "faster": "{{name}} {{high}} or faster",
-      "betweenseconds": "{{name}} {{low}}–{{high}} s",
-      "longer": "{{name}} {{low}} or longer",
-      "equals": "{{name}} {{value}}",
-      "favorites": "Favorites only",
       "rating_one": "{{count}} star or more",
-      "rating_other": "{{count}} stars or more",
-      "takenbetween": "Taken {{after}} to {{before}}",
-      "takenafter": "Taken on or after {{day}}",
-      "takenbefore": "Taken on or before {{day}}",
-      "withlocation": "Has location",
-      "withoutlocation": "No location",
-      "filetype": {
-        "image": "Main file is an image",
-        "raw": "Has a RAW file",
-        "video": "Main file is a video"
-      },
-      "extension": ".{{value}} files"
+      "rating_other": "{{count}} stars or more"
     },
     "empty": {
       "title": "No photos match these filters",
@@ -3906,11 +3863,30 @@
     },
     "nofilters": {
       "title": "Choose filters",
-      "description": "Open Filters to list your photos by people, camera, exposure, rating, date, location or file."
+      "hint": "Use the filter icon in the search field to list your photos by person, camera, date, place and more."
     },
     "rejected": {
       "title": "Search filter not applied",
       "description": "{{message}}. Remove or change the filter to see results."
+    },
+    "find": "Search in {{group}}",
+    "group": {
+      "taken": "Date",
+      "kind": "Type"
+    },
+    "more": "More",
+    "morehint": "ISO, rating, file",
+    "moretitle": "More filters",
+    "reset": "Reset",
+    "showphotos": "Show photos",
+    "scopehint": "Only photos from this page",
+    "scope": {
+      "album": "Album",
+      "event": "Event",
+      "thing": "Thing",
+      "tag": "Tag",
+      "place": "Place",
+      "folder": "Folder"
     }
   },
   "allmetadata": {

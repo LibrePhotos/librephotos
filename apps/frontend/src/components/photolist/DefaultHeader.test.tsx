@@ -145,16 +145,24 @@ describe("DefaultHeader view switcher", () => {
     expect(heading.textContent).toContain("Photos");
   });
 
-  it("lists Not in an album right after Without Location and marks it on /noalbum", async () => {
-    route.pathname = "/noalbum";
-    const el = await render({ title: "Photos not in an album" });
+  it("lists the photo pages, and none that only filters the photos", async () => {
+    route.pathname = "/recent";
+    const el = await render({ title: "Recently Added" });
     await act(async () => defined(el.querySelector<HTMLButtonElement>("h1 button")).click());
 
     const items = [...document.querySelectorAll('[role="menuitem"]')];
-    const labels = items.map(item => item.textContent);
-    expect(labels.indexOf(i18n.t("sidemenu.notinalbum"))).toBe(labels.indexOf(i18n.t("sidemenu.withoutlocation")) + 1);
+    expect(items.map(item => item.textContent)).toEqual([
+      "Photos",
+      "Recently added",
+      "Memories",
+      "Hidden",
+      "Archive",
+      "My public photos",
+      "Duplicates",
+      "Stacks",
+    ]);
     const current = items.filter(item => item.querySelector(".tabler-icon-check"));
-    expect(current.map(item => item.textContent)).toEqual([i18n.t("sidemenu.notinalbum")]);
+    expect(current.map(item => item.textContent)).toEqual(["Recently added"]);
   });
 });
 

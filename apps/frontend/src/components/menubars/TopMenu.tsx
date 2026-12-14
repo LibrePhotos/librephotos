@@ -3,7 +3,8 @@ import React from "react";
 import { LEFT_MENU_WIDTH, PAGE_GUTTER } from "../../uiConstants";
 import { DemoBadge } from "../demo/DemoBadge";
 import { BackupEntry } from "../devices/BackupEntry";
-import { SpotlightTrigger } from "../spotlight";
+import { HeaderSearch } from "../search/HeaderSearch";
+import { SearchFilterMenu } from "../search/SearchFilterMenu";
 import { ColorModeSwitch } from "./ColorModeSwitch";
 import { MobileBackButton } from "./MobileBackButton";
 import { ProfileButton } from "./ProfileButton";
@@ -29,7 +30,7 @@ export function TopMenu(): React.ReactNode {
         className={classes.topMenuGroup}
       >
         <MobileBackButton />
-        <SpotlightTrigger />
+        <HeaderSearch rightActions={<SearchFilterMenu />} />
         {/* display: flex on the wrappers, so each tile is centred itself rather
             than sitting on a text baseline (the avatar sat 3px higher). */}
         <Group wrap="nowrap" gap="xs">
