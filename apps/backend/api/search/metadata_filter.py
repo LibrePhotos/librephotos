@@ -90,11 +90,6 @@ OWN_COLLECTIONS: Mapping[str, OwnCollection] = {
 
 
 def not_in_own_album_q(user: User | AnonymousUser | None) -> Q:
-    """Photos in none of ``user``'s own albums (#530).
-
-    An album another user shares with ``user`` does not count: the photo is
-    still unsorted in the requester's own library.
-    """
     in_own_album = AlbumUser.objects.owned_by(user).filter(photos=OuterRef("pk"))
     return ~Q(Exists(in_own_album))
 
