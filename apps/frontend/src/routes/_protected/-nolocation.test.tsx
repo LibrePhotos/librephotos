@@ -111,8 +111,6 @@ describe("the no-location page", () => {
     });
   });
 
-  // #530: only 100 photos are loaded at a time, so select all has to name the whole set
-  // with a server-side query: photos without GPS, stacked ones too.
   it("selects all through a server-side query for every photo without a location", async () => {
     stubs.pages = { 1: { data: { count: 350, results: photos(1) }, at: 1 } };
     const NoLocation = defined(stubs.component);

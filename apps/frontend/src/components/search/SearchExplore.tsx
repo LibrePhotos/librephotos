@@ -130,7 +130,6 @@ function useHasAnything() {
 /**
  * /search with no words and no filters: an Explore page, as Google Photos and Immich have one. A row
  * of the people with the most photos (portrait cards), then the top places and things as tiles, each with View all.
- * The filter icon in the search field lists photos by camera, date, rating and the rest.
  */
 export function SearchExplore() {
   const { t } = useTranslation();

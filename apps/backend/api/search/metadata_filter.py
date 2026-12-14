@@ -70,7 +70,16 @@ EXPOSURE_TIME_SLACK = {"shutter_min": -1e-6, "shutter_max": 1e-6}
 MAX_PEOPLE = 20
 
 
-OWN_COLLECTIONS = {
+type OwnCollection = (
+    type[AlbumUser]
+    | type[AlbumAuto]
+    | type[AlbumPlace]
+    | type[AlbumThing]
+    | type[Tag]
+    | type[UserPlace]
+)
+
+OWN_COLLECTIONS: Mapping[str, OwnCollection] = {
     "album": AlbumUser,
     "event": AlbumAuto,
     "place": AlbumPlace,

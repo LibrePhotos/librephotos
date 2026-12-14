@@ -1,8 +1,4 @@
 /**
- * The "Photos not in an album" page (#530): a flat paged list like No timestamp, whose select
- * all asks the server for every photo of the list (`no_album`, every stack
- * member), and whose empty state points to My Albums.
- *
  * The leading "-" keeps the TanStack router plugin from treating this file as a route.
  */
 import type { PigPhoto } from "@librephotos/api-client";

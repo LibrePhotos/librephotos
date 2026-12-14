@@ -1,7 +1,3 @@
-/**
- * What the timeline shows (#2130): the saved choice with its missing keys filled in, the requests and the
- * select-all query that carry it, and the query key that changes with it.
- */
 import { describe, expect, test } from "vitest";
 import {
   hidesFromTimeline,

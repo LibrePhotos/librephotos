@@ -1,11 +1,4 @@
 /**
- * The main timeline "/" and what it shows (#2130).
- *
- * The switches under View options are the saved choice: a change shows at once, is saved, and a refused
- * save puts the old choice back. The date-album queries and select-all carry the same filter: "select all,
- * then delete" must never reach the screenshots the timeline hides. The timeline waits for the saved
- * choice before fetching.
- *
  * The leading "-" keeps the TanStack router plugin from treating this file as a route.
  */
 import React, { act } from "react";

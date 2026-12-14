@@ -91,11 +91,6 @@ function rejectionOf(error: Error | null): string | undefined {
 
 type PhotoListViewProps = React.ComponentProps<typeof PhotoListView>;
 
-/**
- * The photo list of the search results, by words (/search/<words>) or by filters alone (/search/),
- * with the filter bar (#2259, #329) and, for words, the people, places and things whose names match
- * them. Each search route spreads the result into its PhotoListView: the list is the page, with its h1.
- */
 export function useSearchResults(term: string): PhotoListViewProps {
   const { t } = useTranslation();
   const { data: currentUser } = useCurrentUserSelfDetailsQuery();

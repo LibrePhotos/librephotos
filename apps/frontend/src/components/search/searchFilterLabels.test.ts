@@ -1,4 +1,3 @@
-/** A range's ends and values as the presets and the range fields write them. */
 import { beforeAll, describe, expect, it } from "vitest";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";

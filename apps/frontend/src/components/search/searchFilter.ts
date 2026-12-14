@@ -66,7 +66,6 @@ export const CLEARED_SEARCH_FILTERS: Record<SearchFilterKey, undefined> = {
 
 export const CLEARED_SEARCH_PAGE = { ...CLEARED_SEARCH_FILTERS, media: undefined };
 
-/** Every filter key. */
 export const SEARCH_FILTER_KEYS = Object.keys(CLEARED_SEARCH_FILTERS).filter(
   (key): key is SearchFilterKey => key in CLEARED_SEARCH_FILTERS
 );
