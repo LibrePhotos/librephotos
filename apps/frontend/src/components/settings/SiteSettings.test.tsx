@@ -210,8 +210,8 @@ describe("SiteSettings", () => {
   it("warns before text recognition is turned on", async () => {
     await pickLargestOcrModel("sitesettings.model_none");
 
+    await vi.waitFor(() => expect(document.body.textContent).toContain("sitesettings.ocr_warning_header"));
     expect(mocks.save).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("sitesettings.ocr_warning_header");
   });
 
   it("changes the model of text recognition that is on without a warning", async () => {
