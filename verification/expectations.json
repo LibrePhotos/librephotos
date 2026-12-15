@@ -5610,6 +5610,91 @@
       "mutation": "a stopped page takes the viewer's kept load out of the table, so forget() misses it, and the load does not check the account: the viewer merges the old account's whole list after a switch"
     },
     {
+      "spec": "desktop-io/SignInKept.tla",
+      "config": "desktop-io/SignInKept.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/SignInKept.tla",
+      "config": "desktop-io/SignInKeptBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NamedIsSignedIn"
+      },
+      "mutation": "the code before: a keychain that refuses the token (no Secret Service on Linux) makes signed_in give up after the settings already name the account, so the app shows an account it holds no token of"
+    },
+    {
+      "spec": "desktop-io/SignInKept.tla",
+      "config": "desktop-io/SignInKeptSilent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Told"
+      },
+      "mutation": "the refusal is only written to the log, so the person is asked to sign in again at the next start without having been told"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneTurnShown"
+      },
+      "mutation": "a piece of the request before a seek is appended when its read ends late, so the video shows two places at once"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUnwatched.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the closed connection is noticed only by a write, which an ffmpeg that waits for the page never makes: it outlives its video"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoNoWait.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Bounded"
+      },
+      "mutation": "ffmpeg writes as fast as it can; WebKit reads the response into memory without end and its page process crashes"
+    },
+    {
+      "spec": "desktop-io/ConvertedVideo.tla",
+      "config": "desktop-io/ConvertedVideoUntold.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "a lost report of how far the page is goes unnoticed, and the video stops while both sides wait"
+    },
+    {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayerUnnumbered.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastLook"
+      },
+      "mutation": "an older look for ffmpeg that ends last replaces the answer of the younger one"
+    },
+    {
+      "spec": "desktop-io/VideoPlayer.tla",
+      "config": "desktop-io/VideoPlayerEndless.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GivesUp"
+      },
+      "mutation": "a video whose conversion fails every time is converted again for ever"
+    },
+    {
       "spec": "desktop-io/DesktopSessionRenewal.tla",
       "config": "desktop-io/DesktopSessionRenewal.cfg",
       "expect": "ok"

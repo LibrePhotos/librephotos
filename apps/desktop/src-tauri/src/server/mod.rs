@@ -5,8 +5,8 @@ pub mod http;
 pub mod sso;
 
 const SSO_CONFIG_PATH: &str = "/api/auth/sso/config/";
-const UNSAVED_SIGN_IN: &str = "The renewed sign-in couldn't be saved in the system keychain. The app may ask you to sign in again the next time it starts.";
-const UNSAVED_SIGN_IN_DE: &str = "Die erneuerte Anmeldung konnte nicht im Schlüsselbund des Systems gespeichert werden. Die App fragt beim nächsten Start vielleicht erneut nach deiner Anmeldung.";
+const UNSAVED_SIGN_IN: &str = "The sign-in couldn't be saved in the system keychain. The app may ask you to sign in again the next time it starts.";
+const UNSAVED_SIGN_IN_DE: &str = "Die Anmeldung konnte nicht im Schlüsselbund des Systems gespeichert werden. Die App fragt beim nächsten Start vielleicht erneut nach deiner Anmeldung.";
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -199,6 +199,11 @@ pub struct Original {
     pub video: bool,
 }
 
+fn unsaved(e: String) -> String {
+    eprintln!("the sign-in is kept for this session only: {e}");
+    crate::texts::tr(UNSAVED_SIGN_IN, UNSAVED_SIGN_IN_DE).into()
+}
+
 fn sniff_mime(b: &[u8]) -> &'static str {
     if b.starts_with(&[0xFF, 0xD8]) {
         "image/jpeg"
@@ -375,14 +380,15 @@ impl Server {
             st.username = Some(s.username.clone());
             st.user_id = Some(s.user_id);
         })?;
-        self.secrets
-            .set(&format!("{}|{}", s.url, s.username), &s.refresh)?;
+        let saved = self
+            .secrets
+            .set(&format!("{}|{}", s.url, s.username), &s.refresh);
         *self.tokens.lock().unwrap() = Tokens {
             access: Some(s.access),
             refresh: Some(s.refresh),
         };
         *self.signing_in.lock().unwrap() = None;
-        *self.error.lock().unwrap() = None;
+        *self.error.lock().unwrap() = saved.err().map(unsaved);
         self.changed();
         Ok(self.state())
     }
@@ -406,10 +412,7 @@ impl Server {
         let mut error = self.error.lock().unwrap();
         let before = error.clone();
         match saved {
-            Err(e) => {
-                eprintln!("the renewed sign-in is kept for this session only: {e}");
-                *error = Some(crate::texts::tr(UNSAVED_SIGN_IN, UNSAVED_SIGN_IN_DE).into());
-            }
+            Err(e) => *error = Some(unsaved(e)),
             Ok(())
                 if error.as_deref().is_some_and(|e| {
                     crate::texts::any_language(e, UNSAVED_SIGN_IN, UNSAVED_SIGN_IN_DE)
@@ -919,6 +922,30 @@ mod tests {
         assert_eq!(
             s.secrets.get("http://localhost:1|alice").as_deref(),
             Some("r3")
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_sign_in_the_keychain_refuses_is_kept_for_the_session() {
+        let dir = fresh_dir("sign-in-locked");
+        let locked = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let store = LockedKeychain {
+            locked: locked.clone(),
+            kept: auth::MemoryStore::default(),
+        };
+        let s = Server::new(dir.clone(), Box::new(store), Box::new(|| ()));
+        sign_in(&s, "http://localhost:1", "alice");
+        assert!(s.state().connected);
+        assert_eq!(s.session().refresh.as_deref(), Some("refresh of alice"));
+        assert_eq!(s.state().error.as_deref(), Some(UNSAVED_SIGN_IN));
+        assert_eq!(s.secrets.get("http://localhost:1|alice"), None);
+        locked.store(false, std::sync::atomic::Ordering::SeqCst);
+        sign_in(&s, "http://localhost:1", "alice");
+        assert_eq!(s.state().error, None);
+        assert_eq!(
+            s.secrets.get("http://localhost:1|alice").as_deref(),
+            Some("refresh of alice")
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }

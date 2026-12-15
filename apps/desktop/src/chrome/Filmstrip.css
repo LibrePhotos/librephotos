@@ -37,6 +37,7 @@
   overflow: hidden;
   background: var(--lp-scrim-white-8);
   display: grid;
+  grid-template: 100% / 100%;
   place-items: center;
   color: var(--lp-color-dimmed);
   cursor: pointer;

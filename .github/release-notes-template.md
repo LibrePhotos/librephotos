@@ -189,7 +189,8 @@ Do them in this order, so the docs and their pictures are live before the releas
    better shipped as a point release.
 9. The same release also starts the `desktop` workflow (about 30 minutes). After its install, launch and
    uninstall smoke test it attaches `librephotos-desktop-<tag>-windows-x64-setup.exe`,
-   `librephotos-desktop-windows-x64-setup.exe` and `SHA256SUMS-desktop`; it never changes which release is
+   `librephotos-desktop-windows-x64-setup.exe` and `SHA256SUMS-desktop`, and for Linux the `.deb`, `.rpm` and
+   `.AppImage` of `librephotos-desktop-<tag>-linux-x64` with `SHA256SUMS-desktop-linux`; it never changes which release is
    latest. If it fails, it opens an issue "Desktop installer failed for <tag>"; re-run the failed job, or
    dispatch `gh workflow run desktop.yml --ref <tag> -f tag=<tag>` (with `-f replace_asset=true` if some
    assets were attached already).

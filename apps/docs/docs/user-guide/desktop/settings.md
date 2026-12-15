@@ -10,7 +10,7 @@ Open **Settings** in the library's sidebar. Settings are saved on this computer.
 
 <Since version="1.9.0" />
 
-- **Light or dark**: **Light**, **Dark**, or **Like the device**, the default, which follows the light or dark mode of Windows or macOS and changes with it. The library, the settings and dialogs follow the choice, and so does the window's title bar. The viewer stays dark, like the web app's.
+- **Light or dark**: **Light**, **Dark**, or **Like the device**, the default, which follows the light or dark mode of the system and changes with it. The library, the settings and dialogs follow the choice, and so does the window's title bar. The viewer stays dark, like the web app's.
 - **Time per photo in a slideshow**: 3, 5, 10, 15 or 30 seconds (5 at first). The [slideshow](./viewer.md#slideshow) can change it while it plays.
 
 ![The library in the light scheme](/img/shots/desktop/library-light.webp)
@@ -19,7 +19,7 @@ Open **Settings** in the library's sidebar. Settings are saved on this computer.
 
 <Since version="1.9.0" />
 
-**Language** in the **Look** card picks the language of the app: **Like the device**, the default, **English** or **Deutsch**. Like the device uses the first of English and German in the languages of Windows or macOS, and English when neither is there; it follows a change there without a restart. Any other choice keeps the app in that language. Dates and numbers follow the language in the way your region writes it: English with British settings shows `24 December 2024`, German shows `1.234` and `24. Dezember 2024`, and Swiss German its own numbers. When Like the device falls back to English because Windows or macOS uses neither language, the words stay English and dates and numbers use your region's order and separators, for example `24/12/2024` and `1 234,5` in France.
+**Language** in the **Look** card picks the language of the app: **Like the device**, the default, **English** or **Deutsch**. Like the device uses the first of English and German in the languages of the system, and English when neither is there; it follows a change there without a restart. Any other choice keeps the app in that language. Dates and numbers follow the language in the way your region writes it: English with British settings shows `24 December 2024`, German shows `1.234` and `24. Dezember 2024`, and Swiss German its own numbers. When Like the device falls back to English because Windows or macOS uses neither language, the words stay English and dates and numbers use your region's order and separators, for example `24/12/2024` and `1 234,5` in France.
 
 The page that opens in your browser after [signing in with single sign-on](./server.md#signing-in) and the app's messages follow the language too; a few technical error details stay in English. Most values the info panel reads from a picture's file, such as the white balance or the exposure program, are shown in English, and the names of the things LibrePhotos finds in a picture come from the server in its language.
 
@@ -43,13 +43,13 @@ The details are in [Where edits are saved](./editing.md#where-edits-are-saved).
 
 ## Smart search {#smart-search}
 
-<Since version="1.9.0" /> **Smart search** lets you [search by what pictures show](./library.md#smart-search), on your computer and without a server. It is off at first. Turning it on downloads about 600 MB once (the switch shows the size; on Windows it includes ONNX Runtime), with a bar, **Cancel** and, after a cancel or a lost connection, **Resume**, which goes on where it stopped. A download you cancel stays stopped until you press **Resume**, also after a restart. Each file is checked against its checksum before it is used; then smart search works offline. See [Privacy](./privacy.md#when-you-turn-on-smart-search).
+<Since version="1.9.0" /> **Smart search** lets you [search by what pictures show](./library.md#smart-search), on your computer and without a server. It is off at first. Turning it on downloads about 600 MB once (the switch shows the size; on Windows and Linux it includes ONNX Runtime), with a bar, **Cancel** and, after a cancel or a lost connection, **Resume**, which goes on where it stopped. A download you cancel stays stopped until you press **Resume**, also after a restart. Each file is checked against its checksum before it is used; then smart search works offline. See [Privacy](./privacy.md#when-you-turn-on-smart-search).
 
-Turning it off asks whether to **Delete files** (the download and what was found in your pictures) or **Keep files**, to turn it on again without downloading. On Windows, turning it on again right after **Delete files** can need a restart of the app; the download then starts by itself. Smart search needs a Windows PC with an x64 processor (with the Microsoft Visual C++ Redistributable, which most PCs have) or a Mac with Apple silicon; elsewhere the switch is greyed out.
+Turning it off asks whether to **Delete files** (the download and what was found in your pictures) or **Keep files**, to turn it on again without downloading. On Windows, turning it on again right after **Delete files** can need a restart of the app; the download then starts by itself. Smart search needs a Windows PC with an x64 processor (with the Microsoft Visual C++ Redistributable, which most PCs have) a Mac with Apple silicon or a Linux PC with an x64 processor; elsewhere the switch is greyed out.
 
 ## Text in pictures {#text-in-pictures}
 
-<Since version="1.9.0" /> **Text in pictures** lets you [find pictures by the words in them](./library.md#text-in-pictures), [copy text from a picture](./viewer.md#select-text-in-a-photo) and see your receipts under [**Documents**](./library.md#views) (letters and forms usually need [smart search](#smart-search) too). The text is read and kept on this computer. It is off at first. Turning it on downloads about 31 MB once, and on Windows ONNX Runtime (about 7 MB more) unless smart search has brought it already. The download, its checks, **Cancel**, **Resume** and turning it off work as for [smart search](#smart-search), and it runs on the same computers.
+<Since version="1.9.0" /> **Text in pictures** lets you [find pictures by the words in them](./library.md#text-in-pictures), [copy text from a picture](./viewer.md#select-text-in-a-photo) and see your receipts under [**Documents**](./library.md#views) (letters and forms usually need [smart search](#smart-search) too). The text is read and kept on this computer. It is off at first. Turning it on downloads about 31 MB once, and on Windows and Linux ONNX Runtime (about 7 MB more, on Linux 13 MB) unless smart search has brought it already. The download, its checks, **Cancel**, **Resume** and turning it off work as for [smart search](#smart-search), and it runs on the same computers.
 
 The two switches are independent: turning one off, or deleting its files, leaves the other working. **Delete files** also deletes the text found in your pictures.
 
@@ -67,6 +67,6 @@ The last card, **About LibrePhotos Viewer**, shows the app's version and links t
 
 ![The About LibrePhotos Viewer card at the bottom of Settings: the version, the MIT license, the Adobe DNG and Independent JPEG Group notices, and the Open-source licences, Source code and Privacy policy buttons](/img/shots/desktop/about-card.webp)
 
-**Open-source licences** lists every open-source component the app is built with, each with its license text. The same list is the file `THIRD-PARTY-NOTICES.txt` in the app's install folder (on a Mac, inside the app: right-click it in Applications, **Show Package Contents**, `Contents/Resources`).
+**Open-source licences** lists every open-source component the app is built with, each with its license text. The same list is the file `THIRD-PARTY-NOTICES.txt` in the app's install folder (on a Mac, inside the app: right-click it in Applications, **Show Package Contents**, `Contents/Resources`; on Linux, `/usr/share/doc/librephotos-viewer/copyright` or, on Fedora and openSUSE, in `/usr/lib/librephotos-viewer`).
 
 ![The Open-source licences dialog listing the components, their licenses and where their source is](/img/shots/desktop/open-source-licences.webp)
