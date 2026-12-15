@@ -60,8 +60,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-          cache: yarn
-          cache-dependency-path: apps/frontend/e2e/yarn.lock
+      # The Yarn cache lint-frontend.yml saves on dev pushes (restore only).
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/yarn
+          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
+          restore-keys: yarn-frontend-${{ runner.os }}-
 
       - name: Install Playwright
         working-directory: apps/frontend/e2e

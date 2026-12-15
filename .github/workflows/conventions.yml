@@ -8,7 +8,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   conventions:
@@ -19,13 +19,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # The whole history for the merge base and the PR's commits, but only
+          # the blobs of the checkout; git fetches the diff's other blobs on demand.
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
-          cache: npm
-          cache-dependency-path: package-lock.json
+      # The npm cache mobile.yml saves on dev pushes after a full `npm ci` (restore only).
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.npm
+          key: npm-root-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-root-${{ runner.os }}-
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"

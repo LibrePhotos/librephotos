@@ -40,8 +40,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/docs/.nvmrc
-          cache: yarn
-          cache-dependency-path: apps/docs/yarn.lock
+      # Saved by the deploy job on dev pushes only (pull requests restore it).
+      - name: restore the Yarn cache
+        id: yarn-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/yarn
+          key: yarn-docs-${{ runner.os }}-${{ hashFiles('apps/docs/yarn.lock') }}
+          restore-keys: yarn-docs-${{ runner.os }}-
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -75,11 +81,23 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/docs/.nvmrc
-          cache: yarn
-          cache-dependency-path: apps/docs/yarn.lock
+      # Saved by the deploy job on dev pushes only (pull requests restore it).
+      - name: restore the Yarn cache
+        id: yarn-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/yarn
+          key: yarn-docs-${{ runner.os }}-${{ hashFiles('apps/docs/yarn.lock') }}
+          restore-keys: yarn-docs-${{ runner.os }}-
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
+      - name: save the Yarn cache
+        if: steps.yarn-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/yarn
+          key: ${{ steps.yarn-cache.outputs.cache-primary-key }}
       - name: Check release posts
         run: node scripts/check-release-posts.mjs
       - name: Build website
