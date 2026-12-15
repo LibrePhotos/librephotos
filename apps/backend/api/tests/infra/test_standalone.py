@@ -222,7 +222,14 @@ class NuitkaCommandTest(SimpleTestCase):
 
         command = build.nuitka_command(Path("out"), None, "0.0.0")
 
-        for package in ("django", "allauth", "rest_framework"):
+        for package in (
+            "django",
+            "allauth",
+            "rest_framework",
+            "numpy",
+            "PIL",
+            "sentry_sdk",
+        ):
             self.assertIn(f"--noinclude-custom-mode={package}:bytecode", command)
 
     def test_only_linux_leaves_out_the_tray_code_it_never_loads(self):

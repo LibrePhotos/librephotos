@@ -253,7 +253,7 @@ jobs:
         working-directory: apps/backend
         shell: bash
         env:
-          CCFLAGS: ${{ github.event_name == 'pull_request' && '/Od' || '' }}
+          CCFLAGS: ${{ github.event_name == 'pull_request' && '-Od' || '' }}
         run: |
           python scripts/build_standalone.py --zip --no-cache --version "$VERSION" \
             --report "$RUNNER_TEMP/nuitka-report.xml"
