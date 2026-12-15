@@ -33,6 +33,7 @@ if __name__ == "__main__":
     if running_tests and not do_not_collect_coverage:
         cov.stop()
         cov.save()
+        cov = Coverage()
         cov.combine()
         cov.save()
         if os.environ.get("CI") is None:

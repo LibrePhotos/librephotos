@@ -6,6 +6,8 @@ from .production import *  # noqa
 
 DEBUG = True
 
+TEST_RUNNER = "librephotos.test_runner.TestRunner"
+
 # The suite has to stay quiet, but it cannot lose the file handler:
 # logging_bootstrap.get_file_handler resolves the live rotating handler out of
 # this configuration by name, and a NullHandler root would leave it with nothing
