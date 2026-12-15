@@ -410,6 +410,7 @@ jobs:
 
   smoke:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: macos-26
     timeout-minutes: 120
     env:
@@ -462,7 +463,7 @@ jobs:
 
   release:
     needs: [build, smoke]
-    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.smoke.result == 'success' && (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) }}
     runs-on: ubuntu-26.04
     env:
       GH_TOKEN: ${{ github.token }}
