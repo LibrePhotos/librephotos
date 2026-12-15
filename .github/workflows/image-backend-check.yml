@@ -38,11 +38,6 @@ jobs:
           - { runner: ubuntu-26.04-arm, arch: arm64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
-    services:
-      registry:
-        image: registry:2
-        ports:
-          - 5000:5000
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,7 +47,6 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           use: false
-          driver-opts: network=host
       - name: Build the base image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -63,20 +57,7 @@ jobs:
           sbom: false
           tags: reallibrephotos/librephotos-base:pr
           cache-from: type=registry,ref=reallibrephotos/librephotos-base:buildcache-${{ matrix.arch }}
-          cache-to: type=registry,ref=localhost:5000/base:buildcache-${{ matrix.arch }},mode=max
           no-cache-filters: runtime
-      - name: EXPERIMENT rebuild the base from the registry cache with a fresh builder
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          docker buildx imagetools inspect reallibrephotos/librephotos-base:dev | head -5
-          docker buildx create --name fresh --driver docker-container --driver-opt network=host --bootstrap
-          start=$(date +%s)
-          docker buildx build --builder fresh --progress plain \
-            --cache-from "type=registry,ref=localhost:5000/base:buildcache-$ARCH" \
-            --no-cache-filter runtime --load -t reallibrephotos/librephotos-base:warm deploy/docker/backend/base
-          echo "WARM BASE BUILD SECONDS $(( $(date +%s) - start ))"
-          docker buildx rm fresh
       - name: The Vulkan drivers load and every ICD file names one
         env:
           CHECK: |
