@@ -3,10 +3,16 @@ import tempfile
 from librephotos.logging_bootstrap import build_logging_config
 
 from .production import *  # noqa
+from .production import PASSWORD_HASHERS as PRODUCTION_PASSWORD_HASHERS
 
 DEBUG = True
 
 TEST_RUNNER = "librephotos.parallel_test_runner.TestRunner"
+
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.MD5PasswordHasher",
+    *PRODUCTION_PASSWORD_HASHERS,
+]
 
 # The suite has to stay quiet, but it cannot lose the file handler:
 # logging_bootstrap.get_file_handler resolves the live rotating handler out of
