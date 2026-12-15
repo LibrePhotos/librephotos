@@ -60,7 +60,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      # The Yarn cache lint-frontend.yml saves on dev pushes (restore only).
       - uses: actions/cache/restore@v6
         with:
           path: ~/.cache/yarn

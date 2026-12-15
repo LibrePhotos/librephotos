@@ -40,7 +40,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/docs/.nvmrc
-      # Saved by the deploy job on dev pushes only (pull requests restore it).
       - name: restore the Yarn cache
         id: yarn-cache
         uses: actions/cache/restore@v6
@@ -81,7 +80,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/docs/.nvmrc
-      # Saved by the deploy job on dev pushes only (pull requests restore it).
       - name: restore the Yarn cache
         id: yarn-cache
         uses: actions/cache/restore@v6

@@ -39,8 +39,6 @@ permissions:
   contents: read
 
 jobs:
-  # Format, lint, knip, the e2e typecheck and the build. The vitest suite runs in
-  # the `test` shards and the e2e screens helpers in their own job, in parallel.
   lint-and-build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -54,9 +52,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/frontend/.nvmrc
-      # One Yarn cache for the web app and its e2e suite, shared with
-      # typecheck-frontend.yml and e2e.yml. Only dev pushes save it, so pull
-      # requests that change a lockfile do not each store another copy.
       - name: restore the Yarn cache
         id: yarn-cache
         uses: actions/cache/restore@v6
@@ -100,8 +95,6 @@ jobs:
       - name: build
         run: yarn run build
 
-  # The helpers of the screens run (e2e/screens/*.test.ts, `yarn screens:unit`), without a
-  # running LibrePhotos; one of them decodes WebP images in Chromium. Only e2e/'s dependencies.
   e2e-screens-helpers:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -124,14 +117,13 @@ jobs:
         run: yarn install --frozen-lockfile --network-timeout 1000000
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      # The helpers of the screens run (e2e/screens/*.test.ts, `yarn screens:unit`), without a
+      # running LibrePhotos; one of them decodes WebP images in Chromium.
       - name: test e2e screens helpers
         run: |
           yarn playwright install --with-deps --only-shell chromium
           yarn screens:unit
 
-  # Three vitest projects: the web app's suite, packages/photo-editor's, and
-  # packages/api-client's under this app's zod and React Query (api-client.yml
-  # runs it under the mobile app's). Split into shards by file; one job took 5 minutes.
   test:
     name: test (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
@@ -157,6 +149,9 @@ jobs:
           restore-keys: yarn-frontend-${{ runner.os }}-
       - name: install dependencies
         run: yarn install --frozen-lockfile --network-timeout 1000000
+      # Two vitest projects: the web app's suite, and packages/api-client's
+      # suite under this app's zod and React Query (api-client.yml runs it under
+      # the mobile app's).
       - name: test
         run: yarn run test --shard=${{ matrix.shard }}/4
 

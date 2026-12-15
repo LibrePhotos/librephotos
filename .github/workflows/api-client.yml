@@ -67,7 +67,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
-      # The npm cache mobile.yml saves on dev pushes after a full `npm ci` (restore only).
       - uses: actions/cache/restore@v6
         with:
           path: ~/.npm

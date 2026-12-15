@@ -19,15 +19,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The whole history for the merge base and the PR's commits, but only
-          # the blobs of the checkout; git fetches the diff's other blobs on demand.
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
-      # The npm cache mobile.yml saves on dev pushes after a full `npm ci` (restore only).
       - uses: actions/cache/restore@v6
         with:
           path: ~/.npm
