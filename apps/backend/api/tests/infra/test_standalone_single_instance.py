@@ -716,7 +716,10 @@ def make_tray(test, **setup):
         "help_url": "https://docs.librephotos.com/",
         **setup,
     }
-    with stub_modules({"pystray": fake_pystray()}):
+    with (
+        stub_modules({"pystray": fake_pystray()}),
+        patch("librephotos.tray._icon_class", return_value=FakeIcon),
+    ):
         tray = Tray(TraySetup(**given))
     test.addCleanup(tray.stop)
     tray._shown.wait(1)
@@ -864,13 +867,9 @@ class TrayTest(SimpleTestCase):
             self.assertEqual(tray.icon.title, "LibrePhotos läuft")
             self.assertEqual(tray.icon.menu[-1].text, "LibrePhotos beenden")
 
-    def test_show_tray_is_windows_only_and_survives_a_missing_pystray(self):
+    def test_show_tray_survives_a_missing_pystray(self):
         startup = standalone.Startup()
         temporary_data_dir(self)
         with patch("librephotos.tray.Tray", side_effect=ImportError("no pystray")):
             startup.show_tray()
         self.assertIsNone(startup.tray)
-        if sys.platform != "win32":
-            with patch("librephotos.tray.Tray") as tray:
-                startup.show_tray()
-            tray.assert_not_called()

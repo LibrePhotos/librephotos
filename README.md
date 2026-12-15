@@ -47,7 +47,7 @@ Not sure what to install? [Which program do I need?](https://docs.librephotos.co
 | RAM      | 4 GB    | 8 GB+       |
 | Storage  | 10 GB (plus your photo library) | SSD recommended |
 | CPU      | 2 cores | 4+ cores    |
-| OS       | Any Docker-compatible OS, Windows, or macOS on Apple silicon | Linux |
+| OS       | Any Docker-compatible OS, Windows, macOS on Apple silicon, or a Linux desktop | Linux |
 
 > **Note:** Machine learning features (face recognition, scene classification, image captioning) are memory-intensive. 8 GB+ RAM is strongly recommended for smooth operation.
 

@@ -193,6 +193,12 @@ Do them in this order, so the docs and their pictures are live before the releas
    latest. If it fails, it opens an issue "Desktop installer failed for <tag>"; re-run the failed job, or
    dispatch `gh workflow run desktop.yml --ref <tag> -f tag=<tag>` (with `-f replace_asset=true` if some
    assets were attached already).
+10. It also starts the `standalone-linux` workflow. After its smoke tests it attaches
+   `librephotos-<tag>-linux-x64.zip`, `librephotos-<tag>-linux-arm64.zip`, `SHA256SUMS-linux-x64`,
+   `SHA256SUMS-linux-arm64` and `install-linux.sh`; it never changes which release is latest. The install
+   command in the docs points at the latest release, so it gives a 404 until these are attached. If it fails,
+   it opens an issue; re-run the failed job, or dispatch
+   `gh workflow run standalone-linux.yml --ref <tag> -f tag=<tag>`.
 
 A release created without `--latest=false` breaks nothing else: GitHub marks it latest at once, and the
 download link gives a 404 until the zip is attached.

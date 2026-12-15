@@ -4,8 +4,8 @@ description: "Answers in plain words: why you do not see your photos, photos on 
 sidebar_position: 1.2
 ---
 
-Most answers here are for [LibrePhotos for Windows](../installation/windows-standalone.md) and [LibrePhotos for
-Mac](../installation/macos.md). Answers for Docker and servers are under [For administrators](#administrators).
+Most answers here are for LibrePhotos for [Windows](../installation/windows-standalone.md), [Mac](../installation/macos.md) and
+[Linux](../installation/linux.md). Answers for Docker and servers are under [For administrators](#administrators).
 
 ## Why don't I see my photos? {#no-photos}
 

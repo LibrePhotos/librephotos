@@ -29,7 +29,7 @@ function isClosed({ readiness, desktopApp, since }: Down, now: number): boolean 
   return desktopApp.closedByUser || now - since >= CLOSED_AFTER_MS;
 }
 
-const WAYS_TO_OPEN = ["desktop_icon", "start_menu", "dock", "applications"] as const;
+const WAYS_TO_OPEN = ["desktop_icon", "start_menu", "dock", "applications", "app_menu"] as const;
 
 export function wayToOpen(opensWith: string | null): (typeof WAYS_TO_OPEN)[number] | "same_way" {
   return WAYS_TO_OPEN.find(way => way === opensWith) ?? "same_way";

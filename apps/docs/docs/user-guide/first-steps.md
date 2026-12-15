@@ -5,7 +5,8 @@ sidebar_position: 1
 ---
 
 This page is for the first hour with LibrePhotos. Most people use the program for
-[Windows](../installation/windows-standalone.md) or [Mac](../installation/macos.md) from the
+[Windows](../installation/windows-standalone.md), [Mac](../installation/macos.md) or
+[Linux](../installation/linux.md) from the
 [download page](/download). Running LibrePhotos on a server with Docker? The questions are the
 same; what is different is in [For administrators](#administrators).
 
@@ -64,8 +65,8 @@ does not move or copy them.
   see the folders inside it. The arrow keys move through the list too, and <kbd>Enter</kbd> chooses the marked
   folder.
 - **Are your photos on an external drive?** Plug it in. It appears in the list. You can unplug it later: LibrePhotos
-  waits for it and keeps your photos. See [Windows](../installation/windows-standalone.md#photo-folder) and
-  [Mac](../installation/macos.md#photo-folder).
+  waits for it and keeps your photos. See [Windows](../installation/windows-standalone.md#photo-folder),
+  [Mac](../installation/macos.md#photo-folder) and [Linux](../installation/linux.md#photo-folder).
 - On a Mac, your Mac may ask whether LibrePhotos may open the folder. Click **Allow**.
 - When a folder cannot be used, the line under the field says why: it does not exist, its drive is not connected,
   LibrePhotos may not read it, or it is not one of the folders LibrePhotos may use.

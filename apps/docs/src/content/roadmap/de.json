@@ -19,6 +19,10 @@
     "title": "LibrePhotos Viewer für Linux",
     "body": "Die Desktop-App läuft unter Windows und macOS. Linux-Pakete kommen als Nächstes."
   },
+  "server-linux-app": {
+    "title": "LibrePhotos für Linux ohne Docker",
+    "body": "Ein Befehl installiert den ganzen Server auf einem Linux-Desktop, mit Eintrag im Anwendungsmenü und eingebautem Updater."
+  },
   "scheduled-backups": {
     "title": "Datenbanksicherungen nach Zeitplan",
     "body": "LibrePhotos kopiert seine Datenbank nach einem Zeitplan, den du festlegst, nicht nur vor einem Update."

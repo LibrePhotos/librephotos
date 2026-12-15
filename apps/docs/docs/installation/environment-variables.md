@@ -122,13 +122,13 @@ This is for working on LibrePhotos, not for a server other people use.
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `BASE_DATA` | `/` | The root of the data LibrePhotos keeps: `protected_media/` (thumbnails, converted videos and the machine learning models) and, with SQLite, `db/`. The containers use `/`; the Windows standalone app points it at its data folder. |
-| `PHOTOS` | `$BASE_DATA/data` | The top folder a library may be scanned from: scan directories must be inside it. <Since version="1.8.0" /> The Windows and Mac apps set none: there, folders in your home folder and on every other drive can be chosen (see [Windows](windows-standalone.md#photo-folder) and [Mac](macos.md#photo-folder)) unless you set it or pass `--photos`. Up to 1.7.0 they used your home folder. |
+| `PHOTOS` | `$BASE_DATA/data` | The top folder a library may be scanned from: scan directories must be inside it. <Since version="1.8.0" /> The Windows, Mac and Linux apps set none: there, folders in your home folder and on every other drive can be chosen (see [Windows](windows-standalone.md#photo-folder), [Mac](macos.md#photo-folder) and [Linux](linux.md#photo-folder)) unless you set it or pass `--photos`. Up to 1.7.0 they used your home folder. |
 
 ## Windows and Mac app {#desktop-app}
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `LIBREPHOTOS_LANGUAGE` | _(the computer's language)_ | <Since version="1.8.0" /> The language of the tray menu or menu bar, the notifications, the message boxes and the start-up pages of the [Windows](windows-standalone.md#language) and [Mac](macos.md) apps: `en` or `de`. Any other value gets English. The language of LibrePhotos itself is in **Settings**. |
+| `LIBREPHOTOS_LANGUAGE` | _(the computer's language)_ | <Since version="1.8.0" /> The language of the tray menu or menu bar, the notifications, the message boxes and the start-up pages of the [Windows](windows-standalone.md#language) and [Mac](macos.md) apps, and <Since version="1.9.0" /> of the [Linux](linux.md) app: `en` or `de`. Any other value gets English. The language of LibrePhotos itself is in **Settings**. |
 | `LIBREPHOTOS_OPEN_IN` | _(a window of its own)_ | <Since version="1.8.0" /> `browser` opens the [Windows](windows-standalone.md#app-window) and [Mac](macos.md#app-window) apps in a tab of your web browser instead of a window of their own, like `run --browser-tab`. Any other value gets the window. |
 
 ## Telling LibrePhotos its own public address {#telling-librephotos-its-own-public-address}

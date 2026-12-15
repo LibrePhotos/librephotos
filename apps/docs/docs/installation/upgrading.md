@@ -6,8 +6,8 @@ sidebar_position: 13
 
 # Upgrading LibrePhotos
 
-:::info On Windows or a Mac
-LibrePhotos tells you when there is a new version, and updates itself with two clicks: see [Updating on Windows](windows-standalone.md#updating) or [Updating on a Mac](macos.md#updating). Most of this page is for administrators who run LibrePhotos with Docker.
+:::info On Windows, a Mac or Linux
+LibrePhotos tells you when there is a new version, and updates itself with two clicks: see [Updating on Windows](windows-standalone.md#updating), [on a Mac](macos.md#updating) or [on Linux](linux.md#updating). Most of this page is for administrators who run LibrePhotos with Docker.
 :::
 
 Every LibrePhotos release brings its own database migrations. The backend applies them by itself each time it starts, so upgrading is normally just pulling the new images and starting them again. The exact commands depend on how you installed LibrePhotos:
@@ -17,6 +17,7 @@ Every LibrePhotos release brings its own database migrations. The backend applie
 - [unRAID](unraid.md)
 - [Windows standalone](windows-standalone.md#updating): <Since version="1.5.0" /> **Download update** on the Update available card (or in the tray menu), then **Restart to update**. By hand, and up to 1.4.0: quit LibrePhotos from the tray, rename the old program folder, unzip the new release next to it and start it.
 - [Mac app](macos.md#updating): <Since version="1.7.0" /> **Download update** on the Update available card (or in the menu bar menu), then **Restart to update**; the previous release stays next to the app as `LibrePhotos Server.app-old`.
+- [Linux app](linux.md#updating): <Since version="1.9.0" /> **Download update** on the Update available card, then **Restart to update**, or the install command again; the previous release stays next to the program folder as `librephotos-old`.
 - [Kubernetes](https://github.com/LibrePhotos/librephotos/tree/dev/deploy/k8s#upgrading): the image tags in `kustomization.yaml` are pinned, so check out the new release's tag, whose manifests name its images. Since 1.3.0 the manifests run PostgreSQL 16 instead of 13, so an older install moves its database with a dump and restore first. <Since version="1.8.0" /> `DB_NAME` moved from `config/backend.env` to `config/database.env`, which PostgreSQL now reads too, to name the database it creates on a new volume and in its probes. If you changed `DB_NAME` in `backend.env`, set it in the new file again.
 
 <Since version="1.5.0" /> LibrePhotos needs PostgreSQL 15 or newer. The bundled Compose files (18) and the Kubernetes manifests (16) already run a newer one; if you point LibrePhotos at your own PostgreSQL 14 or older, upgrade that server before you update LibrePhotos, or the backend stops at start with an error naming the version.

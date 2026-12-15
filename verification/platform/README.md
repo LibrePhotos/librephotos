@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. FolderSwap at 9053731a4 plus the PR that added the waits.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them. FolderSwap at 9053731a4 plus the PR that added the waits.
 
 ## BackupPrune
 
@@ -664,7 +664,7 @@ Promise (`apps/backend/api/updates/install.py` `Installer._begin`, `api/updates/
 
 ## QuitSignal
 
-Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.py` `Startup`): SIGTERM quits (`QuitHappens`), and a click on the app at the same moment never leaves the menu bar hanging (`NotStuck`, `MenuBarAnswers`).
+Promises (`apps/backend/librephotos/quit_signals.py` `quit_on_signal`, `standalone.py` `Startup`): SIGTERM quits (`QuitHappens`), and a click on the app at the same moment never leaves the menu bar hanging (`NotStuck`, `MenuBarAnswers`).
 
 | Action | Code |
 |---|---|
@@ -676,6 +676,63 @@ Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.
 |---|---|---|
 | QuitSignal | code | ok |
 | QuitSignalBrokenHandlerQuits | mutation: the Python handler quits too; CI's Mac hung on it | NotStuck |
+
+## PortShare
+
+Promises (`apps/backend/librephotos/web_port.py` `listen`, `Claim.hold_own_address`; `home_network.py` `HomeNetwork`), on Linux: letting other devices in never fails because this computer's own address holds the port (`OthersGetIn`), and two LibrePhotos never hold the same port (`OneProgramPerPort`).
+
+| Action | Code |
+|---|---|
+| `Claim` | `web_port.listen` without `SO_REUSEPORT`, the next port when somebody has this one |
+| `Hold` | `Claim.hold_own_address` sets `SO_REUSEPORT` on the socket that has the port |
+| `Open`, `Close` | `HomeNetwork.open` binds `0.0.0.0` with `SO_REUSEPORT`; `HomeNetwork.close` |
+| `Quit` | the program ends |
+
+Constants: 2 programs, 2 ports, `MaxOpens` = 3, `ShareClaim`, `ShareHeld`. Left out: a program of somebody else that shares a port too; Linux only lets sockets of the same user share one.
+
+| Config | Kind | Expected |
+|---|---|---|
+| PortShare | code | ok |
+| PortShareBrokenClaim | mutation: the claim shares the port already | OneProgramPerPort |
+| PortShareBrokenNotHeld | mutation: the claimed socket never shares it | OthersGetIn |
+
+## LinuxTray
+
+Promises (`apps/backend/librephotos/linux_tray.py` `Icon`): a panel that starts or restarts at any moment gets the icon (`IconShows`), and Quit ends the icon's loop (`QuitEnds`).
+
+| Action | Code |
+|---|---|
+| `Connect`, `First`, `Second` | `Icon.run` opens the connection, `Icon._introduce` sends `AddMatch`, then `RegisterStatusNotifierItem` |
+| `Check`, `Interrupted`, `Appeared` | the `while` of `Icon.run`, `ReceiveStopped`, `Icon._handle` on `NameOwnerChanged` |
+| `PanelStarts`, `PanelEnds` | the owner of `org.kde.StatusNotifierWatcher` comes and goes |
+| `StopSets`, `StopReads`, `StopInterrupts` | `Icon.stop` on another thread |
+
+Constants: `MaxPanels` = 2, `ListenFirst`, `Interrupts`. Left out: what the menu sends and gets, a bus that goes away (`ConnectionError` ends the loop).
+
+| Config | Kind | Expected |
+|---|---|---|
+| LinuxTray | code | ok |
+| LinuxTrayBrokenRegisterFirst | mutation: registers before it listens | IconShows |
+| LinuxTrayBrokenOnlyFlag | mutation: stop sets only its flag | QuitEnds |
+
+## LinuxInstall
+
+Promises (`apps/backend/linux/install.sh`): whatever interrupts an installation, a whole release stays on the disk (`AlwaysARelease`); after Ctrl+C or a logout it is the program folder (`SignalKeepsProgram`); an installation that ends has the new release, with its checksum checked (`DoneIsNew`).
+
+| Action | Code |
+|---|---|
+| `Run`, `Download`, `CheckSum` | `main`: the script starts, possibly again, downloads and checks |
+| `Clear`, `Aside`, `Place` | `put_in_place`: remove `librephotos-old`, rename the program to it, rename the new one into place |
+| `Signal` | Ctrl+C, a closed terminal, a failed command: the `EXIT` trap runs `clean_up` |
+| `Cut` | the power goes or `kill -9`: nothing runs |
+
+Constants: `MaxRuns` = 3, `PutsBack`, `KeepsWithoutProgram`. After `Cut` between `Aside` and `Place` there is no program folder until the script runs again. Updating in the app is [FolderSwap](#folderswap).
+
+| Config | Kind | Expected |
+|---|---|---|
+| LinuxInstall | code | ok |
+| LinuxInstallBrokenNoPutBack | mutation: `clean_up` does not put the old release back | SignalKeepsProgram |
+| LinuxInstallBrokenClears | mutation: `librephotos-old` is removed although there is no program folder | AlwaysARelease |
 
 ## AppWindowMac
 

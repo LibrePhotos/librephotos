@@ -16,13 +16,17 @@ SETUP_STEPS: tuple[SetupStep, ...] = get_args(SetupStep)
 STEPS_BEFORE_1_8 = ("settings", "errors", "workers")
 SETUP_DONE = ""
 
-InstallationKind = Literal["windows_installed", "windows_zip", "macos", "server"]
+InstallationKind = Literal[
+    "windows_installed", "windows_zip", "macos", "linux", "server"
+]
 INSTALLATION_KINDS: tuple[InstallationKind, ...] = get_args(InstallationKind)
 
 
 def installation_kind() -> InstallationKind:
     if settings.INSTALL_TYPE == "macos":
         return "macos"
+    if settings.INSTALL_TYPE == "linux":
+        return "linux"
     if settings.INSTALL_TYPE != "windows":
         return "server"
     program = Path(settings.BASE_DIR).parent

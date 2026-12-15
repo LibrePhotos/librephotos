@@ -12289,6 +12289,75 @@
       "mutation": "The Python signal handler quits too: it runs on the main thread while the click handler holds the lock, and the menu bar hangs for ever"
     },
     {
+      "spec": "platform/PortShare.tla",
+      "config": "platform/PortShare.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/PortShare.tla",
+      "config": "platform/PortShareBrokenClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneProgramPerPort"
+      },
+      "mutation": "The claim itself has SO_REUSEPORT: a second LibrePhotos gets the same port and Linux hands each of them some of the connections"
+    },
+    {
+      "spec": "platform/PortShare.tla",
+      "config": "platform/PortShareBrokenNotHeld.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OthersGetIn"
+      },
+      "mutation": "The claimed socket never gets SO_REUSEPORT: Linux refuses the address for other devices next to this computer's own"
+    },
+    {
+      "spec": "platform/LinuxTray.tla",
+      "config": "platform/LinuxTray.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/LinuxTray.tla",
+      "config": "platform/LinuxTrayBrokenRegisterFirst.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "IconShows"
+      },
+      "mutation": "The icon registers before it listens for panels: one that starts in between never shows it"
+    },
+    {
+      "spec": "platform/LinuxTray.tla",
+      "config": "platform/LinuxTrayBrokenOnlyFlag.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "QuitEnds"
+      },
+      "mutation": "Stop only sets its flag: the icon keeps waiting for the next D-Bus message"
+    },
+    {
+      "spec": "platform/LinuxInstall.tla",
+      "config": "platform/LinuxInstall.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/LinuxInstall.tla",
+      "config": "platform/LinuxInstallBrokenNoPutBack.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignalKeepsProgram"
+      },
+      "mutation": "Ctrl+C between the two renames leaves no program folder"
+    },
+    {
+      "spec": "platform/LinuxInstall.tla",
+      "config": "platform/LinuxInstallBrokenClears.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AlwaysARelease"
+      },
+      "mutation": "The kept release is removed although a power cut left no program folder: the next cut leaves none"
+    },
+    {
       "spec": "platform/AppWindowMac.tla",
       "config": "platform/AppWindowMac.cfg",
       "expect": "ok"
