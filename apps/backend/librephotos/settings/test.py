@@ -1,5 +1,6 @@
 import tempfile
 
+from librephotos.env import env_str
 from librephotos.logging_bootstrap import build_logging_config
 
 from .production import *  # noqa
@@ -8,6 +9,7 @@ from .production import PASSWORD_HASHERS as PRODUCTION_PASSWORD_HASHERS
 DEBUG = True
 
 TEST_RUNNER = "librephotos.parallel_test_runner.TestRunner"
+TEST_SHARD = env_str("TEST_SHARD")
 
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",
