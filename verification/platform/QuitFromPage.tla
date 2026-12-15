@@ -86,8 +86,8 @@ Spec == /\ Init /\ [][Next]_vars
         /\ WF_vars(LateStatus) /\ WF_vars(Poll) /\ WF_vars(OpensOther \/ TakesOver)
 
 (* The page goes on only with a LibrePhotos that stays.                      *)
-GoesOnForGood == [][page \in {"closed", "trouble"} /\ page' = "app"
-                      => new = "up" \/ old = "up"]_vars
+GoesOnForGood == [][(page \in {"closed", "trouble"} /\ page' = "app")
+                      => (new = "up" \/ old = "up")]_vars
 (* After a quit the open page says that LibrePhotos is closed, or is back.   *)
 SaysClosed == (page = "sent") ~> (page \in {"closed", "app"})
 (* Once it runs again the page goes on by itself.                            *)
