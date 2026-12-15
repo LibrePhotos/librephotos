@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.262e9314.css">
-<script src="/assets/js/runtime~main.fe52db55.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.849c94a7.js" defer="defer"></script>
 <script src="/assets/js/main.d9bb29dc.js" defer="defer"></script>
 </head>
 <body>
@@ -48,7 +48,7 @@
 <li class="">The image build downloads the base images and installs the Python dependencies.</li>
 <li class="">On first start the frontend container runs <code>yarn install</code>. It does this on every start, so the first start is the slowest.</li>
 </ul>
-<p>ML models are <strong>not</strong> downloaded during this step. They are fetched in the background the first time something needs them — saving ML settings, starting a photo scan, or running face recognition — and total about 1 GB.</p>
+<p>ML models are <strong>not</strong> downloaded during this step. They are fetched in the background the first time something needs them — saving ML settings, starting a photo scan, or running face recognition — and total about 650 MB. The captioning model (about 370 MB) comes with the first caption.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="step-4-access-librephotos">Step 4: Access LibrePhotos<a href="#step-4-access-librephotos" class="hash-link" aria-label="Direct link to Step 4: Access LibrePhotos" title="Direct link to Step 4: Access LibrePhotos" translate="no">​</a></h3>
 <p>Once the containers are running, access the application:</p>
 <ul>
