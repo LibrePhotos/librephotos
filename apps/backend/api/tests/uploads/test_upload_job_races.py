@@ -147,6 +147,9 @@ class PairedUploadsTest(TestCase):
                 "api.directory_watcher.file_handlers.is_valid_media",
                 return_value=True,
             ),
+            mock.patch(
+                "api.directory_watcher.file_handlers.moves_with", return_value=True
+            ),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
