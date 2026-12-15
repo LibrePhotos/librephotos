@@ -168,6 +168,15 @@ Not an official one yet. The official app, [LibrePhotos Mobile](mobile/librephot
 
 No. The [photo editor](editing-photos.md) stores your edit as a list of settings and shows an edited copy that LibrePhotos makes in its own folder. The original file stays as it was, you can download it with **Download original**, and **Revert to original...** removes the edit.
 
+## Which font does LibrePhotos use? {#font}
+
+On Windows, Mac and Android it uses the font of your system. <Since version="1.9.0" /> On Linux it uses
+[Inter](https://rsms.me/inter/), which comes with LibrePhotos, so text looks the same on every Linux desktop. Before,
+most Linux desktops showed an old stand-in for Helvetica with uneven gaps between the letters. Nothing is loaded from
+the internet for it, and languages Inter has no letters for, such as Chinese, Arabic or Hindi, use a font of your system.
+If you see boxes instead of letters, install one: the Noto fonts (`fonts-noto-core` and `fonts-noto-cjk` on Debian and
+Ubuntu) cover them all.
+
 ## For administrators {#administrators}
 
 The answers below are for Docker, servers and other technical setups.

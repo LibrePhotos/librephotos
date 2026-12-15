@@ -47,7 +47,7 @@ from api.editing.thumbnail_source import shows_edit
 from api.faces.people import lock_people_and_faces
 from api.metadata import edits, photo_reader, takeout
 from api.metadata.datetime_rules import CaptureTime
-from api.metadata.photo_datetime import extract_date_time
+from api.metadata.photo_datetime import dated_by_file_time, extract_date_time
 from api.metadata.reader import MetadataReadError
 from api.models import File, LongRunningJob, Person, Photo, Thumbnail, User
 from api.models.file import (
@@ -948,7 +948,7 @@ def apply_device_timestamp_fallback(
     except Photo.DoesNotExist:
         return photo
     # Only fill a gap; never override a date the file actually carried.
-    if photo.exif_timestamp is not None:
+    if photo.exif_timestamp is not None and not dated_by_file_time(photo):
         return photo
     photo.timestamp = device_time.local_time
     # The UTC offset the device stated with it (#2768), kept with the date.

@@ -66,7 +66,7 @@ Für die anderen Systeme siehe [Auf einem Mac](#on-a-mac) und [Unter Linux](#on-
 <Since version="1.7.0" />
 
 1. Lade [**librephotos-desktop-macos-universal.dmg**](https://github.com/LibrePhotos/librephotos/releases/latest/download/librephotos-desktop-macos-universal.dmg) aus der neuesten Version herunter (macOS 12 oder neuer, Apple Silicon und Intel). Dieselbe Datei gibt es dort auch als `librephotos-desktop-<version>-macos-universal.dmg`, neben `SHA256SUMS-desktop-macos`: Im Terminal muss `shasum -a 256 ~/Downloads/librephotos-desktop-macos-universal.dmg` die dafür angegebene SHA-256-Prüfsumme ausgeben.
-2. Öffne die Datei und ziehe **LibrePhotos Viewer** auf **Programme**. Wirf danach das Disk-Image aus.
+2. Öffne die Datei und ziehe **LibrePhotos Viewer** auf **Programme**. Wirf danach das Disk-Image aus. <Since version="1.9.0" /> Das Fenster, das sich öffnet, zeigt die App, einen Pfeil und den Ordner „Programme“.
 3. Starte LibrePhotos Viewer aus „Programme“ oder über das Launchpad. Die App ist mit der Apple-Developer-ID des Projekts signiert und von Apple notarisiert. macOS fragt deshalb nur beim ersten Mal, ob du eine App aus dem Internet öffnen möchtest. Klicke auf **Öffnen**.
 
 Die Installation ändert nie, welche App deine Bilder öffnet. Um ein Bild mit dem Betrachter zu öffnen, klicke es im Finder mit der rechten Maustaste an und wähle **Öffnen mit** → **LibrePhotos Viewer**. Du kannst ein Bild auch auf das Dock-Symbol der App ziehen. Damit die App für ein Format zuständig wird, markiere ein Bild, wähle **Ablage** → **Informationen**, wähle unter **Öffnen mit** die Option **LibrePhotos Viewer** und klicke auf **Alle ändern …**. macOS fragt einmal pro Format. Ein Bild, das du öffnest, während die App läuft, erscheint im selben Fenster.

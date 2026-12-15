@@ -90,7 +90,7 @@ Uploads are blocked and nothing is written to disk.
 
 To use the upload feature properly, you **must** have:
 
-1. **Upload feature enabled**: Turn on **Allow uploads** in the admin area. Docker Compose users can pre-enable it by adding `allowUpload=true` to their `.env` before the first start. Compose passes it to the backend as `ALLOW_UPLOAD` (note the variable in `.env` is `allowUpload`, not `ALLOW_UPLOAD`)
+1. **Upload feature enabled**: <Since version="1.9.0" /> It is on in a new installation. An admin can turn **Allow uploads** off and on in the admin area. Docker Compose users can start with uploads off by adding `allowUpload=false` to their `.env` before the first start. Compose passes it to the backend as `ALLOW_UPLOAD` (note the variable in `.env` is `allowUpload`, not `ALLOW_UPLOAD`)
 2. **Scan directory configured**: Every user must have a scan directory set up by an admin
 
 ### How to configure scan directory {#how-to-configure-scan-directory}

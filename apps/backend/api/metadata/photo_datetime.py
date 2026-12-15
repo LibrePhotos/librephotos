@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, TypedDict
 
@@ -79,12 +80,36 @@ def extract_date_time(photo: Photo, commit: bool = True) -> None:
     if user_date is not None:
         found = CaptureTime(user_date, user_offset)
     else:
-        found = _capture_time_from_file(photo)
+        found = _earliest_file_time(photo, _capture_time_from_file(photo))
     _set_offset_and_source(photo, found)
 
     photo.exif_timestamp = found.local_time if found else None
     if commit:
         _save_capture_time(photo, user_date, user_offset)
+
+
+def dated_by_file_time(photo: Photo) -> bool:
+    return _file_time_rule(photo) is not None
+
+
+def _file_time_rule(photo: Photo) -> datetime_rules.TimeExtractionRule | None:
+    return datetime_rules.file_time_rule(
+        _owner_rules(photo), photo.exif_timestamp_source
+    )
+
+
+def _earliest_file_time(photo: Photo, found: CaptureTime | None) -> CaptureTime | None:
+    if (
+        found is None
+        or photo.exif_timestamp is None
+        or found.rule_id != photo.exif_timestamp_source
+    ):
+        return found
+    rule = _file_time_rule(photo)
+    known = CaptureTime(photo.exif_timestamp, photo.exif_timestamp_offset).instant()
+    if rule is None or known >= found.instant():
+        return found
+    return rule.file_time(known, _rule_context(photo)) or found
 
 
 def _save_capture_time(
@@ -123,7 +148,7 @@ def reapply_date_rules(photo: Photo) -> bool:
     """
     if photo.timestamp is not None:
         return False
-    found = _capture_time_from_file(photo)
+    found = _earliest_file_time(photo, _capture_time_from_file(photo))
     new_time = found.local_time if found else None
     old_offset = photo.exif_timestamp_offset
     old_source = photo.exif_timestamp_source
@@ -178,6 +203,21 @@ def date_rule_outcomes(photo: Photo) -> list[RuleOutcome]:
     return datetime_rules.evaluate_rules(*_rule_inputs(photo))
 
 
+def _owner_rules(photo: Photo) -> list[datetime_rules.TimeExtractionRule]:
+    datetime_config = photo.owner.datetime_rules
+    if isinstance(datetime_config, str):
+        datetime_config = json.loads(datetime_config)
+    return datetime_rules.as_rules(datetime_config)
+
+
+def _rule_context(photo: Photo) -> datetime_rules.RuleContext:
+    return datetime_rules.RuleContext(
+        gps_lat=photo.exif_gps_lat,
+        gps_lon=photo.exif_gps_lon,
+        user_default_tz=photo.owner.default_timezone,
+    )
+
+
 RuleInputs = tuple[
     str,
     list[datetime_rules.TimeExtractionRule],
@@ -200,19 +240,9 @@ def _rule_inputs(photo: Photo) -> RuleInputs:
         takeout = takeout_metadata_for(main_file_path)
         return takeout.taken_at if takeout else None
 
-    # Stored as the JSON string the settings page sends (and the default is),
-    # but PATCH /api/user/ also accepts the list itself.
-    datetime_config = photo.owner.datetime_rules
-    if isinstance(datetime_config, str):
-        datetime_config = json.loads(datetime_config)
     return (
         main_file_path,
-        datetime_rules.as_rules(datetime_config),
+        _owner_rules(photo),
         exif_getter,
-        datetime_rules.RuleContext(
-            gps_lat=photo.exif_gps_lat,
-            gps_lon=photo.exif_gps_lon,
-            user_default_tz=photo.owner.default_timezone,
-            takeout_taken_at=takeout_taken_at,
-        ),
+        replace(_rule_context(photo), takeout_taken_at=takeout_taken_at),
     )

@@ -379,9 +379,9 @@ describe("Settings sharing (#2273)", () => {
 });
 
 describe("Settings rating style (#2202)", () => {
-  it("defaults to Favorites and says that removing a favorite clears the star rating", () => {
+  it("defaults to Favorites and says that removing a favorite brings the earlier stars back", () => {
     expect(container.textContent).toContain("How you mark your best photos");
-    expect(container.textContent).toContain("Taking the mark away also clears the stars");
+    expect(container.textContent).toContain("Taking the mark away gives the photo back the stars it had before");
   });
 
   it("describes stars mode once Stars is picked", async () => {

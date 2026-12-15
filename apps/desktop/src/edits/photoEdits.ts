@@ -21,11 +21,11 @@ import { placesChanged, writeLooseFile } from "../library/indexer";
 import { serverUrl, signedInUser } from "../server/session";
 import { inPhotoLane, laneKey } from "./photoLane";
 import { keepingPictureEdit } from "./pictureEdits";
-import { EARLIER_MD5S, queueServerEdit } from "./serverSync";
+import { EARLIER_MD5S, onFavoriteAnswer, queueServerEdit, type FavoriteGuess } from "./serverSync";
 import { targetFor, type MetadataTarget } from "./metadataTarget";
 import { loadSettings } from "./settings";
 
-export type PhotoEdit = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: LatLon | null };
+export type PhotoEdit = { rating?: number; favorite?: boolean; caption?: string; keywords?: string[]; takenAt?: string; location?: LatLon | null };
 
 export type SaveResult = {
   modifiedMs: number;
@@ -53,8 +53,7 @@ export async function favoriteMinRating(): Promise<number> {
 }
 
 export function favoriteEdit(current: Editable, favorite: boolean): PhotoEdit {
-  if (favorite) return { rating: Math.max(current.rating, current.favoriteMin) };
-  return { rating: 0 };
+  return { favorite, rating: favorite ? Math.max(current.rating, current.favoriteMin) : 0 };
 }
 
 export function editableOf(info: ImageInfo, local: LocalAssetEdits | null, favoriteMin: number): Editable {
@@ -233,7 +232,10 @@ export const trackedWrites = () => newestWrite.size;
 export function unsupersededPart(path: string, edit: PhotoEdit, stamp: number): PhotoEdit | null {
   const newest = (field: Field) => edit[field] !== undefined && newestWrite.get(path)?.get(field) === stamp;
   const part: PhotoEdit = {};
-  if (newest("rating")) part.rating = edit.rating;
+  if (newest("rating")) {
+    part.rating = edit.rating;
+    if (edit.favorite !== undefined) part.favorite = edit.favorite;
+  }
   if (newest("caption")) part.caption = edit.caption;
   if (newest("keywords")) part.keywords = edit.keywords;
   if (newest("takenAt")) part.takenAt = edit.takenAt;
@@ -279,7 +281,7 @@ async function finishSync(s: PendingSync): Promise<boolean> {
   }
   forgetInfo(s.path);
   if (s.account === null || !s.hashed) return false;
-  const queued = await queueServerEdit(s.account, edit, unsentKeywords.get(s.path) ?? null);
+  const queued = await queueServerEdit({ ...s.account, path: s.path }, edit, unsentKeywords.get(s.path) ?? null);
   if (edit.keywords !== undefined) unsentKeywords.delete(s.path);
   return queued > 0;
 }
@@ -345,12 +347,13 @@ async function writePhotoEdit(
   edit: PhotoEdit,
   keywordsBefore: readonly string[] | null,
   seen: Seen | null,
-  fileWrite: { written?: WriteOutcome; onWritten?: (outcome: WriteOutcome) => void } = {},
+  fileWrite: { written?: WriteOutcome; onWritten?: (outcome: WriteOutcome) => void; fromServer?: boolean } = {},
 ): Promise<SaveResult> {
   const metadataTarget = targetFor(file.kind, (await loadSettings()).metadataTarget);
   const row = inTauri ? await ensureRow(file.path) : null;
-  const userId = inTauri ? signedInUser() : null;
-  const server = inTauri ? serverUrl() : null;
+  const toServer = inTauri && fileWrite.fromServer !== true;
+  const userId = toServer ? signedInUser() : null;
+  const server = toServer ? serverUrl() : null;
   const account = userId !== null && server !== null;
   const hashFirst = metadataTarget === "file" || (account && file.kind !== "video");
   const md5 = row === null ? null : hashFirst ? await fileMd5(file.path, row.hash) : storedMd5(row.hash);
@@ -404,3 +407,17 @@ async function writePhotoEdit(
     throw new PartialFailure(sync.dbDone ? t("editErrors.retryingServer", { reason }) : t("editErrors.retryingLibrary", { reason }));
   }
 }
+
+export function takeServerRating(guess: FavoriteGuess, rating: number, editedSince: () => Promise<boolean>): Promise<void> {
+  return inPhotoLane(guess.path, async () => {
+    const [entry] = await statPaths([guess.path]);
+    if (!entry || newestWrite.get(guess.path)?.has("rating") || (await editedSince())) return;
+    const file = { ...entry, modifiedMs: entry.mtimeMs };
+    const { value, seen } = await currentEditable(file);
+    const stars = Math.max(0, Math.min(5, rating));
+    if (value.rating !== guess.rating || value.rating === stars) return;
+    await writePhotoEdit(file, { rating: stars }, null, seen, { fromServer: true });
+  });
+}
+
+onFavoriteAnswer(takeServerRating);

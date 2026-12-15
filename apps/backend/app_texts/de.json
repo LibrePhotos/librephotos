@@ -77,6 +77,25 @@
       "text": "Der Ordner, in den du es entpackt hattest, {old}, wird nicht mehr benutzt. Lösche ihn, sobald alles funktioniert."
     }
   },
+  "install": {
+    "ask": {
+      "title": "LibrePhotos installieren?",
+      "text": "LibrePhotos auf diesem Mac installieren? Du findest es danach im Ordner Programme.",
+      "yes": "Installieren",
+      "once": "Nur dieses Mal öffnen"
+    },
+    "replace": {
+      "title": "LibrePhotos ersetzen?",
+      "text": "LibrePhotos {old} durch {new} ersetzen? Deine Fotos, Alben und Einstellungen bleiben.",
+      "yes": "Ersetzen"
+    },
+    "working": {
+      "title": "LibrePhotos wird installiert",
+      "text": "Es öffnet sich gleich von selbst."
+    },
+    "close_first": "Ein älteres LibrePhotos ist noch geöffnet. Klicke oben rechts in der Menüleiste auf sein Symbol, wähle „LibrePhotos beenden“ und öffne dann dieses hier noch einmal.",
+    "failed": "LibrePhotos ließ sich nicht installieren. Deine Fotos sind sicher.\n\nZieh LibrePhotos Server selbst auf den Ordner Programme und öffne es dort.\n\nWas schiefgegangen ist: {error}"
+  },
   "message": {
     "details": "{message}\n\nEinzelheiten: {log}\nDer Start davor: {previous}",
     "because": "{message}\n\n{reason}",

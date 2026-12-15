@@ -15,6 +15,7 @@ import { getMeta, setMeta } from "@librephotos/local-db";
 import { db } from "./db/database";
 import { PREFERENCES_KEY, connectPreferences } from "./db/preferences";
 import { invoke } from "@tauri-apps/api/core";
+import "@librephotos/photo-editor/font/interfaceFont.css";
 import "./styles.css";
 import "./ui/ui.css";
 

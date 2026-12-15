@@ -47,7 +47,7 @@ Ein Administrator findet den Schalter **Neue Fotos erscheinen von selbst** unter
 
 ### „Neue Fotos erscheinen nur einmal pro Stunde“ {#too-few-folders}
 
-Diese Meldung steht unter dem Schalter, wenn ein Linux-System zu wenige beobachtete Ordner erlaubt. LibrePhotos braucht für jeden Ordner eine Beobachtung, auch für einen neuen Ordner, der lange nach dem Start entsteht, etwa einen, den ein Kameraimport anlegt. Bis dahin sieht es nur jede Stunde in deine Ordner. Auch Ordner, die du nie öffnest, zählen mit. Auf einem Synology-NAS hat jeder Fotoordner einen Ordner `@eaDir`, mit einem weiteren Ordner für jedes Foto. Deshalb kann es mehr Beobachtungen brauchen, als du Fotos hast. Erhöhe das Limit auf dem Computer, auf dem LibrePhotos läuft (bei Docker auf dem Host, nicht im Container):
+Diese Meldung steht unter dem Schalter, wenn ein Linux-System zu wenige beobachtete Ordner erlaubt. LibrePhotos braucht für jeden Ordner eine Beobachtung, auch für einen neuen Ordner, der lange nach dem Start entsteht, etwa einen, den ein Kameraimport anlegt. Bis dahin sieht es nur jede Stunde in deine Ordner. <Since version="1.9.0" /> Die Ordner, die ein NAS für sich selbst anlegt, etwa `@eaDir`, werden [ausgelassen](./library.md#system-folders) und brauchen keine. Erhöhe das Limit auf dem Computer, auf dem LibrePhotos läuft (bei Docker auf dem Host, nicht im Container):
 
 ```bash
 echo fs.inotify.max_user_watches=524288 | sudo tee /etc/sysctl.d/90-inotify.conf

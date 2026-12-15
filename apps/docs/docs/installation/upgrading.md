@@ -195,6 +195,16 @@ This works when the release you upgrade from has it. A worker of 1.4.0 or older 
 
 <Since version="1.8.0" /> An update without database changes gives the old release nothing to notice. When its worker takes a task it does not know, it puts the task back for two minutes, so the new release's worker gets it. After three tries the task fails, and so does its job. Stop the old container within four minutes of the new one's start, as these hosts do by default. Up to 1.7.0 the old worker removed such a task at once, and its job showed as running for a day.
 
+## After upgrading from 1.8.0 or older {#friendlier-defaults}
+
+<Since version="1.9.0" /> New installations start with other defaults. An existing server keeps what it has, with one exception:
+
+- **Uploads**: the Compose files now start with uploads on. A server that never had **Allow uploads** saved in **Site settings** and has no `allowUpload` in its `.env` gets them on with the new Compose file. Add `allowUpload=false` to `.env`, or turn the switch off, to keep them off. With uploads on, every user of the server can add files to it.
+
+Scans no longer look into a folder such as `@eaDir` or `#recycle` (see [Folders that are always left out](../user-guide/library.md#system-folders)). Photos LibrePhotos found there earlier stay in the library until you delete them.
+
+Accounts that already exist keep their time zone, their date rules and what their public links show. Only new accounts get the new ones.
+
 ## Single sign-on after upgrading to 1.8.0 {#sso-email-trust}
 
 <Since version="1.8.0" /> Single sign-on links a login to an existing account only when the account's e-mail address is trusted. The update decides that for the addresses accounts already have: with **Allow user registration** off (the default), every existing address is trusted and nothing changes; with it on, only the addresses of admins and the ones an identity provider already confirmed are trusted, and the others need an admin to set them again in the user editor. See [Which addresses are trusted](../user-guide/settings/single-sign-on.md#which-addresses-are-trusted).

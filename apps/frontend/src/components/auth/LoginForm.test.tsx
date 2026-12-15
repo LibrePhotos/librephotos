@@ -97,24 +97,22 @@ function submit(host: HTMLElement): Credentials {
 }
 
 describe("LoginForm: Remember me", () => {
-  it("is off by default and signs in with session cookies", () => {
+  it("signs in with session cookies when unticked", () => {
     const host = render();
+
+    act(() => defined(checkbox(host)).click());
 
     expect(defined(checkbox(host)).checked).toBe(false);
     expect(host.textContent).not.toContain("Stay signed in");
     expect(submit(host).remember_me).toBe(false);
   });
 
-  it("asks for a long sign-in when ticked and says for how long", () => {
+  it("is ticked by default and says for how long", () => {
     const host = render();
     const box = defined(checkbox(host));
 
-    act(() => box.click());
-
     expect(box.checked).toBe(true);
-    expect(host.textContent).toContain(
-      "Stay signed in on this browser for 30 days. Leave it off on a shared computer."
-    );
+    expect(host.textContent).toContain("Stay signed in on this browser for 30 days. Untick it on a shared computer.");
     const hint = defined(box.getAttribute("aria-describedby"));
     expect(document.getElementById(hint)?.textContent).toContain("30 days");
     expect(submit(host).remember_me).toBe(true);
@@ -123,8 +121,6 @@ describe("LoginForm: Remember me", () => {
   it("says day, not days, for one day", () => {
     stubs.settings.current = { remember_me_days: 1 };
     const host = render();
-
-    act(() => defined(checkbox(host)).click());
 
     expect(host.textContent).toContain("for 1 day.");
   });

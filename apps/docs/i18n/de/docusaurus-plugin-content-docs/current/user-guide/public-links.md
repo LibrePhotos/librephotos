@@ -88,7 +88,7 @@ Der Bereich **Fotodetails** legt genauer fest, welche Informationen Besucher seh
 
 Jede dieser Einstellungen lässt sich für jedes Album unabhängig schalten. Ist eine nicht gesetzt, gelten die **Standardwerte des Benutzers** aus deinen Einstellungen. Du legst sie unter **Einstellungen → Teilen → Erweitert → Was deine öffentlichen Links zeigen** fest.
 
-**Alle fünf sind standardmäßig aus.** Das ist sowohl der eingebaute Rückfall als auch der Anfangswert deiner Standardwerte. Es folgt einem Ansatz, der den Datenschutz zuerst stellt und nur auf deine Wahl hin öffnet. Bei einem neuen öffentlichen Link sehen Besucher deshalb keine dieser Details zu einzelnen Fotos, bis du die passenden Optionen einschaltest.
+<Since version="1.9.0" /> **Ein neues Konto startet mit den Datumsangaben an und den anderen vier aus.** Konten, die 1.8.0 oder älter angelegt hat, behalten, was sie hatten: alle fünf aus, außer du hast sie eingeschaltet. Bei einem neuen öffentlichen Link sehen Besucher deshalb, wann ein Foto aufgenommen wurde, aber nicht, wo, mit welcher Kamera oder wer darauf ist, bis du das einschaltest.
 
 Diese Einstellungen betreffen, was die Seite zeigt, und die Dateien dahinter. Vorschaubilder werden ohne das EXIF und XMP des Fotos gespeichert (GPS-Position, Seriennummer der Kamera, Schlagwörter). Nur das Farbprofil bleibt. Vorschaubilder, die Version 1.2.1 und älter erstellt hat, können diese Daten noch enthalten. Eine Administration bereinigt sie einmal nach dem Update mit **Fotodetails aus alten Vorschaubildern entfernen** unter **Administration > Verwaltungswerkzeuge** oder mit dem Befehl `strip_thumbnail_metadata`. Siehe [Nach dem Update von 1.2.1 oder älter](../installation/upgrading.md#strip-thumbnail-metadata).
 

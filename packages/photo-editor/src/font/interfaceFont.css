@@ -1,0 +1,59 @@
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: fallback;
+  size-adjust: 94%;
+  src: url("./interLatin.woff2") format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2010-2022, U+2026, U+2030, U+2032-2033,
+    U+2039-203A, U+2044, U+20AC, U+2116, U+2122;
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: fallback;
+  size-adjust: 94%;
+  src: url("./interLatinExt.woff2") format("woff2");
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-024F, U+02B0-02C5, U+02C7-02D9, U+02DB, U+02DD-02FF, U+0300-036F, U+1E00-1EFF,
+    U+20A0-20AB, U+20AD-20BF;
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: fallback;
+  size-adjust: 94%;
+  src: url("./interCyrillic.woff2") format("woff2");
+  unicode-range: U+0400-052F;
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: fallback;
+  size-adjust: 94%;
+  src: url("./interGreek.woff2") format("woff2");
+  unicode-range: U+0370-03FF, U+1F00-1FFF;
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: fallback;
+  size-adjust: 94%;
+  src: url("./interSymbols.woff2?no-inline") format("woff2");
+  unicode-range: U+2190-2194, U+2202, U+2206, U+220F, U+2211-2212, U+221A, U+221E, U+222B, U+2248, U+2260, U+2264-2265;
+}
+
+:root {
+  --lp-font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", Helvetica, Arial, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji";
+}

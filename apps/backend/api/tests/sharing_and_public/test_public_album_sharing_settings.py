@@ -18,6 +18,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from api.models.album_user_share import AlbumUserShare
+from api.models.user import get_default_public_sharing_settings
 from api.tests.utils import create_test_album_user, create_test_photo, create_test_user
 
 LAT, LON = 52.520008, 13.404954
@@ -27,7 +28,9 @@ TAKEN = datetime.datetime(2021, 6, 5, 14, 30, tzinfo=datetime.UTC)
 
 class PublicAlbumSharingSettingsTest(TestCase):
     def setUp(self):
-        self.owner = create_test_user()
+        self.owner = create_test_user(
+            public_sharing_defaults=get_default_public_sharing_settings()
+        )
         self.photo = create_test_photo(
             owner=self.owner,
             exif_gps_lat=LAT,

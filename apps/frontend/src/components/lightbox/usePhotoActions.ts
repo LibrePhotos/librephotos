@@ -57,8 +57,6 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
   // Rescan and face detection touch the files, so only the owner gets them (#2214, #524).
   const isOwner = ownsPhoto(photo, userDetails);
 
-  // The favourite toggle (F) acts only in favourite mode: in stars mode its
-  // un-favorite would set the rating to 0.
   const favoriteMode = userDetails !== undefined && !rating.ratesWithStars;
   const toggleFavorite = useCallback(() => {
     if (photo && favoriteMode) setFavorite({ image_hashes: [photo.image_hash], favorite: !isFavorite });

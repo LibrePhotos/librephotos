@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { HEADER, LINUX_TARGET, MACOS_TARGETS, WINDOWS_TARGET, header, licenseFiles, render, shippedCrates, shippedNpmPackages } from "./generate.mjs";
+import { HEADER, INTERFACE_FONT, LINUX_TARGET, MACOS_TARGETS, WINDOWS_TARGET, header, licenseFiles, render, shippedCrates, shippedNpmPackages } from "./generate.mjs";
 
 function scratch(t) {
   const dir = mkdtempSync(join(tmpdir(), "lpview-notices-"));
@@ -126,6 +126,12 @@ test("the header names the system codecs of the platform the notices ship with",
   const text = render([{ kind: "crate", name: "a", version: "1.0.0", license: "MIT", source: "https://a", dir }], MACOS_TARGETS);
   assert.ok(text.startsWith(header(MACOS_TARGETS).join("\n")));
   assert.doesNotMatch(text, /Windows/);
+});
+
+test("the interface font is listed as a font with the text of its license", () => {
+  const text = render([INTERFACE_FONT]);
+  assert.match(text, /^Inter 4\.1 \(font\), OFL-1\.1$/m);
+  assert.match(text, /SIL OPEN FONT LICENSE Version 1\.1/);
 });
 
 test("crates shipped for several targets are listed once", (t) => {

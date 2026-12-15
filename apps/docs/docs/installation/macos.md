@@ -28,16 +28,37 @@ Viewer](../user-guide/desktop/index.md) is enough. [Which program do I need?](/d
 ## How do I install it? {#installing}
 
 1. Download `LibrePhotos-Server-macos-arm64.dmg` (see above) and open it.
-2. Drag **LibrePhotos Server** onto the **Applications** folder in the window that opens.
+2. Drag **LibrePhotos Server** onto the **Applications** folder in the window that opens. <Since version="1.9.0" /> An
+   arrow shows where.
+
+   ![The window of the disk image: LibrePhotos Server on the left, an arrow, and the Applications folder on the right. Above it: Drag LibrePhotos onto the folder](/img/guide/mac-disk-image.webp)
+
 3. Eject the disk image: click the eject button next to **LibrePhotos Server** in the Finder sidebar.
 4. Open **LibrePhotos Server** from Applications or Launchpad. The first time, see [Opening it the first
    time](#first-start).
 
 To find it again quickly, drag **LibrePhotos Server** from the Applications folder into the Dock.
 
+<Since version="1.9.0" /> You can also double-click **LibrePhotos Server** in that window instead of dragging it. It asks
+**Install LibrePhotos on this Mac?** Click **Install**: LibrePhotos puts itself into Applications, opens from there
+and ejects the disk image. The same question comes when you open it in your Downloads folder.
+
+Up to 1.8.0 it did not ask. It started from the disk image and was gone once the disk image was ejected or the Mac
+restarted, see [I opened LibrePhotos before and cannot find it](#cannot-find-it).
+
 If you are not an administrator of your Mac, drag the app into the **Applications** folder in your home folder
 (`~/Applications`) instead. LibrePhotos can then update itself, which it cannot do in the main Applications folder
 without an administrator.
+
+### Can I use it without installing it? {#without-installing}
+
+<Since version="1.9.0" /> Yes. Double-click **LibrePhotos Server** in the window of the disk image and choose **Open
+just this once**. Your library is kept on your Mac, so it is there again the next time, also when you install LibrePhotos
+later. Until you install it:
+
+- you need the disk image each time you want to open it,
+- it cannot update itself, and
+- it cannot [start with your Mac](#open-at-login).
 
 ### Opening it the first time {#first-start}
 
@@ -150,6 +171,15 @@ app again.
 closed** and how to open it. It goes on by itself once LibrePhotos runs again. This works in a browser on this Mac
 in which you have opened LibrePhotos before. Any other browser shows its own error page.
 
+## I opened LibrePhotos before and cannot find it {#cannot-find-it}
+
+Look in the **Applications** folder, or press **Cmd+Space** and type **LibrePhotos**. The app is called **LibrePhotos
+Server**. LibrePhotos Viewer is [another program](/download).
+
+If it is not there, it was opened from the disk image and never installed. [Install it](#installing) now. Your library is
+kept apart from the app, so your albums, people and settings are there again, and you do not have to set it up a second
+time.
+
 ## Which folder do I choose? {#photo-folder}
 
 <Since version="1.8.0" /> The list shows your Pictures folder, every connected drive with its name, your Desktop,
@@ -258,7 +288,8 @@ inside the app. What an update does next to the app is in [The files of an updat
 
 1. Quit LibrePhotos (menu bar: **Quit LibrePhotos**).
 2. Download the new disk image and drag **LibrePhotos Server** onto **Applications** again; choose
-   **Replace**.
+   **Replace**. <Since version="1.9.0" /> Or double-click it in that window and click **Replace**. The older version
+   stays next to it as the way [back](#going-back).
 3. Open it. A version that changes the database backs it up into `db/backups` in the data folder
    first.
 
@@ -296,6 +327,15 @@ again.
 Your photos in your own folders are not touched. Your library stays in the data folder, so LibrePhotos finds it
 again when you install it later. To delete the library too: in the Finder, choose **Go > Go to Folder...**, paste
 `~/Library/Application Support` and press Return, then drag the folder **LibrePhotos** to the Trash.
+
+| What | What happens to it |
+| --- | --- |
+| Your photos in your own folders | They stay, always. |
+| Your library: albums, names of people, settings, small copies of your photos | It stays until you delete the folder **LibrePhotos** as above. |
+| The disk image in your Downloads folder | You can delete it. |
+
+If macOS says that the app is in use, LibrePhotos is still open: quit it in the menu bar and try again. If you only ever
+opened LibrePhotos from the disk image, there is no app to remove, only the library.
 
 There is also [an uninstaller for the Terminal](#uninstaller).
 
@@ -360,11 +400,16 @@ cd "/Applications/LibrePhotos Server.app/Contents/MacOS"
 ./"LibrePhotos Server" --data-dir "/Volumes/Photos/LibrePhotos" run
 ./"LibrePhotos Server" run --browser-tab
 ./"LibrePhotos Server" start-at-login on
+"/Volumes/LibrePhotos Server/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" install
 ```
 
 Quit the app from the menu bar first when you start it by hand, or use another data folder.
 `manage <command>` runs any `manage.py` command against the same data folder; options such as
 `--data-dir` come before `manage`. `start-at-login` takes `on`, `off` or `status`.
+
+<Since version="1.9.0" /> `install`, run from the app on the disk image, does what **Install** does, without asking: it
+copies the app into `/Applications`, or into `~/Applications` when you may not write there, opens it and ejects the disk
+image. An older version there becomes `LibrePhotos Server.app-old`. It does nothing while that older version is open.
 
 <Since version="1.8.0" /> `run --browser-tab`, or the environment variable `LIBREPHOTOS_OPEN_IN=browser`, opens
 LibrePhotos in a tab of your web browser instead of [a window of its own](#app-window). To keep that for every start,

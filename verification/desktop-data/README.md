@@ -22,7 +22,7 @@ Promise: no edit is sent to an account other than the one it was made for (`Sent
 | Action | Code |
 |---|---|
 | `Adopt` | `adoptLegacyEdits`, once (an `app_meta` marker), when a session is first live: an old entry gets the live account's server only if that account is `folder_account`, the entry has its user id and was created at or after `folder_account`'s `updated_at` (the last account switch); the others stay parked, never claimed |
-| `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by server, md5, user id and field |
+| `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by server, md5, user id and field (a favorite shares the key of the rating) |
 | `Claim` | `claimOutboxEntry` with the scope `{ server, userId }`: the lowest id among the signed-in account's entries (`PerAccountClaim`; by user id alone without `SameServer`) |
 | `Check` | the check of the code before 1.8.0: an entry of another account is requeued and the drain stops |
 | `Guarded` | with `Guard` but not `GuardAtFetch`: the account check runs before the request awaits its token, a separate step |
@@ -48,6 +48,30 @@ Promise: no edit is sent to an account other than the one it was made for (`Sent
 | EditOutboxUpgradeAnyLive | TRUE | TRUE | TRUE | same, live account not checked | 2, 2 | mutation | SentToItsAccount |
 
 All configs but `EditOutboxGuardBeforeAwait` set `GuardAtFetch`, and all but `EditOutboxUpgradeAnyLive` check that the live account is `folder_account` (`CheckLive`). A sign-in may come before the adoption: then nothing is adopted and the old entries stay parked until Discard, even if the stored account signs in again later; `OldOfStoredSent` holds for an adoption made while the stored account was live. An old entry made for the same user id on another server was made before the switch to the stored account, so it is parked.
+
+## FavoriteAnswer
+
+Promise: once every edit is sent and answered, the file has the rating the server has (`SameAsServer`), a rating another program wrote meanwhile stays (`ForeignStays`), and toggling the favorite never loses the rating the photo had before or as a favorite (`Lossless`). The app writes 0 or 4 stars into the file at once; the server answers with the rating the photo really goes back to.
+
+| Action | Code |
+|---|---|
+| `Toggle`, `Stars` | `savePhotoEdit` in the file's lane: the file is written, the edit waits for its place in the outbox (the hash, a retry) |
+| `Enqueue` | `finishSync` -> `queueServerEdit`: the newest of a favorite and a rating replaces the one that waits |
+| `Claim` | `claimOutboxEntry` |
+| `Serve` | `/photosedit/rating/` stores the rating, `/photosedit/favorite/` changes it only when the flag differs (`metadata/FavoriteToggle`) |
+| `Lost` | no answer: `retryOutboxEntry`, dropped when a newer edit of the key waits |
+| `Settle` | `takeServerRating` in the lane: only without a newer edit (`AskNewer`) and while the file still has the guess (`AskFile`); then `completeOutboxEntry` |
+| `Foreign` | another program writes a rating into the file |
+
+Left out: a server before 1.9.0, which sends no `new_ratings` and whose ratings are the guess; another program that writes exactly the guess.
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| FavoriteAnswerCode | | current code | ok |
+| FavoriteAnswerSendsStars | `SendFavorite` FALSE | mutation, the code up to 1.8.0: the guess is sent as a rating | Lossless |
+| FavoriteAnswerKeepsGuess | `Settles` FALSE | mutation: the rating in the answer is ignored | SameAsServer |
+| FavoriteAnswerOverNewer | `AskNewer` FALSE | mutation: the answer is written over newer stars | SameAsServer |
+| FavoriteAnswerOverFile | `AskFile` FALSE | mutation: the answer is written over another program's rating | ForeignStays |
 
 ## LibraryIndex
 

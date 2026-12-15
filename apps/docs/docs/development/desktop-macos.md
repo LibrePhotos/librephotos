@@ -25,7 +25,7 @@ Both have the bundle identifier `com.librephotos.viewer`, the Photography catego
 
 ## Tooling
 
-Tauri 2 bundles both: `tauri bundle --bundles app,dmg` makes the `.app` and the disk image, and signs and notarizes when it finds an identity and App Store Connect API key in the environment ([Tauri: macOS code signing](https://v2.tauri.app/distribute/sign/macos/), [App Store](https://v2.tauri.app/distribute/app-store/)). What Tauri does not do is the App Store package, which is one `productbuild --component <app> /Applications` call (`scripts/macos/package-app-store.sh`).
+Tauri 2 bundles the app: `tauri bundle --bundles app` makes the `.app`, and signs and notarizes it when it finds an identity and App Store Connect API key in the environment ([Tauri: macOS code signing](https://v2.tauri.app/distribute/sign/macos/), [App Store](https://v2.tauri.app/distribute/app-store/)). <Since version="1.9.0" /> The disk image comes from `apps/backend/scripts/macos_dmg.py`, shared with the server, because Tauri leaves out the window's layout on CI ([The disk image](contribution/backend/macos-app.md#the-disk-image)). What Tauri does not do either is the App Store package, which is one `productbuild --component <app> /Applications` call (`scripts/macos/package-app-store.sh`).
 
 `scripts/macos/config.mjs` writes the per-build Tauri config overlays that `--config` merges into `tauri.conf.json`:
 

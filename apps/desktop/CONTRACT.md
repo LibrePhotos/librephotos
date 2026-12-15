@@ -308,7 +308,8 @@ UI: `src/edits/`.
   library follow it, and the info cache is dropped (`forgetInfo`).
 - Server: when signed in, each edited field is queued in `outbox` (kind `desktop_photo_edit`,
   payload `{ server, md5s, userId, field, value }`, keyed by server + first md5 + user id + field
-  so the newest edit replaces a waiting one; a keyword edit is `{ add, remove }` against the
+  so the newest edit replaces a waiting one; a favourite (`field: "favorite"`, with the file's path and
+  the rating written as `guess`) shares the key of the rating; a keyword edit is `{ add, remove }` against the
   keywords shown when it was made and gets a key of its own, so two keyword edits never replace
   each other; keywords are compared ignoring case, so changing only a keyword's case is not sent).
   `md5s` are the MD5s the server may know the picture by: the ones the file had before each save
@@ -316,7 +317,7 @@ UI: `src/edits/`.
   assets that are gone are removed at start) and its current one. The replay
   (`src/edits/serverSync.ts`; at start, after a sign-in, every 30 s and after each edit) claims
   only the signed-in account's entries (`claimOutboxEntry` with the scope `{ server, userId }`),
-  asks `uploadExists` for each MD5 in turn (none known: done), then `setPhotoRating`,
+  asks `uploadExists` for each MD5 in turn (none known: done), then `setPhotoRating`, `setPhotosFavorite`,
   `savePhotoCaption`, `setPhotoTimestamp`, `updatePhoto` with `exif_gps_lat`/`exif_gps_lon` for a
   location (`{ lat, lon }`, or `null` for both to remove it), or `fetchPhotoTags` + `createTag` / `addPhotosToTag` /
   `removePhotosFromTag` for the keywords added and removed. Each send uses its own client
@@ -336,6 +337,11 @@ UI: `src/edits/`.
   `updated_at` (the last account switch). A keyword list becomes keywords to add, so keywords
   removed in that edit are not removed on the server. Any other old entry is parked (`rejected`
   with `LEGACY_EDIT_ERROR`), never sent, until discarded.
+- Favourite: the app writes a guess at once (the favourite rating, or 0) and sends the flag, never the
+  guess. The server answers with the rating the photo goes back to (`new_ratings`); `takeServerRating`
+  writes it where edits are saved, unless a newer rating waits or the file no longer has the guess
+  (TLA+: `verification/desktop-data/FavoriteAnswer.tla`). A server before 1.9.0 sends no `new_ratings`:
+  the guess stays.
 - Every save of a picture (`savePhotoEdit`, a bulk edit's `planPhotoEdit`, a move to the trash or a rotation from
   the viewer or the library) runs in a lane (`inPhotoLane`) keyed by the file name without extension (`laneKey`), so
   `IMG_1.CR2` and `IMG_1.JPG`, which share `IMG_1.xmp`, share a lane: one after the other, each with its file write,
@@ -963,7 +969,7 @@ local files and server photos (search opens its local results followed by its Li
   edited photo's ready rendition); RAW, HEIC, TIFF and JPEG XL stay on the big thumbnail, as on the web.
   No tiles, no rotate on disk, no copy, no Show in folder.
 - Edits (owner only): rating, favourite, caption, date taken and tags go straight to the server with
-  `sendField` (`setPhotoRating`, `savePhotoCaption`, `setPhotoTimestamp`, `fetchPhotoTags` + `createTag`
+  `sendField` (`setPhotoRating`, `setPhotosFavorite`, `savePhotoCaption`, `setPhotoTimestamp`, `fetchPhotoTags` + `createTag`
   / `addPhotosToTag` / `removePhotosFromTag`), one after another per photo (`src/edits/serverEdits.ts`).
   The panel shows each edit at once from an overlay (`serverOverlay.ts`, one generation per field); a
   refused edit takes back its field unless a newer edit of it is waiting; when none is in flight the

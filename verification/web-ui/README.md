@@ -166,7 +166,7 @@ was refused or never answers (`AllSettle`).
 | `Rate(r)` | the star row (`useSetPhotosRatingMutation`), in the same line as the favorites |
 | `Undo(i)` | the toast's Undo of change `i`, when its answer named the photo as changed |
 | `Send(i)` | `inTurn` (`api_client/inTurn.ts`): once the request ahead has answered, or `Limit` (30 seconds) after that one was sent |
-| `Apply(i)`, `Refuse(i)` | `SetPhotosFavorite`, `SetPhotosRating` and `RestorePhotoRatings` (`edits.restore_ratings`) in `views/photos.py` |
+| `Apply(i)`, `Refuse(i)` | `SetPhotosFavorite`, `SetPhotosRating` and `RestorePhotoRatings` (`edits.restore_ratings`) in `views/photos.py`; a favorite change gives any rating on the other side of the threshold (`Turned`), as the photo's history says (`metadata/FavoriteToggle`) |
 | `Answer(i)`, `Lose(i)` | the answer reaches the app; the request never reaches the server and never answers |
 | `Tick` | a unit of time: an answer takes less than `Limit` from when its request was sent |
 
@@ -177,6 +177,7 @@ Bounds: 4 requests (3 in UndoOrderWaitEver), stored ratings from -1 (rejected) t
 | UndoOrder | sent | guarded | current code | ok |
 | UndoOrderConcurrent | none | guarded | mutation (the code before 1.8.0) | LastClickWins |
 | UndoOrderOppositeFlag | sent | flag | mutation (the code before 1.8.0) | LastClickWins |
+| UndoOrderOneNumber | sent | number | mutation (the code before 1.9.0 with ratings from the history) | LastClickWins |
 | UndoOrderStarRow | sent | stars | mutation | LastClickWins |
 | UndoOrderOverwrites | sent | always | mutation | NewerKept |
 | UndoOrderWaitQueued | queued | guarded | mutation | LastClickWins |
@@ -185,7 +186,8 @@ Bounds: 4 requests (3 in UndoOrderWaitEver), stored ratings from -1 (rejected) t
 A request that takes longer than 30 seconds and still lands does so after the next one; the model does not take that
 late landing. Nor does it take a change of hidden, archived or public in another tab while an Undo is up: the Undo then
 writes the value from before its own change. For favorites the server compares the rating first, so stars given in
-another tab stay too, unless they are as many as the change gave.
+another tab stay too, unless they are as many as the change gave. Each photo of a selection has its own `gave`: the
+answer's `new_ratings`.
 
 ## UndoLabel
 
