@@ -118,7 +118,7 @@ jobs:
         run: |
           . .venv/bin/activate
           if [ "$PYTHON_VERSION" != "3.14" ]; then export NO_COVERAGE=1; fi
-          python manage.py test --parallel 6 --durations 30 api.tests nextcloud
+          python manage.py test --parallel auto --durations 30 api.tests nextcloud
 
       - name: Coverage gate (fail_under in apps/backend/.coveragerc)
         # Reads the data file the test step saved; no tests run here. Exits
