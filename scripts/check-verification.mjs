@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { deadGlobs, readStatefulPaths } from "./conventions/verification-rule.mjs";
 
-export const EVERYSTATE_VERSION = "0.4.1";
+export const EVERYSTATE_VERSION = "0.4.12";
 
 export const VERIFICATION_DIR = "verification";
 export const EXPECTATIONS_FILE = "verification/expectations.json";

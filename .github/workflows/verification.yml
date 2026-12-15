@@ -46,3 +46,20 @@ jobs:
       # Four parts balanced by verification/timings.json, slowest configurations first, one per core.
       - name: model-check every spec against verification/expectations.json
         run: node scripts/check-verification.mjs --shard ${{ matrix.shard }}/4
+
+  bump-alone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/frontend/.nvmrc
+      - name: dev's checker with everystate 0.4.12
+        run: |
+          git fetch -q --depth 1 origin dev
+          git show FETCH_HEAD:scripts/check-verification.mjs | sed 's/EVERYSTATE_VERSION = "0.4.1"/EVERYSTATE_VERSION = "0.4.12"/' > scripts/check-verification-dev.mjs
+          grep -n 'EVERYSTATE_VERSION = ' scripts/check-verification-dev.mjs
+          node scripts/check-verification-dev.mjs

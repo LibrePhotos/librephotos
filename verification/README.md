@@ -13,7 +13,7 @@ The guide is [Formal verification](../apps/docs/docs/development/contribution/fo
 From the repo root, with the Node version in `apps/frontend/.nvmrc`:
 
 ```sh
-node scripts/check-verification.mjs                 # every configuration, through everystate@0.4.1's native binary
+node scripts/check-verification.mjs                 # every configuration, through everystate@0.4.12's native binary
 node scripts/check-verification.mjs --only jobs/    # one area, or --only jobs/QueueLease for one spec
 EVERYSTATE=/path/to/everystate node scripts/check-verification.mjs   # a local binary instead
 node scripts/check-verification.mjs --record-timings   # refresh timings.json after adding a slow configuration
@@ -26,7 +26,7 @@ jobs with `--shard i/4`.
 One model by hand, from its folder:
 
 ```sh
-npx everystate@0.4.1 -json -config QueueLeaseStall.cfg QueueLease.tla
+npx everystate@0.4.12 -json -config QueueLeaseStall.cfg QueueLease.tla
 ```
 
 Exit 0 is a pass, 12 an invariant violation, 13 a liveness violation, 11 a deadlock, 150/151 a spec or
