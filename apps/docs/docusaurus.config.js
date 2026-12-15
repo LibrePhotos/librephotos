@@ -86,7 +86,10 @@ function createConfig() {
               "https://github.com/LibrePhotos/librephotos/tree/dev/apps/docs/",
           },
           theme: {
-            customCss: require.resolve("./src/css/custom.css"),
+            customCss: [
+              require.resolve("../../packages/photo-editor/src/font/interfaceFont.css"),
+              require.resolve("./src/css/custom.css"),
+            ],
           },
           sitemap: {
             ignorePatterns: ["/impressum", "/datenschutz"],

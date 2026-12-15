@@ -121,6 +121,16 @@ Noch keine offizielle. Die offizielle App, [LibrePhotos Mobile](mobile/librephot
 
 Nein. Der [Fotoeditor](editing-photos.md) speichert deine Bearbeitung als Liste von Einstellungen und zeigt eine bearbeitete Kopie, die LibrePhotos in seinem eigenen Ordner erstellt. Die Originaldatei bleibt, wie sie war. Du kannst sie mit **Original herunterladen** holen, und **Zum Original zurück...** entfernt die Bearbeitung.
 
+## Welche Schrift benutzt LibrePhotos? {#font}
+
+Unter Windows, auf dem Mac und unter Android benutzt es die Schrift deines Systems. <Since version="1.9.0" /> Unter
+Linux benutzt es [Inter](https://rsms.me/inter/). Die Schrift kommt mit LibrePhotos, Text sieht also auf jedem
+Linux-Desktop gleich aus. Vorher zeigten die meisten Linux-Desktops einen alten Ersatz für Helvetica mit ungleichen
+Abständen zwischen den Buchstaben. Aus dem Internet wird dafür nichts geladen, und Sprachen, für die Inter keine
+Zeichen hat, etwa Chinesisch, Arabisch oder Hindi, benutzen eine Schrift deines Systems. Siehst du Kästchen statt Buchstaben,
+installiere eine: Die Noto-Schriften (`fonts-noto-core` und `fonts-noto-cjk` unter Debian und Ubuntu) decken sie alle
+ab.
+
 ## Für Administratoren {#administrators}
 
 Die Antworten unten sind für Docker, Server und andere technische Einrichtungen.
