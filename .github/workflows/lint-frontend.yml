@@ -33,14 +33,17 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  test-and-build:
+  # Format, lint, knip, the e2e typecheck and the build. The vitest suite runs in
+  # the `test` shards and the e2e screens helpers in their own job, in parallel.
+  lint-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/frontend
@@ -51,8 +54,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/frontend/.nvmrc
-          cache: yarn
-          cache-dependency-path: apps/frontend/yarn.lock
+      # One Yarn cache for the web app and its e2e suite, shared with
+      # typecheck-frontend.yml and e2e.yml. Only dev pushes save it, so pull
+      # requests that change a lockfile do not each store another copy.
+      - name: restore the Yarn cache
+        id: yarn-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/yarn
+          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
+          restore-keys: yarn-frontend-${{ runner.os }}-
       # packages/api-client's peer ranges against the zod, React and React Query
       # this app and the mobile app install (no install needed). api-client.yml
       # runs the same check.
@@ -72,6 +83,12 @@ jobs:
         run: yarn --cwd e2e install --frozen-lockfile --network-timeout 1000000
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      - name: save the Yarn cache
+        if: github.event_name == 'push' && steps.yarn-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/yarn
+          key: ${{ steps.yarn-cache.outputs.cache-primary-key }}
       - name: lint
         run: yarn run lint:error
       # Unused dependencies, files and exports (knip.json). Zero findings; knip is pinned in package.json.
@@ -80,16 +97,104 @@ jobs:
       # tsc over the e2e suite, with the e2e dependencies installed above.
       - name: typecheck e2e
         run: yarn run typecheck:e2e
-      # The helpers of the screens run (e2e/screens/*.test.ts, `yarn screens:unit`), without a
-      # running LibrePhotos; one of them decodes WebP images in Chromium.
-      - name: test e2e screens helpers
-        run: |
-          yarn --cwd e2e playwright install --with-deps --only-shell chromium
-          yarn --cwd e2e screens:unit
-      # Two vitest projects: the web app's suite, and packages/api-client's
-      # suite under this app's zod and React Query (api-client.yml runs it under
-      # the mobile app's).
-      - name: test
-        run: yarn run test
       - name: build
         run: yarn run build
+
+  # The helpers of the screens run (e2e/screens/*.test.ts, `yarn screens:unit`), without a
+  # running LibrePhotos; one of them decodes WebP images in Chromium. Only e2e/'s dependencies.
+  e2e-screens-helpers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/frontend/e2e
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/frontend/.nvmrc
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/yarn
+          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
+          restore-keys: yarn-frontend-${{ runner.os }}-
+      - name: install e2e dependencies
+        run: yarn install --frozen-lockfile --network-timeout 1000000
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      - name: test e2e screens helpers
+        run: |
+          yarn playwright install --with-deps --only-shell chromium
+          yarn screens:unit
+
+  # Three vitest projects: the web app's suite, packages/photo-editor's, and
+  # packages/api-client's under this app's zod and React Query (api-client.yml
+  # runs it under the mobile app's). Split into shards by file; one job took 5 minutes.
+  test:
+    name: test (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/frontend/.nvmrc
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/yarn
+          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
+          restore-keys: yarn-frontend-${{ runner.os }}-
+      - name: install dependencies
+        run: yarn install --frozen-lockfile --network-timeout 1000000
+      - name: test
+        run: yarn run test --shard=${{ matrix.shard }}/4
+
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [lint-concurrency, vmThreads, threads, forks4]
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/frontend/.nvmrc
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/yarn
+          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
+          restore-keys: yarn-frontend-${{ runner.os }}-
+      - run: yarn install --frozen-lockfile --network-timeout 1000000
+      - run: yarn --cwd e2e install --frozen-lockfile --network-timeout 1000000
+        if: matrix.variant == 'lint-concurrency'
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      - run: nproc; node -e "console.log(require('os').availableParallelism())"
+      - run: time npx eslint --concurrency auto --max-warnings 0 .
+        if: matrix.variant == 'lint-concurrency'
+      - run: time npx eslint --concurrency 2 --max-warnings 0 .
+        if: matrix.variant == 'lint-concurrency'
+      - run: time yarn run test --pool=vmThreads
+        if: matrix.variant == 'vmThreads'
+      - run: time yarn run test --pool=threads
+        if: matrix.variant == 'threads'
+      - run: time yarn run test --maxWorkers=4
+        if: matrix.variant == 'forks4'
