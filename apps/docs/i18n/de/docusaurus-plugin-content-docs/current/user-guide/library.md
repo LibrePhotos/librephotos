@@ -67,9 +67,15 @@ Der Scan importiert Bilder, Videos, RAW-Dateien und XMP-Begleitdateien. Andere D
 
 Ein Scan verarbeitet neue und geänderte Dateien. Außerdem verarbeitet er jedes Foto, dessen Metadaten beim letzten Mal nicht gelesen werden konnten. Das passiert zum Beispiel, wenn der EXIF-Dienst gerade neu startete oder eine Zeitüberschreitung hatte. Ein solches Foto steht in den Fehlern des Jobs. Der nächste Scan liest es erneut, auch wenn sich die Datei nicht geändert hat. <Since version="1.4.0" /> Bis 1.3.0 hat nur ein **Erneutes Scannen** diese Fotos erneut gelesen. Nach dem Update liest der erste Scan auch die Fotos, die frühere Scans ohne Metadaten gelassen haben.
 
-<Since version="1.4.0" /> Ein Ordner, den LibrePhotos nicht lesen darf, etwa ein `lost+found`-Ordner von root oder der Papierkorb eines NAS, wird übersprungen. Der Rest der Bibliothek wird trotzdem gescannt. Der Scan endet dann als teilweiser Fehler, und sein Job nennt den Ordner und den Grund. Weil die Fotos in diesem Ordner nicht angesehen wurden, prüft dieser Scan nicht auf [fehlende Fotos](./missing-photos.md). Kann der Fotoordner selbst nicht gelesen werden, schlägt der Scan fehl.
-
 Um alle vorhandenen Fotos erneut zu verarbeiten, öffne das Auswahlmenü neben **Scannen** (das Dreieck) und wähle **Erneut scannen**.
+
+### Ordner, die immer ausgelassen werden {#system-folders}
+
+<Since version="1.9.0" /> Ein NAS und Windows legen in einem Fotoordner eigene Ordner an: kleine Kopien deiner Fotos, einen Papierkorb, ältere Versionen. LibrePhotos sieht nie in sie hinein, egal was **Ausschlussmuster** sagt: `@eaDir`, `#recycle` und `#snapshot` (Synology), `@Recycle`, `@Recently-Snapshot` und `@__thumb` (QNAP), `$RECYCLE.BIN` und `System Volume Information` (Windows). Ein Admin kann mit den [Ausschlussmustern](./settings/admin-area.md#site-settings) weitere auslassen.
+
+### Ordner, die nicht gelesen werden können {#unreadable-folders}
+
+<Since version="1.4.0" /> Ein Ordner, den LibrePhotos nicht lesen darf, etwa ein `lost+found`-Ordner von root oder der Papierkorb eines NAS, wird übersprungen. Der Rest der Bibliothek wird trotzdem gescannt. Der Scan endet dann als teilweiser Fehler, und sein Job nennt den Ordner und den Grund. Weil die Fotos in diesem Ordner nicht angesehen wurden, prüft dieser Scan nicht auf [fehlende Fotos](./missing-photos.md). Kann der Fotoordner selbst nicht gelesen werden, schlägt der Scan fehl.
 
 ### Bibliotheksordner {#library-folders}
 

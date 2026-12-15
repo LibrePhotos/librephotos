@@ -6,6 +6,7 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.utils.crypto import get_random_string
 
+from api.accounts.admins_zone import admins_time_zone
 from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.signup_lock import hold_signups
 from api.accounts.usernames import accounts_named, folded
@@ -87,7 +88,13 @@ class Command(BaseCommand):
         self, username: str, email: str, password: str, admin: bool
     ) -> None:
         create = User.objects.create_superuser if admin else User.objects.create_user
-        create(username, email, password, email_trusted=bool(email))
+        create(
+            username,
+            email,
+            password,
+            email_trusted=bool(email),
+            default_timezone=admins_time_zone(),
+        )
 
     def _update_password(self, user: User, email: str, password: str) -> None:
         self.stderr.write("Warning: ignoring provided email " + email)

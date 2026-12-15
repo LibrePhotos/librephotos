@@ -66,6 +66,10 @@ def get_default_public_sharing_settings() -> dict[str, bool]:
     }
 
 
+def get_new_user_public_sharing_settings() -> dict[str, bool]:
+    return {**get_default_public_sharing_settings(), "share_timestamps": True}
+
+
 def public_sharing_settings(owner: object) -> dict[str, bool]:
     """What ``owner``'s public pages share: the system defaults (all off)
     under the owner's own defaults.
@@ -136,7 +140,7 @@ class User(AbstractUser):
     default_timezone = models.TextField(default="UTC", validators=[validate_time_zone])
     public_sharing = models.BooleanField(default=False)
     public_sharing_defaults = models.JSONField(
-        default=get_default_public_sharing_settings
+        default=get_new_user_public_sharing_settings
     )
     # Whether the users this user shares photos or albums with see the names
     # of the people the user named on those photos (#2722). Off by default:

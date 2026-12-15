@@ -42,6 +42,7 @@ from django.db import transaction
 from django.forms import BaseForm
 from django.http import HttpRequest, HttpResponseRedirect
 
+from api.accounts.admins_zone import admins_time_zone
 from api.accounts.directories import auto_create_user_directory
 from api.accounts.mail import email_is_configured
 from api.accounts.signup_lock import hold_signups
@@ -276,6 +277,7 @@ class SSOSocialAccountAdapter(DefaultSocialAccountAdapter):
             if _account_with_email(email) is not None:
                 raise _login_error_redirect("not_authenticated")
             sociallogin.user.email_trusted = bool(email)
+            sociallogin.user.default_timezone = admins_time_zone()
             user = super().save_user(request, sociallogin, form=form)
             if user.is_superuser or user.is_staff:
                 user.is_superuser = False

@@ -407,7 +407,8 @@ CONSTANCE_CONFIG = {
     ),
     "SKIP_PATTERNS": (
         env_str("SKIP_PATTERNS", ""),
-        "Comma delimited list of patterns to ignore (e.g. '@eaDir,#recycle' for synology devices)",
+        "Comma delimited list of patterns to ignore (e.g. 'Backup,_drafts'). The"
+        " system folders of a NAS and of Windows are always ignored.",
         str,
     ),
     "SCAN_MISSING_MAX_FRACTION": (

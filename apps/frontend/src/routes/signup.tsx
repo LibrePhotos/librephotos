@@ -10,6 +10,7 @@ import { AuthCard } from "../components/auth/AuthCard";
 import { SignupFields } from "../components/auth/SignupFields";
 import { notification } from "../service/notifications";
 import { reportSignupError } from "../util/apiErrors";
+import { browserTimeZone } from "../util/browserTimeZone";
 import { makeSignupSchema } from "./-signup.schema";
 
 export const Route = createFileRoute("/signup")({
@@ -55,7 +56,14 @@ function SignupPage(): React.JSX.Element {
             const { email, first_name: firstName, last_name: lastName, password } = values;
             const username = values.username.toLowerCase();
             signup(
-              { email, first_name: firstName, last_name: lastName, username, password },
+              {
+                email,
+                first_name: firstName,
+                last_name: lastName,
+                username,
+                password,
+                default_timezone: browserTimeZone(),
+              },
               {
                 onSuccess: () => login({ username, password }),
                 onError: error => {
