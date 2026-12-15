@@ -178,11 +178,13 @@ describe("shards", () => {
     assert.equal(UNTIMED_SECONDS > 0, true);
   });
 
-  it("splits the committed expectations into four parts that cover each configuration once", () => {
+  it("splits the committed expectations into parts that cover each configuration once", () => {
     const { checks: committed } = JSON.parse(readFileSync(join(repoRoot, EXPECTATIONS_FILE), "utf8"));
     const { seconds: timings } = JSON.parse(readFileSync(join(repoRoot, TIMINGS_FILE), "utf8"));
-    const parts = [1, 2, 3, 4].map((index) => shardOf(committed, timings, { index, count: 4 }).map(({ config }) => config));
-    assert.deepEqual(parts.flat().sort(), committed.map(({ config }) => config).sort());
+    for (const count of [2, 4]) {
+      const parts = Array.from({ length: count }, (_, index) => shardOf(committed, timings, { index: index + 1, count }).map(({ config }) => config));
+      assert.deepEqual(parts.flat().sort(), committed.map(({ config }) => config).sort());
+    }
   });
 
   it("records the configurations that took a second or more, rounded, and forgets the ones now faster", () => {

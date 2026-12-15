@@ -20,8 +20,8 @@ node scripts/check-verification.mjs --record-timings   # refresh timings.json af
 ```
 
 It fails when a result differs from `expectations.json`, when a `.cfg` has no entry there, or when a glob in
-`stateful-paths.json` matches no file. CI runs it in `.github/workflows/verification.yml`, split into four
-jobs with `--shard i/4`.
+`stateful-paths.json` matches no file. CI runs it in `.github/workflows/verification.yml`, split into two
+jobs with `--shard i/2`.
 
 One model by hand, from its folder:
 
