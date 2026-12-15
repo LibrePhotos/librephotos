@@ -92,46 +92,23 @@ jobs:
       # tsc over the e2e suite, with the e2e dependencies installed above.
       - name: typecheck e2e
         run: yarn run typecheck:e2e
-      - name: build
-        run: yarn run build
-
-  e2e-screens-helpers:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: apps/frontend/e2e
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: apps/frontend/.nvmrc
-      - uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/yarn
-          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
-          restore-keys: yarn-frontend-${{ runner.os }}-
-      - name: install e2e dependencies
-        run: yarn install --frozen-lockfile --network-timeout 1000000
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
       # The helpers of the screens run (e2e/screens/*.test.ts, `yarn screens:unit`), without a
       # running LibrePhotos; one of them decodes WebP images in Chromium.
       - name: test e2e screens helpers
         run: |
-          yarn playwright install --with-deps --only-shell chromium
-          yarn screens:unit
+          yarn --cwd e2e playwright install --with-deps --only-shell chromium
+          yarn --cwd e2e screens:unit
+      - name: build
+        run: yarn run build
 
   test:
-    name: test (${{ matrix.shard }}/4)
+    name: test (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: apps/frontend
@@ -153,43 +130,4 @@ jobs:
       # suite under this app's zod and React Query (api-client.yml runs it under
       # the mobile app's).
       - name: test
-        run: yarn run test --shard=${{ matrix.shard }}/4
-
-  probe:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [lint-concurrency, vmThreads, threads, forks4]
-    defaults:
-      run:
-        working-directory: apps/frontend
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: apps/frontend/.nvmrc
-      - uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/yarn
-          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
-          restore-keys: yarn-frontend-${{ runner.os }}-
-      - run: yarn install --frozen-lockfile --network-timeout 1000000
-      - run: yarn --cwd e2e install --frozen-lockfile --network-timeout 1000000
-        if: matrix.variant == 'lint-concurrency'
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
-      - run: nproc; node -e "console.log(require('os').availableParallelism())"
-      - run: time npx eslint --concurrency auto --max-warnings 0 .
-        if: matrix.variant == 'lint-concurrency'
-      - run: time npx eslint --concurrency 2 --max-warnings 0 .
-        if: matrix.variant == 'lint-concurrency'
-      - run: time yarn run test --pool=vmThreads
-        if: matrix.variant == 'vmThreads'
-      - run: time yarn run test --pool=threads
-        if: matrix.variant == 'threads'
-      - run: time yarn run test --maxWorkers=4
-        if: matrix.variant == 'forks4'
+        run: yarn run test --shard=${{ matrix.shard }}/3
