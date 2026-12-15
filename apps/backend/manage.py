@@ -33,5 +33,8 @@ if __name__ == "__main__":
     if running_tests and not do_not_collect_coverage:
         cov.stop()
         cov.save()
-        cov.html_report()
-        covered = cov.report()
+        cov.combine()
+        cov.save()
+        if os.environ.get("CI") is None:
+            cov.html_report()
+        cov.report()

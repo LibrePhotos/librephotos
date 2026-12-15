@@ -22,6 +22,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   django:
     name: django (Python ${{ matrix.python }})
@@ -101,7 +105,10 @@ jobs:
 
       - name: Run tests
         # manage.py measures coverage while the suite runs unless NO_COVERAGE is
-        # set, and saves it to apps/backend/.coverage. Running the suite under
+        # set, and saves it to apps/backend/.coverage. --parallel auto runs one
+        # worker per core; each worker saves its own coverage file, which
+        # manage.py combines (concurrency in .coveragerc). --durations lists the
+        # slowest tests, so a new slow one shows up here. Running the suite under
         # `coverage run` as well would only double the tracing. Coverage is
         # measured once, in the 3.14 job, which the gate below reads; the other
         # jobs set NO_COVERAGE (manage.py only checks that it exists).
@@ -115,7 +122,7 @@ jobs:
         run: |
           . .venv/bin/activate
           if [ "$PYTHON_VERSION" != "3.14" ]; then export NO_COVERAGE=1; fi
-          python manage.py test api.tests nextcloud
+          python manage.py test --parallel auto --durations 30 api.tests nextcloud
 
       - name: Coverage gate (fail_under in apps/backend/.coveragerc)
         # Reads the data file the test step saved; no tests run here. Exits
@@ -194,7 +201,7 @@ jobs:
           NO_COVERAGE: "1"
         run: |
           . .venv/bin/activate
-          python manage.py test api.tests.jobs.test_task_queue_store api.tests.jobs.test_task_queue_processes api.tests.jobs.test_legacy_task_import api.tests.uploads.test_upload_folder_lock_postgres api.tests.uploads.test_upload_count_postgres api.tests.metadata.test_rescan_after_rating_write_back api.tests.duplicates.test_resolve_concurrent_postgres api.tests.duplicates.test_resolve_keeps_a_copy api.tests.albums.test_album_like_postgres api.tests.metadata.test_tag_count_postgres api.tests.photos.test_trash_races_postgres api.tests.metadata.test_caption_lock_postgres api.tests.photos.test_move_claims api.tests.photos.test_move_races api.tests.scanning.test_group_files_lock_postgres api.tests.faces.test_person_unique_name api.tests.editing.test_edit_races_postgres api.tests.faces.test_person_locks_postgres api.tests.faces.test_person_races api.tests.faces.test_face_races_postgres api.tests.users_and_auth.test_library_folders_lock_postgres api.tests.sharing_and_public.test_copies_forget_postgres api.tests.sharing_and_public.test_public_link_revoke_postgres api.tests.sharing_and_public.test_photo_share_tombstone_postgres api.tests.photos.test_rotate_races_postgres api.tests.scanning.test_stale_enrichment_postgres api.tests.error_reports.test_repeat_races_postgres api.tests.jobs.test_upgrade_start_postgres api.tests.users_and_auth.test_username_case api.tests.stats.test_without_parallel_workers api.tests.scanning.test_file_path_uniqueness api.tests.photos.test_library_trash_postgres api.tests.photos.test_derived_file_cleanup api.tests.photos.test_outside_library api.tests.scanning.test_rekey_thumbnails api.tests.jobs.test_rolling_deploy_tasks api.tests.ml_services.test_model_download_interruptions api.tests.infra.test_settings_races api.tests.metadata.test_restore_ratings_postgres api.tests.sharing_and_public.test_share_write_races_postgres api.tests.stacks.test_stack_races_postgres api.tests.users_and_auth.test_delete_accounts_in_a_row api.tests.migrations.test_migration_0263_one_photo_per_main_file api.tests.migrations.test_migration_0272_photo_shares_main_file api.tests.photos.test_photo_links_postgres api.tests.infra.test_encrypted_fields api.tests.users_and_auth.test_requests_while_account_deleted api.tests.photos.test_purge_select_all_count
+          python manage.py test --parallel auto --durations 10 api.tests.jobs.test_task_queue_store api.tests.jobs.test_task_queue_processes api.tests.jobs.test_legacy_task_import api.tests.uploads.test_upload_folder_lock_postgres api.tests.uploads.test_upload_count_postgres api.tests.metadata.test_rescan_after_rating_write_back api.tests.duplicates.test_resolve_concurrent_postgres api.tests.duplicates.test_resolve_keeps_a_copy api.tests.albums.test_album_like_postgres api.tests.metadata.test_tag_count_postgres api.tests.photos.test_trash_races_postgres api.tests.metadata.test_caption_lock_postgres api.tests.photos.test_move_claims api.tests.photos.test_move_races api.tests.scanning.test_group_files_lock_postgres api.tests.faces.test_person_unique_name api.tests.editing.test_edit_races_postgres api.tests.faces.test_person_locks_postgres api.tests.faces.test_person_races api.tests.faces.test_face_races_postgres api.tests.users_and_auth.test_library_folders_lock_postgres api.tests.sharing_and_public.test_copies_forget_postgres api.tests.sharing_and_public.test_public_link_revoke_postgres api.tests.sharing_and_public.test_photo_share_tombstone_postgres api.tests.photos.test_rotate_races_postgres api.tests.scanning.test_stale_enrichment_postgres api.tests.error_reports.test_repeat_races_postgres api.tests.jobs.test_upgrade_start_postgres api.tests.users_and_auth.test_username_case api.tests.stats.test_without_parallel_workers api.tests.scanning.test_file_path_uniqueness api.tests.photos.test_library_trash_postgres api.tests.photos.test_derived_file_cleanup api.tests.photos.test_outside_library api.tests.scanning.test_rekey_thumbnails api.tests.jobs.test_rolling_deploy_tasks api.tests.ml_services.test_model_download_interruptions api.tests.infra.test_settings_races api.tests.metadata.test_restore_ratings_postgres api.tests.sharing_and_public.test_share_write_races_postgres api.tests.stacks.test_stack_races_postgres api.tests.users_and_auth.test_delete_accounts_in_a_row api.tests.migrations.test_migration_0263_one_photo_per_main_file api.tests.migrations.test_migration_0272_photo_shares_main_file api.tests.photos.test_photo_links_postgres api.tests.infra.test_encrypted_fields api.tests.users_and_auth.test_requests_while_account_deleted api.tests.photos.test_purge_select_all_count
       - name: The migrations since the last release, on PostgreSQL
         working-directory: apps/backend
         env:
