@@ -43,8 +43,6 @@ jobs:
       - name: test the verification checker
         if: matrix.shard == 1
         run: node --test scripts/check-verification.test.mjs
-      # Two parts balanced by verification/timings.json, slowest configurations first, one per core.
-      # Measured on ubuntu-latest with everystate 0.4.12: about 15 CPU minutes in all, 2 minutes per part.
       - name: model-check every spec against verification/expectations.json
         run: node scripts/check-verification.mjs --shard ${{ matrix.shard }}/2
 
