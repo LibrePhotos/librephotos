@@ -68,6 +68,8 @@ Sind Fotos gestapelt, erscheint in deiner Zeitleiste nur das Titelfoto des Stape
 
 ### Automatische Stapelerkennung {#automatic-stack-detection}
 
+<Since version="1.9.0" /> Serienaufnahmen unter neuen Fotos werden nach einem Scan oder Upload von selbst gestapelt. LibrePhotos betrachtet dafür die neuen Fotos und die, die direkt davor und danach aufgenommen wurden. Eine Serie, die in mehreren Uploads ankommt, wird so ein einziger Stapel. Ein Titelbild, das du gewählt hast, bleibt das Titelbild, und Fotos in einem Stapel, den du selbst erstellt hast, bleiben dort. Fotos, die schon vor dem Update in der Bibliothek waren, werden nur gestapelt, wenn du auf **Fotostapel erkennen** klickst oder wenn ein neues Foto zur selben Serie gehört. Archivierte Fotos bleiben außen vor. Damit nichts von selbst gestapelt wird, schalte in den Einstellungen alle Regeln aus. Die Regel **Visual Similarity** (visuelle Ähnlichkeit) läuft nur über die Schaltfläche.
+
 Die Erkennung von Serien arbeitet mit einer Liste von Regeln, die für jeden Benutzer gespeichert ist. Standardmäßig sind diese harten Kriterien eingeschaltet:
 
 - **EXIF Burst Mode Tag** (EXIF-Markierung für den Serienmodus): Markierungen der Kamera für Serien- oder Dauerauslösung
@@ -89,7 +91,7 @@ Verfügbar, aber **standardmäßig ausgeschaltet** sind diese weichen Kriterien.
 
 Öffne **Einstellungen** und darin **Erweitert** unter **Fotos**. Dort kannst du mit **Kurz hintereinander aufgenommene Fotos** diese Regeln einschalten, ausschalten, umsortieren, hinzufügen oder entfernen. Dazu gehören auch zusätzliche Voreinstellungen, etwa eine lockerere Zeitstempelregel mit 5 Sekunden oder ein eigenes Dateinamensmuster. Änderungen gelten beim nächsten Lauf von **Stapel erkennen**.
 
-Du startest die Erkennung von Stapeln auf der Seite **Organisieren → Fotostapel**, indem du auf **Fotostapel erkennen** klickst und die Arten wählst, nach denen gesucht werden soll.
+Du kannst die Erkennung von Stapeln auch selbst starten: auf der Seite **Organisieren → Fotostapel**, indem du auf **Fotostapel erkennen** klickst und die Arten wählst, nach denen gesucht werden soll. Das baut alle Serienstapel deiner Bibliothek neu auf, auch die, die du aufgelöst hast.
 
 ### Die Seite Organisieren {#the-organizing-page}
 
@@ -101,7 +103,7 @@ Die Seite **Organisieren** ist deine zentrale Stelle für Stapel und Duplikate. 
 - Nach Stapelart filtern. Das Auswahlmenü bietet **Alle Arten** und jede Art, von der du tatsächlich Stapel hast
 - Klicke auf einen Stapel, um das **Stapelfenster** zu öffnen. Es zeigt alle Fotos der Gruppe mit Details (Auflösung, Dateigröße, Kamera, Datum)
 - **Als Cover festlegen**: Wähle, welches Foto den Stapel in der Zeitleiste vertritt
-- **Stapel auflösen**: Hebt die Gruppierung auf. Vorher wird gefragt. Die Fotos bleiben in deiner Bibliothek. Ein Serien- oder Belichtungsreihen-Stapel kommt bei der nächsten Erkennung zurück. Ein manueller Stapel muss dagegen von Hand neu erstellt werden
+- **Stapel auflösen**: Hebt die Gruppierung auf. Vorher wird gefragt. Die Fotos bleiben in deiner Bibliothek. Ein Serienstapel kommt nur zurück, wenn du auf **Fotostapel erkennen** klickst (bis 1.8.0 war das die einzige Erkennung). Ein manueller Stapel muss dagegen von Hand neu erstellt werden
 - **In voller Größe anzeigen**: Durchblättere die Fotos des Stapels in der großen Fotoansicht
 
 #### Manuelle Stapel erstellen {#creating-manual-stacks}

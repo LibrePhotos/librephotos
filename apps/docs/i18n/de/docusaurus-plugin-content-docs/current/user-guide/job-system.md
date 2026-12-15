@@ -110,7 +110,7 @@ Liest den Text auf deinen Fotos, damit die Suche ihn finden kann, und benutzt ih
 
 ### Stapel erkennen {#detect-stacks}
 
-Gruppiert Serienaufnahmen zu Stapeln, mit deinen [Regeln zur Erkennung von Serienaufnahmen](./settings/index.md#set-burst-detection-rules). Er startet, wenn du auf der Seite Organisieren → Stapel auf **Stapel erkennen** klickst. Siehe [Stapel und Dateivarianten](./stacks-and-file-variants.md).
+Gruppiert Serienaufnahmen zu Stapeln, mit deinen [Regeln zur Erkennung von Serienaufnahmen](./settings/index.md#set-burst-detection-rules). Er startet, wenn du auf der Seite Organisieren → Stapel auf **Stapel erkennen** klickst, und baut dann alle Serienstapel neu auf. <Since version="1.9.0" /> Er startet auch nach einem Scan, der Fotos hinzugefügt hat, und betrachtet dann nur die neuen Fotos und die, die um sie herum aufgenommen wurden. Siehe [Stapel und Dateivarianten](./stacks-and-file-variants.md).
 
 ### Doppelte Fotos erkennen {#detect-duplicate-photos}
 

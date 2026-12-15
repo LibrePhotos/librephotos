@@ -110,7 +110,7 @@ Reads the text on your photos so that search can find it, and uses it to detect 
 
 ### Detect Stacks {#detect-stacks}
 
-Groups burst sequences into stacks, using your [burst detection rules](./settings/index.md#set-burst-detection-rules). It starts when you click **Detect stacks** on the Organizing → Stacks page. See [Stacks & File Variants](./stacks-and-file-variants.md).
+Groups burst sequences into stacks, using your [burst detection rules](./settings/index.md#set-burst-detection-rules). It starts when you click **Detect stacks** on the Organizing → Stacks page, and then builds all burst stacks anew. <Since version="1.9.0" /> It also starts after a scan that added photos, and then looks only at the new photos and the ones taken around them. See [Stacks & File Variants](./stacks-and-file-variants.md).
 
 ### Detect Duplicate Photos {#detect-duplicate-photos}
 
