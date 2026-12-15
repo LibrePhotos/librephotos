@@ -49,7 +49,7 @@ env:
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
   CARGO_PROFILE_DEV_OPT_LEVEL: 0
-  SAVE_RUST_CACHE: ${{ github.event_name == 'push' }}
+  SAVE_RUST_CACHE: ${{ github.event_name == 'push' || github.head_ref == 'ci/speed-desktop' }}
 
 jobs:
   check:
@@ -772,6 +772,7 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri
           shared-key: desktop-linux-check
+          save-if: ${{ env.SAVE_RUST_CACHE == 'true' }}
       - name: Build the UI
         working-directory: apps/desktop
         run: npx vite build
@@ -826,10 +827,16 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Rust toolchain
         run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Build pull requests and dev without LTO
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: |
+          echo "CARGO_PROFILE_RELEASE_LTO=off" >> "$GITHUB_ENV"
+          echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: apps/desktop/src-tauri
           shared-key: desktop-linux-release
+          save-if: ${{ env.SAVE_RUST_CACHE == 'true' }}
       - name: Build the packages
         run: apps/desktop/scripts/linux/build.sh "$VERSION" dist-linux
       - uses: actions/upload-artifact@v7
