@@ -12,7 +12,7 @@ Der Betrachter kann sechs Details eines Bilds ändern: ob es ein Favorit ist, se
 
 ## Favorit und Bewertung {#favourite-and-rating}
 
-- **Favorit**: der Stern in der oberen Leiste oder `F`. Ein Favorit ist ein Bild mit 4 Sternen oder mehr, wie in LibrePhotos. Wenn du einen Favoriten hinzufügst, bekommt das Bild 4 Sterne (außer es hat schon mehr). Wenn du ihn entfernst, wird die Bewertung auf 0 gesetzt. Bist du mit einem Server verbunden, nutzt die App statt der 4 deine **Sterne für einen Favoriten** aus den Einstellungen des Servers.
+- **Favorit**: der Stern in der oberen Leiste oder `F`. Ein Favorit ist ein Bild mit 4 Sternen oder mehr, wie in LibrePhotos. Wenn du einen Favoriten hinzufügst, bekommt das Bild 4 Sterne (außer es hat schon mehr). Wenn du ihn entfernst, wird die Bewertung auf 0 gesetzt. <Since version="1.9.0" /> Liegt das Bild auch auf deinem LibrePhotos-Server, entscheidet stattdessen der Server: Er gibt dem Bild die Bewertung zurück, die es vorher hatte, und die App speichert diese Bewertung dann dort, wo deine Änderungen gespeichert werden. Solange der Server nicht erreichbar ist, zeigt das Bild 0 oder 4 Sterne. Bist du mit einem Server verbunden, nutzt die App statt der 4 deine **Sterne für einen Favoriten** aus den Einstellungen des Servers.
 - **Rating** (Bewertung): die fünf Sterne unter **Rating** im Infobereich oder `Ctrl+1` bis `Ctrl+5`. Klicke noch einmal auf die aktuelle Bewertung (oder drücke `Ctrl+0`), um sie zu löschen.
 
 ## Bildbeschreibung {#caption}

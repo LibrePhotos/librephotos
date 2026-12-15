@@ -83,12 +83,6 @@ export function StarRow({ rating, readOnly, onRate, symbols = LIGHTBOX_STARS, to
   );
 }
 
-/**
- * The lightbox's rating control (#2202): the favorite toggle (F) in favorite
- * mode, a 5-star row (keys 0-5) in stars mode. usePhotoActions makes each
- * mode ignore the other's shortcut, so stars mode never calls
- * /photosedit/favorite/, whose un-favorite sets the rating to 0.
- */
 export function LightboxRating({ actions }: Readonly<{ actions: PhotoActions }>) {
   const { t } = useTranslation();
   if (actions.ratesWithStars) {

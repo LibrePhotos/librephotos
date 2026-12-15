@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them. FolderSwap at 9053731a4 plus the PR that added the waits.
 
 ## BackupPrune
 
@@ -119,12 +119,28 @@ Promise (`apps/backend/api/updates/stage.py` `stage_release`): a later try never
 
 ## FolderSwap
 
-Promise (`apps/backend/librephotos/updater.py` `apply_swap`): once nothing runs the swap any more, starting LibrePhotos starts a release (`StartsARelease`). Actions `R0` to `R2` are the renames, `Kill` ends the finisher between them, `UserStarts` starts the program folder's binary; with `Recover` a launcher outside the folder renames `librephotos-old` back first.
+Promises (`apps/backend/librephotos/updater.py` `apply_swap`, `rename_when_free`): once nothing runs the swap any more, starting LibrePhotos starts a release (`StartsARelease`); a file held in the folders for a moment (a virus scanner, a process still closing) does not fail the update (`UpdatesDespiteLock`); after the swap gives up, the release that ran before runs again (`GaveUpRunsOld`).
+
+| Action | Code |
+|---|---|
+| `Rename` | one attempt of `rename_when_free` in `apply_swap`'s loop: a `PermissionError` waits `RENAME_PAUSE_SECONDS` and tries again, the last of `Tries` attempts raises |
+| `Undo` | `apply_swap`'s `except` branch: each rename done is reversed through `rename_when_free` (`UndoTries` attempts), one that still fails is logged and the next one is tried |
+| `Launch` | `launch_release(request.old_dir)`: the new release after the swap, the old one after `_swap_or_restore` caught the failure |
+| `Lock` | something holds a file in the folders: the next 1 to `LockLen` attempts fail |
+| `Kill` | the finisher ends between two steps (logging off, a shutdown, a crash) |
+| `UserStarts` | the user starts the program folder's binary; with `Recover` a launcher outside the folder renames `librephotos-old` back first |
+
+Bounds: one hold; `Tries` stands for `RENAME_TRIES` (21 attempts, 10 seconds) at 3. Left out: errors other than `PermissionError`, which fail at once (the unit tests check that).
 
 | Config | Kind | Expected | Finding |
 |---|---|---|---|
 | FolderSwapCode | code | StartsARelease | 5 (open) |
 | FolderSwapFixed | model of the proposed fix | ok | |
+| FolderSwapLock | code, a hold shorter than the wait | ok | |
+| FolderSwapLockLong | code, a hold the undo outlasts | ok | |
+| FolderSwapLockOutlasts | code, a hold longer than both waits | StartsARelease | 5 (open) |
+| FolderSwapLockBrokenNoRetry | mutation: each rename tried once (the code before 1.9.0) | UpdatesDespiteLock | |
+| FolderSwapLockLongBrokenNoUndoRetry | mutation: the undo tried once | GaveUpRunsOld | |
 
 ## SelfInstall
 
@@ -318,6 +334,44 @@ The save writes and then looks for a job, the job ends and then reads the settin
 | ModelPickBrokenCachedSwitch | mutation: the worker answers from its copy of the switches | liveness PickArrives | |
 
 A model that cannot be fetched counts as tried: the job fails, and the next save or scan tries again. The model's own check inside `download_model` is part of the pass that picked it.
+
+## CaptionModelOnDemand
+
+Promise (`apps/backend/api/runtime/ml_models.py` `ask_for_captioning_model`): the captioning model is fetched only once somebody asked for a caption (`NotUnasked`), and then it arrives without asking again (`CaptionArrives`), also when Download Models is running for another model at that moment.
+
+| Action | Code |
+|---|---|
+| `Want`, `Start` | `GeneratePhotoCaption.post`, `GenerateCaptionsView` and `_start_captions` (`api/jobs/processing_status.py`): `ask_for_captioning_model` commits `CAPTIONS_ASKED_FOR`, then the download is queued unless one is |
+| `OtherNeed` | a scan or a save of the site settings finds another model missing |
+| `Begin`, `Pass`, `Finish`, `Recheck` | `download_models`, see [ModelPick](#modelpick); `_is_model_selected` reads the wish |
+
+A server that has the model when it is updated (`hadIt`) keeps it complete without a wish.
+
+| Config | Kind | Expected |
+|---|---|---|
+| CaptionModelOnDemand | code | ok |
+| CaptionModelOnDemandStartFirst | mutation: the download is queued before the wish is stored | liveness CaptionArrives |
+| CaptionModelOnDemandAlways | the code before 1.9.0: every server fetches it | NotUnasked |
+
+## TextModelRetry
+
+Promise (`apps/backend/api/directory_watcher/processing_jobs.py` `ocr_has_work`): on a server that cannot download the text recognition model, tags, search and faces never wait for it (`OthersGoOn`) and a failed download is not repeated by every scan (`QuietAfterAFailure`). Once the server reaches the internet or somebody puts the model in place, the text is read (`TextArrives`).
+
+| Action | Code |
+|---|---|
+| `Scan` | `_queue_followup_jobs` in `apps/backend/api/directory_watcher/scan_jobs.py`; an upload asks `ocr_has_work` as well |
+| `Tag` | the other jobs of the scan, behind `missing_models_prerequisites`, which leaves this model out |
+| `Download` | `download_models`, then `generate_ocr` |
+| `ByHand`, `Connect` | an admin copies the model, the internet comes back |
+
+`Pause` counts scans, `MODEL_DOWNLOAD_PAUSE` in `apps/backend/api/runtime/ml_models.py` is a time. Left out: **Extract** started by hand, which always tries the download.
+
+| Config | Kind | Expected |
+|---|---|---|
+| TextModelRetry | code | ok |
+| TextModelRetryEveryScan | mutation: the last failure is not looked at | QuietAfterAFailure |
+| TextModelRetryNever | mutation: the pause has no end | liveness TextArrives |
+| TextModelRetryOneChain | mutation: one chain for every model | OthersGoOn |
 
 ## SetupResume
 
@@ -513,7 +567,7 @@ Promises (`apps/backend/librephotos/web_port.py`, `standalone.py` `run_server`):
 
 ## StartFailure
 
-Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`; `startup_page.py`): an open start-up page ends in the app or in a clear state, also when the process dies (`PageEnds`); a click on LibrePhotos shows it or starts it, whatever the last start did (`ClickEnds`), and never two at a time (`OneAtATime`); the page does not say that LibrePhotos is closed while it runs (`NoFalseAlarm`), and a page in front says why a start failed (`SaysWhy`).
+Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`; `startup_page.py`): an open start-up page ends in the app or in a clear state, also when the process dies (`PageEnds`); a click on LibrePhotos shows it or starts it, whatever the last start did (`ClickEnds`), and never two at a time (`OneAtATime`); the page does not say that LibrePhotos is closed while it runs (`NoFalseAlarm`), and a page in front says why a start failed (`SaysWhy`). How the page looks (its styles and fonts) is not modelled: no step reads it.
 
 | Action | Code |
 |---|---|

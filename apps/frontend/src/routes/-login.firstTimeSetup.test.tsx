@@ -4,6 +4,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../i18n";
+import { browserTimeZone } from "../util/browserTimeZone";
 import { defined } from "../util/defined.test-utils";
 import { writeOpenKey } from "../util/storage";
 
@@ -277,17 +278,20 @@ describe("the name", () => {
     await answerName({ name: "  Heinz  Peter Müller ", password: "strandhund" });
 
     expect(stubs.signup).toHaveBeenCalledWith(
-      { first_name: "Heinz Peter", last_name: "Müller", password: "strandhund" },
+      { first_name: "Heinz Peter", last_name: "Müller", password: "strandhund", default_timezone: browserTimeZone() },
       expect.anything()
     );
-    expect(stubs.login).toHaveBeenCalledWith({ username: "heinz", password: "strandhund" }, expect.anything());
+    expect(stubs.login).toHaveBeenCalledWith(
+      { username: "heinz", password: "strandhund", remember_me: true },
+      expect.anything()
+    );
   });
 
   it("may be one word", async () => {
     await answerName({ name: "Heinz", password: "strandhund" });
 
     expect(stubs.signup).toHaveBeenCalledWith(
-      { first_name: "Heinz", last_name: "", password: "strandhund" },
+      { first_name: "Heinz", last_name: "", password: "strandhund", default_timezone: browserTimeZone() },
       expect.anything()
     );
   });
@@ -349,7 +353,7 @@ describe("without a password", () => {
     await answerName({ name: "Heinz Müller" });
 
     expect(stubs.signup).toHaveBeenCalledWith(
-      { first_name: "Heinz", last_name: "Müller", open_key: "a.good.key" },
+      { first_name: "Heinz", last_name: "Müller", open_key: "a.good.key", default_timezone: browserTimeZone() },
       expect.anything()
     );
     expect(stubs.enter).toHaveBeenCalledWith("a.good.key", expect.anything());
@@ -378,7 +382,13 @@ describe("without a password", () => {
     await answerAsking();
 
     expect(stubs.signup).toHaveBeenCalledWith(
-      { first_name: "Heinz", last_name: "Müller", open_key: "a.good.key", ask_each_time: true },
+      {
+        first_name: "Heinz",
+        last_name: "Müller",
+        open_key: "a.good.key",
+        ask_each_time: true,
+        default_timezone: browserTimeZone(),
+      },
       expect.anything()
     );
     expect(stubs.enter).toHaveBeenCalledWith("a.good.key", expect.anything());
@@ -403,7 +413,7 @@ describe("without a password", () => {
     await answerName();
 
     expect(stubs.signup).toHaveBeenLastCalledWith(
-      { first_name: "Heinz", last_name: "Müller", password: "strandhund" },
+      { first_name: "Heinz", last_name: "Müller", password: "strandhund", default_timezone: browserTimeZone() },
       expect.anything()
     );
   });
@@ -455,6 +465,22 @@ describe("without a password", () => {
 });
 
 describe("the folder", () => {
+  const ASKS_FOR_OTHERS = "Will others use LibrePhotos too?";
+
+  it("is for one person on a server, whatever the goal", async () => {
+    await reachFolder();
+
+    shows(ASKS_FOR_OTHERS);
+  });
+
+  it("says nothing about others on your own computer", async () => {
+    stubs.installation = "macos";
+    await reachFolder();
+
+    shows("Where are your photos?");
+    showsNot(ASKS_FOR_OTHERS);
+  });
+
   it("is saved and read before the setup ends", async () => {
     const order: string[] = [];
     stubs.saveDirectory.mockImplementation((_variables, options) => {

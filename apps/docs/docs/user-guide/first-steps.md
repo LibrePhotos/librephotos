@@ -91,7 +91,7 @@ themselves while LibrePhotos reads them. You can close the window: LibrePhotos g
 ![The Photos page while LibrePhotos reads the photos: Reading your photos. 21 of 38 photos are read. The others appear here by themselves.](/img/guide/reading-your-photos.webp)
 
 - **Getting your photos ready**: LibrePhotos has not read a photo yet. The first time, it also downloads what it
-  needs to recognise what is in your photos (about 1 GB, once), and the page shows how much of it is done.
+  needs to recognise what is in your photos (about 650 MB, once), and the page shows how much of it is done.
 - **Reading your photos**: how many photos of how many are read. The first ones appear while it goes on.
 - **The drive with your photos is not connected**: plug it in and click **Try again**. A network drive that does not
   answer says the same after about 15 seconds.
@@ -103,8 +103,8 @@ themselves while LibrePhotos reads them. You can close the window: LibrePhotos g
 ![The Photos page when the drive is not connected: The drive with your photos is not connected. Plug it in, or choose another folder. A Try again button.](/img/guide/drive-not-connected.webp)
 
 **When can I search?** Your photos show up first. Searching for what is in them, such as "dog on the beach", and
-for people follows once LibrePhotos has the download it needs. Searching for the text in photos only works once an
-admin turns on [text recognition](./text-recognition.md#enabling); it is off at first. Until then the search page says that your
+for people follows once LibrePhotos has the download it needs. The text in photos is read last, a little at a time
+(see [text recognition](./text-recognition.md)). Until then the search page says that your
 photos are still being prepared, and how far it is. Without an internet connection the search page says so and offers
 **Try again**; your photos are on the photos page either way.
 
@@ -138,9 +138,10 @@ again and takes much longer. More on that page: [Library](./library.md).
 <Since version="1.5.0" /> This is for you when you sign in with a password. The sign-in page has a **Remember me**
 checkbox under the password.
 
-- Leave it off and you are signed out when you close the browser, or after 7 days at the latest.
-- Tick it and this browser keeps you signed in for 30 days, also after a restart. When you tick it, the page says for
-  how many days. Only tick it on your own device, not on a shared computer.
+- <Since version="1.9.0" /> It is ticked: this browser keeps you signed in for 30 days, also after a restart. The page says for how many
+  days.
+- Untick it on a shared computer. You are then signed out when you close the browser, or after 7 days at the latest.
+- The questions after the installation sign you in as if it was ticked.
 - **Log out** in the menu behind the round button with your initials ends a remembered sign-in on that browser right
   away.
 - A remembered sign-in does not get longer by using it: after the 30 days you sign in again.
@@ -189,9 +190,10 @@ Admins can change their own folder under **Settings > Account and photo folder**
 
 | What | Default | Where to change it |
 |---|---|---|
-| Uploads in the browser | as set by [`allowUpload`](../installation/environment-variables.md) | **Site settings > Allow uploads** |
+| Uploads in the browser | on <Since version="1.9.0" />, unless [`allowUpload`](../installation/environment-variables.md) says otherwise | **Site settings > Allow uploads** |
 | People can sign up by themselves | off | **Site settings** |
 | How hard LibrePhotos may work | **Balanced**: half the cores, at most four workers | **Site settings > Parallel workers**, see [Limiting CPU and memory usage](../installation/cpu-and-memory.md) |
+| Time zone of the first account <Since version="1.9.0" /> | the one of your browser | **Settings > Photos**, see [Time zone](./settings/index.md#metadata-options) |
 | Error reports | kept on your computer or server, nothing is sent | **Error reporting**, see [Error reporting](./error-reporting.md) |
 
 With **Parallel workers** set to **Gentle** there is only one worker, so the photos can wait until the first download

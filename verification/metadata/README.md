@@ -1,6 +1,6 @@
 # metadata
 
-TLA+ models of the photo editor's versions and renditions, the rating write-back, the one file claim of every write to a photo's file, the edits that wait for an external drive, whole-row saves racing user edits, and the delta-sync feed.
+TLA+ models of the photo editor's versions and renditions, the rating write-back, the one file claim of every write to a photo's file, the edits that wait for an external drive, the date of a photo without one, whole-row saves racing user edits, and the delta-sync feed.
 
 Run one model from this folder:
 
@@ -187,6 +187,37 @@ Constants: `Claim` (`split`, `unified`, `keyword_unclaimed`: the rating writer t
 - `FileClaimRetryKeyCollides` is the finding of the second #3188 review: a retry that ran at the claim's end by its worker's clock, while the database still held the claim, re-queued under its own key and was dropped. The regression tests are `RetryKeyCollisionTest` in `apps/backend/api/tests/metadata/test_keyword_write_races.py` (caption, rating and keyword retries).
 - Not modelled here: the claim's lease end and a stalled holder (`RatingWriteBack`), the rescan's short read lease (`organize/KeywordWriteBack`), the cap of five failures.
 
+## FavoriteToggle
+
+Promise: two favorite toggles with nothing between them give a photo the rating it had (`ToggleTwiceIsLossless`); a toggle gives it 0, the number of stars that makes a favorite, or the rating it really had when it last turned, never one that a later change replaced (`NoStaleRating`); and it never replaces a rating it has not seen (`NoRatingOverwritten`).
+
+Last confirmed against the code of the PR that added it (`apps/backend/api/metadata/edits.py`).
+
+| Action | Backend |
+|---|---|
+| `ToggleRead` | `POST /api/photosedit/favorite/` -> `edits.set_favorite` -> `_rate_batch`: the rating of up to `RATINGS_PER_TRANSACTION` photos under `select_for_update` (BEGIN IMMEDIATE on SQLite), then `_ratings_across`, the `MetadataEdit` rows of these photos from the newest back |
+| `ToggleWrite` | `_store_rating` and `_record` in the same transaction: one UPDATE per new rating and one history row per photo |
+| `Rate` | `set_rating`, `restore_ratings` (an Undo) and a revert in the edit history: the same transaction |
+| `Record` | without `RecordsInTxn`: the history row in a step of its own after the commit, as up to 1.8.0 |
+| `Scan` | `apps/backend/api/models/photo_metadata.py` `_save_file_rating`: a rescan takes a rating that changed in the file; it records nothing |
+| `RestoreBegin`, `RestoreEnd` | `revert_all`: the `_all` row, then `save_restored_rating`, which keeps a rating the user gave since |
+
+`across` is the rating the photo had when it last turned, whatever turned it; `back` the rating the next toggle must give, when the last change was a toggle.
+
+`Walk` is how the toggle uses the history: `"chain"` (the code, `_rating_across`) goes back as long as each edit gave the rating that the one after it replaced, starting with the rating the photo has, and stops at an `_all` row; `"any"` starts at the newest edit that gave the present rating; `"newest"` starts at the newest edit whatever the photo has.
+
+Every config uses two clients, ratings 0 to 4 and 3 stars for a favorite.
+
+| Config | Locked | RecordsInTxn | Walk | MaxEdits | Kind | Expected |
+|---|---|---|---|---|---|---|
+| FavoriteToggle | TRUE | TRUE | chain | 4 | current code | ok |
+| FavoriteToggleUnlocked | FALSE | TRUE | chain | 3 | mutation | NoRatingOverwritten |
+| FavoriteToggleRecordedLater | TRUE | FALSE | chain | 4 | mutation (up to 1.8.0) | ToggleTwiceIsLossless |
+| FavoriteToggleAnyEdit | TRUE | TRUE | any | 4 | mutation | NoStaleRating |
+| FavoriteToggleNewestEdit | TRUE | TRUE | newest | 4 | mutation | NoStaleRating |
+
+- What the model leaves out: a file that changes away from the rating of the newest edit and later back to it, with a rescan after each. Nothing records the rating in between, so the history looks as if the photo had kept its rating, and the toggle gives the one from before that edit. The regression tests are `FavoriteKeepsTheRatingTest` in `apps/backend/api/tests/photos/test_photo_favorite_endpoint.py` and, for the lock, `apps/backend/api/tests/metadata/test_restore_ratings_postgres.py`.
+
 ## RowLostUpdate
 
 Promise: the user's last rating, capture date (with no UTC offset), location and caption stand once nobody is mid-write, a stored generated caption is not wiped by a user caption edit, and the stored place is the place of the stored position. A rescan, the geolocation job, an ML caption job and the user's edits read and write one photo's rows from different processes.
@@ -199,7 +230,7 @@ Promise: the user's last rating, capture date (with no UTC offset), location and
 | `CapLoad` | `apps/backend/api/directory_watcher/processing_jobs.py` `generate_caption_job` (also **Generate caption** in the photo's details, `api/views/photos.py` `GeneratePhotoCaption`): `PhotoCaption.objects.get_or_create(photo=photo)`; the tag job `generate_tag_job` -> `apps/backend/api/search/semantic.py` `generate_photo_tags` takes the same steps for `captions_json["openclip_vitb32"]` |
 | `CapMerge`, `CapWrite` | with `CaptionFix` (the code), after the sidecar call, `apps/backend/api/classification/captioning.py` `caption_photo` -> `apps/backend/api/models/photo_caption.py` `PhotoCaption.store_generated_caption` (`store_tags` for the tag job) -> `PhotoCaption.set_captions`: reads the row again (`CapMerge`; with `CaptionLock`, `select_for_update()` inside `transaction.atomic()`, BEGIN IMMEDIATE on SQLite, held until the write), then writes what it read with only `im2txt` changed (`CapWrite`) |
 | `CapSave` | without `CaptionFix` (up to 1.7.0): loaded `captions_json` + `im2txt`, `self.save()` |
-| `SetRating` | `apps/backend/api/metadata/edits.py` `set_rating`: one UPDATE |
+| `SetRating` | `apps/backend/api/metadata/edits.py` `set_rating`: one UPDATE under the row lock (`FavoriteToggle`) |
 | `SetDate` | `edits.py` `set_capture_time`: the typed date with no offset, also the same date again |
 | `SetLocation` | `edits.py` `_move_photos`: `bulk_update` of `LOCATION_COLUMNS` with `location_source = "user"` and the new place |
 | `CaptionLoad` | `edits.py` `set_caption` -> `_apply_caption`: `get_or_create` |
@@ -236,6 +267,32 @@ Every config uses `Ratings = {0, 3, 5}`, `Captions = {"a", "b"}` and `MaxEdits =
 
 - #1 (fixed): up to 1.7.0 the scan's whole-row `photo.save()` wrote back the stale `timestamp` and location columns it loaded, reverting a capture date or location the user set meanwhile. The regression tests are `apps/backend/api/tests/scanning/test_scan_keeps_concurrent_user_edits.py` and `apps/backend/api/tests/places/test_geolocate_keeps_concurrent_moves.py`; the `RowLostUpdateScanWholeRow*`, `RowLostUpdateDate*` and `RowLostUpdateGeoUnconditional` mutations keep the old and the half-way behaviour failing.
 - #3 (fixed): up to 1.7.0 `store_generated_caption`, `store_tags` and `apply_user_caption` saved the whole `captions_json` they loaded, so a caption or tag job wiped (or brought back) a user caption typed during its sidecar call, and a user caption save wiped a generated caption stored meanwhile (GeneratedSurvives, the same lost update the other way round). On PostgreSQL READ COMMITTED the second `select_for_update` waits for the first transaction and then reads its commit; on SQLite the IMMEDIATE transaction takes the write lock before the read. The regression tests are `apps/backend/api/tests/metadata/test_caption_jobs_keep_concurrent_edits.py` and, with two connections, `test_caption_lock_postgres.py`; the `RowLostUpdateCaptionWholeDict_*` mutations keep the old behaviour failing, and the `RowLostUpdateCaptionNoLock_*` mutations show that the re-read alone is not enough: without the row lock both promises fail at depth 7.
+
+## FileDate
+
+Promise: a photo without a date of its own is dated by its file and never moves to a later day by itself (`NeverLater`), however often the file is written; a date set by hand is kept (`HandDateWins`), the time the uploading device states wins over the time of the server's copy (`DeviceTimeWins`), and a date in the file's tags wins over both (`TagBeatsFile`).
+
+Last confirmed against the code of the PR that added it (`apps/backend/api/metadata/photo_datetime.py`, `apps/backend/api/metadata/datetime_rules.py`).
+
+| Action | Backend |
+|---|---|
+| `FileTimeMoves` | ExifTool writes a rating or a name into the file, a copy or a sync program gives it another modified time |
+| `TagAppears` | another program writes a date into the file |
+| `Scan` | `extract_date_time`: the date set by hand or by the device, else the rules; the last rule reads the modified time, and `_earliest_file_time` keeps the earlier of the two times it read |
+| `Reapply` | `reapply_date_rules`, for a photo without a date set by hand; it keeps the earlier time as well |
+| `DeviceTime` | `apply_device_timestamp_fallback` in `apps/backend/api/directory_watcher/file_handlers.py`, once after the import of an upload |
+| `UserSets` | `set_capture_time` in `apps/backend/api/metadata/edits.py` |
+
+Constants: `KeepsEarliest` (`_earliest_file_time` in a scan), `ReapplyKeeps` (the same when the rules are applied again), `DeviceBeatsFile` (the fallback asks `dated_by_file_time`). Every config uses `Times = {1, 2, 3}` and `MaxSteps = 4`, and checks every property.
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| FileDate | | current code | ok |
+| FileDateFollowsFile | `KeepsEarliest = FALSE` | mutation | NeverLater |
+| FileDateReapplyFollowsFile | `ReapplyKeeps = FALSE` | mutation | NeverLater |
+| FileDateDeviceFillsGapsOnly | `DeviceBeatsFile = FALSE` | mutation | DeviceTimeWins |
+
+Not modelled: a list of rules the user changed, and time zones: the code compares instants and reads the kept one in the zone the account has now. `DeviceTime` is one step here; the code reads the row and then saves it.
 
 ## WaitingWrite
 

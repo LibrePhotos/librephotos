@@ -2,6 +2,7 @@ import shutil
 import tempfile
 from unittest.mock import patch
 
+from constance.test import override_config
 from django.test import TestCase, TransactionTestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -29,6 +30,7 @@ class StartJobTest(TestCase):
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
 
+    @override_config(OCR_MODEL="None")
     def test_async_job_start_success_returns_the_job_id(self):
         for url in ASYNC_JOB_URLS:
             with self.subTest(url=url):
@@ -85,7 +87,7 @@ class StartJobFailureTest(TransactionTestCase):
                         "api.jobs.store.add", new_callable=QueueRecorder
                     ) as async_task,
                     patch(
-                        "api.runtime.ml_models.do_all_models_exist", return_value=True
+                        "api.runtime.ml_models._model_target_exists", return_value=True
                     ),
                 ):
                     async_task.side_effect = RuntimeError("down")
@@ -112,7 +114,7 @@ class StartJobFailureTest(TransactionTestCase):
     def test_face_scan_start_failure_is_a_500(self):
         with (
             patch("api.jobs.store.add", side_effect=RuntimeError("down")),
-            patch("api.runtime.ml_models.do_all_models_exist", return_value=False),
+            patch("api.runtime.ml_models._model_target_exists", return_value=False),
         ):
             response = self.client.post("/api/scanfaces/")
         self.assertEqual(response.status_code, 500)
@@ -125,7 +127,7 @@ class StartJobFailureTest(TransactionTestCase):
         # "training started" (#2325).
         with (
             patch("api.jobs.store.add", side_effect=RuntimeError("down")),
-            patch("api.runtime.ml_models.do_all_models_exist", return_value=True),
+            patch("api.runtime.ml_models._model_target_exists", return_value=True),
         ):
             response = self.client.post("/api/trainfaces/")
         self.assertEqual(response.status_code, 500)
@@ -157,7 +159,7 @@ class OtherJobStartersTest(TestCase):
     def test_face_training_queues_both_jobs_and_returns_both_ids(self):
         with (
             patch("api.jobs.store.add", new_callable=QueueRecorder) as queued,
-            patch("api.runtime.ml_models.do_all_models_exist", return_value=True),
+            patch("api.runtime.ml_models._model_target_exists", return_value=True),
         ):
             response = self.client.post("/api/trainfaces/")
         self.assertEqual(response.status_code, 200)
@@ -211,7 +213,7 @@ class FullScanValidatesScanDirectoryTest(TestCase):
     def test_starts_a_full_scan_of_a_valid_directory(self):
         directory = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, directory, True)
-        with patch("api.runtime.ml_models.do_all_models_exist", return_value=True):
+        with patch("api.runtime.ml_models._model_target_exists", return_value=True):
             response, async_task = self._full_scan(directory)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["status"])

@@ -310,9 +310,9 @@ describe("edit plans", () => {
     );
 
   it("favourites like the viewer: up to the favourite rating, keeping a higher one; unfavourite clears it", () => {
-    expect(favoritePlan(true)(current(2, null))).toEqual({ rating: 4 });
+    expect(favoritePlan(true)(current(2, null))).toEqual({ favorite: true, rating: 4 });
     expect(favoritePlan(true)(current(5, null))).toBeNull();
-    expect(favoritePlan(false)(current(5, null))).toEqual({ rating: 0 });
+    expect(favoritePlan(false)(current(5, null))).toEqual({ favorite: false, rating: 0 });
     expect(favoritePlan(false)(current(3, null))).toBeNull();
   });
 

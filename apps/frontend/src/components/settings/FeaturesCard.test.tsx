@@ -251,13 +251,17 @@ describe("FeaturesCard", () => {
     expect(defined(mocks.save.mock.calls[0])[0]).toEqual({ face_detection_enabled: true });
   });
 
-  it("says a model is ready, or not downloaded yet", async () => {
+  it("says a model is ready, not downloaded yet, or fetched on demand", async () => {
     mocks.settingsQuery.data = {
-      features: features({ image_captioning: { ...on, model_ready: false } }),
+      features: features({
+        face_detection: { ...on, model_ready: false },
+        image_captioning: { ...on, model_ready: false },
+      }),
       model_download: { id: 3, status: "finished", progress_current: 12, progress_target: 12 },
     };
     await render();
     expect(container.textContent).toContain("sitesettings.feature_model_ready");
     expect(container.textContent).toContain("sitesettings.feature_model_missing");
+    expect(container.textContent).toContain("sitesettings.feature_model_on_demand");
   });
 });

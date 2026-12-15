@@ -16,10 +16,10 @@ async function setFavorite(request: FavoritePhotosRequest) {
 
 async function restoreRatings(
   inverse: FavoritePhotosRequest,
-  { previous_ratings, new_rating }: BulkPhotoMutationResponse
+  { previous_ratings, new_ratings }: BulkPhotoMutationResponse
 ) {
-  if (previous_ratings === undefined || new_rating === undefined) return setFavorite(inverse);
-  const restored = await endpoints.restorePhotoRatings(apiClient, previous_ratings, new_rating);
+  if (previous_ratings === undefined || new_ratings === undefined) return setFavorite(inverse);
+  const restored = await endpoints.restorePhotoRatings(apiClient, previous_ratings, new_ratings);
   const ratedSince = restored.not_updated_hashes?.length ?? 0;
   if (ratedSince > 0) notification.keepNewerRatings(ratedSince);
   return restored;

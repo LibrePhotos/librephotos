@@ -12,7 +12,7 @@ The viewer can change six details of a picture: whether it is a favourite, its s
 
 ## Favourite and rating {#favourite-and-rating}
 
-- **Favourite**: the star in the top bar, or `F`. A favourite is a picture rated 4 stars or more, as in LibrePhotos: adding a favourite rates the picture 4 stars (unless it already has more), removing it sets the rating to 0. When you are connected to a server, the app uses your **Stars that make a favorite** from the server's settings instead of 4.
+- **Favourite**: the star in the top bar, or `F`. A favourite is a picture rated 4 stars or more, as in LibrePhotos: adding a favourite rates the picture 4 stars (unless it already has more), removing it sets the rating to 0. <Since version="1.9.0" /> If the picture is also on your LibrePhotos server, the server decides instead: it gives the picture back the rating it had before, and the app then saves that rating where your edits are saved. While the server cannot be reached, the picture shows 0 or 4 stars. When you are connected to a server, the app uses your **Stars that make a favorite** from the server's settings instead of 4.
 - **Rating**: the five stars under **Rating** in the info panel, or `Ctrl+1` to `Ctrl+5`. Click the current rating again (or press `Ctrl+0`) to clear it.
 
 ## Caption {#caption}

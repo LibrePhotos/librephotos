@@ -1,6 +1,6 @@
 ---
 title: "Texterkennung (OCR)"
-description: "Mach den Text auf deinen Fotos durchsuchbar, markiere ihn in der Fotoansicht und erfahre, was das Einschalten für den Datenschutz bedeutet."
+description: "Mach den Text auf deinen Fotos durchsuchbar, markiere ihn in der Fotoansicht und erfahre, was das für den Datenschutz bedeutet."
 sidebar_position: 9.5
 ---
 
@@ -8,38 +8,38 @@ sidebar_position: 9.5
 
 Texterkennung (OCR, optical character recognition) liest den Text, den sie auf deinen Fotos findet: Quittungen, Briefe, Schilder, Screenshots, Whiteboards, Buchseiten. LibrePhotos speichert diesen Text beim Foto. So kannst du [danach suchen](#searching-for-text) und ihn in der Fotoansicht [markieren und kopieren](#selecting-text-in-the-photo-viewer). Außerdem hilft die Texterkennung LibrePhotos, [Dokumente](#documents) von gewöhnlichen Fotos zu unterscheiden.
 
-Bei einer neuen Installation ist die Texterkennung ausgeschaltet. Eine Administration schaltet sie für den ganzen Server ein. Danach startet jeder Benutzer sie für seine eigenen Fotos.
+<Since version="1.9.0" /> Die Texterkennung ist an. Sie liest deine Fotos von selbst nach einem Scan oder einem Upload, und eine Administration kann sie für den ganzen Server [ausschalten](#turning-it-off). Bis 1.8.0 war sie aus, bis eine Administration ein Modell wählte. Ein Server, der sie nie benutzt hat, beginnt nach dem Update zu lesen. Einer, der sie benutzt und wieder ausgeschaltet hat, lässt sie aus.
 
-## Datenschutz: was das Einschalten bedeutet {#privacy}
+## Datenschutz {#privacy}
 
-Wenn eine Administration ein Modell wählt, bittet LibrePhotos sie um eine Bestätigung. Die Überschrift lautet **Texterkennung liest alles**:
+Wenn eine Administration die Texterkennung wieder einschaltet, nachdem sie aus war, bittet LibrePhotos sie um eine Bestätigung. Die Überschrift lautet **Texterkennung liest alles**:
 
 > Die Texterkennung speichert den gesamten lesbaren Text jedes Fotos als Klartext in der Datenbank. Dazu gehören auch Dokumente, Quittungen, Briefe und Ausweise, die sich zufällig in deiner Bibliothek befinden. Größere Modelle sind genauer, brauchen aber mehr Zeit und Arbeitsspeicher pro Foto.
 
-Einiges solltest du wissen, bevor du sie einschaltest:
+Einiges solltest du wissen:
 
 - Der Text bleibt auf deinem Server. Das Modell läuft lokal, wie jedes andere Modell in LibrePhotos.
 - Der Text ist nicht verschlüsselt. Wer deine Datenbank oder eine Sicherungskopie der Datenbank lesen kann, kann ihn auch lesen.
 - Nur der Besitzer eines Fotos sieht seinen Text. Personen, mit denen du ein Foto oder Album teilst, und Besucher eines öffentlichen Links bekommen ihn nicht. Die Suche sieht immer nur deine eigenen Fotos.
 - Schaltest du sie wieder aus, wird der bereits gelesene Text nicht gelöscht. Siehe [Wieder ausschalten](#turning-it-off).
 
-## Einschalten {#enabling}
+## Das Modell wählen {#enabling}
 
-Eine Administration schaltet die Texterkennung unter **Kontomenü > Administration** ein. Dort findest du unter **Seiteneinstellungen** das Feld **Modell für Texterkennung (OCR)**:
+Eine Administration wählt das Modell unter **Kontomenü > Administration**. Dort findest du unter **Seiteneinstellungen** das Feld **Modell für Texterkennung (OCR)**:
 
 | Modell | Download | Wann du es wählst |
 | --- | --- | --- |
-| **Keine** | | Die Texterkennung ist ausgeschaltet. Das ist die Voreinstellung. |
+| **Keine** | | Die Texterkennung ist ausgeschaltet. Für einen Server mit wenig Speicher oder einem langsamen Prozessor, oder wenn der Text nicht gespeichert werden soll. |
 | **PP-OCRv6 Tiny** (am schnellsten) | etwa 6 MB | Ältere oder schwache Geräte, oder wenn Tempo wichtiger ist als jedes Wort. |
-| **PP-OCRv6 Small** | etwa 26 MB | Ein Ausgleich zwischen Tempo und Genauigkeit. |
+| **PP-OCRv6 Small** | etwa 26 MB | Die Voreinstellung. Ein Ausgleich zwischen Tempo und Genauigkeit. |
 | **PP-OCRv6 Medium** (am genauesten) | etwa 100 MB | Kleingedrucktes und schwierige Fotos, wenn der Rechner genug Speicher und Zeit hat. |
 
-Wenn du ein Modell wählst, erscheint die oben [beschriebene](#privacy) Bestätigung. **Abbrechen** behält die vorherige Wahl. Nach einem Klick auf **Speichern** passiert Folgendes:
+Wählst du ein Modell, während **Keine** gewählt ist, erscheint die oben [beschriebene](#privacy) Bestätigung, und **Abbrechen** lässt die Texterkennung aus. Dann passiert Folgendes:
 
 - Ein Auftrag **Modelle herunterladen** lädt das Modell, falls es noch nicht auf dem Server liegt.
 - Der Dienst `ocr` startet innerhalb von etwa einer Minute, ohne Neustart. Du siehst ihn unter **Dienste** in der Administration (siehe [Dienstverwaltung](./library.md#service-management)).
 
-Zu diesem Zeitpunkt wird noch nichts gelesen. Jeder Benutzer startet das Lesen von der Seite Bibliothek aus, wie im Folgenden beschrieben.
+Der nächste Scan oder Upload startet das Lesen, oder jeder Benutzer startet es von der Seite Bibliothek aus, wie im Folgenden beschrieben.
 
 ## Text aus deinen Fotos erkennen {#extracting-text}
 
@@ -50,7 +50,7 @@ Zu diesem Zeitpunkt wird noch nichts gelesen. Jeder Benutzer startet das Lesen v
 
 Beides startet einen Auftrag **Text erkennen (OCR)**. Du verfolgst ihn unter **Kontomenü > Meine Jobs**. Der Auftrag liest nur Fotos, keine Videos. Jeder Benutzer führt ihn für seine eigenen Fotos aus. Auf einem gemeinsam genutzten Server muss also jeder Benutzer selbst auf **Erkennen** klicken.
 
-<Since version="1.5.0" /> Solange ein Modell gewählt ist, startet der Auftrag auch von selbst nach einem Scan und ein paar Minuten nach einem Upload. Er liest die Fotos, die noch keinen Text haben. Wählst du ein Modell, liest LibrePhotos deshalb nach dem nächsten Scan oder Upload deine ganze Bibliothek, nach und nach. Bis 1.4.0 lief er nur, wenn du auf **Erkennen** geklickt hast.
+<Since version="1.5.0" /> Solange ein Modell gewählt ist, startet der Auftrag auch von selbst nach einem Scan und ein paar Minuten nach einem Upload. Er liest die Fotos, die noch keinen Text haben. LibrePhotos liest deshalb nach dem nächsten Scan oder Upload deine ganze Bibliothek, nach und nach. Bis 1.4.0 lief er nur, wenn du auf **Erkennen** geklickt hast.
 
 Ein Foto, bei dem der Texterkennungsdienst dreimal fehlschlug, liest diese automatischen Läufe nicht mehr. <Since version="1.7.0" /> **Erkennen** versucht es erneut, und **Text für alle Fotos neu erkennen** ebenfalls. Bis 1.6.0 tat das nur **Text für alle Fotos neu erkennen**. Ist der Dienst gar nicht erreichbar, zählt das nicht als Fehlschlag. <Since version="1.7.0" /> Schlägt der Dienst bei einem Foto fehl, ist das eine Warnung im Protokoll und kein [Fehlerbericht](./error-reporting.md). Die Fehler des Auftrags sagen, worauf der Dienst gestoßen ist, zum Beispiel `Failed to process image: MemoryError: ...` (Bildverarbeitung fehlgeschlagen). Bis 1.6.0 stand dort nur `Failed to process image`.
 

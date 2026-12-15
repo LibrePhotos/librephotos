@@ -196,6 +196,18 @@ Das funktioniert, wenn die Version, von der du aktualisierst, es kann. Ein Worke
 
 <Since version="1.8.0" /> Ein Update ohne Änderungen an der Datenbank gibt der alten Version nichts, woran sie etwas merken könnte. Übernimmt ihr Worker eine Aufgabe, die er nicht kennt, legt er sie für zwei Minuten zurück, damit der Worker der neuen Version sie bekommt. Nach drei Versuchen schlägt die Aufgabe fehl, und ihr Job auch. Halte den alten Container innerhalb von vier Minuten nach dem Start des neuen an, wie es diese Hosts standardmäßig tun. Bis 1.7.0 entfernte der alte Worker eine solche Aufgabe sofort, und ihr Job wurde einen Tag lang als laufend angezeigt.
 
+## Nach dem Update von 1.8.0 oder älter {#friendlier-defaults}
+
+<Since version="1.9.0" /> Neue Installationen starten mit anderen Standardwerten. Ein vorhandener Server behält, was er hat, mit drei Ausnahmen:
+
+- **Uploads**: Die Compose-Dateien starten jetzt mit eingeschalteten Uploads. Ein Server, in dessen **Seiteneinstellungen** **Uploads erlauben** nie gespeichert wurde und dessen `.env` kein `allowUpload` enthält, bekommt sie mit der neuen Compose-Datei eingeschaltet. Ergänze `allowUpload=false` in der `.env` oder schalte den Schalter aus, damit sie aus bleiben. Mit eingeschalteten Uploads kann jeder Benutzer des Servers Dateien hinzufügen.
+- **Texterkennung**: Die [Texterkennung](../user-guide/text-recognition.md) ist an, außer der Server hat sie früher benutzt und ein Administrator hat sie wieder ausgeschaltet. LibrePhotos lädt ein Modell von etwa 26 MB herunter und liest nach dem nächsten Scan oder Upload den Text in jedem Foto. Der Text wird in der Datenbank gespeichert. Damit sie aus bleibt, zum Beispiel auf einem Server mit wenig Speicher, setze **Modell für Texterkennung (OCR)** in den **Seiteneinstellungen** auf **Keine**. Ein [Server ohne Internet](../user-guide/offline-setup.md) braucht das Modell von Hand an seinem Platz, oder **Keine**.
+- **Bildbeschreibungen**: Das Modell für Bildbeschreibungen (etwa 370 MB) wird erst heruntergeladen, wenn jemand eine Bildbeschreibung anfordert. Ein Server, der es hat, behält es.
+
+Scans sehen nicht mehr in Ordner wie `@eaDir` oder `#recycle` (siehe [Ordner, die immer ausgelassen werden](../user-guide/library.md#system-folders)). Fotos, die LibrePhotos dort früher gefunden hat, bleiben in der Bibliothek, bis du sie löschst.
+
+Konten, die es schon gibt, behalten ihre Zeitzone, ihre Datumsregeln und das, was ihre öffentlichen Links zeigen. Nur neue Konten bekommen die neuen.
+
 ## Single Sign-on nach dem Update auf 1.8.0 {#sso-email-trust}
 
 <Since version="1.8.0" /> Single Sign-on verknüpft eine Anmeldung nur dann mit einem vorhandenen Konto, wenn die E-Mail-Adresse des Kontos als vertrauenswürdig gilt. Das Update entscheidet das für die Adressen, die Konten schon haben: Ist **Benutzerregistrierung erlauben** ausgeschaltet (Standard), sind alle vorhandenen Adressen vertrauenswürdig, und nichts ändert sich. Ist es eingeschaltet, sind nur die Adressen von Admins und die, die ein Identitätsanbieter schon bestätigt hat, vertrauenswürdig. Bei den anderen muss ein Admin sie im Benutzer-Editor neu setzen. Siehe [Welche Adressen vertrauenswürdig sind](../user-guide/settings/single-sign-on.md#which-addresses-are-trusted).

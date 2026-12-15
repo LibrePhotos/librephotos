@@ -64,7 +64,7 @@ Bis 1.8.0 hatte die Zeitleiste stattdessen eine Schaltfläche **Filter** mit **A
 
 Fotos, die du als Favoriten markiert hast. Um ein Foto zu favorisieren, klicke in der Werkzeugleiste der Fotoansicht auf das Stern-Symbol (oder drücke `f`). Du kannst auch das Menü der Auswahlaktionen nutzen. Der Stern wird gelb, sobald die Bewertung des Fotos den Wert **Sterne für einen Favoriten** in deinen Benutzereinstellungen erreicht.
 
-Wenn du einen Favoriten entfernst, wird die Bewertung des Fotos auf 0 gesetzt. Dabei verschwindet auch eine Sternebewertung, die das Foto hatte, zum Beispiel eine 5-Sterne-Bewertung aus Lightroom oder digiKam. Wenn du mit Sternen bewertest, wechsle stattdessen in den Sternemodus.
+<Since version="1.9.0" /> Wenn du einen Favoriten entfernst, bekommt das Foto die Bewertung zurück, die es hatte, bevor es einer wurde: Ein Foto mit 2 Sternen hat danach wieder 2 Sterne. Ohne frühere Bewertung, oder wenn das Foto schon als Favorit in LibrePhotos kam, wird die Bewertung 0. Fügst du es wieder hinzu, bekommt es die Bewertung zurück, die es als Favorit hatte, sodass ein Foto mit 5 Sternen aus Lightroom oder digiKam wieder 5 Sterne hat. Hast du die Sterne dazwischen selbst gesetzt oder ein anderes Programm, richtet sich LibrePhotos nach dieser neueren Bewertung.
 
 Die Meldung nach einer Änderung (Favoriten, Ausblenden, Archivieren, **Öffentlich machen**) hat 8 Sekunden lang eine Schaltfläche **Rückgängig**. <Since version="1.8.0" /> Wenn du eine Änderung an den Favoriten rückgängig machst, kommen die Sternebewertungen zurück, die die Fotos hatten. Dazu gehört auch eine Bewertung, die nur ein anderes Programm vergibt, etwa „abgelehnt“ (-1) aus Adobe Bridge oder darktable. Hast du ein Foto seitdem neu bewertet, behält es die neue Bewertung, und eine Meldung sagt dir das. Antwortet der Server auf das Rückgängigmachen nicht innerhalb von 30 Sekunden, zeigt eine Meldung, dass die Änderung noch nicht bestätigt ist. Sternebewertungen und Favoriten werden nacheinander gespeichert. Solange der Server auf eines davon nicht antwortet, wartet das nächste bis zu 30 Sekunden.
 
@@ -175,6 +175,10 @@ Durchsuche deine Fotos nach der Ordnerstruktur auf deiner Festplatte. Die oberst
 ## Frühere Versionen {#earlier-versions}
 
 Was in älteren Versionen anders war, die neueste zuerst.
+
+**Bis 1.8.0**
+
+- [Favoriten](#favorites): Wenn du einen Favoriten entfernt hast, wurde die Bewertung immer auf 0 gesetzt.
 
 **Bis 1.7.0**
 

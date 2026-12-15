@@ -2507,6 +2507,47 @@
       "mutation": "Rejected fix, remembering the written rating: a stale job write plus a rescan still reverts it"
     },
     {
+      "spec": "metadata/FavoriteToggle.tla",
+      "config": "metadata/FavoriteToggle.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/FavoriteToggle.tla",
+      "config": "metadata/FavoriteToggleUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRatingOverwritten"
+      },
+      "mutation": "The favorite toggle reads the rating and its history without the row lock: stars given before its write are replaced by a rating it computed from the old ones"
+    },
+    {
+      "spec": "metadata/FavoriteToggle.tla",
+      "config": "metadata/FavoriteToggleRecordedLater.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ToggleTwiceIsLossless"
+      },
+      "mutation": "Stars are recorded in the history after their commit (the code before 1.9.0): a favorite toggled in between sits below them in the history, and removing it does not find its rating"
+    },
+    {
+      "spec": "metadata/FavoriteToggle.tla",
+      "config": "metadata/FavoriteToggleAnyEdit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStaleRating"
+      },
+      "mutation": "The toggle starts at any edit that once gave the photo its present rating, not only at the newest one: after the file changed the rating it brings back one from before a later edit"
+    },
+    {
+      "spec": "metadata/FavoriteToggle.tla",
+      "config": "metadata/FavoriteToggleNewestEdit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStaleRating"
+      },
+      "mutation": "The toggle goes back from the newest edit although the file gave the photo another rating since: it brings back the rating from before that edit"
+    },
+    {
       "spec": "metadata/RowLostUpdate.tla",
       "config": "metadata/RowLostUpdate.cfg",
       "expect": "ok"
@@ -4235,6 +4276,47 @@
         "name": "AddedWhenJoined"
       },
       "mutation": "syncPaths removes gone paths before it upserts, so the old row of a move the watcher could not pair is gone before the new path looks for it"
+    },
+    {
+      "spec": "desktop-data/FavoriteAnswer.tla",
+      "config": "desktop-data/FavoriteAnswerCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/FavoriteAnswer.tla",
+      "config": "desktop-data/FavoriteAnswerSendsStars.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Lossless"
+      },
+      "mutation": "the app sends its guess (0 or 4 stars) as a rating, so the server loses the rating the photo goes back to"
+    },
+    {
+      "spec": "desktop-data/FavoriteAnswer.tla",
+      "config": "desktop-data/FavoriteAnswerKeepsGuess.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SameAsServer"
+      },
+      "mutation": "the app ignores the rating in the server's answer, so the file keeps 0 stars while the server has the earlier rating"
+    },
+    {
+      "spec": "desktop-data/FavoriteAnswer.tla",
+      "config": "desktop-data/FavoriteAnswerOverNewer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SameAsServer"
+      },
+      "mutation": "the answer is written over stars given while the favorite was on its way"
+    },
+    {
+      "spec": "desktop-data/FavoriteAnswer.tla",
+      "config": "desktop-data/FavoriteAnswerOverFile.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ForeignStays"
+      },
+      "mutation": "the answer is written over a rating another program gave the file meanwhile"
     },
     {
       "spec": "desktop-data/FileDetails.tla",
@@ -8562,6 +8644,38 @@
       "mutation": "A retry re-queued for the claim's end under the key <kind>:<photo id>:<claim end> (7ea89ad67): a retry that runs at that end by its worker's clock while the database still holds the claim queues itself again under its own key, which the queue drops, and a write without a pending marker (caption, location, rights, date, rotation, faces) is lost"
     },
     {
+      "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDateFollowsFile.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NeverLater"
+      },
+      "mutation": "A scan takes the file's modified time as it is: writing a rating into the file moves the photo to today"
+    },
+    {
+      "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDateReapplyFollowsFile.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NeverLater"
+      },
+      "mutation": "Applying the date rules again takes the file's modified time as it is: the photo moves to the day a rating was written into its file"
+    },
+    {
+      "spec": "metadata/FileDate.tla",
+      "config": "metadata/FileDateDeviceFillsGapsOnly.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "DeviceTimeWins"
+      },
+      "mutation": "The uploading device's time is only taken for a photo without any date, so the time the server stored the file wins over it"
+    },
+    {
       "spec": "metadata/WaitingWrite.tla",
       "config": "metadata/WaitingWrite.cfg",
       "expect": "ok"
@@ -10762,6 +10876,15 @@
     },
     {
       "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderOneNumber.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "The Undo of a favorite change compares with one number for all photos, the stars that make a favorite or 0: a photo that got its earlier rating back is taken for one rated again and stays as it is"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
       "config": "web-ui/UndoOrderStarRow.cfg",
       "expect": {
         "status": "invariant",
@@ -11177,6 +11300,46 @@
       "expect": "ok"
     },
     {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLock.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockLong.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockOutlasts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StartsARelease"
+      },
+      "bug": {
+        "finding": 5,
+        "description": "Open: a file held in the folders for longer than both the swap's and the undo's wait leaves no program folder to start; the same launcher outside the swapped folder fixes it"
+      }
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockBrokenNoRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UpdatesDespiteLock"
+      },
+      "mutation": "each rename is tried once, so a file held for a moment fails the update"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockLongBrokenNoUndoRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GaveUpRunsOld"
+      },
+      "mutation": "the undo of a rename is tried once, so a hold that outlasts the swap's wait leaves the program folder missing"
+    },
+    {
       "spec": "platform/SelfInstall.tla",
       "config": "platform/SelfInstallFirst.cfg",
       "expect": "ok"
@@ -11512,6 +11675,61 @@
         "name": "NoLiveSwept"
       },
       "mutation": "The sweep deletes every temporary path whatever its age, also a running download's"
+    },
+    {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemand.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemandAlways.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotUnasked"
+      },
+      "mutation": "Every server fetches the captioning model with the others (the code before 1.9.0)"
+    },
+    {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemandStartFirst.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "CaptionArrives"
+      },
+      "mutation": "The download is queued before the wish is stored: a job that ends in between fetches nothing, and nobody asks again"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetry.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryEveryScan.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuietAfterAFailure"
+      },
+      "mutation": "Every scan queues the download again: an offline server gets two failed jobs per scan"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryNever.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TextArrives"
+      },
+      "mutation": "A failed download is never tried again"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryOneChain.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OthersGoOn"
+      },
+      "mutation": "Tags, search and faces wait behind the download of the text recognition model"
     },
     {
       "spec": "platform/ModelPick.tla",

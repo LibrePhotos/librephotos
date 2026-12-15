@@ -73,6 +73,17 @@ export function header(targets) {
 
 export const HEADER = header([WINDOWS_TARGET]);
 
+export const INTERFACE_FONT = {
+  kind: "font",
+  name: "Inter",
+  version: "4.1",
+  license: "OFL-1.1",
+  source: "https://github.com/rsms/inter/releases/tag/v4.1",
+  dir: resolve(desktopRoot, "..", "..", "packages", "photo-editor", "src", "font"),
+};
+
+const KIND_LABELS = { crate: "Rust crate", font: "font", npm: "npm package" };
+
 const LICENSE_FILE = /^(licen[cs]e|copying|notice|copyright|unlicense|authors)([-._].*)?$/i;
 
 export function licenseFiles(dir) {
@@ -151,8 +162,7 @@ export function render(components, targets = [WINDOWS_TARGET]) {
   const rule = "=".repeat(78);
   const lines = [...header(targets), "", `Components (${sorted.length})`, rule, ""];
   for (const { component, refs } of entries) {
-    const label = component.kind === "crate" ? "Rust crate" : "npm package";
-    lines.push(`${component.name} ${component.version} (${label}), ${component.license}`, `  ${component.source}`);
+    lines.push(`${component.name} ${component.version} (${KIND_LABELS[component.kind]}), ${component.license}`, `  ${component.source}`);
     lines.push(refs.length ? `  License text: ${refs.join(", ")}` : "  The package ships no license file; see its license above.");
     lines.push("");
   }
@@ -180,7 +190,7 @@ export function generate({ targets }) {
   if (!existsSync(nodeModules)) {
     throw new Error("apps/desktop/node_modules is missing: run npm ci in apps/desktop first");
   }
-  return render([...crates, ...shippedNpmPackages(lock, nodeModules)], targets);
+  return render([...crates, INTERFACE_FONT, ...shippedNpmPackages(lock, nodeModules)], targets);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

@@ -102,7 +102,7 @@ Checks the videos that were added to your library before LibrePhotos recorded ea
 
 ### Extract Text (OCR) {#extract-text-ocr}
 
-Reads the text on your photos so that search can find it, and uses it to detect documents. It runs only while an administrator has selected a text recognition model: when you click **Extract** (or **Extract text again for all photos**) on the Library page, and <Since version="1.5.0" /> by itself after a scan or an upload, for the photos still without text. See [Text Recognition](./text-recognition.md).
+Reads the text on your photos so that search can find it, and uses it to detect documents. It does not run while the administrator has set the text recognition model to **None**: when you click **Extract** (or **Extract text again for all photos**) on the Library page, and <Since version="1.5.0" /> by itself after a scan or an upload, for the photos still without text. See [Text Recognition](./text-recognition.md).
 
 ### Generate Captions {#generate-captions}
 

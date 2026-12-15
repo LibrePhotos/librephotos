@@ -12585,7 +12585,7 @@
     "/api/photosedit/favorite/": {
       "post": {
         "operationId": "api_photosedit_favorite_create",
-        "description": "A bulk mutation that sets ``rating``: through ``edits.set_rating``,\nwhich records the edit history and writes the rating to disk.",
+        "description": "Set one flag on many of the requester's photos in a single UPDATE.\n\nThe body carries the new value under ``value_field`` and names the photos\neither as ``image_hashes`` or as ``select_all`` with a ``query`` (and\noptional ``excluded_hashes``) for ``build_photo_queryset``. Only photos the\nrequester owns are touched. A subclass declares the field, which photos\nthe value would change (``differs``) and the columns it sets\n(``new_values``, or a ``write`` of its own).\n\nThe answer is ``count`` (photos changed) and, for ``image_hashes``, the\nhashes that changed and those that already had the value. It used to carry\na full ``PhotoSerializer`` payload per photo, whose ``similar_photos`` asks\nthe similarity sidecar over HTTP: one call per photo, inside the request.",
         "tags": [
           "api"
         ],
@@ -12829,7 +12829,7 @@
     "/api/photosedit/rating/": {
       "post": {
         "operationId": "api_photosedit_rating_create",
-        "description": "Give photos a star rating from 0 (none) to 5.\n\nThe mobile app's star row sets any rating, which ``favorite`` (the\nfavorite threshold or 0) cannot express, and ``PATCH /photos/edit/``\nignores ``rating`` on purpose. Takes ``image_hashes`` only: no client\nrates a whole query at once.",
+        "description": "Give photos a star rating from 0 (none) to 5. Takes image_hashes only, not select_all.",
         "tags": [
           "api"
         ],
@@ -19073,9 +19073,16 @@
             },
             "description": "The star rating each changed photo had, by its key in updated_hashes; for /api/photosedit/favorite/ with image_hashes only"
           },
+          "new_ratings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The star rating each photo of updated_hashes and not_updated_hashes has now; with previous_ratings"
+          },
           "new_rating": {
             "type": "integer",
-            "description": "The star rating the changed photos got; with previous_ratings"
+            "description": "The star rating the changed photos got, when it is the same for all of them; with previous_ratings"
           },
           "results": {
             "type": "array",
@@ -31392,13 +31399,19 @@
             },
             "description": "The previous_ratings of a change of favorites: the rating each photo had, by its hash or id. A file can hold another one than 0 to 5, such as -1 for a rejected photo"
           },
+          "new_ratings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The new_ratings of that change, with every photo of ratings. A photo with another rating by now was rated again and is left alone"
+          },
           "rated_as": {
             "type": "integer",
-            "description": "The new_rating of that change. A photo with another rating by now was rated again and is left alone"
+            "description": "The new_rating of that change, in place of new_ratings when every photo got the same rating"
           }
         },
         "required": [
-          "rated_as",
           "ratings"
         ]
       },
@@ -33469,6 +33482,13 @@
             "type": "boolean",
             "writeOnly": true,
             "description": "Without a password: Windows or the Mac asks who it is now, and each time LibrePhotos is opened. 409 not_confirmed, cannot_ask or already_asking make no account"
+          },
+          "default_timezone": {
+            "type": "string",
+            "writeOnly": true,
+            "minLength": 1,
+            "description": "The browser's time zone, such as Europe/Berlin. Left out or unknown to the server: the administrator's",
+            "maxLength": 64
           }
         },
         "required": [

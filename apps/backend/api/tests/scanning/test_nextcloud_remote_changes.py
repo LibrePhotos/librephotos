@@ -20,7 +20,7 @@ from unittest import mock
 import pyvips
 from django.test import TestCase, override_settings
 
-from api.metadata.datetime_rules import OTHER_RULES_PARAMS
+from api.metadata.datetime_rules import DEFAULT_RULES_PARAMS
 from api.metadata.photo_datetime import extract_date_time
 from api.metadata.photo_writer import write_photo_metadata
 from api.models import File, LongRunningJob, Photo, User
@@ -392,7 +392,7 @@ class NextcloudRemoteChangesTest(TestCase):
         self.assertFalse(File.objects.get(path=self._local("a.png")).missing)
 
     def test_a_file_modified_time_rule_dates_an_undated_photo_by_the_server(self):
-        rule = next(r for r in OTHER_RULES_PARAMS if r["id"] == 7)
+        rule = next(r for r in DEFAULT_RULES_PARAMS if r["id"] == 7)
         self.user.datetime_rules = json.dumps([rule])
         self.user.default_timezone = "UTC"
         self.user.save()

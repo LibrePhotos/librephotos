@@ -91,10 +91,16 @@ export async function completeOutboxEntry(db: AppDatabase, id: number): Promise<
   await db.run(sql`DELETE FROM outbox WHERE id = ${id}`);
 }
 
-const dropSuperseded = (id: number) =>
-  sql`DELETE FROM outbox WHERE id = ${id} AND json_extract(payload, '$.key') IS NOT NULL
+const superseded = sql`json_extract(payload, '$.key') IS NOT NULL
       AND EXISTS (SELECT 1 FROM outbox newer WHERE newer.kind = outbox.kind AND newer.id > outbox.id
                   AND json_extract(newer.payload, '$.key') = json_extract(outbox.payload, '$.key'))`;
+
+const dropSuperseded = (id: number) => sql`DELETE FROM outbox WHERE id = ${id} AND ${superseded}`;
+
+export async function isOutboxEntrySuperseded(db: AppDatabase, id: number): Promise<boolean> {
+  const row = await db.get<{ id: number } | undefined>(sql`SELECT id FROM outbox WHERE id = ${id} AND ${superseded}`);
+  return row !== undefined;
+}
 
 export async function retryOutboxEntry(
   db: AppDatabase,

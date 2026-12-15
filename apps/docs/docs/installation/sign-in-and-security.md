@@ -47,7 +47,7 @@ How long a sign-in lasts. Every sign-in uses an access token that expires after 
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `REFRESH_TOKEN_DAYS` | `7` | Days the refresh token of a normal sign-in lasts. In the browser such a sign-in also ends when the browser is closed. |
-| `REMEMBER_ME_DAYS` | `30` | Days a sign-in with **Remember me** ticked lasts, closing the browser included. `0` removes the checkbox from the login page. |
+| `REMEMBER_ME_DAYS` | `30` | Days a sign-in with **Remember me** ticked lasts, closing the browser included. `0` removes the checkbox from the login page. <Since version="1.9.0" /> The checkbox is ticked when the page opens. |
 
 Single sign-on always signs in like a normal sign-in. A sign-in does not get longer by being used: after `REMEMBER_ME_DAYS` the user signs in again. Logging out ends a remembered sign-in on that browser at once.
 

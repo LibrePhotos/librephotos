@@ -59,7 +59,7 @@ Wie du ein Foto findest, wie du LibrePhotos beim nächsten Mal öffnest und wie 
 
 ![Die Fotoseite, während LibrePhotos die Fotos liest: Deine Fotos werden eingelesen. 21 von 38 Fotos sind gelesen. Die anderen erscheinen hier von selbst.](/img/guide/reading-your-photos.webp)
 
-- **Deine Fotos werden vorbereitet**: LibrePhotos hat noch kein Foto gelesen. Beim ersten Mal lädt es außerdem herunter, was es braucht, um zu erkennen, was auf deinen Fotos zu sehen ist (etwa 1 GB, nur einmal). Die Seite zeigt, wie weit das ist.
+- **Deine Fotos werden vorbereitet**: LibrePhotos hat noch kein Foto gelesen. Beim ersten Mal lädt es außerdem herunter, was es braucht, um zu erkennen, was auf deinen Fotos zu sehen ist (etwa 650 MB, nur einmal). Die Seite zeigt, wie weit das ist.
 - **Deine Fotos werden eingelesen**: Hier steht, wie viele Fotos von wie vielen gelesen sind. Die ersten erscheinen schon, während es weitergeht.
 - **Das Laufwerk mit deinen Fotos ist nicht angeschlossen**: Stecke es ein und klicke auf **Erneut versuchen**. Ein Netzlaufwerk, das nicht antwortet, meldet dasselbe nach etwa 15 Sekunden.
 - **Dein Fotoordner lässt sich nicht öffnen**: LibrePhotos darf ihn nicht lesen. Der Text darunter sagt dir, was du erlauben musst. Auf dem Mac findest du das zum Beispiel unter **Systemeinstellungen > Datenschutz & Sicherheit > Dateien und Ordner**.
@@ -68,7 +68,7 @@ Wie du ein Foto findest, wie du LibrePhotos beim nächsten Mal öffnest und wie 
 
 ![Die Fotoseite, wenn das Laufwerk nicht angeschlossen ist: Das Laufwerk mit deinen Fotos ist nicht angeschlossen. Stecke es ein oder wähle einen anderen Ordner. Eine Schaltfläche Erneut versuchen.](/img/guide/drive-not-connected.webp)
 
-**Wann kann ich suchen?** Deine Fotos erscheinen zuerst. Die Suche nach dem, was auf ihnen zu sehen ist, etwa „Hund am Strand“, und nach Personen funktioniert, sobald LibrePhotos den Download hat, den es braucht. Die Suche nach Text in Fotos funktioniert erst, wenn ein Administrator die [Texterkennung](./text-recognition.md#enabling) einschaltet. Am Anfang ist sie aus. Bis dahin sagt die Suchseite, dass deine Fotos noch vorbereitet werden, und wie weit das ist. Ohne Internetverbindung sagt die Suchseite das und bietet **Erneut versuchen** an. Deine Fotos siehst du auf jeden Fall auf der Fotoseite.
+**Wann kann ich suchen?** Deine Fotos erscheinen zuerst. Die Suche nach dem, was auf ihnen zu sehen ist, etwa „Hund am Strand“, und nach Personen funktioniert, sobald LibrePhotos den Download hat, den es braucht. Der Text in Fotos wird zuletzt gelesen, nach und nach (siehe [Texterkennung](./text-recognition.md)). Bis dahin sagt die Suchseite, dass deine Fotos noch vorbereitet werden, und wie weit das ist. Ohne Internetverbindung sagt die Suchseite das und bietet **Erneut versuchen** an. Deine Fotos siehst du auf jeden Fall auf der Fotoseite.
 
 Die anderen Seiten, etwa Videos, Alben und die Seite für Personen, sagen dasselbe, solange die ersten Fotos gelesen werden. Schau später wieder vorbei, wenn es fertig ist.
 
@@ -88,8 +88,9 @@ Willst du nicht warten? Öffne **Bibliothek** im Menü hinter der runden Schaltf
 
 <Since version="1.5.0" /> Das ist für dich, wenn du dich mit einem Passwort anmeldest. Auf der Anmeldeseite steht unter dem Passwortfeld das Kästchen **Angemeldet bleiben**.
 
-- Lässt du es aus, wirst du abgemeldet, wenn du den Browser schließt, spätestens aber nach 7 Tagen.
-- Setzt du das Häkchen, bleibt dieser Browser 30 Tage lang angemeldet, auch nach einem Neustart. Wenn du das Häkchen setzt, zeigt die Seite an, für wie viele Tage. Setze es nur auf deinem eigenen Gerät, nicht auf einem gemeinsam genutzten Computer.
+- <Since version="1.9.0" /> Es ist angekreuzt: Dieser Browser hält dich 30 Tage lang angemeldet, auch nach einem Neustart. Die Seite zeigt an, für wie viele Tage.
+- Nimm das Häkchen auf einem gemeinsam genutzten Computer weg. Dann wirst du abgemeldet, wenn du den Browser schließt, spätestens aber nach 7 Tagen.
+- Die Fragen nach der Installation melden dich an, als wäre es angekreuzt.
 - **Abmelden** im Menü hinter der runden Schaltfläche mit deinen Initialen beendet eine gemerkte Anmeldung in diesem Browser sofort.
 - Eine gemerkte Anmeldung verlängert sich nicht, wenn du sie benutzt. Nach den 30 Tagen meldest du dich erneut an.
 - Manche Browser stellen beim Start deine letzte Sitzung wieder her und halten dich angemeldet, auch ohne **Angemeldet bleiben**. Das ist eine Einstellung des Browsers.
@@ -126,9 +127,10 @@ Auf einem Server wird die erste Person, die die Seite öffnet, zum Administrator
 
 | Was | Standard | Wo du es änderst |
 |---|---|---|
-| Uploads im Browser | wie mit [`allowUpload`](../installation/environment-variables.md) festgelegt | **Seiteneinstellungen > Uploads erlauben** |
+| Uploads im Browser | an <Since version="1.9.0" />, außer [`allowUpload`](../installation/environment-variables.md) sagt etwas anderes | **Seiteneinstellungen > Uploads erlauben** |
 | Personen können sich selbst registrieren | aus | **Seiteneinstellungen** |
 | Wie stark LibrePhotos arbeiten darf | **Ausgewogen**: die Hälfte der Kerne, höchstens vier Worker | **Seiteneinstellungen > Parallele Worker**, siehe [Begrenzung von CPU- und Speichernutzung](../installation/cpu-and-memory.md) |
+| Zeitzone des ersten Kontos <Since version="1.9.0" /> | die deines Browsers | **Einstellungen > Fotos**, siehe [Zeitzone](./settings/index.md#metadata-options) |
 | Fehlerberichte | bleiben auf deinem Computer oder Server, nichts wird gesendet | **Fehlerberichte senden**, siehe [Fehlerberichte](./error-reporting.md) |
 
 Mit **Parallele Worker** auf **Sanft** gibt es nur einen Worker. Deshalb können die Fotos warten, bis der erste Download fertig ist. Die Seite zeigt dann den Download.

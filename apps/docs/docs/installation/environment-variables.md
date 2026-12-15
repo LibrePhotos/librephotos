@@ -252,9 +252,10 @@ Older guides mention a `make rename` helper that rewrote these names from your `
 These are now site settings: setting them here only supplies the default used on the first set-up, after which the value lives in the site settings and any change you make there takes precedence.
 
 ```bash
-# Comma delimited list of patterns to ignore (e.g. "@eaDir,#recycle" for synology devices)
+# Comma delimited list of patterns to ignore (e.g. "drafts,private"). The folders a NAS
+# or Windows makes for itself (@eaDir, #recycle, ...) are always left out.
 skipPatterns=
-# Allow uploading files
+# Set to false to start with uploads off
 allowUpload=true
 # Where place names come from: exiftool (offline, the default), nominatim,
 # mapbox, maptiler, tomtom or opencage.
@@ -270,7 +271,7 @@ The same settings have environment variables, which set the first-run default in
 | Variable | `.env` key | Default | What it does on the first set-up |
 | --- | --- | --- | --- |
 | `SKIP_PATTERNS` | `skipPatterns` | _(empty)_ | The patterns of files and folders to ignore, as in the example above. |
-| `ALLOW_UPLOAD` | `allowUpload` | `true` | Whether uploads are allowed. An empty value leaves them allowed. |
+| `ALLOW_UPLOAD` | `allowUpload` | `true` | Whether uploads are allowed. An empty value leaves them allowed. <Since version="1.9.0" /> The Compose files start with uploads on too; up to 1.8.0 they passed `false` when `allowUpload` was not in `.env`. |
 | `MAPBOX_API_KEY` | `mapApiKey` | _(empty)_ | The key for the geocoding provider, as in the example above. |
 | `MAP_API_PROVIDER` | `mapApiProvider` | `exiftool` | The geocoding provider: `exiftool` (offline, no key needed), `nominatim` (no key needed), `mapbox`, `maptiler`, `tomtom` or `opencage`. It applies only until the setting is first stored, which happens with the first place lookup or a save in Site settings, so changing it on an install that has already geocoded photos does nothing: change **Map provider** in Site settings instead. <Since version="1.4.0" /> The default was `nominatim` up to 1.3.0, and the compose files did not pass it on. |
 | `MAP_TILE_PROVIDER` | _(none)_ | `photoprism` | The map background behind the photo pins. You can change it afterwards in Site settings, without a restart. |

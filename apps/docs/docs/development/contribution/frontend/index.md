@@ -61,6 +61,53 @@ really is not a role, such as the histogram's red, green and blue channels or th
 Their props leave out `radius`, `shadow` and `withBorder`, so a page cannot restyle one. A new kind of surface is a
 new component in that folder.
 
+## The interface font {#interface-font}
+
+<Since version="1.9.0" /> `packages/photo-editor/src/font/interfaceFont.css` defines `--lp-font-family`, the one list of
+fonts behind all text in the web app, the desktop app, the photo editor in both, and this site. The web app's theme sets
+`fontFamily` to it, and Mantine passes that on to headings, inputs and buttons.
+
+| System | Font | Reached through |
+| --- | --- | --- |
+| macOS, iOS | San Francisco | `-apple-system`, `BlinkMacSystemFont` |
+| Windows | Segoe UI | `"Segoe UI"` |
+| Android, ChromeOS, Linux with Roboto installed | Roboto | `Roboto` |
+| every other Linux | Inter 4.1 | the `woff2` files next to the stylesheet |
+
+Up to 1.8.0 the list went from Roboto straight to Helvetica. Linux has no font of that name, but fontconfig answers with
+a metric alias: Nimbus Sans (`fonts-urw-base35`, which Ghostscript and CUPS bring to nearly every desktop) or Liberation
+Sans. `fc-match Helvetica` shows which. `system-ui` would not help: it is the desktop's own font, which is DejaVu Sans on
+a plain system, and on a Chinese or Japanese Windows it changes the font of the text that Segoe UI has no letters for.
+
+- **Files.** Five subsets of the variable font, 112 KB together: Latin (23 KB), Latin Extended with Vietnamese,
+  Cyrillic, Greek, and arrows and maths signs. A browser only downloads a subset when the list reaches Inter and the page
+  has a character of its `unicode-range`, so Windows, Mac and Android download none, and an English page on Linux
+  downloads the Latin one. The ranges hold only characters Segoe UI has too, because a character missing from the system
+  font would otherwise be drawn with Inter on Windows. They come from the server itself, which the proxy's
+  `font-src 'self'` allows; `?no-inline` keeps Vite from turning the smallest one into a `data:` address, which it does not.
+- **Loading.** `font-display: fallback` hides text for at most 0.1 seconds, and a font that arrives after more than about
+  3 seconds is used from the next page load on, so text does not jump under the reader.
+- **Size.** `size-adjust: 94%`: at the same `font-size`, Inter is 7 to 8% wider than Segoe UI and its lower-case letters
+  are taller, so a row of tabs that fits on Windows would wrap on Linux.
+- **Weights.** 400 to 700, without italics (the few italic words are slanted by the browser). Contextual alternates are
+  left out: they would turn `3x4` in a file name into `3×4`.
+- **Hinting.** Inter has no hinting instructions, so FreeType would guess some and push letters off their spacing on
+  desktops that ask for medium or full hinting. The build script adds a program that tells it to keep the shapes.
+- **Other scripts.** Chinese, Japanese, Korean, Arabic, Hebrew, Hindi, Tamil and the rest go past Inter to `sans-serif`,
+  the system's choice for the language.
+- **A new version or another character.** Edit the `unicode-range`s if needed, then run
+  `python tools/interface-font/build.py InterVariable.ttf` with the file from an
+  [Inter release](https://github.com/rsms/inter/releases) (`pip install fonttools brotli`). It writes the files the
+  stylesheet names. Keep the version in `INTERFACE_FONT` (`apps/desktop/scripts/notices/generate.mjs`) and
+  `apps/frontend/public/THIRD-PARTY-NOTICES.txt` in step.
+- **License.** Inter is under the SIL Open Font License 1.1. Its text is `LICENSE.txt` next to the files, in the web app's
+  `THIRD-PARTY-NOTICES.txt` (so in every Docker image and in LibrePhotos for Windows and Mac, under `frontend_build`), and in the
+  desktop app's notices.
+
+The start-up page of the server (`apps/backend/librephotos/startup_page.py`) is one HTML document that has to work before
+the web app does, so it brings no font and ends its list with `system-ui`, the desktop's own font on Linux. A second list
+of system fonts anywhere else fails the `fonts` rule of the [conventions check](../conventions.md#one-interface-font).
+
 ## Settings page {#settings-page}
 
 <Since version="1.8.0" /> The user's settings (`components/settings/Settings.tsx`) are five areas, each a `SettingsArea`. An area shows

@@ -87,6 +87,7 @@ export type SignupRequest = {
   email?: string;
   first_name: string;
   last_name?: string;
+  default_timezone?: string;
 };
 
 /** POST /api/user/ response (SignupUserSerializer). */
