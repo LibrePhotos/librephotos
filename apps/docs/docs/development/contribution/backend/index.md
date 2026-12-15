@@ -43,9 +43,9 @@ The baseline is per file and code, not per finding, so a file listed for `BLE001
 <Since version="1.9.0" /> The `django` job of the `test-backend` workflow runs `python manage.py test --parallel auto --durations 30 api.tests nextcloud`: one worker process per core, then a list of the 30 slowest tests, so a new slow one shows up in the log. Pass `--parallel` locally too; without it the suite runs in one process as before.
 
 - `manage.py` measures coverage unless `NO_COVERAGE` is set. With `concurrency = multiprocessing` in `apps/backend/.coveragerc`, every worker saves its own `.coverage.*` file, and `manage.py` combines them into `.coverage` at the end, which the coverage gate (`fail_under`) reads. It writes the HTML report only outside CI (when `CI` is unset).
-- The test settings use `librephotos.test_runner.TestRunner`. Django's pool workers are daemonic, and a daemonic process may not start children, so this runner clears the flag in each worker: the task queue tests start real worker processes.
+- The test settings use `librephotos.parallel_test_runner.TestRunner`. Django's pool workers are daemonic, and a daemonic process may not start children, so this runner clears the flag in each worker: the task queue tests start real worker processes.
 - `tblib` (in `requirements.dev.txt`) carries a failing test's traceback back from its worker. Without it, one failure stops the whole run with "cannot pickle 'traceback' object".
-- A test that runs in parallel must not share files, ports or global state with other tests: use a temporary directory per test, not a fixed path under `BASE_DATA`.
+- A test that runs in parallel must not share files, ports or global state with other tests: use a temporary directory per test, not a fixed path under `BASE_DATA`, and wait for the threads it starts before it ends. Four workers on four cores make a test slower, so a thread left running can write into the next test of its worker.
 - `scripts/setup_test_env.sh` skips the apt step when `perl` is already installed, as it is on GitHub's runners.
 
 The `task queue and recent migrations on PostgreSQL` job runs its race tests with `--parallel auto` as well; the migration tests stay on `--parallel 1`.
