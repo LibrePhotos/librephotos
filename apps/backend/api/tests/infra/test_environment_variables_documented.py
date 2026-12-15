@@ -86,7 +86,7 @@ INTERNAL_ENV_VARS = {
     "LIBREPHOTOS_CONSOLE_LOG": "Set by the Windows standalone launcher to point its console log at a file.",
     "LOCALAPPDATA": "Windows only: the standalone launcher's default data folder comes from it; librephotos/app_window.py looks for a per-user Edge, Chrome or Brave there.",
     "NO_COVERAGE": "Test runs only: manage.py skips coverage when it is set.",
-    "TEST_SHARD": "Test runs only: <number>/<count> makes manage.py test run that share of the test classes (test-backend.yml splits the suite over two jobs).",
+    "TEST_SHARD": "Test runs only: <number>/<count> makes manage.py test run that share of the tests (test-backend.yml splits the suite over two jobs).",
     "OCR_MODEL_DIR": "Test and local-export override for an OCR model bundle (service/ocr/ppocr/config.py).",
     "OPENCLIP_MODEL_DIR": "Test and local-export override for an OpenCLIP bundle (service/tags/openclip/openclip.py).",
     "PATH": "Read by the Windows standalone launcher to build its child processes' environment.",

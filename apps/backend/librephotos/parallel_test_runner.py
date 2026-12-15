@@ -39,13 +39,7 @@ def parse_shard(value: str) -> tuple[int, int]:
 def tests_of_shard(
     tests: Iterable[TestCase], number: int, count: int
 ) -> list[TestCase]:
-    class_numbers: dict[type[TestCase], int] = {}
-    chosen = []
-    for test in tests:
-        class_number = class_numbers.setdefault(type(test), len(class_numbers))
-        if class_number % count == number - 1:
-            chosen.append(test)
-    return chosen
+    return [test for index, test in enumerate(tests) if index % count == number - 1]
 
 
 class TestRunner(DiscoverRunner):

@@ -40,11 +40,11 @@ class ShardTest(SimpleTestCase):
         self.assertCountEqual(self.tests, first + second)
         self.assertEqual([], [test for test in first if test in second])
 
-    def test_a_class_stays_in_one_shard(self):
+    def test_a_shard_takes_every_other_test(self):
         first, second = (tests_of_shard(self.tests, number, 2) for number in (1, 2))
 
-        self.assertEqual({self.First, self.Third}, {type(test) for test in first})
-        self.assertEqual({self.Second}, {type(test) for test in second})
+        self.assertEqual(self.tests[0::2], first)
+        self.assertEqual(self.tests[1::2], second)
 
     def test_one_shard_is_every_test(self):
         self.assertEqual(self.tests, tests_of_shard(self.tests, 1, 1))
