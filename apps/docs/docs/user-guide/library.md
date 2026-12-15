@@ -345,7 +345,7 @@ LibrePhotos runs several background ML services. Administrators can monitor and 
 | **image_captioning** | Image caption generation |
 | **exif** | EXIF metadata extraction |
 | **tags** | Things and semantic-search embeddings (OpenCLIP); always runs, because search needs it |
-| **ocr** | [Text recognition](./text-recognition.md); only started while a Text recognition (OCR) model is selected in Site settings |
+| **ocr** | [Text recognition](./text-recognition.md); not started while the Text recognition (OCR) model in Site settings is **None** |
 
 For each service, you can:
 

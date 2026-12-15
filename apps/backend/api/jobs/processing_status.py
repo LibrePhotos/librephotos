@@ -54,9 +54,11 @@ from api.models import LongRunningJob, Photo, User
 from api.photos.library_files import rescan_targets
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import (
+    ask_for_captioning_model,
     captioning_model_prerequisites,
     download_missing_models,
     missing_models_prerequisites,
+    ocr_model_prerequisites,
 )
 from api.search.embedding_jobs import (
     batch_calculate_clip_embedding,
@@ -177,11 +179,17 @@ def _start_face_recognition(user: User) -> Response:
 
 def _start_text(user: User) -> Response:
     return start_job(
-        user, J.JOB_GENERATE_OCR, generate_ocr, user, description="text recognition"
+        user,
+        J.JOB_GENERATE_OCR,
+        generate_ocr,
+        user,
+        description="text recognition",
+        prerequisites=ocr_model_prerequisites(user),
     )
 
 
 def _start_captions(user: User) -> Response:
+    ask_for_captioning_model()
     return start_job(
         user,
         J.JOB_GENERATE_CAPTIONS,

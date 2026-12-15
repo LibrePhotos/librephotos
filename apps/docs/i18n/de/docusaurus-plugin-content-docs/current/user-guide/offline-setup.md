@@ -8,7 +8,7 @@ Damit LibrePhotos seine Funktionen für maschinelles Lernen ohne Internet nutzen
 
 ### Schritt 1: Die Modelle von Hand herunterladen {#step-1-download-the-models-manually}
 
-Lade die nötigen Modelle von Hand von ihren Adressen herunter. Unten steht eine Liste der Modelle, die LibrePhotos nutzt, mit ihren Download-Links. OpenCLIP wird immer gebraucht. <Since version="1.4.0" /> Die Modelle für Bildbeschreibungen und für die Gesichtserkennung sind optional. Lass die weg, deren Funktion du ausgeschaltet hast (siehe [LibrePhotos mit minimalem maschinellem Lernen betreiben](./feature-toggles.md#minimal-machine-learning)). Dann verlangt LibrePhotos sie auch nicht.
+Lade die nötigen Modelle von Hand von ihren Adressen herunter. Unten steht eine Liste der Modelle, die LibrePhotos nutzt, mit ihren Download-Links. OpenCLIP wird immer gebraucht. <Since version="1.4.0" /> Die Modelle für Bildbeschreibungen, für die Gesichtserkennung und für die Texterkennung sind optional. Lass die weg, deren Funktion du ausgeschaltet hast (siehe [LibrePhotos mit minimalem maschinellem Lernen betreiben](./feature-toggles.md#minimal-machine-learning)). Dann verlangt LibrePhotos sie auch nicht.
 
 1. **openclip_vitb32** (Tags, semantische Suche und ähnliche Fotos; immer nötig)
    - `https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/visual.onnx`
@@ -16,7 +16,7 @@ Lade die nötigen Modelle von Hand von ihren Adressen herunter. Unten steht eine
    - `https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/tokenizer.json`
    - `https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/preprocess.json`
    - `https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/LICENSE`
-2. **lfm2_vl_450m** (Bildbeschreibungen; optional, nicht nötig mit `FEATURE_IMAGE_CAPTIONING=false` oder bei **Modell für Bildbeschreibungen** **Keine**)
+2. **lfm2_vl_450m** (Bildbeschreibungen; optional, nur nötig, um Bildbeschreibungen zu erzeugen)
    - `https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/vision_encoder_q4.onnx`
    - `https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/vision_encoder_q4.onnx_data`
    - `https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/embed_tokens_q4.onnx`
@@ -27,6 +27,9 @@ Lade die nötigen Modelle von Hand von ihren Adressen herunter. Unten steht eine
 3. **buffalo_sc** (Gesichtserkennung, das Standardmodell; optional, nicht nötig mit `FEATURE_FACE_DETECTION=false`)
    - URL: `https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_sc.zip`
    - Lade nur das Modell herunter, das du unter **Seiteneinstellungen → Modell für Gesichtserkennung** gewählt hast. Die anderen Optionen kommen aus derselben Version, zum Beispiel `buffalo_s.zip`, `buffalo_m.zip`, `buffalo_l.zip`, `antelopev2.zip`.
+4. **ppocrv6_small** (Texterkennung, das Standardmodell; <Since version="1.9.0" /> standardmäßig an. Nicht nötig bei **Modell für Texterkennung (OCR)** **Keine**. Ohne das Modell laufen Scans weiter, nur der Text wird nicht gelesen. Ein Scan oder ein Upload versucht den Download alle paar Stunden erneut)
+   - `https://huggingface.co/derneuere/librephotos_models/resolve/main/ppocrv6_small.tar.gz`
+   - Für ein anderes Modell lade `ppocrv6_tiny.tar.gz` oder `ppocrv6_medium.tar.gz` von derselben Stelle herunter.
 
 ### Schritt 2: Die Modelle an die richtige Stelle legen {#step-2-place-the-models-in-the-correct-location}
 
@@ -41,6 +44,7 @@ Lege die heruntergeladenen Modelle in diesen Ordner:
 - **openclip_vitb32**-Dateien -> Lege alle fünf unter ihren eigenen Namen in `<MEDIA_ROOT>/data_models/openclip_vitb32/` ab
 - **lfm2_vl_450m**-Dateien -> Lege alle sieben unter ihren eigenen Namen in `<MEDIA_ROOT>/data_models/lfm2_vl_450m/` ab. Die `.onnx_data`-Dateien enthalten die Gewichte, auf die die kleinen `.onnx`-Graphen verweisen. Die Namen dürfen sich also nicht ändern.
 - **buffalo_sc.zip** -> Entpacke es nach `<MEDIA_ROOT>/data_models/face_recognition/models/buffalo_sc/` (der Ordner soll die `.onnx`-Dateien enthalten)
+- **ppocrv6_small.tar.gz** -> Entpacke es nach `<MEDIA_ROOT>/data_models/`, dadurch entsteht der Ordner `ocr/ppocrv6_small/`
 
 ### Schritt 3: Prüfen, ob die Modelle richtig liegen {#step-3-verify-model-placement}
 
@@ -62,9 +66,11 @@ data_models/
     │   ├── decoder_model_merged_q4.onnx
     │   ├── decoder_model_merged_q4.onnx_data
     │   └── tokenizer.json
-    └── face_recognition/
-        └── models/
-            └── buffalo_sc/
+    ├── face_recognition/
+    │   └── models/
+    │       └── buffalo_sc/
+    └── ocr/
+        └── ppocrv6_small/
 ```
 
 ### Schritt 4: Die Karten-Dienste im Internet ausschalten {#step-4-turn-off-the-online-map-services}

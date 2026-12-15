@@ -91,7 +91,7 @@ If the page says something else, see [What if it does not start?](#if-it-does-no
 You can look at them while it reads. [First steps](../user-guide/first-steps.md#first-time-setup-wizard) has more
 about the questions.
 
-To recognise what is in your photos, LibrePhotos downloads about 1 GB once. After that you can type what you are
+To recognise what is in your photos, LibrePhotos downloads about 650 MB once. After that you can type what you are
 looking for into the search box at the top:
 
 <Screenshot id="search-results" />
@@ -360,7 +360,7 @@ under the GPL (version 2 or later), the same build the [Windows app](windows-sta
 
 The services that need no model choice run from the start, as on Windows: metadata (ExifTool),
 thumbnails, similar photos and the tags, search and similarity model. Faces and captions are on by
-default too. Text recognition starts once you choose a model for it in the **Admin area**.
+default too, and <Since version="1.9.0" /> so is text recognition.
 
 <Since version="1.8.0" /> The menu bar, the notifications, the message boxes and the pages LibrePhotos shows while it starts
 or after a failed start use the language of the Mac, in English or German so far; any other language gets English.

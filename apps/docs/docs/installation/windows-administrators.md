@@ -375,7 +375,7 @@ tab, `tasklist` and Resource Monitor, so you can see which part is busy:
 | `librephotos-similarity.exe` | The similar-photos index. |
 | `librephotos-tags.exe` | Automatic tags, and the image and text embeddings for semantic search. |
 | `librephotos-captions.exe` | Image captions. |
-| `librephotos-ocr.exe` | Text recognition, once an OCR model is selected. |
+| `librephotos-ocr.exe` | Text recognition, unless its model is set to **None**. |
 | `librephotos-nature.exe` | <Since version="1.9.0" /> Animals and plants, once the nature pack is on and its model is downloaded. |
 
 The extra names are hard links to `librephotos.exe` that are created next to it on the first start;

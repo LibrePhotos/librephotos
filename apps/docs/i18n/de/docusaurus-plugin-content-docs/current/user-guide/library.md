@@ -345,7 +345,7 @@ LibrePhotos läuft mit mehreren Hintergrunddiensten für maschinelles Lernen. Ad
 | **image_captioning** | Erstellung von Bildbeschreibungen |
 | **exif** | Auslesen der EXIF-Metadaten |
 | **tags** | Dinge und Sucheinbettungen (OpenCLIP). Er läuft immer, weil die Suche ihn braucht |
-| **ocr** | [Texterkennung](./text-recognition.md). Er startet nur, wenn in den Seiteneinstellungen ein Modell für die Texterkennung (OCR) gewählt ist |
+| **ocr** | [Texterkennung](./text-recognition.md). Er startet nicht, solange das Modell für die Texterkennung (OCR) in den Seiteneinstellungen auf **Keine** steht |
 
 Für jeden Dienst kannst du:
 

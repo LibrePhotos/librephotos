@@ -134,7 +134,7 @@ phone in](other-devices.md).
 
 LibrePhotos uses the internet for a few things, and none of them sends your photos:
 
-- It downloads what it needs to recognise what is in your photos, once, about 1 GB.
+- It downloads what it needs to recognise what is in your photos, once, about 650 MB.
 - It asks GitHub once a day whether there is a new version. Nothing about you is sent.
 - Maps load their background from the internet when you look at a map.
 - Error reports stay on your computer unless you choose to share them. See [Error

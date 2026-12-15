@@ -11677,6 +11677,61 @@
       "mutation": "The sweep deletes every temporary path whatever its age, also a running download's"
     },
     {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemand.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemandAlways.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotUnasked"
+      },
+      "mutation": "Every server fetches the captioning model with the others (the code before 1.9.0)"
+    },
+    {
+      "spec": "platform/CaptionModelOnDemand.tla",
+      "config": "platform/CaptionModelOnDemandStartFirst.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "CaptionArrives"
+      },
+      "mutation": "The download is queued before the wish is stored: a job that ends in between fetches nothing, and nobody asks again"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetry.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryEveryScan.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuietAfterAFailure"
+      },
+      "mutation": "Every scan queues the download again: an offline server gets two failed jobs per scan"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryNever.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TextArrives"
+      },
+      "mutation": "A failed download is never tried again"
+    },
+    {
+      "spec": "platform/TextModelRetry.tla",
+      "config": "platform/TextModelRetryOneChain.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OthersGoOn"
+      },
+      "mutation": "Tags, search and faces wait behind the download of the text recognition model"
+    },
+    {
       "spec": "platform/ModelPick.tla",
       "config": "platform/ModelPick.cfg",
       "expect": "ok"

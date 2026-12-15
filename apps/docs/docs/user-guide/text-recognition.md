@@ -1,6 +1,6 @@
 ---
 title: "Text recognition (OCR)"
-description: "Make the text on your photos searchable, select it in the photo viewer, and what turning it on means for privacy."
+description: "Make the text on your photos searchable, select it in the photo viewer, and what it means for privacy."
 sidebar_position: 9.5
 ---
 
@@ -8,38 +8,38 @@ sidebar_position: 9.5
 
 Text recognition (OCR, optical character recognition) reads the text it can find on your photos: receipts, letters, signs, screenshots, whiteboards, book pages. LibrePhotos stores that text with the photo, so you can [search for it](#searching-for-text) and [select and copy it](#selecting-text-in-the-photo-viewer) in the photo viewer. It also helps LibrePhotos tell [documents](#documents) apart from ordinary photos.
 
-Text recognition is off on a new install. An administrator turns it on for the whole server, and then each user starts it for their own photos.
+<Since version="1.9.0" /> Text recognition is on. It reads your photos by itself after a scan or an upload, and an administrator can [turn it off](#turning-it-off) for the whole server. Up to 1.8.0 it was off until an administrator picked a model. A server that never used it starts reading after the update; one that used it and turned it off again keeps it off.
 
-## Privacy: what turning it on means {#privacy}
+## Privacy {#privacy}
 
-When an administrator picks a model, LibrePhotos asks them to confirm, under the heading **Text recognition reads everything**:
+When an administrator turns text recognition on again after it was off, LibrePhotos asks them to confirm, under the heading **Text recognition reads everything**:
 
 > Text recognition stores all readable text of every photo in the database as plain text. That includes documents, receipts, letters and IDs that happen to be in your library. Larger models are more accurate, but need more time and memory per photo.
 
-Some things to know before you turn it on:
+Some things to know:
 
 - The text stays on your server. The model runs locally, like every other model in LibrePhotos.
 - The text is not encrypted. Anyone who can read your database or a database backup can read it.
 - Only the owner of a photo sees its text. People you share a photo or an album with, and visitors of a public link, do not get it, and search only ever looks at your own photos.
 - Turning it off again does not delete the text that was already read. See [Turning it off again](#turning-it-off).
 
-## Turning it on {#enabling}
+## Choosing the model {#enabling}
 
-An administrator turns text recognition on in **Account menu > Admin area**, under **Site settings**, with **Text recognition (OCR) model**:
+An administrator picks the model in **Account menu > Admin area**, under **Site settings**, with **Text recognition (OCR) model**:
 
 | Model | Download | When to pick it |
 | --- | --- | --- |
-| **None** | | Text recognition is off. This is the default. |
+| **None** | | Text recognition is off. For a server with little memory or a slow processor, or when the text should not be stored. |
 | **PP-OCRv6 Tiny** (fastest) | about 6 MB | Older or low-power machines, or when speed matters more than every word. |
-| **PP-OCRv6 Small** | about 26 MB | A balance between speed and accuracy. |
+| **PP-OCRv6 Small** | about 26 MB | The default. A balance between speed and accuracy. |
 | **PP-OCRv6 Medium** (most accurate) | about 100 MB | Small print and difficult photos, when the machine has memory and time to spare. |
 
-Picking a model opens the confirmation described [above](#privacy). **Cancel** keeps the previous choice. After you click **Save**:
+Picking a model while **None** is selected opens the confirmation described [above](#privacy), and **Cancel** keeps it off. Then:
 
 - A **Download models** job fetches the model if it is not on the server yet.
 - The `ocr` service starts within about a minute, with no restart. You can see it under **Services** in the Admin area (see [Service Management](./library.md#service-management)).
 
-Nothing is read yet at this point. Each user starts the reading from their Library page, as described next.
+The next scan or upload starts the reading, or each user starts it from their Library page, as described next.
 
 ## Extracting text from your photos {#extracting-text}
 
@@ -50,7 +50,7 @@ Open **Account menu > Library**. Under the **Text Recognition** heading is the *
 
 Both start an **Extract text (OCR)** job, which you can follow under **Account menu > My jobs**. It reads photos only, not videos. Each user runs it for their own photos, so on a shared server every user clicks **Extract** for themselves.
 
-<Since version="1.5.0" /> While a model is selected, the job also starts by itself after a scan and a few minutes after an upload, for the photos still without text. Selecting a model therefore reads your whole library after the next scan or upload, a little at a time. Up to 1.4.0, it only ran when you clicked **Extract**.
+<Since version="1.5.0" /> While a model is selected, the job also starts by itself after a scan and a few minutes after an upload, for the photos still without text. Your whole library is therefore read after the next scan or upload, a little at a time. Up to 1.4.0, it only ran when you clicked **Extract**.
 
 A photo the text recognition service failed on three times is no longer read by these automatic runs. <Since version="1.7.0" /> **Extract** tries it again, and so does **Extract text again for all photos**. Up to 1.6.0, only **Extract text again for all photos** did. When the service could not be reached at all, that does not count as a failure. <Since version="1.7.0" /> A photo the service fails on is a warning in the log, not an [error report](./error-reporting.md), and the job's errors say what the service ran into (for example `Failed to process image: MemoryError: ...`); up to 1.6.0 they said only `Failed to process image`.
 
