@@ -131,3 +131,24 @@ jobs:
       # the mobile app's).
       - name: test
         run: yarn run test --shard=${{ matrix.shard }}/3
+
+  probe-eslint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/frontend/.nvmrc
+      - run: yarn install --frozen-lockfile --network-timeout 1000000
+      - run: yarn --cwd e2e install --frozen-lockfile --network-timeout 1000000
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      - run: time npx eslint --max-warnings 0 .
+      - run: time npx eslint --concurrency auto --max-warnings 0 .
+      - run: time npx eslint --max-warnings 0 .
+      - run: time npx eslint --concurrency 4 --max-warnings 0 .
