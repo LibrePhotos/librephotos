@@ -134,10 +134,11 @@ jobs:
         if: steps.lookup.outputs.cache-hit != 'true'
         env:
           KEY: ${{ steps.key.outputs.key }}
+          BRANCH: ${{ github.head_ref || 'dev' }}
         run: |
           run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$KEY&per_page=100" --jq '
             [.artifacts[] | select(.expired | not)
-              | select(.workflow_run.head_branch == "dev")
+              | select(.workflow_run.head_branch == "dev" or .workflow_run.head_branch == env.BRANCH)
               | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
             ][0].workflow_run.id // empty')
           echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
