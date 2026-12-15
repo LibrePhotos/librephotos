@@ -49,7 +49,9 @@ node scripts/check-verification.mjs --only uploads/
 node --test scripts/check-verification.test.mjs
 ```
 
-It runs every configuration through `npx everystate@0.4.1` (the version is pinned in one constant in the script) and compares each result with `verification/expectations.json`. `EVERYSTATE=/path/to/everystate` uses a local binary instead. It also fails when a `.cfg` has no entry in the expectations, and when a glob in `verification/stateful-paths.json` matches no file. All the models together take a few seconds.
+It installs `everystate@0.4.1` once into your temp folder (the version is pinned in one constant in the script), runs every configuration through its native binary, one per core and the slowest first, and compares each result with `verification/expectations.json`. `EVERYSTATE=/path/to/everystate` uses a local binary instead. It also fails when a `.cfg` has no entry in the expectations, and when a glob in `verification/stateful-paths.json` matches no file. All the models together take about an hour of CPU time, most of it in a few dozen large configurations.
+
+CI (`verification.yml`) splits the configurations into four parallel jobs with `--shard 1/4` to `--shard 4/4`. Every configuration is in exactly one part; the parts are balanced by the seconds in `verification/timings.json`, and a configuration missing there counts as a fast one. When you add or grow a configuration that takes more than a few seconds, refresh the file with `node scripts/check-verification.mjs --record-timings` (or `--only <area>/ --record-timings` for one area), which records every configuration that took a second or more.
 
 To run one model by hand, from its folder:
 

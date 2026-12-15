@@ -22,12 +22,17 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verification:
+    name: verification (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,6 +41,8 @@ jobs:
         with:
           node-version-file: apps/frontend/.nvmrc
       - name: test the verification checker
+        if: matrix.shard == 1
         run: node --test scripts/check-verification.test.mjs
+      # Four parts balanced by verification/timings.json, slowest configurations first, one per core.
       - name: model-check every spec against verification/expectations.json
-        run: node scripts/check-verification.mjs
+        run: node scripts/check-verification.mjs --shard ${{ matrix.shard }}/4

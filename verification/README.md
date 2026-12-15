@@ -13,13 +13,15 @@ The guide is [Formal verification](../apps/docs/docs/development/contribution/fo
 From the repo root, with the Node version in `apps/frontend/.nvmrc`:
 
 ```sh
-node scripts/check-verification.mjs                 # every configuration, through npx everystate@0.4.1
+node scripts/check-verification.mjs                 # every configuration, through everystate@0.4.1's native binary
 node scripts/check-verification.mjs --only jobs/    # one area, or --only jobs/QueueLease for one spec
-EVERYSTATE=/path/to/everystate node scripts/check-verification.mjs   # a local binary instead of npx
+EVERYSTATE=/path/to/everystate node scripts/check-verification.mjs   # a local binary instead
+node scripts/check-verification.mjs --record-timings   # refresh timings.json after adding a slow configuration
 ```
 
 It fails when a result differs from `expectations.json`, when a `.cfg` has no entry there, or when a glob in
-`stateful-paths.json` matches no file. CI runs it in `.github/workflows/verification.yml`.
+`stateful-paths.json` matches no file. CI runs it in `.github/workflows/verification.yml`, split into four
+jobs with `--shard i/4`.
 
 One model by hand, from its folder:
 
@@ -39,6 +41,7 @@ violated property) and `trace` (the shortest path to it).
 | `<area>/README.md` | what each spec models, which file and function each action stands for, the bounds, and the commit it was last confirmed against |
 | `expectations.json` | the expected result of every configuration |
 | `stateful-paths.json` | the globs of stateful code (`include`, `exclude`, and `gated` globs that count a file only when it writes or caches): a change there needs a change here in the same PR |
+| `timings.json` | the seconds of each configuration that takes a second or more, used to run the slowest first and to balance the CI shards |
 | `COVERAGE.md` | the stateful areas of the repo and which of them have models yet |
 
 Areas: [`caches`](caches/README.md), [`jobs`](jobs/README.md), [`uploads`](uploads/README.md), [`scanning`](scanning/README.md),

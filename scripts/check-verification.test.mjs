@@ -5,14 +5,21 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  EVERYSTATE_VERSION,
   EXPECTATIONS_FILE,
+  TIMINGS_FILE,
+  UNTIMED_SECONDS,
+  bySeconds,
   entryProblems,
   everystateCommand,
+  everystateFiles,
   isPrivate,
   listConfigs,
   matches,
+  npmEnv,
   parseResult,
+  parseShard,
+  recordedTimings,
+  shardOf,
   unlistedConfigs,
 } from "./check-verification.mjs";
 
@@ -121,20 +128,68 @@ describe("expectations", () => {
 });
 
 describe("everystate command", () => {
+  const files = everystateFiles("/tmp/everystate-x", "linux", "x64");
+
   it("runs the binary from EVERYSTATE when set", () => {
-    const tool = everystateCommand({ EVERYSTATE: "/opt/everystate" }, "linux", "/usr/bin/node");
-    assert.equal(tool.command, "/opt/everystate");
-    assert.deepEqual(tool.prefix, []);
+    const tool = everystateCommand({ EVERYSTATE: "/opt/everystate" }, files, () => true);
+    assert.deepEqual(tool, { command: "/opt/everystate", prefix: [] });
   });
 
-  it("runs the pinned npm package through npx, with this node first on PATH", () => {
-    const tool = everystateCommand({ PATH: "/usr/bin" }, "linux", "/opt/node/bin/node");
-    assert.equal(tool.command, "npx");
-    assert.deepEqual(tool.prefix, ["--yes", `everystate@${EVERYSTATE_VERSION}`]);
-    assert.equal(tool.shell, false);
-    assert.equal(tool.env.PATH, "/opt/node/bin:/usr/bin");
-    const windows = everystateCommand({ Path: "C:\\Windows" }, "win32", "C:\\node\\node.exe");
-    assert.equal(windows.shell, true);
-    assert.match(windows.env.Path, /^C:\\node;C:\\Windows$/);
+  it("runs the installed native binary for this platform, without node or npx in between", () => {
+    assert.equal(files.native, "/tmp/everystate-x/node_modules/everystate/native/linux-x64/everystate");
+    assert.deepEqual(everystateCommand({}, files, () => true), { command: files.native, prefix: [] });
+    const windows = everystateFiles("C:\\tmp\\everystate-x", "win32", "x64");
+    assert.equal(windows.native, "C:\\tmp\\everystate-x\\node_modules\\everystate\\native\\win32-x64\\everystate.exe");
+  });
+
+  it("falls back to the package launcher on this node when there is no native binary", () => {
+    const tool = everystateCommand({}, files, () => false, "/opt/node/bin/node");
+    assert.deepEqual(tool, { command: "/opt/node/bin/node", prefix: ["/tmp/everystate-x/node_modules/everystate/bin/everystate.mjs"] });
+  });
+
+  it("installs with this node first on PATH", () => {
+    assert.equal(npmEnv({ PATH: "/usr/bin" }, "linux", "/opt/node/bin/node").PATH, "/opt/node/bin:/usr/bin");
+    assert.match(npmEnv({ Path: "C:\\Windows" }, "win32", "C:\\node\\node.exe").Path, /^C:\\node;C:\\Windows$/);
+  });
+});
+
+describe("shards", () => {
+  const check = (config) => ({ spec: "a/A.tla", config, expect: "ok" });
+  const checks = ["a/A.cfg", "a/B.cfg", "a/C.cfg", "a/D.cfg", "a/E.cfg", "a/F.cfg"].map(check);
+  const seconds = { "a/A.cfg": 100, "a/B.cfg": 60, "a/C.cfg": 50 };
+
+  it("reads i/n and rejects anything else", () => {
+    assert.deepEqual(parseShard(undefined), { index: 1, count: 1 });
+    assert.deepEqual(parseShard("2/4"), { index: 2, count: 4 });
+    for (const text of ["0/4", "5/4", "1/0", "2", "a/b"]) assert.throws(() => parseShard(text));
+  });
+
+  it("orders the slowest first and untimed configurations by name", () => {
+    assert.deepEqual(
+      bySeconds(checks, seconds).map(({ config }) => config),
+      ["a/A.cfg", "a/B.cfg", "a/C.cfg", "a/D.cfg", "a/E.cfg", "a/F.cfg"],
+    );
+  });
+
+  it("puts every configuration in exactly one part, balanced by seconds", () => {
+    const parts = [1, 2].map((index) => shardOf(checks, seconds, { index, count: 2 }).map(({ config }) => config));
+    assert.deepEqual(parts, [["a/A.cfg", "a/D.cfg", "a/E.cfg", "a/F.cfg"], ["a/B.cfg", "a/C.cfg"]]);
+    assert.deepEqual(shardOf(checks, seconds, { index: 1, count: 1 }), bySeconds(checks, seconds));
+    assert.equal(UNTIMED_SECONDS > 0, true);
+  });
+
+  it("splits the committed expectations into four parts that cover each configuration once", () => {
+    const { checks: committed } = JSON.parse(readFileSync(join(repoRoot, EXPECTATIONS_FILE), "utf8"));
+    const { seconds: timings } = JSON.parse(readFileSync(join(repoRoot, TIMINGS_FILE), "utf8"));
+    const parts = [1, 2, 3, 4].map((index) => shardOf(committed, timings, { index, count: 4 }).map(({ config }) => config));
+    assert.deepEqual(parts.flat().sort(), committed.map(({ config }) => config).sort());
+  });
+
+  it("records the configurations that took a second or more, rounded, and forgets the ones now faster", () => {
+    const outcomes = [
+      { check: check("a/A.cfg"), seconds: 12.345 },
+      { check: check("a/B.cfg"), seconds: 0.4 },
+    ];
+    assert.deepEqual(recordedTimings({ "a/B.cfg": 3, "a/Z.cfg": 2 }, outcomes), { "a/A.cfg": 12.3, "a/Z.cfg": 2 });
   });
 });
