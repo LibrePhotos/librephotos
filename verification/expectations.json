@@ -11300,6 +11300,46 @@
       "expect": "ok"
     },
     {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLock.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockLong.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockOutlasts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StartsARelease"
+      },
+      "bug": {
+        "finding": 5,
+        "description": "Open: a file held in the folders for longer than both the swap's and the undo's wait leaves no program folder to start; the same launcher outside the swapped folder fixes it"
+      }
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockBrokenNoRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UpdatesDespiteLock"
+      },
+      "mutation": "each rename is tried once, so a file held for a moment fails the update"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapLockLongBrokenNoUndoRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GaveUpRunsOld"
+      },
+      "mutation": "the undo of a rename is tried once, so a hold that outlasts the swap's wait leaves the program folder missing"
+    },
+    {
       "spec": "platform/SelfInstall.tla",
       "config": "platform/SelfInstallFirst.cfg",
       "expect": "ok"

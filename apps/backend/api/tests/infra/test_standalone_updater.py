@@ -188,12 +188,13 @@ class ApplySwapTest(SimpleTestCase):
         def rename(source, target):
             calls.append(source)
             if len(calls) == 3:
-                raise PermissionError(5, "in use")
+                raise FileExistsError(17, "exists")
             real_rename(source, target)
 
         log = MagicMock()
-        with patch.object(updater.os, "rename", rename), self.assertRaises(OSError):
-            apply_swap(plan, log)
+        with self.assertRaises(FileExistsError):
+            apply_swap(plan, log, rename, MagicMock())
+        self.assertEqual(len(calls), 5)
         self.assertEqual(folders.version(folders.current), "1.4.0")
         self.assertEqual(folders.version(folders.rollback), "1.3.0")
         self.assertEqual(folders.version(folders.staged), "1.5.0")
@@ -215,8 +216,8 @@ class ApplySwapTest(SimpleTestCase):
             raise PermissionError(5, "in use")
 
         log = MagicMock()
-        with patch.object(updater.os, "rename", rename), self.assertRaises(OSError):
-            apply_swap(plan, log)
+        with self.assertRaises(OSError):
+            apply_swap(plan, log, rename, MagicMock())
         self.assertIn("could not undo", log.call_args.args[0])
 
 
