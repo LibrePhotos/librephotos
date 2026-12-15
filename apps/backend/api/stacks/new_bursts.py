@@ -112,12 +112,18 @@ def _with_neighbours(user: User, ids: Sequence[UUID], pause: timedelta) -> list[
             around |= Q(exif_timestamp__range=(time - pause, time + pause))
         for photo in rows.filter(around):
             photos.setdefault(photo.pk, photo)
+    for some_ids in batched(list(photos), BATCH):
+        stacks = PhotoStack.objects.owned_by(user).filter(
+            stack_type=PhotoStack.StackType.BURST_SEQUENCE, photos__in=some_ids
+        )
+        for photo in rows.filter(stacks__in=stacks.values("pk")):
+            photos.setdefault(photo.pk, photo)
     return sorted(photos.values(), key=frame_order)
 
 
 class Burst(NamedTuple):
     photos: list[Photo]
-    certain: bool
+    marked: frozenset[UUID]
 
 
 def _bursts(
@@ -147,7 +153,8 @@ def _bursts(
             frames.add(photo, values)
         for burst in frames.bursts():
             taken.update(photo.pk for photo in burst)
-            yield Burst(burst, certain=True)
+            yield Burst(burst, marked=frozenset())
+    marked = frozenset(taken)
     for rule in rules:
         if rule.rule_type != BurstRuleTypes.TIMESTAMP_PROXIMITY:
             continue
@@ -159,7 +166,7 @@ def _bursts(
             loose = [photo for photo in group if photo.pk not in taken]
             if len(loose) >= 2:
                 taken.update(photo.pk for photo in loose)
-                yield Burst(loose, certain=False)
+                yield Burst(loose, marked=marked)
 
 
 def _close_together(photos: list[Photo], pause: timedelta) -> set[UUID]:
@@ -180,7 +187,7 @@ def _join(user: User, burst: Burst) -> bool:
     stacks = lock_stacks(of_burst.filter(photos__in=rows.values("pk")).distinct(), rows)
     there = set(rows.values_list("pk", flat=True))
     frames = [photo for photo in burst.photos if photo.pk in there]
-    if len(stacks) > 1 and not burst.certain:
+    if len(stacks) > 1 and _holds(stacks, burst.marked):
         return False
     covers = [stack.primary_photo_id for stack in stacks if stack.primary_photo_id]
     cover = _shown(user).filter(pk__in=covers).first()
@@ -199,6 +206,11 @@ def _join(user: User, burst: Burst) -> bool:
         stack.primary_photo = cover
         stack.save(update_fields=["primary_photo", "updated_at"])
     return stack is not None
+
+
+def _holds(stacks: list[PhotoStack], photos: frozenset[UUID]) -> bool:
+    members = Photo.stacks.through.objects.filter(photostack__in=stacks)
+    return members.filter(photo__in=photos).exists()
 
 
 def keep_apart(stack: PhotoStack, photo: Photo | None = None) -> None:

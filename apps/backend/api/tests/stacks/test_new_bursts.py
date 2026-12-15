@@ -133,6 +133,39 @@ class StackNewBurstsTest(NewBurstsCase):
         self.run_it()
         self.assertEqual([["new", "old1", "old2"]], self.stacks())
 
+    def test_a_frame_between_two_stacks_of_the_time_rule_joins_them(self) -> None:
+        self.user.burst_detection_rules = [
+            {**rule, "enabled": rule["rule_type"] == BurstRuleTypes.TIMESTAMP_PROXIMITY}
+            for rule in get_all_predefined_burst_rules()
+        ]
+        self.user.save()
+        for name, second in (("a", 0), ("b", 1), ("d", 4), ("e", 5)):
+            self.frame(name, second, drive=None)
+        self.run_it()
+        self.assertEqual([["a", "b"], ["d", "e"]], self.stacks())
+        self.frame("c", 2.5, drive=None)
+        self.run_it()
+        self.assertEqual([["a", "b", "c", "d", "e"]], self.stacks())
+
+    def test_a_camera_burst_half_outside_the_window_keeps_to_itself(self) -> None:
+        self.user.burst_detection_rules = [
+            {
+                **rule,
+                "enabled": rule["enabled"]
+                or rule["rule_type"] == BurstRuleTypes.TIMESTAMP_PROXIMITY,
+            }
+            for rule in get_default_burst_detection_rules()
+        ]
+        self.user.save()
+        self.frame("x", 2.5)
+        self.frame("y", 4.2)
+        self.run_it()
+        self.assertEqual([["x", "y"]], self.stacks())
+        self.frame("n", 0.9, drive=None)
+        self.frame("m", 0, drive=None)
+        self.run_it()
+        self.assertEqual([["m", "n"], ["x", "y"]], self.stacks())
+
     def test_an_archived_photo_is_left_out(self) -> None:
         self.frame("a", 0)
         self.frame("b", 1, archived=True)

@@ -368,7 +368,7 @@ Promises: a burst with a new photo ends in one stack, whatever order its photos 
 | BurstAutoOlder | Older = {1, 2, 3, 4} | current code | ok |
 | BurstAutoOlderToo | Older = {1, 2, 3, 4}, NeedsNew = FALSE | mutation: A burst of older photos is stacked because a new photo was taken right after it | OldAlone |
 
-- Which photos are a burst is `BurstFrames`, shared with **Detect photo stacks**. The time rule, which must not pull together what the camera's own marks keep apart, is not modelled: `api/tests/stacks/test_new_bursts.py`.
+- Which photos are a burst is `BurstFrames`, shared with **Detect photo stacks**. The time rule is not modelled: it never takes a photo of a burst the camera marked, not even one whose stack reaches beyond the run's window, and it merges two stacks only when neither holds such a photo (`api/tests/stacks/test_new_bursts.py`).
 - Not modelled: two automatic runs of one user at a time (a scan's and an upload's). Each `_join` locks the photos and merges into the stack it finds.
 
 ## StackLocks
