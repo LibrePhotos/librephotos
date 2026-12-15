@@ -2,8 +2,24 @@ name: scan-dependencies
 
 on:
   pull_request:
+    paths:
+      - '**/package-lock.json'
+      - '**/yarn.lock'
+      - '**/bun.lock'
+      - '**/Cargo.lock'
+      - '**/requirements*.txt'
+      - 'osv-scanner.toml'
+      - '.github/workflows/scan-dependencies.yml'
   push:
     branches: [dev]
+    paths:
+      - '**/package-lock.json'
+      - '**/yarn.lock'
+      - '**/bun.lock'
+      - '**/Cargo.lock'
+      - '**/requirements*.txt'
+      - 'osv-scanner.toml'
+      - '.github/workflows/scan-dependencies.yml'
   schedule:
     - cron: "17 4 * * *"
   workflow_dispatch:

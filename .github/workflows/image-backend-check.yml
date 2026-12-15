@@ -56,8 +56,7 @@ jobs:
           provenance: false
           sbom: false
           tags: reallibrephotos/librephotos-base:pr
-          cache-from: type=gha,scope=librephotos-base-${{ matrix.arch }}
-          cache-to: type=gha,scope=librephotos-base-${{ matrix.arch }},mode=max,ignore-error=true
+          cache-from: type=registry,ref=reallibrephotos/librephotos-base:buildcache-${{ matrix.arch }}
           no-cache-filters: runtime
       - name: The Vulkan drivers load and every ICD file names one
         env:

@@ -274,12 +274,13 @@
       "allowedVersions": "/^23\\./"
     },
     {
-      "description": "Every stage of the backend base image starts FROM wolfi-base:latest pinned by digest, so a digest update rebuilds the base from scratch (Mesa included, about an hour per architecture in image-backend-check). Its own pull request, never automerged, refreshed once a week.",
+      "description": "Every stage of the backend base image starts FROM wolfi-base:latest pinned by digest, so a digest update rebuilds the base from scratch (Mesa included, 10 to 15 minutes per architecture in image-backend-check). Its own pull request, never automerged, refreshed once a week: updateNotScheduled is off, since wolfi-base:latest gets a new digest every day and each refresh of the open pull request rebuilt Mesa in image-backend-check.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["cgr.dev/chainguard/wolfi-base"],
       "matchUpdateTypes": ["digest"],
       "groupName": "backend base image digest",
       "schedule": ["* 0-5 * * 1"],
+      "updateNotScheduled": false,
       "automerge": false
     }
   ]
