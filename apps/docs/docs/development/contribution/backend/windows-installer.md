@@ -176,8 +176,8 @@ Setup in each language. The pictures are in the run's artifact
 `standalone-windows.yml` is a gate for pull requests and `continue-on-error` on releases until it has a record of passing runs, as
 the Update smoke test was.
 
-<Since version="1.9.0" /> A pull request builds the C with `CCFLAGS=-Od` (no optimization; a leading `/` would be rewritten to a path by Git Bash): MSVC compiles it several
-times faster, and the zip goes through the same smoke tests. `dev`, manual runs and releases build it optimized. A newer
+<Since version="1.9.0" /> A pull request builds the C with `CCFLAGS=-Od` (no optimization; a leading `/` would be rewritten to a path by Git Bash), and the zip goes through the
+same smoke tests; with the bytecode below, the C compile takes about 7 minutes instead of 32. `dev`, manual runs and releases build it optimized. A newer
 push to a pull request cancels the running build. Nuitka's compilation report (`build_standalone.py --report`) is
 uploaded as `nuitka-report-windows-x64`; it lists every module and whether it ships as C or as bytecode. The
 migrations (`api.migrations`) and the larger pure-Python libraries (NumPy's Python code, Pillow, sentry-sdk,

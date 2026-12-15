@@ -313,8 +313,9 @@ same code without the two-hour build. `REUSE_BUILD_FROM_RUN` at the top of the w
 skips the build and tests that run's app, to iterate on packaging and the smoke test; it must stay empty
 on `dev` (`api/tests/infra/test_macos_app.py` checks).
 
-<Since version="1.9.0" /> A pull request builds the C with `CCFLAGS=-O0`: it is compiled about three times faster
-and runs the same smoke test, while `dev`, manual runs and releases build it optimized. Both write Nuitka's
+<Since version="1.9.0" /> A pull request builds the C with `CCFLAGS=-O0` and runs the same smoke test; `dev`, manual
+runs and releases build it optimized. With the libraries that ship as bytecode (see the [Windows app](windows-installer.md#ci)),
+the C compile of a pull request takes about two minutes instead of ten. Both write Nuitka's
 compilation report (`--report`), uploaded as `nuitka-report-macos-arm64`, which lists every module and whether it is
 C or bytecode. The cask step lets Homebrew read its formulae from its API; with `HOMEBREW_NO_INSTALL_FROM_API` it
 cloned all of `homebrew/core` (1.5 GB, six minutes) to uninstall the cask.
