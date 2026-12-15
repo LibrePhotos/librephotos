@@ -96,7 +96,7 @@ permissions:
 
 concurrency:
   group: standalone-macos-${{ inputs.tag || github.event.release.tag_name || github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   REUSE_BUILD_FROM_RUN: ""
@@ -106,8 +106,30 @@ env:
   CHECKSUMS: SHA256SUMS-macos-arm64
 
 jobs:
-  ffmpeg:
+  ffmpeg-cache:
     if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+      hit: ${{ steps.lookup.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/backend/scripts
+      - id: key
+        run: echo "key=ffmpeg-bin-macos-arm64-${{ hashFiles('apps/backend/scripts/ffmpeg/**', 'apps/backend/scripts/build_ffmpeg_wheel.py') }}" >> "$GITHUB_OUTPUT"
+      - id: lookup
+        uses: actions/cache/restore@v6
+        with:
+          path: out/wheels
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+  ffmpeg:
+    needs: ffmpeg-cache
+    if: needs.ffmpeg-cache.outputs.hit != 'true'
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -121,7 +143,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: out/wheels
-          key: ffmpeg-bin-macos-arm64-${{ hashFiles('apps/backend/scripts/ffmpeg/**', 'apps/backend/scripts/build_ffmpeg_wheel.py') }}
+          key: ${{ needs.ffmpeg-cache.outputs.key }}
       - name: Build ffmpeg and ffprobe
         if: steps.cache.outputs.cache-hit != 'true'
         env:
@@ -143,7 +165,8 @@ jobs:
           if-no-files-found: error
 
   from-source:
-    needs: ffmpeg
+    needs: [ffmpeg-cache, ffmpeg]
+    if: ${{ !cancelled() && needs.ffmpeg-cache.result == 'success' && needs.ffmpeg.result != 'failure' }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -158,15 +181,21 @@ jobs:
             apps/backend/requirements.txt
             apps/backend/requirements.nodeps.txt
             apps/backend/requirements.standalone.txt
+      - id: ffmpeg-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: out/wheels
+          key: ${{ needs.ffmpeg-cache.outputs.key }}
       - uses: actions/download-artifact@v8
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
         with:
           name: ffmpeg-bin-macos-arm64
-          path: ${{ runner.temp }}/ffmpeg-wheel
+          path: out/wheels
       - name: Install the backend
         working-directory: apps/backend
         run: |
           python -m pip install -U pip wheel
-          pip install -r requirements.txt -r requirements.standalone.txt "$RUNNER_TEMP"/ffmpeg-wheel/*.whl
+          pip install -r requirements.txt -r requirements.standalone.txt "$GITHUB_WORKSPACE"/out/wheels/*.whl
           pip install --no-deps -r requirements.nodeps.txt
           python - <<'PY'
           import subprocess
@@ -190,7 +219,8 @@ jobs:
           if-no-files-found: warn
 
   build:
-    needs: ffmpeg
+    needs: [ffmpeg-cache, ffmpeg]
+    if: ${{ !cancelled() && needs.ffmpeg-cache.result == 'success' && needs.ffmpeg.result != 'failure' }}
     runs-on: macos-26
     timeout-minutes: 300
     env:
@@ -236,17 +266,23 @@ jobs:
             apps/backend/requirements.txt
             apps/backend/requirements.nodeps.txt
             apps/backend/requirements.standalone.txt
-      - uses: actions/download-artifact@v8
+      - id: ffmpeg-cache
         if: env.REUSE_BUILD_FROM_RUN == ''
+        uses: actions/cache/restore@v6
+        with:
+          path: out/wheels
+          key: ${{ needs.ffmpeg-cache.outputs.key }}
+      - uses: actions/download-artifact@v8
+        if: env.REUSE_BUILD_FROM_RUN == '' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
         with:
           name: ffmpeg-bin-macos-arm64
-          path: ${{ runner.temp }}/ffmpeg-wheel
+          path: out/wheels
       - name: Install the backend and the build tools
         if: env.REUSE_BUILD_FROM_RUN == ''
         working-directory: apps/backend
         run: |
           python -m pip install -U pip wheel
-          pip install -r requirements.txt -r requirements.standalone.txt "$RUNNER_TEMP"/ffmpeg-wheel/*.whl
+          pip install -r requirements.txt -r requirements.standalone.txt "$GITHUB_WORKSPACE"/out/wheels/*.whl
           pip install --no-deps -r requirements.nodeps.txt
           python -c "import ffmpeg_bin, exiftool_bin, AppKit, pystray._darwin; print('build dependencies import')"
       - name: Decide what can be signed
@@ -312,7 +348,18 @@ jobs:
       - name: Build
         if: env.REUSE_BUILD_FROM_RUN == ''
         working-directory: apps/backend
-        run: python scripts/build_standalone.py --zip --no-cache --version "$VERSION"
+        env:
+          CCFLAGS: ${{ github.event_name == 'pull_request' && '-O0' || '' }}
+        run: |
+          python scripts/build_standalone.py --zip --no-cache --version "$VERSION" \
+            --report "$RUNNER_TEMP/nuitka-report.xml"
+      - name: Upload the compilation report
+        if: always() && env.REUSE_BUILD_FROM_RUN == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuitka-report-macos-arm64
+          path: ${{ runner.temp }}/nuitka-report.xml
+          if-no-files-found: warn
       - name: Check the checksums
         if: env.REUSE_BUILD_FROM_RUN == ''
         working-directory: apps/backend/build/standalone
@@ -414,7 +461,7 @@ jobs:
           gh release upload "$TAG" ./*macos-arm64.zip ./*macos-arm64.dmg "$CHECKSUMS"
 
   failure-alert:
-    needs: [ffmpeg, build, smoke, release]
+    needs: [ffmpeg-cache, ffmpeg, build, smoke, release]
     if: failure() && (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
     runs-on: ubuntu-26.04
     env:

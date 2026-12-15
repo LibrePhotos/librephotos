@@ -23,8 +23,9 @@ Xcode's command line tools provide `clang`, `codesign`, `hdiutil`, `iconutil` an
 published macOS wheel of ffmpeg yet: `scripts/ffmpeg/build.sh macos-arm64` builds it with the same sources
 and switches as the Linux and Windows wheels ([The ffmpeg build](ffmpeg-build.md)), with
 `--install-name-dir=@rpath` and `@loader_path` run paths so the libraries load from the app, and
-`scripts/build_ffmpeg_wheel.py ... macos-arm64` packs it. The workflow's `ffmpeg` job does that once and
-caches the wheel by the hash of the build scripts. `ffmpeg-wheel.yml` does not build the Mac wheel yet;
+`scripts/build_ffmpeg_wheel.py ... macos-arm64` packs it. The workflow caches the wheel by the hash of the
+build scripts: <Since version="1.9.0" /> its `ffmpeg-cache` job looks the cache up on Linux, and the `ffmpeg` job
+runs on a Mac only when it is missing, so a cached wheel costs no wait for a Mac runner. `ffmpeg-wheel.yml` does not build the Mac wheel yet;
 once it does and the release has it, `requirements.txt` can name it with a `sys_platform == "darwin"`
 marker like the other platforms.
 
@@ -309,6 +310,12 @@ Chromium). The `from-source` job runs `smoke_standalone.py --from-source` on mac
 same code without the two-hour build. `REUSE_BUILD_FROM_RUN` at the top of the workflow, set to a run ID,
 skips the build and tests that run's app, to iterate on packaging and the smoke test; it must stay empty
 on `dev` (`api/tests/infra/test_macos_app.py` checks).
+
+<Since version="1.9.0" /> A pull request builds the C with `CCFLAGS=-O0`: it is compiled about three times faster
+and runs the same smoke test, while `dev`, manual runs and releases build it optimized. Both write Nuitka's
+compilation report (`--report`), uploaded as `nuitka-report-macos-arm64`, which lists every module and whether it is
+C or bytecode. The cask step lets Homebrew read its formulae from its API; with `HOMEBREW_NO_INSTALL_FROM_API` it
+cloned all of `homebrew/core` (1.5 GB, six minutes) to uninstall the cask.
 
 ## What is not done
 

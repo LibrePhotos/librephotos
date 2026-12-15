@@ -16,8 +16,6 @@ name: standalone-windows
 # Pull requests and pushes to dev that change what goes into the build (the
 # requirements, the build script, the dispatcher, the smoke test or this file)
 # build and smoke-test it too, without a tag: the zip is a workflow artifact.
-# A build takes 1.5 to 3 hours on the 4-core runner, most of it the C compile
-# (see the Build step for why it is not cached).
 #
 # Dry run on a fork or a branch: push a numeric tag that points at the commit
 # to test (git tag 0.0.1 && git push origin 0.0.1), create a release for it
@@ -123,12 +121,9 @@ permissions:
   # The failure alert.
   issues: write
 
-# Two runs for the same release would race to upload the same assets. A
-# running build is never cancelled, also on a pull request: it fills the
-# compile cache the next build starts from, and only the newest push waits.
 concurrency:
   group: standalone-windows-${{ inputs.tag || github.event.release.tag_name || github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -257,7 +252,18 @@ jobs:
       - name: Build
         working-directory: apps/backend
         shell: bash
-        run: python scripts/build_standalone.py --zip --no-cache --version "$VERSION"
+        env:
+          CCFLAGS: ${{ github.event_name == 'pull_request' && '/Od' || '' }}
+        run: |
+          python scripts/build_standalone.py --zip --no-cache --version "$VERSION" \
+            --report "$RUNNER_TEMP/nuitka-report.xml"
+      - name: Upload the compilation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuitka-report-windows-x64
+          path: ${{ runner.temp }}/nuitka-report.xml
+          if-no-files-found: warn
       - name: Build the installer
         working-directory: apps/backend
         shell: bash

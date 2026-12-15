@@ -246,6 +246,33 @@ class NuitkaCommandTest(SimpleTestCase):
             [],
         )
 
+    def test_migrations_ship_as_bytecode(self):
+        build = load_build_script()
+
+        command = build.nuitka_command(Path("out"), None, "0.0.0")
+
+        self.assertIn("--noinclude-custom-mode=api.migrations:bytecode", command)
+        self.assertNotIn("--noinclude-custom-mode=api:bytecode", command)
+
+    def test_link_time_optimization_stays_off(self):
+        build = load_build_script()
+
+        self.assertIn("--lto=no", build.nuitka_command(Path("out"), None, "0.0.0"))
+
+    def test_the_compilation_report_is_written_on_request(self):
+        build = load_build_script()
+
+        self.assertFalse(
+            any(
+                part.startswith("--report=")
+                for part in build.nuitka_command(Path("out"), None, "0.0.0")
+            )
+        )
+        self.assertIn(
+            f"--report={Path('report.xml')}",
+            build.nuitka_command(Path("out"), None, "0.0.0", report=Path("report.xml")),
+        )
+
     def test_caches_stay_on_unless_turned_off(self):
         # CI turns them off (they never hit across runner images); a local
         # rebuild hits nearly every file.
