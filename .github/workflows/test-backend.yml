@@ -30,7 +30,6 @@ jobs:
   django:
     name: django (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
-    # Measured on ubuntu-latest: ~5.5 min to install, ~2 min for the suite.
     # 30 leaves room for a slow runner without letting a hang burn an hour.
     timeout-minutes: 30
     strategy:
@@ -105,10 +104,7 @@ jobs:
 
       - name: Run tests
         # manage.py measures coverage while the suite runs unless NO_COVERAGE is
-        # set, and saves it to apps/backend/.coverage. --parallel auto runs one
-        # worker per core; each worker saves its own coverage file, which
-        # manage.py combines (concurrency in .coveragerc). --durations lists the
-        # slowest tests, so a new slow one shows up here. Running the suite under
+        # set, and saves it to apps/backend/.coverage. Running the suite under
         # `coverage run` as well would only double the tracing. Coverage is
         # measured once, in the 3.14 job, which the gate below reads; the other
         # jobs set NO_COVERAGE (manage.py only checks that it exists).

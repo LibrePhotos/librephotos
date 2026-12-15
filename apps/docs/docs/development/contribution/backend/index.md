@@ -38,6 +38,18 @@ The baseline is per file and code, not per finding, so a file listed for `BLE001
 
 `requires-python` is the only place that names the range: the floor is the lowest Python any build runs, the ceiling the first Python a dependency has no wheels for. `api/tests/infra/test_python_versions.py` keeps the images, the workflows and the `python_version` markers in the requirements files inside it, and fails when the Python of an image is missing from the `python` matrix of `test-backend.yml`; a second Python joins that matrix when `requires-python` widens again. Nothing installs the backend as a package, so `name` and `version` in `pyproject.toml` are only there because a `[project]` table needs them.
 
+### Tests in CI
+
+<Since version="1.9.0" /> The `django` job of the `test-backend` workflow runs `python manage.py test --parallel auto --durations 30 api.tests nextcloud`: one worker process per core, then a list of the 30 slowest tests, so a new slow one shows up in the log. Pass `--parallel` locally too; without it the suite runs in one process as before.
+
+- `manage.py` measures coverage unless `NO_COVERAGE` is set. With `concurrency = multiprocessing` in `apps/backend/.coveragerc`, every worker saves its own `.coverage.*` file, and `manage.py` combines them into `.coverage` at the end, which the coverage gate (`fail_under`) reads. It writes the HTML report only outside CI (when `CI` is unset).
+- The test settings use `librephotos.test_runner.TestRunner`. Django's pool workers are daemonic, and a daemonic process may not start children, so this runner clears the flag in each worker: the task queue tests start real worker processes.
+- `tblib` (in `requirements.dev.txt`) carries a failing test's traceback back from its worker. Without it, one failure stops the whole run with "cannot pickle 'traceback' object".
+- A test that runs in parallel must not share files, ports or global state with other tests: use a temporary directory per test, not a fixed path under `BASE_DATA`.
+- `scripts/setup_test_env.sh` skips the apt step when `perl` is already installed, as it is on GitHub's runners.
+
+The `task queue and recent migrations on PostgreSQL` job runs its race tests with `--parallel auto` as well; the migration tests stay on `--parallel 1`.
+
 ### Type checking
 
 The backend is type-checked with [mypy](https://mypy.readthedocs.io/) and the [django-stubs](https://github.com/typeddjango/django-stubs) and [djangorestframework-stubs](https://github.com/typeddjango/djangorestframework-stubs) plugins, which understand the ORM: a `null=True` field is `Optional`, custom managers and `<fk>_id` attributes are typed, and so are reverse relations. Run it from `apps/backend/`:
