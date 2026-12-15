@@ -24,8 +24,9 @@ published macOS wheel of ffmpeg yet: `scripts/ffmpeg/build.sh macos-arm64` build
 and switches as the Linux and Windows wheels ([The ffmpeg build](ffmpeg-build.md)), with
 `--install-name-dir=@rpath` and `@loader_path` run paths so the libraries load from the app, and
 `scripts/build_ffmpeg_wheel.py ... macos-arm64` packs it. The workflow caches the wheel by the hash of the
-build scripts: <Since version="1.9.0" /> its `ffmpeg-cache` job looks the cache up on Linux, and the `ffmpeg` job
-runs on a Mac only when it is missing, so a cached wheel costs no wait for a Mac runner. `ffmpeg-wheel.yml` does not build the Mac wheel yet;
+build scripts: <Since version="1.9.0" /> its `ffmpeg-cache` job looks the cache up on Linux and, when the cache was
+evicted, the newest `dev` run's artifact of the same name (kept 90 days; artifacts of forks are never used). The
+`ffmpeg` job runs on a Mac only when neither exists, so a known wheel costs no wait for a Mac runner. `ffmpeg-wheel.yml` does not build the Mac wheel yet;
 once it does and the release has it, `requirements.txt` can name it with a `sys_platform == "darwin"`
 marker like the other platforms.
 

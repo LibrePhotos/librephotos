@@ -93,6 +93,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: read
 
 concurrency:
   group: standalone-macos-${{ inputs.tag || github.event.release.tag_name || github.ref }}
@@ -110,9 +111,12 @@ jobs:
     if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
     outputs:
       key: ${{ steps.key.outputs.key }}
       hit: ${{ steps.lookup.outputs.cache-hit }}
+      run-id: ${{ steps.artifact.outputs.run-id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -126,10 +130,21 @@ jobs:
           path: out/wheels
           key: ${{ steps.key.outputs.key }}
           lookup-only: true
+      - id: artifact
+        if: steps.lookup.outputs.cache-hit != 'true'
+        env:
+          KEY: ${{ steps.key.outputs.key }}
+        run: |
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$KEY&per_page=100" --jq '
+            [.artifacts[] | select(.expired | not)
+              | select(.workflow_run.head_branch == "dev")
+              | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
+            ][0].workflow_run.id // empty')
+          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
 
   ffmpeg:
     needs: ffmpeg-cache
-    if: needs.ffmpeg-cache.outputs.hit != 'true'
+    if: needs.ffmpeg-cache.outputs.hit != 'true' && needs.ffmpeg-cache.outputs.run-id == ''
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -160,7 +175,7 @@ jobs:
           python apps/backend/scripts/build_ffmpeg_wheel.py out/stage macos-arm64 "$version" "$source_url" out/wheels
       - uses: actions/upload-artifact@v7
         with:
-          name: ffmpeg-bin-macos-arm64
+          name: ${{ needs.ffmpeg-cache.outputs.key }}
           path: out/wheels/*.whl
           if-no-files-found: error
 
@@ -189,8 +204,10 @@ jobs:
       - uses: actions/download-artifact@v8
         if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
         with:
-          name: ffmpeg-bin-macos-arm64
+          name: ${{ needs.ffmpeg-cache.outputs.key }}
           path: out/wheels
+          run-id: ${{ needs.ffmpeg-cache.outputs.run-id || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Install the backend
         working-directory: apps/backend
         run: |
@@ -275,8 +292,10 @@ jobs:
       - uses: actions/download-artifact@v8
         if: env.REUSE_BUILD_FROM_RUN == '' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
         with:
-          name: ffmpeg-bin-macos-arm64
+          name: ${{ needs.ffmpeg-cache.outputs.key }}
           path: out/wheels
+          run-id: ${{ needs.ffmpeg-cache.outputs.run-id || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Install the backend and the build tools
         if: env.REUSE_BUILD_FROM_RUN == ''
         working-directory: apps/backend
