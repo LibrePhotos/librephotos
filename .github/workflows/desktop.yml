@@ -49,7 +49,7 @@ env:
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
   CARGO_PROFILE_DEV_OPT_LEVEL: 0
-  SAVE_RUST_CACHE: ${{ github.event_name == 'push' || github.head_ref == 'ci/speed-desktop' }}
+  SAVE_RUST_CACHE: ${{ github.event_name == 'push' }}
 
 jobs:
   check:
