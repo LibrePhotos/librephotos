@@ -61,6 +61,7 @@ class File(models.Model):
     # scan compares with the last scan's start instead.
     indexed_mtime_ns = models.BigIntegerField(null=True, blank=True)
     indexed_sidecar_mtimes = models.JSONField(null=True, blank=True)
+    motion_checked = models.BooleanField(default=False, db_default=False)
 
     def __str__(self) -> str:
         return self.path

@@ -206,6 +206,8 @@ This works when the release you upgrade from has it. A worker of 1.4.0 or older 
 
 Scans no longer look into a folder such as `@eaDir` or `#recycle` (see [Folders that are always left out](../user-guide/library.md#system-folders)). Photos LibrePhotos found there earlier stay in the library until you delete them.
 
+Videos that were hidden in a photo of the same name show up as items of their own after the next scan or upload. The clips of [Live Photos](../user-guide/stacks-and-file-variants.md#live-photos) stay with their photo.
+
 Accounts that already exist keep their time zone, their date rules and what their public links show. Only new accounts get the new ones.
 
 ## Single sign-on after upgrading to 1.8.0 {#sso-email-trust}

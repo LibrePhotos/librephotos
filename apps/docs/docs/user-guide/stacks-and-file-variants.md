@@ -22,19 +22,23 @@ This happens whenever both files are in the same folder and have the same name, 
 
 Live Photos (common on iPhones) consist of a still image and a short video clip. LibrePhotos detects these and groups the image and video as file variants of a single photo.
 
+<Since version="1.9.0" /> A video belongs to the photo of the same name in the same folder when it is a `.mov` or `.mp4` of at most 5 seconds. If both files carry Apple's Live Photo identifier, it also has to be the same one. Any other video is an item of its own: `IMG_1.MP4`, a minute long, shows next to `IMG_1.JPG`. Up to 1.8.0 every video with the name of a photo was hidden in that photo, and went to the trash with it. The first scan or upload after the update shows those videos again.
+
+You can upload the two halves of a Live Photo in either order. If the video comes first, it is an item of its own until a few minutes after the upload.
+
 ### How Scanning Groups Variants {#how-scanning-groups-variants}
 
 LibrePhotos uses a two-phase scan to group file variants:
 
-1. **Phase 1 — Grouping**: Before processing, all image and video files are grouped by their directory and base filename. For example, `IMG_001.jpg` and `IMG_001.CR2` in the same folder become one group. XMP sidecars are set aside at this stage.
+1. **Phase 1 — Grouping**: Before processing, all image and video files are grouped by their directory and base filename. For example, `IMG_001.jpg` and `IMG_001.CR2` in the same folder become one group. <Since version="1.9.0" /> A video that only shares its name with a photo gets a group of its own. XMP sidecars are set aside at this stage.
 
 2. **Phase 2 — Processing**: Each group is processed together, creating one Photo entity with all files attached as variants. The main display file is chosen automatically by priority: JPEG → Video → RAW. Once all image groups have finished, any XMP sidecars are processed and attached to the photo they belong to.
 
 Metadata is read from the main file and from the XMP sidecars of every variant. A sidecar named after the RAW file (`IMG_001.CR2.xmp`, as darktable and other RAW editors write it) counts as well, so a rating, keywords, a description or face regions set in the RAW editor reach the photo. When both exist, a sidecar named after the main file (`IMG_001.xmp` or `IMG_001.jpg.xmp`) wins over the RAW's. <Since version="1.4.0" /> Up to 1.3.0, only sidecars named after the main file were read; a **Rescan** from the Library page picks up the others.
 
-After each scan, a **Repair file variants** job runs automatically. It looks for RAW files that ended up as their own photo and merges them into the matching image photo (same folder, same base name — JPEG, HEIC, PNG or TIFF), and corrects the main display file when a RAW file is still marked as the main one. Live Photo videos that were already scanned as separate photos are not merged by this job.
+After each scan, a **Repair file variants** job runs automatically. It looks for RAW files that ended up as their own photo and merges them into the matching image photo (same folder, same base name — JPEG, HEIC, PNG or TIFF), and corrects the main display file when a RAW file is still marked as the main one. <Since version="1.9.0" /> It also makes one photo of a Live Photo whose video is a photo of its own, and shows videos that were hidden in a photo of the same name. The same happens after an upload.
 
-<Since version="1.8.0" /> A RAW photo with something of its own that the image photo lacks (an album, a tag, a rating, a caption you wrote, an edit, a named face, a manual stack, a category you corrected) is left as it is, and so is one that is the cover of an album, an event or a person. Remove that, or give it to the image photo too, and the next scan merges the two.
+<Since version="1.8.0" /> A RAW photo (<Since version="1.9.0" /> or the video of a Live Photo) with something of its own that the image photo lacks (an album, a tag, a rating, a caption you wrote, an edit, a named face, a manual stack, a category you corrected) is left as it is, and so is one that is the cover of an album, an event or a person. Remove that, or give it to the image photo too, and the next scan merges the two.
 
 ### Viewing File Variants {#viewing-file-variants}
 

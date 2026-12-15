@@ -170,6 +170,8 @@ class Tags:
     BURST_MODE = "MakerNotes:BurstMode"
     CONTINUOUS_DRIVE = "MakerNotes:ContinuousDrive"
     SEQUENCE_NUMBER = "MakerNotes:SequenceNumber"
+    LIVE_PHOTO_IMAGE_ID = "MakerNotes:ContentIdentifier"
+    LIVE_PHOTO_VIDEO_ID = "QuickTime:ContentIdentifier"
     # Camera serial number (useful for grouping shots from same camera)
     SERIAL_NUMBER = "EXIF:SerialNumber"
     CAMERA_SERIAL = "MakerNotes:SerialNumber"

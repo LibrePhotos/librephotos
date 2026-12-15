@@ -7,14 +7,25 @@ due to race conditions in previous scans.
 """
 
 import logging
+import os
+from collections.abc import Callable
+from itertools import batched
 from uuid import UUID
 
 from django.db import transaction
+from django.db.models import Q
 
-from api.directory_watcher.file_grouping import find_matching_jpeg_photo
+from api.directory_watcher.file_grouping import (
+    find_matching_jpeg_photo,
+    stills_beside,
+)
+from api.directory_watcher.file_handlers import GroupWork, handle_photo_files
+from api.directory_watcher.live_photos import are_siblings, moves_with, settle
+from api.mime import LIVE_PHOTO_VIDEO_EXTENSIONS
 from api.models import (
     Duplicate,
     File,
+    FileCopy,
     LongRunningJob,
     Person,
     Photo,
@@ -30,6 +41,7 @@ from api.models.pending_move import PendingMove
 from api.models.photo import CategorySource, LocationSource
 from api.models.stack_locks import lock_stacks
 from api.photos.files import dissolve_groups, free_for_main
+from api.photos.right_drive import on_wrong_drive
 
 logger = logging.getLogger(__name__)
 
@@ -122,7 +134,11 @@ def _merge_raw_into_jpeg_photo(raw_photo: Photo, user: User, job_id: UUID) -> bo
     # requires a main file.
     assert raw_photo.main_file is not None
     found = find_matching_jpeg_photo(raw_photo.main_file.path, user)
-    if not found or found.id == raw_photo.id:
+    return found is not None and merge_into_still(raw_photo, found, job_id)
+
+
+def merge_into_still(raw_photo: Photo, found: Photo, job_id: UUID | str) -> bool:
+    if found.id == raw_photo.id:
         return False
 
     with transaction.atomic():
@@ -144,9 +160,100 @@ def _merge_raw_into_jpeg_photo(raw_photo: Photo, user: User, job_id: UUID) -> bo
         dissolve_groups(raw)
         raw.delete()
     logger.info(
-        "job %s: Merged RAW photo into JPEG photo %s", job_id, jpeg_photo.image_hash
+        "job %s: Merged a photo into its still's photo %s",
+        job_id,
+        jpeg_photo.image_hash,
     )
     return True
+
+
+SIBLING_LOOKUP = 100
+
+
+def repair_live_photos(
+    user: User, job_id: UUID | str, beat: Callable[[], object]
+) -> None:
+    _show_hidden_videos(user, job_id, beat)
+    _join_live_photos(user, job_id, beat)
+
+
+def _show_hidden_videos(
+    user: User, job_id: UUID | str, beat: Callable[[], object]
+) -> None:
+    held = (
+        Photo.files.through.objects.filter(
+            Photo.objects.owner_q(user, through="photo__"),
+            photo__main_file__type__in=(File.IMAGE, File.RAW_FILE),
+            file__type=File.VIDEO,
+            file__missing=False,
+            file__motion_checked=False,
+        )
+        .exclude(file__in=File.embedded_media.through.objects.values("to_file"))
+        .values_list("file__path", "photo__main_file__path", "photo__main_file")
+    )
+    for video, main, main_file in list(held):
+        still = _still_beside(video, main, main_file)
+        if still is None or on_wrong_drive(user.pk, video):
+            continue
+        beat()
+        moves = moves_with(video, still)
+        if moves is None:
+            continue
+        if not moves:
+            _show_video(user, video, job_id)
+        settle({video: moves})
+
+
+def _still_beside(video: str, main: str, main_file: str) -> str | None:
+    if are_siblings(video, main):
+        return main
+    copies = FileCopy.objects.filter(file=main_file).values_list("path", flat=True)
+    return next((path for path in copies if are_siblings(video, path)), None)
+
+
+def _show_video(user: User, video: str, job_id: UUID | str) -> None:
+    try:
+        error = handle_photo_files(user, [video], job_id, GroupWork(apart=True))
+    except Exception:
+        logger.exception("job %s: could not show a hidden video", job_id)
+        return
+    if error is None:
+        logger.info("job %s: a video hidden in a photo is shown again", job_id)
+
+
+def _join_live_photos(
+    user: User, job_id: UUID | str, beat: Callable[[], object]
+) -> None:
+    endings = Q()
+    for ending in LIVE_PHOTO_VIDEO_EXTENSIONS:
+        endings |= Q(main_file__path__iendswith=ending)
+    videos = Photo.objects.owned_by(user).filter(
+        endings,
+        main_file__type=File.VIDEO,
+        main_file__missing=False,
+        main_file__motion_checked=False,
+    )
+    by_path = dict(videos.values_list("main_file__path", "pk"))
+    for paths in batched(by_path, SIBLING_LOOKUP):
+        beat()
+        stills = stills_beside(paths, user)
+        for path in paths:
+            still = stills.get(os.path.splitext(path)[0])
+            if still is not None and not on_wrong_drive(user.pk, path):
+                _join_live_photo(user, by_path[path], path, still, job_id)
+
+
+def _join_live_photo(
+    user: User, video: UUID, path: str, still: Photo, job_id: UUID | str
+) -> None:
+    assert still.main_file is not None
+    moves = moves_with(path, still.main_file.path)
+    if moves is None:
+        return
+    photo = Photo.objects.owned_by(user).filter(pk=video).first()
+    if photo is not None and moves:
+        merge_into_still(photo, still, job_id)
+    settle({path: moves})
 
 
 def repair_ungrouped_file_variants(user: User, job_id: UUID) -> None:
@@ -186,6 +293,8 @@ def repair_ungrouped_file_variants(user: User, job_id: UUID) -> None:
                 fixed_main_file_count += 1
             elif _merge_raw_into_jpeg_photo(raw_photo, user, job_id):
                 merged_count += 1
+
+        repair_live_photos(user, job_id, lrj.stop_if_cancelled)
 
         logger.info(
             "job %s: Repaired %s ungrouped file variants, "
