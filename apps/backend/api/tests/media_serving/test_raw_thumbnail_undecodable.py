@@ -2,6 +2,7 @@ import os
 import tempfile
 from unittest.mock import patch
 
+import rawpy
 import requests
 from django.test import SimpleTestCase, TestCase
 
@@ -10,6 +11,7 @@ from api.tests.sidecar_client import test_client
 from api.tests.utils import create_test_photo, create_test_user
 from api.thumbnails import render
 from api.thumbnails.unreadable import UnreadableImageError
+from service.thumbnail import main as thumbnail_service
 from service.thumbnail.main import app
 
 UNPROCESSABLE = 422
@@ -61,17 +63,32 @@ class UndecodableRawTest(SimpleTestCase):
         self.assertIn("LibRawFileUnsupportedError", answer.get_data(as_text=True))
 
     def test_a_file_the_sidecar_cannot_open_is_still_a_server_error(self) -> None:
+        gone = self.source + ".gone"
+
         answer = test_client(app).post(
             "/",
-            json={
-                "source": self.source + ".gone",
-                "destination": self.destination,
-                "height": 100,
-            },
+            json={"source": gone, "destination": self.destination, "height": 100},
         )
 
+        self.assertFalse(thumbnail_service._readable(gone))
         self.assertEqual(SERVER_ERROR, answer.status_code)
-        self.assertIn("LibRawIOError", answer.get_data(as_text=True))
+        self.assertIn('"error"', answer.get_data(as_text=True))
+
+    def test_an_image_too_big_for_libraw_is_a_decode_failure(self) -> None:
+        too_big = rawpy.LibRawTooBigError(b"Image too big for processing")
+
+        with patch("service.thumbnail.main.render_raw", side_effect=too_big):
+            answer = test_client(app).post(
+                "/",
+                json={
+                    "source": self.source,
+                    "destination": self.destination,
+                    "height": 100,
+                },
+            )
+
+        self.assertEqual(UNPROCESSABLE, answer.status_code)
+        self.assertIn("LibRawTooBigError", answer.get_data(as_text=True))
 
     def test_an_unreadable_file_is_still_a_server_error(self) -> None:
         with patch("service.thumbnail.main._readable", return_value=False):
