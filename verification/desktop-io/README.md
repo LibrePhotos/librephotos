@@ -220,30 +220,32 @@ Promise: an older look never replaces the answer of the youngest one (`LastLook`
 
 Single sign-on with the system browser, a loopback redirect and PKCE (`apps/desktop/src/server/session.ts` `signInWithSso`, `src-tauri/src/server/sso.rs`, the backend's mobile hand-off in `apps/backend/api/accounts/mobile_sso.py`). Confirmed against 896a8238b with feat/desktop-account applied.
 
-Promise: a request that is not the provider's answer to this flow never signs anyone in (`OnlyOwnCode`); an SSO sign-in is always the one the user asked for last (`NoStaleSignIn`); Rust listens only for the flow JS waits on (`ListensForTheWaitOnly`); a session minted for a flow the user left is logged out again (`NoStraySession`); once no commit runs, Rust holds the session JS holds (`RustHoldsTheSession`).
+Promise: a request that is not the provider's answer to this flow never signs anyone in (`OnlyOwnCode`); an SSO sign-in is always the one the user asked for last (`NoStaleSignIn`); Rust listens only for the flow JS waits on (`ListensForTheWaitOnly`); a session minted for a flow the user left is logged out again (`NoStraySession`); once no commit runs, Rust holds the session JS holds (`RustHoldsTheSession`); the browser that brought the code back shows the answer's page, not a reset connection (`TheBrowserShowsTheAnswer`).
 
 | Action | Code |
 |---|---|
 | `Begin` | a provider button: a turn of `signInTurn`, `server_sso_begin` (`Sso::begin`: a new 127.0.0.1 port, the older listener closed), `server_sso_wait` |
 | `OtherIntent` | a password `signIn`, **Cancel** (`cancelSso`) or `signOut`: a turn, and `server_sso_cancel` (`signed_out` cancels too) |
 | `WaitCancelled` | `Sso::wait` returns `cancelled` once its flow is no longer the current one |
-| `Callback` | the browser comes back to `/sso?state=<state>&code=...`: the answer ends the flow |
+| `RequestLine`, `RequestRest` | the browser's request to `/sso?state=<state>&code=...` reaches the port in parts: its request line, then its headers |
+| `Callback` | `read_target` (with `WholeRequest`, up to the blank line after the headers), the answer and the close: the answer ends the flow; a close before the whole request arrived resets the browser's connection |
 | `Forge` | another program's request to the port; with `StateCheck` its guessed state is answered 404 and the wait goes on |
 | `Exchange` | `exchangeMobileSsoCode` -> `redeem_code`: with `Pkce` a code needs the verifier of its own challenge |
 | `Save` | `commitSignIn`: a turn that passed logs the session out; else `server_signed_in` |
 | `Finish` | after the await: the turn is checked again; one that passed during the save signs Rust out (`server_signed_out`) and logs the session out |
 | `PasswordCommit` | a password sign-in's `commitSignIn`, after the one in progress (the `committing` chain) |
 
-| Config | StateCheck | Pkce | TurnCheck | Recheck | Kind | Expected |
-|---|---|---|---|---|---|---|
-| DesktopSso | TRUE | TRUE | TRUE | TRUE | current code | ok |
-| DesktopSsoNoTurnCheck | TRUE | TRUE | FALSE | TRUE | mutation | NoStaleSignIn |
-| DesktopSsoNoRecheck | TRUE | TRUE | TRUE | FALSE | mutation | NoStaleSignIn |
-| DesktopSsoNoState | FALSE | TRUE | TRUE | TRUE | one check left out | ok |
-| DesktopSsoNoPkce | TRUE | FALSE | TRUE | TRUE | one check left out | ok |
-| DesktopSsoNoStateNoPkce | FALSE | FALSE | TRUE | TRUE | mutation | OnlyOwnCode |
+| Config | StateCheck | Pkce | TurnCheck | Recheck | WholeRequest | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| DesktopSso | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DesktopSsoNoTurnCheck | TRUE | TRUE | FALSE | TRUE | TRUE | mutation | NoStaleSignIn |
+| DesktopSsoNoRecheck | TRUE | TRUE | TRUE | FALSE | TRUE | mutation | NoStaleSignIn |
+| DesktopSsoNoState | FALSE | TRUE | TRUE | TRUE | TRUE | one check left out | ok |
+| DesktopSsoNoPkce | TRUE | FALSE | TRUE | TRUE | TRUE | one check left out | ok |
+| DesktopSsoNoStateNoPkce | FALSE | FALSE | TRUE | TRUE | TRUE | mutation | OnlyOwnCode |
+| DesktopSsoRequestLineOnly | TRUE | TRUE | TRUE | TRUE | FALSE | mutation | TheBrowserShowsTheAnswer |
 
-NoState shows PKCE alone keeps `OnlyOwnCode`: a forged request may end the wait, but its code is worthless without the verifier. NoPkce shows the state alone keeps it: a forged request never ends the wait. Only both left out let a foreign code in (NoStateNoPkce). NoRecheck is the code before review 1: a password sign-in or Cancel during `server_signed_in` was overwritten by the SSO session. Left out: the browser and the identity provider themselves, and the five-minute limit of the wait (a timeout is a `WaitCancelled`).
+NoState shows PKCE alone keeps `OnlyOwnCode`: a forged request may end the wait, but its code is worthless without the verifier. NoPkce shows the state alone keeps it: a forged request never ends the wait. Only both left out let a foreign code in (NoStateNoPkce). NoRecheck is the code before review 1: a password sign-in or Cancel during `server_signed_in` was overwritten by the SSO session. RequestLineOnly is the code before the fix for the flaky `a_stray_request_is_refused_and_the_flows_answer_is_kept` test: `read_target` read only the request line, so a close while the headers were still on their way reset the browser's connection. Left out: the browser and the identity provider themselves, and the five-minute limit of the wait (a timeout is a `WaitCancelled`).
 
 ## SessionTransient
 

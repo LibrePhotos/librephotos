@@ -5961,6 +5961,15 @@
       "mutation": "neither the state nor PKCE is checked, so another program's request to the loopback port signs the app in with someone else's code"
     },
     {
+      "spec": "desktop-io/DesktopSso.tla",
+      "config": "desktop-io/DesktopSsoRequestLineOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TheBrowserShowsTheAnswer"
+      },
+      "mutation": "read_target answers after the request line and the close resets the connection while the browser's headers are still on their way, so the browser shows a network error instead of the signed-in page"
+    },
+    {
       "spec": "desktop-io/DesktopSession.tla",
       "config": "desktop-io/DesktopSession.cfg",
       "expect": "ok"
