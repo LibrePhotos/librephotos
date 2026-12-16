@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them. FolderSwap at 9053731a4 plus the PR that added the waits.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; UpdateCheckOptOut at 2f717a650 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it, its shutdown cancellation at 403458d0c plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them; AppWindowMacPasswords at 75a8ff86c plus the PR that added it. SelfInstall at 75a8ff86c plus the PR that added it. PortShare, LinuxTray and LinuxInstall at ce5c6bb01 plus the PR that added them. FolderSwap at 9053731a4 plus the PR that added the waits.
 
 ## BackupPrune
 
@@ -53,7 +53,7 @@ Promise (`apps/backend/api/error_reports/store.py` `save_event`, `background.py`
 
 ## ReportNoise
 
-Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtime/ml_models.py` `_try_download`, `api/views/sso.py` `_oidc_view`; docs `user-guide/error-reporting.md`, `user-guide/settings/single-sign-on.md`): a failure of the environment (the database host gone while Django connects, a model server that never answers, a sign-in provider that cannot be reached) never becomes an error report (`NoEnvironmentReport`); the user still learns why: the job fails with its message, the login page says the provider cannot be reached (`SaysWhy`); a failed query and an error page from the model server are still reported (`CodeErrorsReported`).
+Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtime/ml_models.py` `_try_download`, `api/views/sso.py` `_oidc_view`; docs `user-guide/error-reporting.md`, `user-guide/settings/single-sign-on.md`): a failure of the environment (the database host gone while Django connects, a model server that never answers, a sign-in provider that cannot be reached, a response uvicorn ends because it still streams when the server stops) never becomes an error report (`NoEnvironmentReport`); the user still learns why: the job fails with its message, the login page says the provider cannot be reached (`SaysWhy`); a failed query, an error page from the model server and any other error uvicorn logs for a request are still reported (`CodeErrorsReported`).
 
 | Action | Code |
 |---|---|
@@ -63,11 +63,13 @@ Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtim
 | `Exhausted` | the last try failed: `_try_download` records the failure for the job's message; with `ExhaustedAsWarning` it logs a warning |
 | `HttpError` | the model server answers with an error status: logged with `logger.exception` |
 | `SsoLogin` | `openid_config` raises `requests.ConnectionError` or `requests.Timeout`; with `SsoRedirect` the view answers a redirect to `/login?sso_error=provider_unreachable` (any other `requests.RequestException`, an error answer of the provider, goes to `provider_error`, also with a warning) |
+| `ShutdownCut` | uvicorn stops while a response still streams to a viewer that stopped reading (a paused video): after `--timeout-graceful-shutdown` it logs "Cancel N running task(s), timeout graceful shutdown exceeded" and the request's `CancelledError` on `uvicorn.error`; `librephotos/asgi.py` `Middleware` logs a warning naming the request |
+| `ServerError` | any other error `uvicorn.error` logs for a request |
 | `Report` | the Sentry SDK hands an ERROR record to `_drop_noise` |
 
 Left out: a model download that stops because the disk is full (`ENOSPC`). It is not retried, and since 1.8.0 `_try_download` logs it as a warning too.
 
-Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `get_new_connection`, anywhere in the exception chain), `FilterAllOperational` (drop every `OperationalError`), `ExhaustedAsWarning`, `SsoRedirect`.
+Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `get_new_connection`, anywhere in the exception chain), `FilterAllOperational` (drop every `OperationalError`), `ExhaustedAsWarning`, `SsoRedirect`, `FilterShutdown` (drop `uvicorn.error`'s cancellation message and a `CancelledError` it logs), `FilterServerLogger` (drop every `uvicorn.error` record).
 
 | Config | Kind | Expected | Finding |
 |---|---|---|---|
@@ -76,6 +78,8 @@ Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `ge
 | ReportNoiseSsoError | mutation: no redirect, a server error | SaysWhy | |
 | ReportNoiseExhaustedError | mutation: an exhausted download logged as an error | NoEnvironmentReport | |
 | ReportNoiseDropsQueries | mutation: every `OperationalError` dropped | liveness | |
+| ReportNoiseShutdownReported | the code before 1.9.0: the shutdown cancellation reported | NoEnvironmentReport | |
+| ReportNoiseDropsServerErrors | mutation: every `uvicorn.error` record dropped | liveness | |
 
 ## InstanceLock
 
@@ -484,6 +488,29 @@ Constants: `Route` (`"from17"`, `"from16"` through 1.7.0, `"skip17"` from 1.6.0 
 - From 1.6.0 or older straight to 1.8.0 (`EncryptedFieldFormatSkip17`): django-cryptography raises `BadSignature` on a Fernet token, and every User row holds an encrypted value (the empty default too), so until the old container stops, every request or task it handles that loads a user fails with a 500, logins and the signed-in API included. The docs (`user-guide/internal-files.md`) say so and advise updating through 1.7.0 or stopping the old container before starting 1.8.0.
 - 1.8.0 has to keep reading django-cryptography's format (`EncryptedFieldFormatBrokenNoLegacyRead`): a 1.7.0 container that still runs after the migration writes that format again, and nothing converts it later. A release that drops the old reader has to convert again first. Migration 0277 also imports that reader.
 - Left out: a Fernet token under a key in `SECRET_KEY_FALLBACKS` stays under that key (0277 converts only django-cryptography's format), as every other value Django signs with a fallback does; and a value no key decrypts, which stops the migration with the command that empties it (`api/tests/infra/test_encrypted_fields.py`).
+
+## UndecryptableField
+
+Promises (`apps/backend/api/models/encrypted_fields.py` `_from_database`, `_to_database`): loading a row whose stored secret `SECRET_KEY` does not decrypt never fails, so sign-in and lists keep working after the key changed (`LoadsNeverFail`); until someone enters a new value, the stored secret stays the one saved, so starting with the key it was saved with brings it back (`NoSilentLoss`). One stored value, two keys.
+
+| Action | Code |
+|---|---|
+| `ChangeKey` | LibrePhotos restarts with another `SECRET_KEY` (a lost `secret.key`, a new `SECRET_KEY` variable) or the old one again |
+| `Load` | `from_db_value` -> `_from_database`: the plaintext, or for a value no key decrypts an empty `UndecryptableText` holding the stored bytes and one warning per field (`_warn_undecryptable`) |
+| `Save` | a save that does not assign the field: `_to_database` writes an `UndecryptableText`'s stored bytes back, anything else encrypted under `SECRET_KEY` |
+| `Drop` | the request or task ends without saving |
+| `Assign` | a new value entered and saved |
+
+| Configuration | Kind | Expected |
+|---|---|---|
+| UndecryptableField | code | ok |
+| UndecryptableFieldBefore | mutation: loading raises (the code before 1.9.0) | LoadsNeverFail |
+| UndecryptableFieldBrokenSavesEmpty | mutation: the empty value is encrypted again on save | NoSilentLoss |
+
+- `EmailConfig.is_configured` is False while its secret is an `UndecryptableText`, so no mail is sent with an empty password; `email_is_configured` logs the warning it logged before for the `BadSignature`. Likewise `nextcloud.server_address.connect` raises `AppPasswordUndecryptable` before contacting Nextcloud, and the scan job fails with that message as a warning. Both only refuse to use the value; neither writes it, so no step of the model changes.
+- Left out: a full save that races an `Assign` (Django's usual last-save-wins for every field) and migration 0277, which reads the column itself and still stops on such a value (`EncryptedFieldFormat`).
+
+Last confirmed against the code at 403458d0c plus the PR that added it.
 
 ## SidecarSupervisor
 

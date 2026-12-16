@@ -183,7 +183,7 @@ class ThumbnailRebuildTest(TestCase):
                 file_handlers, "calculate_hash_from_thumbnail", return_value=None
             ),
             mock.patch("api.thumbnails.render.calculate_dominant_color"),
-            mock.patch.object(file_handlers.PhotoSearch, "recreate_search_captions"),
+            mock.patch.object(file_handlers, "rebuild_search_text", autospec=True),
         ):
             file_handlers._process_photo(
                 photo, photo.main_file.path, None, file_handlers.datetime.datetime.now()

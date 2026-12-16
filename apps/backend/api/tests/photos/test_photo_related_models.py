@@ -5,7 +5,7 @@ from rest_framework.test import APIClient
 
 from api.models import Photo
 from api.models.photo_caption import PhotoCaption
-from api.models.photo_search import PhotoSearch
+from api.models.photo_search import PhotoSearch, place_label, set_search_locations
 from api.tests.utils import create_test_photo, create_test_user, list_days
 
 
@@ -104,8 +104,9 @@ class PhotoModelIntegrationTest(TestCase):
         # Manually trigger the search location update part
 
         search_instance, created = PhotoSearch.objects.get_or_create(photo=self.photo)
-        search_instance.update_search_location(geolocation_data)
         search_instance.save()
+        set_search_locations([self.photo.pk], place_label(geolocation_data))
+        search_instance.refresh_from_db()
 
         # Refresh to get updated data
         self.photo.refresh_from_db()
@@ -213,8 +214,9 @@ class PhotoModelIntegrationTest(TestCase):
             "features": [{"text": "Miami Beach"}, {"text": "Florida"}, {"text": "USA"}]
         }
         self.photo.geolocation_json = geolocation_data
-        search_instance.update_search_location(geolocation_data)
         search_instance.save()
+        set_search_locations([self.photo.pk], place_label(geolocation_data))
+        search_instance.refresh_from_db()
 
         # Refresh to get updated data
         self.photo.refresh_from_db()

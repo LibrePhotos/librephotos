@@ -390,7 +390,7 @@ class ScanProbesBeforeThumbnailingTest(TestCase):
             mock.patch("api.metadata.photo_reader.extract_exif_data"),
             mock.patch.object(file_handlers, "extract_date_time"),
             mock.patch("api.classification.screenshots.classify", return_value=False),
-            mock.patch.object(file_handlers.PhotoSearch, "recreate_search_captions"),
+            mock.patch.object(file_handlers, "rebuild_search_text", autospec=True),
         ):
             file_handlers._process_photo(
                 photo, photo.main_file.path, None, file_handlers.datetime.datetime.now()
@@ -455,7 +455,7 @@ class RescanRepairsWhatWasMadeBeforeTheProbeTest(TestCase):
             mock.patch("api.metadata.photo_reader.extract_exif_data"),
             mock.patch.object(file_handlers, "extract_date_time") as dates,
             mock.patch("api.classification.screenshots.classify", return_value=False),
-            mock.patch.object(file_handlers.PhotoSearch, "recreate_search_captions"),
+            mock.patch.object(file_handlers, "rebuild_search_text", autospec=True),
         ):
             file_handlers._process_photo(
                 photo, photo.main_file.path, None, file_handlers.datetime.datetime.now()

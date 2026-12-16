@@ -7,6 +7,7 @@ import socket
 import sys
 import threading
 import time
+import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -36,6 +37,8 @@ QUICK_EXIT_SECONDS = 30.0
 MAX_RESTART_DELAY_SECONDS = 60.0
 PRELOAD_MODULE = "api.jobs.worker_preload"
 STOPPED_ON_THEIR_OWN = (EXIT_PARKED, EXIT_IDLE)
+HANDING_OVER_HANDLES = "duplicate_for_child"
+START_FAILURES_REPORTED = 5
 
 
 @dataclass
@@ -82,6 +85,13 @@ def worker_start() -> WorkerStart:
         return WorkerStart(server, server.Process)
     spawn = multiprocessing.get_context("spawn")
     return WorkerStart(spawn, spawn.Process)
+
+
+def ended_while_handed_handles(error: BaseException) -> bool:
+    return any(
+        frame.f_code.co_name == HANDING_OVER_HANDLES
+        for frame, _ in traceback.walk_tb(error.__traceback__)
+    )
 
 
 def kill_tree(pid: int) -> None:
@@ -252,10 +262,31 @@ class Pool:
             name=f"librephotos-worker-{slot}",
             daemon=False,
         )
-        process.start()
+        try:
+            process.start()
+        except PermissionError as error:
+            if not ended_while_handed_handles(error):
+                raise
+            self._start_failed(slot, error)
+            return
         self.processes[slot] = process
         self.started[slot] = time.monotonic()
         logger.info("worker %s started (pid %s)", slot, process.pid)
+
+    def _start_failed(self, slot: int, error: OSError) -> None:
+        failures = self.quick_exits.get(slot, 0) + 1
+        self.quick_exits[slot] = failures
+        delay = min(MAX_RESTART_DELAY_SECONDS, 2.0**failures)
+        log = logger.error if failures == START_FAILURES_REPORTED else logger.warning
+        log(
+            "worker %s ended before it could be started (%s, %s in a row); "
+            "trying again in %.0f s",
+            slot,
+            error,
+            failures,
+            delay,
+        )
+        self.restart_at[slot] = time.monotonic() + delay
 
     def run(self) -> None:
         legacy_import.import_waiting_tasks()

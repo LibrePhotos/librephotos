@@ -256,3 +256,35 @@ class PersonLocksPostgresTest(TransactionTestCase):
         self.assertEqual(
             self.tom.pk, Face.objects.get(pk=suggested.pk).classification_person_id
         )
+
+    def test_a_label_waits_for_a_rebuild_of_a_planned_face_off_the_shown_photos(
+        self,
+    ) -> None:
+        hidden = create_test_photo(owner=self.user, hidden=True)
+        planned = create_test_face(photo=hidden)
+        real = classify.delete_clusters
+
+        def hold_then_delete(user: User) -> None:
+            self.hold()
+            real(user)
+
+        with (
+            patch.object(classify, "delete_clusters", hold_then_delete),
+            patch.object(
+                classify,
+                "plan_clusters",
+                return_value=ClusterPlan([(1, [planned.pk])], 1, 1),
+            ),
+        ):
+            blocked = self.race(
+                lambda: classify.create_all_clusters(self.user),
+                lambda: relabel_faces(
+                    self.user, Face.objects.filter(pk=planned.pk), self.zoe
+                ),
+            )
+
+        self.assertTrue(blocked)
+        self.assertEqual([], self.errors)
+        labelled = Face.objects.get(pk=planned.pk)
+        self.assertEqual(self.zoe.pk, labelled.person_id)
+        self.assertIsNone(labelled.cluster_person_id)

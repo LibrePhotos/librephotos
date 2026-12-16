@@ -102,7 +102,7 @@ from api.models.photo_metadata import (
     file_rating_of,
     text_fields_of,
 )
-from api.models.photo_search import PhotoSearch, place_label
+from api.models.photo_search import place_label, set_search_locations
 from api.models.tag import Tag, sync_tags_from_keywords, tag_names
 from api.models.time_zones import localize, time_zone
 from api.models.user import User
@@ -529,19 +529,8 @@ def _set_search_locations(
     photos: list[Photo], place: Mapping[str, object] | None
 ) -> None:
     """Index the place name of ``photos`` for search ("" without a place)."""
-    label = place_label(dict(place) if place else None)
-    rows = {
-        row.photo_id: row
-        for row in PhotoSearch.objects.filter(photo_id__in=[p.id for p in photos])
-    }
-    missing = [PhotoSearch(photo=photo) for photo in photos if photo.id not in rows]
-    PhotoSearch.objects.bulk_create(missing, batch_size=500)
-    searches = [*rows.values(), *missing]
-    for search in searches:
-        search.search_location = label
-        search.refresh_search_folded()
-    PhotoSearch.objects.bulk_update(
-        searches, ["search_location", "search_folded"], batch_size=500
+    set_search_locations(
+        [photo.id for photo in photos], place_label(dict(place) if place else None)
     )
 
 

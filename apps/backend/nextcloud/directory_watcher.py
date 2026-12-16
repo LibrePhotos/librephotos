@@ -23,7 +23,7 @@ from api.photos.files import stand_in_for_main_file
 from api.photos.media_files import is_metadata, is_raw
 from api.photos.paths import folder_path_q
 from nextcloud.folders import folder_of
-from nextcloud.server_address import connect
+from nextcloud.server_address import AppPasswordUndecryptable, connect
 
 if TYPE_CHECKING:
     from nextcloud.webdav import NextcloudClient
@@ -492,6 +492,10 @@ def scan_photos(user: User, job_id: uuid.UUID | str) -> dict[str, bool]:
         update_scan_counter(job_id, item=item_key("nextcloud-gone", job_id))
     except JobCancelledError:
         logger.info("Nextcloud scan job %s was cancelled", lrj.job_id)
+        return {"status": False}
+    except AppPasswordUndecryptable as e:
+        logger.warning(str(e))
+        lrj.fail(error=e)
         return {"status": False}
     except Exception as e:
         logger.exception(str(e))

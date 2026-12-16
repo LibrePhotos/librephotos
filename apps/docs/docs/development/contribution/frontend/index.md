@@ -2,7 +2,7 @@
 title: "Frontend"
 description: "Development Information regarding LibrePhotos Frontend."
 sidebar_position: 2
-last_modified_at: 2026-09-26
+last_modified_at: 2026-12-15
 ---
 
 The frontend is a [React 18](https://react.dev/) single-page app, written in TypeScript and built
@@ -22,7 +22,17 @@ We use ESLint and Prettier to keep our code tidy. Before you commit, run `yarn l
 your changes and `yarn lint:error:fix` to apply the automatic fixes — the ESLint config enforces
 Prettier through the `prettier/prettier` rule, so linting also flags unformatted code. The
 `lint-frontend` CI workflow runs the lint, test and build steps on every pull request that touches
-`apps/frontend` and fails on anything unclean, so nothing un-linted gets merged.
+`apps/frontend` and fails on anything unclean, so nothing un-linted gets merged. Lint and build run
+in one job and the vitest suite in three more, split by file (`yarn test --shard=1/3` runs the first
+locally), so the slowest job takes about three minutes instead of eight. `yarn lint:error` runs ESLint
+with `--concurrency auto`, which cuts the type-aware lint on a 4-core runner from about 90 to 67 seconds.
+
+The JavaScript workflows share one dependency cache per lockfile: `yarn-frontend-*` (the web app
+and `e2e/`), `yarn-docs-*` and `npm-root-*` (the root `package-lock.json`). Pull requests only
+restore them; `lint-frontend`, `docs` and `mobile` save them on pushes to `dev`, so a pull request
+that changes a lockfile installs the difference instead of storing another copy. The `conventions`
+workflow clones the whole history without file contents (`filter: blob:none`) and fetches the blobs
+of the diff on demand.
 
 `yarn build` does not type-check, so run `yarn typecheck` as well. It runs `tsc --noEmit` over the app
 and `vite.config.ts`. The frontend has zero type errors and no baseline: any error fails it, and so
@@ -117,6 +127,17 @@ what an ordinary person changes. Everything else goes into its `advanced` part, 
 - **Deep links**: give the card a `SettingsSection` with an id from `sectionIds.ts` and list the id in the area's `sections`. `useAdvancedPart` opens the part when the address points at one of them. Ids are never renamed, people have saved links to them.
 - **Search**: add the card to `components/spotlight/settingsActions.ts`, with the same section.
 - **"Different from the standard"**: add the field to `UserSettingDefaultsSerializer` (`GET /api/user-setting-defaults/`), to `UserSettingDefaults` in the API client and to `changedSettings.ts`. The server's model defaults are the only list of standards, so the line cannot disagree with them.
+
+## Numbers and lists in the UI language {#ui-language-tags}
+
+i18next names some languages with an underscore (`pt_BR`, `nb_NO`, `zh_Hans`, `zh_Hant`), and `Intl` throws a
+`RangeError` on such a code, so `new Intl.NumberFormat(i18n.language)` broke the support dialog and the People page
+for those languages. Hand `Intl` and the format helpers the UI language as a BCP 47 tag instead: `useFormatLocale()`
+in a component, `i18nResolvedLanguage()` elsewhere. Both go through `intlLocale` in `src/util/formatCount.ts`, which
+turns `zh_Hans` into `zh-Hans` and gives English for a code `Intl` rejects. The ESLint ban `i18n-language-tag` flags
+`i18n.language` and `i18n.resolvedLanguage` outside the few places that need the i18next code itself (the language
+picker, translation lookups, the search request). Dates need nothing: luxon's default locale is set from the same tag
+in `src/i18n.ts`.
 
 ## 🧪 End-to-end tests {#end-to-end-tests}
 

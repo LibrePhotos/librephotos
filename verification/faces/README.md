@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`); PersonLocks at a03479725 plus the lock order of 1.8.0 (`fix/race-people-locks`); PersonMerge, FaceScan, FaceRegions, FaceLabels and FaceLockOrder at d01d7ec55 plus the fixes of 1.8.0 they describe; FaceCrops at b72c46fec plus the face measures of 1.9.0 (`feat/face-quality-signals`).
+Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`); PersonLocks at a03479725 plus the lock order of 1.8.0 (`fix/race-people-locks`) and the planned-face lock of #3426; PersonMerge, FaceScan, FaceRegions, FaceLabels and FaceLockOrder at d01d7ec55 plus the fixes of 1.8.0 they describe; FaceCrops at b72c46fec plus the face measures of 1.9.0 (`feat/face-quality-signals`).
 
 FaceScan was compared again when a face scan whose thumbnail cannot be decoded started to log a warning instead of an error (`_record_photo_error` in `api/directory_watcher/processing_jobs.py`, 1.8.0): the photo is counted failed and marked as before, so no step of the model changed.
 
@@ -130,7 +130,7 @@ Every config checks `CountsRight`, `CountsRightWhenOk`, `LabelKept` and `NoFaceL
 
 ## PersonLocks
 
-Promise: no transaction fails on a person deleted under it, nothing committed references a deleted person, and the writers of people and faces never wait on each other in a circle (`CHECK_DEADLOCK TRUE`). It checks the lock order of `apps/docs/docs/development/contribution/backend/people.md` on Postgres: Person rows first, in pk order, then Face rows in pk order. One person A and two faces: the suggested face (`SuggestedFace`) is suggested as A and is a cluster person U's suggestion; the other is labelled A (`person`) and in one of the user's clusters. Up to three of these transactions:
+Promise: no transaction fails on a person deleted under it, nothing committed references a deleted person, and the writers of people and faces never wait on each other in a circle (`CHECK_DEADLOCK TRUE`). It checks the lock order of `apps/docs/docs/development/contribution/backend/people.md` on Postgres: Person rows first, in pk order, then Face rows in pk order. One person A and two faces: the suggested face (`SuggestedFace`) is suggested as A and is a cluster person U's suggestion; the other is labelled A (`person`) and in one of the user's clusters. A third face is only in the rebuild's plan: HDBSCAN clustered it, but it stopped being recognised before the rebuild's transaction (its photo hidden since), so it is in none of the user's clusters and references no one. Up to three of these transactions:
 
 | Transaction | Backend |
 |---|---|
@@ -138,27 +138,31 @@ Promise: no transaction fails on a person deleted under it, nothing committed re
 | `D` (`DLockP`, `DNullA`, `DNullB`, `DDelete`, `DCommit`) | `apps/backend/api/faces/people.py` `delete_people` (`PersonViewSet.perform_destroy`, `classify.delete_clustered_people`): with `DeleteLocksFirst`, `lock_for_delete()`, then `lock_faces_of` (every face referencing A, in pk order); then Django's collector: the SET_NULL UPDATEs (the `person` column first, so face 2 before face 1), the fast delete of the rejection rows, the DELETE |
 | `L` (`LLockP`, `LLockF`, `LReject`, `LCommit`) | `apps/backend/api/faces/labels.py` `relabel_faces` sending face 1 to unknown: with `LabelLocksPeople`, `lock_for_update()` of the faces' people, then the faces, then `record_rejections(among=locked)`; without it the face first and the rejection insert with only its FK check |
 | `M` (`MLockP`, `MLockF1`, `MLockF2`, `MRelabel`, `MSuggest`, `MUpgrade`, `MCommit`) | `apps/backend/api/faces/merge.py` `merge_people` of A: `lock_for_update()` of source and target; with `MergeLocksFaces`, `lock_faces_of([source])`; `relabel_faces` moves the labelled face, the suggestion UPDATE moves the suggested face, then `lock_for_delete()` and `source.delete()` |
-| `C` (`CStart`, `CLockF2`, `CDeletePeople`, `CDeleteClusters`, `CCommit`) | `apps/backend/api/faces/classify.py` `create_all_clusters` under the clustering lock: with `ClusterLocksFaces`, `lock_rebuilt_rows` (the cluster people FOR UPDATE, then every face in the user's clusters, recognised, or referencing them, in pk order); then `delete_clustered_people` (the collector sets the suggested face's `cluster_person` to NULL), `delete_clusters` (the labelled face's `cluster`), `write_clusters` |
+| `C` (`CStart`, `CLockF2`, `CLockF3`, `CDeletePeople`, `CDeleteClusters`, `CReadPlanned`, `CFilePlanned`, `CCommit`) | `apps/backend/api/faces/classify.py` `create_all_clusters` under the clustering lock: with `ClusterLocksFaces`, `lock_rebuilt_rows` (the cluster people FOR UPDATE, then every face in the user's clusters, recognised, or referencing them, in pk order), with `ClusterLocksPlanned` also every face ID of the plan; then `delete_clustered_people` (the collector sets the suggested face's `cluster_person` to NULL), `delete_clusters` (the labelled face's `cluster`), `write_clusters` (`faces_to_file` reads the planned face's person, `_file_faces` gives it the cluster person when it has none) |
+| `P` (`PLockF`, `PCommit`) | `apps/backend/api/faces/labels.py` `relabel_faces` labelling the planned face as another person Z, which clears its `cluster_person` |
 
 Lock modes: `KS` (FOR KEY SHARE: an FK check or an insert referencing A), `NK` (FOR NO KEY UPDATE), `FU` (FOR UPDATE). `FU` conflicts with every mode, `NK` with `NK` and `FU`, `KS` only with `FU`. A face row lock is exclusive.
 
-Every config checks `TypeOK`, `NoForeignKeyError` and `NoDanglingReference`, and deadlocks.
+Every config checks `TypeOK`, `NoForeignKeyError`, `NoDanglingReference` and `NoSuggestionOnLabelled` (a face labelled Z has no cluster suggestion), and deadlocks.
 
-| Config | Txs | TrainLocks | DeleteLocksFirst | LabelLocksPeople | MergeLocksFaces | ClusterLocksFaces | TrainTarget | TrainPage | SuggestedFace | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| PersonLocks | {T, D, L} | TRUE | TRUE | TRUE | TRUE | TRUE | A | 2 | 1 | current code | ok | |
-| PersonLocksMerge | {T, M, L} | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 1 | current code | ok | |
-| PersonLocksMergePredicted | {T, M, L} | TRUE | TRUE | TRUE | TRUE | TRUE | A | 2 | 1 | current code | ok | |
-| PersonLocksCluster | {T, M, C} | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 2 | current code | ok | |
-| PersonLocksClusterLabelledFirst | {L, M, C} | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 1 | current code | ok | |
-| PersonLocksTrainUnlocked | {T, D} | FALSE | FALSE | TRUE | TRUE | TRUE | A | 1 | 1 | mutation: the code before 1.8.0 | NoForeignKeyError | #23 |
-| PersonLocksDeleteUnlocked | {T, D} | TRUE | FALSE | TRUE | TRUE | TRUE | A | 2 | 1 | mutation: a plain `delete()` | deadlock | |
-| PersonLocksLabelUnlocked | {L, D} | TRUE | TRUE | FALSE | TRUE | TRUE | A | 2 | 1 | mutation: the face before its people | deadlock | |
-| PersonLocksMergeUnordered | {T, M} | TRUE | TRUE | TRUE | FALSE | TRUE | Z | 2 | 1 | mutation: the merge locking only the labelled faces | deadlock | |
-| PersonLocksClusterTwoBatches | {M, C} | TRUE | TRUE | TRUE | TRUE | FALSE | Z | 2 | 2 | mutation: the rebuild locking faces in its two deletes | deadlock | |
+| Config | Txs | TrainLocks | DeleteLocksFirst | LabelLocksPeople | MergeLocksFaces | ClusterLocksFaces | ClusterLocksPlanned | TrainTarget | TrainPage | SuggestedFace | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PersonLocks | {T, D, L} | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | A | 2 | 1 | current code | ok | |
+| PersonLocksMerge | {T, M, L} | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 1 | current code | ok | |
+| PersonLocksMergePredicted | {T, M, L} | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | A | 2 | 1 | current code | ok | |
+| PersonLocksCluster | {T, M, C} | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 2 | current code | ok | |
+| PersonLocksClusterLabelledFirst | {L, M, C} | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 1 | current code | ok | |
+| PersonLocksTrainUnlocked | {T, D} | FALSE | FALSE | TRUE | TRUE | TRUE | TRUE | A | 1 | 1 | mutation: the code before 1.8.0 | NoForeignKeyError | #23 |
+| PersonLocksDeleteUnlocked | {T, D} | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | A | 2 | 1 | mutation: a plain `delete()` | deadlock | |
+| PersonLocksLabelUnlocked | {L, D} | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | A | 2 | 1 | mutation: the face before its people | deadlock | |
+| PersonLocksMergeUnordered | {T, M} | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | Z | 2 | 1 | mutation: the merge locking only the labelled faces | deadlock | |
+| PersonLocksClusterTwoBatches | {M, C} | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | Z | 2 | 2 | mutation: the rebuild locking faces in its two deletes | deadlock | |
+| PersonLocksClusterPlanned | {M, C, P} | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 2 | current code | ok | |
+| PersonLocksClusterPlannedUnlocked | {M, C, P} | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | Z | 2 | 2 | mutation: the rebuild locking only the faces it recognises | NoSuggestionOnLabelled | #3426 |
 
 - #23 (fixed in 1.8.0): a training page wrote a prediction of a person deleted after it read the people, and the job failed on the foreign key. With a page of two faces the code before 1.8.0 can also deadlock with the collector, which takes face 2 first; the one-face page shows the foreign-key failure.
 - The deadlock mutations show why every transaction that writes a person reference locks the people first and then every face it will write, in pk order: a training page against a plain delete, a label that takes the face first against a delete, a merge that took the labelled faces in `relabel_faces` and the suggested face only in its later UPDATE against a training page of both, and a cluster rebuild that took the suggested face in `delete_clustered_people` and the clustered face only in `delete_clusters` against a merge (both found on Postgres 17 in review). The rebuild's deadlock needs the labelled face to have the lower id (`SuggestedFace = 2`).
+- #3426: the plan is made before the rebuild's transaction, so a face it clustered can stop being recognised (its photo hidden or trashed) before `lock_rebuilt_rows` runs. Without its ID in the lock, `faces_to_file` read the face's person unlocked, a label of the face committed, and `_file_faces` then gave the labelled face a cluster person (`PersonLocksClusterPlannedUnlocked`). The paged UPDATEs of `_file_faces` also took such faces outside pk order, which the model does not show.
 - The transactions that also hold a photo (a re-key, a clean-up, a scan, a finished thumbnail, a cover) are in FaceLockOrder.
 
 ## FaceScan
