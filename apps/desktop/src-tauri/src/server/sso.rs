@@ -122,9 +122,18 @@ fn read_target(stream: &TcpStream) -> Option<String> {
     let mut reader = BufReader::new(std::io::Read::take(stream, MAX_REQUEST_LINE));
     let mut line = String::new();
     reader.read_line(&mut line).ok()?;
+    skip_headers(&mut reader);
     let mut parts = line.split_whitespace();
     (parts.next()? == "GET").then_some(())?;
     parts.next().map(str::to_owned)
+}
+
+fn skip_headers(reader: &mut impl BufRead) {
+    let mut header = String::new();
+    while reader.read_line(&mut header).is_ok_and(|read| read > 0) && !header.trim_end().is_empty()
+    {
+        header.clear();
+    }
 }
 
 fn respond(mut stream: &TcpStream, answer: Option<&SsoAnswer>) {
@@ -349,6 +358,39 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn a_request_whose_headers_come_later_is_answered_after_them() {
+        let sso = Sso::default();
+        let flow = sso.begin().unwrap();
+        let addr = flow
+            .redirect_uri
+            .strip_prefix("http://")
+            .and_then(|r| r.strip_suffix(CALLBACK_PATH))
+            .unwrap()
+            .to_owned();
+        std::thread::scope(|scope| {
+            let waiting = scope
+                .spawn(|| sso.wait(flow.flow, STATE, Instant::now() + Duration::from_secs(20)));
+            let mut stream = TcpStream::connect(&addr).unwrap();
+            stream
+                .write_all(format!("GET /sso?state={STATE}&code=the-code HTTP/1.1\r\n").as_bytes())
+                .unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            stream
+                .write_all(format!("Host: {addr}\r\nAccept: text/html\r\n\r\n").as_bytes())
+                .unwrap();
+            let mut reply = String::new();
+            stream.read_to_string(&mut reply).unwrap();
+            assert!(reply.starts_with("HTTP/1.1 200"));
+            assert_eq!(
+                waiting.join().unwrap(),
+                SsoAnswer::Code {
+                    code: "the-code".into()
+                }
+            );
+        });
     }
 
     #[test]
