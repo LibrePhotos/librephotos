@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.6662916b.css">
-<script src="/assets/js/runtime~main.f2a5fa09.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.309af57d.js" defer="defer"></script>
 <script src="/assets/js/main.fd3a493e.js" defer="defer"></script>
 </head>
 <body>
@@ -31,7 +31,16 @@ debugging, and how the source tree is laid out.</p>
 your changes and <code>yarn lint:error:fix</code> to apply the automatic fixes — the ESLint config enforces
 Prettier through the <code>prettier/prettier</code> rule, so linting also flags unformatted code. The
 <code>lint-frontend</code> CI workflow runs the lint, test and build steps on every pull request that touches
-<code>apps/frontend</code> and fails on anything unclean, so nothing un-linted gets merged.</p>
+<code>apps/frontend</code> and fails on anything unclean, so nothing un-linted gets merged. Lint and build run
+in one job and the vitest suite in three more, split by file (<code>yarn test --shard=1/3</code> runs the first
+locally), so the slowest job takes about three minutes instead of eight. <code>yarn lint:error</code> runs ESLint
+with <code>--concurrency auto</code>, which cuts the type-aware lint on a 4-core runner from about 90 to 67 seconds.</p>
+<p>The JavaScript workflows share one dependency cache per lockfile: <code>yarn-frontend-*</code> (the web app
+and <code>e2e/</code>), <code>yarn-docs-*</code> and <code>npm-root-*</code> (the root <code>package-lock.json</code>). Pull requests only
+restore them; <code>lint-frontend</code>, <code>docs</code> and <code>mobile</code> save them on pushes to <code>dev</code>, so a pull request
+that changes a lockfile installs the difference instead of storing another copy. The <code>conventions</code>
+workflow clones the whole history without file contents (<code>filter: blob:none</code>) and fetches the blobs
+of the diff on demand.</p>
 <p><code>yarn build</code> does not type-check, so run <code>yarn typecheck</code> as well. It runs <code>tsc --noEmit</code> over the app
 and <code>vite.config.ts</code>. The frontend has zero type errors and no baseline: any error fails it, and so
 does the <code>typecheck-frontend</code> CI workflow. Fix the type rather than working around it.</p>
