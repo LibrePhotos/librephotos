@@ -2454,6 +2454,8 @@
     "mergepersontitle": "Merge {{source}} into {{target}}?",
     "mergepersonfaces_one": "The {{count}} face of {{source}} moves to {{target}}.",
     "mergepersonfaces_other": "All {{count}} faces of {{source}} move to {{target}}.",
+    "mergepersonsuggestions_one": "The {{count}} face of {{source}} becomes a suggestion for {{target}} on the Faces page.",
+    "mergepersonsuggestions_other": "The {{count}} faces of {{source}} become suggestions for {{target}} on the Faces page.",
     "mergepersonremoved": "{{source}} is removed from People. {{target}} keeps their name and cover photo.",
     "mergeperson": "Merge people",
     "mergepickertitle": "Merge {{name}} into…",

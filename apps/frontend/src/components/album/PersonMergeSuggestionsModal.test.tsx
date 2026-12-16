@@ -61,7 +61,7 @@ const suggested = (
 
 const CONFIDENT: PersonMergeSuggestion = {
   person: suggested(1, "Anna", 40),
-  other: suggested(2, "", 5, "CLUSTER"),
+  other: suggested(2, "Unknown 0014", 5, "CLUSTER"),
   similarity: 0.95,
 };
 const DOUBTFUL: PersonMergeSuggestion = {
@@ -129,7 +129,8 @@ describe("PersonMergeSuggestionsModal", () => {
     const first = defined(rows()[0]).textContent;
     expect(first).toContain("Anna");
     expect(first).toContain("40 faces");
-    expect(first).toContain("Unnamed person");
+    expect(first).toContain("Unnamed person 14");
+    expect(first).not.toContain("Unknown");
     expect(first).toContain("95% alike");
     expect(defined(rows()[1]).textContent).toContain("72% alike");
     expect(defined(rows()[0]).querySelectorAll("img").length).toBeGreaterThanOrEqual(4);
@@ -161,7 +162,11 @@ describe("PersonMergeSuggestionsModal", () => {
     await renderDialog();
     await act(async () => defined(rows()[0]?.querySelectorAll("button")[1], "the merge button").click());
 
-    expect(document.body.textContent).toContain("Merge Unnamed person into Anna?");
+    expect(document.body.textContent).toContain("Merge Unnamed person 14 into Anna?");
+    expect(document.body.textContent).toContain(
+      "The 5 faces of Unnamed person 14 become suggestions for Anna on the Faces page."
+    );
+    expect(document.body.textContent).not.toContain("move to");
     await click("Merge people");
 
     expect(stubs.merge).toHaveBeenCalledTimes(1);
@@ -169,8 +174,22 @@ describe("PersonMergeSuggestionsModal", () => {
       targetId: "1",
       targetName: "Anna",
       sourceId: "2",
-      sourceName: "Unnamed person",
+      sourceName: "Unnamed person 14",
     });
+  });
+
+  it("says that a named person's faces move over", async () => {
+    await renderDialog();
+    await act(async () => defined(rows()[1]?.querySelectorAll("button")[1], "the merge button").click());
+
+    expect(document.body.textContent).toContain("All 7 faces of Benjamin move to Ben.");
+  });
+
+  it("calls a person without a name an unnamed person", async () => {
+    stubs.suggestions.mockReturnValue([{ ...CONFIDENT, person: suggested(1, " ", 40) }]);
+    await renderDialog();
+
+    expect(defined(rows()[0]).textContent).toContain("Unnamed person");
   });
 
   it("merges every confident pair after a confirmation", async () => {

@@ -21,6 +21,7 @@ import { PageLoader } from "../common/PageLoader";
 import { Segmented } from "../common/Segmented";
 import { Panel } from "../common/surfaces/Panel";
 import { useListFailure } from "../common/useListFailure";
+import { groupName } from "../facedashboard/groupName";
 import { faceImageUrl } from "../facedashboard/personCover";
 import { ConfirmModal } from "../modals/ConfirmModal";
 import { DIALOG_SIZE } from "../modals/dialogSize";
@@ -35,7 +36,7 @@ const percent = (similarity: number) => Math.round(similarity * 100);
 
 function usePersonName() {
   const { t } = useTranslation();
-  return (person: PersonMergeSuggestionPerson) => person.name.trim() || t("mergesuggestions.unnamed");
+  return (person: PersonMergeSuggestionPerson) => groupName(t, person).trim() || t("mergesuggestions.unnamed");
 }
 
 function SuggestedPerson({ person }: Readonly<{ person: PersonMergeSuggestionPerson }>) {
@@ -234,7 +235,12 @@ function SuggestionsDialog({ onClose }: Readonly<{ onClose: () => void }>) {
         <PersonMergeModal
           opened
           onClose={() => setMerging(undefined)}
-          source={{ id: String(merging.other.id), name: nameOf(merging.other), face_count: merging.other.face_count }}
+          source={{
+            id: String(merging.other.id),
+            name: nameOf(merging.other),
+            face_count: merging.other.face_count,
+            kind: merging.other.kind,
+          }}
           target={{ id: String(merging.person.id), name: nameOf(merging.person) }}
         />
       )}
