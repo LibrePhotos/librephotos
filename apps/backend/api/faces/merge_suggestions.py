@@ -110,7 +110,7 @@ def _unlabelled_q(user: User) -> Q:
 def labelled_centroids(
     user: User, named: QuerySet[Person]
 ) -> dict[int, npt.NDArray[float64]]:
-    rows = (
+    newest = (
         Face.objects.owned_by(user)
         .for_recognition()
         .filter(person__in=named)
@@ -120,7 +120,11 @@ def labelled_centroids(
             )
         )
         .filter(newest__lte=FACES_PER_NAMED_PERSON)
-        .values_list("person_id", "encoding")
+        .order_by()
+        .values("id")
+    )
+    rows = Face.objects.filter(pk__in=Subquery(newest)).values_list(
+        "person_id", "encoding"
     )
     encodings: dict[int, list[npt.NDArray[float64]]] = defaultdict(list)
     for person_id, encoding in rows:

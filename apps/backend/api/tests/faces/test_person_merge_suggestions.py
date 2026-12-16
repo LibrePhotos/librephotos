@@ -1,8 +1,9 @@
 from unittest.mock import patch
 
 import numpy as np
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from api.faces import merge, merge_suggestions
@@ -259,6 +260,23 @@ class MergeSuggestionListTest(MergeSuggestionsTestCase):
             pairs = self.pairs()
 
         self.assertEqual([("Anna", "Zero")], pairs)
+
+    def test_ranks_the_newest_faces_without_reading_their_encodings(self) -> None:
+        self.named("Anna", axis(0), axis(0))
+        self.named("Anne", axis(0))
+
+        with CaptureQueriesContext(connection) as queries:
+            self.pairs(people="named")
+
+        ranked = [
+            query["sql"].split("ROW_NUMBER")[0].rsplit("SELECT", 1)[1]
+            for query in queries.captured_queries
+            if "ROW_NUMBER" in query["sql"]
+            and '"api_face"."person_id"' in query["sql"].split("ROW_NUMBER")[1]
+        ]
+        self.assertTrue(ranked)
+        for selected in ranked:
+            self.assertNotIn("encoding", selected)
 
     def test_an_anonymous_request_is_refused(self) -> None:
         self.assertEqual(401, APIClient().get(SUGGESTIONS_URL).status_code)
