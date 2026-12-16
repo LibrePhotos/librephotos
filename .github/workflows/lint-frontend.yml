@@ -33,14 +33,15 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  test-and-build:
+  lint-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/frontend
@@ -51,8 +52,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/frontend/.nvmrc
-          cache: yarn
-          cache-dependency-path: apps/frontend/yarn.lock
+      - name: restore the Yarn cache
+        id: yarn-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/yarn
+          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
+          restore-keys: yarn-frontend-${{ runner.os }}-
       # packages/api-client's peer ranges against the zod, React and React Query
       # this app and the mobile app install (no install needed). api-client.yml
       # runs the same check.
@@ -72,6 +78,12 @@ jobs:
         run: yarn --cwd e2e install --frozen-lockfile --network-timeout 1000000
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      - name: save the Yarn cache
+        if: github.event_name == 'push' && steps.yarn-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/yarn
+          key: ${{ steps.yarn-cache.outputs.cache-primary-key }}
       - name: lint
         run: yarn run lint:error
       # Unused dependencies, files and exports (knip.json). Zero findings; knip is pinned in package.json.
@@ -86,10 +98,37 @@ jobs:
         run: |
           yarn --cwd e2e playwright install --with-deps --only-shell chromium
           yarn --cwd e2e screens:unit
+      - name: build
+        run: yarn run build
+
+  test:
+    name: test (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/frontend/.nvmrc
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/yarn
+          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
+          restore-keys: yarn-frontend-${{ runner.os }}-
+      - name: install dependencies
+        run: yarn install --frozen-lockfile --network-timeout 1000000
       # Two vitest projects: the web app's suite, and packages/api-client's
       # suite under this app's zod and React Query (api-client.yml runs it under
       # the mobile app's).
       - name: test
-        run: yarn run test
-      - name: build
-        run: yarn run build
+        run: yarn run test --shard=${{ matrix.shard }}/3
+

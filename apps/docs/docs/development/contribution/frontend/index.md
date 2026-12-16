@@ -2,7 +2,7 @@
 title: "Frontend"
 description: "Development Information regarding LibrePhotos Frontend."
 sidebar_position: 2
-last_modified_at: 2026-09-26
+last_modified_at: 2026-12-15
 ---
 
 The frontend is a [React 18](https://react.dev/) single-page app, written in TypeScript and built
@@ -22,7 +22,17 @@ We use ESLint and Prettier to keep our code tidy. Before you commit, run `yarn l
 your changes and `yarn lint:error:fix` to apply the automatic fixes — the ESLint config enforces
 Prettier through the `prettier/prettier` rule, so linting also flags unformatted code. The
 `lint-frontend` CI workflow runs the lint, test and build steps on every pull request that touches
-`apps/frontend` and fails on anything unclean, so nothing un-linted gets merged.
+`apps/frontend` and fails on anything unclean, so nothing un-linted gets merged. Lint and build run
+in one job and the vitest suite in three more, split by file (`yarn test --shard=1/3` runs the first
+locally), so the slowest job takes about three minutes instead of eight. `yarn lint:error` runs ESLint
+with `--concurrency auto`, which cuts the type-aware lint on a 4-core runner from about 90 to 67 seconds.
+
+The JavaScript workflows share one dependency cache per lockfile: `yarn-frontend-*` (the web app
+and `e2e/`), `yarn-docs-*` and `npm-root-*` (the root `package-lock.json`). Pull requests only
+restore them; `lint-frontend`, `docs` and `mobile` save them on pushes to `dev`, so a pull request
+that changes a lockfile installs the difference instead of storing another copy. The `conventions`
+workflow clones the whole history without file contents (`filter: blob:none`) and fetches the blobs
+of the diff on demand.
 
 `yarn build` does not type-check, so run `yarn typecheck` as well. It runs `tsc --noEmit` over the app
 and `vite.config.ts`. The frontend has zero type errors and no baseline: any error fails it, and so
