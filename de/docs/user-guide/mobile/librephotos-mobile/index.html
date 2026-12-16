@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.b3967586.css">
-<script src="/de/assets/js/runtime~main.37bfcba8.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.cdd19417.js" defer="defer"></script>
 <script src="/de/assets/js/main.52830684.js" defer="defer"></script>
 </head>
 <body>
@@ -483,6 +483,9 @@ alle ihre Fotos noch einmal gegen den Server und sendet die, die der Server nich
 den Server aus einem älteren Backup wiederhergestellt hast, tippe im Tab Backup auf <strong>Check all
 photos again</strong> (Alle Fotos noch einmal prüfen): Die App prüft dann genauso. Beides sendet auch
 Fotos, die du auf dem Server gelöscht hast.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Das gilt auch für ein Foto, das schon auf dem Server war, bevor die App es
+gesichert hat, zum Beispiel eines, das du von einem anderen Gerät hochgeladen hast: Sobald die App es
+auf dem Server gesehen hat, bleibt es gelöscht, wenn du es dort löschst.</p>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Direkt vor jedem Upload prüft die App deine Albumauswahl noch einmal und fragt das Handy, ob das Foto in einem Album ist, das du ausgeschlossen hast.
 Ein Foto, auf das das zutrifft oder das in keinem gewählten Album mehr ist, verlässt die Warteschlange,
 ohne hochgeladen zu werden, auch wenn es eingereiht wurde, bevor du die Auswahl geändert hast.
@@ -493,6 +496,10 @@ nächsten Synchronisierung oder wenn du auf <strong>Back up now</strong> tippst.
 ein Foto nicht auf, das schon gesendet wird. Und solange die App auf iOS nur die
 Fotos sehen darf, die du für sie ausgewählt hast, kann sie nicht sehen, in welchen Alben ein Foto ist, sodass
 nur Ausschlüsse zählen, von denen sie vorher erfahren hat.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> Schränkst du den Zugriff der App auf ausgewählte Fotos ein, warten die
+eingereihten Fotos, die sie nicht mehr lesen kann, statt zu scheitern: Der Tab Backup sagt, wie viele
+warten und warum. Die App versucht es frühestens nach 15 Minuten noch einmal, oder wenn du auf <strong>Back up
+now</strong> tippst. Erlaube den Zugriff auf alle Fotos, damit sie gesichert werden.</p>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/de/blog/1-8-0">Neu in 1.8.0</a> Verschwindet ein ausgeschlossenes Album vom Handy, zum
 Beispiel weil du es gelöscht oder seine Fotos woandershin verschoben hast, werden
 seine Fotos nicht mehr zurückgehalten: Sie werden gesichert, wenn sie in einem
@@ -875,6 +882,8 @@ Schalter <strong>Backup</strong> gilt nur für die Kamerarolle. Sie warten trotz
 das Ladegerät, wenn <strong>Wi-Fi only</strong> oder <strong>Charging only</strong> an ist. Dieselbe
 Datei noch einmal zu teilen, nachdem sie hochgeladen wurde, prüft sie noch einmal: Eine geänderte Datei wird
 hochgeladen, und eine unveränderte wird als schon auf dem Server angezeigt.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <strong>Share</strong> (Teilen) in der Ansicht funktioniert auch für ein Foto, das du mit
+LibrePhotos geteilt hast: Die App kopiert es zuerst, weil andere Apps nur Dateien annehmen.</p>
 <p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <strong>Add to album</strong> (Zu Album hinzufügen) im Teilen-Bildschirm wählt eines deiner
 Alben oder benennt ein neues, wie das Ablegen von Dateien auf einem Album im Web. Die Fotos kommen hinein,
 sobald jeder Upload des Teilens fertig ist, auch die, die schon auf dem Server waren. Ein neues Album wird

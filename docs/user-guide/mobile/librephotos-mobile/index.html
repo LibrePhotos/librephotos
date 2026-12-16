@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.6662916b.css">
-<script src="/assets/js/runtime~main.f74bbf5e.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.1970161b.js" defer="defer"></script>
 <script src="/assets/js/main.fd3a493e.js" defer="defer"></script>
 </head>
 <body>
@@ -446,6 +446,9 @@ its photos against the server again on its own and sends the ones the server doe
 not have. After you restored the server from an older backup, tap <strong>Check all
 photos again</strong> on the Backup tab: the app does the same check. Both also send
 photos you deleted on the server.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> This also holds for a photo that was on the server before the app backed it
+up, for example one you uploaded from another device: once the app has seen it on the server,
+deleting it there keeps it deleted.</p>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> Right before each upload the app checks your album
 choices again, and asks the phone whether the photo is in an album you excluded.
 A photo that is, or that is in no selected album any more, leaves the queue
@@ -457,6 +460,10 @@ next sync, or when you tap <strong>Back up now</strong>. Excluding an album does
 stop a photo that is already being sent, and while the app may only see the
 photos you selected for it on iOS, it cannot see which albums a photo is in, so
 only exclusions it learned about before count.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> When you narrow the app&#x27;s access to selected photos, the queued photos it can
+no longer read wait instead of failing: the Backup tab says how many wait and why. The app tries again
+after 15 minutes at the earliest, or when you tap <strong>Back up now</strong>. Allow access to all photos to back
+them up.</p>
 <p><a class="since_Hom5" data-since="1.8.0" data-released="true" href="/blog/1-8-0">New in 1.8.0</a> When an excluded album disappears from the phone, for
 example because you deleted it or moved its photos elsewhere, its photos are no
 longer held back: they are backed up if they are in an album you back up. The
@@ -803,6 +810,8 @@ share extension is being finalized.</p>
 the charger when <strong>Wi-Fi only</strong> or <strong>Charging only</strong> is on. Sharing the
 same file again after it was uploaded checks it again: a changed file is
 uploaded, and an unchanged one shows as already on the server.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <strong>Share</strong> in the viewer also works for a photo you shared to LibrePhotos: the
+app copies it first, because other apps only take files.</p>
 <p><span class="since_Hom5" data-since="1.9.0" data-released="false">Not released yet (comes after 1.8.0)</span> <strong>Add to album</strong> on the share screen picks one of your albums or names a new
 one, like dropping files on an album in the web. The photos go into it once every upload of the share
 has finished, including the ones that were already on the server; a new album is made then, with the
