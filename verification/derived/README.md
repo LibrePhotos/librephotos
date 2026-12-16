@@ -429,10 +429,12 @@ Promise: the tags service only uses embeddings made for its tag list (`Embedding
 
 ### SearchTextRebuild
 
-One existing photo receives a caption write and a file-path change. Each writer
-can see its own uncommitted edit and the other writer's committed inputs. This
-model covers the single search-row lock and its READ COMMITTED input reads; it
-does not model row creation, file-system journalling or multi-photo ordering.
+One existing photo receives a caption write, a file-path change and a new
+place. Each writer can see its own uncommitted edit and the other writer's
+committed inputs. This model covers the single search-row lock and its READ
+COMMITTED input reads; it does not model row creation, file-system journalling
+or multi-photo ordering. Every writer locks its rows in photo ID order, so a
+multi-photo write cannot wait on another in a cycle.
 
 | Action | Code |
 | --- | --- |
@@ -441,7 +443,15 @@ does not model row creation, file-system journalling or multi-photo ordering.
 | `Read` | `rebuild_search_texts` fetches the current photo, caption, and files |
 | `Commit` | the search-row update and its caller's source write commit together |
 | `Rollback` | an interrupted transaction releases its lock and leaves committed source and index unchanged |
+| `PlaceLock` | `set_search_locations` locks the `PhotoSearch` row (the geocoder's `_update_search_location`, a location edit's `_set_search_locations`) |
+| `PlaceRead` | `set_search_locations` reads the row's captions to fold them with the new place |
+| `PlaceCommit` | the place and its folded text are written; `placed` records the new place |
+| `PlaceRollback` | an interrupted location write releases its lock |
 
 The fixed model keeps the indexed text in step with the committed sources.
 The early-read mutation can let both writers capture the old value of the other
-source, then overwrite the first rebuild with the stale copy.
+source, then overwrite the first rebuild with the stale copy. The
+unlocked-location mutation (`LocationLocks = FALSE`, the geocoder's
+`get_or_create` and `save()` did) reads the captions before a caption
+write commits and writes them back after it, so the new caption is no longer
+searchable (#3197).

@@ -15,6 +15,15 @@
       "mutation": "a rebuild captures its input before taking the search-row lock and overwrites another writer's indexed values"
     },
     {
+      "spec": "derived/SearchTextRebuild.tla",
+      "config": "derived/SearchTextRebuildUnlockedLocation.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SearchTextMatchesSources"
+      },
+      "mutation": "a location write reads the search row without the lock and writes back the captions it read"
+    },
+    {
       "spec": "derived/RotateRegen.tla",
       "config": "derived/RotateRegen.cfg",
       "expect": "ok"
