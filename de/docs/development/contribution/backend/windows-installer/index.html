@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.b3967586.css">
-<script src="/de/assets/js/runtime~main.0a32c3d6.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.8c5dfb8a.js" defer="defer"></script>
 <script src="/de/assets/js/main.52830684.js" defer="defer"></script>
 </head>
 <body>
@@ -148,6 +148,13 @@ Setup in each language. The pictures are in the run&#x27;s artifact
 <code>setup-pages</code>. It writes to the user profile, so it also runs on the runner only.</p>
 <p><code>standalone-windows.yml</code> is a gate for pull requests and <code>continue-on-error</code> on releases until it has a record of passing runs, as
 the Update smoke test was.</p>
+<p><span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> A pull request builds the C with <code>CCFLAGS=-Od</code> (no optimization; a leading <code>/</code> would be rewritten to a path by Git Bash), and the zip goes through the
+same smoke tests; with the bytecode below, the C compile takes about 7 minutes instead of 32. <code>dev</code>, manual runs and releases build it optimized. A newer
+push to a pull request cancels the running build. Nuitka&#x27;s compilation report (<code>build_standalone.py --report</code>) is
+uploaded as <code>nuitka-report-windows-x64</code>; it lists every module and whether it ships as C or as bytecode. The
+migrations (<code>api.migrations</code>) and the larger pure-Python libraries (NumPy&#x27;s Python code, Pillow, sentry-sdk,
+cryptography, uvicorn, requests and others in <code>BYTECODE_MODULES</code>) ship as bytecode, as Django already did: that is how
+the Docker images run them, and as C they were half of the compile. LibrePhotos&#x27; own code stays C.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="signing-and-the-microsoft-store">Signing and the Microsoft Store<a href="#signing-and-the-microsoft-store" class="hash-link" aria-label="Direkter Link zur Signing and the Microsoft Store" title="Direkter Link zur Signing and the Microsoft Store" translate="no">​</a></h2>
 <p>The Store&#x27;s <a href="https://learn.microsoft.com/windows/apps/publish/publish-your-app/msi/app-package-requirements" target="_blank" rel="noopener noreferrer" class="">MSI/EXE requirements</a>
 and <a href="https://learn.microsoft.com/windows/apps/publish/store-policies" target="_blank" rel="noopener noreferrer" class="">Store Policies</a> 7.20 (September 2026),

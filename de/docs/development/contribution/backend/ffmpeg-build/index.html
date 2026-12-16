@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.b3967586.css">
-<script src="/de/assets/js/runtime~main.0a32c3d6.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.8c5dfb8a.js" defer="defer"></script>
 <script src="/de/assets/js/main.52830684.js" defer="defer"></script>
 </head>
 <body>
@@ -39,7 +39,9 @@ with <code>auditwheel show</code>; on Windows only system DLLs, checked by the b
 SHA-256 (tarballs) or commit (git).</li>
 <li class=""><code>scripts/ffmpeg/build.sh &lt;target&gt;</code> builds zlib, x264, dav1d, zimg, libwebp and FFmpeg: <code>linux-x86_64</code> and
 <code>linux-aarch64</code> in <code>quay.io/pypa/manylinux_2_28_*</code> on native runners, <code>win64</code> with mingw-w64 (win32 threads)
-on Ubuntu. It writes <code>LICENSE.txt</code>, <code>licenses/</code> and <code>BUILD.txt</code> (versions, toolchain, the configure line) into the
+on Ubuntu, <span class="since_Hom5" data-since="1.9.0" data-released="false">Noch nicht erschienen (kommt nach 1.8.0)</span> <code>macos-arm64</code> natively on a Mac (Homebrew&#x27;s bash, autoconf, automake,
+libtool and pkgconf; <code>--install-name-dir=@rpath</code>). There is no reference wheel for the Mac, so its compat job
+runs <code>compat check</code> but not the matrix. It writes <code>LICENSE.txt</code>, <code>licenses/</code> and <code>BUILD.txt</code> (versions, toolchain, the configure line) into the
 staged folder.</li>
 <li class=""><code>scripts/build_ffmpeg_wheel.py</code> packages that folder as <code>ffmpeg_bin-&lt;version&gt;-py3-none-&lt;platform&gt;.whl</code>.</li>
 <li class=""><code>python -m scripts.ffmpeg.compat corpus</code> (run from <code>apps/backend</code>) makes a corpus of clips with the reference
@@ -71,8 +73,8 @@ tarballs of the pinned x264 and zimg commits (zimg with its submodule), the buil
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="publishing-a-build">Publishing a build<a href="#publishing-a-build" class="hash-link" aria-label="Direkter Link zur Publishing a build" title="Direkter Link zur Publishing a build" translate="no">​</a></h2>
 <p>The release is made by hand, from a run whose matrix passed:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">gh workflow run ffmpeg-wheel.yml </span><span class="token parameter variable" style="color:#36acaa">--ref</span><span class="token plain"> dev </span><span class="token parameter variable" style="color:#36acaa">-f</span><span class="token plain"> </span><span class="token assign-left variable" style="color:#36acaa">publish</span><span class="token operator" style="color:#393A34">=</span><span class="token plain">true</span><br></div></code></pre></div></div>
-<p>The <code>publish</code> job creates the <code>ffmpeg-bin-&lt;version&gt;</code> release and attaches the three wheels and the source bundle.
-Then point the three <code>ffmpeg-bin @</code> lines in <code>apps/backend/requirements.txt</code> at the new release, in a pull request
+<p>The <code>publish</code> job creates the <code>ffmpeg-bin-&lt;version&gt;</code> release and attaches the four wheels and the source bundle.
+Then point the four <code>ffmpeg-bin @</code> lines in <code>apps/backend/requirements.txt</code> at the new release, in a pull request
 of their own.</p>
 <p><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/de/blog/1-7-0">Neu in 1.7.0</a> <code>requirements.txt</code> installs the first of these releases,
 <a href="https://github.com/LibrePhotos/librephotos/releases/tag/ffmpeg-bin-9.0.2" target="_blank" rel="noopener noreferrer" class=""><code>ffmpeg-bin-9.0.2</code></a>. The
