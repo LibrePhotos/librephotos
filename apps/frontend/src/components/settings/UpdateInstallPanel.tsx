@@ -4,6 +4,7 @@ import { IconDownload as Download, IconRefresh as Restart } from "@tabler/icons-
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useInstallUpdateMutation, useRestartToUpdateMutation } from "../../api_client/server";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { formatFileSize } from "../../util/fileSize";
 import { installFailureKey } from "./updateInstallText";
 
@@ -39,13 +40,14 @@ function DownloadControls({ install, latest }: PanelProps) {
 
 /** Downloading with its progress, then checking and unpacking. */
 function InstallProgress({ install, version }: PanelProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   const total = install.total_bytes;
-  const received = formatFileSize(install.received_bytes, i18n.language);
+  const received = formatFileSize(install.received_bytes, locale);
   let label = t("updates.install.extracting", { version });
   if (install.state === "downloading") {
     label = total
-      ? t("updates.install.downloading", { version, received, total: formatFileSize(total, i18n.language) })
+      ? t("updates.install.downloading", { version, received, total: formatFileSize(total, locale) })
       : t("updates.install.downloadingunsized", { version, received });
   } else if (install.state === "verifying") {
     label = t("updates.install.verifying");

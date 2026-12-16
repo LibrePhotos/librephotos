@@ -37,6 +37,7 @@ from rest_framework.exceptions import APIException, ValidationError
 
 from api.directory_watcher.processing_jobs import probe_videos, unprobed_videos
 from api.drf.exceptions import Conflict, JobAlreadyRunning
+from api.faces.measures import measure_faces_job
 from api.faces.turned_faces import repair_turned_faces_job
 from api.jobs.queue import JobStep, lock_all_starts
 from api.jobs.start import enqueue_for_request
@@ -253,6 +254,15 @@ UPGRADE_TASKS: tuple[UpgradeTask, ...] = (
         start=_as_admin(
             LongRunningJob.JOB_REMOVE_SMALL_THUMBNAILS, remove_small_thumbnails_job
         ),
+        autostart=True,
+    ),
+    UpgradeTask(
+        key="measure_faces",
+        kind="automatic",
+        job_type=LongRunningJob.JOB_MEASURE_FACES,
+        check=_until_clean_run(LongRunningJob.JOB_MEASURE_FACES),
+        start=_as_admin(LongRunningJob.JOB_MEASURE_FACES, measure_faces_job),
+        seeded=True,
         autostart=True,
     ),
 )

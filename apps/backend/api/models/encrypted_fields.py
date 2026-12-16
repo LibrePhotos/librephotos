@@ -1,4 +1,5 @@
 import hmac
+import logging
 import pickle
 import struct
 from base64 import urlsafe_b64encode
@@ -28,9 +29,21 @@ LEGACY_SALT = b"django-cryptography"
 LEGACY_ITERATIONS = 30000
 SUPPORTED_LOOKUPS = frozenset({"isnull"})
 
+logger = logging.getLogger(__name__)
+_warned_fields: set[str] = set()
+
 
 class UndecryptableValueError(BadSignature):
     pass
+
+
+class UndecryptableText(str):
+    stored: bytes
+
+    def __new__(cls, stored: bytes) -> UndecryptableText:
+        text = super().__new__(cls, "")
+        text.stored = stored
+        return text
 
 
 def _secret_keys() -> list[str | bytes]:
@@ -145,6 +158,8 @@ def legacy_decrypt(token: bytes) -> str:
 def _to_database(value: object) -> bytes | None:
     if value is None:
         return None
+    if isinstance(value, UndecryptableText):
+        return value.stored
     return encrypt_text(str(value))
 
 
@@ -152,11 +167,34 @@ def stored_bytes(value: object) -> bytes:
     return bytes(value) if isinstance(value, memoryview) else force_bytes(value)
 
 
-def _from_database(value: object) -> str | None:
+def _warn_undecryptable(label: str) -> None:
+    if label in _warned_fields:
+        return
+    _warned_fields.add(label)
+    logger.warning(
+        "%s does not decrypt with SECRET_KEY and reads as empty until it is "
+        "entered again. If SECRET_KEY changed, start LibrePhotos with the key it "
+        "was saved with (the SECRET_KEY environment variable or secret.key in "
+        "protected_media) to get the value back.",
+        label,
+    )
+
+
+def _from_database(value: object, label: str) -> str | None:
     if value is None:
         return None
     token = stored_bytes(value)
-    return decrypt_text(token) if token else ""
+    if not token:
+        return ""
+    try:
+        return decrypt_text(token)
+    except UndecryptableValueError:
+        _warn_undecryptable(label)
+        return UndecryptableText(token)
+
+
+def _field_label(model: type[models.Model], name: str) -> str:
+    return f"{model._meta.label}.{name}"
 
 
 class EncryptedCharField(models.CharField):
@@ -171,7 +209,7 @@ class EncryptedCharField(models.CharField):
     def from_db_value(
         self, value: object, expression: object, connection: BaseDatabaseWrapper
     ) -> str | None:
-        return _from_database(value)
+        return _from_database(value, _field_label(self.model, self.name))
 
     def get_lookup(self, lookup_name: str) -> type[Lookup] | None:
         return (
@@ -193,7 +231,7 @@ class EncryptedTextField(models.TextField):
     def from_db_value(
         self, value: object, expression: object, connection: BaseDatabaseWrapper
     ) -> str | None:
-        return _from_database(value)
+        return _from_database(value, _field_label(self.model, self.name))
 
     def get_lookup(self, lookup_name: str) -> type[Lookup] | None:
         return (

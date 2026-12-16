@@ -89,7 +89,7 @@ Jeder Eintrag muss genau zur Adresse im Browser passen, mit Schema und Port. Die
 
 | Variable | `.env`-Schlüssel | Standard | Was sie macht |
 | --- | --- | --- | --- |
-| `SECRET_KEY` | `shhhhKey` | _(erzeugt)_ | Der geheime Schlüssel von Django, der Sitzungen und Tokens signiert. Setze ihn, dann benutzt LibrePhotos ihn. Lässt du ihn ungesetzt, erzeugt das Backend einen und hält ihn in `secret.key` in `protected_media` (in 1.3.0 und älter im Protokollverzeichnis. Eine neuere Version verschiebt ihn beim ersten Start, siehe [Interne Dateien](../user-guide/internal-files.md)). Den Schlüssel zu ändern meldet jeden Benutzer ab. |
+| `SECRET_KEY` | `shhhhKey` | _(erzeugt)_ | Der geheime Schlüssel von Django, der Sitzungen und Tokens signiert. Setze ihn, dann benutzt LibrePhotos ihn. Lässt du ihn ungesetzt, erzeugt das Backend einen und hält ihn in `secret.key` in `protected_media` (in 1.3.0 und älter im Protokollverzeichnis. Eine neuere Version verschiebt ihn beim ersten Start, siehe [Interne Dateien](../user-guide/internal-files.md)). Den Schlüssel zu ändern meldet jeden Benutzer ab, und die verschlüsselt in der Datenbank gespeicherten Geheimnisse (das Nextcloud-App-Passwort, das Passwort des E-Mail-Servers) lesen sich als leer, bis sie neu eingegeben werden oder der alte Schlüssel zurück ist (ausgehende E-Mails bleiben bis dahin aus, und Nextcloud-Ordnerauswahl und -Scans melden, dass das App-Passwort neu eingegeben werden muss, ohne Nextcloud zu kontaktieren); das Protokoll nennt jedes einmal. |
 
 ## Welche Nextcloud-Server kontaktiert werden dürfen {#which-nextcloud-servers-may-be-contacted}
 

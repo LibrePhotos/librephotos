@@ -29,8 +29,6 @@ from itertools import batched
 from typing import TypedDict
 
 from django.db import transaction
-from django.db.models import Prefetch
-from django.utils import timezone
 
 from api.faces.clustering_gate import record_face_label
 from api.jobs.queue import enqueue_task
@@ -39,7 +37,7 @@ from api.metadata.writer import MetadataWriteError, one_exiftool_process
 from api.models.face import Face, FaceQuerySet
 from api.models.person import Person, recount_people
 from api.models.photo import Photo
-from api.models.photo_search import PhotoSearch
+from api.models.photo_search import PhotoSearch, rebuild_search_texts
 from api.models.user import User
 from api.photos.row_locks import lock_photos
 
@@ -90,20 +88,7 @@ def labels_of(face: Face) -> FaceLabels:
 
 
 def _with_photo_rows(faces: FaceQuerySet) -> FaceQuerySet:
-    """``faces`` with everything rebuilding their photos' search captions reads.
-
-    Fetching them lazily costs several queries per face, which is what made
-    tagging a large selection of faces run into the gateway timeout (#897).
-    """
-    return faces.select_related(
-        "photo__owner",
-        "photo__main_file",
-        "photo__metadata",
-        "photo__caption_instance",
-    ).prefetch_related(
-        "photo__files",
-        Prefetch("photo__faces", queryset=Face.objects.select_related("person")),
-    )
+    return faces.select_related("photo__owner", "photo__main_file")
 
 
 def relabel_faces(
@@ -396,25 +381,11 @@ def _refresh_people(
 
 
 def _photos_of(faces: list[Face]) -> list[Photo]:
-    """The photos of ``faces``, once each, with their cached faces up to date.
-
-    The faces behind ``photo.faces`` were prefetched before the change, so
-    those cached rows still carry the old person and the old ``deleted``.
-    They are different instances from the changed ones, so both are copied
-    across before the captions are rebuilt from them.
-    """
     photos: dict[uuid.UUID, Photo] = {}
-    changed_by_pk = {face.pk: face for face in faces}
     for face in faces:
         # Selected through photo__owner, so every face has its photo.
         assert face.photo is not None
         photos[face.photo.pk] = face.photo
-    for photo in photos.values():
-        for cached_face in photo.faces.all():
-            changed = changed_by_pk.get(cached_face.pk)
-            if changed is not None:
-                cached_face.person = changed.person
-                cached_face.deleted = changed.deleted
     return list(photos.values())
 
 
@@ -429,40 +400,7 @@ def index_missing_photos(photos: list[Photo]) -> None:
 
 
 def recreate_search_captions(photos: list[Photo], create: bool = True) -> None:
-    """Rebuild the search captions of the given photos in one batch.
-
-    Doing a ``get_or_create()`` and a ``save()`` per photo would put the
-    query count of the request back into the thousands.
-    """
-    search_instances = PhotoSearch.objects.in_bulk([photo.pk for photo in photos])
-
-    to_create: list[PhotoSearch] = []
-    to_update: list[PhotoSearch] = []
-    for photo in photos:
-        search_instance = search_instances.get(photo.pk)
-        if search_instance:
-            # Reuse the photo we already have instead of selecting it again.
-            search_instance.photo = photo
-            search_instance.updated_at = timezone.now()
-            to_update.append(search_instance)
-        elif not create:
-            continue
-        else:
-            search_instance = PhotoSearch(photo=photo)
-            to_create.append(search_instance)
-        search_instance.recreate_search_captions()
-
-    # Two clients labelling faces on the same photo can race to create its
-    # search row, so fall back to updating the row the other one won with.
-    PhotoSearch.objects.bulk_create(
-        to_create,
-        update_conflicts=True,
-        update_fields=["search_captions", "search_folded", "updated_at"],
-        unique_fields=["photo"],
-    )
-    PhotoSearch.objects.bulk_update(
-        to_update, ["search_captions", "search_folded", "updated_at"]
-    )
+    rebuild_search_texts([photo.pk for photo in photos], create=create)
 
 
 def write_face_tags_of(user: User, photos: list[Photo]) -> str | None:

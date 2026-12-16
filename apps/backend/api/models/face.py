@@ -90,6 +90,14 @@ class FaceQuerySet(OwnedQuerySet["Face"]):
         """The faces ``face_model`` found no face in, kept without an encoding."""
         return self._waiting_for_encoding().filter(unmatched_by=face_model)
 
+    def unmeasured(self) -> Self:
+        with_crop = Q(image__isnull=False) & ~Q(image="")
+        return self.filter(
+            (with_crop & Q(sharpness__isnull=True))
+            | Q(relative_size__isnull=True, video_time__isnull=True),
+            photo__isnull=False,
+        )
+
 
 class Face(models.Model):
     photo = models.ForeignKey(
@@ -157,6 +165,10 @@ class Face(models.Model):
     # That frame is not kept, so such a face's crop and encoding cannot be
     # made again from the big thumbnail: the scan saves both.
     video_time = models.FloatField(null=True, blank=True)
+
+    det_score = models.FloatField(null=True, blank=True)
+    sharpness = models.FloatField(null=True, blank=True)
+    relative_size = models.FloatField(null=True, blank=True)
 
     objects = FaceQuerySet.as_manager()
 

@@ -25,6 +25,16 @@ MEDIA_ROOT = protected_media_root()
 # BIG_THUMBNAIL_QUALITY).
 DEFAULT_QUALITY = 95
 
+UNDECODABLE = (
+    rawpy.LibRawFileUnsupportedError,
+    rawpy.LibRawIOError,
+    rawpy.LibRawDataError,
+    rawpy.LibRawTooBigError,
+    rawpy.LibRawRequestForNonexistentImageError,
+)
+UNPROCESSABLE = 422
+SERVER_ERROR = 500
+
 
 def render_raw(
     source: str, destination: str, height: int, quality: int = DEFAULT_QUALITY
@@ -40,6 +50,15 @@ def render_raw(
     # libvips would still add a stock EXIF block; thumbnails carry none (see
     # ``api.thumbnails.render.WEBP``).
     thumbnail.webpsave(destination, Q=quality, keep=pyvips.enums.ForeignKeep.NONE)
+
+
+def _readable(source: str) -> bool:
+    try:
+        with open(source, "rb") as handle:
+            handle.read(1)
+    except OSError:
+        return False
+    return True
 
 
 def _quality(value: object) -> int:
@@ -74,6 +93,10 @@ def create_thumbnail() -> ResponseReturnValue:
     log.info("creating for source=%s height=%s", source, height)
     try:
         render_raw(source, destination, height, quality)
+    except UNDECODABLE as e:
+        status = UNPROCESSABLE if _readable(source) else SERVER_ERROR
+        log.warning("cannot decode %s: %r", source, e)
+        return {"error": f"{type(e).__name__}: {e}"}, status
     except Exception as e:
         log.error("error creating a thumbnail of %s: %r", source, e)
         return {"error": f"{type(e).__name__}: {e}"}, 500

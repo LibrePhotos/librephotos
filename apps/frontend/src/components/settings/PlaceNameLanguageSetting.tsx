@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLookUpPlacesMutation } from "../../api_client/jobs/hooks";
 import { useGetSettingsQuery } from "../../api_client/settings/hooks";
-import { intlLocale } from "../../util/formatCount";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { ConfirmModal } from "../modals/ConfirmModal";
 import { isLanguageCode, placeLanguageName, placeLanguageOptions, PROVIDER_DEFAULT } from "./placeLanguageOptions";
 import { CONTROL_SPAN, SettingLabel } from "./ScanSettings";
@@ -27,7 +27,8 @@ type Props = Readonly<{
  */
 export function PlaceNameLanguageSetting({ provider }: Props) {
   const supported = provider?.data.place_language ?? false;
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   const { data: settings } = useGetSettingsQuery();
   const stored = settings?.geocode_language ?? "";
   const draft = useSiteSettingDraft(stored, value => ({ geocode_language: value }));
@@ -39,10 +40,7 @@ export function PlaceNameLanguageSetting({ provider }: Props) {
 
   // A code being typed ("pt-BR", "de,en") is offered as it is.
   const typed = search.replace(/\s/g, "");
-  const data = placeLanguageOptions(t, intlLocale(i18n.resolvedLanguage), [
-    language,
-    isLanguageCode(typed) ? typed : "",
-  ]);
+  const data = placeLanguageOptions(t, locale, [language, isLanguageCode(typed) ? typed : ""]);
 
   const choose = (value: string | null) => {
     const next = value === null || value === PROVIDER_DEFAULT ? "" : value;

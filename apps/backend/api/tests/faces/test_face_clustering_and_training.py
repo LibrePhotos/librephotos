@@ -23,6 +23,7 @@ from django.test import TestCase, override_settings
 
 from api.faces import classify
 from api.faces.classify import (
+    ClusterPlan,
     cluster_all_faces,
     create_all_clusters,
     train_faces,
@@ -109,6 +110,17 @@ class CreateAllClustersTest(TestCase):
         with patch.object(classify, "make_hdbscan") as hdbscan:
             self.assertEqual(create_all_clusters(self.user), 0)
         hdbscan.assert_not_called()
+
+    def test_a_planned_face_off_the_shown_photos_is_locked(self):
+        hidden = create_test_photo(owner=self.user, hidden=True)
+        planned = create_test_face(photo=hidden, encoding=enc_hex(1))
+        plan = ClusterPlan([(1, [planned.pk])], 1, 1)
+
+        with patch.object(classify, "lock_faces") as lock_faces:
+            classify.lock_rebuilt_rows(self.user, plan)
+
+        locked = Face.objects.filter(lock_faces.call_args.args[0])
+        self.assertIn(planned, locked)
 
     def test_faces_of_other_users_are_ignored(self):
         other = create_test_user()

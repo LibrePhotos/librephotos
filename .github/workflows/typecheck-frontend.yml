@@ -24,7 +24,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -43,8 +43,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/frontend/.nvmrc
-          cache: yarn
-          cache-dependency-path: apps/frontend/yarn.lock
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/yarn
+          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('apps/frontend/yarn.lock', 'apps/frontend/e2e/yarn.lock') }}
+          restore-keys: yarn-frontend-${{ runner.os }}-
       - name: install dependencies
         run: yarn install --frozen-lockfile --network-timeout 1000000
       - name: typecheck (zero errors)

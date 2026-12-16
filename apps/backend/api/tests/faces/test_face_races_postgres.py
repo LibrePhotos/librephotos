@@ -78,7 +78,7 @@ class FaceRacePostgresTest(TransactionTestCase):
     def detect(self, path: str) -> list[extractor.FaceLocation]:
         with Image.open(path) as picture:
             box = NEW_FACE if picture.width == NEW_WIDTH else OLD_FACE
-        return [(*box, None, np.array([1.0, 0.0, 0.0, 0.0]))]
+        return [(*box, None, np.array([1.0, 0.0, 0.0, 0.0]), None)]
 
     def hold_after[**P, R](self, work: Callable[P, R]) -> Callable[P, R]:
         def held(*args: P.args, **kwargs: P.kwargs) -> R:
