@@ -16,7 +16,7 @@ here reaches every consumer that should know about it.
 
 import mimetypes
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import BinaryIO
 
 # Image formats the scanner indexes: what image_decoding's libvips and Pillow
@@ -430,16 +430,60 @@ def _atom_header(
     return header[4:8], size, header_size
 
 
-def _has_movie_header(handle: BinaryIO, offset: int, end: int) -> bool:
-    while offset < end:
+_QUICKTIME_MAX_PADDING = 1 << 20
+
+
+def _child_atoms(
+    handle: BinaryIO, offset: int, end: int
+) -> Iterator[tuple[bytes, int, int]]:
+    for _ in range(_QUICKTIME_MAX_TOP_LEVEL_ATOMS):
+        if offset >= end:
+            return
         atom = _atom_header(handle, offset, end)
         if atom is None:
-            return False
-        kind, size, _ = atom
-        if kind == b"mvhd":
-            return True
+            return
+        kind, size, header_size = atom
+        yield kind, offset + header_size, offset + size
         offset += size
-    return False
+
+
+def _child(
+    handle: BinaryIO, offset: int, end: int, wanted: bytes
+) -> tuple[int, int] | None:
+    for kind, start, stop in _child_atoms(handle, offset, end):
+        if kind == wanted:
+            return start, stop
+    return None
+
+
+def _is_video_track(handle: BinaryIO, offset: int, end: int) -> bool:
+    media = _child(handle, offset, end, b"mdia")
+    if media is None:
+        return False
+    handler = _child(handle, *media, b"hdlr")
+    if handler is None or handler[1] - handler[0] < 12:
+        return False
+    handle.seek(handler[0] + 8)
+    return handle.read(4) == b"vide"
+
+
+def _has_video_movie(handle: BinaryIO, offset: int, end: int) -> bool:
+    has_header = False
+    has_video = False
+    for kind, start, stop in _child_atoms(handle, offset, end):
+        has_header = has_header or kind == b"mvhd"
+        if kind == b"trak" and not has_video:
+            has_video = _is_video_track(handle, start, stop)
+    return has_header and has_video
+
+
+def _is_padding(handle: BinaryIO, offset: int, end: int) -> bool:
+    if end - offset < 8:
+        return True
+    if end - offset > _QUICKTIME_MAX_PADDING:
+        return False
+    handle.seek(offset)
+    return not handle.read(end - offset).strip(b"\x00")
 
 
 def _is_classic_quicktime(handle: BinaryIO, head: bytes) -> bool:
@@ -452,13 +496,11 @@ def _is_classic_quicktime(handle: BinaryIO, head: bytes) -> bool:
         if offset == end:
             return has_movie
         atom = _atom_header(handle, offset, end)
-        if atom is None:
-            return False
+        if atom is None or atom[0] not in _QUICKTIME_TOP_LEVEL_ATOMS:
+            return has_movie and _is_padding(handle, offset, end)
         kind, size, header_size = atom
-        if kind not in _QUICKTIME_TOP_LEVEL_ATOMS:
-            return False
         if kind == b"moov":
-            if has_movie or not _has_movie_header(
+            if has_movie or not _has_video_movie(
                 handle, offset + header_size, offset + size
             ):
                 return False
