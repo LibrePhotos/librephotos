@@ -12,8 +12,8 @@ describe("WRITTEN_FIELDS", () => {
   it("matches what the backend writes in each mode", () => {
     expect(WRITTEN_FIELDS).toEqual({
       OFF: [],
-      SIDECAR_FILE: ["rating", "date", "rotation", "caption", "tags", "location", "rights"],
-      MEDIA_FILE: ["rating", "date", "rotation", "caption", "tags", "location", "rights"],
+      SIDECAR_FILE: ["rating", "date", "rotation", "caption", "tags", "location", "rights", "labels"],
+      MEDIA_FILE: ["rating", "date", "rotation", "caption", "tags", "location", "rights", "labels"],
     });
   });
 });

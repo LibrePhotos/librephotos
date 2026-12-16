@@ -312,10 +312,10 @@ describe("Settings write edits to files (#2281)", () => {
   it("says what each option writes, from the one list of written fields", () => {
     expect(optionText("Off")).toContain("Your files are never changed.");
     expect(optionText("Save to sidecar")).toContain(
-      "Writes ratings, dates, rotations, captions, tags, locations, and rights to an .xmp file next to the photo. The photo itself is not changed."
+      "Writes ratings, dates, rotations, captions, tags, locations, rights, and labels to an .xmp file next to the photo. The photo itself is not changed."
     );
     expect(optionText("Save to media file")).toContain(
-      "Writes ratings, dates, rotations, captions, tags, locations, and rights into the photo file itself."
+      "Writes ratings, dates, rotations, captions, tags, locations, rights, and labels into the photo file itself."
     );
   });
 

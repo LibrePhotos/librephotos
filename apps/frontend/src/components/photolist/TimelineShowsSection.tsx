@@ -46,7 +46,6 @@ function LabelFilter({ filter, onChange }: Props) {
               color={LABEL_COLOR_VALUE[label]}
               aria-label={t(LABEL_COLOR_NAME[label])}
               aria-pressed={chosen}
-              style={{ cursor: "pointer" }}
               onClick={() => onChange(current => ({ ...current, color_label: chosen ? undefined : label }))}
             >
               {chosen && <CheckIcon size={10} />}

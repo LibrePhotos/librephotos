@@ -195,7 +195,7 @@
         "tags": "tags",
         "location": "locations",
         "rights": "rights",
-        "labels": "flags and labels"
+        "labels": "labels"
       }
     },
     "writeexisting": {
