@@ -7593,6 +7593,15 @@
         "parameters": [
           {
             "in": "query",
+            "name": "birthdays",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Whether to add birthday memories of the user's people with a birth date, within 3 days of their birthday (default false, so an older client never sees the birthday type)."
+          },
+          {
+            "in": "query",
             "name": "date",
             "schema": {
               "type": "string",
@@ -25476,7 +25485,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "{type}-{year}"
+            "description": "{type}-{year}, or birthday-{person id}-{year}"
           },
           "type": {
             "allOf": [
@@ -25484,7 +25493,21 @@
                 "$ref": "#/components/schemas/MemoryTypeEnum"
               }
             ],
-            "description": "years_ago: around the anniversary; month_years_ago: the whole month, when no year had photos around the day\n\n* `years_ago` - years_ago\n* `month_years_ago` - month_years_ago"
+            "description": "years_ago: around the anniversary; month_years_ago: the whole month, when no year had photos around the day; birthday: one person around their birthday that year\n\n* `years_ago` - years_ago\n* `month_years_ago` - month_years_ago\n* `birthday` - birthday"
+          },
+          "person": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MemoryPerson"
+              }
+            ],
+            "nullable": true,
+            "description": "The person of a birthday memory, else null"
+          },
+          "age": {
+            "type": "integer",
+            "nullable": true,
+            "description": "How old the person turned that year, else null"
           },
           "years_ago": {
             "type": "integer"
@@ -25527,6 +25550,7 @@
           }
         },
         "required": [
+          "age",
           "cover",
           "date",
           "end_date",
@@ -25534,19 +25558,36 @@
           "items",
           "location",
           "numberOfItems",
+          "person",
           "start_date",
           "type",
           "year",
           "years_ago"
         ]
       },
+      "MemoryPerson": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "MemoryTypeEnum": {
         "enum": [
           "years_ago",
-          "month_years_ago"
+          "month_years_ago",
+          "birthday"
         ],
         "type": "string",
-        "description": "* `years_ago` - years_ago\n* `month_years_ago` - month_years_ago"
+        "description": "* `years_ago` - years_ago\n* `month_years_ago` - month_years_ago\n* `birthday` - birthday"
       },
       "MergeStacksResponse": {
         "type": "object",

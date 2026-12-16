@@ -80,6 +80,26 @@ describe("FetchMemoriesResponse", () => {
     expect(parsed.results[0]?.type).toBe(MemoryType.MONTH_YEARS_AGO);
   });
 
+  test("parses a birthday memory with its person and age", () => {
+    const parsed = FetchMemoriesResponse.parse({
+      date: "2026-05-04",
+      window_days: 3,
+      results: [memory({ id: "birthday-7-2024", type: "birthday", person: { id: 7, name: "Emma" }, age: 5 })],
+    });
+
+    const birthday = defined(parsed.results[0]);
+    expect(birthday.type).toBe(MemoryType.BIRTHDAY);
+    expect(birthday.person).toEqual({ id: 7, name: "Emma" });
+    expect(birthday.age).toBe(5);
+  });
+
+  test("reads a memory from a server without people on memories as having none", () => {
+    const parsed = FetchMemoriesResponse.parse({ date: "2026-08-24", window_days: 3, results: [memory({})] });
+
+    expect(defined(parsed.results[0]).person).toBeNull();
+    expect(defined(parsed.results[0]).age).toBeNull();
+  });
+
   test("parses an empty day", () => {
     expect(FetchMemoriesResponse.parse({ date: "2026-08-24", window_days: 3, results: [] }).results).toEqual([]);
   });
@@ -102,5 +122,15 @@ describe("fetchMemories", () => {
     const { client, requests } = fakeServer(memories);
     await endpoints.fetchMemories(client, 200);
     expect(defined(requests[0]).url).toBe(`${API}/memories?size=200`);
+  });
+
+  test("asks for birthdays only when told to", async () => {
+    const { client, requests } = fakeServer(memories);
+    await endpoints.fetchMemories(client, undefined, { birthdays: true });
+    await endpoints.fetchMemories(client, 200, { birthdays: true });
+    expect(requests.map(request => request.url)).toEqual([
+      `${API}/memories?birthdays=true`,
+      `${API}/memories?size=200&birthdays=true`,
+    ]);
   });
 });

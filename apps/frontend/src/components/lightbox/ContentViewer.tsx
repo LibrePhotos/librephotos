@@ -30,7 +30,7 @@ import { NeighbourMedia } from "./NeighbourMedia";
 import { usePhotoActionHotkeys } from "./photoActionHotkeys";
 import { useEditorJustClosed } from "./photoEditorLauncher";
 import { Sidebar } from "./Sidebar";
-import { SlideshowQrOverlay } from "./SlideshowQrOverlay";
+import { SlideshowOverlays } from "./SlideshowOverlays";
 import { ThumbnailNavigation } from "./ThumbnailNavigation";
 import { useAfterTrashToggle } from "./useAfterTrashToggle";
 import { useViewerMode } from "./useViewerMode";
@@ -308,7 +308,7 @@ export function ContentViewer({
                     onMoveNextRequest={onMoveNextRequest}
                     isPublic={isPublic}
                   />
-                  <SlideshowQrOverlay wall={wallDisplay} photo={qrPhoto} />
+                  <SlideshowOverlays wall={wallDisplay} photo={qrPhoto} details={photoDetails} />
                 </div>
                 {footer && <div className={classes.footer}>{footer}</div>}
               </div>

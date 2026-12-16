@@ -41,6 +41,8 @@ Mit einem Geburtsdatum zeigt die Seite der Person unter ihrem Namen „Geboren a
 
 <Since version="1.8.0" /> Dasselbe Alter steht auch im Bereich **Personen** eines Fotos, unter dem Namen jedes Gesichts, so wie es am Tag der Aufnahme war („6 Jahre“, „4 Monate“, „Neugeboren“). Es gelten dieselben Regeln: kein Alter bei einer Person ohne Geburtsdatum, bei einem Foto ohne Datum oder bei einem Foto von vor der Geburt. Öffentliche Links, geteilte Alben und Fotos, die ein anderer Benutzer mit dir teilt, zeigen es nie.
 
+<Since version="1.9.0" /> Während eine [Diashow](./photo-viewer.md#toolbar) läuft, zeigt die linke untere Ecke die Personen auf dem Foto, die ein Geburtsdatum haben, jede mit ihrem Alter auf diesem Foto („Emma · 3 Jahre“), nach denselben Regeln. Rund um den Geburtstag einer Person holen [Erinnerungen](./memories.md#birthdays) außerdem ihre Fotos von jedem früheren Geburtstag zurück.
+
 Nur du siehst ein Geburtsdatum. Es gehört nicht zu geteilten Alben, öffentlichen Links oder dem, was andere Benutzer an einem Foto sehen. Auch das [Training der Gesichter](./face-suggestions.md) nutzt es: Eine Person wird nie für ein Gesicht auf einem Foto vorgeschlagen, das vor ihrem Geburtsdatum aufgenommen wurde.
 
 #### Gruppen von Personen {#groups-of-people}
@@ -82,7 +84,7 @@ Um mehrere Paare auf einmal zusammenzuführen, hake sie an und wähle **_N_ ausg
 
 #### Personen ausblenden und die Seite Personen filtern {#hiding-people}
 
-<Since version="1.9.0" /> Blende die Personen aus, die du auf der Seite **Personen** nicht sehen willst, etwa eine fremde Person, die du einmal benannt hast, oder jemanden von früher ([#3038](https://github.com/LibrePhotos/librephotos/issues/3038)). Eine ausgeblendete Person verschwindet von der Seite **Personen**, aus der Personenreihe der Seiten **Alben** und **Entdecken**, aus den Suchvorschlägen, aus der Personenliste des Suchfilters und aus dem Jahresrückblick **Rewind**. Sonst ändert sich nichts: Ihre Gesichter behalten ihren Namen, ihre Fotos bleiben in der Zeitleiste, in Alben und auf ihrer eigenen Seite, und eine Suche nach ihrem Namen findet sie weiterhin.
+<Since version="1.9.0" /> Blende die Personen aus, die du auf der Seite **Personen** nicht sehen willst, etwa eine fremde Person, die du einmal benannt hast, oder jemanden von früher ([#3038](https://github.com/LibrePhotos/librephotos/issues/3038)). Eine ausgeblendete Person verschwindet von der Seite **Personen**, aus der Personenreihe der Seiten **Alben** und **Entdecken**, aus den Suchvorschlägen, aus der Personenliste des Suchfilters, aus den Erinnerungen [Geburtstage](./memories.md#birthdays) und aus dem Jahresrückblick **Rewind**. Sonst ändert sich nichts: Ihre Gesichter behalten ihren Namen, ihre Fotos bleiben in der Zeitleiste, in Alben und auf ihrer eigenen Seite, und eine Suche nach ihrem Namen findet sie weiterhin.
 
 - Um eine Person auszublenden, öffne das **⋮** auf ihrer Kachel und wähle **Ausblenden**.
 - Um mehrere auszublenden, hake das runde Kästchen in der Ecke jeder Kachel an. Eine Leiste über den Personen sagt, wie viele ausgewählt sind, und bietet **Ausblenden**, **Alle auswählen** (alle, die die Seite zeigt) und **Auswahl aufheben**. Eine Meldung bestätigt, wie viele Personen ausgeblendet wurden, und bietet **Rückgängig**.

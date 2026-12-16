@@ -7479,9 +7479,54 @@
       }
     },
     {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerKnown.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerKnownICloud.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerKnownForgets.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysDeleted"
+      },
+      "mutation": "a photo the server had before the phone backed it up is never queued and no hash is remembered for it, so after it is deleted on the server the phone uploads it again (#3253)"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerKnownTouched.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysDeleted"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known limit: a photo the server had before the phone backed it up can come back when the server's copy reaches the mirror while the phone hashes the photo again after a date change, and the server deletes it before the tombstone reaches the phone: neither finds a hash to remember"
+      }
+    },
+    {
       "spec": "mobile-device/UploadItem.tla",
       "config": "mobile-device/UploadItem.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemAccess.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemAccessCounts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoAttemptBurnedByAccess"
+      },
+      "mutation": "a photo the app can no longer read after the user narrowed its photo access ends as a failed upload, counting attempts, instead of waiting (#3253)"
     },
     {
       "spec": "mobile-device/UploadItem.tla",

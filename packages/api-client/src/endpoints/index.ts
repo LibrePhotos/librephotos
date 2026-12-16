@@ -2948,8 +2948,13 @@ export async function fetchMediaDiagnostics(client: ApiClient, mediaHash: string
  * Today's memories: photos from this date in earlier years. Each memory carries a page of its
  * photos; `size` asks for bigger pages (up to MAX_MEMORY_ITEMS).
  */
-export async function fetchMemories(client: ApiClient, size?: number): Promise<S.FetchMemoriesResponse> {
-  const res = await client.get<unknown>(size ? `/memories${buildQuery({ size })}` : "/memories");
+export async function fetchMemories(
+  client: ApiClient,
+  size?: number,
+  options: Readonly<{ birthdays?: boolean }> = {}
+): Promise<S.FetchMemoriesResponse> {
+  const query = buildQuery({ size: size || undefined, birthdays: options.birthdays ? "true" : undefined });
+  const res = await client.get<unknown>(`/memories${query}`);
   return parseResponse(S.FetchMemoriesResponse, res, "memories");
 }
 

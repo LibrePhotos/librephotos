@@ -41,6 +41,8 @@ With a birth date, the person's page shows "Born _date_ · _N_ years old" under 
 
 <Since version="1.8.0" /> The same age shows in the photo's **People** section, under each face's name, as it was on the day the photo was taken ("Age 3", "4 months", "Newborn"). It follows the same rules: no age for a person without a birth date, a photo without a date, or one from before the birth. Public links, shared albums and photos another user shares with you never show it.
 
+<Since version="1.9.0" /> While a [slideshow](./photo-viewer.md#toolbar) plays, the bottom-left corner shows the people on the photo who have a birth date, each with their age on that photo ("Emma · Age 3"), by the same rules. Around a person's birthday, [Memories](./memories.md#birthdays) also brings back their photos from each earlier birthday.
+
 Only you see a birth date: it is not part of shared albums, public links or what other users see of a photo. [Face training](./face-suggestions.md) also uses it: it never suggests a person for a face on a photo taken before their birth date.
 
 #### Groups of people {#groups-of-people}
@@ -82,7 +84,7 @@ To merge several pairs at once, tick them and choose **Merge _N_ selected**, or 
 
 #### Hiding people and filtering the People page {#hiding-people}
 
-<Since version="1.9.0" /> Hide the people you do not want to see on the People page, for example a stranger you once named or someone from long ago ([#3038](https://github.com/LibrePhotos/librephotos/issues/3038)). A hidden person leaves the People page, the people row of the Albums and Explore pages, the search suggestions, the people list of the search filter and your yearly **Rewind**. Nothing else changes: their faces keep their name, their photos stay in the timeline, in albums and on their own page, and a search for their name still finds them.
+<Since version="1.9.0" /> Hide the people you do not want to see on the People page, for example a stranger you once named or someone from long ago ([#3038](https://github.com/LibrePhotos/librephotos/issues/3038)). A hidden person leaves the People page, the people row of the Albums and Explore pages, the search suggestions, the people list of the search filter, the [Birthdays](./memories.md#birthdays) memories and your yearly **Rewind**. Nothing else changes: their faces keep their name, their photos stay in the timeline, in albums and on their own page, and a search for their name still finds them.
 
 - To hide one person, open the **⋮** on their tile and choose **Hide**.
 - To hide several, tick the round box in the corner of each tile. A bar above the people says how many are selected and offers **Hide**, **Select all** (everyone the page shows) and **Clear selection**. A message confirms how many people were hidden and has **Undo**.

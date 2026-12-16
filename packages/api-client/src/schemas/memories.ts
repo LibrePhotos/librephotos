@@ -1,15 +1,17 @@
 import { z } from "zod";
-import { PigPhoto } from "./common";
+import { IntegerId, PigPhoto } from "./common";
 
-/**
- * What a memory is about. Only date-based memories exist so far; the backend
- * sends the kind so that place- or person-based ones can be added later without
- * a client having to guess.
- */
 export enum MemoryType {
   YEARS_AGO = "years_ago",
   MONTH_YEARS_AGO = "month_years_ago",
+  BIRTHDAY = "birthday",
 }
+
+export const MemoryPerson = z.object({
+  id: IntegerId,
+  name: z.string(),
+});
+export type MemoryPerson = z.infer<typeof MemoryPerson>;
 
 /**
  * The most photos per memory the backend will return (its
@@ -29,6 +31,8 @@ export const Memory = z.object({
   start_date: z.string(),
   end_date: z.string(),
   location: z.string().default(""),
+  person: MemoryPerson.nullable().default(null),
+  age: z.number().nullable().default(null),
   // The full size of the memory; `items` is capped by the backend.
   numberOfItems: z.number(),
   cover: PigPhoto,

@@ -58,7 +58,7 @@ export function useViewerEdits() {
   const share = useCallback(
     async (slide: ViewerSlide, filename: string | null) => {
       const target = slide.local_uri
-        ? { kind: "local" as const, localId: slide.local_id, uri: slide.local_uri }
+        ? { kind: "local" as const, localId: slide.local_id, uri: slide.local_uri, filename }
         : slide.image_hash
           ? { kind: "remote" as const, imageHash: slide.image_hash, filename }
           : null;

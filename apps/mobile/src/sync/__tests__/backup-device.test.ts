@@ -25,6 +25,7 @@ import { makeUploadGate, type DeviceProbe, type DeviceState } from "@/sync/uploa
 import { enqueueSharedUploads } from "@/sync/upload/shared";
 import { createJobHandlers, enqueueUploadWindow } from "@/sync/jobs/handlers";
 import { syncAll } from "@/sync/orchestrator";
+import { applyPhotosPage } from "@/sync/remote/applier";
 import type { JobContext } from "@/sync/jobs/worker";
 import { FakeSource, emptyStore } from "@/sync/__tests__/fake-source";
 import type { UploadCompleteInput, UploadFileInput, UploadTransport } from "@/sync/upload/transport";
@@ -488,6 +489,60 @@ describe("a photo deleted on the server", () => {
   });
 });
 
+describe("a photo the server had before this phone backed it up", () => {
+  let t: TestDb;
+  let media: FakeMedia;
+  let server: Server;
+  const hasher = new FakeHasher();
+  const known = remotePhoto({ imageHash: `md5:a1${USER}` });
+  const deleteThere = (now: number) =>
+    applyPhotosPage(t.db, { v: 1, items: [], tombstones: [known.id], next_cursor: null, server_time: "0" }, now);
+  const touch = (modificationTime: number) =>
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime })]);
+  beforeEach(() => {
+    t = createTestDb();
+    media = new FakeMedia();
+    server = new Server();
+    touch(100);
+  });
+  afterEach(() => t.close());
+
+  it("stays deleted after it is deleted on the server", async () => {
+    await seedRemotePhotos(t.db, [known]);
+    await backupPass(t, media, hasher, server, 1_000);
+    await deleteThere(1_500);
+    await backupPass(t, media, hasher, server, 2_000);
+
+    expect(server.uploads).toHaveLength(0);
+  });
+
+  it("stays deleted when its date changed on the phone before the server deleted it", async () => {
+    await requestMediaDiff(t.db, 500);
+    await syncDeviceMedia(t.db, media, { now: 500, yield: noYield });
+    await runHashPass(t.db, hasher, { userId: USER, now: 500, yield: noYield });
+    await seedRemotePhotos(t.db, [known]);
+    touch(500);
+    await requestMediaDiff(t.db, 1_000);
+    await syncDeviceMedia(t.db, media, { now: 1_000, yield: noYield });
+    await deleteThere(1_500);
+    await backupPass(t, media, hasher, server, 2_000);
+
+    expect(server.uploads).toHaveLength(0);
+  });
+
+  it("is uploaded once the photo itself was edited", async () => {
+    await seedRemotePhotos(t.db, [known]);
+    await backupPass(t, media, hasher, server, 1_000);
+    await deleteThere(1_500);
+    touch(500);
+    const edited = new FakeHasher();
+    edited.map.set("a1", "v2");
+    await backupPass(t, media, edited, server, 2_000);
+
+    expect(server.uploads).toHaveLength(1);
+  });
+});
+
 describe("a server that lost photos the phone backed up", () => {
   let t: TestDb;
   let media: FakeMedia;
@@ -506,6 +561,19 @@ describe("a server that lost photos the phone backed up", () => {
     expect(server.uploads).toHaveLength(2);
   });
   afterEach(() => t.close());
+
+  it("gets a photo again that the server had before the phone backed it up, after a new install", async () => {
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100 }), asset("a2", { creationTime: 200 }), asset("a3", { creationTime: 300 })]);
+    await seedRemotePhotos(t.db, [remotePhoto({ imageHash: `md5:a3${USER}` })]);
+    await backupPass(t, media, hasher, server, 1_500);
+    expect(server.uploads).toHaveLength(2);
+    server.has.clear();
+    await t.db.run(sql`DELETE FROM remote_photo`);
+    await syncWith("db-2");
+    await backupPass(t, media, hasher, server, 2_000);
+
+    expect(server.uploads.map((u) => u.assetId)).toEqual(["a1", "a2", "a1", "a2", "a3"]);
+  });
 
   it("gets the photos again after the server was installed anew at the same address", async () => {
     server.has.clear();

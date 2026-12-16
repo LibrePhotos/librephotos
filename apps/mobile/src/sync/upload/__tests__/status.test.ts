@@ -19,6 +19,7 @@ import {
 import {
   enqueueBackups,
   getBackupConfig,
+  holdUploadForAccess,
   holdUploadForAlbum,
   markDone,
   queueList,
@@ -181,6 +182,15 @@ describe("backupState", () => {
     expect((await stateOf(t)).blocker).toEqual({ kind: "album_unknown", count: 2 });
     await markDone(t.db, ids[0], null);
     expect((await stateOf(t)).blocker).toEqual({ kind: "album_unknown", count: 1 });
+  });
+
+  it("says how many photos wait because the app can no longer read them", async () => {
+    const ids = await seedSelected(t, 3, 3);
+    await enqueueBackups(t.db);
+    await holdUploadForAccess(t.db, ids[0], Date.now());
+    await holdUploadForAlbum(t.db, ids[1], Date.now());
+    expect((await stateOf(t)).blocker).toEqual({ kind: "access_lost", count: 1 });
+    expect((await stateOf(t)).queue.failed).toBe(0);
   });
 
   it("says it is up to date when everything selected is on the server", async () => {
