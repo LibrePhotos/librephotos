@@ -36,8 +36,8 @@ on:
         required: false
         default: ""
         type: string
-      cache-scope:
-        description: "If set, reuse and save the BuildKit layer cache of every stage in the GitHub Actions cache, as <cache-scope>-amd64 and <cache-scope>-arm64 (mode=max). image-backend-check.yml reads the same scopes."
+      cache-ref:
+        description: "If set, reuse and save the BuildKit layer cache of every stage in the registry, as <cache-ref>-amd64 and <cache-ref>-arm64 (mode=max), e.g. reallibrephotos/librephotos-base:buildcache. A registry cache is not evicted like the 10 GB GitHub Actions cache, and image-backend-check.yml reads it on pull requests without logging in."
         required: false
         default: ""
         type: string
@@ -122,8 +122,8 @@ jobs:
             ${{ inputs.build-args }}
             ${{ steps.tag.outputs.base-arg }}
           tags: ${{ steps.tag.outputs.tag }}
-          cache-from: ${{ inputs.cache-scope != '' && format('type=gha,scope={0}-amd64', inputs.cache-scope) || '' }}
-          cache-to: ${{ inputs.cache-scope != '' && format('type=gha,scope={0}-amd64,mode=max,ignore-error=true', inputs.cache-scope) || '' }}
+          cache-from: ${{ inputs.cache-ref != '' && format('type=registry,ref={0}-amd64', inputs.cache-ref) || '' }}
+          cache-to: ${{ inputs.cache-ref != '' && format('type=registry,ref={0}-amd64,mode=max,ignore-error=true', inputs.cache-ref) || '' }}
           no-cache-filters: ${{ inputs.no-cache-filters }}
 
   build-arm64:
@@ -166,8 +166,8 @@ jobs:
             ${{ inputs.build-args }}
             ${{ steps.tag.outputs.base-arg }}
           tags: ${{ steps.tag.outputs.tag }}
-          cache-from: ${{ inputs.cache-scope != '' && format('type=gha,scope={0}-arm64', inputs.cache-scope) || '' }}
-          cache-to: ${{ inputs.cache-scope != '' && format('type=gha,scope={0}-arm64,mode=max,ignore-error=true', inputs.cache-scope) || '' }}
+          cache-from: ${{ inputs.cache-ref != '' && format('type=registry,ref={0}-arm64', inputs.cache-ref) || '' }}
+          cache-to: ${{ inputs.cache-ref != '' && format('type=registry,ref={0}-arm64,mode=max,ignore-error=true', inputs.cache-ref) || '' }}
           no-cache-filters: ${{ inputs.no-cache-filters }}
 
   combine-manifest:
