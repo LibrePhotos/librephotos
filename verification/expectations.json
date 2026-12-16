@@ -12103,6 +12103,29 @@
       "mutation": "The reverse migration leaves Fernet tokens, so 1.6.0 cannot read them"
     },
     {
+      "spec": "platform/UndecryptableField.tla",
+      "config": "platform/UndecryptableField.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/UndecryptableField.tla",
+      "config": "platform/UndecryptableFieldBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoadsNeverFail"
+      },
+      "mutation": "Loading a value SECRET_KEY does not decrypt raises (the code before 1.9.0): after a key change every user row fails, sign-in included"
+    },
+    {
+      "spec": "platform/UndecryptableField.tla",
+      "config": "platform/UndecryptableFieldBrokenSavesEmpty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSilentLoss"
+      },
+      "mutation": "The empty value read for an undecryptable secret is encrypted again on save, so the secret is gone even when the old key comes back"
+    },
+    {
       "spec": "platform/SidecarSupervisor.tla",
       "config": "platform/SidecarSupervisor.cfg",
       "expect": "ok"
