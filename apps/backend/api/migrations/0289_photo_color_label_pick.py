@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("api", "0287_different_people"),
+        ("api", "0288_person_hidden"),
     ]
 
     operations = [
