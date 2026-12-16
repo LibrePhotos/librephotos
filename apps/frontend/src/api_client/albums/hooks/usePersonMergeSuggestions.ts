@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { notification } from "../../../service/notifications";
 import { apiClient } from "../../api";
 
-export const MERGE_SUGGESTIONS_LIMIT = 50;
+const MERGE_SUGGESTIONS_LIMIT = 50;
 
 export const CONFIDENT_SIMILARITY = 0.9;
 
