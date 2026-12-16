@@ -3300,7 +3300,7 @@
         "status": "action-property",
         "name": "MeasuredOnItsFace"
       },
-      "mutation": "measure_faces updates the face by pk only: a size read before a turn is stored with the turned box"
+      "mutation": "measure_faces updates the face by pk only: a size read before the thumbnails are made again in another shape is stored with the box the face keeps on the new one"
     },
     {
       "spec": "faces/FaceCrops.tla",
@@ -3309,7 +3309,7 @@
         "status": "action-property",
         "name": "MeasuredOnItsFace"
       },
-      "mutation": "measure_faces checks the box and the crop but not the thumbnail: the size of the thumbnail before a turn is stored with the box the turn gave the face"
+      "mutation": "measure_faces checks the box and the crop but not the thumbnail: the size of the thumbnail before it is made again in another shape is stored with the box the face keeps on the new one"
     },
     {
       "spec": "faces/FaceCrops.tla",
@@ -3319,6 +3319,15 @@
         "name": "MeasuredOnItsFace"
       },
       "mutation": "measure_faces checks the thumbnail but not the box and the crop: the turned-face repair moves the box and replaces the crop on the same thumbnail, and the old box's size and the old crop's sharpness are stored"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsMeasuresEmptied.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "MeasuresKept"
+      },
+      "mutation": "A turn, an edit and the turned-face repair empty the relative size and the sharpness they could take from the box and the crop they write"
     },
     {
       "spec": "faces/FaceLockOrder.tla",

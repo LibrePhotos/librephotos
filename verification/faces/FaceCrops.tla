@@ -27,15 +27,22 @@
              (broken).
    Delete    the face is deleted (a replaced file, Deduplicate Faces): its
              crop goes once the delete commits (the post_delete receiver).
-   Turn      a turn put in place with the new thumbnail turns the box and
-             empties its relative size (api/thumbnails/face_turns.py
+   Turn      a turn put in place with the new thumbnail turns the box and,
+             with KeepsMeasures, takes its relative size on the turned
+             thumbnail again, else empties it (api/thumbnails/face_turns.py
              turn_face_boxes); the crop is not cut again.
-   Repair    the turned-face repair moves the box on the same thumbnail, takes
-             the measures of the face it merges with, which lies there, and,
+   Repair    the turned-face repair moves the box on the same thumbnail and,
              when it can cut one, gives the face a new crop and removes the
-             old one (api/faces/turned_faces.py _merge, _replace_crop).
+             old one (api/faces/turned_faces.py _merge, _cut, _replace_crop);
+             with KeepsMeasures it stores the relative size of the new box
+             and the sharpness of the new crop, else it empties them.
    Reframe   an edit saved or reverted that keeps the box where it was on a
-             thumbnail of another size (api/editing/faces.py).
+             thumbnail of another size (api/editing/faces.py
+             place_face_boxes); with KeepsMeasures it takes the relative size
+             of the box on that thumbnail, else it empties it.
+   Reshape   thumbnails made again in another shape without a geometry edit:
+             the box stays where it was and its relative size is emptied
+             (place_face_boxes, face_boxes.reshaped).
    Measure, MeasureSize, MeasureFace, MeasureSave
              measures.py measure_faces -> _measure_faces_of: picture_of (the
              versions of the thumbnail), then _big_thumbnail_size (its size),
@@ -49,14 +56,14 @@
 
    named is the crop the committed row names (0: none), files the crops on
    disk, row whether there is a committed row.  box is the row's box and pic
-   the thumbnail it is on; Turn, Repair and Reframe happen once each, under
+   the thumbnail it is on; Turn, Repair, Reframe and Reshape happen once each, under
    the Photo row lock.  size is the box and thumbnail the row's relative size
    was taken on (NoSize: none) and sharp the crop its sharpness was taken of
    (0: none).  A row there at the start was found before the measures were
    stored, with or without a crop. *)
 EXTENDS Naturals
 
-CONSTANTS CleansUp, CutChecks, LocksPicture, ChecksFace
+CONSTANTS CleansUp, CutChecks, LocksPicture, ChecksFace, KeepsMeasures
 
 VARIABLES row, named, files, scan, cut, deleted, broken, cutBox, cutPic,
           box, pic, changed, size, sharp,
@@ -75,12 +82,12 @@ TypeOK ==
   /\ scan \in {"idle", "written", "inserted", "done"}
   /\ cut \in {"idle", "written", "done"}
   /\ deleted \in BOOLEAN /\ broken \in BOOLEAN
-  /\ cutBox \in 0..2 /\ cutPic \in 0..2
-  /\ box \in 0..2 /\ pic \in 0..2
-  /\ changed \subseteq {"turn", "repair", "reframe"}
-  /\ size \in {NoSize} \cup ((0..2) \X (0..2)) /\ sharp \in 0..3
+  /\ cutBox \in 0..2 /\ cutPic \in 0..3
+  /\ box \in 0..2 /\ pic \in 0..3
+  /\ changed \subseteq {"turn", "repair", "reframe", "reshape"}
+  /\ size \in {NoSize} \cup ((0..2) \X (0..3)) /\ sharp \in 0..3
   /\ mpc \in {"idle", "picture", "size", "face", "done"}
-  /\ seenPic \in 0..2 /\ sizePic \in 0..2 /\ seenBox \in 0..2
+  /\ seenPic \in 0..3 /\ sizePic \in 0..3 /\ seenBox \in 0..2
   /\ seenCrop \in 0..3 /\ wantSize \in BOOLEAN /\ readSharp \in 0..3
 
 Init ==
@@ -143,21 +150,29 @@ Delete ==
 
 Turn ==
   /\ "turn" \notin changed /\ changed' = changed \cup {"turn"}
-  /\ box' = box + 1 /\ pic' = pic + 1 /\ size' = NoSize
+  /\ box' = box + 1 /\ pic' = pic + 1
+  /\ size' = IF KeepsMeasures /\ row THEN <<box + 1, pic + 1>> ELSE NoSize
   /\ UNCHANGED <<crops, sharp, run>>
 
 Repair ==
   /\ row /\ "repair" \notin changed /\ changed' = changed \cup {"repair"}
   /\ box' = box + 1
-  /\ \/ UNCHANGED <<named, files>>
-     \/ named' = 3 /\ files' = (files \ {named}) \cup {3}
-  /\ size' \in {NoSize, <<box + 1, pic>>} /\ sharp' \in {0, named'}
+  /\ \/ UNCHANGED <<named, files, sharp>>
+     \/ /\ named' = 3 /\ files' = (files \ {named}) \cup {3}
+        /\ sharp' = IF KeepsMeasures THEN 3 ELSE 0
+  /\ size' = IF KeepsMeasures THEN <<box + 1, pic>> ELSE NoSize
   /\ UNCHANGED <<row, scan, cut, deleted, broken, cutBox, cutPic, pic, run>>
 
 Reframe ==
   /\ "reframe" \notin changed /\ changed' = changed \cup {"reframe"}
   /\ pic' = pic + 1
-  /\ UNCHANGED <<crops, box, measures, run>>
+  /\ size' = IF KeepsMeasures /\ row THEN <<box, pic + 1>> ELSE NoSize
+  /\ UNCHANGED <<crops, box, sharp, run>>
+
+Reshape ==
+  /\ "reshape" \notin changed /\ changed' = changed \cup {"reshape"}
+  /\ pic' = pic + 1 /\ size' = NoSize
+  /\ UNCHANGED <<crops, box, sharp, run>>
 
 Unmeasured == size = NoSize \/ (named # 0 /\ sharp = 0)
 
@@ -194,7 +209,7 @@ MeasureSave ==
 Quiet == scan = "done" /\ cut = "done"
 
 Next == Write \/ Insert \/ Commit \/ Fail \/ Cut \/ CutSave \/ Delete
-        \/ Turn \/ Repair \/ Reframe
+        \/ Turn \/ Repair \/ Reframe \/ Reshape
         \/ Measure \/ MeasureSize \/ MeasureFace \/ MeasureSave
         \/ (Quiet /\ UNCHANGED vars)
 
@@ -205,6 +220,18 @@ NamedCropIsThere == named # 0 => named \in files
 NoCropWithoutFace == Quiet => files \subseteq {named}
 JobGoesOn == ~broken
 FaceGetsItsCrop == <>(Quiet /\ (row => named # 0))
+
+\* What a row keeps is always of the box it has, on the thumbnail it is on, and
+\* of the crop it names.
+MeasuresOfItsFace ==
+  /\ size # NoSize => size = <<box, pic>>
+  /\ sharp # 0 => sharp = named
+
+\* A turn, an edit and the turned-face repair keep a face measured.
+MeasuresKept ==
+  [][(row /\ row' /\ changed' \ changed # {"reshape"})
+       => /\ (size # NoSize => size' # NoSize)
+          /\ (sharp # 0 => sharp' # 0)]_vars
 
 \* What measure_faces stores is of the box the row has, on the thumbnail it is
 \* on, and of the crop it names, when the transaction commits.
