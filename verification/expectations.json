@@ -985,6 +985,11 @@
     },
     {
       "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartRefused.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
       "config": "jobs/WorkerStartUnhandled.cfg",
       "expect": {
         "status": "invariant",
@@ -1000,6 +1005,15 @@
         "name": "AWorkerRuns"
       },
       "mutation": "the same, checked for the slot: no worker runs again until the app restarts"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartSilent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeptEndingIsReported"
+      },
+      "mutation": "every failed start is only a warning (the first version of the fix): a worker that never starts is retried every minute and nobody hears of it"
     },
     {
       "spec": "scanning/DriveSwitch.tla",
