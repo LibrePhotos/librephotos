@@ -2984,6 +2984,7 @@
     "removefrompersontitle": "Removed from {{name}}",
     "mergeperson": "{{sourceName}} is now part of {{targetName}}.",
     "mergepersontitle": "People merged",
+    "mergesuggestedpeoplenonetitle": "No people merged",
     "mergesuggestedpeople_one": "{{count}} pair of people merged.",
     "mergesuggestedpeople_other": "{{count}} pairs of people merged.",
     "mergesuggestedpeopleskipped_one": "{{count}} pair was skipped: one of its people was already merged or deleted.",

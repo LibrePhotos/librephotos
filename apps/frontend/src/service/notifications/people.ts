@@ -39,7 +39,8 @@ function mergeSuggestedPeople(merged: number, skipped: number, failed: number) {
     .filter(Boolean)
     .join(" ");
   const show = failed > 0 ? toast.warning : toast.success;
-  show(message, { title: i18n.t("toasts.mergepersontitle") });
+  const title = merged > 0 ? "toasts.mergepersontitle" : "toasts.mergesuggestedpeoplenonetitle";
+  show(message, { title: i18n.t(title) });
 }
 
 /** The faces are saved; their tags did not reach some files (a read-only library). */

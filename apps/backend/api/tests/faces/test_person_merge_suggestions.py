@@ -219,6 +219,19 @@ class MergeSuggestionListTest(MergeSuggestionsTestCase):
 
         self.assertEqual([], self.pairs())
 
+    def test_the_cover_of_a_cluster_is_never_from_a_hidden_photo(self) -> None:
+        self.named("Anna", axis(0))
+        cluster = self.unnamed("Unknown 3", axis(0), faces=2)
+        first = cluster.cluster_faces.order_by("id").first()
+        first.image = "faces/hidden.jpg"
+        first.save(update_fields=["image"])
+        first.photo.hidden = True
+        first.photo.save(update_fields=["hidden"])
+
+        [found] = self.suggestions()
+
+        self.assertEqual("/media/faces/Unknown 3.jpg", found["other"]["face_url"])
+
     def test_keeps_a_cluster_with_one_face_left_to_label(self) -> None:
         anna = self.named("Anna", axis(0))
         cluster = self.unnamed("Unknown 3", axis(0), faces=3)

@@ -173,6 +173,11 @@ describe("merging suggested people", () => {
       color: "orange",
     });
   });
+
+  it("titles the warning as no merge when every pair failed", () => {
+    notification.mergeSuggestedPeople(0, 0, 2);
+    expect(lastShown()).toMatchObject({ title: "No people merged", color: "orange" });
+  });
 });
 
 describe("notification primitives", () => {

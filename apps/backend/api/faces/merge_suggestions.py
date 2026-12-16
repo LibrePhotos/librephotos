@@ -163,7 +163,7 @@ def close_pairs(
 def suggested_people(user: User, ids: Collection[int]) -> dict[int, SuggestedPerson]:
     if not ids:
         return {}
-    faces = Face.objects.owned_by(user).filter(deleted=False)
+    faces = Face.objects.owned_by(user).on_shown_photos().filter(deleted=False)
     labelled = faces.filter(person=OuterRef("pk")).order_by("id")
     suggested = faces.filter(cluster_person=OuterRef("pk"), person=None).order_by("id")
     people = (
