@@ -214,6 +214,39 @@ class PerceptualHashTest(SimpleTestCase):
         compile(smoke.PHASH_PROBE.format(path=r"C:\x\y.jpg"), "<probe>", "exec")
 
 
+class TimeZonesTest(SimpleTestCase):
+    def test_every_zone_loads(self):
+        app = MagicMock()
+        app.manage.return_value = "zones=597 unloadable=\n"
+
+        smoke.check_time_zones(app)
+
+        self.assertEqual(("shell", "-c"), app.manage.call_args.args[:2])
+
+    def test_a_zone_without_its_data_fails(self):
+        app = MagicMock()
+        app.manage.return_value = (
+            "zones=597 unloadable=America/Argentina/Cordoba,America/Indiana/Knox\n"
+        )
+
+        with self.assertRaisesRegex(smoke.SmokeError, "America/Argentina/Cordoba"):
+            smoke.check_time_zones(app)
+
+    def test_no_zone_list_fails(self):
+        app = MagicMock()
+        app.manage.return_value = "zones=0 unloadable=\n"
+
+        with self.assertRaisesRegex(smoke.SmokeError, "no time zone list"):
+            smoke.check_time_zones(app)
+
+    def test_the_probe_reports_what_this_python_loads(self):
+        out = io.StringIO()
+        with patch("sys.stdout", out):
+            exec(compile(smoke.ZONE_PROBE, "<probe>", "exec"), {})
+
+        self.assertRegex(out.getvalue(), r"^zones=\d+ unloadable=\n$")
+
+
 class MigrationsTest(SimpleTestCase):
     def test_migrate_check_runs_against_the_data_folder(self):
         app = MagicMock()

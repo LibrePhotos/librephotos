@@ -386,6 +386,23 @@ def check_perceptual_hash(app: App) -> None:
         raise SmokeError(f"no perceptual hash for {sample}:\n{output[-1000:]}")
 
 
+ZONE_PROBE = (
+    "from api.models.time_zones import ALL_TIME_ZONES, unloadable_time_zones; "
+    "print('zones=%d unloadable=%s' % "
+    "(len(ALL_TIME_ZONES), ','.join(unloadable_time_zones())))"
+)
+
+
+def check_time_zones(app: App) -> None:
+    step("loading every time zone")
+    output = app.manage("shell", "-c", ZONE_PROBE)
+    found = re.search(r"^zones=(\d+) unloadable=(.*)$", output, re.MULTILINE)
+    if found is None or int(found.group(1)) == 0:
+        raise SmokeError(f"no time zone list:\n{output[-1000:]}")
+    if found.group(2).strip():
+        raise SmokeError(f"time zones without their data: {found.group(2)[:1000]}")
+
+
 def log_in(app: App, api: Api) -> int:
     """Create the admin from the environment, as the e2e seed does, and log in.
     Returns the admin's user id."""
@@ -785,6 +802,7 @@ def run_checks(
     check_tag(api, tag)
     services = check_services(app, api, ports)
     check_perceptual_hash(app)
+    check_time_zones(app)
     if program is not None:
         check_process_names(program, services)
     scan_samples(app, api, user_id)

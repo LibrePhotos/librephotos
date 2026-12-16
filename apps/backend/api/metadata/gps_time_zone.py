@@ -9,8 +9,12 @@ from api.runtime.http_timeouts import EXIF
 MAX_DISTANCE_KM = 200.0
 
 
+def nautical_hours(lon: float) -> int:
+    return 12 if lon <= -180 else min(12, math.floor((lon + 7.5) / 15))
+
+
 def nautical_time_zone(lon: float) -> str:
-    hours = 12 if lon <= -180 else min(12, math.floor((lon + 7.5) / 15))
+    hours = nautical_hours(lon)
     return "Etc/GMT" if hours == 0 else f"Etc/GMT{-hours:+d}"
 
 

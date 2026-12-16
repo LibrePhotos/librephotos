@@ -8,14 +8,35 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, timezone, tzinfo
+from functools import cache
 from typing import Any
 
 from api.metadata.date_patterns import compile_date_pattern
-from api.metadata.gps_time_zone import time_zone_name_at
+from api.metadata.gps_time_zone import nautical_hours, time_zone_name_at
 from api.metadata.tags import LOCAL_TIME_TAG_OFFSETS, Tags
-from api.models.time_zones import ALL_TIME_ZONES, localize, time_zone
+from api.models.time_zones import (
+    ALL_TIME_ZONES,
+    TimeZoneDataMissingError,
+    localize,
+    time_zone,
+)
 
 logger = logging.getLogger(__name__)
+
+
+@cache
+def _warn_zone_data_missing(name: str, fallback: str) -> None:
+    logger.warning(
+        "The time zone data of %s cannot be loaded; using %s instead", name, fallback
+    )
+
+
+def _zone_or(name: object, fallback: tzinfo) -> tzinfo:
+    try:
+        return time_zone(name)
+    except TimeZoneDataMissingError as error:
+        _warn_zone_data_missing(str(error.args[0]), str(fallback))
+        return fallback
 
 
 def _no_takeout_time() -> datetime | None:
@@ -532,13 +553,13 @@ class TimeExtractionRule:
         if description == "gps_timezonefinder":
             return _get_gps_tz(gps_lat, gps_lon)
         if description == "user_default":
-            return (True, time_zone(user_default_tz))
+            return (True, _zone_or(user_default_tz, UTC))
         if description == "server_local":
             return (True, None)
         if description.lower() == "utc":
             return (True, UTC)
         if description.startswith("name:"):
-            return (True, time_zone(description[5:]))
+            return (True, _zone_or(description[5:], UTC))
         raise ValueError(f"Unknown tz description {description}")
 
     def _transform_tz(
@@ -682,7 +703,9 @@ def _utc_to_local(
         zone = timezone(timedelta(minutes=stated_offset))
     else:
         has_gps_tz, gps_tz = _get_gps_tz(context.gps_lat, context.gps_lon)
-        zone = gps_tz if has_gps_tz and gps_tz else time_zone(context.user_default_tz)
+        zone = (
+            gps_tz if has_gps_tz and gps_tz else _zone_or(context.user_default_tz, UTC)
+        )
     local = utc_time.replace(tzinfo=UTC).astimezone(zone)
     return CaptureTime(local.replace(tzinfo=UTC, fold=0), _offset_of(local))
 
@@ -690,7 +713,8 @@ def _utc_to_local(
 def _get_gps_tz(lat: float | None, lon: float | None) -> tuple[bool, tzinfo | None]:
     if lat is None or lon is None or not _check_gps_ok(lat, lon):
         return (False, None)
-    return (True, time_zone(time_zone_name_at(lat, lon)))
+    nautical = timezone(timedelta(hours=nautical_hours(lon)))
+    return (True, _zone_or(time_zone_name_at(lat, lon), nautical))
 
 
 def _check_gps_ok(lat: float | None, lon: float | None) -> bool:

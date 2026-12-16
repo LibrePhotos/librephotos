@@ -74,6 +74,7 @@ INCLUDE_PACKAGES = [
     "geographiclib",
     # Picks its backend (pystray._win32) by name at import.
     "pystray",
+    "tzdata",
 ]
 
 DISTRIBUTION_METADATA = [

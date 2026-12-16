@@ -66,6 +66,8 @@ should be one of the following:
 - "server_local" - the local timezone of the machine running LibrePhotos (in Docker this is normally UTC unless you set a `TZ` for the container)
 - "name:&lt;timezone_name&gt;" - the timezone with the name &lt;timezone_name&gt;, e.g. "name:Europe/Berlin"
 
+<Since version="1.9.0" /> When the data of a time zone cannot be loaded, the scan logs one warning per zone and keeps going: the zone of a GPS position becomes the nautical time zone of its longitude, and any other zone becomes UTC. Up to 1.8.0 the Windows app lacked the data of the zones in a nested folder (`America/Argentina/Cordoba`, `America/Indiana/Knox`, ...), and every photo dated in one of them failed to import.
+
 The predefined rules use "utc" for "source_tz" and "gps_timezonefinder" or "user_default" for "report_tz". <Since version="1.5.0" /> A rule you write yourself (see [Writing your own rules](#writing-your-own-rules)) can also convert to a time zone you pick; "server_local" only works in a rule list saved through the API (the `datetime_rules` of your user). Up to 1.4.0 the settings page could not change a rule at all.
 
 If either "source_tz" or "report_tz" could not be obtained, the rule is considered to be not applicable.
