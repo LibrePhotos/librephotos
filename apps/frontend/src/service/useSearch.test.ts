@@ -38,6 +38,7 @@ vi.mock("../api_client/albums/hooks", () => {
     useFetchPlacesAlbumsQuery: none,
     useFetchThingsAlbumsQuery: none,
     useFetchUserAlbumsQuery: none,
+    shownPeople: (people: { hidden: boolean }[]) => people.filter(person => !person.hidden),
   };
 });
 

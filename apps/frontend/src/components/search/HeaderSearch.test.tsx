@@ -28,6 +28,7 @@ vi.mock("../../api_client/albums/hooks", () => {
     useFetchThingsAlbumsQuery: list(() => []),
     useFetchUserAlbumsQuery: list(() => stubs.albums),
     useFetchPeopleAlbumsQuery: () => ({ data: [], isLoading: false, isError: stubs.failed, refetch: stubs.refetch }),
+    shownPeople: (people: { hidden: boolean }[]) => people.filter(person => !person.hidden),
   };
 });
 vi.mock("../../api_client/search/hooks/useSearchExamplesQuery", () => ({
