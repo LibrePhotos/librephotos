@@ -15,8 +15,6 @@ on:
       - 'apps/backend/scripts/smoke_installer.py'
       - 'apps/backend/scripts/smoke_macos.py'
       - 'apps/backend/scripts/smoke_home_network.py'
-      - 'apps/backend/scripts/ffmpeg/**'
-      - 'apps/backend/scripts/build_ffmpeg_wheel.py'
       - 'apps/backend/macos/**'
       - 'apps/backend/librephotos_standalone.py'
       - 'apps/backend/librephotos/standalone.py'
@@ -55,7 +53,6 @@ on:
       - 'apps/backend/scripts/macos_dmg.py'
       - 'apps/backend/scripts/smoke_macos.py'
       - 'apps/backend/scripts/smoke_home_network.py'
-      - 'apps/backend/scripts/ffmpeg/**'
       - 'apps/backend/macos/**'
       - 'apps/backend/librephotos/standalone.py'
       - 'apps/backend/librephotos/first_start.py'
@@ -107,82 +104,8 @@ env:
   CHECKSUMS: SHA256SUMS-macos-arm64
 
 jobs:
-  ffmpeg-cache:
-    if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    env:
-      GH_TOKEN: ${{ github.token }}
-    outputs:
-      key: ${{ steps.key.outputs.key }}
-      hit: ${{ steps.lookup.outputs.cache-hit }}
-      run-id: ${{ steps.artifact.outputs.run-id }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          sparse-checkout: apps/backend/scripts
-      - id: key
-        run: echo "key=ffmpeg-bin-macos-arm64-${{ hashFiles('apps/backend/scripts/ffmpeg/**', 'apps/backend/scripts/build_ffmpeg_wheel.py') }}" >> "$GITHUB_OUTPUT"
-      - id: lookup
-        uses: actions/cache/restore@v6
-        with:
-          path: out/wheels
-          key: ${{ steps.key.outputs.key }}
-          lookup-only: true
-      - id: artifact
-        if: steps.lookup.outputs.cache-hit != 'true'
-        env:
-          KEY: ${{ steps.key.outputs.key }}
-          BRANCH: ${{ github.head_ref || 'dev' }}
-        run: |
-          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$KEY&per_page=100" --jq '
-            [.artifacts[] | select(.expired | not)
-              | select(.workflow_run.head_branch == "dev" or .workflow_run.head_branch == env.BRANCH)
-              | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
-            ][0].workflow_run.id // empty')
-          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
-
-  ffmpeg:
-    needs: ffmpeg-cache
-    if: needs.ffmpeg-cache.outputs.hit != 'true' && needs.ffmpeg-cache.outputs.run-id == ''
-    runs-on: macos-26
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
-      - id: cache
-        uses: actions/cache@v6
-        with:
-          path: out/wheels
-          key: ${{ needs.ffmpeg-cache.outputs.key }}
-      - name: Build ffmpeg and ffprobe
-        if: steps.cache.outputs.cache-hit != 'true'
-        env:
-          LIBTOOLIZE: glibtoolize
-        run: |
-          brew install bash autoconf automake libtool pkgconf
-          python -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r apps/backend/scripts/ffmpeg/requirements.build.txt
-          export PATH="$RUNNER_TEMP/venv/bin:$PATH" PYTHON="$RUNNER_TEMP/venv/bin/python"
-          version=$(python apps/backend/scripts/ffmpeg/sources.py version)
-          source_url="https://github.com/${{ github.repository }}/releases/tag/ffmpeg-bin-$version"
-          python apps/backend/scripts/ffmpeg/sources.py fetch "$RUNNER_TEMP/src" "$RUNNER_TEMP/archives"
-          "$(brew --prefix)/bin/bash" apps/backend/scripts/ffmpeg/build.sh macos-arm64 "$RUNNER_TEMP/src" out/stage "$source_url" "$RUNNER_TEMP/work"
-          python apps/backend/scripts/build_ffmpeg_wheel.py out/stage macos-arm64 "$version" "$source_url" out/wheels
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ needs.ffmpeg-cache.outputs.key }}
-          path: out/wheels/*.whl
-          if-no-files-found: error
-
   from-source:
-    needs: [ffmpeg-cache, ffmpeg]
-    if: ${{ !cancelled() && needs.ffmpeg-cache.result == 'success' && needs.ffmpeg.result != 'failure' }}
+    if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -197,23 +120,11 @@ jobs:
             apps/backend/requirements.txt
             apps/backend/requirements.nodeps.txt
             apps/backend/requirements.standalone.txt
-      - id: ffmpeg-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: out/wheels
-          key: ${{ needs.ffmpeg-cache.outputs.key }}
-      - uses: actions/download-artifact@v8
-        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
-        with:
-          name: ${{ needs.ffmpeg-cache.outputs.key }}
-          path: out/wheels
-          run-id: ${{ needs.ffmpeg-cache.outputs.run-id || github.run_id }}
-          github-token: ${{ github.token }}
       - name: Install the backend
         working-directory: apps/backend
         run: |
           python -m pip install -U pip wheel
-          pip install -r requirements.txt -r requirements.standalone.txt "$GITHUB_WORKSPACE"/out/wheels/*.whl
+          pip install -r requirements.txt -r requirements.standalone.txt
           pip install --no-deps -r requirements.nodeps.txt
           python - <<'PY'
           import subprocess
@@ -237,8 +148,7 @@ jobs:
           if-no-files-found: warn
 
   build:
-    needs: [ffmpeg-cache, ffmpeg]
-    if: ${{ !cancelled() && needs.ffmpeg-cache.result == 'success' && needs.ffmpeg.result != 'failure' }}
+    if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
     runs-on: macos-26
     timeout-minutes: 300
     env:
@@ -284,25 +194,12 @@ jobs:
             apps/backend/requirements.txt
             apps/backend/requirements.nodeps.txt
             apps/backend/requirements.standalone.txt
-      - id: ffmpeg-cache
-        if: env.REUSE_BUILD_FROM_RUN == ''
-        uses: actions/cache/restore@v6
-        with:
-          path: out/wheels
-          key: ${{ needs.ffmpeg-cache.outputs.key }}
-      - uses: actions/download-artifact@v8
-        if: env.REUSE_BUILD_FROM_RUN == '' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
-        with:
-          name: ${{ needs.ffmpeg-cache.outputs.key }}
-          path: out/wheels
-          run-id: ${{ needs.ffmpeg-cache.outputs.run-id || github.run_id }}
-          github-token: ${{ github.token }}
       - name: Install the backend and the build tools
         if: env.REUSE_BUILD_FROM_RUN == ''
         working-directory: apps/backend
         run: |
           python -m pip install -U pip wheel
-          pip install -r requirements.txt -r requirements.standalone.txt "$GITHUB_WORKSPACE"/out/wheels/*.whl
+          pip install -r requirements.txt -r requirements.standalone.txt
           pip install --no-deps -r requirements.nodeps.txt
           python -c "import ffmpeg_bin, exiftool_bin, AppKit, pystray._darwin; print('build dependencies import')"
       - name: Decide what can be signed
@@ -410,7 +307,6 @@ jobs:
 
   smoke:
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: macos-26
     timeout-minutes: 120
     env:
@@ -463,7 +359,7 @@ jobs:
 
   release:
     needs: [build, smoke]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.smoke.result == 'success' && (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) }}
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-26.04
     env:
       GH_TOKEN: ${{ github.token }}
@@ -482,7 +378,7 @@ jobs:
           gh release upload "$TAG" ./*macos-arm64.zip ./*macos-arm64.dmg "$CHECKSUMS"
 
   failure-alert:
-    needs: [ffmpeg-cache, ffmpeg, build, smoke, release]
+    needs: [build, smoke, release]
     if: failure() && (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
     runs-on: ubuntu-26.04
     env:

@@ -14,22 +14,19 @@ attaches the Mac assets. It never marks a release Latest; `standalone-windows.ym
 ```bash
 cd apps/backend
 python3.14 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt -r requirements.standalone.txt ffmpeg_bin-*-macosx_14_0_arm64.whl
+pip install -r requirements.txt -r requirements.standalone.txt
 pip install --no-deps -r requirements.nodeps.txt
 python scripts/build_standalone.py --zip
 ```
 
-Xcode's command line tools provide `clang`, `codesign`, `hdiutil`, `iconutil` and `sips`. There is no
-published macOS wheel of ffmpeg yet: `scripts/ffmpeg/build.sh macos-arm64` builds it with the same sources
-and switches as the Linux and Windows wheels ([The ffmpeg build](ffmpeg-build.md)), with
-`--install-name-dir=@rpath` and `@loader_path` run paths so the libraries load from the app, and
-`scripts/build_ffmpeg_wheel.py ... macos-arm64` packs it. The workflow caches the wheel by the hash of the
-build scripts: <Since version="1.9.0" /> its `ffmpeg-cache` job looks the cache up on Linux and, when the cache was
-evicted, the newest artifact of the same name from `dev` or the pull request's own branch (kept 90 days; artifacts
-of forks are never used). The
-`ffmpeg` job runs on a Mac only when neither exists, so a known wheel costs no wait for a Mac runner. `ffmpeg-wheel.yml` does not build the Mac wheel yet;
-once it does and the release has it, `requirements.txt` can name it with a `sys_platform == "darwin"`
-marker like the other platforms.
+Xcode's command line tools provide `clang`, `codesign`, `hdiutil`, `iconutil` and `sips`.
+<Since version="1.9.0" /> ffmpeg comes from `requirements.txt` like on Linux and Windows: the
+[`ffmpeg-bin-9.0.2`](https://github.com/LibrePhotos/librephotos/releases/tag/ffmpeg-bin-9.0.2) release has a
+`macosx_14_0_arm64` wheel, which `scripts/ffmpeg/build.sh macos-arm64` builds with the same sources and switches as
+the other wheels ([The ffmpeg build](ffmpeg-build.md)), with `--install-name-dir=@rpath` and `@loader_path` run
+paths so the libraries load from the app. `ffmpeg-wheel.yml` builds it with the others, so the workflow here no
+longer builds ffmpeg and no job waits for a Mac runner to do it. The release also carries the Mac's build scripts
+(`ffmpeg-bin-9.0.2-build-scripts-macos-arm64.tar.xz`), since the first build-scripts bundle predates the Mac target.
 
 On macOS, `build_standalone.py` hands the Nuitka folder to `scripts/macos_bundle.py`, which writes into
 `build/standalone/`:
