@@ -2,6 +2,7 @@ import { Button, Stack, Text, Title, UnstyledButton } from "@mantine/core";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import React, { useId, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { ICON_SIZE } from "../../uiConstants";
 import { listWords } from "../../util/listWords";
 import classes from "./SettingsArea.module.css";
@@ -24,11 +25,12 @@ type Props = Readonly<{
 }>;
 
 function ChangedSettings({ labels }: Readonly<{ labels: readonly string[] }>) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   if (labels.length === 0) return null;
   return (
     <Text size="sm" fw={500} c="bright" component="span" display="block">
-      {t("usersettings.changed", { settings: listWords(labels, i18n.language) })}
+      {t("usersettings.changed", { settings: listWords(labels, locale) })}
     </Text>
   );
 }

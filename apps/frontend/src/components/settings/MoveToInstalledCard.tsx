@@ -4,6 +4,7 @@ import { IconPackage as Package, IconRefresh as Restart } from "@tabler/icons-re
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useMoveToInstalledMutation, useRestartToUpdateMutation } from "../../api_client/server";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { formatFileSize } from "../../util/fileSize";
 import { NoticeCard } from "../common/NoticeCard";
 import { installFailureKey } from "./updateInstallText";
@@ -34,13 +35,14 @@ function StartMove({ install, version }: StepProps) {
 }
 
 function MoveProgress({ install }: StepProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   const total = install.total_bytes;
-  const received = formatFileSize(install.received_bytes, i18n.language);
+  const received = formatFileSize(install.received_bytes, locale);
   let label = t("updates.move.verifying");
   if (install.state === "downloading") {
     label = total
-      ? t("updates.move.downloading", { received, total: formatFileSize(total, i18n.language) })
+      ? t("updates.move.downloading", { received, total: formatFileSize(total, locale) })
       : t("updates.move.downloadingunsized", { received });
   }
   const sized = install.state === "downloading" && Boolean(total);

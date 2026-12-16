@@ -10,6 +10,7 @@ import {
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRemoveNaturePackMutation } from "../../api_client/settings/hooks";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { formatFileSize } from "../../util/fileSize";
 import { ConfirmModal } from "../modals/ConfirmModal";
 import { FeatureModelStatus } from "./FeatureModelStatus";
@@ -49,7 +50,8 @@ function Installed({ onOff, onRemove }: Readonly<{ onOff: () => void; onRemove: 
 }
 
 function Action({ state, pending, download, onChange, onRemove }: Props & Readonly<{ onRemove: () => void }>) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   const enabled = pending ?? state.enabled;
   if (state.locked) {
     return (
@@ -67,7 +69,7 @@ function Action({ state, pending, download, onChange, onRemove }: Props & Readon
         leftSection={state.model_ready ? undefined : <Download size={14} aria-hidden />}
         onClick={() => onChange(true)}
       >
-        {state.model_ready ? t("sitesettings.naturepack_on") : formatFileSize(size, i18n.language)}
+        {state.model_ready ? t("sitesettings.naturepack_on") : formatFileSize(size, locale)}
       </Button>
     );
   }
