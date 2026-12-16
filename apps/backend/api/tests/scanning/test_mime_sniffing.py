@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from api.mime import mime_type, sniffed_mime_type
+from api.mime import SNIFF_BYTES, mime_type, sniffed_mime_type
 from api.photos.media_files import is_video
 from api.runtime import binaries
 
@@ -68,6 +68,97 @@ class SniffTests(unittest.TestCase):
         self.assertEqual(
             mime_type(_write("blob.bin", b"\x00\x01")), "application/octet-stream"
         )
+
+
+def _atom(kind, payload=b"", large=False):
+    if large:
+        size = (len(payload) + 16).to_bytes(8, "big")
+        return b"\x00\x00\x00\x01" + kind + size + payload
+    return (len(payload) + 8).to_bytes(4, "big") + kind + payload
+
+
+def _track(handler):
+    handler_atom = _atom(b"hdlr", b"\x00" * 4 + b"mhlr" + handler + b"\x00" * 12)
+    return _atom(b"trak", _atom(b"tkhd", b"\x00" * 84) + _atom(b"mdia", handler_atom))
+
+
+MOVIE_HEADER = _atom(b"mvhd", b"\x00" * 100)
+MOVIE = _atom(b"moov", MOVIE_HEADER + _track(b"vide"))
+MEDIA = b"\xff\xd8\xff\xe0" + b"\x00" * (SNIFF_BYTES * 2)
+
+
+class ClassicQuickTimeTests(unittest.TestCase):
+    def test_media_data_before_the_movie_is_video(self):
+        path = _write("CLASSIC.MOV", _atom(b"mdat", MEDIA) + MOVIE)
+        self.assertEqual(sniffed_mime_type(path), "video/quicktime")
+        self.assertTrue(is_video(path))
+
+    def test_a_wide_atom_first_is_video(self):
+        data = _atom(b"wide") + _atom(b"mdat", MEDIA) + MOVIE
+        self.assertEqual(sniffed_mime_type(_write("a.mov", data)), "video/quicktime")
+
+    def test_a_preview_before_the_media_data_is_video(self):
+        preview = _atom(b"pnot", b"\x00" * 12) + _atom(b"PICT", b"\x00" * 64)
+        data = preview + _atom(b"mdat", MEDIA) + MOVIE
+        self.assertEqual(sniffed_mime_type(_write("a.mov", data)), "video/quicktime")
+
+    def test_64_bit_atom_sizes_are_video(self):
+        movie = _atom(b"moov", MOVIE_HEADER + _track(b"vide"), large=True)
+        data = _atom(b"mdat", MEDIA, large=True) + movie
+        self.assertEqual(sniffed_mime_type(_write("a.mov", data)), "video/quicktime")
+
+    def test_media_data_without_a_movie_is_not_video(self):
+        path = _write("a.mov", _atom(b"mdat", MEDIA))
+        self.assertIsNone(sniffed_mime_type(path))
+        self.assertFalse(is_video(path))
+
+    def test_a_truncated_file_is_not_video(self):
+        data = _atom(b"mdat", MEDIA) + MOVIE
+        self.assertIsNone(sniffed_mime_type(_write("a.mov", data[:-1])))
+
+    def test_a_short_tail_after_the_movie_is_video(self):
+        data = _atom(b"mdat", MEDIA) + MOVIE
+        for tail in (b"\x00\x00", b"\x00" * 7, b"\x01\x02\x03"):
+            path = _write("a.mov", data + tail)
+            self.assertEqual(sniffed_mime_type(path), "video/quicktime")
+
+    def test_zero_padding_after_the_movie_is_video(self):
+        data = _atom(b"mdat", MEDIA) + MOVIE + b"\x00" * 4096
+        self.assertEqual(sniffed_mime_type(_write("a.mov", data)), "video/quicktime")
+
+    def test_a_long_non_zero_tail_after_the_movie_is_not_video(self):
+        data = _atom(b"mdat", MEDIA) + MOVIE + b"\x00" * 64 + b"\x01" * 8
+        self.assertIsNone(sniffed_mime_type(_write("a.mov", data)))
+
+    def test_zero_padding_without_a_movie_is_not_video(self):
+        data = _atom(b"mdat", MEDIA) + b"\x00" * 4096
+        self.assertIsNone(sniffed_mime_type(_write("a.mov", data)))
+
+    def test_a_movie_without_a_movie_header_is_not_video(self):
+        movie = _atom(b"moov", _track(b"vide"))
+        self.assertIsNone(
+            sniffed_mime_type(_write("a.mov", _atom(b"mdat", MEDIA) + movie))
+        )
+
+    def test_a_movie_header_after_64_child_atoms_is_not_video(self):
+        children = _atom(b"free") * 65 + MOVIE_HEADER + _track(b"vide")
+        data = _atom(b"mdat", MEDIA) + _atom(b"moov", children)
+        self.assertIsNone(sniffed_mime_type(_write("a.mov", data)))
+
+    def test_a_movie_with_only_a_sound_track_is_not_video(self):
+        movie = _atom(b"moov", MOVIE_HEADER + _track(b"soun"))
+        self.assertIsNone(
+            sniffed_mime_type(_write("a.mov", _atom(b"mdat", MEDIA) + movie))
+        )
+
+    def test_a_sound_track_before_the_video_track_is_video(self):
+        movie = _atom(b"moov", MOVIE_HEADER + _track(b"soun") + _track(b"vide"))
+        data = _atom(b"mdat", MEDIA) + movie
+        self.assertEqual(sniffed_mime_type(_write("a.mov", data)), "video/quicktime")
+
+    def test_an_unknown_top_level_atom_is_not_video(self):
+        data = _atom(b"mdat", MEDIA) + _atom(b"junk", b"\x00" * 8) + MOVIE
+        self.assertIsNone(sniffed_mime_type(_write("a.mov", data)))
 
 
 @unittest.skipUnless(binaries.available("ffmpeg"), "no ffmpeg")

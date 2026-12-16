@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { intlLocale } from "../util/formatCount";
 
 /**
  * The UI language as Intl takes it ("pt-BR" for "pt_BR"), for numbers that read
@@ -6,5 +7,5 @@ import { useTranslation } from "react-i18next";
  */
 export function useFormatLocale(): string {
   const { i18n } = useTranslation();
-  return i18n.resolvedLanguage?.replace("_", "-") ?? "en";
+  return intlLocale(i18n.resolvedLanguage);
 }

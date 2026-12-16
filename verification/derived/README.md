@@ -414,6 +414,32 @@ Promise: the tags service only uses embeddings made for its tag list (`Embedding
 
 - Fixed in 1.8.0: after a kill between the two files, and the old tag list put back, the old hash vouched for the new array, and every photo got the tags of another list with as many tags. An array cut short kept the service from tagging until someone deleted it.
 
+## ThumbnailPublishBusy
+
+Promise: a thumbnail another program holds open for a moment (the web server sending it, a virus scanner, the search indexer) delays a publish but does not fail it, the publisher never sleeps while it holds the row locks (on SQLite the write lock every other writer waits for), and a publish that fails leaves all the photo's thumbnails new or all old. On Windows `os.replace` onto or from a file held open without delete sharing fails with WinError 5 or 32 (issue 67 of the error tracker, 1.8.0).
+
+| Action | Backend |
+|---|---|
+| `Early` | a program has a thumbnail open when the publish starts |
+| `Open`, `Close` | another program opens a thumbnail later (`LateOpens` times) and lets it go, after at most `Hold` of the publisher's waits |
+| `WaitFree` | `api/thumbnails/render.py` `publish_thumbnails` -> `_wait_until_free`, before `transaction.atomic()`: `_wait_while_held` renames each staged and published file onto itself, which Windows refuses with WinError 32 only while the file is held; a sleep (0.05, 0.1, 0.2, 0.4, 0.8 s) and another try, `Retries` tries after the first; out of tries, `ThumbnailFileBusyError` before anything is replaced |
+| `Replace` | `_replace_all` -> `_replace`, inside the transaction: `os.replace` of the next file, tried once; a refusal rolls back (WinError 32 as `ThumbnailFileBusyError`, anything else as it is) |
+| `Restore` | `_restore`: the backup of every file already replaced goes back, tried once; a held file ends the publish mixed (`mixed`, logged as an error) |
+
+Constants: `Files` (2: the big thumbnail and the square), `Retries`, `Hold`, `Early`, `LateOpens`, `Probe` (the wait before the transaction), `WaitInLock` (the waits inside it), `Rollback`. Invariants: `TypeOK`, `AllOrNothing`, `NoSleepUnderLock`; properties: `Ends`, `PublishedThroughAShortHold`.
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| ThumbnailPublishBusy | `Retries` 5, `Hold` 5, `Early`, no later opens | current code | ok |
+| ThumbnailPublishBusyLongHolds | `LateOpens` 2 (holds during the publish, and longer than the waits together) | current code, without `PublishedThroughAShortHold` | ok |
+| ThumbnailPublishBusyNoRetry | `Probe`, `WaitInLock` FALSE | mutation (the code up to 1.8.0) | liveness |
+| ThumbnailPublishBusyWaitInLock | `Probe` FALSE, `WaitInLock` TRUE | mutation (the first version of the fix) | NoSleepUnderLock |
+| ThumbnailPublishBusyNoRollback | no early hold, `LateOpens` 1, `Rollback` FALSE | mutation | AllOrNothing |
+
+Left out: the rows `_record_published` writes after the files (see RotateRegen), the time a sleep takes, and which refusal means what: a file opened in the few milliseconds between `_wait_until_free` and the replace fails the publish (a warning for WinError 32; WinError 5, also what a read-only file or a folder without write access gives, is reported), and the next scan renders the photo again.
+
+Last confirmed against the code at the commit that added it (1.9.0). VideoRebuild was compared again when a video whose ffmpeg Windows does not let start became a `VideoToolBlockedError`, logged once as a warning (1.9.0): a subclass of `VideoThumbnailError` raised where the render failed before, so no step changed.
+
 ## Not modelled
 
 - The memory-mapped copies of the ONNX models (`_write_mapped` in `apps/backend/service/onnx_session.py`) are staged in a folder named after the process id and put in place by two renames, the weights and then the model. Two processes write the same bytes; two containers on one data folder can have the same process id and then share the staging folder, which is not covered.
@@ -426,6 +452,8 @@ Promise: the tags service only uses embeddings made for its tag list (`Embedding
 - Deleting a user now queues `forget_similarity_index`, which sends `DELETE /build/` to the similarity sidecar; before 1.8.0 the deleted user's vectors stayed on disk. One request, no interleaving to model.
 
 - Decoding an original through Pillow now shrinks it to the thumbnail's height first and raises `UnreadableImageError` when nothing can decode it (`api/thumbnails/decoding.py`, 1.8.0). Both happen inside one render, before anything is staged or published, so no step of RotateRegen or VideoRebuild changed. A WebP save that libvips refuses raises the same `pyvips.Error` with libvips' detail in its message (`_write_webp`), and a perceptual hash that cannot be made returns None as before, with a traceback unless Pillow could not decode the picture.
+
+- A RAW file LibRaw cannot decode (unsupported, damaged, cut short) now makes the RAW thumbnail service answer 422 instead of 500, and `_request_raw_thumbnail` raises `UnreadableImageError` for it, logged as a warning that names the LibRaw error (1.9.0). The request fails inside one render, before anything is staged or published, as the 500 did, so no step of RotateRegen or VideoRebuild changed; a repair of such a photo's thumbnails ends with the same warning as one of an undecodable JPEG. A file the service cannot open or read (`LibRawIOError` from a missing file, a denied permission or a dropped share) stays a 500 and a reported error, and the rescan's change check (`_rendered_perceptual_hash`) only changes how it logs: it returns None as before.
 
 ### SearchTextRebuild
 

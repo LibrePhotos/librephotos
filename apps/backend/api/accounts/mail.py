@@ -19,7 +19,6 @@ from django.core.mail import EmailMessage
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.mail.backends.console import EmailBackend as ConsoleBackend
 from django.core.mail.backends.smtp import EmailBackend as SMTPBackend
-from django.core.signing import BadSignature
 from django.db import DatabaseError
 
 logger = logging.getLogger(__name__)
@@ -34,15 +33,16 @@ def email_is_configured() -> bool:
     from api.models.email_config import EmailConfig
 
     try:
-        return EmailConfig.load().is_configured
+        config = EmailConfig.load()
     except DatabaseError:
         return False
-    except BadSignature:
+    if config.secret_undecryptable:
         logger.warning(
             "The stored email secret does not decrypt (was SECRET_KEY changed?); "
             "outgoing email is off until it is saved again."
         )
         return False
+    return config.is_configured
 
 
 class DynamicEmailBackend(BaseEmailBackend):
