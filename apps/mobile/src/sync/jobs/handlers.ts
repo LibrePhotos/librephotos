@@ -79,6 +79,7 @@ export type UploadAssetResult = {
   /** Set when the wifi/charging gate refused: retry later, don't burn attempts. */
   gated?: string;
   held?: boolean;
+  waitsForAccess?: boolean;
   /**
    * The upload did not land. This has to be reported, not inferred: an upload
    * that neither uploaded nor skipped used to settle as a *successful* job with
@@ -89,6 +90,14 @@ export type UploadAssetResult = {
   /** Why it failed — becomes the job's failure message in the sync log. */
   error?: string;
 };
+
+function uploadNote(assetId: string, result: UploadAssetResult): string | undefined {
+  if (result.uploaded) return `uploaded ${assetId}`;
+  if (result.held) return `held ${assetId}: album unknown`;
+  if (result.waitsForAccess) return `held ${assetId}: no photo access`;
+  return result.skipped ? "already on server" : undefined;
+}
+
 export type ThumbBatchResult = { fetched: number; more: boolean };
 
 /**
@@ -382,13 +391,7 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
 
       return {
         applied: result.uploaded ? 1 : 0,
-        note: result.uploaded
-          ? `uploaded ${assetId}`
-          : result.held
-            ? `held ${assetId}: album unknown`
-            : result.skipped
-              ? `already on server`
-              : undefined,
+        note: uploadNote(assetId, result),
         enqueue: next,
       };
     },

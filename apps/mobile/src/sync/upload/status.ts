@@ -39,6 +39,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
+  ACCESS_LOST,
   EMPTY_QUEUE_SUMMARY,
   heldUploadCount,
   PROCESSING_ON_SERVER,
@@ -92,6 +93,7 @@ export type BackupBlocker =
   | { kind: "charging_required" }
   | { kind: "failed"; count: number }
   | { kind: "album_unknown"; count: number }
+  | { kind: "access_lost"; count: number }
   | { kind: "too_large"; count: number }
   /** A job the queue has stopped retrying — the only blocker that names itself. */
   | { kind: "job_failed"; count: number; message: string };
@@ -218,7 +220,11 @@ export async function backupState(db: AppDatabase, opts: BackupStateOptions): Pr
   const hasWork =
     counts.awaitingHash > 0 || queue.pending > 0 || inFlight > 0 || jobsActive(opts.jobs, "upload_asset");
 
-  const stuck = { held: await heldUploadCount(db), refused: await refusedUploadCount(db) };
+  const stuck = {
+    held: await heldUploadCount(db),
+    accessLost: await heldUploadCount(db, ACCESS_LOST),
+    refused: await refusedUploadCount(db),
+  };
   const blocker = resolveBlocker(opts, counts, queue, hasWork, stuck);
 
   return { stage: resolveStage(counts, queue, scan, inFlight, scanning), blocker, counts, queue, scan };
@@ -235,7 +241,7 @@ function resolveBlocker(
   counts: BackupCounts,
   queue: QueueSummary,
   hasWork: boolean,
-  stuck: { held: number; refused: number }
+  stuck: { held: number; accessLost: number; refused: number }
 ): BackupBlocker | null {
   // Ordered by how fundamental the obstacle is: no photos → no permission to
   // read them → the master switch → nothing chosen → the device gate → errors.
@@ -257,6 +263,7 @@ function resolveBlocker(
       message: `${dead[0].kind}: ${dead[0].lastError ?? "unknown error"}`,
     };
   }
+  if (stuck.accessLost > 0) return { kind: "access_lost", count: stuck.accessLost };
   if (stuck.refused > 0) return { kind: "too_large", count: stuck.refused };
   if (queue.failed > 0) return { kind: "failed", count: queue.failed };
   if (stuck.held > 0) return { kind: "album_unknown", count: stuck.held };

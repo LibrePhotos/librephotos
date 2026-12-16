@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import { createTestDb, type TestDb } from "../testing";
 import { insertLocalAlbum, insertLocalAsset, remotePhoto, seedRemotePhotos } from "../fixtures";
 import {
+  ACCESS_LOST,
+  ACCESS_LOST_RETRY_MS,
   ALBUM_UNKNOWN_RETRY_MS,
   albumMembersNotSeen,
   beginSelectedUpload,
@@ -9,6 +11,7 @@ import {
   finishMediaScanPass,
   getMediaDiffState,
   heldUploadCount,
+  holdUploadForAccess,
   holdUploadForAlbum,
   isUploadSelected,
   markAlbumAssetsSeen,
@@ -22,6 +25,7 @@ import {
   withdrawUnselectedUploads,
 } from "../queries/device-backup";
 import { enqueueBackups, markFailed, MAX_ATTEMPTS, nextEligible, requestUpload } from "../queries/upload-queue";
+import { deleteOwnedRemotePhotosByHash } from "../writers";
 
 async function stateOf(t: TestDb, id: string): Promise<string | undefined> {
   return (await t.db.get<{ state: string } | undefined>(sql`SELECT state FROM upload_queue WHERE asset_id = ${id}`))
@@ -95,6 +99,21 @@ describe("device backup queries", () => {
     expect((await nextEligible(t.db, 100))?.asset_id).toBe("a");
   });
 
+  it("counts an upload waiting for photo access apart and releases it with the others", async () => {
+    await insertLocalAsset(t.db, { id: "a", hash: "h" });
+    await insertLocalAsset(t.db, { id: "b", hash: "g" });
+    await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: ["a", "b"] });
+    await enqueueBackups(t.db, 0);
+    await holdUploadForAccess(t.db, "a", 100);
+    await holdUploadForAlbum(t.db, "b", 100);
+    expect(await heldUploadCount(t.db, ACCESS_LOST)).toBe(1);
+    expect(await heldUploadCount(t.db)).toBe(1);
+    expect(await nextEligible(t.db, 100)).toBeNull();
+    expect((await nextEligible(t.db, 100 + ACCESS_LOST_RETRY_MS))?.attempts).toBe(0);
+    await releaseHeldUploads(t.db);
+    expect(await heldUploadCount(t.db, ACCESS_LOST)).toBe(0);
+  });
+
   it("queues an edited photo whose bytes are in iCloud when its hash is deferred", async () => {
     await backedUp(t, "a", 1, "done");
     await deferAssetHash(t.db, "a");
@@ -155,5 +174,33 @@ describe("device backup queries", () => {
     await markAlbumAssetsSeen(t.db, "cam", ["b"], 2);
     expect(await albumMembersNotSeen(t.db, "cam", 2, 10)).toEqual(["a", "c"]);
     expect(await albumMembersNotSeen(t.db, "cam", 2, 1)).toEqual(["a"]);
+  });
+});
+
+describe("a photo the server had before the phone backed it up", () => {
+  let t: TestDb;
+  beforeEach(() => (t = createTestDb()));
+  afterEach(() => t.close());
+
+  const uploadedHash = async (id: string) =>
+    (await t.db.get<{ uploaded_hash: string | null }>(sql`SELECT uploaded_hash FROM local_asset WHERE id = ${id}`))
+      .uploaded_hash;
+
+  it("is remembered when its row reaches the mirror", async () => {
+    await insertLocalAsset(t.db, { id: "a1", hash: "h1" });
+    await insertLocalAsset(t.db, { id: "a2", hash: "h2" });
+    await seedRemotePhotos(t.db, [remotePhoto({ imageHash: "h1" })]);
+
+    expect(await uploadedHash("a1")).toBe("h1");
+    expect(await uploadedHash("a2")).toBeNull();
+  });
+
+  it("is remembered when the phone deletes it on the server", async () => {
+    await seedRemotePhotos(t.db, [remotePhoto({ imageHash: "h1", ownerId: 3 })]);
+    await insertLocalAsset(t.db, { id: "a1", hash: "h1" });
+
+    expect(await deleteOwnedRemotePhotosByHash(t.db, 3, ["h1"])).toBe(1);
+
+    expect(await uploadedHash("a1")).toBe("h1");
   });
 });

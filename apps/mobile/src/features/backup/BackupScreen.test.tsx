@@ -9,6 +9,7 @@ import {
   getBackupConfig,
   getMediaDiffState,
   heldUploadCount,
+  holdUploadForAccess,
   holdUploadForAlbum,
   setBackupConfig,
 } from "@librephotos/local-db";
@@ -308,6 +309,21 @@ describe("BackupScreen", () => {
     });
     fireEvent.press(getByTestId("backup-now-button"));
     await waitFor(async () => expect(await heldUploadCount(t.db)).toBe(0));
+  });
+
+  it("says that a photo waits because the app can no longer read it, not that it failed", async () => {
+    await setMediaAccess(t.db, "limited");
+    await setBackupConfig(t.db, { enabled: true });
+    await insertLocalAsset(t.db, { id: "a1", hash: "h1" });
+    await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: ["a1"] });
+    await enqueueBackups(t.db);
+    await holdUploadForAccess(t.db, "a1", Date.now());
+
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => {
+      expect(getByTestId("backup-blocker").props.children).toContain("can no longer read");
+    });
+    expect(getByTestId("backup-summary").props.children).toContain("0 failed");
   });
 
   it("stops saying that a photo waits once its album is no longer excluded", async () => {

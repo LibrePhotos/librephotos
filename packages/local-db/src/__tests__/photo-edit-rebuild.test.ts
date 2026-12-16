@@ -96,7 +96,7 @@ describe("pending photo edits during a mirror rebuild", () => {
     });
 
     const statements = upsertRemotePhotosSql(pulled);
-    expect(statements).toHaveLength(4);
+    expect(statements).toHaveLength(5);
     const plan = await t.db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${statements[0]}`);
     expect(plan.map((step) => step.detail)).not.toContainEqual(expect.stringContaining("CORRELATED"));
   });

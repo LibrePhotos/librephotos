@@ -12,6 +12,17 @@
 require("@testing-library/react-native").configure({ asyncUtilTimeout: 5000 });
 jest.setTimeout(30000);
 
+require("@tanstack/react-query").timeoutManager.setTimeoutProvider({
+  setTimeout: (callback, delay) => {
+    const id = setTimeout(callback, delay);
+    if (typeof id?.unref === "function") id.unref();
+    return id;
+  },
+  clearTimeout: (id) => clearTimeout(id),
+  setInterval: (callback, delay) => setInterval(callback, delay),
+  clearInterval: (id) => clearInterval(id),
+});
+
 // React Native provides requestIdleCallback at runtime; Node does not.
 if (typeof globalThis.requestIdleCallback !== "function") {
   globalThis.requestIdleCallback = (callback) =>

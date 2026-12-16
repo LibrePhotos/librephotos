@@ -547,6 +547,10 @@ den Server aus einem älteren Backup wiederhergestellt hast, tippe im Tab Backup
 photos again** (Alle Fotos noch einmal prüfen): Die App prüft dann genauso. Beides sendet auch
 Fotos, die du auf dem Server gelöscht hast.
 
+<Since version="1.9.0" /> Das gilt auch für ein Foto, das schon auf dem Server war, bevor die App es
+gesichert hat, zum Beispiel eines, das du von einem anderen Gerät hochgeladen hast: Sobald die App es
+auf dem Server gesehen hat, bleibt es gelöscht, wenn du es dort löschst.
+
 <Since version="1.8.0" /> Direkt vor jedem Upload prüft die App deine Albumauswahl noch einmal und fragt das Handy, ob das Foto in einem Album ist, das du ausgeschlossen hast.
 Ein Foto, auf das das zutrifft oder das in keinem gewählten Album mehr ist, verlässt die Warteschlange,
 ohne hochgeladen zu werden, auch wenn es eingereiht wurde, bevor du die Auswahl geändert hast.
@@ -557,6 +561,11 @@ nächsten Synchronisierung oder wenn du auf **Back up now** tippst. Ein Album au
 ein Foto nicht auf, das schon gesendet wird. Und solange die App auf iOS nur die
 Fotos sehen darf, die du für sie ausgewählt hast, kann sie nicht sehen, in welchen Alben ein Foto ist, sodass
 nur Ausschlüsse zählen, von denen sie vorher erfahren hat.
+
+<Since version="1.9.0" /> Schränkst du den Zugriff der App auf ausgewählte Fotos ein, warten die
+eingereihten Fotos, die sie nicht mehr lesen kann, statt zu scheitern: Der Tab Backup sagt, wie viele
+warten und warum. Die App versucht es frühestens nach 15 Minuten noch einmal, oder wenn du auf **Back up
+now** tippst. Erlaube den Zugriff auf alle Fotos, damit sie gesichert werden.
 
 <Since version="1.8.0" /> Verschwindet ein ausgeschlossenes Album vom Handy, zum
 Beispiel weil du es gelöscht oder seine Fotos woandershin verschoben hast, werden
@@ -998,6 +1007,9 @@ Schalter **Backup** gilt nur für die Kamerarolle. Sie warten trotzdem auf WLAN 
 das Ladegerät, wenn **Wi-Fi only** oder **Charging only** an ist. Dieselbe
 Datei noch einmal zu teilen, nachdem sie hochgeladen wurde, prüft sie noch einmal: Eine geänderte Datei wird
 hochgeladen, und eine unveränderte wird als schon auf dem Server angezeigt.
+
+<Since version="1.9.0" /> **Share** (Teilen) in der Ansicht funktioniert auch für ein Foto, das du mit
+LibrePhotos geteilt hast: Die App kopiert es zuerst, weil andere Apps nur Dateien annehmen.
 
 <Since version="1.9.0" /> **Add to album** (Zu Album hinzufügen) im Teilen-Bildschirm wählt eines deiner
 Alben oder benennt ein neues, wie das Ablegen von Dateien auf einem Album im Web. Die Fotos kommen hinein,
