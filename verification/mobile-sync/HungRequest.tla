@@ -14,7 +14,7 @@
 (*           the pass reaches the system's own limit while the request's      *)
 (*           limit cannot fire                                               *)
 (*  Timer    the request's time limit fires; a JavaScript timer does so only *)
-(*           while a screen is open, the native deadline in every process     *)
+(*           while a screen is open, the native idle timeout in every process *)
 (*  SystemEnds                                                            *)
 (*           the system ends the pass, losing the work it was still doing     *)
 (*  Serve    the run does the jobs of the trigger                            *)
@@ -29,7 +29,8 @@
 (* run until a logout or a sign-in.                                           *)
 (* Limit: "none" before 1.8.0; "timer" the setTimeout alone; "both" a trigger *)
 (*        also ends the requests that are over their limit; "native" adds the *)
-(*        native client's call deadline, which does not depend on a screen    *)
+(*        native client's idle timeouts, which do not depend on a screen; a   *)
+(*        request that gets no answer moves no byte, so they end it in time  *)
 EXTENDS Naturals
 CONSTANTS PassSignal, Limit
 VARIABLES run, age, open, want, stop, lost

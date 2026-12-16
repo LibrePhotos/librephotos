@@ -7997,7 +7997,7 @@
         "status": "invariant",
         "name": "NoPassLost"
       },
-      "mutation": "the request limit still depends on a JavaScript timer or a later trigger, so the system can end the pass while the request holds it"
+      "mutation": "no native idle timeout, as on Android before 1.9.0: the request limit depends on a JavaScript timer or a later trigger, so the system can end the pass while the request holds it"
     },
     {
       "spec": "mobile-sync/HungRequest.tla",
