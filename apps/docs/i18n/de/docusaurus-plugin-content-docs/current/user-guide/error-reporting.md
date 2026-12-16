@@ -18,6 +18,8 @@ Ein Problem mit einer deiner Dateien statt mit LibrePhotos ist eine Warnung im P
 
 <Since version="1.8.0" /> Auch ein Ausfall des Netzwerks oder der Datenbank rund um LibrePhotos wird kein Bericht: eine Datenbank, die beim Verbinden nicht erreichbar ist, zum Beispiel für den Moment, in dem ihr Container neu startet, ein Download eines KI-Modells, der auch nach dem letzten Versuch scheitert oder abbricht, weil die Festplatte voll ist, und ein [Anmeldeanbieter, der nicht antwortet](settings/single-sign-on.md#when-something-goes-wrong). Das Protokoll zeigt eine Warnung, und ein Job, der das Modell braucht, schlägt fehl und sagt warum. Eine Abfrage, die bei funktionierender Datenbankverbindung scheitert, und ein Modellserver, der mit einem Fehler antwortet, werden weiterhin gemeldet.
 
+<Since version="1.9.0" /> Auch das Stoppen oder Aktualisieren von LibrePhotos, während ein Browser noch eine Antwort offen hält, meist ein Video, das pausiert oder nur zum Teil geladen ist, wird kein Bericht mehr. Der Server wartet eine Weile auf eine solche Antwort (20 Sekunden in Docker, `--timeout-graceful-shutdown`), beendet sie dann und protokolliert „Cancel 1 running task(s), timeout graceful shutdown exceeded“; der Browser fragt den neu gestarteten Server erneut. Das Protokoll zeigt außerdem eine Warnung mit der beendeten Anfrage, etwa `GET /media/video/... was still answering when the server stopped`. Jeder andere Fehler einer Anfrage wird weiterhin gemeldet.
+
 ## Die Auswahl {#the-choices}
 
 **Administration > Fehlerberichte senden** bestimmt, wohin neue Berichte gehen:
