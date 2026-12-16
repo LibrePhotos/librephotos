@@ -398,7 +398,7 @@ def sniff(head: bytes) -> str | None:
 
 
 _QUICKTIME_TOP_LEVEL_ATOMS = frozenset(
-    {b"mdat", b"moov", b"free", b"skip", b"wide", b"pnot", b"uuid"}
+    {b"mdat", b"moov", b"free", b"skip", b"wide", b"pnot", b"PICT", b"uuid"}
 )
 _QUICKTIME_MAX_TOP_LEVEL_ATOMS = 64
 

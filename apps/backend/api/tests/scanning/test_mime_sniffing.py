@@ -97,6 +97,11 @@ class ClassicQuickTimeTests(unittest.TestCase):
         data = _atom(b"wide") + _atom(b"mdat", MEDIA) + MOVIE
         self.assertEqual(sniffed_mime_type(_write("a.mov", data)), "video/quicktime")
 
+    def test_a_preview_before_the_media_data_is_video(self):
+        preview = _atom(b"pnot", b"\x00" * 12) + _atom(b"PICT", b"\x00" * 64)
+        data = preview + _atom(b"mdat", MEDIA) + MOVIE
+        self.assertEqual(sniffed_mime_type(_write("a.mov", data)), "video/quicktime")
+
     def test_64_bit_atom_sizes_are_video(self):
         movie = _atom(b"moov", MOVIE_HEADER + _track(b"vide"), large=True)
         data = _atom(b"mdat", MEDIA, large=True) + movie
