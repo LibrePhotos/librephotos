@@ -60,6 +60,7 @@ class FoundFace:
 
     box: PixelBox
     encoding: npt.NDArray[float64] | None
+    det_score: float | None = None
 
 
 @dataclass(frozen=True)
@@ -86,8 +87,8 @@ def find_face_in_box(thumbnail: PIL.Image.Image, drawn: PixelBox) -> FoundFace |
         except (requests.RequestException, ValueError, KeyError) as error:
             raise FaceServiceError(str(error)) from error
     found = [
-        FoundFace(_to_thumbnail(crop, location, thumbnail.size), encoding)
-        for location, encoding, _ in detections
+        FoundFace(_to_thumbnail(crop, location, thumbnail.size), encoding, det_score)
+        for location, encoding, det_score in detections
     ]
     return _best_match(drawn, found)
 

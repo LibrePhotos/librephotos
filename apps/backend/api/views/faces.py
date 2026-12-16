@@ -613,6 +613,7 @@ class AddFaceView(APIView):
                 big_thumbnail.crop((left, top, right, bottom)),
                 box,
                 found.encoding if found is not None else None,
+                det_score=found.det_score if found is not None else None,
                 relative_size=relative_size(
                     box, big_thumbnail.width, big_thumbnail.height
                 ),

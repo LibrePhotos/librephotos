@@ -78,6 +78,7 @@ class FindFaceInBoxTest(SimpleTestCase):
             self.assertAlmostEqual(expected, side, delta=1)
         assert found.encoding is not None
         self.assertEqual(512, len(found.encoding))
+        self.assertEqual(0.9, found.det_score)
 
     def test_a_face_centred_outside_the_box_is_not_taken(self) -> None:
         # The neighbour on the left, inside the margin only.
@@ -105,7 +106,7 @@ class FindFaceInBoxTest(SimpleTestCase):
                 find_face_in_box(self.thumbnail, DRAWN)
 
 
-FOUND = FoundFace((200, 440, 400, 360), np.full(512, 0.5))
+FOUND = FoundFace((200, 440, 400, 360), np.full(512, 0.5), 0.875)
 
 
 @patch("api.views.faces.feature_enabled", return_value=True)
@@ -159,6 +160,7 @@ class AddFaceFitTest(TestCase):
         np.testing.assert_allclose(
             FOUND.encoding, face.get_encoding_array() * np.linalg.norm(FOUND.encoding)
         )
+        self.assertEqual(0.875, face.det_score)
         encode.assert_not_called()
 
     def test_no_face_in_the_box_saves_nothing(
@@ -181,7 +183,9 @@ class AddFaceFitTest(TestCase):
         self.assertEqual(201, response.status_code, response.content)
         self.assertFalse(response.json()["fitted"])
         finding.assert_not_called()
-        self.assertEqual(DRAWN, self.box_of(Face.objects.get(photo=self.photo)))
+        face = Face.objects.get(photo=self.photo)
+        self.assertEqual(DRAWN, self.box_of(face))
+        self.assertIsNone(face.det_score)
         encode.assert_called_once()
 
     def test_an_older_client_gets_the_box_as_drawn(
