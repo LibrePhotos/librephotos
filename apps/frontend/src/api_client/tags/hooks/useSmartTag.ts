@@ -29,6 +29,7 @@ const refreshTag = (queryClient: QueryClient, tagId: string, smart: SmartTag) =>
     predicate: query => query.queryKey.length !== suggestions.length || query.queryKey.at(-1) !== suggestions.at(-1),
   });
   void queryClient.invalidateQueries({ queryKey: photoGridKeys.tagAlbum(tagId) });
+  void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("search") });
 };
 
 export const useReviewSmartTagMutation = (tagId: string) => {

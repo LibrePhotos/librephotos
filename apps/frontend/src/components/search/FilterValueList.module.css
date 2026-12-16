@@ -1,0 +1,23 @@
+.values {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.value {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-md);
+
+  &:hover {
+    background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  }
+}
+
+.check {
+  display: flex;
+  width: 12px;
+  flex-shrink: 0;
+  color: var(--mantine-primary-color-filled);
+}

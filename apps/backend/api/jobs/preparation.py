@@ -23,6 +23,7 @@ from api.runtime.ml_models import (
     latest_model_download,
     missing_models_prerequisites,
     model_download_running,
+    ocr_model_prerequisites,
     search_model_exists,
 )
 from api.search.embedding_jobs import photos_missing_clip_embeddings
@@ -173,12 +174,11 @@ def _watch(user: User) -> WatchPreparation:
 
 
 def start_recognition(user: User) -> Response:
-    return start_jobs(
-        user,
-        recognition_steps(user, tag_steps(user)),
-        "recognising the photos",
-        prerequisites=missing_models_prerequisites(user),
-    )
+    steps = recognition_steps(user, tag_steps(user))
+    downloads = missing_models_prerequisites(user)
+    if any(step.job_type == LongRunningJob.JOB_GENERATE_OCR for step in steps):
+        downloads = downloads or ocr_model_prerequisites(user)
+    return start_jobs(user, steps, "recognising the photos", prerequisites=downloads)
 
 
 def _stopped_without_search_model(user: User) -> bool:

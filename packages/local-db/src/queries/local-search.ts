@@ -5,6 +5,8 @@ import { libraryScope, LIBRARY_ASSET_COLUMNS, LIBRARY_DAY_SQL, VISIBLE_SQL, type
 import { isFavoriteSql } from "./local-edits";
 import { mapAreaSql, type LocalMapBounds } from "./map";
 import { FRESH_PLACE, placeFilterSql, type LocalPlaceFilter } from "./places";
+import { rowsWithWordInPictureSql } from "./texts";
+import { rowsWithThingSql, showsThingSql, thingCounts, thingNames } from "./things";
 
 export const foldWord = (text: string): string => text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
 
@@ -44,6 +46,7 @@ export type LocalSearchFilter = {
   folder?: string;
   place?: LocalPlaceFilter;
   area?: LocalMapBounds;
+  thing?: string;
 } & Partial<Record<LocalSearchRangeKey, LocalSearchRange>>;
 
 const RANGE_COLUMNS: Record<LocalSearchRangeKey, string> = {
@@ -56,7 +59,7 @@ const RANGE_COLUMNS: Record<LocalSearchRangeKey, string> = {
 
 const SHUTTER_SLACK = 1e-6;
 
-export type LocalSearchOptions = LibraryScope & { limit?: number; filter?: LocalSearchFilter; order?: LocalSearchOrder };
+export type LocalSearchOptions = LibraryScope & { limit?: number; filter?: LocalSearchFilter; order?: LocalSearchOrder; things?: boolean; texts?: boolean };
 
 const DAY_MS = 86_400_000;
 const EXTENSION = /^[a-z0-9]{1,9}$/;
@@ -90,7 +93,8 @@ export function hasLocalSearchFilter(filter: LocalSearchFilter | undefined): boo
     filter.extension !== undefined ||
     filter.folder !== undefined ||
     filter.place !== undefined ||
-    filter.area !== undefined
+    filter.area !== undefined ||
+    filter.thing !== undefined
   );
 }
 
@@ -165,6 +169,7 @@ export function localSearchFilterSql(filter: LocalSearchFilter | undefined): SQL
     filter.folder === undefined ? null : sql`la.folder = ${filter.folder}`,
     placeFilterSql(filter.place),
     filter.area === undefined ? null : mapAreaSql(filter.area),
+    filter.thing === undefined ? null : showsThingSql([filter.thing]),
   ].filter((p): p is SQL => p !== null);
   return parts.length > 0 ? sql.join(parts, sql` AND `) : sql`1 = 1`;
 }
@@ -196,13 +201,43 @@ export function searchLocalAssetsSql(query: string, opts: LocalSearchOptions = {
       LIMIT ${limit}`;
 }
 
+export function seenSearchSql(query: string, names: readonly string[], opts: LocalSearchOptions = {}): SQL | null {
+  const words = queryWords(query).map((word) => ({ word, things: names.filter((n) => matchesWords(n, [word])) }));
+  if (words.length === 0 || (!opts.texts && words.every((w) => w.things.length === 0))) return null;
+  const each = words.map(({ word, things }) => {
+    const sources = [
+      sql`SELECT rowid FROM local_asset_fts WHERE local_asset_fts MATCH ${ftsQuery(word)}`,
+      ...(things.length > 0 ? [rowsWithThingSql(things)] : []),
+      ...(opts.texts ? [rowsWithWordInPictureSql(word)] : []),
+    ];
+    return sql`la.rowid IN (${sql.join(sources, sql` UNION ALL `)})`;
+  });
+  const dir = opts.order === "oldest" ? sql`ASC` : sql`DESC`;
+  return sql`SELECT ${LIBRARY_ASSET_COLUMNS} FROM local_asset la
+      WHERE ${sql.join(each, sql` AND `)} AND ${libraryScope(opts)} AND ${VISIBLE_SQL} AND ${localSearchFilterSql(opts.filter)}
+      ORDER BY la.created_at ${dir}, la.id ${dir}
+      LIMIT ${opts.limit ?? 200}`;
+}
+
 export async function searchLocalAssets(
   db: AppDatabase,
   query: string,
   opts: LocalSearchOptions = {}
 ): Promise<LibraryAssetRow[]> {
   const statement = searchLocalAssetsSql(query, opts);
-  return statement == null ? [] : db.all<LibraryAssetRow>(statement);
+  if (statement == null) return [];
+  const names = opts.things ? await thingNames(db) : [];
+  const ranked = opts.order === "relevance";
+  const statements = [
+    ranked ? statement : null,
+    ranked && opts.texts ? seenSearchSql(query, names, { ...opts, texts: false }) : null,
+    seenSearchSql(query, names, opts),
+  ].filter((s) => s !== null);
+  const rows = new Map<string, LibraryAssetRow>();
+  for (const found of statements.length > 0 ? statements : [statement]) {
+    for (const row of await db.all<LibraryAssetRow>(found)) if (!rows.has(row.id)) rows.set(row.id, row);
+  }
+  return [...rows.values()].slice(0, opts.limit ?? 200);
 }
 
 export type LocalSuggestionCount = { value: string; count: number };
@@ -215,11 +250,12 @@ export type LocalSearchSuggestions = {
   keywords: LocalSuggestionCount[];
   cameras: LocalSuggestionCount[];
   places: LocalPlaceSuggestion[];
+  things: LocalSuggestionCount[];
 };
 
-export const NO_LOCAL_SUGGESTIONS: LocalSearchSuggestions = { folders: [], files: [], keywords: [], cameras: [], places: [] };
+export const NO_LOCAL_SUGGESTIONS: LocalSearchSuggestions = { folders: [], files: [], keywords: [], cameras: [], places: [], things: [] };
 
-export type LocalSuggestionOptions = LibraryScope & { scan?: number; each?: number };
+export type LocalSuggestionOptions = LibraryScope & { scan?: number; each?: number; things?: boolean };
 
 type SuggestionRow = LibraryAssetRow & {
   folder: string | null;
@@ -308,6 +344,7 @@ export function suggestionsOf(rows: readonly SuggestionRow[], query: string, eac
     keywords: topCounts(keywords, each),
     cameras: topCounts(cameras, each),
     places: topPlaces(places, each),
+    things: [],
   };
 }
 
@@ -328,7 +365,10 @@ export async function localSearchSuggestions(
         ORDER BY la.created_at DESC, la.id DESC
         LIMIT ${opts.scan ?? 2000}`
   );
-  return suggestionsOf(rows, query, opts.each ?? 3);
+  const each = opts.each ?? 3;
+  const words = suggestionWords(query);
+  const things = opts.things ? (await thingCounts(db)).filter((t) => matchesWords(t.value, words)).slice(0, each) : [];
+  return { ...suggestionsOf(rows, query, each), things };
 }
 
 export const LOCAL_METADATA_FIELDS = ["camera", "make", "lens"] as const;

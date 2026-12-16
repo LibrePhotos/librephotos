@@ -5,18 +5,19 @@ import { fileURLToPath } from "node:url";
 import { commentViolations } from "./conventions/comments.mjs";
 import { collectChanges } from "./conventions/diff.mjs";
 import { docsViolation } from "./conventions/docs-rule.mjs";
+import { INTERFACE_FONT_CSS, fontViolations } from "./conventions/font-rule.mjs";
 import { localeCommits, localeViolation, uncommittedLocales } from "./conventions/locale-rule.mjs";
 import { STATEFUL_PATHS_FILE, readStatefulPaths, verificationViolation } from "./conventions/verification-rule.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-const USAGE = `Usage: node scripts/check-conventions.mjs [--base <rev>] [--head <rev>] [--only comments|docs|verification|locales] [--json]
+const USAGE = `Usage: node scripts/check-conventions.mjs [--base <rev>] [--head <rev>] [--only comments|docs|verification|locales|fonts] [--json]
 
 Checks the change between the merge base of <rev> (default origin/dev) and the
 working tree (or --head) against the repository rules: no comments on added lines,
 a docs change with every app or package source change, and a verification/ change
-with every change to stateful code (${STATEFUL_PATHS_FILE}), and no edit to a
-translated locale outside Weblate.`;
+with every change to stateful code (${STATEFUL_PATHS_FILE}), no edit to a
+translated locale outside Weblate, and no second list of system fonts.`;
 
 const COMMENTS_HINT =
   "New or changed code carries no comments. Say it with names, types and tests; put the why in the commit message, the PR or the docs.";
@@ -38,6 +39,12 @@ const VERIFICATION_HINT = [
 const LOCALES_HINT = [
   "Weblate owns every language of the web app but English: add or change strings in apps/frontend/src/locales/en only.",
   "A maintainer's deliberate edit of another language carries a `Locale-edit: <reason>` trailer in its commit message.",
+].join("\n");
+
+const FONTS_HINT = [
+  "The interface font has one definition: use var(--lp-font-family), or font-family: inherit.",
+  `It comes from ${INTERFACE_FONT_CSS}, which also brings Inter for Linux: without it a list of system fonts`,
+  "ends at Nimbus Sans there.",
 ].join("\n");
 
 function annotate(path, line, message) {
@@ -98,6 +105,20 @@ function reportLocales(violation) {
   return false;
 }
 
+function reportFonts(violations) {
+  if (violations.length === 0) {
+    console.log("fonts: no second list of system fonts");
+    return true;
+  }
+  console.log(`fonts: ${violations.length} added line(s) name system fonts:`);
+  for (const violation of violations) {
+    console.log(`  ${violation.path}:${violation.line}  ${violation.text.slice(0, 120)}`);
+    annotate(violation.path, violation.line, "use var(--lp-font-family) instead of a list of system fonts");
+  }
+  console.log(FONTS_HINT);
+  return false;
+}
+
 function main() {
   const { values } = parseArgs({
     options: {
@@ -112,7 +133,7 @@ function main() {
     console.log(USAGE);
     return 0;
   }
-  if (values.only && !["comments", "docs", "verification", "locales"].includes(values.only)) {
+  if (values.only && !["comments", "docs", "verification", "locales", "fonts"].includes(values.only)) {
     console.error(USAGE);
     return 2;
   }
@@ -124,15 +145,17 @@ function main() {
   const locales = runs("locales")
     ? localeViolation(files, localeCommits(repoRoot, values.base, values.head), { uncommitted: values.head ? [] : uncommittedLocales(repoRoot) })
     : undefined;
+  const fonts = runs("fonts") ? fontViolations(files) : undefined;
   if (values.json) {
-    console.log(JSON.stringify({ comments, docs: docs ?? null, verification: verification ?? null, locales: locales ?? null }, null, 2));
-    return (comments && (comments.violations.length || comments.errors.length)) || docs || verification || locales ? 1 : 0;
+    console.log(JSON.stringify({ comments, docs: docs ?? null, verification: verification ?? null, locales: locales ?? null, fonts: fonts ?? null }, null, 2));
+    return (comments && (comments.violations.length || comments.errors.length)) || docs || verification || locales || fonts?.length ? 1 : 0;
   }
   const commentsOk = comments ? reportComments(comments) : true;
   const docsOk = docs === undefined ? true : reportDocs(docs);
   const verificationOk = verification === undefined ? true : reportVerification(verification);
   const localesOk = locales === undefined ? true : reportLocales(locales);
-  return commentsOk && docsOk && verificationOk && localesOk ? 0 : 1;
+  const fontsOk = fonts === undefined ? true : reportFonts(fonts);
+  return commentsOk && docsOk && verificationOk && localesOk && fontsOk ? 0 : 1;
 }
 
 try {

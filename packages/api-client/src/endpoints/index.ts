@@ -615,6 +615,15 @@ export type SearchFilters = {
   extension?: string;
   person?: readonly number[];
   similar_to?: string;
+  album?: number;
+  event?: number;
+  place?: number;
+  thing?: number;
+  tag?: number;
+  user_place?: number;
+  folder?: string;
+  no_album?: true;
+  no_timestamp?: true;
 };
 
 /** The query parameters of `filter`; unset filters are left out. */
@@ -641,6 +650,15 @@ function searchFiltersQuery(filter: SearchFilters) {
     extension: filter.extension,
     person: filter.person,
     similar_to: filter.similar_to,
+    album: filter.album,
+    event: filter.event,
+    place: filter.place,
+    thing: filter.thing,
+    tag: filter.tag,
+    user_place: filter.user_place,
+    folder: filter.folder,
+    no_album: filter.no_album,
+    no_timestamp: filter.no_timestamp,
   };
 }
 
@@ -3100,9 +3118,9 @@ export async function setPhotosRating(
 export async function restorePhotoRatings(
   client: ApiClient,
   ratings: Readonly<Record<string, number>>,
-  ratedAs: number
+  newRatings: Readonly<Record<string, number>>
 ): Promise<S.BulkPhotoMutationResponse> {
-  const res = await client.post<unknown>("/photosedit/restore-ratings/", { ratings, rated_as: ratedAs });
+  const res = await client.post<unknown>("/photosedit/restore-ratings/", { ratings, new_ratings: newRatings });
   return parseResponse(S.BulkPhotoMutationResponse, res, "restore ratings");
 }
 

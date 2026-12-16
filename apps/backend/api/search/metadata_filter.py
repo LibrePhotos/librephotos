@@ -30,8 +30,20 @@ from rest_framework import serializers
 from rest_framework.fields import empty
 
 from api.mime import IMAGE_EXTENSIONS, RAW_EXTENSIONS, VIDEO_EXTENSIONS
-from api.models import Face, File, Photo, User
+from api.models import (
+    AlbumAuto,
+    AlbumPlace,
+    AlbumThing,
+    AlbumUser,
+    Face,
+    File,
+    Photo,
+    Tag,
+    User,
+    UserPlace,
+)
 from api.models.person import Person
+from api.photos.paths import folder_path_q
 
 #: ``file_type`` values: ``raw`` is a photo with a RAW file among its files
 #: (the RAW badge on a tile), the others the type of its main file.
@@ -56,6 +68,30 @@ RANGE_FILTERS = (
 EXPOSURE_TIME_SLACK = {"shutter_min": -1e-6, "shutter_max": 1e-6}
 #: The most people one search may ask for at once.
 MAX_PEOPLE = 20
+
+
+type OwnCollection = (
+    type[AlbumUser]
+    | type[AlbumAuto]
+    | type[AlbumPlace]
+    | type[AlbumThing]
+    | type[Tag]
+    | type[UserPlace]
+)
+
+OWN_COLLECTIONS: Mapping[str, OwnCollection] = {
+    "album": AlbumUser,
+    "event": AlbumAuto,
+    "place": AlbumPlace,
+    "thing": AlbumThing,
+    "tag": Tag,
+    "user_place": UserPlace,
+}
+
+
+def not_in_own_album_q(user: User | AnonymousUser | None) -> Q:
+    in_own_album = AlbumUser.objects.owned_by(user).filter(photos=OuterRef("pk"))
+    return ~Q(Exists(in_own_album))
 
 
 def no_location_q() -> Q:
@@ -83,6 +119,11 @@ class StrictFlagField(serializers.BooleanField):
 
     def __init__(self, *, help_text: str | None = None) -> None:
         super().__init__(required=False, help_text=help_text)
+
+
+class CollectionIdField(serializers.IntegerField):
+    def __init__(self, *, help_text: str | None = None) -> None:
+        super().__init__(min_value=1, required=False, help_text=help_text)
 
 
 class PersonIdsField(serializers.ListField):
@@ -194,6 +235,23 @@ class MetadataFilterQuery(serializers.Serializer[None]):
     person = PersonIdsField(
         help_text="Repeat for several people: only photos showing all of them"
     )
+    album = CollectionIdField(help_text="Only photos in this album of mine")
+    event = CollectionIdField(help_text="Only photos of this event album")
+    place = CollectionIdField(help_text="Only photos in this place album")
+    thing = CollectionIdField(help_text="Only photos in this thing album")
+    tag = CollectionIdField(help_text="Only photos with this tag")
+    user_place = CollectionIdField(help_text="Only photos inside this place of mine")
+    folder = serializers.CharField(
+        required=False,
+        trim_whitespace=False,
+        help_text="Only photos with a file in this folder or below it",
+    )
+    no_album = StrictFlagField(
+        help_text="true: only photos in none of my own albums; false: no filter"
+    )
+    no_timestamp = StrictFlagField(
+        help_text="true: only photos without a capture time; false: no filter"
+    )
 
     def validate_extension(self, value: str) -> str:
         normalized = "." + value.strip().lower().lstrip(".")
@@ -213,6 +271,15 @@ class MetadataFilterQuery(serializers.Serializer[None]):
             raise serializers.ValidationError(f"Unknown person: {', '.join(unknown)}")
         return value
 
+    def _unknown_collections(self, attrs: Mapping[str, Any]) -> dict[str, str]:
+        user: User | AnonymousUser | None = self.context.get("user")
+        return {
+            param: f"Unknown {param.replace('_', ' ')}: {attrs[param]}"
+            for param, model in OWN_COLLECTIONS.items()
+            if param in attrs
+            and not model.objects.owned_by(user).filter(pk=attrs[param]).exists()
+        }
+
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         bounds = [(low, high) for low, high, _ in RANGE_FILTERS]
         bounds.append(("taken_after", "taken_before"))
@@ -221,6 +288,7 @@ class MetadataFilterQuery(serializers.Serializer[None]):
             for low, high in bounds
             if low in attrs and high in attrs and attrs[low] > attrs[high]
         }
+        errors |= self._unknown_collections(attrs)
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
@@ -311,7 +379,35 @@ def people_q(person_ids: list[int]) -> list[Q]:
     ]
 
 
-def metadata_filter_q(filters: Mapping[str, Any]) -> list[Q]:
+def _collection_q(
+    user: User | AnonymousUser | None, filters: Mapping[str, Any]
+) -> list[Q]:
+    found = [
+        Q(
+            Exists(
+                model.objects.filter(pk=filters[param], photos=OuterRef("pk")).values(
+                    "pk"
+                )
+            )
+        )
+        for param, model in OWN_COLLECTIONS.items()
+        if param in filters
+    ]
+    if "folder" in filters:
+        in_folder = Photo.files.through.objects.filter(
+            folder_path_q("file__path", filters["folder"]), photo_id=OuterRef("pk")
+        )
+        found.append(Q(Exists(in_folder)))
+    if filters.get("no_album"):
+        found.append(not_in_own_album_q(user))
+    if filters.get("no_timestamp"):
+        found.append(Q(exif_timestamp__isnull=True))
+    return found
+
+
+def metadata_filter_q(
+    user: User | AnonymousUser | None, filters: Mapping[str, Any]
+) -> list[Q]:
     """The ``Q`` objects for validated ``filters`` (``parse_metadata_filter``).
 
     Pass them all to one ``filter()`` call on a photo queryset.
@@ -329,6 +425,7 @@ def metadata_filter_q(filters: Mapping[str, Any]) -> list[Q]:
         found.append(has_location_q() if filters["has_location"] else no_location_q())
     found += _file_q(filters)
     found += people_q(filters.get("person", []))
+    found += _collection_q(user, filters)
     return found
 
 

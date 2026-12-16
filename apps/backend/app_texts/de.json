@@ -77,6 +77,25 @@
       "text": "Der Ordner, in den du es entpackt hattest, {old}, wird nicht mehr benutzt. Lösche ihn, sobald alles funktioniert."
     }
   },
+  "install": {
+    "ask": {
+      "title": "LibrePhotos installieren?",
+      "text": "LibrePhotos auf diesem Mac installieren? Du findest es danach im Ordner Programme.",
+      "yes": "Installieren",
+      "once": "Nur dieses Mal öffnen"
+    },
+    "replace": {
+      "title": "LibrePhotos ersetzen?",
+      "text": "LibrePhotos {old} durch {new} ersetzen? Deine Fotos, Alben und Einstellungen bleiben.",
+      "yes": "Ersetzen"
+    },
+    "working": {
+      "title": "LibrePhotos wird installiert",
+      "text": "Es öffnet sich gleich von selbst."
+    },
+    "close_first": "Ein älteres LibrePhotos ist noch geöffnet. Klicke oben rechts in der Menüleiste auf sein Symbol, wähle „LibrePhotos beenden“ und öffne dann dieses hier noch einmal.",
+    "failed": "LibrePhotos ließ sich nicht installieren. Deine Fotos sind sicher.\n\nZieh LibrePhotos Server selbst auf den Ordner Programme und öffne es dort.\n\nWas schiefgegangen ist: {error}"
+  },
   "message": {
     "details": "{message}\n\nEinzelheiten: {log}\nDer Start davor: {previous}",
     "because": "{message}\n\n{reason}",
@@ -116,6 +135,14 @@
         "title": "LibrePhotos {version} ist verfügbar",
         "text": "Klicke zum Aktualisieren mit der rechten Maustaste auf das LibrePhotos-Symbol."
       },
+      "available_linux": {
+        "title": "LibrePhotos {version} ist verfügbar",
+        "text": "Öffne LibrePhotos, um es zu aktualisieren."
+      },
+      "ready_linux": {
+        "title": "LibrePhotos {version} ist bereit",
+        "text": "Öffne LibrePhotos und starte es neu, um auf {version} zu aktualisieren."
+      },
       "downloading": {
         "title": "LibrePhotos {version} wird heruntergeladen",
         "text": "LibrePhotos läuft währenddessen weiter. Du bekommst Bescheid, wenn das Update bereit ist."
@@ -145,7 +172,7 @@
     "failure": {
       "checksum_mismatch": "Die heruntergeladene Datei war beschädigt und wurde gelöscht. Versuche es noch einmal.",
       "missing_sha256sums": "Für diese Version gibt es keine Prüfsummen, mit denen sich die Datei prüfen lässt. Aktualisiere stattdessen von Hand.",
-      "no_checksum": "Für die Windows-Datei dieser Version gibt es keine Prüfsumme. Aktualisiere stattdessen von Hand.",
+      "no_checksum": "Für die Datei dieser Version gibt es keine Prüfsumme. Aktualisiere stattdessen von Hand.",
       "bad_signature": "Die heruntergeladene Datei ist nicht von LibrePhotos signiert und wurde deshalb nicht installiert.",
       "disk_full": "Neben dem Programmordner ist nicht genug Speicherplatz frei: LibrePhotos braucht 3 GB.",
       "disk_error": "LibrePhotos konnte neben seinem Programmordner nichts speichern.",

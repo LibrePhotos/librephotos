@@ -1,0 +1,66 @@
+.photo-editor {
+  --app-scrim-black-30: rgba(0, 0, 0, 0.3);
+  --app-scrim-black-50: rgba(0, 0, 0, 0.5);
+  --app-scrim-black-60: rgba(0, 0, 0, 0.6);
+  --app-scrim-black-75: rgba(0, 0, 0, 0.75);
+  --app-scrim-white-35: rgba(255, 255, 255, 0.35);
+  --app-scrim-white-90: rgba(255, 255, 255, 0.9);
+  --app-channel-blue: var(--mantine-color-blue-6);
+
+  position: fixed;
+  inset: 0;
+  z-index: var(--lp-z-chrome);
+  background: var(--lp-color-body);
+  color: var(--lp-color-text);
+  outline: none;
+}
+
+.photo-editor-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.photo-editor-bar {
+  flex: none;
+  padding: var(--lp-space-2);
+}
+
+.photo-editor-waiting {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+}
+
+.photo-editor-placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: var(--lp-space-3);
+  object-fit: contain;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.photo-editor-failed {
+  display: grid;
+  justify-items: center;
+  gap: var(--lp-space-3);
+  max-width: 480px;
+  text-align: center;
+}
+
+.photo-editor-notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lp-space-3);
+  padding: 6px var(--lp-space-3);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}

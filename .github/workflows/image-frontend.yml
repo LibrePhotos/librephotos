@@ -8,6 +8,7 @@ on:
     paths:
       - 'apps/frontend/**'
       - 'packages/api-client/**'
+      - 'packages/photo-editor/**'
       - 'deploy/docker/frontend/Dockerfile'
       - '.github/workflows/image-frontend.yml'
       - '.github/workflows/_build-image.yml'

@@ -9,7 +9,7 @@ Der Betrachter zeigt immer nur ein Bild. Die anderen Bilder seines Ordners stehe
 ## Bilder öffnen {#opening-pictures}
 
 - Klicke im Explorer doppelt auf ein Bild, sobald die App dein Standard-Betrachter ist, oder öffne es mit **Öffnen mit > LibrePhotos Viewer**. Ein zweiter Doppelklick, während die App läuft, geht an dasselbe Fenster.
-  Auf einem Mac nutzt du im Finder **Öffnen mit** → **LibrePhotos Viewer** oder ziehst das Bild auf das Dock-Symbol der App.
+  Auf einem Mac nutzt du im Finder **Öffnen mit** → **LibrePhotos Viewer** oder ziehst das Bild auf das Dock-Symbol der App. <Since version="1.9.0" /> Unter Linux nutzt du **Öffnen mit** in deinem Dateimanager oder `librephotos-viewer picture.jpg` in einem Terminal.
 - **Open** (`Ctrl+O`) in der oberen Leiste wählt eine Datei aus.
 - Ziehe eine Datei auf das Fenster.
 - Klicke in der [Bibliothek](./library.md) auf ein Bild.
@@ -41,16 +41,26 @@ Der Betrachter öffnet, was die App zeigen kann: JPEG, PNG, GIF, WebP, BMP, TIFF
 | --- | --- |
 | `F` | Zu den Favoriten hinzufügen oder daraus entfernen (der Stern in der oberen Leiste) |
 | `Ctrl+1` bis `Ctrl+5` | Das Bild mit 1 bis 5 Sternen bewerten; dieselbe Taste noch einmal oder `Ctrl+0` löscht die Bewertung |
+| `E` | <Since version="1.9.0" /> Den [Foto-Editor](./photo-editor.md) öffnen |
 | `R`, `Shift+R` | Um 90° im oder gegen den Uhrzeigersinn drehen. JPEG- und TIFF-Dateien werden gedreht, indem ihr Ausrichtungs-Tag geändert wird (ohne erneute Kompression). PNG- und BMP-Dateien werden verlustfrei neu gespeichert. Andere Formate werden nur auf dem Bildschirm gedreht |
 | `Ctrl+C` | Das Bild in die Zwischenablage kopieren |
 | `D` oder `Del` | <Since version="1.9.0" /> Ein Bild der Bibliothek kommt in den [Papierkorb der App](./library.md#trash), mit **Undo**; im Papierkorb holt `D` es zurück. Jede andere Datei kommt in den Papierkorb des Systems (fragt vorher nach; `Shift+D` und `Shift+Del` fragen nicht, außer wenn die App nicht bestätigen kann, dass der Papierkorb die Datei aufnimmt, sodass sie vielleicht endgültig gelöscht wird: siehe [Papierkorb](./library.md#trash)). Auf einem Mac macht `⌘⌫` dasselbe |
 | `I` | Den Infobereich ein- oder ausblenden |
+| `T` | <Since version="1.9.0" /> Text im Foto auswählen oder die Auswahl beenden (siehe [unten](#select-text-in-a-photo)) |
 
 Auf einem Mac drückst du `⌘`, wo diese Seite `Ctrl` sagt.
 
 <Since version="1.8.0" /> Ein gedrehtes PNG behält sein Farbprofil und seine EXIF- und XMP-Metadaten. Ein animiertes PNG wird nur auf dem Bildschirm gedreht, weil beim Speichern eines gedrehten nur sein erstes Einzelbild erhalten bliebe. Das Gleiche gilt für ein PNG mit mehr als 8 MB komprimierter XMP-Metadaten. Speicherst du auf einem Mac Details oder eine Drehung in eine Datei, behält sie ihre Finder-Tags und Berechtigungen. Eine Drehung ist immer sofort zu sehen, auch bei Bildern auf einer Speicherkarte oder einem Laufwerk, das mit FAT32 oder HFS+ formatiert ist und dessen Dateizeiten grob sind: Die App stellt die Änderungszeit der Datei um bis zu 2 Sekunden vor, wenn das Dateisystem sonst die alte behalten würde.
 
-Das Menü **⋮** (**More actions**, weitere Aktionen) enthält den Rest: **Show in folder** (im Ordner zeigen), **Add this folder to library** (diesen Ordner zur Bibliothek hinzufügen), **Add to album** (zum Album hinzufügen; ein Bild in der Bibliothek, siehe [Alben](./albums.md#albums-on-this-computer)), <Since version="1.9.0" /> **Hide photo** und **Archive photo** (ein Bild in der Bibliothek, siehe [Ausgeblendete, archivierte und gelöschte Fotos](./library.md#hidden-archived-trash)), **Upload to LibrePhotos** (zu LibrePhotos hochladen; solange ein Server verbunden ist), **Set as default photo viewer** (als Standard-Fotoanzeige festlegen; nur Windows), **Clear thumbnail cache** (Vorschaubild-Zwischenspeicher leeren) und **Keyboard shortcuts** (Tastenkürzel). Die Schaltflächen und ihre Tooltips heißen wie in der Web-App, etwa **Rotate 90° clockwise** (um 90° im Uhrzeigersinn drehen), **Copy to clipboard** (in die Zwischenablage kopieren), **Delete photo** (Foto löschen) und **Show info panel** (Infobereich zeigen).
+Das Menü **⋮** (**More actions**, weitere Aktionen) enthält den Rest: **Show in folder** (im Ordner zeigen), **Add this folder to library** (diesen Ordner zur Bibliothek hinzufügen), **Add to album** (zum Album hinzufügen; ein Bild in der Bibliothek, siehe [Alben](./albums.md#albums-on-this-computer)), <Since version="1.9.0" /> **Hide photo** und **Archive photo** (ein Bild in der Bibliothek, siehe [Ausgeblendete, archivierte und gelöschte Fotos](./library.md#hidden-archived-trash)), **Upload to LibrePhotos** (zu LibrePhotos hochladen; solange ein Server verbunden ist), **Set as default photo viewer** (als Standard-Fotoanzeige festlegen; Windows und Linux), **Clear thumbnail cache** (Vorschaubild-Zwischenspeicher leeren) und **Keyboard shortcuts** (Tastenkürzel). Die Schaltflächen und ihre Tooltips heißen wie in der Web-App, etwa **Rotate 90° clockwise** (um 90° im Uhrzeigersinn drehen), **Copy to clipboard** (in die Zwischenablage kopieren), **Delete photo** (Foto löschen) und **Show info panel** (Infobereich zeigen).
+
+## Text in einem Foto auswählen {#select-text-in-a-photo}
+
+<Since version="1.9.0" />
+
+Wurde im gezeigten Bild Text gefunden, enthält die obere Leiste **Select text in photo** (Text im Foto auswählen, `T`), wie in der Web-App. Damit liegt der Text über dem Bild, sodass du ihn mit der Maus markieren und mit `Ctrl+C` kopieren kannst; ohne Markierung kopiert `Ctrl+C` weiterhin das Bild. `T` beendet die Auswahl wieder, ein Wechsel zu einem anderen Bild auch. In einem Bild, das du [in der App bearbeitet](./photo-editor.md) hast, lässt sich kein Text auswählen: Er wurde in der Originaldatei gefunden, und nach einem Zuschnitt oder einer Drehung läge er an der falschen Stelle. Die Suche findet ihn weiterhin.
+
+Der Text kommt aus [Text in Bildern](./library.md#text-in-pictures) oder bei einem Foto, das nur auf deinem LibrePhotos-Server liegt, aus der [Texterkennung](../text-recognition.md) des Servers.
 
 ## Diashow {#slideshow}
 
@@ -89,10 +99,11 @@ Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Datumsangaben sind
 - **Caption** (Bildbeschreibung): was du über das Bild geschrieben hast, mit dem Stift zum Ändern.
 - **People** (Personen): wer auf dem Bild ist, wenn es auf deinem LibrePhotos-Server liegt und du verbunden bist.
 - **Rating** (Bewertung): fünf Sterne.
-- **Details**: das Aufnahmedatum (mit dem Stift zum Ändern), die Datei (Größe, Pixel, Format), die Kamera, das Objektiv und die Belichtung, der Ort, der Ordner und wo deine Änderungen gespeichert werden.
+- **Details**: das Aufnahmedatum (mit dem Stift zum Ändern), die Datei (Größe, Pixel, Format; bei einem Video Länge und Codec), die Kamera, das Objektiv und die Belichtung, der Ort, der Ordner und wo deine Änderungen gespeichert werden.
 - **Metadata** (Metadaten): weitere Werte aus der Datei, zum Beispiel der Weißabgleich und die Software, die sie geschrieben hat.
 - **Keywords** (Schlagwörter), mit dem Stift zum Ändern.
 - **Albums** (Alben): <Since version="1.9.0" /> die [Alben auf diesem Computer](./albums.md#albums-on-this-computer), in denen das Bild ist, jedes mit **×** zum Herausnehmen, und die Server-Alben, in denen es ist, wenn es auf deinem Server liegt und du verbunden bist. **Add to album** (zum Album hinzufügen) fügt es einem hinzu, auf diesem Computer oder auf dem Server, für ein Bild in der Bibliothek oder auf deinem Server.
+- <Since version="1.9.0" /> **Things** (Dinge) und **Similar photos** (ähnliche Fotos), die die [intelligente Suche](./library.md#smart-search) gefunden hat, für ein Bild der Bibliothek, wenn sie eingeschaltet ist. Für ein Bild auf deinem Server kommen die ähnlichen Fotos vom Server.
 - **LibrePhotos**: ob der Server das Bild hat, und was er darin gefunden hat. Bei einem Bild, das noch nicht auf dem Server liegt, gibt es den Knopf **Upload to LibrePhotos**.
 
 Ohne Server werden die Teile „People“ und „LibrePhotos“ und die Alben des Servers nicht angezeigt. Alles andere funktioniert genauso.

@@ -6,6 +6,7 @@ import {
   IconChevronDown,
   IconClock,
   IconEyeOff,
+  IconFileText,
   IconMapPinOff,
   IconScreenshot,
   IconSparkles,
@@ -33,6 +34,7 @@ const ICON: Record<PhotosPage, Icon> = {
   hidden: IconEyeOff,
   archived: IconArchive,
   screenshots: IconScreenshot,
+  documents: IconFileText,
   trash: IconTrash,
 };
 
@@ -104,6 +106,7 @@ const EMPTY = {
   hidden: { icon: IconEyeOff, title: "emptystate.hidden.title", description: "emptystate.hidden.description" },
   archived: { icon: IconArchive, title: "emptystate.archived.title", description: "emptystate.archived.description" },
   screenshots: { icon: IconScreenshot, title: "emptystate.screenshots.title", description: "views.empty.screenshots" },
+  documents: { icon: IconFileText, title: "emptystate.documents.title", description: "views.empty.documents" },
   trash: { icon: IconTrash, title: "emptystate.deleted.title", description: "views.empty.trash" },
 } as const satisfies Record<Exclude<PhotosPage, "all">, { icon: Icon; title: string; description: string }>;
 

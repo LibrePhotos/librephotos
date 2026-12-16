@@ -9,8 +9,8 @@ use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 
 use super::FsEntry;
-use super::files::{DirCache, is_within, normalize_dir, skip_dir, stat_one, walk_each};
-use crate::xmp::files::is_sidecar;
+use super::files::{DirCache, is_within, normalize_dir, real_path, skip_dir, stat_one, walk_each};
+use crate::xmp::files::{is_sidecar, videos_may_gain_or_lose_a_sidecar};
 
 pub const QUIET: Duration = Duration::from_millis(350);
 pub const MAX_WAIT: Duration = Duration::from_secs(2);
@@ -108,7 +108,7 @@ impl Pending {
         while i < names.len() {
             let here = &names[i];
             match names.get(i + 1) {
-                Some(next) if next != here && !here.exists() && next.exists() => {
+                Some(next) if next != here && next.exists() && has_left(here, next) => {
                     self.rename(here.clone(), next.clone());
                     i += 2;
                 }
@@ -145,6 +145,15 @@ impl Pending {
         let mut modified: BTreeMap<String, FsEntry> = BTreeMap::new();
         let mut removed: HashSet<String> = HashSet::new();
         let inside = |p: &Path| watched(root, p);
+        let pictures: Vec<PathBuf> = self
+            .touched
+            .iter()
+            .filter(|(p, appeared)| **appeared || !p.exists())
+            .map(|(p, _)| p)
+            .chain(self.renames.iter().flat_map(|(from, to)| [from, to]))
+            .filter(|p| inside(p) && videos_may_gain_or_lose_a_sidecar(p))
+            .cloned()
+            .collect();
         for (from, to) in std::mem::take(&mut self.renames) {
             self.touched.remove(&from);
             self.touched.remove(&to);
@@ -154,8 +163,9 @@ impl Pending {
             }
             let (from_in, to_in) = (inside(&from), inside(&to));
             let from_s = from.to_string_lossy().into_owned();
+            let left = from_in && has_left(&from, &to);
             match std::fs::metadata(&to) {
-                Ok(m) if to_in && from_in && !from.exists() => {
+                Ok(m) if to_in && left => {
                     let dir = m.is_dir();
                     if dir || stat_one(&to).is_some() {
                         out.renamed.push(Renamed {
@@ -168,13 +178,13 @@ impl Pending {
                     }
                 }
                 Ok(_) if to_in => {
-                    if from_in && !from.exists() {
+                    if left {
                         removed.insert(from_s);
                     }
                     add_created(&mut created, &to);
                 }
                 _ => {
-                    if from_in && !from.exists() {
+                    if left {
                         removed.insert(from_s);
                     }
                 }
@@ -205,13 +215,16 @@ impl Pending {
                 Err(_) => {}
             }
         }
+        let mut affected: Vec<PathBuf> = Vec::new();
         for sidecar in sidecars.iter().filter(|s| inside(s)) {
-            for media in dirs.media_of_sidecar(sidecar) {
-                if inside(&media)
-                    && let Some(s) = stat_one(&media)
-                {
-                    modified.insert(s.path.clone(), s.into());
-                }
+            affected.extend(dirs.media_of_sidecar(sidecar));
+        }
+        for picture in &pictures {
+            affected.extend(dirs.videos_beside(picture));
+        }
+        for media in affected.iter().filter(|m| inside(m)) {
+            if let Some(s) = stat_one(media) {
+                modified.insert(s.path.clone(), s.into());
             }
         }
         modified.retain(|k, _| !created.contains_key(k));
@@ -221,6 +234,16 @@ impl Pending {
         out.removed.sort();
         out
     }
+}
+
+fn has_left(from: &Path, to: &Path) -> bool {
+    let respelled = || {
+        from.to_string_lossy().to_lowercase() == to.to_string_lossy().to_lowercase()
+            && real_path(from).is_some_and(|real| {
+                real.file_name() == to.file_name() && Some(real) == real_path(to)
+            })
+    };
+    !from.exists() || (from != to && respelled())
 }
 
 fn add_created(created: &mut BTreeMap<String, FsEntry>, p: &Path) {
@@ -560,6 +583,44 @@ mod tests {
     }
 
     #[test]
+    fn a_photo_that_comes_or_goes_reports_the_video_beside_it() {
+        let dir = temp_dir("sidecar-video-events");
+        let root = dir.to_string_lossy().into_owned();
+        for name in ["a.jpg", "a.mp4", "b.mp4", "c.mp4", "c.jpg", "d.mp4"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        for name in ["a.xmp", "b.xmp", "c.xmp"] {
+            std::fs::write(dir.join(name), b"<x/>").unwrap();
+        }
+        let mut p = Pending::default();
+        p.ingest(ev(
+            EventKind::Create(CreateKind::File),
+            &[&dir.join("a.jpg")],
+        ));
+        p.ingest(ev(
+            EventKind::Remove(RemoveKind::File),
+            &[&dir.join("b.jpg")],
+        ));
+        p.ingest(ev(
+            EventKind::Modify(ModifyKind::Data(DataChange::Any)),
+            &[&dir.join("c.jpg")],
+        ));
+        p.ingest(ev(
+            EventKind::Remove(RemoveKind::File),
+            &[&dir.join("d.jpg")],
+        ));
+        let out = p.resolve(&root);
+        assert_eq!(names(&out.modified), ["a.mp4", "b.mp4", "c.jpg"]);
+        let sidecars: Vec<_> = out
+            .modified
+            .iter()
+            .map(|f| f.sidecar_ms.is_some())
+            .collect();
+        assert_eq!(sidecars, [false, true, true]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn a_changed_sidecar_reports_its_picture_as_modified() {
         let dir = temp_dir("sidecar-events");
         let root = dir.to_string_lossy().into_owned();
@@ -633,6 +694,99 @@ mod tests {
         let created: Vec<_> = out.created.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(created, ["c.jpg"]);
         assert_eq!(out.removed, [d.to_string_lossy().into_owned()]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn ignores_case(dir: &Path) -> bool {
+        std::fs::write(dir.join("case.probe"), b"").unwrap();
+        let ignored = dir.join("CASE.PROBE").exists();
+        std::fs::remove_file(dir.join("case.probe")).unwrap();
+        ignored
+    }
+
+    fn renamed(from: &Path, to: &Path, dir: bool) -> Renamed {
+        Renamed {
+            from: from.to_string_lossy().into_owned(),
+            to: to.to_string_lossy().into_owned(),
+            dir,
+        }
+    }
+
+    #[test]
+    fn a_name_that_changes_only_its_case_is_a_rename() {
+        let dir = temp_dir("case");
+        if !ignores_case(&dir) {
+            return;
+        }
+        let root = dir.to_string_lossy().into_owned();
+        let (before, after) = (dir.join("a.jpg"), dir.join("A.JPG"));
+        let (trip, named) = (dir.join("trip"), dir.join("Trip"));
+        std::fs::write(&after, b"a").unwrap();
+        std::fs::create_dir_all(&named).unwrap();
+        std::fs::write(named.join("t.jpg"), b"t").unwrap();
+        let expected = [
+            renamed(&before, &after, false),
+            renamed(&trip, &named, true),
+        ];
+        for mode in [RenameMode::Both, RenameMode::Any] {
+            let mut p = Pending::default();
+            for (from, to) in [(&before, &after), (&trip, &named)] {
+                p.ingest(ev(EventKind::Modify(ModifyKind::Name(mode)), &[from, to]));
+            }
+            let out = p.resolve(&root);
+            assert_eq!(out.renamed, expected);
+            assert!(out.created.is_empty() && out.removed.is_empty());
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_rename_that_was_undone_since_is_none() {
+        let dir = temp_dir("case-undone");
+        let (before, after) = (dir.join("a.jpg"), dir.join("A.JPG"));
+        std::fs::write(&before, b"a").unwrap();
+        let mut p = Pending::default();
+        p.ingest(ev(
+            EventKind::Modify(ModifyKind::Name(RenameMode::Both)),
+            &[&before, &after],
+        ));
+        assert!(p.resolve(&dir.to_string_lossy()).renamed.is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_real_watcher_reports_a_changed_case_as_a_rename() {
+        let dir = temp_dir("watcher-case");
+        if !ignores_case(&dir) {
+            return;
+        }
+        std::fs::write(dir.join("a.jpg"), b"1").unwrap();
+        std::fs::create_dir_all(dir.join("trip")).unwrap();
+        std::fs::write(dir.join("trip").join("t.jpg"), b"t").unwrap();
+        std::thread::sleep(Duration::from_millis(1500));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let svc = WatchService::new(
+            Duration::from_millis(150),
+            Duration::from_secs(2),
+            move |c| _ = tx.send(c),
+        );
+        svc.watch(dir.to_str().unwrap()).unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        for (from, to, is_dir) in [("a.jpg", "A.JPG", false), ("trip", "Trip", true)] {
+            let (from, to) = (dir.join(from), dir.join(to));
+            std::fs::rename(&from, &to).unwrap();
+            let expected = renamed(&from, &to, is_dir);
+            let until = Instant::now() + Duration::from_secs(10);
+            let mut seen = Vec::new();
+            while !seen.contains(&expected) {
+                let left = until.saturating_duration_since(Instant::now());
+                let batch = rx.recv_timeout(left);
+                assert!(batch.is_ok(), "{expected:?} is not among {seen:?}");
+                let batch: FsChanges = batch.unwrap();
+                assert!(batch.removed.is_empty(), "{:?}", batch.removed);
+                seen.extend(batch.renamed);
+            }
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

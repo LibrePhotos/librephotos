@@ -335,14 +335,10 @@ class CheckServicesTest(TestCase):
 @fake_sidecar_starts
 @patch("api.runtime.supervisor.subprocess.Popen")
 class OcrSiteGateTest(TestCase):
-    """OCR's switch is a site setting, not an environment flag.
+    def test_it_runs_by_default(self, popen_mock):
+        self.assertTrue(is_service_enabled("ocr"))
 
-    It ships with no model selected and the jobs already finish cleanly in that
-    state, so until an admin picks one the sidecar is a process nothing will
-    ever call. Reading the setting rather than an environment variable is what
-    lets the per-minute watchdog pick the choice up without a restart.
-    """
-
+    @override_config(OCR_MODEL="None")
     def test_no_model_selected_keeps_the_sidecar_down(self, popen_mock):
         self.assertFalse(is_service_enabled("ocr"))
 
@@ -352,9 +348,9 @@ class OcrSiteGateTest(TestCase):
 
     @override_config(OCR_MODEL="none")
     def test_the_lowercase_spelling_of_none_also_counts_as_unselected(self, popen_mock):
-        """The dropdown sends "none"; the default is "None"."""
         self.assertFalse(is_service_enabled("ocr"))
 
+    @override_config(OCR_MODEL="None")
     def test_start_all_skips_it_while_no_model_is_selected(self, popen_mock):
         call_command("start_service", "all")
 
@@ -395,6 +391,7 @@ class OcrSiteGateTest(TestCase):
         ):
             is_service_enabled("ocr")
 
+    @override_config(OCR_MODEL="None")
     def test_the_refusal_names_the_site_setting_rather_than_a_flag(self, popen_mock):
         with self.assertLogs("api.runtime.supervisor", level="INFO") as logs:
             start_service("ocr")

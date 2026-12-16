@@ -9,12 +9,14 @@ import {
   IconFolder,
   IconMovie,
   IconPhoto,
+  IconPhotoEdit,
 } from "@tabler/icons-react";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { FileEntry, FileKind, ImageInfo, LatLon } from "../ipc";
+import type { FileEntry, FileKind, ImageInfo, LatLon, PictureEdit } from "../ipc";
 import type { Photo } from "@librephotos/api-client/core";
 import { useServerDetails } from "../edits/serverDetails";
-import { TARGET_LABEL, useAppSettings, type MetadataTarget } from "../edits/settings";
+import { targetFor, type MetadataTarget } from "../edits/metadataTarget";
+import { TARGET_LABEL, useAppSettings, VIDEO_SIDECAR_LABEL } from "../edits/settings";
 import type { EditableState } from "../edits/useEditable";
 import {
   baseName,
@@ -25,6 +27,7 @@ import {
   formatLatLon,
   formatMegapixels,
   formatNumber,
+  formatVideoCodec,
   pathParts,
 } from "../lib/format";
 import { useImageInfo } from "../lib/infoCache";
@@ -38,6 +41,7 @@ import { client, serverUrl, signedInUser } from "../server/session";
 import { clearFaceHover, faceHoverOf } from "../viewer/faceHover";
 import { linkedServerEntry, ownsPhoto } from "../viewer/serverActions";
 import { useLibraryPlaceOf } from "../library/hooks";
+import { formatVideoTime } from "../library/viewOptions";
 import { LocalLocationPicker } from "./edit/LocalLocationPicker";
 import { useServerPhoto } from "../viewer/serverPhoto";
 import type { ViewerSource } from "../viewer/source";
@@ -47,6 +51,7 @@ import { CategoryMenu, SimilarSection, StackSection } from "./server/Sections";
 import { useLocalOrganize } from "../organize/data";
 import { LocalDuplicatesRow, LocalFormats, LocalStackSection } from "../organize/LocalSections";
 import { AlbumsSection, LocationSection, PeopleSection } from "./edit/PlaceAndServer";
+import { LocalSimilarSection, LocalThingsSection } from "../smart/LocalSmartSections";
 import "./InfoPanel.css";
 
 const KIND_LABEL = { image: "phototile.photo", raw: "info.rawPhoto", video: "phototile.video" } as const satisfies Record<FileKind, string>;
@@ -90,6 +95,7 @@ type DetailsProps = {
   category: ReactNode;
   onEditLocation: (() => void) | undefined;
   serverGps: { lat: number; lon: number } | null;
+  edit: PictureEdit | null;
   formats?: ReactNode;
   duplicates?: ReactNode;
 };
@@ -104,7 +110,7 @@ function localIso(ms: number): string {
   return new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
 }
 
-function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, category, onEditLocation, serverGps, formats, duplicates }: DetailsProps) {
+function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, category, onEditLocation, serverGps, edit, formats, duplicates }: DetailsProps) {
   const t = useT();
   const gps = info.gps ?? serverGps;
   const [editingDate, setEditingDate] = useState(false);
@@ -115,8 +121,14 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
   const taken = takenAt ? formatDateParts(takenAt) : formatDateParts(info.modifiedMs);
   const size =
     info.width !== null && info.height !== null
-      ? [`${formatNumber(info.width)} × ${formatNumber(info.height)}`, formatMegapixels(info.width, info.height)]
+      ? [
+          `${formatNumber(info.width)} × ${formatNumber(info.height)}`,
+          ...(kind === "video" ? [] : [formatMegapixels(info.width, info.height)]),
+        ]
       : [];
+  const playback = [info.durationMs === null ? null : formatVideoTime(info.durationMs), formatVideoCodec(info.videoCodec)].filter(
+    (part): part is string => part !== null,
+  );
   const folder = folderOf(info.path);
   return (
     <>
@@ -152,7 +164,7 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
           title={<span className="info-file-name">{info.name}</span>}
           sub={[
             <span className="dot-list">
-              {[...size, formatBytes(info.size)].map(part => (
+              {[...size, ...playback, formatBytes(info.size)].map(part => (
                 <span key={part}>{part}</span>
               ))}
             </span>,
@@ -164,6 +176,17 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
         >
           {formats}
         </DetailRow>
+        {edit && (
+          <DetailRow
+            icon={IconPhotoEdit}
+            label={t("info.editedHere")}
+            title={<span data-testid="edited-here">{t("info.editedHere")}</span>}
+            sub={[
+              edit.width !== null && edit.height !== null && (edit.width !== info.width || edit.height !== info.height) && `${formatNumber(edit.width)} × ${formatNumber(edit.height)}`,
+              t("info.editedHint"),
+            ]}
+          />
+        )}
         {(camera || info.lens || chips.length > 0) && (
           <DetailRow icon={IconCamera} label={t("photopage.camera.title")} title={camera ?? t("photopage.camera.title")} sub={[info.lens]}>
             {chips.length > 0 && (
@@ -201,14 +224,12 @@ function Details({ info, kind, takenAt, onDate, onlineMaps, place, target, categ
             </span>,
           ]}
         />
-        {kind !== "video" && (
-          <DetailRow
-            icon={IconDeviceFloppy}
-            label={t("info.editsSaved")}
-            title={t(TARGET_LABEL[target])}
-            sub={[<span data-testid="saved-in">{savedIn(info, target, t)}</span>]}
-          />
-        )}
+        <DetailRow
+          icon={IconDeviceFloppy}
+          label={t("info.editsSaved")}
+          title={t(kind === "video" && target === "sidecar" ? VIDEO_SIDECAR_LABEL : TARGET_LABEL[target])}
+          sub={[<span data-testid="saved-in">{savedIn(info, target, t)}</span>]}
+        />
       </Section>
       {info.extra.length > 0 && (
         <Section title={t("stacks.filetype.metadata")}>
@@ -264,8 +285,8 @@ export function InfoPanel({
   const [settings] = useAppSettings();
   const photo: Photo | null = details.status === "ready" ? details.photo : null;
   const albums = details.status === "ready" ? details.albums : null;
-  const value = editable.value;
-  const editableValue = file.kind !== "video" ? value : null;
+  const editableValue = editable.value;
+  const target = targetFor(file.kind, settings.metadataTarget);
   const remote = details.status === "ready" ? details.remote : null;
   const linkedHash = remote?.state === "present" ? (remote.imageHash ?? remote.photoId) : null;
   const linked = useMemo(
@@ -314,9 +335,15 @@ export function InfoPanel({
       )}
       {state.status === "ready" && (
         <>
+          {state.info.unread && (
+            <div className="info-error" role="alert">
+              <IconAlertTriangle size={20} stroke={1.5} aria-hidden="true" />
+              <div className="detail-title">{t("info.readFailed")}</div>
+            </div>
+          )}
           {editableValue && (
             <CaptionSection
-              key={file.path}
+              key={`caption ${file.path}`}
               caption={editableValue.caption}
               onSave={caption => void editable.save({ caption })}
             />
@@ -332,16 +359,17 @@ export function InfoPanel({
           <Details
             info={{ ...state.info, gps }}
             kind={file.kind}
-            takenAt={value?.takenAt ?? state.info.takenAt}
+            takenAt={editableValue?.takenAt ?? state.info.takenAt}
             onDate={editableValue ? takenAt => void editable.save({ takenAt }) : null}
             onlineMaps={settings.onlineMaps}
             place={place}
-            target={settings.metadataTarget}
+            target={target}
             category={
               linked && linkedPhoto && owner && file.kind !== "video" ? <CategoryMenu file={linked} photo={linkedPhoto} notify={notify} /> : null
             }
-            onEditLocation={editableValue || (owner && file.kind !== "video") ? () => setPicking(true) : undefined}
+            onEditLocation={editableValue || owner ? () => setPicking(true) : undefined}
             serverGps={serverGps}
+            edit={file.edit ?? null}
             formats={<LocalFormats files={organize.formats} current={file.path} />}
             duplicates={<LocalDuplicatesRow copies={organize.copies} />}
           />
@@ -351,13 +379,15 @@ export function InfoPanel({
           )}
           {editableValue && (
             <KeywordsSection
-              key={file.path}
+              key={`keywords ${file.path}`}
               keywords={editableValue.keywords}
               onSave={keywords => void editable.save({ keywords })}
             />
           )}
           <AlbumsSection photo={photo} albums={albums} api={photo ? client : null} local={libraryFile} onChanged={reloadDetails} notify={notify} />
+          {libraryFile && <LocalThingsSection path={libraryFile.path} />}
           {linked && linkedPhoto && <SimilarSection file={linked} photo={linkedPhoto} onOpen={onOpen} />}
+          {!linked && libraryFile && <LocalSimilarSection file={libraryFile} onOpen={onOpen} />}
         </>
       )}
       <RemoteSection file={file} details={details} setDetails={setDetails} />
@@ -366,7 +396,7 @@ export function InfoPanel({
           initial={gps ?? serverGps}
           initialPlace={place}
           onlineMaps={settings.onlineMaps}
-          target={settings.metadataTarget}
+          target={target}
           onSave={saveLocation}
           onRemove={removeLocation}
           onClose={() => setPicking(false)}

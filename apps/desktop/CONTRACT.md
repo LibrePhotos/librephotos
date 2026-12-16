@@ -19,15 +19,28 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 | `without_recycle_bin` | `{ paths }` | `string[]`: the paths for which the app cannot confirm that `trash_file` puts the file in the Recycle Bin. On Windows a path counts unless it exists, resolves (links, junctions, `subst`) to the same volume, that volume is a fixed disk, no policy turns the bin off (`NoRecycleFiles`), its bin is not set to delete at once (`NukeOnDelete`) and the file fits its size (`MaxCapacity` or the `RecycleBinSize` policy, else a tenth of the first 40 GB and a twentieth of the rest); a network path always counts. Elsewhere only a missing path counts, as the Trash there refuses what it cannot take. |
 | `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode; an animated PNG, or one whose compressed XMP inflates to more than 8 MB in all, rejects, and the UI says it rotated in view only). The UI busts its cache with the new mtime. |
 | `reveal_in_folder` | `{ path }` | `null`; opens Explorer/Finder/file manager with the file selected |
-| `copy_image` | `{ path }` | `null`; puts the decoded image (orientation applied) on the clipboard |
+| `copy_image` | `{ path, edit: string \| null }` | `null`; puts the decoded image (orientation applied), or the edited picture when `edit` is given, on the clipboard |
 | `prewarm_thumbs` | `{ paths }` | `number` queued. Replaces the pre-warm list: Rust makes the `thumb` of each file (in the given order, nearest first) into the disk cache when no other request is waiting, skipping files already cached. `[]` cancels. |
 | `remember_folder` | `{ path }` | `boolean`: in the macOS App Store build (sandboxed) keeps a security-scoped bookmark of a folder the user picked, so the app can read it again after a restart; `false` and nothing stored elsewhere |
 | `clear_cache` | none | `number`: bytes deleted from the disk cache (also cancels pre-warming) |
-| `open_default_apps_settings` | none | `null`; opens Settings > Apps > Default apps at this app's page (`ms-settings:defaultapps?registeredAppUser=LibrePhotos%20Viewer`, or `registeredAppMachine=`, or plain `ms-settings:defaultapps` when the app is not registered). Windows only; rejects with "not supported yet" elsewhere. |
+| `missing_decoder` | `{ path }` | `string \| null`; on Linux the sentence to show when the system's libheif, or its decoder for this HEIC or AVIF picture, is not installed; `null` everywhere else |
+| `video_player` | `{ path }` or `{ src }` (a server media URL) | `{ state: "ready", seconds: number \| null }`: an ffmpeg on the computer converts this video, `seconds` is its length; `{ state: "missing" \| "incomplete", install: string \| null }`: no ffmpeg, or none with the decoder, and the command that installs one; `{ state: "broken" }`: ffmpeg can't read the file either, and always on Windows and macOS |
+| `choose_default_viewer` | none | `boolean`; Windows: `false`, after opening Settings > Apps > Default apps at this app's page (`ms-settings:defaultapps?registeredAppUser=LibrePhotos%20Viewer`, or `registeredAppMachine=`, or plain `ms-settings:defaultapps` when the app is not registered). Linux: `true` once `xdg-mime` made the installed desktop entry the default of every type in `tauri.linux.conf.json`; rejects for an AppImage or a build without the entry. macOS rejects with "not supported yet". |
 | `tile_info` | `{ path }` | `TileInfo \| null`: the deep-zoom pyramid of a big picture, or null when it is not tiled (see "Tiles"). Cheap (header only) except for RAW, where it develops the file once. Makes the picture the one whose pyramid is filled in the background. |
 | `places_lookup` | `{ points: { lat, lon }[] }` (at most 4,096) | `(Place \| null)[]`, one per point in order: the nearest bundled town within 50 km, or null (also for an invalid point). See "Places" |
 | `places_search` | `{ query, limit }` | `Place[]` (at most 20, `distanceKm` 0): the towns whose words start with the query's words, the first query word on the town's name; exact names first, then by population. Query, town, region and country words are compared folded (NFD without marks, lower case), so *zurich* finds Zürich |
 | `places_version` | none | the bundled data's version: `"GeoNames <date> <crc32 of places.bin>"` |
+| `ml_pack_status` | `{ id }` | `PackStatus \| null` (null for an unknown pack). See "Smart search" |
+| `ml_pack_install` | `{ id }` | `PackStatus`; starts the download of the pack and the packs it requires (or keeps a running one going; a cancelled one ends first). Rejects where the pack cannot run |
+| `ml_pack_cancel` | `{ id }` | `boolean`: a download was running and stops within about 100 ms, also while it waits for the server; its `.part` files stay for a resume |
+| `ml_pack_remove` | `{ id }` | `null`; cancels, waits for the download to end, deletes the pack's folder and the packs only it needs. A folder that cannot be deleted (Windows keeps a loaded `onnxruntime.dll`) gets a `.remove` marker: not ready, purged at the next start |
+| `smart_release` | none | `null`; frees the models and the vectors in memory (smart search was turned off) |
+| `smart_info` | none | `{ model, thingsVersion }`: what an embedding row is computed with (`openclip_vitb32`, a hash of `tags.txt` and the rules) |
+| `smart_embed` | `{ items: { id, path, embedding: base64 \| null }[] }` (16 at a time) | `{ onBattery, results: { id, outcome: "done" \| "failed" \| "retry", embedding: base64 \| null, things: string[] }[] }`: the 512 raw values (float16, little-endian) of the visual tower for each picture, decoded to fit 1080 px like the server's big thumbnail, and its Things; an item with `embedding` is only tagged again and answered without one. `failed`: the file can be read but not decoded (a decoder that panics counts too); `retry`: it cannot be read now. On battery (Windows) one picture is decoded at a time |
+| `text_read` | `{ items: { id, path }[] }` (4 at a time) | `{ onBattery, results: { id, outcome: "done" \| "failed" \| "retry", found: { text, blocks: { text, box }[], textArea } \| null }[] }`: the lines in reading order (at most 500 blocks, 20,000 characters), each `box` four corners as shares of the upright picture, and the share of the picture the boxes cover. Outcomes as for `smart_embed` |
+| `text_release` | none | `null`; frees the text models in memory (text in pictures was turned off) |
+| `smart_search` | `{ query }` | `{ id, score }[]`: library rows by cosine to the query (`[query, "a photo of {query}."]`, each normalised, summed, normalised), at least 0.15, best first, at most 1,000 |
+| `smart_similar` | `{ id }` | `{ id, score }[]`: rows whose raw inner product with the row's embedding is at least 138.9, best first, at most 100, without the row itself |
 | `tile_release` | `{ path }` | `null`; the UI no longer shows tiles of `path` (it moved on to another picture): stop the background fill. |
 
 ```ts
@@ -52,6 +65,9 @@ type ImageInfo = {
   keywords: string[];             // dc:subject + leaves of lr:hierarchicalSubject, each from the sidecar when it has them
   sidecar: string | null;         // the XMP sidecar read (and written to), if any
   writableInFile: boolean;        // write_metadata can target "file" (JPEG)
+  durationMs: number | null;      // a video's length
+  videoCodec: string | null;      // a video's codec by ffprobe's name ("h264", "hevc"), as the server's video_codec
+  unread: "file" | "sidecar" | null; // what could not be read just now (locked, denied, drive gone); never cached, and bulk edits refuse it
 };
 type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: { lat: number; lon: number } | null };  // "" clears a text, location null removes the position
 type Place = { town: string; subregion: string; region: string; country: string; countryCode: string; lat: number; lon: number; distanceKm: number };
@@ -73,6 +89,7 @@ Sort order: natural, case-insensitive by file name (`IMG_2.jpg` before `IMG_10.j
 
 | Event | Payload | When |
 |---|---|---|
+| `ml://pack` | `PackStatus` | A pack's download moved (at most every 250 ms) or ended (ready, failed, cancelled, removed). |
 | `viewer://open` | `{ path: string }` | A file to show now: on Windows and Linux a second launch (double-click in Explorer while running) forwarded it; on macOS Finder or `open` sent it as an Apple Event to the running app. The UI switches to it and focuses. |
 
 Drag and drop of files onto the window is handled in the UI with `getCurrentWebview().onDragDropEvent`.
@@ -95,7 +112,8 @@ webview sends all `<img>` requests at once and in DOM order.
 | `thumb` | Fast small image, long edge <= 320 px. Prefer the embedded EXIF/RAW thumbnail; may be lower quality. Must answer in a few ms when an embedded thumbnail exists. |
 | `screen` | Fits inside `w` x `h` device pixels (never upscaled), orientation applied. |
 | `tile` | One tile of the deep-zoom pyramid (see "Tiles"); takes `level`, `x`, `y` instead of `w`/`h`. |
-| `full` | Original resolution, orientation applied. For RAW: a full develop with [FlashRaw](https://github.com/ybouane/flashraw) (`thumb`/`screen` use its embedded preview when it is big enough, else a half-size develop). For video: the file itself (supports `Range`). |
+| `full` | Original resolution, orientation applied. For RAW: a full develop with [FlashRaw](https://github.com/ybouane/flashraw) (`thumb`/`screen` use its embedded preview when it is big enough, else a half-size develop). For video: the file itself (supports `Range`); on Linux the same path and query are asked at `lpVideoBase`, a stream on `127.0.0.1` (`video_stream.rs`), since WebKitGTK plays nothing from `lpview://`. |
+| `convert` | Only at `lpVideoBase`: the video as WebM (VP8, Vorbis) by the ffmpeg on the computer, from `from` seconds on, with `path` or `src` as for `video_player`. `turn` names the request. The answer stops 4 MB after the last `/played?turn=&played=<bytes>`. |
 
 Response: image bytes with the right `Content-Type`. Pass-through (the file's own bytes) is allowed
 when the webview can decode the format itself and no resize is needed (JPEG, PNG, GIF, WebP, BMP):
@@ -111,11 +129,33 @@ Errors: 404 file missing, 415 unsupported format, 500 decode failure with a plai
 Rust keeps an LRU cache of encoded `screen`/`thumb` responses keyed by (path, mtime, kind, w, h) and
 decodes off the main thread. The UI prefetches the neighbours (+/-2) through the same URLs.
 
+### Edited pictures
+
+`&edit=<recipe>` (the sparse recipe JSON of
+[photo-editing.md](../docs/docs/development/photo-editing.md), at most 16 KB) on a `thumb`, `screen` or
+`full` URL asks for the picture with that edit. Rust parses and range-checks the recipe itself and
+answers 400 for one it does not accept. The picture is rendered from the original in a queue of its
+own (`src-tauri/src/editing/queue.rs`): one picture and two thumbnails at a time, full sizes first.
+`edited_give_up(kind, query)` tells Rust that a view no longer waits; a render nobody waits for is cancelled. The cache key is the path, the file's size and
+modified time, a hash of the normalised recipe and `PIPELINE_VERSION`. `full` is only kept in memory.
+
+`/edit-source?path=&n=` answers the editor's source picture in the server's "LPES" format. The editor
+draws its preview from it in the page, so moving a slider asks Rust for nothing. One photo loads at a
+time and one can wait (`src-tauri/src/editing/sources.rs`); `n` counts the requests, and an editor that
+closes gives up its own. A photo that cannot be decoded answers 500.
+
+| Command | Args | Returns |
+|---|---|---|
+| `edited_give_up` | `{ kind, query }` | none |
+| `edit_source_give_up` | `{ upTo }` | none; refuses a waiting `/edit-source` request with that number or an earlier one |
+| `export_edited` | `{ path, edit, details: MetadataEdits, modifiedMs, size }` | the new file's path: `<name>-edited.jpg`, then `-edited-2`, never an existing name; refused when the file no longer has that size and modified time, or while its details or sidecar cannot be read. A taken date that is no real date is left out. The copy gets exactly `details` (what the info panel shows) and only the camera, lens and exposure from the original's EXIF, never its GPS |
+| `fs_gone` | `{ path, folder }` | whether there is no file at `path` while `folder` can be read and is not empty, so an unplugged drive is not taken for a deleted photo |
+
 ## Disk cache
 
 Encoded `thumb` and `screen` responses that took at least 12 ms to make (so not pass-through files
 or embedded EXIF thumbnails) are also written to `%LOCALAPPDATA%\com.librephotos.viewer\cache\v1\`
-(macOS `~/Library/Caches/com.librephotos.viewer`, elsewhere `$XDG_CACHE_HOME/com.librephotos.viewer`), one
+(macOS `~/Library/Caches/com.librephotos.viewer`, elsewhere `$XDG_CACHE_HOME/com.librephotos.viewer/thumbs`), one
 file per response, keyed by kind, box, path, mtime and size. The size cap is 1 GB, least recently
 used first. Writes happen on a background thread (temp file + rename), lookups on two I/O threads,
 so a hit never waits behind a decode; two app instances can share the directory.
@@ -204,6 +244,15 @@ UI: `src/edits/`.
 - `target: "sidecar"`: the first existing of `IMG.xmp`, `IMG.XMP`, `IMG.jpg.xmp`, `IMG.jpg.XMP`
   (the server's order), else a new `IMG.jpg.xmp`. A sidecar that does not parse, or has no
   `rdf:RDF`, is refused, never overwritten. Written to a temp file and renamed.
+- A video's own `IMG_1.mp4.xmp` always wins. Without one, `IMG_1.xmp` is the video's only when no picture of the same name
+  is beside it (a Live Photo, or `IMG_1.jpg` next to `IMG_1.mp4`): then it belongs to the picture, and the video neither
+  reads nor writes it (`find_sidecar`, `SidecarTimes`). So a video that has its own sidecar keeps it when the picture is
+  deleted and `IMG_1.xmp` stays. A folder listing knows the pictures; a single file looks for one only when `IMG_1.xmp`
+  decides. The watcher reports the video when such a picture comes or goes. The server still reads `IMG_1.xmp` first for
+  both files.
+- Only a missing sidecar beside a file that is still there counts as no sidecar (`find_sidecar`). Any other error makes
+  the details `unread` and refuses a write, except a denied sidecar in a folder that cannot be listed either: the macOS
+  sandbox answers that for a picture opened from Finder, so it counts as no sidecar (`out_of_reach`).
 - Every write into a file (`write_metadata`, `rotate_file`) holds a lock on each file it writes
   (the picture, its sidecar, or both; `filelock::lock_all`, keyed on the file name in its canonical
   folder after following symlinks, so a key never depends on the file being there at that moment, and
@@ -252,13 +301,15 @@ UI: `src/edits/`.
 - `target: "file"`: JPEG only (others reject with a message naming the format): the APP1 XMP
   segment is updated or inserted after APP0/EXIF, the rest of the file copied unchanged (at most
   64 KB of XMP). An existing sidecar is updated as well, since readers prefer it.
+- A video is never written: `target: "file"` writes its sidecar (`target_for`; the UI's `targetFor` says so before).
 - The UI's setting (`app_meta` `desktop_metadata_target`: `sidecar` default, `file`, `app`) picks
   the target; `app` writes the local database only (`local_asset.app_only_fields`). Every edit also
   goes to `local_asset` (`setLocalAssetEdits`; a loose file gets a row first) so search and the
   library follow it, and the info cache is dropped (`forgetInfo`).
 - Server: when signed in, each edited field is queued in `outbox` (kind `desktop_photo_edit`,
   payload `{ server, md5s, userId, field, value }`, keyed by server + first md5 + user id + field
-  so the newest edit replaces a waiting one; a keyword edit is `{ add, remove }` against the
+  so the newest edit replaces a waiting one; a favourite (`field: "favorite"`, with the file's path and
+  the rating written as `guess`) shares the key of the rating; a keyword edit is `{ add, remove }` against the
   keywords shown when it was made and gets a key of its own, so two keyword edits never replace
   each other; keywords are compared ignoring case, so changing only a keyword's case is not sent).
   `md5s` are the MD5s the server may know the picture by: the ones the file had before each save
@@ -266,7 +317,7 @@ UI: `src/edits/`.
   assets that are gone are removed at start) and its current one. The replay
   (`src/edits/serverSync.ts`; at start, after a sign-in, every 30 s and after each edit) claims
   only the signed-in account's entries (`claimOutboxEntry` with the scope `{ server, userId }`),
-  asks `uploadExists` for each MD5 in turn (none known: done), then `setPhotoRating`,
+  asks `uploadExists` for each MD5 in turn (none known: done), then `setPhotoRating`, `setPhotosFavorite`,
   `savePhotoCaption`, `setPhotoTimestamp`, `updatePhoto` with `exif_gps_lat`/`exif_gps_lon` for a
   location (`{ lat, lon }`, or `null` for both to remove it), or `fetchPhotoTags` + `createTag` / `addPhotosToTag` /
   `removePhotosFromTag` for the keywords added and removed. Each send uses its own client
@@ -286,21 +337,30 @@ UI: `src/edits/`.
   `updated_at` (the last account switch). A keyword list becomes keywords to add, so keywords
   removed in that edit are not removed on the server. Any other old entry is parked (`rejected`
   with `LEGACY_EDIT_ERROR`), never sent, until discarded.
+- Favourite: the app writes a guess at once (the favourite rating, or 0) and sends the flag, never the
+  guess. The server answers with the rating the photo goes back to (`new_ratings`); `takeServerRating`
+  writes it where edits are saved, unless a newer rating waits or the file no longer has the guess
+  (TLA+: `verification/desktop-data/FavoriteAnswer.tla`). A server before 1.9.0 sends no `new_ratings`:
+  the guess stays.
 - Every save of a picture (`savePhotoEdit`, a bulk edit's `planPhotoEdit`, a move to the trash or a rotation from
   the viewer or the library) runs in a lane (`inPhotoLane`) keyed by the file name without extension (`laneKey`), so
   `IMG_1.CR2` and `IMG_1.JPG`, which share `IMG_1.xmp`, share a lane: one after the other, each with its file write,
   its `local_asset` row and its outbox entry, so the file, the library and the server end with the same value. A bulk
   edit of the library's selection (`src/edits/bulkEdits.ts`) reads each picture's current value and its and its
   sidecar's mtimes in its lane (`currentEditable`), plans the change from it (favourite, rating, date shifted or set;
-  nothing when it already has it) and saves it the same way, two pictures at a time (`runBounded`); videos are left
-  alone. `write_metadata` gets the mtimes the plan was made from (`seen`) and refuses, under the file's lock, when they
+  nothing when it already has it) and saves it the same way, two files at a time (`runBounded`). `write_metadata` gets the mtimes the plan was made from (`seen`) and refuses, under the file's lock, when they
   changed. A bulk run writes each storage file (the sidecar when there is one, else the picture) once: a second
   selected picture with the same sidecar gets the written value in its row and outbox only while the sidecar still has
-  the mtime of that write, and counts as done, also when its own try failed. A save whose file was written but whose
+  the mtime of that write, and counts as done, also when its own try failed. With `target: "file"` each JPEG is still
+  written, with the value of the first write; one that refuses is reported as saved in the sidecar only. Details that
+  are `unread` are never planned from. A save whose file was written but whose
   `local_asset` row or outbox entry failed is reported apart (`PartialFailure`), never offered again, and finished later
   in its lane (`resyncLater`, in memory, four tries over about 13 minutes) with only the fields no newer save wrote; it
   is dropped when the file's mtimes are no longer those `write_metadata` returned (another app wrote since), and either
-  case or the last failed try shows a message (`onLateSyncProblem`). After a run only the pictures that failed or never
+  case or the last failed try shows a message (`onLateSyncProblem`). Signed in, a picture without a known MD5 is
+  hashed before the write, so its edit is queued with the save. A video is written first and hashed after it, one file at
+  a time outside the lane (`hashFor`); the hash is stored and the edit queued the same way, and lost for the server when
+  the app quits before. After a run only the pictures that failed or never
   started stay selected. Add to album takes
   each picture's server id from `upload_queue.server_photo_id`, else asks `uploadExists` for its MD5 and the MD5s it
   had before an edit, and sends the ids 500 at a time (`createUserAlbum`, then `addPhotosToUserAlbum`), all through a
@@ -376,6 +436,116 @@ the file deflated and inflated); the build stops on other inputs unless `--updat
   does not grow; the XMP writer drops every `exif:GPS*` property of the old position. Model:
   `verification/desktop-data` `PlaceLookup`.
 
+## Smart search
+
+Opt-in, offline search by what a picture shows, with the server's model (OpenCLIP ViT-B/32 of
+`derneuere/librephotos_models` `openclip_vitb32/`), so embeddings match the server's.
+
+```ts
+type PackState = "unavailable" | "absent" | "downloading" | "ready" | "failed";
+type PackStatus = { id: string; state: PackState; done: number; total: number; error: string | null; needsRestart: boolean }; // bytes; needsRestart: a deleted folder still in use
+```
+
+- Model packs (`src-tauri/data/model-packs.json`, `src/ml/manifest.rs`, `download.rs`): each pack lists its
+  files with an https URL pinned to a revision, the size, the sha256, a licence and per-model settings, and
+  the packs it requires. `smart-search` needs `onnxruntime` on Windows x64: Microsoft's `onnxruntime.dll`
+  v1.32.0, fetched as a byte range (one deflated member) of the release zip and inflated, and `onnxruntime-linux` on Linux x64: `libonnxruntime.so` of the same version, the same
+  way out of Microsoft's NuGet package (GitHub has it only as a `.tgz`, which has no byte ranges). Files go to
+  `<data dir>/models/<pack>/`, written to `<name>.part` with HTTP `Range` from the part's length (resume) and
+  renamed only after the sha256 matches. A pack is ready when every file has its size and there is no
+  `.remove`. The download size the switch shows is the sum over the pack and what it requires. A server that
+  answers a resume with the whole file (200) starts the part over; only https is followed, also in redirects.
+- Runtime (`ort` 2.0.0-rc.15, `model.rs`, build cfg `ml_runtime`): Windows x64 and Linux x64 load the downloaded library
+  (`load-dynamic`) after checking its sha256 again; macOS arm64 links ONNX Runtime statically, with
+  clang's `clang_rt.osx` for its OS version checks (`build.rs`); it needs no symbol newer than macOS 12. Elsewhere
+  `ml_pack_status` answers `unavailable`. CPU only, half the cores (1 to 8). Telemetry off
+  (`ORT_DISABLE_TELEMETRY` set at start on every platform, `with_telemetry(false)`). A model unloads after 5 minutes unused.
+- Text (`tokenize.rs`): the CLIP BPE from the pack's `tokenizer.json`, after two HTML unescapes, giving the same ids
+  as the server's `ClipTokenizer` (only the first 1,000 characters are read). `tests/clip-tokens/fixture.json` holds the expected ids and the part of the
+  vocabulary they need; `scripts/clip-tokens/generate.py` writes it.
+- Things (`tags.rs`): `apps/backend/service/tags/tags.txt` is compiled in; the server's prompts, sections
+  (`max`, `min`), softmax at the model's logit scale, at most 5 per picture, none under 0.5 %. The
+  things' vectors ship with the app (`src-tauri/data/thing-vectors.bin`, 512 float16 each), written by
+  `scripts/thing-vectors/generate.py` with the server's code; a test fails when `tags.txt` or the model changed.
+- Turning off: `smart_embed` works inside `Gate::work`; `smart_release` and `ml_pack_remove` run in `Gate::stop`,
+  which starts no new batch, waits for the one under way, and only then drops the model and deletes the
+  files.
+- Storage (migration 0020, `queries/smart.ts`): `local_asset_smart` has one small row per file of a library folder
+  (triggers on `local_album_asset` and `local_asset` add, reset and delete it) with `state` `pending`, `done`,
+  `failed` or `retry`, so the next batch, the count of what is left and "nothing left" are answered by partial
+  indexes. `local_asset_embedding` holds the vector (512 float16, 1,024 bytes) with `model` and the file's
+  `size_bytes`/`modified_at` it was computed from; its `seq` grows with every write. `local_asset_thing` holds the
+  Things, one row each. Things are not in the FTS terms: search and suggestions read them with `things: true`,
+  which the app passes while the switch is on.
+- The pass (`smartPass` in `indexer.ts`, a `worker()`): while the switch is on and the pack ready,
+  `pendingEmbeddings` (newest first, 16; with the stored embedding when only the things are stale), `smart_embed`,
+  then `applyEmbeddings` only while the file still has the claimed size and modified time, and only if smart search
+  was not turned off meanwhile (`smartRun`). Woken after each metadata batch, when pictures are shown again, at
+  start and when the pack becomes ready. `retry` files are looked at again after the next walk of their own folder. A
+  failing `smart_embed` stops the pass; Settings shows the error and Retry. On battery (Windows) it rests twice as
+  long as each batch took. The footer counts down from one count per wake (`LibraryProgress.smart`). Models:
+  `verification/desktop-data` `EmbeddingPass`; the download: `verification/desktop-io` `ModelDownload`.
+- Search (`librarySearch`): with words and smart search ready, the lexical list (FTS) and the semantic list
+  (`smart_search`, then `smartCandidates`: visible library rows that pass the filters, first 100) are fused
+  by reciprocal rank (k 60, ties in order of appearance), as `apps/backend/api/search/hybrid.py`. Relevance
+  keeps the fused order; newest and oldest sort it by date. If `smart_search` fails the words answer alone;
+  if it takes over 250 ms (the model is loading) they are shown first. The vectors are held in Rust as float16 in
+  blocks of 4,096 (`index.rs`); a search reads only the rows with a new `seq`, 1,000 at a time, so the database
+  is free between them. They are dropped after 5 minutes unused and when smart search is turned off.
+- Info panel: `localAssetThings` (only of the file's current version) and, for a file not on the server,
+  `smart_similar`. Explore and Albums show `localThings` (count and newest cover per thing) without a
+  server; a thing opens the search with the `thing` filter (local only). Suggestions list matching things.
+- The switch (`desktop_smart_search` in `app_meta`) is off at first. Off asks to delete the files and the
+  rows (`clearEmbeddings`) or keep them; a deletion is saved first (`desktop_smart_deleting`) and finished at the
+  next start if the app quits. A cancelled download is saved too (`desktop_smart_paused`) and only goes on when
+  the user presses Resume.
+
+## Text in pictures
+
+Opt-in, offline text recognition with the server's default models (PP-OCRv6 small, Apache-2.0, from PaddlePaddle's own
+repositories), for search, for **Select text in photo** and for the Documents view. The pack `text-in-pictures`
+(31 MB) requires `onnxruntime` like `smart-search`; `Manager::claim` lets one download at a time work on a shared
+pack, and removing a pack keeps what another running or complete one needs (`verification/desktop-io` `SharedPack`).
+
+- Pipeline (`src-tauri/src/ml/ocr`): a port of `apps/backend/service/ocr` without OpenCV. `image.rs`: the resizes (OpenCV's
+  fixed-point arithmetic) and the rotated crop; `boxes.rs`: the detector's map to boxes (contours, smallest
+  rectangle, unclip, the size and score rules); `lines.rs`: crops by width, batches, long lines, CTC decoding, reading
+  order and the confidence rule; `model.rs`: the two sessions. The thresholds are settings of the pack. `src/ml/ocr/goldens.rs`
+  checks every step against `tests/ocr/fixture.json`, written by the server's code through `scripts/ocr/generate.py`;
+  generate it again when `apps/backend/service/ocr` changes. `cargo run --example ocr` prints what it reads in files.
+- It reads the upright picture (the server's copy ignores EXIF orientation), at most 40 MP, a RAW file through its
+  preview. A quarter of the cores (1 to 4), no spinning: the pass is slower than with all of them and leaves the
+  computer usable. The models unload after 5 minutes unused.
+- Failures (`src/ml/failures.rs`, the same for smart search, which embeds the pictures of a failed batch one by one): a
+  picture that cannot be decoded is `failed`, one that cannot be opened is `retry`. One whose inference fails is `retry`
+  too, and `failed` the third time if another picture worked since its first failure. A model that does not open, or
+  failed inferences of three different pictures without one that works between them, stop the pass and show in Settings.
+- Storage (migration 0022, `queries/texts.ts`): `text_state` in `local_asset_smart` is the pass's state as `state`
+  is smart search's (`skipped` for a video); `local_asset_text` holds the text, its blocks and the version of the file they
+  were read from; `local_text_fts` is its own FTS5 table, joined by `seq`.
+- The pass (`textPass` in `indexer.ts`): the same worker as `smartPass`, after it, so the two never compete for the
+  processor; both ask through `askModel` and follow `EmbeddingPass`. Switch, deletion and paused download are
+  `desktop_text_in_pictures*` in `app_meta` (`smart/packs.ts` makes both switches).
+- Search: a word also matches when it, or one of the server's other endings of it (`word_endings`), is a whole word of
+  the picture's text; only with `texts: true`, which the app passes while the switch is on.
+- Documents (`queries/documents.ts`, `src/documents.ts`): the port of
+  `apps/backend/api/classification/documents.py`. Text counts only while it is of the file's current version. A photo whose text or things changed has `document_due > 0`;
+  `documentPass` looks at it and stores the verdict in `local_document` (`verification/desktop-data` `DocumentFlag`).
+  The view lists that table, also while both features are off and their results were kept.
+- Viewer (`stage/LiveText.tsx`, `liveTextBlocks.ts`): the blocks over the picture, from `local_asset_text` (switch on,
+  read from the version of the file that the viewer shows) or, for a photo that is only on the server, from its
+  `ocr.blocks`. Nothing read here is uploaded.
+- A picture edited in the app (`local_photo_edit`): text, like Things, is of the original file, so saving or reverting an
+  edit queues nothing, and search and Documents show the edited picture. The viewer offers no text to select on it.
+- Differences from the server:
+  - The server reads the stored file without its EXIF orientation, so for a photo that a tag turns, its `ocr.blocks` lie
+    in the wrong place, here as in the web app, and its text can be poor. Here the upright picture is read. The photo
+    details carry no EXIF orientation, so the app cannot tell such a photo.
+  - The server classifies a photo only once it has an OCR row. Here the Things alone can make a document, so smart
+    search without text in pictures fills the Documents view too.
+- As on the server, a search finds whole words only: Chinese and Japanese text has no spaces, so a word inside a line is
+  not found.
+
 ## Library
 
 Folders the user added ("roots"), kept in the shared local database (below) and up to date through
@@ -395,6 +565,8 @@ no library SQL.
 | `local_album_asset` | which root a file is in (a "loose" file, opened from elsewhere, has none) |
 | `upload_queue` | backup state, the resumable upload's id and offset |
 | `local_asset_fts` | the search index (FTS5, kept by triggers) |
+| `local_asset_text`, `local_text_fts` | the text read in a picture, and its search index (see "Text in pictures") |
+| `local_document` | the photos the Documents view shows |
 
 ```ts
 type Root = { id: string; path: string; fileCount: number };
@@ -427,7 +599,8 @@ type LibraryFile = FileEntry & {
   per folder over the network each cycle. At the end of a walk the rows are read again in the chain
   and the rows the walk did not see, and walked files whose rows changed meanwhile, are stat'ed
   again.
-- `fs://changed`: `renamed` -> `renameLocalPaths` (the row, its MD5 and upload state survive; a
+- `fs://changed`: `renamed` (also a name that only changed between upper and lower case) ->
+  `renameLocalPaths` (the row, its MD5 and upload state survive; a
   folder moves its files; a rename from a path without a row, such as a temp file renamed over a
   photo by an atomic save or a finished download, keeps the target's row), then every path of the
   batch is stat'ed again (`fs_stat`) and written from that stat: present -> `upsertWalkedFiles` (a
@@ -439,7 +612,14 @@ type LibraryFile = FileEntry & {
   the watcher's batches all go through one chain (`inLane` in `indexer.ts`), in order, so a stale
   batch never overwrites a newer one.
 - Metadata pass: `pendingMetadata` (256, newest mtime first) -> `fs_read_metadata` (4 Rust
-  threads) -> `applyFileMetadata` (unreadable files are `failed` until they change). Both
+  threads) -> `applyFileMetadata` (files it cannot read are
+  `retry`: they keep their values and are asked again after 1 minute, doubling to 6 hours, when a folder that could
+  not be walked can be walked again, and at the next start, `retryMetadata`; a reader that panicked leaves `failed`
+  until the file changes). Before a batch is read its files are noted in `app_meta` `desktop_meta_reading`
+  (`readGuard.ts`); when the app ends while it reads, the next start reads them one by one, and a file that ended two
+  reads alone is `failed` while its row is still `pending` (`giveUpMetadata`). `RunEvent::Exit` takes the paths out of
+  the note (`LocalDb::end_reading`), so closing the app never counts. `requestMetadataReread` (a new
+  `META_READER_VERSION`) asks for `failed` files again too. Both
   `applyFileMetadata` writes only while the row still has the size, mtime and sidecar time the pass
   claimed, `setFileHashes` the size and mtime; a file that changed meanwhile stays pending.
 - Fingerprint pass (with or without a server): `pendingFingerprints` (48: rows without an MD5 first,
@@ -479,8 +659,8 @@ type LibraryFile = FileEntry & {
   oldest first, `(size_bytes, id)` for largest or smallest first, both indexed; the filter narrows to photos,
   videos, favourites (rating at or above `favorite_min_rating`) or RAW files). A row whose key changes between
   two pages can come back on a later page: `libraryFiles` keeps the first copy of each id, and the change
-  re-reads the view. A video indexed before 1.9.0 is read again once for its length
-  (`requestVideoDurations`). `localTimelineDays` counts the days; search is `searchLocalAssets` (every word prefix-matches the file's name and
+  re-reads the view. A video indexed before 1.9.0 is read again once for its details
+  (`requestVideoDetails`, `app_meta` `desktop_video_details`). `localTimelineDays` counts the days; search is `searchLocalAssets` (every word prefix-matches the file's name and
   extension, kind, folder words, date words, format, camera and lens; see the package's
   "Local search"); the viewer's badge is `localAssetByUri`. They are live queries
   (`src/db/live.ts`): cached per key (the answer of the read started last), re-read when the change
@@ -550,7 +730,7 @@ modules hand over the camera roll). None of these write a database. UI: `src/db/
 | `fs_walk` | `{ root, since?: Record<folder, mtimeMs>, onBatch: Channel<WalkBatch> }` | `number` of files. Streams `{ files: FsEntry[], dirs: { path, mtimeMs, skipped }[], done }` batches of up to 500 files as they are found (hidden folders, `$RECYCLE.BIN`, `@eaDir` skipped); every folder read is in `dirs` with its mtime, read before the folder is listed, and with `since` the files of a folder whose mtime equals the one given are not sent (`skipped`). On FAT, FAT32 and exFAT volumes `since` is ignored and every file is sent (`folder_mtimes_reliable`). The last batch has `done: true`. Rejects when `root` cannot be read. |
 | `fs_watch` | `{ root }` | `string`: the normalised root that `fs://changed` names. Starts a recursive watcher (replacing one for the same root). |
 | `fs_unwatch` | `{ root }` | `boolean`: whether a watcher was stopped |
-| `fs_read_metadata` | `{ paths }` (at most 4096) | `(FileMeta \| null)[]` in the order given: headers only, 4 threads; null when unreadable |
+| `fs_read_metadata` | `{ paths }` (at most 4096) | `(FileMeta \| null)[]` in the order given: headers only, 4 threads; `unread: true` when the file or its sidecar could not be read (the rest of a batch on a volume that is gone is not tried), null when reading it panicked |
 | `fs_stat` | `{ paths }` (at most 4096) | `(FsEntry \| null)[]`: null for missing files, folders and unsupported kinds; `path` and `name` as on disk, folders included (`GetFinalPathNameByHandleW` / `fcntl(F_GETPATH)`; a path asked in another case on a case-insensitive volume answers the file's real path; components down to the deepest symlink or junction keep the asked spelling, and a respelled path that does not exist is not used). A folder with 16 or more of the asked files is listed once |
 | `fs_md5` | `{ path }` | `string`: MD5, lower-case hex (streamed) |
 | `fs_fingerprint` | `{ path, md5, phash }` | `{ md5: string \| null; md5Error: string \| null; md5Retry: boolean; phash: string \| null; phashError: string \| null; phashRetry: boolean }`: the MD5 when asked (`md5Error` when the file cannot be read; the pHash is still made), `md5Retry` and `phashRetry` when the file could not be opened, and the 64-bit perceptual hash of the decoded thumbnail (320 px, oriented) when asked: Pillow's `L` conversion, a Lanczos resize to 32x32, a 2-D DCT-II and the top-left 8x8 against its median, bit for bit the server's `perceptual_hash.py` |
@@ -565,7 +745,8 @@ type FileMeta = {
   cameraMake: string | null; cameraModel: string | null;
   camera: string | null;         // "Canon EOS R5": make + model without the make twice
   lens: string | null; lat: number | null; lon: number | null;
-  durationMs: number | null;     // a video's length from its movie header (MP4, M4V, MOV); null otherwise
+  durationMs: number | null;     // a video's length from its header; null otherwise
+  unread: "file" | "sidecar" | null; // not readable just now: the row becomes 'retry'; "file" keeps its values, "sidecar" stores the file's own details
   rating: number | null; caption: string | null; keywords: string[];  // as in ImageInfo (sidecar merged)
   subsec: string | null; serial: string | null; imageNumber: number | null;  // SubSecTimeOriginal, BodySerialNumber, ImageNumber
   burstMode: number | null; continuousDrive: number | null; sequenceNumber: number | null;  // maker notes: Panasonic, Canon, Sony, Fujifilm
@@ -624,7 +805,7 @@ empty answer.
 | `server_session` | none | `{ url, username, userId, refresh }`: the saved sign-in the UI's token supplier starts from (`refresh` from the keychain, null when signed out) |
 | `server_prepare_sign_in` | `{ url }` | `string`: the normalised address (`https://` assumed, `http://` for localhost and private addresses, a trailing `/api` dropped; rejects for a bad one). `http_fetch` may reach it from now on. |
 | `server_probe` | `{ url }` | `string`: the normalised address, like `server_prepare_sign_in`, but `http_fetch` may reach only `<url>/api/auth/sso/config/` there (the SSO buttons of a typed address) |
-| `server_signed_in` | `{ signIn: { url, username, userId, refresh, access } }` | `ServerState`; after `endpoints.login` succeeded: the refresh token goes to the keychain (service `LibrePhotos Viewer`, `LPVIEW_KEYRING_SERVICE` for tests; account `<url>\|<username>`), url/username/userId to `<data dir>/settings.json`. (The library follows the account itself: see "Library", hash pass.) Rejects for a URL that was not prepared. |
+| `server_signed_in` | `{ signIn: { url, username, userId, refresh, access } }` | `ServerState` (when the keychain refuses, the sign-in holds for this run and `error` says so, as for `server_rotated`); after `endpoints.login` succeeded: the refresh token goes to the keychain (service `LibrePhotos Viewer`, `LPVIEW_KEYRING_SERVICE` for tests; account `<url>\|<username>`), url/username/userId to `<data dir>/settings.json`. (The library follows the account itself: see "Library", hash pass.) Rejects for a URL that was not prepared. |
 | `server_set_access` | `{ token }` | `null`; the access token the client holds now (for the media proxy only) |
 | `server_rotated` | `{ rotated: { sent, refresh, access } }` | `boolean`; a rotation's answer: under the keychain lock, only while the stored refresh token is still `sent`, the keychain and Rust's copy take `refresh` and `access`. When the keychain refuses, Rust keeps the new pair for this run anyway (the old token is blacklisted on the server), sets `error` to say the sign-in may be asked for again at the next start, and emits `server://status`; the next rotation the keychain takes clears it. `false` when they no longer hold `sent` (a sign-out or another sign-in came first); the UI then logs `refresh` out |
 | `server_sso_begin` | `{ url }` | `{ flow, redirectUri }`: listens on a new `127.0.0.1` port, `redirectUri` is `http://127.0.0.1:<port>/sso`; ends the wait of an earlier flow. Rejects for a URL that was not prepared |
@@ -788,7 +969,7 @@ local files and server photos (search opens its local results followed by its Li
   edited photo's ready rendition); RAW, HEIC, TIFF and JPEG XL stay on the big thumbnail, as on the web.
   No tiles, no rotate on disk, no copy, no Show in folder.
 - Edits (owner only): rating, favourite, caption, date taken and tags go straight to the server with
-  `sendField` (`setPhotoRating`, `savePhotoCaption`, `setPhotoTimestamp`, `fetchPhotoTags` + `createTag`
+  `sendField` (`setPhotoRating`, `setPhotosFavorite`, `savePhotoCaption`, `setPhotoTimestamp`, `fetchPhotoTags` + `createTag`
   / `addPhotosToTag` / `removePhotosFromTag`), one after another per photo (`src/edits/serverEdits.ts`).
   The panel shows each edit at once from an overlay (`serverOverlay.ts`, one generation per field); a
   refused edit takes back its field unless a newer edit of it is waiting; when none is in flight the

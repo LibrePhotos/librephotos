@@ -21,6 +21,10 @@ import {
   localMapSpot,
   countWithPosition,
   setFileHashes,
+  smartCandidates,
+  localThings,
+  localAssetTextBlocks,
+  localAssetThings,
   NO_LOCAL_SUGGESTIONS,
   type AssetPlace,
   type LibraryAssetRow,
@@ -38,17 +42,21 @@ import {
   type LibraryOrder,
   type LocalTimelineCursor,
   type PhotosView,
+  type TextBlock,
 } from "@librephotos/local-db";
 import { bigThumbnailUrl, endpoints, squareThumbnailUrl } from "@librephotos/api-client/core";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
+import { shownEditOfRow } from "../edits/shownEdit";
 import { t } from "../i18n";
-import { inTauri, remoteMediaUrl, type FileEntry, type FileKind } from "../ipc";
+import { inTauri, remoteMediaUrl, smartSearch, smartSimilar, type FileEntry, type FileKind } from "../ipc";
 import { wakeBackup } from "../server/backup";
 import { serverCall } from "../server/errors";
 import { client, serverUrl, signIn, signedInUser, signOut } from "../server/session";
+import { cutSemantic, fuseRows, SEMANTIC_TOP_K } from "../smart/fusion";
+import { smartFeature, textFeature } from "../smart/state";
 import { addRoot, removeRoot, rootOf, setRootsBackup, writeLooseFile, type LibraryProgress } from "./indexer";
 
 export type { LibraryProgress };
@@ -156,6 +164,7 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
   const path = row.uri ?? row.id;
   const created = row.created_at ?? row.modified_at ?? 0;
   const dated = row.dated === 1;
+  const edit = shownEditOfRow(row.edit);
   return {
     id: row.id,
     path,
@@ -164,8 +173,8 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
     modifiedMs: row.modified_at ?? 0,
     sidecarMs: row.sidecar_modified_at,
     kind: kindOf(row.type),
-    width: row.width,
-    height: row.height,
+    width: edit?.width ?? row.width,
+    height: edit?.height ?? row.height,
     takenMs: dated ? created : wallClock(created),
     dated,
     inLibrary: row.in_library === 1,
@@ -180,6 +189,7 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
     trashedMs: row.trashed_at,
     stack: row.stack_id !== null && row.stack_count !== null ? { id: row.stack_id, count: row.stack_count } : null,
     rawVariants: row.raw_variant_count,
+    edit,
   };
 }
 
@@ -276,11 +286,57 @@ export async function libraryMemoriesFor(size?: number, today?: Date): Promise<M
 
 export type LibrarySearchOptions = { rootId?: string | null; filter?: LocalSearchFilter; order?: LocalSearchOrder };
 
-export const librarySearch = async (query: string, opts: LibrarySearchOptions = {}): Promise<LibraryFile[]> =>
-  inTauri ? (await searchLocalAssets(db, query, { ...opts, limit: 5000 })).map(fileOf) : [];
+async function meaningMatches(query: string, opts: LibrarySearchOptions): Promise<LibraryAssetRow[]> {
+  try {
+    const ids = cutSemantic(await smartSearch(query));
+    return (await smartCandidates(db, ids, opts)).slice(0, SEMANTIC_TOP_K);
+  } catch (e) {
+    console.warn("[smart search]", e);
+    return [];
+  }
+}
+
+const MEANING_HEAD_START_MS = 250;
+
+const foundByPacks = () => ({ things: smartFeature.state().enabled, texts: textFeature.state().enabled });
+
+export async function librarySearch(
+  query: string,
+  opts: LibrarySearchOptions = {},
+  wordsFirst: (files: LibraryFile[]) => void = () => undefined,
+): Promise<LibraryFile[]> {
+  if (!inTauri) return [];
+  const words = query.trim();
+  const lexical = searchLocalAssets(db, query, { ...opts, limit: 5000, ...foundByPacks() });
+  if (!smartFeature.ready() || words === "") return (await lexical).map(fileOf);
+  const meaning = meaningMatches(words, opts);
+  const found = await lexical;
+  const slow = setTimeout(() => wordsFirst(found.map(fileOf)), MEANING_HEAD_START_MS);
+  const meant = await meaning;
+  clearTimeout(slow);
+  return fuseRows(found, meant, opts.order ?? "newest").map(fileOf);
+}
+
+export async function librarySimilar(file: LibraryFile): Promise<LibraryFile[]> {
+  if (!inTauri || !smartFeature.ready()) return [];
+  const ids = (await smartSimilar(file.id)).map(s => s.id);
+  return (await smartCandidates(db, ids)).map(fileOf);
+}
+
+export type ThingTile = { thing: string; count: number; cover: LibraryFile };
+
+export async function libraryThings(): Promise<ThingTile[]> {
+  if (!inTauri) return [];
+  return (await localThings(db)).map(x => ({ ...x, cover: fileOf(x.cover) }));
+}
+
+export const libraryThingsOf = (path: string): Promise<string[]> => (inTauri ? localAssetThings(db, path) : Promise.resolve([]));
+
+export const libraryTextOf = (path: string, modifiedMs: number): Promise<TextBlock[]> =>
+  inTauri ? localAssetTextBlocks(db, path, modifiedMs) : Promise.resolve([]);
 
 export const librarySuggestions = async (query: string): Promise<LocalSearchSuggestions> =>
-  inTauri ? localSearchSuggestions(db, query) : NO_LOCAL_SUGGESTIONS;
+  inTauri ? localSearchSuggestions(db, query, { things: smartFeature.state().enabled }) : NO_LOCAL_SUGGESTIONS;
 
 export const libraryMetadataValues = async (field: LocalMetadataField): Promise<LocalSuggestionCount[]> =>
   inTauri ? localMetadataValues(db, field) : [];

@@ -119,11 +119,11 @@ Funktionsschalter sind als Umgebungsvariablen umgesetzt, die du einstellen musst
   </tr>
 </table>
 
-Alle diese Funktionen sind standardmäßig an. Unter [Erweiterte Nutzung von docker-compose](../installation/environment-variables.md) steht, was das Ausschalten jeder einzelnen tatsächlich stoppt, und welche `.env`-Schlüssel dazu im mitgelieferten Compose-Setup gehören.
+Alle diese Funktionen sind standardmäßig an. Unter [Umgebungsvariablen](../installation/environment-variables.md) steht, was das Ausschalten jeder einzelnen tatsächlich stoppt, und welche `.env`-Schlüssel dazu im mitgelieferten Compose-Setup gehören.
 
 Wenn du Gesichtserkennung, Bildbeschreibungen oder Dinge ausschaltest, startet auch der passende Dienst für maschinelles Lernen nicht, sein Modell wird also nie geladen und nie vom Watchdog neu gestartet. Daher kommt der Speicher, den diese Schalter tatsächlich sparen. (Seit 1.2.0. Bei 1.1.0 stoppen die Schalter die Verarbeitung, aber die Dienste starten trotzdem.)
 
-<Since version="1.4.0" /> Wenn du die Gesichtserkennung oder die Bildbeschreibungen ausschaltest, werden auch ihre Modell-Downloads übersprungen: Der Job **Modelle herunterladen** holt das Modell für die Gesichtserkennung und das Modell für Bildbeschreibungen nicht mehr, und nach einem Scan wartet nichts auf sie. Das spart Speicherplatz, und ein Server ohne Internet scheitert nicht mehr an einem Download für ein Modell, das er nie benutzt. Wenn du die Funktion wieder einschaltest, wird das Modell dann heruntergeladen: Das Speichern der Seiteneinstellungen startet den Download, ebenso der nächste Scan oder ein Klick auf **Bildbeschreibung erstellen**. Modelle, die schon heruntergeladen wurden, bleiben auf dem Datenträger. Lösche ihren Ordner unter `data_models/` von Hand, wenn du den Platz zurückhaben willst (siehe [Offline-Nutzung](./offline-setup.md#step-2-place-the-models-in-the-correct-location), wo jedes liegt).
+<Since version="1.4.0" /> Wenn du die Gesichtserkennung oder die Bildbeschreibungen ausschaltest, werden auch ihre Modell-Downloads übersprungen: Der Job **Modelle herunterladen** holt das Modell für die Gesichtserkennung und das Modell für Bildbeschreibungen nicht mehr, und nach einem Scan wartet nichts auf sie. Das spart Speicherplatz, und ein Server ohne Internet scheitert nicht mehr an einem Download für ein Modell, das er nie benutzt. Wenn du die Funktion wieder einschaltest, wird das Modell dann heruntergeladen: Das Speichern der Seiteneinstellungen startet den Download, ebenso der nächste Scan. <Since version="1.9.0" /> Das Modell für Bildbeschreibungen wartet, bis jemand eine Bildbeschreibung anfordert. Modelle, die schon heruntergeladen wurden, bleiben auf dem Datenträger. Lösche ihren Ordner unter `data_models/` von Hand, wenn du den Platz zurückhaben willst (siehe [Offline-Nutzung](./offline-setup.md#step-2-place-the-models-in-the-correct-location), wo jedes liegt).
 
 ### Schalter in den Seiteneinstellungen {#site-settings-switches}
 
@@ -148,7 +148,7 @@ Ein Schalter speichert, sobald du ihn umlegst, wie die anderen Seiteneinstellung
 
 ### Tiere und Pflanzen (Natur-Paket) {#nature-pack}
 
-<Since version="1.9.0" /> [Smart Tags](./albums.md#smart-tags) lernen aus demselben Bildmodell wie die Suche. Es kennt „einen Vogel“ gut, verwechselt aber Habicht und Bussard. Das Natur-Paket fügt ein zweites Modell hinzu, BioCLIP-2, das auf dem Stammbaum des Lebens trainiert wurde und Arten unterscheidet. Es ist aus, bis ein Admin es hinzufügt, weil es etwa 300 MB herunterlädt und bei jedem Scan etwas Zeit braucht.
+<Since version="1.9.0" /> [Smart Tags](./tags.md#smart-tags) lernen aus demselben Bildmodell wie die Suche. Es kennt „einen Vogel“ gut, verwechselt aber Habicht und Bussard. Das Natur-Paket fügt ein zweites Modell hinzu, BioCLIP-2, das auf dem Stammbaum des Lebens trainiert wurde und Arten unterscheidet. Es ist aus, bis ein Admin es hinzufügt, weil es etwa 300 MB herunterlädt und bei jedem Scan etwas Zeit braucht.
 
 In der Karte **Funktionen** zeigt die Zeile **Tiere und Pflanzen** eine Download-Schaltfläche mit der Größe. Ein Klick lädt das Modell herunter; die Zeile zeigt dann den Fortschritt und schließlich **Installiert**. Danach schaut LibrePhotos sich die Fotos an, die es schon als Tier oder Pflanze erkannt hat (ein **Ding** wie Vogel, Hund, Blume oder Baum), in einer Familienbibliothek etwa jedes zwanzigste Foto, und nach jedem Scan auch die neuen. Der Job heißt **Tier- und Pflanzenfotos ansehen** und braucht etwa 0,8 Sekunden Rechenzeit pro Foto: 10.000 Fotos mit 500 Tieren und Pflanzen dauern etwa 7 Minuten. Solange er läuft, belegt das Modell etwa 750 MB Arbeitsspeicher; nach zwei Minuten ohne Arbeit wird es entladen.
 
@@ -201,9 +201,9 @@ Der Schalter **Eingebettete Medien** wird nur beim ersten Import einer Datei gep
 
 Neben der Karte Funktionen [oben](#site-settings-switches) werden einige Funktionen durch die Wahl eines Modells in der App geschaltet, unter **Kontomenü > Administration > Seiteneinstellungen**. Eine Änderung dort gilt ohne Neustart.
 
-- **Modell für Bildbeschreibungen**: **Keine** schaltet die automatischen Bildbeschreibungen aus. <Since version="1.4.0" /> Außerdem bleibt der Dienst für Bildbeschreibungen gestoppt, und das Modell für Bildbeschreibungen wird nicht heruntergeladen. Wählst du das Modell wieder, wird es beim Speichern heruntergeladen. Siehe [Bildbeschreibungen](./image-captioning.md). Die Variable `FEATURE_IMAGE_CAPTIONING` oben schaltet sie stattdessen für die ganze Installation aus.
-- **Modell für Texterkennung (OCR)**: **Keine**, der Standard, hält die Texterkennung aus und ihren Dienst gestoppt. Text, der schon gelesen wurde, bleibt durchsuchbar. Siehe [Texterkennung (OCR)](./text-recognition.md#turning-it-off).
-- **Kartenkacheln**: **Keine (Karte ausblenden)** blendet die Karten aus, sodass Kartenhintergründe nie von einem fremden Server geladen werden. Siehe [Seiteneinstellungen](./settings/index.md#site-settings).
+- **Modell für Bildbeschreibungen**: **Keine** schaltet die automatischen Bildbeschreibungen aus. <Since version="1.4.0" /> Außerdem bleibt der Dienst für Bildbeschreibungen gestoppt, und das Modell für Bildbeschreibungen wird nicht heruntergeladen. Siehe [Bildbeschreibungen](./image-captioning.md). Die Variable `FEATURE_IMAGE_CAPTIONING` oben schaltet sie stattdessen für die ganze Installation aus.
+- **Modell für Texterkennung (OCR)**: **Keine** schaltet die Texterkennung aus und hält ihren Dienst gestoppt. <Since version="1.9.0" /> `PP-OCRv6 Small` ist der Standard, bis 1.8.0 war es **Keine**. Text, der schon gelesen wurde, bleibt durchsuchbar. Siehe [Texterkennung (OCR)](./text-recognition.md#turning-it-off).
+- **Kartenkacheln**: **Keine (Karte ausblenden)** blendet die Karten aus, sodass Kartenhintergründe nie von einem fremden Server geladen werden. Siehe [Seiteneinstellungen](./settings/admin-area.md#site-settings).
 
 Single Sign-on ist kein Funktionsschalter: Es wird in der Gruppe **Single Sign-on** derselben Karte Seiteneinstellungen eingeschaltet, sobald ein Identitätsanbieter eingerichtet ist. Siehe [Single Sign-on](./settings/single-sign-on.md).
 
@@ -212,8 +212,8 @@ Single Sign-on ist kein Funktionsschalter: Es wird in der Gruppe **Single Sign-o
 <Since version="1.4.0" /> Auf einem kleinen Server oder einem ohne Internetzugang kannst du das maschinelle Lernen ausschalten, das du nicht brauchst. Stelle diese in deiner `.env` ein (oder mit den Schaltern der Seiteneinstellungen oben):
 
 - `FEATURE_FACE_DETECTION=false`: keine Gesichtserkennung, kein Dienst zur Gesichtserkennung, kein Download des Modells zur Gesichtserkennung.
-- `FEATURE_IMAGE_CAPTIONING=false` (oder **Modell für Bildbeschreibungen** auf **Keine**): keine automatischen Bildbeschreibungen, kein Dienst für Bildbeschreibungen, kein Download des Modells für Bildbeschreibungen (etwa 370 MB).
+- `FEATURE_IMAGE_CAPTIONING=false` (oder **Modell für Bildbeschreibungen** auf **Keine**): keine automatischen Bildbeschreibungen, kein Dienst für Bildbeschreibungen, kein Download des Modells für Bildbeschreibungen (etwa 370 MB, sonst mit der ersten Bildbeschreibung).
 - `FEATURE_SCENE_CLASSIFICATION=false`: keine Tags für die Alben der Dinge.
-- Lass **Modell für Texterkennung (OCR)** auf **Keine**, dem Standard: kein OCR-Dienst und kein Download eines OCR-Modells.
+- Setze **Modell für Texterkennung (OCR)** auf **Keine**: kein OCR-Dienst und kein Download eines OCR-Modells.
 
 Was weiter läuft und weiter heruntergeladen wird: OpenCLIP ViT-B/32 (etwa 600 MB). Es erzeugt die Embeddings hinter der semantischen Suche und den ähnlichen Fotos. Der Dienst `tags` läuft also auch bei ausgeschalteten Dingen weiter, und dafür gibt es keinen Schalter. Auch die Dienste für Vorschaubilder, EXIF und Ähnlichkeit laufen weiter. Sie enthalten keine großen Modelle. Es gibt kein separates Image ohne die Laufzeit für maschinelles Lernen.

@@ -13,17 +13,18 @@
  * state is not a list's, with the reason; it only shrinks.
  */
 import { describe, expect, it } from "vitest";
+import { appSources, filesWith } from "./sources.test-utils";
 
 const ALLOW_LIST = new Map<string, string>([
   // Its empty state is for a user without admin rights, not for an empty list.
-  ["/src/components/settings/AdminPage.tsx", "the EmptyState is the unauthorized page"],
+  ["apps/frontend/src/components/settings/AdminPage.tsx", "the EmptyState is the unauthorized page"],
   // Detail pages: a failed request shows the job's or album's not-found state already.
-  ["/src/components/job/JobDetailView.tsx", "failure shows the not-found state"],
-  ["/src/routes/_protected/album/events.$id.tsx", "failure shows the not-found state"],
-  ["/src/routes/_protected/album/places.$id.tsx", "failure shows the not-found state"],
-  ["/src/routes/_protected/album/tags.$id.tsx", "failure shows the not-found state"],
-  ["/src/routes/_protected/album/things.$id.tsx", "failure shows the not-found state"],
-  ["/src/routes/_protected/album/user.$id.tsx", "failure shows the not-found state"],
+  ["apps/frontend/src/components/job/JobDetailView.tsx", "failure shows the not-found state"],
+  ["apps/frontend/src/routes/_protected/album/events.$id.tsx", "failure shows the not-found state"],
+  ["apps/frontend/src/routes/_protected/album/places.$id.tsx", "failure shows the not-found state"],
+  ["apps/frontend/src/routes/_protected/album/tags.$id.tsx", "failure shows the not-found state"],
+  ["apps/frontend/src/routes/_protected/album/things.$id.tsx", "failure shows the not-found state"],
+  ["apps/frontend/src/routes/_protected/album/user.$id.tsx", "failure shows the not-found state"],
 ]);
 
 const READS_QUERY = /\buse\w+Query\(|\buseAllFolderSubfolders\(/;
@@ -34,24 +35,16 @@ function hidesFailures(source: string): boolean {
   return READS_QUERY.test(source) && SHOWS_EMPTY.test(source) && !SHOWS_FAILURE.test(source);
 }
 
-const sources = import.meta.glob<string>(["/src/**/*.tsx", "!/src/**/*.test.tsx"], {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-
 describe("list empty states", () => {
   it("show a failed request as an error with Retry, outside the allow-list", () => {
-    const offenders = Object.entries(sources)
-      .filter(([path, source]) => !ALLOW_LIST.has(path) && hidesFailures(source))
-      .map(([path]) => path);
+    const offenders = filesWith((source, path) => !ALLOW_LIST.has(path) && hidesFailures(source));
 
     expect(offenders).toEqual([]);
   });
 
   it("leave the allow-list once they are converted, renamed or deleted", () => {
     const stale = [...ALLOW_LIST.keys()].filter(path => {
-      const source = sources[path];
+      const source = appSources[path];
       return source === undefined || !hidesFailures(source);
     });
 

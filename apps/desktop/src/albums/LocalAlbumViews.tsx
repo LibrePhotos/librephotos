@@ -9,6 +9,7 @@ import {
   IconPlayerPlay,
   IconPlus,
   IconSparkles,
+  IconTag,
   IconTrash,
   type Icon,
 } from "@tabler/icons-react";
@@ -20,6 +21,8 @@ import { Grid } from "../library/Grid";
 import { SelectButton, SelectionBar } from "../library/SelectionBar";
 import { useLibrarySelection } from "../library/useLibrarySelection";
 import type { LibraryFile } from "../library/api";
+import { displayLabel } from "../library/searchSuggestions";
+import { useLocalThings } from "../smart/LocalSmartSections";
 import { Button, Loader } from "../ui/Button";
 import { EmptyState } from "../ui/Display";
 import { TextInput } from "../ui/Inputs";
@@ -310,6 +313,36 @@ export function LocalHubSection({ connected, onRoute, onNew }: { connected: bool
         </span>
       </button>
       {body}
+    </section>
+  );
+}
+
+export function LocalThingsHubSection({ onThing }: { onThing(thing: string): void }) {
+  useT();
+  const things = useLocalThings();
+  if (things === null || things.length === 0) return null;
+  return (
+    <section className="albums-section" data-testid="albums-section-local-things">
+      <div className="albums-section-head">
+        <h2 className="albums-section-title">{t("sidemenu.things")}</h2>
+        <span className="albums-section-meta">
+          <span>{t("explore.thingCount", { count: things.length })}</span>
+        </span>
+      </div>
+      <div className="albums-row">
+        {things.slice(0, 16).map(x => (
+          <button key={x.thing} type="button" className="albums-card" onClick={() => onThing(x.thing)} data-testid="local-thing-card">
+            <span className="albums-card-frame">
+              <CoverImage cover={x.cover} icon={IconTag} />
+              <span className="albums-card-scrim" />
+              <span className="albums-card-caption">
+                <span className="albums-card-title">{displayLabel(x.thing)}</span>
+                <span className="albums-card-meta">{photoCount(x.count)}</span>
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

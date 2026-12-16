@@ -104,17 +104,20 @@ const SETTINGS: readonly Entry[] = [
 
 export function settingsActions(
   t: TFunction<"translation", undefined>,
-  navigate: ReturnType<typeof useNavigate>
+  navigate: ReturnType<typeof useNavigate>,
+  showsSharing: boolean
 ): SpotlightAction[] {
   return [
-    ...SETTINGS.map(({ id, label, description, icon, section, keywords }) => ({
-      id,
-      label: t(label),
-      description: t(description),
-      leftSection: React.createElement(icon, iconProps),
-      onClick: () => void navigate({ to: "/settings", hash: SETTINGS_SECTIONS[section] }),
-      keywords,
-    })),
+    ...SETTINGS.filter(({ section }) => showsSharing || section !== "links").map(
+      ({ id, label, description, icon, section, keywords }) => ({
+        id,
+        label: t(label),
+        description: t(description),
+        leftSection: React.createElement(icon, iconProps),
+        onClick: () => void navigate({ to: "/settings", hash: SETTINGS_SECTIONS[section] }),
+        keywords,
+      })
+    ),
     {
       id: "nav-profile-password",
       label: t("spotlight.nav.changePassword"),

@@ -629,7 +629,6 @@
     "name": "LibrePhotos",
     "withtimestamp": "With timestamp",
     "withouttimestamp": "Without timestamp",
-    "withoutlocation": "Without location",
     "notinalbum": "Not in an album",
     "recentlyadded": "Recently added",
     "hidden": "Hidden",
@@ -719,6 +718,7 @@
   },
   "sharing": {
     "subtitle": "Photos and albums shared with others",
+    "openFirst": "To share photos, open it for other devices or add another person.",
     "userCount_one": "{{count}} user",
     "userCount_other": "{{count}} users",
     "itemCount": "{{photos}} photos, {{albums}} albums",
@@ -1405,9 +1405,9 @@
       "setbyyou": "Set by you",
       "where": {
         "shown": "Shown in your timeline.",
-        "filtered": "Hidden from your timeline by your filter.",
+        "filtered": "Hidden from your timeline by your view options.",
         "screenshotshown": "Shown in your timeline and in Screenshots.",
-        "screenshothidden": "Shown in Screenshots. Hidden from your timeline by your filter.",
+        "screenshothidden": "Shown in Screenshots. Hidden from your timeline by your view options.",
         "hiddenphoto": "Hidden items are not shown in your timeline.",
         "trashed": "Items in the trash are not shown in your timeline."
       },
@@ -1703,8 +1703,8 @@
     "erroremail": "Enter a valid email address.",
     "tagline": "A comfy place for your photos.",
     "rememberme": "Remember me",
-    "remembermehint_one": "Stay signed in on this browser for {{count}} day. Leave it off on a shared computer.",
-    "remembermehint_other": "Stay signed in on this browser for {{count}} days. Leave it off on a shared computer.",
+    "remembermehint_one": "Stay signed in on this browser for {{count}} day. Untick it on a shared computer.",
+    "remembermehint_other": "Stay signed in on this browser for {{count}} days. Untick it on a shared computer.",
     "sso": {
       "divider": "or",
       "button": "Sign in with SSO",
@@ -1725,7 +1725,8 @@
     "errortitle": "Login failed",
     "registrationdisabled": "Sign-ups are turned off on this server. Ask an administrator to create an account for you.",
     "errorusernamecharacters": "Please use only letters, numbers and the characters @ . + - _, and no spaces.",
-    "nameorusername": "Name or username"
+    "nameorusername": "Name or username",
+    "savedpasswords": "Fill in from Passwords"
   },
   "passwordreset": {
     "forgotpassword": "Forgot password?",
@@ -1793,7 +1794,10 @@
     "similartitle": "Photos like this one",
     "explore": "Explore",
     "exploresubtitle": "People, places and things in your library",
-    "matches": "Matching people, places and things"
+    "matches": "Matching people, places and things",
+    "examples": "Example searches",
+    "recent": "Recent searches",
+    "suggestions": "Search suggestions"
   },
   "spotlight": {
     "placeholder": "Search photos, run commands...",
@@ -2196,7 +2200,7 @@
     "headerskippatterns": "Skip patterns",
     "skippatterns": " Comma delimited list of patterns to ignore (e.g. '@eaDir,#recycle' for Synology devices)",
     "map_api_provider_header": "Map provider",
-    "map_api_provider_description": "Turns the GPS position of a photo into a place name. ExifTool works offline and names the nearest town; online providers can name streets, but receive your photos' coordinates. Switching renames nothing already named: run Look up place names again in Admin Tools afterwards.",
+    "map_api_provider_description": "Turns the GPS position of a photo into a place name. ExifTool works offline and names the nearest town, in English; online providers can name streets, but receive your photos' coordinates. Switching renames nothing already named: run Look up place names again in Admin Tools afterwards.",
     "map_api_key_header": "API key for map provider",
     "map_api_key_description": "Get your API key at {{url}}",
     "map_tile_provider_header": "Map tiles",
@@ -2222,7 +2226,7 @@
     "face_recognition_model_header": "Face recognition model",
     "face_recognition_model_description": "Select the InsightFace model pack used for face recognition. Larger models are more accurate but require more resources.",
     "ocr_model_header": "Text recognition (OCR) model",
-    "ocr_model_description": "Extracts readable text from your photos into the database so that it becomes searchable. This includes text on documents, receipts and IDs. Choose \"None\" to keep OCR off. Once a model is chosen, the text of your whole library is read after the next scan or upload, a little at a time.",
+    "ocr_model_description": "Reads the text in your photos, so that search finds it. This includes text on documents, receipts and IDs. Choose \"None\" to turn it off.",
     "ocr_warning_header": "Text recognition reads everything",
     "ocr_warning": "Text recognition stores all readable text of every photo in the database as plain text. That includes documents, receipts, letters and IDs that happen to be in your library. Larger models are more accurate, but need more time and memory per photo.",
     "saved": "Setting saved",
@@ -2245,8 +2249,8 @@
     "feature_face_cluster_description": "Groups unnamed faces that look alike, so you can name them together.",
     "feature_face_cluster_off": "Off: unnamed faces are not grouped.",
     "feature_image_captioning": "Image captioning",
-    "feature_image_captioning_description": "Writes a short description of each new photo.",
-    "feature_image_captioning_off": "Off: new photos get no caption.",
+    "feature_image_captioning_description": "Writes a short description of a photo when you ask for one.",
+    "feature_image_captioning_off": "Off: nobody can generate captions.",
     "feature_scene_classification": "Things",
     "feature_scene_classification_description": "Labels what is in each photo, such as beach or dog, for the Things albums.",
     "feature_scene_classification_off": "Off: new photos get no Things.",
@@ -2338,6 +2342,7 @@
     "sso_no_providers": "No identity provider yet. Add one in the <admin>Django admin</admin>, as the <guide>guide</guide> explains.",
     "feature_model_ready": "Model ready",
     "feature_model_missing": "Model not downloaded yet. It downloads before the next scan.",
+    "feature_model_on_demand": "Its model downloads the first time somebody asks for a caption.",
     "feature_model_downloading": "Downloading models: {{percent}} %",
     "feature_model_failed": "Model download failed.",
     "feature_view_job": "View job",
@@ -3485,7 +3490,6 @@
   "skip": "Skip",
   "continue": "Continue",
   "mediafilter": {
-    "all": "All",
     "allmedia": "All media",
     "photos": "Photos only",
     "videos": "Videos only",
@@ -3592,39 +3596,18 @@
     }
   },
   "timelinefilter": {
-    "button": "Filter",
-    "title": "Filter timeline",
     "activecount_one": "{{count}} filter active",
     "activecount_other": "{{count}} filters active",
-    "mediatype": "Media type",
-    "media": {
-      "photos": "Photos",
-      "videos": "Videos"
-    },
-    "hide": "Hide from timeline",
-    "screenshots": "Screenshots",
-    "documents": "Documents",
-    "showonly": "Show only",
-    "favorites": "Favorites",
-    "isdefault": "This is your default view",
-    "yourdefault": "Your default: {{summary}}",
-    "reset": "Reset to default",
-    "save": "Save as default",
-    "filtered": "Filtered: {{summary}}",
-    "summary": {
-      "photos": "photos",
-      "videos": "videos",
-      "favorites": "favorites only",
-      "noscreenshots": "no screenshots",
-      "nodocuments": "no documents",
-      "everything": "everything"
-    },
     "empty": {
-      "title": "Nothing matches this filter",
-      "description": "Change the filter to see more of your library.",
+      "title": "Nothing to show",
+      "hint": "Your timeline hides some kinds of photos. Change that in View options.",
       "action": "Show everything"
-    },
-    "savefailed": "Your default view could not be saved. Please try again."
+    }
+  },
+  "timelineshows": {
+    "title": "In my timeline",
+    "favorites": "Favorites only",
+    "last": "The timeline needs photos or videos."
   },
   "numberofphotos_one": "{{count}} photo",
   "numberofphotos_other": "{{count}} photos",
@@ -3793,12 +3776,10 @@
       "camera": "Camera",
       "exposure": "Exposure",
       "rating": "Rating",
-      "taken": "Taken",
       "location": "Location",
       "file": "File"
     },
     "people": {
-      "placeholder": "Add a person",
       "hint": "Photos with all of them together",
       "nothingfound": "No person with that name",
       "facecount_one": "{{count}} face",
@@ -3817,7 +3798,6 @@
       "placeholder": "Any lens"
     },
     "nosuggestions": "None of your photos has this",
-    "countshint": "The numbers are photos in your library, not in these results.",
     "range": {
       "iso": "ISO",
       "aperture": "Aperture",
@@ -3851,10 +3831,12 @@
       "before": "On or before",
       "thisyear": "This year",
       "lastyear": "Last year",
-      "last12months": "Last 12 months"
+      "last12months": "Last 12 months",
+      "without": "No date",
+      "from": "From {{day}}",
+      "until": "Until {{day}}"
     },
     "location": {
-      "any": "Any",
       "with": "Has location",
       "without": "No location"
     },
@@ -3869,33 +3851,11 @@
     "show_other": "Show {{count}} photos",
     "chip": {
       "remove": "Remove filter: {{label}}",
-      "person": "With {{name}}",
       "unknownperson": "With a person not in your list",
       "similar": "Like this photo",
-      "make": "Maker: {{value}}",
-      "camera": "Camera: {{value}}",
       "lens": "Lens: {{value}}",
-      "between": "{{name}} {{low}} to {{high}}",
-      "atleast": "{{name}} {{low}} or more",
-      "atmost": "{{name}} up to {{high}}",
-      "faster": "{{name}} {{high}} or faster",
-      "betweenseconds": "{{name}} {{low}}–{{high}} s",
-      "longer": "{{name}} {{low}} or longer",
-      "equals": "{{name}} {{value}}",
-      "favorites": "Favorites only",
       "rating_one": "{{count}} star or more",
-      "rating_other": "{{count}} stars or more",
-      "takenbetween": "Taken {{after}} to {{before}}",
-      "takenafter": "Taken on or after {{day}}",
-      "takenbefore": "Taken on or before {{day}}",
-      "withlocation": "Has location",
-      "withoutlocation": "No location",
-      "filetype": {
-        "image": "Main file is an image",
-        "raw": "Has a RAW file",
-        "video": "Main file is a video"
-      },
-      "extension": ".{{value}} files"
+      "rating_other": "{{count}} stars or more"
     },
     "empty": {
       "title": "No photos match these filters",
@@ -3904,11 +3864,30 @@
     },
     "nofilters": {
       "title": "Choose filters",
-      "description": "Open Filters to list your photos by people, camera, exposure, rating, date, location or file."
+      "hint": "Use the filter icon in the search field to list your photos by person, camera, date, place and more."
     },
     "rejected": {
       "title": "Search filter not applied",
       "description": "{{message}}. Remove or change the filter to see results."
+    },
+    "find": "Search in {{group}}",
+    "group": {
+      "taken": "Date",
+      "kind": "Type"
+    },
+    "more": "More",
+    "morehint": "ISO, rating, file",
+    "moretitle": "More filters",
+    "reset": "Reset",
+    "showphotos": "Show photos",
+    "scopehint": "Only photos from this page",
+    "scope": {
+      "album": "Album",
+      "event": "Event",
+      "thing": "Thing",
+      "tag": "Tag",
+      "place": "Place",
+      "folder": "Folder"
     }
   },
   "allmetadata": {
@@ -3963,6 +3942,7 @@
   "showinfolder": {
     "windows": "Show in File Explorer",
     "macos": "Show in Finder",
+    "linux": "Show in folder",
     "failedtitle": "The folder was not opened",
     "failed": "Something went wrong. Try again.",
     "drivenotconnected": "The drive with this photo is not connected. Plug it in and try again.",
@@ -3981,6 +3961,7 @@
         "start_menu": "Open the Start menu, type LibrePhotos and press Enter to open it again. This page then goes on by itself.",
         "dock": "Click LibrePhotos Server in the Dock to open it again. This page then goes on by itself.",
         "applications": "Open LibrePhotos Server in your Applications folder again. This page then goes on by itself. Tip: drag it from there into the Dock, then you find it faster next time.",
+        "app_menu": "Click LibrePhotos in your app menu to open it again. This page then goes on by itself.",
         "same_way": "Open LibrePhotos again, the same way you opened it before. This page then goes on by itself."
       },
       "tab": "Closed · LibrePhotos"
@@ -4045,6 +4026,7 @@
     "howtoupdate": "How to update",
     "howtoupdatewindows": "How to update the Windows app",
     "howtoupdatemacos": "How to update the Mac app",
+    "howtoupdatelinux": "How to update the Linux app",
     "releasenotes": "Release notes",
     "skip": "Skip this release",
     "remindlater": "Remind me in 7 days",
@@ -4060,7 +4042,7 @@
       "downloadingunsized": "Downloading {{version}}: {{received}}",
       "verifying": "Checking the download...",
       "extracting": "Unpacking {{version}}...",
-      "ready": "{{version}} is downloaded and checked. Restarting takes a minute or two, and this page reloads when LibrePhotos is back. The release you have now stays next to it as the way back: librephotos-old on Windows, LibrePhotos Server.app-old on a Mac.",
+      "ready": "{{version}} is downloaded and checked. Restarting takes a minute or two, and this page reloads when LibrePhotos is back. The release you have now stays next to it as the way back: librephotos-old on Windows and Linux, LibrePhotos Server.app-old on a Mac.",
       "restart": "Restart to update",
       "restartanyway": "Restart anyway",
       "restarting": "LibrePhotos is restarting to update to {{version}}. This page reloads when it is back.",
@@ -5213,6 +5195,7 @@
     "folder_title": "Where are your photos?",
     "folder_text": "Your photos stay where they are. LibrePhotos does not move or copy them.",
     "folder_family": "Choose a folder that is only for you. The others get their own.",
+    "folder_server": "Will others use LibrePhotos too? Then choose a folder that is only for you.",
     "folder_mac": "Your Mac may ask whether LibrePhotos may open the folder. Click Allow.",
     "folder_later": "You can also choose the folder later.",
     "folder_without": "Continue without a folder",
@@ -5228,6 +5211,7 @@
     "reopen_windows_installed": "Open the Start menu, type LibrePhotos and press Enter.",
     "reopen_windows_zip": "Double-click librephotos.exe again. It is in the folder where you unpacked LibrePhotos.",
     "reopen_macos": "Open the Applications folder and double-click LibrePhotos Server.",
+    "reopen_linux": "Click LibrePhotos in your app menu. That also works when LibrePhotos is already open.",
     "reopen_server": "Open {{address}} in your browser. Save it as a bookmark.",
     "sign_in_title": "Sign in",
     "sign_in_name": "Your name is {{name}}.",
@@ -5267,6 +5251,9 @@
     "command_windows": "Use the command librephotos.exe manage changepassword instead.",
     "unavailable_macos": "Your Mac could not check that it is you.",
     "command_macos": "Use the command LibrePhotos Server manage changepassword instead.",
+    "asking_linux": "One moment, please.",
+    "unavailable_linux": "On Linux, LibrePhotos cannot check that it is you.",
+    "command_linux": "Use the command librephotos manage changepassword instead.",
     "forgotten": "Forgot your password?",
     "forgotten_here": "Choose a new one on this computer",
     "forgotten_other_device": "The person who set up LibrePhotos can choose a new one on the computer where it runs.",
@@ -5297,6 +5284,7 @@
     "connect_running": "This computer must be on, and LibrePhotos must run on it. The address can change. You always find it here.",
     "no_address": "LibrePhotos does not know its address. Connect this computer to your home network and reload this page.",
     "qr_label": "QR code with the address of LibrePhotos",
+    "entry": "Phone and family",
     "backup_title": "Back up your phone",
     "backup_first": "To back up your phone, first let it reach this computer.",
     "backup_android": "Android: automatic",
@@ -5311,6 +5299,7 @@
     "trouble_windows_private": "On this computer, open Settings, then Network & internet, then your Wi-Fi or Ethernet. Choose Private network.",
     "trouble_windows_firewall": "Open Windows Security, then Firewall & network protection, then Allow an app through firewall. Tick LibrePhotos.",
     "trouble_macos": "On this Mac, open System Settings, then Network, then Firewall, then Options. Allow LibrePhotos Server.",
+    "trouble_linux": "If this computer has a firewall, open port {{port}} in it.",
     "close_text": "Other devices can then no longer open LibrePhotos. Your password stays.",
     "close_before": "Click this before you take the computer to another network.",
     "close": "Only this computer again",
@@ -5356,12 +5345,12 @@
       "about": "Dates, duplicates, videos, rights, and whether your changes are also written into your files. Most people never need these.",
       "rating": "How you mark your best photos",
       "ratinghint": {
-        "favorite": "One click makes a photo a favorite. Taking the mark away also clears the stars another program gave the photo.",
+        "favorite": "One click makes a photo a favorite. Taking the mark away gives the photo back the stars it had before.",
         "stars": "Give a photo 1 to 5 stars. Photos with {{stars}} or more stars are your favorites."
       },
       "files": "Files, favorites and time zone",
       "favoritestars": "Stars that make a favorite",
-      "favoritestarshint": "Photos with at least this many stars are on the Favorites page. A new favorite gets this many stars.",
+      "favoritestarshint": "Photos with at least this many stars are on the Favorites page. A new favorite gets at least this many stars.",
       "timezone": "Time zone",
       "timezonehint": "Used for videos and photos that do not say in which time zone they were taken, and to know which day is today for Memories. Photos you already have keep their date until you choose Apply under Dates on the Library page.",
       "dates": "How LibrePhotos finds the date of a photo",

@@ -1,6 +1,8 @@
+import { IconUsers } from "@tabler/icons-react";
 import { createFileRoute } from "@tanstack/react-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { EmptyState } from "../../../components/common/EmptyState";
 import { GalleryLinkCard } from "../../../components/gallery/GalleryLinkCard";
 import { LibrariesSharedWithYouSection } from "../../../components/libraryShare/LibrariesSharedWithYouSection";
 import { YourLibrarySection } from "../../../components/libraryShare/YourLibrarySection";
@@ -13,6 +15,7 @@ import {
   SharedWithYouSection,
   YouSharedSection,
 } from "../../../components/sharing/SharingOverviewSections";
+import { useShowsSharing } from "../../../components/sharing/useShowsSharing";
 
 export const Route = createFileRoute("/_protected/sharing/")({
   component: SharingExplore,
@@ -21,6 +24,21 @@ export const Route = createFileRoute("/_protected/sharing/")({
 /** The Sharing overview: a row per kind of sharing (SharingRow), with a preview of each page linking to it. */
 function SharingExplore() {
   const { t } = useTranslation();
+  const showsSharing = useShowsSharing();
+  if (!showsSharing) {
+    return (
+      <>
+        <PageHeader title={t("sidemenu.sharing")} />
+        <EmptyState
+          icon={<IconUsers size={40} />}
+          title={t("devices.now_here")}
+          description={t("sharing.openFirst")}
+          actionLabel={t("devices.title")}
+          actionLink="/devices"
+        />
+      </>
+    );
+  }
   return (
     <>
       <PageHeader title={t("sidemenu.sharing")} subtitle={t("sharing.subtitle")} />

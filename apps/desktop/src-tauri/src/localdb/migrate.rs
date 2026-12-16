@@ -8,11 +8,12 @@ use serde::Deserialize;
 pub const MIGRATIONS_JSON: &str =
     include_str!("../../../../../packages/local-db/migrations/migrations.json");
 
-pub const PRESERVED_TABLES: [&str; 4] = [
+pub const PRESERVED_TABLES: [&str; 5] = [
     "outbox",
     "upload_queue",
     "local_my_album",
     "local_my_album_asset",
+    "local_photo_edit",
 ];
 
 const BOOKKEEPING: &str = "CREATE TABLE IF NOT EXISTS __local_db_migrations (\
@@ -254,6 +255,49 @@ mod tests {
         assert!(parse(r#"[{"tag":"a","statements":[]},{"tag":"a","statements":[]}]"#).is_err());
         assert!(parse(r#"[{"tag":"","statements":[]}]"#).is_err());
         assert!(parse("{}").is_err());
+    }
+
+    #[test]
+    fn the_same_tables_are_kept_as_in_the_shared_package() {
+        let shared = include_str!("../../../../../packages/local-db/src/migrate.ts");
+        let line = shared
+            .lines()
+            .find(|l| l.starts_with("export const PRESERVED_TABLES = ["))
+            .unwrap();
+        let names: Vec<&str> = line.split('"').skip(1).step_by(2).collect();
+        assert_eq!(names, PRESERVED_TABLES);
+        let mut conn = Connection::open_in_memory().unwrap();
+        apply(&mut conn, &bundled()).unwrap();
+        let all = tables(&conn);
+        assert!(
+            PRESERVED_TABLES
+                .iter()
+                .all(|t| all.contains(&t.to_string()))
+        );
+    }
+
+    #[test]
+    fn a_rebuild_keeps_the_edits_of_photos() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        let migrations = bundled();
+        apply(&mut conn, &migrations).unwrap();
+        conn.execute_batch(
+            "INSERT INTO local_photo_edit (id, uri, detached, recipe, history, history_cursor, \
+             version, size_bytes, modified_at, updated_at) VALUES \
+             ('1', 'D:/a.jpg', 0, 'new', '[]', -1, 2, 5, 6, 7), \
+             ('2', 'D:/a.jpg', 1, 'old', '[]', -1, 1, 4, 3, 2)",
+        )
+        .unwrap();
+        wipe_and_rebuild(&mut conn, &migrations).unwrap();
+        let kept: String = conn
+            .query_row(
+                "SELECT group_concat(uri || detached || recipe || version) \
+                 FROM (SELECT * FROM local_photo_edit ORDER BY id)",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(kept, "D:/a.jpg0new2,D:/a.jpg1old1");
     }
 
     #[test]

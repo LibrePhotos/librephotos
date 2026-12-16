@@ -22,7 +22,7 @@ Promise: no edit is sent to an account other than the one it was made for (`Sent
 | Action | Code |
 |---|---|
 | `Adopt` | `adoptLegacyEdits`, once (an `app_meta` marker), when a session is first live: an old entry gets the live account's server only if that account is `folder_account`, the entry has its user id and was created at or after `folder_account`'s `updated_at` (the last account switch); the others stay parked, never claimed |
-| `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by server, md5, user id and field |
+| `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by server, md5, user id and field (a favorite shares the key of the rating) |
 | `Claim` | `claimOutboxEntry` with the scope `{ server, userId }`: the lowest id among the signed-in account's entries (`PerAccountClaim`; by user id alone without `SameServer`) |
 | `Check` | the check of the code before 1.8.0: an entry of another account is requeued and the drain stops |
 | `Guarded` | with `Guard` but not `GuardAtFetch`: the account check runs before the request awaits its token, a separate step |
@@ -48,6 +48,30 @@ Promise: no edit is sent to an account other than the one it was made for (`Sent
 | EditOutboxUpgradeAnyLive | TRUE | TRUE | TRUE | same, live account not checked | 2, 2 | mutation | SentToItsAccount |
 
 All configs but `EditOutboxGuardBeforeAwait` set `GuardAtFetch`, and all but `EditOutboxUpgradeAnyLive` check that the live account is `folder_account` (`CheckLive`). A sign-in may come before the adoption: then nothing is adopted and the old entries stay parked until Discard, even if the stored account signs in again later; `OldOfStoredSent` holds for an adoption made while the stored account was live. An old entry made for the same user id on another server was made before the switch to the stored account, so it is parked.
+
+## FavoriteAnswer
+
+Promise: once every edit is sent and answered, the file has the rating the server has (`SameAsServer`), a rating another program wrote meanwhile stays (`ForeignStays`), and toggling the favorite never loses the rating the photo had before or as a favorite (`Lossless`). The app writes 0 or 4 stars into the file at once; the server answers with the rating the photo really goes back to.
+
+| Action | Code |
+|---|---|
+| `Toggle`, `Stars` | `savePhotoEdit` in the file's lane: the file is written, the edit waits for its place in the outbox (the hash, a retry) |
+| `Enqueue` | `finishSync` -> `queueServerEdit`: the newest of a favorite and a rating replaces the one that waits |
+| `Claim` | `claimOutboxEntry` |
+| `Serve` | `/photosedit/rating/` stores the rating, `/photosedit/favorite/` changes it only when the flag differs (`metadata/FavoriteToggle`) |
+| `Lost` | no answer: `retryOutboxEntry`, dropped when a newer edit of the key waits |
+| `Settle` | `takeServerRating` in the lane: only without a newer edit (`AskNewer`) and while the file still has the guess (`AskFile`); then `completeOutboxEntry` |
+| `Foreign` | another program writes a rating into the file |
+
+Left out: a server before 1.9.0, which sends no `new_ratings` and whose ratings are the guess; another program that writes exactly the guess.
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| FavoriteAnswerCode | | current code | ok |
+| FavoriteAnswerSendsStars | `SendFavorite` FALSE | mutation, the code up to 1.8.0: the guess is sent as a rating | Lossless |
+| FavoriteAnswerKeepsGuess | `Settles` FALSE | mutation: the rating in the answer is ignored | SameAsServer |
+| FavoriteAnswerOverNewer | `AskNewer` FALSE | mutation: the answer is written over newer stars | SameAsServer |
+| FavoriteAnswerOverFile | `AskFile` FALSE | mutation: the answer is written over another program's rating | ForeignStays |
 
 ## LibraryIndex
 
@@ -511,11 +535,15 @@ Promises: when no save runs or waits to resync, the app saved the file last and 
 | BulkEditNoOnce | TRUE | FALSE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | NoDoubleShift | mutation | NoDoubleShift |
 | BulkEditNoReclassify | TRUE | FALSE | TRUE | TRUE | FALSE | TRUE | FALSE | TRUE | NoDoubleShift | mutation | NoDoubleShift |
 | BulkEditNoFreshCheck | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | FALSE | LibraryFollowsFile | mutation | LibraryFollowsFile |
+| BulkEditInFile | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | Agree, LibraryFollowsFile, NoStaleShift, NoDoubleShift, OwnFileWritten | current code, edits saved into the file (`InFile`) | ok |
+| BulkEditSkipOwn | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | the same | mutation: `InFile` with `SkipOwn`, the shared sidecar counts as enough | OwnFileWritten |
 
-Every config has `MaxSingle = 2` and `NPhotos = 2`. `BulkEditExternalShift` shows why the mtime check is needed: the date a shift starts from is read before `write_metadata` takes the file's lock, so without it another app that changes the date in between has it replaced by the shifted old date. The check compares mtimes, so a change within the file system's mtime resolution goes unseen. `BulkEditNoLane` shows why the lane is needed: the file lock alone orders the file writes, but not the library row and the outbox entry that follow them. `BulkEditNoGenCheck` shows why a late sync must drop fields a newer write replaced. `BulkEditRetryWritten` shows why a photo that was written must leave the selection. `BulkEditNoOnce` and `BulkEditNoReclassify` show why a storage file two selected photos share is shifted once per run and why the second photo counts as done. `BulkEditNoFreshCheck` shows why a late sync compares the file's mtimes with the app's last write.
+Every config has `MaxSingle = 2` and `NPhotos = 2`. With `InFile` every selected photo also keeps its details in its own file, as two JPEGs beside one sidecar do when edits are saved into the file: each file gets the value the run already wrote, so a photo reported as done has it (`OwnFileWritten`) and it is still shifted once. A file that refuses the write while its sidecar has the value is reported as partly saved and is not tried again (`FailFile`). The other configs have `InFile` FALSE. `BulkEditExternalShift` shows why the mtime check is needed: the date a shift starts from is read before `write_metadata` takes the file's lock, so without it another app that changes the date in between has it replaced by the shifted old date. The check compares mtimes, so a change within the file system's mtime resolution goes unseen. `BulkEditNoLane` shows why the lane is needed: the file lock alone orders the file writes, but not the library row and the outbox entry that follow them. `BulkEditNoGenCheck` shows why a late sync must drop fields a newer write replaced. `BulkEditRetryWritten` shows why a photo that was written must leave the selection. `BulkEditNoOnce` and `BulkEditNoReclassify` show why a storage file two selected photos share is shifted once per run and why the second photo counts as done. `BulkEditNoFreshCheck` shows why a late sync compares the file's mtimes with the app's last write.
 
 Not modelled:
 
+- The MD5 of a video that was never hashed is computed after the write, outside the lane and one file at a time (`hashFor`), and stored. The edit waits for it like a failed sync (`FailSync` at the outbox, then `Resync`), so it is dropped when a newer edit of the field or another app's save came first. The keywords before the oldest unsent keyword edit are kept (`unsentKeywords`), so a dropped one is part of the next; that is tested, not modelled.
+- Which file is the storage file (a video beside a picture of the same name has its own sidecar, `find_sidecar`) is decided in Rust and tested there.
 - Resyncs live in memory and give up after four tries (`RESYNC_DELAYS_MS`), telling the user. After a restart the library reads a file or sidecar write again from the file, but a missing outbox entry stays missing until the field is edited again.
 - A writer does not start again while its own sync waits; another writer's write covers the same interleaving.
 - The bounded queue (`runBounded`, two pictures at a time) only orders work; the test `bulkEdits.test.ts` checks the bound.
@@ -582,8 +610,156 @@ Init is a library before the update: migration 0018 writes the time of every eve
 
 Left out: the cover (the first photo, the continued event's cover), the top-two cut of the town counts (the model keeps the set of towns), and the interleaving inside a rebuild (one batch, one transaction on the connection).
 
+## EmbeddingPass
+
+Smart search and text in pictures on this computer. The two are one shape: the table names `smartPass`, and `textPass` does the same with `text_state`, `local_asset_text`, `adoptTextVersion`, `pendingTexts`, `text_read`, `applyTexts` and `clearTexts`; both ask the model through `askModel`, which holds `RunGuard` and `WalkGuard`, and one `worker()` runs them one after the other. Smart search (`library/indexer.ts` `smartPass` in a `worker()`, local-db `queries/smart.ts`, `smart_embed` in `src-tauri/src/ml`). Promise: a row of `local_asset_embedding` that counts as current for a file (same `size_bytes` and `modified_at`) was computed from that version of the file (`RecordedIsOfItsVersion`, `CurrentIsTrue`); after **Delete files** nothing is stored until smart search is turned on again (`ClearedStaysEmpty`); and once files stop changing and smart search is on, every file that can be read has a current embedding with the Things of the current tag list (`AllEmbedded`). A feature that is off never shows an error of its model (`NoErrorWhileOff`).
+
+| Action | Code |
+|---|---|
+| `Edit` | the walk or the watcher writes the file's new size and modified time; the trigger `local_asset_smart_file` sets its state to pending and `metadataPass` calls `wakeModels` |
+| `Unplug`, `Replug` | the drive is away: decoding fails and the file cannot be opened or read to its end (`readable`); the next walk of that folder that succeeds calls `retryUnread`, for its own files only |
+| `NewTags` | an app update with another `tags.txt`: `adoptSmartVersion` sets the finished files to pending |
+| `Begin` | the top of `smartPass`: `runs()` and `const run = smartFeature.run()` (`RunAtTop`) in one step; then come the awaits of `adoptSmartVersion`, the count and the claim |
+| `Claim` | `pendingEmbeddings`, when the switch may have gone off since: the newest pending and visible rows of `local_asset_smart`, by its partial index; a row whose embedding is of this version comes with it, so only its Things are computed again |
+| `Embed` | `smart_embed`: decode at 1080 px, preprocess, the visual tower, Things from `tags.txt` (or the stored embedding reused); a file that cannot be read now is answered with `retry` |
+| `Refuse` | `smart_embed` answers with an error because `smart_release` or the deletion came first; `askModel` calls `setFailed` only if the run is still the same. `setEnabled` clears the error |
+| `Apply` | `askModel` drops the answer when the feature's `run()` changed since the pass began (`RunGuard`); `applyEmbeddings` writes only `WHERE size_bytes IS` the claimed size `AND modified_at IS` the claimed time (`VersionGuard`), and the state `retry` for a file that could not be read (`RetryUnread`), unless a walk ended since the claim (`walksDone`, `WalkGuard`): then it stays pending. Nothing is written for a file that left the library (no row in `local_asset_smart`) |
+| `TurnOff`, `Clear`, `TurnOn` | `turnOff` of the switch (`smart/packs.ts`) switches off first, then releases the model and (Delete files) removes the pack and calls `clearEmbeddings`; `turnOn` waits for all of that (`inTurn`) |
+| `Restart` | the app quits mid-pass; at start the switch's `start` publishes the ready pack and `onChange` wakes the pass |
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| EmbeddingPassCode | nothing | 2 files, 2 edits or restarts, 2 tag lists, 1 unplugged drive, 1 turn-off | current code | ok |
+| EmbeddingPassNoGuard | VersionGuard FALSE: the row gets the file's version at write time | same | mutation | RecordedIsOfItsVersion |
+| EmbeddingPassNoTagsInPending | TagsInPending FALSE: a new `things_version` sets nothing to pending | same | mutation | AllEmbedded (liveness) |
+| EmbeddingPassNoWake | WakeOnEdit FALSE | same | mutation | AllEmbedded (liveness) |
+| EmbeddingPassLateWrite | RunGuard FALSE: an answer is written although smart search was turned off meanwhile | same | mutation | ClearedStaysEmpty |
+| EmbeddingPassUnreadIsDone | RetryUnread FALSE: a file that cannot be read now counts as looked at | same | mutation | AllEmbedded (liveness) |
+| EmbeddingPassMissedReplug | WalkGuard FALSE: a walk that ends during the batch does not count | same | mutation | AllEmbedded (liveness) |
+| EmbeddingPassLateRun | RunAtTop FALSE: the run is noted after the claim, so a turn-off between the two is missed | same | mutation | NoErrorWhileOff |
+
+Left out: the batch size, a file that cannot be decoded (it gets the state `failed`, so it is not tried again until it changes), the rest between batches on battery, a failing runtime (the pass stops and Settings offers Retry), pictures whose inference fails (`src/ml/failures.rs` counts them), and the search side (it reads the rows; a stale row of an older version is not shown as Things, `localAssetThings` checks the version).
+
+## DocumentFlag
+
+Which photos of the desktop library are documents (local-db `queries/documents.ts`, table `local_document`; `library/indexer.ts` `documentPass`). The verdict follows from a photo's text and its Things, which two passes write independently. Promise: when no photo waits to be looked at, every photo is under **Documents** exactly when its stored text and Things say so (`RightWhenNothingIsDue`), and that state is reached (`EndsRight`).
+
+| Action | Code |
+|---|---|
+| `Write` | `applyTexts`, `applyEmbeddings`: the fact and `document_due + 1` in one transaction |
+| `Forget`, `Recheck` | `clearTexts`, `clearEmbeddings` empty their table; then `recheckDocuments` raises `document_due` of the photos in `local_document` and of those still due (`DueToo`) |
+| `Read`, `Store` | `classifyDocuments`: one read, then one transaction that writes only `WHERE document_due =` what was read (`DueGuard`) and sets it to 0; `worker()` runs one at a time and the hub wakes it for every write to `local_asset_smart` |
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| DocumentFlagCode | nothing | 1 photo, 3 writes, 2 deletions | current code | ok |
+| DocumentFlagNoGuard | DueGuard FALSE | same | mutation | RightWhenNothingIsDue |
+| DocumentFlagFlaggedOnly | DueToo FALSE: only photos that are documents are looked at again after a deletion | same | mutation | RightWhenNothingIsDue |
+
+Left out: the rules themselves (`isDocument`, tested against the server's cases), and a photo that leaves the library (its rows go in one trigger).
+
+## FileDetails
+
+Promise: a file counts as read (`done`) only after its current version was really read (`DoneWasRead`): a drive or network share that goes away while details are read is never stored as a file without details, and what the library knew of the file before stays (`NothingForgotten`). Such a file is tried once per round, not in a loop (`OneTry`), and once the drive stays every file is read (`AllRead`), however drives, changes and quits interleave. The same holds for the one reread of all videos that an app before 1.9.0 indexed without their camera, size and date.
+
+| Action | Code |
+|---|---|
+| `Request` | `requestVideoDetails` at start: every `done` or `failed` video is `pending`, unless `app_meta` `desktop_video_details` is set. `pending` is in the database, so a reread cut off by a quit goes on at the next start |
+| `Mark` | `setMeta(desktop_video_details)`, after the request (before it with `MarkFirst`) |
+| `Begin` | `retryMetadata` (`RetryAtStart`) and `wakeMetadata` in `startLibrary` |
+| `Claim` | `pendingMetadata` in `metadataPass` |
+| `ReadFile` | `image_info` reads the photo or video: its details, or `unread: "file"` when it could not be opened or read (a broken file is no error and has no details) |
+| `ReadSide` | `find_sidecar` and `read_fields_of`: the sidecar's details, or `unread: "sidecar"`. Only a missing sidecar beside a file that is still there counts as none |
+| `Apply` | `applyFileMetadata` `WHERE` the row has the claimed size and times: details and `done`; only `meta_state = 'retry'` for an unread file; for an unread sidecar the file's own details, while a date, position, rating, caption and keywords that the row has stay, and `retry`. `retryUnreadLater` starts the timer (`Timer`) |
+| `Fire` | `retryMetadata` after 1 minute, doubling up to 6 hours while the same files stay unread, or as soon as a folder that could not be walked can be walked again (`reachable`), then `wakeMetadata` |
+| `Change`, `Notice` | another app writes the file; `upsertWalkedFiles` makes the row `pending` with the new version |
+| `Quit` | the app ends anywhere; only the database stays |
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| FileDetailsCode | nothing | 2 files, 1 change each, the drive goes 2 times, 1 quit | current code | ok |
+| FileDetailsStoreUnread | StoreUnread TRUE: an unread file is stored as one without details | 1 unplug | mutation | DoneWasRead |
+| FileDetailsRetryAtOnce | RetryAtOnce TRUE: an unread file stays `pending` | 1 unplug | mutation | OneTry |
+| FileDetailsNoTimer | Timer FALSE | 1 unplug | mutation | AllRead (liveness) |
+| FileDetailsNoRetryAtStart | RetryAtStart FALSE: the timer is lost with the app | 1 unplug | mutation | AllRead (liveness) |
+| FileDetailsMarkFirst | MarkFirst TRUE: the mark is set before the rows are `pending` | 1 unplug | mutation | DoneWasRead |
+| FileDetailsSideGone | SideGone TRUE: a sidecar that could not be read counts as none | 1 unplug | mutation | DoneWasRead |
+
+Left out: the batch size (a claim takes every pending row), a parser that panics (`failed`, read again when the file changes), and the skip of the other files of a volume that is gone (they come back as `unread` too). Confirmed against the code of feat/desktop-offline-video-meta (on dev 1166f9be6e).
+
+## ReadGuard
+
+Promise: a file whose details cannot be read without ending the app (memory that runs out cannot be caught) ends it at most once in a batch and twice alone (`FewDeaths`), then it is given up (`failed`, read again when it changes or a later reader version asks for every file) and every other file is read (`AllRead`). Closing the app never counts against a file: a good file is given up only after the app was ended from outside (a forced shutdown, a crash elsewhere) twice while that file was read alone (`OnlyBadGivenUp`), and a file whose details are stored is never given up (`ReadStaysRead`).
+
+| Action | Code |
+|---|---|
+| `Start` | `readGuard.start` in `startLibrary`: paths in `app_meta` `desktop_meta_reading` mean the app ended while it read them. They become suspects; one that was read alone gets one more end. The marker is saved without the paths, so an end counts once. `giveUpMetadata` sets a file with two ends (`MOST_ENDS`) to `failed` only while its row is `pending` |
+| `Claim` | `metadataPass`: `readGuard.next` takes one suspect alone (the one with the fewest ends), else the whole batch; `readGuard.reading` writes the marker before `read_metadata` |
+| `Finish` | `applyFileMetadata`, then `readGuard.read` |
+| `Die` | the read ends the app |
+| `Quit` | the user closes the app: `LocalDb::end_reading` at `RunEvent::Exit` takes the paths out of the marker; suspects and ends stay |
+| `Kill` | the app ends from outside: a forced shutdown, or a crash in another part of it |
+| `Idle` | nothing is pending: `readGuard.idle` empties the marker |
+
+| Config | Changed | Bounds | Kind | Expected |
+|---|---|---|---|---|
+| ReadGuardCode | nothing | 3 files, 1 of them bad, 2 quits, 2 kills | current code | ok |
+| ReadGuardTwoBad | nothing | 3 files, 2 of them bad, 1 quit, 1 kill | current code | ok |
+| ReadGuardNoMarker | Marker FALSE: nothing is noted before a read | as ReadGuardCode | mutation | FewDeaths |
+| ReadGuardGiveUpBatch | GiveUpBatch TRUE: every file of the batch is given up | the same | mutation | OnlyBadGivenUp |
+| ReadGuardNoSuspects | Suspects FALSE: the batch is read together again | the same | mutation | FewDeaths |
+| ReadGuardQuitCounts | QuitClears FALSE: closing the app leaves the paths in the marker | the same | mutation | OnlyBadGivenUp |
+| ReadGuardOneStrike | Strikes 1: one end alone is enough | the same | mutation | OnlyBadGivenUp |
+| ReadGuardGiveUpRead | OnlyPending FALSE: a file is given up although its details are stored | the same | mutation | ReadStaysRead |
+
+Confirmed against the code of feat/desktop-offline-video-meta.
+
+## LocalPhotoEdit
+
+The photo editor's edits on this computer (`apps/desktop/src/edits/pictureEdits.ts` and `movedEdits.ts`, `packages/local-db/src/queries/local-photo-edits.ts`, `apps/desktop/src-tauri/src/localdb/migrate.rs`). An edit belongs to a path and to the size and time the file had there. Different pictures share a size and time in the model, any path can hold a copy of any file, and one path is on a drive that can be unplugged.
+
+Promises: an edit goes only with Revert or a newer save of the same photo (`NeverLost`); it is only shown on the picture it was made for (`RightPicture`); a photo that only the app and watched renames touched keeps showing its edit, whatever happens to copies of it (`StaysShown`); a photo that moved while nothing watched gets its edit when the library reads it (`FollowsMove`); an edit never goes to a file the library knew already, such as the copy that is kept when the edited one is deleted (`CopiesLeftAlone`); a photo has one edit (`OneEditPerPhoto`).
+
+| Action | Code |
+|---|---|
+| `Open`, `Close`, `Save`, `Revert` | `openPictureEdit`, `savePictureEdit`, `revertPictureEdit` in the photo's lane. A save compares the file with the one the editor opened (`SaveCheck`) and detaches the edit of another file at that path |
+| `AppWrite` | `keepingPictureEdit` around `writeMetadata` and `rotateFile`, in the index's lane, then `followLocalPhotoEdit` (`FollowWrites`) |
+| `MoveSeen` | a rename the watcher paired, also one that only changes upper and lower case (`watch.rs::has_left`, `CaseSeen`): `renameLocalPaths` with `renamePhotoEditsSql`. The edit at the target stays when it was made for the file that is there now and is not older than the arriving one, which is then kept to be offered (`editsReplacedBy`, `KeepNewer`); otherwise it is detached (`RenameDetaches`) |
+| `MoveLate`, `Told` | the same rename, told after the person opened, edited or rated the file at its new name |
+| `Index` | `syncPaths`: `moveEditsWithTheirFiles` hands an edit to a file that is new to the library (`ArrivalCheck`) and has its md5 (`Md5Check`), when the edit's own file is gone while its folder can be read (`RootCheck`), or only its name's case changed (`RespellCheck`), and no second edit fits |
+| `IndexGone`, `Wipe` | `removeLocalPaths`; `wipe_and_rebuild`, which keeps `local_photo_edit` (`WipeKeeps`) |
+| `Put`, `Erase`, `MoveUnseen`, `Unplug` | another program, or the person |
+
+Assumed (`Clash`): another program never puts a different picture with exactly the edit's size and time at the edit's own path, unless the watcher reports the rename. Only reading the whole file could tell the two apart. While a rename is on its way (`late`), no other program touches its two names.
+
+Left out: a move to a disk that keeps times less exactly (the md5 decides there too, and the edit takes the new time); a rename told after a scan or after the app wrote to the moved file, whose edit is then only offered; rows of photos deleted for good.
+
+LocalPhotoEditCode has 3 paths and one edit, LocalPhotoEditTwoEdits 2 paths, two edits and files of both revisions; together they stay under half a million states. LocalPhotoEditLate adds renames told late, LocalPhotoEditCase makes the two paths one name in two spellings on a disk that ignores case (`Spellings`).
+
+| Config | Changed | Kind | Expected |
+|---|---|---|---|
+| LocalPhotoEditCode | | current code | ok |
+| LocalPhotoEditTwoEdits | | current code, two edits | ok |
+| LocalPhotoEditLate | `Lateness` | current code, renames told late | ok |
+| LocalPhotoEditCase | `Spellings` | current code, names that differ only in case | ok |
+| LocalPhotoEditLateReplaces | `KeepNewer` FALSE | mutation, the first version: a rename told late puts the older edit over the newer one | StaysShown |
+| LocalPhotoEditCaseUnseen | `CaseSeen` FALSE | mutation, the first version: the watcher reports a change of case as a new file | StaysShown |
+| LocalPhotoEditNoRespell | `RespellCheck` FALSE | mutation, the first version: a walk takes the old spelling for a file that is still there | FollowsMove |
+| LocalPhotoEditNoStamp | `StampShown` FALSE | mutation: an edit is shown on a file without comparing the file on disk with the one it was made for | RightPicture |
+| LocalPhotoEditNoSaveCheck | `SaveCheck` FALSE | mutation: a save does not check that the file is still the one the editor opened | RightPicture |
+| LocalPhotoEditNoFollow | `FollowWrites` FALSE | mutation: saving a rating or turning the file does not move the edit to the new size and time | StaysShown |
+| LocalPhotoEditNoHandOver | `HandOver` FALSE | mutation: the library does not hand the edit of a moved photo over | FollowsMove |
+| LocalPhotoEditNoMd5 | `Md5Check` FALSE | mutation: the same size and time is taken for the same photo | RightPicture |
+| LocalPhotoEditNoRoot | `RootCheck` FALSE | mutation: a photo on an unplugged drive counts as gone | StaysShown |
+| LocalPhotoEditNoArrival | `ArrivalCheck` FALSE | mutation: an edit can go to a copy the library knew already | CopiesLeftAlone |
+| LocalPhotoEditNoDetach | `RenameDetaches` FALSE | mutation: a file renamed over an edited one is shown with its edit | RightPicture |
+| LocalPhotoEditWipeDrops | `WipeKeeps` FALSE | mutation: the desktop's rebuild of the database drops the edits (the Rust list of kept tables lacked them) | NeverLost |
+| LocalPhotoEditDropStrays | `DropStrays` TRUE | mutation: a save deletes edits of the same file whose path has no file now, as the first version did | NeverLost |
+
+Last confirmed against the code at feat/desktop-offline-editor.
+
 ## Needs no model
 
-- **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).
+- **Editable fields** (`useEditable`) and rotations enter the photo's lane when the key is pressed and run one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).
 - **Server details, folder listings and JPEG headers** are read for the photo on screen; an answer for a photo that was left is dropped.
 - **The info cache** is keyed by the file's version, and the thumbnail queue only orders reads.

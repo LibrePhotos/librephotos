@@ -13,17 +13,16 @@ import {
 } from "../../../api_client/albums/hooks";
 import { FolderActionsMenu } from "../../../components/album/FolderActionsMenu";
 import { FolderListModal } from "../../../components/album/FolderListModal";
-import { mediaTypeToBulkQuery, validateMediaSearch } from "../../../components/photolist/mediaTypeFilter";
 import { PhotoListView } from "../../../components/photolist/PhotoListView";
+import { validatePhotoSearch } from "../../../components/photolist/photoSearch";
 import { useGroupedPhotos } from "../../../components/photolist/useGroupedPhotos";
-import { useMediaTypeFilter } from "../../../components/photolist/useMediaTypeFilter";
 
 export const Route = createFileRoute("/_protected/album/folder/$id")({
   component: FolderDetail,
   // A new page per folder: navigating between folders keeps this route mounted,
   // which carried the selection (and a select-all of the old folder) along.
   remountDeps: ({ params }) => params.id,
-  validateSearch: validateMediaSearch,
+  validateSearch: validatePhotoSearch,
 });
 
 // The last segment of a path from the server, which on Windows mixes \ and /
@@ -58,7 +57,6 @@ function FolderDetail() {
   const { id } = Route.useParams();
   const folderPath = decodeFolderId(id);
   const { t } = useTranslation();
-  const mediaType = useMediaTypeFilter();
   const [folderListOpened, { open: openFolderList, close: closeFolderList }] = useDisclosure(false);
   // Responsive breakpoints, in the theme's em values so they follow the browser font size
   const theme = useMantineTheme();
@@ -69,7 +67,6 @@ function FolderDetail() {
   const { data: photosGroupedByDate, isLoading } = useFetchDateAlbumsQuery({
     photosetType: Photoset.NONE,
     folder: folderPath,
-    mediaType,
   });
 
   // Get subfolders for navigation
@@ -79,7 +76,7 @@ function FolderDetail() {
   const { groups, photosFlat } = useGroupedPhotos(photosGroupedByDate);
 
   // Pig reports the day groups on screen; their placeholders name the pages still to load.
-  const getAlbums = useDateAlbumDayPages({ photosetType: Photoset.NONE, folder: folderPath, mediaType });
+  const getAlbums = useDateAlbumDayPages({ photosetType: Photoset.NONE, folder: folderPath });
 
   function getSubheader() {
     // The server knows where the library ends (null at the scan directory) and
@@ -214,8 +211,7 @@ function FolderDetail() {
       photoset={groups}
       updateGroups={getAlbums}
       idx2hash={photosFlat}
-      mediaType={mediaType}
-      photosetQuery={{ folder: folderPath, ...mediaTypeToBulkQuery(mediaType) }}
+      photosetQuery={{ folder: folderPath }}
       selectable
     />
   );

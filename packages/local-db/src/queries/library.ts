@@ -4,6 +4,7 @@ import { FINGERPRINT_PENDING, HASH_STATE_UNREADABLE } from "../schema";
 import type { AppDatabase } from "../types";
 import { chunk, inList, BATCH_SIZE } from "../writers";
 import { appOnlyHas, clampRating, isFavoriteSql, keywordsJson } from "./local-edits";
+import { detachPhotoEditsSql, renamePhotoEditsSql, SHOWN_PHOTO_EDIT } from "./local-photo-edits";
 
 export type FolderRoot = {
   id: string;
@@ -177,7 +178,7 @@ export function upsertWalkedSql(root: { id: string; path: string }, batch: reado
           md5 = CASE WHEN ${changed} THEN NULL ELSE local_asset.md5 END,
           phash = CASE WHEN ${changed} THEN NULL ELSE local_asset.phash END,
           phash_state = CASE WHEN ${changed} THEN NULL ELSE local_asset.phash_state END,
-          meta_state = CASE WHEN ${changed} OR ${sidecarChanged} THEN 'pending' ELSE local_asset.meta_state END,
+          meta_state = CASE WHEN ${changed} OR ${sidecarChanged} OR local_asset.folder IS NULL THEN 'pending' ELSE local_asset.meta_state END,
           taken_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN NULL ELSE local_asset.taken_at END,
           created_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.mtime ELSE local_asset.created_at END,
           bucket_day = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.day ELSE local_asset.bucket_day END,
@@ -275,12 +276,14 @@ export async function removeLocalPaths(db: AppDatabase, paths: readonly string[]
 export async function renameLocalPaths(
   db: AppDatabase,
   root: { id: string; path: string },
-  renames: readonly { from: string; to: string; dir: boolean }[]
+  renames: readonly { from: string; to: string; dir: boolean }[],
+  replacedEdits: readonly string[] = []
 ): Promise<void> {
-  const statements: SQL[] = [];
+  const statements: SQL[] = replacedEdits.length > 0 ? [detachPhotoEditsSql(replacedEdits)] : [];
   for (const r of renames) {
     const from = trimSeparators(r.from);
     const to = trimSeparators(r.to);
+    statements.push(...renamePhotoEditsSql(from, to, r.dir));
     if (!r.dir) {
       const moving = sql`EXISTS (SELECT 1 FROM local_asset src WHERE src.uri = ${from})`;
       statements.push(
@@ -294,7 +297,13 @@ export async function renameLocalPaths(
     }
     const fromWords = folderWords(root.path, from);
     const toWords = folderWords(root.path, to);
+    const replaced = sql`SELECT la.id FROM local_asset la
+      WHERE substr(la.uri, 1, ${to.length + 1}) IN (${`${to}/`}, ${`${to}\\`})
+        AND EXISTS (SELECT 1 FROM local_asset src WHERE src.uri = ${from} || substr(la.uri, ${to.length + 1}))`;
     statements.push(
+      ...(from === to
+        ? []
+        : [sql`DELETE FROM local_album_asset WHERE asset_id IN (${replaced})`, sql`DELETE FROM local_asset WHERE id IN (${replaced})`]),
       sql`UPDATE local_asset SET
             uri = ${to} || substr(uri, ${from.length + 1}),
             screenshot = NULL,
@@ -306,6 +315,13 @@ export async function renameLocalPaths(
     );
   }
   await runBatch(db, statements);
+}
+
+export async function isKnownFile(db: AppDatabase, f: { path: string; size: number; mtimeMs: number }): Promise<boolean> {
+  const row = await db.get<{ id: string } | undefined>(
+    sql`SELECT id FROM local_asset WHERE uri = ${f.path} AND size_bytes = ${f.size} AND modified_at = ${f.mtimeMs}`
+  );
+  return row !== undefined;
 }
 
 export function knownFolderFiles(
@@ -383,6 +399,7 @@ export type FileMetadata = {
   burstMode?: number | null;
   continuousDrive?: number | null;
   sequenceNumber?: number | null;
+  sidecarUnread?: boolean;
 };
 
 const wholeOrNull = (value: number | null | undefined): number | null =>
@@ -413,23 +430,27 @@ function exposureColumns(m: FileMetadata): SQL {
              focal_length_35mm = ${wholeExposureValue(m.focalLength35mm)}, shutter_seconds = ${exposureValue(m.shutterSeconds)}`;
 }
 
-function fileValue(field: "rating" | "caption" | "keywords", column: string, value: SQL): SQL {
-  return sql`CASE WHEN ${appOnlyHas(field)} THEN ${sql.raw(column)} ELSE ${value} END`;
+function keptWhenUnread(m: FileMetadata, column: string): SQL {
+  return m.sidecarUnread ? sql`${sql.raw(column)} IS NOT NULL` : sql`0`;
+}
+
+function fileValue(m: FileMetadata, field: "rating" | "caption" | "keywords", value: SQL): SQL {
+  return sql`CASE WHEN ${appOnlyHas(field)} OR ${keptWhenUnread(m, field)} THEN ${sql.raw(field)} ELSE ${value} END`;
 }
 
 function editedMetadata(m: FileMetadata): SQL[] {
   const out: SQL[] = [];
   if (m.durationMs !== undefined) out.push(sql`duration_ms = ${m.durationMs}`);
   if (m.rating !== undefined) {
-    const rating = fileValue("rating", "rating", sql`${m.rating === null ? null : clampRating(m.rating)}`);
+    const rating = fileValue(m, "rating", sql`${m.rating === null ? null : clampRating(m.rating)}`);
     out.push(sql`rating = ${rating}`, sql`is_favorite = ${isFavoriteSql(rating)}`);
   }
   if (m.caption !== undefined) {
     const caption = m.caption?.trim() ? m.caption.trim() : null;
-    out.push(sql`caption = ${fileValue("caption", "caption", sql`${caption}`)}`);
+    out.push(sql`caption = ${fileValue(m, "caption", sql`${caption}`)}`);
   }
   if (m.keywords !== undefined) {
-    out.push(sql`keywords = ${fileValue("keywords", "keywords", sql`${keywordsJson(m.keywords)}`)}`);
+    out.push(sql`keywords = ${fileValue(m, "keywords", sql`${keywordsJson(m.keywords)}`)}`);
   }
   return out;
 }
@@ -438,22 +459,24 @@ export async function applyFileMetadata(
   db: AppDatabase,
   metas: readonly FileMetadata[],
   failed: readonly string[] = [],
-  claimed?: ReadonlyMap<string, FileVersion>
+  claimed?: ReadonlyMap<string, FileVersion>,
+  unread: readonly string[] = []
 ): Promise<void> {
   for (const batch of chunk(metas, BATCH_SIZE)) {
     await runBatch(
       db,
       batch.map((m) => {
         const dated = m.takenAt != null && m.takenMs != null;
-        const kept = appOnlyHas("takenAt");
+        const kept = sql`(${appOnlyHas("takenAt")} OR ${keptWhenUnread(m, "taken_at")})`;
+        const placed = sql`(${appOnlyHas("location")} OR ${keptWhenUnread(m, "latitude")})`;
         const created = dated ? sql`${m.takenMs}` : sql`created_at`;
         const day = dated && m.takenMs != null ? sql`${wallClockDay(m.takenMs)}` : sql`bucket_day`;
         const edited = [...editedMetadata(m), ...sequenceColumns(m)];
         const extra = edited.length > 0 ? sql`, ${sql.join(edited, sql`, `)}` : sql``;
-        return sql`UPDATE local_asset SET meta_state = 'done', screenshot = NULL, width = ${m.width}, height = ${m.height},
+        return sql`UPDATE local_asset SET meta_state = ${m.sidecarUnread ? "retry" : "done"}, screenshot = NULL, width = ${m.width}, height = ${m.height},
                      taken_at = CASE WHEN ${kept} THEN taken_at ELSE ${m.takenAt} END, camera = ${m.camera}, camera_make = ${m.cameraMake ?? null}, camera_model = ${m.cameraModel ?? null}, lens = ${m.lens}, ${exposureColumns(m)},
-                     latitude = CASE WHEN ${appOnlyHas("location")} THEN latitude ELSE ${m.lat} END,
-                     longitude = CASE WHEN ${appOnlyHas("location")} THEN longitude ELSE ${m.lon} END, format = ${m.format},
+                     latitude = CASE WHEN ${placed} THEN latitude ELSE ${m.lat} END,
+                     longitude = CASE WHEN ${placed} THEN longitude ELSE ${m.lon} END, format = ${m.format},
                      created_at = CASE WHEN ${kept} THEN created_at ELSE ${created} END,
                      bucket_day = CASE WHEN ${kept} THEN bucket_day ELSE ${day} END${extra}
                    WHERE uri = ${m.path}${sameVersion(m.path, claimed)}`;
@@ -466,13 +489,32 @@ export async function applyFileMetadata(
       batch.map((path) => sql`UPDATE local_asset SET meta_state = 'failed', screenshot = NULL WHERE uri = ${path}${sameVersion(path, claimed)}`)
     );
   }
+  for (const batch of chunk(unread, BATCH_SIZE)) {
+    await runBatch(
+      db,
+      batch.map((path) => sql`UPDATE local_asset SET meta_state = 'retry' WHERE uri = ${path}${sameVersion(path, claimed)}`)
+    );
+  }
+}
+
+export async function retryMetadata(db: AppDatabase): Promise<number> {
+  const rows = await db.all<{ id: string }>(
+    sql`UPDATE local_asset SET meta_state = 'pending' WHERE meta_state = 'retry' AND uri IS NOT NULL RETURNING id`
+  );
+  return rows.length;
 }
 
 export async function requestMetadataReread(db: AppDatabase): Promise<number> {
   const rows = await db.all<{ id: string }>(
-    sql`UPDATE local_asset SET meta_state = 'pending' WHERE meta_state = 'done' AND uri IS NOT NULL RETURNING id`
+    sql`UPDATE local_asset SET meta_state = 'pending' WHERE meta_state IN ('done', 'failed') AND uri IS NOT NULL RETURNING id`
   );
   return rows.length;
+}
+
+export async function giveUpMetadata(db: AppDatabase, paths: readonly string[]): Promise<void> {
+  for (const batch of chunk(paths, BATCH_SIZE)) {
+    await db.run(sql`UPDATE local_asset SET meta_state = 'failed' WHERE meta_state = 'pending' AND uri IN (${inList(batch)})`);
+  }
 }
 
 export async function setFileHashes(
@@ -544,10 +586,11 @@ export type LibraryAssetRow = {
   stack_id: string | null;
   stack_count: number | null;
   raw_variant_count: number;
+  edit: string | null;
 };
 
 export const LIBRARY_ASSET_COLUMNS = sql`la.id AS id, la.uri AS uri, la.name AS name, la.type AS type,
-  la.width AS width, la.height AS height, la.created_at AS created_at, ${DAY} AS bucket_day,
+  la.width AS width, la.height AS height, ${SHOWN_PHOTO_EDIT} AS edit, la.created_at AS created_at, ${DAY} AS bucket_day,
   la.size_bytes AS size_bytes, la.hash AS hash, la.meta_state AS meta_state,
   (la.taken_at IS NOT NULL) AS dated,
   (SELECT uq.state FROM upload_queue uq WHERE uq.asset_id = la.id) AS upload_state,
@@ -574,7 +617,7 @@ export type LibraryFilter = { media: LibraryMedia; favorites: boolean; raw: bool
 
 export const NO_LIBRARY_FILTER: LibraryFilter = { media: "all", favorites: false, raw: false };
 
-export const PHOTOS_VIEWS = ["all", "favorites", "videos", "recent", "undated", "nolocation", "hidden", "archived", "screenshots", "trash"] as const;
+export const PHOTOS_VIEWS = ["all", "favorites", "videos", "recent", "undated", "nolocation", "hidden", "archived", "screenshots", "documents", "trash"] as const;
 export type PhotosView = (typeof PHOTOS_VIEWS)[number];
 
 export type LibraryQuery = LibraryScope & { order?: LibraryOrder; filter?: LibraryFilter; view?: PhotosView };
@@ -602,6 +645,8 @@ function photosViewSql(view: PhotosView | undefined, inFolder: boolean, row: SQL
       return sql`${visible} AND ${row}.archived = 1`;
     case "screenshots":
       return sql`${visible} AND ${row}.screenshot = 1`;
+    case "documents":
+      return sql`${visible} AND ${row}.id IN (SELECT asset_id FROM local_document)`;
     case "trash":
       return sql`${row}.trashed_at IS NOT NULL`;
     default:
@@ -690,10 +735,10 @@ export async function localTimelinePage(
   return { rows, nextCursor };
 }
 
-export async function requestVideoDurations(db: AppDatabase): Promise<number> {
+export async function requestVideoDetails(db: AppDatabase): Promise<number> {
   const rows = await db.all<{ id: string }>(
     sql`UPDATE local_asset SET meta_state = 'pending'
-        WHERE meta_state = 'done' AND type = 'video' AND duration_ms IS NULL AND uri IS NOT NULL RETURNING id`
+        WHERE meta_state IN ('done', 'failed') AND type = 'video' AND uri IS NOT NULL RETURNING id`
   );
   return rows.length;
 }

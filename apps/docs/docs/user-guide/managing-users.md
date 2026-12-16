@@ -163,7 +163,7 @@ Unless [Create a folder for each new user](#giving-each-user-their-own-folder-au
 
 If that does not work there, use a command. LibrePhotos can keep running. `[username]` is the name you sign in with. If you never had a password, leave out the name.
 
-- **Windows**: press **Windows key + R**, type `cmd` and press Enter. Go to [the folder of LibrePhotos](../installation/windows-standalone.md#running-a-command) and run:
+- **Windows**: press **Windows key + R**, type `cmd` and press Enter. Go to [the folder of LibrePhotos](../installation/windows-administrators.md#running-a-command) and run:
 
   ```bat
   start /wait librephotos.exe manage changepassword [username]

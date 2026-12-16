@@ -3,6 +3,7 @@ import type React from "react";
 import { useTranslation } from "react-i18next";
 import type { ScrubberStyle } from "../scrollscrubber/scrollScrubberTypes";
 import { PhotoOrderSection } from "./PhotoOrderSection";
+import { TimelineShowsSection } from "./TimelineShowsSection";
 import { isHeaderSize, isScrubberStyle, type HeaderSize } from "./usePhotoListPreferences";
 
 type Props = Readonly<{
@@ -16,6 +17,7 @@ type Props = Readonly<{
   onScrubberStyleChange: (style: ScrubberStyle) => void;
   /** The Order section, on a list whose days it orders (#2712); left out on the others. */
   photoOrder?: React.ComponentProps<typeof PhotoOrderSection>;
+  timelineShows?: React.ComponentProps<typeof TimelineShowsSection>;
 }>;
 
 function SectionLabel({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -40,10 +42,12 @@ export function PhotoListDisplayOptions({
   onHeaderSizeChange,
   onScrubberStyleChange,
   photoOrder,
+  timelineShows,
 }: Props) {
   const { t } = useTranslation();
   return (
     <div>
+      {timelineShows && <TimelineShowsSection {...timelineShows} />}
       {photoOrder && <PhotoOrderSection {...photoOrder} />}
       <SectionLabel>{t("photodisplay.photoSize")}</SectionLabel>
       <Box p="xs">

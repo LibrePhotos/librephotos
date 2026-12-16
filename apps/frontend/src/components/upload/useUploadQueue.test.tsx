@@ -2,6 +2,7 @@ import { ApiError } from "@librephotos/api-client";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { fromUnixSeconds } from "../../util/dateUtils";
 import { defined } from "../../util/defined.test-utils";
 import { errorOf, jobOf, photoOf } from "./uploadItem.test-utils";
 import { albumOutcomeOf } from "./uploadQueueState";
@@ -17,6 +18,7 @@ const stubs = vi.hoisted(() => ({
   patch: vi.fn<(url: string, body: unknown) => Promise<unknown>>(),
   refreshAlbums: vi.fn<(albumIds: number[]) => void>(),
   seal: vi.fn<(jobIds: string[]) => Promise<void>>(),
+  dateRules: "[]",
 }));
 
 vi.mock("../../api_client/api", () => ({
@@ -24,7 +26,15 @@ vi.mock("../../api_client/api", () => ({
   queryClient: { invalidateQueries: () => {} },
 }));
 vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
-  useCurrentUserSelfDetailsQuery: () => ({ data: { id: 7, scan_directory: "/data" } }),
+  useCurrentUserSelfDetailsQuery: () => ({
+    data: {
+      id: 7,
+      scan_directory: "/data",
+      get datetime_rules() {
+        return stubs.dateRules;
+      },
+    },
+  }),
 }));
 vi.mock("../../api_client/upload", async importOriginal => ({
   ...(await importOriginal<typeof import("../../api_client/upload")>()),
@@ -132,6 +142,36 @@ describe("useUploadQueue", () => {
     expect(finished.formData.get("filename")).toBe("fresh.jpg");
     expect(finished.formData.get("user")).toBe("7");
     expect(stubs.invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the server when each file was modified", async () => {
+    const modified = Date.UTC(2023, 6, 14, 12, 30);
+    const photo = new File([new Uint8Array(10)], "scan.png", { type: "image/png", lastModified: modified });
+    stubs.dateRules = JSON.stringify([
+      { id: 1, rule_type: "exif" },
+      { id: 7, rule_type: "filesystem" },
+    ]);
+
+    await act(async () => {
+      latest.start([photo]);
+    });
+    await settle();
+
+    const { formData } = defined(stubs.uploadFinished.mock.calls[0])[0];
+    expect(formData.get("device_modified_at")).toBe(String(modified));
+    expect(formData.get("device_tz_offset")).toBe(String(fromUnixSeconds(modified / 1000).offset));
+  });
+
+  it("leaves a photo undated for a user whose date rules do not read the file's time", async () => {
+    stubs.dateRules = JSON.stringify([{ id: 1, rule_type: "exif" }]);
+
+    await act(async () => {
+      latest.start([new File([new Uint8Array(10)], "scan.png", { type: "image/png" })]);
+    });
+    await settle();
+
+    const { formData } = defined(stubs.uploadFinished.mock.calls[0])[0];
+    expect(formData.has("device_modified_at")).toBe(false);
   });
 
   it("keeps the error on the failed item and lets it be retried", async () => {

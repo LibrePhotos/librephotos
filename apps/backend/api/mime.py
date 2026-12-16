@@ -170,7 +170,7 @@ EXIF_ORIENTED_EXTENSIONS = frozenset(
 # which a tool may have rewritten to disagree (#2615).
 HEIF_EXTENSIONS = frozenset({".avif", ".heic", ".heif", ".hif"})
 # Subset of VIDEO_EXTENSIONS: the motion half of an Apple Live Photo.
-LIVE_PHOTO_VIDEO_EXTENSIONS = frozenset({".mov"})
+LIVE_PHOTO_VIDEO_EXTENSIONS = frozenset({".mov", ".mp4"})
 # What a copy without metadata is written as (api.sharing.copies, #2731): a
 # still as a JPEG, a video in its own container, or MP4 when it has no
 # extension to keep.

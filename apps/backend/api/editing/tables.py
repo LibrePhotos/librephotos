@@ -1,10 +1,3 @@
-"""The lookup tables and constants of the develop stage, computed once per render.
-
-Plain functions of the recipe, in float64: the web editor computes the same
-values (``src/components/editor/engine/tables.ts``) and both are checked
-against ``testdata/goldens.json``.
-"""
-
 from __future__ import annotations
 
 import math

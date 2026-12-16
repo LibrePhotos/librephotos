@@ -38,6 +38,19 @@ The baseline is per file and code, not per finding, so a file listed for `BLE001
 
 `requires-python` is the only place that names the range: the floor is the lowest Python any build runs, the ceiling the first Python a dependency has no wheels for. `api/tests/infra/test_python_versions.py` keeps the images, the workflows and the `python_version` markers in the requirements files inside it, and fails when the Python of an image is missing from the `python` matrix of `test-backend.yml`; a second Python joins that matrix when `requires-python` widens again. Nothing installs the backend as a package, so `name` and `version` in `pyproject.toml` are only there because a `[project]` table needs them.
 
+### Tests in CI
+
+<Since version="1.9.0" /> The `django` jobs of the `test-backend` workflow run `python manage.py test --parallel auto --durations 30 api.tests nextcloud` in two shards (`TEST_SHARD=1/2` and `2/2`), each on its own runner with one worker process per core, then list the 30 slowest tests, so a new slow one shows up in the log. `TEST_SHARD=<number>/<count>` makes the test runner keep every `<count>`-th test, starting at `<number>`, so the shards split the suite without losing or repeating a test and the slow tests of one class (the migration tests) land in both; leave it unset to run everything. Pass `--parallel` locally too; without it the suite runs in one process as before. Shard 1 also checks the OpenAPI schema, shard 2 runs the type check.
+
+- `manage.py` measures coverage unless `NO_COVERAGE` is set. With `concurrency = multiprocessing` in `apps/backend/.coveragerc`, every worker saves its own `.coverage.*` file, and `manage.py` combines them into `.coverage` at the end. Each shard uploads its `.coverage`; the `coverage gate` job combines the two and fails below `fail_under`. `manage.py` writes the HTML report only outside CI (when `CI` is unset).
+- The test settings use `librephotos.parallel_test_runner.TestRunner`. Django's pool workers are daemonic, and a daemonic process may not start children, so this runner clears the flag in each worker: the task queue tests start real worker processes.
+- The test settings put Django's `MD5PasswordHasher` before the production hashers. An Argon2 hash takes about 80 ms and 100 MB of memory, and the suite hashes a password every time a test signs up or signs in with one; the production hashers stay in the list, so a stored Argon2 hash still verifies.
+- `tblib` (in `requirements.dev.txt`) carries a failing test's traceback back from its worker. Without it, one failure stops the whole run with "cannot pickle 'traceback' object".
+- A test that runs in parallel must not share files, ports or global state with other tests: use a temporary directory per test, not a fixed path under `BASE_DATA`, and wait for the threads it starts before it ends. Four workers on four cores make a test slower, so a thread left running can write into the next test of its worker.
+- `scripts/setup_test_env.sh` skips the apt step when `perl` is already installed, as it is on GitHub's runners.
+
+The `task queue and recent migrations on PostgreSQL` job runs its race tests with `--parallel auto` as well; the migration tests stay on `--parallel 1`.
+
 ### Type checking
 
 The backend is type-checked with [mypy](https://mypy.readthedocs.io/) and the [django-stubs](https://github.com/typeddjango/django-stubs) and [djangorestframework-stubs](https://github.com/typeddjango/djangorestframework-stubs) plugins, which understand the ORM: a `null=True` field is `Optional`, custom managers and `<fk>_id` attributes are typed, and so are reverse relations. Run it from `apps/backend/`:
@@ -183,7 +196,7 @@ Every model runs on [ONNX Runtime](https://onnxruntime.ai/); there is no PyTorch
 
 #### Image Captioning
 
-Captions are generated on demand by the image captioning service (`service/image_captioning/`, port 8007), which runs Liquid AI's LFM2.5-VL-450M as three ONNX graphs (SigLIP 2 NaFlex vision encoder, token embedding, merged LFM2 decoder with its key/value and convolution caches), driven by `service/image_captioning/lfm2_vl.py` with greedy decoding. The `Captioning Model` site setting is `lfm2_vl_450m` or `none`; the model files are always downloaded so turning captioning on never waits.
+Captions are generated on demand by the image captioning service (`service/image_captioning/`, port 8007), which runs Liquid AI's LFM2.5-VL-450M as three ONNX graphs (SigLIP 2 NaFlex vision encoder, token embedding, merged LFM2 decoder with its key/value and convolution caches), driven by `service/image_captioning/lfm2_vl.py` with greedy decoding. The `Captioning Model` site setting is `lfm2_vl_450m` or `none`; <Since version="1.9.0" /> the model files are downloaded the first time somebody asks for a caption (`ask_for_captioning_model` in `api/runtime/ml_models.py` sets `CAPTIONS_ASKED_FOR` before the download starts; the model is `verification/platform/CaptionModelOnDemand.tla`).
 
 The request carries a prompt. `PhotoCaption.generate_captions_im2txt` builds it from the user's caption-context switches (`User.llm_settings`, a historical name): the recognised person's name and the geocoded place go into the prompt, and the model writes them into the caption itself. There is no separate LLM pass any more. Photos are always fed as one tile of at most 256 image tokens; see the module docstring for why.
 

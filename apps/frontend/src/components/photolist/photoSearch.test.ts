@@ -5,9 +5,9 @@
  */
 import { defaultParseSearch } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
+import { validateSearchFilters } from "../search/searchFilter";
 import { validateMediaSearch } from "./mediaTypeFilter";
 import { photoListScrollRestorationKey, validatePhotoSearch, withPhotoSearch } from "./photoSearch";
-import { validateTimelineSearch } from "./timelineFilter";
 
 const ID = "3f2a9c0e1b7d4e8f9a6b5c4d3e2f1a0b";
 
@@ -31,13 +31,9 @@ describe("validatePhotoSearch", () => {
 });
 
 describe("the list routes' search", () => {
-  it("adds the photo to the timeline's filter keys", () => {
-    const validate = withPhotoSearch(validateTimelineSearch);
-    expect(validate({ media: "videos", favorites: true, photo: ID, other: 1 })).toEqual({
-      media: "videos",
-      favorites: true,
-      photo: ID,
-    });
+  it("adds the photo to a route's own params", () => {
+    const validate = withPhotoSearch(validateSearchFilters);
+    expect(validate({ camera: "X-T5", photo: ID, other: 1 })).toEqual({ camera: "X-T5", photo: ID });
     expect(validate({ photo: 5 })).toEqual({});
   });
 

@@ -34,7 +34,12 @@ export function isNavItemActive(item: Pick<MenuItem, "link" | "activePrefixes">,
   );
 }
 
-export function getNavigationItems(t: TFunction<"translation", undefined>, isAuthenticated: boolean): Array<MenuItem> {
+type Shown = Readonly<{ isAuthenticated: boolean; showsSharing: boolean }>;
+
+export function getNavigationItems(
+  t: TFunction<"translation", undefined>,
+  { isAuthenticated, showsSharing }: Shown
+): Array<MenuItem> {
   return [
     {
       label: t("sidemenu.photos"),
@@ -64,7 +69,7 @@ export function getNavigationItems(t: TFunction<"translation", undefined>, isAut
     {
       label: t("sidemenu.sharing"),
       link: "/sharing",
-      display: isAuthenticated,
+      display: isAuthenticated && showsSharing,
       icon: Users,
       color: "red",
     },

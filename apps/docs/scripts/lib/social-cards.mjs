@@ -10,6 +10,7 @@ export const CARD_HEIGHT = 630;
 
 const FALLBACK_SHOT = "timeline";
 const MAX_POINTS = 3;
+const INTERFACE_FONT = path.join(DOCS_DIR, "..", "..", "packages", "photo-editor", "src", "font", "interfaceFont.css");
 const BRAND_LOGO = path.join(DOCS_DIR, "static", "brand", "logo-white.png");
 
 export function socialCardFile(slug) {
@@ -77,11 +78,11 @@ export function cardHtml(card, shotsDir = SHOTS_DIR) {
   const points = card.points.map((point) => `<li>${escapeHtml(point)}</li>`).join("");
   const headingSize = card.heading.length > 8 ? 92 : 136;
   return `<!doctype html>
-<html><head><meta charset="utf-8"><style>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="${fileUrl(INTERFACE_FONT)}"><style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: ${CARD_WIDTH}px; height: ${CARD_HEIGHT}px; overflow: hidden; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--lp-font-family);
   color: #ececee;
   background: #121214;
   position: relative;

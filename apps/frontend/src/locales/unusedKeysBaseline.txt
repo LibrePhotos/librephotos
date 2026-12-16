@@ -53,7 +53,6 @@ rules.6
 rules.7
 rules.8
 rules.9
-search.default
 search.loading
 selectionactions.albumcoverdescription
 selectionactions.albumsharingdescription

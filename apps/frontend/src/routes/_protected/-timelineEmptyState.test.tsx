@@ -61,7 +61,8 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
 // The timeline's filter waits for the user's saved default (none here).
 vi.mock("../../api_client/user/hooks", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: stubs.user }),
-  useSaveDefaultTimelineFilterMutation: () => ({ mutate: () => {}, isPending: false }),
+  useSaveTimelineFilterMutation: () => ({ mutateAsync: () => Promise.resolve() }),
+  useRefreshUserSelfDetails: () => () => {},
 }));
 vi.mock("../../components/upload/UploadContext", async importOriginal => ({
   ...(await importOriginal<typeof import("../../components/upload/UploadContext")>()),

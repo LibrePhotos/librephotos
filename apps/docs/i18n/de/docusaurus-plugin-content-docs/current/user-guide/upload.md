@@ -12,7 +12,7 @@ Zieh auf einem Computer Fotos und Videos auf eine beliebige Seite der App. <Sinc
 
 ### Dein Handy sichern {#backing-up-your-phone}
 
-<Since version="1.9.0" /> Klicke auf einem Computer oben rechts auf das Handy-Symbol (**Back up your phone**, Handy sichern). Die Seite zeigt einen Code für die Kamera deines Handys, die App, die ein Android-Handy von selbst sichert, und was du auf einem iPhone tust. Siehe [Handy und andere Geräte](./other-devices.md#back-up-your-phone). Bis 1.8.0 war auch auf einem Computer das Symbol zum Hochladen an dieser Stelle.
+<Since version="1.9.0" /> Klicke auf einem Computer oben rechts auf das Handy-Symbol (**Phone and family**, Handy und Familie). Die Seite zeigt einen Code für die Kamera deines Handys, die App, die ein Android-Handy von selbst sichert, und was du auf einem iPhone tust. Siehe [Handy und andere Geräte](./other-devices.md#back-up-your-phone). Bis 1.8.0 war auch auf einem Computer das Symbol zum Hochladen an dieser Stelle.
 
 ### In ein Album hochladen {#uploading-into-an-album}
 
@@ -90,7 +90,7 @@ Uploads werden blockiert, und auf die Festplatte wird nichts geschrieben.
 
 Damit die Upload-Funktion richtig funktioniert, **musst** du Folgendes haben:
 
-1. **Upload-Funktion eingeschaltet**: Schalte **Uploads erlauben** in der Administration ein. Benutzer von Docker Compose können das vor dem ersten Start vorab einschalten. Dazu ergänzen sie `allowUpload=true` in ihrer `.env`. Compose gibt es als `ALLOW_UPLOAD` an das Backend weiter. Beachte: Die Variable in `.env` heißt `allowUpload`, nicht `ALLOW_UPLOAD`.
+1. **Upload-Funktion eingeschaltet**: <Since version="1.9.0" /> In einer neuen Installation ist sie an. Ein Administrator kann **Uploads erlauben** in der Administration aus- und einschalten. Benutzer von Docker Compose können mit ausgeschalteten Uploads starten. Dazu ergänzen sie `allowUpload=false` in ihrer `.env` vor dem ersten Start. Compose gibt es als `ALLOW_UPLOAD` an das Backend weiter. Beachte: Die Variable in `.env` heißt `allowUpload`, nicht `ALLOW_UPLOAD`.
 2. **Fotoordner eingerichtet**: Jeder Benutzer braucht einen Fotoordner, den ein Administrator einrichtet.
 
 ### So richtest du den Fotoordner ein {#how-to-configure-scan-directory}

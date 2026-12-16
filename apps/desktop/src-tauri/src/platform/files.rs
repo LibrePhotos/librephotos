@@ -6,7 +6,7 @@ use jiff::tz::TimeZone;
 
 use crate::formats::{FileKind, kind_of};
 use crate::listing::modified_ms;
-use crate::xmp::files::{SidecarTimes, is_sidecar, names_match, sidecar_ms, sidecar_names};
+use crate::xmp::files::{SidecarTimes, is_sidecar, same_stem, sidecar_ms};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileStat {
@@ -89,9 +89,23 @@ impl Listing {
                     out.sidecars.note(&name, &meta);
                 }
             } else {
+                if kind_of(Path::new(&name)).is_some() {
+                    out.sidecars.note_media(&name);
+                }
                 out.files.insert(name);
             }
         }
+        out
+    }
+
+    fn media(&self, dir: &Path, wanted: impl Fn(&str) -> bool) -> Vec<PathBuf> {
+        let mut out: Vec<PathBuf> = self
+            .files
+            .iter()
+            .filter(|f| kind_of(Path::new(f)).is_some() && wanted(f))
+            .map(|f| dir.join(f))
+            .collect();
+        out.sort();
         out
     }
 }
@@ -260,6 +274,14 @@ pub fn stat_one(path: &Path) -> Option<FileStat> {
     file_stat_with(&real, &meta, sidecar_ms(&real))
 }
 
+pub fn gone_from(path: &Path, folder: &Path) -> bool {
+    let missing =
+        std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    missing
+        && std::fs::read_dir(folder)
+            .is_ok_and(|mut entries| entries.next().is_some_and(|e| e.is_ok()))
+}
+
 pub const LISTING_MIN: usize = 16;
 
 #[derive(Default, Debug)]
@@ -290,17 +312,18 @@ impl DirCache {
         };
         let name = name.to_string_lossy();
         let listing = self.listing(dir);
-        let mut out: Vec<PathBuf> = listing
-            .files
-            .iter()
-            .filter(|f| {
-                kind_of(Path::new(f)).is_some()
-                    && sidecar_names(f).iter().any(|n| names_match(n, &name))
-            })
-            .map(|f| dir.join(f))
-            .collect();
-        out.sort();
-        out
+        listing.media(dir, |f| listing.sidecars.belongs(&name, f))
+    }
+
+    pub fn videos_beside(&mut self, picture: &Path) -> Vec<PathBuf> {
+        let (Some(dir), Some(name)) = (picture.parent(), picture.file_name()) else {
+            return Vec::new();
+        };
+        let listing = self.listing(dir);
+        listing.media(dir, |f| {
+            kind_of(Path::new(f)) == Some(FileKind::Video)
+                && same_stem(Path::new(f), Path::new(name))
+        })
     }
 }
 
@@ -414,6 +437,7 @@ pub fn walk_since(
                     sidecars.note(&entry.file_name().to_string_lossy(), &meta);
                 }
             } else if ft.is_file() && kind_of(&path).is_some() {
+                sidecars.note_media(&entry.file_name().to_string_lossy());
                 media.push(entry);
             }
         }
@@ -434,6 +458,25 @@ pub fn walk_since(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_is_gone_only_from_a_folder_that_can_be_read_and_still_holds_something() {
+        let base = std::env::temp_dir().join(format!("lpview-gone-{}", std::process::id()));
+        let root = base.join("root");
+        std::fs::create_dir_all(&root).unwrap();
+        let (a, b) = (root.join("a.jpg"), root.join("b.jpg"));
+        std::fs::write(&a, b"x").unwrap();
+        assert!(!gone_from(&a, &root), "it is there");
+        assert!(gone_from(&b, &root));
+        assert!(gone_from(&root.join("sub").join("b.jpg"), &root));
+        std::fs::remove_file(&a).unwrap();
+        assert!(
+            !gone_from(&b, &root),
+            "an empty folder may be an unmounted drive"
+        );
+        std::fs::remove_dir_all(&base).unwrap();
+        assert!(!gone_from(&b, &root), "the folder itself is away");
+    }
 
     #[test]
     fn a_real_path_corrects_only_the_components_that_differ_in_case() {

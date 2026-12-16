@@ -52,10 +52,24 @@ describe("mutation actions — optimistic write + outbox row", () => {
     expect(JSON.parse(defined(rows[0].payload))).toEqual({ imageHashes: ["hashA"], favorite: true });
   });
 
-  it("unfavorite resets rating to 0", async () => {
+  it("unfavorite shows no stars until the server answers with the earlier rating", async () => {
     await favoritePhotos(t.db, { imageHashes: ["hashA"], favorite: true });
     await favoritePhotos(t.db, { imageHashes: ["hashA"], favorite: false });
     expect(await photo(t, "hashA")).toMatchObject({ is_favorite: 0, rating: 0 });
+  });
+
+  it("keeps the stars of a photo that already is as asked, which the server leaves alone too", async () => {
+    await seedRemotePhotos(t.db, [
+      remotePhoto({ id: "p3", imageHash: "five", rating: 5, isFavorite: true }),
+      remotePhoto({ id: "p4", imageHash: "two", rating: 2 }),
+    ]);
+
+    await favoritePhotos(t.db, { imageHashes: ["five", "two"], favorite: true });
+    expect([(await photo(t, "five"))?.rating, (await photo(t, "two"))?.rating]).toEqual([5, 4]);
+
+    await ratePhoto(t.db, { imageHash: "two", rating: 2 });
+    await favoritePhotos(t.db, { imageHashes: ["five", "two"], favorite: false });
+    expect([(await photo(t, "five"))?.rating, (await photo(t, "two"))?.rating]).toEqual([0, 2]);
   });
 
   it("hide + trash flip their flags and each queue a row", async () => {

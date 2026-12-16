@@ -152,7 +152,7 @@ describe("CategoryBadge", () => {
     const menu = await openMenu(container);
     expect(await current(container)).toBe("Screenshot");
     expect(menu).toContain("Detected automatically");
-    expect(menu).toContain("Shown in Screenshots. Hidden from your timeline by your filter.");
+    expect(menu).toContain("Shown in Screenshots. Hidden from your timeline by your view options.");
     expect(menu).toContain("Your choice is kept");
   });
 
@@ -219,7 +219,9 @@ describe("CategoryBadge", () => {
     stubs.user = { ...stubs.user, default_timeline_filter: { hide_documents: true } };
     const container = await renderSection({ ...screenshot, is_document: true });
     expect(badge(container)?.textContent).toBe("Screenshot");
-    expect(await openMenu(container)).toContain("Shown in Screenshots. Hidden from your timeline by your filter.");
+    expect(await openMenu(container)).toContain(
+      "Shown in Screenshots. Hidden from your timeline by your view options."
+    );
   });
 
   it("is not offered for a video, unless it carries a wrong flag to clear", async () => {

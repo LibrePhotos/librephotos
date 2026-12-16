@@ -10,7 +10,11 @@
 (*           (shiftPlan: the date + a delta). With Once a storage file     *)
 (*           this run already wrote is not shifted again: the photo only  *)
 (*           gets the written value in its library row and outbox, and    *)
-(*           only if the file still has the mtime of that write           *)
+(*           only if the file still has the mtime of that write. With      *)
+(*           InFile every photo also keeps the details in its own file     *)
+(*           (two JPEGs beside one sidecar, edits "into the file"): its    *)
+(*           file gets the value already written, unless SkipOwn treats    *)
+(*           the shared sidecar as enough                                  *)
 (*  Reclaim  with Reclassify a photo that failed in a run that wrote its   *)
 (*           storage file counts as done and gets the written value the    *)
 (*           same way (bulkEdit after runBounded)                          *)
@@ -19,11 +23,14 @@
 (*  WriteFile  write_metadata -> write_unless_changed under the file lock; *)
 (*           with Guard it refuses when the mtimes read changed; stamps    *)
 (*           the field's generation (stampWrite)                           *)
-(*  FailFile Rust refuses; the photo is reported as failed                 *)
+(*  FailFile Rust refuses; the photo is reported as failed. With InFile a  *)
+(*           photo whose shared sidecar the run already wrote is reported  *)
+(*           as partly saved and gets the value in its row and outbox      *)
 (*  WriteDb, Enqueue  setLocalAssetEdits, queueServerEdit (newest enqueue  *)
 (*           of a key replaces a waiting one)                              *)
 (*  FailSync either throws after the write: PartialFailure, not selected   *)
-(*           again                                                         *)
+(*           again. A file without a known MD5 takes the same way at       *)
+(*           "outbox": it waits for hashFor and then syncs (resyncAfter)   *)
 (*  Resync   resyncLater -> resync in the lane: with FreshCheck it drops   *)
 (*           the sync when the file's mtimes are not those of the app's    *)
 (*           last write (changedElsewhere); with GenCheck it keeps only    *)
@@ -36,7 +43,7 @@
 (* by +1. The rows and outbox entries of the photos that share the file    *)
 (* are one value. A writer that waits to resync does not start again.      *)
 EXTENDS Naturals, FiniteSets
-CONSTANTS Lane, Ext, MaxSingle, Guard, GenCheck, RetryWritten, NPhotos, Once, Reclassify, FreshCheck
+CONSTANTS Lane, Ext, MaxSingle, Guard, GenCheck, RetryWritten, NPhotos, Once, Reclassify, FreshCheck, InFile, SkipOwn
 
 Writers == {"single", "bulk"}
 Photos == 1..NPhotos
@@ -45,11 +52,11 @@ Pcs == {"idle", "file", "db", "outbox", "done", "failed", "unsynced", "gaveup"}
 
 VARIABLES file, db, outbox, pc, want, read, runs, last, stale, extDone,
           ver, readVer, gen, sgen, at, shifts, appVer, rescanPending,
-          todo, cur, failedRun, wroteRun, runVer, runVal, bulkRuns, told
+          todo, cur, failedRun, wroteRun, runVer, runVal, bulkRuns, told, ownFile, doneRun
 vars == <<file, db, outbox, pc, want, read, runs, last, stale, extDone,
           ver, readVer, gen, sgen, at, shifts, appVer, rescanPending,
-          todo, cur, failedRun, wroteRun, runVer, runVal, bulkRuns, told>>
-bulkVars == <<todo, cur, failedRun, wroteRun, runVer, runVal, bulkRuns>>
+          todo, cur, failedRun, wroteRun, runVer, runVal, bulkRuns, told, ownFile, doneRun>>
+bulkVars == <<todo, cur, failedRun, wroteRun, runVer, runVal, bulkRuns, ownFile, doneRun>>
 
 TypeOK == /\ file \in Vals /\ db \in Vals /\ outbox \in Vals
           /\ pc \in [Writers -> Pcs] /\ want \in [Writers -> Vals] /\ read \in Vals
@@ -60,7 +67,7 @@ TypeOK == /\ file \in Vals /\ db \in Vals /\ outbox \in Vals
           /\ shifts \in 0..2 /\ rescanPending \in BOOLEAN
           /\ todo \subseteq Photos /\ cur \in Photos /\ failedRun \subseteq Photos
           /\ wroteRun \in BOOLEAN /\ runVer \in Nat /\ runVal \in Vals /\ bulkRuns \in 1..2
-          /\ told \in BOOLEAN
+          /\ told \in BOOLEAN /\ ownFile \subseteq Photos /\ doneRun \subseteq Photos
 
 Init == /\ file = 0 /\ db = 0 /\ outbox = 0
         /\ pc = [w \in Writers |-> "idle"] /\ want = [w \in Writers |-> 0]
@@ -69,6 +76,7 @@ Init == /\ file = 0 /\ db = 0 /\ outbox = 0
         /\ at = [w \in Writers |-> "db"] /\ shifts = 0 /\ appVer = 0 /\ rescanPending = FALSE
         /\ todo = Photos /\ cur = 1 /\ failedRun = {} /\ wroteRun = FALSE
         /\ runVer = 0 /\ runVal = 0 /\ bulkRuns = 1 /\ told = FALSE
+        /\ ownFile = {} /\ doneRun = {}
 
 Saving(w) == pc[w] \in {"file", "db", "outbox"}
 LaneFree(w) == Lane => \A v \in Writers \ {w} : ~Saving(v)
@@ -85,32 +93,38 @@ StartSingle == /\ Ready("single") /\ runs < MaxSingle /\ LaneFree("single")
                               at, shifts, appVer, rescanPending>>
                /\ UNCHANGED bulkVars /\ UNCHANGED told
 
-SyncWritten == IF ver = runVer
-               THEN /\ want' = [want EXCEPT !["bulk"] = runVal]
-                    /\ pc' = [pc EXCEPT !["bulk"] = "db"]
-               ELSE /\ pc' = [pc EXCEPT !["bulk"] = "done"]
-                    /\ UNCHANGED want
+SyncWritten(p) == IF ver = runVer
+                  THEN /\ want' = [want EXCEPT !["bulk"] = runVal]
+                       /\ IF InFile /\ ~SkipOwn
+                          THEN /\ pc' = [pc EXCEPT !["bulk"] = "file"]
+                               /\ read' = file /\ readVer' = ver
+                               /\ UNCHANGED doneRun
+                          ELSE /\ pc' = [pc EXCEPT !["bulk"] = "db"]
+                               /\ doneRun' = doneRun \cup {p}
+                               /\ UNCHANGED <<read, readVer>>
+                  ELSE /\ pc' = [pc EXCEPT !["bulk"] = "done"]
+                       /\ UNCHANGED <<want, read, readVer, doneRun>>
 
 Pick(p) == /\ Ready("bulk") /\ LaneFree("bulk") /\ p \in todo /\ shifts < 2
            /\ todo' = todo \ {p}
            /\ cur' = p
            /\ IF Once /\ wroteRun
-              THEN /\ SyncWritten
-                   /\ UNCHANGED <<read, readVer>>
+              THEN SyncWritten(p)
               ELSE /\ read' = file
                    /\ readVer' = ver
                    /\ want' = [want EXCEPT !["bulk"] = (file + 1) % 3]
                    /\ pc' = [pc EXCEPT !["bulk"] = "file"]
+                   /\ UNCHANGED doneRun
            /\ Unchanged1
-           /\ UNCHANGED <<failedRun, wroteRun, runVer, runVal, bulkRuns>>
+           /\ UNCHANGED <<failedRun, wroteRun, runVer, runVal, bulkRuns, ownFile>>
 
 Reclaim(p) == /\ Reclassify /\ wroteRun /\ todo = {} /\ p \in failedRun
               /\ Ready("bulk") /\ LaneFree("bulk")
               /\ failedRun' = failedRun \ {p}
               /\ cur' = p
-              /\ SyncWritten
+              /\ SyncWritten(p)
               /\ Unchanged1
-              /\ UNCHANGED <<read, readVer, todo, wroteRun, runVer, runVal, bulkRuns>>
+              /\ UNCHANGED <<todo, wroteRun, runVer, runVal, bulkRuns, ownFile>>
 
 NextSet == IF RetryWritten THEN Photos ELSE failedRun
 
@@ -122,7 +136,7 @@ NewRun == /\ Ready("bulk") /\ todo = {} /\ bulkRuns < 2
           /\ wroteRun' = FALSE
           /\ bulkRuns' = bulkRuns + 1
           /\ Unchanged1
-          /\ UNCHANGED <<pc, want, read, readVer, cur, runVer, runVal>>
+          /\ UNCHANGED <<pc, want, read, readVer, cur, runVer, runVal, ownFile, doneRun>>
 
 WriteFile(w) == /\ pc[w] = "file"
                 /\ (Guard /\ w = "bulk") => ver = readVer
@@ -133,19 +147,21 @@ WriteFile(w) == /\ pc[w] = "file"
                 /\ appVer' = ver + 1
                 /\ gen' = gen + 1
                 /\ sgen' = [sgen EXCEPT ![w] = gen + 1]
-                /\ shifts' = IF w = "bulk" THEN shifts + 1 ELSE shifts
+                /\ shifts' = IF w = "bulk" /\ want[w] # file THEN shifts + 1 ELSE shifts
                 /\ pc' = [pc EXCEPT ![w] = "db"]
                 /\ IF w = "bulk"
                    THEN /\ wroteRun' = TRUE /\ runVer' = ver + 1 /\ runVal' = want[w]
-                   ELSE UNCHANGED <<wroteRun, runVer, runVal>>
+                        /\ ownFile' = ownFile \cup {cur} /\ doneRun' = doneRun \cup {cur}
+                   ELSE UNCHANGED <<wroteRun, runVer, runVal, ownFile, doneRun>>
                 /\ UNCHANGED <<db, outbox, want, read, runs, extDone, readVer, at, rescanPending,
                                todo, cur, failedRun, bulkRuns, told>>
 
 FailFile(w) == /\ pc[w] = "file"
-               /\ pc' = [pc EXCEPT ![w] = "failed"]
-               /\ failedRun' = IF w = "bulk" THEN failedRun \cup {cur} ELSE failedRun
+               /\ LET beside == w = "bulk" /\ InFile /\ wroteRun /\ ver = runVer
+                  IN /\ pc' = [pc EXCEPT ![w] = IF beside THEN "db" ELSE "failed"]
+                     /\ failedRun' = IF w = "bulk" /\ ~beside THEN failedRun \cup {cur} ELSE failedRun
                /\ Unchanged1
-               /\ UNCHANGED <<want, read, readVer, todo, cur, wroteRun, runVer, runVal, bulkRuns>>
+               /\ UNCHANGED <<want, read, readVer, todo, cur, wroteRun, runVer, runVal, bulkRuns, ownFile, doneRun>>
 
 WriteDb(w) == /\ pc[w] = "db"
               /\ db' = want[w]
@@ -224,4 +240,8 @@ NoStaleShift == ~stale
 (* A bulk edit shifts a storage file at most once, however many selected  *)
 (* photos share it and however often it is tried again.                    *)
 NoDoubleShift == shifts <= 1
+
+(* A photo reported as done has the change in its own file too, when edits *)
+(* are saved into the file.                                                *)
+OwnFileWritten == InFile => doneRun \subseteq ownFile
 =============================================================================

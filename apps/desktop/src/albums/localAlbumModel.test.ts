@@ -12,6 +12,7 @@ const row = {
   cover_uri: "C:\\p\\b.CR3",
   cover_type: "raw",
   cover_modified_at: 99,
+  cover_edit: null,
 };
 
 describe("albums on this computer", () => {
@@ -37,7 +38,7 @@ describe("albums on this computer", () => {
       count: 4,
       coverId: "C:\\p\\b.CR3",
       chosenCover: null,
-      cover: { path: "C:\\p\\b.CR3", name: "b.CR3", size: 0, modifiedMs: 99, kind: "raw" },
+      cover: { path: "C:\\p\\b.CR3", name: "b.CR3", size: 0, edit: null, modifiedMs: 99, kind: "raw" },
     });
     expect(localAlbumOf({ ...row, cover_uri: null, cover_id: null }).cover).toBeNull();
   });

@@ -38,7 +38,7 @@ export function getInfo(file: FileEntry): Promise<ImageInfo> {
   if (!promise) {
     promise = imageInfo(file.path).then(
       info => {
-        settled.set(key, info);
+        if (!info.unread) settled.set(key, info);
         pending.delete(key);
         return info;
       },

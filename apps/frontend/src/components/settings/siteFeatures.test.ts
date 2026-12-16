@@ -35,6 +35,14 @@ describe("siteFeatures", () => {
     expect(modelStatus(missing, null)).toBe("missing");
   });
 
+  it("says a model that is fetched on demand is not there yet, whatever else downloads", () => {
+    const missing = { enabled: true, locked: false, model_ready: false };
+    expect(modelStatus(missing, download("running"), true)).toBe("on_demand");
+    expect(modelStatus(missing, download("failed"), true)).toBe("on_demand");
+    expect(modelStatus({ ...missing, model_ready: true }, null, true)).toBe("ready");
+    expect(modelStatus({ ...missing, enabled: false }, null, true)).toBe("none");
+  });
+
   it("gives the download's progress in percent, 0 before the job knows its size", () => {
     expect(downloadPercent(download("running"))).toBe(25);
     expect(downloadPercent({ ...download("running"), progress_target: 0 })).toBe(0);

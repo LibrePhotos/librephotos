@@ -35,7 +35,8 @@ export function useLibrarySearch(request: SearchRequest): SearchState {
     dispatch({ type: "start", gen: mine, account: r.account, localOn, serverOn });
     const local = localOn
       ? window.setTimeout(() => {
-          librarySearch(r.words.trim(), { filter: localFilterOf(r.filters), order: r.sort }).then(
+          const wordsFirst = (files: LibraryFile[]) => dispatch({ type: "local", gen: mine, files, more: true });
+          librarySearch(r.words.trim(), { filter: localFilterOf(r.filters), order: r.sort }, wordsFirst).then(
             files => dispatch({ type: "local", gen: mine, files }),
             () => dispatch({ type: "local", gen: mine, files: [] }),
           );

@@ -12,7 +12,7 @@ On a computer, drag photos and videos onto any page of the app. <Since version="
 
 ### Backing up your phone {#backing-up-your-phone}
 
-<Since version="1.9.0" /> On a computer, click the phone icon (**Back up your phone**) at the top right. The page shows a code to scan with your phone, the app that backs up an Android phone by itself, and what to do on an iPhone. See [Phone and other devices](./other-devices.md#back-up-your-phone). Up to 1.8.0 the upload icon was there on a computer too.
+<Since version="1.9.0" /> On a computer, click the phone icon (**Phone and family**) at the top right. The page shows a code to scan with your phone, the app that backs up an Android phone by itself, and what to do on an iPhone. See [Phone and other devices](./other-devices.md#back-up-your-phone). Up to 1.8.0 the upload icon was there on a computer too.
 
 ### Uploading into an album {#uploading-into-an-album}
 
@@ -90,7 +90,7 @@ Uploads are blocked and nothing is written to disk.
 
 To use the upload feature properly, you **must** have:
 
-1. **Upload feature enabled**: Turn on **Allow uploads** in the admin area. Docker Compose users can pre-enable it by adding `allowUpload=true` to their `.env` before the first start. Compose passes it to the backend as `ALLOW_UPLOAD` (note the variable in `.env` is `allowUpload`, not `ALLOW_UPLOAD`)
+1. **Upload feature enabled**: <Since version="1.9.0" /> It is on in a new installation. An admin can turn **Allow uploads** off and on in the admin area. Docker Compose users can start with uploads off by adding `allowUpload=false` to their `.env` before the first start. Compose passes it to the backend as `ALLOW_UPLOAD` (note the variable in `.env` is `allowUpload`, not `ALLOW_UPLOAD`)
 2. **Scan directory configured**: Every user must have a scan directory set up by an admin
 
 ### How to configure scan directory {#how-to-configure-scan-directory}

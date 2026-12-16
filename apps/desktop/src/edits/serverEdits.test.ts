@@ -74,6 +74,15 @@ describe("an edit of a photo on the server", () => {
     expect(peekOverlay(file)).toEqual({});
   });
 
+  it("sends a favorite as a favorite, so the server keeps the rating to go back to", async () => {
+    const file = entry("p5");
+    const done = saveServerEdit(file, { favorite: false, rating: 0 }, [], () => undefined);
+    expect(peekOverlay(file).rating).toBe(0);
+    await done;
+    expect(fake.sent).toEqual([{ hash: "p5", field: "favorite", value: false }]);
+    expect(peekOverlay(file)).toEqual({});
+  });
+
   it("takes back only the field the server refused and says why", async () => {
     const file = entry("p2");
     fake.failField = "caption";

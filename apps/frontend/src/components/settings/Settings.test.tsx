@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   user: {} as Record<string, unknown>,
   defaults: undefined as Record<string, unknown> | undefined,
   hash: "",
+  showsSharing: true,
   followers: new Set<Follow>(),
   save: vi.fn<(user: unknown) => Promise<unknown>>(),
 }));
@@ -36,6 +37,7 @@ vi.mock("../../api_client/settings", () => ({
 vi.mock("../../api_client/settings/hooks/useUserSettingDefaultsQuery", () => ({
   useUserSettingDefaultsQuery: () => ({ data: mocks.defaults }),
 }));
+vi.mock("../sharing/useShowsSharing", () => ({ useShowsSharing: () => mocks.showsSharing }));
 vi.mock("./PhotoFolderRow", () => ({ PhotoFolderRow: () => null }));
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserSelfDetailsQuery: () => ({ data: mocks.user }),
@@ -78,6 +80,7 @@ beforeEach(async () => {
   mocks.save.mockReset();
   mocks.defaults = undefined;
   mocks.hash = "";
+  mocks.showsSharing = true;
   mocks.user = {
     id: 1,
     username: "admin",
@@ -346,6 +349,14 @@ describe("Settings sharing (#2273)", () => {
       element => element.textContent
     );
 
+  it("goes away where sharing leads nowhere", async () => {
+    expect(document.getElementById("settings-sharing")).not.toBeNull();
+    mocks.showsSharing = false;
+    await renderPage();
+    expect(document.getElementById("settings-sharing")).toBeNull();
+    expect(container.textContent).not.toContain("Sharing");
+  });
+
   it("starts with the switch for the people you share with (#2722)", () => {
     expect(descriptions()).toEqual([
       "The people you share photos with always see the date, the place and the things in a photo. With this they also see the names you gave to people. Faces without a name are never shown.",
@@ -368,9 +379,9 @@ describe("Settings sharing (#2273)", () => {
 });
 
 describe("Settings rating style (#2202)", () => {
-  it("defaults to Favorites and says that removing a favorite clears the star rating", () => {
+  it("defaults to Favorites and says that removing a favorite brings the earlier stars back", () => {
     expect(container.textContent).toContain("How you mark your best photos");
-    expect(container.textContent).toContain("Taking the mark away also clears the stars");
+    expect(container.textContent).toContain("Taking the mark away gives the photo back the stars it had before");
   });
 
   it("describes stars mode once Stars is picked", async () => {

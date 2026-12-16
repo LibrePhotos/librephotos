@@ -24,6 +24,7 @@ export const PAGE_TITLE = {
   hidden: "photos.hidden",
   archived: "photos.archived",
   screenshots: "photos.screenshots",
+  documents: "photos.documents",
   trash: "photos.deleted",
 } as const satisfies Record<PhotosPage, string>;
 
@@ -38,13 +39,14 @@ export const MENU_LABEL = {
   hidden: "sidemenu.hidden",
   archived: "sidemenu.archive",
   screenshots: "sidemenu.screenshots",
+  documents: "sidemenu.documents",
   trash: "photos.deleted",
 } as const satisfies Record<PhotosPage, string>;
 
 export const SWITCHER_GROUPS: readonly (readonly PhotosPage[])[] = [
   ["all", "undated", "nolocation"],
   ["recent", "memories"],
-  ["hidden", "archived", "favorites", "videos", "screenshots"],
+  ["hidden", "archived", "favorites", "videos", "screenshots", "documents"],
 ];
 
 export const isTrashView = (view: PhotosView): boolean => view === "trash";

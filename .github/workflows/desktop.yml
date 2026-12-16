@@ -6,15 +6,25 @@ on:
   pull_request:
     paths:
       - 'apps/desktop/**'
+      - 'apps/backend/scripts/macos_dmg.py'
+      - 'apps/backend/macos/disk-image/**'
+      - 'apps/backend/service/tags/tags.txt'
       - 'packages/api-client/**'
       - 'packages/local-db/**'
+      - 'packages/photo-editor/**'
+      - 'apps/backend/api/editing/testdata/**'
       - '.github/workflows/desktop.yml'
   push:
     branches: [dev]
     paths:
       - 'apps/desktop/**'
+      - 'apps/backend/scripts/macos_dmg.py'
+      - 'apps/backend/macos/disk-image/**'
+      - 'apps/backend/service/tags/tags.txt'
       - 'packages/api-client/**'
       - 'packages/local-db/**'
+      - 'packages/photo-editor/**'
+      - 'apps/backend/api/editing/testdata/**'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
     inputs:
@@ -447,18 +457,16 @@ jobs:
           node scripts/macos/config.mjs overlay --flavor developer-id --version "$VERSION" --build "$BUILD_NUMBER" --identity - --out "$RUNNER_TEMP/adhoc"
           node scripts/macos/config.mjs overlay --flavor app-store --version "$VERSION" --build "$BUILD_NUMBER" --identity - --team-id "" --out "$RUNNER_TEMP/adhoc"
           npx tauri build --target "$TARGET" --no-bundle --config "$RUNNER_TEMP/adhoc/tauri.developer-id.json"
+      - name: Install what makes the disk image
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmg"
+          "$RUNNER_TEMP/dmg/bin/pip" install --quiet "$(grep '^dmgbuild==' apps/backend/requirements.standalone.txt)"
       - name: Bundle the direct download, signed ad hoc
         working-directory: apps/desktop
         run: |
-          npx tauri bundle --target "$TARGET" --bundles app,dmg --config "$RUNNER_TEMP/adhoc/tauri.developer-id.json"
+          npx tauri bundle --target "$TARGET" --bundles app --config "$RUNNER_TEMP/adhoc/tauri.developer-id.json"
           mkdir -p "$GITHUB_WORKSPACE/dist-macos"
-          built=("$GITHUB_WORKSPACE/$BUNDLE"/dmg/*.dmg)
-          if [ "${#built[@]}" -ne 1 ] || [ ! -f "${built[0]}" ]; then
-            echo "::error::Expected one disk image, found: ${built[*]}"
-            exit 1
-          fi
-          cp "${built[0]}" "$GITHUB_WORKSPACE/dist-macos/$DMG"
-          rm "${built[0]}"
+          "$RUNNER_TEMP/dmg/bin/python" "$GITHUB_WORKSPACE/apps/backend/scripts/macos_dmg.py" "$GITHUB_WORKSPACE/$BUNDLE/macos/LibrePhotos Viewer.app" "$GITHUB_WORKSPACE/dist-macos/$DMG"
       - name: Bundle the App Store app, signed ad hoc, and package it
         working-directory: apps/desktop
         run: |
@@ -500,9 +508,9 @@ jobs:
         run: |
           export APPLE_API_KEY_PATH="$RUNNER_TEMP/private_keys/AuthKey_$APPLE_API_KEY.p8"
           node scripts/macos/config.mjs overlay --flavor developer-id --version "$VERSION" --build "$BUILD_NUMBER" --identity "$DEVELOPER_ID_IDENTITY" --out "$RUNNER_TEMP/signed"
-          APPLE_SIGNING_IDENTITY="$DEVELOPER_ID_IDENTITY" npx tauri bundle --target "$TARGET" --bundles app,dmg --config "$RUNNER_TEMP/signed/tauri.developer-id.json"
+          APPLE_SIGNING_IDENTITY="$DEVELOPER_ID_IDENTITY" npx tauri bundle --target "$TARGET" --bundles app --config "$RUNNER_TEMP/signed/tauri.developer-id.json"
           mkdir -p "$GITHUB_WORKSPACE/dist-macos-signed"
-          mv "$GITHUB_WORKSPACE/$BUNDLE"/dmg/*.dmg "$GITHUB_WORKSPACE/dist-macos-signed/$DMG"
+          "$RUNNER_TEMP/dmg/bin/python" "$GITHUB_WORKSPACE/apps/backend/scripts/macos_dmg.py" "$GITHUB_WORKSPACE/$BUNDLE/macos/LibrePhotos Viewer.app" "$GITHUB_WORKSPACE/dist-macos-signed/$DMG"
           cd "$GITHUB_WORKSPACE/dist-macos-signed"
           codesign --force --timestamp --sign "$DEVELOPER_ID_IDENTITY" "$DMG"
           xcrun notarytool submit "$DMG" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait
@@ -658,3 +666,209 @@ jobs:
           fi
           gh release upload "$TAG" "$VERSIONED_DMG" "$STABLE_DMG" "$CHECKSUMS" ${clobber[@]+"${clobber[@]}"}
           echo "Attached $VERSIONED_DMG, $STABLE_DMG and $CHECKSUMS to $TAG (Developer ID signed: $SIGNED)." >> "$GITHUB_STEP_SUMMARY"
+
+  linux-check:
+    if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
+    runs-on: ubuntu-26.04
+    container: ubuntu:22.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
+      - name: Install what the build needs
+        run: |
+          apps/desktop/scripts/linux/build-deps.sh
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install
+        working-directory: apps/desktop
+        run: npm ci --no-audit --no-fund
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: apps/desktop/src-tauri
+          shared-key: desktop-linux-check
+      - name: Build the UI
+        working-directory: apps/desktop
+        run: npx vite build
+      - name: Clippy on Linux
+        working-directory: apps/desktop/src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test on Linux, without root's right to ignore file permissions
+        working-directory: apps/desktop/src-tauri
+        run: setpriv --bounding-set=-dac_override,-dac_read_search cargo test
+
+  linux:
+    if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
+    runs-on: ubuntu-26.04
+    container: ubuntu:22.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - name: Resolve the version
+        id: version
+        run: |
+          VERSION=0.0.0
+          if [ -n "$TAG" ]; then
+            if [[ ! "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::A release build is stamped with its tag, which must be X.Y.Z; got $TAG"
+              exit 1
+            fi
+            VERSION="$TAG"
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
+      - name: Install what the build needs
+        run: |
+          apps/desktop/scripts/linux/build-deps.sh
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install
+        working-directory: apps/desktop
+        run: npm ci --no-audit --no-fund
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: apps/desktop/src-tauri
+          shared-key: desktop-linux-release
+      - name: Build the packages
+        run: apps/desktop/scripts/linux/build.sh "$VERSION" dist-linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: librephotos-desktop-linux-x64
+          path: dist-linux/
+          if-no-files-found: error
+          compression-level: 0
+
+  linux-smoke:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: 'ubuntu:22.04', package: deb, libheif: all }
+          - { image: 'ubuntu:26.04', package: deb, libheif: all }
+          - { image: 'debian:12', package: deb, libheif: all }
+          - { image: 'debian:13', package: deb, libheif: all }
+          - { image: 'fedora:45', package: rpm, libheif: avif }
+          - { image: 'opensuse/tumbleweed', package: rpm, libheif: avif }
+          - { image: 'ubuntu:26.04', package: AppImage, libheif: all }
+          - { image: 'fedora:45', package: AppImage, libheif: all }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      IMAGE: ${{ matrix.image }}
+      PACKAGE: librephotos-desktop-linux-x64.${{ matrix.package }}
+      LIBHEIF: ${{ matrix.libheif }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: librephotos-desktop-linux-x64
+          path: dist-linux
+      - name: Install, open pictures and remove the app
+        run: |
+          mkdir -p linux-smoke
+          docker run --rm --shm-size=1g --env LIBHEIF --volume "$PWD:/work" --workdir /work "$IMAGE" \
+            bash apps/desktop/scripts/linux/smoke.sh "dist-linux/$PACKAGE" deploy/e2e/photos apps/desktop/src-tauri/tests/heif linux-smoke
+      - name: Name the screenshots
+        if: always()
+        run: echo "SCREENSHOTS=linux-smoke-${IMAGE//[:\/]/-}-${{ matrix.package }}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ env.SCREENSHOTS }}
+          path: linux-smoke/*.png
+          if-no-files-found: ignore
+
+  linux-release:
+    needs: [linux-check, linux, linux-smoke]
+    if: always() && (inputs.tag != '' || github.event_name == 'release') && needs.linux.result != 'skipped' && needs.linux.result != 'cancelled' && needs.linux-smoke.result != 'cancelled'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      REPLACE_ASSET: ${{ inputs.replace_asset && 'true' || 'false' }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      CHECKED: ${{ needs.linux-check.result }}
+      BUILT: ${{ needs.linux.result }}
+      SMOKE: ${{ needs.linux-smoke.result }}
+    steps:
+      - name: Look at the checks, the build and its smoke tests
+        run: |
+          echo "checks: $CHECKED, build: $BUILT, smoke tests: $SMOKE"
+          [ "$CHECKED" = success ] && [ "$BUILT" = success ] && [ "$SMOKE" = success ]
+      - uses: actions/download-artifact@v8
+        with:
+          name: librephotos-desktop-linux-x64
+          path: dist-linux
+      - name: Attach to the release
+        working-directory: dist-linux
+        run: |
+          sha256sum --check SHA256SUMS-desktop-linux
+          assets=(*)
+          existing=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)
+          clash=""
+          for name in "${assets[@]}"; do
+            if grep -qxF "$name" <<<"$existing"; then
+              clash="$clash $name"
+            fi
+          done
+          if [ -n "$clash" ] && [ "$REPLACE_ASSET" != "true" ]; then
+            echo "::error::Release $TAG already has$clash. Dispatch with replace_asset to replace them."
+            exit 1
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "$TAG" --prerelease \
+              --notes "Desktop app installers; see the desktop app docs." || gh release view "$TAG" >/dev/null
+          fi
+          clobber=()
+          if [ "$REPLACE_ASSET" = "true" ]; then
+            clobber=(--clobber)
+          fi
+          gh release upload "$TAG" "${assets[@]}" "${clobber[@]}"
+          echo "Attached ${assets[*]} to $TAG." >> "$GITHUB_STEP_SUMMARY"
+      - name: Open an issue about the failure
+        if: failure()
+        run: |
+          title="Linux desktop packages failed for $TAG"
+          body="The [desktop run]($RUN_URL) for $TAG failed, so $TAG has no Linux packages of the desktop app yet.
+
+          Fix the build, then re-run the failed jobs, or dispatch the desktop workflow from the tag with tag=$TAG (and replace_asset if some of the assets were attached)."
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Failed again: $RUN_URL"
+            exit 0
+          fi
+          gh issue create --title "$title" --body "$body"

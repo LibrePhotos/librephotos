@@ -4,8 +4,8 @@ description: "Answers in plain words: why you do not see your photos, photos on 
 sidebar_position: 1.2
 ---
 
-Most answers here are for [LibrePhotos for Windows](../installation/windows-standalone.md) and [LibrePhotos for
-Mac](../installation/macos.md). Answers for Docker and servers are under [For administrators](#administrators).
+Most answers here are for LibrePhotos for [Windows](../installation/windows-standalone.md), [Mac](../installation/macos.md) and
+[Linux](../installation/linux.md). Answers for Docker and servers are under [For administrators](#administrators).
 
 ## Why don't I see my photos? {#no-photos}
 
@@ -43,7 +43,8 @@ you. Photos that others share with you are under **Sharing**.
 
 **You see some photos, but not all.** Perhaps they are in another folder. LibrePhotos only shows the photos in
 your photo folder and the folders inside it. [Choose the folder](#change-folder) that holds all of them. Or the
-**Filter** at the top of the page hides some of them: click **Filter** and look at what it hides.
+timeline does not show every kind: open **View options** at the top right of the page and look at
+**In my timeline**.
 
 Up to 1.7.0 the page said **No photos yet** in all of these cases. [Missing photos](missing-photos.md) explains
 photos whose files are gone.
@@ -70,7 +71,7 @@ Without the drive you cannot play a video, edit a photo or zoom into the origina
 drive is not connected. Plug it in and try again.
 
 More: [Photos on an external drive](library.md#external-drive) and [The drive with your photos is not
-connected](viewing-photos.md#drive-not-connected).
+connected](photo-viewer.md#drive-not-connected).
 
 ## Why does search find nothing? {#search-finds-nothing}
 
@@ -102,16 +103,16 @@ Users**. For Docker, see [How to change the admin password](managing-users.md#ch
 
 ## Where is LibrePhotos? I see no window. {#where-is-it}
 
-LibrePhotos shows your photos in your web browser. The browser is only its window. When you close the browser,
-LibrePhotos keeps running in the background.
+LibrePhotos shows your photos in a window of its own. When you close the window, LibrePhotos keeps running in the
+background.
 
 - **Windows**: LibrePhotos has an icon in the tray, at the bottom right of the screen next to the clock. It may
   be hidden behind the small arrow there. Click the icon to open your photos.
 - **Mac**: LibrePhotos has an icon in the menu bar at the top right of the screen. Click it and choose **Open my
   photos**.
 
-You can also open LibrePhotos again like any other program, from the Start menu or from Applications. It then
-opens your photos in the browser.
+You can also open LibrePhotos again like any other program, from the Start menu or from Applications. Its
+window then comes back.
 
 ## How do I quit LibrePhotos? {#quit}
 
@@ -120,8 +121,8 @@ opens your photos in the browser.
 on the computer where LibrePhotos runs.
 
 You can also click the LibrePhotos icon in the tray (Windows) or in the menu bar (Mac) and choose **Quit
-LibrePhotos**. Closing the browser does not quit LibrePhotos. See [Windows](../installation/windows-standalone.md#quitting)
-and [Mac](../installation/macos.md#running-it).
+LibrePhotos**. Closing the window does not quit LibrePhotos. See [Windows](../installation/windows-standalone.md#quitting)
+and [Mac](../installation/macos.md#quitting).
 
 ## Are my photos on the internet? {#internet}
 
@@ -133,7 +134,7 @@ phone in](other-devices.md).
 
 LibrePhotos uses the internet for a few things, and none of them sends your photos:
 
-- It downloads what it needs to recognise what is in your photos, once, about 1 GB.
+- It downloads what it needs to recognise what is in your photos, once, about 650 MB.
 - It asks GitHub once a day whether there is a new version. Nothing about you is sent.
 - Maps load their background from the internet when you look at a map.
 - Error reports stay on your computer unless you choose to share them. See [Error
@@ -166,6 +167,15 @@ Not an official one yet. The official app, [LibrePhotos Mobile](mobile/librephot
 <Since version="1.7.0" />
 
 No. The [photo editor](editing-photos.md) stores your edit as a list of settings and shows an edited copy that LibrePhotos makes in its own folder. The original file stays as it was, you can download it with **Download original**, and **Revert to original...** removes the edit.
+
+## Which font does LibrePhotos use? {#font}
+
+On Windows, Mac and Android it uses the font of your system. <Since version="1.9.0" /> On Linux it uses
+[Inter](https://rsms.me/inter/), which comes with LibrePhotos, so text looks the same on every Linux desktop. Before,
+most Linux desktops showed an old stand-in for Helvetica with uneven gaps between the letters. Nothing is loaded from
+the internet for it, and languages Inter has no letters for, such as Chinese, Arabic or Hindi, use a font of your system.
+If you see boxes instead of letters, install one: the Noto fonts (`fonts-noto-core` and `fonts-noto-cjk` on Debian and
+Ubuntu) cover them all.
 
 ## For administrators {#administrators}
 
@@ -275,7 +285,7 @@ To check it took effect, `docker exec db df -h /dev/shm` should show 256M.
 ### Videos are not playing and showing a 404 error {#videos-are-not-playing-and-showing-a-404-error}
 
 #### Reason 1: {#reason-1}
-The video may be in a format your browser cannot decode, most often H.265 (HEVC) in Firefox, or in Chrome on a machine without a hardware decoder for it. LibrePhotos converts such a video for your browser as it plays, without any setting (see [Videos your browser cannot play](viewing-photos.md#videos-your-browser-cannot-play)). On 1.2.1 and older, enable "Always transcode videos" under Experimental Settings instead; it converts every video, so it is quite CPU heavy.
+The video may be in a format your browser cannot decode, most often H.265 (HEVC) in Firefox, or in Chrome on a machine without a hardware decoder for it. LibrePhotos converts such a video for your browser as it plays, without any setting (see [Videos your browser cannot play](photo-viewer.md#videos-your-browser-cannot-play)). On 1.2.1 and older, enable "Always transcode videos" under Experimental Settings instead; it converts every video, so it is quite CPU heavy.
 
 #### Reason 2: {#reason-2}
 The issue could be caused by incorrect file permissions. You can resolve this by adjusting the permissions using the following commands:

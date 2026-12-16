@@ -9,6 +9,7 @@ import { Card } from "../ui/Display";
 import { PageHeader } from "../ui/PageHeader";
 import { Select } from "../ui/Inputs";
 import { SegmentedControl, Switch } from "../ui/Toggles";
+import { PackCard } from "../smart/PackCard";
 import { AboutCard } from "./AboutCard";
 import "../chrome/edit/Edit.css";
 
@@ -129,6 +130,8 @@ export function SettingsPage({ notify }: { notify(text: string, tone?: "error"):
             testId="online-maps"
           />
         </Card>
+        <PackCard name="smart" notify={notify} />
+        <PackCard name="text" notify={notify} />
         <Card
           title={t("settingsPage.outbox")}
           description={t("settingsPage.outboxDescription")}

@@ -354,7 +354,8 @@ class PhotoEditPathsTest(MetadataApiTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.photo.refresh_from_db()
-        self.assertIsNone(self.photo.exif_timestamp)
+        self.assertIsNone(self.photo.timestamp)
+        self.assertNotEqual(self.photo.exif_timestamp, WHEN)
 
     def test_a_location_edit_is_recorded_and_revertible(self):
         with patch("api.metadata.edits.reverse_geocode", return_value=dict(GEOCODED)):
@@ -493,7 +494,7 @@ class RevertAllTest(MetadataApiTestCase):
         for field in ("caption", "keywords", "title", "copyright", "creator"):
             self.assertIsNone(data[field], field)
         self.assertEqual(data["rating"], 0)
-        self.assertIsNone(data["date_taken"])
+        self.assertNotEqual(parse_datetime(data["date_taken"]), WHEN)
         self.assertFalse(data["has_location"])
         self.assertEqual(data["source"], "embedded")
         photo = Photo.objects.get(pk=self.photo.pk)

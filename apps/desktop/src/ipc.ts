@@ -1,7 +1,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { t } from "./i18n";
+import { isWindows } from "./os";
 
+export type PictureEdit = { recipe: string; width: number | null; height: number | null };
 export type FileKind = "image" | "raw" | "video";
 export type ServerMedia = { imageHash: string; server: string; userId: number; thumb: string; screen: string; full: string };
 export type FileEntry = {
@@ -12,6 +14,7 @@ export type FileEntry = {
   sidecarMs?: number | null;
   kind: FileKind;
   server?: ServerMedia;
+  edit?: PictureEdit | null;
 };
 export type FolderListing = { folder: string; files: FileEntry[]; index: number; limited: boolean };
 export type ImageInfo = {
@@ -38,7 +41,11 @@ export type ImageInfo = {
   sidecar: string | null;
   sidecarMs: number | null;
   writableInFile: boolean;
+  durationMs: number | null;
+  videoCodec: string | null;
+  unread: Unread | null;
 };
+export type Unread = "file" | "sidecar";
 export type Seen = { modifiedMs: number; sidecarMs: number | null };
 export type LatLon = { lat: number; lon: number };
 export type MetadataEdits = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string; location?: LatLon | null };
@@ -59,17 +66,44 @@ export type ImagePriority = "high" | "low";
 export type TileInfo = { width: number; height: number; tileSize: number; levels: number };
 
 export const inTauri = isTauri();
-const isWindows = navigator.userAgent.includes("Windows");
 
 const schemeBase = () => (isWindows ? "http://lpview.localhost" : "lpview://localhost");
 
-export function remoteMediaUrl(src: string): string {
-  return `${schemeBase()}/remote?src=${encodeURIComponent(src)}`;
+declare global {
+  var lpVideoBase: string | undefined;
+}
+
+const videoBase = () => globalThis.lpVideoBase ?? schemeBase();
+
+export function remoteMediaUrl(src: string, base = schemeBase()): string {
+  return `${base}/remote?src=${encodeURIComponent(src)}`;
 }
 
 export function serverVideoConverting(src: string): Promise<boolean> {
   if (!inTauri) return Promise.resolve(false);
   return invoke<boolean>("server_video_converting", { src }).catch(() => false);
+}
+
+export type VideoPlayer =
+  | { state: "ready"; seconds: number | null }
+  | { state: "missing" | "incomplete"; install: string | null }
+  | { state: "broken" };
+
+export function videoPlayer(file: FileEntry): Promise<VideoPlayer> {
+  if (!inTauri) return Promise.resolve({ state: "broken" });
+  return invoke<VideoPlayer>("video_player", file.server ? { src: file.server.full } : { path: file.path });
+}
+
+export function convertedVideoUrl(file: FileEntry, from: number, turn: string): string {
+  const q = new URLSearchParams(file.server ? { src: file.server.full } : { path: file.path });
+  q.set("from", from.toFixed(3));
+  q.set("turn", turn);
+  return `${videoBase()}/convert?${q.toString()}`;
+}
+
+export async function tellVideoPlayed(turn: string, bytes: number): Promise<void> {
+  const q = new URLSearchParams({ turn, played: String(bytes) });
+  await fetch(`${videoBase()}/played?${q.toString()}`, { mode: "no-cors" });
 }
 
 export type SaveOriginal = { server: string; userId: number; imageHash: string; name: string };
@@ -80,20 +114,50 @@ export function saveServerOriginal(request: SaveOriginal): Promise<number | null
 }
 
 export function imageUrl(file: FileEntry, kind: ImageKind, w = 0, h = 0, priority: ImagePriority = "high"): string {
-  if (file.server) return remoteMediaUrl(file.server[kind]);
+  const base = file.kind === "video" && kind === "full" ? videoBase() : schemeBase();
+  if (file.server) return remoteMediaUrl(file.server[kind], base);
   if (!inTauri) return mockImageUrl(file, kind);
-  const base = schemeBase();
   const q = new URLSearchParams({ path: file.path, v: String(file.modifiedMs) });
   if (kind === "screen") {
     q.set("w", String(Math.round(w)));
     q.set("h", String(Math.round(h)));
   }
   if (priority !== "high") q.set("p", priority);
+  if (file.edit) q.set("edit", file.edit.recipe);
   return `${base}/${kind}?${q.toString()}`;
 }
 
+let editSourcesAsked = 0;
+
+export async function editSource(path: string): Promise<ArrayBuffer> {
+  const query = new URLSearchParams({ path, n: String(++editSourcesAsked) });
+  const response = await fetch(`${schemeBase()}/edit-source?${query.toString()}`);
+  if (!response.ok) throw new Error(await response.text());
+  return response.arrayBuffer();
+}
+
+export function giveUpEditSources(): void {
+  if (inTauri) void invoke("edit_source_give_up", { upTo: editSourcesAsked }).catch(() => undefined);
+}
+
+export function giveUpEditedPicture(url: string): void {
+  if (!inTauri) return;
+  const { pathname, search } = new URL(url);
+  void invoke("edited_give_up", { kind: pathname.slice(1), query: search.slice(1) }).catch(() => undefined);
+}
+
+export function exportEdited(
+  path: string,
+  stamp: { modifiedMs: number; size: number },
+  recipe: string,
+  details: MetadataEdits,
+): Promise<string> {
+  if (!inTauri) return Promise.reject(new Error(t("errors.desktopOnly")));
+  return invoke<string>("export_edited", { path, edit: recipe, details, modifiedMs: stamp.modifiedMs, size: stamp.size });
+}
+
 export function tileUrl(file: FileEntry, level: number, x: number, y: number): string {
-  const base = isWindows ? "http://lpview.localhost" : "lpview://localhost";
+  const base = schemeBase();
   const q = new URLSearchParams({
     path: file.path,
     v: String(file.modifiedMs),
@@ -162,6 +226,87 @@ export function placesVersion(): Promise<string> {
   return Promise.resolve("mock");
 }
 
+export type PackState = "unavailable" | "absent" | "downloading" | "ready" | "failed";
+export type PackStatus = { id: string; state: PackState; done: number; total: number; error: string | null; needsRestart: boolean };
+export type SmartInfo = { model: string; thingsVersion: string };
+export type EmbedItem = { id: string; path: string; embedding: string | null };
+export type EmbedOutcome = "done" | "failed" | "retry";
+export type EmbedReply = { onBattery: boolean; results: { id: string; outcome: EmbedOutcome; embedding: string | null; things: string[] }[] };
+export type Scored = { id: string; score: number };
+
+const MOCK_PACK_SIZES: Readonly<Record<string, number>> = { "smart-search": 608_351_196, "text-in-pictures": 38_090_000 };
+
+const mockPack = (id: string, state: PackState): PackStatus => ({
+  id,
+  state,
+  done: 0,
+  total: MOCK_PACK_SIZES[id] ?? 0,
+  error: null,
+  needsRestart: false,
+});
+
+export function mlPackStatus(id: string): Promise<PackStatus | null> {
+  if (inTauri) return invoke<PackStatus | null>("ml_pack_status", { id });
+  return Promise.resolve(id in MOCK_PACK_SIZES ? mockPack(id, "absent") : null);
+}
+
+export function mlPackInstall(id: string): Promise<PackStatus> {
+  if (inTauri) return invoke<PackStatus>("ml_pack_install", { id });
+  return Promise.resolve(mockPack(id, "downloading"));
+}
+
+export function mlPackCancel(id: string): Promise<boolean> {
+  return inTauri ? invoke<boolean>("ml_pack_cancel", { id }) : Promise.resolve(false);
+}
+
+export async function mlPackRemove(id: string): Promise<void> {
+  if (inTauri) await invoke("ml_pack_remove", { id });
+}
+
+export async function onPackStatus(handler: (status: PackStatus) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => undefined;
+  return listen<PackStatus>("ml://pack", event => handler(event.payload));
+}
+
+export function smartInfo(): Promise<SmartInfo> {
+  if (inTauri) return invoke<SmartInfo>("smart_info");
+  return Promise.resolve({ model: "mock", thingsVersion: "mock" });
+}
+
+export function smartEmbed(items: readonly EmbedItem[]): Promise<EmbedReply> {
+  if (inTauri) return invoke<EmbedReply>("smart_embed", { items });
+  return Promise.reject(new Error(t("errors.desktopOnly")));
+}
+
+export async function smartRelease(): Promise<void> {
+  if (inTauri) await invoke("smart_release");
+}
+
+export type TextItem = { id: string; path: string };
+export type TextFound = { text: string; blocks: { text: string; box: [number, number][] }[]; textArea: number };
+export type TextReply = { onBattery: boolean; results: { id: string; outcome: EmbedOutcome; found: TextFound | null }[] };
+
+export function textModel(): Promise<string> {
+  return inTauri ? invoke<string>("text_model") : Promise.resolve("mock");
+}
+
+export function textRead(items: readonly TextItem[]): Promise<TextReply> {
+  if (inTauri) return invoke<TextReply>("text_read", { items });
+  return Promise.reject(new Error(t("errors.desktopOnly")));
+}
+
+export async function textRelease(): Promise<void> {
+  if (inTauri) await invoke("text_release");
+}
+
+export function smartSearch(query: string): Promise<Scored[]> {
+  return inTauri ? invoke<Scored[]>("smart_search", { query }) : Promise.resolve([]);
+}
+
+export function smartSimilar(id: string): Promise<Scored[]> {
+  return inTauri ? invoke<Scored[]>("smart_similar", { id }) : Promise.resolve([]);
+}
+
 export async function openExternal(url: string): Promise<void> {
   if (inTauri) await invoke("open_external", { url });
   else window.open(url, "_blank", "noopener");
@@ -191,8 +336,8 @@ export async function revealInFolder(path: string): Promise<void> {
   if (inTauri) await invoke("reveal_in_folder", { path });
 }
 
-export async function copyImage(path: string): Promise<void> {
-  if (inTauri) await invoke("copy_image", { path });
+export async function copyImage(path: string, edit: string | null): Promise<void> {
+  if (inTauri) await invoke("copy_image", { path, edit });
 }
 
 export function setNativeLanguage(language: string): Promise<void> {
@@ -203,9 +348,13 @@ export async function prewarmThumbs(paths: string[]): Promise<number> {
   return inTauri ? invoke<number>("prewarm_thumbs", { paths }) : 0;
 }
 
-export async function openDefaultAppsSettings(): Promise<void> {
-  if (inTauri) await invoke("open_default_apps_settings");
-  else throw new Error(t("errors.desktopOnly"));
+export async function chooseDefaultViewer(): Promise<boolean> {
+  if (!inTauri) throw new Error(t("errors.desktopOnly"));
+  return invoke<boolean>("choose_default_viewer");
+}
+
+export async function missingDecoder(path: string): Promise<string | null> {
+  return inTauri ? invoke<string | null>("missing_decoder", { path }) : null;
 }
 
 export async function rememberFolder(path: string): Promise<boolean> {
@@ -299,5 +448,8 @@ function mockInfo(path: string): ImageInfo {
     sidecar: mockEdits.has(path) ? `${path}.xmp` : null,
     sidecarMs: null,
     writableInFile: f.name.endsWith(".jpg"),
+    durationMs: f.kind === "video" ? 12_000 : null,
+    videoCodec: f.kind === "video" ? "h264" : null,
+    unread: null,
   };
 }

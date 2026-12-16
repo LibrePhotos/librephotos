@@ -6,13 +6,13 @@ sidebar_position: 2
 
 The viewer can change six details of a picture: whether it is a favourite, its star rating, its caption, its keywords, its date taken and its location. They are the same details the web app's photo viewer edits, and they are saved where every photo app can read them, so they also work for pictures that are only on your computer.
 
-Videos cannot be edited yet.
+<Since version="1.9.0" /> Videos have the same six details. The app never writes into a video file: its edits go into an [XMP sidecar](#the-xmp-sidecar) next to it, also with **Into the photo file**, or stay in the app with **Only in this app**. A sidecar another app wrote is read and updated: `clip.mp4.xmp` first, then `clip.xmp`. When a picture with the same name is in the folder, as with a Live Photo (`IMG_1.HEIC` and `IMG_1.MOV`), `IMG_1.xmp` belongs to the picture and the video only uses `IMG_1.MOV.xmp`. A LibrePhotos server that scans such a folder still reads `IMG_1.xmp` for both. While you are signed in, an edit of a large video reaches the server once the app has computed the video's checksum; if you close the app before that, the edit stays in the sidecar or the app, and the server gets it when you edit the video again.
 
 ![The desktop viewer after editing a picture: a toast says the date was saved, and the Info panel shows the new caption, five stars, the date taken, and keywords saved next to the photo in an XMP sidecar](/img/shots/desktop/editing-details.webp)
 
 ## Favourite and rating {#favourite-and-rating}
 
-- **Favourite**: the star in the top bar, or `F`. A favourite is a picture rated 4 stars or more, as in LibrePhotos: adding a favourite rates the picture 4 stars (unless it already has more), removing it sets the rating to 0. When you are connected to a server, the app uses your **Stars that make a favorite** from the server's settings instead of 4.
+- **Favourite**: the star in the top bar, or `F`. A favourite is a picture rated 4 stars or more, as in LibrePhotos: adding a favourite rates the picture 4 stars (unless it already has more), removing it sets the rating to 0. <Since version="1.9.0" /> If the picture is also on your LibrePhotos server, the server decides instead: it gives the picture back the rating it had before, and the app then saves that rating where your edits are saved. While the server cannot be reached, the picture shows 0 or 4 stars. When you are connected to a server, the app uses your **Stars that make a favorite** from the server's settings instead of 4.
 - **Rating**: the five stars under **Rating** in the info panel, or `Ctrl+1` to `Ctrl+5`. Click the current rating again (or press `Ctrl+0`) to clear it.
 
 ## Caption {#caption}
@@ -46,7 +46,7 @@ Where your edits go is set under **Where edits are saved** in [Settings](./setti
 | Setting | What happens |
 | --- | --- |
 | **Next to the photo (XMP sidecar)** (the default) | A small text file next to the picture holds the edits. The picture file itself is never changed. |
-| **Into the photo file** | The edits are written into the picture's own XMP block, without re-compressing it. Only JPEG files can be changed this way: for other formats saving is refused with a message, and you can switch to the sidecar. A sidecar the picture already has is updated too, because apps read the sidecar first. The file changes, so a backup sees a new file. |
+| **Into the photo file** | The edits are written into the picture's own XMP block, without re-compressing it. Only JPEG files can be changed this way: for other formats saving is refused with a message, and you can switch to the sidecar. A sidecar the picture already has is updated too, because apps read the sidecar first. The file changes, so a backup sees a new file. Videos are never changed: their edits go into a sidecar. |
 | **Only in this app** | The edits are kept in the app's database only. The picture and its sidecar are not touched, and other apps do not see them. |
 
 Each panel shows where its picture's edits go, under **Edits are saved** in **Details**.
@@ -59,7 +59,7 @@ Each panel shows where its picture's edits go, under **Edits are saved** in **De
 
 The sidecar is the file LibrePhotos itself writes when **Write edits to files** is set to the sidecar, and the one digiKam and darktable use (Lightroom only reads `IMG_1234.xmp`, so it sees the app's edits when such a sidecar was there already):
 
-- An existing sidecar is updated: `IMG_1234.xmp` first, then `IMG_1234.jpg.xmp`, as LibrePhotos reads them. Everything else in it (other apps' settings, history, labels, other languages of the caption) is kept.
+- An existing sidecar is updated: `IMG_1234.xmp` first, then `IMG_1234.jpg.xmp`, as LibrePhotos reads them (for a video its own `IMG_1234.mp4.xmp` first). Everything else in it (other apps' settings, history, labels, other languages of the caption) is kept.
 - Without one, the app makes `IMG_1234.jpg.xmp`, named after the whole file name, so a RAW file and the JPEG next to it (`IMG_1234.CR2` and `IMG_1234.JPG`) do not share one by accident.
 - A sidecar the app cannot read (not valid XMP) is never overwritten: saving fails with a message instead.
 

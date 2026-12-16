@@ -30,13 +30,14 @@ from librephotos.updater import (
 )
 
 URL = "http://127.0.0.1:8000/"
+PROGRAM = updater.EXECUTABLE
 
 
 def program(folder, version):
     """A release's program folder, with the build's list of its files."""
     folder.mkdir(parents=True)
-    (folder / "librephotos.exe").write_text(version)
-    files = ["build_info.json", "librephotos.exe"]
+    (folder / PROGRAM).write_text(version)
+    files = ["build_info.json", PROGRAM]
     (folder / "build_info.json").write_text(json.dumps({"files": files}))
     return folder
 
@@ -67,7 +68,7 @@ class Folders:
         )
 
     def version(self, folder):
-        return (folder / "librephotos.exe").read_text()
+        return (folder / PROGRAM).read_text()
 
     def names(self):
         return sorted(path.name for path in self.parent.iterdir() if path.is_dir())
@@ -90,7 +91,7 @@ class LaunchTest(SimpleTestCase):
             Path("L/u.log"),
             launch,
         )
-        self.assertEqual(command[0], str(Path("P/librephotos-1.5.0/librephotos.exe")))
+        self.assertEqual(command[0], str(Path("P/librephotos-1.5.0") / PROGRAM))
         self.assertEqual(command[1], "finish-update")
         args = standalone.parse_args(command[1:])
         request = FinishRequest.from_arguments(args, Path("P/librephotos-1.5.0"))
@@ -188,12 +189,13 @@ class ApplySwapTest(SimpleTestCase):
         def rename(source, target):
             calls.append(source)
             if len(calls) == 3:
-                raise PermissionError(5, "in use")
+                raise FileExistsError(17, "exists")
             real_rename(source, target)
 
         log = MagicMock()
-        with patch.object(updater.os, "rename", rename), self.assertRaises(OSError):
-            apply_swap(plan, log)
+        with self.assertRaises(FileExistsError):
+            apply_swap(plan, log, rename, MagicMock())
+        self.assertEqual(len(calls), 5)
         self.assertEqual(folders.version(folders.current), "1.4.0")
         self.assertEqual(folders.version(folders.rollback), "1.3.0")
         self.assertEqual(folders.version(folders.staged), "1.5.0")
@@ -215,8 +217,8 @@ class ApplySwapTest(SimpleTestCase):
             raise PermissionError(5, "in use")
 
         log = MagicMock()
-        with patch.object(updater.os, "rename", rename), self.assertRaises(OSError):
-            apply_swap(plan, log)
+        with self.assertRaises(OSError):
+            apply_swap(plan, log, rename, MagicMock())
         self.assertIn("could not undo", log.call_args.args[0])
 
 
@@ -234,9 +236,7 @@ class ProcessesTest(SimpleTestCase):
         inside = SimpleNamespace(
             pid=10, info={"exe": str(folders.current / "librephotos-worker.exe")}
         )
-        outside = SimpleNamespace(
-            pid=11, info={"exe": str(folders.staged / "librephotos.exe")}
-        )
+        outside = SimpleNamespace(pid=11, info={"exe": str(folders.staged / PROGRAM)})
         unknown = SimpleNamespace(pid=12, info={"exe": None})
         me = SimpleNamespace(
             pid=os.getpid(), info={"exe": str(folders.current / "x.exe")}
@@ -409,7 +409,7 @@ class FinishUpdateTest(SimpleTestCase):
             self.assertEqual(spawn.call_args.args[2], folders.parent)
             self.assertEqual(
                 spawn.call_args.args[0],
-                [str(folders.current / "librephotos.exe"), "--data-dir", "D:\\LP"],
+                [str(folders.current / PROGRAM), "--data-dir", "D:\\LP"],
             )
             gone = dataclasses.replace(
                 folders.request(), cwd=str(folders.parent / "gone")
@@ -490,7 +490,7 @@ class StandaloneHookTest(SimpleTestCase):
                 patch.object(
                     standalone,
                     "standalone_executable",
-                    return_value=str(program_dir / "librephotos.exe"),
+                    return_value=str(program_dir / PROGRAM),
                 ),
                 patch.dict(
                     os.environ, {"BASE_DATA": str(data), "BASE_LOGS": str(logs)}
@@ -503,6 +503,9 @@ class StandaloneHookTest(SimpleTestCase):
         self.assertEqual(enabled_dir, program_dir)
         self.assertEqual(data_dirs, [data, logs])
         restart.assert_called_once_with(Path("P", "librephotos-1.5.0"), URL)
+        if sys.platform != "win32":
+            self.assertIsNone(moves)
+            return
         self.assertEqual(moves.layout, "portable")
         self.assertEqual(moves.downloads, data / "updates")
 

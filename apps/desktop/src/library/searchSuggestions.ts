@@ -74,7 +74,8 @@ export type Suggestion =
   | { id: string; kind: "file"; label: string; row: LibraryAssetRow }
   | { id: string; kind: "keyword"; label: string; words: string; count: number }
   | { id: string; kind: "camera"; label: string; camera: string; count: number }
-  | { id: string; kind: "place"; label: string; place: LocalPlaceFilter; count: number };
+  | { id: string; kind: "place"; label: string; place: LocalPlaceFilter; count: number }
+  | { id: string; kind: "thing"; label: string; thing: string; count: number };
 
 export type SuggestionGroup = { id: string; title: string; items: Suggestion[] };
 
@@ -205,6 +206,11 @@ export function localSuggestionGroups(s: LocalSearchSuggestions): SuggestionGrou
       place: { country: p.country, region: p.region, town: p.town },
       count: p.count,
     })),
+  );
+  addGroup(
+    "things",
+    t("sidemenu.things"),
+    s.things.map(x => ({ id: `thing-${x.value}`, kind: "thing", label: displayLabel(x.value), thing: x.value, count: x.count })),
   );
   addGroup(
     "files",

@@ -38,7 +38,7 @@ export const NO_SEARCH: SearchState = {
 export type SearchAction =
   | { type: "reset"; gen: number; account: string | null }
   | { type: "start"; gen: number; account: string | null; localOn: boolean; serverOn: boolean }
-  | { type: "local"; gen: number; files: LibraryFile[] }
+  | { type: "local"; gen: number; files: LibraryFile[]; more?: boolean }
   | { type: "server"; gen: number; fromServer: LibraryFile[]; serverOnly: ServerHit[] }
   | { type: "serverFailed"; gen: number; error: string; rejection: string | null };
 
@@ -62,7 +62,7 @@ export function searchReducer(state: SearchState, action: SearchAction): SearchS
     }
     case "local":
       if (action.gen !== state.gen) return state;
-      return { ...state, local: action.files, localBusy: false };
+      return { ...state, local: action.files, localBusy: action.more === true };
     case "server":
       if (action.gen !== state.gen) return state;
       return { ...state, fromServer: action.fromServer, serverOnly: action.serverOnly, serverBusy: false };

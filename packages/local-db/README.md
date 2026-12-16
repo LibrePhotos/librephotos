@@ -110,8 +110,8 @@ The algorithm (`runMigrations`), to implement the same way in Rust:
    `INSERT INTO __local_db_migrations (tag, applied_at) VALUES (?, <ms epoch>)`.
 3. If a migration's transaction fails and its tag is now recorded (another
    connection applied it), go on. If anything else fails: **wipe and rebuild**.
-   Read every row of `outbox`, `upload_queue`, `local_my_album` and
-   `local_my_album_asset`, then in ONE transaction drop
+   Read every row of `outbox`, `upload_queue`, `local_my_album`,
+   `local_my_album_asset` and `local_photo_edit`, then in ONE transaction drop
    every view, then every table except FTS shadow tables (they go with their
    virtual table), recreate the bookkeeping table, apply all migrations
    (recording each), and re-insert the saved rows with only the columns the
@@ -161,6 +161,10 @@ migrations gets it. The FTS rowid is `local_asset.rowid`: after a `VACUUM` run
 `rebuildLocalSearch(db)`. Query with `searchLocalAssets(db, "march 2023 canon")`
 (every word must prefix-match; `ftsQuery` builds the MATCH expression).
 better-sqlite3 and expo-sqlite (unless `enableFTS: false`) both ship FTS5.
+
+`local_text_fts` indexes the text found in pictures (`local_asset_text`, rowid =
+its `seq`). It matches whole words, or the server's other endings of a word
+(`wordEndingsMatch`), and only when a search asks for it (`texts: true`).
 
 ## The desktop folder library
 
@@ -290,6 +294,24 @@ was read (through the partial index `idx_local_asset_unclassified`), writing a
 result only while its inputs are unchanged. Library memories leave screenshots
 out, like the server's.
 
+### Text in pictures and documents
+
+`local_asset_text` holds what the app read in a picture: the text, its blocks
+(JSON, corners as shares of the picture), the share of the picture they cover,
+and the size and `modified_at` of the file it was read from. `text_state` in
+`local_asset_smart` says what is left (`pending`, `done`, `failed`, `retry`, or
+`skipped` for a video); triggers keep both in step with `local_asset`. Queries
+(`src/queries/texts.ts`): `adoptTextVersion`, `pendingTexts`, `applyTexts`,
+`retryTexts`, `clearTexts`, `localAssetTextBlocks`.
+
+`local_document` lists the photos that are documents by the server's rule
+(`api/classification/documents.py`, ported in `src/documents.ts` as
+`isDocument`), from the text and the things of a photo. Whatever changes one of
+them raises `document_due`; `classifyDocuments(db, limit)` looks at those and
+writes only while `document_due` is what it read
+(`verification/desktop-data/DocumentFlag.tla`). The `documents` view lists them
+and library memories leave them out. All of this is computed again after a wipe.
+
 ### Duplicates and stacks
 
 `queries/fingerprints.ts`: `pendingFingerprints` (rows without an MD5 first,
@@ -353,6 +375,31 @@ and a changed file keeps an app-only date. `refreshFavorites` recomputes
 file whose metadata was read as pending again (the desktop runs it once, when
 its reader learned the sidecar fields). A `location` edit (`{ lat, lon }` or `null`)
 writes `latitude` and `longitude`; app-only, a later metadata read keeps it.
+
+### Photo edits on this computer
+
+`local_photo_edit` holds the desktop photo editor's edit of a file: the sparse
+recipe and the history as JSON, the output size, a `version` that guards a save
+against a newer one, and the size and modified time of the file it was made for.
+An edit belongs to a path (`uri`), not to a `local_asset` row, and goes only with
+`revertLocalPhotoEdits` or a newer `saveLocalPhotoEdit`. `savedLocalPhotoEdit`
+returns it only while it is attached and the file still has that size and time;
+`local_library` rows (`edit`) and album and event covers (`cover_edit`) carry it the
+same way. `earlierLocalPhotoEdits` returns the others that may belong to the file,
+for the editor to offer. A save for another version of the file detaches the edit
+that was there (`detached`). Smart search knows the original file: an edit never sets
+a photo to pending, and its results show the edited picture.
+
+`renameLocalPaths` takes the edit along. An edit that is attached at the new path stays
+there, and the arriving one is kept to be offered, unless the caller names the resident
+in `replacedEdits`: the desktop does so when that edit was made for another file than the
+one now on the disk, or is the older of two for the same file. For a move nobody watched,
+the desktop looks in `attachedPhotoEdits` for one with the size of a file that is new to
+the library, checks the md5 and that the old file is really gone (or that only the case of
+its name changed), and calls `moveLocalPhotoEdit`, which also stores the file's time there:
+some disks keep it less exactly. The table is among those a wipe keeps, here and in the
+desktop's Rust migrator (a test compares the lists). The model is
+`verification/desktop-data/LocalPhotoEdit.tla`.
 
 ### Places
 

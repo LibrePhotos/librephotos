@@ -1,0 +1,46 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+
+  @media (max-width: 48em) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  flex: none;
+  max-width: 260px;
+  min-height: 34px;
+  padding-right: 4px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 999px;
+  background-color: var(--mantine-color-default);
+
+  &[data-active] {
+    border-color: transparent;
+    background-color: var(--mantine-primary-color-light);
+    color: var(--mantine-primary-color-light-color);
+  }
+}
+
+.open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 8px 0 12px;
+  border-radius: 999px;
+  color: inherit;
+}
+
+.sheet {
+  padding: 0 var(--mantine-spacing-md) var(--mantine-spacing-md);
+}

@@ -8,25 +8,25 @@ import { ConfirmDelete, DropOverlay, EmptyState, FolderAccessHint, Toasts, useTo
 import { ShortcutsOverlay } from "./chrome/ShortcutsOverlay";
 import { viewerCommand, type ViewerCommand } from "./chrome/viewerKeys";
 import { TopBar, type TopBarActions } from "./chrome/TopBar";
+import { canEdit } from "@librephotos/photo-editor/engine/canEdit";
 import {
+  chooseDefaultViewer,
   clearThumbnailCache,
   copyImage,
   inTauri,
   initialPath,
   listFolder,
   onOpenRequest,
-  openDefaultAppsSettings,
   openServerPage,
   prewarmThumbs,
   rememberFolder,
   revealInFolder,
-  rotateFile,
   trashFile,
   withoutRecycleBin,
   type FileEntry,
 } from "./ipc";
 import { useLanguage, useT } from "./i18n";
-import { folderOf, formatBytes } from "./lib/format";
+import { baseName, folderOf, formatBytes } from "./lib/format";
 import { errorText } from "./lib/infoCache";
 import { setPreferences, usePreferences } from "./db/preferences";
 import { setViewerShowing } from "./lib/colorScheme";
@@ -35,12 +35,18 @@ import { moveToTrash, restoreFromTrash, setArchived, setHidden } from "./edits/l
 import { useLibraryStatus, useServerStatus } from "./library/hooks";
 import { LibraryView } from "./library/LibraryView";
 import { contractErrorText, onContractError } from "./server/errors";
-import { TRASH_KEY, focusWindow, onFileDrop, onFullscreenChange, pickFile, pickFolderAccess, setFullscreen, setWindowTitle } from "./platform";
+import { TRASH_KEY, focusWindow, isLinux, onFileDrop, onFullscreenChange, pickFile, pickFolderAccess, setFullscreen, setWindowTitle } from "./platform";
 import { Slideshow } from "./stage/Slideshow";
+import { selectedLiveText, useLiveText } from "./stage/liveTextBlocks";
 import { Stage, useNeighbours, type StageHandle } from "./stage/Stage";
 import { toggleStageVideo } from "./stage/videoPlayback";
 import { inPhotoLane, onLateSyncProblem, type PhotoEdit, type SaveResult } from "./edits/photoEdits";
 import { useServerEditable } from "./edits/serverEdits";
+import { exportPicture } from "./edits/exportPicture";
+import { turnPicture, useShownEdits } from "./edits/pictureEdits";
+import { withShownEdits } from "./edits/shownEdit";
+import { leaveEditor } from "./editor/leaveGuard";
+import { LazyPhotoEditor } from "./editor/LazyPhotoEditor";
 import { useEditable, type EditControls } from "./edits/useEditable";
 import { peekServerPhoto, useAccountMatches } from "./viewer/serverPhoto";
 import { linkedServerEntry } from "./viewer/serverActions";
@@ -150,7 +156,6 @@ export function App() {
   const stageRef = useRef<StageHandle | null>(null);
   const overChrome = useRef(false);
   const slideshowEnteredFullscreen = useRef(false);
-  const rotateChain = useRef<Promise<void>>(Promise.resolve());
   const { toasts, push, dismiss } = useToasts();
   useEffect(() => onContractError(error => push(contractErrorText(error), "error")), [push]);
   useEffect(() => onLateSyncProblem(text => push(text, "error")), [push]);
@@ -159,18 +164,22 @@ export function App() {
     () => overChrome.current || confirmFile !== null || shortcutsOpen || (slideshow && slideshowPaused),
   );
 
-  const files = useMemo(() => view?.files ?? [], [view]);
+  const shownEdits = useShownEdits();
+  const files = useMemo(() => withShownEdits(view?.files ?? [], shownEdits), [view, shownEdits]);
+  const [editing, setEditing] = useState<FileEntry | null>(null);
+  const closeEditor = useCallback(() => setEditing(null), []);
   const index = view?.index ?? 0;
   const current = files[index] ?? null;
   const neighbours = useNeighbours(files, index);
   const onServer = isServerEntry(current);
+  const { blocks: textBlocks, on: liveText, toggle: toggleLiveText } = useLiveText(mode === "viewer" ? current : null);
   const immersive = fullscreen || slideshow;
   const chromeHidden = immersive && idle && confirmFile === null;
 
   const openSeq = useRef(0);
   const hasView = useRef(false);
   hasView.current = view !== null && view.files.length > 0;
-  const openPath = useCallback(
+  const openPathNow = useCallback(
     async (path: string) => {
       const seq = ++openSeq.current;
       pendingSlideshow.current = false;
@@ -191,6 +200,16 @@ export function App() {
       }
     },
     [push],
+  );
+  const openPath = useCallback(
+    (path: string): Promise<void> =>
+      new Promise(resolve => {
+        leaveEditor(() => {
+          setEditing(null);
+          void openPathNow(path).then(resolve);
+        });
+      }),
+    [openPathNow],
   );
 
   useEffect(() => {
@@ -238,7 +257,7 @@ export function App() {
   useEffect(() => {
     if (files.length < 2) return;
     const timer = window.setTimeout(() => {
-      const local = files.filter(f => !isServerEntry(f));
+      const local = files.filter(f => !isServerEntry(f) && !f.edit);
       if (local.length > 1) prewarmThumbs(nearestFirst(local, Math.min(indexRef.current, local.length - 1))).catch(() => undefined);
     }, PREWARM_DELAY_MS);
     return () => window.clearTimeout(timer);
@@ -501,16 +520,15 @@ export function App() {
       const file = current;
       if (!file || file.kind === "video" || isServerEntry(file)) return;
       stageRef.current?.rotateView(clockwise ? 1 : -1);
-      rotateChain.current = rotateChain.current.then(async () => {
-        try {
-          const modifiedMs = await inPhotoLane(file.path, () => rotateFile(file.path, clockwise));
+      turnPicture(file.path, clockwise).then(
+        modifiedMs => {
+          if (modifiedMs === null) return;
           setView(v =>
             v ? { ...v, files: v.files.map(f => (f.path === file.path ? { ...f, modifiedMs } : f)) } : v,
           );
-        } catch (err) {
-          push(t("viewer.rotateFailed", { name: file.name, error: errorText(err) }), "error");
-        }
-      });
+        },
+        (err: unknown) => push(t("viewer.rotateFailed", { name: file.name, error: errorText(err) }), "error"),
+      );
     },
     [current, push],
   );
@@ -518,9 +536,24 @@ export function App() {
   const copy = useCallback(() => {
     if (!current || current.kind === "video" || isServerEntry(current)) return;
     const name = current.name;
-    copyImage(current.path).then(
+    copyImage(current.path, current.edit?.recipe ?? null).then(
       () => push(t("viewer.copied", { name })),
       (err: unknown) => push(t("viewer.copyFailed", { name, error: errorText(err) }), "error"),
+    );
+  }, [current, push]);
+
+  const editCurrent = useCallback(() => {
+    if (!current || current.kind === "video" || isServerEntry(current)) return;
+    if (canEdit()) setEditing(current);
+    else push(t("editor.unsupported.long"), "error");
+  }, [current, push]);
+
+  const exportCopy = useCallback(() => {
+    if (!current?.edit) return;
+    const { name } = current;
+    exportPicture(current).then(
+      path => push(t("viewer.exported", { name: baseName(path) })),
+      (err: unknown) => push(t("viewer.exportFailed", { name, error: errorText(err) }), "error"),
     );
   }, [current, push]);
 
@@ -549,7 +582,12 @@ export function App() {
   }, [view, current, openPath, push]);
 
   const setDefaultViewer = useCallback(() => {
-    openDefaultAppsSettings().catch((err: unknown) => push(t("viewer.defaultAppsFailed", { error: errorText(err) }), "error"));
+    chooseDefaultViewer().then(
+      done => {
+        if (done) push(t("viewer.defaultViewerSet"));
+      },
+      (err: unknown) => push(t(isLinux ? "viewer.defaultViewerFailed" : "viewer.defaultAppsFailed", { error: errorText(err) }), "error"),
+    );
   }, [push]);
 
   const clearCache = useCallback(() => {
@@ -567,8 +605,11 @@ export function App() {
     rotate,
     remove: () => requestDelete(false),
     copy,
+    edit: current && current.kind !== "video" && !onServer ? editCurrent : undefined,
+    exportCopy: current?.edit ? exportCopy : undefined,
     reveal,
     toggleInfo: () => setInfoOpen(o => !o),
+    toggleLiveText,
     slideshow: () => (slideshow ? stopSlideshow() : startSlideshow()),
     toggleFullscreen: () => toggleFullscreen(),
     open: openDialog,
@@ -633,7 +674,7 @@ export function App() {
       case "playPauseVideo":
         return toggleStageVideo();
       case "rate":
-        if (edits.value && current?.kind !== "video") {
+        if (edits.value) {
           void edits.save({ rating: command.stars === edits.value.rating ? 0 : command.stars });
         }
         return;
@@ -645,11 +686,15 @@ export function App() {
         return copy();
       case "open":
         return openDialog();
+      case "edit":
+        return editCurrent();
       case "favorite":
-        if (current?.kind !== "video") edits.toggleFavorite();
+        edits.toggleFavorite();
         return;
       case "info":
         return setInfoOpen(o => !o);
+      case "liveText":
+        return toggleLiveText();
       case "library":
         return setMode("library");
       case "shortcuts":
@@ -659,7 +704,7 @@ export function App() {
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (confirmFile || shortcutsOpen) return;
+    if (confirmFile || shortcutsOpen || editing) return;
     const target = e.target;
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
     if (target instanceof HTMLSelectElement && !slideshow) return;
@@ -671,11 +716,12 @@ export function App() {
         shiftKey: e.shiftKey,
         altKey: e.altKey,
         repeat: e.repeat,
-        onVideo: target instanceof HTMLVideoElement,
+        onVideo: !isLinux && target instanceof HTMLVideoElement,
       },
       { slideshow, video: current?.kind === "video", fullscreen, dialogOpen: document.querySelector("dialog[open]") !== null },
     );
     if (!command || (mode === "library" && command.type !== "shortcuts")) return;
+    if (command.type === "copy" && selectedLiveText()) return;
     e.preventDefault();
     runCommand(command);
   };
@@ -720,6 +766,15 @@ export function App() {
     );
   }
 
+  if (editing) {
+    return (
+      <div className="app">
+        <LazyPhotoEditor key={editing.path} file={editing} onServer={linked !== null} notify={push} onClose={closeEditor} />
+        <Toasts toasts={toasts} onDismiss={dismiss} />
+      </div>
+    );
+  }
+
   return (
     <div className={className}>
       <TopBar
@@ -728,9 +783,10 @@ export function App() {
         count={files.length}
         infoOpen={infoOpen}
         fullscreen={fullscreen}
-        favorite={current && current.kind !== "video" && edits.value ? edits.value.favorite : null}
+        favorite={current && edits.value ? edits.value.favorite : null}
         slideshow={slideshow ? { paused: slideshowPaused, seconds: slideshowSeconds } : null}
         linked={linked}
+        liveText={liveText}
         actions={actions}
         onPointerEnter={chromeEnter}
         onPointerLeave={chromeLeave}
@@ -757,6 +813,7 @@ export function App() {
                 onPrev={prev}
                 onNext={next}
                 idle={idle}
+                liveText={liveText ? textBlocks : null}
               />
             )
           ) : starting ? (

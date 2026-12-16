@@ -5,10 +5,9 @@ import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchPhotosWithoutLocationPages } from "../../api_client/photos/hooks/useFetchPhotosWithoutLocationPages";
 import { useListFailure } from "../../components/common/useListFailure";
-import { mediaTypeToBulkQuery, validateMediaSearch } from "../../components/photolist/mediaTypeFilter";
 import type { EmptyStateConfig } from "../../components/photolist/PhotoListView";
 import { PhotoListView } from "../../components/photolist/PhotoListView";
-import { useMediaTypeFilter } from "../../components/photolist/useMediaTypeFilter";
+import { validatePhotoSearch } from "../../components/photolist/photoSearch";
 import { usePagedPhotoList, useRequestedPages } from "../../components/photolist/usePagedPhotoList";
 
 // The page loads 100 photos at a time, so select all names the whole set for the server.
@@ -17,16 +16,13 @@ const NO_LOCATION_QUERY: BulkPhotoQuery = { no_location: true, show_all_stack_ph
 
 export const Route = createFileRoute("/_protected/nolocation")({
   component: NoLocationPhotosView,
-  validateSearch: validateMediaSearch,
-  // A new filter starts over at page 1 with a fresh list of placeholders.
-  remountDeps: ({ search }) => search.media,
+  validateSearch: validatePhotoSearch,
 });
 
 function NoLocationPhotosView() {
   const { t } = useTranslation();
-  const mediaType = useMediaTypeFilter();
   const requested = useRequestedPages();
-  const photoPages = useFetchPhotosWithoutLocationPages(requested.pages, mediaType);
+  const photoPages = useFetchPhotosWithoutLocationPages(requested.pages);
   const { photosFlat, loadVisiblePage, firstPage } = usePagedPhotoList(requested, photoPages);
   const listFailure = useListFailure(firstPage);
 
@@ -48,10 +44,9 @@ function NoLocationPhotosView() {
       numberOfItems={photosFlat.length}
       updateItems={loadVisiblePage}
       selectable
-      photosetQuery={{ ...NO_LOCATION_QUERY, ...mediaTypeToBulkQuery(mediaType) }}
-      emptyStateConfig={mediaType === "all" ? emptyStateConfig : undefined}
+      photosetQuery={NO_LOCATION_QUERY}
+      emptyStateConfig={emptyStateConfig}
       error={listFailure}
-      mediaType={mediaType}
     />
   );
 }

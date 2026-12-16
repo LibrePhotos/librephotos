@@ -283,6 +283,17 @@ pub async fn fs_stat(paths: Vec<String>) -> Result<Vec<Option<platform::FsEntry>
 }
 
 #[tauri::command]
+pub async fn fs_gone(path: String, folder: String) -> Result<bool, String> {
+    blocking(move || {
+        Ok(platform::gone_from(
+            std::path::Path::new(&path),
+            std::path::Path::new(&folder),
+        ))
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn fs_md5(path: String) -> Result<String, String> {
     blocking(move || {
         server::backup::md5_file(std::path::Path::new(&path)).map_err(|e| format!("{path}: {e}"))
@@ -345,7 +356,7 @@ pub async fn phash_groups(
 
 pub static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
-fn emit_event<S: Serialize + Clone>(event: &str, payload: S) {
+pub(crate) fn emit_event<S: Serialize + Clone>(event: &str, payload: S) {
     if let Some(app) = APP.get() {
         let _ = app.emit(event, payload);
     }

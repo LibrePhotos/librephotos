@@ -10,6 +10,7 @@ import {
   IconDotsVertical,
   IconEraser,
   IconExternalLink,
+  IconFileExport,
   IconEye,
   IconEyeOff,
   IconFolderOpen,
@@ -18,6 +19,7 @@ import {
   IconInfoCircle,
   IconInfoCircleFilled,
   IconKeyboard,
+  IconPhotoEdit,
   IconPhotoPlus,
   IconPlayerPause,
   IconPlayerPlay,
@@ -26,6 +28,7 @@ import {
   IconRotateClockwise2,
   IconStar,
   IconStarFilled,
+  IconTextRecognition,
   IconTrash,
   IconUpload,
   IconZoomIn,
@@ -60,8 +63,11 @@ export type TopBarActions = {
   rotate(clockwise: boolean): void;
   remove(): void;
   copy(): void;
+  edit?: () => void;
+  exportCopy?: () => void;
   reveal(): void;
   toggleInfo(): void;
+  toggleLiveText(): void;
   slideshow(): void;
   toggleFullscreen(): void;
   open(): void;
@@ -112,6 +118,7 @@ type Props = {
   favorite: boolean | null;
   slideshow: RunningSlideshow | null;
   linked: ServerEntry | null;
+  liveText: boolean | null;
   actions: TopBarActions;
   onPointerEnter(): void;
   onPointerLeave(): void;
@@ -214,7 +221,7 @@ function Title({ file, index, count }: { file: FileEntry | null; index: number; 
   );
 }
 
-export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, slideshow, linked, actions, onPointerEnter, onPointerLeave }: Props) {
+export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, slideshow, linked, liveText, actions, onPointerEnter, onPointerLeave }: Props) {
   const none = file === null;
   const video = file?.kind === "video";
   const noPicture = none || video;
@@ -224,6 +231,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
   const trashable = useServerTrashable(server ? file : null);
   const slideshowLabel = slideshow ? t("lightbox.controls.stopslideshow") : t("lightbox.controls.slideshow");
   const slideshowIcon = slideshow ? IconPlayerStop : IconPlayerPlay;
+  const liveTextLabel = liveText ? t("lightbox.controls.livetextoff") : t("lightbox.controls.livetext");
   const fullscreenLabel = fullscreen ? t("lightbox.controls.exitfullscreen") : t("lightbox.controls.fullscreen");
   const fullscreenIcon = fullscreen ? IconArrowsMinimize : IconArrowsMaximize;
   const serverMenu = useServerMenu(server ? file : linked, server, actions.notify, actions.openSource);
@@ -250,6 +258,26 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
           onClick={actions.toggleFavorite}
           disabled={noPicture || favorite === null}
           className={favorite ? "needs-file favorite-on" : "needs-file"}
+        />
+        {liveText !== null && (
+          <IconButton
+            icon={IconTextRecognition}
+            label={liveTextLabel}
+            shortcut="T"
+            onClick={actions.toggleLiveText}
+            pressed={liveText}
+            optional={1}
+            className="needs-file"
+          />
+        )}
+        <IconButton
+          icon={IconPhotoEdit}
+          label={t("editor.open")}
+          shortcut="E"
+          onClick={() => actions.edit?.()}
+          disabled={none || !actions.edit}
+          pressed={file?.edit ? true : undefined}
+          className="needs-file"
         />
         <IconButton
           icon={IconRotateClockwise2}
@@ -301,6 +329,9 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
           icon={IconDotsVertical}
           groups={[
             [
+              ...(liveText === null
+                ? []
+                : [{ icon: IconTextRecognition, label: liveTextLabel, shortcut: "T", onSelect: actions.toggleLiveText, className: "menu-narrow-1" }]),
               { icon: slideshowIcon, label: slideshowLabel, shortcut: "S", onSelect: actions.slideshow, disabled: none, className: "menu-narrow-1" },
               {
                 icon: fullscreenIcon,
@@ -317,6 +348,7 @@ export function TopBar({ file, index, count, infoOpen, fullscreen, favorite, sli
             ],
             [
               { icon: IconCopy, label: t("lightbox.controls.copy"), shortcut: shortcut("C"), onSelect: actions.copy, disabled: noLocalPicture },
+              ...(actions.exportCopy ? [{ icon: IconFileExport, label: t("viewer.exportCopy"), onSelect: actions.exportCopy, testId: "viewer-export-copy" }] : []),
               { icon: IconFolderOpen, label: t("topbar.showInFolder"), onSelect: actions.reveal, disabled: none || server },
             ],
             ...(flagItems.length > 0 ? [flagItems] : []),

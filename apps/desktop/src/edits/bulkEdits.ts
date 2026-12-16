@@ -3,13 +3,10 @@ import type { FileEntry, LatLon } from "../ipc";
 import { trashFile } from "../ipc";
 import { runBounded, type BulkOptions, type BulkResult } from "../lib/runBounded";
 import { shiftTakenAt } from "../library/dateShift";
-import { inPhotoLane, newBulkRun, planPhotoEdit, type EditPlan } from "./photoEdits";
+import { favoriteEdit, inPhotoLane, newBulkRun, planPhotoEdit, type EditPlan } from "./photoEdits";
 
 export function favoritePlan(on: boolean): EditPlan {
-  return current => {
-    if (current.favorite === on) return null;
-    return on ? { rating: Math.max(current.rating, current.favoriteMin) } : { rating: 0 };
-  };
+  return current => (current.favorite === on ? null : favoriteEdit(current, on));
 }
 
 export function ratingPlan(rating: number): EditPlan {
@@ -58,8 +55,6 @@ export function locationChoice(located: number | "failed" | null, total: number,
   };
 }
 
-export const isEditable = (file: FileEntry) => file.kind !== "video";
-
 export async function bulkEdit<T extends FileEntry>(
   files: readonly T[],
   plan: EditPlan,
@@ -69,7 +64,6 @@ export async function bulkEdit<T extends FileEntry>(
   const result = await runBounded(
     files,
     async file => {
-      if (!isEditable(file)) return "skipped";
       const saved = await planPhotoEdit(file, plan, run);
       return saved === null ? "skipped" : "done";
     },

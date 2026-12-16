@@ -1,5 +1,10 @@
 [run]
 branch = True
+# `manage.py test --parallel` runs the tests in worker processes: each saves its
+# own .coverage.* file, and manage.py combines them into .coverage at the end.
+concurrency =
+    multiprocessing
+    thread
 # The application code. A total over the whole tree would count the tests and
 # the vendored chunked_upload app; the report reads the same source and omit.
 source =
