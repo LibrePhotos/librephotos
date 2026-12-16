@@ -24,7 +24,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   mobile:
@@ -39,10 +39,21 @@ jobs:
           # better-sqlite3 must stay >= 12 here: 11.x aborts jest workers on
           # Node 24 (Statement destructor after env teardown).
           node-version: '26'
-          cache: npm
-          cache-dependency-path: package-lock.json
+      - name: restore the npm cache
+        id: npm-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.npm
+          key: npm-root-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-root-${{ runner.os }}-
       - name: Install (workspaces)
         run: npm ci
+      - name: save the npm cache
+        if: github.event_name == 'push' && steps.npm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.npm
+          key: ${{ steps.npm-cache.outputs.cache-primary-key }}
       - name: typecheck
         run: npm run typecheck --workspace apps/mobile
       - name: lint

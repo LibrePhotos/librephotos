@@ -173,12 +173,17 @@ def create_face_locations() -> ResponseReturnValue:
         # the embeddings back saves a /face-encodings call per face, each of
         # which ran detection and recognition over the whole picture again.
         face_encodings = [face.embedding.tolist() for face in faces]
+        det_scores = [float(face.det_score) for face in faces]
     except Exception as exc:
         log.error("error creating face_locations for %s: %r", source, exc)
         return {"error": error_text(exc)}, 500
 
     log.info("created face_location=%s", face_locations)
-    return {"face_locations": face_locations, "encodings": face_encodings}, 200
+    return {
+        "face_locations": face_locations,
+        "encodings": face_encodings,
+        "det_scores": det_scores,
+    }, 200
 
 
 def serve() -> None:

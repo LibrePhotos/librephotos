@@ -140,16 +140,18 @@ Promise: a page that outlived its new-build reload (the user stayed on "Leave si
 |---|---|
 | `StaleChunkError` | `service/newBuildReload.ts` `reloadsForNewBuild` -> `reloadOnce` |
 | `OtherError` | `service/errorReporting/reportBrowserError.ts` `reportBrowserError` -> `loadClient` |
+| `EmptyError` | `reportBrowserError(undefined)` or `(null)`: an unhandled rejection without a reason |
 | `BeforeUnload_stay`, `Reload_commit` | `location.reload()` refused or done |
 | `Tick` | the guard time (`NEW_BUILD_RELOAD_GUARD_MS`) passes |
 
-Constants: `LatchExpires` (the code since 1.8.0: errors are held back only for the guard time), `RetryClientLoad` (the code since 1.8.0: a failed client load is not kept), `MaxLoadFailures`.
+Constants: `LatchExpires` (the code since 1.8.0: errors are held back only for the guard time), `RetryClientLoad` (the code since 1.8.0: a failed client load is not kept), `DropEmpty` (the code since 1.9.0: a value of undefined or null is dropped, tracker issue 66), `MaxLoadFailures`.
 
-| Config | LatchExpires | RetryClientLoad | Kind | Expected | Finding |
-|---|---|---|---|---|---|
-| NewBuildReload | TRUE | TRUE | current code | ok | |
-| NewBuildReloadLatch | FALSE | TRUE | mutation (the code before 1.8.0) | ReportsResumeAfterRefusedReload | #4, fixed |
-| NewBuildReloadCachedClient | TRUE | FALSE | mutation (the code before 1.8.0) | FailedClientLoadIsRetried | #4, fixed |
+| Config | LatchExpires | RetryClientLoad | DropEmpty | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| NewBuildReload | TRUE | TRUE | TRUE | current code | ok | |
+| NewBuildReloadLatch | FALSE | TRUE | TRUE | mutation (the code before 1.8.0) | ReportsResumeAfterRefusedReload | #4, fixed |
+| NewBuildReloadCachedClient | TRUE | FALSE | TRUE | mutation (the code before 1.8.0) | FailedClientLoadIsRetried | #4, fixed |
+| NewBuildReloadEmptyError | TRUE | TRUE | FALSE | mutation (the code before 1.9.0) | EmptyValueNeverReported | tracker issue 66, fixed |
 
 ## UploadQueueOwner
 

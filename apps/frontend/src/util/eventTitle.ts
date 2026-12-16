@@ -1,22 +1,13 @@
 import type { EventTimeOfDay, EventTitleParts } from "@librephotos/api-client";
 import type { TFunction } from "i18next";
 import { Info } from "luxon";
+import { intlLocale } from "./formatCount";
 
 /** What an event title is worded from: the backend's English `title` and, once regenerated, its parts. */
 export type EventTitleSource = Readonly<{ title: string; title_parts?: EventTitleParts | null }>;
 
 /** The backend names a span of this many days or more by its length (`MULTI_DAY_SPAN`). */
 const MULTI_DAY_SPAN = 3;
-
-/** The UI language as a BCP 47 tag ("pt_BR" -> "pt-BR"), English when the runtime does not know it. */
-function intlLocale(locale: string): string {
-  const tag = locale.replace("_", "-");
-  try {
-    return Intl.getCanonicalLocales(tag)[0] ?? "en";
-  } catch {
-    return "en";
-  }
-}
 
 /** "Anna", "Anna and Ben": the backend sends at most two names. */
 function joinList(items: readonly string[], locale: string): string {

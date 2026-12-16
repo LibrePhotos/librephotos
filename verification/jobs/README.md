@@ -166,3 +166,27 @@ Constants: `Rebuilds`, `MaxFaces`; `Locked = FALSE` is the mutation; `SkipStale`
 | ClusteringGateWatermarkUnfenced | {r1, r2} | 3 | TRUE | FALSE | `WatermarkMonotone`, `ClustersNeverOlder` | mutation: the code before 1.8.0 | WatermarkMonotone | #22 |
 
 - #22 (fixed in 1.8.0): two rebuilds could move the face-cluster watermark backwards, because `record_clustering` wrote the planned watermark unconditionally; the older rebuild committing last also replaced the newer clusters with its older ones. Since 1.8.0 it changes nothing (`apps/docs/docs/development/contribution/backend/people.md`).
+
+## WorkerStart
+
+Promise: a worker that ends while the pool starts it never stops the job pool, and the slot gets a running worker again; a slot whose worker keeps ending is reported once; and the pool only ever stops with an error report. On Windows a worker is spawned: the child process is created, then the pool hands it the handles of its stop event, and a child that has ended by then (a virus scanner killing it, a failure at its own start) makes `DuplicateHandle` fail with WinError 5 inside `process.start()` (issue 74 of the error tracker). Up to 1.8.0 that error left `Pool.run` and stopped the whole job pool.
+
+| Action | Backend |
+|---|---|
+| `StartOk` | `apps/backend/api/jobs/pool.py` `Pool.start_worker`: the worker starts |
+| `StartEnds` | `Pool.start_worker` -> `_start_failed`: `process.start()` raised `PermissionError` with `duplicate_for_child` in its traceback (`ended_while_handed_handles`); the slot waits `2^n` s (at most 60) in `restart_at`, logged as a warning, the `START_FAILURES_REPORTED`-th failure in a row (5) as an error |
+| `StartRefused` | any other `PermissionError` (Windows refusing to start the worker program, `CreateProcess` ACCESS_DENIED) leaves `Pool.run`, as up to 1.8.0. A `FileNotFoundError` (the worker link gone) leaves it too, for `standalone.run_manage` to start the workers from the binary. |
+| `Due` | `Pool.tick`: the restart time has passed and `start_missing` may start the slot again |
+| `Exit` | a worker that ran long exits and `Pool.replace` frees its slot and sets its `quick_exits` back to 0 |
+
+Constants: `MaxEnds` (children that end at start), `MaxExits`, `ReportAfter`, `Handled` (FALSE is the code up to 1.8.0), `Reports` (FALSE is the first version of the fix: warnings only), `Refused`. Invariants: `TypeOK`, `PoolKeepsRunning`, `KeptEndingIsReported`, `StopsOnlyReported`; property: `AWorkerRuns`.
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| WorkerStart | `MaxEnds` 3, `MaxExits` 2, `ReportAfter` 2 | current code | ok |
+| WorkerStartRefused | `Refused` TRUE, without `PoolKeepsRunning` and `AWorkerRuns` | current code | ok |
+| WorkerStartUnhandled | `Handled` FALSE | mutation (the code up to 1.8.0) | PoolKeepsRunning |
+| WorkerStartUnhandledLiveness | `Handled` FALSE, without `PoolKeepsRunning` | mutation (the code up to 1.8.0) | AWorkerRuns |
+| WorkerStartSilent | `Reports` FALSE | mutation (the first version of the fix) | KeptEndingIsReported |
+
+Left out: the other slots (each slot starts on its own), a worker that crashes soon after a good start (it counts towards the same failures in a row in `Pool.replace`), and the width and demand that decide whether a slot is wanted (`Pool.wanted`, see `api/tests/jobs/test_parallel_workers.py`). Last confirmed against the code at the commit that added it (1.9.0).

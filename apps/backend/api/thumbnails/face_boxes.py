@@ -25,6 +25,10 @@ def _same_shape(before: Size, after: Size) -> bool:
     return abs(ratio_before - ratio_after) <= SHAPE_TOLERANCE * ratio_after
 
 
+def reshaped(before: Size | None, after: Size | None) -> bool:
+    return before is not None and after is not None and not _same_shape(before, after)
+
+
 def locked_faces(photo: Photo) -> FaceQuerySet:
     faces = Face.objects.filter(photo=photo).order_by("pk")
     return faces.select_for_update(no_key=True, of=("self",))

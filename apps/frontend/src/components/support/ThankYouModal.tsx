@@ -5,7 +5,9 @@ import { DateTime } from "luxon";
 import React from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useFetchCountStatsQuery } from "../../api_client/stats/hooks/useFetchCountStatsQuery";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { TRANSLATE_LINK } from "../../uiConstants";
+import { formatCount } from "../../util/formatCount";
 import { Panel } from "../common/surfaces/Panel";
 import { CLOUD_PRICES_CHECKED, librarySize, plansFor, planSize, usd } from "./cloudPrices";
 import { finishedWork } from "./finishedWork";
@@ -41,10 +43,10 @@ function Stat({ value, label }: Readonly<{ value: string; label: string }>) {
 
 /** What keeping the library in a commercial cloud would cost, plan for plan; nothing for a free tier. */
 function CloudPrices({ bytes }: Readonly<{ bytes: number }>) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   const plans = plansFor(bytes);
   if ((plans[0]?.yearlyUsd ?? 0) === 0) return null;
-  const locale = i18n.language;
   return (
     <Panel className={classes.prices} data-testid="cloud-prices">
       <Group justify="space-between" gap="xs" className={classes.pricesHeader}>
@@ -81,10 +83,10 @@ function CloudPrices({ bytes }: Readonly<{ bytes: number }>) {
 }
 
 export function ThankYouModal({ status, onClose }: ThankYouModalProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   const counts = useFetchCountStatsQuery({ refetchOnMount: "always" });
   const stats = counts.isFetchedAfterMount ? counts.data : undefined;
-  const number = new Intl.NumberFormat(i18n.language);
   return (
     <Modal
       opened
@@ -106,16 +108,16 @@ export function ThankYouModal({ status, onClose }: ThankYouModalProps) {
     >
       <Stack gap="md">
         <Text size="sm" c="dimmed">
-          {finishedWork(status, t, i18n.language)}
+          {finishedWork(status, t, locale)}
         </Text>
         {stats ? (
           <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
-            <Stat value={number.format(stats.num_photos)} label={t("support.thankyou.photos")} />
+            <Stat value={formatCount(stats.num_photos, locale)} label={t("support.thankyou.photos")} />
             {stats.num_people > 0 && (
-              <Stat value={number.format(stats.num_people)} label={t("support.thankyou.people")} />
+              <Stat value={formatCount(stats.num_people, locale)} label={t("support.thankyou.people")} />
             )}
             {stats.num_places ? (
-              <Stat value={number.format(stats.num_places)} label={t("support.thankyou.places")} />
+              <Stat value={formatCount(stats.num_places, locale)} label={t("support.thankyou.places")} />
             ) : null}
           </SimpleGrid>
         ) : null}

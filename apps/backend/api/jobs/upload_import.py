@@ -387,7 +387,7 @@ def run_upload_steps(upload: UploadedPhoto) -> UploadOutcome:
     for stage, step in UPLOAD_STEPS:
         try:
             step(upload)
-        except render.UNREADABLE_MEDIA as error:
+        except render.WARNED_MEDIA_FAILURES as error:
             logger.warning(
                 "job %s: step %s failed for photo %s: %s",
                 upload.job_id,

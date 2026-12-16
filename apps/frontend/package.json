@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint:error": "eslint --cache --max-warnings 0 . && yarn lint:photo-editor",
+    "lint:error": "eslint --cache --concurrency auto --max-warnings 0 . && yarn lint:photo-editor",
     "lint:photo-editor": "cd ../../packages/photo-editor && node ../../apps/frontend/node_modules/eslint/bin/eslint.js --max-warnings 0 .",
     "lint:error:fix": "eslint --max-warnings 0 . --fix && yarn lint:photo-editor --fix",
     "format": "prettier --config ./prettier.config.cjs --write . ../../packages/api-client ../../packages/photo-editor",

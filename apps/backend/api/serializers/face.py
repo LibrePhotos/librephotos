@@ -24,6 +24,9 @@ class PersonFaceListSerializer(serializers.ModelSerializer):
             # The second of the video the face was found at; null for a photo's
             # faces and a video's first frame (#2762).
             "video_time",
+            "det_score",
+            "sharpness",
+            "relative_size",
         ]
         read_only_fields = ["photo"]
 

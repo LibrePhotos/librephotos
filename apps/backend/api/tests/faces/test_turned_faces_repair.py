@@ -14,12 +14,18 @@ from io import StringIO
 from unittest import mock
 
 import numpy as np
+import PIL.Image
 from django.apps import apps as global_apps
 from django.core.management import call_command
 from django.test import TestCase
 
 from api.faces import extractor, photo_faces, turned_faces
-from api.faces.geometry import FACE_OVERLAP_IOU_THRESHOLD, calculate_iou
+from api.faces.geometry import (
+    FACE_OVERLAP_IOU_THRESHOLD,
+    calculate_iou,
+    relative_size,
+)
+from api.faces.sharpness import sharpness_of
 from api.models import Face, LongRunningJob, UpgradeTaskState
 from api.models.long_running_job import JobCancelledError
 from api.tests.faces.test_stale_quarter_turn_regions import (
@@ -205,6 +211,34 @@ class TurnedFaceRepairTest(TurnedJpegTestCase):
 
         self.assertEqual((result.photos, result.unreadable), (1, 1))
         self.assertEqual(len(self.faces()), 2)
+
+    def test_the_moved_face_takes_the_det_score_and_is_measured_again(self):
+        Face.objects.filter(pk=self.detection.pk).update(
+            det_score=0.875, sharpness=12.5, relative_size=0.25
+        )
+        Face.objects.filter(pk=self.alice.pk).update(sharpness=3.5, relative_size=0.5)
+
+        self.repair()
+
+        (alice,) = self.faces()
+        with open(alice.image.path, "rb") as crop:
+            sharpness = sharpness_of(crop.read())
+        with PIL.Image.open(self.photo.thumbnail.thumbnail_big.path) as thumbnail:
+            size = relative_size(self._box(alice), *thumbnail.size)
+        self.assertIsNotNone(sharpness)
+        self.assertEqual(
+            (alice.det_score, alice.sharpness, alice.relative_size),
+            (0.875, sharpness, size),
+        )
+
+    def test_without_a_new_crop_the_moved_face_keeps_its_sharpness(self):
+        Face.objects.filter(pk=self.alice.pk).update(sharpness=3.5)
+
+        with mock.patch.object(turned_faces, "crop_jpeg", return_value=None):
+            self.repair()
+
+        (alice,) = self.faces()
+        self.assertEqual(alice.sharpness, 3.5)
 
     def test_the_command(self):
         dry_run = StringIO()
