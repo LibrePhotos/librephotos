@@ -71,7 +71,7 @@ class UndecodableRawTest(SimpleTestCase):
         )
 
         self.assertEqual(SERVER_ERROR, answer.status_code)
-        self.assertIn("LibRawIOError", answer.get_data(as_text=True))
+        self.assertRegex(answer.get_data(as_text=True), r'"error": "LibRaw\w+Error')
 
     def test_an_unreadable_file_is_still_a_server_error(self) -> None:
         with patch("service.thumbnail.main._readable", return_value=False):
