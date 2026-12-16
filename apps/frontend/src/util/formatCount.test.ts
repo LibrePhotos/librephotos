@@ -75,4 +75,13 @@ describe("intlLocale", () => {
     expect(intlLocale("de")).toBe("de");
     expect(intlLocale(undefined)).toBe("en");
   });
+
+  it("gives a tag every Intl constructor takes, English for a code it rejects", () => {
+    expect(() => new Intl.NumberFormat("zh_Hans")).toThrow(RangeError);
+    for (const code of ["zh_Hans", "zh_Hant", "pt_BR", "nb_NO", "not a tag"]) {
+      expect(() => new Intl.NumberFormat(intlLocale(code))).not.toThrow();
+      expect(() => new Intl.ListFormat(intlLocale(code))).not.toThrow();
+    }
+    expect(intlLocale("not a tag")).toBe("en");
+  });
 });

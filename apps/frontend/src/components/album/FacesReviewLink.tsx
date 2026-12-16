@@ -4,7 +4,9 @@ import { Link } from "@tanstack/react-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useFacesReviewCountQuery } from "../../api_client/faces/hooks";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { ICON_SIZE } from "../../uiConstants";
+import { formatCount } from "../../util/formatCount";
 import { FACES_SEARCH_DEFAULTS } from "../facedashboard/facesTab";
 import classes from "./FacesReviewLink.module.css";
 
@@ -18,14 +20,15 @@ const MAX_SHOWN = 999;
  * fixed. It opens the Suggested tab, which lists exactly the faces it counts.
  */
 export function FacesReviewLink({ group }: Readonly<{ group?: number }>) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   const { data: count = 0 } = useFacesReviewCountQuery({
     method: FACES_SEARCH_DEFAULTS.method,
     minConfidence: FACES_SEARCH_DEFAULTS.minConfidence,
     group,
   });
   const waiting = count > 0;
-  const shown = count > MAX_SHOWN ? `${new Intl.NumberFormat(i18n.language).format(MAX_SHOWN)}+` : count;
+  const shown = count > MAX_SHOWN ? `${formatCount(MAX_SHOWN, locale)}+` : count;
   return (
     <Anchor
       // A router link, so Ctrl/Cmd-click opens a new tab
