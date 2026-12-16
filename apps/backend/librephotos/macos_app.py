@@ -2,19 +2,15 @@ from __future__ import annotations
 
 import logging
 import os
-import signal
 import subprocess
 import sys
 import threading
 from collections import deque
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 from librephotos import release_layout
 from librephotos.app_texts import Text
-
-if TYPE_CHECKING:
-    from types import FrameType
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +19,10 @@ OPEN = "/usr/bin/open"
 APP_TITLE = "LibrePhotos"
 CONFIRM_BUTTON = Text("button.restart")
 CANCEL_BUTTON = Text("button.cancel")
+EJECT_SCRIPT = (
+    'n=0; while kill -0 "$1" 2>/dev/null && [ $n -lt 60 ]; do sleep 1; n=$((n+1)); done; '
+    'for n in 1 2 3 4 5; do /usr/bin/hdiutil detach "$2" && exit 0; sleep 2; done'
+)
 SERVE_POLL_SECONDS = 0.2
 TERMINATE_WAIT_SECONDS = 60.0
 APPLICATION_SHOULD_TERMINATE = "applicationShouldTerminate_"
@@ -54,6 +54,18 @@ def confirm_script(title: str, text: str) -> str:
     )
 
 
+def ask_script(title: str, text: str, yes: str, no: str, icon: str) -> str:
+    yes_button, no_button = applescript_text(yes), applescript_text(no)
+    return (
+        "activate\n"
+        f"display dialog {applescript_text(text)} "
+        f"with title {applescript_text(title)} "
+        f"buttons {{{no_button}, {yes_button}}} "
+        f"default button {yes_button} cancel button {no_button} "
+        f"with icon POSIX file {applescript_text(icon)}"
+    )
+
+
 def launched_by_launch_services(environ: dict[str, str] | None = None) -> bool:
     values = os.environ if environ is None else environ
     return values.get("__CFBundleIdentifier") == release_layout.BUNDLE_ID
@@ -81,17 +93,34 @@ def notify(title: str, message: str) -> None:
     _osascript(notification_script(title, message))
 
 
-def confirm(title: str, text: str) -> bool:
+def _chose_default(script: str) -> bool:
     completed = subprocess.run(
-        [OSASCRIPT, "-e", confirm_script(title, text)],
-        capture_output=True,
-        check=False,
+        [OSASCRIPT, "-e", script], capture_output=True, check=False
     )
     return completed.returncode == 0
 
 
+def confirm(title: str, text: str) -> bool:
+    return _chose_default(confirm_script(title, text))
+
+
+def ask(title: str, text: str, yes: str, no: str, icon: str) -> bool:
+    return _chose_default(ask_script(title, text, yes, no, icon))
+
+
 def open_path(path: str) -> None:
     subprocess.Popen([OPEN, path])
+
+
+def eject_after_exit(image: Path) -> None:
+    subprocess.Popen(
+        ["/bin/sh", "-c", EJECT_SCRIPT, "sh", str(os.getpid()), str(image)],
+        cwd="/",
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
 
 
 class MainThread:
@@ -233,32 +262,3 @@ def end_process(code: int) -> None:
         except OSError, ValueError:
             continue
     os._exit(code)
-
-
-QUIT_SIGNALS = (signal.SIGTERM, signal.SIGINT)
-
-
-def leave_to_the_relay(signum: int, frame: FrameType | None) -> None:
-    return
-
-
-def quit_on_signal(on_quit: Task) -> threading.Thread:
-    read_end, write_end = os.pipe()
-    os.set_blocking(write_end, False)
-    signal.set_wakeup_fd(write_end, warn_on_full_buffer=False)
-    relay = threading.Thread(
-        target=relay_signals, args=(read_end, on_quit), daemon=True, name="signals"
-    )
-    relay.start()
-    for number in QUIT_SIGNALS:
-        signal.signal(number, leave_to_the_relay)
-    return relay
-
-
-def relay_signals(read_end: int, on_quit: Task) -> None:
-    while True:
-        received = os.read(read_end, 64)
-        if not received:
-            return
-        if any(number in QUIT_SIGNALS for number in received):
-            on_quit()

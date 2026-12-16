@@ -10,20 +10,27 @@
  * still the report; each says why.
  */
 import { describe, expect, it } from "vitest";
+import { appSources, filesWith } from "./sources.test-utils";
 
 const LOCAL_ON_ERROR = new Map<string, string>([
-  ["/src/components/facedashboard/hooks/useFaceActions.ts", "undims the face it acted on; the toast reports"],
-  ["/src/components/lightbox/Description.tsx", "reopens the caption editor with the draft; the toast reports"],
   [
-    "/src/components/lightbox/PersonDetailComponent.tsx",
+    "apps/frontend/src/components/facedashboard/hooks/useFaceActions.ts",
+    "undims the face it acted on; the toast reports",
+  ],
+  [
+    "apps/frontend/src/components/lightbox/Description.tsx",
+    "reopens the caption editor with the draft; the toast reports",
+  ],
+  [
+    "apps/frontend/src/components/lightbox/PersonDetailComponent.tsx",
     "shows the answer buttons of a suggested face again; the toast reports",
   ],
   [
-    "/src/components/movephotos/MovePhotosModal.tsx",
+    "apps/frontend/src/components/movephotos/MovePhotosModal.tsx",
     "opens the name clash dialog on a 409; the hook's own onError reports every other failure",
   ],
-  ["/src/hooks/useCopyPhotoToClipboard.ts", "its own useMutation onError, which the cache sees"],
-  ["/src/routes/password-reset.program.tsx", "goes to the sign-in page; the sign-in hook never toasts"],
+  ["apps/frontend/src/hooks/useCopyPhotoToClipboard.ts", "its own useMutation onError, which the cache sees"],
+  ["apps/frontend/src/routes/password-reset.program.tsx", "goes to the sign-in page; the sign-in hook never toasts"],
 ]);
 
 const PER_CALL_ON_ERROR = /\bonError:/;
@@ -33,23 +40,20 @@ function reportsTwice(source: string): boolean {
   return PER_CALL_ON_ERROR.test(source) && !OPTS_OUT.test(source);
 }
 
-const sources = import.meta.glob<string>(
-  ["/src/**/*.{ts,tsx}", "!/src/**/*.test.{ts,tsx}", "!/src/**/*.test-utils.{ts,tsx}", "!/src/api_client/**"],
-  { query: "?raw", import: "default", eager: true }
-);
+const API_LAYER = "apps/frontend/src/api_client/";
 
 describe("mutation failures", () => {
   it("are reported once: a caller with its own onError opts out of the generic toast", () => {
-    const offenders = Object.entries(sources)
-      .filter(([path, source]) => !LOCAL_ON_ERROR.has(path) && reportsTwice(source))
-      .map(([path]) => path);
+    const offenders = filesWith(
+      (source, path) => !path.startsWith(API_LAYER) && !LOCAL_ON_ERROR.has(path) && reportsTwice(source)
+    );
 
     expect(offenders).toEqual([]);
   });
 
   it("leave LOCAL_ON_ERROR once their onError is gone, renamed or deleted", () => {
     const stale = [...LOCAL_ON_ERROR.keys()].filter(path => {
-      const source = sources[path];
+      const source = appSources[path];
       return source === undefined || !PER_CALL_ON_ERROR.test(source);
     });
 

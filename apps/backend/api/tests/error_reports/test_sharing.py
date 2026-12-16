@@ -5,6 +5,7 @@ from unittest import mock
 
 import sentry_sdk
 from constance.test import override_config
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -104,6 +105,7 @@ class OptInFlowTest(TestCase):
     """The opt-in dialog: turn sharing on, then send the saved reports or not."""
 
     def setUp(self) -> None:
+        cache.clear()
         self.client = APIClient()
         self.client.force_authenticate(create_test_user(is_admin=True))
         self.saved = [create_test_error_report(), create_test_error_report()]

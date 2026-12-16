@@ -28,6 +28,9 @@ _.custom_exception_handler  # function in api/views/exception_handler.py (REST_F
 _.require_page_keys  # function in api/drf/openapi.py (SPECTACULAR_SETTINGS POSTPROCESSING_HOOKS)
 _.on_authentication_error  # SSOSocialAccountAdapter hook; allauth's render_authentication_error calls it
 
+# Dotted path in librephotos/settings/test.py.
+_.TestRunner  # class in librephotos/parallel_test_runner.py (TEST_RUNNER)
+
 # App configs: api/__init__.py names ApiConfig, Django finds NextcloudConfig.
 _.ApiConfig  # class in api/apps.py
 _.NextcloudConfig  # class in nextcloud/apps.py
@@ -101,3 +104,6 @@ _.are_duplicates  # function in api/duplicates/perceptual_hash.py
 _.find_similar_hashes  # function in api/duplicates/perceptual_hash.py
 _.create_thumbnail  # function in api/thumbnails/render.py
 _.is_safe_server_address  # function in nextcloud/server_address.py
+
+# simplejwt hooks: Token.verify calls it.
+_.check_blacklist  # method in api/accounts/renewal.py (SignedRefreshToken)

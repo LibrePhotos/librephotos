@@ -29,6 +29,7 @@ export function userIdFromAccessToken(token: string | null): number | null {
 
 export type JwtClaims = Readonly<{
   exp?: unknown;
+  iat?: unknown;
   user_id?: unknown;
   name?: unknown;
   is_admin?: unknown;
@@ -44,6 +45,13 @@ export function decodeJwtClaims(token: string): JwtClaims | null {
   } catch {
     return null;
   }
+}
+
+export function renewalDue(refresh: string, now = Date.now()): boolean {
+  const claims = decodeJwtClaims(refresh);
+  const { iat, exp } = claims ?? {};
+  if (typeof iat !== "number" || typeof exp !== "number" || exp <= iat) return false;
+  return exp * 1000 - now < ((exp - iat) * 1000) / 3;
 }
 
 /** exp is in seconds since epoch. Treat as expired within a 5s skew window. */

@@ -70,7 +70,7 @@ Where a field lists several tags, the first one the photo has is used.
 | Faces and people | `XMP:RegionInfo` | MWG face regions (`XMP-mwg-rs:RegionInfo`) with normalized areas. A region with a name becomes a face of the person of that name. LibrePhotos' own face detection runs as well; a detected face that overlaps a region is the same face. |
 | Orientation | `EXIF:Orientation`; for HEIC and AVIF `QuickTime:Rotation` and `QuickTime:Mirroring` | An orientation of 5 to 8 turns the photo a quarter, so its width and height are swapped. A HEIC or AVIF photo is shown under its `irot` and `imir` properties, which ExifTool reports as `QuickTime:Rotation` and `QuickTime:Mirroring`, whatever its EXIF orientation says. Face regions are placed with the same orientation. |
 | Width, height | `ImageWidth`, `ImageHeight`; for videos also `Composite:Rotation` | The size the photo is shown at, used for its aspect ratio. A video recorded upright on a phone is stored landscape with a rotation of 90 or 270 degrees; its width and height are swapped. |
-| 360° photo sphere | `XMP:ProjectionType`, `XMP:UsePanoramaViewer` | <Since version="1.5.0" /> Google's Photo Sphere XMP (`XMP-GPano`), embedded or in a sidecar: `equirectangular` makes the photo a [photo sphere](./viewing-photos.md#photo-spheres), unless `UsePanoramaViewer` is false. Without it, a photo exactly twice as wide as tall and at least 6000 pixels wide counts as one. Videos are never marked. |
+| 360° photo sphere | `XMP:ProjectionType`, `XMP:UsePanoramaViewer` | <Since version="1.5.0" /> Google's Photo Sphere XMP (`XMP-GPano`), embedded or in a sidecar: `equirectangular` makes the photo a [photo sphere](./photo-viewer.md#photo-spheres), unless `UsePanoramaViewer` is false. Without it, a photo exactly twice as wide as tall and at least 6000 pixels wide counts as one. Videos are never marked. |
 | Video length | `QuickTime:Duration`, `Matroska:Duration` | MKV and WebM files carry no `QuickTime:Duration`. |
 | Camera | `EXIF:Make`, `EXIF:Model`; for videos `QuickTime:Make`, `QuickTime:Model` | Info shows the maker in front of the model ("Fujifilm X-T5"), unless the model already starts with it ("NIKON D850", not "NIKON CORPORATION NIKON D850"). Corporate words at the end of a maker's name are left out there ("OLYMPUS IMAGING CORP." shows as "OLYMPUS"). |
 | Lens | `EXIF:LensMake`, `EXIF:LensModel` | Shown like the camera. |
@@ -248,7 +248,7 @@ now; for a HEIC or AVIF it starts from the file's `irot` and `imir`, not from it
 which can disagree. Apps that take the orientation from a sidecar, such as digiKam, show the photo
 turned the same way. In a media file the rotation is folded into the file's own orientation, and
 LibrePhotos' own rotation goes back to none, so it is not applied twice. See
-[Rotating Photos](./viewing-photos.md#rotating-photos).
+[Rotating Photos](./photo-viewer.md#rotating-photos).
 
 A caption keeps its line breaks. Clearing the caption removes the description, and removing a
 location removes the position tags. Setting a location in an image file also removes the file's old

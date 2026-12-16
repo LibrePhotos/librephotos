@@ -9,6 +9,7 @@ on:
       - 'apps/backend/**'
       - 'apps/frontend/**'
       - 'packages/api-client/**'
+      - 'packages/photo-editor/**'
       - 'deploy/docker/unified/**'
       # The unified image starts through the backend image's entrypoint.
       - 'deploy/docker/backend/entrypoint.sh'

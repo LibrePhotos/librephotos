@@ -11,26 +11,24 @@ import { LockedAlbumBadge } from "../../../components/album/LockedAlbumBadge";
 import { SharedAlbumHeaderMenu } from "../../../components/album/SharedAlbumHeaderMenu";
 import { UserAlbumHeaderMenu } from "../../../components/album/UserAlbumHeaderMenu";
 import { UserAlbumIdentity } from "../../../components/album/UserAlbumIdentity";
-import { DEFAULT_MEDIA_TYPE, validateMediaSearch } from "../../../components/photolist/mediaTypeFilter";
 import { PhotoListView, type EmptyStateConfig } from "../../../components/photolist/PhotoListView";
+import { validatePhotoSearch } from "../../../components/photolist/photoSearch";
 import { useGroupedPhotos } from "../../../components/photolist/useGroupedPhotos";
-import { useMediaTypeFilter } from "../../../components/photolist/useMediaTypeFilter";
 import { useAlbumUpload } from "../../../components/upload/useAlbumUpload";
 import { formatPhotoDaySpan } from "../../../util/dateUtils";
 
 export const Route = createFileRoute("/_protected/album/user/$id")({
   component: AlbumUserGallery,
-  validateSearch: validateMediaSearch,
+  validateSearch: validatePhotoSearch,
 });
 
 function AlbumUserGallery() {
   const { data: currentUser } = useCurrentUserSelfDetailsQuery();
   const { id: albumID } = Route.useParams();
-  const mediaType = useMediaTypeFilter();
 
   // isLoading, not isFetching: a refetch (window focus, removing photos) must not
   // unmount the grid and drop the scroll position.
-  const { data: album, isLoading, isError } = useFetchUserAlbumQuery(albumID ?? "", { mediaType });
+  const { data: album, isLoading, isError } = useFetchUserAlbumQuery(albumID ?? "");
   // A failed background refetch also sets isError, with the album still on screen
   const notFound = isError && !album;
   const { t } = useTranslation();
@@ -68,9 +66,7 @@ function AlbumUserGallery() {
 
   let emptyStateConfig: EmptyStateConfig | undefined;
   if (notFound) emptyStateConfig = albumNotFoundState(t, <Bookmark size={40} />, "/album/user");
-  // A media filter that matches nothing is not an empty album
-  else if (ownAlbum && mediaType === DEFAULT_MEDIA_TYPE)
-    emptyStateConfig = emptyAlbumState(t, <IconCloudUpload size={40} />, upload);
+  else if (ownAlbum) emptyStateConfig = emptyAlbumState(t, <IconCloudUpload size={40} />, upload);
 
   return (
     <>
@@ -91,8 +87,6 @@ function AlbumUserGallery() {
         albumLocked={album?.locked ?? false}
         // A contributor selects to take out the photos they added (#464)
         contributor={album?.my_role === "contributor"}
-        // No photo filter for an album that is not there
-        mediaType={notFound ? undefined : mediaType}
         selectable
       />
     </>

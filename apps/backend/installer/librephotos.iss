@@ -251,7 +251,7 @@ begin
     Found := Service.ExecQuery('SELECT ProcessId, ExecutablePath FROM Win32_Process WHERE ' +
       'Name = ''librephotos.exe'' OR Name = ''librephotos-jobs.exe'' OR Name = ''librephotos-worker.exe'' OR Name = ''librephotos-thumbnails.exe'' OR ' +
       'Name = ''librephotos-metadata.exe'' OR Name = ''librephotos-faces.exe'' OR Name = ''librephotos-similarity.exe'' OR Name = ''librephotos-captions.exe'' OR ' +
-      'Name = ''librephotos-tags.exe'' OR Name = ''librephotos-ocr.exe''');
+      'Name = ''librephotos-tags.exe'' OR Name = ''librephotos-ocr.exe'' OR Name = ''librephotos-nature.exe''');
     for I := 0 to Found.Count - 1 do
     begin
       Process := Found.ItemIndex(I);

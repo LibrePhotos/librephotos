@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48; ClusteringGate at a03479725 plus the fix of 1.8.0 (`fix/race-people-locks`).
+Last confirmed against the code at a1779aa48; ClusteringGate at a03479725 plus the fix of 1.8.0 (`fix/race-people-locks`). The order of the job list in `api/views/jobs.py` (jobs not yet started first, then newest started; `feat/mobile-account-library`) is a read that no model here depends on: cancel and remove act on one job by id, whatever page it was listed on.
 
 ## QueueLease
 

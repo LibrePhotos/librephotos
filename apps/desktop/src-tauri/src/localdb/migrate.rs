@@ -8,7 +8,13 @@ use serde::Deserialize;
 pub const MIGRATIONS_JSON: &str =
     include_str!("../../../../../packages/local-db/migrations/migrations.json");
 
-pub const PRESERVED_TABLES: [&str; 2] = ["outbox", "upload_queue"];
+pub const PRESERVED_TABLES: [&str; 5] = [
+    "outbox",
+    "upload_queue",
+    "local_my_album",
+    "local_my_album_asset",
+    "local_photo_edit",
+];
 
 const BOOKKEEPING: &str = "CREATE TABLE IF NOT EXISTS __local_db_migrations (\
     tag TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)";
@@ -252,6 +258,49 @@ mod tests {
     }
 
     #[test]
+    fn the_same_tables_are_kept_as_in_the_shared_package() {
+        let shared = include_str!("../../../../../packages/local-db/src/migrate.ts");
+        let line = shared
+            .lines()
+            .find(|l| l.starts_with("export const PRESERVED_TABLES = ["))
+            .unwrap();
+        let names: Vec<&str> = line.split('"').skip(1).step_by(2).collect();
+        assert_eq!(names, PRESERVED_TABLES);
+        let mut conn = Connection::open_in_memory().unwrap();
+        apply(&mut conn, &bundled()).unwrap();
+        let all = tables(&conn);
+        assert!(
+            PRESERVED_TABLES
+                .iter()
+                .all(|t| all.contains(&t.to_string()))
+        );
+    }
+
+    #[test]
+    fn a_rebuild_keeps_the_edits_of_photos() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        let migrations = bundled();
+        apply(&mut conn, &migrations).unwrap();
+        conn.execute_batch(
+            "INSERT INTO local_photo_edit (id, uri, detached, recipe, history, history_cursor, \
+             version, size_bytes, modified_at, updated_at) VALUES \
+             ('1', 'D:/a.jpg', 0, 'new', '[]', -1, 2, 5, 6, 7), \
+             ('2', 'D:/a.jpg', 1, 'old', '[]', -1, 1, 4, 3, 2)",
+        )
+        .unwrap();
+        wipe_and_rebuild(&mut conn, &migrations).unwrap();
+        let kept: String = conn
+            .query_row(
+                "SELECT group_concat(uri || detached || recipe || version) \
+                 FROM (SELECT * FROM local_photo_edit ORDER BY id)",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(kept, "D:/a.jpg0new2,D:/a.jpg1old1");
+    }
+
+    #[test]
     fn applies_once_in_order() {
         let mut conn = Connection::open_in_memory().unwrap();
         let first = vec![m("0000_a", &["CREATE TABLE a (x INTEGER)"])];
@@ -315,18 +364,22 @@ mod tests {
     }
 
     #[test]
-    fn an_impossible_migration_wipes_and_keeps_the_queues() {
+    fn an_impossible_migration_wipes_and_keeps_the_queues_and_albums() {
         let mut conn = Connection::open_in_memory().unwrap();
         let old = vec![m(
             "0000_old",
             &[
                 "CREATE TABLE upload_queue (asset_id TEXT PRIMARY KEY, state TEXT, gone TEXT)",
                 "CREATE TABLE outbox (id INTEGER PRIMARY KEY, kind TEXT)",
+                "CREATE TABLE local_my_album (id INTEGER PRIMARY KEY, title TEXT)",
+                "CREATE TABLE local_my_album_asset (album_id INTEGER, asset_id TEXT)",
                 "CREATE TABLE mirror (x)",
                 "CREATE VIEW v AS SELECT * FROM mirror",
                 "CREATE VIRTUAL TABLE f USING fts5(t)",
                 "INSERT INTO upload_queue VALUES ('a', 'done', 'x')",
                 "INSERT INTO outbox VALUES (1, 'favorite')",
+                "INSERT INTO local_my_album VALUES (4, 'Trip')",
+                "INSERT INTO local_my_album_asset VALUES (4, 'a')",
                 "INSERT INTO mirror VALUES (1)",
             ],
         )];
@@ -337,6 +390,8 @@ mod tests {
                 &[
                     "CREATE TABLE upload_queue (asset_id TEXT PRIMARY KEY, state TEXT, extra INTEGER DEFAULT 7)",
                     "CREATE TABLE outbox (id INTEGER PRIMARY KEY, kind TEXT)",
+                    "CREATE TABLE local_my_album (id INTEGER PRIMARY KEY, title TEXT)",
+                    "CREATE TABLE local_my_album_asset (album_id INTEGER, asset_id TEXT)",
                     "CREATE TABLE mirror (x)",
                 ],
             ),
@@ -360,6 +415,14 @@ mod tests {
             .query_row("SELECT kind FROM outbox", [], |r| r.get(0))
             .unwrap();
         assert_eq!(kinds, "favorite");
+        let album: (String, String) = conn
+            .query_row(
+                "SELECT title, asset_id FROM local_my_album JOIN local_my_album_asset ON album_id = id",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(album, ("Trip".into(), "a".into()));
         let mirror: i64 = conn
             .query_row("SELECT COUNT(*) FROM mirror", [], |r| r.get(0))
             .unwrap();

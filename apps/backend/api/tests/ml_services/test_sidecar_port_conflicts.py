@@ -319,16 +319,25 @@ class ConfigurablePortTest(SimpleTestCase):
                 "exif": 8010,
                 "tags": 8011,
                 "ocr": 8012,
+                "nature": 8013,
             },
         )
 
+    def test_the_nature_variable_moves_the_nature_sidecar(self):
+        module = self.load({"SIDECAR_PORT_NATURE": "18013"})
+        self.assertEqual(module.SERVICES["nature"], 18013)
+        self.assertEqual(
+            module.sidecar_url("nature", "/embed"), "http://127.0.0.1:18013/embed"
+        )
+
     def test_a_value_that_is_no_port_stops_the_process_naming_it(self):
-        for value in ("http", "0", "70000"):
-            with (
-                self.subTest(value),
-                self.assertRaisesMessage(EnvError, "SIDECAR_PORT_OCR"),
-            ):
-                self.load({"SIDECAR_PORT_OCR": value})
+        for variable in ("SIDECAR_PORT_OCR", "SIDECAR_PORT_NATURE"):
+            for value in ("http", "0", "70000"):
+                with (
+                    self.subTest(variable=variable, value=value),
+                    self.assertRaisesMessage(EnvError, variable),
+                ):
+                    self.load({variable: value})
 
 
 class StartAllSummaryTest(TestCase):

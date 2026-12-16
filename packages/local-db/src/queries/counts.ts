@@ -53,13 +53,21 @@ async function scalar(db: AppDatabase, query: string): Promise<number> {
   return row?.c ?? 0;
 }
 
-export async function libraryStats(db: AppDatabase): Promise<LibraryStats> {
+async function ownAlbumCount(db: AppDatabase, userId: number | null): Promise<number> {
+  const row = await db.get<{ c: number } | undefined>(
+    sql`SELECT COUNT(*) AS c FROM user_album WHERE owner_id IS NULL OR owner_id = ${userId ?? -1}`,
+  );
+  return row?.c ?? 0;
+}
+
+export async function libraryStats(db: AppDatabase, userId: number | null = null): Promise<LibraryStats> {
   const visible = "removed = 0 AND in_trashcan = 0";
+  const inTimeline = `${visible} AND hidden = 0 AND archived = 0`;
   return {
-    photos: await scalar(db, `SELECT COUNT(*) AS c FROM remote_photo WHERE type != 'video' AND ${visible}`),
-    videos: await scalar(db, `SELECT COUNT(*) AS c FROM remote_photo WHERE type = 'video' AND ${visible}`),
+    photos: await scalar(db, `SELECT COUNT(*) AS c FROM remote_photo WHERE ${inTimeline}`),
+    videos: await scalar(db, `SELECT COUNT(*) AS c FROM remote_photo WHERE type = 'video' AND ${inTimeline}`),
     people: await scalar(db, `SELECT COUNT(*) AS c FROM person WHERE COALESCE(face_count, 0) > 0`),
-    albums: await count(db, "user_album"),
+    albums: await ownAlbumCount(db, userId),
     places: await count(db, "place_album"),
     things: await count(db, "thing_album"),
     favorites: await scalar(db, `SELECT COUNT(*) AS c FROM remote_photo WHERE is_favorite = 1 AND hidden = 0 AND ${visible}`),

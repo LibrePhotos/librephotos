@@ -19,8 +19,9 @@
  * test-friendly.
  */
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, Share, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Alert, Pressable, ScrollView, Share, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
 import { useDb, useReactiveQuery } from "@/db/provider";
 import {
@@ -32,26 +33,44 @@ import {
   type SyncLogRow,
   type SyncStateRow,
 } from "@librephotos/local-db";
-import { discardParkedOutbox, EMPTY_OUTBOX_SUMMARY, outboxSummary, retryParkedOutbox } from "@/mutations/outbox";
+import { discardParkedOutbox, EMPTY_OUTBOX_SUMMARY, outboxSummary, retryParkedOutbox, type OutboxSummary } from "@/mutations/outbox";
 import { useAuthStore } from "@/stores/auth";
 import { useSyncStore } from "@/stores/sync";
+import { useToastStore } from "@/stores/toasts";
+import { askForPhotoAccess } from "@/features/backup/photoAccess";
+import { Card, ValueRow } from "@/components/Card";
+import { Icon } from "@/components/Icon";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
 import { repair, runSync } from "@/sync/run";
 import { retryFailedJobs } from "@/sync/jobs/queue";
 import { EMPTY_JOB_QUEUE_SNAPSHOT, jobQueueSnapshot, syncStages, type StageProgress } from "@/sync/jobs/status";
 import type { JobKind } from "@/sync/jobs/types";
+import { groupFailures, problemFixesInSettings, problemOf } from "./syncProblems";
 
-const ENTITY_LABEL: Record<string, string> = {
-  photo: "Photos",
-  person: "People",
-  user_album: "Albums",
-  auto_album: "Events",
-  thing_album: "Things",
-  place_album: "Places",
-  tag_album: "Tags",
-  sharing: "Sharing",
+const ENTITY_LABEL_KEY: Record<string, string> = {
+  photo: "sync.updating.photo",
+  person: "sync.updating.person",
+  user_album: "sync.updating.user_album",
+  auto_album: "sync.updating.auto_album",
+  thing_album: "sync.updating.thing_album",
+  place_album: "sync.updating.place_album",
+  tag_album: "sync.updating.tag_album",
+  sharing: "sync.updating.sharing",
 };
+
+const ENTITY_NAME_KEY: Record<string, string> = {
+  photo: "stats.photos",
+  person: "stats.people",
+  user_album: "stats.albums",
+  auto_album: "sync.entityEvents",
+  thing_album: "stats.things",
+  place_album: "stats.places",
+  tag_album: "sync.entityTags",
+  sharing: "account.sharing",
+};
+
+const ALL_FAILURES = 1000;
 
 /** Human names for the job kinds, so the queue reads as work, not as enum values. */
 const JOB_LABEL_KEY: Record<JobKind, string> = {
@@ -92,14 +111,27 @@ export function SyncStatusScreen() {
   const { data: logs } = useReactiveQuery(["sync-log", 100], (d) => recentSyncLog(d, 100), [] as SyncLogRow[], { tables: ["sync_log"] });
   const { data: counts } = useReactiveQuery(["local-counts"], (d) => localCounts(d), EMPTY_LOCAL_COUNTS);
   const { data: outbox } = useReactiveQuery(["outbox-summary"], (d) => outboxSummary(d), EMPTY_OUTBOX_SUMMARY, { tables: ["outbox"] });
-  const { data: queue } = useReactiveQuery(["job-queue-snapshot", 20], (d) => jobQueueSnapshot(d), EMPTY_JOB_QUEUE_SNAPSHOT, { tables: ["job_queue"] });
+  const { data: queue } = useReactiveQuery(["job-queue-snapshot", ALL_FAILURES], (d) => jobQueueSnapshot(d, ALL_FAILURES), EMPTY_JOB_QUEUE_SNAPSHOT, { tables: ["job_queue"] });
   const { data: stages } = useReactiveQuery(["sync-stages"], (d) => syncStages(d), [] as StageProgress[]);
 
   const running = useSyncStore((s) => s.running);
   const progress = useSyncStore((s) => s.progress);
   const lastError = useSyncStore((s) => s.lastError);
+  const pushToast = useToastStore((s) => s.push);
 
   const [busy, setBusy] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const insets = useSafeAreaInsets();
+  const problems = groupFailures(queue.failures);
+
+  const showDetail = useCallback(
+    (title: string, detail: string) =>
+      Alert.alert(title, detail, [
+        { text: t("common.close"), style: "cancel" },
+        { text: t("sync.copyDetails"), onPress: () => void Clipboard.setStringAsync(detail) },
+      ]),
+    [t]
+  );
 
   const onRetryJobs = useCallback(async () => {
     await retryFailedJobs(db);
@@ -110,6 +142,14 @@ export function SyncStatusScreen() {
       setBusy(false);
     }
   }, [db, userId]);
+
+  const onAllowAccess = useCallback(async () => {
+    try {
+      if (await askForPhotoAccess()) await onRetryJobs();
+    } catch {
+      pushToast({ level: "error", message: t("backup.accessUnavailable") });
+    }
+  }, [onRetryJobs, pushToast, t]);
 
   const onRetryOutbox = useCallback(async () => {
     await retryParkedOutbox(db);
@@ -160,272 +200,277 @@ export function SyncStatusScreen() {
   }, [logs]);
 
   const byEntity = new Map(states.map((s) => [s.entity, s]));
-  const orderedEntities = Object.keys(ENTITY_LABEL);
+  const orderedEntities = Object.keys(ENTITY_LABEL_KEY);
+  const problemCount = problems.length;
+  const accessOnly = problems.length > 0 && problems.every((group) => problemFixesInSettings(group.problem));
+  const topProblem = problems.length > 0 ? problems.reduce((top, group) => (group.count > top.count ? group : top)) : undefined;
+  const showProgress = running && progress != null && progress.total > 0;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
       <ScreenHeader title={t("sync.title")} fallback="/profile" testID="sync-status-title" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20, gap: 16 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24, gap: 12 }}>
 
-        {/* Live progress */}
-        <View style={{ gap: 6 }}>
-          <Text style={{ color: theme.muted, fontSize: 13 }}>
-            {running
-              ? progress
-                ? `${ENTITY_LABEL[progress.entity] ?? progress.entity} · ${progress.current}/${progress.total} · ${progress.phase}`
-                : t("sync.running")
-              : t("sync.idle")}
-          </Text>
-          {progress && progress.total > 0 ? (
-            <View style={{ height: 6, backgroundColor: theme.border, borderRadius: 3, overflow: "hidden" }}>
-              <View
-                testID="sync-progress-bar"
-                style={{
-                  height: 6,
-                  width: `${Math.min(100, Math.round((progress.current / progress.total) * 100))}%`,
-                  backgroundColor: theme.brand,
-                }}
-              />
-            </View>
-          ) : null}
-          {lastError ? (
-            <Text testID="sync-error" style={{ color: "#dc2626", fontSize: 12 }}>
-              {lastError}
+        <Card testID="sync-live">
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Icon
+              name={running ? "sync" : problemCount > 0 ? "alert" : "checkCircle"}
+              size={20}
+              color={running ? theme.brand : problemCount > 0 ? theme.warning : theme.brand}
+            />
+            <Text testID="sync-headline" style={{ color: theme.text, fontSize: 16, fontWeight: "600", flex: 1 }}>
+              {running
+                ? t("sync.running")
+                : accessOnly
+                  ? t("sync.pausedNoAccess")
+                  : topProblem
+                    ? t(`sync.problem.${topProblem.problem}`)
+                    : t("sync.idle")}
             </Text>
-          ) : null}
-        </View>
-
-        {/* Work queue — which stage is running, how deep, and what is stuck.
-            This section exists because the old pipeline could answer none of
-            those: its only state was the JS call stack, so a stalled run looked
-            identical to an idle one. */}
-        <View testID="sync-queue" style={{ gap: 6 }}>
-          <Text style={{ fontWeight: "600", color: theme.text }}>{t("sync.queue")}</Text>
-          <Text testID="sync-queue-depth" style={{ color: theme.muted, fontSize: 12 }}>
-            {queue.totals.pending + queue.totals.running === 0 && queue.totals.failed === 0
-              ? t("sync.queueIdle")
-              : t("sync.queueDepth", {
-                  pending: queue.totals.pending,
-                  running: queue.totals.running,
-                  failed: queue.totals.failed,
-                })}
-          </Text>
-
-          {/* What is running right now, by name. */}
-          {queue.inFlight.map((job) => (
-            <Text
-              key={job.id}
-              testID={`sync-queue-inflight-${job.kind}`}
-              style={{ color: theme.text, fontSize: 12 }}
-            >
-              {t("sync.queueRunning", { kind: t(JOB_LABEL_KEY[job.kind] ?? job.kind) })}
-            </Text>
-          ))}
-
-          {/* Queue depth per kind, so a backlog is visible before it stalls. */}
-          {queue.depth
-            .filter((d) => d.pending + d.running > 0)
-            .map((d) => (
-              <View
-                key={d.kind}
-                testID={`sync-queue-kind-${d.kind}`}
-                style={{ flexDirection: "row", justifyContent: "space-between" }}
-              >
-                <Text style={{ color: theme.muted, fontSize: 11 }} numberOfLines={1}>
-                  {t(JOB_LABEL_KEY[d.kind] ?? d.kind)}
-                </Text>
-                <Text style={{ color: theme.muted, fontSize: 11 }}>
-                  {d.pending + d.running}
-                  {d.running > 0 ? " ●" : ""}
-                </Text>
+          </View>
+          {showProgress ? (
+            <>
+              <View style={{ height: 4, backgroundColor: theme.border, borderRadius: 2, overflow: "hidden" }}>
+                <View
+                  testID="sync-progress-bar"
+                  style={{
+                    height: 4,
+                    width: `${Math.min(100, Math.max(2, Math.round((progress.current / progress.total) * 100)))}%`,
+                    backgroundColor: theme.brand,
+                  }}
+                />
               </View>
-            ))}
-
-          {/* Failures, each with its own reason — never a silent stall. */}
-          {queue.failures.length > 0 ? (
-            <View testID="sync-queue-failures" style={{ gap: 2, marginTop: 4 }}>
-              <Text style={{ fontWeight: "600", color: theme.text, fontSize: 12 }}>
-                {t("sync.queueFailures")}
+              <Text style={{ color: theme.muted, fontSize: 13 }}>
+                {`${ENTITY_LABEL_KEY[progress.entity] ? t(ENTITY_LABEL_KEY[progress.entity]) : progress.entity} · ${t("sync.stageProgress", { done: progress.current, total: progress.total })}`}
               </Text>
-              {queue.failures.map((f) => (
-                <Text
-                  key={f.id}
-                  testID={`sync-queue-failure-${f.id}`}
-                  style={{ color: f.terminal ? "#dc2626" : "#d97706", fontSize: 11 }}
-                >
-                  {t(JOB_LABEL_KEY[f.kind] ?? f.kind)} · {f.lastError ?? "—"}
-                  {f.terminal ? "" : ` · ${t("sync.queueWaiting")}`}
+            </>
+          ) : null}
+          {lastError && !running ? (
+            <Pressable testID="sync-error" accessibilityRole="button" onPress={() => showDetail(t("sync.title"), lastError)}>
+              <Text style={{ color: theme.danger, fontSize: 13 }}>{t(`sync.problem.${problemOf(lastError)}`)}</Text>
+            </Pressable>
+          ) : null}
+          {problemCount === 0 ? (
+            <ActionButton testID="sync-now-button" label={t("sync.syncNow")} onPress={onSyncNow} disabled={busy || running} theme={theme} />
+          ) : null}
+        </Card>
+
+        {problems.length > 0 ? (
+          <Card title={t("sync.queueFailures")} right={<Text testID="sync-problem-count" style={{ color: theme.danger, fontWeight: "700" }}>{problemCount}</Text>} testID="sync-queue-failures">
+            {problems.map((group) => (
+              <Pressable
+                key={group.key}
+                testID={`sync-problem-${group.jobKind}-${group.problem}`}
+                accessibilityRole="button"
+                onPress={() => showDetail(t(JOB_LABEL_KEY[group.jobKind] ?? group.jobKind), group.detail)}
+                style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 }}
+              >
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: group.terminal ? theme.danger : theme.warning }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: theme.text }} numberOfLines={1}>
+                    {t(`sync.problem.${group.problem}`)}
+                  </Text>
+                  <Text style={{ color: theme.muted, fontSize: 13 }} numberOfLines={1}>
+                    {group.terminal ? t(JOB_LABEL_KEY[group.jobKind] ?? group.jobKind) : `${t(JOB_LABEL_KEY[group.jobKind] ?? group.jobKind)} · ${t("sync.queueWaiting")}`}
+                  </Text>
+                </View>
+                {group.count > 1 ? <Text style={{ color: theme.muted }}>{`×${group.count}`}</Text> : null}
+                <Icon name="info" size={18} color={theme.muted} />
+              </Pressable>
+            ))}
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+              {problems.some((group) => problemFixesInSettings(group.problem)) ? (
+                <ActionButton testID="sync-open-settings" label={t("sync.allowAccess")} onPress={() => void onAllowAccess()} theme={theme} primary />
+              ) : null}
+              {accessOnly ? null : (
+                <ActionButton
+                  testID="sync-queue-retry-button"
+                  label={t("sync.queueRetry")}
+                  onPress={onRetryJobs}
+                  disabled={busy || running}
+                  theme={theme}
+                />
+              )}
+            </View>
+          </Card>
+        ) : null}
+
+        {outbox.total > 0 ? <OutboxCard outbox={outbox} busy={busy || running} onRetry={onRetryOutbox} onDiscard={onDiscardOutbox} /> : null}
+
+        <Pressable
+          testID="sync-details-toggle"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showDetails }}
+          onPress={() => setShowDetails((v) => !v)}
+          style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44 }}
+        >
+          <Text style={{ color: theme.brand, fontWeight: "600" }}>{showDetails ? t("sync.hideDetails") : t("sync.showDetails")}</Text>
+          <Icon name={showDetails ? "collapse" : "expand"} size={16} color={theme.brand} />
+        </Pressable>
+
+        {showDetails ? (
+          <>
+            {outbox.total === 0 ? <OutboxCard outbox={outbox} busy={busy || running} onRetry={onRetryOutbox} onDiscard={onDiscardOutbox} /> : null}
+
+            <Card title={t("sync.queue")} testID="sync-queue">
+              <Text testID="sync-queue-depth" style={{ color: theme.muted, fontSize: 13 }}>
+                {queue.totals.pending + queue.totals.running === 0
+                  ? t("sync.queueIdle")
+                  : t("sync.queueDepth", {
+                      pending: queue.totals.pending,
+                      running: queue.totals.running,
+                    })}
+              </Text>
+              {queue.inFlight.map((job) => (
+                <Text key={job.id} testID={`sync-queue-inflight-${job.kind}`} style={{ color: theme.text }}>
+                  {t("sync.queueRunning", { kind: t(JOB_LABEL_KEY[job.kind] ?? job.kind) })}
                 </Text>
               ))}
-              <ActionButton
-                testID="sync-queue-retry-button"
-                label={t("sync.queueRetry")}
-                onPress={onRetryJobs}
-                disabled={busy || running || !queue.failures.some((f) => f.terminal)}
-                theme={theme}
-              />
-            </View>
-          ) : null}
-        </View>
-
-        {/* Pipeline — every stage against its own REAL total. Never a growing
-            denominator: the counts come from work that already exists (mirror
-            rows, the device's own library count), not from work discovered so
-            far. "0/161" of a 2867-photo library is the bug this prevents. */}
-        <View testID="sync-stages" style={{ gap: 6 }}>
-          <Text style={{ fontWeight: "600", color: theme.text }}>{t("sync.stages")}</Text>
-          {stages.map((stage) => (
-            <View key={stage.stage} testID={`sync-stage-${stage.stage}`} style={{ gap: 2 }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Text style={{ color: theme.text, fontSize: 12, fontWeight: stage.active ? "700" : "400" }}>
-                  {t(STAGE_LABEL_KEY[stage.stage])}
-                  {stage.active ? " ●" : ""}
-                </Text>
-                <Text testID={`sync-stage-progress-${stage.stage}`} style={{ color: theme.muted, fontSize: 12 }}>
-                  {(stage.total === 0
-                    ? t("sync.stageNothing")
-                    : t("sync.stageProgress", { done: stage.done, total: stage.total })) +
-                    (stage.stuck > 0 ? ` · ${t("sync.stageStuck", { count: stage.stuck })}` : "")}
-                </Text>
-              </View>
-              {stage.total > 0 ? (
-                <View
-                  style={{ height: 4, backgroundColor: theme.border, borderRadius: 2, overflow: "hidden" }}
-                >
-                  <View
-                    testID={`sync-stage-bar-${stage.stage}`}
-                    style={{
-                      height: 4,
-                      width: `${Math.min(100, Math.round((stage.done / stage.total) * 100))}%`,
-                      backgroundColor: theme.brand,
-                    }}
+              {queue.depth
+                .filter((d) => d.pending + d.running > 0)
+                .map((d) => (
+                  <ValueRow
+                    key={d.kind}
+                    testID={`sync-queue-kind-${d.kind}`}
+                    label={t(JOB_LABEL_KEY[d.kind] ?? d.kind)}
+                    value={String(d.pending + d.running)}
                   />
-                </View>
-              ) : null}
-            </View>
-          ))}
-        </View>
+                ))}
+            </Card>
 
-        {/* Offline outbox (pending mutations) */}
-        <View testID="sync-outbox" style={{ gap: 6 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <Text style={{ fontWeight: "600", color: theme.text }}>{t("sync.outbox")}</Text>
-            {outbox.total > 0 ? (
-              <View
-                testID="outbox-badge"
-                style={{ backgroundColor: theme.brand, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}
-              >
-                <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>{outbox.total}</Text>
-              </View>
+            {stages.length > 0 ? (
+              <Card title={t("sync.stages")} testID="sync-stages">
+                {stages.map((stage) => (
+                  <View key={stage.stage} testID={`sync-stage-${stage.stage}`} style={{ gap: 4, paddingVertical: 4 }}>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                      <Text style={{ color: theme.text, fontWeight: stage.active ? "700" : "400" }}>{t(STAGE_LABEL_KEY[stage.stage])}</Text>
+                      <Text testID={`sync-stage-progress-${stage.stage}`} style={{ color: theme.muted }}>
+                        {(stage.total === 0
+                          ? t("sync.stageNothing")
+                          : t("sync.stageProgress", { done: stage.done, total: stage.total })) +
+                          (stage.stuck > 0 ? ` · ${t("sync.stageStuck", { count: stage.stuck })}` : "")}
+                      </Text>
+                    </View>
+                    {stage.total > 0 ? (
+                      <View style={{ height: 4, backgroundColor: theme.border, borderRadius: 2, overflow: "hidden" }}>
+                        <View
+                          testID={`sync-stage-bar-${stage.stage}`}
+                          style={{
+                            height: 4,
+                            width: `${Math.min(100, Math.round((stage.done / stage.total) * 100))}%`,
+                            backgroundColor: theme.brand,
+                          }}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
+                ))}
+              </Card>
             ) : null}
-          </View>
-          <Text testID="outbox-summary" style={{ color: theme.muted, fontSize: 12 }}>
-            {outbox.total === 0
-              ? t("sync.allSynced")
-              : t("sync.pendingCount", { count: outbox.total }) +
-                (outbox.failed > 0 ? ` · ${t("backup.stateFailed")}: ${outbox.failed}` : "")}
-          </Text>
-          {outbox.parked > 0 ? (
-            <View testID="outbox-parked" style={{ gap: 6 }}>
-              <Text style={{ color: "#dc2626", fontSize: 12 }}>{t("sync.outboxParked", { count: outbox.parked })}</Text>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <ActionButton
-                  testID="outbox-parked-retry"
-                  label={t("common.retry")}
-                  onPress={onRetryOutbox}
-                  disabled={busy || running}
-                  theme={theme}
-                />
-                <ActionButton
-                  testID="outbox-parked-discard"
-                  label={t("sync.outboxDiscard")}
-                  onPress={onDiscardOutbox}
-                  disabled={busy || running}
-                  theme={theme}
-                  danger
-                />
-              </View>
+
+            <Card title={t("sync.entities")} testID="sync-entities">
+              {orderedEntities.map((entity) => {
+                const s = byEntity.get(entity);
+                const countKey = COUNT_FOR_ENTITY[entity];
+                const count = countKey ? counts[countKey] : undefined;
+                return (
+                  <View key={entity} testID={`sync-entity-${entity}`} style={{ paddingVertical: 4, gap: 2 }}>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                      <Text style={{ color: theme.text }}>{t(ENTITY_NAME_KEY[entity])}</Text>
+                      <Text style={{ color: theme.muted }}>{count != null ? String(count) : (s?.status ?? "—")}</Text>
+                    </View>
+                    <Text style={{ color: theme.muted, fontSize: 12 }}>
+                      {t("sync.lastRun")}: {fmtTime(s?.last_full_sync)}
+                      {s && s.progress_total > 0 && s.status === "running" ? ` · ${s.progress_current}/${s.progress_total}` : ""}
+                    </Text>
+                  </View>
+                );
+              })}
+            </Card>
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              {problemCount > 0 ? (
+                <ActionButton testID="sync-now-button" label={t("sync.syncNow")} onPress={onSyncNow} disabled={busy || running} theme={theme} />
+              ) : null}
+              <ActionButton testID="sync-export-button" label={t("sync.exportLogs")} onPress={onExport} disabled={logs.length === 0} theme={theme} />
             </View>
-          ) : null}
-        </View>
+            <ActionButton
+              testID="sync-repair-button"
+              label={t("sync.repair")}
+              onPress={onRepair}
+              disabled={busy || running}
+              theme={theme}
+              danger
+            />
 
-        {/* Per-entity table */}
-        <View style={{ gap: 8 }}>
-          <Text style={{ fontWeight: "600", color: theme.text }}>{t("sync.entities")}</Text>
-          {orderedEntities.map((entity) => {
-            const s = byEntity.get(entity);
-            const countKey = COUNT_FOR_ENTITY[entity];
-            const count = countKey ? counts[countKey] : undefined;
-            return (
-              <View
-                key={entity}
-                testID={`sync-entity-${entity}`}
-                style={{
-                  borderColor: theme.border,
-                  borderWidth: 1,
-                  borderRadius: 8,
-                  padding: 10,
-                  gap: 2,
-                }}
-              >
-                <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                  <Text style={{ color: theme.text, fontWeight: "600" }}>
-                    {ENTITY_LABEL[entity]}
-                    {count != null ? `  (${count})` : ""}
-                  </Text>
-                  <Text style={{ color: theme.muted, fontSize: 12 }}>{s?.status ?? "—"}</Text>
-                </View>
-                <Text style={{ color: theme.muted, fontSize: 11 }}>
-                  {t("sync.lastRun")}: {fmtTime(s?.last_full_sync)} · {t("sync.upTo")}:{" "}
-                  {fmtTime(s?.cursor_modified)}
+            <Card title={t("sync.log")} testID="sync-log">
+              {logs.length === 0 ? (
+                <Text testID="sync-log-empty" style={{ color: theme.muted, fontSize: 13 }}>
+                  {t("sync.logEmpty")}
                 </Text>
-                {s && s.progress_total > 0 && s.status === "running" ? (
-                  <Text style={{ color: theme.muted, fontSize: 11 }}>
-                    {s.progress_current}/{s.progress_total}
+              ) : (
+                logs.map((l) => (
+                  <Text
+                    key={l.id}
+                    testID={`sync-log-${l.id}`}
+                    numberOfLines={2}
+                    style={{ color: l.level === "error" ? theme.danger : theme.muted, fontSize: 12 }}
+                  >
+                    {fmtTime(l.ts)} · {l.op ?? ""}
+                    {l.entity ? `/${l.entity}` : ""} · {l.message ?? ""}
+                    {l.applied != null ? ` (+${l.applied}${l.deleted ? `/-${l.deleted}` : ""})` : ""}
                   </Text>
-                ) : null}
-              </View>
-            );
-          })}
-        </View>
-
-        {/* Actions */}
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          <ActionButton testID="sync-now-button" label={t("sync.syncNow")} onPress={onSyncNow} disabled={busy || running} theme={theme} />
-          <ActionButton testID="sync-export-button" label={t("sync.exportLogs")} onPress={onExport} disabled={logs.length === 0} theme={theme} />
-        </View>
-        <ActionButton
-          testID="sync-repair-button"
-          label={t("sync.repair")}
-          onPress={onRepair}
-          disabled={busy || running}
-          theme={theme}
-          danger
-        />
-
-        {/* Log list */}
-        <View style={{ gap: 6 }}>
-          <Text style={{ fontWeight: "600", color: theme.text }}>{t("sync.log")}</Text>
-          {logs.length === 0 ? (
-            <Text testID="sync-log-empty" style={{ color: theme.muted, fontSize: 12 }}>
-              {t("sync.logEmpty")}
-            </Text>
-          ) : (
-            logs.map((l) => (
-              <Text
-                key={l.id}
-                testID={`sync-log-${l.id}`}
-                style={{ color: l.level === "error" ? "#dc2626" : theme.muted, fontSize: 11 }}
-              >
-                {fmtTime(l.ts)} · {l.op ?? ""}
-                {l.entity ? `/${l.entity}` : ""} · {l.message ?? ""}
-                {l.applied != null ? ` (+${l.applied}${l.deleted ? `/-${l.deleted}` : ""})` : ""}
-              </Text>
-            ))
-          )}
-        </View>
+                ))
+              )}
+            </Card>
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function OutboxCard({
+  outbox,
+  busy,
+  onRetry,
+  onDiscard,
+}: {
+  outbox: OutboxSummary;
+  busy: boolean;
+  onRetry: () => void;
+  onDiscard: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <Card
+      title={t("sync.outbox")}
+      testID="sync-outbox"
+      right={
+        outbox.total > 0 ? (
+          <View testID="outbox-badge" style={{ backgroundColor: theme.brand, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
+            <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>{outbox.total}</Text>
+          </View>
+        ) : null
+      }
+    >
+      <Text testID="outbox-summary" style={{ color: theme.muted, fontSize: 13 }}>
+        {outbox.total === 0
+          ? t("sync.allSynced")
+          : t("sync.pendingCount", { count: outbox.total }) +
+            (outbox.failed > 0 ? ` · ${t("backup.stateFailed")}: ${outbox.failed}` : "")}
+      </Text>
+      {outbox.parked > 0 ? (
+        <View testID="outbox-parked" style={{ gap: 6 }}>
+          <Text style={{ color: theme.danger, fontSize: 13 }}>{t("sync.outboxParked", { count: outbox.parked })}</Text>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <ActionButton testID="outbox-parked-retry" label={t("common.retry")} onPress={onRetry} disabled={busy} theme={theme} />
+            <ActionButton testID="outbox-parked-discard" label={t("sync.outboxDiscard")} onPress={onDiscard} disabled={busy} theme={theme} danger />
+          </View>
+        </View>
+      ) : null}
+    </Card>
   );
 }
 
@@ -446,6 +491,7 @@ function ActionButton({
   disabled,
   theme,
   danger,
+  primary,
   testID,
 }: {
   label: string;
@@ -453,6 +499,7 @@ function ActionButton({
   disabled?: boolean;
   theme: ReturnType<typeof useTheme>;
   danger?: boolean;
+  primary?: boolean;
   testID?: string;
 }) {
   return (
@@ -463,15 +510,15 @@ function ActionButton({
       style={{
         flex: 1,
         opacity: disabled ? 0.5 : 1,
-        backgroundColor: theme.card,
-        borderColor: theme.border,
+        backgroundColor: primary ? theme.brand : theme.background,
+        borderColor: primary ? theme.brand : theme.border,
         borderWidth: 1,
         borderRadius: 10,
         paddingVertical: 12,
         alignItems: "center",
       }}
     >
-      <Text style={{ color: danger ? "#dc2626" : theme.text, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: primary ? "#fff" : danger ? theme.danger : theme.brand, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
 }

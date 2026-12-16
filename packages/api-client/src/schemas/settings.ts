@@ -8,6 +8,7 @@ const SiteFeatureState = z.object({
   locked: z.boolean(),
   // Whether the model it runs on is on disk; null for a feature that needs no model.
   model_ready: z.boolean().nullable(),
+  download_size: z.number().nullable().optional(),
 });
 
 /** The feature switches, by feature. Staff only. */
@@ -22,6 +23,7 @@ export const SiteFeatures = z.object({
   video_previews: SiteFeatureState.optional(),
   // Faces in a video's later frames, not only its first (#2761). Optional: older backends do not have the switch.
   face_detection_in_videos: SiteFeatureState.optional(),
+  nature_pack: SiteFeatureState.optional(),
 });
 export type SiteFeatures = z.infer<typeof SiteFeatures>;
 export type SiteFeatureName = keyof SiteFeatures;
@@ -190,6 +192,9 @@ export const TrashRetentionPreview = z.object({
   user_count: z.number(),
 });
 export type TrashRetentionPreview = z.infer<typeof TrashRetentionPreview>;
+
+export const RemovedNaturePack = z.object({ removed: z.number() });
+export type RemovedNaturePack = z.infer<typeof RemovedNaturePack>;
 
 /** GET /api/timezones/: every time zone name the date-time rules accept. */
 export const Timezones = z.string().array();

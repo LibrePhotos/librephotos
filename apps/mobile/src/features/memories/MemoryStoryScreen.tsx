@@ -4,6 +4,10 @@ import { useTranslation } from "react-i18next";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { bigThumbnailUrl, Media, mediaHeaders, useUserSelfDetailsQuery, videoUrl } from "@librephotos/api-client";
 import { StoryFrame } from "@/components/StoryFrame";
+import { Icon, type IconName } from "@/components/Icon";
+import { photoRoute } from "@/features/viewer/route";
+import { shareMedia } from "@/features/viewer/shareMedia";
+import { useToastStore } from "@/stores/toasts";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { serverAddress } from "@/lib/apiClient";
@@ -28,6 +32,8 @@ export function MemoryStory({
 }) {
   const { t, i18n } = useTranslation();
   const token = useAccessToken();
+  const router = useRouter();
+  const pushToast = useToastStore((s) => s.push);
   const base = serverAddress();
   const headers = useMemo(() => mediaHeaders(token), [token]);
   const [items] = useState(opened);
@@ -54,6 +60,17 @@ export function MemoryStory({
   if (!current) return null;
   const { title, details } = memoryText(current.memory, (count) => t("memories.yearsAgo", { count }), i18n.language);
   const hash = current.photo.image_hash;
+  const photo = current.photo;
+  const share = async () => {
+    dispatch({ type: "hold", held: true });
+    const result = await shareMedia({ target: { kind: "remote", imageHash: hash, filename: null }, serverAddress: base, accessToken: token });
+    dispatch({ type: "hold", held: false });
+    if (result !== "shared") pushToast({ level: "error", message: t(result === "unavailable" ? "viewer.shareUnavailable" : "viewer.shareFailed") });
+  };
+  const open = () => {
+    dispatch({ type: "hold", held: true });
+    router.push(photoRoute({ key: hash, photoId: photo.id, imageHash: hash, type: photo.type === Media.VIDEO ? "video" : null }));
+  };
 
   return (
     <StoryFrame
@@ -65,6 +82,13 @@ export function MemoryStory({
       onNext={() => dispatch({ type: "next" })}
       onHold={(held) => dispatch({ type: "hold", held })}
       onClose={onClose}
+      scrim
+      footer={
+        <View style={{ flexDirection: "row", justifyContent: "center", gap: 12 }}>
+          <StoryAction testID="memory-story-share" icon="share" label={t("viewer.share")} onPress={() => void share()} />
+          <StoryAction testID="memory-story-open" icon="photo" label={t("memories.openPhoto")} onPress={open} />
+        </View>
+      }
       header={
         <View>
           <Text testID="memory-story-title" style={{ color: "#ffffff", fontSize: 18, fontWeight: "800" }}>
@@ -76,7 +100,13 @@ export function MemoryStory({
     >
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
         {state.still ? (
-          <StoryStill key={`still-${state.play}`} testID={`memory-story-photo-${hash}`} uri={bigThumbnailUrl(base, hash)} headers={headers} />
+          <StoryStill
+            key={`still-${state.play}`}
+            testID={`memory-story-photo-${hash}`}
+            uri={bigThumbnailUrl(base, hash)}
+            headers={headers}
+            fill={photo.aspectRatio > 0 && photo.aspectRatio < 0.8}
+          />
         ) : (
           <StoryVideo
             key={`video-${state.play}`}
@@ -91,6 +121,21 @@ export function MemoryStory({
         )}
       </View>
     </StoryFrame>
+  );
+}
+
+function StoryAction({ icon, label, onPress, testID }: { icon: IconName; label: string; onPress: () => void; testID: string }) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={6}
+      style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, height: 40, borderRadius: 20, backgroundColor: "rgba(0,0,0,0.45)" }}
+    >
+      <Icon name={icon} size={18} color="#ffffff" />
+      <Text style={{ color: "#ffffff", fontWeight: "600", fontSize: 14 }}>{label}</Text>
+    </Pressable>
   );
 }
 

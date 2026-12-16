@@ -18,7 +18,7 @@ Das Konto, das ein LibrePhotos betreut. Es kann jede Einstellung ändern, die Fo
 
 ## Administration (Admin area) {#admin-area}
 
-Die Seite, auf der ein [Administrator](#admin) die Einstellungen für das ganze LibrePhotos ändert, zum Beispiel **Seiteneinstellungen**, **Benutzer** und die **Dienste**. Du öffnest sie mit **Kontomenü > Administration**. Nur Administratoren sehen sie. Ein Schritt, der mit „Admins:“ beginnt (sinngemäß: mit Administratoren:), wird hier erledigt, andere Benutzer können ihn überspringen. Siehe [Einstellungen](./settings/index.md#admin-area).
+Die Seite, auf der ein [Administrator](#admin) die Einstellungen für das ganze LibrePhotos ändert, zum Beispiel **Seiteneinstellungen**, **Benutzer** und die **Dienste**. Du öffnest sie mit **Kontomenü > Administration**. Nur Administratoren sehen sie. Ein Schritt, der mit „Admins:“ beginnt (sinngemäß: mit Administratoren:), wird hier erledigt, andere Benutzer können ihn überspringen. Siehe [Einstellungen](./settings/admin-area.md).
 
 ## Backup {#backup}
 
@@ -68,7 +68,7 @@ Der Ordner mit deinen Fotos, mit allen Ordnern darin. Du wählst ihn beim ersten
 
 ## Öffentlicher Link (Public link) {#public-link}
 
-Eine Webadresse, die ein Album oder ein Foto jedem zeigt, der sie hat, ohne Konto. Du erstellst sie im Dialog **Teilen** des Albums oder mit der Schaltfläche für den Freigabelink in der Fotoansicht. Einen öffentlichen Link kannst du jederzeit wieder abschalten. Siehe [Teilen](./sharing.md#public-album-sharing-via-link).
+Eine Webadresse, die ein Album oder ein Foto jedem zeigt, der sie hat, ohne Konto. Du erstellst sie im Dialog **Teilen** des Albums oder mit der Schaltfläche für den Freigabelink in der Fotoansicht. Einen öffentlichen Link kannst du jederzeit wieder abschalten. Siehe [Teilen](./public-links.md#public-album-sharing-via-link).
 
 ## Erneut scannen (Rescan) {#rescan}
 

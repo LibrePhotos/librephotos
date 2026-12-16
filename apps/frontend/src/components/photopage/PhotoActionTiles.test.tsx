@@ -25,7 +25,7 @@ const stubs = vi.hoisted(() => {
   return { album, move, rename, saved };
 });
 
-vi.mock("../editor/engine/canEdit", () => ({ canEdit: () => true }));
+vi.mock("@librephotos/photo-editor/engine/canEdit", () => ({ canEdit: () => true }));
 vi.mock("../editor/LazyPhotoEditor", () => ({
   photoEditor: { prefetch: () => {} },
   LazyPhotoEditor: ({ photo, onClose }: { photo: Photo; onClose: () => void }) => (
@@ -84,6 +84,7 @@ function makeActions(overrides: Partial<PhotoActions> = {}): PhotoActions {
     toggleHidden: vi.fn<() => void>(),
     isArchived: false,
     toggleArchived: vi.fn<() => void>(),
+    showsSharing: true,
     isShared: false,
     sharingPhotoId: null,
     openShareLink: vi.fn<() => void>(),
@@ -169,6 +170,12 @@ describe("photo action tiles", () => {
     const album = defined(stubs.album.at(-1));
     expect(album.isOpen).toBe(true);
     expect(album.selection).toEqual({ kind: "some", items: [{ id: "p1", image_hash: "h1", type: "image" }] });
+  });
+
+  it("leaves Share out where it leads nowhere", async () => {
+    const { container } = await renderTiles({ actions: makeActions({ showsSharing: false }) });
+    expect(container.textContent).not.toContain("photopage.tiles.share");
+    expect(container.textContent).toContain("photopage.tiles.download");
   });
 
   it("downloads the original straight away when the photo has one file", async () => {

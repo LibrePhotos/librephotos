@@ -3,14 +3,24 @@ import { useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 
-export function StoryStill({ uri, headers, testID }: { uri: string; headers: Record<string, string>; testID?: string }) {
+export function StoryStill({
+  uri,
+  headers,
+  fill = false,
+  testID,
+}: {
+  uri: string;
+  headers: Record<string, string>;
+  fill?: boolean;
+  testID?: string;
+}) {
   const { width, height } = useWindowDimensions();
   return (
     <Image
       testID={testID}
       source={{ uri, headers }}
       style={{ width, height }}
-      contentFit="contain"
+      contentFit={fill ? "cover" : "contain"}
       cachePolicy="disk"
       transition={200}
     />

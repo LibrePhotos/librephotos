@@ -41,6 +41,7 @@ from api.metadata.rights import RIGHTS_FIELDS
 from api.metadata.writer import MetadataWriteError, one_exiftool_process
 from api.models import LongRunningJob, Photo, Tag, User
 from api.models.photo import LocationSource
+from api.models.smart_tag import SmartTagPhoto
 
 logger = logging.getLogger(__name__)
 
@@ -58,14 +59,20 @@ TYPES = "types"
 Writer = Callable[[Photo, bool], None]
 
 
-def _write_keywords(photo: Photo, use_sidecar: bool) -> None:
-    """Add every tag of the photo to the file's keywords (``write_keywords``)."""
-    names = (
+def keyword_names(photo: Photo) -> list[str]:
+    automatic = SmartTagPhoto.objects.filter(
+        photo=photo, verdict=SmartTagPhoto.AUTO
+    ).values("smart_tag_id")
+    return list(
         Tag.objects.owned_by(photo.owner)
         .filter(photos=photo)
+        .exclude(pk__in=automatic)
         .values_list("name", flat=True)
     )
-    write_keywords(photo, use_sidecar, list(names))
+
+
+def _write_keywords(photo: Photo, use_sidecar: bool) -> None:
+    write_keywords(photo, use_sidecar, keyword_names(photo))
 
 
 @dataclass(frozen=True)

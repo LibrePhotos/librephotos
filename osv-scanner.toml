@@ -32,3 +32,18 @@ reason = "apps/desktop/src-tauri/Cargo.lock: chrono (unmaintained notice) is lis
 id = "GHSA-c6wh-w8c3-cv3g"
 effectiveUntil = 2027-03-01T00:00:00Z
 reason = "package-lock.json: glob 7.2.3 comes only from jest 29 (@jest/reporters, jest-config, jest-runtime, test-exclude) used by the apps/mobile tests. The fix exists only in glob 14, which jest 29 cannot use. Dev-only, never shipped. Drop this entry once jest no longer pulls in a glob below 14."
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "css-what 6.2.2, only exploitable through selectors an attacker writes. package-lock.json: it comes only from react-native-svg -> css-select 5, used by the react-native-svg/css entry (SvgCss, LocalSvg) that apps/mobile never imports, so it is not in the app bundle. apps/docs/yarn.lock: build-time only (cheerio, svgo, pretty-error/renderkid) on our own pages and SVGs. The fix is css-what 8.1.0, used by css-select 7, but react-native-svg (css-select ^5) and svgo, cheerio-select and renderkid (css-select 4/5) do not take css-select 7 yet. Drop this entry once they do."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "css-what 6.2.2, only exploitable through selectors an attacker writes. package-lock.json: it comes only from react-native-svg -> css-select 5, used by the react-native-svg/css entry (SvgCss, LocalSvg) that apps/mobile never imports, so it is not in the app bundle. apps/docs/yarn.lock: build-time only (cheerio, svgo, pretty-error/renderkid) on our own pages and SVGs. The fix is css-what 8.1.0, used by css-select 7, but react-native-svg (css-select ^5) and svgo, cheerio-select and renderkid (css-select 4/5) do not take css-select 7 yet. Drop this entry once they do."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "css-what 6.2.2, only exploitable through selectors an attacker writes. package-lock.json: it comes only from react-native-svg -> css-select 5, used by the react-native-svg/css entry (SvgCss, LocalSvg) that apps/mobile never imports, so it is not in the app bundle. apps/docs/yarn.lock: build-time only (cheerio, svgo, pretty-error/renderkid) on our own pages and SVGs. The fix is css-what 8.1.0, used by css-select 7, but react-native-svg (css-select ^5) and svgo, cheerio-select and renderkid (css-select 4/5) do not take css-select 7 yet. Drop this entry once they do."

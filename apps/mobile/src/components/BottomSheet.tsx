@@ -21,7 +21,7 @@ export type SheetDetent = "hidden" | "peek" | "full";
 export const DETENT_ORDER: SheetDetent[] = ["hidden", "peek", "full"];
 
 /** Fractions of the window height. `hidden` is implied (offset === height). */
-const PEEK_FRACTION = 0.34;
+export const PEEK_FRACTION = 0.5;
 const FULL_FRACTION = 0.88;
 
 /** Beyond this velocity a flick overshoots to the next detent (px/s). */
@@ -57,6 +57,7 @@ export function snapTarget(
   translateY: number,
   velocityY: number
 ): SheetDetent {
+  "worklet";
   const nearest = DETENT_ORDER.reduce((best, detent) =>
     Math.abs(geometry.offsets[detent] - translateY) < Math.abs(geometry.offsets[best] - translateY)
       ? detent

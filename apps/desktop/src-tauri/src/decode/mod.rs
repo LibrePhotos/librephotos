@@ -1,6 +1,8 @@
 pub mod generic;
 #[cfg(target_os = "macos")]
 pub mod imageio;
+#[cfg(all(unix, not(target_os = "macos")))]
+pub mod libheif;
 pub mod raw;
 #[cfg(windows)]
 pub mod wic;
@@ -10,7 +12,7 @@ use std::path::Path;
 use crate::formats::{FileKind, ext_of, is_jpeg, is_passthrough, kind_of_ext};
 use crate::jpegmeta;
 use crate::orient;
-use crate::pixels::{Encoded, Pixels};
+use crate::pixels::{Encoded, Pixels, box_within};
 use crate::request::Kind;
 #[cfg(windows)]
 use crate::{pixels::full_box, request::THUMB_EDGE};
@@ -39,6 +41,7 @@ impl std::fmt::Display for RenderError {
 }
 
 const MIN_EMBEDDED_THUMB: u32 = 120;
+const RAW_PREVIEW_EDGE: u32 = 2048;
 
 pub(crate) fn screen_passthrough_ratio() -> f64 {
     static R: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
@@ -102,12 +105,20 @@ fn image_render(
             return Ok(Rendered::Passthrough);
         }
     }
-    if !cfg!(any(windows, target_os = "macos")) && matches!(ext, "heic" | "heif" | "hif" | "avif") {
-        return Err(RenderError::Unsupported(format!(
-            ".{ext} needs the Windows or macOS image codecs"
-        )));
+    if let Some(text) = missing_decoder(path) {
+        return Err(RenderError::Unsupported(text.into()));
     }
     platform_render(path, kind, bw, bh).map_err(RenderError::Failed)
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub fn missing_decoder(_path: &Path) -> Option<&'static str> {
+    None
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+pub fn missing_decoder(path: &Path) -> Option<&'static str> {
+    libheif::missing(path)
 }
 
 fn jpeg_fast_path(path: &Path, kind: Kind, bw: u32, bh: u32) -> Option<Rendered> {
@@ -155,7 +166,11 @@ fn platform_render(path: &Path, kind: Kind, bw: u32, bh: u32) -> Result<Rendered
         Err(e) => e,
     };
     #[cfg(not(any(windows, target_os = "macos")))]
-    let native_err = String::new();
+    let native_err = if libheif::reads(path) {
+        return libheif::render(path, kind, bw, bh).map(Rendered::Pixels);
+    } else {
+        String::new()
+    };
     generic::render(path, kind, bw, bh)
         .map(Rendered::Pixels)
         .map_err(|e| {
@@ -266,6 +281,93 @@ pub fn pixels(path: &Path, edge: u32) -> Result<Pixels, String> {
             _ => Err("nothing decoded".into()),
         },
     }
+}
+
+fn oriented_dims(path: &Path) -> Option<(u32, u32)> {
+    #[cfg(windows)]
+    if let Ok(src) = wic::open_file(path) {
+        return Some(src.oriented_dims());
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(dims) = imageio::oriented_dims(path) {
+        return Some(dims);
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    if libheif::reads(path) {
+        return libheif::oriented_dims(path);
+    }
+    let (w, h) = image::ImageReader::open(path)
+        .ok()?
+        .with_guessed_format()
+        .ok()?
+        .into_dimensions()
+        .ok()?;
+    Some((w.max(h), w.max(h)))
+}
+
+pub fn pixels_up_to(path: &Path, most: u64) -> Result<Pixels, String> {
+    let side = most.isqrt() as u32;
+    let picture = match kind_of_ext(&ext_of(path)) {
+        Some(FileKind::Raw) => raw::pixels(path, RAW_PREVIEW_EDGE, RAW_PREVIEW_EDGE)?,
+        Some(FileKind::Image) => {
+            let (w, h) = oriented_dims(path).unwrap_or((side, side));
+            let (bw, bh) = box_within(w, h, most);
+            match platform_render(path, Kind::Screen, bw, bh)? {
+                Rendered::Pixels(p) => p,
+                _ => return Err("nothing decoded".into()),
+            }
+        }
+        _ => return Err("not a picture".into()),
+    };
+    let (bw, bh) = box_within(picture.width, picture.height, most);
+    picture.fit_into(bw, bh)
+}
+
+pub struct Decoded {
+    pub pixels: Pixels,
+    pub profile: Option<Vec<u8>>,
+}
+
+pub fn image_pixels(path: &Path, edge: u32) -> Result<Decoded, String> {
+    if !path.is_file() {
+        return Err(format!("{} not found", path.display()));
+    }
+    #[cfg(windows)]
+    if let Ok(src) = wic::open_file(path) {
+        let (w, h) = src.oriented_dims();
+        let (bw, bh) = full_box(w, h);
+        if let Ok(pixels) = wic::render(&src, bw.min(edge), bh.min(edge)) {
+            let profile = wic::profile(&src);
+            return Ok(Decoded { pixels, profile });
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let kind = if edge == u32::MAX {
+            Kind::Full
+        } else {
+            Kind::Screen
+        };
+        if let Ok(pixels) = imageio::render(path, kind, edge, edge) {
+            return Ok(Decoded {
+                pixels,
+                profile: None,
+            });
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    if libheif::reads(path) {
+        let kind = if edge == u32::MAX {
+            Kind::Full
+        } else {
+            Kind::Screen
+        };
+        return libheif::render(path, kind, edge, edge).map(|pixels| Decoded {
+            pixels,
+            profile: None,
+        });
+    }
+    generic::with_profile(path, edge)
 }
 
 pub fn finish(path: &Path, r: Rendered) -> Result<Encoded, String> {

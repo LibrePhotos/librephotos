@@ -12,12 +12,14 @@ import { useTheme } from "@/theme";
  */
 export function ScreenHeader({
   title,
+  subtitle,
   fallback,
   right,
   closeIcon = false,
   testID,
 }: {
   title: string;
+  subtitle?: string | null;
   /** Where "back" goes when there is no history (a deep link, a reload). */
   fallback: Href;
   right?: ReactNode;
@@ -41,9 +43,16 @@ export function ScreenHeader({
       >
         <Icon name={icon} size={24} color={theme.text} />
       </Pressable>
-      <Text testID={testID} numberOfLines={1} style={{ flex: 1, fontSize: 20, fontWeight: "700", color: theme.text }}>
-        {title}
-      </Text>
+      <View style={{ flex: 1 }}>
+        <Text testID={testID} numberOfLines={1} style={{ fontSize: 20, fontWeight: "700", color: theme.text }}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text testID={testID ? `${testID}-subtitle` : undefined} numberOfLines={1} style={{ fontSize: 14, color: theme.muted }}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
       {right}
     </View>
   );

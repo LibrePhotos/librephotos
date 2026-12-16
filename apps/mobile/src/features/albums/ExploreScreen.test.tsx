@@ -1,4 +1,4 @@
-import { fireEvent } from "@testing-library/react-native";
+import { fireEvent, waitFor } from "@testing-library/react-native";
 import { sql } from "drizzle-orm";
 import { ExploreScreen } from "./ExploreScreen";
 import { mockRouter, renderWithDb, settleDb } from "@/test/test-utils";
@@ -46,11 +46,11 @@ describe("ExploreScreen", () => {
     setOnline(true);
   });
 
-  it("always shows albums, people and folders, and hides empty strips", async () => {
+  it("always shows albums and people, and hides empty strips", async () => {
     await markSeeded(t.db);
     const { getByTestId, queryByTestId } = await renderWithDb(<ExploreScreen />, t.db);
 
-    for (const key of ["user", "people", "folders"]) {
+    for (const key of ["user", "people"]) {
       expect(getByTestId(`explore-section-${key}`)).toBeTruthy();
     }
     // Nothing in the mirror: these would only say "No … yet".
@@ -126,11 +126,18 @@ describe("ExploreScreen", () => {
     expect(queryByTestId("explore-skeleton-user")).toBeNull();
   });
 
-  it("degrades the online-only Folders row to a notice instead of a broken strip", async () => {
+  it("keeps Folders, and Places and Things while they are empty, as rows of the list", async () => {
     await markSeeded(t.db);
-    const { getByTestId } = await renderWithDb(<ExploreScreen />, t.db);
+    const { getByTestId, queryByTestId } = await renderWithDb(<ExploreScreen />, t.db);
 
-    expect(getByTestId("explore-notice-folders")).toHaveTextContent("Browse your library the way it is stored on disk.");
+    expect(queryByTestId("explore-section-folders")).toBeNull();
+    fireEvent.press(getByTestId("collections-more-folders"));
+    await settleDb();
+    expect(router.push).toHaveBeenCalledWith("/albums/folders/root");
+    fireEvent.press(getByTestId("collections-more-places"));
+    await settleDb();
+    expect(router.push).toHaveBeenCalledWith("/albums/places/map");
+    expect(getByTestId("collections-more-things")).toHaveTextContent(/Things\s*0/);
   });
 
   it("navigates to the category screens and to face management", async () => {
@@ -151,7 +158,7 @@ describe("ExploreScreen", () => {
     fireEvent.press(getByTestId("explore-action-people"));
 
     await settleDb();
-    expect(router.push).toHaveBeenCalledWith("/profile/faces");
+    expect(router.push).toHaveBeenCalledWith("/albums/faces");
 
     fireEvent.press(getByTestId("explore-item-places-4"));
 
@@ -173,6 +180,43 @@ describe("ExploreScreen", () => {
     fireEvent.press(getByTestId("collections-more-noalbum"));
     await settleDb();
     expect(router.push).toHaveBeenLastCalledWith({ pathname: "/albums/library/[filter]", params: { filter: "noalbum" } });
+  });
+
+  it("counts tags and events by their own names and dates the event cards", async () => {
+    await markSeeded(t.db);
+    await seedLibrary(t.db);
+    await t.db.run(sql`UPDATE auto_album SET timestamp = ${Date.UTC(2018, 6, 19, 12)} WHERE id = 6`);
+    const { getByTestId } = await renderWithDb(<ExploreScreen />, t.db);
+
+    expect(getByTestId("explore-count-tags")).toHaveTextContent("1 tag");
+    expect(getByTestId("explore-count-events")).toHaveTextContent("1 event");
+    expect(getByTestId("explore-item-events-6")).toHaveTextContent(/Jul 19, 2018 · 20 photos/);
+  });
+
+  it("keeps albums shared with you out of My Albums", async () => {
+    await markSeeded(t.db);
+    useAuthStore.setState({ userId: 1 });
+    await t.db.run(sql`INSERT INTO user_album (id, title, owner_id, photo_count, created_on) VALUES (1, 'Mine', 1, 2, 100)`);
+    await t.db.run(sql`INSERT INTO user_album (id, title, owner_id, photo_count, created_on) VALUES (2, 'From Mara', 2, 9, 90)`);
+    const { getByTestId, queryByTestId } = await renderWithDb(<ExploreScreen />, t.db);
+
+    expect(getByTestId("explore-count-user")).toHaveTextContent("1 album");
+    expect(queryByTestId("explore-item-user-2")).toBeNull();
+    expect(getByTestId("explore-count-shared")).toHaveTextContent("1 album");
+    expect(getByTestId("explore-item-shared-2")).toBeTruthy();
+    useAuthStore.setState({ userId: null });
+  });
+
+  it("creates an empty album from the top bar", async () => {
+    await markSeeded(t.db);
+    const { getByTestId, findByTestId } = await renderWithDb(<ExploreScreen />, t.db, undefined, t.subscribe);
+
+    fireEvent.press(getByTestId("collections-new-album"));
+    fireEvent.changeText(await findByTestId("collections-new-album-prompt-input"), "Lisbon");
+    fireEvent.press(getByTestId("collections-new-album-prompt-submit"));
+    await settleDb();
+    await waitFor(async () => expect(await t.db.all(sql`SELECT title FROM user_album`)).toEqual([{ title: "Lisbon" }]));
+    await waitFor(() => expect(getByTestId("explore-count-user")).toHaveTextContent("1 album"), { timeout: 3000 });
   });
 
   it("still renders every section while offline (mirror-backed)", async () => {

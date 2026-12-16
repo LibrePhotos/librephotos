@@ -1,6 +1,7 @@
 import type { SqlExecutor, SqlMethod, SqlValue } from "@librephotos/local-db";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { t } from "../i18n";
 
 export type { SqlValue };
 export type Method = SqlMethod;
@@ -98,7 +99,7 @@ async function call<T>(command: string, args: Record<string, unknown>): Promise<
 }
 
 function notInTauri(): never {
-  throw new Error("the local database needs the desktop app");
+  throw new Error(t("errors.databaseNeedsApp"));
 }
 
 export function exec(sql: string, params: readonly SqlParam[], method: "get"): Promise<GetResult>;

@@ -80,7 +80,7 @@ class HomeNetwork:
         with self._lock:
             if self._stopped or self.is_open:
                 return
-            sockets = web_port.listen(self._host, self.port)
+            sockets = web_port.listen(self._host, self.port, shared=True)
             server = self._make_server()
             thread = threading.Thread(
                 target=server.run, args=(sockets,), name="home-network", daemon=True

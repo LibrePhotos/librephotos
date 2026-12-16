@@ -9,13 +9,17 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { vi } from "vitest";
 import "../../i18n";
+import {
+  EditorServicesContext,
+  type EditorServices,
+  type PreviewRenderer,
+} from "@librephotos/photo-editor/editorServices";
+import type { EditSource } from "@librephotos/photo-editor/engine/editSource";
+import { fitView, outputSize } from "@librephotos/photo-editor/engine/geometry";
+import type { Histogram } from "@librephotos/photo-editor/engine/histogram";
+import type { Recipe } from "@librephotos/photo-editor/engine/recipe";
+import type { RenderOptions } from "@librephotos/photo-editor/engine/renderer";
 import { makePhoto } from "../lightbox/photoFixture.test-utils";
-import { EditorServicesContext, type EditorServices, type PreviewRenderer } from "./editorServices";
-import type { EditSource } from "./engine/editSource";
-import { fitView, outputSize } from "./engine/geometry";
-import type { Histogram } from "./engine/histogram";
-import type { Recipe } from "./engine/recipe";
-import type { RenderOptions } from "./engine/renderer";
 import { PhotoEditor } from "./PhotoEditor";
 
 const SOURCE_SIZE = { width: 400, height: 300 };

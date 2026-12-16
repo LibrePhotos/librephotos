@@ -229,11 +229,11 @@ step "third-party notices in the app: $(grep -E '^Components \(' "$NOTICES"), ma
 ENTITLEMENTS=$(entitlements_json)
 echo "entitlements: $ENTITLEMENTS"
 if [ "$MODE" = app-store ]; then
-  for key in com.apple.security.app-sandbox com.apple.security.network.client com.apple.security.files.user-selected.read-write com.apple.security.files.bookmarks.app-scope com.apple.security.assets.pictures.read-write; do
+  for key in com.apple.security.app-sandbox com.apple.security.network.client com.apple.security.network.server com.apple.security.files.user-selected.read-write com.apple.security.files.bookmarks.app-scope com.apple.security.assets.pictures.read-write; do
     has_entitlement "$key" || fail "the App Store build lacks $key"
   done
   has_entitlement com.apple.security.get-task-allow && fail "the App Store build allows debugging"
-  step "entitlements: sandbox, network client, user-selected files, app-scoped bookmarks, Pictures"
+  step "entitlements: sandbox, network client and server, user-selected files, app-scoped bookmarks, Pictures"
 else
   has_entitlement com.apple.security.app-sandbox && fail "the direct download is sandboxed"
   step "entitlements: none (hardened runtime, not sandboxed)"

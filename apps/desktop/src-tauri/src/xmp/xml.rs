@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use std::ops::Range;
+use std::rc::Rc;
 
 #[derive(Debug, Clone)]
 pub struct Attr {
@@ -31,7 +31,41 @@ pub struct Element {
     pub end_tag: Option<Range<usize>>,
     pub children: Vec<Node>,
     pub parent: Option<usize>,
-    pub scope: HashMap<String, String>,
+    scope: Scope,
+}
+
+#[derive(Debug)]
+struct Namespace {
+    prefix: String,
+    uri: String,
+    outer: Scope,
+    depth: usize,
+}
+
+type Scope = Option<Rc<Namespace>>;
+
+fn namespaces(scope: &Scope) -> impl Iterator<Item = &Namespace> {
+    std::iter::successors(scope.as_deref(), |n| n.outer.as_deref())
+}
+
+fn lookup<'a>(scope: &'a Scope, prefix: &str) -> Option<&'a str> {
+    namespaces(scope)
+        .find(|n| n.prefix == prefix)
+        .map(|n| n.uri.as_str())
+        .or((prefix == "xml").then_some(XML_NS))
+}
+
+fn declare(outer: Scope, prefix: &str, uri: String) -> Result<Scope, String> {
+    let depth = outer.as_ref().map_or(0, |n| n.depth) + 1;
+    if depth > MAX_NAMESPACES {
+        return Err("the markup has too many namespaces".into());
+    }
+    Ok(Some(Rc::new(Namespace {
+        prefix: prefix.to_string(),
+        uri,
+        outer,
+        depth,
+    })))
 }
 
 impl Element {
@@ -50,7 +84,7 @@ impl Element {
     }
 
     pub fn ns(&self) -> Option<&str> {
-        self.scope.get(self.prefix()).map(String::as_str)
+        lookup(&self.scope, self.prefix())
     }
 
     pub fn is(&self, ns: &str, local: &str) -> bool {
@@ -62,7 +96,7 @@ impl Element {
         if prefix == "xmlns" {
             return None;
         }
-        self.scope.get(prefix).map(String::as_str)
+        lookup(&self.scope, prefix)
     }
 
     pub fn attr(&self, ns: &str, local: &str) -> Option<&Attr> {
@@ -72,11 +106,15 @@ impl Element {
     }
 
     pub fn prefix_for(&self, ns: &str) -> Option<&str> {
-        self.scope
-            .iter()
-            .filter(|(p, u)| u.as_str() == ns && !p.is_empty())
-            .map(|(p, _)| p.as_str())
+        self.prefixes()
+            .filter(|p| !p.is_empty() && lookup(&self.scope, p) == Some(ns))
             .min()
+    }
+
+    pub fn prefixes(&self) -> impl Iterator<Item = &str> {
+        namespaces(&self.scope)
+            .map(|n| n.prefix.as_str())
+            .chain(["xml"])
     }
 }
 
@@ -87,6 +125,10 @@ pub struct Doc<'a> {
     pub roots: Vec<Node>,
 }
 
+const MAX_DEPTH: usize = 128;
+const MAX_NAMESPACES: usize = 256;
+const MAX_PARTS: usize = 500_000;
+
 pub const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 
 impl<'a> Doc<'a> {
@@ -95,6 +137,7 @@ impl<'a> Doc<'a> {
             src,
             pos: 0,
             elements: Vec::new(),
+            parts: 0,
         }
         .run()
     }
@@ -138,6 +181,7 @@ struct Parser<'a> {
     src: &'a str,
     pos: usize,
     elements: Vec<Element>,
+    parts: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -152,10 +196,19 @@ impl<'a> Parser<'a> {
             .ok_or_else(|| format!("unterminated markup at byte {}", self.pos))
     }
 
+    fn count_part(&mut self) -> Result<(), String> {
+        self.parts += 1;
+        if self.parts > MAX_PARTS {
+            return Err("the markup has too many parts".into());
+        }
+        Ok(())
+    }
+
     fn run(mut self) -> Result<Doc<'a>, String> {
         let mut roots: Vec<Node> = Vec::new();
         let mut stack: Vec<usize> = Vec::new();
         while self.pos < self.src.len() {
+            self.count_part()?;
             let node = if self.rest().starts_with("<!--") {
                 self.pos = self.find("-->")? + 3;
                 Some(Node::Other)
@@ -189,6 +242,9 @@ impl<'a> Parser<'a> {
                     None => roots.push(Node::Element(idx)),
                 }
                 if !empty {
+                    if stack.len() == MAX_DEPTH {
+                        return Err("the markup is nested too deeply".into());
+                    }
                     stack.push(idx);
                 }
                 None
@@ -280,20 +336,19 @@ impl<'a> Parser<'a> {
                 .map(|i| v_start + i)
                 .ok_or_else(|| format!("unterminated attribute {a_name}"))?;
             self.pos = v_end + 1;
+            self.count_part()?;
             attrs.push(Attr {
                 name: a_name,
                 raw_value: self.src[v_start..v_end].to_string(),
                 range: before..self.pos,
             });
         };
-        let mut scope = parent
-            .map(|p| self.elements[p].scope.clone())
-            .unwrap_or_else(|| HashMap::from([("xml".to_string(), XML_NS.to_string())]));
+        let mut scope = parent.and_then(|p| self.elements[p].scope.clone());
         for a in &attrs {
             if let Some(prefix) = a.name.strip_prefix("xmlns:") {
-                scope.insert(prefix.to_string(), a.value());
+                scope = declare(scope, prefix, a.value())?;
             } else if a.name == "xmlns" {
-                scope.insert(String::new(), a.value());
+                scope = declare(scope, "", a.value())?;
             }
         }
         self.elements.push(Element {
@@ -310,6 +365,8 @@ impl<'a> Parser<'a> {
     }
 }
 
+const LONGEST_ENTITY: usize = 10;
+
 pub fn unescape(s: &str) -> String {
     if !s.contains('&') {
         return s.to_string();
@@ -319,7 +376,11 @@ pub fn unescape(s: &str) -> String {
     while let Some(i) = rest.find('&') {
         out.push_str(&rest[..i]);
         let after = &rest[i + 1..];
-        let Some(end) = after.find(';').filter(|&e| e <= 10) else {
+        let Some(end) = after
+            .bytes()
+            .take(LONGEST_ENTITY + 1)
+            .position(|b| b == b';')
+        else {
             out.push('&');
             rest = after;
             continue;
@@ -391,10 +452,45 @@ mod tests {
         assert!(Doc::parse("<a b=c/>").is_err());
         assert!(Doc::parse("</a>").is_err());
         assert!(Doc::parse("<a b='x/>").is_err());
+        assert!(Doc::parse(&"<a>".repeat(100_000)).is_err());
+    }
+
+    #[test]
+    fn shares_namespaces_between_elements_and_gives_up_on_too_many() {
+        let many = |n: usize| {
+            (0..n)
+                .map(|i| format!(" xmlns:n{i}='urn:{i}'"))
+                .collect::<String>()
+        };
+        let src = format!("<a{}>{}</a>", many(200), "<n7:b/>".repeat(50_000));
+        let doc = Doc::parse(&src).unwrap();
+        assert_eq!(doc.find_all("urn:7", "b").len(), 50_000);
+        let shared = |i: usize| doc.el(i).scope.as_ref().map(Rc::as_ptr);
+        assert!((1..=50_000).all(|i| shared(i) == shared(0)));
+        assert!(Doc::parse(&format!("<a{}/>", many(300))).is_err());
+        assert!(Doc::parse(&format!("<a>{}</a>", "<b/>".repeat(600_000))).is_err());
+        assert!(Doc::parse(&format!("<a{}/>", " b=''".repeat(600_000))).is_err());
+    }
+
+    #[test]
+    fn an_inner_namespace_hides_the_outer_one() {
+        let doc = Doc::parse("<p:a xmlns:p='urn:1' xmlns:q='urn:1'><p:b xmlns:p='urn:2'/></p:a>")
+            .unwrap();
+        assert!(doc.el(0).is("urn:1", "a") && doc.el(1).is("urn:2", "b"));
+        assert_eq!(doc.el(0).prefix_for("urn:1"), Some("p"));
+        assert_eq!(doc.el(1).prefix_for("urn:1"), Some("q"));
+        assert_eq!(doc.el(1).prefix_for(XML_NS), Some("xml"));
     }
 
     #[test]
     fn unescapes_and_escapes() {
+        assert_eq!(
+            unescape("&\u{1F600}\u{1F600}\u{1F600};"),
+            "&\u{1F600}\u{1F600}\u{1F600};"
+        );
+        assert_eq!(unescape("&#x0001F600;&#00000065;&amp"), "\u{1F600}A&amp");
+        let many = "&".repeat(2_000_000);
+        assert_eq!(unescape(&many), many);
         assert_eq!(unescape("&#65;&#x42;&amp;&bogus; & x"), "AB&&bogus; & x");
         assert_eq!(escape_attr("a<\"&"), "a&lt;&quot;&amp;");
     }

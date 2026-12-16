@@ -163,7 +163,7 @@ Solange [Für jeden neuen Benutzer einen Ordner anlegen](#giving-each-user-their
 
 Wenn das dort nicht klappt, benutze einen Befehl. LibrePhotos kann weiterlaufen. `[username]` ist der Name, mit dem du dich anmeldest. Wenn du nie ein Passwort hattest, lass den Namen weg.
 
-- **Windows**: Drücke die **Windows-Taste + R**, tippe `cmd` und drücke Enter. Gehe in [den Ordner von LibrePhotos](../installation/windows-standalone.md#running-a-command) und führe aus:
+- **Windows**: Drücke die **Windows-Taste + R**, tippe `cmd` und drücke Enter. Gehe in [den Ordner von LibrePhotos](../installation/windows-administrators.md#running-a-command) und führe aus:
 
   ```bat
   start /wait librephotos.exe manage changepassword [username]

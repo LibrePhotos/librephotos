@@ -1,0 +1,114 @@
+.selection-wrap {
+  padding: 0 var(--lp-page-gutter) var(--lp-space-2);
+}
+.selection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lp-space-2);
+  min-height: 48px;
+  padding: var(--lp-space-1) var(--lp-space-2);
+  border-radius: var(--lp-radius-md);
+  background: var(--lp-color-primary-light);
+}
+.selection-lead,
+.selection-actions,
+.selection-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--lp-space-1);
+  min-width: 0;
+}
+.selection-actions {
+  flex: none;
+}
+.selection-count {
+  overflow: hidden;
+  padding: 0 4px;
+  font-weight: var(--lp-font-weight-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.selection-progress {
+  flex: 0 1 420px;
+  gap: var(--lp-space-3);
+}
+.selection-progress .progress {
+  flex: 1;
+  min-width: 80px;
+}
+.selection-progress-text {
+  flex: none;
+  color: var(--lp-color-dimmed);
+  font-size: var(--lp-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+.selection-report {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--lp-space-2);
+  margin-top: var(--lp-space-2);
+}
+.selection-report > .alert {
+  flex: 1;
+}
+.selection-failures {
+  margin: var(--lp-space-1) 0;
+  padding-left: 1.2em;
+}
+
+.date-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lp-space-3);
+}
+.date-note {
+  margin: 0;
+}
+.date-warning {
+  margin: 0;
+  color: var(--lp-color-warning-text);
+}
+.date-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--lp-space-2);
+}
+.date-row > .field {
+  flex: 1;
+  min-width: 140px;
+}
+.date-units {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--lp-space-2);
+}
+.date-summary {
+  margin: 0;
+  color: var(--lp-color-text);
+  font-weight: var(--lp-font-weight-medium);
+}
+.date-summary.dim {
+  color: var(--lp-color-dimmed);
+  font-weight: inherit;
+}
+.date-preview {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.date-preview th,
+.date-preview td {
+  padding: 4px 8px 4px 0;
+  border-bottom: 1px solid var(--lp-color-border);
+  text-align: left;
+  font-weight: inherit;
+}
+.date-preview thead th,
+.date-preview tbody th {
+  color: var(--lp-color-dimmed);
+}
+.date-preview td {
+  color: var(--lp-color-text);
+}

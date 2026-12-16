@@ -1,0 +1,47 @@
+---
+title: "Tastenkürzel"
+description: "Die Tasten der Fotoansicht und die Tasten, die eine Seite öffnen."
+---
+
+Diese Tasten funktionieren, solange ein Foto in der [Fotoansicht](photo-viewer.md) offen ist:
+
+| Taste | Aktion |
+|-----|--------|
+| `←` / `→` | Vorheriges / nächstes Foto |
+| `Shift` + `←` / `→` | 10 Sekunden zurück / vor springen (nur Videos) |
+| `Ctrl` + `←` / `→` | 1 Minute zurück / vor springen (nur Videos) |
+| `Escape` | Fotoansicht schließen |
+| `Space` | Abspielen / Pause (nur Videos) |
+| `z` | Zoom umschalten (nur Standbilder) |
+| `v` | Die [360°-Ansicht](photo-viewer.md#photo-spheres) umschalten (nur Fotokugeln). Solange sie an ist, schauen die Pfeiltasten umher, und `+` / `-` zoomen. |
+| `i` | Seitenleiste umschalten |
+| `f` | Favorit umschalten (Favoritenmodus) |
+| `0` - `5` | Die Sternebewertung festlegen, `0` entfernt sie (Sternemodus) |
+| `h` | Foto ausblenden / einblenden |
+| `a` | Foto archivieren / Archivierung aufheben |
+| `p` | Den Dialog des Freigabelinks des Fotos öffnen |
+| `e` | <Since version="1.7.0" /> Den [Fotoeditor](./editing-photos.md) öffnen (deine eigenen Standbilder) |
+| `d` | Foto in den Papierkorb verschieben |
+| `g` | Vollbild umschalten |
+| `s` | Diashow starten / beenden |
+| `t` | Text im Foto auswählen / die Auswahl beenden (nur bei deinen eigenen Fotos, in denen [Text erkannt wurde](./text-recognition.md#selecting-text-in-the-photo-viewer)) |
+| `Ctrl` + `c` (`⌘` + `c` auf macOS) | Das Foto in die Zwischenablage kopieren (nur Standbilder. Ist Text markiert, kopiert der Browser stattdessen den Text.) |
+
+<Since version="1.8.0" /> Wenn du von einem Gesicht auf der Seite Gesichter aus öffnest, gelten `c` und `x` für dieses Gesicht. Siehe [Ein Gesicht auf seinem Foto prüfen](./face-suggestions.md#check-a-face-on-its-photo).
+
+Die Tasten `f`, `0`-`5`, `h`, `a`, `p` und `d` wirken auf das aktuelle Foto. Auf öffentlichen Album-Seiten ohne Anmeldung sind sie deaktiviert. `f` tut im Sternemodus nichts, und `0`-`5` tun im Favoritenmodus nichts.
+
+## Mit der Tastatur zu einer Seite gehen {#going-to-a-page-with-the-keyboard}
+
+<Since version="1.5.0" /> Drücke überall in der App `g` und dann einen Buchstaben, um zu einer Seite zu gelangen. Nach `g` zeigt ein Hinweis unten im Fenster die Buchstaben. Er verschwindet nach kurzer Zeit oder bei einer anderen Taste.
+
+| Tasten | Seite |
+|------|------|
+| `g` dann `p` | Fotos |
+| `g` dann `l` | Bibliothek |
+| `g` dann `s` | Einstellungen |
+| `g` dann `a` | Administration (nur Administratoren) |
+| `g` dann `j` | Meine Jobs |
+| `?` | Die Liste der Tastenkürzel |
+
+Das Kontomenü zeigt dieselben Tasten neben seinen Seiten. **Tastenkürzel** darin öffnet die Liste. <Since version="1.8.0" /> Die Liste enthält auch die [Tasten für ein Gesicht](./face-suggestions.md#keys-on-a-face) auf der Seite Gesichter. Die Tasten tun nichts, solange du in einem Feld tippst oder ein Dialog oder die Fotoansicht offen ist. Die Fotoansicht hat eigene Tasten, die unten stehen. Dort schaltet `g` das Vollbild um.

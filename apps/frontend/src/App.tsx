@@ -52,6 +52,7 @@ const theme = createTheme({
   variantColorResolver: appVariantColorResolver,
   colors: { dark: DARK_SCALE, brand: BRAND_SCALE },
   defaultRadius: "md",
+  fontFamily: "var(--lp-font-family)",
   headings: {
     fontWeight: "700",
     sizes: {

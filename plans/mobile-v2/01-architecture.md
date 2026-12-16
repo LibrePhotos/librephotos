@@ -90,7 +90,7 @@ app/
 
 Screen data rule: **synced entities render from SQLite (Drizzle live
 queries); everything else renders through TanStack Query.** A screen never
-mixes both for the same entity. Doc 05 tags every screen with its data source.
+mixes both for the same entity.
 
 ## Images & offline media
 

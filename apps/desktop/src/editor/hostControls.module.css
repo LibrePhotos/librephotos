@@ -1,0 +1,40 @@
+.segments {
+  padding: 3px;
+  border-radius: 999px;
+  background-color: var(--mantine-color-dark-6);
+}
+
+.segmentShown {
+  border-radius: 999px;
+  background-color: var(--mantine-color-dark-4);
+  box-shadow: var(--mantine-shadow-xs);
+}
+
+.segment {
+  padding-inline: 14px;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+}
+
+.shortcut {
+  color: var(--mantine-color-dimmed);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: inherit;
+  letter-spacing: 0.02em;
+}
+
+.shortcut::after {
+  content: attr(data-keys);
+}
+
+.menuItemOff {
+  color: var(--mantine-color-disabled-color);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.menuItemOff:hover:not(:focus) {
+  background-color: transparent;
+}

@@ -8,8 +8,8 @@ sidebar_position: 1
 
 It uses the [endpoints](/docs/development/contribution/backend/upload) of the backend to upload the files in chunks. The steps are:
 
-- Only show button if upload is enabled in admin area
-- Even then, if the logged in user has no scan directory, the button stays disabled (greyed out, with a "Scan directory not configured - contact administrator" tooltip), and files dragged onto the window show "Uploading is not set up yet" and are not uploaded when dropped. The backend enforces the same rule and answers `complete` with a 400 when the user's scan directory is unset or does not exist on disk
+- Only show the upload icon if upload is enabled in admin area
+- Even then, if the logged in user has no scan directory, the icon stays disabled (greyed out, with a "Scan directory not configured - contact administrator" tooltip), and files dragged onto the window show "Uploading is not set up yet" and are not uploaded when dropped. The backend enforces the same rule and answers `complete` with a 400 when the user's scan directory is unset or does not exist on disk
 - Check if file is on the server by using the `exists` endpoint.
 - If it is, don't upload it
 - If it isn't, upload it with the `upload` endpoint
@@ -40,4 +40,4 @@ The model is `UploadQueueOwner` in `verification/web-core/`.
 `GET /api/scanuploadedphotos` still exists on the backend, but it is only an alias of the same view as `/api/fullscanphotos` and nothing in the web frontend calls it.
 :::
 
-This is implemented in the `ChunkedUploadButton` component in the frontend. The progress is saved within the state of the component.
+<Since version="1.9.0" /> The header shows `BackupEntry` (`components/devices`): `ChunkedUploadButton`, the file picker, in the phone layout and on touch-only devices, and `PhoneBackupButton` everywhere else. That one opens `/devices`, where `PhoneBackupCard` shows how to back up a phone.

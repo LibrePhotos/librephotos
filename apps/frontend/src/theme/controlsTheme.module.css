@@ -8,6 +8,10 @@ input:not(:checked):not(:disabled) + .switchTrack {
   --switch-bg: light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
 }
 
+input[data-disabled]:checked + .switchTrack.switchTrack {
+  --switch-bg: color-mix(in srgb, var(--switch-color) 50%, transparent);
+}
+
 /* A plain white thumb that lifts off the track with a soft shadow, as on iOS and Material 3. */
 .switchThumb {
   border: 0;

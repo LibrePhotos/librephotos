@@ -9,7 +9,6 @@ import struct
 import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +16,10 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
+if str(BACKEND / "scripts") not in sys.path:
+    sys.path.insert(0, str(BACKEND / "scripts"))
+
+import macos_dmg
 
 from librephotos import release_layout
 
@@ -34,7 +37,6 @@ NOTARY_KEY_ENV = "APPLE_API_KEY_PATH"
 NOTARY_KEY_ID_ENV = "APPLE_API_KEY_ID"
 NOTARY_ISSUER_ENV = "APPLE_API_ISSUER"
 AD_HOC = "-"
-HDIUTIL_ATTEMPTS = 5
 ICON_SIZES = (16, 32, 128, 256, 512)
 
 ENTITLEMENTS = {
@@ -308,39 +310,8 @@ def zip_app(app: Path, target: Path) -> Path:
     return Path(made)
 
 
-def hdiutil(arguments: Sequence[str | Path]) -> None:
-    for attempt in range(HDIUTIL_ATTEMPTS):
-        try:
-            run(["hdiutil", *arguments])
-            return
-        except subprocess.CalledProcessError:
-            if attempt == HDIUTIL_ATTEMPTS - 1:
-                raise
-            time.sleep(5)
-
-
 def make_dmg(app: Path, target: Path, signing: Signing) -> Path:
-    target.unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory() as scratch:
-        staging = Path(scratch) / "dmg"
-        staging.mkdir()
-        run(["ditto", app, staging / app.name])
-        (staging / "Applications").symlink_to("/Applications")
-        hdiutil(
-            [
-                "create",
-                "-volname",
-                VOLUME_NAME,
-                "-srcfolder",
-                staging,
-                "-fs",
-                "HFS+",
-                "-format",
-                "UDZO",
-                "-ov",
-                target,
-            ]
-        )
+    macos_dmg.build(target, VOLUME_NAME, macos_dmg.layout(app))
     if not signing.ad_hoc:
         run(signing.disk_image_command(target))
     return target

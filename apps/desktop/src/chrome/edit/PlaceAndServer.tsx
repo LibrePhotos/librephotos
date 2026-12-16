@@ -1,14 +1,18 @@
-import type { Photo, UserAlbumInfo } from "@librephotos/api-client/core";
-import { IconExternalLink, IconLibraryPhoto, IconMapPin, IconPlus } from "@tabler/icons-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { openExternal } from "../../ipc";
+import type { ApiClient, Photo, UserAlbumInfo } from "@librephotos/api-client/core";
+import { IconExternalLink, IconMapPin, IconPencil, IconPlus, IconX } from "@tabler/icons-react";
+import { useState, type ReactNode } from "react";
+import { useT } from "../../i18n";
+import { mapTileUrl, openExternal } from "../../ipc";
 import { errorText } from "../../lib/infoCache";
 import { formatCoordinate, formatLatLon } from "../../lib/format";
-import { addToServerAlbum, createServerAlbum, fetchAlbumList } from "../../library/serverApi";
+import { AddToAlbum, AlbumRow, localDestination, serverDestination, type AlbumDestination } from "../../albums/AlbumPicker";
+import { addFileToLocalAlbum, removeFromLocalAlbum, useLocalAlbumsOf } from "../../albums/localAlbums";
+import type { LibraryFile } from "../../library/api";
+import { addToServerAlbum, createServerAlbum } from "../../library/serverApi";
 import { Button } from "../../ui/Button";
 import { Avatar } from "../../ui/Display";
-import { TextInput } from "../../ui/Inputs";
-import { Modal } from "../../ui/Modal";
+import { IconButton } from "../../ui/IconButton";
+import type { FaceBox } from "../../viewer/faceHover";
 import { DetailRow, Section } from "../../ui/Panel";
 import "./Edit.css";
 
@@ -30,6 +34,7 @@ export function tileOf(lat: number, lon: number, zoom: number): { x: number; y: 
 }
 
 function TileMap({ lat, lon }: { lat: number; lon: number }) {
+  const t = useT();
   const { x, y } = tileOf(lat, lon, ZOOM);
   const cx = Math.floor(x);
   const cy = Math.floor(y);
@@ -46,7 +51,7 @@ function TileMap({ lat, lon }: { lat: number; lon: number }) {
           className="map-tile"
           alt=""
           draggable={false}
-          src={`https://tile.openstreetmap.org/${ZOOM}/${tx}/${ty}.png`}
+          src={mapTileUrl(ZOOM, tx, ty)}
           style={{
             left: `calc(50% + ${(cx + dx - x) * TILE}px)`,
             top: `calc(50% + ${(cy + dy - y) * TILE}px)`,
@@ -56,12 +61,17 @@ function TileMap({ lat, lon }: { lat: number; lon: number }) {
     }
   }
   return (
-    <div className="map-box" role="img" aria-label="Map of where the picture was taken">
+    <div className="map-box" role="img" aria-label={t("map.label")}>
       {tiles}
       <IconMapPin className="map-pin" size={30} stroke={2} aria-hidden="true" />
-      <span className="map-credit">© OpenStreetMap contributors</span>
+      <span className="map-credit">{t("map.credit")}</span>
     </div>
   );
+}
+
+function EditLocation({ onEdit }: { onEdit(): void }) {
+  const t = useT();
+  return <IconButton icon={IconPencil} label={t("lightbox.sidebar.update_location")} size="sm" onClick={onEdit} tipEnd />;
 }
 
 export function LocationSection({
@@ -70,19 +80,46 @@ export function LocationSection({
   place,
   onlineMaps,
   copyButton,
+  onEdit,
 }: {
-  lat: number;
-  lon: number;
+  lat: number | null;
+  lon: number | null;
   place: string | null;
   onlineMaps: boolean;
   copyButton: ReactNode;
+  onEdit?: () => void;
 }) {
+  const t = useT();
+  if (lat === null || lon === null) {
+    return (
+      <DetailRow
+        icon={IconMapPin}
+        label={t("lightbox.sidebar.location")}
+        title={
+          <span className="inline-edit">
+            <span className="lp-remote-dim">{t("lightbox.sidebar.no_location")}</span>
+            {onEdit && <EditLocation onEdit={onEdit} />}
+          </span>
+        }
+      />
+    );
+  }
   const open = () => void openExternal(mapLink(lat, lon)).catch(() => undefined);
+  const name = place ?? `${formatCoordinate(lat, t("map.north"), t("map.south"))}, ${formatCoordinate(lon, t("map.east"), t("map.west"))}`;
   return (
     <DetailRow
       icon={IconMapPin}
-      label="Location"
-      title={place ?? `${formatCoordinate(lat, "N", "S")}, ${formatCoordinate(lon, "E", "W")}`}
+      label={t("lightbox.sidebar.location")}
+      title={
+        onEdit ? (
+          <span className="inline-edit">
+            {name}
+            <EditLocation onEdit={onEdit} />
+          </span>
+        ) : (
+          name
+        )
+      }
       sub={[
         <>
           <span className="info-mono">{formatLatLon(lat, lon)}</span>
@@ -90,7 +127,7 @@ export function LocationSection({
         </>,
         <button type="button" className="map-link" onClick={open}>
           <IconExternalLink size={13} stroke={1.75} aria-hidden="true" />
-          Open in map
+          {t("map.open")}
         </button>,
       ]}
     >
@@ -99,16 +136,22 @@ export function LocationSection({
   );
 }
 
-export function PeopleSection({ photo }: { photo: Photo }) {
+export function PeopleSection({ photo, onFace }: { photo: Photo; onFace?: (box: FaceBox | null) => void }) {
+  const t = useT();
   const people = photo.people;
   if (people.length === 0) return null;
   return (
-    <Section title="People">
+    <Section title={t("lightbox.sidebar.people")}>
       <ul className="people-list" data-testid="people-list">
         {people.map(p => (
-          <li key={p.face_id} className="people-item">
+          <li
+            key={p.face_id}
+            className="people-item"
+            onPointerEnter={onFace ? () => onFace(p.location) : undefined}
+            onPointerLeave={onFace ? () => onFace(null) : undefined}
+          >
             <Avatar name={p.name || "?"} size={32} />
-            <span>{p.name || "Unknown"}</span>
+            <span>{p.name || t("info.unknownPerson")}</span>
           </li>
         ))}
       </ul>
@@ -116,160 +159,98 @@ export function PeopleSection({ photo }: { photo: Photo }) {
   );
 }
 
-function AlbumRow({ album }: { album: UserAlbumInfo }) {
-  return (
-    <>
-      <IconLibraryPhoto className="album-icon" size={20} stroke={1.5} aria-hidden="true" />
-      <span className="album-text">
-        <span className="album-title">{album.title}</span>
-        <span className="album-count">
-          {album.photo_count.toLocaleString()} {album.photo_count === 1 ? "item" : "items"}
-        </span>
-      </span>
-    </>
-  );
-}
-
 export function AlbumsSection({
   photo,
   albums,
+  api,
+  local,
   onChanged,
   notify,
 }: {
-  photo: Photo;
+  photo: Photo | null;
   albums: UserAlbumInfo[] | null;
+  api: ApiClient | null;
+  local: LibraryFile | null;
   onChanged(): void;
   notify(text: string, tone?: "error"): void;
 }) {
+  const t = useT();
   const [picking, setPicking] = useState(false);
+  const localAlbums = useLocalAlbumsOf(local?.id ?? null);
+  const server = photo !== null && api !== null ? { photo, api } : null;
+  const destinations: AlbumDestination[] = [];
+  if (local) {
+    destinations.push(
+      localDestination(
+        t("library.thisComputer"),
+        target => addFileToLocalAlbum(target, local),
+        new Set((localAlbums ?? []).map(a => a.id)),
+      ),
+    );
+  }
+  if (server) {
+    destinations.push(
+      serverDestination(
+        t("productName"),
+        server.api,
+        async target => {
+          if ("album" in target) await addToServerAlbum(server.api, target.album, [server.photo.id]);
+          else await createServerAlbum(server.api, target.title, [server.photo.id]);
+        },
+        new Set((albums ?? []).map(a => a.id)),
+      ),
+    );
+  }
+  const removeLocal = (album: { id: number; title: string }) => {
+    if (!local) return;
+    removeFromLocalAlbum(album.id, [local]).then(
+      () => notify(t("albums.removedFrom", { title: album.title })),
+      (err: unknown) => notify(t("albums.removeFailed", { title: album.title, error: errorText(err) }), "error"),
+    );
+  };
+  if (destinations.length === 0 && (albums ?? []).length === 0) return null;
+  const both = localAlbums !== null && localAlbums.length > 0 && albums !== null && albums.length > 0;
   return (
-    <section className="section" aria-label="Albums">
-      <h3 className="section-title">Albums</h3>
-      {albums && albums.length > 0 && (
-        <ul className="album-list" data-testid="album-list">
-          {albums.map(a => (
+    <section className="section" aria-label={t("lightbox.sidebar.albums")}>
+      <h3 className="section-title">{t("lightbox.sidebar.albums")}</h3>
+      {localAlbums && localAlbums.length > 0 && (
+        <ul className="album-list" data-testid="local-album-list" aria-label={both ? t("library.thisComputer") : undefined}>
+          {localAlbums.map(a => (
             <li key={a.id} className="album-item">
-              <AlbumRow album={a} />
+              <AlbumRow title={a.title} count={null} />
+              <IconButton icon={IconX} label={t("albums.removeFrom", { title: a.title })} size="sm" onClick={() => removeLocal(a)} tipEnd />
             </li>
           ))}
         </ul>
       )}
-      <div>
-        <Button size="compact" variant="light" leftIcon={IconPlus} onClick={() => setPicking(true)}>
-          Add to album
-        </Button>
-      </div>
-      {picking && (
+      {albums && albums.length > 0 && (
+        <ul className="album-list" data-testid="album-list" aria-label={both ? t("productName") : undefined}>
+          {albums.map(a => (
+            <li key={a.id} className="album-item">
+              <AlbumRow title={a.title} count={a.photo_count} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {destinations.length > 0 && (
+        <div>
+          <Button size="compact" variant="light" leftIcon={IconPlus} onClick={() => setPicking(true)} data-testid="info-add-to-album">
+            {t("modalalbum.title")}
+          </Button>
+        </div>
+      )}
+      {picking && destinations.length > 0 && (
         <AddToAlbum
-          photoId={photo.id}
-          inAlbums={new Set((albums ?? []).map(a => a.id))}
+          destinations={destinations}
           onClose={() => setPicking(false)}
-          onAdded={title => {
+          onAdded={(title, where) => {
             setPicking(false);
-            notify(`Added to ${title}`);
-            onChanged();
+            notify(t("albums.addedTo", { title }));
+            if (where === "server") onChanged();
           }}
           onError={text => notify(text, "error")}
         />
       )}
     </section>
-  );
-}
-
-function AddToAlbum({
-  photoId,
-  inAlbums,
-  onClose,
-  onAdded,
-  onError,
-}: {
-  photoId: string;
-  inAlbums: Set<number>;
-  onClose(): void;
-  onAdded(title: string): void;
-  onError(text: string): void;
-}) {
-  const [albums, setAlbums] = useState<UserAlbumInfo[] | null>(null);
-  const [filter, setFilter] = useState("");
-  const [busy, setBusy] = useState(false);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  useEffect(() => {
-    let live = true;
-    fetchAlbumList().then(
-      list => live && setAlbums(list),
-      (err: unknown) => {
-        if (!live) return;
-        setAlbums([]);
-        errorRef.current(`Couldn't load your albums: ${errorText(err)}`);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  const shown = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    return (albums ?? []).filter(a => !inAlbums.has(a.id) && (q === "" || a.title.toLowerCase().includes(q)));
-  }, [albums, filter, inAlbums]);
-  const exact = (albums ?? []).some(a => a.title.trim().toLowerCase() === filter.trim().toLowerCase());
-  const run = (title: string, call: () => Promise<void>) => {
-    setBusy(true);
-    call().then(
-      () => onAdded(title),
-      (err: unknown) => {
-        setBusy(false);
-        onError(`Couldn't add it to ${title}: ${errorText(err)}`);
-      },
-    );
-  };
-  return (
-    <Modal
-      title="Add to album"
-      onClose={onClose}
-      actions={
-        <Button variant="default" onClick={onClose}>
-          Cancel
-        </Button>
-      }
-    >
-      <TextInput
-        label="Album"
-        placeholder="Search or name a new album"
-        value={filter}
-        autoFocus
-        onChange={e => setFilter(e.target.value)}
-      />
-      <ul className="album-picker" aria-busy={albums === null || busy}>
-        {filter.trim() !== "" && !exact && (
-          <li>
-            <button
-              type="button"
-              className="album-pick"
-              disabled={busy}
-              onClick={() => run(filter.trim(), () => createServerAlbum(filter.trim(), photoId))}
-            >
-              <IconPlus className="album-icon" size={20} stroke={1.5} aria-hidden="true" />
-              <span className="album-text">
-                <span className="album-title">New album "{filter.trim()}"</span>
-              </span>
-            </button>
-          </li>
-        )}
-        {shown.map(a => (
-          <li key={a.id}>
-            <button
-              type="button"
-              className="album-pick"
-              disabled={busy}
-              onClick={() => run(a.title, () => addToServerAlbum(a, photoId))}
-            >
-              <AlbumRow album={a} />
-            </button>
-          </li>
-        ))}
-        {albums !== null && shown.length === 0 && filter.trim() === "" && <li className="section-text">No other albums yet.</li>}
-      </ul>
-    </Modal>
   );
 }

@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from api.tests.updates.release_fixtures import release_zip
+from api.tests.updates.release_fixtures import PROGRAM, release_zip
 from api.updates import extract
 from api.updates.download import DownloadError
 from api.updates.extract import check_release, entry_parts, extract_release
@@ -74,7 +74,7 @@ class ExtractReleaseTest(SimpleTestCase):
     def test_a_release_unpacks_into_its_folder(self):
         program = extract_release(self.zip_file(release_zip("1.5.0")), self.target)
         self.assertEqual(program, self.target / "librephotos")
-        self.assertEqual((program / "librephotos.exe").read_bytes(), b"MZ fake program")
+        self.assertEqual((program / PROGRAM).read_bytes(), b"MZ fake program")
         self.assertTrue((program / "frontend_build" / "index.html").is_file())
         check_release(program, "1.5.0")
 
@@ -139,7 +139,7 @@ class CheckReleaseTest(SimpleTestCase):
             with self.assertRaises(DownloadError):
                 check_release(program, "1.5.0")
             (program / "build_info.json").write_text(json.dumps({"version": "1.4.0"}))
-            (program / "librephotos.exe").write_bytes(b"MZ")
+            (program / PROGRAM).write_bytes(b"MZ")
             with self.assertRaises(DownloadError) as raised:
                 check_release(program, "1.5.0")
             self.assertEqual(raised.exception.code, "wrong_release")

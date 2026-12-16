@@ -18,9 +18,15 @@ export interface TokenSupplier {
   /** Persist a freshly refreshed access token. */
   setAccessToken(token: string): void | Promise<void>;
   setAccessTokenFor?(refresh: string, token: string): boolean | Promise<boolean>;
+  setTokensFor?(sent: string, tokens: RotatedTokens): boolean | Promise<boolean>;
+  renewedFrom?(sent: string, stored: string): boolean | Promise<boolean>;
   /** Clear all tokens (called on unrecoverable auth failure / logout). */
   clearTokens(): void | Promise<void>;
 }
+
+export type RotatedTokens = Readonly<{ access: string; refresh: string }>;
+
+export type RefreshOutcome = "token" | "signedOut" | "superseded" | "unavailable";
 
 export interface ApiClientConfig {
   /**
@@ -81,4 +87,5 @@ export interface ApiClient {
   resolveBaseUrl(): string;
   refreshSettled?(): Promise<void>;
   cancelRefreshes?(): Promise<void>;
+  refreshSession?(): Promise<RefreshOutcome>;
 }

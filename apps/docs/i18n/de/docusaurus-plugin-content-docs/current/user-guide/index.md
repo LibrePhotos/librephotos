@@ -1,58 +1,84 @@
 ---
 title: "Benutzerhandbuch"
-description: "Alltägliche Nutzung von LibrePhotos: erste Schritte, Ordnen, Suchen, Teilen und Verwaltung."
+description: "Alltägliche Nutzung von LibrePhotos: erste Schritte, Fotos finden, ordnen und teilen, und die Verwaltung."
 sidebar_position: 3
 ---
 
-Willkommen im Benutzerhandbuch von LibrePhotos. Diese Seiten zeigen dir, wie du deine Fotobibliothek im Alltag nutzt. Sie begleiten dich vom ersten Anmelden über das Ordnen und Teilen bis zur Verwaltung deiner Sammlung. Wenn du LibrePhotos noch nicht installiert hast, beginne zuerst mit dem Abschnitt [Installation](../installation/index.md).
+Willkommen im Benutzerhandbuch von LibrePhotos. Wenn du LibrePhotos noch nicht installiert hast, beginne mit der [Installation](../installation/index.md).
 
 Neu hier? Beginne mit [Erste Schritte](first-steps.md).
 
-## Erste Schritte {#getting-started}
+## Hier anfangen {#getting-started}
 
 - [Erste Schritte](first-steps.md): Was du direkt nach dem ersten Anmelden tust.
+- [Fragen und Antworten](faq.md): Antworten auf häufige Fragen und Probleme.
 - [Handy und andere Geräte](other-devices.md): LibrePhotos auf deinem Handy öffnen, mit oder ohne Passwort auf deinem eigenen Computer.
-- [Fotos ansehen](viewing-photos.md): die Ansichten deiner Fotos, die große Fotoansicht und die Seitenleiste mit den Fotodetails.
-- [Hochladen](upload.md): Fotos über die Weboberfläche hinzufügen.
-- [Suche](search.md): Fotos finden mit Spotlight-, semantischer und Textsuche.
 
-## Fotos ordnen {#organizing-your-photos}
+## Ansehen und finden {#look-and-find}
 
-- [Alben](albums.md): Fotoalben erstellen und verwalten.
-- [Orte](places.md): wie Standortangaben und die Karte der Orte funktionieren.
-- [Gesichtserkennung](face-recognition.md): Personen benennen und das Gesichter-Dashboard nutzen.
+- [Fotos ansehen](viewing-photos.md): die Zeitleiste, Favoriten, ausgeblendete und archivierte Fotos und die anderen Listen.
+- [Fotoansicht](photo-viewer.md): ein Foto oder Video in voller Größe.
+- [Foto-Details](photo-details.md): das Datum, der Ort, die Personen, die Bildbeschreibung und die Tags eines Fotos.
+- [Tastenkürzel](keyboard-shortcuts.md): alle Tasten auf einer Seite.
+- [Suche](search.md): Fotos finden nach dem, was darauf zu sehen ist, nach Datum, Person, Ort oder Kamera.
+- [Erinnerungen](memories.md): Fotos, die du an diesem Tag in früheren Jahren aufgenommen hast.
+- [Orte](places.md): deine Fotos auf einer Karte.
+- [Texterkennung (OCR)](text-recognition.md): Fotos über den Text darauf finden, zum Beispiel Belege und Schilder.
+- [Statistiken und Datenvisualisierung](statistics.md): deine Bibliothek in Diagrammen.
+
+## Bearbeiten und ordnen {#organizing-your-photos}
+
+- [Fotos bearbeiten](editing-photos.md): Fotos zuschneiden, begradigen und anpassen, ohne die Originaldatei zu ändern.
+- [Alben](albums.md): deine eigenen Alben und die Alben, die LibrePhotos für Personen, Orte, Ereignisse und Dinge erstellt.
+- [Tags](tags.md): deine eigenen Wörter auf Fotos setzen.
+- [Gesichtserkennung](face-recognition.md): die Personen auf deinen Fotos benennen.
+- [Vorgeschlagene Gesichter prüfen](face-suggestions.md): sagen, welche der vorgeschlagenen Namen stimmen.
+- [So funktioniert die Gesichtserkennung](how-face-recognition-works.md): was hinter den Vorschlägen passiert.
 - [Bildbeschreibungen](image-captioning.md): automatische Beschreibungen für deine Fotos.
 - [Stapel und Dateivarianten](stacks-and-file-variants.md): wie RAW- und JPEG-Paare, Live Photos und Serienaufnahmen zusammengefasst werden.
-- [Teilen](sharing.md): Fotos und Alben mit anderen Benutzern oder über öffentliche Links teilen.
-
-## Deine Bibliothek verwalten {#managing-your-library}
-
-- [Bibliothek](library.md): Scannen, die Anbindung an Nextcloud und die Verwaltung des Servers.
-- [Neue Fotos von selbst](auto-scan.md): was LibrePhotos in deinen Ordnern bemerkt und wie das Scannen nach Zeitplan funktioniert.
-- [Fehlende Fotos](missing-photos.md): fehlende Fotos verstehen und entfernen.
-- [Erkennung von Duplikaten](duplicate-detection.md): doppelte Fotos finden und verwalten.
+- [Duplikaterkennung](duplicate-detection.md): doppelte Fotos finden und aufräumen.
 - [Papierkorb](trash.md): wie der Papierkorb funktioniert.
-- [Statistiken und Datenvisualisierung](statistics.md): interaktive Auswertungen deiner Bibliothek.
 
-## Dateien und Metadaten {#files--metadata}
+## Teilen {#share}
 
-- [Exif-Daten](exif-data.md): welche EXIF-Felder LibrePhotos liest, schreibt und filtert.
-- [Interne Dateien](internal-files.md): ein Rundgang durch die Ordner und Dateien, die LibrePhotos auf der Festplatte ablegt.
+- [Teilen](sharing.md): Fotos, Alben oder deine ganze Bibliothek mit anderen Benutzern teilen.
+- [Öffentliche Links](public-links.md): mit Leuten teilen, die kein Konto haben.
+- [Copyright und Lizenzen](rights.md): ein Copyright-Vermerk, ein Urheber und eine Lizenz für deine Fotos.
 
-## Verwaltung {#administration}
+## Dein Fotoordner {#managing-your-library}
 
-- [Einstellungen](settings/index.md): wo die Einstellungen stehen und was sie steuern.
+- [Bibliotheksverwaltung](library.md): Scannen, Nextcloud und der Zustand deiner Bibliothek.
+- [Neue Fotos von selbst](auto-scan.md): was LibrePhotos in deinen Ordnern bemerkt und wie das Scannen nach Zeitplan funktioniert.
+- [Hochladen](upload.md): Fotos im Browser hinzufügen.
+- [Google Takeout](google-takeout.md): deine Google-Fotos-Bibliothek in LibrePhotos holen.
+- [Fehlende Fotos](missing-photos.md): was es bedeutet, wenn die Datei eines Fotos fehlt.
+- [Exif-Daten](exif-data.md): welche Daten LibrePhotos aus deinen Dateien liest und in sie schreibt.
+- [Datumsregeln](settings/date-rules.md): woher LibrePhotos das Datum eines Fotos nimmt.
+
+## Einstellungen {#settings}
+
+- [Einstellungen](settings/index.md): dein Profil und deine eigenen Einstellungen.
+- [Administration](settings/admin-area.md): die Einstellungen für den ganzen Server.
+
+## Viewer und Handy-Apps {#viewer}
+
+- [LibrePhotos Viewer](desktop/index.md): ein schneller Bildbetrachter für Windows und Mac, der auch ohne Server funktioniert.
+- [Handy-Apps](mobile/index.md): UhuruPhotos, eine Drittanbieter-App für Android, und die offizielle App, die noch nicht veröffentlicht ist.
+
+## Für Administratoren {#administration}
+
 - [Mehrere Benutzer verwalten](managing-users.md): weitere Benutzerkonten hinzufügen und verwalten.
-- [Funktionen ein- und ausschalten](feature-toggles.md): einzelne Funktionen einschalten und ausschalten.
-- [Job-System](job-system.md): was die Hintergrundaufgaben und ihre Protokolle bedeuten.
-- [Offline-Nutzung](offline-setup.md): LibrePhotos ohne Internetverbindung betreiben.
+- [Single Sign-on](settings/single-sign-on.md): Anmelden mit Keycloak, Authentik, Google oder einem anderen Anbieter.
+- [Funktionsschalter](feature-toggles.md): einzelne Funktionen von LibrePhotos einschalten und ausschalten.
+- [Jobsystem](job-system.md): was jeder Hintergrund-Job macht.
+- [Wenn ein Job hängen bleibt](stuck-jobs.md): einen Job anhalten oder aus der Liste entfernen.
+- [Nutzung ohne Internet](offline-setup.md): LibrePhotos ohne Internetverbindung betreiben.
+- [Interne Dateien](internal-files.md): die Ordner und Dateien, die LibrePhotos auf der Festplatte ablegt.
+- [Fehlerberichte](error-reporting.md): was Fehlerberichte enthalten und wie du sie teilst.
 - [API-Authentifizierung](api-authentication.md): die Anmeldung an der API mit JWT oder Basic-Auth.
-
-## Mobil {#mobile}
-
-- [Mobile Apps](mobile/index.md): UhuruPhotos, eine Drittanbieter-App für Android, und die offizielle App, die noch nicht veröffentlicht ist.
+- [Suchen über die API](search-api.md): deine Fotos aus einem Skript durchsuchen.
 
 ## Nachschlagen {#reference}
 
 - [Funktionsvergleich](features.md): wie LibrePhotos im Vergleich zu anderen Fotoverwaltungen abschneidet.
-- [Fragen und Antworten](faq.md): Antworten auf häufige Fragen und Probleme.
+- [Wörter aus den Versionshinweisen](glossary.md): einfache Erklärungen der Wörter in Versionshinweisen und Hilfeseiten.

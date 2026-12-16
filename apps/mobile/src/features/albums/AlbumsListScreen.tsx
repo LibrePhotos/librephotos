@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FlashList } from "@shopify/flash-list";
@@ -10,6 +10,7 @@ import { useReactiveQuery, type ReactiveQueryKey } from "@/db/provider";
 import type { AppDatabase } from "@librephotos/local-db";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { Icon, type IconName } from "@/components/Icon";
+import { TILE_FOCUS } from "@/components/PhotoTile";
 import { OptionSheet } from "@/components/OptionSheet";
 import { useMutations } from "@/mutations/useMutations";
 import { useAccessToken } from "@/hooks/use-access-token";
@@ -56,11 +57,14 @@ export function AlbumsListScreen({
   query,
   hrefFor,
   creatable = false,
+  empty,
   queryKey,
   headerActions,
   sort,
   badgesFor,
   onLongPressItem,
+  listHeader,
+  fallbackCovers,
   testID = "albums-list",
 }: {
   title: string;
@@ -69,12 +73,15 @@ export function AlbumsListScreen({
   hrefFor: (id: number) => Href;
   /** My Albums: show a "New album" affordance (empty album, offline-capable). */
   creatable?: boolean;
+  empty?: { title: string; hint: string };
   /** Extra header buttons, before "New album" (My Albums: the sort menu). */
   headerActions?: ReactNode;
   sort?: AlbumListSort;
   badgesFor?: (album: AlbumCard) => AlbumBadge[];
   /** My Albums: long-press a card to delete the album. */
   onLongPressItem?: (album: AlbumCard) => void;
+  listHeader?: ReactElement;
+  fallbackCovers?: ReadonlyMap<number, string>;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -127,14 +134,19 @@ export function AlbumsListScreen({
         numColumns={2}
         keyExtractor={(a) => String(a.id)}
         contentContainerStyle={{ padding: 12 }}
+        ListHeaderComponent={listHeader}
         ListEmptyComponent={
             loading ? null : (
           <View testID="albums-empty" style={{ padding: 32, alignItems: "center" }}>
-            <Text style={{ color: theme.muted }}>{t("explore.noAlbums")}</Text>
+            <Text style={{ color: theme.muted }}>{empty?.title ?? t("explore.noAlbums")}</Text>
+            {empty ? (
+              <Text style={{ color: theme.muted, fontSize: 12, marginTop: 6, textAlign: "center" }}>{empty.hint}</Text>
+            ) : null}
           </View>)
           }
         renderItem={({ item }) => {
           const badges = badgesFor?.(item) ?? [];
+          const coverHash = item.coverHash ?? fallbackCovers?.get(item.id) ?? null;
           return (
           <Pressable
             testID={`album-${item.id}`}
@@ -145,8 +157,9 @@ export function AlbumsListScreen({
             <Image
               testID={`album-cover-${item.id}`}
               style={{ width: size, height: size, borderRadius: 10, backgroundColor: theme.card }}
-              source={item.coverHash ? { uri: squareThumbnailUrl(base, item.coverHash), headers } : undefined}
+              source={coverHash ? { uri: squareThumbnailUrl(base, coverHash), headers } : undefined}
               contentFit="cover"
+              contentPosition={TILE_FOCUS}
               cachePolicy="disk"
             />
             {badges.length > 0 ? (

@@ -6,9 +6,7 @@ import {
   type UserPlaceFields,
   type UserPlacePhotos,
 } from "@librephotos/api-client";
-import type { MediaType } from "@librephotos/api-client";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { mediaTypeToBulkQuery } from "../../../components/photolist/mediaTypeFilter";
 import { notification } from "../../../service/notifications";
 import { withOrderedGroups } from "../../../util/photoOrder";
 import { apiClient } from "../../api";
@@ -38,11 +36,11 @@ export const useUserPlacePreviewQuery = (circle: UserPlaceCircle | null) =>
 
 /** A place's photos by day, for its page. */
 // The place's days in the user's photo order (#2712).
-export const useUserPlacePhotosQuery = (placeId: number, mediaType?: MediaType) => {
+export const useUserPlacePhotosQuery = (placeId: number) => {
   const { select, ready } = usePhotoOrderSelect<UserPlacePhotos>(withOrderedGroups);
   return useQuery({
-    queryKey: photoGridKeys.userPlace(placeId, mediaType ?? "all"),
-    queryFn: () => endpoints.fetchUserPlacePhotos(apiClient, placeId, mediaTypeToBulkQuery(mediaType)),
+    queryKey: photoGridKeys.userPlace(placeId, "all"),
+    queryFn: () => endpoints.fetchUserPlacePhotos(apiClient, placeId),
     enabled: ready,
     select,
   });
@@ -56,6 +54,7 @@ function refreshUserPlaces(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: albumKeys.userPlaces() }),
     queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("userPlace") }),
+    queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("search") }),
   ]);
 }
 

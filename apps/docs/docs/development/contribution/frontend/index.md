@@ -2,7 +2,7 @@
 title: "Frontend"
 description: "Development Information regarding LibrePhotos Frontend."
 sidebar_position: 2
-last_modified_at: 2026-09-26
+last_modified_at: 2026-12-15
 ---
 
 The frontend is a [React 18](https://react.dev/) single-page app, written in TypeScript and built
@@ -22,7 +22,17 @@ We use ESLint and Prettier to keep our code tidy. Before you commit, run `yarn l
 your changes and `yarn lint:error:fix` to apply the automatic fixes — the ESLint config enforces
 Prettier through the `prettier/prettier` rule, so linting also flags unformatted code. The
 `lint-frontend` CI workflow runs the lint, test and build steps on every pull request that touches
-`apps/frontend` and fails on anything unclean, so nothing un-linted gets merged.
+`apps/frontend` and fails on anything unclean, so nothing un-linted gets merged. Lint and build run
+in one job and the vitest suite in three more, split by file (`yarn test --shard=1/3` runs the first
+locally), so the slowest job takes about three minutes instead of eight. `yarn lint:error` runs ESLint
+with `--concurrency auto`, which cuts the type-aware lint on a 4-core runner from about 90 to 67 seconds.
+
+The JavaScript workflows share one dependency cache per lockfile: `yarn-frontend-*` (the web app
+and `e2e/`), `yarn-docs-*` and `npm-root-*` (the root `package-lock.json`). Pull requests only
+restore them; `lint-frontend`, `docs` and `mobile` save them on pushes to `dev`, so a pull request
+that changes a lockfile installs the difference instead of storing another copy. The `conventions`
+workflow clones the whole history without file contents (`filter: blob:none`) and fetches the blobs
+of the diff on demand.
 
 `yarn build` does not type-check, so run `yarn typecheck` as well. It runs `tsc --noEmit` over the app
 and `vite.config.ts`. The frontend has zero type errors and no baseline: any error fails it, and so
@@ -60,6 +70,53 @@ really is not a role, such as the histogram's red, green and blue channels or th
 
 Their props leave out `radius`, `shadow` and `withBorder`, so a page cannot restyle one. A new kind of surface is a
 new component in that folder.
+
+## The interface font {#interface-font}
+
+<Since version="1.9.0" /> `packages/photo-editor/src/font/interfaceFont.css` defines `--lp-font-family`, the one list of
+fonts behind all text in the web app, the desktop app, the photo editor in both, and this site. The web app's theme sets
+`fontFamily` to it, and Mantine passes that on to headings, inputs and buttons.
+
+| System | Font | Reached through |
+| --- | --- | --- |
+| macOS, iOS | San Francisco | `-apple-system`, `BlinkMacSystemFont` |
+| Windows | Segoe UI | `"Segoe UI"` |
+| Android, ChromeOS, Linux with Roboto installed | Roboto | `Roboto` |
+| every other Linux | Inter 4.1 | the `woff2` files next to the stylesheet |
+
+Up to 1.8.0 the list went from Roboto straight to Helvetica. Linux has no font of that name, but fontconfig answers with
+a metric alias: Nimbus Sans (`fonts-urw-base35`, which Ghostscript and CUPS bring to nearly every desktop) or Liberation
+Sans. `fc-match Helvetica` shows which. `system-ui` would not help: it is the desktop's own font, which is DejaVu Sans on
+a plain system, and on a Chinese or Japanese Windows it changes the font of the text that Segoe UI has no letters for.
+
+- **Files.** Five subsets of the variable font, 112 KB together: Latin (23 KB), Latin Extended with Vietnamese,
+  Cyrillic, Greek, and arrows and maths signs. A browser only downloads a subset when the list reaches Inter and the page
+  has a character of its `unicode-range`, so Windows, Mac and Android download none, and an English page on Linux
+  downloads the Latin one. The ranges hold only characters Segoe UI has too, because a character missing from the system
+  font would otherwise be drawn with Inter on Windows. They come from the server itself, which the proxy's
+  `font-src 'self'` allows; `?no-inline` keeps Vite from turning the smallest one into a `data:` address, which it does not.
+- **Loading.** `font-display: fallback` hides text for at most 0.1 seconds, and a font that arrives after more than about
+  3 seconds is used from the next page load on, so text does not jump under the reader.
+- **Size.** `size-adjust: 94%`: at the same `font-size`, Inter is 7 to 8% wider than Segoe UI and its lower-case letters
+  are taller, so a row of tabs that fits on Windows would wrap on Linux.
+- **Weights.** 400 to 700, without italics (the few italic words are slanted by the browser). Contextual alternates are
+  left out: they would turn `3x4` in a file name into `3×4`.
+- **Hinting.** Inter has no hinting instructions, so FreeType would guess some and push letters off their spacing on
+  desktops that ask for medium or full hinting. The build script adds a program that tells it to keep the shapes.
+- **Other scripts.** Chinese, Japanese, Korean, Arabic, Hebrew, Hindi, Tamil and the rest go past Inter to `sans-serif`,
+  the system's choice for the language.
+- **A new version or another character.** Edit the `unicode-range`s if needed, then run
+  `python tools/interface-font/build.py InterVariable.ttf` with the file from an
+  [Inter release](https://github.com/rsms/inter/releases) (`pip install fonttools brotli`). It writes the files the
+  stylesheet names. Keep the version in `INTERFACE_FONT` (`apps/desktop/scripts/notices/generate.mjs`) and
+  `apps/frontend/public/THIRD-PARTY-NOTICES.txt` in step.
+- **License.** Inter is under the SIL Open Font License 1.1. Its text is `LICENSE.txt` next to the files, in the web app's
+  `THIRD-PARTY-NOTICES.txt` (so in every Docker image and in LibrePhotos for Windows and Mac, under `frontend_build`), and in the
+  desktop app's notices.
+
+The start-up page of the server (`apps/backend/librephotos/startup_page.py`) is one HTML document that has to work before
+the web app does, so it brings no font and ends its list with `system-ui`, the desktop's own font on Linux. A second list
+of system fonts anywhere else fails the `fonts` rule of the [conventions check](../conventions.md#one-interface-font).
 
 ## Settings page {#settings-page}
 
@@ -137,10 +194,12 @@ yarn screens:unit                      # the helpers, without a running LibrePho
   kept or wrote it, and how much changed.
 - Shots are WebP at quality 80, or at 70 or 60 when that is what it takes to fit the budget: a
   desktop shot over 200 KB or a phone shot over 120 KB even at 60 fails its test.
+- <Since version="1.9.0" /> A shot of a screen the app no longer has gets `retired: true`: its files stay for the
+  release post that shows them, and no run takes it again.
 - The browser clock and the Memories strip are fixed to `SHOTS_DAY` (default `2026-05-12`), so the
   memories are the same in every run.
 - The e2e stack has the eight sample photos and no machine learning, so it has no faces, places or
-  events: take `timeline`, `lightbox`, `timeline-filter` and `category-badge` there. The committed
+  events: take `timeline`, `lightbox` and `category-badge` there. The committed
   landing page shots come from a bigger sample library.
 - <Since version="1.8.0" /> Every shot gets the same Storage card: `openShot` in `screens.spec.ts` answers
   `/api/storagestats/` with `STORAGE` (120 GB of 500 GB used), so no shot shows the disk of the machine
@@ -270,8 +329,9 @@ Everything below is relative to
   `components/map/ThemedMap.tsx` (every map renders through it). Vite loads a lazy chunk's CSS before
   the chunk runs, and after `@mantine/core/styles.css`, so the order Mantine asks for holds and nothing
   renders unstyled. `index.tsx` keeps only the core styles and the app's colour variables.
-- <Since version="1.7.0" /> Touch, pen and mouse gestures go through `hooks/useViewerGestures.ts`
-  (`trackViewerGestures` in `hooks/viewerGestures.ts`). It reads pointer events on one element and
+- <Since version="1.7.0" /> Touch, pen and mouse gestures go through `useViewerGestures` in
+  `packages/photo-editor/src/canvas/`
+  (`trackViewerGestures` in `viewerGestures.ts`). It reads pointer events on one element and
   reports a drag (locked to the axis it started on, with the velocity of its last 100 ms), a pinch
   (scale and the fingers' midpoint), the wheel (in pixels; return true to keep the page from scrolling)
   and a double tap. A pointer that starts inside `[data-own-gesture]` is left to that element (the
@@ -280,7 +340,7 @@ Everything below is relative to
   `lightboxView.ts`) lays the previous, current and next photo side by side and moves them with
   `--lb-swipe-x`. It zooms and pans the current one with `--lb-x`, `--lb-y` and `--lb-scale`, written
   to the element while a gesture runs and kept in React state (`useLightboxZoom`) only when it ends, so
-  a gesture never re-renders per frame. The photo editor's canvas (`editor/canvas/useStageGestures.ts`)
+  a gesture never re-renders per frame. The photo editor's canvas (`packages/photo-editor/src/canvas/useStageGestures.ts`)
   uses the same hook.
 
 ### Token refresh and the end of a session {#session-end}

@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from constance.test import override_config
 from django.test import TestCase, override_settings
 from rest_framework.test import APIRequestFactory, force_authenticate
 
@@ -68,7 +69,7 @@ class ScanViewTestBase(TestCase):
             nullcontext()
             if models_exist is None
             else patch(
-                "api.runtime.ml_models.do_all_models_exist", return_value=models_exist
+                "api.runtime.ml_models._model_target_exists", return_value=models_exist
             )
         )
         with (
@@ -205,6 +206,7 @@ class ScanPhotosViewHappyPathTest(ScanViewTestBase):
             (bundle / name).write_bytes(b"model")
         return str(media_root)
 
+    @override_config(OCR_MODEL="None")
     @override_settings(FEATURE_FACE_DETECTION=False, FEATURE_IMAGE_CAPTIONING=False)
     def test_only_openclip_is_needed_with_faces_and_captioning_off(self):
         with override_settings(MEDIA_ROOT=self._media_root_with_only_openclip()):

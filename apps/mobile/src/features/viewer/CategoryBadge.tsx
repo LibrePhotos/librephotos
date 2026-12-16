@@ -84,6 +84,7 @@ export function CategoryBadge({ detail }: { detail: Photo | null }) {
         }}
       >
         <Icon name={icon} size={14} color={theme.muted} />
+        <Text style={{ color: theme.muted, fontSize: 13 }}>{t("viewer.category.type")}</Text>
         <Text testID="viewer-category-label" style={{ color: theme.text, fontSize: 13 }}>
           {t(`viewer.category.${current}`)}
         </Text>

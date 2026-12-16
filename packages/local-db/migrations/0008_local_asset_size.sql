@@ -1,0 +1,1 @@
+CREATE INDEX `idx_local_asset_size` ON `local_asset` (`size_bytes`,`id`);

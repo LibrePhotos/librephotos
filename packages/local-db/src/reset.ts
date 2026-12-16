@@ -142,12 +142,13 @@ export async function wipeLocalData(
 ): Promise<void> {
   const tables = await db.all<{ name: string }>(
     sql`SELECT name FROM sqlite_master
-        WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'local_asset_fts%'
+        WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%\\_fts%' ESCAPE '\\'
           AND name <> ${MIGRATIONS_TABLE}`
   );
   await runBatch(db, [
     ...tables.map(({ name }) => sql`DELETE FROM ${sql.identifier(name)} WHERE true`),
     sql`DELETE FROM local_asset_fts WHERE true`,
+    sql`DELETE FROM local_text_fts WHERE true`,
     ...(account === null
       ? []
       : [sql`INSERT INTO app_meta (key, value, updated_at) VALUES (${META_ACCOUNT}, ${account}, ${now})`]),

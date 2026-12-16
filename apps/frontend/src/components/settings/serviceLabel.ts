@@ -9,6 +9,7 @@ const SERVICE_LABEL_KEYS: Partial<Record<string, ParseKeys>> = {
   exif: "services.label_exif",
   tags: "services.label_tags",
   ocr: "services.label_ocr",
+  nature: "services.label_nature",
 };
 
 /** A backend service name ("face_recognition") in words. */

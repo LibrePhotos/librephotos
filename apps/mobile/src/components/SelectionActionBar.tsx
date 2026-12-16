@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme, type ThemeColors } from "@/theme";
 import { isGridActionAvailable, type GridAction } from "@/features/mutations/offline";
 import { Icon, type IconName } from "./Icon";
+import { useHideTabBar } from "./tabBarVisibility";
 import { OptionSheet, type SheetOption } from "./OptionSheet";
 
 /**
@@ -69,6 +71,8 @@ export function SelectionActionBar(props: SelectionActionBarProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [moreOpen, setMoreOpen] = useState(false);
+  const insets = useSafeAreaInsets();
+  useHideTabBar();
   const disabled = props.count === 0;
   const dir = props.directions ?? { favorite: true, hidden: true, deleted: true };
   const archiveDirection = dir.archived ?? true;
@@ -151,6 +155,47 @@ export function SelectionActionBar(props: SelectionActionBarProps) {
   const onRate = props.onRate;
 
   return (
+    <>
+      <View
+        testID="selection-top-bar"
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          paddingTop: insets.top,
+          backgroundColor: theme.background,
+          borderBottomColor: theme.border,
+          borderBottomWidth: 1,
+        }}
+      >
+        <View style={{ height: 56, flexDirection: "row", alignItems: "center", paddingHorizontal: 4, gap: 4 }}>
+          <Pressable
+            testID="selection-cancel"
+            accessibilityRole="button"
+            accessibilityLabel={t("selection.cancel")}
+            onPress={props.onCancel}
+            hitSlop={6}
+            style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
+          >
+            <Icon name="close" size={24} color={theme.text} />
+          </Pressable>
+          <Text testID="selection-count" style={{ flex: 1, color: theme.text, fontWeight: "600", fontSize: 18 }}>
+            {t("selection.selectedCount", { count: props.count })}
+          </Text>
+          {props.onSelectAll ? (
+            <Pressable
+              testID="selection-select-all"
+              accessibilityRole="button"
+              onPress={props.onSelectAll}
+              hitSlop={8}
+              style={{ paddingHorizontal: 12, paddingVertical: 8 }}
+            >
+              <Text style={{ color: theme.brand, fontWeight: "600", fontSize: 15 }}>{t("selection.selectAll")}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
     <View
       testID="selection-action-bar"
       style={{
@@ -158,53 +203,46 @@ export function SelectionActionBar(props: SelectionActionBarProps) {
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: theme.card,
+        backgroundColor: theme.background,
         borderTopColor: theme.border,
         borderTopWidth: 1,
-        paddingHorizontal: 12,
-        paddingTop: 10,
-        paddingBottom: 24,
-        gap: 8,
+        paddingHorizontal: 4,
+        paddingTop: 6,
+        paddingBottom: 8 + insets.bottom,
       }}
     >
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <Text testID="selection-count" style={{ color: theme.text, fontWeight: "700" }}>
-          {t("selection.selectedCount", { count: props.count })}
-        </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-          {props.onSelectAll ? (
-            <Pressable testID="selection-select-all" accessibilityRole="button" onPress={props.onSelectAll} hitSlop={8}>
-              <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("selection.selectAll")}</Text>
-            </Pressable>
-          ) : null}
-          <Pressable testID="selection-cancel" onPress={props.onCancel} hitSlop={8}>
-            <Text style={{ color: theme.brand, fontWeight: "600" }}>{t("selection.cancel")}</Text>
-          </Pressable>
-        </View>
-      </View>
-
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <BarButton testID="action-favorite" label={dir.favorite ? t("selection.favorite") : t("selection.unfavorite")} onPress={props.onFavorite} disabled={disabled} theme={theme} />
-        <BarButton testID="action-add-album" label={t("selection.addToAlbum")} onPress={props.onAddToAlbum} disabled={disabled} theme={theme} />
+      <View style={{ flexDirection: "row", justifyContent: "space-around" }}>
         {props.onShareLink ? (
-          <OnlineOnlyButton action="shareLink" testID="action-share-link" label={t("selection.share")} onPress={props.onShareLink} isOnline={props.isOnline} disabled={disabled} theme={theme} />
+          <BarButton
+            testID="action-share-link"
+            icon="share"
+            label={t("selection.share")}
+            onPress={props.onShareLink}
+            disabled={onlineOnly("shareLink").disabled}
+            theme={theme}
+          />
         ) : null}
-        <BarButton testID="action-trash" label={dir.deleted ? t("selection.trash") : t("selection.restore")} onPress={props.onTrash} disabled={disabled} theme={theme} />
-        {props.onRemoveFromAlbum ? (
-          <BarButton testID="action-remove-album" label={t("mutations.remove")} onPress={props.onRemoveFromAlbum} disabled={disabled} theme={theme} />
-        ) : null}
-        <Pressable
-          testID="action-more"
-          accessibilityRole="button"
-          accessibilityLabel={t("selection.more")}
-          accessibilityState={{ disabled }}
-          onPress={() => setMoreOpen(true)}
+        <BarButton
+          testID="action-favorite"
+          icon={dir.favorite ? "starOutline" : "star"}
+          label={dir.favorite ? t("selection.favorite") : t("selection.unfavorite")}
+          onPress={props.onFavorite}
           disabled={disabled}
-          style={[buttonStyle(theme, disabled), { flexDirection: "row", alignItems: "center", gap: 4 }]}
-        >
-          <Icon name="more" size={16} color={theme.text} />
-          <Text style={{ color: theme.text, fontWeight: "600", fontSize: 13 }}>{t("selection.more")}</Text>
-        </Pressable>
+          theme={theme}
+        />
+        <BarButton testID="action-add-album" icon="add" label={t("selection.add")} onPress={props.onAddToAlbum} disabled={disabled} theme={theme} />
+        <BarButton
+          testID="action-trash"
+          icon={dir.deleted ? "trash" : "restore"}
+          label={dir.deleted ? t("selection.trash") : t("selection.restore")}
+          onPress={props.onTrash}
+          disabled={disabled}
+          theme={theme}
+        />
+        {props.onRemoveFromAlbum ? (
+          <BarButton testID="action-remove-album" icon="close" label={t("mutations.remove")} onPress={props.onRemoveFromAlbum} disabled={disabled} theme={theme} />
+        ) : null}
+        <BarButton testID="action-more" icon="more" label={t("selection.more")} onPress={() => setMoreOpen(true)} disabled={disabled} theme={theme} />
       </View>
 
       <OptionSheet
@@ -245,28 +283,19 @@ export function SelectionActionBar(props: SelectionActionBarProps) {
         ) : null}
       </OptionSheet>
     </View>
+    </>
   );
 }
 
-function buttonStyle(theme: ThemeColors, off: boolean) {
-  return {
-    opacity: off ? 0.4 : 1,
-    backgroundColor: theme.background,
-    borderColor: theme.border,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  };
-}
-
 function BarButton({
+  icon,
   label,
   onPress,
   disabled,
   theme,
   testID,
 }: {
+  icon: IconName;
   label: string;
   onPress?: () => void;
   disabled?: boolean;
@@ -278,42 +307,15 @@ function BarButton({
       testID={testID}
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
-      style={buttonStyle(theme, !!disabled)}
+      style={{ flex: 1, maxWidth: 88, minHeight: 52, alignItems: "center", justifyContent: "center", gap: 2, opacity: disabled ? 0.4 : 1 }}
     >
-      <Text style={{ color: theme.text, fontWeight: "600", fontSize: 13 }}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function OnlineOnlyButton({
-  action,
-  label,
-  onPress,
-  isOnline,
-  disabled,
-  theme,
-  testID,
-}: {
-  action: GridAction;
-  label: string;
-  onPress: () => void;
-  isOnline: boolean;
-  disabled?: boolean;
-  theme: ThemeColors;
-  testID: string;
-}) {
-  const available = isGridActionAvailable(action, isOnline);
-  const off = disabled || !available;
-  return (
-    <Pressable
-      testID={testID}
-      onPress={available ? onPress : undefined}
-      disabled={off}
-      accessibilityState={{ disabled: off }}
-      style={buttonStyle(theme, off)}
-    >
-      <Text style={{ color: available ? theme.text : theme.muted, fontWeight: "600", fontSize: 13 }}>{label}</Text>
+      <Icon name={icon} size={22} color={theme.text} />
+      <Text numberOfLines={1} style={{ color: theme.text, fontSize: 11, fontWeight: "600" }}>
+        {label}
+      </Text>
     </Pressable>
   );
 }

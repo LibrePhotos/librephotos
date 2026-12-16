@@ -98,6 +98,8 @@ Administratoren können unter **Administration → Seiteneinstellungen → Karte
 - **OpenStreetMap**: Rasterkacheln von `tile.openstreetmap.org` (Schriftzeichen der Beschriftung von `fonts.openmaptiles.org`).
 - **Keine (Karte ausblenden)**: Keine Karte wird angezeigt. Stattdessen erscheint ein Platzhalter.
 
+<Since version="1.9.0" /> Die [Mobil-App](./mobile/librephotos-mobile.md) kann keine Vektorkarten zeichnen. Deshalb lädt sie bei **PhotoPrism** wie bei **OpenStreetMap** Rasterkacheln von `tile.openstreetmap.org` und fragt dabei als `LibrePhotos-mobile`, wie es die Kachel-Richtlinie von OpenStreetMap verlangt. Bei **Keine** zeigt auch die App keine Karte.
+
 Im Dunkelmodus werden alle Karten abgedunkelt angezeigt. LibrePhotos kehrt die helle Karte im Browser um und dreht die Farben zurück. So bleibt Wasser blau und Parks bleiben grün, und die Markierungen der Orte behalten ihre Farben. Das funktioniert für beide Kachelquellen und lädt nichts Zusätzliches. <Since version="1.4.0" /> Bis 1.3.0 blieben Karten im Dunkelmodus hell.
 
 Diese Einstellung gilt überall. Wählst du **Keine**, ist die Karte in jeder Kartenansicht ausgeblendet. Dazu gehören die Seite Orte, die Standortkarten der Alben, die kleine Karte in den Fotoinformationen und das Auswahlfenster für den Standort. Der Anfangswert kommt aus der Umgebungsvariable `MAP_TILE_PROVIDER` (Standard `photoprism`). Danach ist es eine Seiteneinstellung, die ein Administrator ändern kann. Du musst also nicht neu starten, um sie zu ändern.
