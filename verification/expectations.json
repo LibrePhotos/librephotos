@@ -1015,6 +1015,43 @@
       "mutation": "Reading then writing next_at grants two callers in one window"
     },
     {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStart.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartRefused.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartUnhandled.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PoolKeepsRunning"
+      },
+      "mutation": "a worker that ends while it is started raises out of Pool.run (the code up to 1.8.0): the whole job pool stops"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartUnhandledLiveness.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AWorkerRuns"
+      },
+      "mutation": "the same, checked for the slot: no worker runs again until the app restarts"
+    },
+    {
+      "spec": "jobs/WorkerStart.tla",
+      "config": "jobs/WorkerStartSilent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeptEndingIsReported"
+      },
+      "mutation": "every failed start is only a warning (the first version of the fix): a worker that never starts is retried every minute and nobody hears of it"
+    },
+    {
       "spec": "scanning/DriveSwitch.tla",
       "config": "scanning/DriveSwitch.cfg",
       "expect": "ok"
