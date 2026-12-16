@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createLightboxCommands } from "./lightboxCommands";
 import { photoActionHotkeys } from "./photoActionHotkeys";
 
-function press(enabled: boolean, key: string, shiftKey = false) {
+function press(enabled: boolean, key: string, shiftKey = false, labels = true) {
   const commands = createLightboxCommands();
   const rate = vi.fn<(rating: number) => void>();
   const favorite = vi.fn<() => void>();
@@ -25,7 +25,9 @@ function press(enabled: boolean, key: string, shiftKey = false) {
   commands.on("favorite", favorite);
   commands.on("hide", hide);
   commands.on("archive", archive);
-  getHotkeyHandler(photoActionHotkeys(commands, enabled))(new KeyboardEvent("keydown", { key, code: key, shiftKey }));
+  getHotkeyHandler(photoActionHotkeys(commands, enabled, labels))(
+    new KeyboardEvent("keydown", { key, code: key, shiftKey })
+  );
   return { rate, favorite, hide, archive, colorLabel, pick, share };
 }
 
@@ -58,6 +60,15 @@ describe("photoActionHotkeys", () => {
     expect(press(true, "x").pick).toHaveBeenCalledWith("rejected");
     expect(press(true, "u").pick).toHaveBeenCalledWith("none");
     expect(press(false, "x").pick).not.toHaveBeenCalled();
+  });
+
+  it("leaves 6 to 9, Shift+P, X and U alone while the labels are hidden", () => {
+    for (const key of ["6", "7", "8", "9"]) expect(press(true, key, false, false).colorLabel).not.toHaveBeenCalled();
+    expect(press(true, "P", true, false).pick).not.toHaveBeenCalled();
+    expect(press(true, "x", false, false).pick).not.toHaveBeenCalled();
+    expect(press(true, "u", false, false).pick).not.toHaveBeenCalled();
+    expect(press(true, "4", false, false).rate).toHaveBeenCalledWith(4);
+    expect(press(true, "p", false, false).share).toHaveBeenCalledTimes(1);
   });
 
   it("sends nothing while disabled", () => {

@@ -44,6 +44,7 @@ from typing import TYPE_CHECKING
 from django.conf import settings
 from django.db.models import Q
 
+from api.models.labels_shown import LABEL_KEYS, shows_photo_labels
 from api.models.photo_labels import ColorLabel, Pick
 
 if TYPE_CHECKING:
@@ -161,6 +162,8 @@ def saved_default(user: User | AnonymousUser) -> TimelineFilter:
     saved = getattr(user, "default_timeline_filter", None)
     if not getattr(user, "is_authenticated", False) or not isinstance(saved, dict):
         return TimelineFilter()
+    if any(key in saved for key in LABEL_KEYS) and not shows_photo_labels(user):
+        saved = {key: value for key, value in saved.items() if key not in LABEL_KEYS}
     media = saved.get("media")
     return TimelineFilter(
         media=media if media in MEDIA_CHOICES else "all",

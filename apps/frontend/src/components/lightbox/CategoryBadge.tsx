@@ -16,6 +16,7 @@ import {
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
 import { useAuth } from "../../hooks/useAuth";
 import { notification } from "../../service/notifications";
+import { showsPhotoLabels } from "../../util/photoLabels";
 import { isFavorite } from "../../util/rating";
 import { DisabledReason } from "../common/DisabledReason";
 import { savedTimelineFilter, timelineFilterShows } from "../photolist/timelineFilter";
@@ -114,14 +115,17 @@ export function CategoryBadge({ photoDetail, look = "badge" }: Props) {
   }
 
   const state = optimistic?.imageHash === fromServer.imageHash ? optimistic : fromServer;
-  const shownInTimeline = timelineFilterShows(savedTimelineFilter(user?.default_timeline_filter), {
-    video: photoDetail.video,
-    is_screenshot: state.is_screenshot,
-    is_document: state.is_document,
-    favorite: isFavorite(photoDetail.rating, user),
-    color_label: photoDetail.color_label,
-    pick: photoDetail.pick,
-  });
+  const shownInTimeline = timelineFilterShows(
+    savedTimelineFilter(user?.default_timeline_filter, showsPhotoLabels(user)),
+    {
+      video: photoDetail.video,
+      is_screenshot: state.is_screenshot,
+      is_document: state.is_document,
+      favorite: isFavorite(photoDetail.rating, user),
+      color_label: photoDetail.color_label,
+      pick: photoDetail.pick,
+    }
+  );
 
   // `next` is what the photo becomes; `undo` is what the toast's Undo puts
   // back (null: no toast). Everything is bound to the photo's hash, so an

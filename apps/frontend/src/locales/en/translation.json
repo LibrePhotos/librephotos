@@ -5418,6 +5418,13 @@
         "favorite": "One click makes a photo a favorite. Taking the mark away gives the photo back the stars it had before.",
         "stars": "Give a photo 1 to 5 stars. Photos with {{stars}} or more stars are your favorites."
       },
+      "labels": "Picks and colour labels",
+      "labelshint": "Auto shows them once a photo has one, for example from Lightroom or digiKam.",
+      "labelsoptions": {
+        "auto": "Auto",
+        "on": "On",
+        "off": "Off"
+      },
       "files": "Files, favorites and time zone",
       "favoritestars": "Stars that make a favorite",
       "favoritestarshint": "Photos with at least this many stars are on the Favorites page. A new favorite gets at least this many stars.",

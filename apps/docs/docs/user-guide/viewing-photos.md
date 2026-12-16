@@ -84,6 +84,8 @@ The rating is the same 0-5 rating that is read from and written to the file's me
 
 <Since version="1.9.0" /> For sorting out a shoot the way Lightroom, digiKam or darktable do it, every photo can be a **pick** or a **reject**, and can carry one colour label: red, yellow, green, blue or purple. They come next to the rating, not instead of it.
 
+The controls for them appear by themselves once a photo in your library has a pick, a reject or a colour label, for example from Lightroom or digiKam. Before that, they are hidden; to use them from the start, set **Picks and colour labels** to **On** under [Settings > Photos](./settings/index.md#photos).
+
 - In the photo viewer, the flag button next to the rating sets them. Or press `Shift` + `P` to pick, `x` to reject and `u` to unflag, and `6` to `9` for red, yellow, green and blue; pressing the key of the current label again removes it.
 - To flag or label several photos, select them and choose **Flag and label** from the selection actions menu. It also works after **Select all**.
 - A rejected photo stays where it is, and is not moved to the trash. To keep rejects out of sight, switch off **Rejected** in [what the timeline shows](#filtering-the-timeline).

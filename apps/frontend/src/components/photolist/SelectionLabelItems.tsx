@@ -10,6 +10,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { useSetPhotosColorLabelMutation, useSetPhotosPickMutation } from "../../api_client/photos/hooks";
 import type { PhotoSelection } from "../../api_client/photos/photoSelection";
+import { useShowsPhotoLabels } from "../../hooks/useShowsPhotoLabels";
 import { ICON_SIZE } from "../../uiConstants";
 import { COLOR_LABEL_CHOICES, LABEL_COLOR_NAME, LABEL_COLOR_VALUE, PICK_NAME } from "../../util/photoLabels";
 import { MenuSubmenu } from "../common/MenuSubmenu";
@@ -30,6 +31,8 @@ export function SelectionLabelItems({ disabledReason, selection, onDone }: Props
   const { t } = useTranslation();
   const setPick = useSetPhotosPickMutation();
   const setColorLabel = useSetPhotosColorLabelMutation();
+  const shown = useShowsPhotoLabels();
+  if (!shown) return null;
   return (
     <MenuSubmenu label={t("labels.title")} icon={<Flag size={ICON_SIZE.menu} />} reason={disabledReason}>
       {PICK_ITEMS.map(({ pick, Icon }) => (

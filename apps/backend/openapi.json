@@ -28268,6 +28268,9 @@
           "show_memories_in_timeline": {
             "type": "boolean"
           },
+          "photo_labels": {
+            "$ref": "#/components/schemas/PhotoLabelsEnum"
+          },
           "support_prompt_seen": {
             "type": "boolean"
           },
@@ -29573,6 +29576,15 @@
           "image_hash",
           "video"
         ]
+      },
+      "PhotoLabelsEnum": {
+        "enum": [
+          "auto",
+          "on",
+          "off"
+        ],
+        "type": "string",
+        "description": "* `auto` - Auto\n* `on` - On\n* `off` - Off"
       },
       "PhotoLicenseEnum": {
         "enum": [
@@ -36851,6 +36863,14 @@
           "show_memories_in_timeline": {
             "type": "boolean"
           },
+          "photo_labels": {
+            "$ref": "#/components/schemas/PhotoLabelsEnum"
+          },
+          "shows_photo_labels": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether the colour label and pick controls show: photo_labels on, or auto with at least one labelled or flagged photo."
+          },
           "support_prompt_seen": {
             "type": "boolean"
           },
@@ -36896,6 +36916,7 @@
           "nextcloud_server_address",
           "nextcloud_username",
           "photo_count",
+          "photo_labels",
           "photo_order",
           "public_photo_count",
           "public_photo_samples",
@@ -36911,6 +36932,7 @@
           "share_people_names",
           "show_memories_in_timeline",
           "show_whats_new",
+          "shows_photo_labels",
           "shows_sharing",
           "skip_raw_files",
           "slideshow_interval",

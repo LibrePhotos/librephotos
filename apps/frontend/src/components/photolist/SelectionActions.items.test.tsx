@@ -35,7 +35,9 @@ const stubs = vi.hoisted(() => ({
 const page = vi.hoisted(() => ({
   pathname: "/",
   shareAddress: "https://photos.example",
-  user: undefined as { favorite_min_rating: number; rating_mode: string; shows_sharing?: boolean } | undefined,
+  user: undefined as
+    | { favorite_min_rating: number; rating_mode: string; shows_sharing?: boolean; shows_photo_labels?: boolean }
+    | undefined,
 }));
 // The Files items have their own tests (FileActionItems.test.tsx).
 vi.mock("./FileActionItems", () => ({ FileActionItems: () => null, SelectionFileItems: () => null }));
@@ -233,9 +235,27 @@ describe("where sharing leads nowhere", () => {
   });
 });
 
+const LABEL_ITEMS = ["Pick", "Reject", "Red", "No label", "Flag and label"];
+const LABELLING = { favorite_min_rating: 4, rating_mode: "favorite", shows_photo_labels: true };
+const userFor = (label: string) => (LABEL_ITEMS.includes(label) ? LABELLING : undefined);
+
+describe("Flag and label", () => {
+  it.each([
+    [undefined, false],
+    [{ favorite_min_rating: 4, rating_mode: "favorite", shows_photo_labels: false }, false],
+    [LABELLING, true],
+  ])("is offered only while the labels show: %j", async (user, offered) => {
+    page.user = user;
+    await render({});
+    await act(async () => defined(menuButton(1)).click());
+    expect(itemNames().includes("Flag and label")).toBe(offered);
+  });
+});
+
 describe("the photo actions", () => {
   it.each(items)("%s sends the selected hashes", async (label, mutate, change, pathname = "/") => {
     page.pathname = pathname;
+    page.user = userFor(label);
     await render({});
 
     await pick(1, label);
@@ -246,6 +266,7 @@ describe("the photo actions", () => {
 
   it.each(items)("%s sends the query after Select all", async (label, mutate, change, pathname = "/") => {
     page.pathname = pathname;
+    page.user = userFor(label);
     await render({ selected: all([photo(3)]) });
 
     await pick(1, label);
@@ -450,6 +471,7 @@ describe("a disabled item says why", () => {
     "Sharing",
     ...stackActions,
   ])("%s asks for a selection first, and does nothing", async label => {
+    page.user = userFor(label);
     await render({ selected: some() });
 
     const item = await photoAction(label);

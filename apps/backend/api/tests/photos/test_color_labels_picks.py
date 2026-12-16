@@ -149,6 +149,7 @@ class BulkLabelEndpointTest(TestCase):
 class _FakeUser:
     is_authenticated = True
     favorite_min_rating = 4
+    photo_labels = "on"
 
     def __init__(self, default_timeline_filter=None):
         self.default_timeline_filter = default_timeline_filter or {}
@@ -233,3 +234,63 @@ class LabelFilterEndpointTest(TestCase):
                     url, {"default_timeline_filter": bad}, format="json"
                 )
                 self.assertEqual(400, response.status_code)
+
+
+class LabelVisibilityTest(TestCase):
+    def setUp(self):
+        self.user = create_test_user()
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        self.photo = create_test_photo(owner=self.user)
+
+    def _shown(self):
+        response = self.client.get(f"/api/user/{self.user.pk}/")
+        self.assertEqual(200, response.status_code, response.content)
+        body = response.json()
+        return body["photo_labels"], body["shows_photo_labels"]
+
+    def _mode(self, mode):
+        response = self.client.patch(
+            f"/api/user/{self.user.pk}/", {"photo_labels": mode}, format="json"
+        )
+        self.assertEqual(200, response.status_code, response.content)
+
+    def test_auto_shows_the_labels_once_a_photo_has_one(self):
+        self.assertEqual(("auto", False), self._shown())
+        Photo.objects.filter(pk=self.photo.pk).update(pick="rejected")
+        self.assertEqual(("auto", True), self._shown())
+
+    def test_another_users_labels_do_not_count(self):
+        other = create_test_photo(owner=create_test_user())
+        Photo.objects.filter(pk=other.pk).update(color_label="red")
+        self.assertEqual(("auto", False), self._shown())
+
+    def test_on_and_off_win_over_the_library(self):
+        self._mode("on")
+        self.assertEqual(("on", True), self._shown())
+        Photo.objects.filter(pk=self.photo.pk).update(color_label="blue")
+        self._mode("off")
+        self.assertEqual(("off", False), self._shown())
+
+    def test_unknown_mode_is_refused(self):
+        response = self.client.patch(
+            f"/api/user/{self.user.pk}/", {"photo_labels": "sometimes"}, format="json"
+        )
+        self.assertEqual(400, response.status_code)
+
+    def test_a_saved_label_filter_is_ignored_while_the_labels_are_hidden(self):
+        self.user.default_timeline_filter = {"color_label": "red", "pick": "picked"}
+        self.user.save()
+        self.assertEqual(
+            TimelineFilter(), resolve_timeline_filter(self.user, {"apply_default": "1"})
+        )
+        Photo.objects.filter(pk=self.photo.pk).update(color_label="red")
+        self.assertEqual(
+            TimelineFilter(color_label="red", pick="picked"),
+            resolve_timeline_filter(self.user, {"apply_default": "1"}),
+        )
+        self.user.photo_labels = "off"
+        self.user.save()
+        self.assertEqual(
+            TimelineFilter(), resolve_timeline_filter(self.user, {"apply_default": "1"})
+        )

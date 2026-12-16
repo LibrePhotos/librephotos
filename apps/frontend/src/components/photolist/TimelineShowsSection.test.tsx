@@ -11,9 +11,11 @@ beforeAll(async () => {
   await i18n.changeLanguage("en");
 });
 
-async function render(filter: TimelineFilter) {
+async function render(filter: TimelineFilter, showsLabels = true) {
   const onChange = vi.fn<(change: (current: TimelineFilter) => TimelineFilter) => void>();
-  const { container } = await renderInMantine(<TimelineShowsSection filter={filter} onChange={onChange} />);
+  const { container } = await renderInMantine(
+    <TimelineShowsSection filter={filter} onChange={onChange} showsLabels={showsLabels} />
+  );
   const control = (label: string) =>
     defined(
       [...container.querySelectorAll("input")].find(input => input.labels?.[0]?.textContent === label),
@@ -39,6 +41,13 @@ describe("what the timeline shows", () => {
     ]);
     expect(control("Photos").checked).toBe(true);
     expect(control("Screenshots").checked).toBe(false);
+  });
+
+  it("leaves picks and colour labels out while they are hidden", async () => {
+    const { container } = await render({ ...SHOW_EVERYTHING, pick: "picked" }, false);
+    const labels = [...container.querySelectorAll("label")].map(label => label.textContent).filter(Boolean);
+    expect(labels).toEqual(["Photos", "Videos", "Screenshots", "Documents"]);
+    expect(container.querySelector('button[aria-label="Red"]')).toBeNull();
   });
 
   it("turns each kind off and on", async () => {
@@ -69,7 +78,9 @@ describe("what the timeline shows", () => {
   it("filters by one colour label at a time", async () => {
     const onChange = vi.fn<(change: (current: TimelineFilter) => TimelineFilter) => void>();
     const filter = { ...SHOW_EVERYTHING, color_label: "red" as const };
-    const { container } = await renderInMantine(<TimelineShowsSection filter={filter} onChange={onChange} />);
+    const { container } = await renderInMantine(
+      <TimelineShowsSection filter={filter} onChange={onChange} showsLabels />
+    );
     const swatch = (name: string) =>
       defined(container.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`), name);
     expect(swatch("Red").getAttribute("aria-pressed")).toBe("true");

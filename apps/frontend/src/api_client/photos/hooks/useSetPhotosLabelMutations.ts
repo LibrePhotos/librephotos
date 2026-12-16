@@ -1,4 +1,4 @@
-import { endpoints, photoKeys, type ColorLabel, type Pick } from "@librephotos/api-client";
+import { endpoints, photoKeys, userKeys, type ColorLabel, type Pick } from "@librephotos/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { notification } from "../../../service/notifications";
 import { apiClient } from "../../api";
@@ -12,6 +12,7 @@ function useAfterLabelling() {
   const queryClient = useQueryClient();
   return (selection: PhotoSelection) => {
     invalidatePhotoLists(queryClient);
+    void queryClient.invalidateQueries({ queryKey: userKeys.selfDetails() });
     const imageHash = singlePhotoHash(selection);
     if (imageHash === undefined) return undefined;
     return queryClient.invalidateQueries({ queryKey: photoKeys.detail(imageHash) });

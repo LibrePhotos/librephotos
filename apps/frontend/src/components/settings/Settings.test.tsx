@@ -296,8 +296,9 @@ describe("Settings write edits to files (#2281)", () => {
 
   /** The text of the radio option labelled `label`, its description included. */
   function optionText(label: string): string {
-    const labelElement = Array.from(container.querySelectorAll("label")).find(element => element.textContent === label);
-    const root = labelElement?.closest(".mantine-Radio-root");
+    const root = Array.from(container.querySelectorAll(".mantine-Radio-root")).find(
+      element => element.querySelector("label")?.textContent === label
+    );
     if (!root) throw new Error(`no radio option labelled "${label}"`);
     return root.textContent ?? "";
   }

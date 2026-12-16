@@ -20,7 +20,7 @@ import { makePhoto } from "./photoFixture.test-utils";
 /** The lightbox the toolbar is in; the shortcuts reach it as commands. */
 const lightbox = createLightboxCommands();
 
-type StubUser = Pick<User, "id" | "favorite_min_rating" | "rating_mode">;
+type StubUser = Pick<User, "id" | "favorite_min_rating" | "rating_mode" | "shows_photo_labels">;
 const FAVORITE_USER: StubUser = { id: 1, favorite_min_rating: 4, rating_mode: "favorite" };
 
 const stubs = vi.hoisted(() => ({
@@ -99,6 +99,8 @@ afterEach(async () => {
   stubs.setFavorite.mockClear();
   stubs.setRating.mockClear();
   stubs.setArchived.mockClear();
+  stubs.setColorLabel.mockClear();
+  stubs.setPick.mockClear();
   stubs.navigate.mockClear();
   stubs.user = FAVORITE_USER;
   stubs.demo = null;
@@ -177,7 +179,7 @@ const menuItem = (container: HTMLElement, label: string) =>
   );
 
 describe("LightboxControls", () => {
-  it("names every button, and keeps the row to back, share, favorite, flag, info, trash and ⋮", async () => {
+  it("names every button, and keeps the row to back, share, favorite, info, trash and ⋮", async () => {
     const container = await renderControls();
 
     expect(labels(container).every(Boolean)).toBe(true);
@@ -185,7 +187,6 @@ describe("LightboxControls", () => {
       "lightbox.controls.close",
       "sharing.shareLinkShortcut",
       "lightbox.toolbar.addToFavorites",
-      "labels.title",
       "lightbox.toolbar.showInfoPanel",
       "lightbox.toolbar.deletePhoto",
       "lightbox.toolbar.moreActions",
@@ -297,8 +298,23 @@ describe("LightboxControls", () => {
     expect(stubs.setArchived).toHaveBeenLastCalledWith({ image_hashes: ["h1"], archived: false });
   });
 
-  it("flags and labels the photo from its menu and by its keys (#3004)", async () => {
+  it("has no flag button, and ignores the label keys, while the labels are hidden (#3004)", async () => {
     const container = await renderControls({ photo: { color_label: "green" } });
+    await act(async () => {
+      lightbox.emit("pick", "rejected");
+      lightbox.emit("colorLabel", "red");
+    });
+    expect(container.querySelector('[aria-label="labels.title"]')).toBeNull();
+    expect(stubs.setPick).not.toHaveBeenCalled();
+    expect(stubs.setColorLabel).not.toHaveBeenCalled();
+  });
+
+  it("flags and labels the photo from its menu and by its keys (#3004)", async () => {
+    stubs.user = { ...FAVORITE_USER, shows_photo_labels: true };
+    const container = await renderControls({ photo: { color_label: "green" } });
+    expect(labels(container).indexOf("labels.title")).toBe(
+      labels(container).indexOf("lightbox.toolbar.addToFavorites") + 1
+    );
     await act(async () => {
       lightbox.emit("pick", "rejected");
       lightbox.emit("colorLabel", "green");

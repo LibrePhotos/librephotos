@@ -7,6 +7,7 @@ import type { TimelineFilter } from "./timelineFilter";
 type Props = Readonly<{
   filter: TimelineFilter;
   onChange: (change: (filter: TimelineFilter) => TimelineFilter) => void;
+  showsLabels?: boolean;
 }>;
 
 function LabelFilter({ filter, onChange }: Props) {
@@ -57,7 +58,7 @@ function LabelFilter({ filter, onChange }: Props) {
   );
 }
 
-export function TimelineShowsSection({ filter, onChange }: Props) {
+export function TimelineShowsSection({ filter, onChange, showsLabels = false }: Props) {
   const { t } = useTranslation();
   const photos = filter.media !== "videos";
   const videos = filter.media !== "photos";
@@ -116,7 +117,7 @@ export function TimelineShowsSection({ filter, onChange }: Props) {
               onChange={() => onChange(current => ({ ...current, favorites: false }))}
             />
           )}
-          <LabelFilter filter={filter} onChange={onChange} />
+          {showsLabels && <LabelFilter filter={filter} onChange={onChange} />}
         </Stack>
       </Box>
       <Divider my={4} />

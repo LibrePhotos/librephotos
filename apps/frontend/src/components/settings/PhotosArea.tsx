@@ -7,6 +7,7 @@ import { ConfigDateTime } from "./ConfigDateTime";
 import { DuplicateDetectionCard } from "./DuplicateDetectionCard";
 import { ExperimentalOptionsCard } from "./ExperimentalOptionsCard";
 import { MetadataOptionsCard } from "./MetadataOptionsCard";
+import { PhotoLabelsField } from "./PhotoLabelsField";
 import { RatingStyleField } from "./RatingStyleField";
 import { RightsDefaultCard } from "./RightsDefaultCard";
 import { SETTINGS_SECTIONS } from "./sectionIds";
@@ -78,6 +79,7 @@ export function PhotosArea({ user, onChange, saved, changed, dateRulesOffer }: P
       }}
     >
       <RatingStyleField {...cardProps} />
+      <PhotoLabelsField mode={cardProps.user.photo_labels} onChange={cardProps.onChange} />
     </SettingsArea>
   );
 }

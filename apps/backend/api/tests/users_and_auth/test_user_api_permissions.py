@@ -88,6 +88,8 @@ class UserTest(TestCase):
         "last_seen_release",
         "show_whats_new",
         "show_memories_in_timeline",
+        "photo_labels",
+        "shows_photo_labels",
         "support_prompt_seen",
         "rewind_seen_year",
     ]

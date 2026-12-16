@@ -84,6 +84,8 @@ Die Bewertung von 0 bis 5 ist dieselbe, die aus den Metadaten der Datei gelesen 
 
 <Since version="1.9.0" /> Damit du eine Fotoserie so aussortieren kannst wie in Lightroom, digiKam oder darktable, kann jedes Foto **ausgewählt** oder **abgelehnt** sein und eine Farbmarkierung tragen: Rot, Gelb, Grün, Blau oder Lila. Sie kommen zur Bewertung hinzu und ersetzen sie nicht.
 
+Die Bedienelemente dafür erscheinen von selbst, sobald ein Foto deiner Bibliothek ausgewählt, abgelehnt oder farbig markiert ist, zum Beispiel aus Lightroom oder digiKam. Vorher sind sie ausgeblendet; um sie gleich zu nutzen, stelle **Picks and colour labels** (Auswählen und Farbmarkierungen) unter [Einstellungen > Fotos](./settings/index.md#photos) auf **On** (An).
+
 - In der Fotoansicht setzt du sie mit der Fahnen-Schaltfläche neben der Bewertung. Oder drücke `Shift` + `P` zum Auswählen, `x` zum Ablehnen und `u` zum Zurücksetzen, und `6` bis `9` für Rot, Gelb, Grün und Blau. Drückst du die Taste der aktuellen Farbe noch einmal, wird sie entfernt.
 - Um mehrere Fotos zu markieren, wähle sie aus und klicke im Menü der Auswahlaktionen auf **Flag and label** (Markieren). Das geht auch nach **Alle auswählen**.
 - Ein abgelehntes Foto bleibt, wo es ist, und kommt nicht in den Papierkorb. Willst du abgelehnte Fotos nicht sehen, schalte **Rejected** (Abgelehnt) unter [Was die Zeitleiste zeigt](#filtering-the-timeline) aus.

@@ -5,6 +5,7 @@ import {
   useSaveTimelineFilterMutation,
 } from "../../api_client/user/hooks";
 import { useServerDraft } from "../../hooks/useServerDraft";
+import { showsPhotoLabels } from "../../util/photoLabels";
 import { useListFailure } from "../common/useListFailure";
 import { sameTimelineFilter, savedTimelineFilter, type TimelineFilter } from "./timelineFilter";
 
@@ -17,7 +18,8 @@ export function useTimelineFilter() {
   const savedRaw = user?.default_timeline_filter;
   const userId = user?.id;
 
-  const stored = useMemo(() => savedTimelineFilter(savedRaw), [savedRaw]);
+  const showsLabels = showsPhotoLabels(user);
+  const stored = useMemo(() => savedTimelineFilter(savedRaw, showsLabels), [savedRaw, showsLabels]);
   const draft = useServerDraft(stored, {
     save: filter =>
       userId === undefined
@@ -41,6 +43,7 @@ export function useTimelineFilter() {
     ready: user !== undefined,
     failure,
     libraryEmpty: user?.photo_count === 0,
+    showsLabels,
     change,
   };
 }

@@ -20,7 +20,7 @@ const stubs = vi.hoisted(() => ({
   rating: vi.fn<(variables: { image_hashes: string[]; rating: number }) => void>(),
   colorLabel: vi.fn<(variables: { image_hashes: string[]; color_label: string }) => void>(),
   pick: vi.fn<(variables: { image_hashes: string[]; pick: string }) => void>(),
-  user: undefined as Pick<User, "id" | "favorite_min_rating" | "rating_mode"> | undefined,
+  user: undefined as Pick<User, "id" | "favorite_min_rating" | "rating_mode" | "shows_photo_labels"> | undefined,
   hidden: vi.fn<(variables: { image_hashes: string[]; hidden: boolean }) => void>(),
   archived: vi.fn<(variables: { image_hashes: string[]; archived: boolean }) => void>(),
   deleted: vi.fn<(variables: { image_hashes: string[]; deleted: boolean }) => Promise<void>>(async () => undefined),
@@ -67,6 +67,8 @@ afterEach(() => {
   for (const mock of [stubs.favorite, stubs.hidden, stubs.archived, stubs.deleted, stubs.rotate, stubs.addFace])
     mock.mockReset();
   stubs.rating.mockReset();
+  stubs.colorLabel.mockReset();
+  stubs.pick.mockReset();
 });
 
 /** Render a hook; `current()` is its latest result, `rerender` gives it new arguments. */
@@ -183,7 +185,17 @@ describe("usePhotoActions rating (#2202)", () => {
     expect(stubs.rating).not.toHaveBeenCalled();
   });
 
+  it("labels nothing while the labels are hidden (#3004)", async () => {
+    const hook = await renderHook(usePhotoActions, { photoDetail: { ...photo, color_label: "red" }, isPublic: false });
+    expect(hook.current().canLabel).toBe(false);
+    act(() => hook.current().toggleColorLabel("blue"));
+    act(() => hook.current().setPick("rejected"));
+    expect(stubs.colorLabel).not.toHaveBeenCalled();
+    expect(stubs.pick).not.toHaveBeenCalled();
+  });
+
   it("labels and flags the owner's photo, a second press of its colour clearing it (#3004)", async () => {
+    stubs.user = { ...FAVORITE_USER, shows_photo_labels: true };
     const hook = await renderHook(usePhotoActions, { photoDetail: { ...photo, color_label: "red" }, isPublic: false });
     expect(hook.current().canLabel).toBe(true);
     act(() => hook.current().toggleColorLabel("red"));
@@ -195,7 +207,7 @@ describe("usePhotoActions rating (#2202)", () => {
       [{ image_hashes: [photo.image_hash], color_label: "blue" }],
     ]);
     expect(stubs.pick.mock.calls).toEqual([[{ image_hashes: [photo.image_hash], pick: "rejected" }]]);
-    stubs.user = { ...FAVORITE_USER, id: 2 };
+    stubs.user = { ...FAVORITE_USER, id: 2, shows_photo_labels: true };
     const notOwner = await renderHook(usePhotoActions, { photoDetail: photo, isPublic: false });
     expect(notOwner.current().canLabel).toBe(false);
   });

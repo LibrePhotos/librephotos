@@ -31,14 +31,14 @@ function isTimelineMedia(value: unknown): value is TimelineMedia {
 }
 
 // The saved default with its missing keys filled in.
-export function savedTimelineFilter(saved: SavedTimelineFilter | undefined): TimelineFilter {
+export function savedTimelineFilter(saved: SavedTimelineFilter | undefined, showsLabels: boolean): TimelineFilter {
   return {
     media: isTimelineMedia(saved?.media) ? saved.media : "all",
     hide_screenshots: saved?.hide_screenshots === true,
     hide_documents: saved?.hide_documents === true,
     favorites: saved?.favorites === true,
-    color_label: saved?.color_label,
-    pick: saved?.pick,
+    color_label: showsLabels ? saved?.color_label : undefined,
+    pick: showsLabels ? saved?.pick : undefined,
   };
 }
 

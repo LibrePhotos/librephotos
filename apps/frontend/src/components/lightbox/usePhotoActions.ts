@@ -13,6 +13,7 @@ import {
 import type { PhotoSelection } from "../../api_client/photos/photoSelection";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
 import { useSettleEach } from "../../api_client/useSettleEach";
+import { showsPhotoLabels } from "../../util/photoLabels";
 import { isFavorite as isFavoriteFor, ratesWithStars } from "../../util/rating";
 import { useShowsSharing } from "../sharing/useShowsSharing";
 
@@ -59,7 +60,7 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
   const isShared = !!photoDetail && !!photoShares?.some(share => share.photo_id === photoDetail.id);
   // Rescan and face detection touch the files, so only the owner gets them (#2214, #524).
   const isOwner = ownsPhoto(photo, userDetails);
-  const labels = usePhotoLabels(isOwner ? photo : null);
+  const labels = usePhotoLabels(isOwner && showsPhotoLabels(userDetails) ? photo : null);
 
   const favoriteMode = userDetails !== undefined && !rating.ratesWithStars;
   const toggleFavorite = useCallback(() => {

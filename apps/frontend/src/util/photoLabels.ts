@@ -53,3 +53,7 @@ export const PICKS: readonly Pick[] = ["picked", "rejected", "none"];
 export function labelColorValue(label: ColorLabel): string | undefined {
   return label === "none" ? undefined : LABEL_COLOR_VALUE[label];
 }
+
+export function showsPhotoLabels(user: Readonly<{ shows_photo_labels?: boolean }> | undefined): boolean {
+  return user?.shows_photo_labels === true;
+}

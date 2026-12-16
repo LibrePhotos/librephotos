@@ -70,6 +70,14 @@ Only an admin can choose folders. Other users read here whether a folder was cho
 - **Favorites**: one star toggle. Adding a favorite gives the photo the number of stars set under **Stars that make a favorite**. <Since version="1.9.0" /> Removing it gives the photo back the rating it had before, or 0 if it had none. See [Favorites](../viewing-photos.md#favorites). With **Write edits to files** on, the new rating is written to the file too.
 - **Stars**: rate photos with 1 to 5 stars in the photo viewer (keys `0` to `5`) and on the photo page, see their stars on the grid, and set them for a selection with **Set rating**. The favorite toggle is gone in this mode, so a rating only changes when you set it. See [Rating photos with stars](../viewing-photos.md#rating-photos-with-stars).
 
+<Since version="1.9.0" /> **Picks and colour labels** decides when the photo viewer, the selection menu and the timeline's view options offer [picks, rejects and colour labels](../viewing-photos.md#flags-and-labels), and when their keys work. Default **Auto**.
+
+- **Auto**: they appear once a photo in your library has one, for example from Lightroom or digiKam.
+- **On**: always.
+- **Off**: never. Flags and labels in your files are still read and kept, so turning this on later shows them all. A saved timeline view that shows only picks or one colour shows everything while they are hidden.
+
+![The Photos settings: How you mark your best photos, and below it Picks and colour labels with Auto, On and Off.](/img/guide/settings-photo-labels.webp)
+
 The rest of this part is under **Advanced**.
 
 #### Files, favorites and time zone {#metadata-options}

@@ -12,9 +12,9 @@ import {
 
 describe("savedTimelineFilter", () => {
   test("shows everything without a saved filter, and fills in what it leaves out", () => {
-    expect(savedTimelineFilter(undefined)).toEqual(SHOW_EVERYTHING);
-    expect(savedTimelineFilter({})).toEqual(SHOW_EVERYTHING);
-    expect(savedTimelineFilter({ hide_screenshots: true, media: "photos" })).toEqual({
+    expect(savedTimelineFilter(undefined, true)).toEqual(SHOW_EVERYTHING);
+    expect(savedTimelineFilter({}, true)).toEqual(SHOW_EVERYTHING);
+    expect(savedTimelineFilter({ hide_screenshots: true, media: "photos" }, true)).toEqual({
       ...SHOW_EVERYTHING,
       media: "photos",
       hide_screenshots: true,
@@ -94,7 +94,13 @@ describe("helpers", () => {
     expect(timelineFilterToParams(labelled)).toEqual({ color_label: "blue", pick: "not_rejected" });
     expect(timelineFilterToBulkQuery(labelled)).toEqual({ archived: false, color_label: "blue", pick: "not_rejected" });
     expect(timelineFilterKey(labelled)).toBe("color_label=blue&pick=not_rejected");
-    expect(savedTimelineFilter({ color_label: "blue", pick: "not_rejected" })).toEqual(labelled);
+    expect(savedTimelineFilter({ color_label: "blue", pick: "not_rejected" }, true)).toEqual(labelled);
     expect(hidesFromTimeline(labelled)).toBe(true);
+  });
+
+  test("a saved label filter filters nothing while the labels are hidden", () => {
+    const hidden = savedTimelineFilter({ color_label: "blue", pick: "picked", hide_documents: true }, false);
+    expect(hidden).toEqual({ ...SHOW_EVERYTHING, hide_documents: true, color_label: undefined, pick: undefined });
+    expect(timelineFilterToParams(hidden)).toEqual({ hide_documents: "true" });
   });
 });
