@@ -9,7 +9,7 @@ from django.db.models import Count, F, Q, QuerySet, Subquery, Window
 from django.db.models.expressions import OuterRef
 from django.db.models.functions import RowNumber
 
-from api.faces.similarity import person_centroids
+from api.faces.similarity import MAX_CHAINED_GROUPS, person_centroids
 from api.lazy_import import LazyModule
 from api.models.cluster import unit_length
 from api.models.different_people import DifferentPeople, ordered_pair
@@ -30,6 +30,7 @@ SAMPLE_FACES_PER_PERSON = 4
 DEFAULT_MERGE_SUGGESTIONS = 50
 MAX_MERGE_SUGGESTIONS = 200
 SIMILARITY_ROW_BLOCK = 1024
+MAX_COMPARED_PEOPLE = MAX_CHAINED_GROUPS
 
 PeopleFilter = Literal["named", "unnamed", "all"]
 
@@ -60,14 +61,7 @@ class MergeSuggestion:
 def merge_suggestions(
     user: User, people: PeopleFilter = "all", limit: int = DEFAULT_MERGE_SUGGESTIONS
 ) -> list[MergeSuggestion]:
-    candidates = Person.objects.owned_by(user).filter(kind__in=KINDS_OF_FILTER[people])
-    kinds = dict(candidates.values_list("pk", "kind"))
-    unnamed = [pk for pk, kind in kinds.items() if kind == Person.KIND_CLUSTER]
-    centroids = {
-        **person_centroids(user, unnamed),
-        **labelled_centroids(user, candidates.filter(kind=Person.KIND_USER)),
-    }
-    ids, matrix = _stacked(centroids)
+    ids, matrix = _stacked(compared_centroids(user, KINDS_OF_FILTER[people]))
     dismissed = DifferentPeople.objects.owned_by(user).pair_ids()
     close = [
         (similarity, pair)
@@ -82,6 +76,35 @@ def merge_suggestions(
         for similarity, (first, second) in chosen
         if first in shown and second in shown
     ]
+
+
+def compared_centroids(
+    user: User, kinds: tuple[str, ...]
+) -> dict[int, npt.NDArray[float64]]:
+    people = Person.objects.owned_by(user)
+    centroids: dict[int, npt.NDArray[float64]] = {}
+    if Person.KIND_USER in kinds:
+        named = people.filter(kind=Person.KIND_USER).order_by("-face_count", "pk")
+        centroids.update(labelled_centroids(user, named[:MAX_COMPARED_PEOPLE]))
+    slots = MAX_COMPARED_PEOPLE - len(centroids)
+    if Person.KIND_CLUSTER in kinds and slots > 0:
+        clusters = (
+            people.filter(kind=Person.KIND_CLUSTER)
+            .annotate(left_to_label=Count("cluster_faces", filter=_unlabelled_q(user)))
+            .filter(left_to_label__gt=0)
+            .order_by("-left_to_label", "pk")
+            .values_list("pk", flat=True)
+        )
+        centroids.update(person_centroids(user, clusters[:slots]))
+    return centroids
+
+
+def _unlabelled_q(user: User) -> Q:
+    return (
+        Q(cluster_faces__deleted=False, cluster_faces__person=None)
+        & Face.objects.owner_q(user, through="cluster_faces__")
+        & face_photo_shown_q("cluster_faces__")
+    )
 
 
 def labelled_centroids(
@@ -146,11 +169,6 @@ def suggested_people(user: User, ids: Collection[int]) -> dict[int, SuggestedPer
     faces = Face.objects.owned_by(user).filter(deleted=False)
     labelled = faces.filter(person=OuterRef("pk")).order_by("id")
     suggested = faces.filter(cluster_person=OuterRef("pk"), person=None).order_by("id")
-    unnamed_faces = (
-        Q(cluster_faces__deleted=False, cluster_faces__person=None)
-        & Face.objects.owner_q(user, through="cluster_faces__")
-        & face_photo_shown_q("cluster_faces__")
-    )
     people = (
         Person.objects.owned_by(user)
         .filter(pk__in=ids)
@@ -158,7 +176,7 @@ def suggested_people(user: User, ids: Collection[int]) -> dict[int, SuggestedPer
         .annotate(
             first_labelled_image=Subquery(labelled.values("image")[:1]),
             first_suggested_image=Subquery(suggested.values("image")[:1]),
-            suggested_face_count=Count("cluster_faces", filter=unnamed_faces),
+            suggested_face_count=Count("cluster_faces", filter=_unlabelled_q(user)),
         )
     )
     samples = _sample_face_images(user, ids)

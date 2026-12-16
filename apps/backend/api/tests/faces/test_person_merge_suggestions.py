@@ -195,6 +195,71 @@ class MergeSuggestionListTest(MergeSuggestionsTestCase):
 
         self.assertEqual([], self.pairs())
 
+    def test_leaves_out_a_cluster_whose_faces_were_all_labelled(self) -> None:
+        anna = self.named("Anna", axis(0))
+        cluster = self.unnamed("Unknown 3", axis(0), faces=2)
+        cluster.cluster_faces.update(person=anna)
+
+        self.assertEqual([], self.pairs())
+
+    def test_leaves_out_a_cluster_whose_faces_were_all_deleted(self) -> None:
+        self.named("Anna", axis(0))
+        cluster = self.unnamed("Unknown 3", axis(0), faces=2)
+        cluster.cluster_faces.update(deleted=True)
+
+        self.assertEqual([], self.pairs())
+
+    def test_leaves_out_a_cluster_whose_photos_are_hidden(self) -> None:
+        self.named("Anna", axis(0))
+        cluster = self.unnamed("Unknown 3", axis(0))
+        for face in cluster.cluster_faces.all():
+            face.photo.hidden = True
+            face.photo.save(update_fields=["hidden"])
+
+        self.assertEqual([], self.pairs())
+
+    def test_keeps_a_cluster_with_one_face_left_to_label(self) -> None:
+        anna = self.named("Anna", axis(0))
+        cluster = self.unnamed("Unknown 3", axis(0), faces=3)
+        first, *_ = cluster.cluster_faces.order_by("id")
+        cluster.cluster_faces.exclude(pk=first.pk).update(person=anna)
+
+        [found] = self.suggestions()
+
+        self.assertEqual(1, found["other"]["face_count"])
+
+    def test_compares_only_the_largest_clusters_above_the_cap(self) -> None:
+        self.unnamed("Small", axis(0), faces=1)
+        self.unnamed("Large", axis(0), faces=3)
+        self.unnamed("Larger", axis(0), faces=4)
+
+        with patch.object(merge_suggestions, "MAX_COMPARED_PEOPLE", 2):
+            pairs = self.pairs(people="unnamed")
+
+        self.assertEqual([("Larger", "Large")], pairs)
+
+    def test_compares_only_the_named_people_with_most_faces_above_the_cap(
+        self,
+    ) -> None:
+        self.named("Few", axis(0))
+        self.named("More", axis(0), axis(0))
+        self.named("Most", axis(0), axis(0), axis(0))
+        self.unnamed("Unknown 1", axis(0))
+
+        with patch.object(merge_suggestions, "MAX_COMPARED_PEOPLE", 2):
+            pairs = self.pairs()
+
+        self.assertEqual([("Most", "More")], pairs)
+
+    def test_a_named_centroid_uses_only_the_newest_faces(self) -> None:
+        self.named("Anna", axis(1), axis(1), axis(1), axis(0), axis(0))
+        self.named("Zero", axis(0))
+
+        with patch.object(merge_suggestions, "FACES_PER_NAMED_PERSON", 2):
+            pairs = self.pairs()
+
+        self.assertEqual([("Anna", "Zero")], pairs)
+
     def test_an_anonymous_request_is_refused(self) -> None:
         self.assertEqual(401, APIClient().get(SUGGESTIONS_URL).status_code)
 
