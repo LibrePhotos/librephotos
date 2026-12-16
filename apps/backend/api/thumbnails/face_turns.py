@@ -5,6 +5,7 @@ from typing import NamedTuple
 
 import PIL.Image
 
+from api.faces.geometry import box_in_picture, relative_size
 from api.metadata.orientation import (
     Region,
     compose_orientation,
@@ -113,17 +114,12 @@ def turn_face_boxes(photo: Photo, unedited: Size | None) -> Size | None:
     faces = list(locked_faces(photo).filter(video_time__isnull=True))
     for face in faces:
         _turn_box(face, frame)
-    Face.objects.bulk_update(faces, [*FACE_BOX_FIELDS, "unmatched_by"])
+    Face.objects.bulk_update(faces, [*FACE_BOX_FIELDS, "unmatched_by", "relative_size"])
     return frame.unedited_size
 
 
 def _turn_box(face: Face, frame: TurnFrame) -> None:
-    (
-        face.location_top,
-        face.location_right,
-        face.location_bottom,
-        face.location_left,
-    ) = frame.to_unedited(
+    turned = frame.to_unedited(
         (
             face.location_top,
             face.location_right,
@@ -131,4 +127,14 @@ def _turn_box(face: Face, frame: TurnFrame) -> None:
             face.location_left,
         )
     )
+    (
+        face.location_top,
+        face.location_right,
+        face.location_bottom,
+        face.location_left,
+    ) = turned
     face.unmatched_by = ""
+    inside = box_in_picture(turned, *frame.unedited_size)
+    face.relative_size = (
+        None if inside is None else relative_size(inside, *frame.unedited_size)
+    )

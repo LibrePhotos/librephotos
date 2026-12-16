@@ -182,6 +182,17 @@ docker compose exec backend python manage.py repair_turned_faces --dry-run
 docker compose exec backend python manage.py repair_turned_faces
 ```
 
+### Measure Faces {#measure-faces}
+
+<Since version="1.9.0" /> Gives the faces found before 1.9.0 the sharpness of their thumbnail and their relative size in the photo (see [Face Quality](./how-face-recognition-works.md#face-quality)), across every user's library. It runs by itself once after the update and shows its progress on the [Finish the upgrade card](../installation/upgrading.md#finish-the-upgrade); face scans do not wait for it. The sharpness comes from each face's thumbnail and the relative size from its box on the photo's big thumbnail, so it needs no face service and changes no file. A face that already has both is skipped. A face without a thumbnail gets only its relative size, and a face from a later frame of a video only its sharpness. A face whose thumbnail or photo cannot be read, or whose photo is rotated or edited meanwhile, is left as it is; the job ends with how many faces it measured and how many it left. The detector's confidence cannot be measured this way; [Re-scan faces](./face-recognition.md#re-scan-faces) gives it to the faces it finds again.
+
+An admin can run the same from the command line, for every user's faces or one user's with `--user`, for example to try the faces left again. It ends with how many faces it measured and how many it could not:
+
+```bash
+docker compose exec backend python manage.py measure_faces
+docker compose exec backend python manage.py measure_faces --user anna
+```
+
 ## Where to get information about previous run jobs {#where-to-get-information-about-previous-run-jobs}
 
 When you are logged in as an admin, click on the profile picture in the top right corner and then navigate to **Admin area**. You should see the jobs at the bottom of the page in a table called **Worker logs**.
