@@ -46,7 +46,7 @@ import {
   type SyncLogEntry,
 } from "@librephotos/local-db";
 import { parseJson } from "@/lib/guards";
-import type { MediaAlbum, MediaAsset, MediaLocation, MediaPage, MediaProvider } from "./types";
+import type { MediaAlbum, MediaAsset, MediaLocation, MediaPage, MediaPermission, MediaProvider } from "./types";
 import {
   existingAssetIds,
   getAlbumWatermark,
@@ -54,6 +54,7 @@ import {
   linkAlbumAssets,
   setAlbumWatermark,
   setMediaAccess,
+  setMediaLocation,
   sweepOrphanAssets,
   unlinkAlbumAssets,
   upsertLocalAlbum,
@@ -592,6 +593,13 @@ async function listAlbums(db: AppDatabase, albums: MediaAlbum[], now: number): P
   }
 }
 
+async function currentPermission(provider: MediaProvider): Promise<MediaPermission> {
+  const perm = await provider.getPermissions();
+  if (!perm.canAskAgain || (perm.granted && perm.location !== false)) return perm;
+  if (!perm.granted) return provider.requestPermissions();
+  return provider.requestPermissions().catch(() => perm);
+}
+
 /**
  * Run one device-media sync pass. Returns counts; a `none` access result is a
  * no-op (nothing to sync, no error). Idempotent + cancellable.
@@ -618,10 +626,10 @@ export async function syncDeviceMedia(
   const pass = await loadScanPass(db, now);
   let cached = passAlbums.get(db);
   if (!cached || cached.startedAt !== pass.startedAt || now - cached.fetchedAt > PASS_ALBUMS_TTL_MS) {
-    let perm = await provider.getPermissions();
-    if (!perm.granted && perm.canAskAgain) perm = await provider.requestPermissions();
+    const perm = await currentPermission(provider);
     acc.access = perm.accessPrivileges;
     await setMediaAccess(db, perm.accessPrivileges, now);
+    await setMediaLocation(db, perm.location !== false, now);
     if (!perm.granted || perm.accessPrivileges === "none") {
       passAlbums.delete(db);
       opts.log?.({ op: "device", level: "warn", message: "media permission not granted" });

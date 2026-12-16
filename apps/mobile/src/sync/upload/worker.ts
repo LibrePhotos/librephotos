@@ -389,6 +389,7 @@ async function processItem(
       throw err;
     });
 
+    if (sentMd5 !== rawMd5(hash, opts.userId)) await storeHash(db, assetId, sentMd5, opts.userId, now());
     await rememberUploadedHash(db, assetId, sentMd5 + String(opts.userId));
     await markDone(db, assetId, completed.photoId);
     res.uploaded += 1;

@@ -474,6 +474,16 @@ die Fotos nach dem Zugriff auf den Ort, der in deinen Fotos gespeichert ist. Ohn
 ihn entfernt Android den GPS-Ort aus jedem Foto, das die App liest, und gesicherte
 Fotos erschienen auf dem Server ohne Ort.
 
+<Since version="1.9.0" /> Android gibt der App den Ort immer zusammen mit den Fotos,
+mit **Always allow all** (Immer alle zulassen) wie mit **Allow limited access**
+(Eingeschränkten Zugriff zulassen). Hält das Handy den Ort trotzdem zurück, sichert
+die App deine Fotos ohne ihn, und der Backup-Bildschirm zeigt **Backing up without
+location** (Sicherung ohne Ort). Tippe darauf, um den Ort zu erlauben: Die App fragt
+das Handy oder öffnet seine Einstellungen für die App. Fotos, die vorher gesendet
+wurden, bleiben auf dem Server ohne Ort. Die App erkennt ein Foto an seinem Inhalt
+und zählt sie als gesichert, darum sendet sie sie nicht noch einmal. Auf iOS sendet
+die App immer die Originaldatei mit ihrem Ort; dort gibt es nichts zu erlauben.
+
 Die Sicherung braucht zwei Dinge, die ein Admin auf dem Server einrichtet:
 
 - **Uploads müssen erlaubt sein.** Der Schalter **Uploads erlauben** in der Administration

@@ -11,7 +11,7 @@ import { Icon } from "@/components/Icon";
 import { Toggle } from "@/components/Toggle";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { problemOf } from "@/features/sync/syncProblems";
-import { askForPhotoAccess } from "./photoAccess";
+import { askForLocationAccess, askForPhotoAccess } from "./photoAccess";
 import { useTheme } from "@/theme";
 import {
   DEFAULT_BACKUP_CONFIG,
@@ -32,7 +32,7 @@ import {
 } from "@librephotos/local-db";
 import type { BackupBlocker, BackupState } from "@/sync/upload/status";
 import { stageText, useBackupState } from "./backupStatus";
-import { getMediaAccess } from "@/sync/device/media-store";
+import { getMediaAccess, getMediaLocation, setMediaLocation } from "@/sync/device/media-store";
 import { clearDeferredHashes } from "@/sync/device/hasher";
 import { LIBRARY_ALBUM_ID } from "@/sync/device/media-sync";
 import { EMPTY_JOB_QUEUE_SNAPSHOT, jobQueueSnapshot } from "@/sync/jobs/status";
@@ -70,6 +70,7 @@ export function BackupScreen() {
   const { data: albums } = useReactiveQuery(["backup-albums"], (d) => listBackupAlbums(d), [] as AlbumBackupRow[]);
   const { data: queue } = useReactiveQuery(["upload-queue-list", 100], (d) => queueList(d, 100), [] as QueueListRow[]);
   const { data: access } = useReactiveQuery<MediaAccess | null>(["media-access"], (d) => getMediaAccess(d), null, { tables: ["app_meta"] });
+  const { data: location } = useReactiveQuery<boolean | null>(["media-location"], (d) => getMediaLocation(d), null, { tables: ["app_meta"] });
   const { data: jobs } = useReactiveQuery(["job-queue-snapshot", 20], (d) => jobQueueSnapshot(d), EMPTY_JOB_QUEUE_SNAPSHOT, { tables: ["job_queue"] });
   const state = useBackupState();
 
@@ -156,6 +157,12 @@ export function BackupScreen() {
     void backupNow(db, userId, setBusy);
   }, [db, userId, pushToast, t]);
 
+  const onAllowLocation = useCallback(async () => {
+    if (!(await askForLocationAccess())) return;
+    await setMediaLocation(db, true);
+    void backupNow(db, userId, setBusy);
+  }, [db, userId]);
+
   const onChooseAlbum = useCallback(
     async (album: AlbumBackupRow, next: Selection) => {
       if (album.backup_selection === next) return;
@@ -237,6 +244,11 @@ export function BackupScreen() {
           {access === "limited" ? (
             <Pressable testID="backup-limited-note" accessibilityRole="button" onPress={() => void Linking.openSettings()}>
               <Text style={{ color: theme.warning, fontSize: 13 }}>{t("backup.limitedAccess")}</Text>
+            </Pressable>
+          ) : null}
+          {location === false && !noAccess ? (
+            <Pressable testID="backup-location-note" accessibilityRole="button" onPress={() => void onAllowLocation()}>
+              <Text style={{ color: theme.warning, fontSize: 13 }}>{t("backup.withoutLocation")}</Text>
             </Pressable>
           ) : null}
           {summaryTotal > 0 ? (

@@ -12,7 +12,7 @@ import {
   holdUploadForAlbum,
   setBackupConfig,
 } from "@librephotos/local-db";
-import { setMediaAccess } from "@/sync/device/media-store";
+import { getMediaLocation, setMediaAccess, setMediaLocation } from "@/sync/device/media-store";
 import { claimNextJob, enqueueJob, failJob } from "@/sync/jobs/queue";
 import { MAX_JOB_ATTEMPTS } from "@/sync/jobs/types";
 import { useAuthStore } from "@/stores/auth";
@@ -22,7 +22,11 @@ import { defined } from "@/test/defined";
 const mockRunBackupNow = jest.fn(async () => undefined);
 jest.mock("@/sync/run", () => ({ runBackupNow: () => mockRunBackupNow() }));
 const mockAskForPhotoAccess = jest.fn(async () => true);
-jest.mock("./photoAccess", () => ({ askForPhotoAccess: () => mockAskForPhotoAccess() }));
+const mockAskForLocationAccess = jest.fn(async () => true);
+jest.mock("./photoAccess", () => ({
+  askForPhotoAccess: () => mockAskForPhotoAccess(),
+  askForLocationAccess: () => mockAskForLocationAccess(),
+}));
 
 type AlertSpy = jest.SpyInstance<void, Parameters<typeof Alert.alert>>;
 
@@ -89,6 +93,36 @@ describe("BackupScreen", () => {
     await setMediaAccess(t.db, "limited");
     const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
     await waitFor(() => expect(getByTestId("backup-limited-note")).toBeTruthy());
+  });
+
+  it("says when photos are backed up without their location, and asks for it on a tap", async () => {
+    await setMediaAccess(t.db, "all");
+    await setMediaLocation(t.db, false);
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-location-note")).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(getByTestId("backup-location-note"));
+    });
+
+    expect(mockAskForLocationAccess).toHaveBeenCalledTimes(1);
+    expect(await getMediaLocation(t.db)).toBe(true);
+    expect(mockRunBackupNow).toHaveBeenCalled();
+  });
+
+  it("keeps the location note when the location is still not allowed", async () => {
+    mockAskForLocationAccess.mockResolvedValueOnce(false);
+    await setMediaAccess(t.db, "all");
+    await setMediaLocation(t.db, false);
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-location-note")).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(getByTestId("backup-location-note"));
+    });
+
+    expect(await getMediaLocation(t.db)).toBe(false);
+    expect(getByTestId("backup-location-note")).toBeTruthy();
   });
 
   it("excludes an album with one tap, without backing it up on the way", async () => {
