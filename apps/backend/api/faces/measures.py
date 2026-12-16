@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 Progress = Callable[[int, int], object]
 
-PROGRESS_EVERY = 500
+PROGRESS_EVERY = 100
 
 
 def measure_faces(faces: FaceQuerySet, progress: Progress | None = None) -> int:
