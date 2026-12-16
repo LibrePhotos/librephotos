@@ -38,6 +38,7 @@ export * from "./useSlugAvailabilityQuery";
 export * from "./useFetchPersonQuery";
 export * from "./useRemovePhotosFromPersonMutation";
 export * from "./useMergePersonMutation";
+export * from "./usePersonMergeSuggestions";
 export * from "./useAlbumCollections";
 export * from "./usePersonGroups";
 export * from "./useCollaborativeAlbumMutations";

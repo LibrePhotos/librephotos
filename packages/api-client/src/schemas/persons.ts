@@ -59,6 +59,33 @@ export const PersonMergeResponse = z.object({
 });
 export type PersonMergeResponse = z.infer<typeof PersonMergeResponse>;
 
+export const PersonKind = z.enum(["USER", "CLUSTER", "UNKNOWN"]);
+export type PersonKind = z.infer<typeof PersonKind>;
+
+export const PersonMergeSuggestionPerson = z.object({
+  id: z.number(),
+  name: z.string(),
+  kind: PersonKind,
+  face_count: z.number(),
+  face_url: z.string(),
+  sample_face_urls: z.string().array(),
+});
+export type PersonMergeSuggestionPerson = z.infer<typeof PersonMergeSuggestionPerson>;
+
+export const PersonMergeSuggestion = z.object({
+  person: PersonMergeSuggestionPerson,
+  other: PersonMergeSuggestionPerson,
+  similarity: z.number(),
+});
+export type PersonMergeSuggestion = z.infer<typeof PersonMergeSuggestion>;
+
+export const PersonMergeSuggestionsResponse = z.object({
+  results: PersonMergeSuggestion.array(),
+});
+export type PersonMergeSuggestionsResponse = z.infer<typeof PersonMergeSuggestionsResponse>;
+
+export type PersonMergeSuggestionsFilter = "named" | "unnamed" | "all";
+
 export type DeletePersonAlbumParams = { id: number; name: string };
 export type SetPersonAlbumCoverParams = { person_id: number; photo: string };
 

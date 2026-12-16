@@ -1,3 +1,4 @@
+import type { PersonKind } from "@librephotos/api-client";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useMergePersonMutation, type Person } from "../../api_client/albums/hooks";
@@ -10,7 +11,7 @@ type Props = Readonly<{
   opened: boolean;
   onClose: () => void;
   /** Merged away: their faces move to `target` and they leave People. */
-  source: MergePerson & Pick<Person, "face_count">;
+  source: MergePerson & Pick<Person, "face_count"> & Readonly<{ kind?: PersonKind }>;
   /** Kept, with their name and cover. */
   target: MergePerson;
   /** After the merge: the source's own page moves on to the target. */
@@ -39,7 +40,11 @@ export function PersonMergeModal({ opened, onClose, source, target, onMerged }: 
       title={t("personalbum.mergepersontitle", { ...names })}
       message={
         <>
-          {source.face_count > 0 && t("personalbum.mergepersonfaces", { count: source.face_count, ...names })}{" "}
+          {source.face_count > 0 &&
+            t(source.kind === "CLUSTER" ? "personalbum.mergepersonsuggestions" : "personalbum.mergepersonfaces", {
+              count: source.face_count,
+              ...names,
+            })}{" "}
           {t("personalbum.mergepersonremoved", { ...names })}
         </>
       }

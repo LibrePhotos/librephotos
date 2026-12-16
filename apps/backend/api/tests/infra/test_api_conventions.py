@@ -137,6 +137,8 @@ ROUTER_VERBS: dict[str, set[str]] = {
         "DELETE destroy",
         "POST remove_photos",
         "POST merge",
+        "GET merge_suggestions",
+        "POST dismiss_merge_suggestion",
         # PUT groups sets which of the owner's groups the person is in (#1126).
         "PUT groups",
     },

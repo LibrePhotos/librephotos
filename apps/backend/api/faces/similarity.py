@@ -57,7 +57,7 @@ def similarity_ranks(user: User, groups: Sequence[tuple[int, int]]) -> dict[int,
     return {groups[index][0]: rank for rank, index in enumerate(order)}
 
 
-def person_centroids(user: User, person_ids: Sequence[int]) -> dict[int, Centroid]:
+def person_centroids(user: User, person_ids: Iterable[int]) -> dict[int, Centroid]:
     """The unit-length mean of each person's cluster encodings, by person id.
 
     Only ``user``'s clusters are read. A cluster without an encoding is
