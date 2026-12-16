@@ -122,7 +122,7 @@ Write ==
   /\ LET seenTagged == IF RankUnderNoLock THEN sTagged ELSE tagged
          seenAuto == IF RankUnderNoLock THEN sAuto ELSE auto
          seenRejected == IF RankUnderNoLock THEN sRejected ELSE rejected
-         wanted == sMatch \ seenRejected \ (seenTagged \ seenAuto)
+         wanted == (sMatch \ seenRejected) \ (seenTagged \ seenAuto)
          added == wanted \ seenAuto
          removed == seenAuto \ wanted
      IN /\ tagged' = (tagged \ removed) \cup added

@@ -49,12 +49,14 @@ node scripts/check-verification.mjs --only uploads/
 node --test scripts/check-verification.test.mjs
 ```
 
-It runs every configuration through `npx everystate@0.4.1` (the version is pinned in one constant in the script) and compares each result with `verification/expectations.json`. `EVERYSTATE=/path/to/everystate` uses a local binary instead. It also fails when a `.cfg` has no entry in the expectations, and when a glob in `verification/stateful-paths.json` matches no file. All the models together take a few seconds.
+It installs `everystate@0.4.12` once into your temp folder (the version is pinned in one constant in the script), runs every configuration through its native binary, one per core and the slowest first, and compares each result with `verification/expectations.json`. `EVERYSTATE=/path/to/everystate` uses a local binary instead. It also fails when a `.cfg` has no entry in the expectations, and when a glob in `verification/stateful-paths.json` matches no file. All the models together take about 15 minutes of CPU time, most of it in a few dozen large configurations.
+
+CI (`verification.yml`) splits the configurations into two parallel jobs with `--shard 1/2` and `--shard 2/2`. Every configuration is in exactly one part; the parts are balanced by the seconds in `verification/timings.json`, and a configuration missing there counts as a fast one. When you add or grow a configuration that takes more than a few seconds, refresh the file with `node scripts/check-verification.mjs --record-timings` (or `--only <area>/ --record-timings` for one area), which records every configuration that took a second or more.
 
 To run one model by hand, from its folder:
 
 ```bash
-npx everystate@0.4.1 -json -config QueueLeaseStall.cfg QueueLease.tla
+npx everystate@0.4.12 -json -config QueueLeaseStall.cfg QueueLease.tla
 ```
 
 Exit code 0 means every reachable state was checked and nothing was found; 12 an invariant is violated, 13 a liveness property, 11 a deadlock; 150 and 151 mean the spec or the configuration does not parse. With `-json`, the last line of the output is one object with `status`, `name` (the violated property) and `trace`, the shortest list of `{action, state}` steps that reaches it. Read the trace as a story in the code's words, then decide against the code whether it is a real bug or a step the code cannot take.
@@ -104,7 +106,7 @@ Models of unpublished security findings go into a `private/` folder under the ar
 A pass says the model keeps the promise, not that the code behaves like the model. `everystate conform` closes part of that gap: record what the running code did, one JSON line per step with the model's action and variable names, and check that the recording is a behaviour the spec allows.
 
 ```bash
-npx everystate@0.4.1 conform -trace run.jsonl -config QueueLease.cfg QueueLease.tla
+npx everystate@0.4.12 conform -trace run.jsonl -config QueueLease.cfg QueueLease.tla
 ```
 
 Each line may have `action` (the action that happened), `params` (its arguments) and `state` (some or all variables after the step); variables left out are unconstrained. Exit code 0 means the run conforms; 20 means a step the model forbids, and the report names the first line that does not match, the closest step the spec allows and the values that differ; 12 means the spec allows the run but the run breaks an invariant. `-hidden N` allows up to N unlogged steps before each line, and `-stutter` lets a line without an action repeat the state. On a mismatch, decide against the code which side is wrong, as with a counterexample. A conformance check covers the runs recorded, so feed it from an integration test that exercises retries and failures.
