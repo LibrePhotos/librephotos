@@ -88,7 +88,7 @@ Packs a download into a ZIP file in the background. It starts when you select ph
 
 ### Repair File Variants {#repair-file-variants}
 
-Runs after each scan to fix RAW files that were scanned as their own photos. For each photo whose main file is a RAW file, it either merges it into the matching image photo (such as a JPEG or HEIC) in the same folder and removes the leftover RAW-only entry, or — if an image file is already attached — promotes that image to be the main file. It does not re-pair Live Photo videos that were scanned separately; those are only paired during a scan. See [Stacks & File Variants](./stacks-and-file-variants.md) for more details.
+Runs after each scan to fix RAW files that were scanned as their own photos. For each photo whose main file is a RAW file, it either merges it into the matching image photo (such as a JPEG or HEIC) in the same folder and removes the leftover RAW-only entry, or — if an image file is already attached — promotes that image to be the main file. <Since version="1.9.0" /> It also joins the video of a Live Photo that is a photo of its own to its image, and gives a video that was hidden in a photo of the same name an entry of its own. See [Stacks & File Variants](./stacks-and-file-variants.md) for more details.
 
 <Since version="1.8.0" /> A RAW-only entry that you put into an album, tagged, rated, edited, shared or commented on, whose category you corrected, that is the cover of an album, an event or a person, or that is in the trash, hidden, archived or public while the image photo is not, stays a photo of its own.
 
@@ -104,7 +104,7 @@ Checks the videos that were added to your library before LibrePhotos recorded ea
 
 ### Extract Text (OCR) {#extract-text-ocr}
 
-Reads the text on your photos so that search can find it, and uses it to detect documents. It runs only while an administrator has selected a text recognition model: when you click **Extract** (or **Extract text again for all photos**) on the Library page, and <Since version="1.5.0" /> by itself after a scan or an upload, for the photos still without text. See [Text Recognition](./text-recognition.md).
+Reads the text on your photos so that search can find it, and uses it to detect documents. It does not run while the administrator has set the text recognition model to **None**: when you click **Extract** (or **Extract text again for all photos**) on the Library page, and <Since version="1.5.0" /> by itself after a scan or an upload, for the photos still without text. See [Text Recognition](./text-recognition.md).
 
 ### Generate Captions {#generate-captions}
 
@@ -112,7 +112,7 @@ Reads the text on your photos so that search can find it, and uses it to detect 
 
 ### Detect Stacks {#detect-stacks}
 
-Groups burst sequences into stacks, using your [burst detection rules](./settings/index.md#set-burst-detection-rules). It starts when you click **Detect stacks** on the Organizing → Stacks page. See [Stacks & File Variants](./stacks-and-file-variants.md).
+Groups burst sequences into stacks, using your [burst detection rules](./settings/index.md#set-burst-detection-rules). It starts when you click **Detect stacks** on the Organizing → Stacks page, and then builds all burst stacks anew. <Since version="1.9.0" /> It also starts after a scan that added photos, and then looks only at the new photos and the ones taken around them. See [Stacks & File Variants](./stacks-and-file-variants.md).
 
 ### Detect Duplicate Photos {#detect-duplicate-photos}
 

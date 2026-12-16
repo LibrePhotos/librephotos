@@ -1,6 +1,6 @@
 ---
 title: "Installation"
-description: "How to install LibrePhotos: the programs for Windows and Mac first, and Docker for a NAS or a server."
+description: "How to install LibrePhotos: the programs for Windows, Mac and Linux first, and Docker for a NAS or a server."
 sidebar_position: 2
 ---
 
@@ -20,6 +20,7 @@ Most people install LibrePhotos on the computer where their photos are. You need
 | Windows PC | [LibrePhotos for Windows](windows-standalone.md) | An installer, like other programs. |
 | Mac with an Apple chip (M1 or newer) | [LibrePhotos for Mac](macos.md) <Since version="1.7.0" /> | An app for the Applications folder. |
 | Mac with an Intel chip | [LibrePhotos Viewer](/viewer), or [Docker](#docker) | The Mac program does not run on these Macs. The Viewer does, but it cannot search by what is in a photo. |
+| Linux | [LibrePhotos for Linux](linux.md) <Since version="1.9.0" /> | One command in a terminal. It then updates itself. |
 
 ### Which chip does my Mac have? {#mac-chip}
 

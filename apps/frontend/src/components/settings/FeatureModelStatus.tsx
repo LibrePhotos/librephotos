@@ -72,7 +72,7 @@ export function FeatureModelStatus({ status, download, onRetry, retrying }: Prop
   }
   return (
     <Text span fz="xs" c="dimmed">
-      {t("sitesettings.feature_model_missing")}
+      {t(status === "on_demand" ? "sitesettings.feature_model_on_demand" : "sitesettings.feature_model_missing")}
     </Text>
   );
 }

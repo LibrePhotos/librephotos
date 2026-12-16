@@ -150,6 +150,72 @@ Promise: Rust's copy and the keychain change together (`KeychainFollowsRust`); a
 
 TwoFlights: the second rotation of one token is a retry within the window and gets the same token; Rust stores the first answer, so the second is not stored while JS still holds the old token, and `revokeUnstored` logs it out, which ends the sign-in. (`SkipStored`, skipping a token equal to the stored one, is not reached with a single flight; it guards clients whose flights are not shared.) NoGrace: a retry after a lost answer ends the sign-in. NoFamilyRevoke: a rotation the logout aborted is answered after the logout and stays valid. NoRevoke shows why `revokeUnstored` was needed before the family logout; with `FamilyRevoke` the logout covers it. LateWire: a request the client gave up on may reach the server after the client's retry; it gets the same token, so nothing changes. FreshRetry is review 1's retry, which minted a fresh successor: there the late request blacklists the token the retry stored and the app's next rotation ends the sign-in. Left out: time beyond the grace window. Renewing before the token expires is the code's timer, not a property here. A keychain that refuses the new token: Rust keeps it for the run and the LibrePhotos page says the sign-in may be asked for again at the next start (`KeychainFollowsRust` assumes the write succeeds). That note is written in the app's language, and the next stored renewal clears it in either language, so switching the language in between does not leave it standing.
 
+## SignInKept
+
+A sign-in while the system keychain refuses the token: on Linux no Secret Service may be running, or it stays locked (`apps/desktop/src-tauri/src/server/mod.rs`). Confirmed against ce5c6bb01 with feat/viewer-linux applied.
+
+Promise: an app that names an account right after its sign-in holds the token of that sign-in (`NamedIsSignedIn`); while the next start would not find the token the app holds, the account panel says so (`Told`).
+
+| Action | Code |
+|---|---|
+| `SignIn` | `Server::signed_in` under the keychain lock: the old entry goes, the settings name the account, the keychain takes the token or refuses it, the token stays in memory either way |
+| `Rotate` | `Server::rotated` with the token the app holds |
+| `SignOut` | `Server::signed_out` |
+| `Restart` | the app starts and reads the keychain entry of the account in the settings |
+| `Toggle` | the keychain is locked, unlocked, started or stopped |
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| SignInKept | none | current code | ok |
+| SignInKeptBefore | Keeps FALSE | mutation (the code before) | NamedIsSignedIn |
+| SignInKeptSilent | Tells FALSE | mutation | Told |
+
+## ConvertedVideo
+
+A video the system cannot play, converted on the fly by the ffmpeg on the computer (`apps/desktop/src/stage/convertedVideo.ts`, `src-tauri/src/ffmpeg/convert.rs`, `src-tauri/src/video_stream.rs`). Every request of the page is a turn with its own ffmpeg: the first from the start, and one more for every seek outside of what is ready.
+
+Promise: the video never mixes pieces of two turns (`OneTurnShown`); ffmpeg is never further ahead of the page than `Ahead` (`Bounded`); no ffmpeg outlives its request (`NoLeftover`); a turn the page stays with is read to its end (`PlaysOn`).
+
+| Action | Code |
+|---|---|
+| `Seek` | `convertFrom`: `turn` grows, the request before is aborted, the buffer is emptied, a new request starts |
+| `Close` | `close`: another video, the window closes, or the page process ends |
+| `Start` | `send`: the server starts ffmpeg, also for a request the page has left already |
+| `Write`, `Finish` | `write_chunks` with `Turn::wait_to_send`; the end of ffmpeg |
+| `Watch` | the watcher thread in `send`: the end of the connection kills ffmpeg |
+| `Read`, `Append` | `reader.read`, then `appendBuffer` behind `current()` |
+| `Tell` | `/played` -> `Turns::more`; the page waits for the answer before it reads on |
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| ConvertedVideo | none | current code | ok |
+| ConvertedVideoUnguarded | Guarded FALSE | mutation | OneTurnShown |
+| ConvertedVideoUnwatched | Watched FALSE | mutation | liveness |
+| ConvertedVideoNoWait | Waits FALSE | mutation | Bounded |
+| ConvertedVideoUntold | Tells FALSE | mutation | liveness |
+
+Left out: the end of the whole app, where the kernel ends every ffmpeg with its parent thread (`PR_SET_PDEATHSIG` in `ffmpeg/running.rs`, tested by `ffmpeg_ends_with_the_thread_that_started_it`), and the pause of the page while twenty seconds are ready, which only delays `Read`.
+
+## VideoPlayer
+
+Which player a video gets (`apps/desktop/src/stage/useVideoPlayback.ts`): the system's, the one through ffmpeg, or the message that asks for ffmpeg, which looks again on **Retry** and when the window is used again.
+
+Promise: an older look never replaces the answer of the youngest one (`LastLook`), the spinner ends (`Ends`), and a video whose conversion fails twice is given up (`GivesUp`).
+
+| Action | Code |
+|---|---|
+| `NativeFails` | `onError`, or `onLoadedMetadata` without a picture -> `look` |
+| `TryAgain`, `Return` | `retry`; the window's focus event |
+| `Answer`, `Arrive` | `video_player` in Rust; its answer behind the `looks` counter |
+| `ConversionFails` | `onConversionFailed`: looks again and starts over once, because WebKitGTK sometimes fails at the start of a good video |
+| `Change` | the person installs or removes ffmpeg |
+
+| Config | Changed constants | Kind | Expected |
+|---|---|---|---|
+| VideoPlayer | none | current code | ok |
+| VideoPlayerUnnumbered | Numbered FALSE | mutation | LastLook |
+| VideoPlayerEndless | OnceMore FALSE | mutation | GivesUp |
+
 ## DesktopSso
 
 Single sign-on with the system browser, a loopback redirect and PKCE (`apps/desktop/src/server/session.ts` `signInWithSso`, `src-tauri/src/server/sso.rs`, the backend's mobile hand-off in `apps/backend/api/accounts/mobile_sso.py`). Confirmed against 896a8238b with feat/desktop-account applied.

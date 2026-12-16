@@ -52,7 +52,8 @@ def _program_or_refuse(request: Request) -> OwnComputer:
     own = program_here(request)
     if own is None:
         raise Conflict(
-            "This LibrePhotos is not the Windows or Mac program.", code="not_supported"
+            "This LibrePhotos is not the Windows, Mac or Linux program.",
+            code="not_supported",
         )
     return own
 
@@ -62,7 +63,7 @@ class OwnComputerView(APIView):
 
     @extend_schema(
         description="What the sign-in page offers on the computer that runs the"
-        " Windows or Mac program.",
+        " Windows, Mac or Linux program.",
         responses=OwnComputerSerializer,
     )
     def get(self, request: Request) -> Response:
@@ -177,7 +178,7 @@ class OtherDevicesView(APIView):
 
     @extend_schema(
         description="Whether other devices in the home network can connect to the"
-        " Windows or Mac program.",
+        " Windows, Mac or Linux program.",
         responses=DevicesSerializer,
     )
     def get(self, request: Request) -> Response:

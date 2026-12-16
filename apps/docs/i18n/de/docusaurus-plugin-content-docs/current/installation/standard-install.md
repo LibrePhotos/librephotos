@@ -5,7 +5,7 @@ sidebar_position: 11
 ---
 
 :::info Für Administratoren
-Diese Seite handelt von Docker. Wenn du LibrePhotos auf deinem eigenen Windows-PC oder Mac nutzen willst, installiere stattdessen [LibrePhotos für Windows](windows-standalone.md) oder [LibrePhotos für Mac](macos.md).
+Diese Seite handelt von Docker. Wenn du LibrePhotos auf deinem eigenen Computer nutzen willst, installiere stattdessen [LibrePhotos für Windows](windows-standalone.md), [für Mac](macos.md) oder [für Linux](linux.md).
 :::
 
 ## Docker Compose {#docker-compose}

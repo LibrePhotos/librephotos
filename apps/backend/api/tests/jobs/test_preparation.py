@@ -286,7 +286,7 @@ class PreparationTest(TestCase):
 
     def test_try_again_downloads_then_recognises(self):
         with (
-            patch("api.runtime.ml_models.do_all_models_exist", return_value=False),
+            patch("api.runtime.ml_models._model_target_exists", return_value=False),
             override_settings(
                 FEATURE_FACE_DETECTION=True, FEATURE_SCENE_CLASSIFICATION=True
             ),
@@ -359,7 +359,7 @@ class RecognitionAndDownloadTest(TestCase):
 
         self.assertEqual([], self.queued())
 
-    @patch("api.runtime.ml_models.do_all_models_exist", new=lambda: False)
+    @patch("api.runtime.ml_models._model_target_exists", new=lambda *_: False)
     def test_the_recognition_waits_behind_the_open_download(self):
         start_model_download(self.admin)
         download = QueuedTask.objects.get()
@@ -378,7 +378,7 @@ class RecognitionAndDownloadTest(TestCase):
             {each[2] for each in self.queued() if each[0] == "generate_tags"},
         )
 
-    @patch("api.runtime.ml_models.do_all_models_exist", new=lambda: False)
+    @patch("api.runtime.ml_models._model_target_exists", new=lambda *_: False)
     def test_a_cancelled_download_lets_go_of_a_recognition_queued_meanwhile(self):
         start_model_download(self.admin)
         download = QueuedTask.objects.get()

@@ -2,6 +2,7 @@ import { IconAlertTriangle, IconAppWindow, IconCheck, IconFileUpload, IconFolder
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FileEntry } from "../ipc";
 import { useT } from "../i18n";
+import { isWindows } from "../os";
 import { isMac, modKey, TRASH_KEY } from "../platform";
 import { IconButton } from "../ui/IconButton";
 import { Logo } from "../ui/Logo";
@@ -135,7 +136,6 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss?(id: 
 }
 
 const DEFAULT_HINT_KEY = "lpview.defaultViewerHint.dismissed";
-const isWindows = navigator.userAgent.includes("Windows");
 
 function readDismissed(): boolean {
   try {

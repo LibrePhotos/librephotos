@@ -67,12 +67,6 @@ SERVICE_FEATURE_FLAGS = {
 def _ocr_model_selected() -> bool:
     """Whether an admin has picked an OCR model in the site settings.
 
-    OCR's switch is a site setting rather than an environment variable, and it
-    ships with nothing selected, so the sidecar would otherwise be started on
-    every deployment for a feature none of them has turned on. Reusing
-    ml_models' notion of "not selected" keeps this gate, the model download and
-    the OCR jobs from ever disagreeing about what the value means.
-
     A configuration the process cannot read counts as selected: the flags fail
     open for the same reason, and a database that is not up yet must not be able
     to take a service away.

@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
+from api.accounts.admins_zone import admins_time_zone
 from api.accounts.deletion import delete_account
 from api.accounts.first_setup import (
     advance_setup,
@@ -155,7 +156,8 @@ class UserSettingDefaultsView(APIView):
 
     @extend_schema(responses=UserSettingDefaultsSerializer)
     def get(self, request: Request, format: str | None = None) -> Response:
-        return Response(UserSettingDefaultsSerializer(User()).data)
+        standard = User(default_timezone=admins_time_zone())
+        return Response(UserSettingDefaultsSerializer(standard).data)
 
 
 class RootPathTreeView(APIView):

@@ -191,6 +191,8 @@ describe("the sign-in page on the own computer", () => {
     expect(status()).toContain("Use the command librephotos.exe manage changepassword instead. Show how");
     stubs.installation = "macos";
     expect(status()).toContain("Use the command LibrePhotos Server manage changepassword instead. Show how");
+    stubs.installation = "linux";
+    expect(status()).toContain("Use the command librephotos manage changepassword instead. Show how");
   });
 
   it("asks for a password first once others can connect", () => {

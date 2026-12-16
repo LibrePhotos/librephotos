@@ -45,9 +45,7 @@
   --app-radius-card: 12px; /* CollectionCard */
   --app-radius-panel: 16px; /* dialogs, the page's corner */
 
-  /* Mantine's default font stacks: the app sets none of its own. */
-  --ifm-font-family-base: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji";
+  --ifm-font-family-base: var(--lp-font-family);
   --ifm-heading-font-family: var(--ifm-font-family-base);
   --ifm-font-family-monospace: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
     "Courier New", monospace;

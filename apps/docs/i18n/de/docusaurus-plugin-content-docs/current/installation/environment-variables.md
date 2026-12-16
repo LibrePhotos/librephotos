@@ -122,13 +122,13 @@ Das ist für die Arbeit an LibrePhotos gedacht, nicht für einen Server, den and
 | Variable | Standard | Was sie macht |
 | --- | --- | --- |
 | `BASE_DATA` | `/` | Die Wurzel der Daten, die LibrePhotos hält: `protected_media/` (Vorschaubilder, umgewandelte Videos und die Modelle für maschinelles Lernen) und bei SQLite `db/`. Die Container benutzen `/`. Die Windows-Standalone-App zeigt damit auf ihren Datenordner. |
-| `PHOTOS` | `$BASE_DATA/data` | Der oberste Ordner, aus dem eine Bibliothek gescannt werden darf: Scan-Verzeichnisse müssen darin liegen. <Since version="1.8.0" /> Die Windows- und Mac-Apps setzen keinen: Dort können Ordner in deinem Benutzerordner und auf jedem anderen Laufwerk gewählt werden (siehe [Windows](windows-standalone.md#photo-folder) und [Mac](macos.md#photo-folder)), außer du setzt ihn oder gibst `--photos` an. Bis 1.7.0 haben sie deinen Benutzerordner benutzt. |
+| `PHOTOS` | `$BASE_DATA/data` | Der oberste Ordner, aus dem eine Bibliothek gescannt werden darf: Scan-Verzeichnisse müssen darin liegen. <Since version="1.8.0" /> Die Windows-, Mac- und Linux-Apps setzen keinen: Dort können Ordner in deinem Benutzerordner und auf jedem anderen Laufwerk gewählt werden (siehe [Windows](windows-standalone.md#photo-folder), [Mac](macos.md#photo-folder) und [Linux](linux.md#photo-folder)), außer du setzt ihn oder gibst `--photos` an. Bis 1.7.0 haben sie deinen Benutzerordner benutzt. |
 
 ## Windows- und Mac-App {#desktop-app}
 
 | Variable | Standard | Was sie macht |
 | --- | --- | --- |
-| `LIBREPHOTOS_LANGUAGE` | _(die Sprache des Computers)_ | <Since version="1.8.0" /> Die Sprache des Menüs im Infobereich der Taskleiste oder der Menüleiste, der Benachrichtigungen, der Meldungsfenster und der Startseiten der [Windows](windows-standalone.md#language)- und [Mac](macos.md)-Apps: `en` oder `de`. Jeder andere Wert bekommt Englisch. Die Sprache von LibrePhotos selbst steht in den **Einstellungen**. |
+| `LIBREPHOTOS_LANGUAGE` | _(die Sprache des Computers)_ | <Since version="1.8.0" /> Die Sprache des Menüs im Infobereich der Taskleiste oder der Menüleiste, der Benachrichtigungen, der Meldungsfenster und der Startseiten der [Windows](windows-standalone.md#language)- und [Mac](macos.md)-Apps und <Since version="1.9.0" /> der [Linux](linux.md)-App: `en` oder `de`. Jeder andere Wert bekommt Englisch. Die Sprache von LibrePhotos selbst steht in den **Einstellungen**. |
 | `LIBREPHOTOS_OPEN_IN` | _(ein eigenes Fenster)_ | <Since version="1.8.0" /> `browser` öffnet die [Windows](windows-standalone.md#app-window)- und [Mac](macos.md#app-window)-Apps in einem Tab deines Webbrowsers statt in einem eigenen Fenster, wie `run --browser-tab`. Jeder andere Wert bekommt das Fenster. |
 
 ## LibrePhotos seine eigene öffentliche Adresse sagen {#telling-librephotos-its-own-public-address}
@@ -252,9 +252,10 @@ Sie sind getrennt von den **Service**-Namen, den Schlüsseln `proxy:`, `db:`, `f
 Diese sind jetzt Seiteneinstellungen: Sie hier zu setzen liefert nur den Standard für die erste Einrichtung, danach lebt der Wert in den Seiteneinstellungen, und jede Änderung, die du dort machst, hat Vorrang.
 
 ```bash
-# Comma delimited list of patterns to ignore (e.g. "@eaDir,#recycle" for synology devices)
+# Comma delimited list of patterns to ignore (e.g. "drafts,private"). The folders a NAS
+# or Windows makes for itself (@eaDir, #recycle, ...) are always left out.
 skipPatterns=
-# Allow uploading files
+# Set to false to start with uploads off
 allowUpload=true
 # Where place names come from: exiftool (offline, the default), nominatim,
 # mapbox, maptiler, tomtom or opencage.
@@ -270,7 +271,7 @@ Dieselben Einstellungen haben Umgebungsvariablen, die den Standard für den erst
 | Variable | `.env`-Schlüssel | Standard | Was sie bei der ersten Einrichtung macht |
 | --- | --- | --- | --- |
 | `SKIP_PATTERNS` | `skipPatterns` | _(leer)_ | Die Muster für Dateien und Ordner, die ignoriert werden, wie im Beispiel oben. |
-| `ALLOW_UPLOAD` | `allowUpload` | `true` | Ob Uploads erlaubt sind. Ein leerer Wert lässt sie erlaubt. |
+| `ALLOW_UPLOAD` | `allowUpload` | `true` | Ob Uploads erlaubt sind. Ein leerer Wert lässt sie erlaubt. <Since version="1.9.0" /> Auch die Compose-Dateien starten mit eingeschalteten Uploads. Bis 1.8.0 gaben sie `false` weiter, wenn `allowUpload` nicht in `.env` stand. |
 | `MAPBOX_API_KEY` | `mapApiKey` | _(leer)_ | Der Schlüssel für den Anbieter der Geokodierung, wie im Beispiel oben. |
 | `MAP_API_PROVIDER` | `mapApiProvider` | `exiftool` | Der Anbieter der Geokodierung: `exiftool` (offline, kein Schlüssel nötig), `nominatim` (kein Schlüssel nötig), `mapbox`, `maptiler`, `tomtom` oder `opencage`. Er gilt nur, bis die Einstellung zum ersten Mal gespeichert wird, was bei der ersten Ortsabfrage oder beim Speichern in den Seiteneinstellungen passiert. Ihn bei einer Installation zu ändern, die schon Fotos geokodiert hat, bewirkt also nichts: Ändere stattdessen **Kartenanbieter** in den Seiteneinstellungen. <Since version="1.4.0" /> Der Standard war bis 1.3.0 `nominatim`, und die Compose-Dateien haben ihn nicht weitergereicht. |
 | `MAP_TILE_PROVIDER` | _(keiner)_ | `photoprism` | Der Kartenhintergrund hinter den Fotomarkierungen. Du kannst ihn danach in den Seiteneinstellungen ändern, ohne Neustart. |

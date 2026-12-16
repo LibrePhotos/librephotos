@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import sys
 import threading
 import webbrowser
 from collections.abc import Callable
@@ -64,9 +65,10 @@ MENU_MOVING = Text("update.menu.moving")
 OPEN_DOCS, DOWNLOAD, RESTART = "docs", "download", "restart"
 START_MOVE = "move"
 
-NOTICE_AVAILABLE = notice("update.notice.available")
+ON_LINUX = "_linux" if sys.platform == "linux" else ""
+NOTICE_AVAILABLE = notice(f"update.notice.available{ON_LINUX}")
 NOTICE_DOWNLOADING = notice("update.notice.downloading")
-NOTICE_READY = notice("update.notice.ready")
+NOTICE_READY = notice(f"update.notice.ready{ON_LINUX}")
 NOTICE_MOVE_READY = notice("update.notice.move_ready")
 NOTICE_MOVING = notice("update.notice.moving")
 NOTICE_MOVE_FAILED = Text("update.failed.move")

@@ -2,6 +2,7 @@ import { wdyrReady } from "./wdyr";
 import "@mantine/core/styles.css";
 // The app's own colour variables (scrims, shadows and a few deliberate accents).
 import "./theme/colors.css";
+import "@librephotos/photo-editor/font/interfaceFont.css";
 import { ApiClientProvider } from "@librephotos/api-client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import React from "react";

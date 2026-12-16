@@ -67,9 +67,15 @@ The scan imports images, videos, RAW files and XMP sidecars. Any other file in y
 
 A **Scan** processes new and changed files, and also every photo whose metadata could not be read last time (for example because the exif service was restarting or timed out): such a photo is listed in the job's errors, and the next scan reads it again, even though the file has not changed. <Since version="1.4.0" /> Up to 1.3.0, only a **Rescan** read those photos again; after the update, the first **Scan** also reads the photos earlier scans left without metadata.
 
-<Since version="1.4.0" /> A folder LibrePhotos is not allowed to read, such as a `lost+found` folder owned by root or a NAS recycle bin, is skipped and the rest of the library is still scanned. The scan then finishes as a partial failure and its job lists the folder with the reason. Because the photos in that folder were not looked at, that scan does not check for [missing photos](./missing-photos.md). If the scan directory itself cannot be read, the scan fails.
-
 To re-process all existing photos, open the dropdown next to **Scan** (the chevron) and choose **Rescan**.
+
+### Folders that are always left out {#system-folders}
+
+<Since version="1.9.0" /> A NAS and Windows make folders of their own in a photo folder: small copies of your photos, a recycle bin, older versions. LibrePhotos never looks into these, whatever **Skip patterns** says: `@eaDir`, `#recycle` and `#snapshot` (Synology), `@Recycle`, `@Recently-Snapshot` and `@__thumb` (QNAP), `$RECYCLE.BIN` and `System Volume Information` (Windows). An admin can leave out more with [Skip patterns](./settings/admin-area.md#site-settings).
+
+### Folders that cannot be read {#unreadable-folders}
+
+<Since version="1.4.0" /> A folder LibrePhotos is not allowed to read, such as a `lost+found` folder owned by root or a NAS recycle bin, is skipped and the rest of the library is still scanned. The scan then finishes as a partial failure and its job lists the folder with the reason. Because the photos in that folder were not looked at, that scan does not check for [missing photos](./missing-photos.md). If the scan directory itself cannot be read, the scan fails.
 
 ### Library folders {#library-folders}
 
@@ -339,7 +345,7 @@ LibrePhotos runs several background ML services. Administrators can monitor and 
 | **image_captioning** | Image caption generation |
 | **exif** | EXIF metadata extraction |
 | **tags** | Things and semantic-search embeddings (OpenCLIP); always runs, because search needs it |
-| **ocr** | [Text recognition](./text-recognition.md); only started while a Text recognition (OCR) model is selected in Site settings |
+| **ocr** | [Text recognition](./text-recognition.md); not started while the Text recognition (OCR) model in Site settings is **None** |
 
 For each service, you can:
 

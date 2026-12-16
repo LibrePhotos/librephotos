@@ -64,6 +64,8 @@ from api.runtime.ml_models import (
     SEARCH_MODEL_MISSING,
     captioning_model_exists,
     ocr_model_exists,
+    ocr_model_out_of_reach,
+    ocr_model_prerequisites,
     search_model_exists,
 )
 from api.runtime.planner_stats import refresh_planner_stats
@@ -584,9 +586,12 @@ def needs_ocr(ocr_model: str) -> Q:
 
 
 def ocr_has_work(user: User) -> bool:
-    """Whether an OCR model is selected and some photo of ``user`` needs it."""
     ocr_model = active_ocr_model()
-    return ocr_model is not None and photos_needing_ocr(user, ocr_model).exists()
+    return (
+        ocr_model is not None
+        and photos_needing_ocr(user, ocr_model).exists()
+        and not ocr_model_out_of_reach()
+    )
 
 
 def queue_ocr_followup(user: User) -> bool:
@@ -595,7 +600,13 @@ def queue_ocr_followup(user: User) -> bool:
     For the scan and upload follow-ups. Returns whether a job was queued.
     """
     try:
-        enqueue_job(user, LongRunningJob.JOB_GENERATE_OCR, generate_ocr, user)
+        enqueue_job(
+            user,
+            LongRunningJob.JOB_GENERATE_OCR,
+            generate_ocr,
+            user,
+            prerequisites=ocr_model_prerequisites(user),
+        )
     except JobAlreadyRunning:
         return False
     return True

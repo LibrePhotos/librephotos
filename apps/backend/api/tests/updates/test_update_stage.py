@@ -11,6 +11,8 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from api.tests.updates.release_fixtures import (
+    CHECKSUMS_NAME,
+    PROGRAM,
     ZIP_NAME,
     checksums_for,
     release_files,
@@ -48,7 +50,7 @@ class StageReleaseTest(SimpleTestCase):
     def test_the_release_is_prepared_next_to_the_program_folder(self):
         staged = self.stage(release_session(files=release_files()))
         self.assertEqual(staged, self.parent / "librephotos-1.5.0")
-        self.assertTrue((staged / "librephotos.exe").is_file())
+        self.assertTrue((staged / PROGRAM).is_file())
         marker = json.loads((staged / MARKER_NAME).read_text())
         self.assertEqual(marker["version"], "1.5.0")
         self.assertFalse(marker["signed"])
@@ -73,7 +75,7 @@ class StageReleaseTest(SimpleTestCase):
 
     def test_no_checksums_no_update(self):
         files = release_files()
-        del files["SHA256SUMS"]
+        del files[CHECKSUMS_NAME]
         with self.assertRaises(DownloadError) as raised:
             self.stage(release_session(files=files))
         self.assertEqual(raised.exception.code, "missing_sha256sums")
@@ -81,7 +83,7 @@ class StageReleaseTest(SimpleTestCase):
 
     def test_a_damaged_download_is_deleted_and_nothing_prepared(self):
         files = release_files()
-        files["SHA256SUMS"] = checksums_for({ZIP_NAME: b"something else"})
+        files[CHECKSUMS_NAME] = checksums_for({ZIP_NAME: b"something else"})
         with self.assertRaises(DownloadError) as raised:
             self.stage(release_session(files=files))
         self.assertEqual(raised.exception.code, "checksum_mismatch")
@@ -138,8 +140,8 @@ class SignedStageTest(SimpleTestCase):
 
     def test_a_signed_release_is_prepared(self):
         files = release_files()
-        files["SHA256SUMS.minisig"] = minisign(
-            self.private, files["SHA256SUMS"]
+        files[f"{CHECKSUMS_NAME}.minisig"] = minisign(
+            self.private, files[CHECKSUMS_NAME]
         ).encode()
         staged = stage_release(release_session(files=files), self.folder, "1.5.0")
         marker = json.loads((staged / MARKER_NAME).read_text())
@@ -151,7 +153,9 @@ class SignedStageTest(SimpleTestCase):
             stage_release(release_session(files=files), self.folder, "1.5.0")
         self.assertEqual(raised.exception.code, "missing_sha256sums_minisig")
         other, _ = key_pair()
-        files["SHA256SUMS.minisig"] = minisign(other, files["SHA256SUMS"]).encode()
+        files[f"{CHECKSUMS_NAME}.minisig"] = minisign(
+            other, files[CHECKSUMS_NAME]
+        ).encode()
         with self.assertRaises(DownloadError) as raised:
             stage_release(release_session(files=files), self.folder, "1.5.0")
         self.assertEqual(raised.exception.code, "bad_signature")

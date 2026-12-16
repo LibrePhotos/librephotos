@@ -6,9 +6,11 @@ Live Photos, etc.) so they can be processed together as a single Photo.
 """
 
 import os
+from collections.abc import Iterable
 
 from api.mime import LIVE_PHOTO_VIDEO_EXTENSIONS, RAW_PAIR_EXTENSIONS, extension
 from api.models import File, Photo, User
+from api.models.photo import HEAVY_PHOTO_COLUMNS
 
 # File type priority for main_file selection (lower number = higher priority)
 # JPEG/processed images should be main_file, RAW/video variants are secondary
@@ -86,18 +88,28 @@ def _find_image_sibling_photo(path: str, user: User) -> Photo | None:
     runs it for each RAW-only photo. When several match, the first by path
     wins, so the choice does not depend on set order.
     """
-    base = os.path.splitext(path)[0]
+    return stills_beside([path], user).get(os.path.splitext(path)[0])
+
+
+def stills_beside(paths: Iterable[str], user: User) -> dict[str, Photo]:
     siblings = [
-        base + spelling
+        os.path.splitext(path)[0] + spelling
+        for path in paths
         for ext in sorted(RAW_PAIR_EXTENSIONS)
         for spelling in (ext, ext.upper())
     ]
-    return (
+    photos = (
         Photo.objects.owned_by(user)
         .filter(main_file__path__in=siblings)
-        .order_by("main_file__path")
-        .first()
+        .select_related("main_file")
+        .defer(*HEAVY_PHOTO_COLUMNS)
+        .order_by("-main_file__path")
     )
+    return {
+        os.path.splitext(photo.main_file.path)[0]: photo
+        for photo in photos
+        if photo.main_file
+    }
 
 
 def find_matching_jpeg_photo(raw_path: str, user: User) -> Photo | None:
@@ -121,9 +133,6 @@ def find_matching_jpeg_photo(raw_path: str, user: User) -> Photo | None:
 def find_matching_image_for_video(video_path: str, user: User) -> Photo | None:
     """
     Find an existing Photo with a matching image file for a Live Photo video.
-
-    Apple Live Photos store the video as a separate .mov file with the same
-    base name as the image. This allows attaching the video as a file variant.
 
     Args:
         video_path: Path to the video file

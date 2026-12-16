@@ -7600,7 +7600,7 @@
     "/api/own-computer/": {
       "get": {
         "operationId": "api_own_computer_retrieve",
-        "description": "What the sign-in page offers on the computer that runs the Windows or Mac program.",
+        "description": "What the sign-in page offers on the computer that runs the Windows, Mac or Linux program.",
         "tags": [
           "api"
         ],
@@ -7669,7 +7669,7 @@
     "/api/own-computer/devices/": {
       "get": {
         "operationId": "api_own_computer_devices_retrieve",
-        "description": "Whether other devices in the home network can connect to the Windows or Mac program.",
+        "description": "Whether other devices in the home network can connect to the Windows, Mac or Linux program.",
         "tags": [
           "api"
         ],
@@ -20680,12 +20680,12 @@
           "platform": {
             "type": "string",
             "nullable": true,
-            "description": "windows or macos, which names the file manager; null when not available."
+            "description": "windows, macos or linux, which names the file manager; null when not available."
           },
           "opens_with": {
             "type": "string",
             "nullable": true,
-            "description": "Where the user finds LibrePhotos to open it again: desktop_icon, start_menu, dock, applications or same_way (none of them is known); null when not available."
+            "description": "Where the user finds LibrePhotos to open it again: desktop_icon, start_menu, dock, applications, app_menu or same_way (none of them is known); null when not available."
           },
           "starts_with_computer": {
             "type": "boolean",
@@ -23291,7 +23291,7 @@
                 "$ref": "#/components/schemas/InstallationEnum"
               }
             ],
-            "description": "What runs here: the installed Windows program, the unzipped one, the Mac app, or a server (Docker and source)\n\n* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `server` - server"
+            "description": "What runs here: the installed Windows program, the unzipped one, the Mac app, or a server (Docker and source)\n\n* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `linux` - linux\n* `server` - server"
           },
           "isFirstTimeSetup": {
             "type": "boolean",
@@ -24021,10 +24021,11 @@
           "windows_installed",
           "windows_zip",
           "macos",
+          "linux",
           "server"
         ],
         "type": "string",
-        "description": "* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `server` - server"
+        "description": "* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `linux` - linux\n* `server` - server"
       },
       "IntentionEnum": {
         "enum": [
@@ -25693,7 +25694,7 @@
         "properties": {
           "here": {
             "type": "boolean",
-            "description": "LibrePhotos runs as the Windows or Mac program, and this request comes from a browser on the same computer."
+            "description": "LibrePhotos runs as the Windows, Mac or Linux program, and this request comes from a browser on the same computer."
           },
           "entry": {
             "allOf": [
@@ -33457,7 +33458,7 @@
             "type": "string",
             "writeOnly": true,
             "minLength": 3,
-            "description": "Left out: an account without a password, only for the first account of the Windows or Mac program and with open_key",
+            "description": "Left out: an account without a password, only for the first account of the Windows, Mac or Linux program and with open_key",
             "maxLength": 128
           },
           "email": {
@@ -33492,13 +33493,20 @@
             "type": "string",
             "writeOnly": true,
             "minLength": 1,
-            "description": "From the address of the window the Windows or Mac program opened",
+            "description": "From the address of the window the Windows, Mac or Linux program opened",
             "maxLength": 200
           },
           "ask_each_time": {
             "type": "boolean",
             "writeOnly": true,
             "description": "Without a password: Windows or the Mac asks who it is now, and each time LibrePhotos is opened. 409 not_confirmed, cannot_ask or already_asking make no account"
+          },
+          "default_timezone": {
+            "type": "string",
+            "writeOnly": true,
+            "minLength": 1,
+            "description": "The browser's time zone, such as Europe/Berlin. Left out or unknown to the server: the administrator's",
+            "maxLength": 64
           }
         },
         "required": [

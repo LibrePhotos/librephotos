@@ -88,7 +88,7 @@ Packt einen Download im Hintergrund in eine ZIP-Datei. Er startet, wenn du Fotos
 
 ### Dateivarianten reparieren {#repair-file-variants}
 
-Läuft nach jedem Scan, um RAW-Dateien zu reparieren, die als eigene Fotos gescannt wurden. Für jedes Foto, dessen Hauptdatei eine RAW-Datei ist, führt er es entweder mit dem passenden Bildfoto (etwa einem JPEG oder HEIC) im selben Ordner zusammen und entfernt den übrig gebliebenen Eintrag nur mit RAW, oder er macht, wenn schon eine Bilddatei angehängt ist, dieses Bild zur Hauptdatei. Er ordnet Videos von Live Photos, die getrennt gescannt wurden, nicht neu zu. Diese werden nur während eines Scans zugeordnet. Mehr dazu unter [Stapel und Dateivarianten](./stacks-and-file-variants.md).
+Läuft nach jedem Scan, um RAW-Dateien zu reparieren, die als eigene Fotos gescannt wurden. Für jedes Foto, dessen Hauptdatei eine RAW-Datei ist, führt er es entweder mit dem passenden Bildfoto (etwa einem JPEG oder HEIC) im selben Ordner zusammen und entfernt den übrig gebliebenen Eintrag nur mit RAW, oder er macht, wenn schon eine Bilddatei angehängt ist, dieses Bild zur Hauptdatei. <Since version="1.9.0" /> Er führt auch das Video eines Live Photos, das ein eigenes Foto ist, mit seinem Bild zusammen und gibt einem Video, das in einem Foto mit demselben Namen versteckt war, einen eigenen Eintrag. Mehr dazu unter [Stapel und Dateivarianten](./stacks-and-file-variants.md).
 
 <Since version="1.8.0" /> Ein Eintrag nur mit RAW, den du in ein Album gelegt, mit Tags versehen, bewertet, bearbeitet, geteilt oder kommentiert hast, dessen Kategorie du korrigiert hast, der das Cover eines Albums, eines Ereignisses oder einer Person ist, oder der im Papierkorb, ausgeblendet, archiviert oder öffentlich ist, während das Bildfoto es nicht ist, bleibt ein eigenes Foto.
 
@@ -104,7 +104,7 @@ Prüft die Videos, die deiner Bibliothek hinzugefügt wurden, bevor LibrePhotos 
 
 ### Text erkennen (OCR) {#extract-text-ocr}
 
-Liest den Text auf deinen Fotos, damit die Suche ihn finden kann, und benutzt ihn, um Dokumente zu erkennen. Er läuft nur, solange ein Administrator ein Modell für Texterkennung gewählt hat: wenn du auf der Seite Bibliothek auf **Erkennen** klickst (oder auf **Text für alle Fotos neu erkennen**) und <Since version="1.5.0" /> von selbst nach einem Scan oder einem Upload, für die Fotos, die noch keinen Text haben. Siehe [Texterkennung](./text-recognition.md).
+Liest den Text auf deinen Fotos, damit die Suche ihn finden kann, und benutzt ihn, um Dokumente zu erkennen. Er läuft nicht, solange die Administration das Modell für die Texterkennung auf **Keine** gestellt hat: wenn du auf der Seite Bibliothek auf **Erkennen** klickst (oder auf **Text für alle Fotos neu erkennen**) und <Since version="1.5.0" /> von selbst nach einem Scan oder einem Upload, für die Fotos, die noch keinen Text haben. Siehe [Texterkennung](./text-recognition.md).
 
 ### Bildbeschreibungen erstellen {#generate-captions}
 
@@ -112,7 +112,7 @@ Liest den Text auf deinen Fotos, damit die Suche ihn finden kann, und benutzt ih
 
 ### Stapel erkennen {#detect-stacks}
 
-Gruppiert Serienaufnahmen zu Stapeln, mit deinen [Regeln zur Erkennung von Serienaufnahmen](./settings/index.md#set-burst-detection-rules). Er startet, wenn du auf der Seite Organisieren → Stapel auf **Stapel erkennen** klickst. Siehe [Stapel und Dateivarianten](./stacks-and-file-variants.md).
+Gruppiert Serienaufnahmen zu Stapeln, mit deinen [Regeln zur Erkennung von Serienaufnahmen](./settings/index.md#set-burst-detection-rules). Er startet, wenn du auf der Seite Organisieren → Stapel auf **Stapel erkennen** klickst, und baut dann alle Serienstapel neu auf. <Since version="1.9.0" /> Er startet auch nach einem Scan, der Fotos hinzugefügt hat, und betrachtet dann nur die neuen Fotos und die, die um sie herum aufgenommen wurden. Siehe [Stapel und Dateivarianten](./stacks-and-file-variants.md).
 
 ### Doppelte Fotos erkennen {#detect-duplicate-photos}
 

@@ -32,9 +32,11 @@ from api.photos.outside_library import trash_photos_outside_library_job
 from api.photos.retention import empty_trash_job, trashed_photos
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import (
+    ask_for_captioning_model,
     captioning_model_prerequisites,
     download_missing_models,
     missing_models_prerequisites,
+    ocr_model_prerequisites,
 )
 from api.serializers.job import (
     CaptionsJobStartedResponseSerializer,
@@ -344,6 +346,7 @@ class GenerateOcrView(APIView):
             # By hand, the photos the follow-ups gave up on are tried again.
             retry_given_up=not full_scan,
             description="text recognition",
+            prerequisites=ocr_model_prerequisites(user),
         )
 
 
@@ -368,6 +371,7 @@ class GenerateCaptionsView(APIView):
             raise PermissionDenied("Image captioning is disabled")
         user = request_user(request)
         full_scan = parse_body(request, GenerateCaptionsRequest)["full_scan"]
+        ask_for_captioning_model()
         prerequisites = captioning_model_prerequisites(user)
         response = start_job(
             user,

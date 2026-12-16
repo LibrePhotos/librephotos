@@ -102,11 +102,20 @@ class OwnComputerStartTest(SimpleTestCase):
                 self.startup.arrive(self.url, open_browser=True)
                 self.browser.assert_called_with(self.url)
 
-    def test_linux_has_neither_keys_nor_the_switch(self):
+    def test_linux_has_the_switch_for_other_devices_but_no_keys(self):
+        self.start()
+        self.assertTrue(self.secret_exists())
+        self.startup = standalone.Startup()
+        self.hold(web_port.OWN_ADDRESS)
+
         self.start(platform="linux")
 
-        self.assertIsNone(own_computer.current())
+        own = own_computer.current()
+        self.assertIsNone(own.keys)
+        self.assertIsNotNone(own.other_devices)
         self.assertFalse(self.secret_exists())
+        self.startup.arrive(self.url, open_browser=True)
+        self.browser.assert_called_once_with(self.url)
 
     def test_a_key_or_a_token_only_goes_to_an_address_the_program_holds(self):
         for host in HOSTS:

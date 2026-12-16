@@ -47,7 +47,7 @@ Wie lange eine Anmeldung dauert. Jede Anmeldung benutzt ein Access-Token, das na
 | Variable | Standard | Was sie macht |
 | --- | --- | --- |
 | `REFRESH_TOKEN_DAYS` | `7` | Tage, die das Refresh-Token einer normalen Anmeldung gilt. Im Browser endet eine solche Anmeldung auch, wenn der Browser geschlossen wird. |
-| `REMEMBER_ME_DAYS` | `30` | Tage, die eine Anmeldung mit angekreuztem **Angemeldet bleiben** gilt, auch über das Schließen des Browsers hinaus. `0` entfernt das Kontrollkästchen von der Anmeldeseite. |
+| `REMEMBER_ME_DAYS` | `30` | Tage, die eine Anmeldung mit angekreuztem **Angemeldet bleiben** gilt, auch über das Schließen des Browsers hinaus. `0` entfernt das Kontrollkästchen von der Anmeldeseite. <Since version="1.9.0" /> Das Kästchen ist angekreuzt, wenn die Seite sich öffnet. |
 
 Single Sign-on meldet immer wie eine normale Anmeldung an. Eine Anmeldung wird durch Benutzung nicht länger: Nach `REMEMBER_ME_DAYS` meldet sich der Benutzer neu an. Das Abmelden beendet eine gemerkte Anmeldung in diesem Browser sofort.
 

@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use flashraw::{Demosaic, OutputFormat, RawPixelData};
-use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
+use moxcms::Layout;
 use rayon::prelude::*;
 use serde_json::json;
 
@@ -188,35 +188,13 @@ fn rgb_picture(pixels: Pixels) -> Picture<u8> {
     }
 }
 
-fn to_srgb(picture: &mut Picture<u8>, profile: &[u8]) -> Option<()> {
-    let profile = ColorProfile::new_from_slice(profile).ok()?;
-    if profile.color_space != DataColorSpace::Rgb {
-        return None;
-    }
-    let transform = profile
-        .create_transform_8bit(
-            Layout::Rgb,
-            &ColorProfile::new_srgb(),
-            Layout::Rgb,
-            TransformOptions::default(),
-        )
-        .ok()?;
-    let row = picture.width as usize;
-    picture
-        .data
-        .par_chunks_mut(row * 64)
-        .try_for_each(|rows| {
-            let from = rows.to_vec();
-            transform.transform(from.as_flattened(), rows.as_flattened_mut())
-        })
-        .ok()
-}
-
 fn load_picture(path: &Path, long_edge: Option<u32>) -> Result<Loaded, String> {
     let decoded = decode::image_pixels(path, long_edge.unwrap_or(u32::MAX))?;
     let mut picture = rgb_picture(decoded.pixels);
     if let Some(profile) = decoded.profile {
-        to_srgb(&mut picture, &profile);
+        let width = picture.width as usize;
+        let samples = picture.data.as_flattened_mut();
+        crate::colour::to_srgb(samples, width, Layout::Rgb, &profile);
     }
     Ok(Loaded {
         full: full_size(path).unwrap_or((picture.width, picture.height)),
@@ -329,23 +307,6 @@ mod tests {
         assert_eq!(over_white(&[10, 20, 30, 255]), [10, 20, 30]);
         assert_eq!(over_white(&[10, 20, 30, 0]), [255, 255, 255]);
         assert_eq!(over_white(&[0, 0, 0, 128]), [127, 127, 127]);
-    }
-
-    #[test]
-    fn a_display_p3_picture_becomes_srgb() {
-        let mut picture = Picture {
-            width: 2,
-            height: 1,
-            data: vec![[200, 100, 50], [128, 128, 128]],
-        };
-        let p3 = ColorProfile::new_display_p3().encode().unwrap();
-        to_srgb(&mut picture, &p3).unwrap();
-        let [red, grey] = [picture.data[0], picture.data[1]];
-        assert!(red[0] > 210 && red[1] < 100, "{red:?}");
-        assert!(grey.iter().all(|c| c.abs_diff(128) <= 1), "{grey:?}");
-        let before = picture.clone();
-        assert!(to_srgb(&mut picture, b"no profile").is_none());
-        assert_eq!(picture, before);
     }
 
     #[test]

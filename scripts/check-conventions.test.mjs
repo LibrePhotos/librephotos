@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { commentViolations, generatedReason, languageOf, lexComments } from "./conventions/comments.mjs";
 import { collectChanges, parseDiff } from "./conventions/diff.mjs";
 import { docsViolation, exemptReason, versionOnly } from "./conventions/docs-rule.mjs";
+import { INTERFACE_FONT_CSS, fontViolations } from "./conventions/font-rule.mjs";
 import { deadGlobs, globToRegExp, readStatefulPaths, statefulMatcher, verificationViolation } from "./conventions/verification-rule.mjs";
 import { commitMayEditLocales, isTranslatedLocale, localeViolation } from "./conventions/locale-rule.mjs";
 
@@ -575,5 +576,28 @@ describe("locales", () => {
 
   it("ignores changes that touch no translated locale", () => {
     assert.equal(localeViolation([{ path: "apps/frontend/src/locales/en/translation.json" }], [person]), null);
+  });
+});
+
+describe("fonts", () => {
+  const systemFonts = 'body { font-family: -apple-system, "Segoe UI", Helvetica, sans-serif; }\n';
+  const found = (path, text, added) => fontViolations([addedFile(path, text, added)]).map((violation) => violation.line);
+
+  it("fails on an added list of system fonts in any app or package", () => {
+    for (const path of ["apps/desktop/src/ui/ui.css", "apps/docs/src/css/custom.css", "apps/frontend/src/App.tsx", "packages/photo-editor/src/shell/a.css"]) {
+      assert.deepEqual(found(path, systemFonts), [1], path);
+    }
+  });
+
+  it("lets the one definition, the start-up page, the mobile app, tests and untouched lines through", () => {
+    for (const path of [INTERFACE_FONT_CSS, "apps/backend/librephotos/startup_page.py", "apps/mobile/src/global.css", "apps/frontend/src/a.test.ts", "apps/docs/docs/a.md"]) {
+      assert.deepEqual(found(path, systemFonts), [], path);
+    }
+    assert.deepEqual(found("apps/desktop/src/ui/ui.css", systemFonts, []), []);
+    assert.deepEqual(found("apps/desktop/src/ui/ui.css", 'a { font-family: var(--lp-font-family); }\nb { font: 12px "Segoe UI Emoji"; }\n'), []);
+  });
+
+  it("finds the definition where the message points", () => {
+    assert.match(readFileSync(join(repoRoot, INTERFACE_FONT_CSS), "utf8"), /--lp-font-family:/);
   });
 });

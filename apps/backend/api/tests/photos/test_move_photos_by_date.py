@@ -233,7 +233,7 @@ class DatedMoveViewTest(DatedMoveTestCase):
         with (
             patch("api.photos.moves.SYNC_MOVE_LIMIT", 1),
             patch("api.jobs.store.add", new_callable=QueueRecorder) as task,
-            patch("api.runtime.ml_models.do_all_models_exist", return_value=True),
+            patch("api.runtime.ml_models._model_target_exists", return_value=True),
             self.captureOnCommitCallbacks(execute=True),
         ):
             body = self.call(MOVE, 202, self.data(*photos))
