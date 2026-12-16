@@ -66,6 +66,8 @@ Berechnet die numerische Kodierung für Gesichter, die erkannt, aber noch nicht 
 
 <Since version="1.5.1" /> Ein Gesichtsbereich, in dem das Gesichtsmodell kein Gesicht findet (oft einer, der aus deinen Dateien importiert wurde), ist kein Fehler: Der Job zählt ihn als nicht zugeordnet, behält ihn als Personen-Tag ohne Kodierung und lässt ihn bei späteren Läufen in Ruhe, bis sich die Seiteneinstellung **Modell für Gesichtserkennung** ändert oder du im [Verarbeitungsstatus](./library.md#processing-status) auf **Erneut versuchen** drückst.
 
+<Since version="1.9.0" /> Wenn die Dateien des gewählten **Modell für Gesichtserkennung** nicht auf der Festplatte liegen (der Download ist fehlgeschlagen oder sie wurden gelöscht), halten **Gesichter scannen** und **Gesichts-Embeddings erstellen** beim ersten Foto oder Gesicht an, schlagen mit "The face model is not installed" fehl und lassen den Rest für den nächsten Lauf nach dem Download des Modells liegen. Ein Upload führt seinen Gesichter-Schritt mit demselben Grund als fehlgeschlagen, mit einer Warnung im Log pro Upload-Job; seine Gesichter liest der nächste **Gesichter scannen**. Bis 1.8.0 schlug jedes Foto, jedes Gesicht und jeder Upload mit einem Fehlerbericht fehl.
+
 ### Ähnliche Gesichter finden {#find-similar-faces}
 
 Teilt die Gesichter in bekannte und unbekannte Gruppen ein.
