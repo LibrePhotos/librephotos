@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api_client/api";
 import i18n from "../i18n";
+import { browserTimeZone } from "../util/browserTimeZone";
 import { defined } from "../util/defined.test-utils";
 
 // What the page hands the sign-up mutation; it always passes both callbacks.
@@ -142,6 +143,7 @@ describe("the sign-up page", () => {
         last_name: "Liddell",
         username: "alice",
         password: "wonderland",
+        default_timezone: browserTimeZone(),
       },
       expect.anything()
     );

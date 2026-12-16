@@ -15,6 +15,7 @@ import { MirrorGrid, type GridItem } from "@/components/MirrorGrid";
 import { OnlinePhotoGrid } from "@/components/OnlinePhotoGrid";
 import { OptionSheet, type SheetOption } from "@/components/OptionSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { Skeleton } from "@/components/Skeleton";
 import { TextPromptModal } from "@/components/TextPromptModal";
 import { Icon } from "@/components/Icon";
 import { useReactiveQuery } from "@/db/provider";
@@ -22,20 +23,20 @@ import { people, personById, type PersonRow } from "@librephotos/local-db";
 import { useGridSelection, type GridExtraAction } from "@/features/selection/useGridSelection";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { useOnlineStatus } from "@/hooks/use-online-status";
+import { useSheetSwap } from "@/hooks/use-sheet-swap";
 import { serverAddress } from "@/lib/apiClient";
 import { goBackOr } from "@/lib/navigation";
 import { pigPhotoToItem } from "@/lib/pigPhoto";
 import { useMutations } from "@/mutations/useMutations";
 import { useTheme } from "@/theme";
 import { usePersonActions } from "./usePersonActions";
+import { PersonBirthDateLine, PersonBirthDatePicker, useSetPersonBirthDate } from "./PersonBirthDate";
+import { PersonGroupsSheet } from "./PersonGroupsSheet";
+import { PersonShareReviewBanner } from "./PersonShareReview";
+import { SharePersonSheet } from "./SharePersonSheet";
+import { confirmPersonDelete, confirmPersonMerge, mergeTargetOptions, type PersonTarget } from "./personDialogs";
 
-/**
- * iOS presents one modal at a time: a sheet that opens while the menu is still
- * sliding out never shows. The menu closes first, the next sheet opens after.
- */
-const SHEET_SWAP_MS = 300;
-
-type Sheet = "menu" | "merge" | "cover" | "rename" | null;
+type Sheet = "menu" | "merge" | "cover" | "rename" | "birth" | "groups" | "share" | null;
 
 /**
  * One person's page (web `/album/persons/$id`): the name in the header, a face
@@ -48,7 +49,7 @@ type Sheet = "menu" | "merge" | "cover" | "rename" | null;
  * "Remove from person" talk to the server (usePersonActions).
  */
 export function PersonScreen({ id }: { id: number }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const token = useAccessToken();
@@ -57,6 +58,8 @@ export function PersonScreen({ id }: { id: number }) {
   const isOnline = useOnlineStatus();
   const mutations = useMutations();
   const actions = usePersonActions(id);
+  const birthDate = useSetPersonBirthDate(id);
+  const swapSheet = useSheetSwap();
 
   const { data: mirrored } = useReactiveQuery(["person", id], (db) => personById(db, id), null, { tables: ["person"] });
   const { data: others } = useReactiveQuery(
@@ -71,6 +74,9 @@ export function PersonScreen({ id }: { id: number }) {
   const name = mirrored?.name ?? fetched.data?.name ?? t("person.fallbackTitle");
   const coverHash = mirrored?.cover_photo_hash ?? fetched.data?.face_photo_url ?? null;
   const faceCount = mirrored?.face_count ?? fetched.data?.face_count ?? null;
+  const born = fetched.data?.birth_date ?? null;
+  const canEditBirthDate = isOnline && fetched.data !== undefined;
+  const groupIds = fetched.data?.group_ids;
   const photoCount = photos.data?.pages[0]?.groups.reduce((sum, day) => sum + day.numberOfItems, 0);
 
   const items = useMemo(
@@ -115,43 +121,53 @@ export function PersonScreen({ id }: { id: number }) {
   /** Close the menu, then open `next` once it is gone. */
   const fromMenu = (next: Sheet | (() => void)) => () => {
     setSheet(null);
-    setTimeout(() => (typeof next === "function" ? next() : setSheet(next)), SHEET_SWAP_MS);
+    swapSheet(() => (typeof next === "function" ? next() : setSheet(next)));
   };
 
   const confirmDelete = () =>
-    Alert.alert(t("person.deleteTitle", { name }), t("person.deleteMessage", { name }), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("person.deleteConfirm"),
-        style: "destructive",
-        onPress: () => {
-          void actions.deletePerson(name).then((ok) => {
-            if (ok) goBackOr(router, "/albums/people/all");
-          });
-        },
-      },
-    ]);
+    confirmPersonDelete(t, name, () => {
+      void actions.deletePerson(name).then((ok) => {
+        if (ok) goBackOr(router, "/albums/people/all");
+      });
+    });
 
-  const confirmMerge = (target: { id: number; name: string }) => {
-    const names = { source: name, target: target.name };
-    const faces = faceCount ? `${t("person.mergeFaces", { count: faceCount, ...names })} ` : "";
-    Alert.alert(t("person.mergeTitle", names), `${faces}${t("person.mergeRemoved", names)}`, [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("person.mergeConfirm"),
-        style: "destructive",
-        onPress: () => {
-          void actions.mergeInto(target).then((ok) => {
-            if (ok) router.replace(`/albums/people/${target.id}`);
-          });
-        },
-      },
-    ]);
+  const confirmMerge = (target: PersonTarget) =>
+    confirmPersonMerge(t, { name, faceCount }, target, () => {
+      void actions.mergeInto(target).then((ok) => {
+        if (ok) router.replace(`/albums/people/${target.id}`);
+      });
+    });
+
+  const saveBirthDate = (value: string | null) => {
+    setSheet(null);
+    void birthDate.save(value);
   };
 
   const offlineHint = isOnline ? undefined : t("offline.needsConnection");
   const menu: SheetOption[] = [
     { key: "rename", testID: "person-action-rename", icon: "edit", label: t("mutations.rename"), onPress: fromMenu("rename") },
+    {
+      key: "birth",
+      testID: "person-action-birth-date",
+      icon: "calendar",
+      label: born ? t("person.changeBirthDate") : t("person.addBirthDate"),
+      onPress: fromMenu("birth"),
+      disabled: !canEditBirthDate,
+      hint: offlineHint,
+    },
+    ...(born
+      ? [
+          {
+            key: "birth-remove",
+            testID: "person-action-birth-date-remove",
+            icon: "calendar",
+            label: t("person.removeBirthDate"),
+            onPress: () => saveBirthDate(null),
+            disabled: !canEditBirthDate,
+            hint: offlineHint,
+          } satisfies SheetOption,
+        ]
+      : []),
     {
       key: "cover",
       testID: "person-action-cover",
@@ -162,11 +178,41 @@ export function PersonScreen({ id }: { id: number }) {
       hint: offlineHint,
     },
     {
+      key: "share",
+      testID: "person-action-share",
+      icon: "sharing",
+      label: t("personShare.menuItem"),
+      onPress: fromMenu("share"),
+      disabled: !isOnline,
+      hint: offlineHint,
+    },
+    {
+      key: "groups",
+      testID: "person-action-groups",
+      icon: "people",
+      label: t("personGroups.menuItem"),
+      onPress: fromMenu("groups"),
+      disabled: !isOnline || groupIds === undefined,
+      hint: offlineHint,
+    },
+    {
       key: "merge",
       testID: "person-action-merge",
       icon: "merge",
       label: t("person.mergeInto"),
       onPress: fromMenu("merge"),
+      disabled: !isOnline,
+      hint: offlineHint,
+    },
+    {
+      key: "review",
+      testID: "person-action-review-faces",
+      icon: "faces",
+      label: t("person.reviewFaces"),
+      onPress: () => {
+        setSheet(null);
+        router.push(`/albums/faces?tab=labeled&person=${id}`);
+      },
       disabled: !isOnline,
       hint: offlineHint,
     },
@@ -182,22 +228,10 @@ export function PersonScreen({ id }: { id: number }) {
     },
   ];
 
-  const mergeTargets: SheetOption[] =
-    others.length > 0
-      ? others.map((p): SheetOption => {
-          const target = { id: p.id, name: p.name ?? t("faces.unknown") };
-          return {
-            key: String(p.id),
-            testID: `person-merge-${p.id}`,
-            icon: "people",
-            label: target.name,
-            onPress: () => {
-              setSheet(null);
-              confirmMerge(target);
-            },
-          };
-        })
-      : [{ key: "none", testID: "person-merge-none", label: t("person.noOtherPeople"), disabled: true, onPress: () => {} }];
+  const mergeTargets = mergeTargetOptions(t, others, (target) => {
+    setSheet(null);
+    confirmMerge(target);
+  });
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
@@ -229,14 +263,25 @@ export function PersonScreen({ id }: { id: number }) {
           contentFit="cover"
           cachePolicy="disk"
         />
-        <Text testID="person-count" style={{ color: theme.muted }}>
-          {photoCount !== undefined
-            ? t("explore.photoCount", { count: photoCount })
-            : faceCount != null
-              ? t("person.faceCount", { count: faceCount })
-              : ""}
-        </Text>
+        <View style={{ flex: 1, gap: 2 }}>
+          {photoCount !== undefined || (!isOnline && faceCount != null) ? (
+            <Text testID="person-count" style={{ color: theme.muted }}>
+              {photoCount !== undefined
+                ? t("explore.photoCount", { count: photoCount })
+                : t("person.faceCount", { count: faceCount ?? 0 })}
+            </Text>
+          ) : (
+            <Skeleton testID="person-count-loading" width={80} height={14} radius={4} style={{ marginVertical: 3 }} />
+          )}
+          <PersonBirthDateLine
+            birthDate={born}
+            canEdit={canEditBirthDate}
+            locale={i18n.language}
+            onEdit={() => setSheet("birth")}
+          />
+        </View>
       </View>
+      <PersonShareReviewBanner personId={id} name={name} />
       <View style={{ flex: 1 }}>
         <OnlinePhotoGrid
           testID="person-grid"
@@ -273,6 +318,18 @@ export function PersonScreen({ id }: { id: number }) {
           if (item.imageHash) void actions.setCover(item.imageHash);
         }}
         onEndReached={loadMore}
+        onCancel={() => setSheet(null)}
+      />
+      {sheet === "groups" && groupIds ? (
+        <PersonGroupsSheet personId={id} name={name} groupIds={groupIds} onClose={() => setSheet(null)} />
+      ) : null}
+      {sheet === "share" ? <SharePersonSheet personId={id} name={name} onClose={() => setSheet(null)} /> : null}
+      <PersonBirthDatePicker
+        visible={sheet === "birth"}
+        name={name}
+        birthDate={born}
+        locale={i18n.language}
+        onSave={saveBirthDate}
         onCancel={() => setSheet(null)}
       />
       <TextPromptModal

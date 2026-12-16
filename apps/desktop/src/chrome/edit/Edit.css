@@ -300,3 +300,6 @@
   font-size: var(--lp-font-size-xs);
   line-height: 1.5;
 }
+.album-item > .album-text {
+  flex: 1;
+}

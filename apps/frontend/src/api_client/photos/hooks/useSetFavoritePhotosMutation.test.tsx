@@ -96,13 +96,13 @@ describe("useSetFavoritePhotosMutation", () => {
     expect(stubs.toast).toHaveBeenCalledTimes(1);
   });
 
-  it("puts back the star ratings the photos had, not the favorite threshold", async () => {
+  it("puts back the star ratings the photos had, each from the rating the server gave it", async () => {
     stubs.post.mockResolvedValue({
       status: true,
       count: 3,
       updated_hashes: ["a", "b", "c"],
-      previous_ratings: { a: 5, b: 4, c: -1 },
-      new_rating: 0,
+      previous_ratings: { a: 5, b: 4, c: 99 },
+      new_ratings: { a: 0, b: 2, c: -1 },
     });
 
     await withMutation(async mutation => {
@@ -111,7 +111,7 @@ describe("useSetFavoritePhotosMutation", () => {
     });
 
     expect(stubs.post.mock.calls.slice(1)).toEqual([
-      ["/photosedit/restore-ratings/", { ratings: { a: 5, b: 4, c: -1 }, rated_as: 0 }],
+      ["/photosedit/restore-ratings/", { ratings: { a: 5, b: 4, c: 99 }, new_ratings: { a: 0, b: 2, c: -1 } }],
     ]);
     expect(stubs.ratedSince).not.toHaveBeenCalled();
   });
@@ -123,7 +123,7 @@ describe("useSetFavoritePhotosMutation", () => {
         count: 2,
         updated_hashes: ["a", "b"],
         previous_ratings: { a: 0, b: 1 },
-        new_rating: 4,
+        new_ratings: { a: 4, b: 4 },
       })
       .mockResolvedValueOnce({ status: true, count: 1, updated_hashes: ["a"], not_updated_hashes: ["b"] });
 

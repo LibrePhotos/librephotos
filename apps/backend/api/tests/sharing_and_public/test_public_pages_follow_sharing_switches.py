@@ -44,7 +44,10 @@ ALL_SWITCHES = dict.fromkeys(get_default_public_sharing_settings(), True)
 
 class PublicPhotoFixture(TestCase):
     def setUp(self):
-        self.owner = create_test_user(public_sharing=True)
+        self.owner = create_test_user(
+            public_sharing=True,
+            public_sharing_defaults=get_default_public_sharing_settings(),
+        )
         self.stranger = create_test_user()
         self.photo = create_test_photo(
             owner=self.owner,
@@ -381,7 +384,10 @@ class PublicViewFilterTest(TestCase):
     """The public view filters by nothing it keeps from visitors."""
 
     def setUp(self):
-        self.owner = create_test_user(public_sharing=True)
+        self.owner = create_test_user(
+            public_sharing=True,
+            public_sharing_defaults=get_default_public_sharing_settings(),
+        )
         early = datetime.datetime(2020, 3, 1, 12, 0, tzinfo=datetime.UTC)
         self.early = create_test_photo(
             owner=self.owner, public=True, exif_timestamp=early

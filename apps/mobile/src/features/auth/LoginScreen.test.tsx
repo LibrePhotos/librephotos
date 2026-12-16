@@ -3,7 +3,8 @@ import { tokenStorage } from "@/lib/tokenStorage";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
 import { makeMockClient, renderWithProviders } from "@/test/test-utils";
-import { LoginScreen } from "./LoginScreen";
+import { ApiError } from "@librephotos/api-client";
+import { LoginScreen, signInError } from "./LoginScreen";
 
 const mockSecure = new Map<string, string>();
 
@@ -51,6 +52,12 @@ describe("LoginScreen with another server's session still stored", () => {
     });
   });
 
+  function signIns() {
+    const lookups = sent.filter((request) => request.url.endsWith("/api/auth/sso/config/"));
+    expect(lookups.every((request) => request.authorization === null && request.body === "")).toBe(true);
+    return sent.filter((request) => !lookups.includes(request));
+  }
+
   function submit() {
     const screen = renderWithProviders(<LoginScreen />, makeMockClient(async () => json({}, 500)));
     fireEvent.changeText(screen.getByTestId("login-server"), "b.example/");
@@ -66,7 +73,7 @@ describe("LoginScreen with another server's session still stored", () => {
 
     await waitFor(() => expect(onLoggedIn).toHaveBeenCalledWith("access-b", "refresh-b", "https://b.example"));
 
-    expect(sent).toEqual([
+    expect(signIns()).toEqual([
       {
         url: "https://b.example/api/auth/token/obtain/",
         authorization: null,
@@ -75,13 +82,28 @@ describe("LoginScreen with another server's session still stored", () => {
     ]);
   });
 
+  it("asks the typed server, without a session, to email a reset link", async () => {
+    answer = () => json({ status: true, message: "sent" }, 200);
+    const screen = renderWithProviders(<LoginScreen />, makeMockClient(async () => json({}, 500)));
+    fireEvent.changeText(screen.getByTestId("login-server"), "b.example/");
+    fireEvent.press(screen.getByTestId("login-forgot"));
+    fireEvent.changeText(screen.getByTestId("login-forgot-email"), "ada@example.com");
+    fireEvent.press(screen.getByTestId("login-forgot-send"));
+
+    await waitFor(() => expect(screen.getByTestId("login-forgot-sent")).toBeTruthy());
+    expect(signIns()).toEqual([
+      { url: "https://b.example/api/auth/password/reset/", authorization: null, body: JSON.stringify({ email: "ada@example.com" }) },
+    ]);
+    expect(onLoggedIn).not.toHaveBeenCalled();
+  });
+
   it("stays with the old server when the typed one refuses", async () => {
     answer = () => json({ detail: "No active account" }, 401);
     const screen = submit();
 
-    await waitFor(() => expect(screen.getByTestId("login-error")).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId("login-error")).toHaveTextContent("Wrong name or password."));
 
-    expect(sent.map((request) => request.url)).toEqual(["https://b.example/api/auth/token/obtain/"]);
+    expect(signIns().map((request) => request.url)).toEqual(["https://b.example/api/auth/token/obtain/"]);
     expect(useSettingsStore.getState().serverUrl).toBe("https://a.example");
     expect(await tokenStorage.getRefreshToken()).toBe("refresh-of-a");
     expect(onLoggedIn).not.toHaveBeenCalled();
@@ -99,5 +121,32 @@ describe("LoginScreen", () => {
     expect(getByTestId("login-username")).toBeTruthy();
     expect(getByTestId("login-password")).toBeTruthy();
     expect(getByTestId("login-submit")).toBeTruthy();
+  });
+
+  it("starts from the server the app used last", () => {
+    act(() => useSettingsStore.getState().setServerUrl("https://photos.example"));
+    const client = makeMockClient(async () => new Response("{}", { status: 200 }));
+    const { getByTestId } = renderWithProviders(<LoginScreen />, client);
+    expect(getByTestId("login-server").props.value).toBe("https://photos.example");
+    act(() => useSettingsStore.setState({ serverUrl: null }));
+  });
+
+  it("shows and hides the password", () => {
+    const client = makeMockClient(async () => new Response("{}", { status: 200 }));
+    const { getByTestId } = renderWithProviders(<LoginScreen />, client);
+    expect(getByTestId("login-password").props.secureTextEntry).toBe(true);
+    fireEvent.press(getByTestId("login-password-toggle"));
+    expect(getByTestId("login-password").props.secureTextEntry).toBe(false);
+    fireEvent.press(getByTestId("login-password-toggle"));
+    expect(getByTestId("login-password").props.secureTextEntry).toBe(true);
+  });
+});
+
+describe("signInError", () => {
+  it("tells a wrong password apart from a server that is not there", () => {
+    expect(signInError(new ApiError(401, "/auth/token/obtain/", "refused"))).toBe("login.wrongCredentials");
+    expect(signInError(new ApiError(404, "/auth/token/obtain/", "missing"))).toBe("login.notLibrePhotos");
+    expect(signInError(new ApiError(502, "/auth/token/obtain/", "bad gateway"))).toBe("login.unreachable");
+    expect(signInError(new TypeError("Network request failed"))).toBe("login.unreachable");
   });
 });

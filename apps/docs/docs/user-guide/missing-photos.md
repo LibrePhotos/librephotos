@@ -199,7 +199,7 @@ The scan job fails, and nothing is changed, when:
 - the scan directory does not exist or cannot be read,
 - the scan directory is empty while the user has photos in it, or
 - the missing-file check finds that more than the **Missing photos limit** (in
-  [Site settings](./settings/index.md#site-settings), 50% by default) of the user's photos, and more than 100 photos,
+  [Site settings](./settings/admin-area.md#site-settings), 50% by default) of the user's photos, and more than 100 photos,
   would lose all their files. The job's error says how many, for example "4,812 of 5,003 photos would be marked
   missing. Nothing was changed. Is the library mounted?".
 

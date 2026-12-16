@@ -11,9 +11,7 @@ This document decides, capability by capability, what mobile ships, what it
 adapts, and what it defers — and defines the presentation model those decisions
 hang off.
 
-It supersedes the single viewer row in
-[05-feature-parity.md](./05-feature-parity.md); that row has been updated to
-point here (see §7).
+It supersedes the single viewer row of the original parity matrix (see §7).
 
 ---
 
@@ -151,7 +149,7 @@ different shape than the web. **Defer** = explicitly not now, with the reason.
 | 10 | Slide-change fade/scale animation | **Adapt** | The pager's own paging is the transition; a second animation on a 60fps swipe is noise. |
 | 11 | Keyboard shortcuts (11 hotkeys) | **Defer** | No keyboard. Each shortcut's *action* ships as a control. |
 | 12 | Fullscreen toggle (`G`) | **Defer** | The mobile viewer is already fullscreen. |
-| 13 | Slideshow + interval picker + ring progress | **Defer** | Genuinely mobile-appropriate (cast-to-TV, photo frame) but orthogonal to parity of *information*; P2, tracked in doc 06. |
+| 13 | Slideshow + interval picker + ring progress | **Defer** | Genuinely mobile-appropriate (cast-to-TV, photo frame) but orthogonal to parity of *information*; P2. |
 | 14 | Rotate CW/CCW with optimistic transform | **Defer** | Needs `/photosedit/rotate` in `packages/api-client` (absent) and is inherently online — the mirror has no rotation column to apply optimistically to. |
 | 15 | OCR "live text" selectable overlay | **Defer** | The web overlay relies on native SVG text selection; RN has no equivalent selectable text-on-image primitive. The `ocr.text` is in the cached payload, so a "copy text from photo" sheet row is the mobile shape — P2. |
 | 16 | Face bounding-box overlay | **Ship** | Web draws it on sidebar hover; mobile draws it when a person chip is tapped (there is no hover). |
@@ -174,15 +172,15 @@ different shape than the web. **Defer** = explicitly not now, with the reason.
 | # | Web capability | Verdict | Reason |
 | --- | --- | --- | --- |
 | 25 | Timestamp display (date, weekday, time) | **Ship** | Tier A (`remote_photo.timestamp`) with tier B refinement; `formatFullDate` / `formatDayHeading`. |
-| 26 | Timestamp **edit** (date + time picker, undo) | **Adapt** | Ships as an **online-only** direct `PATCH /photos/edit/{hash}/`, disabled offline — matching doc 05's "timestamp-edit mutation online-only v1". No outbox kind, because a bad timestamp silently reordering the offline timeline is worse than a disabled button. Undo is the same edit re-applied, so it needs no extra state. |
+| 26 | Timestamp **edit** (date + time picker, undo) | **Adapt** | Ships as an **online-only** direct `PATCH /photos/edit/{hash}/`, disabled offline — matching the parity matrix's "timestamp-edit mutation online-only v1". No outbox kind, because a bad timestamp silently reordering the offline timeline is worse than a disabled button. Undo is the same edit re-applied, so it needs no extra state. |
 | 27 | File info: filename, W×H, size | **Ship** | Tier B. `formatBytes` already exists. |
 | 28 | File path / breadcrumb | **Ship** | Tier B, inside "show more". |
 | 29 | Camera info: camera, lens, ƒ, shutter, focal, ISO | **Ship** | Tier B. |
 | 30 | Extra EXIF: subject distance, digital zoom, 35mm eq | **Ship** | Tier B, inside "show more". |
 | 31 | File variants (RAW/JPEG/video siblings) | **Defer** | `file_variants` is absent from `packages/api-client`'s `Photo` schema; adding it is a schema+backend-contract change, not a viewer change. |
-| 32 | Duplicates list | **Defer** | Desktop review workflow; doc 05 already routes duplicates to the web. |
+| 32 | Duplicates list | **Defer** | Desktop review workflow; the parity matrix already routes duplicates to the web. |
 | 33 | Structured metadata + edit history + revert | **Defer** | Three endpoints (`/photos/{id}/metadata`, `/metadata/history`, revert) absent from api-client; an audit-log timeline with per-row revert is a desktop shape. |
-| 34 | Stack section (raw/burst/bracket/live groups) | **Defer** | `stacks` absent from the mobile `Photo` schema; doc 05 already lists stacks as P2 "badge + expand". Ships as a badge only once the schema carries it. |
+| 34 | Stack section (raw/burst/bracket/live groups) | **Defer** | `stacks` absent from the mobile `Photo` schema; the parity matrix already lists stacks as P2 "badge + expand". Ships as a badge only once the schema carries it. |
 | 35 | Location: place name | **Ship** | Tier A (`remote_photo.search_location`) — offline without ever having opened the photo. |
 | 36 | Location: map | **Adapt** | No native map module in Expo Go that is safe to add. Ships as an **OSM raster-tile preview** (`expo-image`, disk-cached ⇒ works offline once seen) with a pin, honouring the server's `map_tile_provider` setting exactly like the web (`none` ⇒ placeholder, never a broken tile grid). Tapping opens the platform maps app via `Linking`. |
 | 37 | Location **edit** (pick on map) | **Defer** | Needs an interactive map (drag a pin), which the tile preview cannot be. |
@@ -204,7 +202,7 @@ different shape than the web. **Defer** = explicitly not now, with the reason.
 | 53 | Remove from album | **Ship** | Outbox (`album_remove`). |
 | 54 | Add to album | **Ship** | Outbox (`album_add`); already wired, moves into the sheet. |
 | 55 | Similar photos grid | **Ship** | Tier B (`similar_photos` is in the payload). |
-| 56 | Public-album / sharing-settings sidebar variants | **Defer** | Mobile has no public-album route; a phone shares the URL (doc 05). |
+| 56 | Public-album / sharing-settings sidebar variants | **Defer** | Mobile has no public-album route; a phone shares the URL. |
 | 57 | `StackLightbox` (dedicated stack viewer) | **Defer** | Follows #34. |
 
 ### 2.4 Totals
@@ -311,23 +309,23 @@ expo-image, which the app already had.
 
 ---
 
-## 7. Reconciliation with doc 05
+## 7. Reconciliation with the original parity matrix
 
-Doc 05's viewer row previously read:
+The matrix's viewer row read:
 
 > Swipe pager, zoom, video (expo-video), info sheet: EXIF/map/people from
 > `remote_photo_detail`
 
 That is the correct skeleton and this document keeps all of it. Three
-deviations, now reflected in doc 05:
+deviations:
 
 1. **"Info sheet" is specified as a draggable three-detent bottom sheet**, not
    an undifferentiated panel — §1.1.
 2. **The sheet's scope is wider than EXIF/map/people**: it also carries caption
    editing, albums (from the mirror, not the detail payload), similar photos and
-   scene tags. Albums in particular are *more* offline-capable than doc 05
+   scene tags. Albums in particular are *more* offline-capable than the matrix
    implied, because membership is already mirrored.
-3. **The map is an OSM raster-tile preview, not an interactive map.** Doc 05
+3. **The map is an OSM raster-tile preview, not an interactive map.** The matrix
    listed a map view as P2 pending `react-native-maps` and a config plugin; the
    tile preview needs neither, so the *display* half lands now and only the
    *edit/interactive* half stays deferred.

@@ -9,6 +9,7 @@ import {
   discardOutboxWithError,
   discardStuckOutbox,
   enqueueOutboxEntry,
+  isOutboxEntrySuperseded,
   outboxCounts,
   outboxEntries,
   outboxPayload,
@@ -47,6 +48,15 @@ describe("outbox", () => {
     await enqueueOutboxEntry(t.db, "desktop_caption", { caption: "c" }, { key: "h1" });
     const entries = await outboxEntries(t.db, ["desktop_rating", "desktop_caption"]);
     expect(entries.map((e) => outboxPayload(e))).toEqual([{ rating: 2 }, { rating: 5 }, { caption: "c" }]);
+  });
+
+  it("knows when a newer write of the same key is waiting", async () => {
+    const old = await enqueueOutboxEntry(t.db, "desktop_edit", { rating: 2 }, { key: "h1" });
+    await claimOutboxEntry(t.db, 0);
+    await enqueueOutboxEntry(t.db, "desktop_edit", { rating: 4 }, { key: "h2" });
+    expect(await isOutboxEntrySuperseded(t.db, old)).toBe(false);
+    await enqueueOutboxEntry(t.db, "desktop_edit", { rating: 4 }, { key: "h1" });
+    expect(await isOutboxEntrySuperseded(t.db, old)).toBe(true);
   });
 
   it("drops a failed write that a newer one of the same key replaced while it was in flight", async () => {

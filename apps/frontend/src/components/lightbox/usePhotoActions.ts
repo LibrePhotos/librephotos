@@ -11,6 +11,7 @@ import {
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
 import { useSettleEach } from "../../api_client/useSettleEach";
 import { isFavorite as isFavoriteFor, ratesWithStars } from "../../util/rating";
+import { useShowsSharing } from "../sharing/useShowsSharing";
 
 type Options = {
   /** null or undefined while the details load, or when there are none to load. */
@@ -36,6 +37,7 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
   const { mutate: setHidden } = useSetPhotosHiddenMutation();
   const { mutate: setArchived } = useSetPhotosArchivedMutation();
   const settleEach = useSettleEach();
+  const showsSharing = useShowsSharing();
   const { mutateAsync: markDeleted } = useMarkPhotosDeletedMutation();
   // Whether this photo has a live share link, for the share button's colour.
   const { data: photoShares } = useFetchPhotoSharesQuery(!isPublic);
@@ -55,8 +57,6 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
   // Rescan and face detection touch the files, so only the owner gets them (#2214, #524).
   const isOwner = ownsPhoto(photo, userDetails);
 
-  // The favourite toggle (F) acts only in favourite mode: in stars mode its
-  // un-favorite would set the rating to 0.
   const favoriteMode = userDetails !== undefined && !rating.ratesWithStars;
   const toggleFavorite = useCallback(() => {
     if (photo && favoriteMode) setFavorite({ image_hashes: [photo.image_hash], favorite: !isFavorite });
@@ -75,8 +75,8 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
   // never be withdrawn (issue #2028). It is independent of the photo's
   // "public" flag, which the bulk Make Public action still controls.
   const openShareLink = useCallback(() => {
-    if (photo) setSharingPhotoId(photo.id);
-  }, [photo]);
+    if (photo && showsSharing) setSharingPhotoId(photo.id);
+  }, [photo, showsSharing]);
   const closeShareLink = useCallback(() => setSharingPhotoId(null), []);
 
   const toggleTrash = useCallback(() => {
@@ -99,6 +99,7 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
     toggleHidden,
     isArchived,
     toggleArchived,
+    showsSharing,
     isShared,
     sharingPhotoId,
     openShareLink,

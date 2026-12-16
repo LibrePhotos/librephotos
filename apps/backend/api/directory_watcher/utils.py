@@ -6,6 +6,7 @@ import copy
 import hashlib
 import logging
 import os
+import re
 import stat
 import sys
 from collections.abc import Callable, Sequence
@@ -53,6 +54,22 @@ def skip_patterns() -> list[str]:
     return [pattern.strip() for pattern in skip_patterns.split(",")]
 
 
+SYSTEM_FOLDERS = (
+    "@eaDir",
+    "#recycle",
+    "#snapshot",
+    "@Recycle",
+    "@Recently-Snapshot",
+    "@__thumb",
+    "$RECYCLE.BIN",
+    "System Volume Information",
+)
+_IN_SYSTEM_FOLDER = re.compile(
+    rf"(?:^|[\\/])(?:{'|'.join(map(re.escape, SYSTEM_FOLDERS))})(?:[\\/]|$)",
+    re.IGNORECASE,
+)
+
+
 def should_skip(path: str, skip_list: list[str] | None = None) -> bool:
     """Check if a path should be skipped based on configured patterns.
 
@@ -61,7 +78,9 @@ def should_skip(path: str, skip_list: list[str] | None = None) -> bool:
     """
     if skip_list is None:
         skip_list = skip_patterns()
-    return any(pattern in path for pattern in skip_list)
+    return _IN_SYSTEM_FOLDER.search(path) is not None or any(
+        pattern in path for pattern in skip_list
+    )
 
 
 # os.name is "nt" on Windows. The old check compared it with "Windows", which is

@@ -54,7 +54,7 @@ const USE_CASE: UseCase = {
         { label: "Without timestamp", to: "/docs/user-guide/viewing-photos#without-timestamp" },
         {
           label: "Changing the date of many photos",
-          to: "/docs/user-guide/viewing-photos#changing-the-date-of-many-photos",
+          to: "/docs/user-guide/photo-details#changing-the-date-of-many-photos",
         },
         { label: "Date rules", to: "/docs/user-guide/settings/date-rules" },
       ],

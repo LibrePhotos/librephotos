@@ -118,6 +118,22 @@ describe("single sign-on config", () => {
     const { client } = fakeServer({ enabled: false, label: "Single sign-on", providers: [] });
     await expect(endpoints.fetchSsoConfig(client)).resolves.toMatchObject({ enabled: false, providers: [] });
   });
+
+  it("builds the mobile start path with the app's address and challenge", () => {
+    expect(endpoints.mobileSsoStartPath("my idp", "exp://10.0.0.2:8081/--/login", "abc")).toBe(
+      "/auth/sso/mobile/start/my%20idp/?redirect_uri=exp%3A%2F%2F10.0.0.2%3A8081%2F--%2Flogin&code_challenge=abc"
+    );
+  });
+
+  it("exchanges a mobile code and its verifier for a session", async () => {
+    const { client, requests } = fakeServer({ access: "a", refresh: "r" });
+    await expect(endpoints.exchangeMobileSsoCode(client, { code: "c", code_verifier: "v" })).resolves.toEqual({
+      access: "a",
+      refresh: "r",
+    });
+    expect(defined(requests[0]).url).toBe("https://demo.example.com/api/auth/sso/mobile/token/");
+    expect(defined(requests[0]).body).toEqual({ code: "c", code_verifier: "v" });
+  });
 });
 
 describe("the program on the own computer", () => {

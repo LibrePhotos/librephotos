@@ -1,10 +1,10 @@
 import type { Photo } from "@librephotos/api-client";
+import { canEdit } from "@librephotos/photo-editor/engine/canEdit";
 import { ActionIcon } from "@mantine/core";
 import { IconPhotoEdit } from "@tabler/icons-react";
 import React, { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { DisabledReason } from "../common/DisabledReason";
-import { canEdit } from "../editor/engine/canEdit";
 import { photoEditor } from "../editor/LazyPhotoEditor";
 import { useLightboxCommands } from "./lightboxCommands";
 import { TOOLBAR_BUTTON, TOOLBAR_ICON_SIZE } from "./LightboxToolbarButton";

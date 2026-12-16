@@ -281,7 +281,11 @@ mod bookmarks {
                 }
                 .map_err(|e| e.localizedDescription().to_string())?;
                 if !unsafe { url.startAccessingSecurityScopedResource() } {
-                    return Err("macOS refused access to the folder".into());
+                    return Err(crate::texts::tr(
+                        "macOS refused access to the folder",
+                        "macOS hat den Zugriff auf den Ordner verweigert",
+                    )
+                    .into());
                 }
                 let folder = url.path().ok_or("the bookmark has no path")?.to_string();
                 Ok(Resumed {

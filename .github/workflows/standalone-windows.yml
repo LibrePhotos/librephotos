@@ -32,7 +32,6 @@ on:
       - 'apps/backend/requirements.txt'
       - 'apps/backend/requirements.nodeps.txt'
       - 'apps/backend/requirements.standalone.txt'
-      - 'apps/backend/requirements.unified.txt'
       - 'apps/backend/scripts/build_standalone.py'
       - 'apps/backend/scripts/smoke_standalone.py'
       - 'apps/backend/scripts/smoke_update.py'
@@ -70,7 +69,6 @@ on:
       - 'apps/backend/requirements.txt'
       - 'apps/backend/requirements.nodeps.txt'
       - 'apps/backend/requirements.standalone.txt'
-      - 'apps/backend/requirements.unified.txt'
       - 'apps/backend/scripts/build_standalone.py'
       - 'apps/backend/scripts/smoke_standalone.py'
       - 'apps/backend/scripts/smoke_update.py'
@@ -223,7 +221,6 @@ jobs:
             apps/backend/requirements.txt
             apps/backend/requirements.nodeps.txt
             apps/backend/requirements.standalone.txt
-            apps/backend/requirements.unified.txt
       - name: Install the backend and the build tools
         working-directory: apps/backend
         run: |

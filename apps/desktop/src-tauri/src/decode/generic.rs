@@ -26,13 +26,16 @@ fn to_pixels(img: DynamicImage) -> Pixels {
     }
 }
 
-fn decode(path: &Path) -> Result<(Pixels, u16), String> {
+type Decoded = (Pixels, u16, Option<Vec<u8>>);
+
+fn decode(path: &Path) -> Result<Decoded, String> {
     if ext_of(path) == "jxl" {
         let f = std::fs::File::open(path).map_err(|e| e.to_string())?;
-        let dec = jxl_oxide::integration::JxlDecoder::new(std::io::BufReader::new(f))
+        let mut dec = jxl_oxide::integration::JxlDecoder::new(std::io::BufReader::new(f))
             .map_err(|e| e.to_string())?;
+        let profile = dec.icc_profile().ok().flatten();
         let img = DynamicImage::from_decoder(dec).map_err(|e| e.to_string())?;
-        return Ok((to_pixels(img), 1));
+        return Ok((to_pixels(img), 1, profile));
     }
     let mut dec = image::ImageReader::open(path)
         .map_err(|e| e.to_string())?
@@ -41,18 +44,30 @@ fn decode(path: &Path) -> Result<(Pixels, u16), String> {
         .into_decoder()
         .map_err(|e| e.to_string())?;
     let o = dec.orientation().map(|o| o.to_exif() as u16).unwrap_or(1);
+    let profile = dec.icc_profile().ok().flatten();
     let img = DynamicImage::from_decoder(dec).map_err(|e| e.to_string())?;
-    Ok((to_pixels(img), o))
+    Ok((to_pixels(img), o, profile))
 }
 
 pub fn render(path: &Path, kind: Kind, bw: u32, bh: u32) -> Result<Pixels, String> {
-    let (px, o) = decode(path)?;
+    let (px, o, _) = decode(path)?;
     let (ow, oh) = orient::oriented_dims(px.width, px.height, o);
     let (bw, bh) = if kind == Kind::Full {
         full_box(ow, oh)
     } else {
         (bw, bh)
     };
+    upright_within(px, o, bw, bh)
+}
+
+pub fn with_profile(path: &Path, edge: u32) -> Result<super::Decoded, String> {
+    let (px, o, profile) = decode(path)?;
+    let (bw, bh) = full_box(px.width, px.height);
+    let pixels = upright_within(px, o, bw.max(bh).min(edge), bw.max(bh).min(edge))?;
+    Ok(super::Decoded { pixels, profile })
+}
+
+fn upright_within(px: Pixels, o: u16, bw: u32, bh: u32) -> Result<Pixels, String> {
     let (sbw, sbh) = if orient::swaps_axes(o) {
         (bh, bw)
     } else {

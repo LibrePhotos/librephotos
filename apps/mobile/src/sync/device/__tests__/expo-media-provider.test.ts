@@ -8,7 +8,8 @@ const mockPlatform = { OS: "ios" };
 const mockContentUri = jest.fn<Promise<string>, [string]>();
 const mockGetAssets = jest.fn<Promise<Page>, [AssetQuery]>();
 const mockGetAlbums = jest.fn<Promise<{ id: string }[]>, []>();
-const mockGetPermissions = jest.fn<Promise<{ granted: boolean; canAskAgain: boolean; accessPrivileges: string }>, []>();
+const mockGetPermissions = jest.fn<Promise<{ granted: boolean; canAskAgain: boolean; accessPrivileges: string }>, [boolean?, string[]?]>();
+const mockRequestPermissions = jest.fn<Promise<{ granted: boolean; canAskAgain: boolean; accessPrivileges: string }>, [boolean?, string[]?]>();
 const mockCreationTime = jest.fn<Promise<number | null>, [string]>();
 const mockAlbumsOf = jest.fn<Promise<{ id: string }[]>, [string]>();
 const mockAlbumTitle = jest.fn<Promise<string>, [string]>();
@@ -26,7 +27,8 @@ jest.mock("expo-media-library/legacy", () => ({
   getAssetContentUriAsync: (id: string) => mockContentUri(id),
   getAssetsAsync: (query: AssetQuery) => mockGetAssets(query),
   getAlbumsAsync: () => mockGetAlbums(),
-  getPermissionsAsync: () => mockGetPermissions(),
+  getPermissionsAsync: (writeOnly?: boolean, granular?: string[]) => mockGetPermissions(writeOnly, granular),
+  requestPermissionsAsync: (writeOnly?: boolean, granular?: string[]) => mockRequestPermissions(writeOnly, granular),
 }));
 class NextAsset {
   constructor(private readonly id: string) {}
@@ -61,7 +63,7 @@ const page = (assets: NativeAsset[], hasNextPage = false): Page => ({
 const notFound = () => Object.assign(new Error("Asset not found"), { code: "ERR_ASSET_NOT_FOUND" });
 
 beforeEach(() => {
-  for (const mock of [mockContentUri, mockGetAssets, mockGetAlbums, mockGetPermissions]) mock.mockReset();
+  for (const mock of [mockContentUri, mockGetAssets, mockGetAlbums, mockGetPermissions, mockRequestPermissions]) mock.mockReset();
   for (const mock of [mockCreationTime, mockAlbumsOf, mockAlbumTitle]) mock.mockReset();
   mockGetPermissions.mockResolvedValue({ granted: true, canAskAgain: true, accessPrivileges: "all" });
 });
@@ -190,5 +192,17 @@ describe("whether an album is gone", () => {
 
     mockGetAssets.mockRejectedValue(new Error("query failed"));
     await expect(provider.albumGone("-77")).rejects.toThrow("query failed");
+  });
+});
+
+describe("photo access", () => {
+  const provider = createExpoMediaProvider(nextObjects);
+
+  it("asks only for photos and videos, never for audio", async () => {
+    mockRequestPermissions.mockResolvedValue({ granted: true, canAskAgain: true, accessPrivileges: "all" });
+    await provider.getPermissions();
+    await provider.requestPermissions();
+    expect(mockGetPermissions).toHaveBeenCalledWith(false, ["photo", "video"]);
+    expect(mockRequestPermissions).toHaveBeenCalledWith(false, ["photo", "video"]);
   });
 });

@@ -39,10 +39,12 @@ export type IconName =
   | "trash"
   | "restore"
   | "edit"
+  | "caption"
   | "camera"
   | "calendar"
   | "location"
   | "album"
+  | "stack"
   | "similar"
   | "public"
   | "private"
@@ -66,6 +68,9 @@ export type IconName =
   | "filter"
   | "select"
   | "heart"
+  | "heartFilled"
+  | "comment"
+  | "add"
   | "video"
   | "archive"
   | "screenshot"
@@ -89,7 +94,24 @@ export type IconName =
   | "unlock"
   | "leave"
   | "refresh"
-  | "person";
+  | "person"
+  | "zoomIn"
+  | "zoomOut"
+  | "pin"
+  | "film"
+  | "link"
+  | "sunny"
+  | "moon"
+  | "themeAuto"
+  | "jobs"
+  | "pause"
+  | "slideshow"
+  | "alert"
+  | "checkCircle"
+  | "circle"
+  | "plus"
+  | "scanFaces"
+  | "moreVertical";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -118,10 +140,12 @@ const GLYPHS: Record<IconName, IoniconName> = {
   trash: "trash-outline",
   restore: "arrow-undo-outline",
   edit: "pencil",
+  caption: "text-outline",
   camera: "camera-outline",
   calendar: "calendar-outline",
   location: "location-outline",
   album: "albums-outline",
+  stack: "layers-outline",
   similar: "copy-outline",
   public: "globe-outline",
   private: "lock-closed-outline",
@@ -143,6 +167,9 @@ const GLYPHS: Record<IconName, IoniconName> = {
   filter: "options-outline",
   select: "checkmark-circle-outline",
   heart: "heart-outline",
+  heartFilled: "heart",
+  comment: "chatbubbles-outline",
+  add: "add-circle-outline",
   video: "videocam-outline",
   archive: "archive-outline",
   screenshot: "phone-portrait-outline",
@@ -165,6 +192,23 @@ const GLYPHS: Record<IconName, IoniconName> = {
   leave: "exit-outline",
   refresh: "refresh-outline",
   person: "person-outline",
+  zoomIn: "add",
+  zoomOut: "remove",
+  pin: "pin-outline",
+  film: "film-outline",
+  link: "link-outline",
+  sunny: "sunny-outline",
+  moon: "moon-outline",
+  themeAuto: "contrast-outline",
+  jobs: "list-outline",
+  pause: "pause",
+  slideshow: "play-circle-outline",
+  alert: "alert-circle-outline",
+  checkCircle: "checkmark-circle",
+  circle: "ellipse-outline",
+  plus: "add",
+  scanFaces: "scan-outline",
+  moreVertical: "ellipsis-vertical",
 };
 
 export function Icon({

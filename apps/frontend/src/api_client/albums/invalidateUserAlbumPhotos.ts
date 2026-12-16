@@ -10,4 +10,5 @@ export function invalidateUserAlbumPhotos(queryClient: QueryClient, albumId?: st
     void queryClient.invalidateQueries({ queryKey: photoGridKeys.userAlbum(albumId) });
   }
   void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("notInAlbum") });
+  void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("search") });
 }

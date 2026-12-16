@@ -16,6 +16,7 @@ import { useIsDesktopLayout } from "../../hooks/useIsDesktopLayout";
 import { DOCUMENTATION_LINK, SUPPORT_LINK } from "../../uiConstants";
 import { formatFileSize } from "../../util/fileSize";
 import { DemoLegalLinks } from "../demo/DemoLegalLinks";
+import { useShowsSharing } from "../sharing/useShowsSharing";
 import { getNavigationItems, isNavItemActive } from "./navigation";
 import { activePinnedLink, usePinnedDestinations } from "./pinnedDestinations";
 import { SidebarExtras, useRecentAlbums, useShowRecentAlbums } from "./SidebarExtras";
@@ -24,6 +25,7 @@ import { VersionItem } from "./VersionItem";
 
 export function SideMenuNarrow(): React.JSX.Element {
   const { isAuthenticated } = useAuth();
+  const showsSharing = useShowsSharing();
   const navigate = useNavigate();
   const [active, setActive] = useState("/");
   const { data: storageStats, isLoading } = useFetchStorageStatsQuery();
@@ -54,7 +56,7 @@ export function SideMenuNarrow(): React.JSX.Element {
   // One highlighted row: a pinned page, or a recent album, rather than its section as well.
   const onRecentAlbum = showRecent && recentAlbums.some(album => active === `/album/user/${album.id}`);
   const activePinned = activePinnedLink(pins.pinned, active);
-  const links = getNavigationItems(t, isAuthenticated).map(item => {
+  const links = getNavigationItems(t, { isAuthenticated, showsSharing }).map(item => {
     if (item.display === false) {
       return null;
     }

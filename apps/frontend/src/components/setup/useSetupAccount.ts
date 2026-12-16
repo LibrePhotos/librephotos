@@ -3,6 +3,7 @@ import { ApiError } from "../../api_client/api";
 import { useEnterOwnComputerMutation, useLoginMutation, useSignUpMutation } from "../../api_client/auth";
 import { refusalOf } from "../../api_client/ownerCheck";
 import { reportSignupError } from "../../util/apiErrors";
+import { browserTimeZone } from "../../util/browserTimeZone";
 import { forgetOpenKey, readOpenKey } from "../../util/storage";
 import { splitName } from "./setupName";
 
@@ -36,13 +37,13 @@ export function useSetupAccount({ onSignedIn, onAlreadySetUp, onPasswordNeeded, 
   };
 
   const createWithPassword = (name: string, password: string) => {
-    const signInAs = (username: string) => signIn({ username, password }, { onSuccess: onSignedIn });
+    const signInAs = (username: string) => signIn({ username, password, remember_me: true }, { onSuccess: onSignedIn });
     if (createdUsername !== null) {
       signInAs(createdUsername);
       return;
     }
     signUp(
-      { ...splitName(name), password },
+      { ...splitName(name), password, default_timezone: browserTimeZone() },
       {
         onSuccess: ({ username }) => {
           setCreatedUsername(username);
@@ -56,7 +57,12 @@ export function useSetupAccount({ onSignedIn, onAlreadySetUp, onPasswordNeeded, 
   const createWithoutPassword = (name: string, isAsking: boolean) => {
     const key = readOpenKey() ?? "";
     signUp(
-      { ...splitName(name), open_key: key, ...(isAsking ? { ask_each_time: true } : {}) },
+      {
+        ...splitName(name),
+        open_key: key,
+        default_timezone: browserTimeZone(),
+        ...(isAsking ? { ask_each_time: true } : {}),
+      },
       {
         onSuccess: () => {
           forgetOpenKey();

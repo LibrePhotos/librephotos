@@ -32,13 +32,21 @@ import { serverAddress } from "../../api_client/urls";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
 import { useAuth } from "../../hooks/useAuth";
 import { notification } from "../../service/notifications";
-import { SearchOptionType, useSearch, type SearchOption } from "../../service/useSearch";
+import {
+  searchOptionPath,
+  SearchOptionType,
+  searchTermPath,
+  useSearch,
+  type SearchOption,
+} from "../../service/useSearch";
 import { MediaThumbnail } from "../common/MediaThumbnail";
+import { useShowsSharing } from "../sharing/useShowsSharing";
 import { buildNavigationActions } from "./navigationActions";
 import { iconProps, SPOTLIGHT_ICON_SIZE } from "./spotlightIcons";
 
 // Also the width of every action's left section, see Spotlight.tsx
 export const AVATAR_SIZE = 28;
+export const SEARCH_FAILED_ID = "search-failed";
 // With nothing typed, a few suggestions are enough: the commands below them must show too
 const EMPTY_QUERY_SEARCH_SUGGESTIONS = 3;
 
@@ -89,28 +97,11 @@ function searchOptionToAction(option: SearchOption, navigate: ReturnType<typeof 
     }
   };
 
-  const getOnClick = () => {
-    switch (option.type) {
-      case SearchOptionType.EXAMPLE:
-        return () => navigate({ to: `/search/${encodeURIComponent(option.data ?? option.value)}` });
-      case SearchOptionType.USER_ALBUM:
-        return () => navigate({ to: `/album/user/${option.data}` });
-      case SearchOptionType.PLACE_ALBUM:
-        return () => navigate({ to: `/album/places/${option.data}` });
-      case SearchOptionType.THING_ALBUM:
-        return () => navigate({ to: `/album/things/${option.data}` });
-      case SearchOptionType.PEOPLE:
-        return () => navigate({ to: `/album/persons/${option.data}` });
-      default:
-        return () => navigate({ to: `/search/${encodeURIComponent(option.value)}` });
-    }
-  };
-
   return {
     id: `search-${option.type}-${option.data || option.value}`,
     label: option.value,
     leftSection: getLeftSection(),
-    onClick: getOnClick(),
+    onClick: () => void navigate({ to: searchOptionPath(option) }),
     keywords: [option.value.toLowerCase()],
   };
 }
@@ -122,6 +113,7 @@ export function useSpotlightActions(query: string = "") {
   const { data: auth } = useAccessToken();
   const isAdmin = auth?.access?.is_admin ?? false;
   const { data: userSelfDetails, isPending: isUserSelfDetailsPending } = useCurrentUserSelfDetailsQuery();
+  const showsSharing = useShowsSharing();
   const { toggleColorScheme } = useMantineColorScheme();
   // The raw scheme is "auto" on the default setting; the computed one says which
   // theme is showing, so the toggle offers the other one.
@@ -149,8 +141,8 @@ export function useSpotlightActions(query: string = "") {
 
   // Navigation actions
   const navigationActions: SpotlightAction[] = useMemo(
-    () => buildNavigationActions(t, navigate, isAdmin),
-    [t, navigate, isAdmin]
+    () => buildNavigationActions(t, navigate, { isAdmin, showsSharing }),
+    [t, navigate, isAdmin, showsSharing]
   );
 
   // Job actions
@@ -299,7 +291,7 @@ export function useSpotlightActions(query: string = "") {
       // The whole label contains the query: highlighting would bold it inside "Search for" too.
       highlightQuery: false,
       leftSection: React.createElement(IconSearch, { size: SPOTLIGHT_ICON_SIZE, stroke: 1.5 }),
-      onClick: () => navigate({ to: `/search/${encodeURIComponent(trimmedQuery)}` }),
+      onClick: () => void navigate({ to: searchTermPath(trimmedQuery) }),
       keywords: [trimmedQuery.toLowerCase()],
     };
   }, [query, t, navigate]);
@@ -309,7 +301,7 @@ export function useSpotlightActions(query: string = "") {
     () =>
       isSearchFailed
         ? {
-            id: "search-failed",
+            id: SEARCH_FAILED_ID,
             label: t("spotlight.suggestionsFailed"),
             leftSection: React.createElement(IconRefresh, iconProps),
             onClick: retrySearch,

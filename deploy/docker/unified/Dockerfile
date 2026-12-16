@@ -21,6 +21,7 @@ RUN yarn install --frozen-lockfile --network-timeout 1000000
 
 # Copy the rest of the source
 COPY packages/api-client/ /usr/src/app/packages/api-client/
+COPY packages/photo-editor/ /usr/src/app/packages/photo-editor/
 COPY apps/frontend/ ./
 
 ARG GIT_HASH=unknown
@@ -44,9 +45,6 @@ WORKDIR /code
 COPY apps/backend/requirements*.txt /code/
 RUN pip install --break-system-packages --no-cache-dir -r requirements.txt
 RUN pip install --break-system-packages --no-cache-dir --no-deps -r requirements.nodeps.txt
-
-# WhiteNoise serves the frontend build; pinned in requirements.unified.txt
-RUN pip install --break-system-packages --no-cache-dir -r requirements.unified.txt
 
 RUN if [ "$DEBUG" = 1 ] ; then \
   pip install --break-system-packages -r requirements.dev.txt; \

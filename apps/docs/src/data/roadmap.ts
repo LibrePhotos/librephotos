@@ -77,11 +77,18 @@ export const ROADMAP: readonly RoadmapItem[] = [
   {
     id: "viewer-linux",
     track: "install",
-    status: "planned",
+    version: "1.9.0",
     title: "LibrePhotos Viewer for Linux",
-    body: "The desktop app runs on Windows and macOS. Linux builds come next.",
-    link: "https://github.com/LibrePhotos/librephotos/issues/3020",
-    issue: 3020,
+    body: "The desktop app as a .deb, an .rpm and an AppImage, next to Windows and macOS.",
+    link: "/docs/user-guide/desktop#on-linux",
+  },
+  {
+    id: "server-linux-app",
+    track: "install",
+    version: "1.9.0",
+    title: "LibrePhotos for Linux without Docker",
+    body: "One command installs the whole server on a Linux desktop, with an app menu entry and the built-in updater.",
+    link: "/docs/installation/linux",
   },
   {
     id: "scheduled-backups",
@@ -155,7 +162,7 @@ export const ROADMAP: readonly RoadmapItem[] = [
     version: "1.7.0",
     title: "Expiring photo links and QR codes",
     body: "Photo links can expire like album links, and every public link has a QR code.",
-    link: "/docs/user-guide/sharing#qr-codes",
+    link: "/docs/user-guide/public-links#qr-codes",
   },
   {
     id: "camera-statistics",
@@ -179,7 +186,7 @@ export const ROADMAP: readonly RoadmapItem[] = [
     version: "1.6.0",
     title: "Your year in photos",
     body: "Rewind shows your busiest day and the people and places you photographed most.",
-    link: "/docs/user-guide/settings#site-settings",
+    link: "/docs/user-guide/settings/admin-area#site-settings",
   },
   {
     id: "error-reports",
@@ -227,7 +234,7 @@ export const ROADMAP: readonly RoadmapItem[] = [
     version: "1.5.0",
     title: "Any GPU, one image",
     body: "Intel, AMD and NVIDIA GPUs run the models in the regular Docker image and the single container.",
-    link: "/docs/installation/environment-variables#utilizing-gpu-acceleration",
+    link: "/docs/installation/gpu",
   },
   {
     id: "write-edits-to-files",
@@ -275,7 +282,7 @@ export const ROADMAP: readonly RoadmapItem[] = [
     version: "1.3.0",
     title: "Videos that play in every browser",
     body: "A video your browser cannot play is converted as it plays.",
-    link: "/docs/user-guide/viewing-photos#videos-your-browser-cannot-play",
+    link: "/docs/user-guide/photo-viewer#videos-your-browser-cannot-play",
   },
   {
     id: "windows-app",
@@ -368,7 +375,7 @@ export const ROADMAP: readonly RoadmapItem[] = [
     date: "2025-08-28",
     title: "Public album links",
     body: "Share an album with anyone through a link.",
-    link: "/docs/user-guide/sharing#public-album-sharing-via-link",
+    link: "/docs/user-guide/public-links#public-album-sharing-via-link",
   },
   {
     id: "gpu-image",

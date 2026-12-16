@@ -4,11 +4,15 @@ description: "So lädst du Fotos in LibrePhotos hoch"
 sidebar_position: 13
 ---
 
-Oben rechts in der Weboberfläche gibt es eine Schaltfläche zum Hochladen. Ein Klick darauf öffnet die Dateiauswahl. Du kannst mehrere Dateien auswählen und hochladen.
+Tippe auf einem Handy oder Tablet oben rechts auf das Symbol zum Hochladen und wähle deine Fotos und Videos aus. Du kannst mehrere Dateien auswählen.
 
-Du kannst Fotos und Videos auch von deinem Computer auf jede Seite der App ziehen. <Since version="1.4.0" /> Bis 1.3.0 nahm nur die Schaltfläche zum Hochladen abgelegte Dateien an. Während du ziehst, zeigt das ganze Fenster, wohin die Dateien kommen: *Fotos und Videos zum Hochladen ablegen*. Ist schon ein Upload im Gang, heißt es *Zum laufenden Upload hinzufügen*. Dann reihen sich die neuen Dateien am Ende der Warteschlange ein. Auf der Profilseite setzt das Ablegen eines Bildes auf deinem Profilbild weiterhin dein Profilbild.
+Zieh auf einem Computer Fotos und Videos auf eine beliebige Seite der App. <Since version="1.4.0" /> Bis 1.3.0 nahm nur die Schaltfläche zum Hochladen abgelegte Dateien an. Während du ziehst, zeigt das ganze Fenster, wohin die Dateien kommen: *Fotos und Videos zum Hochladen ablegen*. Ist schon ein Upload im Gang, heißt es *Zum laufenden Upload hinzufügen*. Dann reihen sich die neuen Dateien am Ende der Warteschlange ein. Auf der Profilseite setzt das Ablegen eines Bildes auf deinem Profilbild weiterhin dein Profilbild.
 
 <Screenshot id="upload-drop" />
+
+### Dein Handy sichern {#backing-up-your-phone}
+
+<Since version="1.9.0" /> Klicke auf einem Computer oben rechts auf das Handy-Symbol (**Phone and family**, Handy und Familie). Die Seite zeigt einen Code für die Kamera deines Handys, die App, die ein Android-Handy von selbst sichert, und was du auf einem iPhone tust. Siehe [Handy und andere Geräte](./other-devices.md#back-up-your-phone). Bis 1.8.0 war auch auf einem Computer das Symbol zum Hochladen an dieser Stelle.
 
 ### In ein Album hochladen {#uploading-into-an-album}
 
@@ -78,15 +82,15 @@ Wie hochgeladen wird, hängt davon ab, ob für den Benutzer ein Fotoordner einge
 #### Wenn kein Fotoordner eingerichtet ist: {#when-scan-directory-is-not-configured}
 Uploads werden blockiert, und auf die Festplatte wird nichts geschrieben.
 
-- Hat dein Konto keinen Fotoordner, ist die Schaltfläche zum Hochladen deaktiviert. Ihr Hinweis lautet *„Scan-Verzeichnis nicht eingerichtet – wende dich an die Administration“*. Dateien, die du in die App ziehst, werden nicht hochgeladen. Die Einblendung sagt *Hochladen ist noch nicht eingerichtet*.
-- Ist ein Fotoordner gesetzt, der Pfad existiert auf dem Server aber nicht, bleibt die Schaltfläche aktiv. Der Upload wird jedoch abgelehnt, sobald der letzte Teil gesendet ist.
+- Hat dein Konto keinen Fotoordner, ist das Symbol zum Hochladen auf deinem Handy deaktiviert. **Back up your phone** (Handy sichern) zeigt *„Scan-Verzeichnis nicht eingerichtet – wende dich an die Administration“*. Dateien, die du in die App ziehst, werden nicht hochgeladen. Die Einblendung sagt *Hochladen ist noch nicht eingerichtet*.
+- Ist ein Fotoordner gesetzt, der Pfad existiert auf dem Server aber nicht, bleibt das Symbol aktiv. Der Upload wird jedoch abgelehnt, sobald der letzte Teil gesendet ist.
 - In beiden Fällen antwortet die Schnittstelle mit HTTP 400 und sagt, was zu tun ist. Es wird keine Datei gespeichert. Liegt der Ordner auf einer Festplatte, die nicht angeschlossen ist, lautet die Meldung: *„The drive with your photos is not connected. Plug it in and try again.“* (Die Festplatte mit deinen Fotos ist nicht angeschlossen. Schließe sie an und versuche es erneut.) <Since version="1.8.0" />
 
 ### Voraussetzungen für den Upload {#prerequisites-for-upload}
 
 Damit die Upload-Funktion richtig funktioniert, **musst** du Folgendes haben:
 
-1. **Upload-Funktion eingeschaltet**: Schalte **Uploads erlauben** in der Administration ein. Benutzer von Docker Compose können das vor dem ersten Start vorab einschalten. Dazu ergänzen sie `allowUpload=true` in ihrer `.env`. Compose gibt es als `ALLOW_UPLOAD` an das Backend weiter. Beachte: Die Variable in `.env` heißt `allowUpload`, nicht `ALLOW_UPLOAD`.
+1. **Upload-Funktion eingeschaltet**: <Since version="1.9.0" /> In einer neuen Installation ist sie an. Ein Administrator kann **Uploads erlauben** in der Administration aus- und einschalten. Benutzer von Docker Compose können mit ausgeschalteten Uploads starten. Dazu ergänzen sie `allowUpload=false` in ihrer `.env` vor dem ersten Start. Compose gibt es als `ALLOW_UPLOAD` an das Backend weiter. Beachte: Die Variable in `.env` heißt `allowUpload`, nicht `ALLOW_UPLOAD`.
 2. **Fotoordner eingerichtet**: Jeder Benutzer braucht einen Fotoordner, den ein Administrator einrichtet.
 
 ### So richtest du den Fotoordner ein {#how-to-configure-scan-directory}
@@ -111,8 +115,8 @@ Nach dem Upload kannst du die hochgeladenen Fotos auf zwei Wegen scannen:
 
 ### Fehlerbehebung {#troubleshooting}
 
-#### Die Schaltfläche zum Hochladen ist ausgegraut {#upload-button-is-greyed-out}
-**Ursache**: Für dein Konto ist kein Fotoordner eingerichtet. Wenn du mit der Maus auf die Schaltfläche zeigst, erscheint *„Scan-Verzeichnis nicht eingerichtet – wende dich an die Administration“*.
+#### Das Symbol zum Hochladen ist ausgegraut {#upload-button-is-greyed-out}
+**Ursache**: Für dein Konto ist kein Fotoordner eingerichtet.
 **Lösung**: Bitte einen Administrator, deinen Fotoordner einzurichten (siehe [So richtest du den Fotoordner ein](#how-to-configure-scan-directory)).
 
 #### Hochladen schlägt mit „Scan directory does not exist“ fehl (Der Fotoordner existiert nicht) {#upload-fails-with-scan-directory-does-not-exist}
@@ -127,6 +131,6 @@ Nach dem Upload kannst du die hochgeladenen Fotos auf zwei Wegen scannen:
 **Ursache**: Der Container darf nicht in den Fotoordner schreiben.
 **Lösung**: Prüfe die Berechtigungen des Ordners. Stelle sicher, dass der Container in den eingebundenen Ordner schreiben kann.
 
-#### Die Schaltfläche zum Hochladen ist nicht sichtbar {#upload-button-not-visible}
-**Ursache**: Die Upload-Funktion ist ausgeschaltet.
+#### Das Symbol zum Hochladen oder das Handy-Symbol ist nicht sichtbar {#upload-button-not-visible}
+**Ursache**: Die Upload-Funktion ist ausgeschaltet. Auf einem Computer sehen Administratoren das Handy-Symbol trotzdem, und die Seite sagt *Uploads are turned off* (Uploads sind ausgeschaltet).
 **Lösung**: Schalte **Uploads erlauben** in der Administration ein. Beachte: Die Umgebungsvariable `allowUpload` legt nur den *Standardwert* fest. Sobald die Einstellung in der Administration gespeichert wurde (oder bis 1.7.0 durch die Ersteinrichtung), liegt der Wert in der Datenbank. Eine Änderung der Umgebungsvariable hat dann keine Wirkung.

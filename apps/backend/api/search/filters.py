@@ -121,7 +121,7 @@ class SemanticSearchFilter(filters.SearchFilter):
     def library_search(self, request: Request) -> LibrarySearch:
         user = request_user(request)
         structured = metadata_filter_q(
-            parse_metadata_filter(user, request.query_params)
+            user, parse_metadata_filter(user, request.query_params)
         )
         return library_search(
             user,
@@ -156,8 +156,9 @@ class SemanticSearchFilter(filters.SearchFilter):
         queryset = queryset.filter(
             *timeline_filter_q(request.user, _media_params(request))
         )
-        metadata = parse_metadata_filter(request_user(request), request.query_params)
-        return queryset.filter(*metadata_filter_q(metadata))
+        user = request_user(request)
+        metadata = parse_metadata_filter(user, request.query_params)
+        return queryset.filter(*metadata_filter_q(user, metadata))
 
     def filter_queryset(
         self,

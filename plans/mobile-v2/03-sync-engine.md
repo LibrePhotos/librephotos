@@ -130,7 +130,7 @@ album add/remove, person rename, photo caption). Pattern:
    no merge logic.
 
 Out of scope for outbox (online-only, greyed out offline): album sharing,
-user management, face tagging, search — see doc 05 flags.
+user management, face tagging, search.
 
 ## 7. Background execution
 

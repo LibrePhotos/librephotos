@@ -5,6 +5,8 @@ import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { z } from "zod";
+import { AlbumPickerSheet } from "@/components/AlbumPickerSheet";
+import { Icon } from "@/components/Icon";
 import { useDb } from "@/db/provider";
 import { parseJson } from "@/lib/guards";
 import { goBackOr } from "@/lib/navigation";
@@ -13,6 +15,7 @@ import { runSync } from "@/sync/run";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { useTheme } from "@/theme";
+import { rememberAlbumFiling, type AlbumTarget } from "./albumFiling";
 
 /**
  * "Upload to LibrePhotos" share-target screen (doc 05 §Share-sheet target). The
@@ -60,12 +63,18 @@ export function ShareIntentScreen() {
   const params = useLocalSearchParams<{ items?: string }>();
   const items = useMemo(() => parseSharedItems(params.items), [params.items]);
   const [uploading, setUploading] = useState(false);
+  const [album, setAlbum] = useState<AlbumTarget | null>(null);
+  const [picking, setPicking] = useState(false);
 
   const onUpload = async () => {
     if (items.length === 0) return;
     setUploading(true);
     const queued = await enqueueSharedUploads(db, items);
-    pushToast({ level: "info", message: t("shareIntent.queued") });
+    if (album) await rememberAlbumFiling(db, album, items.map((item) => item.id));
+    pushToast({
+      level: "info",
+      message: album ? t("shareIntent.queuedToAlbum", { title: album.title }) : t("shareIntent.queued"),
+    });
     if (userId != null) void runSync(db, { userId, reason: "manual" });
     void queued;
     router.replace("/profile/backup");
@@ -100,6 +109,40 @@ export function ShareIntentScreen() {
 
       <View style={{ padding: 16, gap: 10 }}>
         <Pressable
+          testID="share-album"
+          accessibilityRole="button"
+          disabled={items.length === 0 || uploading}
+          onPress={() => setPicking(true)}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            borderWidth: 1,
+            borderColor: theme.border,
+            borderRadius: 10,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            backgroundColor: theme.card,
+          }}
+        >
+          <Icon name="myAlbums" size={18} color={theme.brand} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: theme.text, fontWeight: "600" }}>{t("shareIntent.addToAlbum")}</Text>
+            <Text testID="share-album-choice" style={{ color: theme.muted, fontSize: 13 }} numberOfLines={1}>
+              {album === null
+                ? t("shareIntent.noAlbum")
+                : album.id === null
+                  ? t("shareIntent.newAlbumNamed", { title: album.title })
+                  : album.title}
+            </Text>
+          </View>
+          {album !== null ? (
+            <Pressable testID="share-album-clear" hitSlop={8} onPress={() => setAlbum(null)} accessibilityLabel={t("shareIntent.noAlbum")}>
+              <Icon name="clear" size={16} color={theme.muted} />
+            </Pressable>
+          ) : null}
+        </Pressable>
+        <Pressable
           testID="share-upload"
           onPress={onUpload}
           disabled={items.length === 0 || uploading}
@@ -111,6 +154,20 @@ export function ShareIntentScreen() {
           <Text style={{ color: theme.muted }}>{t("common.cancel")}</Text>
         </Pressable>
       </View>
+
+      <AlbumPickerSheet
+        visible={picking}
+        serverAlbumsOnly
+        onPick={(picked) => {
+          setPicking(false);
+          setAlbum({ id: picked.id, title: picked.title });
+        }}
+        onCreate={(title) => {
+          setPicking(false);
+          setAlbum({ id: null, title });
+        }}
+        onCancel={() => setPicking(false)}
+      />
     </SafeAreaView>
   );
 }

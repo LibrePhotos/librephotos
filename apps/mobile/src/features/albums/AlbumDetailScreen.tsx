@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { sql } from "drizzle-orm";
@@ -22,13 +22,16 @@ import { runSync } from "@/sync/run";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { AlbumCoverPicker, type CoverCandidate } from "./AlbumCoverPicker";
+import { AlbumCollectionsSheet } from "./AlbumCollectionsSheet";
 import { canManageAlbum, useConfirmDeleteAlbum } from "./useDeleteAlbum";
 import { EventMenu } from "./EventMenu";
+import { AlbumShareSheet } from "./AlbumShareSheet";
 import { useAccessToken } from "@/hooks/use-access-token";
 import { serverAddress } from "@/lib/apiClient";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
 import { photoRoute } from "@/features/viewer/route";
+import { joinSummary, monthSpan } from "./albumSummary";
 
 function explicitEventCover(coverHash: string | null, items: GridItem[]): string | null {
   return coverHash === items[0]?.imageHash ? null : coverHash;
@@ -60,11 +63,8 @@ export function AlbumDetailScreen({
   const userAlbumId = album?.kind === "user" ? album.id : undefined;
   const eventId = album?.kind === "auto" ? album.id : undefined;
 
-  const { data: items, loading } = useReactiveQuery(
-    queryKey,
-    async (db) => (await query(db)).map(tileRowToItem),
-    [] as GridItem[]
-  );
+  const { data: rows, loading } = useReactiveQuery(queryKey, query, [] as PhotoTileRow[]);
+  const items = useMemo(() => rows.map(tileRowToItem), [rows]);
   // Live album row (so a rename or a new cover reflects immediately).
   const { data: albumRow } = useReactiveQuery(
     ["user-album-row", userAlbumId ?? null],
@@ -92,7 +92,20 @@ export function AlbumDetailScreen({
   const confirmDelete = useConfirmDeleteAlbum();
   const pushToast = useToastStore((s) => s.push);
   const onlineAlbums = useUserAlbumsQuery();
-  const locked = onlineAlbums.data?.find((a) => a.id === userAlbumId)?.locked;
+  const onlineAlbum = onlineAlbums.data?.find((a) => a.id === userAlbumId);
+  const locked = onlineAlbum?.locked;
+  const collectionIds = onlineAlbum?.collection_ids;
+  const sharedCount = onlineAlbum?.shared_to.length ?? 0;
+  const photoCount = loading && rows.length === 0 ? "" : t("explore.photoCount", { count: rows.length });
+  const subtitle =
+    eventId !== undefined
+      ? joinSummary([eventDate, photoCount])
+      : joinSummary([
+          photoCount,
+          monthSpan(rows.map((r) => r.timestamp), i18n.language),
+          sharedCount > 0 ? t("albumDetail.sharedWith", { count: sharedCount }) : null,
+        ]);
+  const [filing, setFiling] = useState(false);
 
   const selection = useGridSelection(
     {},
@@ -101,6 +114,7 @@ export function AlbumDetailScreen({
   const [renaming, setRenaming] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickingCover, setPickingCover] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const toggleLock = useMutation({
     mutationFn: (change: { albumId: number; locked: boolean }) =>
@@ -181,6 +195,17 @@ export function AlbumDetailScreen({
             },
           },
           {
+            key: "share",
+            icon: "sharing",
+            label: t("albumShare.menu"),
+            disabled: !manageable || !isOnline,
+            hint: offlineHint,
+            onPress: () => {
+              setMenuOpen(false);
+              setSharing(true);
+            },
+          },
+          {
             key: "lock",
             icon: locked ? "unlock" : "lock",
             label: t(locked ? "albumDetail.unlockAlbum" : "albumDetail.lockAlbum"),
@@ -189,6 +214,17 @@ export function AlbumDetailScreen({
             onPress: () => {
               setMenuOpen(false);
               toggleLock.mutate({ albumId: userAlbumId, locked: !locked });
+            },
+          },
+          {
+            key: "collections",
+            icon: "folders",
+            label: t("albumCollections.menuItem"),
+            disabled: !manageable || !isOnline || collectionIds === undefined,
+            hint: offlineHint,
+            onPress: () => {
+              setMenuOpen(false);
+              setFiling(true);
             },
           },
           {
@@ -215,37 +251,47 @@ export function AlbumDetailScreen({
       // press so the viewer looked unimplemented. The viewer resolves a remote
       // id, an image hash, or a local asset id — and the tile it already has
       // rides along so the viewer can paint before it queries anything.
-      router.push(photoRoute(item));
+      router.push(photoRoute(item, userAlbumId !== undefined && userAlbumId > 0 ? { albumId: userAlbumId } : undefined));
     },
-    [router, selection]
+    [router, selection, userAlbumId]
   );
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
       <ScreenHeader
         title={liveTitle}
+        subtitle={subtitle}
         fallback="/albums"
         testID="album-detail-title"
         right={
           album !== undefined ? (
-            <Pressable
-              testID="album-menu-button"
-              accessibilityRole="button"
-              accessibilityLabel={t("albumDetail.menu")}
-              onPress={() => setMenuOpen(true)}
-              hitSlop={8}
-              style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
-            >
-              <Icon name="more" size={22} color={theme.text} />
-            </Pressable>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              {manageable && isOnline ? (
+                <Pressable
+                  testID="album-share-button"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("albumShare.menu")}
+                  onPress={() => setSharing(true)}
+                  hitSlop={8}
+                  style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+                >
+                  <Icon name="share" size={22} color={theme.text} />
+                </Pressable>
+              ) : null}
+              <Pressable
+                testID="album-menu-button"
+                accessibilityRole="button"
+                accessibilityLabel={t("albumDetail.menu")}
+                onPress={() => setMenuOpen(true)}
+                hitSlop={8}
+                style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+              >
+                <Icon name="more" size={22} color={theme.text} />
+              </Pressable>
+            </View>
           ) : null
         }
       />
-      {eventDate ? (
-        <Text testID="event-date" style={{ color: theme.muted, paddingHorizontal: 16, marginTop: -4, marginBottom: 8 }}>
-          {eventDate}
-        </Text>
-      ) : null}
       <View style={{ flex: 1 }}>
         <MirrorGrid
           items={items}
@@ -295,6 +341,9 @@ export function AlbumDetailScreen({
             onClose={() => setMenuOpen(false)}
             testID="album-menu"
           />
+          {sharing ? (
+            <AlbumShareSheet albumId={userAlbumId} title={liveTitle} visible onClose={() => setSharing(false)} />
+          ) : null}
           <AlbumCoverPicker
             visible={pickingCover}
             photos={coverCandidates}
@@ -302,6 +351,14 @@ export function AlbumDetailScreen({
             onPick={pickCover}
             onClose={() => setPickingCover(false)}
           />
+          {filing && collectionIds !== undefined ? (
+            <AlbumCollectionsSheet
+              albumId={userAlbumId}
+              title={liveTitle}
+              collectionIds={collectionIds}
+              onClose={() => setFiling(false)}
+            />
+          ) : null}
         </>
       ) : null}
     </SafeAreaView>

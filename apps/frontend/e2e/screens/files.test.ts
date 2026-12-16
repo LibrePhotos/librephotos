@@ -53,6 +53,12 @@ test.describe("shot files", () => {
     expect(() => selectShots(shots, "a,nope")).toThrow("SHOTS names unknown shot ids: nope");
   });
 
+  test("a retired shot is not taken again", () => {
+    const shots = [{ id: "a" }, { id: "b", retired: true }];
+    expect(selectShots(shots, undefined)).toEqual([{ id: "a" }]);
+    expect(() => selectShots(shots, "b")).toThrow("SHOTS names unknown shot ids: b");
+  });
+
   test("size budgets: 200 KB desktop, 120 KB phone", () => {
     expect(budgetError("a-light.webp", "desktop", 200 * 1024)).toBeUndefined();
     expect(budgetError("a-light.webp", "desktop", 200 * 1024 + 1)).toBe(

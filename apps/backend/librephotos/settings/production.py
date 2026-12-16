@@ -23,7 +23,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE_LOGS = env_str("BASE_LOGS", "/logs/")
 BASE_DATA = env_str("BASE_DATA", "/")
 PHOTOS = env_str("PHOTOS", os.path.join(BASE_DATA, "data"))
-STATIC_URL = "api/static/"
+STATIC_URL = "/api/static/"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = protected_media_root(BASE_DATA)
 STATIC_ROOT = os.path.join(BASE_DIR, "static")
@@ -146,6 +146,7 @@ FEATURE_VIDEO_PREVIEWS = env_flag("FEATURE_VIDEO_PREVIEWS", default=True)
 FEATURE_FACE_DETECTION_IN_VIDEOS = env_flag(
     "FEATURE_FACE_DETECTION_IN_VIDEOS", default=True
 )
+FEATURE_NATURE_PACK = env_flag("FEATURE_NATURE_PACK", default=True)
 
 # Whether a user's Nextcloud server address may resolve to a private network
 # address (LAN, Docker network, Tailscale). On by default because that is where
@@ -406,7 +407,8 @@ CONSTANCE_CONFIG = {
     ),
     "SKIP_PATTERNS": (
         env_str("SKIP_PATTERNS", ""),
-        "Comma delimited list of patterns to ignore (e.g. '@eaDir,#recycle' for synology devices)",
+        "Comma delimited list of patterns to ignore (e.g. 'Backup,_drafts'). The"
+        " system folders of a NAS and of Windows are always ignored.",
         str,
     ),
     "SCAN_MISSING_MAX_FRACTION": (
@@ -616,10 +618,16 @@ CONSTANCE_CONFIG = {
         "Captioning model",
         "captioning_model",
     ),
+    "CAPTIONS_ASKED_FOR": (
+        False,
+        "Somebody asked for a generated caption, so the captioning model is"
+        " downloaded with the others (set by the server)",
+        bool,
+    ),
     "OCR_MODEL": (
-        "None",
+        "ppocrv6_small",
         "OCR model. OCR extracts ALL readable text from photos into the database"
-        " as plaintext (including documents, receipts, IDs) — leave None if you do"
+        " as plaintext (including documents, receipts, IDs) — pick None if you do"
         " not want that.",
         "ocr_model",
     ),
@@ -662,6 +670,11 @@ CONSTANCE_CONFIG = {
     "FACE_DETECTION_IN_VIDEOS_ENABLED": (
         True,
         "Find faces in a few frames across each video; off, only in its first frame",
+        bool,
+    ),
+    "NATURE_PACK_ENABLED": (
+        False,
+        "Download a second image model that tells animals and plants apart for smart tags",
         bool,
     ),
     "LOG_MAX_BYTES": (
@@ -820,6 +833,7 @@ SPECTACULAR_SETTINGS = {
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "api.accounts.demo_site.DemoSiteReadOnlyMiddleware",
@@ -999,3 +1013,6 @@ SOCIALACCOUNT_STORE_TOKENS = False
 # username/password login is our own simplejwt endpoint and is untouched, so
 # hybrid login still works as the maintainer asked.
 SOCIALACCOUNT_ONLY = True
+
+MOBILE_SSO_REDIRECTS = env_list("MOBILE_SSO_REDIRECTS", ["librephotos://"])
+DESKTOP_SSO_LOOPBACK = env_flag("DESKTOP_SSO_LOOPBACK", True)

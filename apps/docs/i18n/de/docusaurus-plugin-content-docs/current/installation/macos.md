@@ -28,15 +28,36 @@ Viewer](../user-guide/desktop/index.md). [Welches Programm brauche ich?](/downlo
 ## Wie installiere ich es? {#installing}
 
 1. Lade `LibrePhotos-Server-macos-arm64.dmg` herunter (siehe oben) und öffne die Datei.
-2. Ziehe **LibrePhotos Server** in dem Fenster, das sich öffnet, auf den Ordner **Programme**.
+2. Ziehe **LibrePhotos Server** in dem Fenster, das sich öffnet, auf den Ordner **Programme**. <Since version="1.9.0" />
+   Ein Pfeil zeigt, wohin.
+
+   ![Das Fenster des Disk-Image: links LibrePhotos Server, in der Mitte ein Pfeil, rechts der Ordner Programme. Darüber steht: LibrePhotos auf den Ordner ziehen](/img/guide/mac-disk-image.webp)
+
 3. Wirf das Disk-Image aus: Klicke in der Seitenleiste des Finders neben **LibrePhotos Server** auf die Auswerfen-Taste.
 4. Öffne **LibrePhotos Server** aus dem Ordner Programme oder aus Launchpad. Beim ersten Mal siehe [Beim ersten Mal öffnen](#first-start).
 
 Um es schnell wiederzufinden, ziehe **LibrePhotos Server** aus dem Ordner Programme in das Dock.
 
+<Since version="1.9.0" /> Statt zu ziehen kannst du **LibrePhotos Server** in diesem Fenster auch doppelklicken. Es fragt
+dann **LibrePhotos auf diesem Mac installieren?** Klicke auf **Installieren**: LibrePhotos legt sich selbst in den Ordner
+Programme, öffnet sich von dort und wirft das Disk-Image aus. Dieselbe Frage kommt, wenn du es im Ordner Downloads öffnest.
+
+Bis 1.8.0 fragte es nicht. Es startete vom Disk-Image und war weg, sobald das Disk-Image ausgeworfen oder der Mac neu
+gestartet wurde, siehe [Ich habe LibrePhotos schon einmal geöffnet und finde es nicht mehr](#cannot-find-it).
+
 Bist du auf deinem Mac kein Administrator, ziehe die App stattdessen in den Ordner **Programme** in deinem Benutzerordner
 (`~/Applications`). Dann kann sich LibrePhotos selbst aktualisieren. Im allgemeinen Ordner Programme kann es das ohne
 Administrator nicht.
+
+### Kann ich es benutzen, ohne es zu installieren? {#without-installing}
+
+<Since version="1.9.0" /> Ja. Doppelklicke im Fenster des Disk-Image auf **LibrePhotos Server** und wähle **Nur dieses Mal
+öffnen**. Deine Bibliothek bleibt auf deinem Mac. Sie ist beim nächsten Mal wieder da, auch wenn du LibrePhotos später
+installierst. Solange du es nicht installierst:
+
+- brauchst du jedes Mal das Disk-Image, um es zu öffnen,
+- kann es sich nicht selbst aktualisieren und
+- kann es nicht [mit deinem Mac starten](#open-at-login).
 
 ### Beim ersten Mal öffnen {#first-start}
 
@@ -68,7 +89,7 @@ Sagt die Seite etwas anderes, siehe [Was ist, wenn es nicht startet?](#if-it-doe
 Du kannst sie ansehen, während es liest. [Erste Schritte](../user-guide/first-steps.md#first-time-setup-wizard) sagt mehr
 zu den Fragen.
 
-Um zu erkennen, was auf deinen Fotos zu sehen ist, lädt LibrePhotos einmalig etwa 1 GB herunter. Danach kannst du oben ins
+Um zu erkennen, was auf deinen Fotos zu sehen ist, lädt LibrePhotos einmalig etwa 650 MB herunter. Danach kannst du oben ins
 Suchfeld eintippen, was du suchst:
 
 <Screenshot id="search-results" />
@@ -109,6 +130,15 @@ Damit sich LibrePhotos immer in einem Tab öffnet, starte die App mit `run --bro
 LibrePhotos ein App-Fenster von Microsoft Edge, Google Chrome oder Brave, und ohne alle drei einen Tab deines
 Webbrowsers.
 
+## Wie benutze ich ein Passwort aus Apple Passwörter? {#saved-passwords}
+
+<Since version="1.9.0" /> Klicke im Feld für den Namen oder das Passwort auf den Schlüssel und wähle deine Anmeldung für
+LibrePhotos. macOS fragt vorher nach Touch ID oder dem Passwort deines Macs. Die Liste zeigt alle deine Anmeldungen; suche nach `127.0.0.1` oder
+nach dem Namen, unter dem du sie gesichert hast.
+
+Ein neues Passwort kann das Fenster nicht für dich sichern. Trage es in der App **Passwörter** ein, oder wähle **Im
+Browser öffnen** im Menü in der Menüleiste und melde dich einmal mit Safari an: Safari bietet an, es zu sichern.
+
 ## Wie beende ich LibrePhotos? {#quitting}
 
 Klicke in der Menüleiste auf das LibrePhotos-Symbol und wähle **LibrePhotos beenden**.
@@ -140,6 +170,15 @@ App noch einmal geöffnet hast.
 <Since version="1.8.0" /> Öffnest du ein Lesezeichen von LibrePhotos, während es geschlossen ist, sagt die Seite **LibrePhotos ist
 geschlossen** und wie du es öffnest. Sie macht von selbst weiter, sobald LibrePhotos wieder läuft. Das funktioniert in einem Browser auf diesem Mac,
 in dem du LibrePhotos schon einmal geöffnet hast. Jeder andere Browser zeigt seine eigene Fehlerseite.
+
+## Ich habe LibrePhotos schon einmal geöffnet und finde es nicht mehr {#cannot-find-it}
+
+Sieh im Ordner **Programme** nach, oder drücke **Cmd+Leertaste** und tippe **LibrePhotos** ein. Die App heißt **LibrePhotos
+Server**. Der LibrePhotos Viewer ist [ein anderes Programm](/download).
+
+Ist sie dort nicht, wurde sie vom Disk-Image geöffnet und nie installiert. [Installiere sie](#installing) jetzt. Deine
+Bibliothek liegt getrennt von der App. Deine Alben, Personen und Einstellungen sind also wieder da, und du musst nichts
+noch einmal einrichten.
 
 ## Welchen Ordner wähle ich? {#photo-folder}
 
@@ -211,11 +250,12 @@ Fotos und Ordner enthalten.
 <Since version="1.8.0" /> LibrePhotos öffnet sich nur auf diesem Mac, bis du andere hineinlässt. Für ein Handy, ein
 Tablet oder einen anderen Computer in deinem Heimnetzwerk:
 
-1. Öffne auf diesem Mac **Kontomenü > Administration**. Klicke unter **Handy und andere Geräte** auf **Zeig mir,
-   wie**.
+1. <Since version="1.9.0" /> Klicke auf diesem Mac oben rechts auf das Handy-Symbol (**Phone and family**, Handy und Familie). Bis 1.8.0 öffnest du
+   **Kontomenü > Administration** und klickst unter **Handy und andere Geräte** auf **Zeig mir, wie**.
 2. Wähle ein Passwort, falls du keins hast, und klicke auf **Für andere Geräte öffnen**. Fragt macOS, ob
    **LibrePhotos Server** eingehende Netzwerkverbindungen annehmen darf, klicke auf **Erlauben**.
-3. Richte die Kamera deines Handys auf den Code auf der Seite und melde dich mit deinem Namen und deinem Passwort an.
+3. Richte die Kamera deines Handys auf den Code auf der Seite und melde dich mit deinem Namen und deinem Passwort an. Die
+   Seite sagt auch, wie du das [Handy sicherst](../user-guide/other-devices.md#back-up-your-phone).
 
 Das bleibt so, auch mit **Beim Start des Computers öffnen**. [Handy und andere
 Geräte](../user-guide/other-devices.md) sagt, was du tun kannst, wenn sich das Handy nicht verbinden lässt, wie du es wieder
@@ -248,7 +288,8 @@ in der App liegt. Was ein Update neben der App tut, steht unter [Die Dateien ein
 
 1. Beende LibrePhotos (Menüleiste: **LibrePhotos beenden**).
 2. Lade das neue Disk-Image herunter und ziehe **LibrePhotos Server** noch einmal auf **Programme**. Wähle
-   **Ersetzen**.
+   **Ersetzen**. <Since version="1.9.0" /> Oder doppelklicke es in diesem Fenster und klicke auf **Ersetzen**. Die ältere
+   Version bleibt daneben liegen, damit du [zurück](#going-back) kannst.
 3. Öffne es. Eine Version, die die Datenbank verändert, sichert sie zuerst in `db/backups` im Datenordner.
 
 ### Zur vorherigen Version zurückgehen {#going-back}
@@ -285,6 +326,15 @@ Deine Fotos in deinen eigenen Ordnern werden nicht angerührt. Deine Bibliothek 
 wiederfindet, wenn du es später installierst. Um auch die Bibliothek zu löschen: Wähle im Finder **Gehe zu > Gehe zum Ordner …**, füge
 `~/Library/Application Support` ein und drücke die Return-Taste, und ziehe dann den Ordner **LibrePhotos** in den Papierkorb.
 
+| Was | Was damit passiert |
+| --- | --- |
+| Deine Fotos in deinen eigenen Ordnern | Sie bleiben immer. |
+| Deine Bibliothek: Alben, Namen von Personen, Einstellungen, kleine Kopien deiner Fotos | Sie bleibt, bis du den Ordner **LibrePhotos** wie oben löschst. |
+| Das Disk-Image im Ordner Downloads | Du kannst es löschen. |
+
+Sagt macOS, dass die App benutzt wird, ist LibrePhotos noch geöffnet: Beende es in der Menüleiste und versuche es noch
+einmal. Hast du LibrePhotos immer nur vom Disk-Image geöffnet, gibt es keine App zu entfernen, nur die Bibliothek.
+
 Es gibt auch [ein Deinstallationsprogramm für das Terminal](#uninstaller).
 
 ## Für Administratoren {#administrators}
@@ -308,7 +358,7 @@ lizenziert (Version 2 oder später), derselbe Build, den die [Windows-App](windo
 
 Die Dienste, bei denen du kein Modell wählen musst, laufen von Anfang an, wie unter Windows: Metadaten (ExifTool),
 Vorschaubilder, ähnliche Fotos und das Modell für Tags, Suche und Ähnlichkeit. Gesichter und Bildbeschreibungen sind
-standardmäßig auch an. Die Texterkennung startet, sobald du in der **Administration** ein Modell dafür wählst.
+standardmäßig auch an, und <Since version="1.9.0" /> die Texterkennung ebenfalls.
 
 <Since version="1.8.0" /> Die Menüleiste, die Benachrichtigungen, die Meldungsfenster und die Seiten, die LibrePhotos beim Start
 oder nach einem fehlgeschlagenen Start zeigt, nutzen die Sprache des Mac, bisher Englisch oder Deutsch. Jede andere Sprache bekommt Englisch.
@@ -348,11 +398,17 @@ cd "/Applications/LibrePhotos Server.app/Contents/MacOS"
 ./"LibrePhotos Server" --data-dir "/Volumes/Photos/LibrePhotos" run
 ./"LibrePhotos Server" run --browser-tab
 ./"LibrePhotos Server" start-at-login on
+"/Volumes/LibrePhotos Server/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" install
 ```
 
 Beende die App zuerst über die Menüleiste, wenn du sie von Hand startest, oder nutze einen anderen Datenordner.
 `manage <command>` führt jeden `manage.py`-Befehl mit demselben Datenordner aus. Optionen wie
 `--data-dir` stehen vor `manage`. `start-at-login` nimmt `on`, `off` oder `status`.
+
+<Since version="1.9.0" /> `install`, aus der App auf dem Disk-Image gestartet, macht dasselbe wie **Installieren**, aber ohne
+zu fragen: Es kopiert die App nach `/Applications`, oder nach `~/Applications`, wenn du dort nicht schreiben darfst,
+öffnet sie und wirft das Disk-Image aus. Eine ältere Version dort wird zu `LibrePhotos Server.app-old`. Solange diese
+ältere Version geöffnet ist, tut es nichts.
 
 <Since version="1.8.0" /> `run --browser-tab` oder die Umgebungsvariable `LIBREPHOTOS_OPEN_IN=browser` öffnet LibrePhotos
 in einem Tab deines Webbrowsers statt in [einem eigenen Fenster](#app-window). Damit das bei jedem Start gilt, führe
@@ -368,7 +424,7 @@ Ordner im Benutzerordner gewählt werden.
 LibrePhotos zeigt seine Seiten auf Port 8000. <Since version="1.8.0" /> Nutzt ein anderes Programm diesen
 Port, nimmt LibrePhotos von selbst einen freien, öffnet die richtige Adresse und behält diesen Port für das
 nächste Mal. Ist Port 8000 wieder frei, antwortet LibrePhotos auf beiden, sodass jedes Lesezeichen, das du gespeichert hast,
-funktioniert. [Wie der Port gewählt wird](windows-standalone.md#using-another-port), ist dasselbe wie unter Windows. Bis 1.7.0
+funktioniert. [Wie der Port gewählt wird](windows-administrators.md#using-another-port), ist dasselbe wie unter Windows. Bis 1.7.0
 startete LibrePhotos nicht, solange ein anderes Programm Port 8000 nutzte.
 
 Um den Port selbst zu wählen, zum Beispiel für ein Lesezeichen, das sich nie ändern darf:

@@ -3,6 +3,8 @@ import { useHistory, useLocation } from "@docusaurus/router";
 import Link from "@docusaurus/Link";
 import Translate, { translate } from "@docusaurus/Translate";
 import useIsBrowser from "@docusaurus/useIsBrowser";
+import releases from "@site/src/data/releases.json";
+import { sinceState } from "@site/src/data/releases";
 import {
   answersToSearch,
   CHIPS,
@@ -20,13 +22,18 @@ import {
   type Visitor,
 } from "@site/src/data/whichProgram";
 import { GOAL_ART } from "./art";
-import { AppleIcon, CheckIcon, ServerIcon, WindowsIcon } from "./icons";
+import { AppleIcon, CheckIcon, LinuxIcon, ServerIcon, WindowsIcon } from "./icons";
 import { goalText } from "./goals";
 import { resultFor, type Result } from "./results";
 import styles from "./styles.module.css";
 
 const UNKNOWN_VISITOR: Visitor = { computer: null, onPhone: false };
 const RESULT_ID = "result";
+const OFFERED = COMPUTERS.filter((computer) => computer !== "linux" || sinceState("1.9.0", releases).released);
+
+function offered(computer: Computer | null): Computer | null {
+  return computer && OFFERED.includes(computer) ? computer : null;
+}
 
 type UserAgentData = { getHighEntropyValues(hints: string[]): Promise<{ architecture?: string }> };
 
@@ -118,13 +125,14 @@ function computerOptions(): Option<Computer>[] {
       picture: <WindowsIcon />,
     },
     mac: { title: translate({ id: "download.computer.mac", message: "Mac" }), picture: <AppleIcon /> },
+    linux: { title: translate({ id: "download.computer.linux", message: "Linux" }), picture: <LinuxIcon /> },
     docker: {
       title: translate({ id: "download.computer.docker", message: "A NAS or a server" }),
-      sub: translate({ id: "download.computer.docker.sub", message: "I know Docker. Also for Linux." }),
+      sub: translate({ id: "download.computer.docker.sub", message: "I know Docker." }),
       picture: <ServerIcon />,
     },
   };
-  return COMPUTERS.map((computer) => ({ value: computer, ...options[computer] }));
+  return OFFERED.map((computer) => ({ value: computer, ...options[computer] }));
 }
 
 function chipOptions(): Option<Chip>[] {
@@ -170,14 +178,20 @@ function computerHint(visitor: Visitor, answered: Computer | null): string | und
   if (answered || !visitor.computer) {
     return undefined;
   }
-  return visitor.computer === "windows"
+  if (visitor.computer === "windows") {
+    return translate({
+      id: "download.computer.recognised.windows",
+      message: "You are on a Windows PC right now, so it is already chosen.",
+    });
+  }
+  return visitor.computer === "mac"
     ? translate({
-        id: "download.computer.recognised.windows",
-        message: "You are on a Windows PC right now, so it is already chosen.",
-      })
-    : translate({
         id: "download.computer.recognised.mac",
         message: "You are on a Mac right now, so it is already chosen.",
+      })
+    : translate({
+        id: "download.computer.recognised.linux",
+        message: "You are on Linux right now, so it is already chosen.",
       });
 }
 
@@ -240,15 +254,18 @@ export default function Chooser(): ReactNode {
   const isBrowser = useIsBrowser();
   const history = useHistory();
   const { pathname, search, hash } = useLocation();
-  const visitor = useMemo(
-    () => (isBrowser ? recogniseVisitor(navigator.userAgent, navigator.maxTouchPoints) : UNKNOWN_VISITOR),
-    [isBrowser],
-  );
+  const visitor = useMemo(() => {
+    if (!isBrowser) {
+      return UNKNOWN_VISITOR;
+    }
+    const { computer, onPhone } = recogniseVisitor(navigator.userAgent, navigator.maxTouchPoints);
+    return { computer: offered(computer), onPhone };
+  }, [isBrowser]);
   const hasAppleChip = useHasAppleChip(visitor.computer);
   const given = parseAnswers(isBrowser ? search : "");
   const answers: Answers = {
     goal: given.goal,
-    computer: given.computer ?? visitor.computer,
+    computer: offered(given.computer) ?? visitor.computer,
     chip: given.chip ?? (hasAppleChip ? "apple" : null),
   };
   const recommendation = recommend(answers);

@@ -19,6 +19,7 @@ tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 natord = "1"
+unicode-normalization = "0.1"
 percent-encoding = "2"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "tiff", "bmp"] }
 jxl-oxide = { version = "0.12", features = ["image"] }
@@ -30,16 +31,32 @@ png = "0.18"
 crc32fast = "1"
 flate2 = "1"
 trash = "5"
-arboard = { version = "3", default-features = false, features = ["image-data"] }
 rusqlite = { version = "0.43", features = ["bundled", "hooks"] }
 base64 = "0.23"
 itoa = "1"
 notify = "8"
-md-5 = "0.10"
+md-5 = "0.11"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
-keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native"] }
-jiff = { version = "1", default-features = false, features = ["std"] }
+rayon = "1"
+moxcms = "0.8"
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-bundle-platform", "tzdb-zoneinfo", "tzdb-concatenated"] }
 tokio = { version = "1", features = ["time", "sync", "rt", "macros"] }
+sha2 = "0.10"
+regex = "1"
+half = "2"
+htmlize = { version = "1.1", features = ["unescape"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+arboard = { version = "3", default-features = false, features = ["image-data"] }
+keyring = { version = "3", features = ["windows-native", "apple-native"] }
+
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+arboard = { version = "3", default-features = false, features = ["image-data", "wayland-data-control"] }
+dbus = "0.9"
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+libc = "0.2"
+libloading = "0.9"
+x11rb = "0.13"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
@@ -50,6 +67,7 @@ windows = { version = "0.62", features = [
   "Win32_Storage_Packaging_Appx",
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",
+  "Win32_System_Power",
   "Win32_System_Registry",
   "Win32_System_Threading",
   "Win32_System_Ole",
@@ -58,6 +76,12 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell_Common",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(all(any(windows, target_os = "linux"), target_arch = "x86_64"))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-24"] }
+
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-native", "api-24"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

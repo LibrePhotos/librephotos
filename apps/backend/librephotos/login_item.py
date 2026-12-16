@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import plistlib
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from librephotos import release_layout
@@ -42,14 +42,34 @@ def is_enabled(home: Path) -> bool:
     return agent_path(home).is_file()
 
 
+def _write(path: Path, content: Mapping[str, object]) -> None:
+    partial = path.with_name(path.name + ".partial")
+    with open(partial, "wb") as handle:
+        plistlib.dump(content, handle)
+    partial.replace(path)
+
+
 def enable(app: Path, home: Path, where: Sequence[str] = ()) -> Path:
     path = agent_path(home)
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".partial")
-    with open(partial, "wb") as handle:
-        plistlib.dump(agent(app, where), handle)
-    partial.replace(path)
+    _write(path, agent(app, where))
     return path
+
+
+def follow(app: Path, home: Path) -> bool:
+    path = agent_path(home)
+    try:
+        with open(path, "rb") as handle:
+            written = plistlib.load(handle)
+        arguments = list(written["ProgramArguments"])
+        place = arguments.index("-a") + 1
+        moved = arguments[place] != str(app)
+        arguments[place] = str(app)
+    except OSError, ValueError, KeyError, IndexError, TypeError:
+        return False
+    if moved:
+        _write(path, {**written, "ProgramArguments": arguments})
+    return moved
 
 
 def disable(home: Path) -> bool:

@@ -9,6 +9,10 @@ pub fn default_root() -> Option<PathBuf> {
     if let Some(v) = std::env::var_os("LPVIEW_TILE_CACHE") {
         return (v != "off").then(|| PathBuf::from(v));
     }
+    standard_root()
+}
+
+pub fn standard_root() -> Option<PathBuf> {
     if let Some(d) = crate::appdirs::override_dir() {
         return Some(d.join("tiles"));
     }

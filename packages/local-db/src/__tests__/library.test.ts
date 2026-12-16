@@ -10,15 +10,19 @@ import {
   markHashUnreadable,
   localTimelineDays,
   localTimelinePage,
+  localTimelinePageSql,
   pendingHashes,
   pendingMetadata,
   removeFolderRoot,
   removeLocalPaths,
   renameLocalPaths,
+  requestVideoDetails,
+  retryMetadata,
   setFolderBackup,
   setFileHashes,
   upsertLooseFile,
   upsertWalkedFiles,
+  upsertWalkedSql,
   type FileMetadata,
   type WalkedFile,
 } from "../queries/library";
@@ -36,6 +40,7 @@ import {
   markDone,
   recordServerHas,
   markSkipped,
+  serverPhotoIdsOf,
   switchFolderAccount,
   requestUpload,
   resetInFlightUploads,
@@ -101,6 +106,14 @@ describe("folder library", () => {
     expect(await t.db.get(sql`SELECT COUNT(*) AS n FROM local_asset`)).toEqual({ n: 2 });
   });
 
+  it("reads the metadata of a loose file once its folder is added", async () => {
+    await upsertLooseFile(t.db, file("a.jpg"));
+    const meta = () => t.db.get(sql`SELECT meta_state FROM local_asset WHERE uri = ${file("a.jpg").path}`);
+    expect(await meta()).toEqual({ meta_state: "done" });
+    await upsertWalkedFiles(t.db, root, [file("a.jpg")]);
+    expect(await meta()).toEqual({ meta_state: "pending" });
+  });
+
   it("names folders from the added folder down, whatever the separator", () => {
     expect(folderWords(ROOT, HOLIDAY)).toBe("Pictures/Holiday 2019");
     expect(folderWords("/home/me/Pictures/", "/home/me/Pictures/a/b")).toBe("Pictures/a/b");
@@ -117,7 +130,7 @@ describe("folder library", () => {
     expect(await addFolderRoot(t.db, { id: "other-id", path: ROOT, title: "Pictures" })).toBe("root-1");
     await upsertWalkedFiles(t.db, root, [file("a.jpg"), file("b.cr3", { kind: "raw" })]);
     expect(await folderRoots(t.db)).toEqual([
-      { id: "root-1", path: ROOT, title: "Pictures", backup_selection: 1, added_at: 5, file_count: 2 },
+      { id: "root-1", path: ROOT, title: "Pictures", backup_selection: 1, added_at: 5, file_count: 2, shown_count: 2, timeline_count: 2 },
     ]);
   });
 
@@ -304,6 +317,173 @@ describe("folder library", () => {
     expect(second.nextCursor).toBeNull();
   });
 
+  it("orders and filters the library timeline on indexed keysets", async () => {
+    await upsertWalkedFiles(t.db, root, [
+      file("a.jpg", { mtimeMs: Date.UTC(2023, 0, 1, 12), size: 300 }),
+      file("b.cr3", { mtimeMs: Date.UTC(2023, 0, 2, 12), size: 900, kind: "raw" }),
+      file("c.mp4", { mtimeMs: Date.UTC(2023, 0, 3, 12), size: 500, kind: "video" }),
+      file("d.jpg", { mtimeMs: Date.UTC(2023, 0, 4, 12), size: 100 }),
+    ]);
+    await applyFileMetadata(t.db, [
+      meta(file("a.jpg").path, { takenAt: null, takenMs: null, rating: 5 }),
+      meta(file("c.mp4").path, { takenAt: null, takenMs: null, durationMs: 7000, rating: 2 }),
+    ]);
+    const names = async (opts: Parameters<typeof localTimelinePage>[1]) => {
+      const out: string[] = [];
+      let page = await localTimelinePage(t.db, opts);
+      out.push(...page.rows.map((r) => r.name ?? ""));
+      while (page.nextCursor) {
+        page = await localTimelinePage(t.db, { ...opts, cursor: page.nextCursor });
+        out.push(...page.rows.map((r) => r.name ?? ""));
+      }
+      return out;
+    };
+    expect(await names({ limit: 1, order: "oldest" })).toEqual(["a.jpg", "b.cr3", "c.mp4", "d.jpg"]);
+    expect(await names({ limit: 1, order: "largest" })).toEqual(["b.cr3", "c.mp4", "a.jpg", "d.jpg"]);
+    expect(await names({ limit: 3, order: "smallest" })).toEqual(["d.jpg", "a.jpg", "c.mp4", "b.cr3"]);
+    const filtered = (filter: { media: "all" | "photos" | "videos"; favorites: boolean; raw: boolean }) =>
+      names({ limit: 2, filter });
+    expect(await filtered({ media: "videos", favorites: false, raw: false })).toEqual(["c.mp4"]);
+    expect(await filtered({ media: "photos", favorites: false, raw: false })).toEqual(["d.jpg", "b.cr3", "a.jpg"]);
+    expect(await filtered({ media: "all", favorites: true, raw: false })).toEqual(["a.jpg"]);
+    expect(await filtered({ media: "all", favorites: false, raw: true })).toEqual(["b.cr3"]);
+    await t.db.run(sql`INSERT INTO app_meta (key, value) VALUES ('favorite_min_rating', '2')`);
+    expect(await filtered({ media: "all", favorites: true, raw: false })).toEqual(["c.mp4", "a.jpg"]);
+    const video = (await localTimelinePage(t.db, { limit: 9, filter: { media: "videos", favorites: false, raw: false } })).rows[0];
+    expect(video).toMatchObject({ duration_ms: 7000, rating: 2, favorite: 1 });
+  });
+
+  it("shows the Photos views: favourites, videos, recently added and without timestamp", async () => {
+    await upsertWalkedFiles(t.db, root, [file("a.jpg", { mtimeMs: Date.UTC(2023, 0, 1, 12) }), file("c.mp4", { mtimeMs: Date.UTC(2023, 0, 3, 12), kind: "video" })], 100);
+    await upsertWalkedFiles(t.db, root, [file("b.jpg", { mtimeMs: Date.UTC(2022, 0, 2, 12) })], 200);
+    await applyFileMetadata(t.db, [meta(file("a.jpg").path, { rating: 5 }), meta(file("b.jpg").path, { takenAt: null, takenMs: null })]);
+    const names = async (view: "all" | "favorites" | "videos" | "recent" | "undated") =>
+      (await localTimelinePage(t.db, { limit: 10, view })).rows.map((r) => r.name);
+    expect(await names("favorites")).toEqual(["a.jpg"]);
+    expect(await names("videos")).toEqual(["c.mp4"]);
+    expect(await names("undated")).toEqual(["b.jpg"]);
+    await applyFileMetadata(t.db, [], [file("c.mp4").path]);
+    expect(await names("undated")).toEqual(["c.mp4", "b.jpg"]);
+    expect(await names("recent")).toEqual(["b.jpg", "c.mp4", "a.jpg"]);
+    const first = await localTimelinePage(t.db, { limit: 1, view: "recent" });
+    expect(first.nextCursor).toEqual({ key: 200, id: first.rows[0]?.id });
+    const rest = await localTimelinePage(t.db, { limit: 5, view: "recent", cursor: first.nextCursor });
+    expect(rest.rows.map((r) => r.name)).toEqual(["c.mp4", "a.jpg"]);
+  });
+
+  it("keeps the day a file joined the library when it changes, is renamed or is read again", async () => {
+    const added = async (name: string) => (await localAssetByUri(t.db, file(name).path))?.added_at;
+    await upsertLooseFile(t.db, file("a.jpg"));
+    expect(await added("a.jpg")).toBeNull();
+    await upsertWalkedFiles(t.db, root, [file("a.jpg")], 100);
+    expect(await added("a.jpg")).toBe(100);
+    await upsertWalkedFiles(t.db, root, [file("a.jpg", { size: 2000 })], 300);
+    await applyFileMetadata(t.db, [meta(file("a.jpg").path)]);
+    expect(await added("a.jpg")).toBe(100);
+    await renameLocalPaths(t.db, root, [{ from: file("a.jpg").path, to: file("z.jpg").path, dir: false }]);
+    expect(await added("z.jpg")).toBe(100);
+    await removeLocalPaths(t.db, [file("z.jpg").path]);
+    await upsertWalkedFiles(t.db, root, [file("z.jpg")], 500);
+    expect(await added("z.jpg")).toBe(500);
+  });
+
+  it("keeps the day a file joined the library when it moves without a paired rename", async () => {
+    const added = async (path: string) => (await localAssetByUri(t.db, path))?.added_at;
+    const elsewhere = (name: string, over: Partial<WalkedFile> = {}) =>
+      file(name, { path: `${ROOT}\\Sorted\\${name}`, folder: `${ROOT}\\Sorted`, ...over });
+    await upsertWalkedFiles(t.db, root, [file("a.jpg"), file("b.jpg"), file("c.jpg")], 100);
+    await upsertWalkedFiles(t.db, root, [elsewhere("a.jpg"), elsewhere("b.jpg", { size: 5 }), elsewhere("c.jpg", { mtimeMs: MTIME + 1 })], 500);
+    await removeLocalPaths(t.db, [file("a.jpg").path, file("b.jpg").path, file("c.jpg").path]);
+    expect(await added(elsewhere("a.jpg").path)).toBe(100);
+    expect(await added(elsewhere("b.jpg").path)).toBe(500);
+    expect(await added(elsewhere("c.jpg").path)).toBe(500);
+    await upsertWalkedFiles(t.db, { id: "root-2", path: "D:\\Photos" }, [file("a.jpg", { path: "D:\\Photos\\a.jpg", folder: "D:\\Photos" })], 700);
+    expect(await added("D:\\Photos\\a.jpg")).toBe(100);
+    const opened = elsewhere("a.jpg", { path: `${ROOT}\\Opened\\a.jpg`, folder: `${ROOT}\\Opened` });
+    await upsertLooseFile(t.db, opened);
+    await upsertWalkedFiles(t.db, root, [opened], 900);
+    expect(await added(opened.path)).toBe(100);
+  });
+
+  it("gives a copy found next to its original the day it joined", async () => {
+    const added = async (path: string) => (await localAssetByUri(t.db, path))?.added_at;
+    await upsertWalkedFiles(t.db, root, [file("a.jpg")], 100);
+    const copy = file("a.jpg", { path: `${ROOT}\\Copy\\a.jpg`, folder: `${ROOT}\\Copy` });
+    await upsertWalkedFiles(t.db, root, [file("a.jpg"), copy], 500);
+    expect(await added(file("a.jpg").path)).toBe(100);
+    expect(await added(copy.path)).toBe(500);
+  });
+
+  it("finds a moved file's old row on an index, not a scan", async () => {
+    const [, insert] = upsertWalkedSql(root, [file("a.jpg")], 1);
+    if (insert === undefined) throw new Error("no insert");
+    const rows = await t.db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${insert}`);
+    const plan = rows.map((r) => r.detail).join(" | ");
+    expect(plan).toMatch(/SEARCH o USING INDEX idx_local_asset_(size \(size_bytes=\?\)|modified \(modified_at=\?\))/);
+    expect(plan).not.toMatch(/SCAN o\b/);
+  });
+
+  it("reads the timeline without a sort over the whole table", async () => {
+    await upsertWalkedFiles(t.db, root, [file("a.jpg"), file("b.jpg", { size: 5 })]);
+    for (const order of ["newest", "oldest", "largest", "smallest"] as const) {
+      for (const view of ["all", "favorites", "videos", "recent", "undated"] as const) {
+        for (const cursor of [null, { key: 1, id: "x" }]) {
+          const query = localTimelinePageSql({ limit: 10, order, view, cursor, filter: { media: "photos", favorites: true, raw: false } });
+          const rows = await t.db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${query}`);
+          const plan = rows.map((r) => r.detail).join(" | ");
+          expect(plan).not.toMatch(/TEMP B-TREE/);
+          expect(plan).toMatch(view === "recent" ? /idx_local_asset_added/ : /idx_local_asset_(timeline|size)/);
+        }
+      }
+    }
+  });
+
+  it("asks again for the details of every video, and of no picture", async () => {
+    await upsertWalkedFiles(t.db, root, [file("c.mp4", { kind: "video" }), file("d.mov", { kind: "video" }), file("a.jpg")]);
+    await applyFileMetadata(t.db, [meta(file("c.mp4").path), meta(file("a.jpg").path)], [file("d.mov").path]);
+    expect(await requestVideoDetails(t.db)).toBe(2);
+    const pending = (await pendingMetadata(t.db, 10)).map((r) => r.uri);
+    expect(pending.sort()).toEqual([file("c.mp4").path, file("d.mov").path]);
+    await applyFileMetadata(t.db, [meta(file("c.mp4").path, { camera: "Apple iPhone 15", lens: "back camera" })]);
+    expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([file("d.mov").path]);
+  });
+
+  it("keeps what it knows of a file it could not read just now, and reads it again later", async () => {
+    const clip = file("c.mp4", { kind: "video" });
+    await upsertWalkedFiles(t.db, root, [clip, file("a.jpg")]);
+    await applyFileMetadata(t.db, [meta(clip.path, { camera: "Apple iPhone 15" }), meta(file("a.jpg").path)]);
+    await requestVideoDetails(t.db);
+    await applyFileMetadata(t.db, [], [], undefined, [clip.path]);
+    expect(await pendingMetadata(t.db, 10)).toEqual([]);
+    const row = async () => t.db.all<{ camera: string; meta_state: string }>(sql`SELECT camera, meta_state FROM local_asset WHERE uri = ${clip.path}`);
+    expect(await row()).toEqual([{ camera: "Apple iPhone 15", meta_state: "retry" }]);
+    expect(await retryMetadata(t.db)).toBe(1);
+    expect((await pendingMetadata(t.db, 10)).map((r) => r.uri)).toEqual([clip.path]);
+    expect(await retryMetadata(t.db)).toBe(0);
+  });
+
+  it("stores what the file holds and keeps what came from a sidecar it could not read", async () => {
+    const photo = file("a.jpg");
+    await upsertWalkedFiles(t.db, root, [photo, file("new.jpg")]);
+    const known = { takenAt: "2020-01-01T10:00:00", takenMs: 1577872800000, lat: 46, lon: 7, rating: 4, caption: "Matterhorn", keywords: ["snow"] };
+    await applyFileMetadata(t.db, [meta(photo.path, known)]);
+    const inFile = { camera: "Canon EOS R6", takenAt: "2019-05-05T10:00:00", takenMs: 1557050400000, lat: null, lon: null, rating: null, caption: null, keywords: [] };
+    await applyFileMetadata(t.db, [
+      meta(photo.path, { ...inFile, sidecarUnread: true }),
+      meta(file("new.jpg").path, { ...inFile, sidecarUnread: true }),
+    ]);
+    const rows = await t.db.all(
+      sql`SELECT camera, taken_at, bucket_day, latitude, rating, is_favorite, caption, keywords, meta_state FROM local_asset ORDER BY name`
+    );
+    expect(rows).toEqual([
+      { camera: "Canon EOS R6", taken_at: known.takenAt, bucket_day: "2020-01-01", latitude: 46, rating: 4, is_favorite: 1, caption: "Matterhorn", keywords: '["snow"]', meta_state: "retry" },
+      { camera: "Canon EOS R6", taken_at: inFile.takenAt, bucket_day: "2019-05-05", latitude: null, rating: null, is_favorite: null, caption: null, keywords: null, meta_state: "retry" },
+    ]);
+    await applyFileMetadata(t.db, [meta(photo.path, { ...inFile })]);
+    const [after] = await t.db.all<{ caption: string | null; meta_state: string }>(sql`SELECT caption, meta_state FROM local_asset WHERE uri = ${photo.path}`);
+    expect(after).toEqual({ caption: null, meta_state: "done" });
+  });
+
   it("removes a root but keeps files with a live upload", async () => {
     await upsertWalkedFiles(t.db, root, [file("a.jpg"), file("b.jpg")]);
     await requestUpload(t.db, file("b.jpg").path);
@@ -395,6 +575,7 @@ describe("backup queue for concurrent workers", () => {
     const id = first?.asset_id ?? "";
     await recordServerHas(t.db, id, "photo-9");
     expect((await localAssetByUri(t.db, id))?.on_server).toBe(1);
+    expect(await serverPhotoIdsOf(t.db, [id, "unknown"])).toEqual(new Map([[id, "photo-9"]]));
     await setFolderBackup(t.db, "root-1", false);
     expect(await cancelFolderBackups(t.db)).toBe(2);
     expect(await localBackupCounts(t.db, "folder")).toMatchObject({ pending: 0, onServer: 2 });

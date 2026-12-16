@@ -162,7 +162,8 @@ class PhotoStack(models.Model):
         """
         candidates = self.photos.filter(removed=False)
         live = candidates.filter(in_trashcan=False)
-        photos = live if live.exists() else candidates
+        shown = live.filter(hidden=False, archived=False)
+        photos = next((some for some in (shown, live) if some.exists()), candidates)
         if not photos.exists():
             return None
 

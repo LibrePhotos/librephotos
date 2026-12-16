@@ -1,6 +1,90 @@
 {
-  "latest": "1.7.0",
+  "latest": "1.8.0",
   "releases": [
+    {
+      "release": "1.8.0",
+      "versions": [
+        "1.8.0"
+      ],
+      "date": "2026-12-08T12:00:00.000Z",
+      "title": "1.8.0: New photos by themselves, faces in plain words, and a LibrePhotos anyone can set up",
+      "permalink": "/blog/1-8-0",
+      "summary": "New photos appear by themselves, the Faces page speaks plain words, Settings is simpler, and the Windows and Mac apps need no password on your own computer. Everyone should update.",
+      "highlights": [
+        {
+          "id": "new-photos-by-themselves",
+          "audience": "all",
+          "title": "New photos appear by themselves",
+          "body": "Copy photos into your photo folder and they appear after about half a minute. Moved and renamed photos keep their albums and people, and deleted ones are marked missing.",
+          "learn_more": "/docs/user-guide/auto-scan#by-themselves",
+          "open_in_app": "/library"
+        },
+        {
+          "id": "faces-in-plain-words",
+          "audience": "all",
+          "title": "Name faces in plain words",
+          "body": "The Faces page has Suggestions and Not recognised yet. Point at a face to confirm it or say it is someone else. Show photo opens the face on its photo and moves on to the next one.",
+          "learn_more": "/docs/user-guide/face-recognition#how-naming-works",
+          "open_in_app": "/faces"
+        },
+        {
+          "id": "own-computer-and-phone",
+          "audience": "all",
+          "title": "No password on your own computer",
+          "body": "The Windows and Mac apps ask three short questions at the first start, then show your photos. Phone and other devices in the Admin area opens LibrePhotos for your phone with a QR code.",
+          "learn_more": "/docs/user-guide/other-devices#open-for-others"
+        },
+        {
+          "id": "simpler-settings",
+          "audience": "all",
+          "title": "A simpler Settings page",
+          "body": "Settings has five parts, each starting with what people change most. The rest is behind Advanced in the same part, and the page names what you set differently.",
+          "learn_more": "/docs/user-guide/settings#settings",
+          "open_in_app": "/settings"
+        },
+        {
+          "id": "download-and-merge-albums",
+          "audience": "all",
+          "title": "Download one photo, merge albums",
+          "body": "More actions in the photo viewer starts with Download, and one photo comes as itself, not as a ZIP file. Tick albums on My albums to merge them or delete them at once.",
+          "learn_more": "/docs/user-guide/photo-viewer#downloading-photos",
+          "open_in_app": "/album/user"
+        }
+      ],
+      "after_update": [
+        {
+          "id": "sign-in-in-the-window",
+          "audience": "all",
+          "title": "Windows and Mac apps: sign in once",
+          "body": "LibrePhotos now opens in a window of its own, with its own sign-in. Sign in there once with your name and password. Open in browser in the tray menu still gives a tab.",
+          "learn_more": "/docs/installation/windows-standalone#app-window"
+        },
+        {
+          "id": "switch-on-new-photos",
+          "audience": "admin",
+          "title": "Docker: switch on New photos appear by themselves",
+          "body": "It is off on a Docker server you updated. Admin area > Site settings > New photos appear by themselves. The Windows and Mac apps and new installs have it on.",
+          "learn_more": "/docs/user-guide/auto-scan#switch-it-on-or-off",
+          "open_in_app": "/admin"
+        },
+        {
+          "id": "sso-trusted-addresses",
+          "audience": "admin",
+          "title": "Single sign-on: check e-mail addresses",
+          "body": "Only with Allow user registration on: single sign-on links a login only to a trusted address. In Edit user, clear the Email of such a user, save, enter it again and save.",
+          "learn_more": "/docs/installation/upgrading#sso-email-trust",
+          "open_in_app": "/admin"
+        },
+        {
+          "id": "count-this-server",
+          "audience": "admin",
+          "title": "The update check counts this server",
+          "body": "The daily update check now counts active servers with a random id. To keep the check without being counted, turn off Count this server in the Site settings.",
+          "learn_more": "/docs/installation/environment-variables#update-check-count",
+          "open_in_app": "/admin"
+        }
+      ]
+    },
     {
       "release": "1.7.0",
       "versions": [
@@ -40,7 +124,7 @@
           "audience": "all",
           "title": "Expiring links, QR codes and camera statistics",
           "body": "A photo's Share link can expire, and every public link shows a QR code. Statistics has Cameras and a Photos per day heatmap, and the Places map can show a heatmap.",
-          "learn_more": "/docs/user-guide/sharing#qr-codes",
+          "learn_more": "/docs/user-guide/public-links#qr-codes",
           "open_in_app": "/statistics"
         },
         {
@@ -48,7 +132,7 @@
           "audience": "admin",
           "title": "A server that needs far less memory",
           "body": "The backend needs a quarter to more than half less memory than 1.6.0, and Scan Faces runs on several workers at once. Parallel workers in the Site settings sets how hard it works.",
-          "learn_more": "/docs/installation/environment-variables#limiting-cpu-and-memory-usage",
+          "learn_more": "/docs/installation/cpu-and-memory",
           "open_in_app": "/admin"
         }
       ],
@@ -73,7 +157,7 @@
           "audience": "admin",
           "title": "Check Parallel workers",
           "body": "LibrePhotos now picks the number of workers from the machine, often fewer than before. They start for work and stop 30 s after it. Admin area > Site settings > Parallel workers.",
-          "learn_more": "/docs/installation/environment-variables#limiting-cpu-and-memory-usage",
+          "learn_more": "/docs/installation/cpu-and-memory",
           "open_in_app": "/admin"
         },
         {
@@ -81,7 +165,7 @@
           "audience": "admin",
           "title": "Windows app: move to the installed version",
           "body": "Optional: Move to the installed version in the Admin area gives LibrePhotos a Start menu entry and an Uninstall entry. Your library stays where it is.",
-          "learn_more": "/docs/installation/windows-standalone#moving-to-the-installed-version",
+          "learn_more": "/docs/installation/windows-administrators#moving-to-the-installed-version",
           "open_in_app": "/admin"
         }
       ]
@@ -127,7 +211,7 @@
           "audience": "all",
           "title": "Your year in photos",
           "body": "From 20 December to 6 January, Rewind shows your year once: your busiest day, and the people and places you photographed most. Your server works it out.",
-          "learn_more": "/docs/user-guide/settings#site-settings"
+          "learn_more": "/docs/user-guide/settings/admin-area#site-settings"
         },
         {
           "id": "error-reports",
@@ -223,7 +307,7 @@
           "audience": "all",
           "title": "360° photos, originals and oldest first",
           "body": "Photo spheres open in a 360° view, zooming in loads the original, and your lists can run oldest first.",
-          "learn_more": "/docs/user-guide/viewing-photos#photo-spheres"
+          "learn_more": "/docs/user-guide/photo-viewer#photo-spheres"
         },
         {
           "id": "updates-from-the-app",
@@ -237,7 +321,7 @@
           "audience": "admin",
           "title": "Any GPU, one image",
           "body": "The regular Docker image runs faces, search and tags on Intel, AMD and NVIDIA GPUs. The separate GPU image is gone.",
-          "learn_more": "/docs/installation/environment-variables#utilizing-gpu-acceleration"
+          "learn_more": "/docs/installation/gpu"
         }
       ],
       "after_update": [
@@ -262,7 +346,7 @@
           "audience": "all",
           "title": "Public links show only what you allow",
           "body": "Public pages now follow your Public Sharing Defaults everywhere. Check them under Settings if visitors should see dates or places.",
-          "learn_more": "/docs/user-guide/sharing#photo-details",
+          "learn_more": "/docs/user-guide/public-links#photo-details",
           "open_in_app": "/settings"
         }
       ]
@@ -289,7 +373,7 @@
           "audience": "all",
           "title": "Fix many photos at once",
           "body": "Select photos and choose Change date and time or Set location to fix them all together.",
-          "learn_more": "/docs/user-guide/viewing-photos#changing-the-date-of-many-photos"
+          "learn_more": "/docs/user-guide/photo-details#changing-the-date-of-many-photos"
         },
         {
           "id": "search-filters",
@@ -338,14 +422,14 @@
           "audience": "all",
           "title": "Videos play in every browser",
           "body": "Videos that did not play in your browser before now play, for example iPhone videos in Firefox.",
-          "learn_more": "/docs/user-guide/viewing-photos#videos-your-browser-cannot-play"
+          "learn_more": "/docs/user-guide/photo-viewer#videos-your-browser-cannot-play"
         },
         {
           "id": "category-badge",
           "audience": "all",
           "title": "Fix a wrong category",
           "body": "If a photo is marked as a screenshot or document by mistake, fix it with the badge in the photo details.",
-          "learn_more": "/docs/user-guide/viewing-photos#category"
+          "learn_more": "/docs/user-guide/photo-details#category"
         },
         {
           "id": "faster",

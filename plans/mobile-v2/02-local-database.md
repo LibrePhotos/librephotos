@@ -99,7 +99,7 @@ Design notes:
   STRFTIME per query; precomputing is cheaper and our rows are immutable
   between syncs).
 - Faces are **not** mirrored in v1. The face-tagging workflow (frontend
-  `/faces`) is online-only through api-client (doc 05). Only `person` rows are
+  `/faces`) is online-only through api-client. Only `person` rows are
   mirrored for the People album grid.
 
 ## 2. Local media tables (camera roll)

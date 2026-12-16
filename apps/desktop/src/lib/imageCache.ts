@@ -1,3 +1,5 @@
+import { giveUpEditedPicture } from "../ipc";
+
 export type Dims = { w: number; h: number };
 
 type Entry = {
@@ -9,6 +11,26 @@ type Entry = {
 };
 
 const MAX_ENTRIES = 48;
+const GIVE_UP_AFTER_MS = 50;
+
+const rendered = (url: string): boolean => url.includes("&edit=");
+
+function notWanted(url: string): void {
+  if (!rendered(url)) return;
+  setTimeout(() => {
+    if (!entries.has(url)) giveUpEditedPicture(url);
+  }, GIVE_UP_AFTER_MS);
+}
+
+function decoded(url: string, img: HTMLImageElement): Promise<void> {
+  return img.decode().catch((err: unknown) => {
+    if (!rendered(url) || entries.get(url)?.img !== img) throw err;
+    img.src = "";
+    img.src = url;
+    return img.decode();
+  });
+}
+
 const entries = new Map<string, Entry>();
 
 function touch(url: string, entry: Entry): void {
@@ -29,7 +51,8 @@ function start(url: string): Entry {
   img.decoding = "async";
   img.src = url;
   const entry: Entry = { img, promise: Promise.resolve({ w: 0, h: 0 }), dims: null, settled: false, waiters: 0 };
-  entry.promise = img.decode().then(
+  entries.set(url, entry);
+  entry.promise = decoded(url, img).then(
     () => {
       const dims = { w: img.naturalWidth, h: img.naturalHeight };
       entry.dims = dims;
@@ -43,7 +66,6 @@ function start(url: string): Entry {
       throw err instanceof Error ? err : new Error(String(err));
     },
   );
-  entries.set(url, entry);
   return entry;
 }
 
@@ -73,7 +95,10 @@ export function load(url: string, signal?: AbortSignal): Promise<Dims> {
       entry.waiters -= 1;
       if (entry.waiters <= 0 && !entry.settled) {
         entry.img.src = "";
-        if (entries.get(url) === entry) entries.delete(url);
+        if (entries.get(url) === entry) {
+          entries.delete(url);
+          notWanted(url);
+        }
       }
     };
     signal?.addEventListener("abort", onAbort, { once: true });

@@ -39,7 +39,7 @@ pub fn default_dir() -> Option<PathBuf> {
     } else {
         env_dir("XDG_CACHE_HOME")
             .or_else(|| env_dir("HOME").map(|h| h.join(".cache")))
-            .map(|d| d.join(crate::appdirs::DIR_NAME))
+            .map(|d| d.join(crate::appdirs::DIR_NAME).join("thumbs"))
     }
 }
 

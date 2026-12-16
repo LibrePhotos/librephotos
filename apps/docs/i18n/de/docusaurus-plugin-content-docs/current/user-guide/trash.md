@@ -15,7 +15,7 @@ sidebar_position: 17
 
 Du kannst ein Foto auch wiederherstellen, statt es zu löschen. Wähle es im Papierkorb aus und klicke auf das blaue Rückgängig-Symbol (Tooltip *Foto wiederherstellen*). Dann hebst du den Status „gelöscht“ auf.
 
-<Since version="1.5.0" /> Solange ein Foto im Papierkorb liegt, sind seine Gesichter nicht auf der [Seite Gesichter](./face-recognition.md#train-faces). Das Training der Gesichter nutzt sie auch nicht. Stellst du das Foto wieder her, kommen sie zurück.
+<Since version="1.5.0" /> Solange ein Foto im Papierkorb liegt, sind seine Gesichter nicht auf der [Seite Gesichter](./face-suggestions.md). Das Training der Gesichter nutzt sie auch nicht. Stellst du das Foto wieder her, kommen sie zurück.
 
 Die Bilder lassen sich nur von der Festplatte löschen, wenn LibrePhotos Schreibzugriff hat. Hat LibrePhotos nur Lesezugriff, werden die Dateien nicht gelöscht.
 

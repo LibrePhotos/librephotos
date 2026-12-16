@@ -1,6 +1,6 @@
 # LibrePhotos Mobile v2 — Expo + Offline-First Sync
 
-> **Status:** merged in #1952. The app lives in `apps/mobile`; these documents describe the plan as it was written. `PR_BODY.md` is the historical PR text.
+> **Status:** merged in #1952. The app lives in `apps/mobile`; these documents describe the plan as it was written. The finished documents 05 (feature parity), 06 (roadmap), 08 and 09 (parity waves) were removed; code comments that cite them mean the versions in the git history, last at `3c0fa4240b`.
 
 Plan for rebuilding the LibrePhotos mobile app on Expo with an offline-first,
 device-mirrored database and Immich-style sync. Target: feature parity with the
@@ -15,8 +15,6 @@ superpowers (camera-roll backup, offline browsing).
 | [02-local-database.md](02-local-database.md) | On-device SQLite schema: server mirror tables, local (camera roll) tables, merged timeline queries |
 | [03-sync-engine.md](03-sync-engine.md) | Client sync engine: seed, delta, device media tracking, hashing, upload queue, offline mutations (outbox), background tasks |
 | [04-backend-sync-api.md](04-backend-sync-api.md) | Django changes: tombstones, delta endpoints, serializers, tests |
-| [05-feature-parity.md](05-feature-parity.md) | Route-by-route parity matrix against the web frontend, with priorities and mobile-specific UX notes |
-| [06-roadmap.md](06-roadmap.md) | Phases, milestones, risks, open questions |
 | [07-lightbox-parity.md](07-lightbox-parity.md) | Capability-by-capability parity for the photo viewer against the web lightbox: the bottom-sheet presentation model, offline tiers, mutation routing |
 
 ## Executive summary
@@ -54,5 +52,5 @@ superpowers (camera-roll backup, offline browsing).
   for a photo manager.
 - No offline ML (face detection etc. stays server-side).
 - Web-only frontend features (admin console, dataviz statistics pages) are
-  P2/out of scope; see doc 05.
+  P2/out of scope.
 - No changes to the web frontend beyond adopting `packages/api-client`.

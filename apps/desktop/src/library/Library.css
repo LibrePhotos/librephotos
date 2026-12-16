@@ -252,8 +252,9 @@
   color: var(--lp-color-dimmed);
   font-weight: 400;
 }
-.lp-remote-heart {
+.lp-remote-favorite {
   margin-left: 6px;
+  color: var(--lp-color-favorite);
   vertical-align: -2px;
 }
 .lp-remote-caption {

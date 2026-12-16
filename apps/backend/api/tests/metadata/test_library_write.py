@@ -15,6 +15,7 @@ from api.metadata.library_write import (
     WRITE_TYPES,
     WriteType,
     count_photos_to_write,
+    keyword_names,
     photos_to_write,
     types_written_for,
     write_library_metadata,
@@ -25,6 +26,7 @@ from api.metadata.reader import MetadataReadError
 from api.metadata.writer import MetadataWriteError
 from api.models import LongRunningJob, QueuedTask, User
 from api.models.photo import LocationSource
+from api.models.smart_tag import SmartTag, SmartTagPhoto
 from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import (
     api_error,
@@ -163,6 +165,41 @@ class SelectionTest(TestCase):
         self.photo(rating=4)
         counts = count_photos_to_write(self.user, ["ratings", "dates", "captions"])
         self.assertEqual({"ratings": 2, "dates": 1, "captions": 0}, counts)
+
+
+class KeywordNamesTest(TestCase):
+    def setUp(self):
+        self.user = create_test_user(save_metadata_to_disk=SIDECAR)
+        self.photo = create_test_photo(owner=self.user)
+
+    def test_every_tag_the_photo_has(self):
+        for name in ("lake", "summer"):
+            create_test_tag(self.user, name).photos.add(self.photo)
+
+        self.assertEqual(["lake", "summer"], sorted(keyword_names(self.photo)))
+
+    def test_not_a_tag_its_smart_tag_added_automatically(self):
+        create_test_tag(self.user, "lake").photos.add(self.photo)
+        hawk = create_test_tag(self.user, "hawk")
+        hawk.photos.add(self.photo)
+        smart = SmartTag.objects.create(tag=hawk)
+        SmartTagPhoto.objects.create(
+            smart_tag=smart, photo=self.photo, verdict=SmartTagPhoto.AUTO
+        )
+
+        self.assertEqual(["lake"], keyword_names(self.photo))
+
+    def test_an_automatic_tag_on_another_photo_stays(self):
+        hawk = create_test_tag(self.user, "hawk")
+        hawk.photos.add(self.photo)
+        other = create_test_photo(owner=self.user)
+        hawk.photos.add(other)
+        smart = SmartTag.objects.create(tag=hawk)
+        SmartTagPhoto.objects.create(
+            smart_tag=smart, photo=other, verdict=SmartTagPhoto.AUTO
+        )
+
+        self.assertEqual(["hawk"], keyword_names(self.photo))
 
 
 class TypesWrittenForTest(TestCase):

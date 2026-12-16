@@ -1,7 +1,7 @@
 import type { EditHistoryStep } from "@librephotos/api-client";
+import { historyLabel } from "@librephotos/photo-editor/history/historyLabel";
 import { describe, expect, it } from "vitest";
 import i18n from "../../../i18n";
-import { historyLabel } from "./historyLabel";
 
 const t = i18n.t.bind(i18n);
 const step = (fields: Partial<EditHistoryStep>): EditHistoryStep => ({

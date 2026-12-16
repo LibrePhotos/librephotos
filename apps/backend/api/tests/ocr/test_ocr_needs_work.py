@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import requests
 from constance.test import override_config
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from api.directory_watcher import processing_jobs
@@ -34,6 +34,7 @@ from api.jobs.upload_followups import (
     run_upload_followups,
 )
 from api.models import LongRunningJob, Photo, PhotoOcr
+from api.models.task_queue import QueuedTask
 from api.models.task_queue import TaskSchedule as Schedule
 from api.runtime import ml_models
 from api.tests.ocr.installed_models import every_ocr_model_installed
@@ -199,6 +200,84 @@ class OcrFollowupTriggerTest(TestCase):
     @override_config(OCR_MODEL=ACTIVE_MODEL)
     def test_a_finished_scan_queues_ocr(self):
         _queue_followup_jobs(self.user, full_scan=False, scan_missing=False)
+
+        self.assertEqual(1, _ocr_jobs(self.user).count())
+
+    @override_config(OCR_MODEL=ACTIVE_MODEL)
+    def test_a_missing_model_is_downloaded_before_the_text_is_read(self):
+        with tempfile.TemporaryDirectory() as no_models:
+            with override_settings(MEDIA_ROOT=no_models):
+                self.assertTrue(queue_ocr_followup(self.user))
+
+        downloads = LongRunningJob.objects.filter(
+            started_by=self.user, job_type=LongRunningJob.JOB_DOWNLOAD_MODELS
+        )
+        self.assertEqual(1, downloads.count())
+        self.assertEqual(1, _ocr_jobs(self.user).count())
+
+    def _without_the_ocr_model(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        others = patch(
+            "api.runtime.ml_models._model_target_exists",
+            side_effect=lambda root, model: model["type"] != ml_models.MlTypes.OCR,
+        )
+        others.start()
+        self.addCleanup(others.stop)
+        media = override_settings(MEDIA_ROOT=folder.name)
+        media.enable()
+        self.addCleanup(media.disable)
+
+    def _download_that_failed(self, ago):
+        create_test_job(
+            started_by=self.user,
+            job_type=LongRunningJob.JOB_DOWNLOAD_MODELS,
+            finished=True,
+            failed=True,
+            finished_at=timezone.now() - ago,
+        )
+
+    @override_config(OCR_MODEL=ACTIVE_MODEL)
+    def test_nothing_but_the_text_waits_for_its_model(self):
+        self._without_the_ocr_model()
+
+        self.assertEqual([], ml_models.missing_models_prerequisites(self.user))
+        _queue_followup_jobs(self.user, full_scan=False, scan_missing=False)
+
+        behind = QueuedTask.objects.filter(after__func__endswith=".download_models")
+        self.assertEqual(
+            ["generate_ocr"], [task.func.rsplit(".", 1)[-1] for task in behind]
+        )
+
+    @override_config(OCR_MODEL=ACTIVE_MODEL)
+    def test_a_server_without_the_internet_does_not_try_again_at_every_scan(self):
+        self._without_the_ocr_model()
+        self._download_that_failed(timedelta(hours=1))
+
+        _queue_followup_jobs(self.user, full_scan=False, scan_missing=False)
+        extract_text(FollowupRun(self.user, photos_added=True, heartbeat=MagicMock()))
+
+        self.assertFalse(_ocr_jobs(self.user).exists())
+        self.assertFalse(
+            QueuedTask.objects.filter(func__endswith=".download_models").exists()
+        )
+
+    @override_config(OCR_MODEL=ACTIVE_MODEL)
+    def test_the_download_is_tried_again_later(self):
+        self._without_the_ocr_model()
+        self._download_that_failed(
+            ml_models.MODEL_DOWNLOAD_PAUSE + timedelta(minutes=1)
+        )
+
+        _queue_followup_jobs(self.user, full_scan=False, scan_missing=False)
+
+        self.assertEqual(1, _ocr_jobs(self.user).count())
+
+    @override_config(OCR_MODEL=ACTIVE_MODEL)
+    def test_a_model_put_in_place_by_hand_is_used_at_once(self):
+        self._download_that_failed(timedelta(hours=1))
+        with patch("api.runtime.ml_models.ocr_model_exists", return_value=True):
+            _queue_followup_jobs(self.user, full_scan=False, scan_missing=False)
 
         self.assertEqual(1, _ocr_jobs(self.user).count())
 

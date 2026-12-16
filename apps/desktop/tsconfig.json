@@ -18,6 +18,13 @@
     "paths": {
       "@librephotos/api-client/core": ["../../packages/api-client/src/core.ts"],
       "@librephotos/local-db": ["../../packages/local-db/src/index.ts"],
+      "@librephotos/photo-editor-host": ["./src/editor/photoEditorHost.ts"],
+      "@librephotos/photo-editor/*": ["../../packages/photo-editor/src/*"],
+      "@tabler/icons-react": ["./node_modules/@tabler/icons-react"],
+      "i18next": ["./node_modules/i18next"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-i18next": ["./node_modules/react-i18next"],
       "zod": ["./node_modules/zod"],
       "drizzle-orm": ["./node_modules/drizzle-orm"],
       "drizzle-orm/*": ["./node_modules/drizzle-orm/*"]

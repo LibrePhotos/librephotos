@@ -1655,10 +1655,19 @@ class RestorePhotoRatingsRequest(serializers.Serializer[None]):
             "as -1 for a rejected photo"
         ),
     )
-    rated_as = JsonIntegerField(
+    new_ratings = serializers.DictField(
+        child=JsonIntegerField(),
+        required=False,
         help_text=(
-            "The new_rating of that change. A photo with another rating by now was "
-            "rated again and is left alone"
+            "The new_ratings of that change, with every photo of ratings. A photo "
+            "with another rating by now was rated again and is left alone"
+        ),
+    )
+    rated_as = JsonIntegerField(
+        required=False,
+        help_text=(
+            "The new_rating of that change, in place of new_ratings when every "
+            "photo got the same rating"
         ),
     )
 
@@ -1666,6 +1675,18 @@ class RestorePhotoRatingsRequest(serializers.Serializer[None]):
         for name in value:
             JsonStringField().run_validation(name)
         return value
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if "new_ratings" in attrs:
+            if attrs["ratings"].keys() - attrs["new_ratings"].keys():
+                raise serializers.ValidationError(
+                    {"new_ratings": "A photo of ratings is missing."}
+                )
+        elif "rated_as" not in attrs:
+            raise serializers.ValidationError(
+                {"new_ratings": "This field is required."}
+            )
+        return attrs
 
 
 class SetPhotosCategoryRequest(PhotoSelectionRequest):
@@ -1824,9 +1845,16 @@ class BulkPhotoMutationResponse(serializers.Serializer[None]):
         help_text="The star rating each changed photo had, by its key in "
         "updated_hashes; for /api/photosedit/favorite/ with image_hashes only",
     )
+    new_ratings = serializers.DictField(
+        child=serializers.IntegerField(),
+        required=False,
+        help_text="The star rating each photo of updated_hashes and "
+        "not_updated_hashes has now; with previous_ratings",
+    )
     new_rating = serializers.IntegerField(
         required=False,
-        help_text="The star rating the changed photos got; with previous_ratings",
+        help_text="The star rating the changed photos got, when it is the same "
+        "for all of them; with previous_ratings",
     )
     results = serializers.ListField(
         child=serializers.CharField(),

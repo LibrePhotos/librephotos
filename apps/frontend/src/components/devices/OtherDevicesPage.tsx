@@ -1,11 +1,9 @@
 import type { OtherDevices, User } from "@librephotos/api-client";
 import { Stack, Text } from "@mantine/core";
-import { IconLock } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useOtherDevicesQuery } from "../../api_client/auth";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks";
-import { EmptyState } from "../common/EmptyState";
 import { ErrorState } from "../common/ErrorState";
 import { PageLoader } from "../common/PageLoader";
 import { useListFailure } from "../common/useListFailure";
@@ -13,16 +11,24 @@ import { PageHeader } from "../PageHeader";
 import { SettingsCard } from "../settings/SettingsCard";
 import { SettingsPageFrame } from "../SettingsPageFrame";
 import { isLoopbackName } from "../setup/useInstallation";
-import { ConnectCard } from "./ConnectCard";
+import { ConnectCard, Trouble } from "./ConnectCard";
 import { KeepToThisComputer } from "./KeepToThisComputer";
 import { LetOthersInCard } from "./LetOthersInCard";
+import { PhoneBackupCard } from "./PhoneBackupCard";
 
 type Props = Readonly<{ devices: OtherDevices; user: User }>;
+type ServerProps = Readonly<{ needsPassword: boolean; user: User }>;
 
-function ServerAddress({ devices, user }: Props) {
+function ServerAddress({ needsPassword, user }: ServerProps) {
   const { t } = useTranslation();
+  const address = window.location.origin;
   if (!isLoopbackName(window.location.hostname)) {
-    return <ConnectCard address={window.location.origin} user={user} needsPassword={devices.needs_password} />;
+    return (
+      <>
+        <ConnectCard address={address} user={user} needsPassword={needsPassword} />
+        <PhoneBackupCard address={address} user={user} />
+      </>
+    );
   }
   return (
     <SettingsCard>
@@ -31,11 +37,30 @@ function ServerAddress({ devices, user }: Props) {
   );
 }
 
+function OpenToOthers({ devices, user }: Props) {
+  return (
+    <>
+      <ConnectCard address={devices.address} user={user} needsPassword={devices.needs_password} isOwnComputer />
+      {devices.address === null ? null : (
+        <>
+          <PhoneBackupCard address={devices.address} user={user} />
+          <Trouble />
+        </>
+      )}
+    </>
+  );
+}
+
 function DevicesContent({ devices, user }: Props) {
   const { t } = useTranslation();
-  if (devices.state === "server") return <ServerAddress devices={devices} user={user} />;
+  if (devices.state === "server") return <ServerAddress needsPassword={devices.needs_password} user={user} />;
   if (devices.state === "this_computer" && devices.can_change) {
-    return <LetOthersInCard needsPassword={devices.needs_password} user={user} />;
+    return (
+      <>
+        <Text>{t("devices.backup_first")}</Text>
+        <LetOthersInCard needsPassword={devices.needs_password} user={user} />
+      </>
+    );
   }
   return (
     <Stack>
@@ -44,7 +69,7 @@ function DevicesContent({ devices, user }: Props) {
           <Text>{t("devices.now_here")}</Text>
         </SettingsCard>
       ) : (
-        <ConnectCard address={devices.address} user={user} needsPassword={devices.needs_password} isOwnComputer />
+        <OpenToOthers devices={devices} user={user} />
       )}
       {devices.state === "home_network" && devices.can_change ? (
         <KeepToThisComputer />
@@ -57,29 +82,25 @@ function DevicesContent({ devices, user }: Props) {
   );
 }
 
+function AdminDevices({ user }: Readonly<{ user: User }>) {
+  const query = useOtherDevicesQuery({ enabled: true });
+  const failure = useListFailure(query);
+  if (failure) return <ErrorState failure={failure} />;
+  return query.data ? <DevicesContent devices={query.data} user={user} /> : <PageLoader />;
+}
+
+function Devices({ user }: Readonly<{ user: User }>) {
+  if (user.is_superuser) return <AdminDevices user={user} />;
+  return <ServerAddress needsPassword={user.has_password === false} user={user} />;
+}
+
 export function OtherDevicesPage() {
   const { t } = useTranslation();
-  const { data: user, isPending } = useCurrentUserSelfDetailsQuery();
-  const query = useOtherDevicesQuery({ enabled: user?.is_superuser === true });
-  const failure = useListFailure(query);
-
-  if (isPending) return <PageLoader />;
-  if (!user?.is_superuser) {
-    return (
-      <EmptyState
-        icon={<IconLock size={40} />}
-        title={t("adminarea.unauthorized")}
-        description={t("adminarea.unauthorizeddescription")}
-        actionLabel={t("publicalbum.goHome")}
-        actionLink="/"
-      />
-    );
-  }
+  const { data: user } = useCurrentUserSelfDetailsQuery();
+  if (!user) return <PageLoader />;
   return (
     <SettingsPageFrame header={<PageHeader title={t("devices.title")} />}>
-      {failure ? <ErrorState failure={failure} /> : null}
-      {query.data ? <DevicesContent devices={query.data} user={user} /> : null}
-      {query.isPending ? <PageLoader /> : null}
+      <Devices user={user} />
     </SettingsPageFrame>
   );
 }

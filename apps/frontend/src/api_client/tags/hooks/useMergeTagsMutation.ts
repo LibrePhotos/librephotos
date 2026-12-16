@@ -13,5 +13,6 @@ export const useMergeTagsMutation = () =>
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: tagKeys.all });
       queryClient.invalidateQueries({ queryKey: photoGridKeys.tagAlbum(String(id)) });
+      void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("search") });
     },
   });

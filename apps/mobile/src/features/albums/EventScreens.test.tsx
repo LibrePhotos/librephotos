@@ -122,7 +122,7 @@ describe("Events", () => {
   it("shows the event's title and date from the mirror", async () => {
     const { getByTestId } = await renderEvent([]);
     expect(getByTestId("album-detail-title").props.children).toBe("Zoo day");
-    expect(getByTestId("event-date").props.children).toContain("2024");
+    expect(getByTestId("album-detail-title-subtitle").props.children).toContain("2024");
   });
 
   it("sets the event's cover from its photos", async () => {

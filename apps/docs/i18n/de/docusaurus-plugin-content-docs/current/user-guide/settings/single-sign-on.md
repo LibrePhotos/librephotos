@@ -192,10 +192,47 @@ das Verzeichnis hat, und nur, wenn der Anbieter sagt, dass sie bestätigt ist (s
 LibrePhotos-Konto dieselbe E-Mail-Adresse wie im Verzeichnis oder schalte die Registrierung über
 SSO ein, damit eine erste Anmeldung das Konto anlegt.
 
-Die Handy-App meldet sich mit Benutzername und Passwort an, nicht mit SSO. Ein Benutzer, der sich bisher nur
-über den Anbieter angemeldet hat, hat noch kein LibrePhotos-Passwort. Er kann
-eins mit **Passwort vergessen?** auf der Anmeldeseite festlegen (dafür muss E-Mail
-eingerichtet sein).
+## Handy-App {#mobile-app}
+
+<Since version="1.9.0" /> Die [Handy-App](../mobile/librephotos-mobile.md#first-login) zeigt dieselben
+Schaltflächen auf ihrem Anmeldebildschirm. Sie öffnet den Anbieter in einem Browser in der App. Nach der
+Anmeldung schickt der Server der App einen einmaligen Code, den die App gegen ihre Sitzung eintauscht. Bis
+1.7.0 meldete sich die App nur mit Benutzername und Passwort an.
+
+Der Code geht nur an eine App-Adresse, die in `MOBILE_SSO_REDIRECTS` steht (siehe
+[Umgebungsvariablen](../../installation/sign-in-and-security.md#mobile-sso-redirects)). Der Standard,
+`librephotos://`, deckt einen Build der App ab. In Expo Go nennt die Adresse der App den Computer, der sie
+ausliefert, zum Beispiel `exp://192.168.1.20:8081/--/login`. Die App zeigt sie, wenn eine Anmeldung nicht
+fertig wurde. Trage sie ohne den Pfad ein:
+
+```
+MOBILE_SSO_REDIRECTS=librephotos://,exp://192.168.1.20:8081
+```
+
+Der Code gilt einmal, zwei Minuten lang, und nur zusammen mit einem Geheimnis, das in der App bleibt, die
+die Anmeldung begonnen hat. Eine Kopie des Codes nützt also niemand anderem. Jeder Adresse auf der Liste
+werden Anmeldungen anvertraut: Trage nur Adressen von Computern ein, die du betreibst. Jede App auf einem
+Handy kann das Schema `librephotos://` beanspruchen, eine eigens dafür gebaute App auf dem Handy eines
+Benutzers könnte also eine Sitzung dieses Benutzers bekommen. Lass die Variable leer, um Single Sign-on in
+der App auszuschalten.
+
+Ein Benutzer, der sich bisher nur über den Anbieter angemeldet hat, hat kein LibrePhotos-Passwort. Er kann
+eins mit **Passwort vergessen?** auf der Anmeldeseite festlegen (dafür muss E-Mail eingerichtet sein).
+
+## Desktop-App {#desktop-app}
+
+<Since version="1.9.0" /> Die [Desktop-App](../desktop/server.md#signing-in) zeigt dieselben
+Schaltflächen, sobald sie deinen Server gefunden hat. Sie öffnet den Anbieter in deinem gewohnten Browser,
+nie in einem eigenen Fenster. Nach der Anmeldung schickt der Server den einmaligen Code an eine Adresse auf
+dem Computer selbst, `http://127.0.0.1:<port>/sso`, an der die App wartet, bis die Anmeldung endet. Die App
+tauscht den Code gegen ihre Sitzung ein wie die Handy-App.
+
+Diese Adresse, `http://127.0.0.1:<port>/sso` und keine andere, ist ohne Eintrag in
+`MOBILE_SSO_REDIRECTS` erlaubt: Sie erreicht nur ein Programm auf dem Computer, auf dem der Browser läuft,
+und der Code gilt nur zusammen mit dem Geheimnis, das in der App bleibt, die die Anmeldung begonnen hat.
+`DESKTOP_SSO_LOOPBACK=false` schaltet Single Sign-on in der Desktop-App aus; ein leeres
+`MOBILE_SSO_REDIRECTS` schaltet es nur in der Handy-App aus. Siehe
+[Umgebungsvariablen](../../installation/environment-variables.md).
 
 ## Wenn etwas schiefgeht {#when-something-goes-wrong}
 

@@ -4,7 +4,7 @@
 const { themes } = require("prism-react-renderer");
 const htmlTableStructure = require("./src/remark/html-table-structure");
 const { localizedDocLinks } = require("./src/remark/localized-doc-links");
-const { DEFAULT_LOCALE, LOCALES, localeBase, localeConfigs, sidebarItemsFor } = require("./src/i18n/locales");
+const { DEFAULT_LOCALE, LOCALES, localeBase, localeConfigs } = require("./src/i18n/locales");
 const { CHOICE_PARAM, CHOICE_VALUE } = require("./src/i18n/locale-redirect");
 
 const SITE_URL = "https://docs.librephotos.com";
@@ -64,14 +64,14 @@ function createConfig() {
     },
 
     plugins: [require.resolve("./src/i18n/locale-redirect-plugin")],
+    clientModules: [require.resolve("./src/links/follow-moved-sections.js")],
 
     presets: [
       [
         "classic",
         ({
           docs: {
-            sidebarPath: require.resolve("./sidebars.js"),
-            sidebarItemsGenerator: sidebarItemsFor(locale),
+            sidebarPath: require.resolve(isDefaultLocale ? "./sidebars.js" : "./sidebars.translated.js"),
             beforeDefaultRemarkPlugins: localizedLinks,
             editLocalizedFiles: true,
             remarkPlugins: [htmlTableStructure],
@@ -86,7 +86,10 @@ function createConfig() {
               "https://github.com/LibrePhotos/librephotos/tree/dev/apps/docs/",
           },
           theme: {
-            customCss: require.resolve("./src/css/custom.css"),
+            customCss: [
+              require.resolve("../../packages/photo-editor/src/font/interfaceFont.css"),
+              require.resolve("./src/css/custom.css"),
+            ],
           },
           sitemap: {
             ignorePatterns: ["/impressum", "/datenschutz"],

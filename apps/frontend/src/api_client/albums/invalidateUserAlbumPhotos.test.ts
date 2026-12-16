@@ -12,6 +12,7 @@ const keys = {
   album7: photoGridKeys.userAlbumView("7", false, "", "all"),
   album8: photoGridKeys.userAlbumView("8", false, "", "all"),
   notInAlbum: photoGridKeys.notInAlbum(2, "videos"),
+  search: [...photoGridKeys.kind("search"), "beach"],
   timeline: photoGridKeys.withoutTimestamp(1, "all"),
 };
 
@@ -32,7 +33,7 @@ describe("invalidateUserAlbumPhotos", () => {
 
     invalidateUserAlbumPhotos(client, "7");
 
-    expect(invalidated(client)).toEqual(["albums", "album7", "notInAlbum"]);
+    expect(invalidated(client)).toEqual(["albums", "album7", "notInAlbum", "search"]);
   });
 
   it("refreshes no album grid without an album", () => {
@@ -40,6 +41,6 @@ describe("invalidateUserAlbumPhotos", () => {
 
     invalidateUserAlbumPhotos(client);
 
-    expect(invalidated(client)).toEqual(["albums", "notInAlbum"]);
+    expect(invalidated(client)).toEqual(["albums", "notInAlbum", "search"]);
   });
 });
