@@ -91,7 +91,7 @@ Ein Foto kann an mehreren Stellen sagen, wann es aufgenommen wurde. Diese Regeln
 
 #### Kurz hintereinander aufgenommene Fotos {#set-burst-detection-rules}
 
-Das ist die geordnete Liste der Regeln, die die [Stapelerkennung](../stacks-and-file-variants.md) verwendet, wenn sie Serienaufnahmen sucht, also Fotos, die schnell hintereinander aufgenommen wurden.
+Das ist die geordnete Liste der Regeln, die die [Stapelerkennung](../stacks-and-file-variants.md) verwendet, wenn sie Serienaufnahmen sucht, also Fotos, die schnell hintereinander aufgenommen wurden. <Since version="1.9.0" /> Sie sucht nach jedem Scan und Upload. Sind alle Regeln aus, sucht sie nicht.
 
 Die Regeln gehören zu zwei Arten, die als Markierung **Zuverlässig** oder **Schätzen** angezeigt werden:
 

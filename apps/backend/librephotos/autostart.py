@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from librephotos import login_item
+from librephotos import linux_desktop, login_item
 
 CURRENT_VERSION = "Software\\Microsoft\\Windows\\CurrentVersion"
 RUN_KEY = f"{CURRENT_VERSION}\\Run"
@@ -131,6 +131,23 @@ class MacAutostart:
             login_item.enable(self.app, self.home, self.where)
         else:
             login_item.disable(self.home)
+
+
+@dataclass(frozen=True)
+class LinuxAutostart:
+    executable: Path
+    entry: Path
+    where: tuple[str, ...] = ()
+
+    def is_on(self) -> bool:
+        return linux_desktop.autostart_is_on(self.entry, self.executable)
+
+    def set(self, on: bool) -> None:
+        if on:
+            command = [str(self.executable), *self.where, *login_item.START_ARGUMENTS]
+            linux_desktop.write_autostart(self.entry, command)
+        else:
+            self.entry.unlink(missing_ok=True)
 
 
 @dataclass(frozen=True)

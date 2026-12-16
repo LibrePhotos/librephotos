@@ -5,14 +5,15 @@ import plistlib
 import sys
 from pathlib import Path
 
-from librephotos import release_layout
+from librephotos import linux_desktop, release_layout
 
 DESKTOP_ICON = "desktop_icon"
 START_MENU = "start_menu"
 DOCK = "dock"
 APPLICATIONS = "applications"
+APP_MENU = "app_menu"
 SAME_WAY = "same_way"
-WAYS = (DESKTOP_ICON, START_MENU, DOCK, APPLICATIONS, SAME_WAY)
+WAYS = (DESKTOP_ICON, START_MENU, DOCK, APPLICATIONS, APP_MENU, SAME_WAY)
 SHORTCUT = "LibrePhotos.lnk"
 SHELL_FOLDERS_KEY = (
     "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders"
@@ -65,9 +66,16 @@ def on_mac(program: Path, home: Path) -> str:
     return SAME_WAY
 
 
+def on_linux() -> str:
+    return APP_MENU if linux_desktop.menu_entry().is_file() else SAME_WAY
+
+
 def best(program: Path | None) -> str:
     if program is None:
         return SAME_WAY
-    if release_layout.current().is_bundle:
+    layout = release_layout.current()
+    if layout.is_bundle:
         return on_mac(program, Path.home())
+    if layout.is_linux:
+        return on_linux()
     return on_windows()

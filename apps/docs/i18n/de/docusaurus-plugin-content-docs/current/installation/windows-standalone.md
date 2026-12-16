@@ -64,7 +64,7 @@ Wenn die Seite etwas anderes sagt, siehe [Was ist, wenn es nicht startet?](#if-i
 anderen folgen von selbst. Du kannst sie ansehen, während es liest. [Erste
 Schritte](../user-guide/first-steps.md#first-time-setup-wizard) sagt mehr zu den Fragen.
 
-Um zu erkennen, was auf deinen Fotos zu sehen ist, lädt LibrePhotos einmalig etwa 1 GB herunter. Dafür brauchst du
+Um zu erkennen, was auf deinen Fotos zu sehen ist, lädt LibrePhotos einmalig etwa 650 MB herunter. Dafür brauchst du
 eine Internetverbindung. Danach kannst du oben in das Suchfeld eintippen, was du suchst:
 
 <Screenshot id="search-results" />
@@ -214,6 +214,13 @@ Wenn es immer noch nicht startet, steht der Grund in einer Datei namens `console
 
 Wenn du um Hilfe bittest, schicke das Ende dieser Datei mit deiner Frage. Lies es vorher: Es kann Namen deiner Fotos
 und Ordner enthalten.
+
+### Meine Videos haben keine Vorschaubilder {#videos-without-thumbnails}
+
+<Since version="1.9.0" /> Wenn Windows ffmpeg blockiert, das Programm, mit dem LibrePhotos Vorschaubilder von Videos
+macht, steht das einmal im Log: "Windows does not let ffmpeg run". Das war die intelligente App-Steuerung, eine
+Richtlinie deiner Firma oder ein Virenscanner. Erlaube dort `ffmpeg_bin\ffmpeg.exe` im LibrePhotos-Ordner und
+durchsuche deine Fotos dann noch einmal.
 
 ## Kann ich meine Fotos auf meinem Handy sehen? {#other-devices}
 

@@ -167,7 +167,7 @@ class BurstGroupingTest(TestCase):
             found = tags_by_name.get(os.path.splitext(os.path.basename(path))[0], {})
             return [found.get(tag) for tag in tags]
 
-        with patch("api.metadata.reader.get_metadata", side_effect=fake_get_metadata):
+        with patch("api.stacks.detection.get_metadata", side_effect=fake_get_metadata):
             return detect_burst_sequences(self.user)
 
     def test_burst_across_a_second_boundary_is_one_stack_in_frame_order(self) -> None:

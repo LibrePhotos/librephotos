@@ -6,8 +6,10 @@ import { DateTime } from "luxon";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { serverAddress } from "../../../api_client/urls";
+import { useFormatLocale } from "../../../hooks/useFormatLocale";
 import { GITHUB_REPO_LINK } from "../../../uiConstants";
 import { parseCalendarDay } from "../../../util/dateUtils";
+import { formatCount } from "../../../util/formatCount";
 import { MediaThumbnail } from "../../common/MediaThumbnail";
 import { usd } from "../cloudPrices";
 import { SupportButtons } from "../SupportButtons";
@@ -53,7 +55,8 @@ function IntroSlide({ rewind }: SlideProps) {
 }
 
 function CountSlide({ rewind }: SlideProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   const total = rewind.photo_count + rewind.video_count;
   const day = rewind.busiest_day;
   const often = pace(total, rewind.year);
@@ -61,7 +64,7 @@ function CountSlide({ rewind }: SlideProps) {
   return (
     <div className={clsx(classes.slide, classes.count)}>
       <div className={classes.lead}>{t("rewind.captured")}</div>
-      <div className={classes.huge}>{new Intl.NumberFormat(i18n.language).format(total)}</div>
+      <div className={classes.huge}>{formatCount(total, locale)}</div>
       <div className={classes.lead}>{t("rewind.photosandvideos", { count: total })}</div>
       <div className={classes.body}>
         {often ? `${t(PACE_KEYS[often.per], { count: often.count })} ` : null}
@@ -112,11 +115,12 @@ function PeopleSlide({ rewind }: SlideProps) {
 }
 
 function PlacesSlide({ rewind }: SlideProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   return (
     <div className={clsx(classes.slide, classes.places)}>
       <div className={classes.lead}>{t("rewind.wentplaces")}</div>
-      <div className={classes.huge}>{new Intl.NumberFormat(i18n.language).format(rewind.place_count)}</div>
+      <div className={classes.huge}>{formatCount(rewind.place_count, locale)}</div>
       <div className={classes.lead}>
         {t("rewind.places", { count: rewind.place_count })}
         {rewind.country_count > 1 ? ` ${t("rewind.countries", { count: rewind.country_count })}` : null}
@@ -189,7 +193,8 @@ type EndSlideProps = SlideProps &
   }>;
 
 function EndSlide({ saving, asksForSupport, onAction }: EndSlideProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   return (
     <div className={clsx(classes.slide, classes.end)}>
       <Text className={classes.title} fz={30}>
@@ -199,7 +204,7 @@ function EndSlide({ saving, asksForSupport, onAction }: EndSlideProps) {
       {saving > 0 ? (
         <div className={classes.saving}>
           <Text fw={800} fz={26} c="inherit">
-            {usd(saving, i18n.language)}
+            {usd(saving, locale)}
           </Text>
           <Text size="xs" c="inherit">
             {t("rewind.saved")}

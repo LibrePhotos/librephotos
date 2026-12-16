@@ -12,6 +12,7 @@ import {
 import type { TFunction } from "i18next";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { ICON_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { FloatingCard } from "../common/surfaces/FloatingCard";
 import { toolbarLook } from "../common/toolbarLook";
@@ -60,11 +61,12 @@ function ConfirmButton({
   single: SingleFace | null;
   onConfirm: () => void;
 }>) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   if (plan.confirmable === 0) return null;
   const singleLabel = single && answerLabels(t, single.answers).confirm;
   const label = singleLabel ?? t("facesdashboard.confirmselected", { count: plan.confirmable });
-  const split = splitText(t, plan, i18n.language);
+  const split = splitText(t, plan, locale);
   const button = (
     <Button
       color="green"
@@ -130,7 +132,8 @@ function SelectionButtons({ tab, count, plan, docked, single, actions, onDelete 
 }
 
 export function SelectionToolbar(props: Props) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const locale = useFormatLocale();
   const { count, plan, docked, actions } = props;
   const [deleteOpened, deleteDialog] = useDisclosure(false);
   const clear = (
@@ -159,7 +162,7 @@ export function SelectionToolbar(props: Props) {
               {clear}
               {plan.confirmable > 0 && !props.single && (
                 <Text size="sm" c="dimmed" truncate>
-                  {splitText(t, plan, i18n.language)}
+                  {splitText(t, plan, locale)}
                 </Text>
               )}
             </Group>

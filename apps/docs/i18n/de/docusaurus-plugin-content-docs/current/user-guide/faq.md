@@ -4,7 +4,7 @@ description: "Antworten in einfachen Worten: warum du deine Fotos nicht siehst, 
 sidebar_position: 1.2
 ---
 
-Die meisten Antworten hier gelten für [LibrePhotos für Windows](../installation/windows-standalone.md) und [LibrePhotos für Mac](../installation/macos.md). Antworten für Docker und Server stehen unter [Für Administratoren](#administrators).
+Die meisten Antworten hier gelten für LibrePhotos für [Windows](../installation/windows-standalone.md), [Mac](../installation/macos.md) und [Linux](../installation/linux.md). Antworten für Docker und Server stehen unter [Für Administratoren](#administrators).
 
 ## Warum sehe ich meine Fotos nicht? {#no-photos}
 
@@ -92,7 +92,7 @@ Nein. LibrePhotos liest deine Fotos dort, wo sie liegen. Es lädt sie nicht hoch
 
 LibrePhotos nutzt das Internet für ein paar Dinge, und keins davon sendet deine Fotos:
 
-- Es lädt herunter, was es braucht, um zu erkennen, was auf deinen Fotos ist, einmalig, etwa 1 GB.
+- Es lädt herunter, was es braucht, um zu erkennen, was auf deinen Fotos ist, einmalig, etwa 650 MB.
 - Es fragt GitHub einmal am Tag, ob es eine neue Version gibt. Dabei wird nichts über dich gesendet.
 - Karten laden ihren Hintergrund aus dem Internet, wenn du eine Karte ansiehst.
 - Fehlerberichte bleiben auf deinem Computer, außer du entscheidest dich, sie zu teilen. Siehe [Fehlerberichte](error-reporting.md).

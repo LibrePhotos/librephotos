@@ -117,6 +117,35 @@ class UnmatchedRegionTest(SimpleTestCase):
         self.assertEqual(response.get_json()["encodings"], [None, [3.0, 4.0]])
 
 
+class FaceLocationsDetScoreTest(SimpleTestCase):
+    def test_each_face_comes_with_the_detectors_confidence(self):
+        faces = [
+            SimpleNamespace(
+                bbox=(0, 10, 20, 30), embedding=np.array([1.0]), det_score=0.875
+            ),
+            SimpleNamespace(
+                bbox=(40, 50, 70, 80),
+                embedding=np.array([2.0]),
+                det_score=np.float32(0.5),
+            ),
+        ]
+        analysis = SimpleNamespace(get=lambda image: faces)
+        face_main.app.config["TESTING"] = True
+        with (
+            patch.object(face_main, "_get_face_analysis", return_value=analysis),
+            patch.object(face_main.Image, "open") as open_image,
+        ):
+            open_image.return_value.convert.return_value = np.zeros((4, 4, 3))
+            response = test_client(face_main.app).post(
+                "/face-locations", json={"source": "/tmp/p.jpg"}
+            )
+
+        self.assertEqual(response.status_code, 200)
+        answer = response.get_json()
+        self.assertEqual(answer["face_locations"], [[10, 20, 30, 0], [50, 70, 80, 40]])
+        self.assertEqual(answer["det_scores"], [0.875, 0.5])
+
+
 class FaceLocationsErrorStatusTest(SimpleTestCase):
     """422 for a picture that cannot be read, 500 for a failure worth retrying (#2199)."""
 
@@ -148,7 +177,10 @@ class FaceLocationsErrorStatusTest(SimpleTestCase):
             response = self.client.post("/face-locations", json={"source": handle.name})
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json(), {"face_locations": [], "encodings": []})
+        self.assertEqual(
+            response.get_json(),
+            {"face_locations": [], "encodings": [], "det_scores": []},
+        )
 
     def test_a_model_failure_answers_500(self):
         with (

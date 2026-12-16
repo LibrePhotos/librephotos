@@ -209,6 +209,9 @@ class CreateNewImageTests(FileHandlerTestBase):
         p2.start()
         self.addCleanup(p1.stop)
         self.addCleanup(p2.stop)
+        moves = patch(f"{MODULE}.moves_with", return_value=True)
+        moves.start()
+        self.addCleanup(moves.stop)
 
     @override_settings(FEATURE_VIDEO=True)
     def test_live_photo_video_attaches_to_matching_image_photo(self):

@@ -4,6 +4,7 @@ import contextlib
 import logging
 import os
 import shutil
+import time
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -11,6 +12,7 @@ from datetime import timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+import requests
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F
@@ -219,6 +221,16 @@ def _reorient_file_in_place(complete_path: str, local_orientation: int) -> None:
     _write_webp(x, complete_path, **_big_webp())
 
 
+RAW_UNDECODABLE_STATUS = 422
+
+
+def _undecodable_raw(error: requests.HTTPError) -> bool:
+    return (
+        error.response is not None
+        and error.response.status_code == RAW_UNDECODABLE_STATUS
+    )
+
+
 def _request_raw_thumbnail(
     input_path: str,
     output_height: int,
@@ -237,7 +249,14 @@ def _request_raw_thumbnail(
     from api.runtime.http_timeouts import THUMBNAIL
 
     # An error status raises here, before its body is read as a thumbnail.
-    response = sidecars.post("thumbnail", "/", json=json, timeout=THUMBNAIL).json()
+    try:
+        response = sidecars.post("thumbnail", "/", json=json, timeout=THUMBNAIL).json()
+    except requests.HTTPError as error:
+        if _undecodable_raw(error):
+            raise UnreadableImageError(
+                f"the RAW service cannot decode {input_path}: {error}"
+            ) from error
+        raise
     # The RAW service applies auto-orientation internally.  Apply
     # any user-specified rotation on top.
     _reorient_file_in_place(complete_path, local_orientation)
@@ -445,22 +464,57 @@ class UnreadableVideoError(VideoThumbnailError):
     pass
 
 
+class VideoToolBlockedError(VideoThumbnailError):
+    pass
+
+
+class ThumbnailFileBusyError(PermissionError):
+    pass
+
+
+BLOCKED_BY_POLICY_WINERRORS: Final = frozenset({225, 226, 1260, 4551, 4580, 4581, 4582})
+SHARING_VIOLATION: Final = 32
+HELD_RETRY_SECONDS: Final = (0.05, 0.1, 0.2, 0.4, 0.8)
+WARNED_MEDIA_FAILURES = (
+    UnreadableVideoError,
+    UnreadableImageError,
+    ThumbnailFileBusyError,
+    VideoToolBlockedError,
+)
+
+
 AVERROR_INVALIDDATA = -0x41444E49
 INVALID_DATA_EXITS = frozenset(
     {AVERROR_INVALIDDATA & 0xFFFFFFFF, AVERROR_INVALIDDATA & 0xFF}
 )
 
 
-UNREADABLE_MEDIA = (UnreadableVideoError, UnreadableImageError)
+_blocked_tools_told: set[str] = set()
 
 
 def log_media_failure(
     log: logging.Logger, error: Exception, message: str, *args: object
 ) -> None:
-    if isinstance(error, UNREADABLE_MEDIA):
+    if isinstance(error, VideoToolBlockedError):
+        _tell_blocked_once(log, error)
+        return
+    if isinstance(error, WARNED_MEDIA_FAILURES):
         log.warning(message, *args)
         return
     log.exception(message, *args)
+
+
+def _tell_blocked_once(log: logging.Logger, error: VideoToolBlockedError) -> None:
+    if str(error) in _blocked_tools_told:
+        log.info("no video thumbnail: %s", error)
+        return
+    _blocked_tools_told.add(str(error))
+    log.warning(
+        "Windows does not let ffmpeg run, so videos get no thumbnails: %s. "
+        "Smart App Control, an Application Control policy or a virus scanner "
+        "blocked it; allow ffmpeg there and scan again.",
+        error,
+    )
 
 
 # What ffmpeg prints when it decoded no frame to write, whether it then exits
@@ -508,6 +562,8 @@ def _wrote_a_frame(args: list[str], output: str, quiet: bool = False) -> bool:
 
 
 def _video_error(error: binaries.ToolError) -> VideoThumbnailError:
+    if _blocked_by_policy(error):
+        return VideoToolBlockedError(str(error))
     if not isinstance(error, binaries.ToolFailedError):
         return VideoThumbnailError(str(error))
     if error.returncode is None:
@@ -516,6 +572,14 @@ def _video_error(error: binaries.ToolError) -> VideoThumbnailError:
     if error.returncode in INVALID_DATA_EXITS or no_stream:
         return UnreadableVideoError(str(error))
     return VideoThumbnailError(str(error))
+
+
+def _blocked_by_policy(error: binaries.ToolError) -> bool:
+    cause = error.__cause__
+    return (
+        isinstance(error, binaries.ToolMissingError)
+        and getattr(cause, "winerror", None) in BLOCKED_BY_POLICY_WINERRORS
+    )
 
 
 def _decoded_no_frame(error: binaries.ToolError) -> bool:
@@ -807,8 +871,9 @@ def generate_thumbnail(thumbnail: Thumbnail) -> None:
         log_media_failure(
             logger,
             e,
-            "could not generate thumbnail for image %s",
+            "could not generate thumbnail for image %s: %s",
             thumbnail.main_file_path(),
+            e,
         )
         raise e
 
@@ -909,7 +974,7 @@ def repair_thumbnails(photo_id: uuid.UUID, version: int) -> None:
         color.record(thumbnail.photo)
     try:
         staged = stage_thumbnails(thumbnail, ticket)
-    except UNREADABLE_MEDIA as error:
+    except WARNED_MEDIA_FAILURES as error:
         logger.warning("could not repair the thumbnails of %s: %s", photo_id, error)
         return
     publish_thumbnails(thumbnail, staged)
@@ -974,6 +1039,7 @@ def publish_thumbnails(
 ) -> bool:
     photo = thumbnail.photo
     photo_hash = photo.image_hash
+    _wait_until_free(staged)
     with transaction.atomic():
         Photo.objects.select_for_update().filter(pk=photo.pk).first()
         versions = (
@@ -1062,7 +1128,7 @@ def _replace_all(staged: StagedThumbnails) -> None:
             os.makedirs(os.path.dirname(final), exist_ok=True)
             backup = _backup(final, path)
             try:
-                os.replace(path, final)
+                _replace(path, final)
             except OSError:
                 if backup is not None:
                     with contextlib.suppress(OSError):
@@ -1078,6 +1144,50 @@ def _replace_all(staged: StagedThumbnails) -> None:
         if backup is not None:
             with contextlib.suppress(OSError):
                 os.remove(backup)
+
+
+def _wait_until_free(staged: StagedThumbnails) -> None:
+    try:
+        for path, final in staged.files:
+            _wait_while_held(path)
+            _wait_while_held(final)
+    except ThumbnailFileBusyError:
+        discard_staged(staged)
+        raise
+
+
+def _wait_while_held(path: str) -> None:
+    for delay in (*HELD_RETRY_SECONDS, None):
+        try:
+            os.replace(path, path)
+            return
+        except PermissionError as error:
+            if not _held(error):
+                return
+            if delay is None:
+                raise _busy(error, path) from error
+            time.sleep(delay)
+        except OSError:
+            return
+
+
+def _replace(source: str, target: str) -> None:
+    try:
+        os.replace(source, target)
+    except PermissionError as error:
+        if _held(error):
+            raise _busy(error, target) from error
+        raise
+
+
+def _held(error: PermissionError) -> bool:
+    return getattr(error, "winerror", None) == SHARING_VIOLATION
+
+
+def _busy(error: PermissionError, path: str) -> ThumbnailFileBusyError:
+    return ThumbnailFileBusyError(
+        error.errno, "another program kept the file open", path
+    )
 
 
 def _backup(final: str, staged_path: str) -> str | None:

@@ -86,7 +86,7 @@ Packs a download into a ZIP file in the background. It starts when you select ph
 
 ### Repair File Variants {#repair-file-variants}
 
-Runs after each scan to fix RAW files that were scanned as their own photos. For each photo whose main file is a RAW file, it either merges it into the matching image photo (such as a JPEG or HEIC) in the same folder and removes the leftover RAW-only entry, or — if an image file is already attached — promotes that image to be the main file. It does not re-pair Live Photo videos that were scanned separately; those are only paired during a scan. See [Stacks & File Variants](./stacks-and-file-variants.md) for more details.
+Runs after each scan to fix RAW files that were scanned as their own photos. For each photo whose main file is a RAW file, it either merges it into the matching image photo (such as a JPEG or HEIC) in the same folder and removes the leftover RAW-only entry, or — if an image file is already attached — promotes that image to be the main file. <Since version="1.9.0" /> It also joins the video of a Live Photo that is a photo of its own to its image, and gives a video that was hidden in a photo of the same name an entry of its own. See [Stacks & File Variants](./stacks-and-file-variants.md) for more details.
 
 <Since version="1.8.0" /> A RAW-only entry that you put into an album, tagged, rated, edited, shared or commented on, whose category you corrected, that is the cover of an album, an event or a person, or that is in the trash, hidden, archived or public while the image photo is not, stays a photo of its own.
 
@@ -102,7 +102,7 @@ Checks the videos that were added to your library before LibrePhotos recorded ea
 
 ### Extract Text (OCR) {#extract-text-ocr}
 
-Reads the text on your photos so that search can find it, and uses it to detect documents. It runs only while an administrator has selected a text recognition model: when you click **Extract** (or **Extract text again for all photos**) on the Library page, and <Since version="1.5.0" /> by itself after a scan or an upload, for the photos still without text. See [Text Recognition](./text-recognition.md).
+Reads the text on your photos so that search can find it, and uses it to detect documents. It does not run while the administrator has set the text recognition model to **None**: when you click **Extract** (or **Extract text again for all photos**) on the Library page, and <Since version="1.5.0" /> by itself after a scan or an upload, for the photos still without text. See [Text Recognition](./text-recognition.md).
 
 ### Generate Captions {#generate-captions}
 
@@ -110,7 +110,7 @@ Reads the text on your photos so that search can find it, and uses it to detect 
 
 ### Detect Stacks {#detect-stacks}
 
-Groups burst sequences into stacks, using your [burst detection rules](./settings/index.md#set-burst-detection-rules). It starts when you click **Detect stacks** on the Organizing → Stacks page. See [Stacks & File Variants](./stacks-and-file-variants.md).
+Groups burst sequences into stacks, using your [burst detection rules](./settings/index.md#set-burst-detection-rules). It starts when you click **Detect stacks** on the Organizing → Stacks page, and then builds all burst stacks anew. <Since version="1.9.0" /> It also starts after a scan that added photos, and then looks only at the new photos and the ones taken around them. See [Stacks & File Variants](./stacks-and-file-variants.md).
 
 ### Detect Duplicate Photos {#detect-duplicate-photos}
 
@@ -180,6 +180,17 @@ A face is moved only when exactly one of the two quarter turns lands on a face L
 ```bash
 docker compose exec backend python manage.py repair_turned_faces --dry-run
 docker compose exec backend python manage.py repair_turned_faces
+```
+
+### Measure Faces {#measure-faces}
+
+<Since version="1.9.0" /> Gives the faces found before 1.9.0 the sharpness of their thumbnail and their relative size in the photo (see [Face Quality](./how-face-recognition-works.md#face-quality)), across every user's library. It runs by itself once after the update and shows its progress on the [Finish the upgrade card](../installation/upgrading.md#finish-the-upgrade); face scans do not wait for it. The sharpness comes from each face's thumbnail and the relative size from its box on the photo's big thumbnail, so it needs no face service and changes no file. A face that already has both is skipped. A face without a thumbnail gets only its relative size, and a face from a later frame of a video only its sharpness. A face whose thumbnail or photo cannot be read, or whose photo is rotated or edited meanwhile, is left as it is; the job ends with how many faces it measured and how many it left. The detector's confidence cannot be measured this way; [Re-scan faces](./face-recognition.md#re-scan-faces) gives it to the faces it finds again.
+
+An admin can run the same from the command line, for every user's faces or one user's with `--user`, for example to try the faces left again. It ends with how many faces it measured and how many it could not:
+
+```bash
+docker compose exec backend python manage.py measure_faces
+docker compose exec backend python manage.py measure_faces --user anna
 ```
 
 ## Where to get information about previous run jobs {#where-to-get-information-about-previous-run-jobs}

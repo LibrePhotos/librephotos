@@ -89,7 +89,7 @@ Sagt die Seite etwas anderes, siehe [Was ist, wenn es nicht startet?](#if-it-doe
 Du kannst sie ansehen, während es liest. [Erste Schritte](../user-guide/first-steps.md#first-time-setup-wizard) sagt mehr
 zu den Fragen.
 
-Um zu erkennen, was auf deinen Fotos zu sehen ist, lädt LibrePhotos einmalig etwa 1 GB herunter. Danach kannst du oben ins
+Um zu erkennen, was auf deinen Fotos zu sehen ist, lädt LibrePhotos einmalig etwa 650 MB herunter. Danach kannst du oben ins
 Suchfeld eintippen, was du suchst:
 
 <Screenshot id="search-results" />
@@ -358,7 +358,7 @@ lizenziert (Version 2 oder später), derselbe Build, den die [Windows-App](windo
 
 Die Dienste, bei denen du kein Modell wählen musst, laufen von Anfang an, wie unter Windows: Metadaten (ExifTool),
 Vorschaubilder, ähnliche Fotos und das Modell für Tags, Suche und Ähnlichkeit. Gesichter und Bildbeschreibungen sind
-standardmäßig auch an. Die Texterkennung startet, sobald du in der **Administration** ein Modell dafür wählst.
+standardmäßig auch an, und <Since version="1.9.0" /> die Texterkennung ebenfalls.
 
 <Since version="1.8.0" /> Die Menüleiste, die Benachrichtigungen, die Meldungsfenster und die Seiten, die LibrePhotos beim Start
 oder nach einem fehlgeschlagenen Start zeigt, nutzen die Sprache des Mac, bisher Englisch oder Deutsch. Jede andere Sprache bekommt Englisch.

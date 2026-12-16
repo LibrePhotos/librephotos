@@ -27,6 +27,7 @@ import PIL.Image
 
 from api.editing.geometry import Box, Frame, box_to_output, box_to_source, make_frame
 from api.editing.recipe import changes_geometry, recipe_from_json
+from api.faces.geometry import box_in_picture, relative_size
 from api.models import Face, Photo, PhotoEdit
 from api.thumbnails import face_boxes
 from api.thumbnails.face_turns import turn_face_boxes
@@ -170,6 +171,8 @@ def place_face_boxes(
     stored: Mapping[str, object] = edit.face_boxes if edit is not None else {}
     if frame_before is None and after.frame is None:
         face_boxes.rescale_face_boxes(photo, size_before, after.size)
+        if face_boxes.reshaped(size_before, after.size):
+            _forget_relative_sizes(photo)
         if stored and edit is not None:
             _store(edit, {})
         return
@@ -181,20 +184,38 @@ def place_face_boxes(
         entry = _tracked(stored.get(str(face.pk)), shown)
         if entry is None and before is not None:
             entry = _first_seen(shown, before)
-        if entry is None:
-            continue
-        new = _shown_box(entry, after)
-        if after.frame is not None:
+        new = shown if entry is None else _shown_box(entry, after)
+        if entry is not None and after.frame is not None:
             kept[str(face.pk)] = {**entry, SHOWN: list(new)}
         if new != shown:
             face.location_left, face.location_top = new[0], new[1]
             face.location_right, face.location_bottom = new[2], new[3]
             # A new box in a new thumbnail: the face model may find a face in it.
             face.unmatched_by = ""
+        measured = _relative_size(face, new, after.size)
+        if new != shown or measured != face.relative_size:
+            face.relative_size = measured
             changed.append(face)
-    Face.objects.bulk_update(changed, [*face_boxes.FACE_BOX_FIELDS, "unmatched_by"])
+    Face.objects.bulk_update(
+        changed, [*face_boxes.FACE_BOX_FIELDS, "unmatched_by", "relative_size"]
+    )
     if edit is not None and (kept or stored):
         _store(edit, kept)
+
+
+def _relative_size(face: Face, box: PixelBox, size: Size) -> float | None:
+    if face.video_time is not None:
+        return face.relative_size
+    left, top, right, bottom = box
+    inside = box_in_picture((top, right, bottom, left), *size)
+    return None if inside is None else relative_size(inside, *size)
+
+
+def _forget_relative_sizes(photo: Photo) -> None:
+    faces = list(face_boxes.locked_faces(photo).filter(video_time__isnull=True))
+    for face in faces:
+        face.relative_size = None
+    Face.objects.bulk_update(faces, ["relative_size"])
 
 
 def _store(edit: PhotoEdit, entries: dict[str, Entry]) -> None:

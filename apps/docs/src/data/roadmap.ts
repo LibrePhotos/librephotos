@@ -77,11 +77,18 @@ export const ROADMAP: readonly RoadmapItem[] = [
   {
     id: "viewer-linux",
     track: "install",
-    status: "planned",
+    version: "1.9.0",
     title: "LibrePhotos Viewer for Linux",
-    body: "The desktop app runs on Windows and macOS. Linux builds come next.",
-    link: "https://github.com/LibrePhotos/librephotos/issues/3020",
-    issue: 3020,
+    body: "The desktop app as a .deb, an .rpm and an AppImage, next to Windows and macOS.",
+    link: "/docs/user-guide/desktop#on-linux",
+  },
+  {
+    id: "server-linux-app",
+    track: "install",
+    version: "1.9.0",
+    title: "LibrePhotos for Linux without Docker",
+    body: "One command installs the whole server on a Linux desktop, with an app menu entry and the built-in updater.",
+    link: "/docs/installation/linux",
   },
   {
     id: "scheduled-backups",

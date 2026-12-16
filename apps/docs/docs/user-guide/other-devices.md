@@ -4,13 +4,14 @@ description: "Open LibrePhotos on your phone, with or without a password on your
 sidebar_position: 1.5
 ---
 
-This page is for the [Windows app](../installation/windows-standalone.md) and the [Mac app](../installation/macos.md). With Docker, LibrePhotos is open for other devices from the start: open its address there and sign in.
+This page is for the programs for [Windows](../installation/windows-standalone.md), [Mac](../installation/macos.md) and <Since version="1.9.0" /> [Linux](../installation/linux.md). With Docker, LibrePhotos is open for other devices from the start: open its address there and sign in.
 
 <Since version="1.8.0" /> The Windows and Mac apps only open on the computer they run on until you say otherwise. Up to 1.7.0 that needed a command, and a start at login ignored it.
 
 ## Do I need a password? {#without-a-password}
 
-No, as long as LibrePhotos only opens on your computer. Open LibrePhotos and you see your photos.
+<Since version="1.9.0" /> On Linux, yes: you choose one when LibrePhotos asks for your name. On Windows and a Mac,
+no, as long as LibrePhotos only opens on your computer. Open LibrePhotos and you see your photos.
 
 Anyone who uses your account on this computer can see your photos. Other accounts on the same computer cannot: LibrePhotos only lets in the window it opened itself.
 
@@ -82,6 +83,7 @@ The photos go to your [upload folder](./upload.md#where-are-the-files-saved). Ev
 - **Windows, the network**: open **Settings > Network & internet**, then **Wi-Fi** or **Ethernet** and your network. Choose **Private network**. With **Public network**, Windows lets nobody in.
 - **Windows, the firewall**: if you clicked **Cancel** when Windows asked, open **Windows Security > Firewall & network protection > Allow an app through firewall** and tick LibrePhotos. Windows may want the password of an administrator of the PC.
 - **Mac**: open **System Settings > Network > Firewall > Options** and allow **LibrePhotos Server**.
+- <Since version="1.9.0" /> **Linux**: if your computer has a firewall, [open the port of LibrePhotos](../installation/linux.md#other-devices) in it.
 - **LibrePhotos says that other devices cannot connect**: another program may be in the way. Restart the computer and try again. Your password is saved already.
 
 This is for your home network. LibrePhotos answers over plain HTTP, so do not use it in a café or hotel, and do not open the port to the internet.
@@ -98,6 +100,7 @@ On the computer where LibrePhotos runs, open LibrePhotos. Under **Forgot your pa
 
 - **Windows** asks for your PIN, your face or your fingerprint, or for the password you use for Windows.
 - **Mac**: use Touch ID or type the password of your Mac.
+- <Since version="1.9.0" /> **Linux**: LibrePhotos cannot ask there. The page names [the command](../installation/linux.md#forgotten-password) instead.
 
 A new window opens after that. Type a new password there within an hour. All other devices have to sign in again.
 

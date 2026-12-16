@@ -122,6 +122,8 @@ Gesichter erneut scannen geht noch einmal durch alle deine Fotos. Jedes Gesicht,
 
 <Since version="1.4.0" /> Jeder Gesichtsscan gibt jedem Gesicht ohne Vorschaubild ein neues. Das gilt für den Scan nach einem Fotoscan genauso wie für Gesichter erneut scannen. Das neue Vorschaubild wird aus dem Foto geschnitten, auf dem das Gesicht gefunden wurde. Hat ein Foto kein Vorschaubild, bleibt das graue Personensymbol, bis das Foto eines hat.
 
+<Since version="1.9.0" /> Ein Gesicht, das Gesichter erneut scannen wiederfindet, bekommt die Sicherheit des Detektors des aktuellen Modells für Gesichtserkennung, auch wenn ein früheres Modell ihm schon eine gegeben hat. Siehe [Gesichtsqualität](how-face-recognition-works.md#face-quality).
+
 :::note
 Ein erneuter Scan bringt Gesichter nicht zurück, die du mit der Aktion Gesicht löschen entfernt hast. Ein Löschen markiert das Gesicht als gelöscht und behält seinen Bereich in der Datenbank. Der erneute Scan überspringt jedes neu erkannte Gesicht, das sich mit einem vorhandenen Eintrag überschneidet. Dazu gehören auch gelöschte. Um ein gelöschtes Gesicht zurückzuholen, stelle es auf dem Reiter **Gelöscht** wieder her (siehe [Gelöschte Gesichter wiederherstellen](#restore-deleted-faces)).
 :::

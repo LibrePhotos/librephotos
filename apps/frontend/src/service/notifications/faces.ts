@@ -1,4 +1,4 @@
-import i18n from "../../i18n";
+import i18n, { i18nResolvedLanguage } from "../../i18n";
 import { toast } from "./toast";
 
 function trainFaces() {
@@ -77,7 +77,7 @@ function faceFoundInBox(personName: string) {
 /** "Anna and Ben" in the UI language, English when the runtime does not know it. */
 function listNames(names: readonly string[]): string {
   try {
-    return new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(names);
+    return new Intl.ListFormat(i18nResolvedLanguage(), { type: "conjunction" }).format(names);
   } catch {
     return new Intl.ListFormat("en", { type: "conjunction" }).format(names);
   }

@@ -30,7 +30,7 @@ import {
   type UploadTransport,
 } from "./transport";
 
-const COMPLETE_LIMIT_MS = 10 * 60_000;
+export const COMPLETE_LIMIT_MS = 10 * 60_000;
 export const UPLOAD_CHUNK_BYTES = 1_000_000;
 const MAX_RESTARTS = 3;
 const CHANGED = "the file changed while it was being uploaded";
