@@ -25,7 +25,6 @@ from api.faces.sharpness import sharpness_of
 from api.models import Face, LongRunningJob, Photo, Thumbnail, UpgradeTaskState, User
 from api.models.long_running_job import JobCancelledError
 from api.runtime import sidecars
-from api.thumbnails.face_turns import turn_face_boxes
 from api.tests.utils import (
     create_test_face,
     create_test_job,
@@ -33,6 +32,7 @@ from api.tests.utils import (
     create_test_photo,
     create_test_user,
 )
+from api.thumbnails.face_turns import turn_face_boxes
 
 migration_0286 = importlib.import_module("api.migrations.0286_face_quality_signals")
 
