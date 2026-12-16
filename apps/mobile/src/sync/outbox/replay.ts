@@ -69,7 +69,7 @@ export interface OutboxExecutor {
   serverAnswers(): Promise<boolean>;
 }
 
-export type ReplayToast = { level: "error"; kind: OutboxKind; message: string };
+export type ReplayToast = { level: "error"; kind: OutboxKind; message: string; code: string | null };
 
 export type DrainOptions = {
   now?: () => number;
@@ -231,7 +231,8 @@ export async function drainOutbox(
         if (entity) reread.add(entity);
         dropped += 1;
         opts.log?.({ op: "replay", entity: row.kind, level: "error", message: `dropped: ${message}` });
-        opts.onToast?.({ level: "error", kind: row.kind as OutboxKind, message });
+        const code = err instanceof ApiError ? err.serverCode : null;
+        opts.onToast?.({ level: "error", kind: row.kind as OutboxKind, message, code });
         continue;
       }
       const attempts = await failOutboxRow(db, row.id, message, {

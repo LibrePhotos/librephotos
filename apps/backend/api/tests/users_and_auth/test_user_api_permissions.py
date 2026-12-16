@@ -48,6 +48,7 @@ class UserTest(TestCase):
         "avatar",
         "is_superuser",
         "has_password",
+        "shows_sharing",
         "photo_count",
         "nextcloud_server_address",
         "nextcloud_username",

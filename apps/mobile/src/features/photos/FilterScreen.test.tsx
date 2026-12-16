@@ -72,6 +72,26 @@ describe("FilterScreen library views", () => {
     expect(queryByTestId("favorite-badge-plain")).toBeNull();
   });
 
+  it("says what is missing on an empty screen and offers the Library for screenshots", async () => {
+    const { getByTestId, getByText } = await renderWithDb(<FilterScreen filter="screenshots" title="Screenshots" />, t.db);
+    await settleDb();
+    expect(getByText("No screenshots yet")).toBeTruthy();
+    fireEvent.press(getByTestId("filter-empty-action"));
+    expect(router.push).toHaveBeenCalledWith("/profile/library");
+  });
+
+  it("groups favorites by day under a count", async () => {
+    await seedRemotePhotos(t.db, [
+      remotePhoto({ id: "a", isFavorite: true, rating: 5, timestamp: Date.UTC(2021, 1, 27, 12) }),
+      remotePhoto({ id: "b", isFavorite: true, rating: 5, timestamp: null }),
+    ]);
+    const { getByTestId, getByText } = await renderWithDb(<FilterScreen filter="favorites" title="Favorites" />, t.db);
+    await settleDb();
+    expect(getByTestId("filter-title-subtitle")).toHaveTextContent("2 photos");
+    expect(getByTestId("filter-timeline")).toBeTruthy();
+    expect(getByText("Without timestamp")).toBeTruthy();
+  });
+
   it("lists photos in none of your albums", async () => {
     await seedRemotePhotos(t.db, [remotePhoto({ id: "inAlbum" }), remotePhoto({ id: "loose" })]);
     await upsertUserAlbums(t.db, [

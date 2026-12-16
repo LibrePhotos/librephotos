@@ -77,7 +77,7 @@ The first startup takes 10-20 minutes:
 - The image build downloads the base images and installs the Python dependencies.
 - On first start the frontend container runs `yarn install`. It does this on every start, so the first start is the slowest.
 
-ML models are **not** downloaded during this step. They are fetched in the background the first time something needs them — saving ML settings, starting a photo scan, or running face recognition — and total several GB.
+ML models are **not** downloaded during this step. They are fetched in the background the first time something needs them — saving ML settings, starting a photo scan, or running face recognition — and total about 650 MB. The captioning model (about 370 MB) comes with the first caption.
 
 ### Step 4: Access LibrePhotos
 

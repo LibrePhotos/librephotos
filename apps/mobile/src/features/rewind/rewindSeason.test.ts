@@ -1,5 +1,6 @@
 import { rewindSeasonYear, rewindStillUnseen, rewindToOpen, rewindWorthShowing } from "./rewindSeason";
 import { busiestMonth, pace, quietestMonth, rewindSlides } from "./slidePlan";
+import { coverCollage } from "./RewindSlides";
 import { Rewind } from "@librephotos/api-client";
 import { rewindJson } from "@/test/memories";
 
@@ -42,5 +43,14 @@ describe("Rewind slides", () => {
     expect(pace(60, 2025)).toEqual({ count: 1, per: "week" });
     expect(pace(24, 2025)).toEqual({ count: 2, per: "month" });
     expect(pace(5, 2025)).toBeNull();
+  });
+});
+
+describe("coverCollage", () => {
+  it("fills whole rows so no slot stays empty", () => {
+    expect(coverCollage([1, 2, 3, 4, 5, 6, 7])).toEqual({ photos: [1, 2, 3, 4, 5, 6], columns: 3 });
+    expect(coverCollage([1, 2, 3, 4, 5])).toEqual({ photos: [1, 2, 3, 4], columns: 2 });
+    expect(coverCollage([1, 2, 3])).toEqual({ photos: [1, 2, 3], columns: 3 });
+    expect(coverCollage([])).toEqual({ photos: [], columns: 1 });
   });
 });

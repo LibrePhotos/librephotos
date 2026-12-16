@@ -1,6 +1,6 @@
 import { sheetGeometry, snapTarget } from "@/components/BottomSheet";
 import { containedRect, faceRect } from "./FaceOverlay";
-import { latToTileY, lonToTileX, mapsAppUrl, tileLayout, tileUrl } from "./MapPreview";
+import { latToTileY, lonToTileX, mapsAppUrl, tileLayout, tileSource, tileUrl } from "./MapPreview";
 import { parseEditableTimestamp, toEditableTimestamp } from "./timestamp";
 
 describe("bottom-sheet detents", () => {
@@ -10,6 +10,10 @@ describe("bottom-sheet detents", () => {
     expect(geometry.offsets.hidden).toBeGreaterThan(geometry.offsets.peek);
     expect(geometry.offsets.peek).toBeGreaterThan(geometry.offsets.full);
     expect(geometry.offsets.full).toBe(0);
+  });
+
+  it("snaps on the UI thread, where the grabber's pan gesture ends", () => {
+    expect(snapTarget).toHaveProperty("__workletHash");
   });
 
   it("snaps a slow drag to the nearest detent", () => {
@@ -116,9 +120,16 @@ describe("map tile layout", () => {
   });
 
   it("builds the same OSM tile URL the web frontend's osm style uses", () => {
-    expect(tileUrl({ x: 1, y: 2, z: 3, left: 0, top: 0 })).toBe(
+    expect(tileUrl({ x: 1, y: 2, z: 3 })).toBe(
       "https://tile.openstreetmap.org/3/1/2.png"
     );
+  });
+
+  it("asks OSM for tiles as LibrePhotos, since OSM blocks a library's default User-Agent", () => {
+    const source = tileSource({ x: 1, y: 2, z: 3 });
+    expect(source.uri).toBe("https://tile.openstreetmap.org/3/1/2.png");
+    expect(source.headers["User-Agent"]).toMatch(/^LibrePhotos-mobile\/.+github\.com\/LibrePhotos\/librephotos/);
+    expect(source.cacheKey).toBe("osm-tile-v2/3/1/2");
   });
 
   it("hands coordinates to the platform maps app", () => {

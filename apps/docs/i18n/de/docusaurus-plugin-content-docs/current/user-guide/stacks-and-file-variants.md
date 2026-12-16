@@ -22,19 +22,23 @@ Das passiert, sobald beide Dateien im selben Ordner liegen und den gleichen Name
 
 Live Photos (häufig auf dem iPhone) bestehen aus einem Standbild und einem kurzen Videoclip. LibrePhotos erkennt sie und fasst Bild und Video als Dateivarianten eines einzigen Fotos zusammen.
 
+<Since version="1.9.0" /> Ein Video gehört zu dem Foto mit demselben Namen im selben Ordner, wenn es eine `.mov`- oder `.mp4`-Datei von höchstens 5 Sekunden ist. Tragen beide Dateien Apples Kennung für Live Photos, muss es außerdem dieselbe sein. Jedes andere Video ist ein eigener Eintrag: `IMG_1.MP4` mit einer Minute Länge erscheint neben `IMG_1.JPG`. Bis 1.8.0 war jedes Video mit dem Namen eines Fotos in diesem Foto versteckt und kam mit ihm in den Papierkorb. Der erste Scan oder Upload nach dem Update zeigt diese Videos wieder.
+
+Du kannst die beiden Hälften eines Live Photos in beliebiger Reihenfolge hochladen. Kommt das Video zuerst, ist es bis einige Minuten nach dem Upload ein eigener Eintrag.
+
 ### Wie der Scan Varianten zusammenfasst {#how-scanning-groups-variants}
 
 LibrePhotos nutzt einen Scan in zwei Phasen, um Dateivarianten zusammenzufassen:
 
-1. **Phase 1, Gruppieren**: Vor der Verarbeitung werden alle Bild- und Videodateien nach Ordner und Dateinamen ohne Endung gruppiert. Zum Beispiel werden `IMG_001.jpg` und `IMG_001.CR2` im selben Ordner eine Gruppe. XMP-Sidecar-Dateien werden in dieser Phase beiseitegelegt.
+1. **Phase 1, Gruppieren**: Vor der Verarbeitung werden alle Bild- und Videodateien nach Ordner und Dateinamen ohne Endung gruppiert. Zum Beispiel werden `IMG_001.jpg` und `IMG_001.CR2` im selben Ordner eine Gruppe. <Since version="1.9.0" /> Ein Video, das mit einem Foto nur den Namen teilt, bekommt eine eigene Gruppe. XMP-Sidecar-Dateien werden in dieser Phase beiseitegelegt.
 
 2. **Phase 2, Verarbeitung**: Jede Gruppe wird zusammen verarbeitet. Daraus entsteht ein Foto mit allen Dateien als Varianten. Die Hauptdatei für die Anzeige wird automatisch nach dieser Rangfolge gewählt: JPEG, dann Video, dann RAW. Sind alle Bildgruppen fertig, werden die XMP-Sidecar-Dateien verarbeitet und dem Foto zugeordnet, zu dem sie gehören.
 
 Die Metadaten werden aus der Hauptdatei und aus den XMP-Sidecar-Dateien jeder Variante gelesen. Auch eine Sidecar-Datei, die nach der RAW-Datei benannt ist (`IMG_001.CR2.xmp`, so schreiben darktable und andere RAW-Editoren sie), zählt. So kommen Bewertung, Schlagwörter, Beschreibung oder Gesichtsbereiche, die im RAW-Editor gesetzt wurden, am Foto an. Gibt es beide, gewinnt die Sidecar-Datei mit dem Namen der Hauptdatei (`IMG_001.xmp` oder `IMG_001.jpg.xmp`) gegenüber der des RAW. <Since version="1.4.0" /> Bis 1.3.0 wurden nur Sidecar-Dateien gelesen, deren Name zur Hauptdatei passte. Ein **Erneut scannen** auf der Seite Bibliothek holt die anderen nach.
 
-Nach jedem Scan läuft automatisch ein Auftrag **Dateivarianten reparieren**. Er sucht RAW-Dateien, die als eigenes Foto gelandet sind, und führt sie mit dem passenden Bildfoto zusammen. Gleicher Ordner und gleicher Dateiname ohne Endung gelten als passend, also JPEG, HEIC, PNG oder TIFF. Außerdem korrigiert er die Hauptdatei für die Anzeige, wenn eine RAW-Datei noch als Hauptdatei markiert ist. Live-Photo-Videos, die schon als eigene Fotos gescannt wurden, führt dieser Auftrag nicht zusammen.
+Nach jedem Scan läuft automatisch ein Auftrag **Dateivarianten reparieren**. Er sucht RAW-Dateien, die als eigenes Foto gelandet sind, und führt sie mit dem passenden Bildfoto zusammen. Gleicher Ordner und gleicher Dateiname ohne Endung gelten als passend, also JPEG, HEIC, PNG oder TIFF. Außerdem korrigiert er die Hauptdatei für die Anzeige, wenn eine RAW-Datei noch als Hauptdatei markiert ist. <Since version="1.9.0" /> Er macht auch aus einem Live Photo, dessen Video ein eigenes Foto ist, ein einziges Foto, und er zeigt Videos wieder, die in einem Foto mit demselben Namen versteckt waren. Dasselbe passiert nach einem Upload.
 
-<Since version="1.8.0" /> Ein RAW-Foto, das etwas Eigenes hat, das dem Bildfoto fehlt (ein Album, einen Tag, eine Bewertung, eine Bildbeschreibung, die du geschrieben hast, eine Bearbeitung, ein benanntes Gesicht, einen manuellen Stapel oder eine Kategorie, die du korrigiert hast), bleibt unverändert. Das gilt auch für ein RAW-Foto, das Titelbild eines Albums, eines Ereignisses oder einer Person ist. Entfernst du das oder gibst es auch dem Bildfoto, führt der nächste Scan beide zusammen.
+<Since version="1.8.0" /> Ein RAW-Foto (<Since version="1.9.0" /> oder das Video eines Live Photos), das etwas Eigenes hat, das dem Bildfoto fehlt (ein Album, einen Tag, eine Bewertung, eine Bildbeschreibung, die du geschrieben hast, eine Bearbeitung, ein benanntes Gesicht, einen manuellen Stapel oder eine Kategorie, die du korrigiert hast), bleibt unverändert. Das gilt auch für ein RAW-Foto, das Titelbild eines Albums, eines Ereignisses oder einer Person ist. Entfernst du das oder gibst es auch dem Bildfoto, führt der nächste Scan beide zusammen.
 
 ### Dateivarianten anzeigen {#viewing-file-variants}
 
@@ -42,7 +46,7 @@ Wenn du ein Foto mit Dateivarianten ansiehst:
 
 - Eine **RAW-Markierung** erscheint auf der Vorschau im Fotoraster.
 - In der Seitenleiste der Fotoansicht erscheint neben dem Dateinamen (neben Maßen und Dateigröße) bei einem Foto mit weiteren Formaten der Link **+N Formate**. Beim Aufklappen erscheinen die Nicht-Hauptvarianten, jede mit einer Formatmarkierung (**JPG**, **RAW**, **VIDEO**, **META** oder **FILE**).
-- Wenn du Fotos aus dem Raster herunterlädst, werden automatisch alle Dateivarianten jedes Fotos in einer ZIP-Datei mitgeliefert. <Since version="1.8.0" /> Ein einzelnes Foto, das nur eine Datei hat, kommt als diese Datei. Siehe [Fotos herunterladen](./viewing-photos.md#downloading-photos). <Since version="1.4.0" /> Dazu gehören auch deren XMP-Sidecar-Dateien. Siehe [Sidecar-Dateien im Download](./exif-data.md#sidecars-in-a-download).
+- Wenn du Fotos aus dem Raster herunterlädst, werden automatisch alle Dateivarianten jedes Fotos in einer ZIP-Datei mitgeliefert. <Since version="1.8.0" /> Ein einzelnes Foto, das nur eine Datei hat, kommt als diese Datei. Siehe [Fotos herunterladen](./photo-viewer.md#downloading-photos). <Since version="1.4.0" /> Dazu gehören auch deren XMP-Sidecar-Dateien. Siehe [Sidecar-Dateien im Download](./exif-data.md#sidecars-in-a-download).
 
 <Since version="1.8.0" /> Jede Datei wird nur einmal aufgeführt. Bis 1.7.0 konnte auf einer PostgreSQL-Datenbank ein und dieselbe Sidecar-Datei oder ein Bewegungsclip zweimal angehängt werden, wenn zwei Scans oder Uploads zusammentrafen. Dann zeigte die Liste sie zweimal. Das Update entfernt, was doppelt vorhanden ist. Dabei geht kein Foto, keine Freigabe und keine Datei auf dem Datenträger verloren.
 
@@ -63,6 +67,8 @@ Sind Fotos gestapelt, erscheint in deiner Zeitleiste nur das Titelfoto des Stape
 | **Manueller Stapel** | Beliebige Fotos, die du zusammenfassen willst | Manuell |
 
 ### Automatische Stapelerkennung {#automatic-stack-detection}
+
+<Since version="1.9.0" /> Serienaufnahmen unter neuen Fotos werden nach einem Scan oder Upload von selbst gestapelt. LibrePhotos betrachtet dafür die neuen Fotos und die, die direkt davor und danach aufgenommen wurden. Eine Serie, die in mehreren Uploads ankommt, wird so ein einziger Stapel. Ein Titelbild, das du gewählt hast, bleibt das Titelbild, und Fotos in einem Stapel, den du selbst erstellt hast, bleiben dort. Fotos, die schon vor dem Update in der Bibliothek waren, werden nur gestapelt, wenn du auf **Fotostapel erkennen** klickst oder wenn ein neues Foto zur selben Serie gehört. Archivierte Fotos bleiben außen vor. Damit nichts von selbst gestapelt wird, schalte in den Einstellungen alle Regeln aus. Die Regel **Visual Similarity** (visuelle Ähnlichkeit) läuft nur über die Schaltfläche.
 
 Die Erkennung von Serien arbeitet mit einer Liste von Regeln, die für jeden Benutzer gespeichert ist. Standardmäßig sind diese harten Kriterien eingeschaltet:
 
@@ -85,7 +91,7 @@ Verfügbar, aber **standardmäßig ausgeschaltet** sind diese weichen Kriterien.
 
 Öffne **Einstellungen** und darin **Erweitert** unter **Fotos**. Dort kannst du mit **Kurz hintereinander aufgenommene Fotos** diese Regeln einschalten, ausschalten, umsortieren, hinzufügen oder entfernen. Dazu gehören auch zusätzliche Voreinstellungen, etwa eine lockerere Zeitstempelregel mit 5 Sekunden oder ein eigenes Dateinamensmuster. Änderungen gelten beim nächsten Lauf von **Stapel erkennen**.
 
-Du startest die Erkennung von Stapeln auf der Seite **Organisieren → Fotostapel**, indem du auf **Fotostapel erkennen** klickst und die Arten wählst, nach denen gesucht werden soll.
+Du kannst die Erkennung von Stapeln auch selbst starten: auf der Seite **Organisieren → Fotostapel**, indem du auf **Fotostapel erkennen** klickst und die Arten wählst, nach denen gesucht werden soll. Das baut alle Serienstapel deiner Bibliothek neu auf, auch die, die du aufgelöst hast.
 
 ### Die Seite Organisieren {#the-organizing-page}
 
@@ -97,7 +103,7 @@ Die Seite **Organisieren** ist deine zentrale Stelle für Stapel und Duplikate. 
 - Nach Stapelart filtern. Das Auswahlmenü bietet **Alle Arten** und jede Art, von der du tatsächlich Stapel hast
 - Klicke auf einen Stapel, um das **Stapelfenster** zu öffnen. Es zeigt alle Fotos der Gruppe mit Details (Auflösung, Dateigröße, Kamera, Datum)
 - **Als Cover festlegen**: Wähle, welches Foto den Stapel in der Zeitleiste vertritt
-- **Stapel auflösen**: Hebt die Gruppierung auf. Vorher wird gefragt. Die Fotos bleiben in deiner Bibliothek. Ein Serien- oder Belichtungsreihen-Stapel kommt bei der nächsten Erkennung zurück. Ein manueller Stapel muss dagegen von Hand neu erstellt werden
+- **Stapel auflösen**: Hebt die Gruppierung auf. Vorher wird gefragt. Die Fotos bleiben in deiner Bibliothek. Ein Serienstapel kommt nur zurück, wenn du auf **Fotostapel erkennen** klickst (bis 1.8.0 war das die einzige Erkennung). Ein manueller Stapel muss dagegen von Hand neu erstellt werden
 - **In voller Größe anzeigen**: Durchblättere die Fotos des Stapels in der großen Fotoansicht
 
 #### Manuelle Stapel erstellen {#creating-manual-stacks}

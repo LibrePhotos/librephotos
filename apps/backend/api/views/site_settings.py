@@ -26,6 +26,7 @@ from api.drf.request_user import request_user
 from api.error_reports.send import MAINTAINERS, OWN_SERVER, mode_available
 from api.jobs.queue import enqueue_task
 from api.models import LongRunningJob, User
+from api.nature.embed import embed_nature_photos_for_everyone, remove_nature_pack
 from api.photos.retention import expired_trash_counts
 from api.runtime.features import (
     FEATURES,
@@ -39,10 +40,13 @@ from api.runtime.ml_models import (
     do_all_models_exist,
     feature_model_ready,
     latest_model_download,
+    nature_model_exists,
+    nature_model_size,
     start_model_download,
 )
 from api.search.semantic import OPENCLIP
 from api.serializers.site_settings import (
+    RemovedNaturePackSerializer,
     SiteSettingsRequest,
     SiteSettingsSerializer,
     TrashRetentionPreviewQuery,
@@ -88,7 +92,11 @@ SETTING_KEYS = (
 )
 
 
-def _features(config: dict[str, Any]) -> dict[str, dict[str, bool | None]]:
+def _download_size(feature: Feature) -> int | None:
+    return nature_model_size() if feature == "NATURE_PACK" else None
+
+
+def _features(config: dict[str, Any]) -> dict[str, dict[str, bool | int | None]]:
     """Each feature switch, for the Features card in the site settings.
 
     Whether the feature runs, whether the environment locked it off, and
@@ -104,6 +112,7 @@ def _features(config: dict[str, Any]) -> dict[str, dict[str, bool | None]]:
                 str(config["FACE_RECOGNITION_MODEL"]),
                 str(config["CAPTIONING_MODEL"]),
             ),
+            "download_size": _download_size(feature),
         }
         for feature in FEATURES
     }
@@ -260,6 +269,8 @@ class SiteSettingsView(APIView):
             # Check at once, so the line under the switch has an answer today.
             enqueue_task(check_for_updates)
         admin = User.objects.get(id=request_user(request).id)
+        if data.get("nature_pack_enabled") is True and nature_model_exists():
+            embed_nature_photos_for_everyone()
         if not do_all_models_exist():
             # Not a new job per save: the settings form saves on every
             # toggle and blur, often while the first download is still
@@ -289,3 +300,11 @@ class TrashRetentionPreviewView(APIView):
         return Response(
             {"days": days, "photo_count": photo_count, "user_count": user_count}
         )
+
+
+class RemoveNaturePackView(APIView):
+    permission_classes = (IsAdminUser,)
+
+    @extend_schema(request=None, responses=RemovedNaturePackSerializer)
+    def post(self, request: Request, format: str | None = None) -> Response:
+        return Response({"removed": remove_nature_pack()})

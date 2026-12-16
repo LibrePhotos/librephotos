@@ -11,6 +11,7 @@ import {
   useUpdateUserMutation,
 } from "../../api_client/user/hooks";
 import { reportUserSaveError } from "../../util/apiErrors";
+import { useSavedPasswordKey } from "../auth/useSavedPasswordKey";
 import { makeMissingEmailSchema } from "./MissingEmail.schema";
 import { SettingsCard } from "./SettingsCard";
 
@@ -18,6 +19,7 @@ function OwnEmailForm({ user }: Readonly<{ user: User }>) {
   const { t } = useTranslation();
   const updateUser = useUpdateUserMutation({ reportsErrors: true });
   const [mustUseProfile, setMustUseProfile] = useState(false);
+  const passwordKey = useSavedPasswordKey();
   const form = useForm({
     initialValues: { email: "", currentPassword: "" },
     validate: schemaResolver(makeMissingEmailSchema(t), { sync: true }),
@@ -61,6 +63,7 @@ function OwnEmailForm({ user }: Readonly<{ user: User }>) {
             autoComplete="current-password"
             label={t("settings.password.currentpassword")}
             {...form.getInputProps("currentPassword")}
+            {...passwordKey}
           />
         )}
       </Group>

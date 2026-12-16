@@ -1,7 +1,7 @@
 # On top of requirements.txt: what scripts/build_standalone.py needs to turn the
 # backend into a self-contained binary. Nuitka compiles it; WhiteNoise serves
 # the frontend build from the binary the way the unified image does.
-nuitka==4.4.1
+nuitka==4.4.3
 ordered-set==4.1.0
 zstandard==0.26.0
 # Notification area (tray) icon of the standalone build.
@@ -9,9 +9,12 @@ pystray==0.19.5
 # pystray draws the icon with Pillow: the same pin as requirements.txt, so the
 # file alone never admits a release with a known vulnerability.
 Pillow==13.0.0
+jeepney==0.9.0 ; sys_platform == "linux"
+patchelf==0.19.3 ; sys_platform == "linux"
 pyobjc-core==13.1 ; sys_platform == "darwin"
 pyobjc-framework-Cocoa==13.1 ; sys_platform == "darwin"
 pyobjc-framework-Quartz==13.1 ; sys_platform == "darwin"
 pyobjc-framework-Security==13.1 ; sys_platform == "darwin"
 pyobjc-framework-LocalAuthentication==13.1 ; sys_platform == "darwin"
 pyobjc-framework-WebKit==13.1 ; sys_platform == "darwin"
+dmgbuild==2.0.0 ; sys_platform == "darwin"

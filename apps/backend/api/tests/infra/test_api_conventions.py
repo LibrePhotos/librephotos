@@ -75,6 +75,7 @@ from api.tests.utils import (
 )
 from api.views.albums import AlbumThingViewSet
 from api.views.password_reset import PasswordResetConfirmView, PasswordResetView
+from api.views.sso import MobileSSOTokenView
 from api.views.user import UserViewSet
 from librephotos import urls as project_urls
 from librephotos.urls import (
@@ -164,6 +165,10 @@ ROUTER_VERBS: dict[str, set[str]] = {
         "POST add_photos",
         "POST remove_photos",
         "POST merge",
+        "GET smart",
+        "PATCH smart",
+        "GET suggestions",
+        "POST review",
     },
     "api/photos/shared/tome": {"GET list"},
     "api/photos/shared/tome/places": {"GET list"},
@@ -599,6 +604,8 @@ ANONYMOUS_VIEWS: dict[str, str] = {
     "api.views.server_info.ApiHelpView": "API overview",
     "api.views.site_settings.SiteSettingsView": "GET: read before sign-in",
     "api.views.sso.SSOConfigView": "which SSO buttons the sign-in page shows",
+    "api.views.sso.MobileSSOStartView": "starts the mobile app's single sign-on",
+    "api.views.sso.MobileSSOTokenView": "the one-time code is the credential",
     "api.views.user.IsFirstTimeSetupView": "read before sign-in",
     "api.views.user.UserViewSet": (
         "list/retrieve of public users; create for first-time setup and sign-up"
@@ -641,6 +648,7 @@ STAFF_ONLY_VIEWS = {
     "api.views.scan_triggers.StripThumbnailMetadataView",
     "api.views.scan_triggers.TrashPhotosOutsideLibraryView",
     "api.views.services.ServiceViewSet",
+    "api.views.site_settings.RemoveNaturePackView",
     "api.views.site_settings.TrashRetentionPreviewView",
     "api.views.gallery.GalleryPreviewView",
     "api.views.updates.InstallUpdateView",
@@ -669,6 +677,7 @@ THROTTLED_AUTH_VIEWS: tuple[type[APIView], ...] = (
     CustomTokenRefreshView,
     PasswordResetView,
     PasswordResetConfirmView,
+    MobileSSOTokenView,
     UserViewSet,  # create: sign-up and first-time setup
 )
 

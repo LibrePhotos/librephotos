@@ -43,6 +43,8 @@ function mapPermission(p: MediaLibrary.PermissionResponse): MediaPermission {
 
 const MEDIA_TYPES = [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video];
 
+export const READ_PERMISSIONS: MediaLibrary.GranularPermission[] = ["photo", "video"];
+
 const ASSET_NOT_FOUND = "ERR_ASSET_NOT_FOUND";
 
 export type NextMediaObjects = {
@@ -120,7 +122,7 @@ async function locateOnIos(
     if (isGone(err)) return null;
     throw err;
   }
-  const { accessPrivileges } = mapPermission(await MediaLibrary.getPermissionsAsync());
+  const { accessPrivileges } = mapPermission(await MediaLibrary.getPermissionsAsync(false, READ_PERMISSIONS));
   const holding = accessPrivileges === "all" ? (await asset.getAlbums()).map((a) => a.id) : null;
   const listed = created == null ? null : await listedAt(assetId, created);
   return {
@@ -135,10 +137,10 @@ export function createExpoMediaProvider(
 ): MediaProvider {
   return {
     async getPermissions() {
-      return mapPermission(await MediaLibrary.getPermissionsAsync());
+      return mapPermission(await MediaLibrary.getPermissionsAsync(false, READ_PERMISSIONS));
     },
     async requestPermissions() {
-      return mapPermission(await MediaLibrary.requestPermissionsAsync());
+      return mapPermission(await MediaLibrary.requestPermissionsAsync(false, READ_PERMISSIONS));
     },
     async getAlbums() {
       // `includeSmartAlbums` is deliberately OFF. iOS returns ~20 overlapping

@@ -89,6 +89,7 @@ from api.runtime.features import feature_enabled
 from api.runtime.ml_models import missing_models_prerequisites
 from api.search.embedding_jobs import batch_calculate_clip_embedding
 from api.search.semantic import semantic_shares_tagger
+from api.stacks.new_bursts import has_new_photos, stack_new_bursts_job
 from api.thumbnails import render
 from api.video import color
 
@@ -771,6 +772,14 @@ def queue_scan_followups(job_id: UUID | str) -> None:
     logger.info("Added %s photos", added_photo_count)
 
     _queue_followup_jobs(user, options["full_scan"], options["scan_missing_photos"])
+    _queue_burst_followup(user)
+
+
+def _queue_burst_followup(user: User) -> None:
+    if has_new_photos(user):
+        enqueue_followup(
+            user, LongRunningJob.JOB_DETECT_STACKS, stack_new_bursts_job, user
+        )
 
 
 def _queue_followup_jobs(user: User, full_scan: bool, scan_missing: bool) -> None:

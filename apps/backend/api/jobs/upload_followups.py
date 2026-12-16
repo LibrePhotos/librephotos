@@ -46,6 +46,7 @@ from api.directory_watcher.processing_jobs import (
     ocr_has_work,
     queue_ocr_followup,
 )
+from api.directory_watcher.repair_jobs import repair_live_photos
 from api.faces.classify import cluster_all_faces
 from api.faces.clustering_gate import clustering_allowed_at, enough_new_faces
 from api.jobs.queue import enqueue_followup, next_scheduled_run, schedule_once_by
@@ -58,6 +59,7 @@ from api.search.embedding_jobs import (
     photos_missing_clip_embeddings,
 )
 from api.search.similarity import build_image_similarity_index
+from api.stacks.new_bursts import stack_new_bursts
 
 logger = logging.getLogger(__name__)
 
@@ -261,6 +263,15 @@ def embed_missing_photos(run: FollowupRun) -> None:
     batch_calculate_clip_embedding(run.user, heartbeat=run.heartbeat)
 
 
+def join_live_photos(run: FollowupRun) -> None:
+    if run.photos_added:
+        repair_live_photos(run.user, "upload follow-ups", run.heartbeat)
+
+
+def stack_bursts(run: FollowupRun) -> None:
+    stack_new_bursts(run.user, run.heartbeat)
+
+
 def rebuild_similarity_index(run: FollowupRun) -> None:
     """Take new photos into the index when no step rebuilt it.
 
@@ -325,6 +336,8 @@ FollowupStep = Callable[[FollowupRun], None]
 # In order: the index first, so uploads are searchable as soon as possible;
 # the faces are encoded before they are counted for clustering.
 FOLLOWUP_STEPS: tuple[FollowupStep, ...] = (
+    join_live_photos,
+    stack_bursts,
     embed_missing_photos,
     rebuild_similarity_index,
     encode_faces,

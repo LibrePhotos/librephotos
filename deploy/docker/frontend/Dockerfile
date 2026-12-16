@@ -16,6 +16,7 @@ RUN yarn install --frozen-lockfile --network-timeout 1000000
 
 # Copy the rest of the source
 COPY packages/api-client/ /usr/src/app/packages/api-client/
+COPY packages/photo-editor/ /usr/src/app/packages/photo-editor/
 COPY apps/frontend/ ./
 
 ARG GIT_HASH=unknown

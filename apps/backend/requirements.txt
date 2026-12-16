@@ -11,9 +11,9 @@ drf-spectacular==0.30.0
 geopy==2.5.0
 # uvicorn picks httptools and uvloop up when they are installed. watchfiles (--reload with
 # DEBUG=1) is in requirements.dev.txt; without it --reload polls the files.
-uvicorn==0.55.0
+uvicorn==0.56.0
 httptools==0.9.0
-uvloop==0.23.0; sys_platform == "linux"
+uvloop==0.24.0; sys_platform == "linux"
 # Runs the WSGI app under uvicorn with real streaming; Django's ASGI handler would buffer
 # every sync StreamingHttpResponse/FileResponse.
 a2wsgi==1.10.11
@@ -28,7 +28,7 @@ exiftool-bin @ https://github.com/LibrePhotos/librephotos/releases/download/wind
 ffmpeg-bin @ https://github.com/LibrePhotos/librephotos/releases/download/ffmpeg-bin-9.0.2/ffmpeg_bin-9.0.2-py3-none-win_amd64.whl ; sys_platform == "win32"
 ffmpeg-bin @ https://github.com/LibrePhotos/librephotos/releases/download/ffmpeg-bin-9.0.2/ffmpeg_bin-9.0.2-py3-none-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and platform_machine == "x86_64"
 ffmpeg-bin @ https://github.com/LibrePhotos/librephotos/releases/download/ffmpeg-bin-9.0.2/ffmpeg_bin-9.0.2-py3-none-manylinux_2_28_aarch64.whl ; sys_platform == "linux" and platform_machine == "aarch64"
-psycopg[binary]==3.3.9
+psycopg[binary]==3.3.10
 # Imported directly, so declared here instead of left to other packages: requests
 # (sidecars, geocoders, the Nextcloud client, updates), urllib3
 # (api/runtime/sidecars.py, nextcloud/server_address.py) through requests and
@@ -44,7 +44,7 @@ tzdata==2026.6
 # uvicorn, PyJWT through django-allauth[socialaccount] and djangorestframework-simplejwt.
 certifi==2026.11.20
 h11==0.16.0
-idna==3.21
+idna==3.22
 PyJWT==2.15.1
 # pyvips-binary bundles libvips, but without HEVC (HEIC), JPEG XL, BMP and JPEG 2000
 # loaders; api/thumbnails/decoding.py falls back to Pillow with these two plugins.
@@ -55,12 +55,12 @@ pillow-jxl-plugin==1.3.8
 rawpy==0.28.0
 # The editor develops RAW files with FlashRaw (api/editing/source.py), 5 to 9 times
 # faster than LibRaw; rawpy stays for what it cannot read and for embedded thumbnails.
-flashraw==0.6.0
+flashraw==0.7.0
 psutil==7.2.2
 concurrent-log-handler==0.9.31
 watchdog==7.1.1
 # Error reporting (#2938): captures errors into the saved error reports (api/error_reports).
-sentry-sdk==2.77.0
+sentry-sdk==2.78.0
 
 # tokenizers is in requirements.nodeps.txt, installed after this file with --no-deps.
 argon2-cffi==25.1.0

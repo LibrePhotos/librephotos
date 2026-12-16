@@ -229,8 +229,10 @@ export type ViewerMoreSheetProps = {
   onToggleArchive: () => void;
   onToggleHide: () => void;
   onTogglePublic: () => void;
+  onPhotoLink?: () => void;
   onDeletePermanently: () => void;
   onFindSimilar?: () => void;
+  onSlideshow?: () => void;
 };
 
 const SAVE_WAITING = { pending: "viewer.editedRendering", failed: "viewer.editedFailed" } as const;
@@ -240,6 +242,7 @@ export function ViewerMoreSheet(props: ViewerMoreSheetProps) {
   const { t } = useTranslation();
   const items: MenuItem[] = [];
   const { saveOptions, onSaveVariant } = props;
+  if (props.onSlideshow) items.push({ key: "slideshow", icon: "slideshow", label: t("viewer.slideshow"), onPress: props.onSlideshow });
   if (props.canSaveToDevice && saveOptions && onSaveVariant) {
     items.push(
       ...saveOptions.map((option): MenuItem => ({
@@ -293,6 +296,15 @@ export function ViewerMoreSheet(props: ViewerMoreSheetProps) {
       onPress: props.onFindSimilar,
     });
   }
+  if (props.onPhotoLink) {
+    items.push({
+      key: "photo-link",
+      icon: "link",
+      label: t("photoLinks.menu"),
+      action: "makePublic",
+      onPress: props.onPhotoLink,
+    });
+  }
   // Only a trashed item can be deleted for good, as on the web's Trash.
   if (props.inTrashcan) {
     items.push({
@@ -325,12 +337,8 @@ export type ViewerEditSheetProps = {
   canRotate: boolean;
   onRotateLeft: () => void;
   onRotateRight: () => void;
-  onEditDate: () => void;
-  onEditLocation: () => void;
-  onEditTags: () => void;
 };
 
-/** The photo's editable facts. All server-side edits, so all online-only. */
 export function ViewerEditSheet(props: ViewerEditSheetProps) {
   const { t } = useTranslation();
   const items: MenuItem[] = [];
@@ -346,11 +354,6 @@ export function ViewerEditSheet(props: ViewerEditSheetProps) {
       }
     );
   }
-  items.push(
-    { key: "date", icon: "calendar", label: t("viewer.editDateTime"), action: "timestamp", onPress: props.onEditDate },
-    { key: "location", icon: "location", label: t("viewer.editLocation"), action: "location", onPress: props.onEditLocation },
-    { key: "tags", icon: "tags", label: t("viewer.editTags"), action: "tags", onPress: props.onEditTags }
-  );
   return (
     <MenuSheet
       testID="viewer-edit-sheet"

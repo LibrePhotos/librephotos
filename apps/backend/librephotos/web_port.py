@@ -38,10 +38,14 @@ class Claim:
 
     def hold_own_address(self) -> bool:
         address = (OWN_ADDRESS, self.port)
+        for held in self.sockets:
+            share_port(held)
         if any(held.getsockname() == address for held in self.sockets):
             return True
         try:
-            own = _listening_socket(socket.AF_INET, socket.SOCK_STREAM, 0, address)
+            own = _listening_socket(
+                socket.AF_INET, socket.SOCK_STREAM, 0, address, shared=True
+            )
         except OSError as error:
             logger.warning("Somebody else has %s:%s: %s", *address, error)
             return False
@@ -67,11 +71,18 @@ def is_loopback(host: str) -> bool:
         return False
 
 
+def share_port(held: socket.socket) -> None:
+    if sys.platform == "linux":
+        held.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+
+
 def _listening_socket(
-    family: int, kind: int, proto: int, address: Address
+    family: int, kind: int, proto: int, address: Address, shared: bool = False
 ) -> socket.socket:
     opened = socket.socket(family, kind, proto)
     try:
+        if shared:
+            share_port(opened)
         if sys.platform != "win32":
             opened.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         if family == socket.AF_INET6:
@@ -84,7 +95,7 @@ def _listening_socket(
     return opened
 
 
-def listen(host: str, port: int) -> list[socket.socket]:
+def listen(host: str, port: int, shared: bool = False) -> list[socket.socket]:
     found = socket.getaddrinfo(
         host, port, type=socket.SOCK_STREAM, flags=socket.AI_PASSIVE
     )
@@ -92,7 +103,7 @@ def listen(host: str, port: int) -> list[socket.socket]:
     missing: OSError | None = None
     for family, kind, proto, _, address in dict.fromkeys(found):
         try:
-            opened.append(_listening_socket(family, kind, proto, address))
+            opened.append(_listening_socket(family, kind, proto, address, shared))
         except OSError as error:
             if error.errno == errno.EADDRNOTAVAIL:
                 missing = error

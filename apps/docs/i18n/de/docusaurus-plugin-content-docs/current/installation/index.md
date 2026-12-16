@@ -21,6 +21,7 @@ Software.
 | Windows-PC | [LibrePhotos für Windows](windows-standalone.md) | Ein Installationsprogramm, wie bei anderen Programmen. |
 | Mac mit Apple-Chip (M1 oder neuer) | [LibrePhotos für Mac](macos.md) <Since version="1.7.0" /> | Eine App für den Ordner Programme. |
 | Mac mit Intel-Chip | [LibrePhotos Viewer](/viewer) oder [Docker](#docker) | Das Mac-Programm läuft nicht auf diesen Macs. Der Viewer schon, aber er kann nicht nach dem suchen, was auf einem Foto ist. |
+| Linux | [LibrePhotos für Linux](linux.md) <Since version="1.9.0" /> | Ein Befehl im Terminal. Danach aktualisiert es sich selbst. |
 
 ### Welchen Chip hat mein Mac? {#mac-chip}
 
@@ -30,8 +31,7 @@ Intel-Chip.
 
 ### Was passiert nach der Installation? {#after-installing}
 
-1. LibrePhotos öffnet sich in deinem Webbrowser. Der Browser ist nur sein Fenster: Deine Fotos bleiben auf deinem
-   Computer. Der erste Start dauert ein bis zwei Minuten.
+1. LibrePhotos öffnet sich in einem eigenen Fenster. Deine Fotos bleiben auf deinem Computer. Der erste Start dauert ein bis zwei Minuten.
 
    ![Die Seite, die LibrePhotos beim ersten Start zeigt: LibrePhotos wird vorbereitet. Das ist der erste Start. Er dauert ein bis zwei Minuten. Danach öffnet sich LibrePhotos hier von selbst.](/img/guide/first-start-getting-ready.webp)
 
@@ -67,5 +67,5 @@ oder zu einem Mac mit Intel-Chip. Es gibt zwei Varianten und Anleitungen für zw
   Kustomize-Manifeste in `deploy/k8s`, mit eigenen Schritten für Installation und Update.
 
 :::note
-<Since version="1.5.0" /> Der einzelne Container führt die Modelle für maschinelles Lernen auf einer Grafikkarte von Intel, AMD oder NVIDIA aus, so wie die Standard-Einrichtung: Gib seinem Container dieselben Einstellungen wie dem Dienst `backend` in [Utilizing GPU Acceleration](environment-variables.md#utilizing-gpu-acceleration). Bis 1.4.0 lief er nur auf dem Prozessor, und für die Grafikkarte brauchte man die Standard-Einrichtung mit dem Image `reallibrephotos/librephotos-gpu`, das nur NVIDIA kann.
+<Since version="1.5.0" /> Der einzelne Container führt die Modelle für maschinelles Lernen auf einer Grafikkarte von Intel, AMD oder NVIDIA aus, so wie die Standard-Einrichtung: Gib seinem Container dieselben Einstellungen wie dem Dienst `backend` in [Utilizing GPU Acceleration](gpu.md). Bis 1.4.0 lief er nur auf dem Prozessor, und für die Grafikkarte brauchte man die Standard-Einrichtung mit dem Image `reallibrephotos/librephotos-gpu`, das nur NVIDIA kann.
 :::

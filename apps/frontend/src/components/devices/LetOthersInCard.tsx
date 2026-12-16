@@ -54,7 +54,9 @@ export function LetOthersInCard({ needsPassword, user }: Props) {
             {...form.getInputProps("password")}
           />
         ) : null}
-        <Text size="sm">{kind === "macos" ? t("devices.ask_macos") : t("devices.ask_windows")}</Text>
+        {kind === "linux" ? null : (
+          <Text size="sm">{kind === "macos" ? t("devices.ask_macos") : t("devices.ask_windows")}</Text>
+        )}
         <Text size="sm" c="dimmed">
           {t("devices.home_only")}
         </Text>

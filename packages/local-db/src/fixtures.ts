@@ -41,6 +41,7 @@ export function remotePhoto(overrides: Partial<RemotePhotoInput> = {}): RemotePh
     longitude: overrides.longitude ?? null,
     searchLocation: overrides.searchLocation ?? null,
     dominantColor: overrides.dominantColor ?? null,
+    thumbhash: overrides.thumbhash ?? null,
     bucketDay: overrides.bucketDay ?? bucketDayFromMs(basis),
     bucketMonth: overrides.bucketMonth ?? bucketMonthFromMs(basis),
   };

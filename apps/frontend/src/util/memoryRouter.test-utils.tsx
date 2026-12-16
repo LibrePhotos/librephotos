@@ -6,6 +6,7 @@ type TestPage = Readonly<{
   path: string;
   component: RouteComponent;
   validateSearch?: (search: Record<string, unknown>) => object;
+  loader?: () => Promise<void>;
 }>;
 
 /**
@@ -15,8 +16,8 @@ type TestPage = Readonly<{
  */
 export function createTestRouter(pages: readonly TestPage[], initialUrl: string) {
   const rootRoute = createRootRoute({ component: Outlet });
-  const routes = pages.map(({ path, component, validateSearch }) =>
-    createRoute({ getParentRoute: () => rootRoute, path, component, validateSearch })
+  const routes = pages.map(({ path, component, validateSearch, loader }) =>
+    createRoute({ getParentRoute: () => rootRoute, path, component, validateSearch, loader })
   );
   return createRouter({
     routeTree: rootRoute.addChildren(routes),

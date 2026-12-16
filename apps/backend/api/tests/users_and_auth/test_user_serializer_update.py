@@ -306,7 +306,7 @@ class UserSerializerUpdateTest(TestCase):
 
     # ---- semantic_search_topk branch ------------------------------------
 
-    @patch("api.runtime.ml_models.do_all_models_exist", return_value=True)
+    @patch("api.runtime.ml_models._model_target_exists", return_value=True)
     @patch("api.jobs.store.add", new_callable=QueueRecorder)
     def test_semantic_search_topk_zero_to_positive_queues_the_embeddings(
         self, task_cls, models_exist
@@ -326,7 +326,7 @@ class UserSerializerUpdateTest(TestCase):
         self.assertEqual(job.job_type, LongRunningJob.JOB_CALCULATE_CLIP_EMBEDDINGS)
         self.assertEqual(User.objects.get(id=self.user.id).semantic_search_topk, 10)
 
-    @patch("api.runtime.ml_models.do_all_models_exist", return_value=False)
+    @patch("api.runtime.ml_models._model_target_exists", return_value=False)
     @patch("api.jobs.store.add", new_callable=QueueRecorder)
     def test_semantic_search_topk_chains_download_when_models_missing(
         self, chain, models_exist
@@ -340,7 +340,7 @@ class UserSerializerUpdateTest(TestCase):
         self.assertIs(chain.call_args_list[0][0][0], download_models)
         self.assertIs(chain.call_args_list[1][0][0], batch_calculate_clip_embedding)
 
-    @patch("api.runtime.ml_models.do_all_models_exist", return_value=True)
+    @patch("api.runtime.ml_models._model_target_exists", return_value=True)
     @patch("api.jobs.store.add", new_callable=QueueRecorder)
     def test_semantic_search_topk_with_embeddings_queued_queues_no_second(
         self, task_cls, models_exist

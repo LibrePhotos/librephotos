@@ -7,6 +7,7 @@ export const LoginPost = z.object({
   // "Remember me" (#2024): a refresh token for the server's REMEMBER_ME_DAYS and a remember_until
   // claim the web turns into persistent cookies. Older servers ignore it.
   remember_me: z.boolean().optional(),
+  renewable: z.boolean().optional(),
 });
 export type LoginPost = z.infer<typeof LoginPost>;
 
@@ -17,10 +18,10 @@ export const LoginResponse = z.object({
 });
 export type LoginResponse = z.infer<typeof LoginResponse>;
 
-export const RefreshPost = z.object({ refresh: z.string() });
+export const RefreshPost = z.object({ refresh: z.string(), rotate: z.boolean().optional() });
 export type RefreshPost = z.infer<typeof RefreshPost>;
 
-export const RefreshResponse = z.object({ access: z.string() });
+export const RefreshResponse = z.object({ access: z.string(), refresh: z.string().optional() });
 export type RefreshResponse = z.infer<typeof RefreshResponse>;
 
 /** Decoded JWT access-token claims (LibrePhotos custom token). */
@@ -52,7 +53,7 @@ export const AuthError = z.object({
 });
 export type AuthError = z.infer<typeof AuthError>;
 
-export const INSTALLATIONS = ["windows_installed", "windows_zip", "macos", "server"] as const;
+export const INSTALLATIONS = ["windows_installed", "windows_zip", "macos", "linux", "server"] as const;
 export type Installation = (typeof INSTALLATIONS)[number];
 
 /** GET /api/firsttimesetup/: true while the instance has no admin (the login page offers sign-up). */
@@ -86,6 +87,7 @@ export type SignupRequest = {
   email?: string;
   first_name: string;
   last_name?: string;
+  default_timezone?: string;
 };
 
 /** POST /api/user/ response (SignupUserSerializer). */

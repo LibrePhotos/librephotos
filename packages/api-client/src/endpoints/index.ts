@@ -71,6 +71,19 @@ export async function fetchSsoConfig(client: ApiClient): Promise<S.SsoConfig> {
   return parseResponse(S.SsoConfig, res, "SSO config");
 }
 
+export function mobileSsoStartPath(providerId: string, redirectUri: string, codeChallenge: string): string {
+  const query = new URLSearchParams({ redirect_uri: redirectUri, code_challenge: codeChallenge });
+  return `/auth/sso/mobile/start/${encodeURIComponent(providerId)}/?${query.toString()}`;
+}
+
+export async function exchangeMobileSsoCode(
+  client: ApiClient,
+  body: { code: string; code_verifier: string; renewable?: boolean }
+): Promise<S.LoginResponse> {
+  const res = await client.post<unknown>("/auth/sso/mobile/token/", body);
+  return parseResponse(S.LoginResponse, res, "single sign-on");
+}
+
 /** Email a password-reset link. The answer is the same whether or not the address has an account. */
 export async function requestPasswordReset(client: ApiClient, email: string): Promise<S.PasswordResetResponse> {
   const res = await client.post<unknown>("/auth/password/reset/", { email });
@@ -602,6 +615,15 @@ export type SearchFilters = {
   extension?: string;
   person?: readonly number[];
   similar_to?: string;
+  album?: number;
+  event?: number;
+  place?: number;
+  thing?: number;
+  tag?: number;
+  user_place?: number;
+  folder?: string;
+  no_album?: true;
+  no_timestamp?: true;
 };
 
 /** The query parameters of `filter`; unset filters are left out. */
@@ -628,6 +650,15 @@ function searchFiltersQuery(filter: SearchFilters) {
     extension: filter.extension,
     person: filter.person,
     similar_to: filter.similar_to,
+    album: filter.album,
+    event: filter.event,
+    place: filter.place,
+    thing: filter.thing,
+    tag: filter.tag,
+    user_place: filter.user_place,
+    folder: filter.folder,
+    no_album: filter.no_album,
+    no_timestamp: filter.no_timestamp,
   };
 }
 
@@ -818,6 +849,38 @@ export async function addPhotosToTag(
 export async function removePhotosFromTag(client: ApiClient, tagId: number | string, photos: string[]): Promise<S.Tag> {
   const res = await client.post<unknown>(`/tags/${tagId}/remove/`, { photos });
   return parseResponse(S.Tag, res, "remove photos from tag");
+}
+
+export async function fetchSmartTag(client: ApiClient, tagId: number | string): Promise<S.SmartTag> {
+  const res = await client.get<unknown>(`/tags/${tagId}/smart/`);
+  return parseResponse(S.SmartTag, res, "smart tag");
+}
+
+export async function updateSmartTag(
+  client: ApiClient,
+  tagId: number | string,
+  settings: S.SmartTagSettings
+): Promise<S.SmartTag> {
+  const res = await client.patch<unknown>(`/tags/${tagId}/smart/`, settings);
+  return parseResponse(S.SmartTag, res, "update smart tag");
+}
+
+export async function fetchSmartTagSuggestions(
+  client: ApiClient,
+  tagId: number | string,
+  count: number
+): Promise<S.SmartTagSuggestions> {
+  const res = await client.get<unknown>(`/tags/${tagId}/suggestions/${buildQuery({ count })}`);
+  return parseResponse(S.SmartTagSuggestions, res, "smart tag suggestions");
+}
+
+export async function reviewSmartTag(
+  client: ApiClient,
+  tagId: number | string,
+  review: S.SmartTagReview
+): Promise<S.SmartTag> {
+  const res = await client.post<unknown>(`/tags/${tagId}/review/`, review);
+  return parseResponse(S.SmartTag, res, "review smart tag");
 }
 
 /* ---- persons ----------------------------------------------------------- */
@@ -1058,6 +1121,11 @@ export async function updateSiteSettings(client: ApiClient, settings: S.SiteSett
 export async function fetchTrashRetentionPreview(client: ApiClient, days: number): Promise<S.TrashRetentionPreview> {
   const res = await client.get<unknown>(`/sitesettings/trash-retention-preview/${buildQuery({ days })}`);
   return parseResponse(S.TrashRetentionPreview, res, "trash retention preview");
+}
+
+export async function removeNaturePack(client: ApiClient): Promise<S.RemovedNaturePack> {
+  const res = await client.post<unknown>("/sitesettings/nature-pack/remove/", {});
+  return parseResponse(S.RemovedNaturePack, res, "remove nature pack");
 }
 
 /** A few views answer a JSON document as a JSON string (json.dumps, then Response): decode it. */
@@ -3050,9 +3118,9 @@ export async function setPhotosRating(
 export async function restorePhotoRatings(
   client: ApiClient,
   ratings: Readonly<Record<string, number>>,
-  ratedAs: number
+  newRatings: Readonly<Record<string, number>>
 ): Promise<S.BulkPhotoMutationResponse> {
-  const res = await client.post<unknown>("/photosedit/restore-ratings/", { ratings, rated_as: ratedAs });
+  const res = await client.post<unknown>("/photosedit/restore-ratings/", { ratings, new_ratings: newRatings });
   return parseResponse(S.BulkPhotoMutationResponse, res, "restore ratings");
 }
 

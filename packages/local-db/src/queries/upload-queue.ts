@@ -26,6 +26,7 @@ export async function enqueueBackups(db: AppDatabase, now = Date.now()): Promise
         SELECT la.id, 'pending', 0, 0, ${now}
         FROM local_asset la
         WHERE (la.hash IS NOT NULL OR la.hash_state IN (${HASH_STATE_ICLOUD}, ${HASH_STATE_ON_UPLOAD}))
+          AND la.trashed_at IS NULL
           AND EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
                       WHERE laa.asset_id = la.id AND l.backup_selection = 1)
           AND NOT EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
@@ -62,6 +63,7 @@ export async function nextEligible(db: AppDatabase, now = Date.now()): Promise<Q
     sql`SELECT ${QUEUE_ITEM_COLUMNS}
         FROM upload_queue uq JOIN local_asset la ON la.id = uq.asset_id
         WHERE (uq.state = 'pending' OR (uq.state = 'failed' AND uq.attempts < ${MAX_ATTEMPTS}))
+          AND la.trashed_at IS NULL
           AND (uq.next_attempt_at IS NULL OR uq.next_attempt_at <= ${now})
         ORDER BY ${LOCAL_FIRST}, uq.enqueued_at ASC, uq.asset_id ASC
         LIMIT 1`
@@ -219,7 +221,7 @@ export async function claimNextUpload(db: AppDatabase, now = Date.now()): Promis
     sql`UPDATE upload_queue SET state = 'uploading'
         WHERE asset_id = (
           SELECT uq.asset_id FROM upload_queue uq JOIN local_asset la ON la.id = uq.asset_id
-          WHERE ${eligible(now)}
+          WHERE ${eligible(now)} AND la.trashed_at IS NULL
             AND (la.hash IS NULL OR NOT EXISTS (
                   SELECT 1 FROM upload_queue u2 JOIN local_asset l2 ON l2.id = u2.asset_id
                   WHERE u2.state = 'uploading' AND l2.hash = la.hash))
@@ -246,7 +248,7 @@ export async function claimExistenceChecks(db: AppDatabase, limit: number): Prom
     sql`UPDATE upload_queue SET state = 'checking'
         WHERE asset_id IN (
           SELECT uq.asset_id FROM upload_queue uq JOIN local_asset la ON la.id = uq.asset_id
-          WHERE uq.state = 'pending' AND uq.attempts = 0 AND uq.next_attempt_at IS NULL AND la.hash IS NOT NULL
+          WHERE uq.state = 'pending' AND uq.attempts = 0 AND uq.next_attempt_at IS NULL AND la.hash IS NOT NULL AND la.trashed_at IS NULL
           ORDER BY uq.enqueued_at ASC, uq.asset_id ASC LIMIT ${limit})
         RETURNING asset_id`
   );
@@ -291,6 +293,24 @@ export async function recordServerHas(
           next_attempt_at = NULL, server_photo_id = excluded.server_photo_id
         WHERE upload_queue.state <> 'uploading'`
   );
+}
+
+const ID_CHUNK = 500;
+
+export async function serverPhotoIdsOf(db: AppDatabase, assetIds: readonly string[]): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  for (let i = 0; i < assetIds.length; i += ID_CHUNK) {
+    const ids = sql.join(
+      assetIds.slice(i, i + ID_CHUNK).map((id) => sql`${id}`),
+      sql`, `
+    );
+    const rows = await db.all<{ asset_id: string; server_photo_id: string }>(
+      sql`SELECT asset_id, server_photo_id FROM upload_queue
+          WHERE asset_id IN (${ids}) AND server_photo_id IS NOT NULL AND state IN ('done', 'skipped_exists')`
+    );
+    for (const row of rows) found.set(row.asset_id, row.server_photo_id);
+  }
+  return found;
 }
 
 export async function switchFolderAccount(db: AppDatabase, userId: number): Promise<void> {
@@ -386,11 +406,12 @@ export async function localBackupCounts(db: AppDatabase, source?: "device" | "fo
                SUM(la.hash IS NOT NULL) AS hashed,
                SUM(EXISTS (SELECT 1 FROM remote_photo rp WHERE la.hash IS NOT NULL AND rp.image_hash = la.hash)
                    OR uq.state IN ('done', 'skipped_exists')) AS on_server,
-               SUM(uq.state = 'pending') AS pending,
+               SUM(uq.state = 'pending' AND la.trashed_at IS NULL) AS pending,
                SUM(uq.state = 'checking') AS checking,
                SUM(uq.state = 'uploading') AS uploading,
                SUM(uq.state = 'failed') AS failed,
-               SUM(CASE WHEN uq.state IN ('pending', 'checking', 'uploading', 'failed')
+               SUM(CASE WHEN uq.state IN ('checking', 'uploading', 'failed')
+                          OR (uq.state = 'pending' AND la.trashed_at IS NULL)
                         THEN COALESCE(la.size_bytes, 0) ELSE 0 END) AS pending_bytes
         FROM local_asset la LEFT JOIN upload_queue uq ON uq.asset_id = la.id
         WHERE ${scope}`

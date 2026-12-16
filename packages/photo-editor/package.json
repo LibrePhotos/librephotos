@@ -1,0 +1,35 @@
+{
+  "name": "@librephotos/photo-editor",
+  "version": "0.1.0",
+  "description": "The LibrePhotos photo editor: the edit recipe, its history, the WebGL preview and the panels. The app that embeds it supplies its controls, storage, saving and messages as the module @librephotos/photo-editor-host.",
+  "private": true,
+  "type": "module",
+  "peerDependencies": {
+    "@librephotos/api-client": "*",
+    "@tabler/icons-react": "^3.41.1",
+    "i18next": ">=26",
+    "react": "^19.2.0",
+    "react-i18next": ">=17",
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@librephotos/api-client": {
+      "optional": true
+    },
+    "@tabler/icons-react": {
+      "optional": true
+    },
+    "i18next": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-i18next": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    }
+  }
+}

@@ -18,8 +18,10 @@ export function AlbumPickerSheet({
   onPick,
   onCreate,
   onCancel,
+  serverAlbumsOnly = false,
 }: {
   visible: boolean;
+  serverAlbumsOnly?: boolean;
   onPick: (album: { id: number; title: string }) => void;
   onCreate: (title: string) => void;
   onCancel: () => void;
@@ -54,7 +56,7 @@ export function AlbumPickerSheet({
           </Pressable>
 
           <FlatList
-            data={albums.filter((a) => a.owner_id != null || a.id > 0)}
+            data={albums.filter((a) => a.id > 0 || (!serverAlbumsOnly && a.owner_id != null))}
             keyExtractor={(a) => String(a.id)}
             ListEmptyComponent={
               <Text testID="album-picker-empty" style={{ color: theme.muted, paddingVertical: 16 }}>

@@ -33,6 +33,7 @@ type AlbumGroup = { user_id: number; albums: UserAlbumInfo[] };
 const stubs = vi.hoisted(() => ({
   component: undefined as React.ComponentType | undefined,
   loading: false,
+  showsSharing: true,
   users: [] as ListUser[],
   albums: [] as UserAlbumInfo[],
   shares: [] as PhotoShareLink[],
@@ -54,6 +55,7 @@ vi.mock("@tanstack/react-router", () => ({
     stubs.component = options.component;
     return {};
   },
+  useNavigate: () => () => {},
   Link: ({ children, to, className }: { children: React.ReactNode; to: string; className?: string }) => (
     <a href={to} className={className}>
       {children}
@@ -67,6 +69,7 @@ vi.mock("../../../components/gallery/GalleryLinkCard", () => ({ GalleryLinkCard:
 vi.mock("../../../components/libraryShare/LibrariesSharedWithYouSection", () => ({
   LibrariesSharedWithYouSection: () => null,
 }));
+vi.mock("../../../components/sharing/useShowsSharing", () => ({ useShowsSharing: () => stubs.showsSharing }));
 vi.mock("../../../api_client/user/hooks", () => ({
   useFetchUserListQuery: () => answer(stubs.users),
 }));
@@ -167,6 +170,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   stubs.loading = false;
+  stubs.showsSharing = true;
   stubs.users = [];
   stubs.photosWithMe = [];
   stubs.albumsWithMe = [];
@@ -283,6 +287,16 @@ describe("the Sharing overview's Public links row (#2241)", () => {
     await act(async () => defined(item, "the Sharing item").click());
 
     expect(document.body.querySelector('[data-testid="share-dialog"]')?.textContent).toBe("7");
+  });
+});
+
+describe("the Sharing overview where sharing leads nowhere", () => {
+  it("says what comes first and leads there", async () => {
+    stubs.showsSharing = false;
+    await render();
+    expect(document.body.textContent).toContain("To share photos, open it for other devices or add another person.");
+    expect(document.querySelector("button")?.textContent).toBe("Phone and other devices");
+    expect(document.body.textContent).not.toContain("Public links");
   });
 });
 

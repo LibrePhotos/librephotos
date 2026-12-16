@@ -1,0 +1,28 @@
+.content {
+  display: flex;
+  flex-direction: column;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.filters {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--mantine-spacing-md) var(--mantine-spacing-md);
+}
+
+.footer {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.sheetBody {
+  padding: 0 var(--mantine-spacing-md) var(--mantine-spacing-md);
+}

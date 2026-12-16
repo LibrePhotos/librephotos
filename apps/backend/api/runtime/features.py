@@ -37,8 +37,10 @@ Feature = Literal[
     # Faces in a video's later frames, not only its first (#2761). Needs
     # FACE_DETECTION to matter at all.
     "FACE_DETECTION_IN_VIDEOS",
+    "NATURE_PACK",
 ]
 FEATURES: tuple[Feature, ...] = get_args(Feature)
+OPT_IN: frozenset[Feature] = frozenset({"NATURE_PACK"})
 
 # How long a process keeps the site switches it read.
 CACHE_SECONDS = 60.0

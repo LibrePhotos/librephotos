@@ -174,6 +174,28 @@ pub fn render_stored(src: &Source, sbw: u32, sbh: u32) -> Result<Pixels, String>
     })
 }
 
+pub fn profile(src: &Source) -> Option<Vec<u8>> {
+    let fac = factory().ok()?;
+    unsafe {
+        let mut count = 0;
+        src.frame.GetColorContexts(&mut [], &mut count).ok()?;
+        let mut contexts = (0..count)
+            .map(|_| fac.CreateColorContext().ok())
+            .collect::<Vec<_>>();
+        src.frame.GetColorContexts(&mut contexts, &mut count).ok()?;
+        contexts.into_iter().flatten().find_map(|context| {
+            if context.GetType().ok()? != WICColorContextProfile {
+                return None;
+            }
+            let mut size = 0;
+            let _ = context.GetProfileBytes(&mut [], &mut size);
+            let mut bytes = vec![0u8; size as usize];
+            context.GetProfileBytes(&mut bytes, &mut size).ok()?;
+            (!bytes.is_empty()).then_some(bytes)
+        })
+    }
+}
+
 pub fn embedded_thumbnail(src: &Source, edge: u32) -> Option<Pixels> {
     let fac = factory().ok()?;
     unsafe {

@@ -60,7 +60,7 @@ const USE_CASE: UseCase = {
         { label: "Ohne Zeitstempel", to: "/docs/user-guide/viewing-photos#without-timestamp" },
         {
           label: "Datum vieler Fotos ändern",
-          to: "/docs/user-guide/viewing-photos#changing-the-date-of-many-photos",
+          to: "/docs/user-guide/photo-details#changing-the-date-of-many-photos",
         },
         { label: "Datumsregeln", to: "/docs/user-guide/settings/date-rules" },
       ],

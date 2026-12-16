@@ -27,6 +27,7 @@ THUMBNAIL = (CONNECT_TIMEOUT, 120)
 CLIP_EMBED = (CONNECT_TIMEOUT, 120)
 CAPTION = (CONNECT_TIMEOUT, 180)
 OCR = (CONNECT_TIMEOUT, 180)
+NATURE_EMBED = (CONNECT_TIMEOUT, 180)
 
 # The watchdog's second probe of a sidecar whose process runs but which
 # missed HEALTH_CHECK: as long as any client waits for a reply. One that

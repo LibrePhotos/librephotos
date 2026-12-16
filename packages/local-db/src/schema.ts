@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  blob,
   index,
   integer,
   primaryKey,
@@ -43,6 +44,7 @@ export const remotePhoto = sqliteTable(
     longitude: real("longitude"),
     searchLocation: text("search_location"),
     dominantColor: text("dominant_color"),
+    thumbhash: text("thumbhash"),
     /** 'YYYY-MM-DD' precomputed at insert (local tz) — trivial timeline GROUP BY. */
     bucketDay: text("bucket_day").notNull(),
     bucketMonth: text("bucket_month").notNull(),
@@ -188,6 +190,12 @@ export const HASH_STATE_ICLOUD = "icloud";
 export const HASH_STATE_ON_UPLOAD = "on_upload";
 export const HASH_STATE_UNREADABLE = "unreadable";
 
+export const PHASH_STATE_FAILED = "failed";
+export const PHASH_STATE_RETRY = "retry";
+export const HASH_STATE_RETRY = "retry";
+export const FINGERPRINT_PENDING =
+  "(md5 IS NULL AND hash_state IS NULL) OR (phash IS NULL AND phash_state IS NULL AND type IN ('image', 'raw'))";
+
 export const META_STATES = ["pending", "done", "failed"] as const;
 export type MetaState = (typeof META_STATES)[number];
 
@@ -220,7 +228,14 @@ export const localAsset = sqliteTable(
     latitude: real("latitude"),
     longitude: real("longitude"),
     camera: text("camera"),
+    cameraMake: text("camera_make"),
+    cameraModel: text("camera_model"),
     lens: text("lens"),
+    iso: integer("iso"),
+    aperture: real("aperture"),
+    focalLength: real("focal_length"),
+    focalLength35mm: integer("focal_length_35mm"),
+    shutterSeconds: real("shutter_seconds"),
     format: text("format"),
     metaState: text("meta_state"),
     rating: integer("rating"),
@@ -231,9 +246,35 @@ export const localAsset = sqliteTable(
     appOnlyFields: text("app_only_fields"),
     sidecarModifiedAt: integer("sidecar_modified_at"),
     uploadedHash: text("uploaded_hash"),
+    addedAt: integer("added_at"),
+    placeTown: text("place_town"),
+    placeSubregion: text("place_subregion"),
+    placeRegion: text("place_region"),
+    placeCountry: text("place_country"),
+    geocodedLat: real("geocoded_lat"),
+    geocodedLon: real("geocoded_lon"),
+    md5: text("md5"),
+    phash: text("phash"),
+    phashState: text("phash_state"),
+    subsec: text("subsec"),
+    serialNumber: text("serial_number"),
+    imageNumber: integer("image_number"),
+    burstMode: integer("burst_mode"),
+    continuousDrive: integer("continuous_drive"),
+    sequenceNumber: integer("sequence_number"),
+    hidden: integer("hidden").notNull().default(0),
+    archived: integer("archived").notNull().default(0),
+    trashedAt: integer("trashed_at"),
+    screenshot: integer("screenshot"),
+    flagSync: integer("flag_sync").notNull().default(0),
   },
   (t) => [
     index("idx_local_asset_hash").on(t.hash),
+    index("idx_local_asset_md5").on(t.md5),
+    index("idx_local_asset_fingerprint_pending").on(t.modifiedAt).where(sql`${sql.raw(FINGERPRINT_PENDING)}`),
+    index("idx_local_asset_trashed").on(t.trashedAt).where(sql`trashed_at IS NOT NULL`),
+    index("idx_local_asset_flag_sync").on(t.id).where(sql`flag_sync <> 0`),
+    index("idx_local_asset_unclassified").on(t.id).where(sql`screenshot IS NULL AND uri IS NOT NULL AND meta_state IN ('done', 'failed')`),
     index("idx_local_asset_modified").on(t.modifiedAt),
     // The merged timeline's local arm reads in (created_at, id) key order and
     // stops at its LIMIT. Without this index that arm is a full table scan plus
@@ -241,8 +282,15 @@ export const localAsset = sqliteTable(
     // thread, before the viewer can paint.
     index("idx_local_asset_timeline").on(t.createdAt, t.id),
     index("idx_local_asset_bucket_day").on(t.bucketDay),
+    index("idx_local_asset_size").on(t.sizeBytes, t.id),
+    index("idx_local_asset_added").on(t.addedAt, t.id),
     index("idx_local_asset_meta_pending").on(t.modifiedAt).where(sql`meta_state = 'pending'`),
     index("idx_local_asset_uri").on(t.uri),
+    index("idx_local_asset_place_pending")
+      .on(t.id)
+      .where(sql`latitude IS NOT geocoded_lat OR longitude IS NOT geocoded_lon`),
+    index("idx_local_asset_place").on(t.placeCountry, t.placeRegion, t.placeTown).where(sql`place_country IS NOT NULL`),
+    index("idx_local_asset_position").on(t.latitude, t.longitude).where(sql`latitude IS NOT NULL`),
   ]
 );
 
@@ -274,6 +322,262 @@ export const localAlbumAsset = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.albumId, t.assetId] }),
     index("idx_local_album_asset_asset").on(t.assetId),
+  ]
+);
+
+export const localMyAlbum = sqliteTable(
+  "local_my_album",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    title: text("title").notNull(),
+    titleKey: text("title_key").notNull(),
+    coverAssetId: text("cover_asset_id"),
+    createdAt: integer("created_at").notNull(),
+    modifiedAt: integer("modified_at").notNull(),
+  },
+  (t) => [uniqueIndex("idx_local_my_album_title_key").on(t.titleKey)]
+);
+
+export const localMyAlbumAsset = sqliteTable(
+  "local_my_album_asset",
+  {
+    albumId: integer("album_id").notNull(),
+    assetId: text("asset_id").notNull(),
+    addedAt: integer("added_at").notNull(),
+    sizeBytes: integer("size_bytes"),
+    modifiedAt: integer("modified_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.albumId, t.assetId] }),
+    index("idx_local_my_album_asset_asset").on(t.assetId),
+    index("idx_local_my_album_asset_file").on(t.sizeBytes, t.modifiedAt),
+  ]
+);
+
+export const localPhotoEdit = sqliteTable(
+  "local_photo_edit",
+  {
+    id: text("id").primaryKey(),
+    uri: text("uri").notNull(),
+    detached: integer("detached").notNull().default(0),
+    recipe: text("recipe").notNull(),
+    history: text("history").notNull(),
+    historyCursor: integer("history_cursor").notNull(),
+    version: integer("version").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    sizeBytes: integer("size_bytes").notNull(),
+    modifiedAt: integer("modified_at").notNull(),
+    md5: text("md5"),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("idx_local_photo_edit_shown").on(t.uri).where(sql`detached = 0`),
+    index("idx_local_photo_edit_uri").on(t.uri),
+    index("idx_local_photo_edit_file").on(t.sizeBytes, t.modifiedAt),
+  ]
+);
+
+export const LOCAL_STACK_KINDS = ["burst"] as const;
+export type LocalStackKind = (typeof LOCAL_STACK_KINDS)[number];
+
+export const localVariant = sqliteTable(
+  "local_variant",
+  {
+    assetId: text("asset_id").primaryKey(),
+    mainId: text("main_id").notNull(),
+  },
+  (t) => [index("idx_local_variant_main").on(t.mainId)]
+);
+
+export const localStack = sqliteTable(
+  "local_stack",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    primaryId: text("primary_id").notNull(),
+    photoCount: integer("photo_count").notNull(),
+  },
+  (t) => [uniqueIndex("idx_local_stack_primary").on(t.primaryId)]
+);
+
+export const localStackMember = sqliteTable(
+  "local_stack_member",
+  {
+    assetId: text("asset_id").primaryKey(),
+    stackId: text("stack_id").notNull(),
+    position: integer("position").notNull(),
+  },
+  (t) => [index("idx_local_stack_member_stack").on(t.stackId, t.position)]
+);
+
+export const localDuplicateDismissal = sqliteTable("local_duplicate_dismissal", {
+  groupKey: text("group_key").primaryKey(),
+  dismissedAt: integer("dismissed_at").notNull(),
+});
+
+export const localEvent = sqliteTable(
+  "local_event",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    startAt: integer("start_at").notNull(),
+    endAt: integer("end_at").notNull(),
+    photoCount: integer("photo_count").notNull(),
+    shownCount: integer("shown_count").notNull().default(0),
+    coverAssetId: text("cover_asset_id"),
+    places: text("places").notNull().default("[]"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("idx_local_event_start").on(t.startAt), index("idx_local_event_end").on(t.endAt)]
+);
+
+export const localEventPlace = sqliteTable(
+  "local_event_place",
+  {
+    eventId: integer("event_id").notNull(),
+    name: text("name").notNull(),
+    photoCount: integer("photo_count").notNull(),
+    firstAt: integer("first_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.name] })]
+);
+
+export const localEventDirty = sqliteTable("local_event_dirty", {
+  at: integer("at").primaryKey(),
+});
+
+export const localEventOld = sqliteTable(
+  "local_event_old",
+  {
+    id: integer("id").primaryKey(),
+    startAt: integer("start_at").notNull(),
+    endAt: integer("end_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("idx_local_event_old_end").on(t.endAt)]
+);
+
+export const localEventOpen = sqliteTable("local_event_open", {
+  eventId: integer("event_id").primaryKey(),
+  lastId: integer("last_id"),
+});
+
+export const localEventRange = sqliteTable("local_event_range", {
+  id: integer("id").primaryKey(),
+  lo: integer("lo").notNull(),
+  pAt: integer("p_at"),
+  holdId: integer("hold_id"),
+  holdStart: integer("hold_start"),
+  holdEnd: integer("hold_end"),
+  holdCount: integer("hold_count"),
+  holdShown: integer("hold_shown"),
+  holdCover: text("hold_cover"),
+  holdOpen: integer("hold_open"),
+  holdLast: integer("hold_last"),
+  seeded: integer("seeded").notNull().default(0),
+  fromAt: integer("from_at"),
+  countFrom: integer("count_from"),
+  nthAt: integer("nth_at"),
+  cut: integer("cut"),
+  hik: integer("hik"),
+  stopAt: integer("stop_at"),
+  openChain: integer("open_chain"),
+  pending: integer("pending").notNull().default(0),
+  keepFrom: integer("keep_from"),
+  mark: integer("mark").notNull().default(0),
+});
+
+export const localEventRead = sqliteTable(
+  "local_event_read",
+  {
+    at: integer("at").notNull(),
+    assetId: text("asset_id").notNull(),
+    town: text("town"),
+    shown: integer("shown").notNull(),
+    starts: integer("starts").notNull(),
+    chain: integer("chain").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.at, t.assetId] })]
+);
+
+export const localEventBuild = sqliteTable("local_event_build", {
+  chain: integer("chain").primaryKey(),
+  startAt: integer("start_at").notNull(),
+  endAt: integer("end_at").notNull(),
+  photoCount: integer("photo_count").notNull(),
+  shownCount: integer("shown_count").notNull(),
+  coverAssetId: text("cover_asset_id"),
+  firstId: integer("first_id"),
+  secondId: integer("second_id"),
+  pickId: integer("pick_id"),
+  lastId: integer("last_id"),
+  eventId: integer("event_id"),
+});
+
+export const localAssetSmart = sqliteTable(
+  "local_asset_smart",
+  {
+    assetId: text("asset_id").primaryKey(),
+    state: text("state").notNull().default("pending"),
+    createdAt: integer("created_at"),
+    shown: integer("shown").notNull().default(1),
+    textState: text("text_state").notNull().default("pending"),
+    documentDue: integer("document_due").notNull().default(0),
+  },
+  (t) => [
+    index("idx_local_asset_smart_text_pending")
+      .on(t.createdAt)
+      .where(sql`text_state = 'pending' AND shown = 1`),
+    index("idx_local_asset_smart_text_retry")
+      .on(t.assetId)
+      .where(sql`text_state = 'retry'`),
+    index("idx_local_asset_smart_document_due")
+      .on(t.assetId)
+      .where(sql`document_due > 0`),
+    index("idx_local_asset_smart_pending")
+      .on(t.createdAt)
+      .where(sql`state = 'pending' AND shown = 1`),
+    index("idx_local_asset_smart_retry")
+      .on(t.assetId)
+      .where(sql`state = 'retry'`),
+    index("idx_local_asset_smart_unshown")
+      .on(t.assetId)
+      .where(sql`shown = 0`),
+  ]
+);
+
+export const localAssetEmbedding = sqliteTable("local_asset_embedding", {
+  seq: integer("seq").primaryKey({ autoIncrement: true }),
+  assetId: text("asset_id").notNull().unique(),
+  model: text("model").notNull(),
+  sizeBytes: integer("size_bytes"),
+  modifiedAt: integer("modified_at"),
+  embedding: blob("embedding").notNull(),
+});
+
+export const localAssetText = sqliteTable("local_asset_text", {
+  seq: integer("seq").primaryKey({ autoIncrement: true }),
+  assetId: text("asset_id").notNull().unique(),
+  sizeBytes: integer("size_bytes"),
+  modifiedAt: integer("modified_at"),
+  text: text("text").notNull(),
+  blocks: text("blocks").notNull(),
+  textArea: real("text_area").notNull(),
+});
+
+export const localDocument = sqliteTable("local_document", { assetId: text("asset_id").primaryKey() });
+
+export const localAssetThing = sqliteTable(
+  "local_asset_thing",
+  {
+    assetId: text("asset_id").notNull(),
+    position: integer("position").notNull(),
+    thing: text("thing").notNull(),
+    createdAt: integer("created_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.assetId, t.position] }),
+    index("idx_local_asset_thing_thing").on(t.thing, t.createdAt, t.assetId),
   ]
 );
 
@@ -478,6 +782,10 @@ export const schema = {
   localAsset,
   localAlbum,
   localAlbumAsset,
+  localVariant,
+  localStack,
+  localStackMember,
+  localDuplicateDismissal,
   syncState,
   outbox,
   uploadQueue,

@@ -15,7 +15,7 @@ from django.test import SimpleTestCase
 
 from api.runtime import ports
 from api.runtime.ports import PortOwner
-from librephotos import standalone
+from librephotos import release_layout, standalone
 
 
 def listening_socket() -> socket.socket:
@@ -101,7 +101,9 @@ class PortUnavailableMessageTest(SimpleTestCase):
             )
         )
         self.assertIn("Close that program and start LibrePhotos again", message)
-        self.assertIn('"librephotos.exe run --port 8080"', message)
+        self.assertIn(
+            f'"{release_layout.current().binary_name} run --port 8080"', message
+        )
         self.assertIn('"Using another port"', message)
 
     def test_a_hidden_name_still_gives_the_process_id(self):

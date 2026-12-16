@@ -1,5 +1,5 @@
 import type { Icon } from "@tabler/icons-react";
-import { forwardRef } from "react";
+import { forwardRef, type ReactNode } from "react";
 
 export type IconButtonProps = {
   icon: Icon;
@@ -13,10 +13,11 @@ export type IconButtonProps = {
   optional?: 1 | 2;
   size?: "md" | "sm";
   className?: string;
+  face?: ReactNode;
 };
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon: I, label, shortcut, onClick, disabled, pressed, tipEnd, noTip, optional, size = "md", className },
+  { icon: I, label, shortcut, onClick, disabled, pressed, tipEnd, noTip, optional, size = "md", className, face },
   ref,
 ) {
   const classes = ["icon-btn", size === "sm" && "small", pressed && "pressed", optional && `opt-${optional}`, className]
@@ -34,7 +35,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       disabled={disabled}
       onClick={onClick}
     >
-      <I size={size === "sm" ? 16 : 20} stroke={size === "sm" ? 1.75 : 2} aria-hidden="true" />
+      {face ?? <I size={size === "sm" ? 16 : 20} stroke={size === "sm" ? 1.75 : 2} aria-hidden="true" />}
     </button>
   );
 });

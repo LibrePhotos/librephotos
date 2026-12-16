@@ -18,6 +18,7 @@ import { flattenGroupedPhotos } from "@/lib/pigPhoto";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
 import { TagMenu } from "./TagMenu";
+import { joinSummary } from "./albumSummary";
 
 export type AlbumKind = "thing" | "place" | "tag";
 
@@ -63,11 +64,16 @@ export function OnlineAlbumDetailScreen({ kind, id }: { kind: AlbumKind; id: str
     ? ("title" in query.data ? query.data.title : query.data.name)
     : null;
   const title = mirrorTitle ?? fetchedTitle ?? "";
+  const days = new Set((query.data?.grouped_photos ?? []).flatMap((group) => (group.date ? [group.date.slice(0, 10)] : []))).size;
+  const subtitle = query.data
+    ? joinSummary([t("explore.photoCount", { count: items.length }), days > 0 ? t("albumDetail.dayCount", { count: days }) : null])
+    : null;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top"]}>
       <ScreenHeader
         title={title}
+        subtitle={subtitle}
         fallback="/albums"
         testID="album-detail-title"
         right={

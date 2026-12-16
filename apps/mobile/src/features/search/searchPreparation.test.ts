@@ -39,7 +39,7 @@ describe("searchPreparation", () => {
       recognition: { state: "waiting", current: 0, target: 5 },
       download: { received_bytes: 1024, total_bytes: 2048 },
     });
-    expect(searchPreparation(waiting, t)?.description).toContain("1 KB of 2 KB");
+    expect(searchPreparation(waiting, t)?.description).toContain("1.02 kB of 2.05 kB");
   });
 
   it("offers to download missing models or to try a failed download again", () => {

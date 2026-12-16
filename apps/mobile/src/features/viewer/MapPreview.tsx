@@ -85,8 +85,22 @@ export function tileLayout(args: {
   return { tiles, size: TILE_SIZE };
 }
 
-export function tileUrl(tile: TilePlacement): string {
+export function tileUrl(tile: Pick<TilePlacement, "x" | "y" | "z">): string {
   return `https://tile.openstreetmap.org/${tile.z}/${tile.x}/${tile.y}.png`;
+}
+
+export const TILE_USER_AGENT = "LibrePhotos-mobile/1.0 (+https://github.com/LibrePhotos/librephotos)";
+
+export function tileSource(tile: Pick<TilePlacement, "x" | "y" | "z">): {
+  uri: string;
+  headers: Record<string, string>;
+  cacheKey: string;
+} {
+  return {
+    uri: tileUrl(tile),
+    headers: { "User-Agent": TILE_USER_AGENT },
+    cacheKey: `osm-tile-v2/${tile.z}/${tile.x}/${tile.y}`,
+  };
 }
 
 /** The platform's own maps app, with a labelled pin. */
@@ -167,7 +181,7 @@ export function MapPreview({
         <Image
           key={`${tile.z}/${tile.x}/${tile.y}`}
           testID={`${testID ?? "map"}-tile-${tile.x}-${tile.y}`}
-          source={{ uri: tileUrl(tile) }}
+          source={tileSource(tile)}
           style={{
             position: "absolute",
             left: tile.left,

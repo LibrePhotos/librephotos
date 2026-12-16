@@ -31,6 +31,8 @@ const stubs = vi.hoisted(() => ({
   navigate: vi.fn<(options: { to: string; search: Record<string, string> }) => Promise<void>>(),
   user: undefined as StubUser | undefined,
   demo: null as DemoSite | null,
+  showsSharing: true,
+  download: vi.fn<(file: { url: string; name: string }) => void>(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => stubs.navigate }));
@@ -57,6 +59,8 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: stubs.user }),
 }));
 vi.mock("../sharing/PhotoShareLinkModal", () => ({ PhotoShareLinkModal: () => null }));
+vi.mock("../sharing/useShowsSharing", () => ({ useShowsSharing: () => stubs.showsSharing }));
+vi.mock("./downloadPhotoFile", () => ({ downloadPhotoFile: stubs.download }));
 vi.mock("../demo/useDemoSite", () => ({ useDemoSite: () => stubs.demo }));
 
 beforeAll(() => {
@@ -94,6 +98,8 @@ afterEach(async () => {
   stubs.navigate.mockClear();
   stubs.user = FAVORITE_USER;
   stubs.demo = null;
+  stubs.showsSharing = true;
+  stubs.download.mockClear();
 });
 
 const photo: Partial<Photo> = { id: "p1", image_hash: "h1", hidden: false, rating: 0, in_trashcan: false };
@@ -179,6 +185,20 @@ describe("LightboxControls", () => {
       "lightbox.toolbar.deletePhoto",
       "lightbox.toolbar.moreActions",
     ]);
+  });
+
+  it("offers Download in place of Share where sharing leads nowhere", async () => {
+    stubs.showsSharing = false;
+    const container = await renderControls({ photo: { image_path: ["/photos/IMG_1.jpg"] } });
+    expect(labels(container).slice(0, 3)).toEqual([
+      "lightbox.controls.close",
+      "sharing.reach.download",
+      "lightbox.toolbar.addToFavorites",
+    ]);
+    await act(async () => {
+      defined(container.querySelector<HTMLButtonElement>('[aria-label="sharing.reach.download"]')).click();
+    });
+    expect(stubs.download.mock.lastCall?.[0]).toMatchObject({ url: "/media/photos/h1", name: "IMG_1.jpg" });
   });
 
   it("keeps the rest in the ⋮ menu, with labels", async () => {

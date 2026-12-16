@@ -9,6 +9,13 @@ const fake = vi.hoisted(() => ({
   removedTags: [] as number[],
   addedTags: [] as string[],
   serverTags: [] as { id: number; name: string }[],
+  locations: [] as { hash: string; patch: unknown }[],
+  flags: [] as { field: string; hashes: string[]; value: boolean }[],
+  flagKeys: null as Set<string> | null,
+  newRatings: null as Record<string, number> | null,
+  onFavorite: null as (() => Promise<void>) | null,
+  fileRating: 0,
+  ratingWrites: [] as number[],
   fileMd5: "a".repeat(32),
   real: new Map<string, string>(),
   failWith: null as number | null,
@@ -24,7 +31,24 @@ vi.mock("../db/database", async () => ({ db: (await import("../test/nodeDb")).sh
 vi.mock("../db/live", () => ({ createLiveStore: () => ({ use: () => [null, () => undefined], clear: () => undefined }) }));
 vi.mock("../ipc", () => ({
   inTauri: true,
-  writeMetadata: async () => {
+  imageInfo: async (path: string) => ({
+    path,
+    modifiedMs: 1,
+    sidecarMs: null,
+    rating: fake.fileRating,
+    takenAt: null,
+    caption: null,
+    keywords: [],
+    gps: null,
+    sidecar: null,
+    writableInFile: true,
+    unread: null,
+  }),
+  writeMetadata: async (_path: string, edits: { rating?: number }) => {
+    if (edits.rating !== undefined) {
+      fake.fileRating = edits.rating;
+      fake.ratingWrites.push(edits.rating);
+    }
     fake.fileMd5 = fake.fileMd5 === "a".repeat(32) ? "b".repeat(32) : "c".repeat(32);
     return { modifiedMs: 2, sidecar: null, wroteFile: true };
   },
@@ -46,6 +70,12 @@ vi.mock("../server/session", () => ({
   serverUrl: () => fake.server,
   accessToken: () => (fake.user === null ? null : jwtFor(fake.user)),
   loadSession: async () => undefined,
+  sessionTokens: {
+    getAccessToken: () => null,
+    getRefreshToken: () => null,
+    setAccessToken: () => undefined,
+    clearTokens: () => undefined,
+  },
 }));
 vi.mock("../server/transport", () => ({
   nativeFetch: async (url: string) =>
@@ -69,6 +99,27 @@ vi.mock("@librephotos/api-client/core", async importOriginal => {
         if (fake.failWith !== null) throw new real.ApiError(fake.failWith, "/photosedit/rating/", "failed");
         fake.sent.push({ server: fake.server, hash, value });
       },
+      updatePhoto: async (api: unknown, hash: string, patch: unknown) => {
+        await net(api);
+        fake.locations.push({ hash, patch });
+        return {};
+      },
+      setPhotosFavorite: async (api: unknown, hashes: string[], value: boolean) => {
+        await net(api);
+        fake.flags.push({ field: "favorite", hashes, value });
+        await fake.onFavorite?.();
+        return { updated_hashes: hashes, not_updated_hashes: [], ...(fake.newRatings && { new_ratings: fake.newRatings }) };
+      },
+      setPhotosHidden: async (api: unknown, hashes: string[], value: boolean) => {
+        await net(api);
+        fake.flags.push({ field: "hidden", hashes, value });
+        return { updated_hashes: hashes.filter(h => fake.flagKeys?.has(h) ?? true), not_updated_hashes: [] };
+      },
+      setPhotosArchived: async (api: unknown, hashes: string[], value: boolean) => {
+        await net(api);
+        fake.flags.push({ field: "archived", hashes, value });
+        return { updated_hashes: hashes.filter(h => fake.flagKeys?.has(h) ?? true), not_updated_hashes: [] };
+      },
       fetchPhotoTags: async () => fake.serverTags,
       removePhotosFromTag: async (_c: unknown, id: number) => {
         fake.removedTags.push(id);
@@ -85,10 +136,11 @@ const {
   AccountChanged,
   EDIT_KIND,
   EARLIER_MD5S,
-  LEGACY_EDIT_ERROR,
+  LEGACY_EDIT_MARKER,
   adoptLegacyEdits,
   clientFor,
   discardStuckEdits,
+  syncLocalFlags,
   queueServerEdit,
   sendEdit,
   wakeEditSync,
@@ -124,6 +176,13 @@ beforeEach(() => {
     removedTags: [],
     addedTags: [],
     serverTags: [],
+    locations: [],
+    flags: [],
+    flagKeys: null,
+    newRatings: null,
+    onFavorite: null,
+    fileRating: 0,
+    ratingWrites: [],
     fileMd5: md5A,
     failWith: null,
     answer: null,
@@ -185,7 +244,7 @@ describe("server edit sync", { timeout: 60_000 }, () => {
       await drainRounds();
     }
     expect(fake.sent).toEqual([]);
-    expect(outbox()).toEqual([{ state: "rejected", attempts: 1, last_error: LEGACY_EDIT_ERROR }]);
+    expect(outbox()).toEqual([{ state: "rejected", attempts: 1, last_error: LEGACY_EDIT_MARKER }]);
   });
 
   it("parks an older version's edit of another user, or when the live session is not the stored account, until discarded", async () => {
@@ -329,12 +388,141 @@ describe("server edit sync", { timeout: 60_000 }, () => {
     expect(fake.removedTags).toEqual([3]);
   });
 
+  it("sends a new or removed location, the newest one last", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { location: { lat: 1, lon: 2 } });
+    await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { location: { lat: 46.02, lon: 7.75 } });
+    await drainRounds();
+    expect(fake.locations.at(-1)).toEqual({ hash: `${md5A}2`, patch: { exif_gps_lat: 46.02, exif_gps_lon: 7.75 } });
+    await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { location: null });
+    await drainRounds();
+    expect(fake.locations.at(-1)).toEqual({ hash: `${md5A}2`, patch: { exif_gps_lat: null, exif_gps_lon: null } });
+    expect(await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, {})).toBe(0);
+  });
+
+  const flagged = (hidden: number, flagSync: number) =>
+    testDb.sqlite.exec(
+      `INSERT INTO local_asset (id, uri, name, hash, hidden, archived, flag_sync) VALUES ('h', '/p/h.jpg', 'h.jpg', '${md5A}2', ${hidden}, 0, ${flagSync})`,
+    );
+  const flagSync = () => testDb.rows("SELECT flag_sync FROM local_asset WHERE id = 'h'");
+
+  it("hides a photo on the server too and sends only the flags that changed", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    flagged(1, 1);
+    expect(await syncLocalFlags()).toBe(1);
+    await drainRounds();
+    expect(fake.flags).toEqual([{ field: "hidden", hashes: [`${md5A}2`], value: true }]);
+    expect(flagSync()).toEqual([{ flag_sync: 0 }]);
+    expect(await syncLocalFlags()).toBe(0);
+  });
+
+  it("sends a Hide made while signed out once the account signs in again", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    fake.user = null;
+    flagged(1, 1);
+    expect(await syncLocalFlags()).toBe(0);
+    expect(flagSync()).toEqual([{ flag_sync: 1 }]);
+    fake.user = 2;
+    expect(await syncLocalFlags()).toBe(1);
+    await drainRounds();
+    expect(fake.flags).toEqual([{ field: "hidden", hashes: [`${md5A}2`], value: true }]);
+  });
+
+  it("keeps the mark when the photo changes again while its flag is being queued", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    flagged(1, 1);
+    const first = syncLocalFlags();
+    testDb.sqlite.exec(`UPDATE local_asset SET hidden = 0, flag_sync = 1 WHERE id = 'h'`);
+    await first;
+    await syncLocalFlags();
+    await drainRounds();
+    expect(fake.flags.at(-1)).toEqual({ field: "hidden", hashes: [`${md5A}2`], value: false });
+    expect(flagSync()).toEqual([{ flag_sync: 0 }]);
+  });
+
+  it("hides the photo by its id when the server keys it by another hash, and tries again when nothing changed", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    fake.flagKeys = new Set(["p"]);
+    flagged(1, 1);
+    await syncLocalFlags();
+    await drainRounds();
+    expect(fake.flags.map(f => f.hashes)).toEqual([[`${md5A}2`], ["p"]]);
+    expect(outbox()).toEqual([]);
+    testDb.sqlite.exec("DELETE FROM local_asset");
+    fake.flagKeys = new Set();
+    flagged(0, 1);
+    await syncLocalFlags();
+    await drainRounds(1);
+    expect(outbox()).toEqual([expect.objectContaining({ state: "failed", attempts: 1 })]);
+  });
+
   it("keeps two keyword edits queued while offline instead of the second replacing the first", async () => {
     fake.known.add(`${X}|${md5A}2`);
     fake.offline = true;
     await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { keywords: ["a"] }, []);
     await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { keywords: ["a", "b"] }, ["a"]);
     expect(testDb.rows("SELECT id FROM outbox")).toHaveLength(2);
+  });
+
+  const picture = { path: "/p/a.jpg", name: "a.jpg", size: 10, modifiedMs: 1, kind: "image" as const };
+  const hashA = `${md5A}2`;
+
+  it("asks the server to take a favorite away and then gives the file the rating the server went back to", async () => {
+    fake.known.add(`${X}|${hashA}`);
+    fake.newRatings = { [hashA]: 3 };
+    await savePhotoEdit(picture, { favorite: false, rating: 0 });
+    await drainRounds();
+    expect(fake.flags).toEqual([{ field: "favorite", hashes: [hashA], value: false }]);
+    expect(fake.sent).toEqual([]);
+    expect(fake.ratingWrites).toEqual([0, 3]);
+    expect(testDb.rows("SELECT rating FROM local_asset WHERE uri = '/p/a.jpg'")).toEqual([{ rating: 3 }]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("keeps its own rating when an older server does not say which one it gave", async () => {
+    fake.known.add(`${X}|${hashA}`);
+    await savePhotoEdit(picture, { favorite: false, rating: 0 });
+    await drainRounds();
+    expect(fake.flags).toHaveLength(1);
+    expect(fake.ratingWrites).toEqual([0]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("leaves stars given while the favorite was on its way, and sends them after it", async () => {
+    fake.known.add(`${X}|${hashA}`);
+    fake.newRatings = { [hashA]: 3 };
+    fake.onFavorite = async () => {
+      fake.onFavorite = null;
+      await savePhotoEdit(picture, { rating: 0 });
+    };
+    await savePhotoEdit(picture, { favorite: false, rating: 0 });
+    await drainRounds();
+    expect(fake.ratingWrites).toEqual([0, 0]);
+    expect(fake.sent).toEqual([{ server: X, hash: hashA, value: 0 }]);
+  });
+
+  it("leaves a rating another program wrote into the file meanwhile", async () => {
+    fake.known.add(`${X}|${hashA}`);
+    fake.newRatings = { [hashA]: 3 };
+    fake.onFavorite = async () => {
+      fake.fileRating = 1;
+    };
+    await savePhotoEdit(picture, { favorite: false, rating: 0 });
+    await drainRounds();
+    expect(fake.ratingWrites).toEqual([0]);
+    expect(fake.fileRating).toBe(1);
+  });
+
+  it("sends only the newest of a favorite and a rating that wait for the same photo", async () => {
+    fake.known.add(`${X}|${hashA}`);
+    const target = { server: X, userId: 2, md5s: [md5A] };
+    fake.user = null;
+    await queueServerEdit(target, { rating: 2 });
+    await queueServerEdit(target, { favorite: true, rating: 4 });
+    expect(outbox()).toHaveLength(1);
+    fake.user = 2;
+    await drainRounds();
+    expect([fake.sent, fake.flags.length]).toEqual([[], 1]);
   });
 
   it("keeps sending edits saved into the photo file to the photo the server knows", async () => {

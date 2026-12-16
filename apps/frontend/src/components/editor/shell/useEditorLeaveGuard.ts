@@ -1,9 +1,7 @@
+import type { EditorLeaveGuard } from "@librephotos/photo-editor/shell/editorHost";
 import { useBlocker } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBeforeUnloadWarning } from "../../../hooks/useBeforeUnloadWarning";
-
-/** What the unsaved-changes dialog asks about: closing the editor, or a navigation the router holds. */
-type Question = "close" | "navigation";
 
 /**
  * Leaving the editor with changes that are not saved: its close (and Escape), Back or a link, a
@@ -11,7 +9,7 @@ type Question = "close" | "navigation";
  * the browser asks about a reload itself. `answer` resolves the question: discard leaves, keep stays,
  * and a save that went through leaves too.
  */
-export function useEditorLeaveGuard(dirty: boolean, onClose: () => void) {
+export function useEditorLeaveGuard(dirty: boolean, onClose: () => void): EditorLeaveGuard {
   const dirtyNow = useRef(dirty);
   useEffect(() => {
     dirtyNow.current = dirty;
@@ -25,7 +23,7 @@ export function useEditorLeaveGuard(dirty: boolean, onClose: () => void) {
   });
   const [closing, setClosing] = useState(false);
   const blocked = blocker.status === "blocked";
-  const question: Question | null = blocked ? "navigation" : closing ? "close" : null;
+  const question = blocked ? "navigation" : closing ? "close" : null;
 
   const requestClose = useCallback(() => {
     if (dirtyNow.current) setClosing(true);

@@ -70,6 +70,12 @@ If the program ends in between, the next start finds both or neither. If the add
 
 At every start the choice is read after the server runs. With the choice and an admin who has a password, the address opens again. So **Start when the computer starts** and a double-click do the same. An explicit `--host` is left alone: the page only says that LibrePhotos was started that way.
 
+### Sharing while the address is closed {#sharing}
+
+<Since version="1.9.0" /> `shows_sharing` (`api/sharing/audience.py`) is a read-only field of the user's own details. It is `false` only when all of this holds: the request comes from this computer, the address is closed to others, the user's is the only account, and nothing of theirs is public. So a link made earlier can still be found and revoked after **Only this computer**.
+
+The web app reads it with `useShowsSharing` (`components/sharing`) and leaves out every way to share. It is about the pages only: the API still shares. A page that changes the address or the accounts asks for the details again.
+
 ## What can happen {#threats}
 
 | Who | What happens |
@@ -96,3 +102,5 @@ Two things are not new and not solved here. Cookies do not know ports, so anothe
 ## Proof {#proof}
 
 `verification/platform/OwnComputer.tla` has the keys, the accounts, the switch and a crash at every step. It shows that the address is never open without a password, that nobody but the owner's browser gets in, that the owner always does, that nobody chooses a new password without the confirmation of Windows or the Mac, that nobody sees the photos after a pause or a new start where the computer asks each time, and that the last choice holds after every start. Eight mutations fail: signing in everybody on this computer, a key that works twice, opening the address before the password is stored, trusting the stored choice alone, not storing it, making a reset token without a confirmation, letting an old sign-in go on where the computer should ask, and letting the key in alone there.
+
+`verification/sharing/SharingShown.tla` shows that sharing is there exactly while it leads somewhere, and that every open tab gets there by itself.

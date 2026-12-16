@@ -1,5 +1,6 @@
 import os
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -685,6 +686,90 @@ class MacWindowRulesTest(SimpleTestCase):
         self.assertEqual(entries["copy:"].key, "c")
         self.assertEqual(entries["paste:"].key, "v")
         self.assertTrue(entries["toggleFullScreen:"].control)
+
+
+class MacPasswordsTest(SimpleTestCase):
+    def setUp(self):
+        self.later = []
+        helper = types.ModuleType("PyObjCTools.AppHelper")
+        helper.callLater = lambda delay, *task: self.later.append(task)
+        tools = types.ModuleType("PyObjCTools")
+        tools.AppHelper = helper
+        patcher = patch.dict(
+            sys.modules, {"PyObjCTools": tools, "PyObjCTools.AppHelper": helper}
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.screen = macos_window.CocoaScreen.__new__(macos_window.CocoaScreen)
+        self.screen.controller = MacWindow(MagicMock(), MagicMock(), MagicMock())
+        self.screen.controller.home = KEY_URL
+        self.screen.passwords_due = False
+        self.screen.appkit = MagicMock()
+        self.screen.web_view = MagicMock()
+        self.show(APP_URL + "login")
+        self.screen.window = MagicMock()
+        self.screen.window.firstResponder.return_value = self.screen.web_view
+        self.application = (
+            self.screen.appkit.NSApplication.sharedApplication.return_value
+        )
+
+    def show(self, url):
+        address = self.screen.web_view.URL.return_value
+        address.absoluteString.return_value = url
+
+    def press_the_key(self, main_frame=True):
+        message = MagicMock()
+        message.frameInfo.return_value.isMainFrame.return_value = main_frame
+        self.screen.quietly(self.screen.passwords_wanted, message)
+
+    def run_later(self):
+        while self.later:
+            task, *arguments = self.later.pop(0)
+            task(*arguments)
+
+    def test_the_key_opens_the_passwords_list_once(self):
+        self.press_the_key()
+        self.press_the_key()
+        self.application.sendAction_to_from_.assert_not_called()
+        self.run_later()
+        self.application.sendAction_to_from_.assert_called_once_with(
+            macos_window.PASSWORDS_COMMAND, self.application, None
+        )
+        self.press_the_key()
+        self.run_later()
+        self.assertEqual(self.application.sendAction_to_from_.call_count, 2)
+
+    def test_nothing_opens_once_the_window_moved_on(self):
+        for name, change in {
+            "another app": lambda: self.application.isActive.configure_mock(
+                return_value=False
+            ),
+            "another window": lambda: self.screen.window.isKeyWindow.configure_mock(
+                return_value=False
+            ),
+            "another view": lambda: self.screen.window.firstResponder.configure_mock(
+                return_value=MagicMock()
+            ),
+            "another website": lambda: self.show("http://127.0.0.1:9000/login"),
+        }.items():
+            with self.subTest(name):
+                self.setUp()
+                self.press_the_key()
+                change()
+                self.run_later()
+                self.application.sendAction_to_from_.assert_not_called()
+
+    def test_a_frame_in_the_page_cannot_ask(self):
+        self.press_the_key(main_frame=False)
+        self.assertEqual(self.later, [])
+
+    def test_a_failure_leaves_the_window_open(self):
+        self.application.sendAction_to_from_.side_effect = ValueError
+        self.press_the_key()
+        with self.assertLogs("librephotos.macos_window", "ERROR"):
+            self.run_later()
+        self.assertFalse(self.screen.controller.broken)
+        self.assertFalse(self.screen.passwords_due)
 
 
 class TrayOpenInBrowserTest(SimpleTestCase):

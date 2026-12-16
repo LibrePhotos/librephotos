@@ -1,6 +1,6 @@
 # mobile-sync
 
-TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, the single-flight sync drain, Restore all and Empty trash with large selections, and the remap of an album made on the phone.
+TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, a person rename the server refuses, the single-flight sync drain, Restore all and Empty trash with large selections, the remap of an album made on the phone, and the Sharing screen's list after the phone shares or stops sharing photos.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer and HungRequest against d01d7ec55 with fix/foreign-answers applied.
+Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer and HungRequest against d01d7ec55 with fix/foreign-answers applied. PersonRename against 93ceba4b9 with feat/mobile-people-faces applied; SharedListRefresh against the code of feat/mobile-sharing-parity (on top of 97bb9d648), and again against d2bc624b23 with design/mobile-polish-2026-12 applied: the screen also reads the public links, the library shares and the groups shared with the user, and shows the empty line only when nothing is shared; none of these reads or the empty line touches the list the model follows. Again against dcf723fd84 with design/mobile-polish-2026-12 applied: the screen can open on the Shared with me tab (`initialTab`) and groups its rows in cards, and the Sync screen counts problems from the same grouped failures it lists (`jobQueueSnapshot` with a higher limit, a read); neither writes or refreshes anything the models follow.
 
 The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #2, #3, #4, #5 and #7 are fixed in 1.8.0 (MigrationBoot, OutboxReplay and SyncDrain last confirmed against the code of those fixes), and every configuration that recorded one of them is now a mutation of the code before it.
 
@@ -100,6 +100,35 @@ Promises:
 | BulkChunksSplitTx | `OneTx = FALSE` | mutation: the rows are written after the local edit | NoUnqueuedChange |
 
 Left out: the second check and the `POST` are two steps in the code, modelled as one; a restore made in the moment between them is not covered. A photo moved to the trash on the web after the count was read is deleted too, as on the web; the dialog shows the server's count, read when the button is pressed. Following the job (`followJob.ts`) only reports its outcome and starts a sync, and ends when the Trash view closes.
+
+## PersonRename
+
+A person renamed on the phone to a name the user already has for another person (#3228): since 1.8.0 the server refuses it with 400 `unique`. The outbox also holds album renames, whose refusals carry codes of their own.
+
+Promises:
+
+- `RefusalWorded`: a refusal's message says that the name is already used exactly when the refused row renamed a person and the server answered `unique`; every other refusal shows the server's text.
+- `RefusedNameLeaves`: while the phone shows a name the server refused and nothing else waits to be sent, a read of the people is queued.
+
+Assumption, not a promise: the server stores a person's new name only when no other person has it (`SendOk` needs a name other than `Taken`), so the spec does not check that.
+
+| Action | Code |
+|---|---|
+| `Rename` | `apps/mobile/src/mutations/actions.ts` `renamePerson`: the mirror write and the outbox row in one batch |
+| `RenameAlbum`, `SendAlbumOk` | an album rename queued meanwhile, and its answer 200 |
+| `SendOk` | `sync/outbox/replay.ts` `drainOutbox` and `executor.ts` `personRename` |
+| `SendRefused` | a refusal: `dropOutboxRow`, and `onToast` with the row's kind and the error's `serverCode`; `replayOutbox` in `executor.ts` words it with `lib/refusalMessage.ts` (`Message`), and the `outbox_replay` handler queues a `remote_delta` for the people |
+| `Pull` | the `person` step of `remote_delta`: `upsertPersonsSql` ends with `reapplyPersonEditsSql` |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| PersonRename | | current code | ok |
+| PersonRenameRawText | `ExplainTaken = FALSE` | mutation: the raw server text (before #3228) | RefusalWorded |
+| PersonRenameNoKindCheck | `CheckKind = FALSE` | mutation: `refusalMessage` ignores the row's kind, so an album's `unique` reads as a person's | RefusalWorded |
+| PersonRenameNoCodeCheck | `CheckCode = FALSE` | mutation: `refusalMessage` ignores the code, so any refused person rename reads as a taken name | RefusalWorded |
+| PersonRenameNoReread | `Reread = FALSE` | mutation: the refused name stays until the next full sync | RefusedNameLeaves |
+
+Bounds: three names, one of them taken by another person, three renames of people or albums, the codes `unique` and `other`. Left out: the web renaming either person meanwhile (AlbumEdits models that rule for album titles), and the server's comparison of names, which is exact (the case-insensitive half of #3228 is a server change).
 
 ## CaptionDetail
 
@@ -387,8 +416,57 @@ forgets the base.
 `WaitingEditShown`: a displayed row shows the latest waiting edit, or the last
 fetched server value when the queue is empty.
 
+## PhotoPlaceholder
+
+One photo's ThumbHash (the blurred preview in the grid) on its way from the server to the phone: the server samples it while the phone pulls, and an app version that starts to keep the column already holds the photo.
+
+Promise: `PlaceholderFollows`: once the phone keeps the column and has pulled everything, its ThumbHash is the server's, also after a photo was turned or its ThumbHash cleared.
+
+| Action | Code |
+|---|---|
+| `SampleFirst`, `SampleSecond` | the server stores the ThumbHash, then moves `last_modified`: `refresh_thumbhash` in `apps/backend/api/thumbnails/render.py`, `make_thumbhashes` in `apps/backend/api/thumbnails/placeholders.py` |
+| `Upgrade` | `packages/local-db/migrations/0012_photo_thumbhash.sql`: adds the column and resets the photo cursor in one transaction; it runs before any sync, so no page is on its way |
+| `Fetch`, `Apply` | the `photo` step of `remote_delta`: `syncPhotoToRow` in `apps/mobile/src/sync/remote/mappers.ts`, `upsertRemotePhotosSql` in `packages/local-db/src/writers.ts`; the page and its cursor are one batch |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| PhotoPlaceholder | | current code | ok |
+| PhotoPlaceholderNoReread | `RereadOnUpgrade = FALSE` | mutation: the migration only adds the column | PlaceholderFollows |
+| PhotoPlaceholderFirstKept | `PageWritesHash = FALSE` | mutation: a page leaves the ThumbHash of a photo the phone already holds | PlaceholderFollows |
+| PhotoPlaceholderStampFirst | `StampAfterHash = FALSE` | mutation: the server moves `last_modified` before it stores the ThumbHash | PlaceholderFollows |
+
+Bounds: one photo, two ThumbHashes, three samples. Left out: what the re-read does with photos the server no longer has, which is the sweep every reseed uses (`sweepUnseen`, covered by `packages/local-db/src/__tests__/photo-thumbhash.test.ts`).
+
 ## Not modelled: read-only queries
 
 `offlineSearch` in `packages/local-db/src/queries/search.ts` runs `SELECT`s over the mirror and writes nothing, so no
 spec covers it. Its type, date and order options (#3403) narrow and order one `SELECT`; the rows it reads are the ones
 the specs above already govern. Checked against 2cb83e8ba with the #3403 review applied.
+
+## SharedListRefresh
+
+The Sharing screen's "Shared by me" list (a TanStack query kept fresh for five minutes) while the phone shares
+photos with users or stops sharing them: one request per user, a loop that may fail half way, reads that start
+before, during and after the change, and the screen opening and closing.
+
+Promise: once the change is settled and no read is on its way, the open screen shows who the photo is shared
+with on the server (`Fresh`, invariant). Other devices changing the sharing are left out.
+
+| Action | Code (`apps/mobile/src`) |
+|---|---|
+| `Start`, `Send`, `Fail`, `Done` | `usePhotoSharingMutation` in `features/sharing/unsharePhotos.ts`: `setPhotosShared` once per user; called by `ShareSheet` (share / stop sharing with one user) and `SharingScreen` (stop sharing with one recipient or everyone) |
+| `Settle` | its `onSettled`: `invalidateQueries(photoGridKeys.sharedByMe(), refetchType "all")` |
+| `Refetch`, `Read`, `Land` | `useSharedPhotosByMeQuery`; a read lands and clears the stale mark, whenever it started |
+| `Show`, `Expire` | the screen mounting a stale list, and `staleTime` (`providers/AppProviders.tsx`) running out |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| SharedListRefresh | | current code | ok |
+| SharedListRefreshNever | `InvalidateOn = "never"` | mutation: the code before 1.8.0, the share sheet never refreshed the list | Fresh |
+| SharedListRefreshSuccessOnly | `InvalidateOn = "success"` | mutation: refresh on success only, so a loop that fails after its first user leaves the list stale | Fresh |
+| SharedListRefreshNoCancel | `CancelRefetch = FALSE` | mutation: a read that started before the change is taken as the refresh | Fresh |
+| SharedListRefreshActiveOnly | `RefetchInactive = FALSE` | mutation: TanStack's default `refetchType "active"`; a read in flight while the screen is closed lands after the change and counts as fresh | Fresh |
+
+Bounds: two users, two changes. Left out: the Sharing screen keeps the list mounted but disabled on its
+"Shared with me" tab, and TanStack refetches no disabled query; a read in flight when the user switches tab
+lands, but no change can be made from that tab.

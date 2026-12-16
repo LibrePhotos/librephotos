@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { ApiError } from "../../api_client/api";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
+import type { UploadAvailability } from "../upload/useCanUpload";
 import { OtherDevicesPage } from "./OtherDevicesPage";
 
 const CLOSED: OtherDevices = { state: "this_computer", can_change: true, address: null, needs_password: true };
@@ -23,6 +24,7 @@ const stubs = vi.hoisted(() => ({
   save: vi.fn<(request: OtherDevicesRequest) => void>(),
   saved: {} as { data?: OtherDevices; variables?: OtherDevicesRequest; isPending?: boolean; error?: Error },
   asks: false,
+  upload: "ready" as UploadAvailability,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -41,6 +43,7 @@ vi.mock("../../api_client/user/hooks", () => ({
     isPending: false,
   }),
 }));
+vi.mock("../upload/useCanUpload", () => ({ useCanUpload: () => stubs.upload }));
 vi.mock("../PageHeader", () => ({ PageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 
 let root: ReturnType<typeof createRoot> | undefined;
@@ -68,6 +71,7 @@ beforeEach(() => {
   stubs.save.mockReset();
   stubs.saved = {};
   stubs.asks = false;
+  stubs.upload = "ready";
 });
 
 afterEach(() => {
@@ -160,6 +164,13 @@ describe("only this computer", () => {
     shows("Your Mac may ask about incoming connections next.");
     showsNot("Windows");
   });
+
+  it("promises no question on Linux", async () => {
+    stubs.installation = "linux";
+    await render(CLOSED);
+
+    showsNot("may ask");
+  });
 });
 
 describe("other devices too", () => {
@@ -173,6 +184,14 @@ describe("other devices too", () => {
     await press("Only this computer again");
 
     expect(stubs.save).toHaveBeenCalledExactlyOnceWith({ allow: false });
+  });
+
+  it("names the port a firewall on Linux has to let through", async () => {
+    stubs.installation = "linux";
+    await render(OPEN);
+
+    shows(`If this computer has a firewall, open port ${window.location.port} in it.`);
+    showsNot("Windows");
   });
 
   it("asks an admin of a single sign-on for no password", async () => {
@@ -211,9 +230,38 @@ it("explains a server without the switch", async () => {
   expect(container.querySelector("button")).toBeNull();
 });
 
-it("is for admins", async () => {
+it("shows everyone else the way in without the switch", async () => {
   stubs.isAdmin = false;
   await render(CLOSED);
-
+  shows("with the name of this computer instead of localhost");
   showsNot("home network");
+  expect(container.querySelector("form")).toBeNull();
+});
+
+describe("backing up a phone", () => {
+  it("first lets the phone reach this computer", async () => {
+    await render(CLOSED);
+    shows("To back up your phone, first let it reach this computer.");
+    showsNot("UhuruPhotos");
+  });
+
+  it("names the app and the address for Android, and the browser for an iPhone", async () => {
+    await render(OPEN);
+    shows("Install UhuruPhotos, sign in to http://192.168.1.20:8000");
+    shows("Scan the code, sign in and tap the upload icon at the top.");
+  });
+
+  it("says so when uploads are off", async () => {
+    stubs.upload = "off";
+    await render(OPEN);
+    shows("Uploads are turned off.");
+    showsNot("UhuruPhotos");
+  });
+
+  it("says so without a folder to save to", async () => {
+    stubs.upload = "no_scan_directory";
+    await render(OPEN);
+    shows("Scan directory not configured");
+    showsNot("UhuruPhotos");
+  });
 });

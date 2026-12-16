@@ -241,7 +241,7 @@
     },
     {
       "description": "packages/api-client's zod schemas and React Query hooks run inside both apps, on each app's copy, so zod and React Query move in one PR across the web app, the mobile app, the package and the root workspace pin; scripts/check-shared-deps.mjs (run by lint-frontend.yml and api-client.yml) fails while a consumer is outside the package's peer range or the apps' zod majors differ. React is left out: the Expo SDK pins the mobile app's React (rule above).",
-      "matchFileNames": ["apps/frontend/package.json", "apps/mobile/package.json", "packages/api-client/package.json", "package.json"],
+      "matchFileNames": ["apps/frontend/package.json", "apps/mobile/package.json", "packages/api-client/package.json", "packages/photo-editor/package.json", "package.json"],
       "matchPackageNames": ["zod", "@tanstack/react-query"],
       "groupName": "shared client runtime",
       "addLabels": ["frontend", "mobile"]

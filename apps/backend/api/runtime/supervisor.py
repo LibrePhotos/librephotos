@@ -53,6 +53,7 @@ SERVICE_FEATURES: dict[str, Feature | None] = {
     "exif": None,
     "tags": None,
     "ocr": None,
+    "nature": "NATURE_PACK",
 }
 
 # The environment variable that can lock each service's feature off, which the
@@ -65,12 +66,6 @@ SERVICE_FEATURE_FLAGS = {
 
 def _ocr_model_selected() -> bool:
     """Whether an admin has picked an OCR model in the site settings.
-
-    OCR's switch is a site setting rather than an environment variable, and it
-    ships with nothing selected, so the sidecar would otherwise be started on
-    every deployment for a feature none of them has turned on. Reusing
-    ml_models' notion of "not selected" keeps this gate, the model download and
-    the OCR jobs from ever disagreeing about what the value means.
 
     A configuration the process cannot read counts as selected: the flags fail
     open for the same reason, and a database that is not up yet must not be able
@@ -101,12 +96,26 @@ def _captioning_model_selected() -> bool:
         return True
 
 
+def _nature_model_on_disk() -> bool:
+    try:
+        from api.runtime.ml_models import nature_model_exists
+
+        return nature_model_exists()
+    except DatabaseError:
+        return True
+
+
 # Services that also need a site setting to say yes: a model picked for them.
 # The per-minute watchdog re-reads these, so selecting an OCR or captioning
 # model starts the sidecar without a restart.
 SERVICE_SITE_GATES = {
     "ocr": _ocr_model_selected,
     "image_captioning": _captioning_model_selected,
+    "nature": _nature_model_on_disk,
+}
+
+SERVICE_GATE_REASONS = {
+    "nature": "its model is not downloaded yet",
 }
 
 
@@ -137,7 +146,9 @@ def disabled_reason(service: str) -> str:
         return f"{env_flag_name(feature)} is disabled in the server environment"
     if feature is not None and not feature_enabled(feature):
         return f"{site_setting_key(feature)} is turned off in the site settings"
-    return "no model is selected for it in the site settings"
+    return SERVICE_GATE_REASONS.get(
+        service, "no model is selected for it in the site settings"
+    )
 
 
 # The Popen handle of every sidecar this process started. The watchdog runs

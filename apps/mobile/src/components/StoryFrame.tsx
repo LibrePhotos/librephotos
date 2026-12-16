@@ -1,10 +1,11 @@
 import { useMemo, type ReactNode } from "react";
 import { Pressable, View, useWindowDimensions, type GestureResponderEvent } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useTranslation } from "react-i18next";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { Icon } from "@/components/Icon";
 
 const MANY_SEGMENTS = 30;
@@ -67,6 +68,8 @@ export function StoryFrame({
   onHold,
   onClose,
   header,
+  footer,
+  scrim = false,
   background = "#000000",
   foreground = "#ffffff",
   children,
@@ -80,6 +83,8 @@ export function StoryFrame({
   onHold?: (held: boolean) => void;
   onClose: () => void;
   header?: ReactNode;
+  footer?: ReactNode;
+  scrim?: boolean;
   background?: string;
   foreground?: string;
   children: ReactNode;
@@ -87,6 +92,7 @@ export function StoryFrame({
 }) {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const offset = useSharedValue(0);
 
   const swipeDown = useMemo(
@@ -138,6 +144,7 @@ export function StoryFrame({
         >
           {children}
         </Pressable>
+        {scrim ? <TopScrim width={width} height={insets.top + 120} /> : null}
         <SafeAreaView pointerEvents="box-none" edges={["top"]} style={{ position: "absolute", top: 0, left: 0, right: 0 }}>
           <StoryProgress count={count} index={index} progress={progress} foreground={foreground} />
           <View pointerEvents="box-none" style={{ flexDirection: "row", alignItems: "flex-start", paddingHorizontal: 12, paddingTop: 8 }}>
@@ -156,7 +163,28 @@ export function StoryFrame({
             </Pressable>
           </View>
         </SafeAreaView>
+        {footer ? (
+          <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: Math.max(insets.bottom, 48) + 16 }}>
+            {footer}
+          </View>
+        ) : null}
       </Animated.View>
     </GestureDetector>
+  );
+}
+
+function TopScrim({ width, height }: { width: number; height: number }) {
+  return (
+    <View testID="story-scrim" pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height }}>
+      <Svg width={width} height={height}>
+        <Defs>
+          <LinearGradient id="story-scrim" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset={0} stopColor="#000000" stopOpacity={0.55} />
+            <Stop offset={1} stopColor="#000000" stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={width} height={height} fill="url(#story-scrim)" />
+      </Svg>
+    </View>
   );
 }

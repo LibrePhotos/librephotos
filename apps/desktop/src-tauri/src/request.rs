@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use crate::editing::Edit;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
     Thumb,
@@ -42,6 +44,7 @@ pub struct ImageRequest {
     pub path: PathBuf,
     pub w: u32,
     pub h: u32,
+    pub edit: Option<Edit>,
 }
 
 pub fn query_param(query: &str, key: &str) -> Option<String> {
@@ -83,11 +86,15 @@ pub fn parse(uri_path: &str, query: Option<&str>) -> Result<ImageRequest, String
             }
         }
     };
+    let edit = query_param(query, "edit")
+        .map(|json| Edit::parse(&json))
+        .transpose()?;
     Ok(ImageRequest {
         kind,
         path: PathBuf::from(path),
         w,
         h,
+        edit,
     })
 }
 
@@ -105,6 +112,28 @@ mod tests {
         assert_eq!(r.kind, Kind::Screen);
         assert_eq!(r.path, PathBuf::from(r"C:\Users\me\IMG 1.jpg"));
         assert_eq!((r.w, r.h), (2560, 1440));
+    }
+
+    #[test]
+    fn an_edit_is_checked_before_anything_is_rendered() {
+        let parse_edit = |edit: &str| {
+            let edit: String =
+                percent_encoding::utf8_percent_encode(edit, percent_encoding::NON_ALPHANUMERIC)
+                    .to_string();
+            parse("/screen", Some(&format!("path=a.jpg&edit={edit}")))
+        };
+        let request = parse_edit(r#"{"version":1,"light":{"exposure":1}}"#).unwrap();
+        assert_eq!(request.edit.unwrap().recipe().light.exposure, 1.0);
+        assert!(parse("/screen", Some("path=a.jpg")).unwrap().edit.is_none());
+        for bad in [
+            "",
+            "{}x",
+            r#"{"version":1,"light":{"exposure":99}}"#,
+            r#"{"version":1,"unknown":1}"#,
+            &format!(r#"{{"version":1{}}}"#, " ".repeat(20_000)),
+        ] {
+            assert!(parse_edit(bad).is_err(), "{}", &bad[..bad.len().min(40)]);
+        }
     }
 
     #[test]

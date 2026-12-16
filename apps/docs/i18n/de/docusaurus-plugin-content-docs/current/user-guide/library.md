@@ -67,9 +67,15 @@ Der Scan importiert Bilder, Videos, RAW-Dateien und XMP-Begleitdateien. Andere D
 
 Ein Scan verarbeitet neue und geänderte Dateien. Außerdem verarbeitet er jedes Foto, dessen Metadaten beim letzten Mal nicht gelesen werden konnten. Das passiert zum Beispiel, wenn der EXIF-Dienst gerade neu startete oder eine Zeitüberschreitung hatte. Ein solches Foto steht in den Fehlern des Jobs. Der nächste Scan liest es erneut, auch wenn sich die Datei nicht geändert hat. <Since version="1.4.0" /> Bis 1.3.0 hat nur ein **Erneutes Scannen** diese Fotos erneut gelesen. Nach dem Update liest der erste Scan auch die Fotos, die frühere Scans ohne Metadaten gelassen haben.
 
-<Since version="1.4.0" /> Ein Ordner, den LibrePhotos nicht lesen darf, etwa ein `lost+found`-Ordner von root oder der Papierkorb eines NAS, wird übersprungen. Der Rest der Bibliothek wird trotzdem gescannt. Der Scan endet dann als teilweiser Fehler, und sein Job nennt den Ordner und den Grund. Weil die Fotos in diesem Ordner nicht angesehen wurden, prüft dieser Scan nicht auf [fehlende Fotos](./missing-photos.md). Kann der Fotoordner selbst nicht gelesen werden, schlägt der Scan fehl.
-
 Um alle vorhandenen Fotos erneut zu verarbeiten, öffne das Auswahlmenü neben **Scannen** (das Dreieck) und wähle **Erneut scannen**.
+
+### Ordner, die immer ausgelassen werden {#system-folders}
+
+<Since version="1.9.0" /> Ein NAS und Windows legen in einem Fotoordner eigene Ordner an: kleine Kopien deiner Fotos, einen Papierkorb, ältere Versionen. LibrePhotos sieht nie in sie hinein, egal was **Ausschlussmuster** sagt: `@eaDir`, `#recycle` und `#snapshot` (Synology), `@Recycle`, `@Recently-Snapshot` und `@__thumb` (QNAP), `$RECYCLE.BIN` und `System Volume Information` (Windows). Ein Admin kann mit den [Ausschlussmustern](./settings/admin-area.md#site-settings) weitere auslassen.
+
+### Ordner, die nicht gelesen werden können {#unreadable-folders}
+
+<Since version="1.4.0" /> Ein Ordner, den LibrePhotos nicht lesen darf, etwa ein `lost+found`-Ordner von root oder der Papierkorb eines NAS, wird übersprungen. Der Rest der Bibliothek wird trotzdem gescannt. Der Scan endet dann als teilweiser Fehler, und sein Job nennt den Ordner und den Grund. Weil die Fotos in diesem Ordner nicht angesehen wurden, prüft dieser Scan nicht auf [fehlende Fotos](./missing-photos.md). Kann der Fotoordner selbst nicht gelesen werden, schlägt der Scan fehl.
 
 ### Bibliotheksordner {#library-folders}
 
@@ -81,7 +87,7 @@ Ein Ordner, der gerade nicht gelesen werden kann, etwa einer auf einer Festplatt
 
 ### Fotos auf einer externen Festplatte {#external-drive}
 
-<Since version="1.8.0" /> Das gilt für das Programm für [Windows](../installation/windows-standalone.md) und [Mac](../installation/macos.md). Du darfst die Festplatte mit deinen Fotos abziehen. Du kannst deine Fotos trotzdem durchsehen und durchsuchen, siehe [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](./viewing-photos.md#drive-not-connected).
+<Since version="1.8.0" /> Das gilt für das Programm für [Windows](../installation/windows-standalone.md) und [Mac](../installation/macos.md). Du darfst die Festplatte mit deinen Fotos abziehen. Du kannst deine Fotos trotzdem durchsehen und durchsuchen, siehe [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](./photo-viewer.md#drive-not-connected).
 
 **Wenn du die Festplatte anschließt**, bemerkt LibrePhotos sie nach wenigen Sekunden und scannt sie einmal nach neuen Fotos. Du musst nichts anklicken. Der Fortschritt ist derselbe wie bei jedem Scan. LibrePhotos scannt die Festplatte auch, wenn das Programm startet und die Festplatte angeschlossen ist. Nach einem Scan wartet es fünf Minuten, bevor der nächste kommt. So startet ein lockeres Kabel nicht Scan um Scan.
 
@@ -264,7 +270,7 @@ Danach setzt du den Pfad im Container in `librephotos.env` und startest mit `doc
 nextcloudCaBundle=/certs/nextcloud-ca.pem
 ```
 
-**Windows-Programm:** Speichere die Datei irgendwo auf dem PC, zum Beispiel unter `C:\LibrePhotos\nextcloud-ca.pem`. Starte LibrePhotos dann über eine kleine `.cmd`-Datei neben `librephotos.exe`, die die Variable setzt. So wie [Einen anderen Port verwenden](../installation/windows-standalone.md#using-another-port) einen Dienst umstellt:
+**Windows-Programm:** Speichere die Datei irgendwo auf dem PC, zum Beispiel unter `C:\LibrePhotos\nextcloud-ca.pem`. Starte LibrePhotos dann über eine kleine `.cmd`-Datei neben `librephotos.exe`, die die Variable setzt. So wie [Einen anderen Port verwenden](../installation/windows-administrators.md#using-another-port) einen Dienst umstellt:
 
 ```bat
 @echo off
@@ -339,7 +345,7 @@ LibrePhotos läuft mit mehreren Hintergrunddiensten für maschinelles Lernen. Ad
 | **image_captioning** | Erstellung von Bildbeschreibungen |
 | **exif** | Auslesen der EXIF-Metadaten |
 | **tags** | Dinge und Sucheinbettungen (OpenCLIP). Er läuft immer, weil die Suche ihn braucht |
-| **ocr** | [Texterkennung](./text-recognition.md). Er startet nur, wenn in den Seiteneinstellungen ein Modell für die Texterkennung (OCR) gewählt ist |
+| **ocr** | [Texterkennung](./text-recognition.md). Er startet nicht, solange das Modell für die Texterkennung (OCR) in den Seiteneinstellungen auf **Keine** steht |
 
 Für jeden Dienst kannst du:
 
